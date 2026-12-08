@@ -29,9 +29,17 @@ namespace is whitelisted for mods (`MySpaceGameDefaultIlChecker` allows the name
   - `BelowHud`: over the 3D scene, under the game HUD. Cheapest, nothing is buffered. Use this.
   - `AboveHud`: over the HUD, under open screens such as the terminal.
   - `AboveEverything`: over everything.
-- Layers decide draw order only, so markers keep drawing while the HUD is hidden. Check
-  `MyAPIGateway.Session.Config.HudState` (an `int` on `IMyConfig`) and skip drawing when the HUD
-  is off. Which value means "off" still has to be confirmed in game.
+- Layers decide draw order only, so the engine must hide markers itself to follow the HUD mode.
+  - `MyAPIGateway.Session.Config.HudState` (`IMyConfig`) is the HUD mode. The Tab key cycles it
+    1 → 2 → 0 → 1 (`MyStatHudMode.Update`, stat `hud_mode`).
+    - 1: full HUD, with hints, control help and status icons (HUD elements with `hud_mode`
+      Equal 1 in `Content/Data/Hud/Default.sbc`).
+    - 2: light HUD, the same without hints and status icons (`hud_mode` Above 0).
+    - 0: minimal (`MyHud.IsHudMinimal`). The game then skips its GPS, location and ore markers
+      (`MyGuiScreenHudSpace`, the `!MyHud.IsHudMinimal` checks around `DrawGpsMarkers`).
+  - Rule: draw markers when `HudState` is 1 or 2, skip when 0. That matches the game's own GPS
+    markers.
+  - `MyHud.IsVisible` (no live character, medical screen) and `CutsceneHud` aren't in the ModAPI.
 
 **Coordinates.**
 - Normalized [0,1] in this API is relative to the game's safe GUI rectangle (centred, roughly
@@ -79,9 +87,13 @@ draws.
   `Min`/`Max` attributes.
 - Typed lists, such as the condition list, need `XmlInclude` or one element name per type.
 - `XmlSerializer` silently ignores unknown attributes and elements. `SerializeFromXML` doesn't
-  expose the serializer's unknown-node events, so the loader has to find unknown names itself,
-  for example with a light scan of the file's attribute and element names against the known
-  ones.
+  expose the serializer's unknown-node events, so the loader has to find unknown names itself.
+  - `XmlAnyAttribute` / `XmlAnyElement` are whitelisted, but the field types they need
+    (`System.Xml.XmlAttribute`, `XmlNode`) are not, so they can't be used.
+  - `Regex` is whitelisted: scan the file text for element and attribute names and compare them
+    with the known names per element.
+- Whitelisted serialization attributes include `XmlInclude`, `XmlElement`, `XmlAttribute`,
+  `XmlArray`, `XmlArrayItem`, `XmlEnum`, `XmlIgnore`, `XmlRoot`, `XmlText`, `XmlType`.
 
 ## Ground height, option 2 (design §4.2)
 
@@ -114,18 +126,56 @@ draws.
 - Vanilla adds all of a prefab's grids in one main-thread step (`MyPrefabManager.CreateGridsData`).
 - Copy: `MyDefinitionManager.Static.GetPrefabDefinition(...).CubeGrids`, then `Clone()` each.
 - Marker before creation: put a `ComponentContainer` holding a
-  `MyObjectBuilder_ModStorageComponent` on each grid builder. The live index's entity-added
+  `MyObjectBuilder_ModStorageComponent` on each grid builder, with component `TypeId`
+  `"MyModStorageComponentBase"`. LiteNPCSpawner does exactly this
+  (`Utilities.SetModStorageValue`). The live index's entity-added
   handler then sees the marker immediately.
+- Budget by block count per tick (sum of `CubeBlocks.Count` over the piece's grids), recorded at
+  load.
 - Ids: `MyAPIGateway.Entities.RemapObjectBuilderCollection`, over all of the piece's grids
   together.
 - Create: `MyAPIGateway.Entities.CreateFromObjectBuilderParallel(builder, addToScene: false,
   callback)`. When every grid of the piece is done, add them all with
   `MyAPIGateway.Entities.AddEntity` in one game-thread tick.
-- `IMyPrefabManager.SpawnPrefab` can't take modified builders, which is why MES keeps placeholder
-  prefab definitions. Both routes end in `MyEntities.Add`, so client replication is the same.
-- Prefab preload: `MyPrefabDefinition.CubeGrids` loads lazily; the first access parses the prefab
-  file on the game thread.
-- Static buildings: set `IsStatic` and leave `IsUnsupportedStation` false.
+- `IMyPrefabManager.SpawnPrefab` reads the prefab definition itself, which is why MES keeps
+  placeholder prefab definitions.
+  - LiteNPCSpawner instead edits the definition's `CubeGrids` in place, calls `SpawnPrefab`, and
+    calls `MyPrefabDefinition.Unload()` in the callback so the next use re-reads the file. That
+    works but races when the same prefab is spawned twice at once, and re-parses the prefab on
+    every spawn.
+  - `SpawnPrefab` clones the builders and remaps ids on a background thread, then adds all grids
+    in one main-thread callback, the same pattern the design uses.
+  - Both routes end in `MyEntities.Add`, so client replication is the same.
+- `IMyEntities.CreateFromObjectBuilderParallel(builder, addToScene, callback)` and
+  `IMyEntities.AddEntity(entity, insertIntoScene)` exist. Creation runs on a worker; the callback
+  runs on the game thread. `RemapObjectBuilderCollection` is safe off the game thread (vanilla
+  calls it from its prefab worker).
+- Prefab loading: `MyPrefabDefinition.CubeGrids` loads lazily; the first access parses the prefab
+  file on the calling thread (`MyDefinitionManager.Static.ReloadPrefabsFromFile`).
+  - Design: read every prefab at session load, record bounds and block counts, then call
+    `MyPrefabDefinition.Unload()` (clears `m_cubeGrids` and the bounds, sets `Initialized`
+    false). At spawn time, read it again on the background worker.
+  - Size: the 208 planetary prefab files are 49 MB of XML (largest 1.6 MB). Parsed builders take
+    several times that in memory.
+  - **Test:** measure whether `Unload()` actually releases the memory (other references to the
+    builders, the GC). If it doesn't, drop the freeing.
+  - **Test:** confirm that reading a prefab on a background thread is safe. The game's own
+    `SpawnPrefab` does it (`CreateGridsFromPrefab` runs inside `Parallel.Start`), which suggests
+    it is.
+- Static grids: keep each grid's `IsStatic` from the prefab, and leave `IsUnsupportedStation`
+  false.
+  - All 208 current planetary prefabs: at most one static grid each, never a small grid;
+    vehicles, aircraft, dumpsters and excavators have none.
+  - Reference mods: MES forces `CubeGrids[0].IsStatic = true` for planetary installations unless
+    `DoNotForceStaticGrid` (it assumes the base is listed first). LiteNPCSpawner's
+    `ForceStaticGrid` sets every grid static, rotor tops included. Old Scrapyard only spawned its
+    core as an installation; every building came through spawners with the prefab's own flags.
+  - `ForceStatic` base grid: the grid that is not the top part of any mechanical connection.
+    Rotors, hinges, pistons and wheel suspensions all derive from
+    `MyObjectBuilder_MechanicalConnectionBlock`, whose `TopBlockId` (`long?`) is the entity id of
+    the attached top block. The grid holding that top block is a child; the base is the single
+    grid that is nobody's child. More than one
+    such grid is a validation error.
   - After a static grid splits, the game re-checks each piece (`TestDynamic` →
     `ShouldBeStatic`): a piece touching terrain stays static, one that doesn't becomes dynamic.
   - `IsUnsupportedStation = true` skips that check and keeps every piece static.
@@ -133,6 +183,8 @@ draws.
     a per-block check.
 
 ## Faction (design §6.3)
+
+- Grid owner: LiteNPCSpawner uses the faction's `FounderId`.
 
 - Check: `MyAPIGateway.Session.Factions.TryGetFactionByTag`.
 - Create if missing: `CreateNPCFaction`. Confirm in game how a newly created faction's relations
@@ -185,3 +237,37 @@ draws.
 - Game log: `MyLog.Default.WriteLineAndConsole(...)` (namespace `VRage.Utils`). Mods can use it:
   MES calls it. It also reaches the dedicated server console.
 - Engine log file: `MyAPIGateway.Utilities.WriteFileInWorldStorage(name, typeof(...))`.
+
+## Safe zones (design §5.2)
+
+- Safe zones are `MySafeZone` entities, usable from mods. MES finds them by type on entity add
+  (`EntityWatcher`) and keeps its own list.
+
+## Marker sync (design §8a)
+
+- `MyAPIGateway.Multiplayer.RegisterSecureMessageHandler` on both sides; check `fromServer` /
+  the sender's Steam id.
+- Batch changes per client and send at most once per second.
+- Chunk the full set to a fixed maximum message size. A signal is roughly 40–60 bytes (id,
+  position, theme index, colour).
+
+## Game setup
+
+- Turn off vanilla trash removal in worlds that use the engine. It can delete the NPC-owned grids
+  the engine spawns.
+
+## Future test harness
+
+Checks worth automating once a harness exists:
+- Joined small grids (attached by rotor and so on to a larger structure) never end up below
+  ground at the structure's planned height. The game reacts badly to dynamic grids inside
+  terrain.
+- Small grids spawn cleanly above ground. Test whether the engine can place small-grid pieces
+  (standalone, and joined to a larger structure) at or just above the terrain reliably, without
+  elaborate measures (extra terrain sampling, settling tricks). If it can't, the fallback is an
+  authored offset that spawns them a little higher, accepting that they drop and land with a
+  small crash. Outcome decides whether the design's "lowest point at or just above the terrain"
+  rule (§4.2) stays automatic or becomes an authoring value.
+- Freeing prefabs after load actually releases memory (see *Creating grids*).
+- Every multi-grid piece in the sample content spawns intact: all rotor and wheel connections
+  attached, nothing falling off.

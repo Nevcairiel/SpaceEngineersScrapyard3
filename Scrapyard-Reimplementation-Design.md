@@ -101,8 +101,8 @@ The rebuild replaces MES with a purpose-built spawning engine. The reasons:
 5. **Validation** runs after loading everything:
    - every referenced prefab, container type, faction, pool and structure exists
    - numbers are in range (min ≤ max, chances between 0 and 1)
-   - small-grid structures are not set to `Static`, and don't have a `GroundOffset` that sinks
-     them (§4.2)
+   - static grids are large grid and touch the ground; small-grid structures don't have a
+     `GroundOffset` that sinks them; no joined small grid ends up below ground (§4.2)
    - no reference cycles
 
    Invalid definitions are disabled with a clear log line naming the mod, file and id. The rest
@@ -131,14 +131,22 @@ ground.
   measured from is an open decision (see *Ground height: open decision* below).
 - `Footprint`: optional override for the area that terrain and clearance checks use. By default
   it comes from the prefab's grid bounds.
-- `Static`: whether the grid spawns as a static grid. Today, buildings are static and vehicles,
-  aircraft, dumpsters and excavators are dynamic.
+- **Static grids come from the prefab.** Which grid is static is set in the prefab itself, as
+  today: a building's base grid is static, and everything joined to it (rotor tops, wheels, small
+  parts) stays dynamic, even when it's large grid, such as a tower crane's rotating top. Vehicles
+  have no static grid. There is no structure setting for this in normal use.
+- `ForceStatic`: optional, for the rare prefab saved without a static base. Makes the prefab's
+  base grid static: the one the other grids hang from through rotors, hinges, pistons and wheels.
+  All other grids keep their own flag. It's a validation error if the base can't be identified
+  unambiguously (more than one candidate) or if it's a small grid.
 - **Small grids are never in the ground.** Small grids can't be static, so they always spawn
-  dynamic, and a dynamic grid inside terrain gets pushed out violently. This applies to every
-  small grid in a prefab, including small subgrids of a large building.
-  - The engine places a small grid with its lowest point at or just above the highest terrain
-    point under it, never below, and ignores any `GroundOffset` that would sink it.
-  - A structure that is entirely small grid and set to `Static` is a validation error.
+  dynamic, and a dynamic grid inside terrain gets pushed out violently.
+  - A structure that is entirely small grid is placed with its lowest point at or just above the
+    highest terrain point under it, never below. A `GroundOffset` that would sink it is ignored.
+  - Small grids joined to a larger structure (for example by rotors, like the small parts of a
+    tower crane) move with that structure and can't be lifted on their own. If one of them would
+    end up below ground at the structure's planned height, that is a validation error.
+  - A static small grid, from the prefab or from `ForceStatic`, is a validation error.
 - `MaxSlope` and `MaxHeightVariation`: terrain tolerance over the footprint.
 - `Processing`: zero or more prefab processing rules (§6.2).
 - `Loot`: optional loot rule set, replacing the theme default.
@@ -154,7 +162,7 @@ without changing the rest of the design.
   origin is wherever the grid happened to be saved from.
 - *Option 2: from the bottom of the prefab.* The engine puts the lowest point of the prefab on
   the terrain by default. `GroundOffset` is then only an adjustment, usually a small negative
-  value to sink the structure into the ground (which static structures need, §6.1), and can
+  value to sink the structure into the ground (which static grids need, §6.1), and can
   normally be set once in a profile.
   - The bottom comes from the prefab's bounding box, read once at load with the prefab preload
     (§6.1).
@@ -217,8 +225,8 @@ all buildings share one set of terrain limits, and the "vehicle next to the anch
 appears in 7 spawners. Those values are written once:
 - **Mod defaults:** a `Defaults` element in the manifest. It holds values for the whole mod:
   `Owner`, `Loot`, `Conditions`, `Processing`, and fallback values for structures and slots.
-- **Profiles:** named sets of values. A *structure profile* (for example "Building": static,
-  terrain limits) or a *slot profile* (for example "NearAnchor": scatter 5–10 m). An item names
+- **Profiles:** named sets of values. A *structure profile* (for example "Building": terrain
+  limits) or a *slot profile* (for example "NearAnchor": scatter 5–10 m). An item names
   at most one profile with `Profile="…"`.
 - **Which value wins:** the item's own value, then its profile, then the mod defaults, then the
   engine's built-in default. Profiles don't inherit from other profiles, so there's never more
@@ -230,9 +238,9 @@ appears in 7 spawners. Those values are written once:
 **Engine settings defaults** (`Settings` element in a manifest). The content mod suggests values,
 and the world's own settings file (§9) overrides them.
 
-**Schema rule.** The schema is fixed before any content is written, and the loader reports
+**Schema rule.** The schema is fixed before any content is written. The loader also reports
 attribute and element names it doesn't know, so a typo such as `Wieght="5"` is an error instead of
-a silently ignored value.
+a silently ignored value. This check is kept light: if it can't be done sensibly, it's dropped.
 
 ### 4.3 Theme conditions
 
@@ -260,8 +268,8 @@ player count, and similar.
     <Conditions><Atmosphere>Required</Atmosphere></Conditions>
   </Defaults>
 
-  <StructureProfile Id="Building" Static="true" MaxSlope="8" />
-  <StructureProfile Id="Vehicle"  Static="false" MaxSlope="15" />
+  <StructureProfile Id="Building" MaxSlope="8" MaxHeightVariation="2" />
+  <StructureProfile Id="Vehicle"  MaxSlope="15" />
   <SlotProfile Id="NearAnchor" MinDistance="5" MaxDistance="10" />
 </ScrapyardManifest>
 
@@ -422,9 +430,9 @@ For each planned piece, in order (the anchor first):
    or NPC identity, and give `ShareMode` a sensible value. If the faction is missing, see §6.3.
 4. **Write the marker into each grid** (§8) before it's created, so it carries the marker from the
    moment it exists.
-5. **Static buildings** spawn static, in a way that lets a part a player cuts off fall down while
-   the rest stays put. Static structures must touch the
-   ground (their `GroundOffset` sinks them slightly into the terrain).
+5. **Static grids** keep the prefab's own flags (or `ForceStatic`, §4.2), set in a way that lets a
+   part a player cuts off fall down while the rest stays put. Static grids must touch the ground
+   (their `GroundOffset` sinks them slightly into the terrain).
 6. **Transform** each grid's position to the planned world matrix, adding `GroundOffset`.
 7. **Give the grids new ids**, all of the piece's grids together.
 8. **Create** the grids in the background, then add the whole piece to the world in one tick.
@@ -434,12 +442,19 @@ Steps 1–7 are pure data work and may run in the background. Only adding to the
 post-spawn steps run on the game thread. The engine spawns from its own modified copies, so it
 needs no placeholder prefabs as MES does.
 
-**Budget:** add at most `MaxPiecesPerTick` pieces per tick (default 1–2). A cluster appears over a
-few ticks.
+**Budget:** spawning is budgeted by block count per tick, not by pieces, so a huge piece such as
+an 18-grid rail bridge gets a tick to itself while small pieces share one. A piece's grids are
+always added together. Spreading the independent grids of one piece over several ticks is an
+optional experiment, probably not worth the effort. A cluster appears over a few ticks.
 
-**Prefab preload.** The game reads a prefab's file the first time it's used. The engine loads
-every referenced prefab once at session load, behind the loading screen. That avoids a stutter on first spawn, validates that each
-prefab exists, and gives each structure its default `Footprint` (grid bounds).
+**Prefab loading.** The game reads a prefab's file the first time it's used.
+- At session load, behind the loading screen, the engine reads every referenced prefab once:
+  it validates that the prefab exists and records what it needs (default `Footprint`, the
+  bottom for ground height, block counts for the budget). Then it frees the prefab again, so the
+  prefabs don't sit in memory for the whole session.
+- When a piece spawns, its prefab is read again in the background, off the game thread.
+- **Builder test:** check whether freeing a prefab actually releases its memory. If it doesn't,
+  the freeing is wasted effort and is dropped.
 
 ### 6.2 Prefab processing
 
@@ -470,9 +485,8 @@ Once a grid is in the scene:
    - Clear the inventories of the blocks the loot rules target.
    - For each rule, pick N of the matching blocks at random and fill them from the container
      type, the same way the game fills its own containers. MES does exactly this.
-3. **Static grids** are already static from the builder. Dynamic grids may settle or slide a
-   little on uneven ground, as they do today. If that turns out to be a problem, the builder can
-   briefly make them static, or check their height after a few seconds.
+3. **Static grids** are already static from the builder. Dynamic grids may settle, slide or roll
+   on uneven ground, as they do today. That's accepted: on a bad slope it adds to immersion.
 
 ## 8. Grid marker
 
@@ -530,6 +544,10 @@ grids and no beacon or timer blocks.
 - **What is sent.** Each client gets every signal on its current planet, typically a few dozen
   positions. Changes (added or removed) are pushed after that. The client only checks the visible
   range itself, so the server does no per-player visibility tracking.
+- **Batching.** Changes are collected and sent as one message per client at most once per
+  second, never one message per event.
+- **Chunking.** The full set sent on request is split into chunks of a fixed maximum size, so a
+  long-running world with many undiscovered clusters never sends one oversized message.
 
 **Display: deferred choice.** Both options use the same server model and sync above. Which one
 is used will be decided during implementation.
@@ -545,7 +563,8 @@ is used will be decided during implementation.
 - The client draws its own markers each frame with the screen-space drawing API added to the
   ModAPI in WF3: an icon, a label and the distance.
 - **Not in the GPS list at all.** Full control over look, pulse, fading and text.
-- Markers are hidden when the player hides the HUD.
+- Markers follow the player's HUD mode like the game's own GPS markers: shown with the full and
+  the light HUD, hidden with the minimal HUD.
 - **More work** than option A, but small: the drawing itself is a few calls, and the per-frame
   cost is negligible.
 
@@ -563,6 +582,9 @@ briefly, or not at all. That is intended.
 and label text. These are per theme in content, overridable in world settings.
 
 ## 9. Configuration and admin
+
+**Game setup.** Vanilla trash removal must be turned off in worlds that use the engine, because
+it may delete the NPC-owned grids the engine spawns.
 
 **World settings**
 - An XML file in world storage (`ReadFileInWorldStorage`), created with defaults on first run and
@@ -599,10 +621,10 @@ secure message handler):
 | Director run | about 1 per second, a few players per run |
 | Terrain samples | a fixed number per tick per placement job (e.g. 16–32) |
 | Placement jobs in flight | 1–2 server-wide |
-| Grid creation | 1–2 pieces (prefabs, with all their grids) per tick |
+| Grid creation | a block count per tick; a piece's grids always together |
 | Grid queries | one box query for nearby grids per candidate |
 | Clusters | per area only (`MaxClustersPerArea` within `AreaRadius`, §5.1); no global cap |
-| Prefab parsing | once, at session load (§6.1) |
+| Prefab parsing | once at session load, then again in the background per spawn (§6.1) |
 
 Nothing runs per grid per tick after spawning. With no AI and no triggers, a spawned cluster
 costs nothing beyond its grids. Everything heavy is spread over ticks. Background work is
