@@ -577,8 +577,13 @@ secure message handler):
 - show the live Scrapyard grid and cluster count near the admin
 - toggle debug logging
 
-**Logging.** A log file in world storage: content load summary, validation errors, and
-(optionally) placement decisions and rejections, with reasons. Off by default except errors.
+**Logging.**
+- **The engine's own log file** in world storage: content load summary, validation errors, and
+  (optionally) placement decisions and rejections, with reasons. Off by default except errors.
+- **The game's log** (the server log on a dedicated server, the game log in single-player) also
+  gets every error and validation problem, plus the one-line load summary. Server admins find
+  them where they look first, without knowing about the engine's own file. Debug output stays
+  out of the game's log.
 
 ## 10. Performance budgets
 

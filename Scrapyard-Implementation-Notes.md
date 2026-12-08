@@ -179,3 +179,9 @@ draws.
 - Dead body blocks (`DeadBody01`–`DeadBody06`) get an inventory from `EntityContainers.sbc`
   (force-created). They aren't terminal blocks: confirm in game that adding items works as on
   containers. The older `DeadAstronaut` blocks have no inventory.
+
+## Logging (design §9)
+
+- Game log: `MyLog.Default.WriteLineAndConsole(...)` (namespace `VRage.Utils`). Mods can use it:
+  MES calls it. It also reaches the dedicated server console.
+- Engine log file: `MyAPIGateway.Utilities.WriteFileInWorldStorage(name, typeof(...))`.
