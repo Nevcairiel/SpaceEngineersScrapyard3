@@ -95,15 +95,65 @@ draws.
 - Whitelisted serialization attributes include `XmlInclude`, `XmlElement`, `XmlAttribute`,
   `XmlArray`, `XmlArrayItem`, `XmlEnum`, `XmlIgnore`, `XmlRoot`, `XmlText`, `XmlType`.
 
-## Ground height, option 2 (design §4.2)
+## Piece frame, footprint and ground height (design §4.2)
 
-- `MyPrefabDefinition.BoundingBox` covers all of the prefab's grids in the prefab's own frame:
-  each grid's `CalculateBoundingBox()` (block cells from `Min`, definition `Size` and
-  orientation) transformed by the grid's `PositionAndOrientation`.
-- Mods can read it: MES reads the same definition's `BoundingSphere`.
-- Reading it loads the prefab if it isn't loaded yet, so read it with the prefab preload.
-- `BoundingBox.Min.Y` is the bottom in the prefab frame, with prefab +Y aligned to gravity up, as
-  today's `Position.Y` offsets assume.
+**Prefabs are saved tilted.** 205 of the 208 planetary prefabs have a first grid whose saved
+`PositionAndOrientation` is not upright (for example Hangar #01, Up = (-0.249, -0.040, 0.968)).
+So nothing may be measured in the saved frame.
+- `MyPrefabDefinition.BoundingBox` and `BoundingSphere` are built in the saved frame
+  (`InitLazy`: each grid's `CalculateBoundingBox()` transformed by its saved matrix). Do **not**
+  use them for the bottom or the footprint.
+
+**How orientation works today (old Scrapyard on MES).**
+- MES defaults `RotateFirstCockpitToForward = true` (`SpawnConditionsProfile`), and the old
+  content never overrides it. That becomes `SpawningOptions.RotateFirstCockpitTowardsDirection`.
+- Vanilla `MyPrefabManager.CreateGridsFromPrefab` then places the prefab's bounding-sphere centre
+  (saved frame) at the spawn point, and `SpawnPrefabInternalSetProperties` rotates all grids so
+  the first functional cockpit, or else the first Remote Control, matches the requested forward
+  and up, pivoting about that block.
+- Today's `Position.Y` offsets are relative to that placement. Carrying them over (ground height
+  option 1) means reproducing this maths exactly. **Test** against a few known prefabs.
+- Across the 208 prefabs the chosen block is a cockpit in 91 and a Remote Control in 117. In
+  about 158 its "up" equals its grid's "up"; about 50 differ (Flatliner cars, highways, dumpsters,
+  some industrial towers and rail ballast). Counts are approximate (regex over the prefab files;
+  the functional/ship-control conditions vanilla applies to cockpits were not checked).
+
+**How vanilla does planetary structures** (`SpaceEngineers.Game.SessionComponents.
+MyPlanetaryEncountersGenerator`, `Sandbox.Game.Entities.Planet.MyPlanetSurfacePlacement`; the
+trading stations in `MyStationCellGenerator` use the same option).
+- `SpawningOptions.UseOnlyWorldMatrix`: each grid's new matrix is
+  `savedMatrix * Invert(mainGridSavedMatrix) * worldMatrix`, where the main grid is the one with
+  the most blocks. So the main grid's own axes become the world frame and its origin (cell
+  0,0,0) sits on the surface point. No marker block; the saved tilt cancels out.
+- Footprint box: the union of each grid's `CalculateBoundingBox()` (`MyCubeGridExtensions`:
+  block cells from `Min`, definition `Size` and orientation, in grid-local metres). Vanilla
+  unions them without transforming subgrids into the main grid's frame, which is only right for
+  single-grid prefabs.
+- `TryGetPlacementMatrix`: starts from `MyPlanet.GetSurfacePlacementMatrix(surfPoint)`, applies
+  an optional random yaw/pitch/roll within limits (`PlanetaryInstallationSettings`), builds an
+  oriented box (`MyOrientedBoundingBoxD`) from the prefab box, then:
+  - `CheckFreeVolume(ref obb)`: the box must be free of other entities.
+  - `CheckEdgeSlopes`: three terrain samples 15 m around the point give a plane normal; then each
+    of the 8 box corners is projected to the surface and rejected if its direction from the centre
+    deviates from horizontal by more than 0.245 (about 14°).
+  - `AlignToSurface`: optionally aligns up to that plane normal instead of gravity.
+  - `ClearVegetation`: `MyPlanetEnvironmentSessionComponent.ClearEnvironmentItemsBlocking(box)`
+    removes trees and bushes in the area. **Investigate** whether a mod can call this (or an
+    equivalent); without it a structure can spawn with a tree through it.
+
+**Engine: one frame, one box, whichever way the frame is found.**
+- Frame source: marker block (first cockpit, else first Remote Control: its world matrix in the
+  saved frame, from the grid's saved matrix and the block's `Min` and `BlockOrientation`), else
+  the main grid's saved matrix (vanilla convention), else the structure's `Up`/`Forward`.
+- For every grid: take `CalculateBoundingBox()` (grid-local), transform its 8 corners by the
+  grid's saved matrix and then by `Invert(frame)`, and include them in one box. That box is in
+  the piece frame: its minimum along up is the bottom (ground height option 2), and it is the
+  footprint for the slope and free-space checks. Pure maths, done once at load.
+- Vanilla's corner-based slope check and oriented free-volume check carry over unchanged, since
+  they only need that box and a world matrix. `CalculateBoundingBox` is an extension method in
+  `Sandbox.MyCubeGridExtensions`; confirm it's whitelisted, otherwise compute the same from the
+  block builders (it's a dozen lines).
+- Spawn transform per grid: `savedMatrix * Invert(frame) * plannedWorldMatrix`.
 
 ## Grid ownership and tracking (design §5.1, §8)
 
@@ -115,6 +165,26 @@ draws.
   list rather than removing them (its `OwnershipMajorityChange` handler is never invoked).
 - Splits: `IMyCubeGrid.OnGridSplit`. `MyCubeGrid.CreateSplit` builds the new grid without the
   original's component container, so the new piece never has the marker.
+- Grids with no ownable blocks: a grid can only get an owner through blocks that have an
+  ownership component (functional blocks). Armour-only grids always have empty `BigOwners`.
+  Decide "ownable" from the block definitions at load, per grid of each prefab. (Reasoned, not
+  checked in code.)
+- Travel rule (design §5.1): MES `SpawnRequest` keeps `player.InstallationDistanceCoordCheck`
+  and requires `Distance(planet.GetPositionAtAverageRadius(now),
+  planet.GetPositionAtAverageRadius(last)) >= PlayerDistanceSpawnTrigger` (default 6000), then
+  sets the point to the current position. Its other planetary defaults: `SpawnTimerTrigger` 60 s,
+  spawn distance 3000–6000 m.
+
+## Spawn protection (design §6.1, §7)
+
+- Builder field `MyObjectBuilder_CubeGrid.DestructibleBlocks = false` at creation; later set
+  `((MyCubeGrid)grid).DestructibleBlocks = true`. The property is a synced value
+  (`Sync<bool, BothWays>`), so clients follow. MES casts to `MyCubeGrid` the same way
+  (`GridSystem.SetGridDestructible`); LiteNPCSpawner sets the builder field.
+- `MyCubeGrid.BlocksDestructionEnabled` is `Settings.DestructibleBlocks && DestructibleBlocks &&
+  !Immune`.
+- Neither reference mod has a timed version. **Test** that it stops settling damage (wheels,
+  rotor parts), and restore the flag at load for tracked grids that still have it off.
 
 ## Terrain sampling (design §5.2)
 
@@ -150,6 +220,11 @@ draws.
   `IMyEntities.AddEntity(entity, insertIntoScene)` exist. Creation runs on a worker; the callback
   runs on the game thread. `RemapObjectBuilderCollection` is safe off the game thread (vanilla
   calls it from its prefab worker).
+- Prefab loader races: the `CubeGrids` getter is "if not initialised, reload; return the field",
+  so an `Unload()` on another thread in between returns null. `ReloadPrefabsFromFile` and
+  `Unload` work per **file**, so a file holding several prefabs reloads all of them. Go through
+  one serialized loader with a use count per prefab; take the array reference into a local
+  before cloning.
 - Prefab loading: `MyPrefabDefinition.CubeGrids` loads lazily; the first access parses the prefab
   file on the calling thread (`MyDefinitionManager.Static.ReloadPrefabsFromFile`).
   - Design: read every prefab at session load, record bounds and block counts, then call
@@ -255,6 +330,33 @@ draws.
 
 - Turn off vanilla trash removal in worlds that use the engine. It can delete the NPC-owned grids
   the engine spawns.
+- Keep "Unsupported stations" off (`MyObjectBuilder_SessionSettings.StationVoxelSupport`,
+  default false). The split re-check in `MyCubeGrid` only runs when it is false; with it on,
+  cut-off pieces of a static grid stay static.
+- Log a warning at load for either setting (`MyAPIGateway.Session.SessionSettings`).
+- Reference: `ViewDistance` defaults to 15000; `SyncDistance` to 3000.
+
+## Planet physics and dynamic grids (design §6.1, §10)
+
+- The planet builds terrain collision around dynamic entities only every 10 frames
+  (`MyPlanet.UpdateAfterSimulation10` → `UpdateFloraAndPhysics` → `UpdatePlanetPhysics`). A
+  dynamic grid added at ground level far from players may have no terrain collision for its first
+  frames and sink in.
+- A physics sector is kept while any non-static physics entity is in it, or a powered static grid
+  (`MyPlanet.UpdateAfterSimulation100`). Each spawned vehicle or dumpster therefore keeps a
+  roughly 1 km sector of planet physics alive on the server.
+- `MyPlanet.PrefetchShapeOnRay` is public and might request the collision early; whitelist and
+  effect unchecked.
+- **Test** on a dedicated server: dynamic pieces spawned at 5–10 km from any player. Whether
+  sleeping grids still hold their sector is unverified.
+
+## Persistence (design §5.4, §8)
+
+- `MyAPIGateway.Utilities.WriteFileInWorldStorage` writes immediately, not with the world save.
+  Write the cluster table, the ended-cluster memory and deferred sites only from the session
+  component's `SaveData()`, so they can't get ahead of the saved world. (Exact file timing
+  unverified.)
+- Play time for timestamps: use the session's elapsed play time, not UTC.
 
 ## Future test harness
 
@@ -269,5 +371,10 @@ Checks worth automating once a harness exists:
   small crash. Outcome decides whether the design's "lowest point at or just above the terrain"
   rule (§4.2) stays automatic or becomes an authoring value.
 - Freeing prefabs after load actually releases memory (see *Creating grids*).
+- Marker-block prefabs land exactly where the old MES spawn put them: same orientation and the
+  same height for a known `Position.Y` (see *Piece frame*).
+- Spawn protection prevents settling damage and splits on slopes (see *Spawn protection*).
+- Dynamic pieces spawned 5–10 km from any player don't sink into the terrain (see *Planet
+  physics*).
 - Every multi-grid piece in the sample content spawns intact: all rotor and wheel connections
   attached, nothing falling off.
