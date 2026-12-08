@@ -176,9 +176,10 @@ ground.
 **Piece frame: which way is up.** Every structure has one frame: an origin, an up direction and
 a forward direction. Ground height, the footprint, pinned offsets and the **measure** command
 (§9) all use it. The tilt a prefab happens to be saved with never matters.
-- **If the prefab has a cockpit or a Remote Control,** that block defines up and forward: the
-  first cockpit, or else the first Remote Control. This is how the old content works today, so
-  existing prefabs stand as they do now. The engine reads the block before processing (§6.2)
+- **If the prefab has a cockpit or a Remote Control,** that block defines up and forward. The
+  engine picks the same block the game does today: a cockpit that can control the grid, or else a
+  Remote Control, or else any other seat. Existing prefabs then stand as they do now. A prefab
+  with several equal candidates gets a warning at load. The engine reads the block before processing (§6.2)
   removes it.
 - **Otherwise the vanilla convention applies,** the one the game uses for its own planetary
   encounters and trading stations: the largest grid's own block axes are the frame, and its
@@ -193,11 +194,9 @@ without changing the rest of the design.
   point above the terrain.
   - For a prefab using the vanilla convention, the reference point is the main grid's origin
     block, which the author put at ground level, so the value is usually 0.
-  - For a prefab oriented by a cockpit or Remote Control, the reference point is the prefab's
-    centre, as today. Today's `Position.Y` values (Hangar 8.5, Billboard −0.5, Rail Ballast 1 −7)
-    are meant to carry over, which requires the engine to place such prefabs exactly as the game
-    does today. That has to be confirmed in testing; if it doesn't match, the values are
-    re-measured.
+  - For a prefab oriented by a cockpit or Remote Control, the reference point is that block.
+    Today's `Position.Y` values (Hangar 8.5, Billboard −0.5, Rail Ballast 1 −7) don't carry over
+    as they are; the one-time conversion (§11) recomputes them.
 - *Option 2: from the bottom of the prefab.* The engine puts the lowest point of the prefab on
   the terrain by default. `GroundOffset` is then only an adjustment, usually a small negative
   value to sink the structure into the ground (which static grids need, §6.1), and can
@@ -287,6 +286,10 @@ and the world's own settings file (§9) overrides them.
 **Schema rule.** The schema is fixed before any content is written. The loader also reports
 attribute and element names it doesn't know, so a typo such as `Wieght="5"` is an error instead of
 a silently ignored value. This check is kept light: if it can't be done sensibly, it's dropped.
+
+**Editor grammar.** If possible, an XML grammar (an XSD file) is generated from the schema and
+shipped with the engine and the sample content mod. Editors then validate content files and offer
+completion while the author types, before the game ever loads them.
 
 ### 4.3 Conditions
 
@@ -776,13 +779,19 @@ can't be seen. The engine does not check or warn about it.
 Not part of the first version (§2). Kept here so a later conversion, by hand or by script, has
 the mapping.
 
+**Conversion is a one-time process, and the engine stays clean.** The engine implements its own
+rules (piece frame, ground height, pinned offsets) in the simplest consistent way. It does not
+reproduce how MES or the game placed old content. Where old values depend on that (heights,
+relative offsets, orientation quirks), the conversion works out new values once and writes them
+into the new content. No translation logic for old content lives in the engine.
+
 | Today (MES) | Rebuild |
 |---|---|
 | 19 theme actions on the Cluster Core | 19 themes (merge the three "VehicleCiv" variants if desired) |
 | Spawner profiles (distance, altitude, pool) | Scatter slots plus pools |
-| Relative-offset spawners (hangar, highway, service station) | Pinned slots on the structure |
+| Relative-offset spawners (hangar, highway, service station) | Pinned slots on the structure, offsets recomputed by the conversion |
 | Train bridge/ballast extra-track spawns | Structure-level scatter slots on those structures (today they are plain 50–100 m scatters, not aligned end to end) |
-| `Position.Y` in spawn groups | `GroundOffset` on the structure: copied as is (option 1) or recomputed (option 2), see §4.2 |
+| `Position.Y` in spawn groups | `GroundOffset` on the structure, recomputed by the conversion, see §4.2 |
 | Dummy Grid and Dummy Grid x100 | `NothingWeight` on pools, set to today's **actual** odds or chosen anew |
 | Spawn group `Frequency` | Pool entry `Weight` |
 | Variant sets (Rail Ballast 1A–D) | A pool of four structures |

@@ -111,8 +111,8 @@ So nothing may be measured in the saved frame.
   (saved frame) at the spawn point, and `SpawnPrefabInternalSetProperties` rotates all grids so
   the first functional cockpit, or else the first Remote Control, matches the requested forward
   and up, pivoting about that block.
-- Today's `Position.Y` offsets are relative to that placement. Carrying them over (ground height
-  option 1) means reproducing this maths exactly. **Test** against a few known prefabs.
+- Today's `Position.Y` offsets are relative to that placement. The one-time conversion uses this
+  maths to recompute them; the engine does not reproduce it.
 - Across the 208 prefabs the chosen block is a cockpit in 91 and a Remote Control in 117. In
   about 158 its "up" equals its grid's "up"; about 50 differ (Flatliner cars, highways, dumpsters,
   some industrial towers and rail ballast). Counts are approximate (regex over the prefab files;
@@ -358,6 +358,117 @@ trading stations in `MyStationCellGenerator` use the same option).
   unverified.)
 - Play time for timestamps: use the session's elapsed play time, not UTC.
 
+## Gotchas from the reference mods' spawning code
+
+**Principle (user decision): clean engine, one-time conversion.** The engine does not reproduce
+MES or vanilla `SpawnPrefab` placement. The details below about old placement (bounding-sphere
+centre, rotation about the marker block, `Position` offsets, Remote Control frame for relative
+offsets) are input for a one-time conversion of old content, not engine behaviour.
+
+Read from MES (`Spawning/PrefabSpawner.cs`, `PrefabContainer.cs`, `PathPlacements.cs`,
+`BehaviorSpawnHelper.cs`, `Manipulation/*`) and LiteNPCSpawner (`SpawnManager.cs`,
+`Profiles/SpawnGroup.cs`, `Manipulations.cs`, `BehaviorManager.cs`), plus vanilla
+`MyPrefabManager.SpawnPrefabInternalSetProperties`.
+
+**Which block defines "up" is not simply "first cockpit, else first Remote Control".** Vanilla
+picks, across all grids of the prefab:
+1. functional cockpits, sorted main cockpit first, then those that enable ship control;
+2. the top cockpit is used only if it enables ship control, or if there is no Remote Control;
+3. otherwise a Remote Control (main one preferred);
+4. otherwise the first flight movement (AI) block.
+
+So a passenger seat, bed or toilet (a cockpit without ship control) loses to a Remote Control, and
+a non-functional cockpit is ignored. Ties are broken by block iteration order on the live grid,
+which is not the file order. LiteNPCSpawner re-implements the rule on the builders
+(`GetMatrixForMainControllerInPrefab`); copy that. The earlier tally in *Piece frame* used the
+simple rule and must be redone with this one. Warn at load when a prefab has several equal
+candidates, because the result is then not predictable.
+
+**Old relative offsets are in the parent's Remote Control frame.** MES relative spawns
+(`UseRelativeSpawnPosition`, 4 uses in the old content: hangar, highway, service station) use
+`Vector3D.Transform(RelativeSpawnOffset, RemoteControl.WorldMatrix)` and take forward/up from the
+same block. A converted pinned `Offset` is therefore relative to the parent's Remote Control
+position, not to the prefab centre or grid origin. The engine's piece frame origin for
+marker-block prefabs is that block, which is also the simplest rule; the conversion recomputes
+anything that still differs.
+
+**Where SpawnPrefab puts the prefab.** Vanilla moves the prefab so its bounding-sphere centre
+(saved frame) lands on the spawn point, then rotates about the marker block. LiteNPCSpawner
+compensates explicitly ("Counter the built-in spawning adjustment"). MES adds the spawn group's
+`Position` offset in the spawn matrix frame. The conversion accounts for all three.
+
+**Grid groups are not ready in the spawn callback.** MES delays its post-spawn step by one tick
+because mechanical groups don't exist yet when `SpawnPrefab`'s callback runs. Anything that walks
+connected grids (main grid, `ForceStatic` checks on live grids, loot across subgrids) waits a
+tick. Finding the base grid from the builders (`TopBlockId`) avoids this.
+
+**Reserve the footprint of spawns in flight.** LiteNPCSpawner keeps `pendingSpawnPositions`
+(oriented boxes) and tests new candidates against them, because a grid being created in the
+background isn't in the world yet and the obstruction query can't see it. Needed for every piece
+of a cluster and for two jobs at once.
+
+**Obstruction queries.**
+- `MyGamePruningStructure.GetAllEntitiesInOBB` returns the planet and its internal voxel physics
+  entities; filter `MyPlanet` and `MyVoxelBase` that is not `IMyVoxelMap` (`MyVoxelPhysics` is
+  internal and can't be named).
+- It also returns characters, floating objects and so on; decide what blocks a spawn.
+- LiteNPCSpawner notes that `MyOrientedBoundingBoxD.Transform` applies rotation in the wrong
+  order. It sets the centre and multiplies the orientation by hand. Do the same, and test the
+  box with a debug draw.
+- Skip closed entities and grids without physics (projections) in grid queries.
+
+**Tracking data on a component is lost on split and has to be re-read at load.** Both mods keep
+their data on the main grid only and rebuild their list by scanning all entities at session
+start. MES picks the main grid as the largest by volume in the mechanical group; LiteNPCSpawner
+by controller. We mark every grid, which avoids the "main grid was deleted" case.
+
+**Loot.**
+- A cargo container's `ContainerType` from the prefab is only used when something calls
+  `SpawnRandomCargo()` on it. `SpawnPrefab` does that when given
+  `SpawningOptions.SpawnRandomCargo`; creating grids from builders does not. So with our own
+  creation path nothing is filled unless we do it, and prefab-authored container types are
+  ignored unless we honour them.
+- Both mods fill non-cargo inventories by tagging the block in mod storage before spawn and
+  calling `MyInventory.GenerateContent(containerTypeDef)` after. `GenerateContent` needs the
+  cast to `MyInventory`.
+- Both skip or special-case things: LiteNPCSpawner excludes the DLC locker blocks from "all
+  cargo" assignment; MES skips containers whose definition is missing. Check `Items.Length != 0`.
+- Old content relies on inventories being cleared first (`ClearGridInventories`); prefabs carry
+  whatever was in them when saved.
+
+**Things the old pipeline neutralised that a prefab can carry.** Programmable block scripts
+(erased), running timers, enabled sensors, armed or counting warheads, thrust overrides, saved
+ownership and `BuiltBy`. None are needed for static scrap, but a prefab saved from a live world
+can contain them. Decide which the processing step clears by default; at least scripts, timers
+and warheads.
+
+**Ownership.** MES resolves the faction to an identity at spawn time and logs an error when it
+gets identity 0. A faction with no founder identity silently produces unowned grids. LiteNPCSpawner
+uses `faction.FounderId`. Check the identity, not only the faction.
+
+**Randomness and ranges.** Both mods use `Random.Next(min, max)` with an exclusive maximum for
+"min–max blocks" and `Next(101) > chance` for percentages, so their real odds are slightly off
+from what the content says. Use inclusive ranges and document them.
+
+**Editing the shared prefab definition.** LiteNPCSpawner edits `prefabDef.CubeGrids` in place and
+relies on `Unload()` afterwards to discard the edits; MES clones into 30 placeholder prefabs and
+re-initialises them. Never edit the definition's own builders: clone first, always.
+
+**Threading.** LiteNPCSpawner locks its request list and loads prefab files on a background task
+one at a time; MES runs its placement search with `MyAPIGateway.Parallel.Start`. Both call planet
+surface queries off the game thread. Session unload must stop the worker (`sessionRunning` flag)
+and clear the queue.
+
+**Placement search differences worth knowing.**
+- MES walks outward along 3 (or 6) directions in fixed steps and takes the first valid point, so
+  spawns cluster at the minimum distance. LiteNPCSpawner picks one random distance per direction.
+- Both check terrain by height variance along rays from the centre against a size class (small,
+  medium, large), not against the prefab's footprint.
+- LiteNPCSpawner keeps planet-local positions in single-precision `Vector3`; at planet radii
+  that costs millimetres to centimetres. Use doubles.
+- MES resets the player's travel reference point when it is outside gravity, and checks water
+  depth through the water mod at every sample.
+
 ## Future test harness
 
 Checks worth automating once a harness exists:
@@ -371,8 +482,8 @@ Checks worth automating once a harness exists:
   small crash. Outcome decides whether the design's "lowest point at or just above the terrain"
   rule (§4.2) stays automatic or becomes an authoring value.
 - Freeing prefabs after load actually releases memory (see *Creating grids*).
-- Marker-block prefabs land exactly where the old MES spawn put them: same orientation and the
-  same height for a known `Position.Y` (see *Piece frame*).
+- Converted content: a converted prefab stands at the same height and orientation as the old MES
+  spawn did (checks the conversion, not the engine).
 - Spawn protection prevents settling damage and splits on slopes (see *Spawn protection*).
 - Dynamic pieces spawned 5–10 km from any player don't sink into the terrain (see *Planet
   physics*).
