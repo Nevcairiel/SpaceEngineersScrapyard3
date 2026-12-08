@@ -37,7 +37,14 @@ The rebuild replaces MES with a purpose-built spawning engine. The reasons:
   - a theme with scatter slots and a pool with `NothingWeight`
   - a structure with pinned child slots (the service station with its car and dumpster, or the
     hangar with its car)
-  - a multi-grid or dynamic piece
+  - **grids with mechanical connections** (rotors and wheels), static and dynamic, to prove that
+    multi-grid pieces spawn intact. Picks from the current prefabs (none of them use pistons):
+    - *Tower Crane #04:* a static construction crane, 4 grids joined by 3 rotors, with small-grid
+      subgrids on a large static base. Covers the static case and the small-grid ground rule.
+    - *Excavator #01:* dynamic, 5 grids on 4 rotors.
+    - *Combine Harvester 01:* dynamic, 6 grids, 8 rotors and 4 wheels.
+    - *Rail Bridge 1A:* static, 18 grids with 6 rotors and 14 wheels, the largest multi-grid prefab
+      in the set.
   - a loot rule set
   - the prefab processing rule
 
