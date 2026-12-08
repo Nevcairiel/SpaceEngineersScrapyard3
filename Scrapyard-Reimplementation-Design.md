@@ -211,8 +211,18 @@ the ground (which static grids need, §6.1). It can normally be set once in a pr
   point. The planning check (§5.3) rejects sites where a static grid doesn't reach the ground.
 - Today's `Position.Y` values don't carry over; the one-time conversion (§11) recomputes them.
 
-**Pool.** A weighted list of entries. Each entry is a structure or another pool, with a
-`Weight` (default 1). An optional `NothingWeight` gives an explicit chance of placing nothing.
+**Pool.** A weighted list of entries, each with a `Weight` (default 1). An entry is one of:
+- **A reference** (`Ref`) to a structure or another pool.
+- **An inline structure** (`Prefab` plus any structure setting, including its own slots). It
+  defines the structure on the spot, so a prefab used in one pool is written once, not as a
+  `Structure` line and again as an entry. It gets an id like any other structure (the prefab
+  name unless `Id` is set) and can be referred to from elsewhere. Defining the same structure id
+  twice, inline or standalone, is an error.
+
+A pool can name a structure `Profile`, which applies to its inline entries unless they name
+their own. A pool of twenty sheds then states "Building" once.
+
+An optional `NothingWeight` gives an explicit chance of placing nothing.
 That replaces dummy grids. The odds are exactly the weights, and repeating an entry is a
 validation warning. An entry can carry its own `Conditions` (§4.3), so one pool can offer
 different pieces on different planets.
@@ -221,8 +231,8 @@ different pieces on different planets.
 owns the slot.
 - What to place, one of:
   - `Ref`: a pool or a single structure.
-  - Inline `Entry` elements, exactly like a pool's, for a one-off choice that isn't worth a
-    named pool.
+  - Inline `Entry` elements, exactly like a pool's (references or inline structures), for a
+    one-off choice that isn't worth a named pool.
 - `Profile`: optional slot profile (see *Shared values*).
 - `Count`: a number or a range such as `3-4`. Default 1.
 - `Chance`: chance the slot is used at all, from 0 to 1. Default 1 (always).
@@ -271,8 +281,8 @@ appears in 7 spawners. Those values are written once:
   limits) or a *slot profile* (for example "NearAnchor": scatter 5–10 m). An item names
   at most one profile with `Profile="…"`. A slot profile holds its placement the same way a slot
   does (a `Scatter` or `Pinned` element), so new placement modes need no profile changes.
-- **Which value wins:** the item's own value, then its profile, then the mod defaults, then the
-  engine's built-in default. Profiles don't inherit from other profiles, so there's never more
+- **Which value wins:** the item's own value, then its profile (for an inline pool entry
+  without one, the pool's), then the mod defaults, then the engine's built-in default. Profiles don't inherit from other profiles, so there's never more
   than one place to look.
 - **List values replace, they don't add.** `Processing`, `Conditions` and `Loot` set on an item
   replace what the profile or the defaults say. An explicit empty value (for example
@@ -336,15 +346,19 @@ condition class.
   <Structure Prefab="(NPC-SY) Hangar #01" Profile="Building">
     <Slot Ref="GarageCars"><Pinned Offset="0,3,5" /></Slot>
   </Structure>
-  <Structure Prefab="(NPC-SY) Silo #01" Profile="Building" GroundOffset="-1.5" />
-  <Structure Prefab="(NPC-SY) Car #04" Profile="Vehicle" />
 
-  <Pool Id="FarmAnchors">
-    <Entry Ref="(NPC-SY) Silo #01" />
-    <Entry Ref="(NPC-SY) Water Tower #01" />
+  <!-- Inline structures: each prefab is written once, in its pool -->
+  <Pool Id="FarmAnchors" Profile="Building">
+    <Entry Prefab="(NPC-SY) Silo #01" GroundOffset="-1.5" />
+    <Entry Prefab="(NPC-SY) Water Tower #01" />
+    <Entry Ref="(NPC-SY) Hangar #01" />
   </Pool>
-  <Pool Id="Sheds" NothingWeight="10">
-    <Entry Ref="(NPC-SY) Shed Long #01" Weight="2" />
+  <Pool Id="Sheds" Profile="Building" NothingWeight="10">
+    <Entry Prefab="(NPC-SY) Shed Long #01" Weight="2" />
+    <!-- … -->
+  </Pool>
+  <Pool Id="GarageCars" Profile="Vehicle">
+    <Entry Prefab="(NPC-SY) Car #04" />
     <!-- … -->
   </Pool>
 </ScrapyardContent>
@@ -361,8 +375,9 @@ condition class.
 ```
 
 What the defaults and profiles save here: no theme repeats owner, loot or conditions; no
-structure repeats processing or terrain limits; structures need no separate id; and `Count`,
-`Chance` and `Weight` appear only where they differ from 1.
+structure repeats processing or terrain limits; structures need no separate id; a prefab used in
+one pool is written once; and `Count`, `Chance` and `Weight` appear only where they differ
+from 1.
 
 ## 5. Spawning
 
