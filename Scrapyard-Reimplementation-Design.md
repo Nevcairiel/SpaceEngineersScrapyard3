@@ -142,13 +142,15 @@ ground.
 - `Prefab`: the vanilla prefab subtype.
 - `Id`: optional. Defaults to the prefab subtype, so most structures need no separate id.
 - `Profile`: optional structure profile (see *Shared values*).
-- `GroundOffset`: how high the structure sits relative to the terrain, in metres. What it is
-  measured from is an open decision (see *Ground height: open decision* below).
+- `GroundOffset`: an adjustment to the structure's height, in metres. By default (0) the bottom
+  of the structure sits on the terrain; a negative value sinks it, a positive one lifts it (see
+  *Ground height* below).
 - `Footprint`: optional override for the box that terrain and clearance checks use. By default
   it is the box around all of the prefab's grids, measured in the piece frame (below). The game's
   own planetary spawner works the same way: one box per prefab, used for the slope check and the
   free-space check.
-- `Up` and `Forward`: optional override of the piece frame (below), for odd cases.
+- `Up` and `Forward`: optional override of the piece's orientation (below), for odd cases.
+- `Pivot`: optional override of the piece's pivot point (below), for lopsided prefabs.
 - **Static grids come from the prefab.** Which grid is static is set in the prefab itself, as
   today: a building's base grid is static, and everything joined to it (rotor tops, wheels, small
   parts) stays dynamic, even when it's large grid, such as a tower crane's rotating top. Vehicles
@@ -173,42 +175,41 @@ ground.
   example, a hangar has a pinned slot for one car from the "garage cars" pool. The car inside the
   hangar is part of the hangar's definition, not each theme's.
 
-**Piece frame: which way is up.** Every structure has one frame: an origin, an up direction and
-a forward direction. Ground height, the footprint, pinned offsets and the **measure** command
-(§9) all use it. The tilt a prefab happens to be saved with never matters.
+**Piece frame: orientation and pivot.** Every structure has one frame: an up direction, a
+forward direction and a pivot point. Ground height, the footprint, pinned offsets and the
+**measure** command (§9) all use it. The tilt a prefab happens to be saved with never matters.
+
+*Orientation* comes from the prefab:
 - **If the prefab has a cockpit or a Remote Control,** that block defines up and forward. The
   engine picks the same block the game does today: a cockpit that can control the grid, or else a
   Remote Control, or else any other seat. Existing prefabs then stand as they do now. A prefab
-  with several equal candidates gets a warning at load. The engine reads the block before processing (§6.2)
-  removes it.
+  with several equal candidates gets a warning at load. The engine reads the block before
+  processing (§6.2) removes it.
 - **Otherwise the vanilla convention applies,** the one the game uses for its own planetary
-  encounters and trading stations: the largest grid's own block axes are the frame, and its
-  origin block sits on the ground point. The author builds the structure upright and starts with
-  a block at ground level. No extra block is needed.
+  encounters and trading stations: the largest grid's own block axes give up and forward. The
+  author builds the structure upright. No extra block is needed.
 - **`Up` / `Forward` on the structure** override both. A building with a decorative seat in it
   would otherwise be oriented by that seat.
 
-**Ground height: open decision.** Two options. Both are feasible, and either can be chosen
-without changing the rest of the design.
-- *Option 1: from the piece's reference point.* `GroundOffset` is the height of the reference
-  point above the terrain.
-  - For a prefab using the vanilla convention, the reference point is the main grid's origin
-    block, which the author put at ground level, so the value is usually 0.
-  - For a prefab oriented by a cockpit or Remote Control, the reference point is that block.
-    Today's `Position.Y` values (Hangar 8.5, Billboard −0.5, Rail Ballast 1 −7) don't carry over
-    as they are; the one-time conversion (§11) recomputes them.
-- *Option 2: from the bottom of the prefab.* The engine puts the lowest point of the prefab on
-  the terrain by default. `GroundOffset` is then only an adjustment, usually a small negative
-  value to sink the structure into the ground (which static grids need, §6.1), and can
-  normally be set once in a profile.
-  - The bottom comes from the bounds of the prefab's grids in the piece frame, read once at
-    load (§6.1).
-  - The bounds are measured in whole blocks, not block shapes. A prefab whose lowest blocks are
-    slopes, half blocks or some wheels sits up to one block high, and sets a small
-    `GroundOffset`.
-  - Converting today's content means new values rather than copied ones. The **show** command
-    (§9) can print each prefab's bottom-based equivalent of an old value to make that
-    mechanical.
+*The pivot is the same for every prefab:* the centre of the bottom face of the footprint box.
+- It is computed from the blocks, not taken from any one block. It doesn't depend on where a
+  seat or Remote Control sits, or on which block the author placed first.
+- It is the point that lands on the chosen spot. Scatter distances, the terrain height and pinned
+  offsets are all measured to it, so a piece sits centred on its spot.
+- Example: a highway bridge on two pillars has its pivot midway between the pillars, at the
+  level of their feet.
+- **`Pivot` on the structure** overrides it, as an offset from the computed point. It is meant
+  for lopsided prefabs, such as a tower crane whose long jib pulls the box centre away from the
+  tower.
+
+**Ground height.** The engine puts the pivot, and so the bottom of the prefab, on the terrain.
+`GroundOffset` is only an adjustment: usually a small negative value to sink the structure into
+the ground (which static grids need, §6.1). It can normally be set once in a profile.
+- The bottom is measured in whole blocks, not block shapes. A prefab whose lowest blocks are
+  slopes, half blocks or some wheels sits up to one block high, and sets a small `GroundOffset`.
+- A prefab with an uneven bottom, such as a bridge with one longer pillar, stands on its lowest
+  point. The planning check (§5.3) rejects sites where a static grid doesn't reach the ground.
+- Today's `Position.Y` values don't carry over; the one-time conversion (§11) recomputes them.
 
 **Pool.** A weighted list of entries. Each entry is a structure or another pool, with a
 `Weight` (default 1). An optional `NothingWeight` gives an explicit chance of placing nothing.
@@ -229,7 +230,7 @@ owns the slot.
   - **Scatter:** a random position in a ring around the parent (`MinDistance`, `MaxDistance`),
     snapped to terrain, with a random yaw unless `Yaw` is set or `FaceParent` is on.
   - **Pinned:** an exact `Offset` (x, y, z) and `Rotation` in the parent's piece frame, placing
-    the child's own frame origin there. It follows the parent's orientation, ignores terrain
+    the child's own pivot there. It follows the parent's orientation, ignores terrain
     checks for its own footprint and the child's `GroundOffset`, and is allowed to overlap its
     parent. Use it for pieces inside or on a structure, such as a car in a
     garage or a car on a highway deck.
@@ -325,17 +326,17 @@ condition class.
     <Conditions><Atmosphere>Required</Atmosphere></Conditions>
   </Defaults>
 
-  <StructureProfile Id="Building" MaxSlope="8" MaxHeightVariation="2" />
+  <StructureProfile Id="Building" MaxSlope="8" MaxHeightVariation="2" GroundOffset="-0.5" />
   <StructureProfile Id="Vehicle"  MaxSlope="15" />
   <SlotProfile Id="NearAnchor"><Scatter MinDistance="5" MaxDistance="10" /></SlotProfile>
 </ScrapyardManifest>
 
 <!-- Scrapyard/Structures.xml -->
 <ScrapyardContent>
-  <Structure Prefab="(NPC-SY) Hangar #01" Profile="Building" GroundOffset="8.5">
+  <Structure Prefab="(NPC-SY) Hangar #01" Profile="Building">
     <Slot Ref="GarageCars"><Pinned Offset="0,3,5" /></Slot>
   </Structure>
-  <Structure Prefab="(NPC-SY) Silo #01" Profile="Building" GroundOffset="2" />
+  <Structure Prefab="(NPC-SY) Silo #01" Profile="Building" GroundOffset="-1.5" />
   <Structure Prefab="(NPC-SY) Car #04" Profile="Vehicle" />
 
   <Pool Id="FarmAnchors">
@@ -552,7 +553,7 @@ optional experiment, probably not worth the effort. A cluster appears over a few
 **Prefab loading.** The game reads a prefab's file the first time it's used.
 - At session load, behind the loading screen, the engine reads every referenced prefab once:
   it validates that the prefab exists and records what it needs (default `Footprint`, the
-  bottom for ground height, block counts for the budget). Then it frees the prefab again, so the
+  pivot, block counts for the budget). Then it frees the prefab again, so the
   prefabs don't sit in memory for the whole session.
 - When a cluster spawns, each distinct prefab it uses is read again in the background, off the
   game thread, once per job.

@@ -141,13 +141,17 @@ trading stations in `MyStationCellGenerator` use the same option).
     removes trees and bushes in the area. **Investigate** whether a mod can call this (or an
     equivalent); without it a structure can spawn with a tree through it.
 
-**Engine: one frame, one box, whichever way the frame is found.**
-- Frame source: marker block (first cockpit, else first Remote Control: its world matrix in the
-  saved frame, from the grid's saved matrix and the block's `Min` and `BlockOrientation`), else
-  the main grid's saved matrix (vanilla convention), else the structure's `Up`/`Forward`.
+**Engine: one frame, one box, one pivot, whichever way the orientation is found.**
+- Orientation source: marker block (selection rule under *Gotchas*; its orientation in the saved
+  frame, from the grid's saved matrix and the block's `BlockOrientation`), else the main grid's
+  saved matrix (vanilla convention), else the structure's `Up`/`Forward`. Only the rotation is
+  taken from the source; its position is not used.
+- Pivot (user decision): the centre of the bottom face of the box below, plus the structure's
+  optional `Pivot` offset. The frame is that orientation with the pivot as origin. Compute the
+  box in the oriented frame first, then move the origin.
 - For every grid: take `CalculateBoundingBox()` (grid-local), transform its 8 corners by the
   grid's saved matrix and then by `Invert(frame)`, and include them in one box. That box is in
-  the piece frame: its minimum along up is the bottom (ground height option 2), and it is the
+  the piece frame: its minimum along up is the bottom (the pivot's height), and it is the
   footprint for the slope and free-space checks. Pure maths, done once at load.
 - Vanilla's corner-based slope check and oriented free-volume check carry over unchanged, since
   they only need that box and a world matrix. `CalculateBoundingBox` is an extension method in
@@ -388,9 +392,8 @@ candidates, because the result is then not predictable.
 (`UseRelativeSpawnPosition`, 4 uses in the old content: hangar, highway, service station) use
 `Vector3D.Transform(RelativeSpawnOffset, RemoteControl.WorldMatrix)` and take forward/up from the
 same block. A converted pinned `Offset` is therefore relative to the parent's Remote Control
-position, not to the prefab centre or grid origin. The engine's piece frame origin for
-marker-block prefabs is that block, which is also the simplest rule; the conversion recomputes
-anything that still differs.
+position, not to the prefab centre or grid origin. The engine's pivot is the computed bottom
+centre for every prefab, so the conversion recomputes these offsets.
 
 **Where SpawnPrefab puts the prefab.** Vanilla moves the prefab so its bounding-sphere centre
 (saved frame) lands on the spawn point, then rotates about the marker block. LiteNPCSpawner
