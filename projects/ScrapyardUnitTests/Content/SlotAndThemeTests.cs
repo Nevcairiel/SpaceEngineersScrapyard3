@@ -48,10 +48,10 @@ namespace Scrapyard.UnitTests.Content
             Assert.Equal("slot 1", slot.Label);
             Assert.Equal("Cars", slot.Def.Ref);
             Assert.Equal("Scrap", slot.Def.Mod);
-            Assert.Null(slot.Count);
-            Assert.Null(slot.Chance);
-            Assert.Null(slot.Spacing);
-            Assert.Null(slot.Required);
+            Assert.Null(slot.Values.Count);
+            Assert.Null(slot.Values.Chance);
+            Assert.Null(slot.Values.Spacing);
+            Assert.Null(slot.Values.Required);
         }
 
         [Fact]
@@ -120,11 +120,11 @@ namespace Scrapyard.UnitTests.Content
             RawSlot slot = Slot("<Slot Ref=\"A\" Count=\"3-4\" Chance=\"0.5\" Spacing=\"2.5\" Required=\"true\"><Scatter Distance=\"5\" /></Slot>");
 
             Assert.Empty(_log.Messages);
-            Assert.Equal(3, slot.Count.Value.Min);
-            Assert.Equal(4, slot.Count.Value.Max);
-            Assert.Equal(0.5f, slot.Chance);
-            Assert.Equal(2.5f, slot.Spacing);
-            Assert.True(slot.Required);
+            Assert.Equal(3, slot.Values.Count.Value.Min);
+            Assert.Equal(4, slot.Values.Count.Value.Max);
+            Assert.Equal(0.5f, slot.Values.Chance);
+            Assert.Equal(2.5f, slot.Values.Spacing);
+            Assert.True(slot.Values.Required);
         }
 
         [Theory]
@@ -161,7 +161,7 @@ namespace Scrapyard.UnitTests.Content
 
             Assert.Empty(_log.Messages);
             Assert.False(slot.Invalid);
-            Assert.Null(slot.Placement);
+            Assert.Null(slot.Values.Placement);
         }
 
         [Theory]
@@ -175,7 +175,7 @@ namespace Scrapyard.UnitTests.Content
         [Fact]
         public void ScatterIsRead()
         {
-            var scatter = Assert.IsType<ScatterPlacement>(Slot("<Slot Ref=\"A\"><Scatter Distance=\"35-40\" Yaw=\"90\" /></Slot>").Placement);
+            var scatter = Assert.IsType<ScatterPlacement>(Slot("<Slot Ref=\"A\"><Scatter Distance=\"35-40\" Yaw=\"90\" /></Slot>").Values.Placement);
 
             Assert.Empty(_log.Messages);
             Assert.Equal(35, scatter.Distance.Min);
@@ -187,7 +187,7 @@ namespace Scrapyard.UnitTests.Content
         [Fact]
         public void ScatterWithASingleDistanceAndFaceParent()
         {
-            var scatter = Assert.IsType<ScatterPlacement>(Slot("<Slot Ref=\"A\"><Scatter Distance=\"10\" FaceParent=\"true\" /></Slot>").Placement);
+            var scatter = Assert.IsType<ScatterPlacement>(Slot("<Slot Ref=\"A\"><Scatter Distance=\"10\" FaceParent=\"true\" /></Slot>").Values.Placement);
 
             Assert.Equal(10, scatter.Distance.Min);
             Assert.Equal(10, scatter.Distance.Max);
@@ -224,7 +224,7 @@ namespace Scrapyard.UnitTests.Content
             RawSlot slot = Slot("<Slot Ref=\"A\"><Scatter Distance=\"5\" Yaw=\"0\" FaceParent=\"false\" /></Slot>");
 
             Assert.Empty(_log.Messages);
-            Assert.Equal(0f, ((ScatterPlacement)slot.Placement).Yaw);
+            Assert.Equal(0f, ((ScatterPlacement)slot.Values.Placement).Yaw);
         }
 
         [Fact]
@@ -237,7 +237,7 @@ namespace Scrapyard.UnitTests.Content
         public void PinnedIsRead()
         {
             var pinned = Assert.IsType<PinnedPlacement>(Slot(
-                "<Slot Ref=\"A\"><Pinned><Offset x=\"0\" y=\"3\" z=\"5\" /><Forward x=\"2\" y=\"0\" z=\"0\" /><Up x=\"0\" y=\"1\" z=\"0\" /></Pinned></Slot>").Placement);
+                "<Slot Ref=\"A\"><Pinned><Offset x=\"0\" y=\"3\" z=\"5\" /><Forward x=\"2\" y=\"0\" z=\"0\" /><Up x=\"0\" y=\"1\" z=\"0\" /></Pinned></Slot>").Values.Placement);
 
             Assert.Empty(_log.Messages);
             Assert.Equal(new Vector3(0, 3, 5), pinned.Offset);
@@ -249,7 +249,7 @@ namespace Scrapyard.UnitTests.Content
         [Fact]
         public void PinnedWithoutDirectionsFacesTheParentsWay()
         {
-            var pinned = (PinnedPlacement)Slot("<Slot Ref=\"A\"><Pinned><Offset x=\"0\" y=\"3\" z=\"5\" /></Pinned></Slot>").Placement;
+            var pinned = (PinnedPlacement)Slot("<Slot Ref=\"A\"><Pinned><Offset x=\"0\" y=\"3\" z=\"5\" /></Pinned></Slot>").Values.Placement;
 
             Assert.Empty(_log.Messages);
             Assert.Null(pinned.Forward);
@@ -278,13 +278,13 @@ namespace Scrapyard.UnitTests.Content
 
             Assert.Empty(_log.Messages);
             var slots = content.Structures[0].Slots;
-            var ground = (PinnedPlacement)slots[0].Placement;
+            var ground = (PinnedPlacement)slots[0].Values.Placement;
             Assert.True(ground.OnGround);
             Assert.Equal(new Vector3(14, 0, -3), ground.Offset);
             Assert.Equal(90f, ground.Yaw);
-            Assert.Equal(new Vector3(12, 0, 0), ((LinePlacement)slots[1].Placement).Offset);
+            Assert.Equal(new Vector3(12, 0, 0), ((LinePlacement)slots[1].Values.Placement).Offset);
             // A height written there is accepted, so measure output pastes in; the planner ignores it.
-            Assert.Equal(7f, ((PinnedPlacement)slots[2].Placement).Offset.Y);
+            Assert.Equal(7f, ((PinnedPlacement)slots[2].Values.Placement).Offset.Y);
         }
 
         [Theory]
@@ -316,7 +316,7 @@ namespace Scrapyard.UnitTests.Content
         [Fact]
         public void LineWithARingIsRead()
         {
-            var line = Assert.IsType<LinePlacement>(Slot("<Slot Ref=\"A\" Count=\"4-6\"><Line Distance=\"25-60\" Direction=\"90\" Gap=\"0.5-2\" /></Slot>").Placement);
+            var line = Assert.IsType<LinePlacement>(Slot("<Slot Ref=\"A\" Count=\"4-6\"><Line Distance=\"25-60\" Direction=\"90\" Gap=\"0.5-2\" /></Slot>").Values.Placement);
 
             Assert.Empty(_log.Messages);
             Assert.Equal(25, line.Distance.Value.Min);
@@ -331,7 +331,7 @@ namespace Scrapyard.UnitTests.Content
         [Fact]
         public void LineDefaults()
         {
-            var line = (LinePlacement)Slot("<Slot Ref=\"A\"><Line Yaw=\"0\"><Offset x=\"12\" y=\"0\" z=\"0\" /></Line></Slot>").Placement;
+            var line = (LinePlacement)Slot("<Slot Ref=\"A\"><Line Yaw=\"0\"><Offset x=\"12\" y=\"0\" z=\"0\" /></Line></Slot>").Values.Placement;
 
             Assert.Empty(_log.Messages);
             Assert.Null(line.Distance);
@@ -375,9 +375,9 @@ namespace Scrapyard.UnitTests.Content
             Assert.True(theme.Anchor.IsAnchor);
             Assert.Equal("anchor", theme.Anchor.Label);
             Assert.Equal("FarmAnchors", theme.Anchor.Def.Ref);
-            Assert.Null(theme.Anchor.Placement);
+            Assert.Null(theme.Anchor.Values.Placement);
             Assert.Equal(new[] { "Sheds", "Cars" }, theme.Slots.Select(s => s.Def.Ref));
-            Assert.Equal(0.3f, theme.Slots[1].Chance);
+            Assert.Equal(0.3f, theme.Slots[1].Values.Chance);
             Assert.False(theme.Slots[1].IsAnchor);
         }
 
@@ -451,10 +451,10 @@ namespace Scrapyard.UnitTests.Content
             var content = Build("<Theme Id=\"Rail\"><Anchor Ref=\"Tracks\" Count=\"10-20\"><Line Direction=\"0\" /></Anchor></Theme>");
 
             Assert.Empty(_log.Messages);
-            var line = Assert.IsType<LinePlacement>(content.Themes[0].Anchor.Placement);
+            var line = Assert.IsType<LinePlacement>(content.Themes[0].Anchor.Values.Placement);
             Assert.Null(line.Distance);
             Assert.Null(line.Offset);
-            Assert.Equal(20, content.Themes[0].Anchor.Count.Value.Max);
+            Assert.Equal(20, content.Themes[0].Anchor.Values.Count.Value.Max);
         }
 
         [Fact]

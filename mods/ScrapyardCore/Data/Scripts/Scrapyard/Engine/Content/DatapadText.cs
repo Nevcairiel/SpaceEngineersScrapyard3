@@ -1,0 +1,79 @@
+using System.Collections.Generic;
+using System.Text;
+
+namespace Scrapyard.Engine.Content
+{
+    /// <summary>Turns a datapad's text as written in a content file into the text a player reads.</summary>
+    public static class DatapadText
+    {
+        /// <summary>
+        /// Removes the file's indentation and the empty lines at the start and end, and keeps
+        /// the blank lines between paragraphs. Doubled braces become single ones. Returns
+        /// false with the reason when the text is empty or holds a placeholder: {…} is
+        /// reserved, and this version knows none.
+        /// </summary>
+        public static bool Clean(string written, out string text, out string problem)
+        {
+            text = null;
+            problem = null;
+
+            var lines = new List<string>((written ?? "").Replace("\r\n", "\n").Replace('\r', '\n').Split('\n'));
+            for (int i = 0; i < lines.Count; i++)
+                lines[i] = lines[i].TrimEnd();
+            while (lines.Count > 0 && lines[0].Length == 0)
+                lines.RemoveAt(0);
+            while (lines.Count > 0 && lines[lines.Count - 1].Length == 0)
+                lines.RemoveAt(lines.Count - 1);
+
+            if (lines.Count == 0)
+            {
+                problem = "the datapad has no text";
+                return false;
+            }
+
+            int indent = int.MaxValue;
+            foreach (string line in lines)
+            {
+                if (line.Length == 0)
+                    continue;
+                int leading = 0;
+                while (leading < line.Length && (line[leading] == ' ' || line[leading] == '\t'))
+                    leading++;
+                if (leading < indent)
+                    indent = leading;
+            }
+
+            var result = new StringBuilder();
+            for (int i = 0; i < lines.Count; i++)
+            {
+                if (i > 0)
+                    result.Append('\n');
+                string line = lines[i].Length == 0 ? "" : lines[i].Substring(indent);
+                for (int c = 0; c < line.Length; c++)
+                {
+                    char ch = line[c];
+                    if (ch != '{' && ch != '}')
+                    {
+                        result.Append(ch);
+                        continue;
+                    }
+
+                    if (c + 1 < line.Length && line[c + 1] == ch)
+                    {
+                        result.Append(ch);
+                        c++;
+                        continue;
+                    }
+
+                    problem = ch == '{'
+                        ? "'{' starts a placeholder such as {GPS}, and this version knows none; write {{ for a brace in the text"
+                        : "a single '}' in the text; write }} for a brace";
+                    return false;
+                }
+            }
+
+            text = result.ToString();
+            return true;
+        }
+    }
+}

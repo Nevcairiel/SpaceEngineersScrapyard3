@@ -20,6 +20,9 @@ namespace Scrapyard.Engine.Content.Definitions
         /// <summary>Minimum open ground to the cluster's other pieces, in metres.</summary>
         public float Spacing;
 
+        /// <summary>Null: the slot is used wherever its owner is.</summary>
+        public ConditionSet Conditions;
+
         /// <summary>Null on an anchor that isn't a line.</summary>
         public Placement Placement;
     }

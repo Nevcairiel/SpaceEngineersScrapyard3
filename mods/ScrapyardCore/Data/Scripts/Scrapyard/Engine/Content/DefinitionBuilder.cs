@@ -38,8 +38,30 @@ namespace Scrapyard.Engine.Content
                     AddTheme(content, theme, file.Key, log);
             }
 
+            foreach (var file in files.Files)
+            {
+                foreach (LootRulesXml loot in file.Value.LootRules)
+                    AddLootRules(content, loot, file.Key, log);
+                foreach (DatapadSetXml datapads in file.Value.DatapadSets)
+                    AddDatapadSet(content, datapads, file.Key, log);
+                foreach (ProcessingRulesXml processing in file.Value.ProcessingRules)
+                    AddProcessingRules(content, processing, file.Key, log);
+                foreach (StructureProfileXml profile in file.Value.StructureProfiles)
+                    AddStructureProfile(content, profile, file.Key, log);
+                foreach (SlotProfileXml profile in file.Value.SlotProfiles)
+                    AddSlotProfile(content, profile, file.Key, log);
+            }
+
+            if (files.Manifest.Defaults != null)
+                ReadDefaults(content, files.Manifest.Defaults, ContentFileReader.ManifestPath, log);
+
             RejectClashingIds(content, log);
-            RejectRepeatedThemes(content, log);
+            RejectRepeated(content, content.Themes, ThemeKind, t => t.Id, t => t.File, log);
+            RejectRepeated(content, content.LootRuleSets, LootKind, s => s.Id, s => s.File, log);
+            RejectRepeated(content, content.DatapadSets, DatapadKind, s => s.Id, s => s.File, log);
+            RejectRepeated(content, content.ProcessingRuleSets, ProcessingKind, s => s.Id, s => s.File, log);
+            RejectRepeated(content, content.StructureProfiles, StructureProfileKind, p => p.Id, p => p.File, log);
+            RejectRepeated(content, content.SlotProfiles, SlotProfileKind, p => p.Id, p => p.File, log);
             return content;
         }
 
@@ -102,13 +124,16 @@ namespace Scrapyard.Engine.Content
                 ok &= def.Footprint != null;
             }
 
+            StructureValues values;
+            ok &= StructureValues(xml, at, log, out values);
+
             if (!ok)
             {
                 content.Reject(StructureKind, def.Id);
                 return def.Id;
             }
 
-            var structure = new RawStructure { Xml = xml, Id = def.Id, File = file, PoolProfile = poolProfile, InlineIn = inlineIn, Def = def };
+            var structure = new RawStructure { Xml = xml, Id = def.Id, File = file, PoolProfile = poolProfile, InlineIn = inlineIn, Values = values, Def = def };
             for (int i = 0; i < xml.Slots.Count; i++)
                 structure.Slots.Add(Slot(content, xml.Slots[i], at, "slot " + (i + 1), def.Id + "#slot" + (i + 1), false, log));
 
@@ -199,6 +224,8 @@ namespace Scrapyard.Engine.Content
 
             var entry = new PoolEntry { Mod = content.Id };
             if (xml.Weight != null && !ValueParser.Weight(xml.Weight, which + "Weight", at, log, out entry.Weight))
+                return null;
+            if (!Conditions(xml.Conditions, which, at, log, out entry.Conditions))
                 return null;
 
             if (xml.Ref != null)

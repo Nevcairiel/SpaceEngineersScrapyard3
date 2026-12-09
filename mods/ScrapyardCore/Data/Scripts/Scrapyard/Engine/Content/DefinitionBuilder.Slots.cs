@@ -59,47 +59,8 @@ namespace Scrapyard.Engine.Content
                 ok = false;
             }
 
-            if (xml.Count != null)
-            {
-                IntRange count;
-                if (ValueParser.Count(xml.Count, which + "Count", owner, log, out count))
-                    slot.Count = count;
-                else
-                    ok = false;
-            }
-
-            if (xml.Chance != null)
-            {
-                float chance;
-                if (ValueParser.Chance(xml.Chance, which + "Chance", owner, log, out chance))
-                    slot.Chance = chance;
-                else
-                    ok = false;
-            }
-
-            if (xml.Spacing != null)
-            {
-                float spacing;
-                if (ValueParser.Float(xml.Spacing, which + "Spacing", 0, float.MaxValue, owner, log, out spacing))
-                    slot.Spacing = spacing;
-                else
-                    ok = false;
-            }
-
-            if (xml.Required != null)
-            {
-                bool required;
-                if (ValueParser.Bool(xml.Required, which + "Required", owner, log, out required))
-                    slot.Required = required;
-                else
-                    ok = false;
-            }
-
-            Placement placement;
-            if (Placement(xml, which, owner, log, out placement))
-                slot.Placement = placement;
-            else
-                ok = false;
+            ok &= SlotValues(xml, which, owner, log, out slot.Values);
+            ok &= Conditions(xml.Conditions, which, owner, log, out slot.Def.Conditions);
 
             slot.Invalid = !ok;
             return slot;
@@ -290,6 +251,23 @@ namespace Scrapyard.Engine.Content
                 if (xml.Weight != null)
                     ok &= ValueParser.Weight(xml.Weight, "Weight", at, log, out theme.Def.Weight);
 
+                if (xml.Owner != null)
+                {
+                    theme.Owner = Owner(xml.Owner, at, log);
+                    ok &= theme.Owner != null;
+                }
+
+                if (xml.Loot != null)
+                {
+                    // An empty text states "no loot in this theme".
+                    if (xml.Loot.Length == 0 || ValueParser.Id(xml.Loot, "Loot", at, log))
+                        theme.Loot = xml.Loot;
+                    else
+                        ok = false;
+                }
+
+                ok &= Conditions(xml.Conditions, "", at, log, out theme.Conditions);
+
                 if (xml.Anchor == null)
                 {
                     log.Error(at.Mod, at.File, at.Kind, at.Id, "a theme needs an <Anchor>: the pool or structure for its central piece");
@@ -325,28 +303,6 @@ namespace Scrapyard.Engine.Content
 
             log.Error(at.Mod, at.File, at.Kind, at.Id, "Mode=\"" + text + "\": expected Replace or Extend");
             return false;
-        }
-
-        private static void RejectRepeatedThemes(ModContent content, ContentLog log)
-        {
-            var themes = new Dictionary<string, List<RawTheme>>();
-            foreach (RawTheme theme in content.Themes)
-                Group(themes, theme.Id).Add(theme);
-
-            foreach (var group in themes)
-            {
-                if (group.Value.Count < 2)
-                    continue;
-
-                var places = new List<string>();
-                foreach (RawTheme theme in group.Value)
-                    places.Add(theme.File);
-
-                log.Error(content.Id, group.Value[0].File, ThemeKind, group.Key,
-                    "defined " + group.Value.Count + " times in this mod: " + string.Join(", ", places) + ". None of them is used.");
-                content.Themes.RemoveAll(t => t.Id == group.Key);
-                content.Reject(ThemeKind, group.Key);
-            }
         }
     }
 }

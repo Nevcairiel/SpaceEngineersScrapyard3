@@ -27,5 +27,8 @@ namespace Scrapyard.Engine.Content.Definitions
         public string Mod;
 
         public float Weight = 1;
+
+        /// <summary>Null: the entry may always be picked.</summary>
+        public ConditionSet Conditions;
     }
 }

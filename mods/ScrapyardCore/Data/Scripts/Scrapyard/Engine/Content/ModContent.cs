@@ -23,6 +23,16 @@ namespace Scrapyard.Engine.Content
 
         public List<RawTheme> Themes = new List<RawTheme>();
 
+        public List<LootRuleSet> LootRuleSets = new List<LootRuleSet>();
+        public List<DatapadSet> DatapadSets = new List<DatapadSet>();
+        public List<ProcessingRuleSet> ProcessingRuleSets = new List<ProcessingRuleSet>();
+
+        public List<Profile<StructureValues>> StructureProfiles = new List<Profile<StructureValues>>();
+        public List<Profile<SlotValues>> SlotProfiles = new List<Profile<SlotValues>>();
+
+        /// <summary>The manifest's Defaults. Never null; without the element nothing is stated.</summary>
+        public ModDefaults Defaults = new ModDefaults();
+
         private readonly HashSet<string> _rejected = new HashSet<string>();
 
         /// <summary>
@@ -40,6 +50,14 @@ namespace Scrapyard.Engine.Content
         }
     }
 
+    /// <summary>A named set of values. It belongs to the mod that defines it.</summary>
+    public sealed class Profile<T>
+    {
+        public string Id;
+        public string File;
+        public T Values;
+    }
+
     public sealed class RawStructure
     {
         public StructureXml Xml;
@@ -51,6 +69,9 @@ namespace Scrapyard.Engine.Content
 
         /// <summary>Where it was written when not standalone, such as "pool 'Sheds'". Null otherwise.</summary>
         public string InlineIn;
+
+        /// <summary>What the structure itself states of the settings a profile can also give.</summary>
+        public StructureValues Values;
 
         /// <summary>The slots that always go with this structure, in the order written.</summary>
         public List<RawSlot> Slots = new List<RawSlot>();
@@ -84,6 +105,11 @@ namespace Scrapyard.Engine.Content
 
         public ThemeDef Def;
 
+        /// <summary>What the theme itself states; null where it states nothing.</summary>
+        public string Owner;
+        public string Loot;
+        public ConditionSet Conditions;
+
         /// <summary>Null on an extension.</summary>
         public RawSlot Anchor;
 
@@ -107,11 +133,8 @@ namespace Scrapyard.Engine.Content
         /// <summary>The slot was written wrongly; the error is logged. Whether its owner can do without it is decided once profiles are known.</summary>
         public bool Invalid;
 
-        public IntRange? Count;
-        public float? Chance;
-        public float? Spacing;
-        public bool? Required;
-        public Placement Placement;
+        /// <summary>Count, Chance, Spacing, Required and placement, as far as the slot states them.</summary>
+        public SlotValues Values = new SlotValues();
 
         /// <summary>Holds what is final already: the mod and what the slot places.</summary>
         public SlotDef Def;
