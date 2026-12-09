@@ -77,8 +77,9 @@ Left to later phases, each with the rule it needs:
   as the game compares subtype ids. Leading and trailing spaces are an error.
 - **A profile of another mod:** `Profile="ModId/ProfileId"`.
 - **Extending:** `<Pool Id="Sheds" Mode="Extend">` and `<Theme Id="Farm" Mode="Extend">`. `Mode`
-  is `Replace` (default) or `Extend`. An extending pool may only hold `Entry`; an extending
-  theme only `Slot`. Any other setting on it is an error.
+  is `Replace` (default) or `Extend`. An extending pool may only hold `Entry`, plus a `Profile`
+  for its own inline entries; an extending theme only `Slot`. Any other setting on it is an
+  error.
 - **`Processing`** is a comma-separated list of processing rule set ids; **`Loot`** is one id.
   An empty text (`Processing=""`, `Loot=""`) means "none here".
 - **Conditions:** `<Conditions>` holds at most one `<Atmosphere>Required|Forbidden|Any</Atmosphere>`
@@ -390,8 +391,7 @@ come from a profile or the defaults stay in `Xml` until task 8.
   `StructureSettingsOnARefEntryAreAnError`; `SameStructureIdTwiceInOneModIsAnError` (standalone
   and inline, and across two files; the message names both files; both are disabled);
   `SamePoolIdTwiceInOneModIsAnError`; `StructureAndPoolWithTheSameIdIsAnError`;
-  `WeightDefaultsTo1`; `NegativeWeightIsAnError`; `PoolWithNoEntryAboveZeroWeightIsAnError`
-  (also with only `NothingWeight`); `RepeatedEntryIsAWarning`; `ExtendPoolWithNothingWeightIsAnError`;
+  `WeightDefaultsTo1`; `NegativeWeightIsAnError`; `RepeatedEntryIsAWarning`; `ExtendPoolWithNothingWeightIsAnError`;
   `UpWithoutForwardIsAnError`; `UpAndForwardNotPerpendicularIsAnError`;
   `ZeroLengthUpIsAnError`; `SlightlyOffLengthVectorsAreNormalisedSilently`;
   `FootprintWithMinAboveMaxIsAnError`; `ForceStaticMustBeABoolean`.
@@ -529,7 +529,8 @@ Rules (design §4.1), each with the test named after it:
   naming a missing datapad set loses its `Datapads` only)
 - `ReferenceCycleIsAnError` (pool → pool; structure → slot → pool → the same structure); every
   definition on the cycle is disabled
-- `PoolLeftEmptyIsDisabled`; `ThemeWhoseAnchorIsGoneIsDisabled`;
+- `PoolWithNoEntryAboveZeroWeightIsDisabled` (also with only `NothingWeight`; checked here and
+  not in task 5, because another mod's extension may fill an empty pool); `PoolLeftEmptyIsDisabled`; `ThemeWhoseAnchorIsGoneIsDisabled`;
   `ThemeWhoseRequiredSlotIsGoneIsDisabled`; `OptionalSlotWhoseRefIsGoneIsDroppedAndTheThemeStays`;
   `DisablingCascadesToADependentTheme` (theme → anchor pool → only entry → structure with a
   missing processing set); each message says which definition caused it

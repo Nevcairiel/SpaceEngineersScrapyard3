@@ -122,10 +122,54 @@ namespace Scrapyard.Engine.Content
         /// <summary>An id as an author may write it: not empty, no '/' or ',', no spaces around it.</summary>
         public static bool Id(string text, string name, Where at, ContentLog log)
         {
-            if (string.IsNullOrEmpty(text) || text.Trim() != text || text.IndexOf('/') >= 0 || text.IndexOf(',') >= 0)
-                return Fail(text, name, "expected an id without '/' or ',' and without spaces around it", at, log);
+            return IsId(text) || Fail(text, name, "expected an id without '/' or ',' and without spaces around it", at, log);
+        }
+
+        public static bool IsId(string text)
+        {
+            return !string.IsNullOrEmpty(text) && text.Trim() == text && text.IndexOf('/') < 0 && text.IndexOf(',') < 0;
+        }
+
+        /// <summary>
+        /// An Up and Forward pair: both given, neither zero-length, at a right angle. Lengths
+        /// slightly off 1 are normalised without a message.
+        /// </summary>
+        public static bool Directions(VectorXml upXml, VectorXml forwardXml, Where at, ContentLog log, out Vector3 up, out Vector3 forward)
+        {
+            up = Vector3.Zero;
+            forward = Vector3.Zero;
+            if (upXml == null || forwardXml == null)
+            {
+                log.Error(at.Mod, at.File, at.Kind, at.Id, "<Up> and <Forward> go together; only <" + (upXml == null ? "Forward" : "Up") + "> is given");
+                return false;
+            }
+
+            bool ok = Vector(upXml, "Up", at, log, out up);
+            ok &= Vector(forwardXml, "Forward", at, log, out forward);
+            if (!ok)
+                return false;
+
+            if (up.Length() < MinDirectionLength || forward.Length() < MinDirectionLength)
+            {
+                log.Error(at.Mod, at.File, at.Kind, at.Id, "<" + (up.Length() < MinDirectionLength ? "Up" : "Forward") + "> has no length; a direction such as x=\"0\" y=\"1\" z=\"0\" is expected");
+                return false;
+            }
+
+            up = Vector3.Normalize(up);
+            forward = Vector3.Normalize(forward);
+            if (System.Math.Abs(Vector3.Dot(up, forward)) > MaxDirectionDot)
+            {
+                log.Error(at.Mod, at.File, at.Kind, at.Id, "<Up> and <Forward> must be at a right angle to each other");
+                return false;
+            }
+
             return true;
         }
+
+        private const float MinDirectionLength = 0.001f;
+
+        // About one degree off a right angle.
+        private const float MaxDirectionDot = 0.02f;
 
         // Plain decimal notation only: no spaces, no exponent, no thousands separator.
         private static bool Number(string text, out double number)

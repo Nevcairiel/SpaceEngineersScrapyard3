@@ -1,0 +1,31 @@
+using System.Collections.Generic;
+
+namespace Scrapyard.Engine.Content.Definitions
+{
+    /// <summary>A weighted list to pick one structure from.</summary>
+    public sealed class PoolDef
+    {
+        public string Id;
+
+        /// <summary>The manifest id of the mod that defines it.</summary>
+        public string Mod;
+
+        public string File;
+
+        /// <summary>The weight of placing nothing. 0: the pool always gives a piece.</summary>
+        public float NothingWeight;
+
+        public List<PoolEntry> Entries = new List<PoolEntry>();
+    }
+
+    public sealed class PoolEntry
+    {
+        /// <summary>The id of a structure or of another pool.</summary>
+        public string Ref;
+
+        /// <summary>The manifest id of the mod that wrote the entry. Differs from the pool's for an extension.</summary>
+        public string Mod;
+
+        public float Weight = 1;
+    }
+}
