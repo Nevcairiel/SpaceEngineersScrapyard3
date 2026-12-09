@@ -1,0 +1,487 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Scrapyard.Engine.Content.Definitions;
+using Scrapyard.Engine.Prefabs;
+using VRageMath;
+using Xunit;
+using Dir = VRageMath.Base6Directions.Direction;
+
+namespace Scrapyard.UnitTests.Prefabs
+{
+    public class PieceMeasurerTests
+    {
+        private readonly List<PieceProblem> _problems = new List<PieceProblem>();
+
+        private PieceMeasure Measure(PrefabBuilder prefab, StructureDef structure = null)
+        {
+            return PieceMeasurer.Measure(prefab.Build(), structure ?? new StructureDef(), null, _problems);
+        }
+
+        private string Error
+        {
+            get { return _problems.Single(p => p.IsError).Text; }
+        }
+
+        private string Warning
+        {
+            get { return _problems.Single(p => !p.IsError).Text; }
+        }
+
+        private static void Same(Vector3D expected, Vector3D actual, double within = 1e-4)
+        {
+            Assert.True(Vector3D.Distance(expected, actual) < within, "expected " + expected + ", got " + actual);
+        }
+
+        private static void Box(BoundingBox box, double minX, double minY, double minZ, double maxX, double maxY, double maxZ)
+        {
+            Same(new Vector3D(minX, minY, minZ), box.Min);
+            Same(new Vector3D(maxX, maxY, maxZ), box.Max);
+        }
+
+        // Large blocks at cells x 0..1, y 0, z 0..2: 5 m wide, 2.5 m high, 7.5 m deep.
+        // In the grid's coordinates it reaches from (-1.25, -1.25, -1.25) to (3.75, 1.25, 6.25),
+        // so the middle of its bottom is at (1.25, -1.25, 2.5).
+        private static PrefabBuilder Slab(MatrixD? saved = null, bool isStatic = true)
+        {
+            PrefabBuilder prefab = new PrefabBuilder("Slab").Grid(isStatic: isStatic, saved: saved);
+            for (int x = 0; x < 2; x++)
+            {
+                for (int z = 0; z < 3; z++)
+                    prefab.Armor(x, 0, z);
+            }
+
+            return prefab;
+        }
+
+        [Fact]
+        public void ThePivotIsTheMiddleOfTheBottomAndTheBoxIsMeasuredFromIt()
+        {
+            PieceMeasure piece = Measure(Slab());
+
+            Assert.Empty(_problems);
+            Assert.Equal(OrientationSource.MainGrid, piece.Source);
+            Assert.Null(piece.SourceBlock);
+            Box(piece.Box, -2.5, 0, -3.75, 2.5, 2.5, 3.75);
+            Assert.Equal(piece.Box, piece.MeasuredBox);
+            Assert.Equal(6, piece.Blocks);
+            Assert.True(piece.HasStatic);
+            Assert.Equal(new[] { "CubeBlock/LargeBlockArmorBlock" }, piece.BlockTypes);
+
+            GridMeasure grid = Assert.Single(piece.Grids);
+            Assert.True(grid.Large && grid.Static);
+            Assert.Equal(-1, grid.Parent);
+            Assert.Equal(6, grid.Blocks);
+            Assert.False(grid.Ownable);
+            Assert.Empty(grid.Removed);
+            Assert.Equal(0, grid.Lowest, 4);
+            Box(grid.LocalBox.Value, -1.25, -1.25, -1.25, 3.75, 1.25, 6.25);
+
+            // The grid's origin lies that far from the pivot, and the grid is not turned.
+            Same(new Vector3D(-1.25, 1.25, -2.5), grid.ToPiece.Translation);
+            Same(Vector3D.Forward, grid.ToPiece.Forward);
+            Same(Vector3D.Up, grid.ToPiece.Up);
+        }
+
+        [Theory]
+        [InlineData(0.0, 0.0, 0.0)]
+        [InlineData(0.7, 0.0, 0.0)]
+        [InlineData(1.1, -0.4, 2.3)]
+        [InlineData(-2.0, 1.2, 0.5)]
+        public void TheTiltAPrefabWasSavedWithNeverMatters(double yaw, double pitch, double roll)
+        {
+            MatrixD saved = MatrixD.CreateFromYawPitchRoll(yaw, pitch, roll) * MatrixD.CreateTranslation(100, -50, 30);
+
+            // Once by the grid's own axes, once by a Remote Control that looks along the grid's right.
+            PieceMeasure byGrid = Measure(Slab(saved));
+            PieceMeasure byBlock = Measure(Slab(saved).Remote(0, 1, 0, b => b.Forward = Dir.Right));
+
+            Assert.Empty(_problems);
+            Box(byGrid.Box, -2.5, 0, -3.75, 2.5, 2.5, 3.75);
+            Same(new Vector3D(-1.25, 1.25, -2.5), byGrid.Grids[0].ToPiece.Translation);
+            Same(Vector3D.Up, byGrid.Grids[0].ToPiece.Up);
+
+            // Forward is the grid's +x now, so its 7.5 m lie across and its 5 m along; one block higher.
+            Assert.Equal("RemoteControl/LargeBlockRemoteControl", byBlock.SourceBlock);
+            Box(byBlock.Box, -3.75, 0, -2.5, 3.75, 5, 2.5);
+            Same(Vector3D.Up, byBlock.Grids[0].ToPiece.Up);
+            Same(Vector3D.Left, byBlock.Grids[0].ToPiece.Forward);
+            Same(new Vector3D(-2.5, 1.25, 1.25), byBlock.Grids[0].ToPiece.Translation);
+        }
+
+        [Theory]
+        [InlineData(0.7, 0.0, 0.0)]
+        [InlineData(1.1, -0.4, 2.3)]
+        [InlineData(-2.0, 1.2, 0.5)]
+        public void MovingAndTurningAWholePrefabOfSeveralGridsChangesNothing(double yaw, double pitch, double roll)
+        {
+            MatrixD moved = MatrixD.CreateFromYawPitchRoll(yaw, pitch, roll) * MatrixD.CreateTranslation(-400, 250, 90);
+            MatrixD arm = MatrixD.CreateFromYawPitchRoll(0.4, 0.3, 0.2) * MatrixD.CreateTranslation(6, 3, -2);
+            var structure = new StructureDef
+            {
+                Footprint = new BoxOverride { Min = new Vector3(-3, 0.5f, -2), Max = new Vector3(4, 3, 5) },
+                Pivot = new Vector3(0.5f, 0, -1),
+            };
+
+            PieceMeasure before = Measure(Slab().Grid(large: false, saved: arm).Armor(0, 0, 0).Armor(3, 1, -2), structure);
+            PieceMeasure after = Measure(Slab(moved).Grid(large: false, saved: arm * moved).Armor(0, 0, 0).Armor(3, 1, -2), structure);
+
+            Assert.Empty(_problems);
+            Same(before.Box.Min, after.Box.Min);
+            Same(before.Box.Max, after.Box.Max);
+            Same(before.MeasuredBox.Min, after.MeasuredBox.Min);
+            Same(before.MeasuredBox.Max, after.MeasuredBox.Max);
+            for (int g = 0; g < 2; g++)
+            {
+                Same(before.Grids[g].ToPiece.Translation, after.Grids[g].ToPiece.Translation);
+                Same(before.Grids[g].ToPiece.Forward, after.Grids[g].ToPiece.Forward);
+                Same(before.Grids[g].ToPiece.Up, after.Grids[g].ToPiece.Up);
+                Assert.Equal(before.Grids[g].Lowest, after.Grids[g].Lowest, 3);
+            }
+
+            // The arm is pitched and rolled, so its lowest point is a corner and not a face.
+            Assert.NotEqual(0, before.Grids[1].Lowest, 2);
+        }
+
+        [Fact]
+        public void AGridSavedWithNoOrientationIsMeasuredUpright()
+        {
+            var broken = MatrixD.Identity;
+            broken.Up = broken.Forward;
+            broken.Translation = new Vector3D(20, 0, 0);
+
+            PieceMeasure piece = Measure(new PrefabBuilder("P").Grid(isStatic: true).Armor(0, 0, 0).Grid(saved: broken).Armor(0, 0, 0));
+
+            Assert.Empty(_problems);
+            Box(piece.Box, -11.25, 0, -1.25, 11.25, 2.5, 1.25);
+            Same(new Vector3D(10, 1.25, 0), piece.Grids[1].ToPiece.Translation);
+            Assert.Equal(0, piece.Grids[1].Lowest, 4);
+        }
+
+        [Fact]
+        public void AGridAtAnAngleWidensTheBoxToItsCorners()
+        {
+            // One block, turned 30 degrees about up, 20 m to the side of a one-block base.
+            MatrixD turned = MatrixD.CreateRotationY(MathHelper.ToRadians(30)) * MatrixD.CreateTranslation(20, 0, 0);
+            PieceMeasure piece = Measure(new PrefabBuilder("P")
+                .Grid(isStatic: true).Armor(0, 0, 0)
+                .Grid(saved: turned).Armor(0, 0, 0));
+
+            // A square of 2.5 m turned by 30 degrees is 2.5 * (cos 30 + sin 30) wide.
+            double half = 1.25 * (Math.Cos(Math.PI / 6) + Math.Sin(Math.PI / 6));
+            double minX = -1.25, maxX = 20 + half, middle = (minX + maxX) / 2;
+            Box(piece.Box, minX - middle, 0, -half, maxX - middle, 2.5, half);
+
+            Assert.Equal(2, piece.Grids.Count);
+            Assert.False(piece.Grids[1].Static);
+            Same(new Vector3D(20 - middle, 1.25, 0), piece.Grids[1].ToPiece.Translation);
+            Same(turned.Forward, piece.Grids[1].ToPiece.Forward);
+            Assert.Equal(0, piece.Grids[1].Lowest, 4);
+        }
+
+        [Fact]
+        public void UpAndForwardOnTheStructureOverrideABlock()
+        {
+            // The grid stands on its side in the file; the override is written in its own axes.
+            MatrixD saved = MatrixD.CreateRotationZ(1.2) * MatrixD.CreateTranslation(3, 4, 5);
+            var structure = new StructureDef { Forward = new Vector3(1, 0, 0), Up = new Vector3(0, 1, 0) };
+
+            PieceMeasure piece = Measure(Slab(saved).Remote(0, 1, 0, b => b.Forward = Dir.Backward), structure);
+
+            Assert.Empty(_problems);
+            Assert.Equal(OrientationSource.Override, piece.Source);
+            Assert.Null(piece.SourceBlock);
+            Box(piece.Box, -3.75, 0, -2.5, 3.75, 5, 2.5);
+            Same(Vector3D.Left, piece.Grids[0].ToPiece.Forward);
+        }
+
+        [Fact]
+        public void UpAndForwardAreWrittenInTheMainGridsAxes()
+        {
+            // The first grid lies on its back in the file, three blocks long; the static one is the main grid.
+            PieceMeasure piece = Measure(new PrefabBuilder("P")
+                .Grid(saved: MatrixD.CreateRotationX(MathHelper.PiOver2)).Armor(0, 0, 0).Armor(0, 0, 1).Armor(0, 0, 2)
+                .Grid(isStatic: true).Armor(0, 0, 0),
+                new StructureDef { Forward = new Vector3(0, 0, -1), Up = new Vector3(0, 1, 0) });
+
+            // In the main grid's axes the first grid stands on end.
+            Assert.Equal(7.5f, piece.Box.Max.Y - piece.Box.Min.Y, 4);
+        }
+
+        [Fact]
+        public void WhereUpAndForwardAreNotQuiteSquareUpIsKept()
+        {
+            var forward = Vector3.Normalize(new Vector3(0, 0.02f, -1));
+
+            PieceMeasure piece = Measure(Slab(), new StructureDef { Forward = forward, Up = new Vector3(0, 1, 0) });
+
+            Box(piece.Box, -2.5, 0, -3.75, 2.5, 2.5, 3.75);
+        }
+
+        [Fact]
+        public void AnOverrideThatTipsThePieceOverMakesAnotherSideTheBottom()
+        {
+            // Up is the grid's +z: the slab stands on its end, 7.5 m high.
+            var structure = new StructureDef { Forward = new Vector3(0, 1, 0), Up = new Vector3(0, 0, 1) };
+
+            PieceMeasure piece = Measure(Slab(), structure);
+
+            Box(piece.Box, -2.5, 0, -1.25, 2.5, 7.5, 1.25);
+        }
+
+        [Fact]
+        public void AFootprintIsReadFromTheDefaultPivotAndMovesThePivotToItsOwnBottom()
+        {
+            var structure = new StructureDef { Footprint = new BoxOverride { Min = new Vector3(-1, 0.5f, -1), Max = new Vector3(1, 2, 3) } };
+
+            PieceMeasure piece = Measure(Slab(), structure);
+
+            Assert.Empty(_problems);
+
+            // Its bottom centre is 1 m behind and 0.5 m above the default pivot.
+            Box(piece.Box, -1, 0, -2, 1, 1.5, 2);
+            Box(piece.MeasuredBox, -2.5, -0.5, -4.75, 2.5, 2, 2.75);
+            Same(new Vector3D(-1.25, 0.75, -3.5), piece.Grids[0].ToPiece.Translation);
+            Assert.Equal(-0.5f, piece.Grids[0].Lowest, 4);
+        }
+
+        [Fact]
+        public void APivotMovesThePointThePieceIsPlacedBy()
+        {
+            var structure = new StructureDef { Pivot = new Vector3(0, 0, -1.25f) };
+
+            PieceMeasure piece = Measure(Slab(), structure);
+
+            Assert.Empty(_problems);
+            Box(piece.Box, -2.5, 0, -2.5, 2.5, 2.5, 5);
+            Assert.Equal(piece.Box, piece.MeasuredBox);
+            Same(new Vector3D(-1.25, 1.25, -1.25), piece.Grids[0].ToPiece.Translation);
+        }
+
+        [Fact]
+        public void APivotIsAddedAfterAFootprint()
+        {
+            var structure = new StructureDef
+            {
+                Footprint = new BoxOverride { Min = new Vector3(-1, 0, -1), Max = new Vector3(1, 2, 3) },
+                Pivot = new Vector3(0.5f, 0, 0),
+            };
+
+            PieceMeasure piece = Measure(Slab(), structure);
+
+            Assert.Empty(_problems);
+            Box(piece.Box, -1.5, 0, -2, 0.5, 2, 2);
+            Box(piece.MeasuredBox, -3, 0, -4.75, 2, 2.5, 2.75);
+        }
+
+        [Fact]
+        public void FootprintAndPivotAreReadInThePiecesAxesNotTheFiles()
+        {
+            // The grid lies on its side in the file, and forward is the grid's right.
+            MatrixD saved = MatrixD.CreateRotationZ(1.2) * MatrixD.CreateTranslation(3, 4, 5);
+            var structure = new StructureDef
+            {
+                Footprint = new BoxOverride { Min = new Vector3(-1, 0.5f, -1), Max = new Vector3(1, 2, 3) },
+                Pivot = new Vector3(0.5f, 0, 0),
+            };
+
+            PieceMeasure piece = Measure(Slab(saved).Remote(0, 1, 0, b => b.Forward = Dir.Right), structure);
+
+            Assert.Empty(_problems);
+            Box(piece.Box, -1.5, 0, -2, 0.5, 1.5, 2);
+            Box(piece.MeasuredBox, -4.25, -0.5, -3.5, 3.25, 4.5, 1.5);
+        }
+
+        [Theory]
+        [InlineData(0, -1, 0)]
+        [InlineData(3, 0, 0)]
+        [InlineData(0, 0, 4)]
+        public void APivotOutsideTheFootprintIsAWarning(float x, float y, float z)
+        {
+            PieceMeasure piece = Measure(Slab(), new StructureDef { Pivot = new Vector3(x, y, z) });
+
+            Assert.NotNull(piece);
+            Assert.Equal("Pivot: the pivot lies outside the footprint box. Check the signs and axes of Pivot: y is up and -z is forward", Warning);
+        }
+
+        [Fact]
+        public void ThePivotIsHeldAgainstTheFootprintNotAgainstWhatWasMeasured()
+        {
+            // Inside the slab, outside the narrower footprint.
+            Measure(Slab(), new StructureDef { Footprint = new BoxOverride { Min = new Vector3(-1, 0, -1), Max = new Vector3(1, 2, 1) }, Pivot = new Vector3(2, 0, 0) });
+            Assert.Equal("Pivot: the pivot lies outside the footprint box. Check the signs and axes of Pivot and Footprint: y is up and -z is forward", Warning);
+
+            // Outside the slab, inside the wider footprint.
+            _problems.Clear();
+            Measure(Slab(), new StructureDef { Footprint = new BoxOverride { Min = new Vector3(-5, 0, -5), Max = new Vector3(5, 2, 5) }, Pivot = new Vector3(4, 0, 0) });
+            Assert.Empty(_problems);
+        }
+
+        [Fact]
+        public void APivotOnTheEdgeOfTheFootprintIsFine()
+        {
+            Measure(Slab(), new StructureDef { Pivot = new Vector3(2.5f, 2.5f, -3.75f) });
+
+            Assert.Empty(_problems);
+        }
+
+        // ---- Several grids ----
+
+        [Fact]
+        public void EachGridKnowsItsParentItsBoxAndItsLowestPoint()
+        {
+            // A small grid hangs 2 m below the base's origin, which puts it below the base's bottom.
+            PieceMeasure piece = Measure(new PrefabBuilder("P")
+                .Grid(isStatic: true).Armor(0, 0, 0).Remote(1, 0, 0)
+                .Grid(large: false, saved: MatrixD.CreateTranslation(0, -2, 0)).Armor(0, 0, 0).Armor(0, 1, 0)
+                .Link(0, 1, new Vector3I(0, 1, 0), new Vector3I(0, 2, 0)));
+
+            Assert.Empty(_problems);
+            Assert.Equal(new[] { -1, 0 }, piece.Grids.Select(g => g.Parent));
+            Assert.Equal(new[] { true, false }, piece.Grids.Select(g => g.Large));
+            Assert.Equal(new[] { true, false }, piece.Grids.Select(g => g.Ownable));
+            Assert.Equal(new[] { 3, 3 }, piece.Grids.Select(g => g.Blocks));
+            Assert.Equal(6, piece.Blocks);
+
+            // The small grid's lowest point, 2.25 m below the file's origin, is the bottom of it all.
+            Box(piece.Grids[1].LocalBox.Value, -0.25, -0.25, -0.25, 0.25, 1.25, 0.25);
+            Assert.Equal(0, piece.Grids[1].Lowest, 4);
+            Assert.Equal(1, piece.Grids[0].Lowest, 4);
+            Assert.Equal(0, piece.Box.Min.Y, 4);
+            Assert.Equal(new[] { "CubeBlock/LargeBlockArmorBlock", "CubeBlock/SmallBlockArmorBlock", "MotorRotor/LargeRotor", "MotorStator/LargeStator", "RemoteControl/LargeBlockRemoteControl" },
+                piece.BlockTypes);
+        }
+
+        [Fact]
+        public void ForceStaticMakesTheBaseGridStatic()
+        {
+            PieceMeasure piece = Measure(new PrefabBuilder("P")
+                .Grid().Armor(0, 0, 0)
+                .Grid().Armor(0, 0, 0)
+                .Link(1, 0), new StructureDef { ForceStatic = true });
+
+            Assert.Empty(_problems);
+            Assert.Equal(new[] { false, true }, piece.Grids.Select(g => g.Static));
+            Assert.True(piece.HasStatic);
+        }
+
+        [Fact]
+        public void ForceStaticLeavesAGridThatIsStaticAlreadyAsItIs()
+        {
+            PieceMeasure piece = Measure(new PrefabBuilder("P")
+                .Grid().Armor(0, 0, 0)
+                .Grid(isStatic: true).Armor(0, 0, 0)
+                .Link(0, 1), new StructureDef { ForceStatic = true });
+
+            Assert.Empty(_problems);
+            Assert.Equal(new[] { true, true }, piece.Grids.Select(g => g.Static));
+        }
+
+        [Fact]
+        public void WithoutForceStaticAPrefabOfDynamicGridsHasNoStaticGrid()
+        {
+            Assert.False(Measure(Slab(isStatic: false)).HasStatic);
+        }
+
+        // ---- What can't be measured ----
+
+        [Fact]
+        public void APrefabWithoutGridsIsAnError()
+        {
+            Assert.Null(PieceMeasurer.Measure(new PrefabData { Name = "P" }, new StructureDef(), null, _problems));
+            Assert.Equal("the prefab has no grid", Error);
+        }
+
+        [Fact]
+        public void APrefabWithNoBlockTheGameKnowsIsAnError()
+        {
+            Assert.Null(Measure(new PrefabBuilder("P").Grid().Block("Modded", "Thing", 0, 0, 0, b => b.Known = false)));
+            Assert.Equal("the prefab has no block the game knows (the first is 'Modded/Thing'). A block mod may be missing", Error);
+        }
+
+        [Fact]
+        public void APrefabWithoutBlocksIsAnError()
+        {
+            Assert.Null(Measure(new PrefabBuilder("P").Grid()));
+            Assert.Equal("the prefab has no blocks", Error);
+        }
+
+        [Fact]
+        public void RulesThatRemoveEveryBlockAreAnError()
+        {
+            var all = new List<ICollection<int>> { new[] { 0 } };
+
+            Assert.Null(PieceMeasurer.Measure(new PrefabBuilder("P").Grid().Armor(0, 0, 0).Build(), new StructureDef(), all, _problems));
+            Assert.Equal("its processing rules remove every block of the prefab", Error);
+
+            _problems.Clear();
+            PrefabData withUnknown = new PrefabBuilder("P").Grid().Armor(0, 0, 0).Block("Modded", "Thing", 1, 0, 0, b => b.Known = false).Build();
+            Assert.Null(PieceMeasurer.Measure(withUnknown, new StructureDef(), all, _problems));
+            Assert.Equal("its processing rules remove every block of the prefab that the game knows; it holds 1 more that the game doesn't know (the first is 'Modded/Thing')", Error);
+        }
+
+        [Fact]
+        public void AStaticSmallGridIsAnError()
+        {
+            Assert.Null(Measure(new PrefabBuilder("P").Grid(isStatic: true).Armor(0, 0, 0).Grid(large: false, isStatic: true).Armor(0, 0, 0)));
+            Assert.Equal("grid 2 of the prefab is a small grid that is set static, and a small grid can't be static", Error);
+        }
+
+        [Fact]
+        public void ForceStaticOnAPrefabWhoseBaseCantBeToldIsAnError()
+        {
+            Assert.Null(Measure(new PrefabBuilder("P").Grid().Armor(0, 0, 0).Grid().Armor(0, 0, 0).Grid().Armor(0, 0, 0).Link(0, 1),
+                new StructureDef { ForceStatic = true }));
+            Assert.Equal("ForceStatic: the prefab has 2 grids that no other grid holds, so it is not clear which one is the base. Make the base grid a station in the prefab itself", Error);
+        }
+
+        [Fact]
+        public void ForceStaticOnASmallBaseIsAnError()
+        {
+            Assert.Null(Measure(new PrefabBuilder("P").Grid(large: false).Armor(0, 0, 0), new StructureDef { ForceStatic = true }));
+            Assert.Equal("ForceStatic: the prefab's base grid is a small grid, and a small grid can't be static", Error);
+        }
+
+        // ---- What is only reported ----
+
+        [Fact]
+        public void BlocksTheGameDoesNotKnowAreLeftOutWithAWarning()
+        {
+            PieceMeasure piece = Measure(Slab()
+                .Block("Modded", "Thing", 9, 9, 9, b => b.Known = false)
+                .Block("Modded", "Other", -9, 0, 0, b => b.Known = false));
+
+            Assert.Equal("the prefab holds 2 blocks the game doesn't know (the first is 'Modded/Thing'); they are left out. A block mod may be missing", Warning);
+            Box(piece.Box, -2.5, 0, -3.75, 2.5, 2.5, 3.75);
+            Assert.Equal(6, piece.Blocks);
+            Assert.Equal(new[] { "CubeBlock/LargeBlockArmorBlock" }, piece.BlockTypes);
+        }
+
+        [Fact]
+        public void OneUnknownBlockIsSaidInTheSingular()
+        {
+            Measure(Slab().Block("Modded", "Thing", 9, 9, 9, b => b.Known = false));
+
+            Assert.StartsWith("the prefab holds 1 block the game doesn't know", Warning);
+        }
+
+        [Fact]
+        public void SeveralEquallyGoodBlocksAreAWarningThatNamesTheOneUsed()
+        {
+            PieceMeasure piece = Measure(Slab().Remote(0, 1, 0, b => b.Name = "Front").Remote(1, 1, 0, b => b.Forward = Dir.Left));
+
+            Assert.Equal("RemoteControl/LargeBlockRemoteControl 'Front'", piece.SourceBlock);
+            Assert.Equal("the prefab has several blocks that are equally good to take its orientation from, and they face different ways. The first is used "
+                + "(RemoteControl/LargeBlockRemoteControl 'Front'). Set Up and Forward on the structure to choose", Warning);
+        }
+
+        [Fact]
+        public void WithUpAndForwardSetSeveralBlocksAreNoMatter()
+        {
+            Measure(Slab().Remote(0, 1, 0).Remote(1, 1, 0, b => b.Forward = Dir.Left),
+                new StructureDef { Forward = new Vector3(0, 0, -1), Up = new Vector3(0, 1, 0) });
+
+            Assert.Empty(_problems);
+        }
+    }
+}

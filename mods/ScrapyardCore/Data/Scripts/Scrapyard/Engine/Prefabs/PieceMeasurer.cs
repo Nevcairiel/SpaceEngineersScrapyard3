@@ -1,0 +1,245 @@
+using System;
+using System.Collections.Generic;
+using Scrapyard.Engine.Content.Definitions;
+using VRageMath;
+
+namespace Scrapyard.Engine.Prefabs
+{
+    /// <summary>Works out a structure's piece frame, footprint and pivot from its prefab.</summary>
+    public static class PieceMeasurer
+    {
+        /// <summary>How far the pivot may lie outside the footprint box before it is reported, in metres.</summary>
+        public const float PivotTolerance = 0.01f;
+
+        /// <summary>
+        /// Measures the prefab as the structure will spawn it. <paramref name="removed"/> holds,
+        /// with one entry for every grid, the indexes of the blocks processing removes; null
+        /// when it removes none. What is wrong is added to <paramref name="problems"/>; with
+        /// an error among them the result is null.
+        /// </summary>
+        public static PieceMeasure Measure(PrefabData prefab, StructureDef structure, IList<ICollection<int>> removed, List<PieceProblem> problems)
+        {
+            if (prefab.Grids.Count == 0)
+                return Error(problems, "the prefab has no grid");
+
+            var piece = new PieceMeasure();
+            int[] parents = GridLinks.Parents(prefab);
+            var types = new SortedSet<string>(StringComparer.Ordinal);
+            int unknown = 0, removedBlocks = 0;
+            string firstUnknown = null;
+
+            for (int g = 0; g < prefab.Grids.Count; g++)
+            {
+                GridData grid = prefab.Grids[g];
+                ICollection<int> gone = removed == null ? null : removed[g];
+                var measure = new GridMeasure { Large = grid.Large, Static = grid.Static, Parent = parents[g], LocalBox = GridBoxes.Of(grid, gone) };
+
+                for (int b = 0; b < grid.Blocks.Count; b++)
+                {
+                    BlockData block = grid.Blocks[b];
+                    if (gone != null && gone.Contains(b))
+                    {
+                        measure.Removed.Add(b);
+                        removedBlocks++;
+                    }
+                    else if (!block.Known)
+                    {
+                        unknown++;
+                        firstUnknown = firstUnknown ?? block.Type + "/" + block.Subtype;
+                    }
+                    else
+                    {
+                        measure.Blocks++;
+                        measure.Ownable |= block.HasComputer;
+                        types.Add(block.Type + "/" + block.Subtype);
+                    }
+                }
+
+                piece.Blocks += measure.Blocks;
+                piece.Grids.Add(measure);
+            }
+
+            piece.BlockTypes.AddRange(types);
+            if (piece.Blocks == 0)
+            {
+                if (removedBlocks == 0)
+                {
+                    return Error(problems, unknown == 0
+                        ? "the prefab has no blocks"
+                        : "the prefab has no block the game knows (the first is '" + firstUnknown + "'). A block mod may be missing");
+                }
+
+                return Error(problems, unknown == 0
+                    ? "its processing rules remove every block of the prefab"
+                    : "its processing rules remove every block of the prefab that the game knows; it holds " + unknown
+                        + " more that the game doesn't know (the first is '" + firstUnknown + "')");
+            }
+
+            if (unknown > 0)
+            {
+                Warning(problems, "the prefab holds " + unknown + (unknown == 1 ? " block" : " blocks") + " the game doesn't know (the first is '"
+                    + firstUnknown + "'); they are left out. A block mod may be missing");
+            }
+
+            if (!SetStatics(prefab, structure, piece, problems))
+                return null;
+
+            MatrixD rotation = Rotation(prefab, structure, piece, problems);
+            SetBoxesAndFrame(prefab, structure, piece, rotation, problems);
+            return piece;
+        }
+
+        private static bool SetStatics(PrefabData prefab, StructureDef structure, PieceMeasure piece, List<PieceProblem> problems)
+        {
+            if (structure.ForceStatic)
+            {
+                int unheld = 0;
+                foreach (GridMeasure grid in piece.Grids)
+                {
+                    if (grid.Parent == -1)
+                        unheld++;
+                }
+
+                int root = GridLinks.Base(prefab);
+                if (root == -1)
+                {
+                    Error(problems, "ForceStatic: the prefab has " + unheld + " grids that no other grid holds, so it is not clear which one is the base. Make the base grid a station in the prefab itself");
+                    return false;
+                }
+
+                if (!piece.Grids[root].Large)
+                {
+                    Error(problems, "ForceStatic: the prefab's base grid is a small grid, and a small grid can't be static");
+                    return false;
+                }
+
+                piece.Grids[root].Static = true;
+            }
+
+            for (int g = 0; g < piece.Grids.Count; g++)
+            {
+                GridMeasure grid = piece.Grids[g];
+                if (grid.Blocks == 0 || !grid.Static)
+                    continue;
+
+                if (!grid.Large)
+                {
+                    Error(problems, "grid " + (g + 1) + " of the prefab is a small grid that is set static, and a small grid can't be static");
+                    return false;
+                }
+
+                piece.HasStatic = true;
+            }
+
+            return true;
+        }
+
+        // The piece's orientation in the prefab file's coordinates.
+        private static MatrixD Rotation(PrefabData prefab, StructureDef structure, PieceMeasure piece, List<PieceProblem> problems)
+        {
+            if (structure.Up != null && structure.Forward != null)
+            {
+                // Written in the main grid's block axes. Where the two are not quite square,
+                // up stays as written and forward gives way: up decides what the bottom is.
+                piece.Source = OrientationSource.Override;
+                Vector3D up = structure.Up.Value;
+                Vector3D right = Vector3D.Cross(structure.Forward.Value, up);
+                return MatrixD.CreateWorld(Vector3D.Zero, Vector3D.Cross(up, right), up)
+                    * OrientationPick.RotationOf(prefab.Grids[OrientationPick.MainGrid(prefab)]);
+            }
+
+            OrientationPick pick = OrientationPick.From(prefab);
+            piece.Source = pick.Source;
+            if (pick.Block != -1)
+            {
+                BlockData block = prefab.Grids[pick.Grid].Blocks[pick.Block];
+                piece.SourceBlock = block.Type + "/" + block.Subtype + (block.Name == null ? "" : " '" + block.Name + "'");
+            }
+
+            if (pick.Ambiguous)
+            {
+                Warning(problems, "the prefab has several blocks that are equally good to take its orientation from, and they face different ways. The first is used ("
+                    + piece.SourceBlock + "). Set Up and Forward on the structure to choose");
+            }
+
+            return pick.Rotation;
+        }
+
+        private static void SetBoxesAndFrame(PrefabData prefab, StructureDef structure, PieceMeasure piece, MatrixD rotation, List<PieceProblem> problems)
+        {
+            // First in the piece's orientation with the file's origin; the pivot comes out of the box.
+            MatrixD toOriented = MatrixD.Transpose(rotation);
+            BoundingBoxD measured = BoundingBoxD.CreateInvalid();
+            for (int g = 0; g < prefab.Grids.Count; g++)
+            {
+                if (piece.Grids[g].LocalBox == null)
+                    continue;
+
+                foreach (Vector3 corner in piece.Grids[g].LocalBox.Value.GetCorners())
+                    measured.Include(Vector3D.Transform(Vector3D.Transform(corner, Placed(prefab.Grids[g])), toOriented));
+            }
+
+            Vector3D pivot = BottomCentre(measured);
+            BoundingBoxD box = measured;
+            if (structure.Footprint != null)
+            {
+                // Written from the default pivot; the pivot moves to its own bottom centre.
+                box = new BoundingBoxD(pivot + structure.Footprint.Min, pivot + structure.Footprint.Max);
+                pivot = BottomCentre(box);
+            }
+
+            if (structure.Pivot != null)
+                pivot += structure.Pivot.Value;
+
+            piece.MeasuredBox = (BoundingBox)new BoundingBoxD(measured.Min - pivot, measured.Max - pivot);
+            piece.Box = (BoundingBox)new BoundingBoxD(box.Min - pivot, box.Max - pivot);
+
+            if (structure.Pivot != null && piece.Box.Distance(Vector3.Zero) > PivotTolerance)
+            {
+                Warning(problems, "Pivot: the pivot lies outside the footprint box. Check the signs and axes of Pivot"
+                    + (structure.Footprint == null ? "" : " and Footprint") + ": y is up and -z is forward");
+            }
+
+            MatrixD fromFile = toOriented;
+            fromFile.Translation = -pivot;
+
+            for (int g = 0; g < prefab.Grids.Count; g++)
+            {
+                GridMeasure grid = piece.Grids[g];
+                grid.ToPiece = Placed(prefab.Grids[g]) * fromFile;
+                if (grid.LocalBox == null)
+                    continue;
+
+                double lowest = double.MaxValue;
+                foreach (Vector3 corner in grid.LocalBox.Value.GetCorners())
+                    lowest = Math.Min(lowest, Vector3D.Transform(corner, grid.ToPiece).Y);
+                grid.Lowest = (float)lowest;
+            }
+        }
+
+        // Where a grid lies in the file, with the rotation the orientation is taken from: a
+        // saved matrix that is no orientation counts as upright here too.
+        private static MatrixD Placed(GridData grid)
+        {
+            MatrixD placed = OrientationPick.RotationOf(grid);
+            placed.Translation = grid.Saved.Translation;
+            return placed;
+        }
+
+        private static Vector3D BottomCentre(BoundingBoxD box)
+        {
+            return new Vector3D((box.Min.X + box.Max.X) / 2, box.Min.Y, (box.Min.Z + box.Max.Z) / 2);
+        }
+
+        private static PieceMeasure Error(List<PieceProblem> problems, string text)
+        {
+            problems.Add(new PieceProblem { IsError = true, Text = text });
+            return null;
+        }
+
+        private static void Warning(List<PieceProblem> problems, string text)
+        {
+            problems.Add(new PieceProblem { Text = text });
+        }
+    }
+}

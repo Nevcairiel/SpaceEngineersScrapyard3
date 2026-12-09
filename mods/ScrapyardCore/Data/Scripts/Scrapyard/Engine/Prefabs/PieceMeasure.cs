@@ -1,0 +1,73 @@
+using System.Collections.Generic;
+using VRageMath;
+
+namespace Scrapyard.Engine.Prefabs
+{
+    /// <summary>One grid of a measured piece.</summary>
+    public sealed class GridMeasure
+    {
+        public bool Large;
+
+        /// <summary>As the grid will spawn: the prefab's own flag, or set by ForceStatic.</summary>
+        public bool Static;
+
+        /// <summary>The grid this one hangs from through a rotor, hinge, piston or wheel, or -1.</summary>
+        public int Parent = -1;
+
+        /// <summary>
+        /// From the grid's own coordinates to the piece frame. A grid spawns at this matrix
+        /// times the piece's planned world matrix.
+        /// </summary>
+        public MatrixD ToPiece;
+
+        /// <summary>The box around its blocks in its own coordinates; null when no block is left.</summary>
+        public BoundingBox? LocalBox;
+
+        /// <summary>Blocks left after processing.</summary>
+        public int Blocks;
+
+        /// <summary>Has a block that can have an owner.</summary>
+        public bool Ownable;
+
+        /// <summary>How far its lowest point lies above the pivot; negative when below. 0 when no block is left.</summary>
+        public float Lowest;
+
+        /// <summary>The blocks processing removes, as indexes into the grid's blocks in the prefab.</summary>
+        public List<int> Removed = new List<int>();
+    }
+
+    /// <summary>
+    /// The shape of a structure's prefab as it will spawn. All of it is in the piece frame:
+    /// the pivot is the origin, +y is up and -z is forward.
+    /// </summary>
+    public sealed class PieceMeasure
+    {
+        public OrientationSource Source;
+
+        /// <summary>The block the orientation is taken from, such as "RemoteControl/LargeBlockRemoteControl 'Remote Control'"; else null.</summary>
+        public string SourceBlock;
+
+        /// <summary>The footprint: the structure's Footprint if it has one, else <see cref="MeasuredBox"/>.</summary>
+        public BoundingBox Box;
+
+        /// <summary>The box around all grids.</summary>
+        public BoundingBox MeasuredBox;
+
+        public List<GridMeasure> Grids = new List<GridMeasure>();
+
+        /// <summary>Blocks left after processing, over all grids.</summary>
+        public int Blocks;
+
+        public bool HasStatic;
+
+        /// <summary>"Type/Subtype" of the blocks left after processing, each once, in ordinal order.</summary>
+        public List<string> BlockTypes = new List<string>();
+    }
+
+    /// <summary>Something wrong with a structure's prefab. An error means it can't be measured.</summary>
+    public struct PieceProblem
+    {
+        public bool IsError;
+        public string Text;
+    }
+}
