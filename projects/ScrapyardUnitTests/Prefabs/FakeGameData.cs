@@ -23,6 +23,9 @@ namespace Scrapyard.UnitTests.Prefabs
         /// </summary>
         public bool AnyPrefab;
 
+        /// <summary>Every container type and block type exists, whatever the prefabs are.</summary>
+        public bool AnyDefinition;
+
         /// <summary>Blocks that the prefab of <see cref="AnyPrefab"/> holds next to its armour block, as "Type/Subtype".</summary>
         public readonly List<string> AnyPrefabBlocks = new List<string>();
 
@@ -108,12 +111,12 @@ namespace Scrapyard.UnitTests.Prefabs
 
         public bool HasContainerType(string name)
         {
-            return AnyPrefab || _containers.Contains(name);
+            return AnyPrefab || AnyDefinition || _containers.Contains(name);
         }
 
         public bool HasBlockType(string type, string subtype)
         {
-            return AnyPrefab || _blocks.Contains((type == null ? "" : TypeName(type)) + (subtype == null ? "" : "/" + subtype));
+            return AnyPrefab || AnyDefinition || _blocks.Contains((type == null ? "" : TypeName(type)) + (subtype == null ? "" : "/" + subtype));
         }
 
         private PrefabData Any(string name)

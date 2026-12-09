@@ -7,9 +7,9 @@
       <Block Type="CargoContainer" Subtype="LargeBlockLargeContainer" />
       <Block Type="CargoContainer" Subtype="SmallBlockMediumContainer" />
     </Rule>
-    <!-- Fill half of its lockers. One structure in five also gets a datapad in one of them -->
+    <!-- Fill half of its small containers from the locker loot. One structure in five also gets a datapad in one of them -->
     <Rule Container="(NPC-SY)Locker-LootContainer" Fraction="0.5">
-      <Block Type="CargoContainer" Subtype="LargeBlockLockers" />
+      <Block Type="CargoContainer" Subtype="SmallBlockSmallContainer" />
       <Datapads From="SettlerStories" Chance="0.2" />
     </Rule>
     <!-- Always at least one oxygen generator, if it has any -->

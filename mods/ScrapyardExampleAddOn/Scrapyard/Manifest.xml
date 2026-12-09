@@ -23,14 +23,14 @@
 
   <!-- A pool of this mod, with a structure of its own next to one of the example's -->
   <Pool Id="Troughs" Profile="ScrapyardExample/Loose">
-    <Entry Prefab="(NPC-SY) Feed Trough" Loot="TroughLoot" Weight="2" />
+    <Entry Prefab="(NPC-SY) Feed Trough" Weight="2" />
     <Entry Ref="ScrapyardExample/(NPC-SY) Wheelbarrow" />
   </Pool>
 
   <!-- Ids are local to their mod: this "Clutter" and the example's are two pools -->
   <Pool Id="Clutter">
     <Entry Ref="Troughs" />
-    <Entry Prefab="(NPC-SY) Dumpster #02" />
+    <Entry Prefab="(NPC-SY) Dumpster #02" Loot="DumpsterLoot" />
     <Entry Ref="ScrapyardExample/Clutter" Weight="3" />
   </Pool>
 
@@ -45,9 +45,9 @@
     </Slot>
   </Theme>
 
-  <LootRules Id="TroughLoot">
+  <LootRules Id="DumpsterLoot">
     <Rule Container="(NPC-SY)Locker-LootContainer" Count="1">
-      <Block Type="CargoContainer" Subtype="LargeBlockLockers" />
+      <Block Type="CargoContainer" Subtype="SmallBlockSmallContainer" />
       <!-- Datapads from the example's stories -->
       <Datapads From="ScrapyardExample/SettlerStories" Chance="0.5" />
     </Rule>

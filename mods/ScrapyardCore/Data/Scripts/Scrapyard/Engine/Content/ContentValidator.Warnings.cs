@@ -15,13 +15,7 @@ namespace Scrapyard.Engine.Content
             // the wrong way. The warnings come once the errors are gone.
             public void EmitUnreferenced()
             {
-                var unsure = new HashSet<string>();
-                foreach (ContentMessage message in _log.Messages)
-                {
-                    if (message.Severity == ContentSeverity.Error)
-                        unsure.Add(message.Mod);
-                }
-
+                HashSet<string> unsure = ModsWithErrors();
                 foreach (ModContent mod in _registry.Mods)
                 {
                     if (mod.ExtensionSkipped)
@@ -33,6 +27,18 @@ namespace Scrapyard.Engine.Content
                     if (!unsure.Contains(warning.Key.Mod))
                         _log.Warning(warning.Key, warning.Value);
                 }
+            }
+
+            private HashSet<string> ModsWithErrors()
+            {
+                var mods = new HashSet<string>();
+                foreach (ContentMessage message in _log.Messages)
+                {
+                    if (message.Severity == ContentSeverity.Error)
+                        mods.Add(message.Mod);
+                }
+
+                return mods;
             }
 
             private void Later(Where at, string text)

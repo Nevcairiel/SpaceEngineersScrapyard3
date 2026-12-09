@@ -178,8 +178,13 @@ Verified in the decompiled game code (files in the session scratchpad, `phase4-a
     add-on has files of its own.
 14. **Warnings about a structure are said only if it is still used at the end,** as phase 3
     does for its warnings. Errors are said where they are found.
-15. **The loot warning "block types occur in no structure of the mod"** is not given for a mod
-    that has an error or has no measured structure left.
+15. **The loot warning "block types occur in no structure"** looks at the structures that can
+    get the rule set, whatever mod they are in: those that name it themselves or through their
+    profile or their mod's defaults, and those without loot of their own in a theme that names
+    it. (Changed in the review of task 8, with Hendrik: looking at all structures of the set's
+    own mod missed a set that only a structure without the block names, and warned a mod whose
+    set only another mod's structures use.) It is not given when the set's mod or the mod of
+    one of those structures has an error, nor for a set nothing can get.
 
 ## Scope
 

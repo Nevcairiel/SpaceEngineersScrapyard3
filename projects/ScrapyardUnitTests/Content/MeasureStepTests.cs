@@ -17,7 +17,7 @@ namespace Scrapyard.UnitTests.Content
 
         public MeasureStepTests()
         {
-            Game = new FakeGameData();
+            Game = new FakeGameData { AnyDefinition = true };
         }
 
         private static PrefabBuilder Building(string name)

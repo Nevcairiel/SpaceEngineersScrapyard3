@@ -61,8 +61,8 @@ namespace Scrapyard.UnitTests.Content
             ThemeDef paddock = registry.Themes[AddOn + "Paddock"];
             Assert.Equal(Example + "(NPC-SY) Hangar #01", paddock.Anchor.Ref);
             Assert.Equal(Example + "BasicLoot", paddock.Loot);
-            Assert.Equal(AddOn + "TroughLoot", registry.Structures[AddOn + "(NPC-SY) Feed Trough"].Loot);
-            Assert.Equal(Example + "SettlerStories", registry.LootRuleSets[AddOn + "TroughLoot"].Rules.Single().Datapads.From);
+            Assert.Equal(AddOn + "DumpsterLoot", registry.Structures[AddOn + "(NPC-SY) Dumpster #02"].Loot);
+            Assert.Equal(Example + "SettlerStories", registry.LootRuleSets[AddOn + "DumpsterLoot"].Rules.Single().Datapads.From);
         }
 
         [Fact]

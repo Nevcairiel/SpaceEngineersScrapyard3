@@ -23,12 +23,18 @@ namespace Scrapyard.Engine.Content
 
             // After the processing sets are known to be there: what they remove is not measured.
             run.MeasureStructures(game);
+            run.CheckContainerTypes(game);
 
             run.CheckCycles();
 
             // The anchor check looks at the pools as they end up, so dead references go first.
             run.DropDeadReferences();
+
+            // Before the anchors: a theme that goes for its own pinned slot costs no
+            // extension an entry. What other mods added is looked at when the themes are settled.
+            run.CheckOwnPinnedSlots();
             run.CheckAnchorsAlwaysGiveAPiece();
+            run.CheckAddedPinnedSlotsAndEntries();
 
             // Last, when it is known which pools and themes stay: what an extension of one
             // that goes had wrong need not be said, and one that loses a part is told that
@@ -39,6 +45,9 @@ namespace Scrapyard.Engine.Content
             run.WarnEntriesNoThemeCanUse();
             run.WarnWhatNeverDoesAnything();
             run.EmitStructureWarnings();
+            run.WarnPinnedOffsetsFarOutside();
+            run.WarnUnknownBlockTypes(game);
+            run.WarnLootThatFillsNothing(game);
             run.EmitUnreferenced();
         }
 

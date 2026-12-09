@@ -47,8 +47,13 @@ namespace Scrapyard.Engine.Prefabs
             if (rule.Type == null)
                 return true;
 
-            string type = rule.Type.StartsWith(BuilderPrefix, StringComparison.Ordinal) ? rule.Type.Substring(BuilderPrefix.Length) : rule.Type;
-            return string.Equals(type, block.Type, StringComparison.Ordinal);
+            return string.Equals(TypeName(rule.Type), block.Type, StringComparison.Ordinal);
+        }
+
+        /// <summary>A block type as the plain data has it: content may write it as the prefab file does, with "MyObjectBuilder_" in front.</summary>
+        public static string TypeName(string type)
+        {
+            return type.StartsWith(BuilderPrefix, StringComparison.Ordinal) ? type.Substring(BuilderPrefix.Length) : type;
         }
     }
 }

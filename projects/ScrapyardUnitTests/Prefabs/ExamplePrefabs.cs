@@ -13,6 +13,14 @@ namespace Scrapyard.UnitTests.Prefabs
         public static FakeGameData Game()
         {
             var game = new FakeGameData();
+
+            // What the content names, as the game and the mods' ContainerTypes.sbc have it.
+            foreach (string container in new[] { "(NPC-SY)CargoContainer-LootContainer", "(NPC-SY)Locker-LootContainer", "(NPC-SY)O2H2-LootContainer" })
+                game.WithContainer(container);
+            foreach (string cargo in new[] { "LargeBlockSmallContainer", "LargeBlockLargeContainer", "SmallBlockSmallContainer", "SmallBlockMediumContainer" })
+                game.WithBlock("CargoContainer", cargo);
+            game.WithBlock("OxygenGenerator", "OxygenGeneratorSmall").WithBlock("RemoteControl", "LargeBlockRemoteControl");
+
             foreach (string name in new[]
             {
                 "(NPC-SY) Hangar #01", "(NPC-SY) Silo #01", "(NPC-SY) Silo #02", "(NPC-SY) Water Tower #01", "(NPC-SY) Water Tower #02",

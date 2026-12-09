@@ -52,17 +52,19 @@ namespace Scrapyard.UnitTests.Content
             string[] xml = Directory.GetFiles(Folder, "*.xml", SearchOption.AllDirectories).Select(File.ReadAllText).ToArray();
             return FakeGameData.For(xml)
                 // One dynamic grid, which ForceStatic makes static; one block goes with StripA.
+                // The reactor is what its own loot fills.
                 .With(new PrefabBuilder("Hangar Prefab")
-                    .Grid().Armor(0, 0, 0).Armor(1, 0, 0).Armor(0, 0, 1)
+                    .Grid().Armor(0, 0, 0).Block("Reactor", "LargeReactor", 1, 0, 0).Armor(0, 0, 1)
                     .Block("CargoContainer", "Small", 0, 1, 0, b => b.Name = "DeleteMe")
                     .Build())
                 // A static grid that loses its Remote Control and one named block, keeps a
-                // block with a computer, and holds a small grid 10 m up.
+                // block with a computer, and holds a small grid 10 m up. The oxygen generator
+                // and the locker are what its loot fills.
                 .With(new PrefabBuilder("Silo Prefab")
-                    .Grid(isStatic: true).Armor(0, 0, 0)
+                    .Grid(isStatic: true).Block("OxygenGenerator", "", 0, 0, 0)
                     .Remote(1, 0, 0, b => b.Subtype = "SmallRemote")
                     .Block("CargoContainer", "Small", 2, 0, 0, b => b.Name = "DeleteMe")
-                    .Block("Assembler", "LargeAssembler", 0, 1, 0, b => b.HasComputer = true)
+                    .Block("Locker", "", 0, 1, 0, b => b.HasComputer = true)
                     .Grid(large: false, saved: MatrixD.CreateTranslation(0, 10, 0)).Armor(0, 0, 0)
                     .Link(0, 1, new Vector3I(0, 2, 0), new Vector3I(0, 1, 0))
                     .Build())

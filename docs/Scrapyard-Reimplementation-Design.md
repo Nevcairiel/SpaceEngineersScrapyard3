@@ -207,7 +207,7 @@ The rebuild replaces MES with a purpose-built spawning engine. The reasons:
 
    *Loot and datapads*
    - a loot rule matches at least one block type, and has either `Count` or `Fraction`
-   - a loot rule whose block types occur in no structure of the mod (warning)
+   - a loot rule whose block types occur in no structure that can get its rule set (warning)
    - datapad entries have a title and a body; placeholders are known (§4.2, §14)
 
    *Content that can never appear*

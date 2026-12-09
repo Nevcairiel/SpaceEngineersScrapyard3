@@ -245,6 +245,7 @@ Structure Complete/Hangar
     HasStatic: True
     BlockTypes:
       - "CubeBlock/LargeBlockArmorBlock"
+      - "Reactor/LargeReactor"
   Slots:
     - SlotDef
         Mod: "Complete"
@@ -354,11 +355,11 @@ Structure Complete/Silo
     Blocks: 5
     HasStatic: True
     BlockTypes:
-      - "Assembler/LargeAssembler"
-      - "CubeBlock/LargeBlockArmorBlock"
       - "CubeBlock/SmallBlockArmorBlock"
+      - "Locker/"
       - "MotorRotor/LargeRotor"
       - "MotorStator/LargeStator"
+      - "OxygenGenerator/"
   Slots:
     - SlotDef
         Mod: "Complete"
