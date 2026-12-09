@@ -143,10 +143,11 @@ trading stations in `MyStationCellGenerator` use the same option).
     equivalent); without it a structure can spawn with a tree through it.
 
 **Engine: one frame, one box, one pivot, whichever way the orientation is found.**
-- Orientation source: marker block (selection rule under *Gotchas*; its orientation in the saved
-  frame, from the grid's saved matrix and the block's `BlockOrientation`), else the main grid's
-  saved matrix (vanilla convention), else the structure's `Up`/`Forward`. Only the rotation is
-  taken from the source; its position is not used.
+- Orientation source: the structure's `Up`/`Forward` if set (written in the largest grid's
+  block axes); else the marker block (selection rule under *Gotchas*; its orientation in the
+  saved frame, from the grid's saved matrix and the block's `BlockOrientation`); else the main
+  grid's saved matrix (vanilla convention). Only the rotation is taken from the source; its
+  position is not used.
 - Pivot (user decision): the centre of the bottom face of the box below, plus the structure's
   optional `Pivot` offset. The frame is that orientation with the pivot as origin. Compute the
   box in the oriented frame first, then move the origin.
@@ -179,6 +180,21 @@ trading stations in `MyStationCellGenerator` use the same option).
   planet.GetPositionAtAverageRadius(last)) >= PlayerDistanceSpawnTrigger` (default 6000), then
   sets the point to the current position. Its other planetary defaults: `SpawnTimerTrigger` 60 s,
   spawn distance 3000–6000 m.
+  - "Along the surface" in the design means this: project both positions to the planet's
+    average radius and take the straight-line distance. Both reference mods do it; no arc
+    length is needed.
+  - Where the engine differs from the reference mods, on purpose:
+    - MES starts the point at the player's position (no free first pass), moves it before the
+      spawn is attempted (a failed spawn costs the distance), and resets it to the current
+      position on a new planet. It isn't saved.
+    - LiteNPC leaves the point unset, which skips the test, so the first attempt passes at
+      once. It moves the point only on a successful spawn. The record is in memory and is
+      deleted when the player leaves, so every relog or restart gives another free pass. A
+      stored point on another planet makes its check fail with `WrongEnvironment` and, since
+      the point only moves on success, appears to block that player until they relog.
+    - The engine: free first pass once per player per world, point saved with the world, moved
+      on a spawn or a "nothing" roll, and another planet counts as passed (design §5.1).
+  - Key the per-player record by identity id, as LiteNPC does (`IMyPlayer.IdentityId`).
 
 ## Spawn protection (design §6.1, §7)
 
@@ -334,7 +350,9 @@ trading stations in `MyStationCellGenerator` use the same option).
   the sender's Steam id.
 - Batch changes per client and send at most once per second.
 - Chunk the full set to a fixed maximum message size. A signal is roughly 40–60 bytes (id,
-  position, theme index, colour).
+  position, colour, ranges) plus its label. Content is loaded on the server only (design
+  §4.1), so the client can't look a theme up: send the label text itself, or a small table of
+  labels once per client and an index per signal.
 
 ## Game setup
 
@@ -363,10 +381,16 @@ trading stations in `MyStationCellGenerator` use the same option).
 ## Persistence (design §5.4, §8)
 
 - `MyAPIGateway.Utilities.WriteFileInWorldStorage` writes immediately, not with the world save.
-  Write the cluster table, the ended-cluster memory and deferred sites only from the session
+  Write the cluster table, the ended-cluster memory, the per-player travel records (design
+  §5.1) and deferred sites only from the session
   component's `SaveData()`, so they can't get ahead of the saved world. (Exact file timing
   unverified.)
 - Play time for timestamps: use the session's elapsed play time, not UTC.
+- Load order (design §8): first switch block damage back on for every grid carrying the
+  engine's marker, then fill structures whose marker says `loot=pending`, then clear the
+  markers of grids whose cluster has no live record.
+- Changing the `loot=` field means rewriting the grid's mod storage on the live grid; confirm
+  it is saved like the value written into the builder.
 
 ## Gotchas from the reference mods' spawning code
 

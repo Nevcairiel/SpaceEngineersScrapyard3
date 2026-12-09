@@ -76,8 +76,8 @@ The rebuild replaces MES with a purpose-built spawning engine. The reasons:
 ## 3. Constraints
 
 - **Script mod.** The engine is a Space Engineers script mod, limited to what the ModAPI allows.
-- **Server-authoritative.** All spawn logic runs only on the server. In single-player and on a local host that is the local game. Clients run only the
-  signal display (§8a) and send admin commands. They also need the content mods, for the prefab
+- **Server-authoritative.** All spawn logic runs only on the server. In single-player and on a local host that is the local game. Clients run only the signal display (§8a), draw debug shapes for admins (§9) and send admin
+  commands. They also need the content mods, for the prefab
   models and definitions.
 - **The engine and the content are separate Workshop items.**
   - *Engine mod:* code, plus the engine's own small `.sbc` files (the mod storage registration).
@@ -100,7 +100,11 @@ The rebuild replaces MES with a purpose-built spawning engine. The reasons:
 3. The manifest can hold content directly, so a small mod is a single file. It can also list
    further content files, with paths relative to the mod root, for authors who prefer to split
    their content. Each listed file is read and deserialized.
-4. All definitions go into one registry. Ids follow one rule:
+4. All definitions go into one registry. Every manifest names its mod with a short `Id` (for
+   example `Scrapyard`), used in messages and to refer to that mod's profiles from elsewhere.
+   Structures, pools, themes, loot rule sets, datapad sets and processing rule sets are
+   global: one namespace per kind across all mods. Profiles and defaults are local to their
+   mod. Ids follow these rules:
    - **Same kind, same id, different mods:** the mod loaded later replaces the earlier
      definition, matching how vanilla definitions behave. The loader logs a warning naming both
      mods. The replacing mod's own defaults and profiles apply to it.
@@ -108,6 +112,15 @@ The rebuild replaces MES with a purpose-built spawning engine. The reasons:
      its entries or slots are appended. An add-on that contributes three sheds doesn't copy the
      pool. Loot rule sets and datapad sets can't be extended in the first version: they are
      tailored to the mod they belong to. The same mechanism can cover them later.
+     - An extension only adds entries or slots. It can't change the target's own settings,
+       such as `NothingWeight`, `Weight` or the anchor.
+     - What it adds belongs to the extending mod: that mod's defaults and profiles apply, and
+       the target pool's `Profile` doesn't.
+     - If the target doesn't exist, the extension is skipped with a warning.
+     - Replacements are applied first, extensions after. An extension therefore adds to
+       whichever definition ended up in the registry, including one a third mod replaced.
+     - An inline structure is a structure in its own right. It stays defined when the pool it
+       was written in is replaced by another mod.
    - **A structure and a pool with the same id** is an error, in one mod or across mods, because
      references are plain ids.
    - **Two structures in one mod wrapping the same prefab** must each have their own `Id`;
@@ -118,8 +131,8 @@ The rebuild replaces MES with a purpose-built spawning engine. The reasons:
    below is the minimum; the builder adds a check wherever a setting can be written wrongly.
 
    *References and numbers*
-   - every referenced prefab, container type, faction, pool, structure, profile, loot rule set,
-     datapad set and block definition exists
+   - every referenced prefab, container type, pool, structure, profile, loot rule set,
+     processing rule set, datapad set and block definition exists (a missing faction is handled separately, §6.3)
    - numbers are in range (min ≤ max, chances between 0 and 1, counts, weights and distances
      not negative, at least one entry with a weight above 0 in every pool)
    - unknown element and attribute names (see *Schema rule*, §4.2)
@@ -127,18 +140,19 @@ The rebuild replaces MES with a purpose-built spawning engine. The reasons:
    *Directions and placement*
    - a `Forward` and `Up` pair, on a pinned slot or a structure, isn't zero-length and is
      perpendicular. Vectors that are slightly off length are normalised without a message.
-   - a slot has exactly one placement, from itself or its profile
+   - a slot ends up with exactly one placement. Its own placement replaces its profile's; a
+     slot with none from either is an error, and so is one that writes two itself.
    - settings that don't belong to the chosen placement are errors, not ignored: `Forward` and
      `Up` with `OnGround`, `Yaw` on a plain pinned slot or on an anchor, `Yaw` together with `FaceParent`, `Direction`
      or `Gap` outside a line,
-     a line with neither a ring nor an `Offset` (except on an anchor), any placement other than
-     a line on an anchor
+     a line with neither a ring nor an `Offset` (except on an anchor) or with both, any placement other than a line on an anchor, a `Chance` below 1 on an anchor
    - a plain pinned slot (without `OnGround`) that can place a structure with a static grid,
      directly or through its pool. The message names the slot and the structure.
    - a `Count` above 1 on a pinned slot or on an anchor that isn't a line (every piece would
      land on the same spot)
    - a ring or an `Offset` on an anchor line (its first piece is at the site)
-   - a pinned offset that puts the child's pivot far outside its parent's footprint (warning:
+   - a plain pinned offset (without `OnGround`) that puts the child's pivot far outside its
+     parent's footprint (warning:
      probably a wrong sign or a swapped axis)
 
    *Structures*
@@ -158,8 +172,10 @@ The rebuild replaces MES with a purpose-built spawning engine. The reasons:
 
    *Grids and ground*
    - static grids are large grid (§4.2)
-   - a fully dynamic structure with a sinking `GroundOffset` of its own (warning: it has no
-     effect, §4.2). One inherited from a profile or the defaults is not reported.
+   - a fully dynamic structure with a sinking `GroundOffset` of its own, or a static one with a
+     lifting `GroundOffset` of its own (warning: it has no effect, §4.2). One inherited from a profile or the defaults is not reported.
+   - a structure with a static grid whose final `GroundOffset` is 0 or above (warning: on flat
+     ground it only rests on the terrain without reaching into it, §6.1)
    - an anchor can't resolve to "nothing": no `NothingWeight` on an anchor's pool, except for
      an anchor line, where it applies to every piece but the first
    - no reference cycles
@@ -170,8 +186,8 @@ The rebuild replaces MES with a purpose-built spawning engine. The reasons:
    Invalid definitions are disabled with a clear log line naming the mod, file and id, the
    setting that is wrong and what was expected. A reference to a disabled definition is
    dropped with a message of its own. An item that can't work without it (a theme whose anchor
-   or `Required` slot is gone, a pool left empty) is disabled too, and the message says why. The rest keeps working. Warnings never
-   disable anything. A summary line reports what loaded and what was rejected.
+   or `Required` slot is gone, a pool left empty) is disabled too, and the message says why.
+   The rest keeps working. Warnings never disable anything. A summary line reports what loaded and what was rejected.
 6. Content is read only at session start. An admin reload command (§9) is a builder option.
 
 ### 4.2 Definition types
@@ -195,13 +211,19 @@ ground.
 - `Profile`: optional structure profile (see *Shared values*).
 - `GroundOffset`: an adjustment to the structure's height, in metres. It is measured at the
   pivot: by default (0) the bottom of the structure sits on the ground there; a negative value
-  sinks it, a positive one lifts it. On uneven ground a static piece is lowered further only
+  sinks it, a positive one lifts it. Sinking works for pieces with a static grid, lifting for
+  fully dynamic ones. On uneven ground a static piece is lowered further only
   as far as needed to keep every side on the ground (see *Ground height* below).
-- `Footprint`: optional override for the box that terrain and clearance checks use. By default
-  it is the box around all of the prefab's grids, measured in the piece frame (below). The game's
+- `Footprint`: optional override for the box that terrain checks, ground height and
+  distances to other pieces use. By default it is the box around all of the prefab's grids,
+  measured in the piece frame (below), so a tower crane's covers its jib as well as its tower.
+  An override is a box in the piece's orientation, with its corners given relative to the
+  default pivot (the bottom centre of the default box). The pivot then becomes the bottom
+  centre of the override. The game's
   own planetary spawner works the same way: one box per prefab, used for the slope check and the
   free-space check.
-- `Up` and `Forward`: optional override of the piece's orientation (below), for odd cases.
+- `Up` and `Forward`: optional override of the piece's orientation (below), for odd cases. They
+  are written in the block axes of the prefab's largest grid.
 - `Pivot`: optional override of the piece's pivot point (below), for lopsided prefabs.
 - **Static grids come from the prefab.** Which grid is static is set in the prefab itself, as
   today: a building's base grid is static, and everything joined to it (rotor tops, wheels, small
@@ -219,7 +241,8 @@ ground.
     the structure itself.
   - Small grids joined to a larger structure (for example by rotors, like the small parts of a
     tower crane) move with that structure and can't be lifted on their own. If one of them would
-    end up below ground at a site, that site is rejected when the cluster is planned (§5.3). A
+    end up below ground at a spot, the piece can't stand there (§5.3): an optional piece is
+    dropped, and the anchor or a required piece rejects the site. A
     prefab where that already happens on flat ground gets a warning at load.
   - A static small grid, from the prefab or from `ForceStatic`, is a validation error.
 - `MaxSlope` and `MaxHeightVariation`: terrain tolerance over the footprint. For a static
@@ -272,7 +295,14 @@ terrain under the whole footprint, sampled at the corners, the centre and points
   high side is buried.
 - **The two are not added together.** The piece takes the lower of the two heights: the ground
   at the pivot plus `GroundOffset`, or the lowest terrain sample. Where the slope alone already
-  buries the middle deeper than `GroundOffset` asks, `GroundOffset` sinks it no further.
+  buries the middle deeper than `GroundOffset` asks, `GroundOffset` sinks it no further. For
+  the same reason a positive `GroundOffset` can't lift a static piece off the ground; lifting
+  works for dynamic pieces only.
+- **The ground under the whole footprint counts,** including under parts that overhang, such
+  as a tower crane's jib. A dip under the jib would sink the tower. A prefab with a long
+  overhang should narrow its `Footprint` to the part that stands on the ground; terrain
+  checks, ground height, distances and the pivot then all follow that part, and the engine no
+  longer keeps other pieces away from the overhang.
 - **A fully dynamic piece never starts in the ground.** It takes the higher of the two: the
   ground at the pivot plus `GroundOffset`, or the highest terrain sample. A `GroundOffset` that
   would sink it has no effect (see *Small grids* above).
@@ -292,8 +322,8 @@ footprint. A site with more than that is rejected.
   how much foundation a prefab has.
 
 *Limits.*
-- The bottom is measured in whole blocks, not block shapes. A prefab whose lowest blocks are
-  slopes, half blocks or some wheels sits up to one block high, and sets a small `GroundOffset`.
+- The bottom is measured in whole blocks, not block shapes. A static prefab whose lowest blocks
+  are slopes or half blocks sits up to one block high, and sets a slightly larger sink.
 - A prefab with an uneven bottom, such as a bridge with one longer pillar, is placed by its
   lowest point. Its shorter parts can still end above the ground; the engine doesn't check
   individual pillars.
@@ -314,7 +344,8 @@ their own. A pool of twenty sheds then states "Building" once.
 An optional `NothingWeight` gives an explicit chance of placing nothing.
 That replaces dummy grids. The odds are exactly the weights, and repeating an entry is a
 validation warning. An entry can carry its own `Conditions` (§4.3), so one pool can offer
-different pieces on different planets.
+different pieces on different planets. Entries whose conditions don't hold are taken out before
+the pick. If that leaves an anchor's pool with no entry, the theme isn't eligible there.
 
 **Slot.** Something to place relative to a parent: the cluster anchor, or the structure that
 owns the slot.
@@ -328,7 +359,10 @@ owns the slot.
 - `Placement`, one of the modes below. Every slot can use any of them, whether it belongs to a
   theme or to a structure.
   - **Scatter:** a random position in a ring around the parent (`MinDistance`, `MaxDistance`),
-    snapped to terrain, with a random yaw unless `Yaw` is set or `FaceParent` is on.
+    snapped to terrain, with a random yaw unless `Yaw` is set or `FaceParent` is on. The
+    distances are the open ground between the two pieces (see *Distances between pieces*
+    below), so "5 to 10 m" means the same next to a small silo and a large hangar. The piece stands
+    upright by gravity at its own spot.
   - **Pinned:** an exact `Offset` and rotation (`Forward` and `Up`) in the parent's piece frame,
     placing the child's own pivot there. Without `Forward` and `Up` the piece faces the way its
     parent does. It follows the parent's orientation, ignores terrain
@@ -351,8 +385,9 @@ owns the slot.
     - *Checks:* its own terrain limits (`MaxSlope`, `MaxHeightVariation`) and the ground checks
       of §5.3, exactly as for a scattered piece. There is one spot and no second try: a piece
       that fails is dropped, or the cluster is abandoned if the slot is `Required`.
-    - *Spacing:* not applied, as for Pinned. The author chose the spot, and it may touch or
-      overlap its parent.
+    - *Spacing:* not checked against its parent, which it may touch or overlap; the author
+      chose the spot. Against every other piece of the cluster its footprint must not
+      overlap, or it can't be placed.
   - **Line:** a row of pieces running in one direction, such as a fence, a road or a pipeline.
     - *The first piece* is the start of the line. It is placed either in a ring around the
       parent (`MinDistance`, `MaxDistance`, as Scatter) or at a fixed `Offset` (x, y, z)
@@ -372,10 +407,15 @@ owns the slot.
     - *`Required`* on a line slot refers to the first piece only. Gaps further along never
       abandon the cluster.
     - Every piece is rolled from the slot's pool on its own, keeps the first piece's yaw, and
-      takes its height from the terrain under it, plus its `GroundOffset`. The line is straight
-      on the map and follows the ground up and down.
-    - A piece that fails its terrain or spacing check is left out and the line continues, which
-      leaves a gap. `NothingWeight` in the pool leaves gaps on purpose.
+      gets its height from the terrain under it by the ground height rule (above). The line is
+      straight on the map and follows the ground up and down.
+    - A piece that fails its terrain or spacing check is left out and the line continues from
+      where that piece would have ended, which leaves a gap of its length.
+    - `NothingWeight` in the pool leaves gaps on purpose. A "nothing" roll leaves a gap as
+      long as the last real piece before it, plus the `Gap` as usual. Several in a row each
+      leave that length. The first piece of a line is never "nothing": it is
+      rolled among the pool's real entries only, on an anchor and on any other slot, because
+      the rest of the line takes its heading from it.
     - The line's pieces can have slots of their own, like any structure.
 - *`Yaw` means the same in every placement:* an angle in degrees from the parent's heading,
   clockwise seen from above (the same sense as a line's `Direction`). `Yaw="0"` faces the way
@@ -385,17 +425,33 @@ owns the slot.
 - *`FaceParent`* (Scatter, and a line's first piece) turns the piece so that its forward points
   at the parent's pivot. Setting it together with `Yaw` is an error.
 - *The anchor has no parent,* so it has no `Yaw`: its heading is always random.
+- *Axes* are the game's own: in a piece frame, right is +X, up is +Y and forward is -Z. An
+  `Offset` of `x="14"` is 14 m to the parent's right, and `z="-3"` is 3 m in front of its
+  pivot.
 - *Offsets and rotations use the game's own format,* the one prefab and blueprint files use for
   a grid's position and orientation: `<Offset x="0" y="3" z="5" />`, and for a rotation the two
   direction vectors `<Forward x="…" y="…" z="…" />` and `<Up x="…" y="…" z="…" />`. They load
   straight into the game's vector types, and the **measure** command (§9) prints them in this
   form. The same goes for `Pivot`, `Up` and `Forward` on a structure. Plain angles (`Yaw`,
   `Direction`) stay attributes in degrees.
-- `Spacing`: minimum distance from other pieces of the same cluster. The default keeps footprints
-  from overlapping. Pinned pieces skip it, on the ground or not, but pieces placed after them
-  keep their distance from them. The pieces of one line don't apply it to each other.
-- `Required`: if true and the slot can't be placed, the whole cluster is abandoned. Default
+- *Distances between pieces* are measured between their footprints, not between their
+  pivots. Each footprint is a rectangle on the ground, turned by the piece's heading, and the
+  distance is the gap between the two rectangles: the shortest way from an edge of one to an
+  edge of the other. Height is ignored. This holds for a Scatter ring, for the ring that
+  places a line's first piece, and for `Spacing`. A long piece such as a bridge then has
+  "5 m away" mean 5 m from its side, all along it. To pick a spot the engine chooses a
+  direction from the parent and a gap within the range, and moves the child outward along
+  that direction until the gap is reached.
+- `Spacing`: minimum distance from other pieces of the same cluster. The default (0) keeps footprints
+  from overlapping. Pinned pieces, on the ground or not, and a line's first piece placed by
+  `Offset` are exempt against their own parent only: against every other piece their
+  footprints must still not overlap. Pieces placed after them keep their distance from them. The pieces of one line don't apply it to each other.
+- `Required`: if true and the slot can't be placed, the candidate site is rejected. Default
   false: the slot is quietly dropped.
+  - "Can't be placed" means no site was found for it. With a `Count` above 1 the slot is
+    satisfied once one piece is placed.
+  - A slot that isn't used at all, because its `Chance` failed, its conditions don't hold or
+    its pool rolled "nothing", is not a failure. That is the content's own choice.
 - `Conditions`: optional (§4.3). The slot is skipped where they don't hold.
 
 **Theme.** One kind of cluster, such as "Farm", "Industrial yard" or "Rail line".
@@ -407,8 +463,8 @@ owns the slot.
   - A line always runs one way from its first piece, on an anchor as on any slot. The cluster
     centre, the signal and the theme's other slots are therefore at the start of the line, and
     the cluster radius covers the whole line length from there. That's accepted.
-  - Only the anchor piece itself must exist. The other pieces of an anchor line are rolled
-    with the pool's `NothingWeight`, so the line can have gaps like any other.
+  - Only the first piece must exist, as in every line. The other pieces are rolled with the
+    pool's `NothingWeight`, so an anchor line can have gaps like any other.
 - `Slots`: the cluster's other slots, relative to the anchor.
 - `Conditions`: where the theme may appear (§4.3). Usually set once in the mod defaults.
 - `Owner`: faction tag for every grid in the cluster, `SCRAP` for Scrapyard. Usually set once in
@@ -418,6 +474,10 @@ owns the slot.
 - `Signal`: whether the cluster gets a signal, and its label, colour, ranges and lifetime
   (§8a). Usually set once in the mod defaults.
 
+**Processing rule set.** A named list of prefab processing rules (§6.2), such as
+`StripLegacyHelpers`. Structures, profiles and the mod defaults refer to it by id with
+`Processing`.
+
 **Loot rule set.** Maps block types to vanilla container type definitions.
 - Each rule lists block definition ids (type and subtype), a container type id, and how many
   matching blocks get filled: a `Count` (a number or a range) or a `Fraction`.
@@ -426,12 +486,18 @@ owns the slot.
   matching blocks than the roll, all of them are filled.
 - How much ends up in each filled block is decided by the container type, not by the rule.
 - **Which loot applies** to a spawned structure, first match wins: the structure's own `Loot`,
-  its profile's, the `Loot` of the theme it was spawned in, the mod defaults. A structure that
+  its profile's, then the `Loot` of the theme it was spawned in (the theme's own value, or the
+  defaults of the theme's mod). A structure that
   says what it holds keeps that in every theme (a car has car loot anywhere); everything else
-  takes the theme's. Rule sets replace each other and are never combined.
+  takes the theme's. Rule sets replace each other and are never combined. "The theme's" means
+  the theme's final value, from the theme or its own mod's defaults. The structure's mod
+  defaults play no part, so a structure from an add-on mod gets the loot of the theme it
+  stands in.
 - With `Fraction`, the number of blocks is rounded to the nearest whole number, and a fraction
   above 0 fills at least one block where the structure has any.
 - A `Block` without `Subtype` matches every subtype of that type.
+- A block is filled at most once. Rules are applied in the order written, and a later rule
+  picks only among blocks no earlier rule has filled.
 - Loot is applied after spawning, the same way the game fills its own containers (§7). The
   container tables themselves stay vanilla `ContainerTypeDefinition` files in the content mod.
 - A rule can also drop **datapads** with a story text into the blocks it fills (see *Datapad
@@ -452,7 +518,8 @@ owns the slot.
 - The datapad is the game's own datapad item, so players read, carry and trade it as usual.
 - Later, an entry can also carry a **lead** to another site (§14): a few extra attributes and a
   `{GPS}` placeholder in the text. The first version doesn't build this, but it reserves
-  `{…}` placeholders: a text containing one it doesn't know is a validation error, so stories
+  `{…}` placeholders: it knows none yet, so any placeholder in a text, `{GPS}` included, is a
+  validation error, so stories
   written now stay valid when leads arrive. A literal brace is written doubled (`{{`).
 - Validation: a rule naming a set that doesn't exist is an error; an entry with an empty title
   or body is an error for that entry, which is left out.
@@ -462,24 +529,28 @@ times. All 208 prefabs need the same processing rule, every theme has the same o
 all buildings share one set of terrain limits, and the "vehicle next to the anchor" ring (5–10 m)
 appears in 7 spawners. Those values are written once:
 - **Mod defaults:** a `Defaults` element in the manifest. It holds values for the whole mod:
-  `Owner`, `Loot`, `Conditions`, `Processing`, and fallback values for structures and slots.
+  `Owner`, `Loot`, `Conditions`, `Processing`, `Signal`, and fallback values for structures and
+  slots.
 - **Profiles:** named sets of values. A *structure profile* (for example "Building": terrain
   limits) or a *slot profile* (for example "NearAnchor": scatter 5–10 m). An item names
   at most one profile with `Profile="…"`. A slot profile holds its placement the same way a slot
   does (a `Scatter`, `Pinned` or `Line` element), so new placement modes need no profile changes.
 - **Which value wins:** the item's own value, then its profile (for an inline pool entry
   without one, the pool's), then the mod defaults, then the engine's built-in default. `Loot`
-  is the one setting with an extra step, the theme (see *Which loot applies*). Profiles don't inherit from other profiles, so there's never more
+  is the exception: after the structure's profile comes the theme, not the structure's mod
+  defaults (see *Which loot applies*). Profiles don't inherit from other profiles, so there's never more
   than one place to look.
 - **List values replace, they don't add.** `Processing`, `Conditions` and `Loot` set on an item
   replace what the profile or the defaults say. An explicit empty value (for example
   `Processing=""`) means "none for this item".
 - Profiles and defaults apply only within the mod that defines them. A profile from another mod
-  can be named explicitly as `OtherModPrefix/ProfileId`; the exact syntax is the builder's call.
+  can be named explicitly with that mod's `Id` (§4.1) in front, for example
+  `Scrapyard/Building`; the exact syntax is the builder's call.
 - An admin command shows an item's final values and where each came from (§9).
 
 **Engine settings defaults** (`Settings` element in a manifest). The content mod suggests values,
-and the world's own settings file (§9) overrides them.
+and the world's own settings file (§9) overrides them. If two content mods suggest a value for
+the same setting, the one loaded later wins and the loader logs it.
 
 **Ranges are inclusive.** Wherever a value takes a range, both ends can come up: `Count="3-4"`
 gives 3 or 4, and a loot `Count="0-8"` fills anything from no block to 8 blocks. This holds for
@@ -508,6 +579,10 @@ and, once there is one, the candidate site.
 - *Before a site exists:* conditions that only need the planet or the player filter the themes.
 - *At the candidate site:* conditions that need a position are checked there.
 
+Conditions on pool entries and slots are checked when the content is rolled, before a site
+exists (§5.2), so they can only be first-stage conditions. A site-stage condition there is a
+validation error; on a theme it is allowed.
+
 The first version's conditions all belong to the first stage. The second stage exists from day
 one so that later conditions need no rework: altitude band, distance from a world point, biome
 or surface material, time since world start, player count, and similar. Each is a new typed
@@ -517,7 +592,7 @@ condition class.
 
 ```xml
 <!-- Scrapyard/Manifest.xml -->
-<ScrapyardManifest SchemaVersion="1">
+<ScrapyardManifest SchemaVersion="1" Id="Scrapyard">
   <File>Scrapyard/Structures.xml</File>
   <File>Scrapyard/Themes.xml</File>
   <File>Scrapyard/Loot.xml</File>
@@ -527,6 +602,12 @@ condition class.
   <Defaults Owner="SCRAP" Loot="BasicLoot" Processing="StripLegacyHelpers">
     <Conditions><Atmosphere>Required</Atmosphere></Conditions>
   </Defaults>
+
+  <!-- Blocks that only exist for the old spawner -->
+  <ProcessingRules Id="StripLegacyHelpers">
+    <RemoveBlocks Name="DeleteThisBlock" />
+    <RemoveBlocks Type="RemoteControl" />
+  </ProcessingRules>
 
   <StructureProfile Id="Building" MaxSlope="8" MaxHeightVariation="2" GroundOffset="-0.5" />
   <StructureProfile Id="Vehicle"  MaxSlope="15" />
@@ -564,7 +645,7 @@ condition class.
     <Entry Ref="(NPC-SY) Hangar #01" />
     <Entry Ref="(NPC-SY) Farm House #01" />
   </Pool>
-  <Pool Id="FencePanels" NothingWeight="1">
+  <Pool Id="FencePanels" Profile="Building" NothingWeight="1">
     <Entry Prefab="(NPC-SY) Fence #01" Weight="4" />
     <Entry Prefab="(NPC-SY) Fence Broken #01" />
   </Pool>
@@ -589,8 +670,8 @@ condition class.
     <Slot Ref="Sheds"><Scatter MinDistance="35" MaxDistance="40" /></Slot>
     <Slot Ref="GarageCars" Profile="NearAnchor" Chance="0.3" />
     <!-- Two short runs of fence somewhere around the farm -->
-    <Slot Ref="FencePanels" Count="4-6"><Line MinDistance="25" MaxDistance="60" /></Slot>
-    <Slot Ref="FencePanels" Count="4-6"><Line MinDistance="25" MaxDistance="60" /></Slot>
+    <Slot Ref="FencePanels" Count="4-6"><Line MinDistance="25" MaxDistance="60" Direction="90" /></Slot>
+    <Slot Ref="FencePanels" Count="4-6"><Line MinDistance="25" MaxDistance="60" Direction="90" /></Slot>
   </Theme>
 </ScrapyardContent>
 
@@ -652,43 +733,89 @@ For each evaluated player:
    - The player is within a planet's gravity.
    - The player is not in a safe zone.
    - **The player has travelled far enough.** The player must be at least
-     `TravelDistanceTrigger` away, measured along the surface, from the point where they last
-     passed this check. Passing it moves the point to their current position. This is MES's rule
-     (its default is 6 km). A player who stays in one place, or potters around a base, generates
-     no spawns. This is the rule for the first version; the distance is tuned in game.
+     `TravelDistanceTrigger` away, measured along the surface, from their *travel point*. This is MES's rule (its default is 6 km). A player who stays in
+     one place, or potters around a base, generates no spawns. This is the rule for the first
+     version; the distance is tuned in game. When the travel point moves is set out below.
+   - **No retry is pending.** After an attempt that failed (below), the player isn't
+     evaluated again until `RetryDelay` has passed (about a minute).
 2. **Per-area limit** (modelled on MES `MaxShipsPerArea` / `AreaSize`). Count Scrapyard
    clusters whose centre is within `AreaRadius` of the player:
    - **Live clusters**, from the marker index (§8). A cluster counts once, however many grids it
      has. It counts if at least one of its grids still counts.
    - A grid stops counting once **any** of its blocks is owned by a player, whether that's most
      of the grid or a single block. This is re-checked whenever the grid's block ownership
-     changes. The check is live: if the player-owned blocks are ground off again, the grid counts
-     again.
+     changes. The check is live while the cluster is alive: if the player-owned blocks are ground off
+     again, the grid counts again. Once the cluster has ended (§5.4) that is final; it doesn't
+     come back.
    - **Grids with no ownable blocks** (fences, ballast, road pieces) are ignored in a cluster
      that also has grids with ownable blocks. They can never be claimed, so they would
      otherwise keep a fully claimed cluster counting.
    - **A cluster made only of such grids** (a rail line, a run of fence) counts as one cluster
-     for as long as any of its grids exists, however many pieces it has. It can't be claimed
-     away: it ends only when its grids are removed. It keeps its signal like any other cluster
-     (§8a).
+     for as long as any of its grids is still tracked, however many pieces it has. It can't be
+     claimed away: it ends only when its grids are removed or have split (§8). It keeps its
+     signal like any other cluster (§8a). Which kind a cluster is, is decided once, when it
+     spawns: a farm whose buildings are later removed doesn't start counting again because
+     its fences are left.
    - Grids that are deleted or merged into another grid drop out on their own, and grids that
      split stop being tracked for good (§8). A grid towed away while still NPC-owned keeps its
      cluster counting, at the cluster's original centre.
    - **Ended-cluster records** (§5.4), so an area that was just cleaned up or claimed doesn't
      refill at once.
+   - **Placements in flight.** A queued job counts as one cluster around its triggering
+     player until it has picked a site, and at the reserved site from then on (§5.2). Two
+     players close together can't both slip in under the limit.
 
    If the count is at or above `MaxClustersPerArea`, stop here.
-   - `AreaRadius` must be at least `MaxSpawnDistance` plus the largest cluster radius. Otherwise
-     clusters spawned at the edge of the ring aren't counted for the player who triggered them.
+   - `AreaRadius` must be at least `MaxSpawnDistance`. Otherwise clusters spawned at the far
+     side of the ring aren't counted for the player who triggered them.
      The engine checks this at load and logs a warning.
    - The defaults are to be tuned in game. As a reference, MES uses 10 per 15 km for planetary
      installations.
 3. **In flight.** If `MaxSpawnsInFlight` clusters are already being placed server-wide, stop here.
-4. **Chance roll.** Roll `SpawnChancePerEvaluation`, so clusters don't appear like clockwork.
+   A placement is in flight from the moment its job is queued until all its pieces are in the
+   world; loot filling afterwards doesn't count.
+4. **Chance roll.** Roll `SpawnChancePerTrigger`, so clusters don't appear like clockwork. It is
+   rolled once per trigger distance travelled, not once per evaluation. A player's first
+   attempt in a world skips the roll (see below).
 5. **Queue a placement job** for this player's position and direction of travel (§5.2).
 
-Several players close together share the same area count, so they share clusters rather than
-each getting their own. There is no global grid cap; the per-area limit is the only bound.
+**When the travel point moves.** It moves to the player's current position only when the
+attempt had a real outcome:
+- **A cluster spawned** for this player.
+- **The chance roll said "nothing this time".** That is a decision, not a failure.
+
+**Where the travel point starts.**
+- **A player's first check in a world passes at once.** A player with no travel point yet is
+  treated as having travelled far enough the first time they are otherwise eligible, which in
+  practice is when they first stand on a planet. That attempt also skips the chance roll, so a
+  new player gets a first cluster to head for as soon as a site can be found.
+- **Arriving on another planet counts as passed.** Distance along the surface means nothing
+  between two planets, so a travel point on a different planet than the player is treated as
+  far enough away. The chance roll applies as usual.
+- **The travel point is saved per player with the world** (§8), including whether the first
+  attempt has been used. Relogging, respawning or a server restart changes nothing: the player
+  continues from the saved point. Without this, every relog would be a free attempt.
+
+**No eligible theme** (no theme's conditions hold on this planet) is a failed attempt like the
+others below.
+
+**An attempt stays open until it has an outcome.** A player with an open attempt stays
+eligible wherever they go, also back inside the trigger distance or on to another planet. The
+attempt is carried along and the chance isn't rolled again. Once a player has passed the travel check
+and the chance roll, that attempt is theirs until a cluster spawns: retries don't roll the
+chance again. The free first attempt works the same way and is used up only when a cluster
+actually spawns. The per-player record (§8) holds the travel point, whether the first attempt
+has been used, and whether an attempt is open.
+
+In every other case the point stays where it is, and the player is tried again after
+`RetryDelay`: the per-area limit was reached, another placement was in flight, no site was found
+(§5.2 step 5), or the last-moment re-check dropped the job (§5.2 step 6). By then the player has
+usually moved on, so the candidates are different ground. A player in terrain where nothing can
+be placed therefore costs one placement job per `RetryDelay`, not one per evaluation, and doesn't
+lose the distance they travelled.
+
+Several players close together share the same area count. Each has their own travel point, so
+a group travelling together gets one attempt each, until the area is full. There is no global grid cap; the per-area limit is the only bound.
 
 **Signal discovery runs separately** (§8a): for every player, on its own short interval, whether
 or not the player is eligible for spawns.
@@ -721,21 +848,33 @@ The placement job runs over several ticks with a fixed budget of terrain samples
    - **Clear of other grids.** No grid of any kind (player, NPC, other mods, other Scrapyard
      clusters) within `MinGridClearance` of the cluster. Grids of the cluster being placed are
      the only exception.
-   - **Clear of safe zones**, and of the footprint of any ended-cluster record or pending site.
+   - **Clear of safe zones**, and of the footprint of any ended-cluster record and of any
+     site another placement job has already chosen. A job reserves its site from the moment
+     it picks it until its cluster is in the world, and a reserved site counts toward the
+     per-area limit (§5.1), so two jobs in flight can't pick overlapping ground.
    - **Site conditions** (§4.3, second stage).
-   - **Anchor terrain.** Sample the surface under the corners and centre of the anchor's
-     footprint box, as the game's own planetary spawner does. Reject if the slope or height
-     variation exceeds the anchor's limits. The check sees the planet's natural surface
+   - **Anchor terrain.** A cheap first look: sample the surface under the corners and centre
+     of the anchor's footprint box, as the game's own planetary spawner does. Reject if the
+     slope or height variation exceeds the anchor's limits. The full plan samples more points
+     (§4.2 *Ground height*) and applies the limits again. The check sees the planet's natural surface
      only, not player-dug pits and tunnels. That's accepted: dug areas are usually near player
      grids, which the clearance check already avoids.
    - **Not under water**, if a water mod is present. That's a builder option; see §12.
    - **Full plan** (§5.3). Only a candidate that passed everything above is planned in detail.
 5. The first candidate that passes becomes the site. If none pass within
-   `MaxCandidatesPerJob`, the job ends with no spawn. That's normal; the player is evaluated again
-   later.
+   `MaxCandidatesPerJob`, the job ends with no spawn. That's normal. The player's travel
+   point doesn't move, and they are tried again after `RetryDelay` (§5.1).
 6. **Re-check just before spawning.** Planning and background work take several ticks. Right
    before the first piece is added to the world, the engine checks player distance and grid
-   clearance again, and drops the job if either fails.
+   clearance again, and drops the job if either fails. That counts as a failed attempt too (§5.1).
+
+**How distances to a cluster are measured.** A cluster is a circle: its centre and radius.
+`MinSpawnDistance`, `MinPlayerDistance`, `MinGridClearance` and the signal discovery range are
+all measured to the nearest point of that circle, not to its centre, so a large cluster is no
+closer to a player than a small one. `MaxSpawnDistance` and the per-area count use the centre.
+The ring is measured along the surface from the point below the player, so a player flying high
+gets the same ring. A player who isn't moving has no direction of travel, and the candidates
+are spread evenly.
 
 **The three distances near 2.5 km.** `MinSpawnDistance` (how close to the triggering player a
 site may be), `MinPlayerDistance` (how close to any player) and the signal discovery range (§8a)
@@ -754,27 +893,36 @@ rolled in §5.2:
 
 1. Place the anchor at the site, aligned to gravity "up", with a random heading. Its
    height follows the ground height rule (§4.2), like every other piece.
-2. Resolve slots depth-first: theme slots, then each placed structure's own slots.
-   - **Scatter:** pick positions in the ring around the parent and snap each to terrain. Each
+2. Resolve slots depth-first, in the order they are written. As soon as a structure is placed,
+   its own slots are resolved, before anything else: first the anchor's own slots (the car in
+   the hangar, the dumpster beside it), then the theme's slots one by one, each placed
+   structure's own slots straight after it. Pieces fixed to a structure are therefore in place
+   before anything is scattered around it.
+   - **Scatter:** pick positions in the ring around the parent, measured between the two
+     footprints (§4.2), and snap each to terrain. Each
      piece must pass its own terrain tolerance and spacing from the cluster's other pieces. Try a
      few positions per piece. A failed optional piece is dropped. The height follows the ground
      height rule (§4.2): `GroundOffset` at the pivot, with a static piece lowered as far as
      needed to rest on the lowest terrain sample and a dynamic one raised to the highest.
-   - **Pinned:** compute the position from the parent's world matrix. There are no terrain or
-     spacing checks.
+   - **Pinned:** compute the position from the parent's world matrix. There are no terrain
+     checks. Its footprint may overlap its parent's but no other piece's.
    - **Pinned to ground:** take the horizontal position and heading from the parent's frame.
      Snap that point to terrain and align the piece to gravity "up" there. Check it like a
-     Scatter piece (terrain limits, then the ground checks below), with no spacing check and no
-     second try.
+     Scatter piece (terrain limits, then the ground checks below), with no spacing check against its parent, no overlap with any other piece, and no second try.
    - **Line:** place the first piece like a Scatter or a Pinned-to-ground piece (for an anchor
      line it is the anchor itself). Then step along the direction: move on from the last piece's pivot by its footprint's extent in that direction, the gap
      and the next piece's extent back to its own pivot, snap that point to terrain and align it
      to gravity "up" there, and check it like a Scatter piece. A piece that fails is left out
-     and the line continues from where it would have ended. Stop at the count.
-3. **Ground checks per piece**, using the terrain samples under its footprint:
+     and the line continues from where it would have ended; a "nothing" roll skips the length of
+     the piece before it. Stop at the count.
+3. **Ground checks per piece**, using the terrain samples under its footprint. Plain pinned
+   pieces are exempt; they don't stand on the terrain:
    - The difference between the highest and the lowest sample is within the piece's
-     `MaxHeightVariation`. For a static piece that bounds how deep its high side is buried.
-   - No small grid joined to a larger structure may be below the terrain (§4.2). Because a
+     `MaxHeightVariation`. For a static piece that, together with its `GroundOffset`, bounds how
+     deep its high side is buried.
+   - No small grid joined to a larger structure may be below the terrain (§4.2). This is
+     checked with terrain samples under those small grids themselves, wherever they are, also
+     outside a narrowed `Footprint`. Because a
      static piece is lowered to rest on the lowest ground under it, this is what limits such
      structures on slopes.
 
@@ -782,8 +930,8 @@ rolled in §5.2:
    does.
 
    A required piece that fails rejects the candidate; an optional one is dropped.
-4. The result is a list of `(structure, world matrix)` entries, plus the cluster's exact
-   footprint, which is what the cluster record (§8) stores.
+4. The result is a list of `(structure, world matrix)` entries, plus the cluster's centre and radius, which is what the cluster record (§8) stores. The
+   radius is the planned extent, not the upper bound used while searching.
 
 If planning fails, the plan is thrown away and the next candidate is tried. Nothing has spawned
 yet, so nothing needs to be undone.
@@ -793,11 +941,21 @@ yet, so nothing needs to be undone.
 When a cluster ends, its record (§8) isn't simply deleted. It stays as a small entry of
 `(position, radius, time it ended)`, kept in the world's save. A cluster ends when its grids are
 removed, or when none of them counts any more (claimed or split, §5.1). A cluster made only of
-grids without ownable blocks ends only when its grids are removed.
+grids without ownable blocks ends only when its grids are removed or have split.
+
+**A cluster can't end while it is still being placed.** Whether it has ended is first looked at
+once its placement is no longer in flight (§5.1), so an anchor without ownable blocks doesn't
+end a cluster whose other pieces are still to come. After a reload it is looked at once the
+load steps (§8) are done.
+
+**Ending is final.** An ended cluster never becomes live again, whatever happens to the grids
+it leaves behind. Those grids stop being tracked: they are taken out of the index and their
+markers are cleared, as for a split (§8). At session load, a marked grid whose cluster has no
+live record is treated the same way.
 - It stops a new cluster being placed on the footprint of one that was just removed.
 - It counts toward the per-area limit (§5.1), so a cleaned-up or claimed area doesn't refill
   instantly.
-- Entries expire `RecentSpawnMemory` after the cluster **ended** (default about 1 hour; the
+- Entries expire `EndedClusterMemory` after the cluster **ended** (default about 1 hour; the
   builder tunes it). Timing it from the spawn would let a long-lived cluster vanish with nothing
   left behind.
 - Time is counted as the world's accumulated play time, not the wall clock, so a server that was
@@ -832,8 +990,8 @@ For each planned piece, in order (the anchor first):
 9. **Create** the grids in the background, then add the whole piece to the world in one tick.
    Then run the post-spawn steps (§7).
 
-Steps 1–8 are pure data work and may run in the background. Only adding to the world and the
-post-spawn steps run on the game thread. The engine spawns from its own modified copies, so it
+Steps 1–8 are pure data work and may run in the background. Step 9 uses the game's own
+background creation. Only adding to the world and the post-spawn steps run on the game thread. The engine spawns from its own modified copies, so it
 needs no placeholder prefabs as MES does.
 
 **Budget:** spawning is budgeted by block count per tick, not by pieces, so a huge piece such as
@@ -843,8 +1001,10 @@ optional experiment, probably not worth the effort. A cluster appears over a few
 
 **Prefab loading.** The game reads a prefab's file the first time it's used.
 - At session load, behind the loading screen, the engine reads every referenced prefab once:
-  it validates that the prefab exists and records what it needs (default `Footprint`, the
-  pivot, block counts for the budget). Then it frees the prefab again, so the
+  it validates that the prefab exists and records what it needs (the piece frame, default
+  `Footprint`, the pivot, block counts for the budget, which grids have ownable blocks). All of
+  these describe the prefab as it will spawn, after processing (§6.2); only the block that
+  gives the orientation is read before processing removes it. Then it frees the prefab again, so the
   prefabs don't sit in memory for the whole session.
 - When a cluster spawns, each distinct prefab it uses is read again in the background, off the
   game thread, once per job.
@@ -876,7 +1036,8 @@ Processing rules are defined in content and applied to the cloned builders befor
 - The content mod ships the faction as a vanilla faction definition, as today.
 - At session start, the engine checks that every theme's `Owner` faction exists.
 - If it's missing, as can happen when the mod is added to an existing save, the engine
-  creates it as an NPC faction, using the name from the theme or the faction definition,
+  creates it as an NPC faction, using the tag from the theme and the name from the faction
+  definition (the tag again if there is none),
   then sets it hostile to players to match today. If that fails, the theme is disabled with an
   error, so nothing spawns as unowned grids. The builder should confirm in game how a newly
   created faction's relations behave.
@@ -900,8 +1061,8 @@ Once a piece's grids are in the scene:
 4. **Spawn protection ends.** Grids spawn with block damage off (§6.1), so a vehicle settling on
    a slope can't break apart and lose its tracking (§8) with no player near. After
    `SpawnProtectionSeconds` (default a few seconds, tuned in game) the engine switches damage back
-   on. At session load it also switches damage back on for any tracked grid that still has it
-   off, in case the server stopped inside that window. *Builder test:* confirm this prevents
+   on. At session load it also switches damage back on for every grid carrying its marker that
+   still has it off, in case the server stopped inside that window (§8). *Builder test:* confirm this prevents
    settling damage, including wheels and rotor parts tearing off. If it doesn't hold, such splits
    are accepted as happenstance.
 
@@ -915,20 +1076,37 @@ area (§5.1). Every spawned grid carries mod storage:
 - The engine mod registers its storage in its own `.sbc`, so it's saved with the world.
 - It is written into the grid builder before creation (§6.1, step 4).
 - Value: a compact string, for example
-  `scrapyard|v1|cluster=<id>|theme=<themeId>|structure=<structureId>|spawned=<play time>`.
+  `scrapyard|v1|cluster=<id>|piece=<n>|theme=<themeId>|structure=<structureId>|spawned=<play time>|loot=pending`.
+  `piece` numbers the pieces of the cluster, so the grids of one spawned structure can be told
+  from those of another copy of the same structure. Loot counts apply per piece.
   Times use the world's accumulated play time, like the ended-cluster memory (§5.4).
 - All grids of one cluster share a cluster id, so the engine counts clusters, not grids. A future
   in-engine cleanup can also treat a cluster as a unit.
 
 **Cluster table.** Things that must survive a restart but don't belong to any one grid go in a
-small per-cluster record in world storage: centre, footprint radius, theme, spawn time and
-whether its signal is still active. The marker on the grids is the liveness check. A cluster
+small per-cluster record in world storage: centre, footprint radius, theme, spawn time,
+whether it is made only of grids without ownable blocks (§5.1) and whether its signal is
+still active. The marker on the grids is the liveness check. A cluster
 record whose grids are all gone (or no longer counted, §5.1) has ended: it turns into an
 ended-cluster entry (§5.4). After a restart, signals and footprint clearance are restored
 exactly.
 
-**Saved with the world.** The cluster table, the ended-cluster memory and (later) deferred sites
-are written only when the world itself saves, never in between. After a crash or a reload, the
+**A save in the middle of a spawn.** A cluster appears over a few ticks and its loot fills over a
+few more, so the world can be saved in between. The rule is to keep what exists and finish what
+can be finished:
+- The cluster record is created when the cluster's first piece, the anchor, is added to the
+  world. From that moment the cluster is live, and "a cluster spawned" (§5.1) is true.
+- Pieces that weren't in the world yet when it was saved are not spawned after a reload. The
+  cluster stays as it was saved, even if a `Required` piece is missing. The window is a few
+  ticks, and a half-built ruin is acceptable here.
+- Loot is finished. The marker carries a `loot=pending` field, changed to `loot=done` when a
+  structure has been filled. At session load, structures still pending are filled then.
+  Datapad entries may repeat within such a cluster.
+- Spawn protection is restored first. At load the engine switches damage back on for **every**
+  grid that carries its marker, before it clears any marker, so no grid is left indestructible.
+
+**Saved with the world.** The cluster table, the ended-cluster memory, each player's travel
+point (§5.1) and (later) deferred sites are written only when the world itself saves, never in between. After a crash or a reload, the
 engine's data then always matches the world it was saved with.
 
 **Live index.** To count cheaply, the engine keeps an in-memory index of its marked grids. It is
@@ -966,8 +1144,8 @@ grids and no beacon or timer blocks.
 - **Handshake.** When the client's mod is ready (its message handler is registered), it asks the
   server for the full signal set. On a dedicated server, the server can't tell on its own when
   that has happened, so a push alone would miss late joiners and reconnects.
-- **What is sent.** Each client gets the signals within a radius of its player, about twice the
-  visible range, refreshed with each batch. The client checks the visible range itself. The
+- **What is sent.** Each client gets the signals within a radius of its player, about twice the visible range. The set is refreshed every few seconds as the player moves,
+  not only when a signal changes. The client checks the visible range itself. The
   server needs no knowledge of which planet a client is on.
 - **Batching.** Changes are collected and sent as one message per client at most once per
   second, never one message per event.
@@ -997,7 +1175,8 @@ player is within 2.5 km. A cluster spawned near the 2.5 km minimum may show its 
 briefly, or not at all. That is intended.
 
 **Configuration:** whether signals are on, visible and discovery ranges, maximum lifetime,
-colour, pulse rate and label text. These are per theme in content, overridable in world settings.
+colour, pulse rate and label text. These are per theme in content, overridable in world settings. A theme's discovery range,
+when set, replaces the default that follows `MinSpawnDistance` (§5.2).
 
 ## 9. Configuration and admin
 
@@ -1008,16 +1187,22 @@ wrong:
   hanging in the air instead of falling (§6.1).
 
 **World settings**
-- An XML file in world storage (`ReadFileInWorldStorage`), created with defaults on first run and
-  read on load.
+- An XML file in world storage (`ReadFileInWorldStorage`), read on load. It holds **only the
+  values the admin has set**. On first run the engine writes it as a template: every setting
+  listed in a comment with its current default, and nothing active. A value takes effect when
+  the admin uncomments or adds it.
+- Which value applies: the world file, then a content mod's suggestion (§4.2), then the
+  engine's built-in default.
 - Contains `Enabled`, all distances and radii, the per-area limit, per-tick budgets, chances
-  and timing, and an optional per-theme weight override or disable list.
+  and timing, and optional per-theme overrides: weight, disabled, and the signal settings
+  (§8a).
 - Content mods can suggest defaults (§4.2). The world file always wins.
 
 **Admin chat commands** (server-side, admin-only; clients send them to the server with a
 secure message handler):
 - spawn a given theme at or near the admin's position
-- spawn a single structure (to test offsets). An option draws its piece frame, footprint box and
+- spawn a single structure (to test offsets). With no theme around it, it takes `Owner` and
+  `Loot` from the defaults of its own mod. An option draws its piece frame, footprint box and
   bottom, so an author sees what the engine measured.
 - **measure:** print the position and rotation of the grid the admin is looking at, relative to
   another grid (usually the structure it belongs to), ready to paste as a pinned `Offset`, `Forward` and `Up` in the game's format, plus the `Yaw` for a piece pinned to the
@@ -1026,7 +1211,9 @@ secure message handler):
   garage in creative mode and copy the numbers, instead of working them out.
 - **show:** print an item's final values and where each came from (item, profile, mod defaults
   or engine default)
-- list loaded content and validation errors
+- list loaded content and validation errors. A short summary of errors is also sent to an
+  admin in chat when they join (§4.2).
+- reload content without restarting the session, if the builder provides it (§12)
 - show the live Scrapyard grid and cluster count near the admin
 - toggle debug logging
 
@@ -1080,7 +1267,7 @@ into the new content. No translation logic for old content lives in the engine.
 | 19 theme actions on the Cluster Core | 19 themes (merge the three "VehicleCiv" variants if desired) |
 | Spawner profiles (distance, altitude, pool) | Scatter slots plus pools |
 | Relative-offset spawners (hangar, highway, service station) | Pinned slots on the structure, offsets recomputed by the conversion |
-| Train bridge/ballast extra-track spawns | Structure-level scatter slots on those structures (today they are plain 50–100 m scatters, not aligned end to end) |
+| Train bridge/ballast extra-track spawns | Line slots on those structures, so the track continues end to end (today they are plain 50–100 m scatters, not aligned) |
 | `Position.Y` in spawn groups | `GroundOffset` on the structure, recomputed by the conversion, see §4.2 |
 | Dummy Grid and Dummy Grid x100 | `NothingWeight` on pools, set to today's **actual** odds or chosen anew |
 | Spawn group `Frequency` | Pool entry `Weight` |
@@ -1115,7 +1302,7 @@ Known issues in today's content to decide on during that conversion:
   follows a contour, or "on top of a parent surface". Each mode is its own element in a slot,
   so a new one changes neither slots nor profiles.
 - **Prefab processors:** strip now; damage, colour and decay later (§6.2).
-- **Post-spawn steps:** marker and loot now; events, beacons, signals or encounters later.
+- **Post-spawn steps:** tracking, loot and signals now; events, beacons or encounters later.
 - **Cleanup:** the marker (§8) is designed so an in-engine cleanup can replace the plugin later,
   without changing content.
 - **Content schema versioning:** a `SchemaVersion` attribute on the manifest from day one, so
@@ -1222,7 +1409,8 @@ salvage at once and a place to go next.
   range (§13).
 - A datapad entry can be turned into an item outside loot filling, so it can be handed to a
   player as well as put into a container (§14).
-- The world's save has room for per-player records next to the cluster records (§8).
+- The world's save has per-player records next to the cluster records (§8). The first version
+  already uses them for the travel point (§5.1).
 
 **Open for later design**
 - What counts as "landed": a respawn pod touching down, the player leaving the seat, or the
