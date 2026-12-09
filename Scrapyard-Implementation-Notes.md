@@ -274,6 +274,26 @@ trading stations in `MyStationCellGenerator` use the same option).
 - `MyInventory.GenerateContent(MyContainerTypeDefinition)`. Game thread only: it changes shared
   definition state.
 
+**Story datapads (design §4.2, §7).**
+- Item: `MyObjectBuilder_Datapad` with `Name` (title), `Data` (text) and
+  `SubtypeName = "Datapad"`. MES compiles against it, so the whitelist allows it.
+- How MES does it, for reference:
+  - Texts live in an XML file under `Data\TextTemplates\<name>` in any mod, read with
+    `ReadFileInModLocation` and deserialised into `TextTemplate`, which holds an array of
+    `DataPadEntry` (`DataPadTitle`, `DataPadBody`). Loaded on first use and cached.
+  - A loot profile opts in with `AddDatapads`, `DatapadFileSource` (the file name),
+    `DatapadIndex` (-1 picks a random entry) and `DatapadCount` (default 1).
+  - While it walks the blocks it picked for loot, the first `DatapadCount` of them each get one
+    datapad (`PrefabInventory.ApplyLootProfiles`). The same entry can come up twice.
+  - `TextTemplate.CleanString` trims every line and drops all empty lines, so MES texts can't
+    have blank lines between paragraphs. The engine keeps them.
+  - MES adds the item to the block's inventory builder before spawning. The engine fills loot
+    after spawning (design §7), so it adds the item to the live inventory, after
+    `GenerateContent`. Confirm in game: `IMyInventory.AddItems(1, datapadBuilder)` keeps `Name`
+    and `Data`, and that it still fits when the container type filled the inventory.
+- Old Scrapyard content doesn't use MES datapads. A few prefabs carry datapad items saved in
+  their inventories, and clearing the targeted inventories (design §7) removes those.
+
 ## Mod storage (design §8)
 
 - Register the storage GUID with a `ModStorageComponent` entity component definition

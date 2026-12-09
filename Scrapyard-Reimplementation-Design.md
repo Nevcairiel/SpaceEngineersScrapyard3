@@ -236,7 +236,8 @@ owns the slot.
 - `Profile`: optional slot profile (see *Shared values*).
 - `Count`: a number or a range such as `3-4`. Default 1.
 - `Chance`: chance the slot is used at all, from 0 to 1. Default 1 (always).
-- `Placement`, one of:
+- `Placement`, one of the modes below. Every slot can use any of them, whether it belongs to a
+  theme or to a structure.
   - **Scatter:** a random position in a ring around the parent (`MinDistance`, `MaxDistance`),
     snapped to terrain, with a random yaw unless `Yaw` is set or `FaceParent` is on.
   - **Pinned:** an exact `Offset` (x, y, z) and `Rotation` in the parent's piece frame, placing
@@ -249,8 +250,26 @@ owns the slot.
     slope check of its own. Use it for outdoor pieces next to a structure, such as a dumpster
     beside a service station, so they're neither buried nor floating when the parent stands on a
     slope.
+  - **Line:** a row of pieces running in one direction, such as a fence, a road or a pipeline.
+    - *The first piece* is the start of the line. It is placed either in a ring around the
+      parent (`MinDistance`, `MaxDistance`, as Scatter) or at a fixed horizontal `Offset` (x, z)
+      in the parent's frame (as Pinned to ground). Its yaw is random unless `Yaw` is set or
+      `FaceParent` is on.
+    - *`Direction`* is a horizontal angle in degrees in the first piece's frame, clockwise
+      from its forward when seen from above. The default 0 is forward, 90 is to its right. A
+      fence panel built lengthwise along its side axis uses 90.
+    - *`Gap`* is the distance between one piece's footprint and the next along the line, as a
+      number or a range. The default 0 makes the pieces touch. Because it is measured between
+      footprints, pieces of different lengths from one pool still line up.
+    - *How many:* the slot's `Count`, which is the number of pieces in the line.
+    - Every piece is rolled from the slot's pool on its own, keeps the first piece's yaw, and
+      takes its height from the terrain under it, plus its `GroundOffset`. The line is straight
+      on the map and follows the ground up and down.
+    - A piece that fails its terrain or spacing check is left out and the line continues, which
+      leaves a gap. `NothingWeight` in the pool leaves gaps on purpose.
+    - The line's pieces can have slots of their own, like any structure.
 - `Spacing`: minimum distance from other pieces of the same cluster. The default keeps footprints
-  from overlapping. Pinned pieces skip it.
+  from overlapping. Pinned pieces skip it. The pieces of one line don't apply it to each other.
 - `Required`: if true and the slot can't be placed, the whole cluster is abandoned. Default
   false: the slot is quietly dropped.
 - `Conditions`: optional (§4.3). The slot is skipped where they don't hold.
@@ -258,7 +277,9 @@ owns the slot.
 **Theme.** One kind of cluster, such as "Farm", "Industrial yard" or "Rail line".
 - `Weight`: relative chance among eligible themes. Default 1.
 - `Anchor`: a slot (usually a pool) for the central piece. It is always required and can't
-  resolve to "nothing".
+  resolve to "nothing". It has no parent, so it takes no placement, with one exception: a
+  **Line**. The anchor is then the line's first piece, at the chosen site, and the rest of the
+  line runs from it. A "Rail line" theme is an anchor with a line of track pieces.
 - `Slots`: the cluster's other slots, relative to the anchor.
 - `Conditions`: where the theme may appear (§4.3). Usually set once in the mod defaults.
 - `Owner`: faction tag for every grid in the cluster, `SCRAP` for Scrapyard. Usually set once in
@@ -267,7 +288,33 @@ owns the slot.
 
 **Loot rule set.** Maps block types to vanilla container type definitions.
 - Each rule lists block definition ids (type and subtype), a container type id, and how many
-  matching blocks get filled (min–max, or a fraction).
+  matching blocks get filled: a `Count` (a number or a range) or a `Fraction`.
+- The amount applies **per structure**: the matching blocks are counted across all grids of one
+  spawned structure, and that many of them are picked at random. If the structure has fewer
+  matching blocks than the roll, all of them are filled.
+- How much ends up in each filled block is decided by the container type, not by the rule.
+- A rule can also drop **datapads** with a story text into the blocks it fills (see *Datapad
+  set* below):
+  - `From`: the datapad set to draw from.
+  - `Chance`: chance, per structure, that the rule adds datapads at all. Default 1.
+  - `Count`: how many datapads, a number or a range. Default 1. Each goes into a different
+    block among those the rule just filled, so a datapad always lies alongside loot. If the
+    rule filled fewer blocks than that, the rest are left out.
+
+**Datapad set.** A named list of texts for datapads, written in a content file.
+- Each entry has a `Title` (the datapad's name in the inventory) and a body text. An optional
+  `Weight` (default 1) makes an entry more or less common.
+- The body is written as plain text in the XML. The engine removes the indentation of each line
+  and the empty lines at the start and end, and keeps the blank lines between paragraphs.
+- Entries are picked at random by weight. Within one cluster no entry is used twice, as long as
+  the set has unused entries left.
+- The datapad is the game's own datapad item, so players read, carry and trade it as usual.
+- Later, an entry can also carry a **lead** to another site (§14): a few extra attributes and a
+  `{GPS}` placeholder in the text. The first version doesn't build this, but it reserves
+  `{…}` placeholders: a text containing one it doesn't know is a validation error, so stories
+  written now stay valid when leads arrive. A literal brace is written doubled (`{{`).
+- Validation: a rule naming a set that doesn't exist is an error; an entry with an empty title
+  or body is a warning and is skipped.
 - Applied after spawning, the same way the game fills its own containers (§7). The container tables themselves stay
   vanilla `ContainerTypeDefinition` files in the content mod.
 
@@ -280,7 +327,7 @@ appears in 7 spawners. Those values are written once:
 - **Profiles:** named sets of values. A *structure profile* (for example "Building": terrain
   limits) or a *slot profile* (for example "NearAnchor": scatter 5–10 m). An item names
   at most one profile with `Profile="…"`. A slot profile holds its placement the same way a slot
-  does (a `Scatter` or `Pinned` element), so new placement modes need no profile changes.
+  does (a `Scatter`, `Pinned` or `Line` element), so new placement modes need no profile changes.
 - **Which value wins:** the item's own value, then its profile (for an inline pool entry
   without one, the pool's), then the mod defaults, then the engine's built-in default. Profiles don't inherit from other profiles, so there's never more
   than one place to look.
@@ -293,6 +340,10 @@ appears in 7 spawners. Those values are written once:
 
 **Engine settings defaults** (`Settings` element in a manifest). The content mod suggests values,
 and the world's own settings file (§9) overrides them.
+
+**Ranges are inclusive.** Wherever a value takes a range, both ends can come up: `Count="3-4"`
+gives 3 or 4, and a loot `Count="0-8"` fills anything from no block to 8 blocks. This holds for
+every range in the schema (counts, distances, gaps).
 
 **Schema rule.** The schema is fixed before any content is written. The loader also reports
 attribute and element names it doesn't know, so a typo such as `Wieght="5"` is an error instead of
@@ -330,6 +381,7 @@ condition class.
   <File>Scrapyard/Structures.xml</File>
   <File>Scrapyard/Themes.xml</File>
   <File>Scrapyard/Loot.xml</File>
+  <File>Scrapyard/Stories.xml</File>
 
   <!-- Set once for the whole mod -->
   <Defaults Owner="SCRAP" Loot="BasicLoot" Processing="StripLegacyHelpers">
@@ -347,11 +399,23 @@ condition class.
     <Slot Ref="GarageCars"><Pinned Offset="0,3,5" /></Slot>
   </Structure>
 
+  <!-- A farm house with a fence: a line of 15-20 panels, starting 12 m to its side -->
+  <Structure Prefab="(NPC-SY) Farm House #01" Profile="Building">
+    <Slot Ref="FencePanels" Count="15-20" Chance="0.5">
+      <Line Offset="12,0" Yaw="0" Direction="90" />
+    </Slot>
+  </Structure>
+
   <!-- Inline structures: each prefab is written once, in its pool -->
   <Pool Id="FarmAnchors" Profile="Building">
     <Entry Prefab="(NPC-SY) Silo #01" GroundOffset="-1.5" />
     <Entry Prefab="(NPC-SY) Water Tower #01" />
     <Entry Ref="(NPC-SY) Hangar #01" />
+    <Entry Ref="(NPC-SY) Farm House #01" />
+  </Pool>
+  <Pool Id="FencePanels" NothingWeight="1">
+    <Entry Prefab="(NPC-SY) Fence #01" Weight="4" />
+    <Entry Prefab="(NPC-SY) Fence Broken #01" />
   </Pool>
   <Pool Id="Sheds" Profile="Building" NothingWeight="10">
     <Entry Prefab="(NPC-SY) Shed Long #01" Weight="2" />
@@ -372,7 +436,45 @@ condition class.
     <Slot Ref="CivilianCarsRare" Profile="NearAnchor" Chance="0.3" />
   </Theme>
 </ScrapyardContent>
+
+<!-- Scrapyard/Loot.xml -->
+<ScrapyardContent>
+  <LootRules Id="BasicLoot">
+    <!-- Per structure: fill 0 to 6 of its cargo containers -->
+    <Rule Container="(NPC-SY)CargoContainer-LootContainer" Count="0-6">
+      <Block Type="CargoContainer" Subtype="LargeBlockSmallContainer" />
+      <Block Type="CargoContainer" Subtype="LargeBlockLargeContainer" />
+      <Block Type="CargoContainer" Subtype="SmallBlockMediumContainer" />
+    </Rule>
+    <!-- Fill half of its lockers. One structure in five also gets a datapad in one of them -->
+    <Rule Container="(NPC-SY)Locker-LootContainer" Fraction="0.5">
+      <Block Type="CargoContainer" Subtype="LargeBlockLockers" />
+      <Datapads From="SettlerStories" Chance="0.2" />
+    </Rule>
+    <!-- Always at least one oxygen generator, if it has any -->
+    <Rule Container="(NPC-SY)O2H2-LootContainer" Count="1-8">
+      <Block Type="OxygenGenerator" />
+    </Rule>
+  </LootRules>
+</ScrapyardContent>
+
+<!-- Scrapyard/Stories.xml -->
+<ScrapyardContent>
+  <DatapadSet Id="SettlerStories">
+    <Datapad Title="Day 41">
+      The pump failed again last night. Marta says the well is fine and it's the wiring.
+
+      We have water for six days. After that we walk to the depot.
+    </Datapad>
+    <Datapad Title="Notice to all tenants" Weight="2">
+      Rent is due on the first. No exceptions this season.
+    </Datapad>
+  </DatapadSet>
+</ScrapyardContent>
 ```
+
+A structure can name its own rule set, for example `Loot="WorkshopLoot"` on the hangar, which
+replaces `BasicLoot` for that structure.
 
 What the defaults and profiles save here: no theme repeats owner, loot or conditions; no
 structure repeats processing or terrain limits; structures need no separate id; a prefab used in
@@ -501,6 +603,11 @@ rolled in §5.2:
      spacing checks.
    - **Pinned to ground:** take the horizontal position and yaw from the parent's frame, and the
      height from the terrain. Apply its own slope check if it has one.
+   - **Line:** place the first piece like a Scatter or a Pinned-to-ground piece (for an anchor
+     line it is the anchor itself). Then step along the direction: move on by the last piece's
+     footprint, the gap and the next piece's footprint, snap that point to terrain and align it
+     to gravity "up" there, and check it like a Scatter piece. A piece that fails is left out
+     and the line continues from where it would have ended. Stop at the count.
 3. **Ground checks per piece**, using the highest and lowest terrain samples under its footprint:
    - A static grid must reach the ground: its lowest point is at or below the lowest terrain
      sample under it.
@@ -611,10 +718,13 @@ Once a grid is in the scene:
 1. **Marker** (§8).
 2. **Loot.**
    - Clear the inventories of the blocks the loot rules target.
-   - For each rule, pick N of the matching blocks at random and fill them from the container
+   - Loot is rolled per structure, once all its grids are in the scene. For each rule, pick N
+     of the structure's matching blocks at random and fill them from the container
      type, the same way the game fills its own containers. MES does exactly this.
    - Filling runs on the game thread under its own per-tick budget (containers per tick), so a
      large cluster's loot is spread over a few ticks.
+   - A rule with datapads then adds them to blocks it just filled (§4.2). The entries already
+     used are tracked per cluster, so one cluster doesn't hold the same story twice.
 3. **Static grids** are already static from the builder. Dynamic grids may settle, slide or roll
    on uneven ground, as they do today. That's accepted: on a bad slope it adds to immersion.
 4. **Spawn protection ends.** Grids spawn with block damage off (§6.1), so a vehicle settling on
@@ -837,9 +947,9 @@ Known issues in today's content to decide on during that conversion:
 
 - **Conditions:** typed condition classes in a registry, evaluated with a context in two stages,
   and usable on themes, pool entries and slots (§4.3).
-- **Placement modes:** Scatter and Pinned now; later, for example, "along a line" for fences,
-  roads and pipelines, or "on top of a parent surface". "Along a line" chains pieces from the
-  same pool, so it will need a depth-limited exception to the "no reference cycles" rule (§4.1).
+- **Placement modes:** Scatter, Pinned and Line now; later, for example, a line that curves or
+  follows a contour, or "on top of a parent surface". Each mode is its own element in a slot,
+  so a new one changes neither slots nor profiles.
 - **Prefab processors:** strip now; damage, colour and decay later (§6.2).
 - **Post-spawn steps:** marker and loot now; events, beacons, signals or encounters later.
 - **Cleanup:** the marker (§8) is designed so an in-engine cleanup can replace the plugin later,
@@ -869,12 +979,34 @@ and the cleanup plugin never has to deal with it.
 
 **Lifecycle**
 1. **Created at loot time.**
-   - A loot rule can include a lead entry: chance, theme pool, distance range from the source
-     cluster (e.g. 5–20 km), and expiry.
-   - The engine picks the site immediately, checking terrain and clearance as in §5.2 but
-     without the player-distance rule, so the datapad's coordinates are valid.
-   - It adds a datapad item to the chosen container. The text comes from a content template with the position
-     filled in as a GPS string.
+   - The lead is part of a **datapad entry** (§4.2), not of the loot rule. The text has to match
+     what the player finds, and only the entry knows both. Leads and plain stories sit in the
+     same datapad set, and the entry's `Weight` says how rare the lead is.
+   - The entry sets:
+     - `Lead`: the theme, or pool of themes, to place.
+     - `LeadDistance`: distance range from the source cluster (e.g. 5–20 km). Falls back to
+       the engine settings.
+     - `LeadExpiry`: how long the site waits. Falls back to the engine settings.
+     - `GpsName`: name of the GPS entry. Default: the entry's title.
+     - a `{GPS}` placeholder in its text.
+   - When loot filling (§7) draws such an entry, the engine picks the site immediately,
+     checking terrain and clearance as in §5.2 but without the player-distance rule, so the
+     datapad's coordinates are valid. It replaces `{GPS}` with the site's GPS string and puts
+     the datapad into the container like any other.
+   - If no site can be found, the entry is skipped and another one is drawn. A datapad never
+     points at nothing.
+   - At most `MaxLeadsPerCluster` leads come from one cluster (default 1). Once reached, lead
+     entries are skipped for the rest of that cluster.
+   - Validation: a `Lead` entry without `{GPS}` in its text is an error, and so is `{GPS}`
+     without `Lead`.
+
+   ```xml
+   <Datapad Title="Dad's note" Weight="0.2" Lead="HiddenBunkers" LeadDistance="5000-20000">
+     If anything happens, go to the shelter. Everything we saved is there.
+
+     {GPS}
+   </Datapad>
+   ```
 2. **Reserved.**
    - Ambient spawning treats a pending site's footprint like an ended-cluster entry (§5.4): no other
      cluster is placed on or near it.
