@@ -267,8 +267,11 @@ namespace Scrapyard.UnitTests.Content
         {
             ContentRegistry registry = Load("<Structure Prefab=\"Silo\" />" + Farm("Silo", "<Slot><Entry Ref=\"Gone\" />" + Scatter + "</Slot>"));
 
-            // Said once, at the slot; the pool made for the slot is not named.
-            Assert.Equal("the slot for its own entries is dropped: none of its entries can be used", OnlyError().Text);
+            // Said at the slot's owner; the pool made for the slot is not named.
+            Assert.Equal(2, Errors.Count);
+            Assert.All(Errors, m => Assert.Equal("Farm", m.Id));
+            Assert.Equal("slot 1: entry 'Gone' is dropped: no structure or pool has the id 'Gone'", Errors[0].Text);
+            Assert.Equal("the slot for its own entries (slot 1) is dropped: none of its entries can be used", Errors[1].Text);
             Assert.Empty(registry.Themes["Farm"].Slots);
             Assert.Empty(registry.Pools);
             Assert.Equal(0, registry.Disabled);

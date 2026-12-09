@@ -128,6 +128,7 @@ namespace Scrapyard.Engine.Content
                 content.RejectedWithoutId++;
                 return;
             }
+            content.Wrote(StructureProfileKind, xml.Id, file);
 
             StructureValues values;
             if (!StructureValues(xml, at, log, out values) | HasUnknownName(content, file, path))
@@ -147,6 +148,7 @@ namespace Scrapyard.Engine.Content
                 content.RejectedWithoutId++;
                 return;
             }
+            content.Wrote(SlotProfileKind, xml.Id, file);
 
             SlotValues values;
             if (!SlotValues(xml, "", at, log, out values) | HasUnknownName(content, file, path))

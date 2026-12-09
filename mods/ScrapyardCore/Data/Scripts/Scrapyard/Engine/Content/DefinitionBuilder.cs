@@ -65,13 +65,7 @@ namespace Scrapyard.Engine.Content
                 return null;
             }
 
-            RejectClashingIds(content, log);
-            RejectRepeated(content, content.Themes, ThemeKind, t => t.Id, t => t.File, log, t => !t.Extend);
-            RejectRepeated(content, content.LootRuleSets, LootKind, s => s.Id, s => s.File, log);
-            RejectRepeated(content, content.DatapadSets, DatapadKind, s => s.Id, s => s.File, log);
-            RejectRepeated(content, content.ProcessingRuleSets, ProcessingKind, s => s.Id, s => s.File, log);
-            RejectRepeated(content, content.StructureProfiles, StructureProfileKind, p => p.Id, p => p.File, log);
-            RejectRepeated(content, content.SlotProfiles, SlotProfileKind, p => p.Id, p => p.File, log);
+            RejectRepeatedIds(content, log);
             return content;
         }
 
@@ -104,6 +98,7 @@ namespace Scrapyard.Engine.Content
                 return null;
             }
 
+            content.Wrote(StructureKind, at.Id, file, inlineIn);
             var def = new StructureDef { Id = at.Id, Mod = content.Id, File = file, Prefab = xml.Prefab };
             bool ok = !HasUnknownName(content, file, path, "Slot");
 
@@ -202,13 +197,17 @@ namespace Scrapyard.Engine.Content
             bool ok = !HasUnknownName(content, file, path, "Entry");
 
             bool extend;
-            ok &= Mode(xml.Mode, at, log, out extend);
+            bool modeRead = Mode(xml.Mode, at, log, out extend);
+            ok &= modeRead;
+            if (!extend)
+                content.Wrote(PoolKind, xml.Id, file);
 
             if (xml.NothingWeight != null)
             {
                 if (extend)
                 {
-                    log.Error(at.Mod, at.File, at.Kind, at.Id, "NothingWeight can't be set by an extension; it belongs to the pool that is extended");
+                    if (modeRead)
+                        log.Error(at.Mod, at.File, at.Kind, at.Id, "NothingWeight can't be set by an extension; it belongs to the pool that is extended");
                     ok = false;
                 }
                 else
@@ -258,13 +257,14 @@ namespace Scrapyard.Engine.Content
             }
 
             var entry = new PoolEntry { Mod = content.Id, File = at.File };
-            if (xml.Weight != null && !ValueParser.Weight(xml.Weight, which + "Weight", at, log, out entry.Weight))
-                return null;
-            if (!Conditions(xml.Conditions, which, at, log, out entry.Conditions))
-                return null;
+            bool ok = xml.Weight == null || ValueParser.Weight(xml.Weight, which + "Weight", at, log, out entry.Weight);
+            ok &= Conditions(xml.Conditions, which, at, log, out entry.Conditions);
 
             if (xml.Ref != null)
             {
+                if (!ok)
+                    return null;
+
                 // The scan has said which name is unknown.
                 if (HasUnknownName(content, at.File, path))
                     return null;
@@ -283,8 +283,12 @@ namespace Scrapyard.Engine.Content
                 return entry;
             }
 
+            // The structure is one in its own right, so it is read also when the entry is
+            // wrong. The entry is left out with it when the structure is: a reference to
+            // its id could otherwise reach a structure of the same id written elsewhere.
+            int before = content.Structures.Count;
             entry.Ref = AddStructure(content, xml, at.File, poolProfile, inlineIn, path, log);
-            return entry.Ref == null ? null : entry;
+            return ok && entry.Ref != null && content.Structures.Count > before ? entry : null;
         }
 
         // The first structure setting written on an entry, or null.
@@ -334,68 +338,61 @@ namespace Scrapyard.Engine.Content
             return false;
         }
 
-        // Structure and pool ids share one namespace, and an id may be defined once per mod.
-        // Extensions don't define anything, so a mod may write several for one id.
-        private static void RejectClashingIds(ModContent content, ContentLog log)
+        // An id may be defined once per mod and kind, and structure and pool ids share one
+        // namespace. Definitions that were rejected for another reason count too: which of
+        // two the author meant can't be told. Extensions define nothing and are left alone.
+        private static void RejectRepeatedIds(ModContent content, ContentLog log)
         {
-            var structures = new Dictionary<string, List<RawStructure>>();
-            foreach (RawStructure structure in content.Structures)
-                Group(structures, structure.Id).Add(structure);
+            var groups = new Dictionary<string, List<WrittenDef>>();
+            foreach (WrittenDef written in content.Written)
+                Group(groups, written.Kind + "\n" + written.Id).Add(written);
 
-            var pools = new Dictionary<string, List<RawPool>>();
-            foreach (RawPool pool in content.Pools)
+            foreach (List<WrittenDef> group in groups.Values)
             {
-                if (!pool.Extend)
-                    Group(pools, pool.Id).Add(pool);
-            }
-
-            foreach (var group in structures)
-            {
-                if (group.Value.Count < 2)
+                if (group.Count < 2)
                     continue;
 
                 var places = new List<string>();
                 bool inline = false;
-                foreach (RawStructure structure in group.Value)
+                foreach (WrittenDef written in group)
                 {
-                    places.Add(structure.File + (structure.InlineIn != null ? " (in " + structure.InlineIn + ")" : ""));
-                    inline |= structure.InlineIn != null;
+                    places.Add(written.File + (written.InlineIn != null ? " (in " + written.InlineIn + ")" : ""));
+                    inline |= written.InlineIn != null;
                 }
 
-                log.Error(content.Id, group.Value[0].File, StructureKind, group.Key,
-                    "defined " + group.Value.Count + " times in this mod: " + string.Join(", ", places) + ". None of them is used. "
-                    + (inline ? "Write a prefab once and refer to it with Ref elsewhere, or give each its own Id." : "Give each its own Id."));
-                content.Structures.RemoveAll(s => s.Id == group.Key);
-                content.Reject(StructureKind, group.Key);
+                string kind = group[0].Kind;
+                log.Error(content.Id, group[0].File, kind, group[0].Id,
+                    "defined " + group.Count + " times in this mod: " + string.Join(", ", places) + ". None of them is used."
+                    + (kind != StructureKind ? "" : inline ? " Write a prefab once and refer to it with Ref elsewhere, or give each its own Id." : " Give each its own Id."));
+                Remove(content, kind, group[0].Id);
             }
 
-            foreach (var group in pools)
+            foreach (WrittenDef pool in new List<WrittenDef>(content.Written))
             {
-                if (group.Value.Count < 2)
+                List<WrittenDef> same;
+                if (pool.Kind != PoolKind || !groups.TryGetValue(StructureKind + "\n" + pool.Id, out same) || groups[PoolKind + "\n" + pool.Id][0] != pool)
                     continue;
 
-                var places = new List<string>();
-                foreach (RawPool pool in group.Value)
-                    places.Add(pool.File);
-
-                log.Error(content.Id, group.Value[0].File, PoolKind, group.Key,
-                    "defined " + group.Value.Count + " times in this mod: " + string.Join(", ", places) + ". None of them is used.");
-                content.Pools.RemoveAll(p => !p.Extend && p.Id == group.Key);
-                content.Reject(PoolKind, group.Key);
-            }
-
-            foreach (var group in pools)
-            {
-                List<RawStructure> same;
-                if (!structures.TryGetValue(group.Key, out same))
-                    continue;
-
-                log.Error(content.Id, group.Value[0].File, PoolKind, group.Key,
+                log.Error(content.Id, pool.File, PoolKind, pool.Id,
                     "a structure has the same id (" + same[0].File + "). References are plain ids, so a pool and a structure can't share one. Neither is used.");
-                content.Pools.RemoveAll(p => !p.Extend && p.Id == group.Key);
-                content.Structures.RemoveAll(s => s.Id == group.Key);
-                content.Reject(PoolKind, group.Key);
-                content.Reject(StructureKind, group.Key);
+                Remove(content, PoolKind, pool.Id);
+                Remove(content, StructureKind, pool.Id);
+            }
+        }
+
+        private static void Remove(ModContent content, string kind, string id)
+        {
+            content.Reject(kind, id);
+            switch (kind)
+            {
+                case StructureKind: content.Structures.RemoveAll(s => s.Id == id); break;
+                case PoolKind: content.Pools.RemoveAll(p => !p.Extend && p.Id == id); break;
+                case ThemeKind: content.Themes.RemoveAll(t => !t.Extend && t.Id == id); break;
+                case LootKind: content.LootRuleSets.RemoveAll(s => s.Id == id); break;
+                case DatapadKind: content.DatapadSets.RemoveAll(s => s.Id == id); break;
+                case ProcessingKind: content.ProcessingRuleSets.RemoveAll(s => s.Id == id); break;
+                case StructureProfileKind: content.StructureProfiles.RemoveAll(p => p.Id == id); break;
+                case SlotProfileKind: content.SlotProfiles.RemoveAll(p => p.Id == id); break;
             }
         }
 

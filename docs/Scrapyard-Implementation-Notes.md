@@ -121,6 +121,10 @@ draws.
 - A name the schema doesn't have is found by `UnknownNameScan`, which also returns where it
   is (`Pool[2]/Entry[0]`: the place among same-named siblings, from 0). `DefinitionBuilder`
   walks the XML classes in the same order and leaves out whatever holds such a name.
+- An element with an `xmlns` of its own below the root is left out by `XmlSerializer` without
+  a message (it is in another namespace), so the scan reports it and doesn't count it.
+- The loader holds back what reading a mod has to say until its manifest id is known to be
+  free, and the summary line names mods left out for their `<Defaults>`.
 
 - `SerializeFromXML<T>` uses the standard .NET `XmlSerializer`.
 - Ranges such as `Count="3-4"` need either a custom-parsed string property or separate

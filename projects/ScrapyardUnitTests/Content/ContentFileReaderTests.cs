@@ -394,5 +394,18 @@ namespace Scrapyard.UnitTests.Content
             Assert.Equal(new[] { "Pool[0]" }, read.UnknownNames[Manifest]);
             Assert.Equal(new[] { "Pool[1]/Entry[0]" }, read.UnknownNames["Scrapyard/A.xml"]);
         }
+
+        [Fact]
+        public void AFileElementWithAnUnknownNameIsNotRead()
+        {
+            _files.AddFile(_mod, Manifest, ManifestText("<File Kind=\"x\">Scrapyard/A.xml</File><File>Scrapyard/B.xml</File>"));
+            _files.AddFile(_mod, "Scrapyard/A.xml", "<ScrapyardContent><Pool Id=\"A\" /></ScrapyardContent>");
+            _files.AddFile(_mod, "Scrapyard/B.xml", "<ScrapyardContent><Pool Id=\"B\" /></ScrapyardContent>");
+
+            ModFiles read = ContentFileReader.Read(_files, _mod, _log);
+
+            Assert.EndsWith(UnknownNameScan.NotUsed, TestContent.OnlyError(_log).Text);
+            Assert.Equal(new[] { Manifest, "Scrapyard/B.xml" }, read.Files.Select(f => f.Key));
+        }
     }
 }

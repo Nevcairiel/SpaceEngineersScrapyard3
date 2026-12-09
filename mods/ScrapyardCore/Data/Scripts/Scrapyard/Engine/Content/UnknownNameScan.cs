@@ -54,8 +54,22 @@ namespace Scrapyard.Engine.Content
             var open = new Stack<Open>();
             int skipped = 0; // how deep inside an unknown element
 
+            int textFrom = 0;
             foreach (Match tag in Token.Matches(xml))
             {
+                // Text between two tags, in an element that takes none: the serializer
+                // drops it without a word, and the author meant something by it.
+                Open around = open.Count > 0 ? open.Peek() : null;
+                if (skipped == 0 && around != null && !around.Element.HasText && !around.TextReported && xml.Substring(textFrom, tag.Index - textFrom).Trim().Length > 0)
+                {
+                    around.TextReported = true;
+                    if (around.Path != null)
+                        bad.Add(around.Path);
+                    log.Error(mod, file, around.Name, around.Id, "text is written in <" + around.Name + ">, which takes none" + (around.Path != null ? NotUsed : ""),
+                        LineAt(xml, textFrom + IndexOfText(xml, textFrom)));
+                }
+                textFrom = tag.Index + tag.Length;
+
                 if (!tag.Groups["name"].Success)
                     continue;
 
@@ -85,6 +99,16 @@ namespace Scrapyard.Engine.Content
                 bool inRoot = parent != null && parent.Path == null;
                 string parentKind = parent == null || inRoot ? null : parent.Name;
                 string parentId = parent == null || inRoot ? null : parent.Id;
+
+                // The game's reader takes an element with a namespace of its own for something
+                // else and leaves it out, so it has no place among its siblings either.
+                if (parent != null && HasNamespace(tag.Groups["attributes"].Value))
+                {
+                    log.Error(mod, file, parentKind, parentId, "<" + name + "> has an xmlns of its own, so it is not read; take the xmlns away", LineAt(xml, tag.Index));
+                    if (!empty)
+                        skipped = 1;
+                    continue;
+                }
 
                 string problem = null;
                 string path = null;
@@ -169,8 +193,28 @@ namespace Scrapyard.Engine.Content
 
             public string Id;
 
+            public bool TextReported;
+
             /// <summary>How many children of each name have come so far.</summary>
             public readonly Dictionary<string, int> Counts = new Dictionary<string, int>();
+        }
+
+        private static bool HasNamespace(string attributes)
+        {
+            foreach (Match attribute in Attribute.Matches(attributes))
+            {
+                if (attribute.Groups["name"].Value == "xmlns")
+                    return true;
+            }
+            return false;
+        }
+
+        private static int IndexOfText(string text, int from)
+        {
+            int i = from;
+            while (i < text.Length && char.IsWhiteSpace(text[i]))
+                i++;
+            return i - from;
         }
 
         private static int LineAt(string text, int index)

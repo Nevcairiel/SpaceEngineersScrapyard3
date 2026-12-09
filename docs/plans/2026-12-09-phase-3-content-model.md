@@ -131,6 +131,15 @@ Left to later phases, each with the rule it needs:
   phase): the rule is skipped, the piece keeps the rest. A `Processing` that names a missing
   set does cost the structure: without it the piece would spawn with blocks the author meant
   to take out. It too is reported once where the name is written.
+- Text written in an element that takes none counts like a name the schema doesn't have.
+- Two definitions of one kind with one id in a mod are both left out, also when one of them
+  has another error: which of the two the author meant can't be told.
+- A structure written in a pool or slot entry is defined even when the entry is wrong. When
+  the structure itself is rejected, its entry is left out with it.
+- A wrong reference among the entries written in a slot is an error at the slot's owner
+  ("slot 2: entry 'X' is dropped"), like one in a named pool.
+- "Nothing refers to this" warnings are not given in a mod that has a rejected definition:
+  that definition may be what referred to it.
 - A slot value that can't have any effect is a warning, and the slot stays in use: a `Count`
   or `Chance` of 0, `Required` on an anchor.
 - `Mode="Extend"` defines nothing, so a mod may write several extensions for one id, also

@@ -89,6 +89,15 @@ namespace Scrapyard.Engine.Content
                     }
                 }
 
+                // A mod with a definition that isn't used may well have named the thing in
+                // it: saying "nothing refers to this" would send the author the wrong way.
+                var unsure = new HashSet<string>();
+                foreach (ModContent mod in _registry.Mods)
+                {
+                    if (mod.RejectedCount > 0)
+                        unsure.Add(mod.Id);
+                }
+
                 foreach (ModContent mod in _registry.Mods)
                 {
                     // A set named by the defaults or by a profile is meant to be used; if
@@ -100,38 +109,38 @@ namespace Scrapyard.Engine.Content
                     {
                         if (profile.Values.Loot != null)
                             loot.Add(profile.Values.Loot);
-                        if (!profile.Used)
+                        if (!profile.Used && !unsure.Contains(mod.Id))
                             _log.Warning(mod.Id, profile.File, DefinitionBuilder.StructureProfileKind, profile.Id, "nothing names this profile");
                     }
 
                     foreach (Profile<SlotValues> profile in mod.SlotProfiles)
                     {
-                        if (!profile.Used)
+                        if (!profile.Used && !unsure.Contains(mod.Id))
                             _log.Warning(mod.Id, profile.File, DefinitionBuilder.SlotProfileKind, profile.Id, "nothing names this profile");
                     }
                 }
 
                 foreach (StructureDef structure in _registry.Structures.Values)
                 {
-                    if (!pieces.Contains(structure.Id))
+                    if (!pieces.Contains(structure.Id) && !unsure.Contains(structure.Mod))
                         _log.Warning(structure.Mod, structure.File, DefinitionBuilder.StructureKind, structure.Id, "no pool, slot or anchor refers to this structure, so it never appears");
                 }
 
                 foreach (PoolDef pool in _registry.Pools.Values)
                 {
-                    if (!pool.Generated && !pieces.Contains(pool.Id))
+                    if (!pool.Generated && !pieces.Contains(pool.Id) && !unsure.Contains(pool.Mod))
                         _log.Warning(pool.Mod, pool.File, DefinitionBuilder.PoolKind, pool.Id, "no pool, slot or anchor refers to this pool, so it is never used");
                 }
 
                 foreach (LootRuleSet set in _registry.LootRuleSets.Values)
                 {
-                    if (!loot.Contains(set.Id))
+                    if (!loot.Contains(set.Id) && !unsure.Contains(set.Mod))
                         _log.Warning(set.Mod, set.File, DefinitionBuilder.LootKind, set.Id, "no structure, profile, theme or mod default names this loot rule set");
                 }
 
                 foreach (DatapadSet set in _registry.DatapadSets.Values)
                 {
-                    if (!datapads.Contains(set.Id))
+                    if (!datapads.Contains(set.Id) && !unsure.Contains(set.Mod))
                         _log.Warning(set.Mod, set.File, DefinitionBuilder.DatapadKind, set.Id, "no loot rule takes datapads from this set");
                 }
             }
@@ -163,17 +172,29 @@ namespace Scrapyard.Engine.Content
                     {
                         string planet = OnlyBlockedPlanets(entry.Conditions);
                         if (planet != null)
-                            _log.Warning(entry.Mod, entry.File, DefinitionBuilder.PoolKind, pool.Id,
-                                "entry '" + entry.Ref + "': every planet it allows is also blocked (" + planet + "), so it is never picked");
+                            EntryMessage(false, pool, entry, ": every planet it allows is also blocked (" + planet + "), so it is never picked");
                     }
                 }
+            }
+
+            // A message about an entry: at its pool, or for an entry written in a slot at
+            // the slot's owner, whose pool the author never named.
+            private void EntryMessage(bool error, PoolDef pool, PoolEntry entry, string text)
+            {
+                string kind = pool.Generated ? pool.OwnerKind : DefinitionBuilder.PoolKind;
+                string id = pool.Generated ? pool.OwnerId : pool.Id;
+                text = (pool.Generated ? pool.SlotLabel + ": " : "") + "entry '" + entry.Ref + "'" + (text.StartsWith(":") ? "" : " ") + text;
+                if (error)
+                    _log.Error(entry.Mod, entry.File, kind, id, text);
+                else
+                    _log.Warning(entry.Mod, entry.File, kind, id, text);
             }
 
             private void WarnSlot(SlotDef slot, string kind, string id)
             {
                 string planet = OnlyBlockedPlanets(slot.Conditions);
                 if (planet != null)
-                    _log.Warning(slot.Mod, slot.File, kind, id, "the slot for '" + slot.Ref + "': every planet it allows is also blocked (" + planet + "), so it is never used");
+                    _log.Warning(slot.Mod, slot.File, kind, id, "the slot for " + SlotTarget(slot) + ": every planet it allows is also blocked (" + planet + "), so it is never used");
             }
 
             // The allowed planets when all of them are blocked too; null otherwise.
@@ -249,9 +270,8 @@ namespace Scrapyard.Engine.Content
                         continue;
 
                     pair.Value.Sort(StringComparer.Ordinal);
-                    _log.Warning(entry.Mod, entry.File, DefinitionBuilder.PoolKind, pools[entry].Id,
-                        "entry '" + entry.Ref + "': its conditions can't hold together with those of any theme that uses this pool (" + Names(pair.Value)
-                        + "), so it is never picked");
+                    EntryMessage(false, pools[entry], entry, ": its conditions can't hold together with those of any theme that uses "
+                        + (pools[entry].Generated ? "it" : "this pool") + " (" + Names(pair.Value) + "), so it is never picked");
                 }
             }
 
@@ -646,8 +666,8 @@ namespace Scrapyard.Engine.Content
                                 continue;
 
                             // What goes wrong for a pool made from a slot's entries is said at the slot.
-                            if (!pool.Generated && !_toldWith.Contains(entry.Ref))
-                                _log.Error(entry.Mod, entry.File, DefinitionBuilder.PoolKind, pool.Id, "entry '" + entry.Ref + "' is dropped: " + MissingPiece(entry.Ref));
+                            if (!_toldWith.Contains(entry.Ref))
+                                EntryMessage(true, pool, entry, "is dropped: " + MissingPiece(entry.Ref));
                             pool.Entries.RemoveAt(i);
                             changed = true;
                         }
@@ -762,7 +782,7 @@ namespace Scrapyard.Engine.Content
 
             private static string SlotTarget(SlotDef slot)
             {
-                return slot.Ref.IndexOf('/') >= 0 ? "its own entries" : "'" + slot.Ref + "'";
+                return slot.OwnPool != null ? "its own entries (" + slot.OwnPool.SlotLabel + ")" : "'" + slot.Ref + "'";
             }
 
             private static bool HasAWeight(PoolDef pool)

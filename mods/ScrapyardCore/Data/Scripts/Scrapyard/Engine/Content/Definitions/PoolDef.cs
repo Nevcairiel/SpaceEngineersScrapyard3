@@ -18,6 +18,9 @@ namespace Scrapyard.Engine.Content.Definitions
         /// <summary>Made from the entries written in a slot; no author named it.</summary>
         public bool Generated;
 
+        /// <summary>For a pool made from a slot's entries: the slot, in words for a message, such as "slot 2"; and the kind and id of what the slot belongs to.</summary>
+        public string SlotLabel, OwnerKind, OwnerId;
+
         public List<PoolEntry> Entries = new List<PoolEntry>();
     }
 

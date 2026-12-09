@@ -43,7 +43,7 @@ namespace Scrapyard.Engine.Content
             else if (xml.Entries.Count > 0)
             {
                 // The entries become a pool of their own, so that a slot always has one Ref.
-                var pool = new PoolDef { Id = generatedPoolId, Mod = content.Id, File = owner.File, Generated = true };
+                var pool = new PoolDef { Id = generatedPoolId, Mod = content.Id, File = owner.File, Generated = true, SlotLabel = label, OwnerKind = owner.Kind, OwnerId = owner.Id };
                 string inlineIn = label + " of " + owner.Kind.ToLowerInvariant() + " '" + owner.Id + "'";
                 var seen = new HashSet<string>();
                 for (int i = 0; i < xml.Entries.Count; i++)
@@ -246,7 +246,10 @@ namespace Scrapyard.Engine.Content
             }
 
             var theme = new RawTheme { Xml = xml, Id = xml.Id, File = file, Def = new ThemeDef { Id = xml.Id, Mod = content.Id, File = file } };
-            bool ok = Mode(xml.Mode, at, log, out theme.Extend);
+            bool modeRead = Mode(xml.Mode, at, log, out theme.Extend);
+            bool ok = modeRead;
+            if (!theme.Extend)
+                content.Wrote(ThemeKind, xml.Id, file);
             ok &= !HasUnknownName(content, file, path, "Slot", "Anchor");
 
             // A mod may extend one theme from several places; the number keeps the ids of
@@ -268,7 +271,8 @@ namespace Scrapyard.Engine.Content
                     : xml.Anchor != null ? "<Anchor>"
                     : xml.Conditions != null ? "<Conditions>"
                     : null;
-                if (setting != null)
+                // With the Mode unreadable there is one error already, and no telling what is allowed.
+                if (setting != null && modeRead)
                 {
                     log.Error(at.Mod, at.File, at.Kind, at.Id, setting + " can't be set by an extension; it belongs to the theme that is extended. An extension only adds slots");
                     ok = false;
@@ -331,6 +335,9 @@ namespace Scrapyard.Engine.Content
             if (text == null || extend || text == "Replace")
                 return true;
 
+            // Mode is only ever written to extend, so that is what the rest is read as:
+            // no message about an anchor the element was never meant to have.
+            extend = true;
             log.Error(at.Mod, at.File, at.Kind, at.Id, "Mode=\"" + text + "\": expected Replace or Extend");
             return false;
         }

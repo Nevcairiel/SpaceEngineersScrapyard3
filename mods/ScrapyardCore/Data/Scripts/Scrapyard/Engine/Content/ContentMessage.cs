@@ -68,6 +68,14 @@ namespace Scrapyard.Engine.Content
             WarningCount++;
         }
 
+        /// <summary>Takes over the messages of another log, in their order.</summary>
+        public void Add(ContentLog other)
+        {
+            _messages.AddRange(other._messages);
+            ErrorCount += other.ErrorCount;
+            WarningCount += other.WarningCount;
+        }
+
         private void Add(ContentSeverity severity, string mod, string file, string kind, string id, string text, int line)
         {
             _messages.Add(new ContentMessage

@@ -232,5 +232,35 @@ namespace Scrapyard.UnitTests.Content
 
             Assert.Equal(5, Assert.Single(log.Messages).Line);
         }
+
+        [Fact]
+        public void TextInAnElementThatTakesNoneIsReportedOnce()
+        {
+            var log = Scan("<Root>\n<Pool Id=\"Sheds\">\n  some text\n  <Entry Ref=\"x\" />more\n</Pool>\n<Note>fine here</Note>\n<Pool Id=\"b\"><![CDATA[x]]><!-- a comment --></Pool></Root>");
+
+            var message = Assert.Single(log.Messages);
+            Assert.Equal("text is written in <Pool>, which takes none" + UnknownNameScan.NotUsed, message.Text);
+            Assert.Equal("Sheds", message.Id);
+            Assert.Equal(3, message.Line);
+            Assert.Equal(new[] { "Pool[0]" }, Paths("<Root><Pool Id=\"a\">x</Pool><Pool Id=\"b\" /></Root>"));
+        }
+
+        [Fact]
+        public void TextInsideAnUnknownElementIsNotReportedAgain()
+        {
+            Assert.Single(Scan("<Root><Puddle>wet<Drop>x</Drop></Puddle></Root>").Messages);
+        }
+
+        [Fact]
+        public void AnInnerElementWithItsOwnNamespaceIsReportedAndNotCounted()
+        {
+            // The game's reader leaves such an element out, so the next one is the first in its list.
+            const string xml = "<Root xmlns:xsi=\"urn:a\"><Pool xmlns=\"urn:x\" Id=\"a\"><Drop /></Pool><Pool Id=\"b\" Colour=\"red\" /><Pool Id=\"c\" /></Root>";
+            var log = Scan(xml);
+
+            Assert.Equal(2, log.ErrorCount);
+            Assert.Equal("<Pool> has an xmlns of its own, so it is not read; take the xmlns away", log.Messages[0].Text);
+            Assert.Equal(new[] { "Pool[0]" }, Paths(xml));
+        }
     }
 }

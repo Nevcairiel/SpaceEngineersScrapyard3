@@ -320,5 +320,16 @@ namespace Scrapyard.UnitTests.Content
             Assert.StartsWith("Count=\"" + text + "\": ", log.Messages[0].Text);
             Assert.StartsWith("Distance=\"" + text + "\": ", log.Messages[1].Text);
         }
+
+        [Fact]
+        public void AVectorNumberBeyondTheFloatRangeIsAnError()
+        {
+            var log = new ContentLog();
+            Vector3 value;
+            var xml = new VectorXml { x = "0", y = "1" + new string('0', 44), z = "0" };
+
+            Assert.False(ValueParser.Vector(xml, "Up", new Where("Mod", "File.xml", "Structure", "S"), log, out value));
+            Assert.EndsWith("a number is too large", TestContent.OnlyError(log).Text);
+        }
     }
 }

@@ -65,6 +65,7 @@ namespace Scrapyard.Engine.Content
                 content.RejectedWithoutId++;
                 return;
             }
+            content.Wrote(LootKind, xml.Id, file);
 
             if (HasUnknownName(content, file, path, "Rule"))
             {
@@ -191,6 +192,7 @@ namespace Scrapyard.Engine.Content
                 content.RejectedWithoutId++;
                 return;
             }
+            content.Wrote(DatapadKind, xml.Id, file);
 
             if (HasUnknownName(content, file, path, "Datapad"))
             {
@@ -240,6 +242,7 @@ namespace Scrapyard.Engine.Content
                 content.RejectedWithoutId++;
                 return;
             }
+            content.Wrote(ProcessingKind, xml.Id, file);
 
             if (HasUnknownName(content, file, path, "RemoveBlocks"))
             {
@@ -275,32 +278,5 @@ namespace Scrapyard.Engine.Content
 
         // An id may be defined once per mod and kind. All definitions of a repeated id are
         // taken out: picking one would hide the mistake.
-        // counts: which items define something; an extension doesn't, and a mod may write several.
-        private static void RejectRepeated<T>(ModContent content, List<T> items, string kind, System.Func<T, string> id, System.Func<T, string> fileOf, ContentLog log,
-            System.Func<T, bool> counts = null)
-        {
-            var groups = new Dictionary<string, List<T>>();
-            foreach (T item in items)
-            {
-                if (counts == null || counts(item))
-                    Group(groups, id(item)).Add(item);
-            }
-
-            foreach (var group in groups)
-            {
-                if (group.Value.Count < 2)
-                    continue;
-
-                var places = new List<string>();
-                foreach (T item in group.Value)
-                    places.Add(fileOf(item));
-
-                log.Error(content.Id, places[0], kind, group.Key,
-                    "defined " + group.Value.Count + " times in this mod: " + string.Join(", ", places) + ". None of them is used.");
-                string repeated = group.Key;
-                items.RemoveAll(item => (counts == null || counts(item)) && id(item) == repeated);
-                content.Reject(kind, repeated);
-            }
-        }
     }
 }

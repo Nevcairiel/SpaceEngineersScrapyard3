@@ -185,10 +185,8 @@ namespace Scrapyard.UnitTests.Content
                 + "<Pool Id=\"All\"><Entry Ref=\"BadSlot\" /><Entry Ref=\"Good\" /></Pool><Theme Id=\"Yard\"><Anchor Ref=\"All\" /></Theme>");
 
             Assert.Equal(new[] { "A/Good#slot1", "All" }, registry.Pools.Keys.OrderBy(k => k));
-            // A structure written only in a slot that is gone is reported: nothing can place it.
-            Assert.Contains(Warnings, m => m.Kind == "Structure" && m.Id == "Barrel" && m.Text.StartsWith("no pool, slot or anchor refers"));
-            Assert.Contains(Warnings, m => m.Kind == "Structure" && m.Id == "Crate");
-            Assert.DoesNotContain(Warnings, m => m.Id == "Drum");
+            // The slots that named Barrel and Crate have errors; "nothing refers to this" would not be true.
+            Assert.Empty(Warnings);
         }
 
         [Fact]
@@ -212,7 +210,7 @@ namespace Scrapyard.UnitTests.Content
             ContentMessage message = TestContent.OnlyError(Log);
             Assert.Equal("Structure", message.Kind);
             Assert.Equal("Yard", message.Id);
-            Assert.Equal(1, content.RejectedCount);
+            Assert.Equal(2, content.RejectedCount);
         }
 
         [Fact]
@@ -385,6 +383,109 @@ namespace Scrapyard.UnitTests.Content
             Load(Silo + "<Theme Id=\"Farm\"><Anchor Ref=\"Silo\" /><Slot Ref=\"Silo\" Count=\"0-2\" Chance=\"0.01\">" + Scatter + "</Slot></Theme>");
 
             Assert.Empty(Log.Messages);
+        }
+
+        // --- one id written twice -----------------------------------------------------
+
+        [Theory]
+        [InlineData("<Structure Prefab=\"Silo\" MaxSlope=\"abc\" /><Structure Prefab=\"Silo\" MaxSlope=\"20\" />", "Structure")]
+        [InlineData("<Theme Id=\"Silo\" Weight=\"x\"><Anchor Ref=\"A\" /></Theme><Theme Id=\"Silo\"><Anchor Ref=\"A\" /></Theme>", "Theme")]
+        [InlineData("<LootRules Id=\"Silo\" Colour=\"x\" /><LootRules Id=\"Silo\" />", "LootRules")]
+        [InlineData("<Structure Prefab=\"Silo\" MaxSlope=\"x\" /><Pool Id=\"Silo\"><Entry Ref=\"A\" /></Pool>", "Pool")]
+        public void ADuplicateIdIsNotHiddenByAnotherError(string xml, string kind)
+        {
+            // Without this the definition that happens to have no other error would be used.
+            ModContent content = TestContent.Build(Log, xml);
+
+            Assert.Equal(2, Log.ErrorCount);
+            Assert.Contains(Log.Messages, m => m.Kind == kind && m.Id == "Silo" && (m.Text.StartsWith("defined 2 times in this mod") || m.Text.StartsWith("a structure has the same id")));
+            Assert.Empty(content.Structures);
+            Assert.Empty(content.Pools);
+            Assert.Empty(content.Themes);
+            Assert.Empty(content.LootRuleSets);
+            Assert.Equal(2, content.RejectedCount);
+        }
+
+        [Fact]
+        public void AnInlineEntryOfARejectedStructureIsLeftOut()
+        {
+            // The entry would otherwise reach the structure of the same id written elsewhere, at the default weight.
+            ContentRegistry registry = Load(Silo + "<Structure Prefab=\"Shed\" /><Structure Prefab=\"Car\" />" + Farm,
+                "<Pool Id=\"P\"><Entry Prefab=\"Silo\" Wieght=\"5\" /><Entry Prefab=\"Shed\" Weight=\"x\" /><Entry Prefab=\"Hut\" /></Pool>"
+                + "<Theme Id=\"Camp\"><Anchor Ref=\"P\" /><Slot><Entry Prefab=\"Car\" Wieght=\"9\" /><Entry Prefab=\"Hut2\" />" + Scatter + "</Slot></Theme>");
+
+            Assert.Equal(3, Errors.Count);
+            Assert.Equal("Hut", registry.Pools["P"].Entries.Single().Ref);
+            Assert.Equal("Hut2", registry.Pools["B/Camp#theme-slot1"].Entries.Single().Ref);
+            // An inline entry with a wrong Weight still defines its structure: B's Shed replaces A's.
+            Assert.Equal("B", registry.Structures["Shed"].Mod);
+            Assert.Equal("A", registry.Structures["Silo"].Mod);
+        }
+
+        [Theory]
+        [InlineData("<Theme Id=\"Farm\" Mode=\"extend\"><Slot Ref=\"Silo\">" + Scatter + "</Slot></Theme>")]
+        [InlineData("<Theme Id=\"Farm\" Mode=\"Add\" Weight=\"2\"><Anchor Ref=\"Silo\" /></Theme>")]
+        [InlineData("<Pool Id=\"P\" Mode=\"extend\" NothingWeight=\"1\"><Entry Ref=\"Silo\" /></Pool>")]
+        public void AnUnreadableModeGivesOneMessage(string xml)
+        {
+            ContentRegistry registry = Load(Silo + Farm + "<Pool Id=\"P\"><Entry Ref=\"Silo\" /></Pool><Theme Id=\"Other\"><Anchor Ref=\"P\" /></Theme>", xml);
+
+            Assert.Contains("expected Replace or Extend", Assert.Single(Log.Messages).Text);
+            Assert.Equal("A", registry.Themes["Farm"].Mod);
+            Assert.Equal(1, registry.Disabled);
+        }
+
+        // --- entries written in a slot ------------------------------------------------
+
+        [Theory]
+        [InlineData("<Theme Id=\"Farm\"><Anchor><Entry Ref=\"Silo\" /><Entry Ref=\"Sillo\" Weight=\"5\" /></Anchor></Theme>", "Theme", "Farm", "anchor: entry 'Sillo' is dropped: no structure or pool has the id 'Sillo'")]
+        [InlineData("<Theme Id=\"Farm\"><Anchor Ref=\"Silo\" /><Slot Ref=\"Silo\"><Scatter Distance=\"5\" /></Slot><Slot><Entry Ref=\"Sillo\" /><Entry Ref=\"Silo\" /><Scatter Distance=\"5\" /></Slot></Theme>",
+            "Theme", "Farm", "slot 2: entry 'Sillo' is dropped: no structure or pool has the id 'Sillo'")]
+        [InlineData("<Structure Prefab=\"Yard\"><Slot><Entry Ref=\"Sillo\" /><Entry Ref=\"Silo\" /><Scatter Distance=\"5\" /></Slot></Structure><Theme Id=\"Farm\"><Anchor Ref=\"Yard\" /></Theme>",
+            "Structure", "Yard", "slot 1: entry 'Sillo' is dropped: no structure or pool has the id 'Sillo'")]
+        public void AWrongReferenceAmongASlotsEntriesIsAnError(string xml, string kind, string id, string expected)
+        {
+            ContentRegistry registry = Load(Silo + xml);
+
+            ContentMessage message = Assert.Single(Log.Messages);
+            Assert.Equal(ContentSeverity.Error, message.Severity);
+            Assert.Equal(kind, message.Kind);
+            Assert.Equal(id, message.Id);
+            Assert.Equal(expected, message.Text);
+            Assert.True(registry.Themes.ContainsKey("Farm"));
+        }
+
+        [Fact]
+        public void MessagesAboutASlotsEntriesDontShowTheMadeUpPoolId()
+        {
+            Load(Silo + "<Theme Id=\"Farm\"><Anchor Ref=\"Silo\" /><Slot><Entry Ref=\"Silo\"><Conditions><Planet Allowed=\"Mars\" Blocked=\"Mars\" /></Conditions></Entry><Entry Ref=\"Gone\" />"
+                + Scatter + "<Conditions><Planet Allowed=\"Pertam\" Blocked=\"Pertam\" /></Conditions></Slot></Theme>");
+
+            Assert.NotEmpty(Log.Messages);
+            Assert.All(Log.Messages, m => Assert.DoesNotContain("#", m.Text + m.Id));
+        }
+
+        // --- warnings that would not be true ------------------------------------------
+
+        [Fact]
+        public void NothingIsCalledUnreferencedInAModWithARejectedDefinition()
+        {
+            Load("<Defaults Loot=\"\" /><Structure Prefab=\"Silo\" Profile=\"Building\" MaxHeightVariation=\"x\" /><StructureProfile Id=\"Building\" Loot=\"Basic\" />"
+                + "<Pool Id=\"P\"><Entry Prefab=\"Shed\" /></Pool><Theme Id=\"Farm\" Weight=\"x\" Loot=\"Other\"><Anchor Ref=\"P\" /></Theme>"
+                + "<LootRules Id=\"Other\"><Rule Container=\"C\" Count=\"1\"><Block Type=\"X\" /><Datapads From=\"Stories\" Chanse=\"1\" /></Rule></LootRules>"
+                + "<LootRules Id=\"Basic\"><Rule Container=\"C\" Count=\"1\"><Block Type=\"X\" /></Rule></LootRules>"
+                + "<DatapadSet Id=\"Stories\"><Datapad Title=\"A\">Text</Datapad></DatapadSet>");
+
+            Assert.Equal(3, Errors.Count);
+            Assert.Empty(Warnings);
+        }
+
+        [Fact]
+        public void AModWithoutErrorsStillHearsWhatNothingRefersTo()
+        {
+            Load(Silo + Farm + "<Pool Id=\"P\"><Entry Ref=\"Silo\" /></Pool>", "<Structure Prefab=\"Broken\" MaxSlope=\"x\" />");
+
+            Assert.Equal("no pool, slot or anchor refers to this pool, so it is never used", Assert.Single(Warnings).Text);
         }
     }
 }

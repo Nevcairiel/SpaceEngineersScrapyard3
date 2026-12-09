@@ -42,6 +42,17 @@ namespace Scrapyard.Engine.Content
         /// <summary>Definitions that can't be used and have no usable id to remember them by.</summary>
         public int RejectedWithoutId;
 
+        /// <summary>
+        /// Every definition the mod wrote with a usable id, also those that were rejected:
+        /// two definitions with one id clash even when one of them has another error.
+        /// </summary>
+        public List<WrittenDef> Written = new List<WrittenDef>();
+
+        public void Wrote(string kind, string id, string file, string inlineIn = null)
+        {
+            Written.Add(new WrittenDef { Kind = kind, Id = id, File = file, InlineIn = inlineIn });
+        }
+
         private readonly HashSet<string> _rejected = new HashSet<string>();
 
         /// <summary>
@@ -56,7 +67,23 @@ namespace Scrapyard.Engine.Content
         /// <summary>How many definitions were written but can't be used.</summary>
         public int RejectedCount
         {
-            get { return _rejected.Count + RejectedWithoutId; }
+            get
+            {
+                int count = RejectedWithoutId;
+                foreach (WrittenDef written in Written)
+                {
+                    if (IsRejected(written.Kind, written.Id))
+                        count++;
+                }
+
+                // Extensions define nothing, so they are not among the written definitions.
+                foreach (string entry in _rejected)
+                {
+                    if (entry.Substring(0, entry.IndexOf('\n')).EndsWith(DefinitionBuilder.ExtensionMark, System.StringComparison.Ordinal))
+                        count++;
+                }
+                return count;
+            }
         }
 
         /// <summary>The ids of the rejected definitions of a kind.</summary>
@@ -75,6 +102,15 @@ namespace Scrapyard.Engine.Content
         {
             return _rejected.Contains(kind + "\n" + id);
         }
+    }
+
+    /// <summary>A definition as it was found in a file, before anything is known about its worth.</summary>
+    public sealed class WrittenDef
+    {
+        public string Kind, Id, File;
+
+        /// <summary>For a structure written in a pool or slot: where, in words. Null otherwise.</summary>
+        public string InlineIn;
     }
 
     /// <summary>A named set of values. It belongs to the mod that defines it.</summary>

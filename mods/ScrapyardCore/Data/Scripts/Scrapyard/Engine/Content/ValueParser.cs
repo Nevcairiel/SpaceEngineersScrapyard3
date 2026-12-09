@@ -109,6 +109,14 @@ namespace Scrapyard.Engine.Content
             }
 
             value = new Vector3((float)x, (float)y, (float)z);
+            if (float.IsInfinity(value.X) || float.IsInfinity(value.Y) || float.IsInfinity(value.Z))
+            {
+                int cut = name.LastIndexOf(' ') + 1;
+                log.Error(at.Mod, at.File, at.Kind, at.Id, name.Substring(0, cut) + "<" + name.Substring(cut) + "> is x=\"" + xml.x + "\" y=\"" + xml.y + "\" z=\"" + xml.z
+                    + "\": a number is too large");
+                value = Vector3.Zero;
+                return false;
+            }
             return true;
         }
 

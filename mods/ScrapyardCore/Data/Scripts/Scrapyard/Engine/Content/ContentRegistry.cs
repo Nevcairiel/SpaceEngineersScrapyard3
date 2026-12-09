@@ -29,6 +29,9 @@ namespace Scrapyard.Engine.Content
         /// <summary>How many definitions were written but are not used because of an error.</summary>
         public int Disabled;
 
+        /// <summary>How many mods have content that is not used as a whole, because of an error in their Defaults.</summary>
+        public int ModsLeftOut;
+
         /// <summary>One line saying what loaded, such as "Scrapyard content: 2 mods, 12 structures, …; 0 errors, 1 warning, 0 disabled".</summary>
         public string Summary
         {
@@ -44,7 +47,8 @@ namespace Scrapyard.Engine.Content
                 return "Scrapyard content: " + Count(Mods.Count, "mod") + ", " + Count(Structures.Count, "structure") + ", " + Count(pools, "pool") + ", "
                     + Count(Themes.Count, "theme") + ", " + Count(LootRuleSets.Count, "loot rule set") + ", " + Count(DatapadSets.Count, "datapad set") + ", "
                     + Count(ProcessingRuleSets.Count, "processing rule set") + "; "
-                    + Count(Log.ErrorCount, "error") + ", " + Count(Log.WarningCount, "warning") + ", " + Disabled + " disabled";
+                    + Count(Log.ErrorCount, "error") + ", " + Count(Log.WarningCount, "warning") + ", " + Disabled + " disabled"
+                    + (ModsLeftOut > 0 ? ", " + Count(ModsLeftOut, "mod") + " left out" : "");
             }
         }
 

@@ -20,28 +20,38 @@ namespace Scrapyard.Engine.Content
                 var mods = new List<ModContent>();
                 var byId = new Dictionary<string, ModContent>();
                 var firstWithId = new Dictionary<string, ContentMod>();
+                int leftOut = 0;
 
                 foreach (ContentMod mod in files.Mods)
                 {
                     try
                     {
-                        ModFiles read = ContentFileReader.Read(files, mod, log);
-                        if (read == null)
-                            continue;
+                        // What reading has to say is held back until the mod is known to be
+                        // used: of two mods with one id the first is, and messages about
+                        // the second's files, under the first's id, would only mislead.
+                        var whileReading = new ContentLog();
+                        ModFiles read = ContentFileReader.Read(files, mod, whileReading);
 
-                        // Of two mods with one id the first is used. The second is not even
-                        // built: messages about content that isn't used would only mislead.
                         ContentMod first;
-                        if (firstWithId.TryGetValue(read.Id, out first))
+                        if (read != null && firstWithId.TryGetValue(read.Id, out first))
                         {
                             RegistryMerger.SameModId(read.Id, mod, first, log);
                             continue;
                         }
+
+                        log.Add(whileReading);
+                        if (read == null)
+                            continue;
                         firstWithId[read.Id] = mod;
 
                         ModContent content = DefinitionBuilder.Build(read, log);
                         if (content == null)
+                        {
+                            // Known by its id, so that a reference to it can say what happened.
+                            byId[read.Id] = null;
+                            leftOut++;
                             continue;
+                        }
 
                         mods.Add(content);
                         byId[content.Id] = content;
@@ -52,10 +62,24 @@ namespace Scrapyard.Engine.Content
                     }
                 }
 
+                var resolved = new List<ModContent>();
                 foreach (ModContent content in mods)
-                    ValueResolver.Resolve(content, byId, log);
+                {
+                    try
+                    {
+                        ValueResolver.Resolve(content, byId, log);
+                        resolved.Add(content);
+                    }
+                    catch (Exception e)
+                    {
+                        byId[content.Id] = null;
+                        leftOut++;
+                        log.Error(content.Id, null, null, null, "this mod's content is not used, because working it out failed unexpectedly: " + e);
+                    }
+                }
 
-                ContentRegistry registry = RegistryMerger.Merge(mods, log);
+                ContentRegistry registry = RegistryMerger.Merge(resolved, log);
+                registry.ModsLeftOut = leftOut;
                 ContentValidator.Run(registry);
                 return registry;
             }

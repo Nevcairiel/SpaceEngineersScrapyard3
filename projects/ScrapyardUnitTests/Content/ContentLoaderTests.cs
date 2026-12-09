@@ -157,5 +157,29 @@ namespace Scrapyard.UnitTests.Content
             Assert.Equal("Other", registry.Mods.Single().Id);
             Assert.Equal("Camp", registry.Themes.Keys.Single());
         }
+
+        [Fact]
+        public void TheSecondModWithAnIdSaysNothingAboutItsFiles()
+        {
+            AddMod("Scrap", "<Structure Prefab=\"Silo\" /><Theme Id=\"Farm\"><Anchor Ref=\"Silo\" /></Theme>");
+            _files.AddFile(_files.AddMod("Copy"), ContentFileReader.ManifestPath,
+                "<ScrapyardManifest SchemaVersion=\"1\" Id=\"Scrap\"><File>Scrapyard/Missing.xml</File><Pool Id=\"P\" Wieght=\"1\" /></ScrapyardManifest>");
+
+            ContentRegistry registry = ContentLoader.Load(_files);
+
+            Assert.Contains("has the same manifest Id", TestContent.OnlyError(registry.Log).Text);
+        }
+
+        [Fact]
+        public void AModLeftOutForItsDefaultsIsInTheSummaryAndKnownToOthers()
+        {
+            AddMod("Base", "<Defaults MaxSlope=\"8,5\" /><StructureProfile Id=\"Building\" MaxSlope=\"8\" />");
+            AddMod("Other", "<Structure Prefab=\"Hut\" Profile=\"Base/Building\" />");
+
+            ContentRegistry registry = ContentLoader.Load(_files);
+
+            Assert.EndsWith("1 disabled, 1 mod left out", registry.Summary);
+            Assert.Contains(registry.Log.Messages, m => m.Mod == "Other" && m.Text == "Profile=\"Base/Building\": the content of mod 'Base' is not used (see its error)");
+        }
     }
 }

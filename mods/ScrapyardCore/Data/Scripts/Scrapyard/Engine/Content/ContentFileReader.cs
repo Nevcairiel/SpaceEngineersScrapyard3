@@ -86,9 +86,13 @@ namespace Scrapyard.Engine.Content
             result.UnknownNames[ManifestPath] = unknown;
 
             var seen = new HashSet<string> { Key(ManifestPath) };
-            foreach (string listed in manifest.Files)
+            for (int i = 0; i < manifest.Files.Count; i++)
             {
-                string path = (listed ?? "").Trim();
+                // As for anything else with a name the schema doesn't have; the scan has said so.
+                if (unknown.Contains("File[" + i + "]"))
+                    continue;
+
+                string path = (manifest.Files[i] ?? "").Trim();
                 if (path.Length == 0)
                 {
                     log.Error(manifest.Id, ManifestPath, null, null, "an empty <File> entry");

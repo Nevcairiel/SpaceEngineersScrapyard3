@@ -251,6 +251,13 @@ namespace Scrapyard.Engine.Content
                     problem = "no loaded mod has the id '" + modId + "'";
                     return null;
                 }
+
+                // Known, but left out for an error of its own.
+                if (modId != mod.Id && owner == null)
+                {
+                    problem = "the content of mod '" + modId + "' is not used (see its error)";
+                    return null;
+                }
             }
 
             foreach (Profile<T> profile in profilesOf(owner))
