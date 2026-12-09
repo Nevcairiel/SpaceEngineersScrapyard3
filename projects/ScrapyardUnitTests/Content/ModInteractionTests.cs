@@ -360,7 +360,7 @@ namespace Scrapyard.UnitTests.Content
             ContentRegistry registry = Load(Silo + theme + "<Theme Id=\"T\" Mode=\"Extend\"><Slot Ref=\"Silo\">" + Scatter + "</Slot></Theme>"
                 + "<Theme Id=\"A/T\" Mode=\"Extend\"><Slot Ref=\"Silo\" Required=\"true\" Profile=\"Nope\" /></Theme>");
 
-            Assert.Empty(Warnings.Where(m => m.Text.Contains("skipped")));
+            Assert.DoesNotContain(Warnings, m => m.Text.Contains("skipped"));
             Assert.Equal(1, registry.Disabled);
         }
 

@@ -30,6 +30,7 @@
   <!-- Ids are local to their mod: this "Clutter" and the example's are two pools -->
   <Pool Id="Clutter">
     <Entry Ref="Troughs" />
+    <Entry Prefab="(NPC-SY) Dumpster #02" />
     <Entry Ref="ScrapyardExample/Clutter" Weight="3" />
   </Pool>
 

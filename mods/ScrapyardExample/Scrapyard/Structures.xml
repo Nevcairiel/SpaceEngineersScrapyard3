@@ -37,6 +37,17 @@
     <Entry Prefab="(NPC-SY) Dumpster #01" />
   </Pool>
 
+  <!-- A prefab of the game itself. It has no cockpit or Remote Control, so its own axes say which way is up -->
+  <Structure Id="Outpost" Prefab="P24_Alien1" Profile="Building" />
+
+  <!-- Pieces of several grids, joined by rotors and wheels -->
+  <Structure Prefab="(NPC-SY) Tower Crane #04" Profile="Building" />
+  <Structure Prefab="(NPC-SY) Rail Bridge 1A" Profile="Building" />
+  <Pool Id="Machines" Profile="Loose">
+    <Entry Prefab="(NPC-SY) Excavator #01" />
+    <Entry Prefab="(NPC-SY) Combine Harvester 01" />
+  </Pool>
+
   <Pool Id="Clutter">
     <Entry Ref="(NPC-SY) Wheelbarrow" Weight="2" />
     <!-- Not on Pertam -->

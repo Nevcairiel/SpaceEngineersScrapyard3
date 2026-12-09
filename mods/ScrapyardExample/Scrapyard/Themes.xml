@@ -9,4 +9,11 @@
     <!-- A short run of fence somewhere around the farm, most of the time -->
     <Slot Ref="FencePanels" Count="4-6" Chance="0.8"><Line Distance="25-60" Direction="90" /></Slot>
   </Theme>
+
+  <Theme Id="Works">
+    <Anchor Ref="Outpost" />
+    <Slot Ref="(NPC-SY) Tower Crane #04" Chance="0.5"><Scatter Distance="40-70" /></Slot>
+    <Slot Ref="(NPC-SY) Rail Bridge 1A" Chance="0.5"><Scatter Distance="60-120" /></Slot>
+    <Slot Ref="Machines" Count="1-2"><Scatter Distance="20-40" /></Slot>
+  </Theme>
 </ScrapyardContent>

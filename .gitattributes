@@ -1,2 +1,4 @@
 # Test worlds are stored byte for byte; git must not touch their line endings.
 tests/worlds/** -text
+# Prefabs are copies; they keep the line endings they came with.
+mods/*/Data/Prefabs/** -text

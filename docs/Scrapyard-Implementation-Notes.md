@@ -365,8 +365,16 @@ trading stations in `MyStationCellGenerator` use the same option).
     false). At spawn time, read it again on the background worker.
   - Size: the 208 planetary prefab files are 49 MB of XML (largest 1.6 MB). Parsed builders take
     several times that in memory.
-  - **Test:** measure whether `Unload()` actually releases the memory (other references to the
-    builders, the GC). If it doesn't, drop the freeing.
+  - **Measured (phase 4, in-game case `prefabs-readable` and a one-off run):** reading the 17
+    prefabs of the example mods from XML (2.4 MB, 4869 blocks) took 1.5 s on the game thread
+    at session time. By size that is about 30 s for the old mod's 49 MB, the first time; the
+    game then keeps a binary copy of each file next to it (`<file>.sbcB5`) and reads that
+    from then on, without comparing dates.
+  - After `Unload()`, `Initialized` is false and `CubeGrids` reads the file again.
+  - **Not settled:** whether `Unload()` gives the memory back. A mod can't ask (`System.GC` is
+    not on the whitelist), and from outside the server's memory moved by 2 MB at the read and
+    not at all at the unload: 17 prefabs fit into what the process had already reserved.
+    It needs a run with the full prefab set.
   - **Test:** confirm that reading a prefab on a background thread is safe. The game's own
     `SpawnPrefab` does it (`CreateGridsFromPrefab` runs inside `Parallel.Start`), which suggests
     it is.

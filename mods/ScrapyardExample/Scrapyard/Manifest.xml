@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   A small content mod for the Scrapyard engine. It shows the main features of the content
-  files, and the tests load it. The prefabs it names are those of the Scrapyard mod.
+  files, and the tests load it. Its prefabs (Data/Prefabs) and container types are copies from
+  the Scrapyard mod; one structure wraps a prefab of the game itself.
 -->
 <ScrapyardManifest SchemaVersion="1" Id="ScrapyardExample">
   <File>Scrapyard/Structures.xml</File>

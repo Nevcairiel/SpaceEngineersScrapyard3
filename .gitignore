@@ -6,6 +6,9 @@ bin/
 obj/
 .vs/
 
+# the game's cache of a prefab file, written next to it
+*.sbcB5
+
 # machine-specific settings
 /Directory.Build.local.props
 

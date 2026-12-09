@@ -14,6 +14,7 @@ namespace Scrapyard.Tests
                 new PlanetSurfaceTest(),
                 new ContentFilesTest(),
                 new ExampleContentTest(),
+                new PrefabDataTest(),
             };
         }
     }
