@@ -16,11 +16,11 @@ namespace Scrapyard.Engine
         public FloatRange(double min, double max)
         {
             if (!IsFinite(min) || !IsFinite(max))
-                throw new ArgumentException("A range needs finite numbers (" + min + ", " + max + ").");
+                throw new ArgumentException("A range needs finite numbers (" + Text(min) + ", " + Text(max) + ").");
             if (min < 0)
-                throw new ArgumentException("A range can't start below 0 (" + min + ").");
+                throw new ArgumentException("A range can't start below 0 (" + Text(min) + ").");
             if (min > max)
-                throw new ArgumentException("A range can't start (" + min + ") above its end (" + max + ").");
+                throw new ArgumentException("A range can't start (" + Text(min) + ") above its end (" + Text(max) + ").");
             Min = min;
             Max = max;
         }
@@ -72,6 +72,12 @@ namespace Scrapyard.Engine
             // AllowDecimalPoint alone still accepts the words "NaN" and "Infinity".
             return double.TryParse(text.Trim(), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out value)
                 && IsFinite(value);
+        }
+
+        // Numbers in messages are written as content files write them, with a decimal point.
+        private static string Text(double value)
+        {
+            return value.ToString(CultureInfo.InvariantCulture);
         }
 
         private static bool IsFinite(double value)

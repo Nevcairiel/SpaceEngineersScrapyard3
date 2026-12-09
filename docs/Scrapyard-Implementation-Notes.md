@@ -568,3 +568,9 @@ Checks worth automating once a harness exists:
 - The whitelist analyzer rejects every type from a referenced project (`MDK01` on our own
   `IntRange`), so a mod project can't reference another mod's project. Compile the shared
   source files into each project instead. `Type.Assembly` is not whitelisted either.
+- **Reading an in-game test run.** The testing mod can't report its own failure to compile or
+  load: no code runs then, and a result file from an earlier run stays on disk. Whoever reads
+  the result must (1) delete `ScrapyardTestResults.txt` before starting the game and treat a
+  missing file as a failure, and (2) check the game log for compile errors of the mod. The
+  run script of phase 2 does both; until then it is a manual rule. The file is rewritten after
+  every test, so a run that dies shows how far it got and has no `DONE` line.

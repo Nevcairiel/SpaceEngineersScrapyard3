@@ -40,12 +40,16 @@ namespace Scrapyard.Tests
                 WriteReport();
             }
 
+            int finishedBefore = _runner.Finished;
             _runner.Tick();
+
+            // Written after every test, so a crash or hang shows how far the run got.
+            if (_runner.Finished != finishedBefore)
+                WriteReport();
 
             if (_runner.IsDone)
             {
                 _finished = true;
-                WriteReport();
                 MyLog.Default.WriteLineAndConsole(
                     "Scrapyard tests: passed=" + _runner.Passed + " failed=" + _runner.Failed);
             }

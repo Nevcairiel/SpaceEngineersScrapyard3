@@ -48,11 +48,13 @@ namespace Scrapyard.UnitTests
             Assert.Empty(bad);
         }
 
+        // Catches fully qualified names and aliases, which the using check can't see.
+        // "VRage." doesn't match VRageMath, which is allowed.
         [Fact]
-        public void EngineFilesNeverNameTheGameGateway()
+        public void EngineFilesNeverNameGameNamespaces()
         {
             var bad = EngineFiles()
-                .Where(f => Regex.IsMatch(File.ReadAllText(f), @"\b(MyAPIGateway|Sandbox\.|SpaceEngineers\.)"))
+                .Where(f => Regex.IsMatch(File.ReadAllText(f), @"\b(MyAPIGateway|Sandbox\.|SpaceEngineers\.|VRage\.)"))
                 .Select(Path.GetFileName);
             Assert.Empty(bad);
         }

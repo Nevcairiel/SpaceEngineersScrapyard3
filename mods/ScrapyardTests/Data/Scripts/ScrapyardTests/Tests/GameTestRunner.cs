@@ -29,29 +29,49 @@ namespace Scrapyard.Tests
 
         public int Failed { get; private set; }
 
+        /// <summary>How many tests have passed or failed so far.</summary>
+        public int Finished
+        {
+            get { return Passed + Failed; }
+        }
+
         /// <summary>Calls the current test once. Does nothing when all tests have finished.</summary>
         public void Tick()
         {
             if (IsDone)
                 return;
 
+            // Nothing a test does may throw out of here: this runs in the game's update loop,
+            // and the same test would throw again on every tick.
             IGameTest test = _tests[_current];
+            string name = "(test " + (_current + 1) + ")";
             GameTestStatus status;
-            try
-            {
-                status = test.Update(_context);
-            }
-            catch (Exception e)
+            if (test == null)
             {
                 status = GameTestStatus.Failed;
-                _context.Message = e.GetType().Name + ": " + e.Message;
+                _context.Message = "the test list holds no test here";
             }
+            else
+            {
+                try
+                {
+                    string ownName = test.Name;
+                    if (!string.IsNullOrEmpty(ownName))
+                        name = OneLine(ownName);
 
-            _context.Tick++;
-            if (status == GameTestStatus.Running && _context.Tick >= test.TimeoutTicks)
-            {
-                status = GameTestStatus.Failed;
-                _context.Message = "timed out after " + test.TimeoutTicks + " ticks";
+                    status = test.Update(_context);
+                    _context.Tick++;
+                    if (status == GameTestStatus.Running && _context.Tick >= test.TimeoutTicks)
+                    {
+                        status = GameTestStatus.Failed;
+                        _context.Message = "timed out after " + test.TimeoutTicks + " ticks";
+                    }
+                }
+                catch (Exception e)
+                {
+                    status = GameTestStatus.Failed;
+                    _context.Message = e.GetType().Name + ": " + e.Message;
+                }
             }
 
             if (status == GameTestStatus.Running)
@@ -60,12 +80,12 @@ namespace Scrapyard.Tests
             if (status == GameTestStatus.Passed)
             {
                 Passed++;
-                _resultLines.Add("PASS " + test.Name);
+                _resultLines.Add("PASS " + name);
             }
             else
             {
                 Failed++;
-                _resultLines.Add("FAIL " + test.Name + ": " + OneLine(_context.Message));
+                _resultLines.Add("FAIL " + name + ": " + OneLine(_context.Message));
             }
 
             _current++;
@@ -87,7 +107,7 @@ namespace Scrapyard.Tests
             return text.ToString();
         }
 
-        // The file has one line per test, so a message never spans lines.
+        // The file has one line per test, so a name or message never spans lines.
         private static string OneLine(string message)
         {
             if (string.IsNullOrEmpty(message))

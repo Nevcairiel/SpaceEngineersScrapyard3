@@ -14,13 +14,35 @@ namespace Scrapyard.UnitTests
 
             public FakeTest(string name, int timeoutTicks, params GameTestStatus[] statuses)
             {
-                Name = name;
-                TimeoutTicks = timeoutTicks;
+                _name = name;
+                _timeoutTicks = timeoutTicks;
                 _statuses = statuses;
             }
 
-            public string Name { get; }
-            public int TimeoutTicks { get; }
+            private readonly string _name;
+            private readonly int _timeoutTicks;
+            public bool NameThrows;
+            public bool TimeoutThrows;
+
+            public string Name
+            {
+                get
+                {
+                    if (NameThrows)
+                        throw new InvalidOperationException("no name");
+                    return _name;
+                }
+            }
+
+            public int TimeoutTicks
+            {
+                get
+                {
+                    if (TimeoutThrows)
+                        throw new InvalidOperationException("no timeout");
+                    return _timeoutTicks;
+                }
+            }
             public string FailMessage;
             public Exception Throws;
             public int Calls;
@@ -154,6 +176,55 @@ namespace Scrapyard.UnitTests
                 new FakeTest("a", 10, GameTestStatus.Failed) { FailMessage = "first" },
                 new FakeTest("b", 10, GameTestStatus.Failed));
             Assert.Contains("FAIL b: (no message)\n", runner.Report("r1"));
+        }
+
+        [Fact]
+        public void ANullEntryFailsAndTheRunGoesOn()
+        {
+            var runner = Run(null, new FakeTest("b", 10, GameTestStatus.Passed));
+            Assert.Equal("RUN r1\nFAIL (test 1): the test list holds no test here\nPASS b\nDONE passed=1 failed=1\n", runner.Report("r1"));
+        }
+
+        [Fact]
+        public void ATestWhoseNameThrowsFailsAndTheRunGoesOn()
+        {
+            var runner = Run(
+                new FakeTest("a", 10, GameTestStatus.Passed) { NameThrows = true },
+                new FakeTest("b", 10, GameTestStatus.Passed));
+            Assert.Equal("RUN r1\nFAIL (test 1): InvalidOperationException: no name\nPASS b\nDONE passed=1 failed=1\n", runner.Report("r1"));
+        }
+
+        [Fact]
+        public void ATestWhoseTimeoutThrowsFailsAndTheRunGoesOn()
+        {
+            var runner = Run(
+                new FakeTest("a", 10, GameTestStatus.Running) { TimeoutThrows = true },
+                new FakeTest("b", 10, GameTestStatus.Passed));
+            Assert.Equal("RUN r1\nFAIL a: InvalidOperationException: no timeout\nPASS b\nDONE passed=1 failed=1\n", runner.Report("r1"));
+        }
+
+        [Fact]
+        public void ANameIsKeptOnOneLine()
+        {
+            var runner = Run(new FakeTest("a\nb", 10, GameTestStatus.Passed));
+            Assert.Contains("PASS a b\n", runner.Report("r1"));
+        }
+
+        [Fact]
+        public void FinishedCountsTestsAsTheyEnd()
+        {
+            var runner = new GameTestRunner(new IGameTest[]
+            {
+                new FakeTest("a", 10, GameTestStatus.Running, GameTestStatus.Passed),
+                new FakeTest("b", 10, GameTestStatus.Failed),
+            });
+            Assert.Equal(0, runner.Finished);
+            runner.Tick();
+            Assert.Equal(0, runner.Finished);
+            runner.Tick();
+            Assert.Equal(1, runner.Finished);
+            runner.Tick();
+            Assert.Equal(2, runner.Finished);
         }
 
         [Fact]

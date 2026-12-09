@@ -31,6 +31,10 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $modsRoot = Join-Path $repoRoot 'mods'
 
+# PowerShell and .NET resolve a relative path against different folders after a cd. Make the
+# path absolute once, PowerShell's way, so every later call means the same folder.
+$GameModsPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($GameModsPath)
+
 if (-not (Test-Path -LiteralPath $GameModsPath -PathType Container)) {
     Write-Host "error: the game's Mods folder does not exist: $GameModsPath" -ForegroundColor Red
     exit 1

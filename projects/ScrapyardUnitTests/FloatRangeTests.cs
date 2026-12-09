@@ -74,6 +74,40 @@ namespace Scrapyard.UnitTests
         }
 
         [Fact]
+        public void RollSpreadsAcrossTheRange()
+        {
+            var range = new FloatRange(2.5, 4);
+            var random = new Random(5);
+            double lowest = double.MaxValue;
+            double highest = double.MinValue;
+            for (int i = 0; i < 1000; i++)
+            {
+                double value = range.Roll(random);
+                lowest = Math.Min(lowest, value);
+                highest = Math.Max(highest, value);
+            }
+            Assert.InRange(lowest, 2.5, 2.6);
+            Assert.InRange(highest, 3.9, 4.0);
+        }
+
+        [Fact]
+        public void ConstructorMessageUsesADecimalPointOnAGermanSystem()
+        {
+            var saved = CultureInfo.CurrentCulture;
+            try
+            {
+                CultureInfo.CurrentCulture = new CultureInfo("de-DE");
+                var e = Assert.Throws<ArgumentException>(() => new FloatRange(6.5, 4.25));
+                Assert.Contains("6.5", e.Message);
+                Assert.Contains("4.25", e.Message);
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = saved;
+            }
+        }
+
+        [Fact]
         public void RollOfASingleValueReturnsIt()
         {
             Assert.Equal(2.5, new FloatRange(2.5, 2.5).Roll(new Random(1)));
