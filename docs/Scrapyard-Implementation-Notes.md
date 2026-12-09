@@ -75,6 +75,15 @@ draws.
   `ReadFileInModLocation(path, modItem)` read any file in a loaded mod's folder, except under
   `Data/Scripts`.
 - `MyAPIGateway.Utilities.SerializeFromXML<T>` deserializes into the engine's own classes.
+- **Checked in the game** (in-game case `content-files-readable`, phase 3), on the dedicated
+  server, from the testing mod's assembly:
+  - `MyAPIGateway.Session.Mods` holds the world's mods in the order of the world's mod list,
+    local mods included, with `Name` as written there (`ScrapyardTests`, `ScrapyardExample`).
+  - A mod needs no `Data` folder to be listed and readable; `ScrapyardExample` has none.
+  - Paths work with `/` and with `\`. A missing file gives `false` from
+    `FileExistsInModLocation` and an exception from `ReadFileInModLocation`.
+  - `SerializeFromXML<T>` works with classes defined in a mod's script assembly. Unknown
+    attributes and elements are ignored; broken XML throws `InvalidOperationException`.
 - Content files must not sit under `Data/`: the game parses every `.sbc` there as definitions and
   rejects unknown elements.
 - Vanilla only spawns spawn groups flagged `IsCargoShip`, `IsEncounter` or
@@ -610,6 +619,11 @@ Checks worth automating once a harness exists:
 - **Stopping:** Torch doesn't exit when the session stops. The run ends the process it
   started (`Stop-Process`); it exited within seconds each time. When loading the world fails,
   the process exits by itself after a while with code -1073741510.
+- **The server loads the world it ran last, not `LoadWorld`,** unless
+  `<IgnoreLastSession>true</IgnoreLastSession>` is set in `SpaceEngineers-Dedicated.cfg` (the
+  last world is recorded in `Instance\Saves\LastSession.sbl`). `Run-Tests.ps1` sets it, and
+  fails the run when the game log's "Loading session:" line names another world. Until phase 3
+  task 1 the script missed this, and the runs used a stale world copy with the same content.
 - The server's logs are `Logs\Keen-<date>.log` (game) and `Logs\Torch-<date>.log`, both appended
   across runs on the same day; read only the part written by the current run.
 

@@ -1,3 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Placeholder. The example content arrives with the content model (phase 3). -->
-<ScrapyardManifest SchemaVersion="1" Id="ScrapyardExample" />
+<ScrapyardManifest SchemaVersion="1" Id="ScrapyardExample">
+  <File>Scrapyard/Structures.xml</File>
+</ScrapyardManifest>

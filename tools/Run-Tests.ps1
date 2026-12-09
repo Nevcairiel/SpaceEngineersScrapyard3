@@ -146,6 +146,12 @@ if ($config -match '<LoadWorld>[^<]*</LoadWorld>|<LoadWorld\s*/>') {
 } else {
     $config = $config -replace '</MyConfigDedicated>', "  $loadWorld`r`n</MyConfigDedicated>"
 }
+# Without this the server loads the world it ran last, whatever LoadWorld says.
+if ($config -match '<IgnoreLastSession>[^<]*</IgnoreLastSession>') {
+    $config = $config -replace '<IgnoreLastSession>[^<]*</IgnoreLastSession>', '<IgnoreLastSession>true</IgnoreLastSession>'
+} else {
+    $config = $config -replace '</MyConfigDedicated>', "  <IgnoreLastSession>true</IgnoreLastSession>`r`n</MyConfigDedicated>"
+}
 [System.IO.File]::WriteAllText($dedicatedConfig, $config)
 
 # An old result must never be read as this run's.
@@ -232,6 +238,13 @@ if ($modFailed -or $firstError -ge 0) {
     }
     Exit-RunFailed 'the testing mod did not compile or load; see the game log lines above'
 }
+
+# A result from any other world proves nothing about this run.
+$loaded = [regex]::Match(($logLines -join "`n"), 'Loading session: ([^\r\n]+)')
+if ($loaded.Success -and ($loaded.Groups[1].Value.Trim() -ne $world)) {
+    Exit-RunFailed "the server loaded '$($loaded.Groups[1].Value.Trim())', not the test world '$world'"
+}
+if ($done -and -not $loaded.Success) { Exit-RunFailed 'the game log does not say which world the server loaded' }
 
 if (-not $done) {
     if ($exitedEarly) { Exit-RunFailed "the server exited before the tests finished (exit code $($server.ExitCode)); see $logFolder" }
