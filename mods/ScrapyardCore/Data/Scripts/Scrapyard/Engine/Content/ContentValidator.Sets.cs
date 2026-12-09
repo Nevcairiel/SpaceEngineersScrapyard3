@@ -22,7 +22,7 @@ namespace Scrapyard.Engine.Content
                         string from = "rule " + (i + 1) + ": <Datapads> From=\"" + ContentIds.Shown(drop.From, set.Mod) + "\"";
                         string needed = Missing.Mod(drop.From, _registry.Known);
                         if (needed != null)
-                            Need(set.Mod, needed, set.At, from);
+                            Need(set.Mod, needed, set.At, from, drop.From);
                         else
                             _log.Error(set.At, from + ": " + _registry.WhyMissing(drop.From, "datapad set", set.Mod, "From", Kinds.DatapadSet) + ". The rule drops no datapads");
                         set.Rules[i].Datapads = null;
@@ -87,7 +87,7 @@ namespace Scrapyard.Engine.Content
                     string needed = Missing.Mod(use.Set, _registry.Known);
                     if (needed != null)
                     {
-                        Need(use.At.Mod, needed, use.At, name);
+                        Need(use.At.Mod, needed, use.At, name, use.Set);
                         continue;
                     }
 
@@ -122,9 +122,10 @@ namespace Scrapyard.Engine.Content
                     HashSet<string> told;
                     if (!_toldWith.TryGetValue(structure.Key, out told))
                         _toldWith[structure.Key] = told = new HashSet<string>();
-                    told.Add(use.At.Mod);
-
                     string needed = Missing.Mod(use.Set, _registry.Known);
+                    if (needed == null)
+                        told.Add(use.At.Mod);
+
                     if (use.At.Mod != structure.Mod)
                     {
                         // The name is in another mod's profile, where the error is. This

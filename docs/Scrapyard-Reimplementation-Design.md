@@ -147,7 +147,7 @@ The rebuild replaces MES with a purpose-built spawning engine. The reasons:
      - An inline structure is a structure in its own right. It stays defined when the pool it
        was written in is not used.
    - **A mod that is needed but not there** gives one error at the mod that needs it,
-     however many places name it: the error counts the places and shows the first. The same
+     however many places name it: the error counts the places and shows one of them. The same
      holds for a mod whose content is not used at all (a manifest with an error, for
      example). What follows from it, such as a theme that loses its anchor, is still
      reported where it happens.

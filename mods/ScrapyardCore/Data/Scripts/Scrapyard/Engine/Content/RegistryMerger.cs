@@ -90,6 +90,16 @@ namespace Scrapyard.Engine.Content
                 {
                     // The entries keep the extending mod as theirs.
                     target.Entries.AddRange(raw.Def.Entries);
+                    if (target.Mod == mod.Id)
+                    {
+                        // Its own extension counts as written in the pool.
+                        target.HadEntries |= raw.Def.HadEntries;
+                        target.LostEntries |= raw.Def.LostEntries;
+                    }
+                    else
+                    {
+                        target.ExtendedFrom.Add(new Where(mod.Id, raw.File, Kinds.Pool, raw.Id));
+                    }
                     continue;
                 }
 
@@ -109,6 +119,8 @@ namespace Scrapyard.Engine.Content
                 if (registry.Themes.TryGetValue(key, out target))
                 {
                     target.Slots.AddRange(raw.Def.Slots);
+                    if (target.Mod != mod.Id)
+                        target.ExtendedFrom.Add(new Where(mod.Id, raw.File, Kinds.Theme, raw.Id));
                     continue;
                 }
 

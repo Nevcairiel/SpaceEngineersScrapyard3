@@ -1,0 +1,234 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text;
+using System.Xml.Linq;
+using Scrapyard.Engine;
+using Scrapyard.Engine.Content;
+using Scrapyard.Engine.Content.Definitions;
+using Scrapyard.Engine.Content.Xml;
+using VRageMath;
+using Xunit;
+
+namespace Scrapyard.UnitTests.Content
+{
+    /// <summary>
+    /// Loads content that writes everything the schema has, and compares all that is in
+    /// the registry afterwards with Complete/Expected.txt. Two further checks keep the
+    /// content complete: it uses every name of the schema, and every field of the
+    /// definitions gets a value from it somewhere. So a new attribute, or a new field,
+    /// fails here until the content and the expected text cover it.
+    /// </summary>
+    public class CompleteContentTests
+    {
+        private static readonly string Folder = Path.Combine(RepositoryPaths.Root, "projects", "ScrapyardUnitTests", "Content", "Complete");
+        private static readonly string[] ModFolders = { "Complete", "CompleteAddOn" };
+
+        // Known names that no content can use without a message: an anchor is a slot, but
+        // the only placement it may state is a line, and Required says nothing on it.
+        private static readonly string[] NeverValid = { "Anchor/Scatter", "Anchor/Pinned", "Anchor/Required" };
+
+        // Fields that are only set when something is wrong with the content.
+        private static readonly string[] OnlySetOnMistakes = { "PoolDef.LostEntries" };
+
+        private static ContentRegistry Load()
+        {
+            var files = new FolderContentFiles();
+            foreach (string mod in ModFolders)
+                files.AddMod(Path.Combine(Folder, mod));
+            return ContentLoader.Load(files);
+        }
+
+        [Fact]
+        public void TheRegistryHoldsWhatTheFilesSay()
+        {
+            var dump = new Dump();
+            string actual = dump.Of(Load());
+            string expectedPath = Path.Combine(Folder, "Expected.txt");
+            string expected = File.Exists(expectedPath) ? File.ReadAllText(expectedPath).Replace("\r\n", "\n") : "";
+            if (actual == expected)
+                return;
+
+            string actualPath = Path.Combine(AppContext.BaseDirectory, "Complete.Actual.txt");
+            File.WriteAllText(actualPath, actual);
+            string[] expectedLines = expected.Split('\n');
+            string[] actualLines = actual.Split('\n');
+            int line = 0;
+            while (line < expectedLines.Length && line < actualLines.Length && expectedLines[line] == actualLines[line])
+                line++;
+            Assert.Fail("The registry is not what Complete/Expected.txt says. First difference at line " + (line + 1) + ":\n  expected: "
+                + (line < expectedLines.Length ? expectedLines[line] : "(end)") + "\n  actual:   " + (line < actualLines.Length ? actualLines[line] : "(end)")
+                + "\nThe whole actual text is in " + actualPath + ". Check every changed line against the content files before copying it over the expected text.");
+        }
+
+        [Fact]
+        public void TheContentLoadsWithoutErrors()
+        {
+            ContentRegistry registry = Load();
+
+            // Signal and Settings are read by a later phase; nothing else is to be said.
+            Assert.All(registry.Log.Messages, m => Assert.True(m.Severity == ContentSeverity.Warning && (m.Text.Contains("<Signal>") || m.Text.Contains("<Settings>")), m.ToString()));
+            Assert.Equal(0, registry.Disabled);
+        }
+
+        [Fact]
+        public void TheContentUsesEveryNameOfTheSchema()
+        {
+            var attributes = new HashSet<string>();
+            var children = new HashSet<string>();
+            var withText = new HashSet<string>();
+            foreach (string file in Directory.GetFiles(Folder, "*.xml", SearchOption.AllDirectories))
+            {
+                foreach (XElement element in XDocument.Load(file).Descendants())
+                {
+                    string name = element.Name.LocalName;
+                    foreach (XAttribute attribute in element.Attributes())
+                        attributes.Add(name + "/" + attribute.Name.LocalName);
+                    foreach (XElement child in element.Elements())
+                        children.Add(name + "/" + child.Name.LocalName);
+                    if (!element.HasElements && element.Value.Trim().Length > 0)
+                        withText.Add(name);
+                }
+            }
+
+            var known = (Dictionary<string, KnownElement>)typeof(KnownNames).GetField("Elements", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
+            var unused = new List<string>();
+            foreach (var element in known)
+            {
+                unused.AddRange(element.Value.Attributes.Select(a => element.Key + "/" + a).Where(n => !attributes.Contains(n) && !NeverValid.Contains(n)).Select(n => "attribute " + n));
+                unused.AddRange(element.Value.Children.Select(c => element.Key + "/" + c).Where(n => !children.Contains(n) && !NeverValid.Contains(n)).Select(n => "element " + n));
+                if (element.Value.HasText && !withText.Contains(element.Key))
+                    unused.Add("text of " + element.Key);
+            }
+
+            Assert.Empty(unused);
+        }
+
+        [Fact]
+        public void EveryFieldOfTheDefinitionsGetsAValueFromTheContent()
+        {
+            var dump = new Dump();
+            dump.Of(Load());
+
+            Assert.Empty(dump.Fields.Where(f => !f.Value && !OnlySetOnMistakes.Contains(f.Key)).Select(f => f.Key).OrderBy(n => n, StringComparer.Ordinal));
+        }
+
+        // Writes out every public field of everything in the registry, and notes for each
+        // field whether it held anything but its type's empty value at least once.
+        private sealed class Dump
+        {
+            public readonly SortedDictionary<string, bool> Fields = new SortedDictionary<string, bool>(StringComparer.Ordinal);
+            private readonly StringBuilder _text = new StringBuilder();
+
+            public string Of(ContentRegistry registry)
+            {
+                _text.Append(registry.Summary).Append('\n');
+                foreach (ContentMessage message in registry.Log.Messages)
+                    _text.Append(message).Append('\n');
+
+                All("Structure", registry.Structures);
+                All("Pool", registry.Pools);
+                All("Theme", registry.Themes);
+                All("LootRules", registry.LootRuleSets);
+                All("DatapadSet", registry.DatapadSets);
+                All("ProcessingRules", registry.ProcessingRuleSets);
+                return _text.ToString();
+            }
+
+            private void All<T>(string kind, Dictionary<string, T> definitions)
+            {
+                foreach (var pair in definitions.OrderBy(p => p.Key, StringComparer.Ordinal))
+                {
+                    _text.Append('\n').Append(kind).Append(' ').Append(pair.Key).Append('\n');
+                    Members(pair.Value, 1);
+                }
+            }
+
+            private void Members(object item, int depth)
+            {
+                foreach (FieldInfo field in item.GetType().GetFields(BindingFlags.Public | BindingFlags.Instance).OrderBy(f => f.MetadataToken))
+                {
+                    object value = field.GetValue(item);
+                    string name = field.DeclaringType.Name + "." + field.Name;
+                    bool before;
+                    Fields.TryGetValue(name, out before);
+                    Fields[name] = before || !IsEmpty(value);
+
+                    _text.Append(' ', depth * 2).Append(field.Name).Append(':');
+                    Value(value, field.Name, depth);
+                }
+            }
+
+            private void Value(object value, string name, int depth)
+            {
+                string simple = Simple(value);
+                if (simple != null)
+                {
+                    _text.Append(' ').Append(simple).Append('\n');
+                }
+                else if (value is PoolDef && name == "OwnPool")
+                {
+                    // It is in the registry, and written out there.
+                    _text.Append(" -> ").Append(((PoolDef)value).Key).Append('\n');
+                }
+                else if (value is IList)
+                {
+                    var list = (IList)value;
+                    _text.Append(list.Count == 0 ? " (none)\n" : "\n");
+                    foreach (object element in list)
+                    {
+                        _text.Append(' ', depth * 2 + 2).Append('-');
+                        Value(element, null, depth + 2);
+                    }
+                }
+                else
+                {
+                    _text.Append(' ').Append(value.GetType().Name).Append('\n');
+                    Members(value, depth + 1);
+                }
+            }
+
+            private static string Simple(object value)
+            {
+                if (value == null)
+                    return "(null)";
+                if (value is string)
+                    return "\"" + ((string)value).Replace("\n", "\\n") + "\"";
+                if (value is bool || value is Enum)
+                    return value.ToString();
+                if (value is IFormattable && value.GetType().IsPrimitive)
+                    return ((IFormattable)value).ToString(null, CultureInfo.InvariantCulture);
+                if (value is Vector3)
+                {
+                    var vector = (Vector3)value;
+                    return "(" + Simple(vector.X) + ", " + Simple(vector.Y) + ", " + Simple(vector.Z) + ")";
+                }
+                if (value is IntRange)
+                    return Simple(((IntRange)value).Min) + " to " + Simple(((IntRange)value).Max);
+                if (value is FloatRange)
+                    return Simple(((FloatRange)value).Min) + " to " + Simple(((FloatRange)value).Max);
+                if (value is Where)
+                {
+                    var where = (Where)value;
+                    return "at " + where.Mod + ": " + where.File + ": " + where.Kind + " '" + where.Id + "'";
+                }
+                return null;
+            }
+
+            private static bool IsEmpty(object value)
+            {
+                if (value == null || "".Equals(value) || false.Equals(value))
+                    return true;
+                if (value is IList)
+                    return ((IList)value).Count == 0;
+                if (value is Enum)
+                    return Convert.ToInt32(value) == 0;
+                return value.GetType().IsPrimitive && Convert.ToDouble(value) == 0;
+            }
+        }
+    }
+}

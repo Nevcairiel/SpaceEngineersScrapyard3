@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrapyardContent>
+  <StructureProfile Id="Loose" MaxSlope="15" />
+  <SlotProfile Id="Fixed">
+    <Pinned OnGround="true" Yaw="90">
+      <Offset x="14" z="-3" />
+    </Pinned>
+  </SlotProfile>
+  <SlotProfile Id="AnchorRow">
+    <Line Direction="180" Gap="2-4" />
+  </SlotProfile>
+
+  <ProcessingRules Id="StripB">
+    <RemoveBlocks Type="RemoteControl" Subtype="SmallRemote" />
+  </ProcessingRules>
+
+  <LootRules Id="ProfileLoot">
+    <Rule Container="BoxC" Count="2"><Block Type="Cockpit" /></Rule>
+  </LootRules>
+  <LootRules Id="OwnLoot">
+    <Rule Container="BoxD" Count="3"><Block Type="Reactor" /></Rule>
+  </LootRules>
+  <LootRules Id="ThemeLoot">
+    <Rule Container="BoxE" Fraction="0.25">
+      <Block Type="Assembler" />
+      <Datapads From="Notes" />
+    </Rule>
+  </LootRules>
+
+  <DatapadSet Id="Notes">
+    <Datapad Title="Note">A note.</Datapad>
+  </DatapadSet>
+
+  <!-- A structure that states nothing: everything from the Defaults -->
+  <Structure Prefab="Barrow" />
+  <Structure Prefab="Fence" Profile="Loose" Processing="" Loot="" />
+
+  <!-- An entry with everything an inline structure can state -->
+  <Pool Id="Anchors" Profile="Building">
+    <Entry Prefab="Silo Prefab" Id="Silo" Profile="Loose" ForceStatic="false" GroundOffset="-2.5" MaxSlope="6" MaxHeightVariation="0.5" Processing="StripB, StripA"
+           Loot="DefaultLoot" Weight="4">
+      <Footprint>
+        <Min x="-3" y="-4" z="-5" />
+        <Max x="3" y="4" z="5" />
+      </Footprint>
+      <Up x="0" y="1" z="0" />
+      <Forward x="0" y="0" z="1" />
+      <Pivot x="0.5" y="-0.5" z="1.5" />
+      <Slot Ref="Barrow">
+        <Line FaceParent="true" Direction="90" Gap="3">
+          <Offset x="6" z="2" />
+        </Line>
+      </Slot>
+      <Conditions>
+        <Planets Allowed="Moon" />
+      </Conditions>
+    </Entry>
+    <!-- Takes the pool's profile -->
+    <Entry Prefab="Tank Prefab" Id="Tank" />
+    <Entry Ref="Hangar" />
+  </Pool>
+
+  <!-- What a mod adds to its own pool and theme -->
+  <Pool Id="Clutter" Mode="Extend">
+    <Entry Ref="Fence" Weight="0.5" />
+  </Pool>
+  <Theme Id="Farm" Mode="Extend">
+    <Slot Ref="Barrow" Chance="0.4">
+      <Scatter Distance="12" />
+    </Slot>
+  </Theme>
+
+  <!-- A theme that states nothing itself, with an anchor line that states everything an anchor can -->
+  <Theme Id="Row">
+    <Anchor Profile="AnchorRow" Count="3-5" Chance="1" Spacing="6">
+      <Entry Ref="Fence" />
+      <Conditions>
+        <Planets Allowed="Alien" />
+      </Conditions>
+    </Anchor>
+  </Theme>
+  <Theme Id="Line">
+    <Anchor Ref="Fence" Count="2">
+      <Line Gap="5" />
+    </Anchor>
+  </Theme>
+</ScrapyardContent>

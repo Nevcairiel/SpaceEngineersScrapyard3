@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What another mod adds to the content of "Complete"; see CompleteContentTests. -->
+<ScrapyardManifest SchemaVersion="1" Id="CompleteAddOn">
+  <Pool Id="Complete/Anchors" Mode="Extend" Profile="Complete/Building">
+    <Entry Prefab="Tower Prefab" Id="Tower" />
+  </Pool>
+  <Theme Id="Complete/Farm" Mode="Extend">
+    <Slot Ref="Complete/Barrow" Spacing="7">
+      <Scatter Distance="40" />
+    </Slot>
+  </Theme>
+</ScrapyardManifest>

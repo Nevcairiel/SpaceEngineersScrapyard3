@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Content for CompleteContentTests: together with More.xml and the add-on next to it, it
+  writes every element and attribute the schema has, each with a value of its own, so that
+  the test can tell which value ended up where. It is not an example of sensible content.
+-->
+<ScrapyardManifest SchemaVersion="1" Id="Complete">
+  <File>Scrapyard/More.xml</File>
+
+  <Defaults Owner="OWNR" Loot="DefaultLoot" Processing="StripA, StripB" GroundOffset="-0.25" MaxSlope="11" MaxHeightVariation="3.5" Spacing="2.5">
+    <Conditions>
+      <Atmosphere>Required</Atmosphere>
+      <Planets Allowed="EarthLike, Mars" />
+    </Conditions>
+    <Signal />
+  </Defaults>
+  <Settings />
+
+  <StructureProfile Id="Building" GroundOffset="-0.75" MaxSlope="7" MaxHeightVariation="1.5" Processing="StripB" Loot="ProfileLoot" />
+  <SlotProfile Id="Near" Count="2-3" Chance="0.6" Spacing="1.5" Required="true">
+    <Scatter Distance="5-10" Yaw="45" />
+  </SlotProfile>
+
+  <ProcessingRules Id="StripA">
+    <RemoveBlocks Name="DeleteMe" />
+  </ProcessingRules>
+
+  <LootRules Id="DefaultLoot">
+    <Rule Container="BoxA" Count="1-4">
+      <Block Type="CargoContainer" Subtype="Small" />
+      <Block Type="OxygenGenerator" />
+      <Datapads From="Stories" Chance="0.2" Count="2-3" />
+    </Rule>
+    <Rule Container="BoxB" Fraction="0.5">
+      <Block Type="Locker" />
+    </Rule>
+  </LootRules>
+
+  <DatapadSet Id="Stories">
+    <Datapad Title="First" Weight="2.5">
+      Line one.
+
+      Line two.
+    </Datapad>
+    <Datapad Title="Second">Short.</Datapad>
+  </DatapadSet>
+
+  <!-- A structure with everything a structure can state -->
+  <Structure Prefab="Hangar Prefab" Id="Hangar" Profile="Building" ForceStatic="true" GroundOffset="-1.5" MaxSlope="9" MaxHeightVariation="2.25"
+             Processing="StripA" Loot="OwnLoot">
+    <Footprint>
+      <Min x="-10" y="-1" z="-20" />
+      <Max x="11" y="8" z="21" />
+    </Footprint>
+    <Up x="0" y="0" z="1" />
+    <Forward x="1" y="0" z="0" />
+    <Pivot x="1" y="2" z="3" />
+    <!-- Pinned, with its own frame -->
+    <Slot Ref="Barrow">
+      <Pinned>
+        <Offset x="4" y="5" z="6" />
+        <Forward x="0" y="0" z="-1" />
+        <Up x="0" y="1" z="0" />
+      </Pinned>
+    </Slot>
+    <!-- Everything from the profile -->
+    <Slot Ref="Clutter" Profile="Near" />
+    <!-- Everything a slot can state itself, with entries of its own -->
+    <Slot Count="1-2" Chance="0.7" Spacing="4" Required="true">
+      <Entry Ref="Barrow" Weight="3" />
+      <Entry Prefab="Crate Prefab" />
+      <Scatter Distance="15-30" FaceParent="true" />
+      <Conditions>
+        <Planets Blocked="Pertam" />
+      </Conditions>
+    </Slot>
+  </Structure>
+
+  <Pool Id="Clutter" NothingWeight="1.5">
+    <Entry Ref="Barrow" Weight="2" />
+    <Entry Prefab="Dumpster Prefab">
+      <Conditions>
+        <Atmosphere>Forbidden</Atmosphere>
+      </Conditions>
+    </Entry>
+  </Pool>
+
+  <Theme Id="Farm" Weight="2.5" Owner="FARM" Loot="ThemeLoot">
+    <Anchor Ref="Anchors" />
+    <Slot Ref="Clutter" Profile="Fixed" />
+    <Slot Ref="Fence" Count="4-6">
+      <Line Distance="20-30" Yaw="15" Direction="270" Gap="1-2" />
+    </Slot>
+    <Conditions>
+      <Atmosphere>Any</Atmosphere>
+      <Planets Blocked="Triton, Titan" />
+    </Conditions>
+    <Signal />
+  </Theme>
+</ScrapyardManifest>

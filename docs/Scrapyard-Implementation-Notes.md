@@ -138,9 +138,23 @@ draws.
 - `Missing` holds the one wording for "why is this not there", used for references,
   profiles and extension targets alike, and tells whether the reason is a mod that isn't
   there. In that case nothing is logged per place: `ModContent.Needs` keeps one error per
-  needed mod and rewrites its text as places are added (count, first place). The resolver
+  needed mod and rewrites its text as places are added (the count, and one place: the first by name, so it does not depend on load order). The resolver
   and the validator both feed it; a pool that ends up empty for that reason alone is covered
   by it too (`_goneFor` in the validator).
+- A mod is only told that it "uses content of mod X" for places that name X or follow from
+  its own definitions that do. For another mod's definition that lacked X it gets the usual
+  message at the entry or slot ("'B/Q' is not used: it needs content of mod 'X', …").
+- What a mod adds to its own pool or theme is part of that pool or theme from the resolver
+  on: an own theme extension that can't be used rejects the theme, and the merger carries an
+  own pool extension's `HadEntries`/`LostEntries` over. Extensions of other mods are noted on
+  their target (`Definition.ExtendedFrom`), one per element, so each is told and counted
+  when the target goes.
+- **Complete-content test** (`CompleteContentTests`, files in
+  `projects/ScrapyardUnitTests/Content/Complete`): two mods that write every element and
+  attribute of the schema. The test writes out every field of everything in the registry and
+  compares it with `Expected.txt`; it also fails when a name in `KnownNames` is not used by
+  those files, or when a field of a definition never gets a value from them. A new attribute
+  or field therefore has to be added to the files and the expected text.
 - `Kinds` holds the kind names used in messages; `Where` is the place of a message.
 - The validator's order matters: warnings about unused content and conditions, the set
   checks, cycles, dead references, the anchor check, then what other mods' extensions added

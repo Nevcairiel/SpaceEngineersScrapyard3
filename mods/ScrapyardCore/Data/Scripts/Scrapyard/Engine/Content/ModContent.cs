@@ -101,7 +101,8 @@ namespace Scrapyard.Engine.Content
         private sealed class Need
         {
             public ContentMessage Message;
-            public string Start, First, End;
+            public string Start, Shown, End;
+            public bool ShownNamesTheMod;
             public int Places;
         }
 
@@ -110,10 +111,13 @@ namespace Scrapyard.Engine.Content
         /// <summary>
         /// Notes a place in this mod that is not used because it needs a mod that isn't
         /// there. All of them together give one error, where the first came up: a mod that
-        /// is not loaded would otherwise give an error for every reference to it.
+        /// is not loaded would otherwise give an error for every reference to it. The place
+        /// it shows is one that names the mod itself (namesTheMod) before one that only follows
+        /// from another, and among those the first by name, so that it doesn't depend on
+        /// the order of loading.
         /// mods: every mod with a manifest id, with null for one that is left out.
         /// </summary>
-        public void Needs(string neededMod, Where place, string what, IDictionary<string, ModContent> mods, ContentLog log)
+        public void Needs(string neededMod, Where place, string what, bool namesTheMod, IDictionary<string, ModContent> mods, ContentLog log)
         {
             Need need;
             if (!_needs.TryGetValue(neededMod, out need))
@@ -123,15 +127,21 @@ namespace Scrapyard.Engine.Content
                     Start = "this mod uses content of mod '" + neededMod + "', " + Missing.ModState(neededMod, mods) + ". ",
                     // A '/' in a name that was not meant as a mod id is the other way to get here.
                     End = mods.ContainsKey(neededMod) ? "" : ". In a reference, what stands before '/' is the id of a mod",
-                    First = (place.File != null ? place.File + ": " : "") + (place.Kind != null ? place.Kind + (place.Id != null ? " '" + place.Id + "'" : "") + ": " : "") + what,
                 };
                 need.Message = log.Error(Id, null, null, null, "");
                 _needs[neededMod] = need;
             }
 
+            string shown = (place.File != null ? place.File + ": " : "") + (place.Kind != null ? place.Kind + (place.Id != null ? " '" + place.Id + "'" : "") + ": " : "") + what;
+            if (need.Shown == null || (namesTheMod && !need.ShownNamesTheMod) || (namesTheMod == need.ShownNamesTheMod && string.CompareOrdinal(shown, need.Shown) < 0))
+            {
+                need.Shown = shown;
+                need.ShownNamesTheMod = namesTheMod;
+            }
+
             need.Places++;
             need.Message.Text = need.Start
-                + (need.Places == 1 ? "1 place that needs it is not used: " : need.Places + " places that need it are not used, the first: ") + need.First
+                + (need.Places == 1 ? "1 place that needs it is not used: " : need.Places + " places that need it are not used, for example: ") + need.Shown
                 + need.End;
         }
 

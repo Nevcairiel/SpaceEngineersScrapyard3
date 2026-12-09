@@ -1,0 +1,695 @@
+Scrapyard content: 2 mods, 8 structures, 2 pools, 3 themes, 4 loot rule sets, 2 datapad sets, 2 processing rule sets; 0 errors, 3 warnings, 0 disabled
+WARNING Complete: Scrapyard/Manifest.xml(15): Defaults: <Signal> is not used by this version yet and is ignored
+WARNING Complete: Scrapyard/Manifest.xml(17): Settings: <Settings> is not used by this version yet and is ignored
+WARNING Complete: Scrapyard/Manifest.xml(98): Theme 'Farm': <Signal> is not used by this version yet and is ignored
+
+Structure Complete/Barrow
+  Id: "Barrow"
+  Mod: "Complete"
+  File: "Scrapyard/More.xml"
+  ExtendedFrom: (none)
+  Prefab: "Barrow"
+  ForceStatic: False
+  Footprint: (null)
+  Up: (null)
+  Forward: (null)
+  Pivot: (null)
+  GroundOffset: -0.25
+  GroundOffsetIsOwn: False
+  MaxSlope: 11
+  MaxHeightVariation: 3.5
+  Processing:
+    - "Complete/StripA"
+    - "Complete/StripB"
+  ProcessingFrom: at Complete: Scrapyard/Manifest.xml: Defaults ''
+  LootFrom: (null)
+  Loot: (null)
+  Slots: (none)
+
+Structure Complete/Crate Prefab
+  Id: "Crate Prefab"
+  Mod: "Complete"
+  File: "Scrapyard/Manifest.xml"
+  ExtendedFrom: (none)
+  Prefab: "Crate Prefab"
+  ForceStatic: False
+  Footprint: (null)
+  Up: (null)
+  Forward: (null)
+  Pivot: (null)
+  GroundOffset: -0.25
+  GroundOffsetIsOwn: False
+  MaxSlope: 11
+  MaxHeightVariation: 3.5
+  Processing:
+    - "Complete/StripA"
+    - "Complete/StripB"
+  ProcessingFrom: at Complete: Scrapyard/Manifest.xml: Defaults ''
+  LootFrom: (null)
+  Loot: (null)
+  Slots: (none)
+
+Structure Complete/Dumpster Prefab
+  Id: "Dumpster Prefab"
+  Mod: "Complete"
+  File: "Scrapyard/Manifest.xml"
+  ExtendedFrom: (none)
+  Prefab: "Dumpster Prefab"
+  ForceStatic: False
+  Footprint: (null)
+  Up: (null)
+  Forward: (null)
+  Pivot: (null)
+  GroundOffset: -0.25
+  GroundOffsetIsOwn: False
+  MaxSlope: 11
+  MaxHeightVariation: 3.5
+  Processing:
+    - "Complete/StripA"
+    - "Complete/StripB"
+  ProcessingFrom: at Complete: Scrapyard/Manifest.xml: Defaults ''
+  LootFrom: (null)
+  Loot: (null)
+  Slots: (none)
+
+Structure Complete/Fence
+  Id: "Fence"
+  Mod: "Complete"
+  File: "Scrapyard/More.xml"
+  ExtendedFrom: (none)
+  Prefab: "Fence"
+  ForceStatic: False
+  Footprint: (null)
+  Up: (null)
+  Forward: (null)
+  Pivot: (null)
+  GroundOffset: -0.25
+  GroundOffsetIsOwn: False
+  MaxSlope: 15
+  MaxHeightVariation: 3.5
+  Processing: (none)
+  ProcessingFrom: (null)
+  LootFrom: (null)
+  Loot: ""
+  Slots: (none)
+
+Structure Complete/Hangar
+  Id: "Hangar"
+  Mod: "Complete"
+  File: "Scrapyard/Manifest.xml"
+  ExtendedFrom: (none)
+  Prefab: "Hangar Prefab"
+  ForceStatic: True
+  Footprint: BoxOverride
+    Min: (-10, -1, -20)
+    Max: (11, 8, 21)
+  Up: (0, 0, 1)
+  Forward: (1, 0, 0)
+  Pivot: (1, 2, 3)
+  GroundOffset: -1.5
+  GroundOffsetIsOwn: True
+  MaxSlope: 9
+  MaxHeightVariation: 2.25
+  Processing:
+    - "Complete/StripA"
+  ProcessingFrom: (null)
+  LootFrom: (null)
+  Loot: "Complete/OwnLoot"
+  Slots:
+    - SlotDef
+        Mod: "Complete"
+        File: "Scrapyard/Manifest.xml"
+        Ref: "Complete/Barrow"
+        Extension: (null)
+        OwnPool: (null)
+        Count: 1 to 1
+        Chance: 1
+        Required: False
+        Spacing: 2.5
+        Conditions: (null)
+        Placement: PinnedPlacement
+          Offset: (4, 5, 6)
+          Forward: (0, 0, -1)
+          Up: (0, 1, 0)
+          OnGround: False
+          Yaw: 0
+    - SlotDef
+        Mod: "Complete"
+        File: "Scrapyard/Manifest.xml"
+        Ref: "Complete/Clutter"
+        Extension: (null)
+        OwnPool: (null)
+        Count: 2 to 3
+        Chance: 0.6
+        Required: True
+        Spacing: 1.5
+        Conditions: (null)
+        Placement: ScatterPlacement
+          Distance: 5 to 10
+          Yaw: 45
+          FaceParent: False
+    - SlotDef
+        Mod: "Complete"
+        File: "Scrapyard/Manifest.xml"
+        Ref: "Complete/Hangar/#slot3"
+        Extension: (null)
+        OwnPool: -> Complete/Hangar/#slot3
+        Count: 1 to 2
+        Chance: 0.7
+        Required: True
+        Spacing: 4
+        Conditions: ConditionSet
+          Atmosphere: Any
+          AllowedPlanets: (none)
+          BlockedPlanets:
+            - "Pertam"
+        Placement: ScatterPlacement
+          Distance: 15 to 30
+          Yaw: (null)
+          FaceParent: True
+
+Structure Complete/Silo
+  Id: "Silo"
+  Mod: "Complete"
+  File: "Scrapyard/More.xml"
+  ExtendedFrom: (none)
+  Prefab: "Silo Prefab"
+  ForceStatic: False
+  Footprint: BoxOverride
+    Min: (-3, -4, -5)
+    Max: (3, 4, 5)
+  Up: (0, 1, 0)
+  Forward: (0, 0, 1)
+  Pivot: (0.5, -0.5, 1.5)
+  GroundOffset: -2.5
+  GroundOffsetIsOwn: True
+  MaxSlope: 6
+  MaxHeightVariation: 0.5
+  Processing:
+    - "Complete/StripB"
+    - "Complete/StripA"
+  ProcessingFrom: (null)
+  LootFrom: (null)
+  Loot: "Complete/DefaultLoot"
+  Slots:
+    - SlotDef
+        Mod: "Complete"
+        File: "Scrapyard/More.xml"
+        Ref: "Complete/Barrow"
+        Extension: (null)
+        OwnPool: (null)
+        Count: 1 to 1
+        Chance: 1
+        Required: False
+        Spacing: 2.5
+        Conditions: (null)
+        Placement: LinePlacement
+          Distance: (null)
+          Offset: (6, 0, 2)
+          Yaw: (null)
+          FaceParent: True
+          Direction: 90
+          Gap: 3 to 3
+
+Structure Complete/Tank
+  Id: "Tank"
+  Mod: "Complete"
+  File: "Scrapyard/More.xml"
+  ExtendedFrom: (none)
+  Prefab: "Tank Prefab"
+  ForceStatic: False
+  Footprint: (null)
+  Up: (null)
+  Forward: (null)
+  Pivot: (null)
+  GroundOffset: -0.75
+  GroundOffsetIsOwn: False
+  MaxSlope: 7
+  MaxHeightVariation: 1.5
+  Processing:
+    - "Complete/StripB"
+  ProcessingFrom: at Complete: Scrapyard/Manifest.xml: StructureProfile 'Building'
+  LootFrom: at Complete: Scrapyard/Manifest.xml: StructureProfile 'Building'
+  Loot: "Complete/ProfileLoot"
+  Slots: (none)
+
+Structure CompleteAddOn/Tower
+  Id: "Tower"
+  Mod: "CompleteAddOn"
+  File: "Scrapyard/Manifest.xml"
+  ExtendedFrom: (none)
+  Prefab: "Tower Prefab"
+  ForceStatic: False
+  Footprint: (null)
+  Up: (null)
+  Forward: (null)
+  Pivot: (null)
+  GroundOffset: -0.75
+  GroundOffsetIsOwn: False
+  MaxSlope: 7
+  MaxHeightVariation: 1.5
+  Processing:
+    - "Complete/StripB"
+  ProcessingFrom: at Complete: Scrapyard/Manifest.xml: StructureProfile 'Building'
+  LootFrom: at Complete: Scrapyard/Manifest.xml: StructureProfile 'Building'
+  Loot: "Complete/ProfileLoot"
+  Slots: (none)
+
+Pool Complete/Anchors
+  Id: "Anchors"
+  Mod: "Complete"
+  File: "Scrapyard/More.xml"
+  ExtendedFrom:
+    - at CompleteAddOn: Scrapyard/Manifest.xml: Pool 'Complete/Anchors'
+  NothingWeight: 0
+  SlotLabel: (null)
+  OwnerKind: (null)
+  OwnerId: (null)
+  HadEntries: True
+  LostEntries: False
+  Entries:
+    - PoolEntry
+        Ref: "Complete/Silo"
+        Mod: "Complete"
+        File: "Scrapyard/More.xml"
+        Extension: False
+        Inline: True
+        Weight: 4
+        Conditions: ConditionSet
+          Atmosphere: Any
+          AllowedPlanets:
+            - "Moon"
+          BlockedPlanets: (none)
+    - PoolEntry
+        Ref: "Complete/Tank"
+        Mod: "Complete"
+        File: "Scrapyard/More.xml"
+        Extension: False
+        Inline: True
+        Weight: 1
+        Conditions: (null)
+    - PoolEntry
+        Ref: "Complete/Hangar"
+        Mod: "Complete"
+        File: "Scrapyard/More.xml"
+        Extension: False
+        Inline: False
+        Weight: 1
+        Conditions: (null)
+    - PoolEntry
+        Ref: "CompleteAddOn/Tower"
+        Mod: "CompleteAddOn"
+        File: "Scrapyard/Manifest.xml"
+        Extension: True
+        Inline: True
+        Weight: 1
+        Conditions: (null)
+
+Pool Complete/Clutter
+  Id: "Clutter"
+  Mod: "Complete"
+  File: "Scrapyard/Manifest.xml"
+  ExtendedFrom: (none)
+  NothingWeight: 1.5
+  SlotLabel: (null)
+  OwnerKind: (null)
+  OwnerId: (null)
+  HadEntries: True
+  LostEntries: False
+  Entries:
+    - PoolEntry
+        Ref: "Complete/Barrow"
+        Mod: "Complete"
+        File: "Scrapyard/Manifest.xml"
+        Extension: False
+        Inline: False
+        Weight: 2
+        Conditions: (null)
+    - PoolEntry
+        Ref: "Complete/Dumpster Prefab"
+        Mod: "Complete"
+        File: "Scrapyard/Manifest.xml"
+        Extension: False
+        Inline: True
+        Weight: 1
+        Conditions: ConditionSet
+          Atmosphere: Forbidden
+          AllowedPlanets: (none)
+          BlockedPlanets: (none)
+    - PoolEntry
+        Ref: "Complete/Fence"
+        Mod: "Complete"
+        File: "Scrapyard/More.xml"
+        Extension: False
+        Inline: False
+        Weight: 0.5
+        Conditions: (null)
+
+Pool Complete/Hangar/#slot3
+  Id: "Hangar/#slot3"
+  Mod: "Complete"
+  File: "Scrapyard/Manifest.xml"
+  ExtendedFrom: (none)
+  NothingWeight: 0
+  SlotLabel: "slot 3"
+  OwnerKind: "Structure"
+  OwnerId: "Hangar"
+  HadEntries: True
+  LostEntries: False
+  Entries:
+    - PoolEntry
+        Ref: "Complete/Barrow"
+        Mod: "Complete"
+        File: "Scrapyard/Manifest.xml"
+        Extension: False
+        Inline: False
+        Weight: 3
+        Conditions: (null)
+    - PoolEntry
+        Ref: "Complete/Crate Prefab"
+        Mod: "Complete"
+        File: "Scrapyard/Manifest.xml"
+        Extension: False
+        Inline: True
+        Weight: 1
+        Conditions: (null)
+
+Pool Complete/Row/#theme-anchor
+  Id: "Row/#theme-anchor"
+  Mod: "Complete"
+  File: "Scrapyard/More.xml"
+  ExtendedFrom: (none)
+  NothingWeight: 0
+  SlotLabel: "anchor"
+  OwnerKind: "Theme"
+  OwnerId: "Row"
+  HadEntries: True
+  LostEntries: False
+  Entries:
+    - PoolEntry
+        Ref: "Complete/Fence"
+        Mod: "Complete"
+        File: "Scrapyard/More.xml"
+        Extension: False
+        Inline: False
+        Weight: 1
+        Conditions: (null)
+
+Theme Complete/Farm
+  Id: "Farm"
+  Mod: "Complete"
+  File: "Scrapyard/Manifest.xml"
+  ExtendedFrom:
+    - at CompleteAddOn: Scrapyard/Manifest.xml: Theme 'Complete/Farm'
+  Weight: 2.5
+  Anchor: SlotDef
+    Mod: "Complete"
+    File: "Scrapyard/Manifest.xml"
+    Ref: "Complete/Anchors"
+    Extension: (null)
+    OwnPool: (null)
+    Count: 1 to 1
+    Chance: 1
+    Required: False
+    Spacing: 2.5
+    Conditions: (null)
+    Placement: (null)
+  Slots:
+    - SlotDef
+        Mod: "Complete"
+        File: "Scrapyard/Manifest.xml"
+        Ref: "Complete/Clutter"
+        Extension: (null)
+        OwnPool: (null)
+        Count: 1 to 1
+        Chance: 1
+        Required: False
+        Spacing: 2.5
+        Conditions: (null)
+        Placement: PinnedPlacement
+          Offset: (14, 0, -3)
+          Forward: (null)
+          Up: (null)
+          OnGround: True
+          Yaw: 90
+    - SlotDef
+        Mod: "Complete"
+        File: "Scrapyard/Manifest.xml"
+        Ref: "Complete/Fence"
+        Extension: (null)
+        OwnPool: (null)
+        Count: 4 to 6
+        Chance: 1
+        Required: False
+        Spacing: 2.5
+        Conditions: (null)
+        Placement: LinePlacement
+          Distance: 20 to 30
+          Offset: (null)
+          Yaw: 15
+          FaceParent: False
+          Direction: 270
+          Gap: 1 to 2
+    - SlotDef
+        Mod: "Complete"
+        File: "Scrapyard/More.xml"
+        Ref: "Complete/Barrow"
+        Extension: (null)
+        OwnPool: (null)
+        Count: 1 to 1
+        Chance: 0.4
+        Required: False
+        Spacing: 2.5
+        Conditions: (null)
+        Placement: ScatterPlacement
+          Distance: 12 to 12
+          Yaw: (null)
+          FaceParent: False
+    - SlotDef
+        Mod: "CompleteAddOn"
+        File: "Scrapyard/Manifest.xml"
+        Ref: "Complete/Barrow"
+        Extension: "CompleteAddOn/Complete/Farm/#theme-extension1-"
+        OwnPool: (null)
+        Count: 1 to 1
+        Chance: 1
+        Required: False
+        Spacing: 7
+        Conditions: (null)
+        Placement: ScatterPlacement
+          Distance: 40 to 40
+          Yaw: (null)
+          FaceParent: False
+  Conditions: ConditionSet
+    Atmosphere: Any
+    AllowedPlanets: (none)
+    BlockedPlanets:
+      - "Triton"
+      - "Titan"
+  Owner: "FARM"
+  Loot: "Complete/ThemeLoot"
+  LootFrom: (null)
+
+Theme Complete/Line
+  Id: "Line"
+  Mod: "Complete"
+  File: "Scrapyard/More.xml"
+  ExtendedFrom: (none)
+  Weight: 1
+  Anchor: SlotDef
+    Mod: "Complete"
+    File: "Scrapyard/More.xml"
+    Ref: "Complete/Fence"
+    Extension: (null)
+    OwnPool: (null)
+    Count: 2 to 2
+    Chance: 1
+    Required: False
+    Spacing: 2.5
+    Conditions: (null)
+    Placement: LinePlacement
+      Distance: (null)
+      Offset: (null)
+      Yaw: (null)
+      FaceParent: False
+      Direction: 0
+      Gap: 5 to 5
+  Slots: (none)
+  Conditions: ConditionSet
+    Atmosphere: Required
+    AllowedPlanets:
+      - "EarthLike"
+      - "Mars"
+    BlockedPlanets: (none)
+  Owner: "OWNR"
+  Loot: "Complete/DefaultLoot"
+  LootFrom: at Complete: Scrapyard/Manifest.xml: Defaults ''
+
+Theme Complete/Row
+  Id: "Row"
+  Mod: "Complete"
+  File: "Scrapyard/More.xml"
+  ExtendedFrom: (none)
+  Weight: 1
+  Anchor: SlotDef
+    Mod: "Complete"
+    File: "Scrapyard/More.xml"
+    Ref: "Complete/Row/#theme-anchor"
+    Extension: (null)
+    OwnPool: -> Complete/Row/#theme-anchor
+    Count: 3 to 5
+    Chance: 1
+    Required: False
+    Spacing: 6
+    Conditions: ConditionSet
+      Atmosphere: Any
+      AllowedPlanets:
+        - "Alien"
+      BlockedPlanets: (none)
+    Placement: LinePlacement
+      Distance: (null)
+      Offset: (null)
+      Yaw: (null)
+      FaceParent: False
+      Direction: 180
+      Gap: 2 to 4
+  Slots: (none)
+  Conditions: ConditionSet
+    Atmosphere: Required
+    AllowedPlanets:
+      - "EarthLike"
+      - "Mars"
+    BlockedPlanets: (none)
+  Owner: "OWNR"
+  Loot: "Complete/DefaultLoot"
+  LootFrom: at Complete: Scrapyard/Manifest.xml: Defaults ''
+
+LootRules Complete/DefaultLoot
+  Id: "DefaultLoot"
+  Mod: "Complete"
+  File: "Scrapyard/Manifest.xml"
+  ExtendedFrom: (none)
+  Rules:
+    - LootRule
+        Container: "BoxA"
+        Blocks:
+          - BlockMatch
+              Type: "CargoContainer"
+              Subtype: "Small"
+          - BlockMatch
+              Type: "OxygenGenerator"
+              Subtype: (null)
+        Count: 1 to 4
+        Fraction: (null)
+        Datapads: DatapadDrop
+          From: "Complete/Stories"
+          Chance: 0.2
+          Count: 2 to 3
+    - LootRule
+        Container: "BoxB"
+        Blocks:
+          - BlockMatch
+              Type: "Locker"
+              Subtype: (null)
+        Count: (null)
+        Fraction: 0.5
+        Datapads: (null)
+
+LootRules Complete/OwnLoot
+  Id: "OwnLoot"
+  Mod: "Complete"
+  File: "Scrapyard/More.xml"
+  ExtendedFrom: (none)
+  Rules:
+    - LootRule
+        Container: "BoxD"
+        Blocks:
+          - BlockMatch
+              Type: "Reactor"
+              Subtype: (null)
+        Count: 3 to 3
+        Fraction: (null)
+        Datapads: (null)
+
+LootRules Complete/ProfileLoot
+  Id: "ProfileLoot"
+  Mod: "Complete"
+  File: "Scrapyard/More.xml"
+  ExtendedFrom: (none)
+  Rules:
+    - LootRule
+        Container: "BoxC"
+        Blocks:
+          - BlockMatch
+              Type: "Cockpit"
+              Subtype: (null)
+        Count: 2 to 2
+        Fraction: (null)
+        Datapads: (null)
+
+LootRules Complete/ThemeLoot
+  Id: "ThemeLoot"
+  Mod: "Complete"
+  File: "Scrapyard/More.xml"
+  ExtendedFrom: (none)
+  Rules:
+    - LootRule
+        Container: "BoxE"
+        Blocks:
+          - BlockMatch
+              Type: "Assembler"
+              Subtype: (null)
+        Count: (null)
+        Fraction: 0.25
+        Datapads: DatapadDrop
+          From: "Complete/Notes"
+          Chance: 1
+          Count: 1 to 1
+
+DatapadSet Complete/Notes
+  Entries:
+    - DatapadEntry
+        Title: "Note"
+        Body: "A note."
+        Weight: 1
+  Id: "Notes"
+  Mod: "Complete"
+  File: "Scrapyard/More.xml"
+  ExtendedFrom: (none)
+
+DatapadSet Complete/Stories
+  Entries:
+    - DatapadEntry
+        Title: "First"
+        Body: "Line one.\n\nLine two."
+        Weight: 2.5
+    - DatapadEntry
+        Title: "Second"
+        Body: "Short."
+        Weight: 1
+  Id: "Stories"
+  Mod: "Complete"
+  File: "Scrapyard/Manifest.xml"
+  ExtendedFrom: (none)
+
+ProcessingRules Complete/StripA
+  Id: "StripA"
+  Mod: "Complete"
+  File: "Scrapyard/Manifest.xml"
+  ExtendedFrom: (none)
+  Rules:
+    - RemoveBlocksRule
+        Name: "DeleteMe"
+        Type: (null)
+        Subtype: (null)
+
+ProcessingRules Complete/StripB
+  Id: "StripB"
+  Mod: "Complete"
+  File: "Scrapyard/More.xml"
+  ExtendedFrom: (none)
+  Rules:
+    - RemoveBlocksRule
+        Name: (null)
+        Type: "RemoteControl"
+        Subtype: "SmallRemote"

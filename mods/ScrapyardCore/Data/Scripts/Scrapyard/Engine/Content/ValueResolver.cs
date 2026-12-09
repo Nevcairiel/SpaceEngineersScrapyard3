@@ -93,20 +93,54 @@ namespace Scrapyard.Engine.Content
                 }
                 _mod.Structures = structures;
 
+                // What the mod adds to its own theme counts as written in that theme: an
+                // extension that can't be used costs the theme. By the theme's id: the mod
+                // that is all the extensions lacked, or null.
+                var lostWithOwnExtension = new Dictionary<string, string>();
                 var themes = new List<RawTheme>();
                 foreach (RawTheme theme in _mod.Themes)
                 {
                     Start();
                     if (Theme(theme))
+                    {
                         themes.Add(theme);
+                    }
+                    else if (theme.Extend && ExtendsOwn(theme))
+                    {
+                        string id = ContentIds.IdOf(ContentIds.Qualify(theme.Id, _mod.Id));
+                        string before;
+                        lostWithOwnExtension[id] = lostWithOwnExtension.TryGetValue(id, out before) && before == null ? null : NeededOnly;
+                    }
                     else if (theme.Extend)
+                    {
                         _mod.SkipExtension();
+                    }
                     else
+                    {
                         _mod.Reject(Kinds.Theme, theme.Id, NeededOnly);
+                    }
+                }
+
+                foreach (var lost in lostWithOwnExtension)
+                {
+                    if (themes.RemoveAll(theme => !theme.Extend && theme.Id == lost.Key) == 0)
+                    {
+                        // The theme isn't there anyway; the extension is one more thing not used.
+                        _mod.SkipExtension();
+                        continue;
+                    }
+
+                    themes.RemoveAll(theme => theme.Extend && ExtendsOwn(theme) && ContentIds.IdOf(ContentIds.Qualify(theme.Id, _mod.Id)) == lost.Key);
+                    _mod.Reject(Kinds.Theme, lost.Key, lost.Value);
                 }
                 _mod.Themes = themes;
 
                 DropEntriesOfRejectedStructures();
+            }
+
+            private bool ExtendsOwn(RawTheme theme)
+            {
+                return ContentIds.ModOf(ContentIds.Qualify(theme.Id, _mod.Id)) == _mod.Id;
             }
 
             private void Start()
@@ -130,7 +164,7 @@ namespace Scrapyard.Engine.Content
             private void Need(string neededMod, Where at, string what)
             {
                 _needed = neededMod;
-                _mod.Needs(neededMod, at, what, _mods, _log);
+                _mod.Needs(neededMod, at, what, true, _mods, _log);
             }
 
             // A structure written in an entry that has an error takes its entry with it:
@@ -259,7 +293,7 @@ namespace Scrapyard.Engine.Content
                         ok = false;
                 }
 
-                ok &= Slots(theme.Slots, at, def.Slots, theme.Extend ? "extension" : "theme");
+                ok &= Slots(theme.Slots, at, def.Slots, theme.Extend && !ExtendsOwn(theme) ? "extension" : "theme");
                 return ok;
             }
 
