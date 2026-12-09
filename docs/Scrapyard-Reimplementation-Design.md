@@ -359,7 +359,7 @@ owns the slot.
 - `Chance`: chance the slot is used at all, from 0 to 1. Default 1 (always).
 - `Placement`, one of the modes below. Every slot can use any of them, whether it belongs to a
   theme or to a structure.
-  - **Scatter:** a random position in a ring around the parent (`MinDistance`, `MaxDistance`),
+  - **Scatter:** a random position in a ring around the parent (`Distance`, a range such as `5-10`),
     snapped to terrain, with a random yaw unless `Yaw` is set or `FaceParent` is on. The
     distances are the open ground between the two pieces (see *Distances between pieces*
     below), so "5 to 10 m" means the same next to a small silo and a large hangar. The piece stands
@@ -377,7 +377,8 @@ owns the slot.
     to a structure, such as a dumpster beside a service station, so they're neither buried nor
     floating when the parent stands on a slope.
     - *Where:* `Offset` (x, y, z) in the parent's piece frame, the same numbers the **measure**
-      command (§9) prints. Only the horizontal part (x, z) is used; the height is ignored.
+      command (§9) prints. Only the horizontal part (x, z) is used; the height is ignored
+      and `y` may be left out.
     - *Height:* from the terrain under its footprint at that spot and the piece's
       `GroundOffset`, by the same rule as any other piece (*Ground height* above).
     - *Orientation:* upright by gravity at its own spot, not tilted with the parent. Its
@@ -391,9 +392,9 @@ owns the slot.
       overlap, or it can't be placed.
   - **Line:** a row of pieces running in one direction, such as a fence, a road or a pipeline.
     - *The first piece* is the start of the line. It is placed either in a ring around the
-      parent (`MinDistance`, `MaxDistance`, as Scatter) or at a fixed `Offset` (x, y, z)
-      in the parent's frame, of which the horizontal part is used (as Pinned to ground). Its yaw is random unless `Yaw` is set or
-      `FaceParent` is on.
+      parent (`Distance`, as Scatter) or at a fixed `Offset` (x, y, z) in the parent's frame, of
+      which the horizontal part is used and `y` may be left out (as Pinned to ground). Its yaw
+      is random unless `Yaw` is set or `FaceParent` is on.
     - *`Direction`* is a horizontal angle in degrees in the first piece's frame, clockwise
       from its forward when seen from above. The default 0 is forward, 90 is to its right. A
       fence panel built lengthwise along its side axis uses 90.
@@ -612,7 +613,7 @@ condition class.
 
   <StructureProfile Id="Building" MaxSlope="8" MaxHeightVariation="2" GroundOffset="-0.5" />
   <StructureProfile Id="Vehicle"  MaxSlope="15" />
-  <SlotProfile Id="NearAnchor"><Scatter MinDistance="5" MaxDistance="10" /></SlotProfile>
+  <SlotProfile Id="NearAnchor"><Scatter Distance="5-10" /></SlotProfile>
 </ScrapyardManifest>
 
 <!-- Scrapyard/Structures.xml -->
@@ -628,14 +629,14 @@ condition class.
     </Slot>
     <!-- A dumpster outside the side wall, standing on the terrain there -->
     <Slot Ref="Dumpsters" Chance="0.5">
-      <Pinned OnGround="true" Yaw="90"><Offset x="14" y="0" z="-3" /></Pinned>
+      <Pinned OnGround="true" Yaw="90"><Offset x="14" z="-3" /></Pinned>
     </Slot>
   </Structure>
 
   <!-- A farm house with a fence: a line of 15-20 panels, starting 12 m to its side -->
   <Structure Prefab="(NPC-SY) Farm House #01" Profile="Building">
     <Slot Ref="FencePanels" Count="15-20" Chance="0.5">
-      <Line Yaw="0" Direction="90"><Offset x="12" y="0" z="0" /></Line>
+      <Line Yaw="0" Direction="90"><Offset x="12" z="0" /></Line>
     </Slot>
   </Structure>
 
@@ -668,11 +669,11 @@ condition class.
 <ScrapyardContent>
   <Theme Id="Farm">
     <Anchor Ref="FarmAnchors" />
-    <Slot Ref="Sheds"><Scatter MinDistance="35" MaxDistance="40" /></Slot>
+    <Slot Ref="Sheds"><Scatter Distance="35-40" /></Slot>
     <Slot Ref="GarageCars" Profile="NearAnchor" Chance="0.3" />
     <!-- Two short runs of fence somewhere around the farm -->
-    <Slot Ref="FencePanels" Count="4-6"><Line MinDistance="25" MaxDistance="60" Direction="90" /></Slot>
-    <Slot Ref="FencePanels" Count="4-6"><Line MinDistance="25" MaxDistance="60" Direction="90" /></Slot>
+    <Slot Ref="FencePanels" Count="4-6"><Line Distance="25-60" Direction="90" /></Slot>
+    <Slot Ref="FencePanels" Count="4-6"><Line Distance="25-60" Direction="90" /></Slot>
   </Theme>
 </ScrapyardContent>
 

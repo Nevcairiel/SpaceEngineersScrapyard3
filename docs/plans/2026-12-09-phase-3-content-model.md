@@ -86,9 +86,13 @@ Left to later phases, each with the rule it needs:
   `<Conditions />` means "no conditions here" and replaces inherited ones.
 - **Footprint override:** `<Footprint><Min x="" y="" z="" /><Max x="" y="" z="" /></Footprint>`.
 - **Vectors** (`Offset`, `Forward`, `Up`, `Pivot`, `Min`, `Max`): attributes `x`, `y`, `z`, all
-  three required.
+  three required. Exception (decided with Hendrik): `y` may be left out on the `Offset` of a
+  `Pinned` with `OnGround="true"` and of a `Line`, where only x and z are used. A `y` written
+  there is accepted and ignored, so output of the measure command still pastes in.
 - **Booleans:** `true` or `false`, lower case.
-- **Slot placement:** child element `Scatter`, `Pinned` or `Line`, as in design §4.4.
+- **Slot placement:** child element `Scatter`, `Pinned` or `Line`, as in design §4.4. The ring
+  of a scatter or a line is one attribute, `Distance="5-10"` (decided with Hendrik; it
+  replaces `MinDistance` and `MaxDistance`).
 - **Slot content:** attribute `Ref`, or `Entry` child elements; both or neither is an error.
 - **Processing rule:** `<RemoveBlocks Name="" Type="" Subtype="" />`, at least one of the three.
 - **Engine built-in defaults:** `MaxSlope` 10 degrees and `MaxHeightVariation` 3 m (set by
@@ -308,7 +312,7 @@ public static class ValueParser {   // each returns false and logs one error nam
     public static bool Bool(string text, string name, Where at, ContentLog log, out bool value);
     public static bool Count(string text, string name, Where at, ContentLog log, out IntRange value);   // IntRange.TryParse, min >= 0
     public static bool Distance(string text, string name, Where at, ContentLog log, out FloatRange value); // FloatRange.TryParse, min >= 0
-    public static bool Vector(VectorXml xml, string name, Where at, ContentLog log, out Vector3 value);
+    public static bool Vector(VectorXml xml, string name, Where at, ContentLog log, out Vector3 value, bool heightOptional = false);
     public static IList<string> IdList(string text);                                                    // "" → empty list
     public static bool Id(string text, string name, Where at, ContentLog log);                          // no '/', ',', outer spaces, not empty
 }
@@ -407,8 +411,8 @@ checks what can be wrong in it alone.
   `SlotWithRefAndEntriesIsAnError`; `SlotWithNeitherIsAnError`;
   `InlineEntriesBecomeAGeneratedPool`; `TwoPlacementsOnOneSlotIsAnError`;
   `CountDefaultsTo1AndAcceptsARange`; `ChanceOutside0To1IsAnError`;
-  `ScatterNeedsMinAndMaxDistance`; `ScatterMinAboveMaxIsAnError`; `YawWithFaceParentIsAnError`
-  (scatter and line); `PinnedNeedsAnOffset`; `ForwardAndUpWithOnGroundIsAnError`;
+  `ScatterNeedsADistance`; `DistanceAcceptsANumberOrARange`; `YawWithFaceParentIsAnError`
+  (scatter and line); `PinnedNeedsAnOffset`; `GroundAndLineOffsetsMayLeaveOutY`; `PlainPinnedOffsetNeedsY`; `ForwardAndUpWithOnGroundIsAnError`;
   `YawOnAPlainPinnedSlotIsAnError`; `PinnedForwardAndUpAreCheckedLikeAStructures`;
   `LineWithRingAndOffsetIsAnError`; `LineWithNeitherIsAnError`; `GapAcceptsARange`;
   `CountAbove1OnAPinnedSlotIsAnError`; `NegativeSpacingIsAnError`;

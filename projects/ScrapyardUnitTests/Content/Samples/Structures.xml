@@ -1,0 +1,47 @@
+<ScrapyardContent>
+  <Structure Prefab="(NPC-SY) Hangar #01" Profile="Building">
+    <!-- A car inside, turned a quarter to the right. Numbers pasted from the measure command -->
+    <Slot Ref="GarageCars">
+      <Pinned>
+        <Offset x="0" y="3" z="5" />
+        <Forward x="1" y="0" z="0" />
+        <Up x="0" y="1" z="0" />
+      </Pinned>
+    </Slot>
+    <!-- A dumpster outside the side wall, standing on the terrain there -->
+    <Slot Ref="Dumpsters" Chance="0.5">
+      <Pinned OnGround="true" Yaw="90"><Offset x="14" z="-3" /></Pinned>
+    </Slot>
+  </Structure>
+
+  <!-- A farm house with a fence: a line of 15-20 panels, starting 12 m to its side -->
+  <Structure Prefab="(NPC-SY) Farm House #01" Profile="Building">
+    <Slot Ref="FencePanels" Count="15-20" Chance="0.5">
+      <Line Yaw="0" Direction="90"><Offset x="12" z="0" /></Line>
+    </Slot>
+  </Structure>
+
+  <!-- Inline structures: each prefab is written once, in its pool -->
+  <Pool Id="FarmAnchors" Profile="Building">
+    <Entry Prefab="(NPC-SY) Silo #01" GroundOffset="-1.5" />
+    <Entry Prefab="(NPC-SY) Water Tower #01" />
+    <Entry Ref="(NPC-SY) Hangar #01" />
+    <Entry Ref="(NPC-SY) Farm House #01" />
+  </Pool>
+  <Pool Id="FencePanels" Profile="Building" NothingWeight="1">
+    <Entry Prefab="(NPC-SY) Fence #01" Weight="4" />
+    <Entry Prefab="(NPC-SY) Fence Broken #01" />
+  </Pool>
+  <Pool Id="Sheds" Profile="Building" NothingWeight="10">
+    <Entry Prefab="(NPC-SY) Shed Long #01" Weight="2" />
+    <!-- … -->
+  </Pool>
+  <Pool Id="GarageCars" Profile="Vehicle">
+    <Entry Prefab="(NPC-SY) Car #04" />
+    <!-- … -->
+  </Pool>
+  <Pool Id="Dumpsters">
+    <Entry Prefab="(NPC-SY) Dumpster #01" />
+    <!-- … -->
+  </Pool>
+</ScrapyardContent>

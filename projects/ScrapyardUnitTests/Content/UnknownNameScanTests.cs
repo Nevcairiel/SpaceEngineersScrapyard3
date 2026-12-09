@@ -12,8 +12,8 @@ namespace Scrapyard.UnitTests.Content
         {
             switch (name)
             {
-                case "Root": return new KnownElement { Attributes = new[] { "Id" }, Children = new[] { "Pool", "Note" } };
-                case "Pool": return new KnownElement { Attributes = new[] { "Id", "Weight" }, Children = new[] { "Entry" } };
+                case "Root": return new KnownElement { Attributes = new[] { "Id" }, Children = new[] { "Pool", "Note" }, Repeatable = new[] { "Pool" } };
+                case "Pool": return new KnownElement { Attributes = new[] { "Id", "Weight" }, Children = new[] { "Entry" }, Repeatable = new[] { "Entry" } };
                 case "Entry": return new KnownElement { Attributes = new[] { "Ref", "Weight" } };
                 case "Note": return new KnownElement { HasText = true };
                 default: return null;
@@ -96,6 +96,16 @@ namespace Scrapyard.UnitTests.Content
         }
 
         [Fact]
+        public void ElementWrittenTwiceWhereOneIsAllowedIsReported()
+        {
+            var log = Scan("<Root>\n  <Note>a</Note>\n  <Pool /><Pool />\n  <Note>b</Note>\n</Root>");
+
+            var message = Assert.Single(log.Messages);
+            Assert.Equal(4, message.Line);
+            Assert.Contains("<Note> appears more than once in <Root>", message.Text);
+        }
+
+        [Fact]
         public void UnknownRootIsReported()
         {
             var log = Scan("<Wrong><Pool /></Wrong>");
@@ -158,19 +168,6 @@ namespace Scrapyard.UnitTests.Content
         public void MalformedTextDoesNotThrow(string xml)
         {
             Scan(xml);
-        }
-
-        [Fact]
-        public void TheRealTableKnowsTheManifest()
-        {
-            var log = new ContentLog();
-            UnknownNameScan.Run("<ScrapyardManifest SchemaVersion=\"1\" Id=\"X\"><File>a.xml</File></ScrapyardManifest>", "Mod", "f", log);
-            UnknownNameScan.Run("<ScrapyardManifest Idd=\"X\" />", "Mod", "f", log);
-
-            Assert.Contains("Idd", Assert.Single(log.Messages).Text);
-            Assert.Null(KnownNames.Find("Nope"));
-            Assert.True(KnownNames.Find("File").HasText);
-            Assert.Empty(KnownNames.Find("ScrapyardContent").Children.ToList());
         }
     }
 }

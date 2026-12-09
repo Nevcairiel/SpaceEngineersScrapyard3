@@ -1,0 +1,10 @@
+<ScrapyardContent>
+  <Theme Id="Farm">
+    <Anchor Ref="FarmAnchors" />
+    <Slot Ref="Sheds"><Scatter Distance="35-40" /></Slot>
+    <Slot Ref="GarageCars" Profile="NearAnchor" Chance="0.3" />
+    <!-- Two short runs of fence somewhere around the farm -->
+    <Slot Ref="FencePanels" Count="4-6"><Line Distance="25-60" Direction="90" /></Slot>
+    <Slot Ref="FencePanels" Count="4-6"><Line Distance="25-60" Direction="90" /></Slot>
+  </Theme>
+</ScrapyardContent>

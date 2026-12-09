@@ -32,8 +32,8 @@ namespace Scrapyard.Engine.Content
         }
 
         /// <summary>
-        /// Reports each unknown element once, skipping everything inside it, and each unknown
-        /// attribute of a known element. Never throws on text that isn't well-formed XML;
+        /// Reports each unknown element once, skipping everything inside it, each unknown
+        /// attribute of a known element, and an element written twice where one is allowed. Never throws on text that isn't well-formed XML;
         /// saying so is the serializer's job.
         /// </summary>
         public static void Run(string xml, Func<string, KnownElement> known, string mod, string file, ContentLog log)
@@ -41,7 +41,7 @@ namespace Scrapyard.Engine.Content
             if (string.IsNullOrEmpty(xml))
                 return;
 
-            var open = new Stack<KeyValuePair<string, KnownElement>>();
+            var open = new Stack<Open>();
             int skipped = 0; // how deep inside an unknown element
 
             foreach (Match tag in Token.Matches(xml))
@@ -75,10 +75,16 @@ namespace Scrapyard.Engine.Content
                     if (element == null)
                         problem = "unknown element <" + name + ">";
                 }
-                else if (Array.IndexOf(open.Peek().Value.Children, name) < 0)
+                else if (Array.IndexOf(open.Peek().Element.Children, name) < 0)
                 {
                     problem = (element == null ? "unknown element <" + name + "> in <" : "element <" + name + "> is not allowed in <")
-                        + open.Peek().Key + ">";
+                        + open.Peek().Name + ">";
+                }
+                else if (!open.Peek().Seen.Add(name) && Array.IndexOf(open.Peek().Element.Repeatable, name) < 0)
+                {
+                    // Still checked below: the serializer reads one of the two.
+                    log.Error(mod, file, null, null, "element <" + name + "> appears more than once in <" + open.Peek().Name + ">",
+                        LineAt(xml, tag.Index));
                 }
 
                 if (problem != null)
@@ -114,8 +120,16 @@ namespace Scrapyard.Engine.Content
                 }
 
                 if (!empty)
-                    open.Push(new KeyValuePair<string, KnownElement>(name, element));
+                    open.Push(new Open { Name = name, Element = element });
             }
+        }
+
+        // An element whose end tag hasn't come yet.
+        private sealed class Open
+        {
+            public string Name;
+            public KnownElement Element;
+            public readonly HashSet<string> Seen = new HashSet<string>();
         }
 
         private static int LineAt(string text, int index)
