@@ -179,7 +179,8 @@ function Get-RunLog {
 
 # A mod that fails to compile or load runs no code, so only the game log can tell. The
 # game writes "MOD_ERROR: <mod>" or "MOD_CRITICAL_ERROR: <mod>" followed by the details.
-$modErrorPattern = "MOD_(CRITICAL_)?ERROR: $([regex]::Escape($modName))\b"
+# Any of this repository's mods counts: the testing mod and the content mods it loads.
+$modErrorPattern = "MOD_(CRITICAL_)?ERROR: Scrapyard"
 
 # --- 3. Run -----------------------------------------------------------------------------
 
@@ -236,7 +237,7 @@ if ($modFailed -or $firstError -ge 0) {
     if ($firstError -ge 0) {
         $logLines[$firstError..([Math]::Min($firstError + 8, $logLines.Count - 1))] | ForEach-Object { Write-Host $_.TrimEnd() }
     }
-    Exit-RunFailed 'the testing mod did not compile or load; see the game log lines above'
+    Exit-RunFailed 'a Scrapyard mod did not compile or load; see the game log lines above'
 }
 
 # A result from any other world proves nothing about this run.

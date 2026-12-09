@@ -1,2 +1,47 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrapyardContent />
+<ScrapyardContent>
+  <Structure Prefab="(NPC-SY) Hangar #01" Profile="Building">
+    <!-- Moves the point the hangar is placed by, 1.25 m towards its front (forward is -z) -->
+    <Pivot x="0" y="0" z="-1.25" />
+    <!-- A wheelbarrow inside, turned a quarter to the right: its forward is the hangar's right (+x) -->
+    <Slot Ref="NPC-SY_Wheelbarrow">
+      <Pinned>
+        <Offset x="0" y="3" z="5" />
+        <Forward x="1" y="0" z="0" />
+        <Up x="0" y="1" z="0" />
+      </Pinned>
+    </Slot>
+    <!-- A dumpster outside the side wall, standing on the terrain there -->
+    <Slot Ref="Dumpsters" Chance="0.5">
+      <Pinned OnGround="true" Yaw="90"><Offset x="14" z="-3" /></Pinned>
+    </Slot>
+  </Structure>
+
+  <Structure Prefab="NPC-SY_Wheelbarrow" Profile="Loose" />
+
+  <!-- Inline structures: each prefab is written once, in its pool -->
+  <Pool Id="FarmAnchors" Profile="Building">
+    <Entry Prefab="(NPC-SY) Silo #01" GroundOffset="-1.5" />
+    <Entry Prefab="(NPC-SY) Water Tower #01" />
+    <Entry Prefab="(NPC-SY) Water Tower #02" Weight="0.5" />
+    <Entry Ref="(NPC-SY) Hangar #01" />
+  </Pool>
+
+  <!-- One time in five a panel is missing -->
+  <Pool Id="FencePanels" Profile="Building" NothingWeight="1">
+    <Entry Prefab="(NPC-SY) Fence #01" Weight="3" />
+    <Entry Prefab="(NPC-SY) Fence #02" />
+  </Pool>
+
+  <Pool Id="Dumpsters">
+    <Entry Prefab="(NPC-SY) Dumpster #01" />
+  </Pool>
+
+  <Pool Id="Clutter">
+    <Entry Ref="NPC-SY_Wheelbarrow" Weight="2" />
+    <!-- Not on Pertam -->
+    <Entry Ref="Dumpsters">
+      <Conditions><Planets Blocked="Pertam" /></Conditions>
+    </Entry>
+  </Pool>
+</ScrapyardContent>

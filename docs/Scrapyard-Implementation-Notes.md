@@ -79,7 +79,12 @@ draws.
   server, from the testing mod's assembly:
   - `MyAPIGateway.Session.Mods` holds the world's mods in the order of the world's mod list,
     local mods included, with `Name` as written there (`ScrapyardTests`, `ScrapyardExample`).
-  - A mod needs no `Data` folder to be listed and readable; `ScrapyardExample` has none.
+  - A mod without a `Data` folder is listed and readable, but the game logs
+    `MOD_CRITICAL_ERROR: <mod>` three times while loading definitions ("MOD PARTIALLY SKIPPED",
+    a null reference in `MyDefinitionManager.LoadDefinitions`). An empty `Data` folder is
+    enough to avoid it; `ScrapyardExample` holds a placeholder file there until it has
+    prefabs. `Run-Tests.ps1` missed this until phase 3 task 11, because it only watched for
+    errors of `ScrapyardTests`; it now fails the run on such an error of any Scrapyard mod.
   - Paths work with `/` and with `\`. A missing file gives `false` from
     `FileExistsInModLocation` and an exception from `ReadFileInModLocation`.
   - `SerializeFromXML<T>` works with classes defined in a mod's script assembly. Unknown
@@ -90,7 +95,27 @@ draws.
   `IsPlanetaryEncounter` (all default false), which is why existing spawn group files can be
   deleted safely.
 
+- **The loader as built (phase 3):** `ContentLoader.Load(IContentFiles)` reads each mod
+  (`ContentFileReader`), builds its definitions (`DefinitionBuilder`), fills in values from
+  profiles and defaults (`ValueResolver`), merges all mods (`RegistryMerger`) and checks the
+  result (`ContentValidator`). It never throws. `ScrapyardSession.LoadData` runs it on the
+  server and keeps the result in `ScrapyardSession.Content`; every message and the summary
+  line go to the game log, prefixed `Scrapyard`.
+- **Checked in the game** (in-game case `example-content-loads`): `MyAPIGateway.Session`, its
+  `Mods` and `IsServer`, and `MyAPIGateway.Utilities` are usable in a session component's
+  `LoadData` on the dedicated server. Loading the example content there takes about 0.1 s.
+
 ## XML schema (design §4.2, schema rule)
+
+- **The schema as built (phase 3)** is the "Schema decisions" section of
+  `docs/plans/2026-12-09-phase-3-content-model.md`; `mods/ScrapyardExample/Scrapyard` uses
+  every part of it. The element and attribute names live in the XML classes
+  (`Engine/Content/Xml`) and, for the unknown-name scan, in `KnownNames`; a unit test keeps
+  the two equal.
+- All attributes are read as text and parsed by `ValueParser`, so a wrong value gives the
+  loader's own message (attribute, text, what was expected) instead of failing the whole file.
+- A pool made from entries written in a slot gets the id `<mod id>/<owner id>#slot<n>` (for a
+  theme: `#theme-anchor`, `#theme-slot<n>`). Written ids can't contain `/`.
 
 - `SerializeFromXML<T>` uses the standard .NET `XmlSerializer`.
 - Ranges such as `Count="3-4"` need either a custom-parsed string property or separate

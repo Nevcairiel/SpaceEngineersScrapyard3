@@ -1,0 +1,58 @@
+using System;
+using System.Collections.Generic;
+
+namespace Scrapyard.Engine.Content
+{
+    /// <summary>Loads the content of all mods: read, build, fill in values, merge, validate.</summary>
+    public static class ContentLoader
+    {
+        public const string EngineName = "Scrapyard";
+
+        /// <summary>
+        /// Never throws. A mod that fails unexpectedly gives one error and is left out; a
+        /// failure outside a single mod gives one error and an empty registry.
+        /// </summary>
+        public static ContentRegistry Load(IContentFiles files)
+        {
+            var log = new ContentLog();
+            try
+            {
+                var mods = new List<ModContent>();
+                var byId = new Dictionary<string, ModContent>();
+
+                foreach (ContentMod mod in files.Mods)
+                {
+                    try
+                    {
+                        ModFiles read = ContentFileReader.Read(files, mod, log);
+                        if (read == null)
+                            continue;
+
+                        ModContent content = DefinitionBuilder.Build(read, log);
+                        mods.Add(content);
+
+                        // Of two mods with one id the first is used; the merge reports the second.
+                        if (!byId.ContainsKey(content.Id))
+                            byId[content.Id] = content;
+                    }
+                    catch (Exception e)
+                    {
+                        log.Error(mod.Name, null, null, null, "this mod's content is not used, because reading it failed unexpectedly: " + e);
+                    }
+                }
+
+                foreach (ModContent content in mods)
+                    ValueResolver.Resolve(content, byId, log);
+
+                ContentRegistry registry = RegistryMerger.Merge(mods, log);
+                ContentValidator.Run(registry);
+                return registry;
+            }
+            catch (Exception e)
+            {
+                log.Error(EngineName, null, null, null, "no content is used, because loading it failed unexpectedly: " + e);
+                return new ContentRegistry(log);
+            }
+        }
+    }
+}

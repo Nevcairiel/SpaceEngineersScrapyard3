@@ -64,8 +64,8 @@ namespace Scrapyard.Tests.Cases
                 return "the manifest was read as nothing";
             if (manifest.Id != "ScrapyardExample" || manifest.SchemaVersion != "1")
                 return "manifest has Id '" + manifest.Id + "' and SchemaVersion '" + manifest.SchemaVersion + "'";
-            if (manifest.Files.Count != 1 || manifest.Files[0] != "Scrapyard/Structures.xml")
-                return "manifest lists " + manifest.Files.Count + " files, expected Scrapyard/Structures.xml only";
+            if (manifest.Files.Count == 0 || manifest.Files[0] != "Scrapyard/Structures.xml")
+                return "manifest lists " + manifest.Files.Count + " files, expected Scrapyard/Structures.xml as the first";
 
             ManifestXml loose = files.FromXml<ManifestXml>("<ScrapyardManifest Id=\"X\" Wrong=\"1\"><Other /></ScrapyardManifest>");
             if (loose == null || loose.Id != "X")

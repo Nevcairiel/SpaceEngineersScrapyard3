@@ -1,0 +1,58 @@
+using Scrapyard.Engine.Content;
+using Scrapyard.Engine.Content.Definitions;
+using Scrapyard.Game;
+using Scrapyard.Game.Content;
+
+namespace Scrapyard.Tests.Cases
+{
+    /// <summary>
+    /// Proves the whole content load in the game: the example mod's files become a registry
+    /// without errors, and the core's session loaded the same content at session start.
+    /// </summary>
+    public sealed class ExampleContentTest : IGameTest
+    {
+        private const int AnchorEntries = 4;
+
+        public string Name
+        {
+            get { return "example-content-loads"; }
+        }
+
+        public int TimeoutTicks
+        {
+            get { return 1; }
+        }
+
+        public GameTestStatus Update(GameTestContext context)
+        {
+            context.Message = Check(ContentLoader.Load(new GameContentFiles()), "a fresh load")
+                ?? Check(ScrapyardSession.Content, "the session's content");
+            return context.Message == null ? GameTestStatus.Passed : GameTestStatus.Failed;
+        }
+
+        // Returns what is wrong, or null.
+        private static string Check(ContentRegistry registry, string which)
+        {
+            if (registry == null)
+                return which + " is missing";
+
+            foreach (ContentMessage message in registry.Log.Messages)
+            {
+                if (message.Severity == ContentSeverity.Error)
+                    return which + " has an error: " + message;
+            }
+
+            ThemeDef farm;
+            if (!registry.Themes.TryGetValue("Farm", out farm))
+                return which + " has no theme 'Farm'. " + registry.Summary;
+
+            PoolDef anchors;
+            if (!registry.Pools.TryGetValue(farm.Anchor.Ref, out anchors))
+                return which + ": the anchor pool '" + farm.Anchor.Ref + "' is missing";
+            if (anchors.Entries.Count != AnchorEntries)
+                return which + ": the anchor pool has " + anchors.Entries.Count + " entries, expected " + AnchorEntries;
+
+            return null;
+        }
+    }
+}

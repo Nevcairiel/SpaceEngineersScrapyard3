@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrapyardContent>
+  <LootRules Id="BasicLoot">
+    <!-- Per structure: fill 0 to 6 of its cargo containers -->
+    <Rule Container="(NPC-SY)CargoContainer-LootContainer" Count="0-6">
+      <Block Type="CargoContainer" Subtype="LargeBlockSmallContainer" />
+      <Block Type="CargoContainer" Subtype="LargeBlockLargeContainer" />
+      <Block Type="CargoContainer" Subtype="SmallBlockMediumContainer" />
+    </Rule>
+    <!-- Fill half of its lockers. One structure in five also gets a datapad in one of them -->
+    <Rule Container="(NPC-SY)Locker-LootContainer" Fraction="0.5">
+      <Block Type="CargoContainer" Subtype="LargeBlockLockers" />
+      <Datapads From="SettlerStories" Chance="0.2" />
+    </Rule>
+    <!-- Always at least one oxygen generator, if it has any -->
+    <Rule Container="(NPC-SY)O2H2-LootContainer" Count="1-8">
+      <Block Type="OxygenGenerator" />
+    </Rule>
+  </LootRules>
+</ScrapyardContent>

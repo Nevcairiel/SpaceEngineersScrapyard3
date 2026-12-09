@@ -1,4 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  A small content mod for the Scrapyard engine. It shows every feature the content files
+  have, and the tests load it. The prefabs it names are those of the Scrapyard mod.
+-->
 <ScrapyardManifest SchemaVersion="1" Id="ScrapyardExample">
   <File>Scrapyard/Structures.xml</File>
+  <File>Scrapyard/Themes.xml</File>
+  <File>Scrapyard/Loot.xml</File>
+  <File>Scrapyard/Stories.xml</File>
+
+  <!-- Set once for the whole mod -->
+  <Defaults Owner="SCRAP" Loot="BasicLoot" Processing="StripLegacyHelpers">
+    <Conditions><Atmosphere>Required</Atmosphere></Conditions>
+  </Defaults>
+
+  <!-- A manifest can hold content itself. Blocks that only exist for the old spawner: -->
+  <ProcessingRules Id="StripLegacyHelpers">
+    <RemoveBlocks Name="DeleteThisBlock" />
+    <RemoveBlocks Type="RemoteControl" />
+  </ProcessingRules>
+
+  <StructureProfile Id="Building" MaxSlope="8" MaxHeightVariation="2" GroundOffset="-0.5" />
+  <StructureProfile Id="Loose" MaxSlope="15" />
+  <SlotProfile Id="NearAnchor"><Scatter Distance="5-10" /></SlotProfile>
 </ScrapyardManifest>

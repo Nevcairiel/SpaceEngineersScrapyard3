@@ -13,6 +13,7 @@ namespace Scrapyard.Tests
                 new CoreIsLinkedTest(),
                 new PlanetSurfaceTest(),
                 new ContentFilesTest(),
+                new ExampleContentTest(),
             };
         }
     }

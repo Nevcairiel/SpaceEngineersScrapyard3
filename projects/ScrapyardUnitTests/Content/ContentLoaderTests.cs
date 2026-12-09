@@ -1,0 +1,120 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Scrapyard.Engine.Content;
+using Xunit;
+
+namespace Scrapyard.UnitTests.Content
+{
+    public class ContentLoaderTests
+    {
+        private readonly FakeContentFiles _files = new FakeContentFiles();
+
+        private void AddMod(string id, string content)
+        {
+            ContentMod mod = _files.AddMod(id + " folder");
+            _files.AddFile(mod, ContentFileReader.ManifestPath, "<ScrapyardManifest SchemaVersion=\"1\" Id=\"" + id + "\">" + content + "</ScrapyardManifest>");
+        }
+
+        [Fact]
+        public void NoModsGivesAnEmptyRegistryAndASummary()
+        {
+            ContentRegistry registry = ContentLoader.Load(_files);
+
+            Assert.Empty(registry.Log.Messages);
+            Assert.Empty(registry.Structures);
+            Assert.StartsWith("Scrapyard content: 0 mods, 0 structures", registry.Summary);
+        }
+
+        [Fact]
+        public void ModsWithoutManifestAreSkipped()
+        {
+            _files.AddMod("Some other mod");
+            AddMod("Scrap", "<Structure Prefab=\"Silo\" /><Theme Id=\"Farm\"><Anchor Ref=\"Silo\" /></Theme>");
+            _files.AddMod("Another");
+
+            ContentRegistry registry = ContentLoader.Load(_files);
+
+            Assert.Empty(registry.Log.Messages);
+            Assert.Equal("Scrap", registry.Mods.Single().Id);
+            Assert.True(registry.Themes.ContainsKey("Farm"));
+        }
+
+        [Fact]
+        public void OneBrokenModDoesNotStopTheOthers()
+        {
+            ContentMod broken = _files.AddMod("Broken");
+            _files.AddFile(broken, ContentFileReader.ManifestPath, "<ScrapyardManifest SchemaVersion=\"1\" Id=\"Broken\"><Structure Prefab=");
+            AddMod("Scrap", "<Structure Prefab=\"Silo\" /><Theme Id=\"Farm\"><Anchor Ref=\"Silo\" /></Theme>");
+
+            ContentRegistry registry = ContentLoader.Load(_files);
+
+            Assert.Equal("Broken", TestContent.OnlyError(registry.Log).Mod);
+            Assert.True(registry.Structures.ContainsKey("Silo"));
+            Assert.Single(registry.Mods);
+        }
+
+        [Fact]
+        public void AllStepsRunAcrossMods()
+        {
+            AddMod("Base", "<Defaults MaxSlope=\"20\" /><StructureProfile Id=\"Building\" MaxSlope=\"8\" />"
+                + "<Pool Id=\"Anchors\"><Entry Prefab=\"Silo\" Profile=\"Building\" /></Pool><Theme Id=\"Farm\"><Anchor Ref=\"Anchors\" /></Theme>");
+            AddMod("AddOn", "<Pool Id=\"Anchors\" Mode=\"Extend\"><Entry Prefab=\"Barn\" Profile=\"Base/Building\" /><Entry Prefab=\"Hut\" /><Entry Ref=\"Gone\" /></Pool>");
+
+            ContentRegistry registry = ContentLoader.Load(_files);
+
+            Assert.Equal("entry 'Gone' is dropped: no structure or pool has the id 'Gone'", TestContent.OnlyError(registry.Log).Text);
+            Assert.Equal("AddOn", registry.Log.Messages[0].Mod);
+            Assert.Equal(new[] { "Silo", "Barn", "Hut" }, registry.Pools["Anchors"].Entries.Select(e => e.Ref));
+            Assert.Equal(8f, registry.Structures["Barn"].MaxSlope);
+            Assert.Equal(10f, registry.Structures["Hut"].MaxSlope);
+        }
+
+        [Fact]
+        public void TwoModsWithOneIdTheFirstIsUsed()
+        {
+            AddMod("Scrap", "<Structure Prefab=\"Silo\" /><Theme Id=\"Farm\"><Anchor Ref=\"Silo\" /></Theme>");
+            _files.AddFile(_files.AddMod("Copy"), ContentFileReader.ManifestPath, "<ScrapyardManifest SchemaVersion=\"1\" Id=\"Scrap\"><Structure Prefab=\"Barn\" /></ScrapyardManifest>");
+
+            ContentRegistry registry = ContentLoader.Load(_files);
+
+            Assert.Contains("has the same manifest Id as the mod 'Scrap folder'", TestContent.OnlyError(registry.Log).Text);
+            Assert.Equal("Silo", registry.Structures.Keys.Single());
+        }
+
+        [Fact]
+        public void ExceptionInAStepBecomesOneError()
+        {
+            ContentRegistry registry = ContentLoader.Load(new ThrowingFiles());
+
+            ContentMessage message = TestContent.OnlyError(registry.Log);
+            Assert.Equal("Scrapyard", message.Mod);
+            Assert.StartsWith("no content is used, because loading it failed unexpectedly: System.InvalidOperationException: the mod list is gone", message.Text);
+            Assert.Empty(registry.Structures);
+            Assert.EndsWith("1 error, 0 warnings, 0 disabled", registry.Summary);
+        }
+
+        private sealed class ThrowingFiles : IContentFiles
+        {
+            public IList<ContentMod> Mods
+            {
+                get { throw new InvalidOperationException("the mod list is gone"); }
+            }
+
+            public bool Exists(ContentMod mod, string path)
+            {
+                return false;
+            }
+
+            public string Read(ContentMod mod, string path)
+            {
+                return null;
+            }
+
+            public T FromXml<T>(string xml)
+            {
+                return default(T);
+            }
+        }
+    }
+}
