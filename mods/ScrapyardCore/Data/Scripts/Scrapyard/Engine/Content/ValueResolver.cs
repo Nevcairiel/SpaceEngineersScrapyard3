@@ -59,18 +59,50 @@ namespace Scrapyard.Engine.Content
                 if (Theme(mod, otherMods, theme, log))
                     themes.Add(theme);
                 else
+                {
+                    if (theme.Extend)
+                        mod.RejectedExtensions++;
                     mod.Reject(theme.Extend ? DefinitionBuilder.ThemeKind + DefinitionBuilder.ExtensionMark : DefinitionBuilder.ThemeKind, theme.Id);
+                }
             }
             mod.Themes = themes;
+
+            DropEntriesOfRejectedStructures(mod);
+        }
+
+        // A structure written in an entry that can't be used takes its entry with it. Left
+        // in, the entry would be a plain reference to the id, and could reach a structure
+        // of that id from another mod. The structure's own error has said what is wrong.
+        private static void DropEntriesOfRejectedStructures(ModContent mod)
+        {
+            foreach (RawPool pool in mod.Pools)
+                DropEntriesOfRejectedStructures(mod, pool.Def);
+
+            foreach (RawStructure structure in mod.Structures)
+            {
+                foreach (RawSlot slot in structure.Slots)
+                    DropEntriesOfRejectedStructures(mod, slot.Def.OwnPool);
+            }
+
+            foreach (RawTheme theme in mod.Themes)
+            {
+                if (theme.Anchor != null)
+                    DropEntriesOfRejectedStructures(mod, theme.Anchor.Def.OwnPool);
+                foreach (RawSlot slot in theme.Slots)
+                    DropEntriesOfRejectedStructures(mod, slot.Def.OwnPool);
+            }
+        }
+
+        private static void DropEntriesOfRejectedStructures(ModContent mod, PoolDef pool)
+        {
+            if (pool != null)
+                pool.Entries.RemoveAll(entry => entry.Inline && mod.IsRejected(DefinitionBuilder.StructureKind, entry.Ref));
         }
 
         /// <summary>
         /// The loot rule set for a structure spawned in a theme, or null for none: the
         /// structure's own or its profile's, else the theme's.
         /// </summary>
-        /// <summary>Said in a message for a value an item takes from its mod's Defaults.</summary>
-        public const string FromDefaults = "the mod's <Defaults>";
-
         public static string LootFor(StructureDef structure, ThemeDef theme)
         {
             string loot = structure.Loot ?? theme.Loot;
@@ -84,6 +116,7 @@ namespace Scrapyard.Engine.Content
             StructureValues profile = null;
             StructureValues defaults = mod.Defaults.Structure;
 
+            string profileFile = null;
             bool fromPool = structure.Xml.Profile == null && structure.PoolProfile != null;
             string profileName = structure.Xml.Profile ?? structure.PoolProfile;
             if (profileName != null)
@@ -101,6 +134,7 @@ namespace Scrapyard.Engine.Content
 
                 found.Used = true;
                 profile = found.Values;
+                profileFile = found.File;
             }
 
             StructureDef def = structure.Def;
@@ -109,15 +143,28 @@ namespace Scrapyard.Engine.Content
             def.MaxSlope = own.MaxSlope ?? profile?.MaxSlope ?? defaults.MaxSlope ?? BuiltInMaxSlope;
             def.MaxHeightVariation = own.MaxHeightVariation ?? profile?.MaxHeightVariation ?? defaults.MaxHeightVariation ?? BuiltInMaxHeightVariation;
 
-            string profileWord = profileName == null ? null : fromPool ? "the profile '" + profileName + "' of " + structure.InlineIn : "the structure profile '" + profileName + "'";
+            ValueSource fromProfile = null;
+            if (profileName != null)
+            {
+                int slash = profileName.IndexOf('/');
+                fromProfile = new ValueSource
+                {
+                    Mod = slash >= 0 ? profileName.Substring(0, slash) : mod.Id,
+                    File = profileFile,
+                    Kind = DefinitionBuilder.StructureProfileKind,
+                    Id = profileName.Substring(slash + 1),
+                };
+            }
+
+            var fromDefaults = new ValueSource { Mod = mod.Id, File = ContentFileReader.ManifestPath, Kind = DefinitionBuilder.DefaultsKind };
 
             List<string> processing = own.Processing ?? profile?.Processing ?? defaults.Processing;
             def.Processing = processing != null ? new List<string>(processing) : new List<string>();
-            def.ProcessingFrom = own.Processing != null ? null : profile?.Processing != null ? profileWord : FromDefaults;
+            def.ProcessingFrom = own.Processing != null ? null : profile?.Processing != null ? fromProfile : fromDefaults;
 
             // The mod defaults play no part: after the profile comes the theme the structure is spawned in.
             def.Loot = own.Loot ?? profile?.Loot;
-            def.LootFrom = own.Loot != null ? null : profileWord;
+            def.LootFrom = own.Loot != null ? null : fromProfile;
 
             return Slots(mod, otherMods, structure.Slots, at, def.Slots, "structure", log);
         }
@@ -136,7 +183,7 @@ namespace Scrapyard.Engine.Content
 
                 string loot = theme.Loot ?? mod.Defaults.Structure.Loot;
                 def.Loot = string.IsNullOrEmpty(loot) ? null : loot;
-                def.LootFrom = theme.Loot != null ? null : FromDefaults;
+                def.LootFrom = theme.Loot != null ? null : new ValueSource { Mod = mod.Id, File = ContentFileReader.ManifestPath, Kind = DefinitionBuilder.DefaultsKind };
 
                 // A theme can't do without its anchor; the anchor's error says why.
                 bool required;

@@ -110,10 +110,10 @@ namespace Scrapyard.UnitTests.Content
         }
 
         [Fact]
-        public void ARequiredWrittenWronglyIsNotAnOptionalSlot()
+        public void AMistypedRequiredCostsTheSlotOnly()
         {
-            // "Requried" is an unknown name, so the slot is unusable; that its owner then
-            // goes too can't be had, because nothing readable says Required.
+            // "Requried" is an unknown name, so the slot is left out. Its owner stays: a
+            // mistyped name doesn't make a slot Required (decided with Hendrik).
             ContentRegistry registry = Load("<Structure Prefab=\"Silo\" /><Theme Id=\"Farm\"><Anchor Ref=\"Silo\" /><Slot Ref=\"Silo\" Requried=\"true\">" + Scatter + "</Slot></Theme>");
 
             Assert.Single(Errors);
@@ -172,11 +172,13 @@ namespace Scrapyard.UnitTests.Content
                 + "<ProcessingRules Id=\"Strip\"><RemoveBlocks Nmae=\"X\" Type=\"Beacon\" /><RemoveBlocks Type=\"Antenna\" /></ProcessingRules>"
                 + "<ProcessingRules Id=\"Bad\"><RemoveBlock Type=\"Beacon\" /></ProcessingRules>");
 
-            Assert.Equal(4, Log.ErrorCount);
+            // A datapad is left out on its own; a processing rule takes its set with it.
+            Assert.Equal(6, Log.ErrorCount);
             Assert.Equal("B", content.DatapadSets.Single().Entries.Single().Title);
-            Assert.Equal("Antenna", content.ProcessingRuleSets.Single().Rules.Single().Type);
+            Assert.Empty(content.ProcessingRuleSets);
             Assert.True(content.IsRejected("DatapadSet", "Bad"));
             Assert.True(content.IsRejected("ProcessingRules", "Bad"));
+            Assert.True(content.IsRejected("ProcessingRules", "Strip"));
         }
 
         [Fact]

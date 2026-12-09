@@ -141,9 +141,10 @@ namespace Scrapyard.UnitTests.Content
                 + "<LootRules Id=\"Basic\"><Rule Container=\"C\" Count=\"1\"><Block Type=\"X\" /><Datapads From=\"NoStories\" /></Rule></LootRules>"
                 + "<Theme Id=\"Looted\" Loot=\"Basic\"><Anchor Ref=\"All\" /></Theme>");
 
-            Assert.Contains(Errors, m => m.Kind == "LootRules" && m.Id == "NoLoot" && m.Text == "no loot rule set has the id 'NoLoot'. structure 'Silo' names it and gets no loot from it");
-            Assert.Contains(Errors, m => m.Kind == "ProcessingRules" && m.Id == "NoRules" && m.Text.StartsWith("no processing rule set has the id 'NoRules'. structure 'Shed' names it"));
-            Assert.Contains(Errors, m => m.Kind == "LootRules" && m.Id == "NoThemeLoot" && m.Text.Contains("theme 'Ruin' names it and gets no loot from it"));
+            // Each at the item that writes the name.
+            Assert.Contains(Errors, m => m.Kind == "Structure" && m.Id == "Silo" && m.Text == "Loot names 'NoLoot': no loot rule set has the id 'NoLoot'. It gets no loot from it");
+            Assert.Contains(Errors, m => m.Kind == "Structure" && m.Id == "Shed" && m.Text.StartsWith("Processing names 'NoRules': no processing rule set has the id 'NoRules'. Without it"));
+            Assert.Contains(Errors, m => m.Kind == "Theme" && m.Id == "Ruin" && m.Text == "Loot names 'NoThemeLoot': no loot rule set has the id 'NoThemeLoot'. It gets no loot from it");
             Assert.Contains(Errors, m => m.Kind == "LootRules" && m.Id == "Basic"
                 && m.Text == "rule 1: <Datapads> From=\"NoStories\": no datapad set has the id 'NoStories'. The rule drops no datapads");
             // Not one more for the pool entry of the structure that is not used.
@@ -173,8 +174,8 @@ namespace Scrapyard.UnitTests.Content
             var message = OnlyError();
             Assert.Equal("Defaults", message.Kind);
             Assert.Equal(ContentFileReader.ManifestPath, message.File);
-            Assert.Equal("Processing=\"Stirp\": no processing rule set has the id 'Stirp'. It is named in the mod's <Defaults>: "
-                + "structure 'S1', structure 'S2', structure 'S3', structure 'S4', structure 'S5' and 3 more take it from there and are not used, "
+            Assert.Equal("Processing names 'Stirp': no processing rule set has the id 'Stirp'. "
+                + "structure 'S1', structure 'S2', structure 'S3', structure 'S4', structure 'S5' and 3 more take it from here and are not used, "
                 + "and neither are the pool entries for them", message.Text);
             Assert.Equal("Own", registry.Structures.Keys.Single());
             Assert.Equal("Own", registry.Pools["P"].Entries.Single().Ref);
@@ -248,7 +249,7 @@ namespace Scrapyard.UnitTests.Content
             ContentRegistry registry = Load("<Pool Id=\"P\"><Entry Ref=\"Gone\" /></Pool>" + Farm("P"));
 
             Assert.Equal(3, Errors.Count);
-            Assert.Contains(Errors, m => m.Id == "P" && m.Text.StartsWith("has no entries"));
+            Assert.Contains(Errors, m => m.Id == "P" && m.Text.StartsWith("none of its entries can be used"));
             Assert.Empty(registry.Pools);
             Assert.Empty(registry.Themes);
         }
@@ -283,8 +284,9 @@ namespace Scrapyard.UnitTests.Content
             ContentRegistry registry = Load("<Pool Id=\"Anchors\"><Entry Prefab=\"Silo\" Processing=\"NoRules\" /></Pool>" + Farm("Anchors"));
 
             Assert.Equal(3, Errors.Count);
-            Assert.Equal("no processing rule set has the id 'NoRules'. structure 'Silo' names it and is not used, and neither is a pool entry for it", Errors[0].Text);
-            Assert.StartsWith("has no entries, so it can never give a piece", Errors[1].Text);
+            Assert.Equal("Structure", Errors[0].Kind);
+            Assert.StartsWith("Processing names 'NoRules': no processing rule set has the id 'NoRules'. Without it the piece would keep blocks", Errors[0].Text);
+            Assert.StartsWith("none of its entries can be used, so it can never give a piece", Errors[1].Text);
             Assert.StartsWith("the anchor can't be placed: 'Anchors' is not used (see its error)", Errors[2].Text);
             Assert.Empty(registry.Structures);
             Assert.Empty(registry.Pools);

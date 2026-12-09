@@ -75,11 +75,17 @@ namespace Scrapyard.Engine.Content
         {
             var at = new Where(content.Id, file, StructureKind, xml.Id ?? xml.Prefab);
 
-            if (string.IsNullOrEmpty(xml.Prefab))
+            // With an Id of its own the structure is still known by it: it can clash with
+            // another of that id, and what is written in its slots is read.
+            bool noPrefab = string.IsNullOrEmpty(xml.Prefab);
+            if (noPrefab)
             {
                 log.Error(at.Mod, at.File, at.Kind, at.Id, "a structure needs a Prefab");
-                content.RejectedWithoutId++;
-                return null;
+                if (xml.Id == null)
+                {
+                    content.RejectedWithoutId++;
+                    return null;
+                }
             }
 
             if (xml.Id != null)
@@ -100,7 +106,7 @@ namespace Scrapyard.Engine.Content
 
             content.Wrote(StructureKind, at.Id, file, inlineIn);
             var def = new StructureDef { Id = at.Id, Mod = content.Id, File = file, Prefab = xml.Prefab };
-            bool ok = !HasUnknownName(content, file, path, "Slot");
+            bool ok = !noPrefab & !HasUnknownName(content, file, path, "Slot");
 
             if (xml.ForceStatic != null)
                 ok &= ValueParser.Bool(xml.ForceStatic, "ForceStatic", at, log, out def.ForceStatic);
@@ -193,7 +199,7 @@ namespace Scrapyard.Engine.Content
                 return;
             }
 
-            var def = new PoolDef { Id = xml.Id, Mod = content.Id, File = file };
+            var def = new PoolDef { Id = xml.Id, Mod = content.Id, File = file, HadEntries = xml.Entries.Count > 0 };
             bool ok = !HasUnknownName(content, file, path, "Entry");
 
             bool extend;
@@ -233,6 +239,8 @@ namespace Scrapyard.Engine.Content
             if (!ok)
             {
                 // A wrong extension is not a wrong pool: the pool it adds to may be fine.
+                if (extend)
+                    content.RejectedExtensions++;
                 content.Reject(extend ? PoolKind + ExtensionMark : PoolKind, def.Id);
                 return;
             }
@@ -256,7 +264,7 @@ namespace Scrapyard.Engine.Content
                 return null;
             }
 
-            var entry = new PoolEntry { Mod = content.Id, File = at.File };
+            var entry = new PoolEntry { Mod = content.Id, File = at.File, Inline = xml.Ref == null };
             bool ok = xml.Weight == null || ValueParser.Weight(xml.Weight, which + "Weight", at, log, out entry.Weight);
             ok &= Conditions(xml.Conditions, which, at, log, out entry.Conditions);
 
@@ -284,11 +292,10 @@ namespace Scrapyard.Engine.Content
             }
 
             // The structure is one in its own right, so it is read also when the entry is
-            // wrong. The entry is left out with it when the structure is: a reference to
-            // its id could otherwise reach a structure of the same id written elsewhere.
-            int before = content.Structures.Count;
+            // wrong. Whether it can be used is known only once the whole mod is read and
+            // resolved; its entry is then left out with it (ValueResolver).
             entry.Ref = AddStructure(content, xml, at.File, poolProfile, inlineIn, path, log);
-            return ok && entry.Ref != null && content.Structures.Count > before ? entry : null;
+            return ok && entry.Ref != null ? entry : null;
         }
 
         // The first structure setting written on an entry, or null.
@@ -319,7 +326,7 @@ namespace Scrapyard.Engine.Content
         private static bool HasUnknownName(ModContent content, string file, string path, params string[] parts)
         {
             HashSet<string> unknown;
-            if (content.Source == null || !content.Source.UnknownNames.TryGetValue(file, out unknown))
+            if (!content.Source.UnknownNames.TryGetValue(file, out unknown))
                 return false;
 
             foreach (string at in unknown)

@@ -331,5 +331,18 @@ namespace Scrapyard.UnitTests.Content
             Assert.False(ValueParser.Vector(xml, "Up", new Where("Mod", "File.xml", "Structure", "S"), log, out value));
             Assert.EndsWith("a number is too large", TestContent.OnlyError(log).Text);
         }
+
+        [Fact]
+        public void AnAbsentAttributeIsCalledMissing()
+        {
+            var log = new ContentLog();
+            var at = new Where("Mod", "File.xml", "Pool", null);
+            Vector3 value;
+
+            Assert.False(ValueParser.Id(null, "Id", at, log));
+            Assert.False(ValueParser.Vector(new VectorXml { x = "1", z = "2" }, "Offset", at, log, out value));
+            Assert.StartsWith("Id is missing: ", log.Messages[0].Text);
+            Assert.StartsWith("<Offset> is x=\"1\" without y z=\"2\": ", log.Messages[1].Text);
+        }
     }
 }

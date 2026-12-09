@@ -70,14 +70,14 @@ namespace Scrapyard.Engine.Content
             if (!hasId)
             {
                 log.Error(mod.Name, ManifestPath, null, null,
-                    "Id=\"" + manifest.Id + "\": the manifest needs an Id made of letters, digits, '_' and '-'");
+                    (manifest.Id == null ? "Id is missing" : "Id=\"" + manifest.Id + "\"") + ": the manifest needs an Id made of letters, digits, '_' and '-'");
                 return null;
             }
 
             if (manifest.SchemaVersion != SchemaVersion)
             {
                 log.Error(manifest.Id, ManifestPath, null, null,
-                    "SchemaVersion=\"" + manifest.SchemaVersion + "\": this engine reads SchemaVersion=\"" + SchemaVersion + "\" only");
+                    (manifest.SchemaVersion == null ? "SchemaVersion is missing" : "SchemaVersion=\"" + manifest.SchemaVersion + "\"") + ": this engine reads SchemaVersion=\"" + SchemaVersion + "\" only");
                 return null;
             }
 

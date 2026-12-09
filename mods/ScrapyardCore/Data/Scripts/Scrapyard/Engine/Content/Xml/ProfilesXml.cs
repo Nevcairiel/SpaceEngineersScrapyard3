@@ -14,6 +14,7 @@ namespace Scrapyard.Engine.Content.Xml
         [XmlAttribute] public string Spacing;
 
         [XmlElement("Conditions")] public ConditionsXml Conditions;
+        [XmlElement("Signal")] public SignalXml Signal;
     }
 
     public class StructureProfileXml : StructureValuesXml

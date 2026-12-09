@@ -65,7 +65,7 @@ namespace Scrapyard.Engine.Content
                     around.TextReported = true;
                     if (around.Path != null)
                         bad.Add(around.Path);
-                    log.Error(mod, file, around.Name, around.Id, "text is written in <" + around.Name + ">, which takes none" + (around.Path != null ? NotUsed : ""),
+                    log.Error(mod, file, around.DefName ?? around.Name, around.DefName != null ? around.DefId : around.Id, "text is written in <" + around.Name + ">, which takes none" + (around.Path != null ? NotUsed : ""),
                         LineAt(xml, textFrom + IndexOfText(xml, textFrom)));
                 }
                 textFrom = tag.Index + tag.Length;
@@ -97,14 +97,27 @@ namespace Scrapyard.Engine.Content
 
                 // The root itself is no definition, so nothing is left out for a name on it.
                 bool inRoot = parent != null && parent.Path == null;
-                string parentKind = parent == null || inRoot ? null : parent.Name;
-                string parentId = parent == null || inRoot ? null : parent.Id;
+                // Messages name the definition: the element directly below the root.
+                string parentKind = parent == null || inRoot ? null : parent.DefName;
+                string parentId = parent == null || inRoot ? null : parent.DefId;
 
                 // The game's reader takes an element with a namespace of its own for something
                 // else and leaves it out, so it has no place among its siblings either.
                 if (parent != null && HasNamespace(tag.Groups["attributes"].Value))
                 {
-                    log.Error(mod, file, parentKind, parentId, "<" + name + "> has an xmlns of its own, so it is not read; take the xmlns away", LineAt(xml, tag.Index));
+                    // Not read, so what it is written in is not what the author wrote.
+                    if (!inRoot)
+                        bad.Add(parent.Path);
+                    log.Error(mod, file, parentKind, parentId, "<" + name + "> has an xmlns of its own, so it is not read; take the xmlns away" + (inRoot ? "" : NotUsed),
+                        LineAt(xml, tag.Index));
+                    if (!empty)
+                        skipped = 1;
+                    continue;
+                }
+
+                if (element != null && element.NotYet && parent != null && Array.IndexOf(parent.Element.Children, name) >= 0)
+                {
+                    log.Warning(mod, file, parentKind ?? name, parentId, "<" + name + "> is not used by this version yet and is ignored", LineAt(xml, tag.Index));
                     if (!empty)
                         skipped = 1;
                     continue;
@@ -134,8 +147,8 @@ namespace Scrapyard.Engine.Content
                         // The serializer reads one of the two, so neither can be relied on.
                         // The element is still checked below.
                         bad.Add((inRoot ? "" : parent.Path + "/") + name + "[0]");
-                        log.Error(mod, file, parentKind, parentId, "element <" + name + "> appears more than once in <" + parent.Name + ">" + NotUsed,
-                            LineAt(xml, tag.Index));
+                        log.Error(mod, file, parentKind, parentId, "element <" + name + "> appears more than once in <" + parent.Name + ">"
+                            + (inRoot ? ". Neither can be relied on" : NotUsed), LineAt(xml, tag.Index));
                     }
                 }
 
@@ -156,27 +169,35 @@ namespace Scrapyard.Engine.Content
                 Group attributes = tag.Groups["attributes"];
                 string id = null;
                 var unknown = new List<Match>();
+                string prefab = null;
                 foreach (Match attribute in Attribute.Matches(attributes.Value))
                 {
                     string attributeName = attribute.Groups["name"].Value;
                     if (attributeName == "Id")
                         id = attribute.Groups["value"].Value;
+                    if (attributeName == "Prefab")
+                        prefab = attribute.Groups["value"].Value;
                     if (attributeName == "xmlns" || attributeName.StartsWith("xmlns:") || attributeName.StartsWith("xsi:"))
                         continue;
                     if (Array.IndexOf(element.Attributes, attributeName) < 0)
                         unknown.Add(attribute);
                 }
 
+                // A definition is known by its Id; a structure without one by its Prefab.
+                bool isDefinition = parent == null || inRoot;
+                string defName = isDefinition ? name : parent.DefName;
+                string defId = isDefinition ? id ?? prefab : parent.DefId;
+
                 foreach (Match attribute in unknown)
                 {
                     if (path != null)
                         bad.Add(path);
-                    log.Error(mod, file, name, id, "unknown attribute '" + attribute.Groups["name"].Value + "'" + (path != null ? NotUsed : ""),
-                        LineAt(xml, attributes.Index + attribute.Index));
+                    log.Error(mod, file, defName, defId, (isDefinition ? "" : "<" + name + ">: ") + "unknown attribute '" + attribute.Groups["name"].Value + "'"
+                        + (path != null ? NotUsed : ""), LineAt(xml, attributes.Index + attribute.Index));
                 }
 
                 if (!empty)
-                    open.Push(new Open { Name = name, Element = element, Path = path, Id = id });
+                    open.Push(new Open { Name = name, Element = element, Path = path, Id = id, DefName = defName, DefId = defId });
             }
 
             return bad;
@@ -193,6 +214,9 @@ namespace Scrapyard.Engine.Content
 
             public string Id;
 
+            /// <summary>The definition the element is in, or is: the element below the root.</summary>
+            public string DefName, DefId;
+
             public bool TextReported;
 
             /// <summary>How many children of each name have come so far.</summary>
@@ -203,7 +227,8 @@ namespace Scrapyard.Engine.Content
         {
             foreach (Match attribute in Attribute.Matches(attributes))
             {
-                if (attribute.Groups["name"].Value == "xmlns")
+                // An empty one puts the element in no namespace, where it already is.
+                if (attribute.Groups["name"].Value == "xmlns" && attribute.Groups["value"].Value.Length > 0)
                     return true;
             }
             return false;

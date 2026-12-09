@@ -91,7 +91,7 @@ namespace Scrapyard.UnitTests.Content
             // The mod's other extension of the theme is not touched.
             Assert.Equal(new[] { "Shed", "Car" }, farm.Slots.Select(s => s.Ref));
             Assert.Equal(2, farm.Slots[1].Count.Max);
-            Assert.Equal(0, registry.Disabled);
+            Assert.Equal(1, registry.Disabled);
         }
 
         [Fact]
@@ -185,7 +185,7 @@ namespace Scrapyard.UnitTests.Content
                 + "<Pool Id=\"All\"><Entry Ref=\"BadSlot\" /><Entry Ref=\"Good\" /></Pool><Theme Id=\"Yard\"><Anchor Ref=\"All\" /></Theme>");
 
             Assert.Equal(new[] { "A/Good#slot1", "All" }, registry.Pools.Keys.OrderBy(k => k));
-            // The slots that named Barrel and Crate have errors; "nothing refers to this" would not be true.
+            // The mod has errors, and what they took out named Barrel and Crate; "nothing refers to this" would not be true.
             Assert.Empty(Warnings);
         }
 
@@ -288,11 +288,11 @@ namespace Scrapyard.UnitTests.Content
             Assert.Equal(3, Errors.Count);
             Assert.Empty(Warnings);
             ContentMessage defaults = Errors.Single(m => m.Kind == "Defaults");
-            Assert.StartsWith("Loot=\"Gone\": no loot rule set has the id 'Gone'. It is named in the mod's <Defaults>: theme '", defaults.Text);
-            Assert.EndsWith(" take it from there and get no loot from it", defaults.Text);
-            Assert.Contains(Errors, m => m.Id == "ProfileLoot"
-                && m.Text == "no loot rule set has the id 'ProfileLoot'. It is named in the structure profile 'Building': structure 'Shed', structure 'Hut' take it from there and get no loot from it");
-            Assert.Contains(Errors, m => m.Id == "Own" && m.Text == "no loot rule set has the id 'Own'. structure 'Barn' names it and gets no loot from it");
+            Assert.StartsWith("Loot names 'Gone': no loot rule set has the id 'Gone'. theme '", defaults.Text);
+            Assert.EndsWith(" take it from here and get no loot from it", defaults.Text);
+            Assert.Contains(Errors, m => m.Kind == "StructureProfile" && m.Id == "Building"
+                && m.Text == "Loot names 'ProfileLoot': no loot rule set has the id 'ProfileLoot'. structure 'Shed', structure 'Hut' take it from here and get no loot from it");
+            Assert.Contains(Errors, m => m.Kind == "Structure" && m.Id == "Barn" && m.Text == "Loot names 'Own': no loot rule set has the id 'Own'. It gets no loot from it");
 
             Assert.Equal(4, registry.Structures.Count);
             Assert.Equal(2, registry.Themes.Count);
@@ -458,10 +458,12 @@ namespace Scrapyard.UnitTests.Content
         [Fact]
         public void MessagesAboutASlotsEntriesDontShowTheMadeUpPoolId()
         {
-            Load(Silo + "<Theme Id=\"Farm\"><Anchor Ref=\"Silo\" /><Slot><Entry Ref=\"Silo\"><Conditions><Planet Allowed=\"Mars\" Blocked=\"Mars\" /></Conditions></Entry><Entry Ref=\"Gone\" />"
-                + Scatter + "<Conditions><Planet Allowed=\"Pertam\" Blocked=\"Pertam\" /></Conditions></Slot></Theme>");
+            Load(Silo + "<Theme Id=\"Farm\"><Anchor Ref=\"Silo\" /><Slot><Entry Ref=\"Silo\"><Conditions><Planets Allowed=\"Mars\" Blocked=\"Mars\" /></Conditions></Entry><Entry Ref=\"Gone\" />"
+                + Scatter + "<Conditions><Planets Allowed=\"Pertam\" Blocked=\"Pertam\" /></Conditions></Slot></Theme>");
 
-            Assert.NotEmpty(Log.Messages);
+            // From the validator, about the entries and the slot; none from the scan.
+            Assert.Contains(Errors, m => m.Text == "slot 1: entry 'Gone' is dropped: no structure or pool has the id 'Gone'");
+            Assert.Contains(Warnings, m => m.Text.StartsWith("slot 1: entry 'Silo': every planet it allows is also blocked"));
             Assert.All(Log.Messages, m => Assert.DoesNotContain("#", m.Text + m.Id));
         }
 
@@ -486,6 +488,133 @@ namespace Scrapyard.UnitTests.Content
             Load(Silo + Farm + "<Pool Id=\"P\"><Entry Ref=\"Silo\" /></Pool>", "<Structure Prefab=\"Broken\" MaxSlope=\"x\" />");
 
             Assert.Equal("no pool, slot or anchor refers to this pool, so it is never used", Assert.Single(Warnings).Text);
+        }
+
+        // --- found by the final review ------------------------------------------------
+
+        [Theory]
+        [InlineData("<Pool Id=\"P\"><Entry Prefab=\"Shed\" MaxSlope=\"x\"><Slot><Scatter Distance=\"5\" /><Entry Prefab=\"Inner\" /></Slot></Entry><Entry Prefab=\"Other\" /></Pool>")]
+        [InlineData("<Pool Id=\"P\"><Entry Prefab=\"Shed\" Profile=\"Nope\" /><Entry Prefab=\"Other\" /></Pool>")]
+        [InlineData("<Pool Id=\"P\"><Entry Prefab=\"Shed\"><Slot Ref=\"Other\" Required=\"true\" Chance=\"5\"><Scatter Distance=\"5\" /></Slot></Entry><Entry Prefab=\"Other\" /></Pool>")]
+        [InlineData("<Pool Id=\"P\"><Entry Prefab=\"Shed\" /><Entry Prefab=\"Other\" /></Pool><Pool Id=\"Q\"><Entry Prefab=\"Shed\" /></Pool>")]
+        public void AnInlineEntryNeverReachesAnotherModsStructure(string pools)
+        {
+            // B's structure 'Shed' is rejected in four different ways; its entry must go
+            // with it and not become a reference to A's 'Shed'.
+            ContentRegistry registry = Load("<Structure Id=\"Shed\" Prefab=\"AShed\" />" + Silo + Farm, pools + "<Theme Id=\"Camp\"><Anchor Ref=\"P\" /></Theme>");
+
+            Assert.Equal("Other", registry.Pools["P"].Entries.Single().Ref);
+            Assert.Equal("A", registry.Structures["Shed"].Mod);
+            Assert.True(registry.Themes.ContainsKey("Camp"));
+        }
+
+        [Fact]
+        public void AStructureWithoutAPrefabStillClashesAndItsSlotsAreRead()
+        {
+            ModContent content = TestContent.Build(Log, "<Structure Id=\"X\"><Slot><Entry Prefab=\"In\" />" + Scatter + "</Slot></Structure><Structure Id=\"X\" Prefab=\"P\" />");
+
+            Assert.Equal(2, Log.ErrorCount);
+            Assert.Equal("a structure needs a Prefab", Log.Messages[0].Text);
+            Assert.StartsWith("defined 2 times in this mod", Log.Messages[1].Text);
+            Assert.Equal("In", content.Structures.Single().Id);
+        }
+
+        [Fact]
+        public void AnExtensionIsNotBlamedForACycleOfTheDefinitionsThemselves()
+        {
+            Load("<Pool Id=\"P\"><Entry Ref=\"Q\" /></Pool><Pool Id=\"Q\"><Entry Ref=\"P\" /></Pool>", "<Pool Id=\"P\" Mode=\"Extend\"><Entry Ref=\"Q\" /></Pool>");
+
+            Assert.Equal(2, Errors.Count);
+            Assert.All(Errors, m => Assert.Equal("A", m.Mod));
+        }
+
+        [Fact]
+        public void AnExtensionIsNotBlamedForAnAnchorThatLeadsToNothingAnyway()
+        {
+            ContentRegistry registry = Load(Silo + "<Pool Id=\"N\" NothingWeight=\"1\"><Entry Ref=\"Silo\" /></Pool><Pool Id=\"P\"><Entry Ref=\"N\" /></Pool><Theme Id=\"Farm\"><Anchor Ref=\"P\" /></Theme>",
+                "<Pool Id=\"P\" Mode=\"Extend\"><Entry Ref=\"N\" /></Pool>");
+
+            ContentMessage error = Assert.Single(Errors);
+            Assert.Equal("A", error.Mod);
+            Assert.Equal("Theme", error.Kind);
+            Assert.Empty(registry.Themes);
+        }
+
+        [Fact]
+        public void EveryRejectedExtensionCounts()
+        {
+            ContentRegistry registry = Load(Silo + Farm + "<Pool Id=\"P\"><Entry Ref=\"Silo\" /></Pool><Theme Id=\"Other\"><Anchor Ref=\"P\" /></Theme>",
+                "<Theme Id=\"Farm\" Mode=\"Extend\" Weight=\"1\" /><Theme Id=\"Farm\" Mode=\"Extend\" Weight=\"2\" /><Pool Id=\"P\" Mode=\"Extend\" NothingWeight=\"1\" />");
+
+            Assert.Equal(3, Errors.Count);
+            Assert.Equal(3, registry.Disabled);
+        }
+
+        [Theory]
+        [InlineData("<Pool Id=\"P\"><Entry Ref=\"Shed\" Wieght=\"2\" /><Entry Ref=\"Silo\" /></Pool><Theme Id=\"Camp\"><Anchor Ref=\"P\" /></Theme>")]
+        [InlineData("<Pool Id=\"P\"><Entry Ref=\"Silo\" /></Pool><Theme Id=\"Camp\"><Anchor Ref=\"P\" /><Slot Ref=\"Shed\" Count=\"x\"><Scatter Distance=\"5\" /></Slot></Theme>")]
+        [InlineData("<Pool Id=\"P\"><Entry Ref=\"Silo\" /></Pool><Theme Id=\"Camp\"><Anchor Ref=\"P\" /></Theme><Theme Id=\"Nowhere\" Mode=\"Extend\"><Slot Ref=\"Shed\"><Scatter Distance=\"5\" /></Slot></Theme>")]
+        public void NothingIsCalledUnreferencedAfterADroppedEntrySlotOrSkippedExtension(string xml)
+        {
+            // What was dropped or skipped named 'Shed'.
+            Load(Silo + "<Structure Prefab=\"Shed\" />" + xml);
+
+            Assert.DoesNotContain(Warnings, m => m.Text.StartsWith("no pool, slot or anchor refers"));
+        }
+
+        [Fact]
+        public void AMissingSetNamedInAProfileIsReportedOnceAtTheProfile()
+        {
+            // Reached directly and as a pool's profile, from another file than the profile's.
+            var files = TestContent.Read(Log, "A", "<StructureProfile Id=\"B\" Processing=\"Nope\" />",
+                "<Structure Prefab=\"S1\" Profile=\"B\" /><Pool Id=\"P\" Profile=\"B\"><Entry Prefab=\"S2\" /><Entry Prefab=\"S3\" Processing=\"\" /></Pool><Theme Id=\"T\"><Anchor Ref=\"P\" /></Theme>");
+            ModContent content = DefinitionBuilder.Build(files, Log);
+            ValueResolver.Resolve(content, new System.Collections.Generic.Dictionary<string, ModContent>(), Log);
+            ContentRegistry registry = RegistryMerger.Merge(new[] { content }, Log);
+            ContentValidator.Run(registry);
+
+            ContentMessage error = Assert.Single(Errors);
+            Assert.Equal(ContentFileReader.ManifestPath, error.File);
+            Assert.Equal("StructureProfile", error.Kind);
+            Assert.Equal("B", error.Id);
+            Assert.Equal("S3", registry.Structures.Keys.Single());
+        }
+
+        [Fact]
+        public void AWrongProcessingRuleCostsWhatNamesTheSet()
+        {
+            ContentRegistry registry = Load(Silo + "<ProcessingRules Id=\"Clean\"><RemoveBlocks Type=\"Warhead\" Nmae=\"x\" /><RemoveBlocks Type=\"Beacon\" /></ProcessingRules>"
+                + "<Structure Prefab=\"Shed\" Processing=\"Clean\" /><Pool Id=\"P\"><Entry Ref=\"Silo\" /><Entry Ref=\"Shed\" /></Pool><Theme Id=\"Farm\"><Anchor Ref=\"P\" /></Theme>");
+
+            Assert.Equal(3, Errors.Count);
+            Assert.Equal("ProcessingRules", Errors[0].Kind);
+            Assert.Equal("Clean", Errors[0].Id);
+            Assert.Equal("<RemoveBlocks>: unknown attribute 'Nmae'" + UnknownNameScan.NotUsed, Errors[0].Text);
+            Assert.StartsWith("Processing names 'Clean': the processing rule set 'Clean' has an error of its own and is not used", Errors[2].Text);
+            Assert.Empty(registry.ProcessingRuleSets);
+            Assert.Equal("Silo", registry.Structures.Keys.Single());
+        }
+
+        [Theory]
+        [InlineData("<Defaults Owner=\"SCRAP\"><Signal Label=\"Scrapyard\" Colour=\"red\"><Range Visible=\"5000\" /></Signal></Defaults>" + Silo + Farm)]
+        [InlineData(Silo + "<Theme Id=\"Farm\"><Anchor Ref=\"Silo\" /><Signal Enabled=\"false\" /></Theme>")]
+        public void SignalIsAcceptedAndIgnoredUntilItIsBuilt(string xml)
+        {
+            ContentRegistry registry = Load(xml);
+
+            ContentMessage warning = Assert.Single(Log.Messages);
+            Assert.Equal(ContentSeverity.Warning, warning.Severity);
+            Assert.Equal("<Signal> is not used by this version yet and is ignored", warning.Text);
+            Assert.True(registry.Themes.ContainsKey("Farm"));
+        }
+
+        [Fact]
+        public void IdsAreComparedExactly()
+        {
+            ContentRegistry registry = Load(Silo + "<Pool Id=\"Anchors\"><Entry Ref=\"Silo\" /></Pool><Theme Id=\"Farm\"><Anchor Ref=\"anchors\" /></Theme>");
+
+            Assert.Contains(Errors, m => m.Text.StartsWith("the anchor can't be placed: no structure or pool has the id 'anchors'"));
+            Assert.Empty(registry.Themes);
         }
     }
 }

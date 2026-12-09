@@ -4,7 +4,7 @@
     <!-- Moves the point the hangar is placed by, 1.25 m towards its front (forward is -z) -->
     <Pivot x="0" y="0" z="-1.25" />
     <!-- A wheelbarrow inside, turned a quarter to the right: its forward is the hangar's right (+x) -->
-    <Slot Ref="NPC-SY_Wheelbarrow">
+    <Slot Ref="(NPC-SY) Wheelbarrow">
       <Pinned>
         <Offset x="0" y="3" z="5" />
         <Forward x="1" y="0" z="0" />
@@ -17,7 +17,7 @@
     </Slot>
   </Structure>
 
-  <Structure Prefab="NPC-SY_Wheelbarrow" Profile="Loose" />
+  <Structure Prefab="(NPC-SY) Wheelbarrow" Profile="Loose" />
 
   <!-- Inline structures: each prefab is written once, in its pool -->
   <Pool Id="FarmAnchors" Profile="Building">
@@ -38,7 +38,7 @@
   </Pool>
 
   <Pool Id="Clutter">
-    <Entry Ref="NPC-SY_Wheelbarrow" Weight="2" />
+    <Entry Ref="(NPC-SY) Wheelbarrow" Weight="2" />
     <!-- Not on Pertam -->
     <Entry Ref="Dumpsters">
       <Conditions><Planets Blocked="Pertam" /></Conditions>

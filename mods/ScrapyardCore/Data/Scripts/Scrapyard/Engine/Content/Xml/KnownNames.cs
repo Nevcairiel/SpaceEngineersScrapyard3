@@ -15,6 +15,12 @@ namespace Scrapyard.Engine.Content.Xml
 
         /// <summary>Whether the element holds text, such as a file path.</summary>
         public bool HasText;
+
+        /// <summary>
+        /// The design has the element, but this version doesn't read it yet. It is accepted
+        /// with a warning, whatever it holds, so that content written to the design loads.
+        /// </summary>
+        public bool NotYet;
     }
 
     /// <summary>
@@ -55,7 +61,8 @@ namespace Scrapyard.Engine.Content.Xml
                 { "ScrapyardManifest", new KnownElement { Attributes = new[] { "SchemaVersion", "Id" }, Children = Join(content, "File", "Defaults"), Repeatable = Join(content, "File") } },
                 { "ScrapyardContent", new KnownElement { Children = content, Repeatable = content } },
                 { "File", new KnownElement { HasText = true } },
-                { "Defaults", new KnownElement { Attributes = new[] { "Owner", "Loot", "Processing", "GroundOffset", "MaxSlope", "MaxHeightVariation", "Spacing" }, Children = new[] { "Conditions" } } },
+                { "Defaults", new KnownElement { Attributes = new[] { "Owner", "Loot", "Processing", "GroundOffset", "MaxSlope", "MaxHeightVariation", "Spacing" }, Children = new[] { "Conditions", "Signal" } } },
+                { "Signal", new KnownElement { NotYet = true } },
                 { "StructureProfile", new KnownElement { Attributes = Join(structureValues, "Id") } },
                 { "SlotProfile", new KnownElement { Attributes = Join(slotValues, "Id"), Children = placements } },
                 { "Structure", new KnownElement { Attributes = structure, Children = structureChildren, Repeatable = new[] { "Slot" } } },
@@ -66,7 +73,7 @@ namespace Scrapyard.Engine.Content.Xml
                 { "Scatter", new KnownElement { Attributes = new[] { "Distance", "Yaw", "FaceParent" } } },
                 { "Pinned", new KnownElement { Attributes = new[] { "OnGround", "Yaw" }, Children = new[] { "Offset", "Forward", "Up" } } },
                 { "Line", new KnownElement { Attributes = new[] { "Distance", "Yaw", "FaceParent", "Direction", "Gap" }, Children = new[] { "Offset" } } },
-                { "Theme", new KnownElement { Attributes = new[] { "Id", "Weight", "Mode", "Owner", "Loot" }, Children = new[] { "Anchor", "Slot", "Conditions" }, Repeatable = new[] { "Slot" } } },
+                { "Theme", new KnownElement { Attributes = new[] { "Id", "Weight", "Mode", "Owner", "Loot" }, Children = new[] { "Anchor", "Slot", "Conditions", "Signal" }, Repeatable = new[] { "Slot" } } },
                 { "Conditions", new KnownElement { Children = new[] { "Atmosphere", "Planets" } } },
                 { "Atmosphere", new KnownElement { HasText = true } },
                 { "Planets", new KnownElement { Attributes = new[] { "Allowed", "Blocked" } } },

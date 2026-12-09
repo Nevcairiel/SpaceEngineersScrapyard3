@@ -367,7 +367,7 @@ namespace Scrapyard.UnitTests.Content
             Assert.Null(ContentFileReader.Read(_files, _mod, _log));
             Assert.Equal(2, _log.ErrorCount);
             Assert.Equal("unknown attribute 'SchemaVersoin'", _log.Messages[0].Text);
-            Assert.Contains("SchemaVersion=\"\"", _log.Messages[1].Text);
+            Assert.StartsWith("SchemaVersion is missing", _log.Messages[1].Text);
         }
 
         [Fact]

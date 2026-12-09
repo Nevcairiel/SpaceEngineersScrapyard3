@@ -14,5 +14,11 @@ namespace Scrapyard.Engine.Content.Xml
         [XmlElement("Anchor")] public SlotXml Anchor;
         [XmlElement("Slot")] public List<SlotXml> Slots = new List<SlotXml>();
         [XmlElement("Conditions")] public ConditionsXml Conditions;
+        [XmlElement("Signal")] public SignalXml Signal;
+    }
+
+    /// <summary>A cluster's signal (design §8a). Not read yet; see KnownElement.NotYet.</summary>
+    public class SignalXml
+    {
     }
 }

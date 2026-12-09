@@ -100,7 +100,7 @@ namespace Scrapyard.Engine.Content
             {
                 string written = xml == null
                     ? "missing"
-                    : "x=\"" + xml.x + "\" y=\"" + xml.y + "\" z=\"" + xml.z + "\"";
+                    : Written("x", xml.x) + " " + Written("y", xml.y) + " " + Written("z", xml.z);
                 // The name may carry a prefix saying where the element is, such as "slot 2: <Pinned> Offset".
                 int split = name.LastIndexOf(' ') + 1;
                 log.Error(at.Mod, at.File, at.Kind, at.Id, name.Substring(0, split) + "<" + name.Substring(split) + "> is " + written + ": expected "
@@ -230,9 +230,15 @@ namespace Scrapyard.Engine.Content
             return value.ToString(CultureInfo.InvariantCulture);
         }
 
+        private static string Written(string name, string text)
+        {
+            return text == null ? "without " + name : name + "=\"" + text + "\"";
+        }
+
         private static bool Fail(string text, string name, string expected, Where at, ContentLog log)
         {
-            log.Error(at.Mod, at.File, at.Kind, at.Id, name + "=\"" + text + "\": " + expected);
+            // An attribute that isn't there is not the same mistake as an empty one.
+            log.Error(at.Mod, at.File, at.Kind, at.Id, (text == null ? name + " is missing: " : name + "=\"" + text + "\": ") + expected);
             return false;
         }
     }

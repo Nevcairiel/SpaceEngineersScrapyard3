@@ -55,7 +55,7 @@ namespace Scrapyard.UnitTests.Content
             Assert.Equal(-0.5f, hangar.GroundOffset);
             Assert.False(hangar.GroundOffsetIsOwn);
             Assert.Equal(2, hangar.Slots.Count);
-            Assert.Equal(15f, registry.Structures["NPC-SY_Wheelbarrow"].MaxSlope);
+            Assert.Equal(15f, registry.Structures["(NPC-SY) Wheelbarrow"].MaxSlope);
 
             Assert.Equal(2, registry.DatapadSets["SettlerStories"].Entries.Count);
             Assert.StartsWith("The pump failed again last night.", registry.DatapadSets["SettlerStories"].Entries[0].Body);

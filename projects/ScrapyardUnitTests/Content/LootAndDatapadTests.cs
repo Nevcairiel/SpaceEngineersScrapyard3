@@ -263,8 +263,12 @@ namespace Scrapyard.UnitTests.Content
         {
             var content = Build("<ProcessingRules Id=\"Strip\">" + rule + "<RemoveBlocks Type=\"Beacon\" /></ProcessingRules>");
 
-            Assert.Contains("rule 1: <RemoveBlocks> needs a Name, a Type or a Subtype", TestContent.OnlyError(_log).Text);
-            Assert.Equal("Beacon", Assert.Single(content.ProcessingRuleSets[0].Rules).Type);
+            // A set that has lost a rule would leave blocks in that are meant to go, so the whole set goes.
+            Assert.Equal(2, _log.ErrorCount);
+            Assert.Contains("rule 1: <RemoveBlocks> needs a Name, a Type or a Subtype", _log.Messages[0].Text);
+            Assert.StartsWith("a rule of this set has an error (see above)", _log.Messages[1].Text);
+            Assert.Empty(content.ProcessingRuleSets);
+            Assert.True(content.IsRejected("ProcessingRules", "Strip"));
         }
 
         // --- ids ----------------------------------------------------------------------

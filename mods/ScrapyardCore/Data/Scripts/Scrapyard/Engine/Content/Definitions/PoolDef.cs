@@ -21,6 +21,9 @@ namespace Scrapyard.Engine.Content.Definitions
         /// <summary>For a pool made from a slot's entries: the slot, in words for a message, such as "slot 2"; and the kind and id of what the slot belongs to.</summary>
         public string SlotLabel, OwnerKind, OwnerId;
 
+        /// <summary>Whether entries were written for the pool, whatever became of them.</summary>
+        public bool HadEntries;
+
         public List<PoolEntry> Entries = new List<PoolEntry>();
     }
 
@@ -37,6 +40,9 @@ namespace Scrapyard.Engine.Content.Definitions
 
         /// <summary>Whether the entry was added by a Mode="Extend" pool, not written with the pool itself.</summary>
         public bool Extension;
+
+        /// <summary>Whether the entry is a structure written in place (Prefab), not a reference (Ref).</summary>
+        public bool Inline;
 
         public float Weight = 1;
 

@@ -43,7 +43,7 @@ namespace Scrapyard.Engine.Content
             else if (xml.Entries.Count > 0)
             {
                 // The entries become a pool of their own, so that a slot always has one Ref.
-                var pool = new PoolDef { Id = generatedPoolId, Mod = content.Id, File = owner.File, Generated = true, SlotLabel = label, OwnerKind = owner.Kind, OwnerId = owner.Id };
+                var pool = new PoolDef { Id = generatedPoolId, Mod = content.Id, File = owner.File, Generated = true, HadEntries = true, SlotLabel = label, OwnerKind = owner.Kind, OwnerId = owner.Id };
                 string inlineIn = label + " of " + owner.Kind.ToLowerInvariant() + " '" + owner.Id + "'";
                 var seen = new HashSet<string>();
                 for (int i = 0; i < xml.Entries.Count; i++)
@@ -322,6 +322,8 @@ namespace Scrapyard.Engine.Content
             if (!ok)
             {
                 // A wrong extension is not a wrong theme: the theme it adds to may be fine.
+                if (theme.Extend)
+                    content.RejectedExtensions++;
                 content.Reject(theme.Extend ? ThemeKind + ExtensionMark : ThemeKind, theme.Id);
                 return;
             }

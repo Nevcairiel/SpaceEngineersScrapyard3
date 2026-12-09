@@ -244,17 +244,14 @@ namespace Scrapyard.Engine.Content
             }
             content.Wrote(ProcessingKind, xml.Id, file);
 
-            if (HasUnknownName(content, file, path, "RemoveBlocks"))
-            {
-                content.Reject(ProcessingKind, xml.Id);
-                return;
-            }
+            // Unlike a loot rule, a rule here is not left out on its own: with one rule
+            // missing, a piece would spawn with blocks the author meant to take out. So a
+            // mistake anywhere in the set costs the set, and with it what names it.
+            bool ok = !HasUnknownName(content, file, path);
 
             var set = new ProcessingRuleSet { Id = xml.Id, Mod = content.Id, File = file };
             for (int i = 0; i < xml.RemoveBlocks.Count; i++)
             {
-                if (HasUnknownName(content, file, path + "/RemoveBlocks[" + i + "]"))
-                    continue;
 
                 RemoveBlocksXml remove = xml.RemoveBlocks[i];
                 var rule = new RemoveBlocksRule
@@ -267,16 +264,22 @@ namespace Scrapyard.Engine.Content
                 if (rule.Name == null && rule.Type == null && rule.Subtype == null)
                 {
                     log.Error(at.Mod, at.File, at.Kind, at.Id, "rule " + (i + 1) + ": <RemoveBlocks> needs a Name, a Type or a Subtype, or it would match every block");
+                    ok = false;
                     continue;
                 }
 
                 set.Rules.Add(rule);
             }
 
+            if (!ok)
+            {
+                log.Error(at.Mod, at.File, at.Kind, at.Id, "a rule of this set has an error (see above). Without it pieces would keep blocks they are meant to lose, so the set is not used");
+                content.Reject(ProcessingKind, xml.Id);
+                return;
+            }
+
             content.ProcessingRuleSets.Add(set);
         }
 
-        // An id may be defined once per mod and kind. All definitions of a repeated id are
-        // taken out: picking one would hide the mistake.
     }
 }

@@ -42,6 +42,12 @@ namespace Scrapyard.Engine.Content
         /// <summary>Definitions that can't be used and have no usable id to remember them by.</summary>
         public int RejectedWithoutId;
 
+        /// <summary>Extensions that can't be used; several may be for one id.</summary>
+        public int RejectedExtensions;
+
+        /// <summary>Whether an extension of this mod found nothing to extend. What it wrote is then not referred to, through no mistake in it.</summary>
+        public bool ExtensionSkipped;
+
         /// <summary>
         /// Every definition the mod wrote with a usable id, also those that were rejected:
         /// two definitions with one id clash even when one of them has another error.
@@ -77,12 +83,7 @@ namespace Scrapyard.Engine.Content
                 }
 
                 // Extensions define nothing, so they are not among the written definitions.
-                foreach (string entry in _rejected)
-                {
-                    if (entry.Substring(0, entry.IndexOf('\n')).EndsWith(DefinitionBuilder.ExtensionMark, System.StringComparison.Ordinal))
-                        count++;
-                }
-                return count;
+                return count + RejectedExtensions;
             }
         }
 

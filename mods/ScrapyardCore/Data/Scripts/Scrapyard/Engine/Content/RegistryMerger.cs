@@ -199,6 +199,7 @@ namespace Scrapyard.Engine.Content
                 log.Warning(mod.Id, raw.File, DefinitionBuilder.PoolKind, raw.Id,
                     (registry.Structures.ContainsKey(raw.Id) ? "'" + raw.Id + "' is a structure, not a pool" : NoTarget(registry, DefinitionBuilder.PoolKind, raw.Id, "pool"))
                     + ", so there is nothing to extend. The extension is skipped");
+                mod.ExtensionSkipped = true;
             }
 
             int extension = 0;
@@ -220,6 +221,7 @@ namespace Scrapyard.Engine.Content
 
                 log.Warning(mod.Id, raw.File, DefinitionBuilder.ThemeKind, raw.Id,
                     NoTarget(registry, DefinitionBuilder.ThemeKind, raw.Id, "theme") + ", so there is nothing to extend. The extension is skipped");
+                mod.ExtensionSkipped = true;
             }
         }
     }

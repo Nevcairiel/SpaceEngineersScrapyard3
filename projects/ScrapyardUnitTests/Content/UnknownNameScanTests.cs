@@ -262,5 +262,30 @@ namespace Scrapyard.UnitTests.Content
             Assert.Equal("<Pool> has an xmlns of its own, so it is not read; take the xmlns away", log.Messages[0].Text);
             Assert.Equal(new[] { "Pool[0]" }, Paths(xml));
         }
+
+        [Fact]
+        public void AMessageInsideADefinitionNamesTheDefinition()
+        {
+            var log = Scan("<Root><Pool Id=\"Sheds\"><Entry Ref=\"x\" Wieght=\"1\" /></Pool><Pool Colour=\"red\" /></Root>");
+
+            Assert.Equal(2, log.ErrorCount);
+            Assert.Equal("Pool", log.Messages[0].Kind);
+            Assert.Equal("Sheds", log.Messages[0].Id);
+            Assert.Equal("<Entry>: unknown attribute 'Wieght'" + UnknownNameScan.NotUsed, log.Messages[0].Text);
+            Assert.Equal("unknown attribute 'Colour'" + UnknownNameScan.NotUsed, log.Messages[1].Text);
+        }
+
+        [Fact]
+        public void AnEmptyXmlnsIsNoNamespace()
+        {
+            // The game's reader takes the element as usual, so it keeps its place in the list.
+            Assert.Equal(new[] { "Pool[1]" }, Paths("<Root><Pool xmlns=\"\" Id=\"a\" /><Pool Id=\"b\" Colour=\"red\" /></Root>"));
+        }
+
+        [Fact]
+        public void AnElementWithItsOwnNamespaceCostsWhatItIsWrittenIn()
+        {
+            Assert.Equal(new[] { "Pool[0]" }, Paths("<Root><Pool Id=\"a\"><Entry xmlns=\"urn:x\" Ref=\"x\" /></Pool></Root>"));
+        }
     }
 }

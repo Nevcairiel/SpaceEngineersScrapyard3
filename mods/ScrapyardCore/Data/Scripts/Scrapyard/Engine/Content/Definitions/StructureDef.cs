@@ -42,8 +42,8 @@ namespace Scrapyard.Engine.Content.Definitions
         /// <summary>Processing rule set ids. Empty: none.</summary>
         public List<string> Processing = new List<string>();
 
-        /// <summary>Where Processing and Loot were taken from, for messages: null when the structure states them itself, else such as "the mod's &lt;Defaults&gt;".</summary>
-        public string ProcessingFrom, LootFrom;
+        /// <summary>Where Processing and Loot were taken from, for messages. Null when the structure states them itself.</summary>
+        public ValueSource ProcessingFrom, LootFrom;
 
         /// <summary>
         /// The structure's own loot rule set or its profile's. Null: it takes the loot of the

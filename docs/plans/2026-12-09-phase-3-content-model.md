@@ -126,7 +126,8 @@ Left to later phases, each with the rule it needs:
     extending mod. The pool and the theme stay.
 - Loot is not worth losing a piece over (decided with Hendrik). A `Loot` that names a set
   that isn't there (mistyped, with an error of its own, or in a mod that isn't loaded) is one
-  error where the name is written; what takes it stays in use and has no loot. The same will
+  error where the name is written (on the item, or at the profile or the Defaults it is
+  taken from); what takes it stays in use and has no loot. The same will
   hold for a game item a loot rule names that the game doesn't have (checked in a later
   phase): the rule is skipped, the piece keeps the rest. A `Processing` that names a missing
   set does cost the structure: without it the piece would spawn with blocks the author meant
@@ -135,11 +136,22 @@ Left to later phases, each with the rule it needs:
 - Two definitions of one kind with one id in a mod are both left out, also when one of them
   has another error: which of the two the author meant can't be told.
 - A structure written in a pool or slot entry is defined even when the entry is wrong. When
-  the structure itself is rejected, its entry is left out with it.
+  the structure itself is rejected, for whatever reason, its entry is left out with it; it
+  never becomes a reference to a structure of that id from another mod.
+- A wrong loot rule, `<Datapads>` or datapad is left out on its own (it's just loot). A wrong
+  `<RemoveBlocks>` rule rejects its whole processing rule set: a set that has lost a rule
+  would leave blocks in a piece that are meant to go.
+- A mistyped `Required` on a slot is an unknown name like any other: the slot is left out and
+  its owner stays. Only an unreadable value of `Required`, or a slot profile that can't be
+  found, counts as `Required`.
+- An owner is always needed: `Owner=""` is an error, unlike `Loot=""` and `Processing=""`.
+- `<Signal>` (design §8a, built in phase 10) is accepted on a theme and in `<Defaults>` and
+  ignored with a warning, whatever it holds, so that content written to the design loads.
+- An anchor's `Count` can't start at 0.
 - A wrong reference among the entries written in a slot is an error at the slot's owner
   ("slot 2: entry 'X' is dropped"), like one in a named pool.
-- "Nothing refers to this" warnings are not given in a mod that has a rejected definition:
-  that definition may be what referred to it.
+- "Nothing refers to this" warnings are not given for a mod that has an error or an
+  extension that found nothing to extend: what went wrong may be what referred to it.
 - A slot value that can't have any effect is a warning, and the slot stays in use: a `Count`
   or `Chance` of 0, `Required` on an anchor.
 - `Mode="Extend"` defines nothing, so a mod may write several extensions for one id, also
@@ -228,7 +240,8 @@ Inputs the design implies but states no rule for; each has a test in the task na
 1. A content file that is empty, not XML, or has the wrong root element: one error naming the
    file, the mod's other files still load. (Task 4)
 2. A manifest `File` path that is missing, listed twice, points under `Data/Scripts` or out of
-   the mod (`..\`): an error per case, no exception. (Task 4)
+   the mod (`..\`): a message per case (a warning for one listed twice, an error otherwise),
+   no exception. (Task 4)
 3. A decimal comma (`MaxSlope="8,5"`), a number with spaces, an empty attribute where a number
    is expected: an error naming the attribute and the text, never a silent 0. (Task 3)
 4. The same id twice in one mod and kind, in two different files: an error naming both files;
@@ -573,8 +586,9 @@ Replacements first, extensions after, in load order (design §4.1).
 
 Rules (design §4.1), each with the test named after it:
 - `MissingPoolOrStructureRefIsDroppedWithAnError` (pool entry, slot, anchor)
-- `MissingLootProcessingOrDatapadSetIsAnError` (the item naming it is disabled; a loot rule
-  naming a missing datapad set loses its `Datapads` only)
+- `MissingLootProcessingOrDatapadSetIsAnError` (a structure naming a missing processing set is
+  disabled; one naming a missing loot set only has no loot; a loot rule naming a missing
+  datapad set loses its `Datapads` only)
 - `ReferenceCycleIsAnError` (pool → pool; structure → slot → pool → the same structure); every
   definition on the cycle is disabled
 - `PoolWithNoEntryAboveZeroWeightIsDisabled` (also with only `NothingWeight`; checked here and
@@ -606,7 +620,7 @@ create the example content under `mods/ScrapyardExample/Scrapyard/` (`Manifest.x
 **Example content:** the design's §4.4 example with real prefabs of the old mod
 (`Reference Addons/SYCoreOld/Data/Prefabs/Planetary`): `(NPC-SY) Silo #01`,
 `(NPC-SY) Water Tower #01`, `(NPC-SY) Hangar #01`, `(NPC-SY) Fence #01`, `(NPC-SY) Fence #02`,
-`(NPC-SY) Dumpster #01`, `NPC-SY_Wheelbarrow`. It uses every feature of this phase at least
+`(NPC-SY) Dumpster #01`, `(NPC-SY) Wheelbarrow`. It uses every feature of this phase at least
 once: both roots, a listed file, defaults, both profile kinds, inline and referenced entries,
 `NothingWeight`, entry conditions, all four placements, an anchor, `Required`, `Spacing`, a
 structure override (`Pivot`), loot with `Count`, `Fraction` and datapads, a datapad set, a
