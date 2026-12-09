@@ -7,7 +7,8 @@ namespace Scrapyard.Engine.Prefabs
     {
         /// <summary>
         /// For every grid the index of the grid that holds it, or -1. A link to a block that
-        /// is not in the prefab, or on the holder's own grid, is ignored. When two grids hold
+        /// is not in the prefab, or on the holder's own grid, is ignored, and so is one from
+        /// or to a block the game doesn't know. When two grids hold
         /// one, the first link in the file counts; a link that would close a ring is ignored.
         /// </summary>
         public static int[] Parents(PrefabData prefab)
@@ -15,9 +16,10 @@ namespace Scrapyard.Engine.Prefabs
             var gridOf = new Dictionary<long, int>();
             for (int g = 0; g < prefab.Grids.Count; g++)
             {
+                // Most blocks have no id of their own; the file gives them 0.
                 foreach (BlockData block in prefab.Grids[g].Blocks)
                 {
-                    if (!gridOf.ContainsKey(block.EntityId))
+                    if (block.Known && block.EntityId != 0 && !gridOf.ContainsKey(block.EntityId))
                         gridOf[block.EntityId] = g;
                 }
             }
@@ -31,7 +33,7 @@ namespace Scrapyard.Engine.Prefabs
                 foreach (BlockData block in prefab.Grids[holder].Blocks)
                 {
                     int held;
-                    if (block.TopBlockId == null || !gridOf.TryGetValue(block.TopBlockId.Value, out held))
+                    if (!block.Known || block.TopBlockId == null || !gridOf.TryGetValue(block.TopBlockId.Value, out held))
                         continue;
                     if (held == holder || parents[held] != -1 || HangsFrom(parents, holder, held))
                         continue;

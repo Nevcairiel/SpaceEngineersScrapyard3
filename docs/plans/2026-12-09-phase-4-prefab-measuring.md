@@ -65,7 +65,9 @@ Verified in the decompiled game code (files in the session scratchpad, `phase4-a
   2. the first of them is used if it enables ship control, or if there is no Remote Control;
   3. otherwise a Remote Control (functional or not). The game's comparer for "main one first"
      is wrong (it compares one block's main flag with the other's cockpit flag), so with
-     several the pick depends on the sort's internals. 4 of the 208 old prefabs hold more than
+     several the pick depends on the sort's internals (simulated with .NET's `List.Sort`: with
+     two or three the main one is taken, but of two main ones the second; with four or more
+     always the first). 4 of the 208 old prefabs hold more than
      one Remote Control and none has a main one, so the first is taken there;
   4. otherwise the first flight movement (AI) block.
   A block without a definition, or of the wrong cube size for its grid, is not in the live

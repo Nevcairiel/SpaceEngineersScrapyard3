@@ -82,10 +82,14 @@ namespace Scrapyard.Engine.Prefabs
                 ?? new OrientationPick { Source = OrientationSource.MainGrid, Grid = main, Rotation = RotationOf(prefab.Grids[main]) };
         }
 
-        /// <summary>The rotation a grid was saved with.</summary>
+        /// <summary>
+        /// The rotation a grid was saved with. A saved matrix that is no orientation (a broken
+        /// file) is taken as upright.
+        /// </summary>
         public static MatrixD RotationOf(GridData grid)
         {
-            return MatrixD.CreateWorld(Vector3D.Zero, grid.Saved.Forward, grid.Saved.Up);
+            MatrixD rotation = MatrixD.CreateWorld(Vector3D.Zero, grid.Saved.Forward, grid.Saved.Up);
+            return rotation.IsValid() && Math.Abs(rotation.Up.LengthSquared() - 1) < 1e-6 ? rotation : MatrixD.Identity;
         }
 
         private struct Candidate
@@ -169,7 +173,10 @@ namespace Scrapyard.Engine.Prefabs
         // The block's own orientation on its grid, then the grid's in the file.
         private static MatrixD RotationOf(GridData grid, BlockData block)
         {
-            MatrixD onGrid = MatrixD.CreateWorld(Vector3D.Zero, Base6Directions.GetVector(block.Forward), Base6Directions.GetVector(block.Up));
+            // Up and forward along one axis is no orientation; such a block counts as not turned.
+            MatrixD onGrid = Base6Directions.GetAxis(block.Forward) == Base6Directions.GetAxis(block.Up)
+                ? MatrixD.Identity
+                : MatrixD.CreateWorld(Vector3D.Zero, Base6Directions.GetVector(block.Forward), Base6Directions.GetVector(block.Up));
             return onGrid * RotationOf(grid);
         }
 

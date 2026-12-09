@@ -72,6 +72,7 @@ namespace Scrapyard.UnitTests.Prefabs
 
         public FakeGameData WithBlock(string type, string subtype)
         {
+            type = TypeName(type);
             _blocks.Add(type);
             _blocks.Add("/" + subtype);
             _blocks.Add(type + "/" + subtype);

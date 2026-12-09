@@ -127,12 +127,12 @@ if ($running.Count -gt 0) { Exit-RunFailed "a server is already running from $Se
 $serverMods = Join-Path $instance 'Mods'
 if (-not (Test-Path -LiteralPath $serverMods -PathType Container)) { New-Item -ItemType Directory -Path $serverMods | Out-Null }
 & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'Link-Mods.ps1') -GameModsPath $serverMods
+if ($LASTEXITCODE -ne 0) { Exit-RunFailed 'the mods could not be linked into the server' }
 
 # The game caches every prefab file it reads as <file>.sbcB5 next to it and reads that from
 # then on, whatever the dates. Without this an edited prefab would not be seen.
 Get-ChildItem -LiteralPath (Join-Path $repoRoot 'mods') -Recurse -File -Filter '*.sbcB5' |
     Remove-Item -Force
-if ($LASTEXITCODE -ne 0) { Exit-RunFailed 'the mods could not be linked into the server' }
 
 # World: always a fresh copy, so every run starts from the same state.
 $saves = Join-Path $instance 'Saves'

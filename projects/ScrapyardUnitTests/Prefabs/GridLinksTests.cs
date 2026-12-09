@@ -60,6 +60,41 @@ namespace Scrapyard.UnitTests.Prefabs
         }
 
         [Fact]
+        public void ALinkOfZeroIsNoLink()
+        {
+            // The armour blocks of both grids have the id 0.
+            PrefabData prefab = Grids(2).Build();
+            prefab.Grids[0].Blocks.Add(new BlockData { Type = "MotorStator", EntityId = 1, TopBlockId = 0 });
+
+            Assert.Equal(new[] { -1, -1 }, GridLinks.Parents(prefab));
+        }
+
+        [Fact]
+        public void OfTwoBlocksWithOneIdTheFirstInTheFileIsMeant()
+        {
+            PrefabData prefab = Grids(3).Build();
+            prefab.Grids[0].Blocks.Add(new BlockData { Type = "MotorStator", EntityId = 1, TopBlockId = 7 });
+            prefab.Grids[1].Blocks.Add(new BlockData { Type = "MotorRotor", EntityId = 7 });
+            prefab.Grids[2].Blocks.Add(new BlockData { Type = "MotorRotor", EntityId = 7 });
+
+            Assert.Equal(new[] { -1, 0, -1 }, GridLinks.Parents(prefab));
+        }
+
+        [Fact]
+        public void ALinkFromOrToABlockTheGameDoesNotKnowIsIgnored()
+        {
+            PrefabData from = Grids(2).Build();
+            from.Grids[0].Blocks.Add(new BlockData { Type = "Modded", EntityId = 1, TopBlockId = 7, Known = false });
+            from.Grids[1].Blocks.Add(new BlockData { Type = "MotorRotor", EntityId = 7 });
+            Assert.Equal(new[] { -1, -1 }, GridLinks.Parents(from));
+
+            PrefabData to = Grids(2).Build();
+            to.Grids[0].Blocks.Add(new BlockData { Type = "MotorStator", EntityId = 1, TopBlockId = 7 });
+            to.Grids[1].Blocks.Add(new BlockData { Type = "Modded", EntityId = 7, Known = false });
+            Assert.Equal(new[] { -1, -1 }, GridLinks.Parents(to));
+        }
+
+        [Fact]
         public void ALinkWithinOneGridIsIgnored()
         {
             PrefabData prefab = Grids(2).Link(0, 0).Link(0, 1).Build();

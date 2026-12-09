@@ -28,7 +28,8 @@ namespace Scrapyard.Engine.Prefabs
 
         /// <summary>
         /// False for a block the game has no definition for, or whose definition is for the
-        /// other grid size. The game leaves such a block out of the grid.
+        /// other grid size. The game leaves such a block out of the grid, but for a few old
+        /// block names that it replaces while loading; those are left out here all the same.
         /// </summary>
         public bool Known = true;
 

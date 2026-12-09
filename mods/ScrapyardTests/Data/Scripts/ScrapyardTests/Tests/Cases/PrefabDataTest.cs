@@ -153,6 +153,14 @@ namespace Scrapyard.Tests.Cases
             if (cockpit == null || !cockpit.Functional || !cockpit.ShipControl)
                 return "the crane's cockpit is not a working, controlling one on its second grid";
 
+            // As the file has them.
+            string remoteRead = Describe(remote);
+            if (remoteRead != "RemoteControl/LargeBlockRemoteControl 'Remote Control' at [X:-1, Y:1, Z:1] size [X:1, Y:1, Z:1] Backward/Up main=False")
+                return "the crane's Remote Control was read as " + remoteRead;
+            string cockpitRead = Describe(cockpit);
+            if (cockpitRead != "Cockpit/LargeBlockCockpitIndustrial '' at [X:-1, Y:1, Z:1] size [X:1, Y:1, Z:1] Left/Up main=False")
+                return "the crane's cockpit was read as " + cockpitRead;
+
             // Already loaded by the checks above, so not this reader's to free.
             PrefabData outpost = game.ReadPrefab("P24_Alien1");
             if (outpost.Grids.Count != 1 || !outpost.Grids[0].Static || !outpost.Grids[0].Large || outpost.Grids[0].Blocks.Count != 100)
@@ -188,6 +196,12 @@ namespace Scrapyard.Tests.Cases
                 return "GameData is wrong about container types";
 
             return null;
+        }
+
+        private static string Describe(BlockData block)
+        {
+            return block.Type + "/" + block.Subtype + " '" + block.Name + "' at " + block.Min + " size " + block.Size
+                + " " + block.Forward + "/" + block.Up + " main=" + block.Main;
         }
 
         private static BlockData Find(GridData grid, BlockRole role)

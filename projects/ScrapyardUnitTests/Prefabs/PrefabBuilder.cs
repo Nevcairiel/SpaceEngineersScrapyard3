@@ -36,9 +36,10 @@ namespace Scrapyard.UnitTests.Prefabs
             return this;
         }
 
+        /// <summary>A block without an id of its own, as most blocks of a real file are.</summary>
         public PrefabBuilder Armor(int x, int y, int z)
         {
-            return Block("CubeBlock", _grid.Large ? "LargeBlockArmorBlock" : "SmallBlockArmorBlock", x, y, z);
+            return Block("CubeBlock", _grid.Large ? "LargeBlockArmorBlock" : "SmallBlockArmorBlock", x, y, z, b => b.EntityId = 0);
         }
 
         public PrefabBuilder Remote(int x, int y, int z, Action<BlockData> set = null)

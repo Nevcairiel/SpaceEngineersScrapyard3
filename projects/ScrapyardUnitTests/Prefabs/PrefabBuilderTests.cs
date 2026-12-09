@@ -38,7 +38,9 @@ namespace Scrapyard.UnitTests.Prefabs
             Assert.Equal(new Vector3I(2, 3, 4), second.Blocks[1].Min);
             Assert.Equal(new Vector3I(1, 2, 3), second.Blocks[1].Size);
 
-            Assert.Equal(4, prefab.Grids.SelectMany(g => g.Blocks).Select(b => b.EntityId).Distinct().Count());
+            // Armour has no id of its own; every other block has one.
+            Assert.Equal(0, first.Blocks[0].EntityId);
+            Assert.Equal(3, prefab.Grids.SelectMany(g => g.Blocks).Select(b => b.EntityId).Where(id => id != 0).Distinct().Count());
         }
 
         [Fact]
@@ -61,7 +63,7 @@ namespace Scrapyard.UnitTests.Prefabs
         public void TheFakeKnowsOnlyWhatItWasGiven()
         {
             PrefabData shed = new PrefabBuilder("Shed").Grid().Armor(0, 0, 0).Build();
-            FakeGameData game = new FakeGameData().With(shed).WithUnreadable("Broken").WithContainer("Loot").WithBlock("CargoContainer", "Small");
+            FakeGameData game = new FakeGameData().With(shed).WithUnreadable("Broken").WithContainer("Loot").WithBlock("MyObjectBuilder_CargoContainer", "Small");
 
             Assert.Same(shed, game.ReadPrefab("Shed"));
             Assert.Null(game.ReadPrefab("Nope"));

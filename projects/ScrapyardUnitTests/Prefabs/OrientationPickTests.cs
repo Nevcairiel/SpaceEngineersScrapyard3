@@ -236,12 +236,40 @@ namespace Scrapyard.UnitTests.Prefabs
             Same(Vector3D.Zero, turned.Rotation.Translation);
         }
 
+        [Fact]
+        public void ABlockWhoseUpAndForwardShareAnAxisCountsAsNotTurned()
+        {
+            OrientationPick pick = Pick(new PrefabBuilder("P").Grid().Remote(0, 0, 0, b => { b.Forward = Dir.Forward; b.Up = Dir.Backward; }));
+
+            Same(Vector3D.Forward, pick.Rotation.Forward);
+            Same(Vector3D.Up, pick.Rotation.Up);
+        }
+
+        [Fact]
+        public void AGridSavedWithNoOrientationCountsAsUpright()
+        {
+            var broken = MatrixD.Identity;
+            broken.Up = broken.Forward;
+
+            OrientationPick pick = Pick(new PrefabBuilder("P").Grid(saved: broken).Armor(0, 0, 0));
+
+            Assert.Equal(OrientationSource.MainGrid, pick.Source);
+            Same(Vector3D.Forward, pick.Rotation.Forward);
+            Same(Vector3D.Up, pick.Rotation.Up);
+        }
+
         // ---- Several equally good candidates ----
 
         [Fact]
         public void TwoRemoteControlsFacingDifferentWaysAreAmbiguous()
         {
             Assert.True(Pick(new PrefabBuilder("P").Grid().Remote(0, 0, 0).Remote(1, 0, 0, b => b.Forward = Dir.Left)).Ambiguous);
+        }
+
+        [Fact]
+        public void TwoRemoteControlsThatLookTheSameWayButAreRolledAreAmbiguous()
+        {
+            Assert.True(Pick(new PrefabBuilder("P").Grid().Remote(0, 0, 0).Remote(1, 0, 0, b => b.Up = Dir.Right)).Ambiguous);
         }
 
         [Fact]

@@ -22,7 +22,7 @@ namespace Scrapyard.Game.Prefabs
 
         public PrefabData ReadPrefab(string name)
         {
-            MyPrefabDefinition prefab = MyDefinitionManager.Static.GetPrefabDefinition(name);
+            MyPrefabDefinition prefab = name == null ? null : MyDefinitionManager.Static.GetPrefabDefinition(name);
             if (prefab == null)
                 return null;
 
@@ -43,15 +43,19 @@ namespace Scrapyard.Game.Prefabs
             }
             catch (Exception e)
             {
-                throw new PrefabUnreadable(e.Message);
+                throw new PrefabUnreadable(e.GetType().Name + ": " + e.Message);
             }
         }
 
         public void FreePrefab(string name)
         {
-            MyPrefabDefinition prefab = MyDefinitionManager.Static.GetPrefabDefinition(name);
+            MyPrefabDefinition prefab = name == null ? null : MyDefinitionManager.Static.GetPrefabDefinition(name);
             if (prefab == null || prefab.PrefabPath == null || !_filesLoadedHere.Remove(prefab.PrefabPath))
                 return;
+
+            // By file, as the game loads. When two mods ship a prefab of one name, the game
+            // fills the one definition from whichever file is read; that one is not found here
+            // and stays loaded.
 
             foreach (MyPrefabDefinition other in MyDefinitionManager.Static.GetPrefabDefinitions().Values)
             {
@@ -107,13 +111,15 @@ namespace Scrapyard.Game.Prefabs
 
         private static BlockData Block(MyObjectBuilder_CubeBlock block, MyCubeSize gridSize)
         {
+            // The conversion is the game's: it repairs an orientation that is none.
+            MyBlockOrientation orientation = block.BlockOrientation;
             var data = new BlockData
             {
                 Type = TypeName(block.TypeId.ToString()),
                 Subtype = block.SubtypeName ?? "",
                 Min = block.Min,
-                Forward = block.BlockOrientation.Forward,
-                Up = block.BlockOrientation.Up,
+                Forward = orientation.Forward,
+                Up = orientation.Up,
                 EntityId = block.EntityId,
             };
 
@@ -140,9 +146,12 @@ namespace Scrapyard.Game.Prefabs
             var holder = block as MyObjectBuilder_MechanicalConnectionBlock;
             if (holder != null)
             {
+                // As the game reads it: the older field wins when it is set, and 0 is no link.
                 var motor = block as MyObjectBuilder_MotorBase;
-                long? top = holder.TopBlockId ?? (motor == null ? null : motor.RotorEntityId);
-                data.TopBlockId = top == 0 ? null : top;
+                long top = motor != null && motor.RotorEntityId.GetValueOrDefault() != 0
+                    ? motor.RotorEntityId.Value
+                    : holder.TopBlockId.GetValueOrDefault();
+                data.TopBlockId = top == 0 ? (long?)null : top;
             }
 
             MyCubeBlockDefinition definition;
