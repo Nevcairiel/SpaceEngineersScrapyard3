@@ -2,6 +2,8 @@ using System.Collections.Generic;
 using Sandbox.Common.ObjectBuilders;
 using Sandbox.Definitions;
 using Sandbox.Game.Entities;
+using Scrapyard.Engine.Prefabs;
+using Scrapyard.Game.Prefabs;
 using VRage.Game;
 
 namespace Scrapyard.Tests.Cases
@@ -9,7 +11,7 @@ namespace Scrapyard.Tests.Cases
     /// <summary>
     /// Proves the game calls the prefab measuring rests on: the example mods' prefabs and
     /// container types are known to the game, and a prefab's grids can be read, freed and
-    /// read again.
+    /// read again. Then the same through the engine's own reader.
     /// </summary>
     public sealed class PrefabDataTest : IGameTest
     {
@@ -100,7 +102,120 @@ namespace Scrapyard.Tests.Cases
             if (definitions.GetContainerTypeDefinition("no-such-container") != null)
                 return "a container type was returned for a name that none has";
 
+            return CheckGameData();
+        }
+
+        private static string CheckGameData()
+        {
+            var game = new GameData();
+
+            if (game.ReadPrefab("no such prefab") != null)
+                return "GameData read a prefab that doesn't exist";
+
+            // Freed first, so that it is this reader that makes the game load it.
+            MyPrefabDefinition craneDefinition = MyDefinitionManager.Static.GetPrefabDefinition("(NPC-SY) Tower Crane #04");
+            craneDefinition.Unload();
+            PrefabData crane = game.ReadPrefab("(NPC-SY) Tower Crane #04");
+            int statics = 0, small = 0, links = 0, remotes = 0, cockpits = 0;
+            for (int g = 0; g < crane.Grids.Count; g++)
+            {
+                GridData grid = crane.Grids[g];
+                if (grid.Static)
+                    statics++;
+                if (!grid.Large)
+                    small++;
+
+                foreach (BlockData block in grid.Blocks)
+                {
+                    if (!block.Known)
+                        return "the crane has a block the game doesn't know: " + block.Type + "/" + block.Subtype;
+                    if (block.Role == BlockRole.RemoteControl)
+                        remotes++;
+                    if (block.Role == BlockRole.Cockpit)
+                        cockpits++;
+                    if (block.TopBlockId == null)
+                        continue;
+
+                    links++;
+                    if (!IsOnAnotherGrid(crane, g, block.TopBlockId.Value))
+                        return "the crane's " + block.Type + " on grid " + g + " holds a block that is on no other grid";
+                }
+            }
+
+            string counted = "grids=" + crane.Grids.Count + " static=" + statics + " small=" + small + " links=" + links + " remotes=" + remotes + " cockpits=" + cockpits;
+            if (counted != "grids=4 static=1 small=2 links=3 remotes=1 cockpits=1")
+                return "the crane was read as " + counted;
+
+            BlockData remote = Find(crane.Grids[0], BlockRole.RemoteControl);
+            if (remote == null || !crane.Grids[0].Static || !remote.Functional || !remote.HasComputer)
+                return "the crane's Remote Control is not a working block on its static grid";
+            BlockData cockpit = Find(crane.Grids[1], BlockRole.Cockpit);
+            if (cockpit == null || !cockpit.Functional || !cockpit.ShipControl)
+                return "the crane's cockpit is not a working, controlling one on its second grid";
+
+            // Already loaded by the checks above, so not this reader's to free.
+            PrefabData outpost = game.ReadPrefab("P24_Alien1");
+            if (outpost.Grids.Count != 1 || !outpost.Grids[0].Static || !outpost.Grids[0].Large || outpost.Grids[0].Blocks.Count != 100)
+                return "the outpost was not read as one static large grid of 100 blocks";
+            foreach (BlockData block in outpost.Grids[0].Blocks)
+            {
+                if (block.Role != BlockRole.None)
+                    return "the outpost has a block with a role: " + block.Type;
+                if (!block.Known)
+                    return "the outpost has a block the game doesn't know: " + block.Type + "/" + block.Subtype;
+            }
+
+            // The outpost was saved tilted; an upright one would not test the frame.
+            if (outpost.Grids[0].Saved.Up.Y > 0.99)
+                return "the outpost's grid was read as upright";
+
+            bool readBefore = craneDefinition.Initialized;
+            game.FreePrefab("(NPC-SY) Tower Crane #04");
+            if (!readBefore || craneDefinition.Initialized)
+                return "FreePrefab did not unload the crane, which it had made the game load";
+
+            game.FreePrefab("P24_Alien1");
+            if (!MyDefinitionManager.Static.GetPrefabDefinition("P24_Alien1").Initialized)
+                return "FreePrefab unloaded the outpost, which was loaded before it was read";
+
+            if (!game.HasBlockType("CargoContainer", null) || !game.HasBlockType("CargoContainer", "LargeBlockSmallContainer")
+                || !game.HasBlockType("MyObjectBuilder_RemoteControl", null) || !game.HasBlockType(null, "LargeBlockSmallContainer"))
+                return "GameData doesn't know a block type the game has";
+            if (game.HasBlockType("CargoContaner", null) || game.HasBlockType("CargoContainer", "Nope") || game.HasBlockType(null, "Nope"))
+                return "GameData knows a block type the game doesn't have";
+
+            if (!game.HasContainerType(ContainerTypes[0]) || game.HasContainerType("no-such-container"))
+                return "GameData is wrong about container types";
+
             return null;
+        }
+
+        private static BlockData Find(GridData grid, BlockRole role)
+        {
+            foreach (BlockData block in grid.Blocks)
+            {
+                if (block.Role == role)
+                    return block;
+            }
+
+            return null;
+        }
+
+        private static bool IsOnAnotherGrid(PrefabData prefab, int grid, long entityId)
+        {
+            for (int g = 0; g < prefab.Grids.Count; g++)
+            {
+                if (g == grid)
+                    continue;
+
+                foreach (BlockData block in prefab.Grids[g].Blocks)
+                {
+                    if (block.EntityId == entityId)
+                        return true;
+                }
+            }
+
+            return false;
         }
 
         // The game's own test of "functional", on a block as a prefab holds it.

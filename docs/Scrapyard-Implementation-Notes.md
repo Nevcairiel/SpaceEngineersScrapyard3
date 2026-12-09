@@ -715,7 +715,8 @@ Checks worth automating once a harness exists:
   downloads and loads (checked with mod 3830005764).
 - **Start:** `Torch.Server.exe -autostart -nogui -noupdate -testplugin <folder>`. The folder is
   the plugin's build output, `plugins\ScrapyardTestHost\bin\x64\Debug\net48`. From start to a
-  finished test run takes about 12 seconds with the small test world.
+  finished test run takes about 12 seconds with the small test world. The run starts it with
+  a hidden console window, so that it doesn't take the input focus (`-ShowServer` shows it).
 - **Result file on the server:**
   `<instance>\Storage\ScrapyardTests_ScrapyardTests\ScrapyardTestResults.txt`.
 - **Stopping:** Torch doesn't exit when the session stops. The run ends the process it

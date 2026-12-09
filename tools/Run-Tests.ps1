@@ -32,13 +32,18 @@
 
 .PARAMETER SkipServer
     Don't run the in-game tests.
+
+.PARAMETER ShowServer
+    Show the server's console window. By default it is hidden, so that it doesn't take the
+    input focus when it comes up.
 #>
 [CmdletBinding()]
 param(
     [string] $ServerPath = $(if ($env:SCRAPYARD_TORCH) { $env:SCRAPYARD_TORCH } else { 'D:\Modding\SpaceEngineers\SY-Torch-DevServer' }),
     [int] $TimeoutSeconds = 300,
     [switch] $SkipUnitTests,
-    [switch] $SkipServer
+    [switch] $SkipServer,
+    [switch] $ShowServer
 )
 
 $ErrorActionPreference = 'Stop'
@@ -193,7 +198,8 @@ $modErrorPattern = "MOD_(CRITICAL_)?ERROR: Scrapyard"
 Write-Step 'In-game tests'
 
 $arguments = "-autostart -nogui -noupdate -testplugin `"$pluginFolder`""
-$server = Start-Process -FilePath $serverExe -ArgumentList $arguments -WorkingDirectory $ServerPath -PassThru
+$windowStyle = if ($ShowServer) { 'Normal' } else { 'Hidden' }
+$server = Start-Process -FilePath $serverExe -ArgumentList $arguments -WorkingDirectory $ServerPath -PassThru -WindowStyle $windowStyle
 Write-Host "started the server (process $($server.Id)), waiting up to $TimeoutSeconds s"
 
 $stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
