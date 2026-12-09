@@ -35,30 +35,30 @@ namespace Scrapyard.UnitTests.Content
         {
             ContentRegistry registry = Load();
 
-            ThemeDef farm = registry.Themes["Farm"];
+            ThemeDef farm = registry.Themes["ScrapyardExample/Farm"];
             Assert.Equal("SCRAP", farm.Owner);
-            Assert.Equal("BasicLoot", farm.Loot);
+            Assert.Equal("ScrapyardExample/BasicLoot", farm.Loot);
             Assert.Equal(AtmosphereRule.Required, farm.Conditions.Atmosphere);
             Assert.Equal(4, registry.Pools[farm.Anchor.Ref].Entries.Count);
             Assert.True(farm.Slots[0].Required);
             Assert.Equal(10, ((ScatterPlacement)farm.Slots[0].Placement).Distance.Max);
             Assert.Equal(4f, farm.Slots[1].Spacing);
 
-            StructureDef silo = registry.Structures["(NPC-SY) Silo #01"];
+            StructureDef silo = registry.Structures["ScrapyardExample/(NPC-SY) Silo #01"];
             Assert.Equal(-1.5f, silo.GroundOffset);
             Assert.True(silo.GroundOffsetIsOwn);
             Assert.Equal(8f, silo.MaxSlope);
-            Assert.Equal(new[] { "StripLegacyHelpers" }, silo.Processing);
-            Assert.Equal("BasicLoot", ValueResolver.LootFor(silo, farm));
+            Assert.Equal(new[] { "ScrapyardExample/StripLegacyHelpers" }, silo.Processing);
+            Assert.Equal("ScrapyardExample/BasicLoot", ValueResolver.LootFor(silo, farm));
 
-            StructureDef hangar = registry.Structures["(NPC-SY) Hangar #01"];
+            StructureDef hangar = registry.Structures["ScrapyardExample/(NPC-SY) Hangar #01"];
             Assert.Equal(-0.5f, hangar.GroundOffset);
             Assert.False(hangar.GroundOffsetIsOwn);
             Assert.Equal(2, hangar.Slots.Count);
-            Assert.Equal(15f, registry.Structures["(NPC-SY) Wheelbarrow"].MaxSlope);
+            Assert.Equal(15f, registry.Structures["ScrapyardExample/(NPC-SY) Wheelbarrow"].MaxSlope);
 
-            Assert.Equal(2, registry.DatapadSets["SettlerStories"].Entries.Count);
-            Assert.StartsWith("The pump failed again last night.", registry.DatapadSets["SettlerStories"].Entries[0].Body);
+            Assert.Equal(2, registry.DatapadSets["ScrapyardExample/SettlerStories"].Entries.Count);
+            Assert.StartsWith("The pump failed again last night.", registry.DatapadSets["ScrapyardExample/SettlerStories"].Entries[0].Body);
         }
 
         [Fact]

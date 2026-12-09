@@ -5,7 +5,11 @@ namespace Scrapyard.Engine.Content.Definitions
     /// <summary>Says which blocks of a spawned structure get filled from which container type.</summary>
     public sealed class LootRuleSet
     {
+        /// <summary>The id within its mod, as written.</summary>
         public string Id;
+
+        /// <summary>"ModId/Id": what the registry and every reference know it by.</summary>
+        public string Key { get { return ContentIds.Key(Mod, Id); } }
 
         /// <summary>The manifest id of the mod that defines it.</summary>
         public string Mod;

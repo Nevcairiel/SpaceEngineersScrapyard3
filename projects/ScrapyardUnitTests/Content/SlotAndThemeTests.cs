@@ -69,7 +69,7 @@ namespace Scrapyard.UnitTests.Content
         [Fact]
         public void BadRefIsAnError()
         {
-            BadSlot("<Slot Ref=\"Other/Cars\"><Scatter Distance=\"5\" /></Slot>", "Ref=\"Other/Cars\"");
+            BadSlot("<Slot Ref=\"Other/Cars/Twice\"><Scatter Distance=\"5\" /></Slot>", "Ref=\"Other/Cars/Twice\"");
         }
 
         [Fact]
@@ -80,13 +80,14 @@ namespace Scrapyard.UnitTests.Content
 
             Assert.Empty(_log.Messages);
             RawSlot slot = content.Structures.Single(s => s.Id == "S").Slots[1];
-            Assert.Equal("Scrap/S#slot2", slot.Def.Ref);
+            Assert.Equal("Scrap/S/#slot2", slot.Def.Ref);
 
             // The pool belongs to its slot; it is not among the mod's written pools.
             Assert.Empty(content.Pools);
             PoolDef pool = slot.Def.OwnPool;
             Assert.True(pool.Generated);
-            Assert.Equal("Scrap/S#slot2", pool.Id);
+            Assert.Equal("S/#slot2", pool.Id);
+            Assert.Equal("Scrap/S/#slot2", pool.Key);
             Assert.Equal(new[] { "Car", "Wreck" }, pool.Entries.Select(e => e.Ref));
             Assert.Equal(3f, pool.Entries[0].Weight);
 
@@ -442,9 +443,9 @@ namespace Scrapyard.UnitTests.Content
 
             Assert.Empty(_log.Messages);
             // A theme and a structure of the same id get different generated ids.
-            Assert.Equal("Scrap/Farm#slot1", content.Structures.Single(s => s.Id == "Farm").Slots[0].Def.Ref);
-            Assert.Equal("Scrap/Farm#theme-slot1", content.Themes[0].Slots[0].Def.Ref);
-            Assert.Equal("Scrap/Farm#theme-anchor", content.Themes[0].Anchor.Def.Ref);
+            Assert.Equal("Scrap/Farm/#slot1", content.Structures.Single(s => s.Id == "Farm").Slots[0].Def.Ref);
+            Assert.Equal("Scrap/Farm/#theme-slot1", content.Themes[0].Slots[0].Def.Ref);
+            Assert.Equal("Scrap/Farm/#theme-anchor", content.Themes[0].Anchor.Def.Ref);
             Assert.Equal("anchor of theme 'Farm'", content.Structures.Single(s => s.Id == "Silo").InlineIn);
         }
 

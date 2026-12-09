@@ -5,7 +5,11 @@ namespace Scrapyard.Engine.Content.Definitions
     /// <summary>A weighted list to pick one structure from.</summary>
     public sealed class PoolDef
     {
+        /// <summary>The id within its mod, as written.</summary>
         public string Id;
+
+        /// <summary>"ModId/Id": what the registry and every reference know it by.</summary>
+        public string Key { get { return ContentIds.Key(Mod, Id); } }
 
         /// <summary>The manifest id of the mod that defines it.</summary>
         public string Mod;
@@ -29,7 +33,7 @@ namespace Scrapyard.Engine.Content.Definitions
 
     public sealed class PoolEntry
     {
-        /// <summary>The id of a structure or of another pool.</summary>
+        /// <summary>The key of a structure or of another pool; as written until the mod's values are resolved.</summary>
         public string Ref;
 
         /// <summary>The manifest id of the mod that wrote the entry. Differs from the pool's for an extension.</summary>

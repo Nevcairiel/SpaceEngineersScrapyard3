@@ -53,13 +53,13 @@ namespace Scrapyard.Engine.Content
             {
                 values.Processing = new System.Collections.Generic.List<string>(ValueParser.IdList(processing));
                 foreach (string id in values.Processing)
-                    ok &= ValueParser.Id(id, "Processing", at, log);
+                    ok &= ValueParser.Reference(id, "Processing", at, log);
             }
 
             if (loot != null)
             {
                 // An empty text states "no loot here".
-                if (loot.Length == 0 || ValueParser.Id(loot, "Loot", at, log))
+                if (loot.Length == 0 || ValueParser.Reference(loot, "Loot", at, log))
                     values.Loot = loot;
                 else
                     ok = false;

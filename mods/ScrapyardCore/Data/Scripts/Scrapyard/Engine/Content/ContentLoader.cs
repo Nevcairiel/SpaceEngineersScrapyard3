@@ -80,6 +80,11 @@ namespace Scrapyard.Engine.Content
 
                 ContentRegistry registry = RegistryMerger.Merge(resolved, log);
                 registry.ModsLeftOut = leftOut;
+                foreach (var known in byId)
+                {
+                    if (known.Value == null)
+                        registry.LeftOutIds.Add(known.Key);
+                }
                 ContentValidator.Run(registry);
                 return registry;
             }

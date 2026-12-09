@@ -145,6 +145,21 @@ namespace Scrapyard.Engine.Content
             return IsId(text) || Fail(text, name, "expected an id without '/' or ',' and without spaces around it", at, log);
         }
 
+        /// <summary>A reference to a definition: an id of this mod, or "ModId/Id" for another mod's.</summary>
+        public static bool Reference(string text, string name, Where at, ContentLog log)
+        {
+            return IsReference(text) || Fail(text, name, "expected an id, or ModId/Id for another mod's, without ',' and without spaces around it", at, log);
+        }
+
+        public static bool IsReference(string text)
+        {
+            if (text == null)
+                return false;
+
+            int slash = text.IndexOf(ContentIds.Separator);
+            return slash < 0 ? IsId(text) : IsId(text.Substring(0, slash)) && IsId(text.Substring(slash + 1));
+        }
+
         public static bool IsId(string text)
         {
             return !string.IsNullOrEmpty(text) && text.Trim() == text && text.IndexOf('/') < 0 && text.IndexOf(',') < 0;

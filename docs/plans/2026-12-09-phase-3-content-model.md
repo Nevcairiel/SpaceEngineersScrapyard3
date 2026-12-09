@@ -76,15 +76,21 @@ Left to later phases, each with the rule it needs:
   skipped with an error.
 - **Other ids** may contain anything but `/` and `,` and are compared exactly (case matters),
   as the game compares subtype ids. Leading and trailing spaces are an error.
-- **A profile of another mod:** `Profile="ModId/ProfileId"`.
-- **Extending:** `<Pool Id="Sheds" Mode="Extend">` and `<Theme Id="Farm" Mode="Extend">`.
-  `Extend` is the only `Mode`; without one the element is a definition of its own. An
-  extending pool may only hold `Entry`, plus a `Profile` for its own inline entries; an
-  extending theme only `Slot`. Any other setting on it is an error.
-- **No replacing** (decided by Hendrik after the fourth review; this departs from design
-  §4.1, which is his to update): an id belongs to the mod that defines it first, in load
-  order. A later mod's definition with that id is an error and is not used; structures and
-  pools share their ids here too. A mod can only add to another mod's pool or theme.
+- **Ids are local to their mod** (decided by Hendrik after the fifth review; design §4.1).
+  A definition's own `Id` has no `/`. A reference (`Ref`, `Loot`, an item of `Processing`,
+  `<Datapads From>`, `Profile`) is an id, which means this mod's definition, or
+  `ModId/Id` for another mod's. Two mods may use the same id; structures and pools share
+  their ids within a mod only.
+- **Extending:** `<Pool Id="ModId/Sheds" Mode="Extend">` and `<Theme Id="ModId/Farm" Mode="Extend">`;
+  without a mod id the target is the mod's own. `Extend` is the only `Mode`; without one
+  the element is a definition of its own. An extending pool may only hold `Entry`, plus a
+  `Profile` for its own inline entries; an extending theme only `Slot`. Any other setting
+  on it is an error.
+- **Keys:** the registry holds every definition under its key `ModId/Id` (`Def.Key`;
+  `Def.Id` stays the id as written), and every reference in a loaded definition is a key.
+  `ValueResolver` turns the written references into keys: a name is completed with the mod
+  it is written in, which for a value taken from a profile is the profile's mod. Messages
+  show a key the way the reading mod's author writes it (`ContentIds.Shown`).
 - **`Processing`** is a comma-separated list of processing rule set ids; **`Loot`** is one id.
   An empty text (`Processing=""`, `Loot=""`) means "none here".
 - **Conditions:** `<Conditions>` holds at most one `<Atmosphere>Required|Forbidden|Any</Atmosphere>`
@@ -150,10 +156,12 @@ Left to later phases, each with the rule it needs:
   never becomes a reference to a structure of that id from another mod. It is also defined
   when what the entry is written in has no usable id and is not read. An unknown name in
   the entry's `<Conditions>` costs the entry only, like a wrong value there.
-- What a mod wrote for an id of its own never means another mod's definition: when the
-  mod's own definition is not used (an error in it, or the id is taken by an earlier mod),
-  its references to that id (`Ref`, `Loot`, `Processing`, `<Datapads From>`) lead nowhere
-  and are handled like a reference to something missing.
+- A reference without a mod id never means another mod's definition. When the mod's own
+  definition is not there or not used, the reference leads nowhere and is handled like a
+  reference to something missing; the message says so when another loaded mod has a
+  definition of that id, and how to name it.
+- A reference into a mod that is not loaded, or whose content is left out, says that and
+  is otherwise handled like a reference to something missing.
 - A wrong loot rule, `<Datapads>` or datapad is left out on its own (it's just loot). A wrong
   `<RemoveBlocks>` rule rejects its whole processing rule set: a set that has lost a rule
   would leave blocks in a piece that are meant to go.
@@ -252,8 +260,9 @@ namespace Scrapyard.Engine.Content.Definitions
 ```
 
 - A slot's inline `Entry` elements become a pool of their own with a generated id
-  (`<mod id>/<owner id>#slot<n>`; the `/` keeps it apart from written ids, the mod id from
-  another mod's extension of the same theme), so a `SlotDef` always has one `Ref`. The pool is kept on its slot
+  (`<owner id>/#slot<n>`, and for a theme `<owner id>/#theme-anchor`, `/#theme-slot<n>`,
+  `/#theme-extension<n>-slot<k>`; the `/` keeps it apart from written ids and makes it
+  impossible to refer to), so a `SlotDef` always has one `Ref`. The pool is kept on its slot
   (`SlotDef.OwnPool`) and reaches the registry only with it; it is never reported as
   unreferenced or by id clash.
 - An inline structure becomes a `StructureDef`, and its pool entry a reference to it.
@@ -591,15 +600,18 @@ public sealed class ContentRegistry {
 public static class RegistryMerger { public static ContentRegistry Merge(IList<ModContent> modsInLoadOrder, ContentLog log); }
 ```
 
-Definitions first, extensions after, in load order. (Written for replacement as in design
-§4.1; changed after the fourth review, see "No replacing" above.)
+Definitions first, under their keys, then extensions in load order. (Written for
+replacement as in the first design; changed to mod namespaces after the fifth review, see
+"Ids are local to their mod" above.)
 
-- [ ] **Step 1:** Tests: `ALaterModCantReplaceADefinition` (each of the six
-  kinds); `ExtendAppendsEntriesToAPool`;
+- [ ] **Step 1:** Tests: `OneModsDefinitionsAreAllThereUnderTheirKeys`;
+  `TwoModsMayUseTheSameId` (each of the six kinds); `AStructureAndAPoolOfTwoModsMayShareAnId`;
+  `AReferenceWithoutAModIdMeansTheModsOwn`; `ExtendAppendsEntriesToAPool`;
   `ExtendAppendsSlotsToATheme`; `ExtendedEntriesBelongToTheExtendingMod`;
-  `ExtendWithoutTargetIsSkippedWithAWarning`; `AnExtensionLoadedBeforeItsTargetStillApplies`;
-  `AnInlineStructureStaysWhenItsPoolFindsTheIdTaken`;
-  `StructureAndPoolWithTheSameIdAcrossModsIsAnError`; `TwoModsWithTheSameIdSecondIsSkipped`;
+  `AModMayExtendItsOwnPoolWithoutNamingItself`;
+  `ExtendWithoutTargetIsSkippedWithAWarning`;
+  `AnExtensionThatLeavesOutTheModIdIsToldWhichModHasThePool`;
+  `AnExtensionLoadedBeforeItsTargetStillApplies`; `TwoModsWithTheSameIdSecondIsSkipped`;
   `ExtendOfALootRuleSetIsNotPossible` (`Mode` is an unknown attribute there);
   `SummaryCountsWhatLoaded`.
 - [ ] **Steps 2–5:** fail, implement, pass, review and commit.

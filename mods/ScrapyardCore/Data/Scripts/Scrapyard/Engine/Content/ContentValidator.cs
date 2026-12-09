@@ -21,9 +21,6 @@ namespace Scrapyard.Engine.Content
             run.CheckDatapadSets();
             run.CheckLootAndProcessing();
 
-            // Before the cycle search: a reference a mod wrote to a definition of its own
-            // that is not used must not be followed into another mod's of the same id.
-            run.DropDeadReferences();
             run.CheckCycles();
 
             // The anchor check looks at the pools as they end up, so dead references go
@@ -42,12 +39,13 @@ namespace Scrapyard.Engine.Content
             private readonly ContentLog _log;
 
             // Structures and pools this run took out, for the message of a reference to them.
-            // The value says why when the item's own id is in no error; null otherwise.
+            // The value is the key of the processing rule set a structure went for, when
+            // that is why and the structure's own id is in no error; null otherwise.
             private readonly Dictionary<string, string> _disabled = new Dictionary<string, string>();
 
             // Structures whose error has already said that the pool entries for them go too.
-            // By structure id: the mod whose error has said so.
-            private readonly Dictionary<string, string> _toldWith = new Dictionary<string, string>();
+            // By structure key: the mods that error was logged at.
+            private readonly Dictionary<string, HashSet<string>> _toldWith = new Dictionary<string, HashSet<string>>();
 
             private readonly List<ContentMessage> _unreferenced = new List<ContentMessage>();
             private readonly Dictionary<string, ModContent> _mods = new Dictionary<string, ModContent>();
@@ -138,13 +136,13 @@ namespace Scrapyard.Engine.Content
                 {
                     // A set named by the defaults or by a profile is meant to be used; if
                     // nothing takes it from there, the unused profile is what gets reported.
-                    if (mod.Defaults.Structure.Loot != null)
-                        loot.Add(mod.Defaults.Structure.Loot);
+                    if (!string.IsNullOrEmpty(mod.Defaults.Structure.Loot))
+                        loot.Add(ContentIds.Qualify(mod.Defaults.Structure.Loot, mod.Id));
 
                     foreach (Profile<StructureValues> profile in mod.StructureProfiles)
                     {
-                        if (profile.Values.Loot != null)
-                            loot.Add(profile.Values.Loot);
+                        if (!string.IsNullOrEmpty(profile.Values.Loot))
+                            loot.Add(ContentIds.Qualify(profile.Values.Loot, mod.Id));
                         if (!profile.Used)
                             Later(mod.Id, profile.File, DefinitionBuilder.StructureProfileKind, profile.Id, "nothing names this profile");
                     }
@@ -158,25 +156,25 @@ namespace Scrapyard.Engine.Content
 
                 foreach (StructureDef structure in _registry.Structures.Values)
                 {
-                    if (!pieces.Contains(structure.Id))
+                    if (!pieces.Contains(structure.Key))
                         Later(structure.Mod, structure.File, DefinitionBuilder.StructureKind, structure.Id, "no pool, slot or anchor refers to this structure, so it never appears");
                 }
 
                 foreach (PoolDef pool in _registry.Pools.Values)
                 {
-                    if (!pool.Generated && !pieces.Contains(pool.Id))
+                    if (!pool.Generated && !pieces.Contains(pool.Key))
                         Later(pool.Mod, pool.File, DefinitionBuilder.PoolKind, pool.Id, "no pool, slot or anchor refers to this pool, so it is never used");
                 }
 
                 foreach (LootRuleSet set in _registry.LootRuleSets.Values)
                 {
-                    if (!loot.Contains(set.Id))
+                    if (!loot.Contains(set.Key))
                         Later(set.Mod, set.File, DefinitionBuilder.LootKind, set.Id, "no structure, profile, theme or mod default names this loot rule set");
                 }
 
                 foreach (DatapadSet set in _registry.DatapadSets.Values)
                 {
-                    if (!datapads.Contains(set.Id))
+                    if (!datapads.Contains(set.Key))
                         Later(set.Mod, set.File, DefinitionBuilder.DatapadKind, set.Id, "no loot rule takes datapads from this set");
                 }
             }
@@ -191,15 +189,15 @@ namespace Scrapyard.Engine.Content
                     if (planet != null)
                         _log.Warning(theme.Mod, theme.File, DefinitionBuilder.ThemeKind, theme.Id, "every planet it allows is also blocked (" + planet + "), so the theme never appears");
 
-                    WarnSlot(theme.Anchor, DefinitionBuilder.ThemeKind, theme.Id);
+                    WarnSlot(theme.Anchor, DefinitionBuilder.ThemeKind, theme.Key);
                     foreach (SlotDef slot in theme.Slots)
-                        WarnSlot(slot, DefinitionBuilder.ThemeKind, theme.Id);
+                        WarnSlot(slot, DefinitionBuilder.ThemeKind, theme.Key);
                 }
 
                 foreach (StructureDef structure in _registry.Structures.Values)
                 {
                     foreach (SlotDef slot in structure.Slots)
-                        WarnSlot(slot, DefinitionBuilder.StructureKind, structure.Id);
+                        WarnSlot(slot, DefinitionBuilder.StructureKind, structure.Key);
                 }
 
                 foreach (PoolDef pool in _registry.Pools.Values)
@@ -218,16 +216,18 @@ namespace Scrapyard.Engine.Content
             private void EntryMessage(bool error, PoolDef pool, PoolEntry entry, string text)
             {
                 string kind = pool.Generated ? pool.OwnerKind : DefinitionBuilder.PoolKind;
-                string id = pool.Generated ? pool.OwnerId : pool.Id;
-                text = (pool.Generated ? pool.SlotLabel + ": " : "") + "entry '" + entry.Ref + "'" + (text.StartsWith(":") ? "" : " ") + text;
+                // An extension's entry is in another mod's pool, which its author named with the mod id.
+                string id = pool.Generated ? pool.OwnerId : ContentIds.Shown(pool.Key, entry.Mod);
+                text = (pool.Generated ? pool.SlotLabel + ": " : "") + "entry '" + ContentIds.Shown(entry.Ref, entry.Mod) + "'" + (text.StartsWith(":") ? "" : " ") + text;
                 if (error)
                     _log.Error(entry.Mod, entry.File, kind, id, text);
                 else
                     _log.Warning(entry.Mod, entry.File, kind, id, text);
             }
 
-            private void WarnSlot(SlotDef slot, string kind, string id)
+            private void WarnSlot(SlotDef slot, string kind, string ownerKey)
             {
+                string id = ContentIds.Shown(ownerKey, slot.Mod);
                 string planet = OnlyBlockedPlanets(slot.Conditions);
                 if (planet != null)
                     _log.Warning(slot.Mod, slot.File, kind, id, "the slot for " + SlotTarget(slot) + ": every planet it allows is also blocked (" + planet + "), so it is never used");
@@ -286,7 +286,7 @@ namespace Scrapyard.Engine.Content
                                     reached[entry] = themes;
                                     pools[entry] = pool;
                                 }
-                                themes.Add(theme.Id);
+                                themes.Add(ContentIds.Shown(theme.Key, entry.Mod));
                                 if (CanHoldTogether(theme.Conditions, entry.Conditions))
                                     usable.Add(entry);
                             }
@@ -349,11 +349,12 @@ namespace Scrapyard.Engine.Content
                     for (int i = 0; i < set.Rules.Count; i++)
                     {
                         DatapadDrop drop = set.Rules[i].Datapads;
-                        if (drop == null || (_registry.DatapadSets.ContainsKey(drop.From) && !Lost(set.Mod, DefinitionBuilder.DatapadKind, drop.From)))
+                        if (drop == null || _registry.DatapadSets.ContainsKey(drop.From))
                             continue;
 
                         _log.Error(set.Mod, set.File, DefinitionBuilder.LootKind, set.Id,
-                            "rule " + (i + 1) + ": <Datapads> From=\"" + drop.From + "\": " + Missing(DefinitionBuilder.DatapadKind, drop.From, "datapad set") + ". The rule drops no datapads");
+                            "rule " + (i + 1) + ": <Datapads> From=\"" + ContentIds.Shown(drop.From, set.Mod) + "\": "
+                            + Missing(DefinitionBuilder.DatapadKind, drop.From, "datapad set", set.Mod, "From") + ". The rule drops no datapads");
                         set.Rules[i].Datapads = null;
                     }
                 }
@@ -371,9 +372,9 @@ namespace Scrapyard.Engine.Content
                 {
                     // Without its loot a piece is still what the author built, so it stays
                     // and only has none. The set may be another mod's that isn't loaded.
-                    if (!string.IsNullOrEmpty(structure.Loot) && !HasLoot(structure.Loot, structure.Mod))
+                    if (!string.IsNullOrEmpty(structure.Loot) && !_registry.LootRuleSets.ContainsKey(structure.Loot))
                     {
-                        Note(uses, true, structure.Loot, structure.LootFrom, structure.Mod, structure.File, DefinitionBuilder.StructureKind, structure.Id);
+                        Note(uses, true, structure.Loot, structure.LootFrom, structure.Mod, structure.File, DefinitionBuilder.StructureKind, structure.Key);
                         structure.Loot = "";
                     }
 
@@ -382,23 +383,29 @@ namespace Scrapyard.Engine.Content
                     string reason = null;
                     foreach (string id in structure.Processing)
                     {
-                        if (_registry.ProcessingRuleSets.ContainsKey(id) && !Lost(structure.Mod, DefinitionBuilder.ProcessingKind, id))
+                        if (_registry.ProcessingRuleSets.ContainsKey(id))
                             continue;
-                        Note(uses, false, id, structure.ProcessingFrom, structure.Mod, structure.File, DefinitionBuilder.StructureKind, structure.Id);
-                        reason = "it names the processing rule set '" + id + "', which can't be used";
+
+                        // Whoever loses a pool entry to this is told, unless the error is at their own mod.
+                        SetUse use = Note(uses, false, id, structure.ProcessingFrom, structure.Mod, structure.File, DefinitionBuilder.StructureKind, structure.Key);
+                        HashSet<string> told;
+                        if (!_toldWith.TryGetValue(structure.Key, out told))
+                            _toldWith[structure.Key] = told = new HashSet<string>();
+                        told.Add(use.Mod);
+                        reason = id;
                     }
 
                     if (reason == null)
                         continue;
                     structures.Add(structure);
-                    reasons[structure.Id] = reason;
+                    reasons[structure.Key] = reason;
                 }
 
                 foreach (ThemeDef theme in _registry.Themes.Values)
                 {
-                    if (theme.Loot == null || HasLoot(theme.Loot, theme.Mod))
+                    if (theme.Loot == null || _registry.LootRuleSets.ContainsKey(theme.Loot))
                         continue;
-                    Note(uses, true, theme.Loot, theme.LootFrom, theme.Mod, theme.File, DefinitionBuilder.ThemeKind, theme.Id);
+                    Note(uses, true, theme.Loot, theme.LootFrom, theme.Mod, theme.File, DefinitionBuilder.ThemeKind, theme.Key);
                     theme.Loot = null;
                 }
 
@@ -407,8 +414,9 @@ namespace Scrapyard.Engine.Content
                 foreach (SetUse use in uses.Values)
                 {
                     bool one = use.Users.Count == 1;
-                    string text = (use.Loot ? "Loot" : "Processing") + " names '" + use.Set + "': "
-                        + Missing(use.Loot ? DefinitionBuilder.LootKind : DefinitionBuilder.ProcessingKind, use.Set, use.Loot ? "loot rule set" : "processing rule set") + ". ";
+                    string text = (use.Loot ? "Loot" : "Processing") + " names '" + ContentIds.Shown(use.Set, use.Mod) + "': "
+                        + Missing(use.Loot ? DefinitionBuilder.LootKind : DefinitionBuilder.ProcessingKind, use.Set, use.Loot ? "loot rule set" : "processing rule set",
+                            use.Mod, use.Loot ? "Loot" : "Processing") + ". ";
 
                     if (!use.Shared)
                         text += use.Loot
@@ -426,8 +434,7 @@ namespace Scrapyard.Engine.Content
                 foreach (StructureDef structure in structures)
                 {
                     // The one error above has said it; not one more for each pool entry.
-                    _toldWith[structure.Id] = structure.Mod;
-                    RemoveStructure(structure, reasons[structure.Id]);
+                    RemoveStructure(structure, reasons[structure.Key]);
                 }
             }
 
@@ -444,9 +451,10 @@ namespace Scrapyard.Engine.Content
                 public readonly List<string> Users = new List<string>();
             }
 
-            private static void Note(Dictionary<string, SetUse> uses, bool loot, string set, ValueSource from, string mod, string file, string kind, string id)
+            // userKey: the key of the structure or theme that takes the name.
+            private static SetUse Note(Dictionary<string, SetUse> uses, bool loot, string set, ValueSource from, string mod, string file, string kind, string userKey)
             {
-                var use = new SetUse { Loot = loot, Set = set, Shared = from != null, Mod = mod, File = file, Kind = kind, Id = id };
+                var use = new SetUse { Loot = loot, Set = set, Shared = from != null, Mod = mod, File = file, Kind = kind, Id = ContentIds.IdOf(userKey) };
                 if (from != null)
                 {
                     use.Mod = from.Mod;
@@ -462,7 +470,8 @@ namespace Scrapyard.Engine.Content
                     uses[key] = use;
                     known = use;
                 }
-                known.Users.Add(kind.ToLowerInvariant() + " '" + id + "'");
+                known.Users.Add(kind.ToLowerInvariant() + " '" + ContentIds.Shown(userKey, known.Mod) + "'");
+                return known;
             }
 
             // --- cycles ---------------------------------------------------------------
@@ -488,9 +497,6 @@ namespace Scrapyard.Engine.Content
             {
                 foreach (List<string> cycle in FindCycles(withExtensions))
                 {
-                    var named = Named(cycle);
-                    string text = "is part of a reference cycle (" + string.Join(", ", named) + "): a piece would lead back to itself without end. None of them is used";
-
                     foreach (string id in cycle)
                     {
                         PoolDef pool;
@@ -498,16 +504,21 @@ namespace Scrapyard.Engine.Content
                         if (_registry.Pools.TryGetValue(id, out pool))
                         {
                             if (!pool.Generated)
-                                _log.Error(pool.Mod, pool.File, DefinitionBuilder.PoolKind, pool.Id, text);
+                                _log.Error(pool.Mod, pool.File, DefinitionBuilder.PoolKind, pool.Id, CycleText(cycle, pool.Mod));
                             RemovePool(pool);
                         }
                         else if (_registry.Structures.TryGetValue(id, out structure))
                         {
-                            _log.Error(structure.Mod, structure.File, DefinitionBuilder.StructureKind, structure.Id, text);
+                            _log.Error(structure.Mod, structure.File, DefinitionBuilder.StructureKind, structure.Id, CycleText(cycle, structure.Mod));
                             RemoveStructure(structure);
                         }
                     }
                 }
+            }
+
+            private string CycleText(List<string> cycle, string mod)
+            {
+                return "is part of a reference cycle (" + string.Join(", ", Named(cycle, mod)) + "): a piece would lead back to itself without end. None of them is used";
             }
 
             private bool DropExtensionEntriesOnCycles()
@@ -527,8 +538,8 @@ namespace Scrapyard.Engine.Content
                             if (!entry.Extension || entry.Weight <= 0 || !cycle.Contains(entry.Ref))
                                 continue;
 
-                            _log.Error(entry.Mod, entry.File, DefinitionBuilder.PoolKind, pool.Id,
-                                "the entry '" + entry.Ref + "' this extension adds is left out: it is part of a reference cycle (" + string.Join(", ", Named(cycle))
+                            _log.Error(entry.Mod, entry.File, DefinitionBuilder.PoolKind, ContentIds.Shown(pool.Key, entry.Mod),
+                                "the entry '" + ContentIds.Shown(entry.Ref, entry.Mod) + "' this extension adds is left out: it is part of a reference cycle (" + string.Join(", ", Named(cycle, entry.Mod))
                                 + "), so a piece would lead back to itself without end");
                             pool.Entries.RemoveAt(i);
                             dropped = true;
@@ -538,14 +549,14 @@ namespace Scrapyard.Engine.Content
                 return dropped;
             }
 
-            private List<string> Named(List<string> cycle)
+            // The members as the author of the given mod writes them.
+            private static List<string> Named(List<string> cycle, string mod)
             {
                 var named = new List<string>();
-                foreach (string id in cycle)
+                foreach (string key in cycle)
                 {
-                    PoolDef pool;
-                    if (!_registry.Pools.TryGetValue(id, out pool) || !pool.Generated)
-                        named.Add("'" + id + "'");
+                    if (!ContentIds.IsGenerated(key))
+                        named.Add("'" + ContentIds.Shown(key, mod) + "'");
                 }
                 named.Sort(StringComparer.Ordinal);
                 return named;
@@ -659,12 +670,15 @@ namespace Scrapyard.Engine.Content
 
                     // First without what extensions added: what is found then is the
                     // theme's own, and no extension is to blame for it.
-                    PoolDef nothing = NothingPoolFrom(theme.Anchor.Ref, theme, false, false) ?? NothingPoolFrom(theme.Anchor.Ref, theme, true, true);
+                    PoolDef nothing = NothingPoolFrom(theme.Anchor.Ref, false, null);
                     if (nothing == null)
+                    {
+                        DropExtensionEntriesThatLeadToNothing(theme);
                         continue;
+                    }
 
                     _log.Error(theme.Mod, theme.File, DefinitionBuilder.ThemeKind, theme.Id,
-                        "the anchor draws from pool '" + nothing.Id + "', which has a NothingWeight. An anchor must always give a piece, so the theme is not used; "
+                        "the anchor draws from pool '" + ContentIds.Shown(nothing.Key, theme.Mod) + "', which has a NothingWeight. An anchor must always give a piece, so the theme is not used; "
                         + "use a pool without NothingWeight for the anchor");
                     gone.Add(theme);
                 }
@@ -673,44 +687,65 @@ namespace Scrapyard.Engine.Content
                     RemoveTheme(theme);
             }
 
-            // The first pool with a NothingWeight that drawing from the given id can lead to;
-            // null when there is none. Entries with a weight of 0 are never picked. With
-            // dropExtensions, an extension's entry that leads to such a pool is removed
-            // from its pool, with an error at the extending mod, and not followed.
-            private PoolDef NothingPoolFrom(string start, ThemeDef theme, bool followExtensions, bool dropExtensions)
+            // The first pool with a NothingWeight that drawing from the given key can lead
+            // to; null when there is none. Entries with a weight of 0 are never picked.
+            // path, when given, gets the entries followed to that pool, from the start on.
+            private PoolDef NothingPoolFrom(string start, bool followExtensions, List<KeyValuePair<PoolDef, PoolEntry>> path)
             {
-                var seen = new HashSet<string>();
-                var open = new Stack<string>();
-                open.Push(start);
+                var cameBy = new Dictionary<string, KeyValuePair<PoolDef, PoolEntry>>();
+                var seen = new HashSet<string> { start };
+                var open = new Queue<string>();
+                open.Enqueue(start);
                 while (open.Count > 0)
                 {
-                    string id = open.Pop();
+                    string key = open.Dequeue();
                     PoolDef pool;
-                    if (!seen.Add(id) || !_registry.Pools.TryGetValue(id, out pool))
+                    if (!_registry.Pools.TryGetValue(key, out pool))
                         continue;
+
                     if (pool.NothingWeight > 0)
-                        return pool;
-
-                    for (int i = pool.Entries.Count - 1; i >= 0; i--)
                     {
-                        PoolEntry entry = pool.Entries[i];
-                        if (entry.Weight <= 0 || (entry.Extension && !followExtensions))
-                            continue;
-
-                        PoolDef nothing = dropExtensions && entry.Extension ? NothingPoolFrom(entry.Ref, theme, true, false) : null;
-                        if (nothing == null)
+                        KeyValuePair<PoolDef, PoolEntry> step;
+                        while (path != null && cameBy.TryGetValue(key, out step))
                         {
-                            open.Push(entry.Ref);
-                            continue;
+                            path.Insert(0, step);
+                            key = step.Key.Key;
                         }
+                        return pool;
+                    }
 
-                        _log.Error(entry.Mod, entry.File, DefinitionBuilder.PoolKind, pool.Id,
-                            "the entry '" + entry.Ref + "' this extension adds is left out: the anchor of theme '" + theme.Id + "' draws from this pool, and the entry leads to pool '"
-                            + nothing.Id + "', which has a NothingWeight. An anchor must always give a piece");
-                        pool.Entries.RemoveAt(i);
+                    foreach (PoolEntry entry in pool.Entries)
+                    {
+                        if (entry.Weight <= 0 || (entry.Extension && !followExtensions) || !seen.Add(entry.Ref))
+                            continue;
+                        cameBy[entry.Ref] = new KeyValuePair<PoolDef, PoolEntry>(pool, entry);
+                        open.Enqueue(entry.Ref);
                     }
                 }
                 return null;
+            }
+
+            // The theme's own pools lead its anchor to no "nothing"; what does now came with
+            // an extension. On each way there, the extension entry nearest the pool with the
+            // NothingWeight is the one that brought it in: the entries before it only lead
+            // to a pool that was fine until then. That entry is left out, at its own mod.
+            private void DropExtensionEntriesThatLeadToNothing(ThemeDef theme)
+            {
+                while (true)
+                {
+                    var path = new List<KeyValuePair<PoolDef, PoolEntry>>();
+                    PoolDef nothing = NothingPoolFrom(theme.Anchor.Ref, true, path);
+                    if (nothing == null)
+                        return;
+
+                    KeyValuePair<PoolDef, PoolEntry> last = path.FindLast(step => step.Value.Extension);
+                    PoolDef pool = last.Key;
+                    PoolEntry entry = last.Value;
+                    _log.Error(entry.Mod, entry.File, DefinitionBuilder.PoolKind, ContentIds.Shown(pool.Key, entry.Mod),
+                        "the entry '" + ContentIds.Shown(entry.Ref, entry.Mod) + "' this extension adds is left out: the anchor of theme '" + ContentIds.Shown(theme.Key, entry.Mod)
+                        + "' draws from this pool, and the entry leads to pool '" + ContentIds.Shown(nothing.Key, entry.Mod) + "', which has a NothingWeight. An anchor must always give a piece");
+                    pool.Entries.Remove(entry);
+                }
             }
 
             // --- references to what isn't there ---------------------------------------
@@ -729,14 +764,14 @@ namespace Scrapyard.Engine.Content
                         for (int i = pool.Entries.Count - 1; i >= 0; i--)
                         {
                             PoolEntry entry = pool.Entries[i];
-                            if (Exists(entry.Ref, entry.Mod))
+                            if (Exists(entry.Ref))
                                 continue;
 
                             // What goes wrong for a pool made from a slot's entries is said at the slot.
-                            // Said already for the mod whose structure it is; another mod's pool still hears it.
-                            string told;
-                            if (!_toldWith.TryGetValue(entry.Ref, out told) || told != entry.Mod)
-                                EntryMessage(true, pool, entry, "is dropped: " + MissingPiece(entry.Ref, entry.Mod));
+                            // Not said again to a mod that has the error about the structure itself.
+                            HashSet<string> told;
+                            if (!_toldWith.TryGetValue(entry.Ref, out told) || !told.Contains(entry.Mod))
+                                EntryMessage(true, pool, entry, "is dropped: " + MissingPiece(entry.Ref, entry.Mod, "Ref"));
                             pool.Entries.RemoveAt(i);
                             changed = true;
                         }
@@ -753,7 +788,7 @@ namespace Scrapyard.Engine.Content
 
                     foreach (StructureDef structure in new List<StructureDef>(_registry.Structures.Values))
                     {
-                        if (DropSlots(structure.Slots, structure.Mod, structure.File, DefinitionBuilder.StructureKind, structure.Id, "structure", ref changed))
+                        if (DropSlots(structure.Slots, DefinitionBuilder.StructureKind, structure.Key, "structure", ref changed))
                             continue;
 
                         RemoveStructure(structure);
@@ -763,15 +798,15 @@ namespace Scrapyard.Engine.Content
                     foreach (ThemeDef theme in new List<ThemeDef>(_registry.Themes.Values))
                     {
                         bool ok = true;
-                        if (!Exists(theme.Anchor.Ref, theme.Anchor.Mod))
+                        if (!Exists(theme.Anchor.Ref))
                         {
                             _log.Error(theme.Mod, theme.File, DefinitionBuilder.ThemeKind, theme.Id,
-                                "the anchor can't be placed: " + MissingPiece(theme.Anchor.Ref, theme.Anchor.Mod) + ". A theme can't do without its anchor, so it is not used");
+                                "the anchor can't be placed: " + MissingPiece(theme.Anchor.Ref, theme.Mod, "Ref") + ". A theme can't do without its anchor, so it is not used");
                             ok = false;
                         }
 
                         // With the theme gone for its anchor, its slots need no lines of their own.
-                        ok = ok && DropSlots(theme.Slots, theme.Mod, theme.File, DefinitionBuilder.ThemeKind, theme.Id, "theme", ref changed);
+                        ok = ok && DropSlots(theme.Slots, DefinitionBuilder.ThemeKind, theme.Key, "theme", ref changed);
                         if (ok)
                             continue;
 
@@ -782,17 +817,20 @@ namespace Scrapyard.Engine.Content
             }
 
             // False when a Required slot had to go: the owner can't do without it.
-            private bool DropSlots(List<SlotDef> slots, string ownerMod, string ownerFile, string kind, string id, string ownerWord, ref bool changed)
+            private bool DropSlots(List<SlotDef> slots, string kind, string ownerKey, string ownerWord, ref bool changed)
             {
+                string id;
                 bool ok = true;
                 var extensionsGone = new HashSet<string>();
                 for (int i = slots.Count - 1; i >= 0; i--)
                 {
                     SlotDef slot = slots[i];
-                    if (Exists(slot.Ref, slot.Mod))
+                    if (Exists(slot.Ref))
                         continue;
 
-                    string what = MissingPiece(slot.Ref, slot.Mod);
+                    // An extension's slot is in another mod's theme, which its author named with the mod id.
+                    id = ContentIds.Shown(ownerKey, slot.Mod);
+                    string what = MissingPiece(slot.Ref, slot.Mod, "Ref");
                     if (slot.Required && slot.Extension != null)
                     {
                         // An extension added the slot. Its mistake costs that extension,
@@ -846,14 +884,14 @@ namespace Scrapyard.Engine.Content
 
                 foreach (PoolDef pool in new List<PoolDef>(_registry.Pools.Values))
                 {
-                    if (pool.Generated && !used.Contains(pool.Id))
-                        _registry.Pools.Remove(pool.Id);
+                    if (pool.Generated && !used.Contains(pool.Key))
+                        _registry.Pools.Remove(pool.Key);
                 }
             }
 
             private static string SlotTarget(SlotDef slot)
             {
-                return slot.OwnPool != null ? "its own entries (" + slot.OwnPool.SlotLabel + ")" : "'" + slot.Ref + "'";
+                return slot.OwnPool != null ? "its own entries (" + slot.OwnPool.SlotLabel + ")" : "'" + ContentIds.Shown(slot.Ref, slot.Mod) + "'";
             }
 
             private static bool HasAWeight(PoolDef pool)
@@ -866,72 +904,66 @@ namespace Scrapyard.Engine.Content
                 return false;
             }
 
-            // Whether a reference written by the mod leads somewhere. A definition the mod
-            // wrote itself and that is not used is not stood in for by another mod's.
-            private bool Exists(string id, string mod)
+            private bool Exists(string key)
             {
-                return (_registry.Structures.ContainsKey(id) || _registry.Pools.ContainsKey(id))
-                    && !Lost(mod, DefinitionBuilder.StructureKind, id) && !Lost(mod, DefinitionBuilder.PoolKind, id);
+                return _registry.Structures.ContainsKey(key) || _registry.Pools.ContainsKey(key);
             }
 
-            // Whether the mod wrote a definition with this id that is not used.
-            private bool Lost(string mod, string kind, string id)
+            // Why a reference to a structure or pool, written in the given mod, leads nowhere.
+            private string MissingPiece(string key, string mod, string attribute)
             {
-                ModContent content;
-                return mod != null && _mods.TryGetValue(mod, out content) && content.IsRejected(kind, id);
-            }
-
-            private bool HasLoot(string id, string mod)
-            {
-                return _registry.LootRuleSets.ContainsKey(id) && !Lost(mod, DefinitionBuilder.LootKind, id);
-            }
-
-            // Why a reference to a structure or pool leads nowhere.
-            private string MissingPiece(string id, string mod)
-            {
-                if (id.IndexOf('/') >= 0)
+                if (ContentIds.IsGenerated(key))
                     return "none of its entries can be used";
-                if (Lost(mod, DefinitionBuilder.StructureKind, id) || Lost(mod, DefinitionBuilder.PoolKind, id))
-                    return "this mod's '" + id + "' is not used (see its error)";
+
+                string shown = ContentIds.Shown(key, mod);
                 string reason;
-                if (_disabled.TryGetValue(id, out reason))
-                    return "'" + id + "' is not used" + (reason != null ? ": " + reason : " (see its error)");
+                if (_disabled.TryGetValue(key, out reason))
+                    return "'" + shown + "' is not used"
+                        + (reason != null ? ": it names the processing rule set '" + ContentIds.Shown(reason, mod) + "', which can't be used" : " (see its error)");
 
-                foreach (ModContent other in _registry.Mods)
-                {
-                    if (other.IsRejected(DefinitionBuilder.StructureKind, id) || other.IsRejected(DefinitionBuilder.PoolKind, id))
-                        return "'" + id + "' has an error of its own and is not used";
-                }
-
-                return "no structure or pool has the id '" + id + "'";
+                return WhyMissing(key, "structure or pool", mod, attribute, DefinitionBuilder.StructureKind, DefinitionBuilder.PoolKind);
             }
 
-            private string Missing(string kind, string id, string word)
+            private string Missing(string kind, string key, string word, string mod, string attribute)
             {
-                foreach (ModContent mod in _registry.Mods)
+                return WhyMissing(key, word, mod, attribute, kind);
+            }
+
+            // Why nothing of these kinds has the key that a reference written in the given
+            // mod stands for.
+            private string WhyMissing(string key, string word, string mod, string attribute, params string[] kinds)
+            {
+                string owner = ContentIds.ModOf(key);
+                string id = ContentIds.IdOf(key);
+                ModContent content;
+                if (!_mods.TryGetValue(owner, out content))
+                    return _registry.LeftOutIds.Contains(owner) ? "the content of mod '" + owner + "' is not used (see its error)" : "no loaded mod has the id '" + owner + "'";
+
+                foreach (string kind in kinds)
                 {
-                    if (mod.IsRejected(kind, id))
-                        return "the " + word + " '" + id + "' has an error of its own and is not used";
+                    if (content.IsRejected(kind, id))
+                        return (kinds.Length == 1 ? "the " + word + " " : "") + "'" + ContentIds.Shown(key, mod) + "' has an error of its own and is not used";
                 }
 
-                return "no " + word + " has the id '" + id + "'";
+                return (owner == mod ? "no " + word + " has the id '" + id + "'" : "mod '" + owner + "' has no " + word + " with the id '" + id + "'")
+                    + RegistryMerger.ElsewhereHint(_registry, mod, key, attribute, kinds);
             }
 
             // --- taking definitions out -----------------------------------------------
 
             private void RemoveStructure(StructureDef structure, string reason = null)
             {
-                if (!_registry.Structures.Remove(structure.Id))
+                if (!_registry.Structures.Remove(structure.Key))
                     return;
-                _disabled[structure.Id] = reason;
+                _disabled[structure.Key] = reason;
                 _registry.Disabled++;
             }
 
             private void RemovePool(PoolDef pool)
             {
-                if (!_registry.Pools.Remove(pool.Id))
+                if (!_registry.Pools.Remove(pool.Key))
                     return;
-                _disabled[pool.Id] = null;
+                _disabled[pool.Key] = null;
                 if (pool.Generated)
                     return;
 
@@ -942,14 +974,14 @@ namespace Scrapyard.Engine.Content
                 foreach (PoolEntry entry in pool.Entries)
                 {
                     if (entry.Mod != pool.Mod && told.Add(entry.Mod))
-                        _log.Warning(entry.Mod, entry.File, DefinitionBuilder.PoolKind, pool.Id,
+                        _log.Warning(entry.Mod, entry.File, DefinitionBuilder.PoolKind, pool.Key,
                             "this mod's extension is skipped: the pool of mod '" + pool.Mod + "' it adds to is not used (see its error)");
                 }
             }
 
             private void RemoveTheme(ThemeDef theme)
             {
-                if (!_registry.Themes.Remove(theme.Id))
+                if (!_registry.Themes.Remove(theme.Key))
                     return;
                 _registry.Disabled++;
 
@@ -957,7 +989,7 @@ namespace Scrapyard.Engine.Content
                 foreach (SlotDef slot in theme.Slots)
                 {
                     if (slot.Mod != theme.Mod && told.Add(slot.Mod))
-                        _log.Warning(slot.Mod, slot.File, DefinitionBuilder.ThemeKind, theme.Id,
+                        _log.Warning(slot.Mod, slot.File, DefinitionBuilder.ThemeKind, theme.Key,
                             "this mod's extension is skipped: the theme of mod '" + theme.Mod + "' it adds to is not used (see its error)");
                 }
             }

@@ -173,7 +173,7 @@ namespace Scrapyard.Engine.Content
             }
             else
             {
-                ok &= ValueParser.Id(xml.From, which + "From", at, log);
+                ok &= ValueParser.Reference(xml.From, which + "From", at, log);
             }
 
             if (xml.Chance != null)

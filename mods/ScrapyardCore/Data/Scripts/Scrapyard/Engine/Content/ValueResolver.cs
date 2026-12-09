@@ -68,6 +68,55 @@ namespace Scrapyard.Engine.Content
             mod.Themes = themes;
 
             DropEntriesOfRejectedStructures(mod);
+            QualifyReferences(mod);
+        }
+
+        // From here on every reference is a key, "ModId/Id": one written without a mod id
+        // means this mod's definition and nothing else. (The Loot and Processing of a
+        // structure and a theme are qualified where they are taken, which may be a profile
+        // of another mod.)
+        private static void QualifyReferences(ModContent mod)
+        {
+            foreach (RawPool pool in mod.Pools)
+                Qualify(pool.Def, mod);
+
+            foreach (RawStructure structure in mod.Structures)
+            {
+                foreach (SlotDef slot in structure.Def.Slots)
+                    Qualify(slot, mod);
+            }
+
+            foreach (RawTheme theme in mod.Themes)
+            {
+                if (theme.Def.Anchor != null)
+                    Qualify(theme.Def.Anchor, mod);
+                foreach (SlotDef slot in theme.Def.Slots)
+                    Qualify(slot, mod);
+            }
+
+            foreach (LootRuleSet set in mod.LootRuleSets)
+            {
+                foreach (LootRule rule in set.Rules)
+                {
+                    if (rule.Datapads != null)
+                        rule.Datapads.From = ContentIds.Qualify(rule.Datapads.From, mod.Id);
+                }
+            }
+        }
+
+        private static void Qualify(SlotDef slot, ModContent mod)
+        {
+            // The pool made from a slot's own entries is set by its key from the start.
+            if (slot.OwnPool == null)
+                slot.Ref = ContentIds.Qualify(slot.Ref, mod.Id);
+            else
+                Qualify(slot.OwnPool, mod);
+        }
+
+        private static void Qualify(PoolDef pool, ModContent mod)
+        {
+            foreach (PoolEntry entry in pool.Entries)
+                entry.Ref = ContentIds.Qualify(entry.Ref, mod.Id);
         }
 
         // A structure written in an entry that can't be used takes its entry with it. Left
@@ -158,13 +207,22 @@ namespace Scrapyard.Engine.Content
 
             var fromDefaults = new ValueSource { Mod = mod.Id, File = ContentFileReader.ManifestPath, Kind = DefinitionBuilder.DefaultsKind };
 
+            // A name means the set of the mod it is written in: the profile's mod for a
+            // value taken from a profile, whoever takes it.
             List<string> processing = own.Processing ?? profile?.Processing ?? defaults.Processing;
-            def.Processing = processing != null ? new List<string>(processing) : new List<string>();
             def.ProcessingFrom = own.Processing != null ? null : profile?.Processing != null ? fromProfile : fromDefaults;
+            def.Processing = new List<string>();
+            if (processing != null)
+            {
+                foreach (string id in processing)
+                    def.Processing.Add(ContentIds.Qualify(id, def.ProcessingFrom?.Mod ?? mod.Id));
+            }
 
             // The mod defaults play no part: after the profile comes the theme the structure is spawned in.
             def.Loot = own.Loot ?? profile?.Loot;
             def.LootFrom = own.Loot != null ? null : fromProfile;
+            if (!string.IsNullOrEmpty(def.Loot))
+                def.Loot = ContentIds.Qualify(def.Loot, def.LootFrom?.Mod ?? mod.Id);
 
             return Slots(mod, otherMods, structure.Slots, at, def.Slots, "structure", log);
         }
@@ -187,7 +245,7 @@ namespace Scrapyard.Engine.Content
                 def.Conditions = theme.Conditions ?? mod.Defaults.Conditions;
 
                 string loot = theme.Loot ?? mod.Defaults.Structure.Loot;
-                def.Loot = string.IsNullOrEmpty(loot) ? null : loot;
+                def.Loot = string.IsNullOrEmpty(loot) ? null : ContentIds.Qualify(loot, mod.Id);
                 def.LootFrom = theme.Loot != null ? null : new ValueSource { Mod = mod.Id, File = ContentFileReader.ManifestPath, Kind = DefinitionBuilder.DefaultsKind };
 
                 // A theme can't do without its anchor; the anchor's error says why.

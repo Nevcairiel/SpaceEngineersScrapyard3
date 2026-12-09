@@ -6,7 +6,11 @@ namespace Scrapyard.Engine.Content.Definitions
     /// <summary>One placeable piece: a prefab and how to put it on the ground.</summary>
     public sealed class StructureDef
     {
+        /// <summary>The id within its mod, as written.</summary>
         public string Id;
+
+        /// <summary>"ModId/Id": what the registry and every reference know it by.</summary>
+        public string Key { get { return ContentIds.Key(Mod, Id); } }
 
         /// <summary>The manifest id of the mod that defines it.</summary>
         public string Mod;

@@ -125,10 +125,11 @@ draws.
   a message (it is in another namespace), so the scan reports it and doesn't count it.
 - The loader holds back what reading a mod has to say until its manifest id is known to be
   free, and the summary line counts mods left out for their `<Defaults>`.
-- A mod can't replace another mod's definition (this departs from design §4.1; decided after
-  the phase 3 reviews). `RegistryMerger` gives an id to the mod that defines it first and
-  marks the later mod's definition as rejected in that mod (`ModContent.Reject`); the
-  validator then treats that mod's references to the id as leading nowhere (`Lost`).
+- Ids are local to their mod (design §4.1). `ContentIds` holds the rules: the registry is
+  keyed by `ModId/Id`, `ValueResolver` turns every written reference into a key, and
+  messages show a key without the mod id when it is the reading mod's own. Nothing can
+  clash across mods, so the merger only adds, and the validator has no notion of whose a
+  missing definition was.
 
 - `SerializeFromXML<T>` uses the standard .NET `XmlSerializer`.
 - Ranges such as `Count="3-4"` need either a custom-parsed string property or separate

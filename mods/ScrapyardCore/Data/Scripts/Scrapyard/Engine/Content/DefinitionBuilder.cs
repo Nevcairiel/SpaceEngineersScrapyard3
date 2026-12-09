@@ -164,7 +164,7 @@ namespace Scrapyard.Engine.Content
             // slots is a structure in its own right.
             var structure = new RawStructure { Xml = xml, Id = def.Id, File = file, PoolProfile = poolProfile, InlineIn = inlineIn, Values = values, Def = def };
             for (int i = 0; i < xml.Slots.Count; i++)
-                structure.Slots.Add(Slot(content, xml.Slots[i], at, "slot " + (i + 1), GeneratedPoolId(content.Id, def.Id, StructureSlotMark) + (i + 1), false,
+                structure.Slots.Add(Slot(content, xml.Slots[i], at, "slot " + (i + 1), GeneratedPoolId(def.Id, StructureSlotMark) + (i + 1), false,
                     path + "/Slot[" + i + "]", log));
 
             if (!ok)
@@ -181,12 +181,12 @@ namespace Scrapyard.Engine.Content
         public const string ThemeSlotMark = "#theme-";
 
         /// <summary>
-        /// The start of the id of a pool made from entries written in a slot. The '/' keeps it
-        /// apart from every id an author can write, and the mod id from other mods' pools.
+        /// The start of the id of a pool made from entries written in a slot. The separator
+        /// keeps it apart from every id an author can write (see <see cref="ContentIds.IsGenerated"/>).
         /// </summary>
-        public static string GeneratedPoolId(string mod, string owner, string mark)
+        public static string GeneratedPoolId(string owner, string mark)
         {
-            return mod + "/" + owner + mark;
+            return owner + ContentIds.Separator + mark;
         }
 
         private static BoxOverride Footprint(FootprintXml xml, Where at, ContentLog log)
@@ -209,7 +209,9 @@ namespace Scrapyard.Engine.Content
         private static void AddPool(ModContent content, PoolXml xml, string file, string path, ContentLog log)
         {
             var at = new Where(content.Id, file, PoolKind, xml.Id);
-            if (!HasId(content, xml.Id, at, path, log))
+            bool extend;
+            bool modeRead = Mode(xml.Mode, at, log, out extend);
+            if (!HasId(content, xml.Id, at, path, log, extend))
             {
                 content.RejectedWithoutId++;
                 DefineStructuresIn(content, xml.Entries, xml.Profile, "a pool without an id", file, path, log);
@@ -219,8 +221,6 @@ namespace Scrapyard.Engine.Content
             var def = new PoolDef { Id = xml.Id, Mod = content.Id, File = file, HadEntries = xml.Entries.Count > 0 };
             bool ok = !HasUnknownName(content, file, path, "Entry");
 
-            bool extend;
-            bool modeRead = Mode(xml.Mode, at, log, out extend);
             ok &= modeRead;
             if (!extend)
                 content.Wrote(PoolKind, xml.Id, file);
@@ -296,7 +296,7 @@ namespace Scrapyard.Engine.Content
                 // The scan has said which name is unknown.
                 if (HasUnknownName(content, at.File, path))
                     return null;
-                if (!ValueParser.Id(xml.Ref, which + "Ref", at, log))
+                if (!ValueParser.Reference(xml.Ref, which + "Ref", at, log))
                     return null;
 
                 string setting = StructureSettingOn(xml);
@@ -352,14 +352,20 @@ namespace Scrapyard.Engine.Content
         }
 
         // A definition without a usable id can only be pointed at by its place in the file.
-        private static bool HasId(ModContent content, string id, Where at, string path, ContentLog log)
+        // An extension names what it adds to, which may be another mod's: "ModId/Id".
+        private static bool HasId(ModContent content, string id, Where at, string path, ContentLog log, bool extension = false)
         {
-            if (ValueParser.IsId(id))
+            if (extension ? ValueParser.IsReference(id) : ValueParser.IsId(id))
                 return true;
 
             if (id != null || !MistypedAt(content, at.File, path))
                 log.Error(at.Mod, at.File, at.Kind, null, Place(path) + ": " + (id == null ? "Id is missing" : "Id=\"" + id + "\"")
-                    + ": expected an id without '/' or ',' and without spaces around it");
+                    + (extension
+                        ? ": expected the id of what to add to, or ModId/Id for another mod's, without ',' and without spaces around it"
+                        : ": expected an id without '/' or ',' and without spaces around it")
+                    + (!extension && ValueParser.IsReference(id) && (at.Kind == PoolKind || at.Kind == ThemeKind)
+                        ? ". An id belongs to this mod; to add to another mod's " + at.Kind.ToLowerInvariant() + ", set Mode=\"Extend\""
+                        : ""));
             return false;
         }
 

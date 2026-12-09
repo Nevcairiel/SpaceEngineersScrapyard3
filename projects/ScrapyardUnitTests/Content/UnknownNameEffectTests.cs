@@ -119,7 +119,7 @@ namespace Scrapyard.UnitTests.Content
             ContentRegistry registry = Load("<Structure Prefab=\"Silo\" /><Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"Silo\" /><Slot Ref=\"Silo\" Requried=\"true\">" + Scatter + "</Slot></Theme>");
 
             Assert.Single(Errors);
-            Assert.Empty(registry.Themes["Farm"].Slots);
+            Assert.Empty(registry.Themes["A/Farm"].Slots);
         }
 
         [Theory]

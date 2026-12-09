@@ -68,26 +68,26 @@ namespace Scrapyard.UnitTests.Content
             Assert.Equal(40f, own.MaxSlope);
             Assert.Equal(7f, own.MaxHeightVariation);
             Assert.Equal(-0.3f, own.GroundOffset);
-            Assert.Equal(new[] { "A", "B" }, own.Processing);
+            Assert.Equal(new[] { "Scrap/A", "Scrap/B" }, own.Processing);
 
             StructureDef profiled = Structure(mod, "Profiled");
             Assert.Equal(30f, profiled.MaxSlope);
             Assert.Equal(6f, profiled.MaxHeightVariation);
             Assert.Equal(-0.2f, profiled.GroundOffset);
-            Assert.Equal(new[] { "FromProfile" }, profiled.Processing);
+            Assert.Equal(new[] { "Scrap/FromProfile" }, profiled.Processing);
 
             // Each setting is looked up on its own.
             StructureDef mixed = Structure(mod, "Mixed");
             Assert.Equal(31f, mixed.MaxSlope);
             Assert.Equal(5f, mixed.MaxHeightVariation);
             Assert.Equal(1f, mixed.GroundOffset);
-            Assert.Equal(new[] { "FromDefaults" }, mixed.Processing);
+            Assert.Equal(new[] { "Scrap/FromDefaults" }, mixed.Processing);
 
             StructureDef plain = Structure(mod, "Plain");
             Assert.Equal(20f, plain.MaxSlope);
             Assert.Equal(5f, plain.MaxHeightVariation);
             Assert.Equal(-0.1f, plain.GroundOffset);
-            Assert.Equal(new[] { "FromDefaults" }, plain.Processing);
+            Assert.Equal(new[] { "Scrap/FromDefaults" }, plain.Processing);
         }
 
         [Fact]
@@ -140,7 +140,7 @@ namespace Scrapyard.UnitTests.Content
 
             Assert.Empty(Structure(mod, "A").Processing);
             Assert.Empty(Structure(mod, "B").Processing);
-            Assert.Equal(new[] { "Strip" }, Structure(mod, "C").Processing);
+            Assert.Equal(new[] { "Scrap/Strip" }, Structure(mod, "C").Processing);
         }
 
         // --- loot ---------------------------------------------------------------------
@@ -152,8 +152,8 @@ namespace Scrapyard.UnitTests.Content
                 + "<Structure Prefab=\"Plain\" /><Structure Prefab=\"Car\" Profile=\"Vehicle\" /><Structure Prefab=\"Safe\" Profile=\"Vehicle\" Loot=\"SafeLoot\" />");
 
             Assert.Null(Structure(mod, "Plain").Loot);
-            Assert.Equal("CarLoot", Structure(mod, "Car").Loot);
-            Assert.Equal("SafeLoot", Structure(mod, "Safe").Loot);
+            Assert.Equal("Scrap/CarLoot", Structure(mod, "Car").Loot);
+            Assert.Equal("Scrap/SafeLoot", Structure(mod, "Safe").Loot);
         }
 
         [Fact]
@@ -176,7 +176,7 @@ namespace Scrapyard.UnitTests.Content
 
             ThemeDef farm = mod.Themes[0].Def;
             ThemeDef ruin = mod.Themes[1].Def;
-            Assert.Equal("Basic", farm.Loot);
+            Assert.Equal("Scrap/Basic", farm.Loot);
             Assert.Null(ruin.Loot);
             // The structure says it never holds loot, in any theme.
             Assert.Null(ValueResolver.LootFor(Structure(mod, "Rock"), farm));
@@ -195,13 +195,13 @@ namespace Scrapyard.UnitTests.Content
             Assert.Empty(_log.Messages);
             ThemeDef farm = mod.Themes[0].Def;
             Assert.Equal("SCRAP", farm.Owner);
-            Assert.Equal("Basic", farm.Loot);
+            Assert.Equal("Scrap/Basic", farm.Loot);
             Assert.Equal(AtmosphereRule.Required, farm.Conditions.Atmosphere);
-            Assert.Equal("A", farm.Anchor.Ref);
+            Assert.Equal("Scrap/A", farm.Anchor.Ref);
 
             ThemeDef b = mod.Themes[1].Def;
             Assert.Equal("PIRATE", b.Owner);
-            Assert.Equal("BaseLoot", b.Loot);
+            Assert.Equal("Scrap/BaseLoot", b.Loot);
             Assert.Equal(AtmosphereRule.Forbidden, b.Conditions.Atmosphere);
         }
 
@@ -298,7 +298,7 @@ namespace Scrapyard.UnitTests.Content
             Assert.StartsWith("slot 2: needs a placement", _log.Messages[1].Text);
             Assert.Equal("S", _log.Messages[0].Id);
             // The slots are left out; the structure stays.
-            Assert.Equal("C", Structure(mod, "S").Slots.Single().Ref);
+            Assert.Equal("Scrap/C", Structure(mod, "S").Slots.Single().Ref);
         }
 
         [Fact]
@@ -391,7 +391,7 @@ namespace Scrapyard.UnitTests.Content
             ModContent mod = Resolve("<Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"A\" /><Slot Ref=\"B\" Chance=\"5\">" + Scatter + "</Slot><Slot Ref=\"C\">" + Scatter + "</Slot></Theme>");
 
             Assert.Equal(1, _log.ErrorCount);
-            Assert.Equal("C", mod.Themes.Single().Def.Slots.Single().Ref);
+            Assert.Equal("Scrap/C", mod.Themes.Single().Def.Slots.Single().Ref);
         }
 
         [Fact]

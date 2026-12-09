@@ -43,8 +43,8 @@ namespace Scrapyard.Tests.Cases
             }
 
             ThemeDef farm;
-            if (!registry.Themes.TryGetValue("Farm", out farm))
-                return which + " has no theme 'Farm'. " + registry.Summary;
+            if (!registry.Themes.TryGetValue("ScrapyardExample/Farm", out farm))
+                return which + " has no theme 'ScrapyardExample/Farm'. " + registry.Summary;
 
             PoolDef anchors;
             if (!registry.Pools.TryGetValue(farm.Anchor.Ref, out anchors))

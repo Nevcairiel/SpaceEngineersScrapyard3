@@ -168,8 +168,8 @@ namespace Scrapyard.UnitTests.Content
         [InlineData("MaxSlope=\"-1\"")]
         [InlineData("MaxHeightVariation=\"-0.5\"")]
         [InlineData("GroundOffset=\"deep\"")]
-        [InlineData("Processing=\"Other/Strip\"")]
-        [InlineData("Loot=\"Other/Loot\"")]
+        [InlineData("Processing=\"Other/Strip/Twice\"")]
+        [InlineData("Loot=\"Other/Loot/Twice\"")]
         public void BadStructureValueRejectsTheStructure(string attribute)
         {
             var content = Build("<Structure Prefab=\"A\" " + attribute + " />");
@@ -314,7 +314,7 @@ namespace Scrapyard.UnitTests.Content
         [InlineData("GroundOffset=\"low\"")]
         [InlineData("Owner=\" SCRAP\"")]
         [InlineData("Loot=\"A,B\"")]
-        [InlineData("Processing=\"Other/Strip\"")]
+        [InlineData("Processing=\"Other/Strip/Twice\"")]
         [InlineData("Spacing=\"wide\"")]
         [InlineData("MaxSlop=\"8\"")]
         public void EachKindOfWrongDefaultCounts(string attribute)

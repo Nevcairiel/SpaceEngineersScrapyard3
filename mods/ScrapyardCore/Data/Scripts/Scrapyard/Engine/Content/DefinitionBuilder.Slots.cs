@@ -36,7 +36,7 @@ namespace Scrapyard.Engine.Content
             }
             else if (xml.Ref != null)
             {
-                if (ValueParser.Id(xml.Ref, which + "Ref", owner, log))
+                if (ValueParser.Reference(xml.Ref, which + "Ref", owner, log))
                     slot.Def.Ref = xml.Ref;
                 else
                     ok = false;
@@ -60,7 +60,7 @@ namespace Scrapyard.Engine.Content
 
                 // The pool goes where the slot goes: it reaches the registry only with it.
                 slot.Def.OwnPool = pool;
-                slot.Def.Ref = pool.Id;
+                slot.Def.Ref = pool.Key;
             }
             else
             {
@@ -242,7 +242,9 @@ namespace Scrapyard.Engine.Content
         private static void AddTheme(ModContent content, ThemeXml xml, string file, string path, ContentLog log)
         {
             var at = new Where(content.Id, file, ThemeKind, xml.Id);
-            if (!HasId(content, xml.Id, at, path, log))
+            bool extends;
+            bool modeIsRead = Mode(xml.Mode, at, log, out extends);
+            if (!HasId(content, xml.Id, at, path, log, extends))
             {
                 content.RejectedWithoutId++;
                 if (xml.Anchor != null)
@@ -252,7 +254,8 @@ namespace Scrapyard.Engine.Content
             }
 
             var theme = new RawTheme { Xml = xml, Id = xml.Id, File = file, Def = new ThemeDef { Id = xml.Id, Mod = content.Id, File = file } };
-            bool modeRead = Mode(xml.Mode, at, log, out theme.Extend);
+            bool modeRead = modeIsRead;
+            theme.Extend = extends;
             bool ok = modeRead;
             if (!theme.Extend)
                 content.Wrote(ThemeKind, xml.Id, file);
@@ -298,7 +301,7 @@ namespace Scrapyard.Engine.Content
                 if (xml.Loot != null)
                 {
                     // An empty text states "no loot in this theme".
-                    if (xml.Loot.Length == 0 || ValueParser.Id(xml.Loot, "Loot", at, log))
+                    if (xml.Loot.Length == 0 || ValueParser.Reference(xml.Loot, "Loot", at, log))
                         theme.Loot = xml.Loot;
                     else
                         ok = false;
@@ -315,10 +318,10 @@ namespace Scrapyard.Engine.Content
 
             // Structures written in the slots are defined even when the theme is rejected.
             if (xml.Anchor != null)
-                theme.Anchor = Slot(content, xml.Anchor, at, "anchor", GeneratedPoolId(content.Id, xml.Id, mark) + "anchor", true, path + "/Anchor[0]", log);
+                theme.Anchor = Slot(content, xml.Anchor, at, "anchor", GeneratedPoolId(xml.Id, mark) + "anchor", true, path + "/Anchor[0]", log);
 
             for (int i = 0; i < xml.Slots.Count; i++)
-                theme.Slots.Add(Slot(content, xml.Slots[i], at, "slot " + (i + 1), GeneratedPoolId(content.Id, xml.Id, mark) + "slot" + (i + 1), false,
+                theme.Slots.Add(Slot(content, xml.Slots[i], at, "slot " + (i + 1), GeneratedPoolId(xml.Id, mark) + "slot" + (i + 1), false,
                     path + "/Slot[" + i + "]", log));
 
             // A theme can't do without its anchor; the anchor's own error is already logged.

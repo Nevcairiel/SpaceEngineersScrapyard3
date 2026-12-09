@@ -37,7 +37,7 @@ namespace Scrapyard.UnitTests.Content
 
             Assert.Empty(registry.Log.Messages);
             Assert.Equal("Scrap", registry.Mods.Single().Id);
-            Assert.True(registry.Themes.ContainsKey("Farm"));
+            Assert.True(registry.Themes.ContainsKey("Scrap/Farm"));
         }
 
         [Fact]
@@ -50,7 +50,7 @@ namespace Scrapyard.UnitTests.Content
             ContentRegistry registry = ContentLoader.Load(_files);
 
             Assert.Equal("Broken", TestContent.OnlyError(registry.Log).Mod);
-            Assert.True(registry.Structures.ContainsKey("Silo"));
+            Assert.True(registry.Structures.ContainsKey("Scrap/Silo"));
             Assert.Single(registry.Mods);
         }
 
@@ -59,15 +59,16 @@ namespace Scrapyard.UnitTests.Content
         {
             AddMod("Base", "<Defaults MaxSlope=\"20\" /><StructureProfile Id=\"Building\" MaxSlope=\"8\" />"
                 + "<Pool Id=\"Anchors\"><Entry Prefab=\"Silo\" Profile=\"Building\" /></Pool><Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"Anchors\" /></Theme>");
-            AddMod("AddOn", "<Pool Id=\"Anchors\" Mode=\"Extend\"><Entry Prefab=\"Barn\" Profile=\"Base/Building\" /><Entry Prefab=\"Hut\" /><Entry Ref=\"Gone\" /></Pool>");
+            AddMod("AddOn", "<Pool Id=\"Base/Anchors\" Mode=\"Extend\"><Entry Prefab=\"Barn\" Profile=\"Base/Building\" /><Entry Prefab=\"Hut\" /><Entry Ref=\"Gone\" /></Pool>");
 
             ContentRegistry registry = ContentLoader.Load(_files);
 
             Assert.Equal("entry 'Gone' is dropped: no structure or pool has the id 'Gone'", TestContent.OnlyError(registry.Log).Text);
             Assert.Equal("AddOn", registry.Log.Messages[0].Mod);
-            Assert.Equal(new[] { "Silo", "Barn", "Hut" }, registry.Pools["Anchors"].Entries.Select(e => e.Ref));
-            Assert.Equal(8f, registry.Structures["Barn"].MaxSlope);
-            Assert.Equal(10f, registry.Structures["Hut"].MaxSlope);
+            Assert.Equal("Base/Anchors", registry.Log.Messages[0].Id);
+            Assert.Equal(new[] { "Base/Silo", "AddOn/Barn", "AddOn/Hut" }, registry.Pools["Base/Anchors"].Entries.Select(e => e.Ref));
+            Assert.Equal(8f, registry.Structures["AddOn/Barn"].MaxSlope);
+            Assert.Equal(10f, registry.Structures["AddOn/Hut"].MaxSlope);
         }
 
         [Fact]
@@ -79,7 +80,7 @@ namespace Scrapyard.UnitTests.Content
             ContentRegistry registry = ContentLoader.Load(_files);
 
             Assert.Contains("has the same manifest Id as the mod 'Scrap folder'", TestContent.OnlyError(registry.Log).Text);
-            Assert.Equal("Silo", registry.Structures.Keys.Single());
+            Assert.Equal("Scrap/Silo", registry.Structures.Keys.Single());
         }
 
         [Fact]
@@ -127,7 +128,7 @@ namespace Scrapyard.UnitTests.Content
             ContentRegistry registry = ContentLoader.Load(_files);
 
             Assert.StartsWith("this mod's content is not used, because reading it failed unexpectedly: System.NullReferenceException", TestContent.OnlyError(registry.Log).Text);
-            Assert.True(registry.Themes.ContainsKey("Farm"));
+            Assert.True(registry.Themes.ContainsKey("Scrap/Farm"));
         }
 
         [Fact]
@@ -155,7 +156,7 @@ namespace Scrapyard.UnitTests.Content
             Assert.Equal(2, registry.Log.ErrorCount);
             Assert.All(registry.Log.Messages, m => Assert.Equal("Base", m.Mod));
             Assert.Equal("Other", registry.Mods.Single().Id);
-            Assert.Equal("Camp", registry.Themes.Keys.Single());
+            Assert.Equal("Other/Camp", registry.Themes.Keys.Single());
         }
 
         [Fact]

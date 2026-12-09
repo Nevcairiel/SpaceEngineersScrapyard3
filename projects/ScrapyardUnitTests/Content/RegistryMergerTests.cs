@@ -37,65 +37,78 @@ namespace Scrapyard.UnitTests.Content
         }
 
         [Fact]
-        public void OneModsDefinitionsAreAllThere()
+        public void OneModsDefinitionsAreAllThereUnderTheirKeys()
         {
             ContentRegistry registry = Merge("<Structure Prefab=\"Hut\" /><Pool Id=\"Sheds\"><Entry Prefab=\"Shed\" /></Pool><Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"Sheds\" /></Theme>"
                 + "<LootRules Id=\"Basic\" /><DatapadSet Id=\"Stories\" /><ProcessingRules Id=\"Strip\" />");
 
             Assert.Empty(_log.Messages);
-            Assert.Equal(new[] { "Hut", "Shed" }, registry.Structures.Keys.OrderBy(k => k));
-            Assert.Equal("Sheds", registry.Pools.Keys.Single());
-            Assert.Equal("Sheds", registry.Themes["Farm"].Anchor.Ref);
-            Assert.Single(registry.LootRuleSets);
-            Assert.Single(registry.DatapadSets);
-            Assert.Single(registry.ProcessingRuleSets);
+            Assert.Equal(new[] { "A/Hut", "A/Shed" }, registry.Structures.Keys.OrderBy(k => k));
+            Assert.Equal("A/Sheds", registry.Pools.Keys.Single());
+            // The definition keeps the id as written; references are keys.
+            Assert.Equal("Sheds", registry.Pools["A/Sheds"].Id);
+            Assert.Equal("A/Sheds", registry.Themes["A/Farm"].Anchor.Ref);
+            Assert.Equal("A/Shed", registry.Pools["A/Sheds"].Entries.Single().Ref);
+            Assert.Equal("A/Basic", registry.LootRuleSets.Keys.Single());
+            Assert.Equal("A/Stories", registry.DatapadSets.Keys.Single());
+            Assert.Equal("A/Strip", registry.ProcessingRuleSets.Keys.Single());
             Assert.Same(_log, registry.Log);
         }
 
         [Theory]
-        [InlineData("<Structure Prefab=\"X\" />", "Structure", "structure")]
-        [InlineData("<Pool Id=\"X\"><Entry Ref=\"Y\" /></Pool>", "Pool", "pool")]
-        [InlineData("<Theme Id=\"X\" Owner=\"SPRT\"><Anchor Ref=\"Y\" /></Theme>", "Theme", "theme")]
-        [InlineData("<LootRules Id=\"X\" />", "LootRules", "loot rule set")]
-        [InlineData("<DatapadSet Id=\"X\" />", "DatapadSet", "datapad set")]
-        [InlineData("<ProcessingRules Id=\"X\" />", "ProcessingRules", "processing rule set")]
-        public void ALaterModCantReplaceADefinition(string xml, string kind, string word)
+        [InlineData("<Structure Prefab=\"X\" />")]
+        [InlineData("<Pool Id=\"X\"><Entry Ref=\"Y\" /></Pool>")]
+        [InlineData("<Theme Id=\"X\" Owner=\"SPRT\"><Anchor Ref=\"Y\" /></Theme>")]
+        [InlineData("<LootRules Id=\"X\" />")]
+        [InlineData("<DatapadSet Id=\"X\" />")]
+        [InlineData("<ProcessingRules Id=\"X\" />")]
+        public void TwoModsMayUseTheSameId(string xml)
         {
+            // Ids are local to a mod: each has its own X.
             ContentRegistry registry = Merge(xml, xml);
 
-            var message = TestContent.OnlyError(_log);
-            Assert.Equal("B", message.Mod);
-            Assert.Equal(kind, message.Kind);
-            Assert.Equal("X", message.Id);
-            Assert.StartsWith("mod 'A', which is loaded before this one, already has a " + word + " with this id (Scrapyard/Manifest.xml). "
-                + "A mod can't replace what another mod defines, so this one is not used; give it an id of its own", message.Text);
-            // Only a pool and a theme can be added to.
-            Assert.Equal(kind == "Pool" || kind == "Theme", message.Text.EndsWith(", or add to the other with Mode=\"Extend\""));
+            Assert.Empty(_log.Messages);
+            var keys = registry.Structures.Keys.Concat(registry.Pools.Keys).Concat(registry.Themes.Keys)
+                .Concat(registry.LootRuleSets.Keys).Concat(registry.DatapadSets.Keys).Concat(registry.ProcessingRuleSets.Keys);
+            Assert.Equal(new[] { "A/X", "B/X" }, keys.OrderBy(k => k));
+            Assert.Equal(0, registry.Disabled);
+        }
 
-            string mod = registry.Structures.Values.Select(d => d.Mod)
-                .Concat(registry.Pools.Values.Select(d => d.Mod))
-                .Concat(registry.Themes.Values.Select(d => d.Mod))
-                .Concat(registry.LootRuleSets.Values.Select(d => d.Mod))
-                .Concat(registry.DatapadSets.Values.Select(d => d.Mod))
-                .Concat(registry.ProcessingRuleSets.Values.Select(d => d.Mod))
-                .Single();
-            Assert.Equal("A", mod);
-            Assert.Equal(1, registry.Disabled);
+        [Theory]
+        [InlineData("<Structure Prefab=\"X\" />", "<Pool Id=\"X\"><Entry Ref=\"Y\" /></Pool>")]
+        [InlineData("<Pool Id=\"X\"><Entry Ref=\"Y\" /></Pool>", "<Structure Prefab=\"X\" />")]
+        public void AStructureAndAPoolOfTwoModsMayShareAnId(string first, string second)
+        {
+            ContentRegistry registry = Merge(first, second);
+
+            Assert.Empty(_log.Messages);
+            Assert.Single(registry.Structures);
+            Assert.Single(registry.Pools);
+        }
+
+        [Fact]
+        public void AReferenceWithoutAModIdMeansTheModsOwn()
+        {
+            ContentRegistry registry = Merge("<Structure Prefab=\"Shed\" MaxSlope=\"1\" />",
+                "<Structure Prefab=\"Shed\" MaxSlope=\"2\" /><Pool Id=\"P\"><Entry Ref=\"Shed\" /><Entry Ref=\"A/Shed\" /><Entry Ref=\"B/Shed\" /></Pool>");
+
+            Assert.Equal(new[] { "B/Shed", "A/Shed", "B/Shed" }, registry.Pools["B/P"].Entries.Select(e => e.Ref));
         }
 
         [Fact]
         public void ExtendAppendsEntriesToAPool()
         {
             ContentRegistry registry = Merge("<Pool Id=\"Sheds\" NothingWeight=\"2\"><Entry Prefab=\"Shed1\" /></Pool>",
-                "<Pool Id=\"Sheds\" Mode=\"Extend\"><Entry Prefab=\"Shed2\" Weight=\"3\" /><Entry Ref=\"Shed1\" /></Pool>");
+                "<Pool Id=\"A/Sheds\" Mode=\"Extend\"><Entry Prefab=\"Shed2\" Weight=\"3\" /><Entry Ref=\"A/Shed1\" /></Pool>");
 
             Assert.Empty(_log.Messages);
-            PoolDef pool = registry.Pools["Sheds"];
+            PoolDef pool = registry.Pools["A/Sheds"];
             Assert.Equal("A", pool.Mod);
             Assert.Equal(2f, pool.NothingWeight);
-            Assert.Equal(new[] { "Shed1", "Shed2", "Shed1" }, pool.Entries.Select(e => e.Ref));
+            Assert.Equal(new[] { "A/Shed1", "B/Shed2", "A/Shed1" }, pool.Entries.Select(e => e.Ref));
             Assert.Equal(3f, pool.Entries[1].Weight);
-            Assert.Equal("B", registry.Structures["Shed2"].Mod);
+            Assert.Equal("B", registry.Structures["B/Shed2"].Mod);
+            Assert.Single(registry.Pools);
         }
 
         [Fact]
@@ -103,25 +116,26 @@ namespace Scrapyard.UnitTests.Content
         {
             ContentRegistry registry = Merge(
                 "<StructureProfile Id=\"Building\" MaxSlope=\"8\" /><Pool Id=\"Sheds\" Profile=\"Building\"><Entry Prefab=\"Shed1\" /></Pool>",
-                "<Defaults MaxSlope=\"25\" /><Pool Id=\"Sheds\" Mode=\"Extend\"><Entry Prefab=\"Shed2\" /></Pool>");
+                "<Defaults MaxSlope=\"25\" /><Pool Id=\"A/Sheds\" Mode=\"Extend\"><Entry Prefab=\"Shed2\" /></Pool>");
 
             Assert.Empty(_log.Messages);
-            Assert.Equal(new[] { "A", "B" }, registry.Pools["Sheds"].Entries.Select(e => e.Mod));
-            Assert.Equal(8f, registry.Structures["Shed1"].MaxSlope);
+            Assert.Equal(new[] { "A", "B" }, registry.Pools["A/Sheds"].Entries.Select(e => e.Mod));
+            Assert.Equal(8f, registry.Structures["A/Shed1"].MaxSlope);
             // The extending mod's defaults apply, and the target pool's profile doesn't.
-            Assert.Equal(25f, registry.Structures["Shed2"].MaxSlope);
+            Assert.Equal(25f, registry.Structures["B/Shed2"].MaxSlope);
         }
 
         [Fact]
         public void ExtendAppendsSlotsToATheme()
         {
             ContentRegistry registry = Merge("<Theme Id=\"Farm\" Owner=\"SCRAP\"><Anchor Ref=\"Silo\" /><Slot Ref=\"Sheds\">" + Scatter + "</Slot></Theme>",
-                "<Defaults Owner=\"OTHER\" Spacing=\"4\" /><Theme Id=\"Farm\" Mode=\"Extend\"><Slot Ref=\"Cars\">" + Scatter + "</Slot></Theme>");
+                "<Defaults Owner=\"OTHER\" Spacing=\"4\" /><Theme Id=\"A/Farm\" Mode=\"Extend\"><Slot Ref=\"Cars\">" + Scatter + "</Slot></Theme>");
 
             Assert.Empty(_log.Messages);
-            ThemeDef farm = registry.Themes["Farm"];
+            ThemeDef farm = registry.Themes["A/Farm"];
             Assert.Equal("SCRAP", farm.Owner);
-            Assert.Equal(new[] { "Sheds", "Cars" }, farm.Slots.Select(s => s.Ref));
+            // What the extension refers to is the extending mod's, unless it says otherwise.
+            Assert.Equal(new[] { "A/Sheds", "B/Cars" }, farm.Slots.Select(s => s.Ref));
             Assert.Equal(new[] { "A", "B" }, farm.Slots.Select(s => s.Mod));
             Assert.Equal(4f, farm.Slots[1].Spacing);
         }
@@ -130,96 +144,85 @@ namespace Scrapyard.UnitTests.Content
         public void InlineEntriesInTwoModsSlotsOfOneThemeDontMeet()
         {
             ContentRegistry registry = Merge("<Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"Silo\" /><Slot><Entry Prefab=\"Shed\" />" + Scatter + "</Slot></Theme>",
-                "<Theme Id=\"Farm\" Mode=\"Extend\"><Slot><Entry Prefab=\"Car\" />" + Scatter + "</Slot></Theme>");
+                "<Theme Id=\"A/Farm\" Mode=\"Extend\"><Slot><Entry Prefab=\"Car\" />" + Scatter + "</Slot></Theme>");
 
             Assert.Empty(_log.Messages);
-            var slots = registry.Themes["Farm"].Slots;
-            Assert.Equal("A/Farm#theme-slot1", slots[0].Ref);
-            Assert.Equal("B/Farm#theme-extension1-slot1", slots[1].Ref);
-            Assert.Equal("Shed", registry.Pools[slots[0].Ref].Entries.Single().Ref);
-            Assert.Equal("Car", registry.Pools[slots[1].Ref].Entries.Single().Ref);
+            var slots = registry.Themes["A/Farm"].Slots;
+            Assert.Equal("A/Farm/#theme-slot1", slots[0].Ref);
+            Assert.Equal("B/A/Farm/#theme-extension1-slot1", slots[1].Ref);
+            Assert.Equal("A/Shed", registry.Pools[slots[0].Ref].Entries.Single().Ref);
+            Assert.Equal("B/Car", registry.Pools[slots[1].Ref].Entries.Single().Ref);
+        }
+
+        [Fact]
+        public void AModMayExtendItsOwnPoolWithoutNamingItself()
+        {
+            ContentRegistry registry = Merge("<Pool Id=\"Sheds\"><Entry Ref=\"One\" /></Pool><Pool Id=\"Sheds\" Mode=\"Extend\"><Entry Ref=\"Two\" /></Pool>"
+                + "<Pool Id=\"A/Sheds\" Mode=\"Extend\"><Entry Ref=\"Three\" /></Pool>");
+
+            Assert.Empty(_log.Messages);
+            Assert.Equal(new[] { "A/One", "A/Two", "A/Three" }, registry.Pools["A/Sheds"].Entries.Select(e => e.Ref));
         }
 
         [Fact]
         public void ExtendWithoutTargetIsSkippedWithAWarning()
         {
-            ContentRegistry registry = Merge("<Structure Prefab=\"Hut\" />",
-                "<Pool Id=\"Sheds\" Mode=\"Extend\"><Entry Prefab=\"Shed\" /></Pool><Theme Id=\"Farm\" Mode=\"Extend\"><Slot Ref=\"Sheds\">" + Scatter + "</Slot></Theme>"
-                + "<Pool Id=\"Hut\" Mode=\"Extend\"><Entry Ref=\"Shed\" /></Pool>");
+            ContentRegistry registry = Merge("<Structure Prefab=\"Hut\" /><Pool Id=\"Bad\" NothingWeight=\"x\"><Entry Ref=\"Hut\" /></Pool>",
+                "<Pool Id=\"A/Sheds\" Mode=\"Extend\"><Entry Prefab=\"Shed\" /></Pool><Theme Id=\"Farm\" Mode=\"Extend\"><Slot Ref=\"Sheds\">" + Scatter + "</Slot></Theme>"
+                + "<Pool Id=\"A/Hut\" Mode=\"Extend\"><Entry Ref=\"Shed\" /></Pool><Pool Id=\"Nope/Sheds\" Mode=\"Extend\"><Entry Ref=\"Shed\" /></Pool>"
+                + "<Pool Id=\"A/Bad\" Mode=\"Extend\"><Entry Ref=\"Shed\" /></Pool>");
 
-            Assert.Equal(0, _log.ErrorCount);
-            Assert.Equal(3, _log.WarningCount);
-            Assert.Contains("no mod defines a pool 'Sheds', so there is nothing to extend. The extension is skipped", _log.Messages.Select(m => m.Text));
-            Assert.Contains("no mod defines a theme 'Farm', so there is nothing to extend. The extension is skipped", _log.Messages.Select(m => m.Text));
-            Assert.Contains("'Hut' is a structure, not a pool, so there is nothing to extend. The extension is skipped", _log.Messages.Select(m => m.Text));
+            Assert.Equal(1, _log.ErrorCount);
+            var warnings = _log.Messages.Where(m => m.Severity == ContentSeverity.Warning).ToList();
+            Assert.All(warnings, m => Assert.Equal("B", m.Mod));
+            Assert.Equal(new[]
+            {
+                "mod 'A' has no pool 'Sheds', so there is nothing to extend. The extension is skipped",
+                "'A/Hut' is a structure, not a pool, so there is nothing to extend. The extension is skipped",
+                "no loaded mod has the id 'Nope', so there is nothing to extend. The extension is skipped",
+                "the pool 'Bad' of mod 'A' has an error of its own and is not used, so there is nothing to extend. The extension is skipped",
+                "this mod has no theme 'Farm', so there is nothing to extend. The extension is skipped",
+            }, warnings.Select(m => m.Text));
+            // The message names the target as the author wrote it.
+            Assert.Equal(new[] { "A/Sheds", "A/Hut", "Nope/Sheds", "A/Bad", "Farm" }, warnings.Select(m => m.Id));
             Assert.Empty(registry.Pools);
             Assert.Empty(registry.Themes);
             // What the extending mod defined stays.
-            Assert.True(registry.Structures.ContainsKey("Shed"));
+            Assert.True(registry.Structures.ContainsKey("B/Shed"));
+        }
+
+        [Fact]
+        public void AnExtensionThatLeavesOutTheModIdIsToldWhichModHasThePool()
+        {
+            // Without a mod id the extension means this mod's own pool.
+            ContentRegistry registry = Merge("<Pool Id=\"Sheds\"><Entry Ref=\"One\" /></Pool>", "<Pool Id=\"Sheds\" Mode=\"Extend\"><Entry Ref=\"Two\" /></Pool>");
+
+            Assert.Equal("this mod has no pool 'Sheds' (mod 'A' has one of that id; to mean that one, write Id=\"A/Sheds\"), so there is nothing to extend. The extension is skipped",
+                TestContent.OnlyWarning(_log).Text);
+            Assert.Single(registry.Pools["A/Sheds"].Entries);
         }
 
         [Fact]
         public void AnExtensionLoadedBeforeItsTargetStillApplies()
         {
-            ContentRegistry registry = Merge("<Pool Id=\"Sheds\" Mode=\"Extend\"><Entry Ref=\"Extra\" /></Pool>",
+            ContentRegistry registry = Merge("<Pool Id=\"B/Sheds\" Mode=\"Extend\"><Entry Ref=\"Extra\" /></Pool>",
                 "<Pool Id=\"Sheds\"><Entry Ref=\"New\" /></Pool>");
 
             Assert.Empty(_log.Messages);
-            Assert.Equal("B", registry.Pools["Sheds"].Mod);
-            Assert.Equal(new[] { "New", "Extra" }, registry.Pools["Sheds"].Entries.Select(e => e.Ref));
+            Assert.Equal(new[] { "B/New", "A/Extra" }, registry.Pools["B/Sheds"].Entries.Select(e => e.Ref));
         }
 
         [Fact]
-        public void AnInlineStructureStaysWhenItsPoolFindsTheIdTaken()
-        {
-            ContentRegistry registry = Merge("<Pool Id=\"Sheds\"><Entry Prefab=\"Shed1\" /></Pool>", "<Pool Id=\"Sheds\"><Entry Prefab=\"Shed2\" /></Pool>");
-
-            Assert.Equal(1, _log.ErrorCount);
-            Assert.Equal(new[] { "Shed1", "Shed2" }, registry.Structures.Keys.OrderBy(k => k));
-            Assert.Equal("Shed1", registry.Pools["Sheds"].Entries.Single().Ref);
-        }
-
-        [Fact]
-        public void SlotPoolsOfADefinitionThatFindsItsIdTakenDontGetIn()
+        public void SlotPoolsOfAStructureThatIsNotUsedDontGetIn()
         {
             ContentRegistry registry = Merge(
-                "<Structure Prefab=\"Hut\" /><Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"Hut\" /></Theme>",
-                "<Structure Prefab=\"Hut\"><Slot><Entry Prefab=\"Barrel\" />" + Scatter + "</Slot></Structure>"
-                + "<Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor><Entry Prefab=\"Silo\" /></Anchor></Theme>");
+                "<Structure Prefab=\"Hut\" MaxSlope=\"x\"><Slot><Entry Prefab=\"Barrel\" />" + Scatter + "</Slot></Structure>"
+                + "<Theme Id=\"Farm\" Owner=\"SPRT\" Weight=\"x\"><Anchor><Entry Prefab=\"Silo\" /></Anchor></Theme>");
 
             Assert.Equal(2, _log.ErrorCount);
             Assert.Empty(registry.Pools);
-            Assert.Empty(registry.Structures["Hut"].Slots);
             // Structures written in those slots are structures in their own right.
-            Assert.True(registry.Structures.ContainsKey("Barrel"));
-            Assert.True(registry.Structures.ContainsKey("Silo"));
-        }
-
-        [Theory]
-        [InlineData("<Structure Prefab=\"X\" />", "<Pool Id=\"X\"><Entry Ref=\"Y\" /></Pool>", "Pool", "mod 'A', which is loaded before this one, already has a structure with this id")]
-        [InlineData("<Pool Id=\"X\"><Entry Ref=\"Y\" /></Pool>", "<Structure Prefab=\"X\" />", "Structure", "mod 'A', which is loaded before this one, already has a pool with this id")]
-        public void StructureAndPoolWithTheSameIdAcrossModsIsAnError(string first, string second, string kind, string expected)
-        {
-            ContentRegistry registry = Merge(first, second);
-
-            var message = TestContent.OnlyError(_log);
-            Assert.Equal("B", message.Mod);
-            Assert.Equal(kind, message.Kind);
-            Assert.StartsWith(expected, message.Text);
-            // The earlier mod's definition stays.
-            Assert.Equal(kind == "Pool" ? 1 : 0, registry.Structures.Count);
-            Assert.Equal(kind == "Pool" ? 0 : 1, registry.Pools.Count);
-            Assert.Equal(1, registry.Disabled);
-        }
-
-        [Fact]
-        public void AThemeMayShareAnIdWithAnotherModsPool()
-        {
-            ContentRegistry registry = Merge("<Pool Id=\"Farm\"><Entry Ref=\"Y\" /></Pool>", "<Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"Farm\" /></Theme>");
-
-            Assert.Empty(_log.Messages);
-            Assert.Single(registry.Pools);
-            Assert.Single(registry.Themes);
+            Assert.Equal(new[] { "A/Barrel", "A/Silo" }, registry.Structures.Keys.OrderBy(k => k));
         }
 
         [Fact]
@@ -234,8 +237,8 @@ namespace Scrapyard.UnitTests.Content
             Assert.Equal("Scrap", message.Id);
             Assert.Contains("has the same manifest Id as the mod 'Scrap folder'", message.Text);
             Assert.Single(registry.Mods);
-            Assert.Equal(1f, registry.Structures["Hut"].MaxSlope);
-            Assert.False(registry.Structures.ContainsKey("Shed"));
+            Assert.Equal(1f, registry.Structures["Scrap/Hut"].MaxSlope);
+            Assert.False(registry.Structures.ContainsKey("Scrap/Shed"));
         }
 
         [Fact]
@@ -257,7 +260,7 @@ namespace Scrapyard.UnitTests.Content
                 "<Structure Prefab=\"Hut\" />");
 
             // The pool made for the slot's entries is not counted: no author wrote a pool there.
-            Assert.Equal("Scrapyard content: 2 mods, 3 structures, 1 pool, 1 theme, 2 loot rule sets, 1 datapad set, 1 processing rule set; 2 errors, 0 warnings, 2 disabled",
+            Assert.Equal("Scrapyard content: 2 mods, 4 structures, 1 pool, 1 theme, 2 loot rule sets, 1 datapad set, 1 processing rule set; 1 error, 0 warnings, 1 disabled",
                 registry.Summary);
         }
 

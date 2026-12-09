@@ -102,28 +102,34 @@ The rebuild replaces MES with a purpose-built spawning engine. The reasons:
    further content files, with paths relative to the mod root, for authors who prefer to split
    their content. Each listed file is read and deserialized.
 4. All definitions go into one registry. Every manifest names its mod with a short `Id` (for
-   example `Scrapyard`), used in messages and to refer to that mod's profiles from elsewhere.
-   Structures, pools, themes, loot rule sets, datapad sets and processing rule sets are
-   global: one namespace per kind across all mods. Profiles and defaults are local to their
-   mod. Ids follow these rules:
-   - **Same kind, same id, different mods:** the id belongs to the mod that defines it first,
-     in load order. A later mod can't replace the definition: its own definition with that id
-     is an error naming both mods and is not used. This keeps mods from changing each other's
-     content by accident, and one mod's mistake from taking another mod's content down.
-     - What the later mod wrote for that id (a `Ref`, a `Loot`, a `Processing`) meant its
-       own definition. It doesn't fall back to the earlier mod's; it leads nowhere and is
-       handled like a reference to something missing.
-     - To use another mod's structure or pool, refer to it (`Ref`). To use another mod's
-       structure with different settings, define a structure with an `Id` of its own for
-       the same prefab.
-   - **A mod can add to another mod's pool or theme** (`Mode="Extend"`):
-     its entries or slots are appended. An add-on that contributes three sheds doesn't copy the
+   example `Scrapyard`). That id is the mod's namespace: every id a mod defines is local to
+   it. Once a mod is published its `Id` must not change, because other mods refer to
+   its content by it. Ids follow these rules:
+   - **A plain id means the mod's own.** `Ref="Sheds"` is this mod's `Sheds` and nothing
+     else, for every kind of reference: `Ref`, `Loot`, `Processing`, a datapad set, a
+     profile. If the mod has no such definition, or the definition has an error, the
+     reference leads nowhere; it never falls through to another mod's definition of that id.
+   - **Another mod's definition is named with its mod id:** `Ref="Scrapyard/Sheds"`,
+     `Loot="Scrapyard/BasicLoot"`, `Profile="Scrapyard/Building"`. A mod may write its own
+     id in front as well.
+   - **Two mods can use the same id.** Each has its own definition, and neither knows of the
+     other. Two add-ons that both wrap the same prefab don't get in each other's way.
+   - **A name in a profile or in `<Defaults>` means the definition of the mod that wrote
+     it,** whoever takes the value. A structure of another mod that uses
+     `Profile="Scrapyard/Building"` gets the processing and loot that profile names in
+     `Scrapyard`.
+   - To use another mod's structure with different settings, define a structure of your own
+     for the same prefab.
+   - **A mod can add to another mod's pool or theme:**
+     `<Pool Id="Scrapyard/Sheds" Mode="Extend">`. Its entries or slots are appended. Without
+     a mod id the extension adds to the mod's own pool or theme. An add-on that contributes three sheds doesn't copy the
      pool. Loot rule sets and datapad sets can't be extended in the first version: they are
      tailored to the mod they belong to. The same mechanism can cover them later.
      - An extension only adds entries or slots. It can't change the target's own settings,
        such as `NothingWeight`, `Weight` or the anchor.
-     - What it adds belongs to the extending mod: that mod's defaults and profiles apply, and
-       the target pool's `Profile` doesn't.
+     - What it adds belongs to the extending mod: that mod's defaults and profiles apply, the
+       target pool's `Profile` doesn't, and a plain id in it means the extending mod's
+       definition.
      - If the target doesn't exist, the extension is skipped with a warning.
      - Definitions are applied first, extensions after, so an extension finds its target
        whichever of the two mods is loaded first.
@@ -132,8 +138,8 @@ The rebuild replaces MES with a purpose-built spawning engine. The reasons:
        out with an error at the extending mod, and the target stays as it was.
      - An inline structure is a structure in its own right. It stays defined when the pool it
        was written in is not used.
-   - **A structure and a pool with the same id** is an error, in one mod or across mods, because
-     references are plain ids.
+   - **A structure and a pool with the same id in one mod** is an error, because a `Ref` names
+     either.
    - **Two structures in one mod wrapping the same prefab** must each have their own `Id`;
      otherwise both default to the prefab name, which is an error.
 5. **Validation** runs after loading everything. The loader checks whatever it can check
@@ -209,8 +215,9 @@ decided.
 **Authoring principles.** Content is written by people who build grids, not programmers.
 - Every value has a sensible default, so a typical line states only what makes that item
   different. Values shared by many items are set once (see *Shared values* below).
-- References are plain ids: `Ref="Sheds"`, not `Ref="Pool:Sheds"`. Structure and pool ids share
-  one namespace, and a clash is a validation error.
+- References are plain ids: `Ref="Sheds"`, not `Ref="Pool:Sheds"`. Within a mod, structure and
+  pool ids share one namespace, and a clash is a validation error. Another mod's definition
+  is named with that mod's id in front: `Ref="Scrapyard/Sheds"` (§4.1).
 - Mistakes are reported, not silently ignored. Validation names the mod, file, id and the
   offending value. An admin sees a short error summary in chat when they join, on dedicated
   servers too.
@@ -346,8 +353,8 @@ footprint. A site with more than that is rejected.
   defines the structure on the spot, so a prefab used in one pool is written once, not as a
   `Structure` line and again as an entry. It gets an id like any other structure (the prefab
   name unless `Id` is set) and can be referred to from elsewhere. Defining the same structure id
-  twice in one mod, inline or standalone, is an error. Across mods the id belongs to the mod
-  loaded first, and the later definition is an error (§4.1).
+  twice in one mod, inline or standalone, is an error. Another mod's structure of the same id
+  is a different structure (§4.1).
 
 A pool can name a structure `Profile`, which applies to its inline entries unless they name
 their own. A pool of twenty sheds then states "Building" once.
@@ -557,8 +564,8 @@ appears in 7 spawners. Those values are written once:
   replace what the profile or the defaults say. An explicit empty value (for example
   `Processing=""`) means "none for this item".
 - Profiles and defaults apply only within the mod that defines them. A profile from another mod
-  can be named explicitly with that mod's `Id` (§4.1) in front, for example
-  `Scrapyard/Building`; the exact syntax is the builder's call.
+  is named with that mod's `Id` in front, like any other reference (§4.1), for example
+  `Scrapyard/Building`.
 - An admin command shows an item's final values and where each came from (§9).
 
 **Engine settings defaults** (`Settings` element in a manifest). The content mod suggests values,

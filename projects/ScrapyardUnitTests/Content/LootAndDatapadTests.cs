@@ -152,7 +152,7 @@ namespace Scrapyard.UnitTests.Content
         [InlineData("<Datapads />", "needs From")]
         [InlineData("<Datapads From=\"Stories\" Chance=\"2\" />", "Chance=\"2\"")]
         [InlineData("<Datapads From=\"Stories\" Count=\"some\" />", "Count=\"some\"")]
-        [InlineData("<Datapads From=\"Other/Stories\" />", "From=\"Other/Stories\"")]
+        [InlineData("<Datapads From=\"Other/Stories/Twice\" />", "From=\"Other/Stories/Twice\"")]
         public void BadDatapadDropCostsTheRuleItsDatapadsOnly(string datapads, string expected)
         {
             LootRuleSet set = Loot("<Rule Container=\"Locker\" Fraction=\"0.5\">" + Block + datapads + "</Rule>");

@@ -59,6 +59,17 @@ namespace Scrapyard.Engine.Content
             Written.Add(new WrittenDef { Kind = kind, Id = id, File = file, InlineIn = inlineIn });
         }
 
+        /// <summary>Whether the mod wrote a definition of one of the kinds with this id, used or not.</summary>
+        public bool HasWritten(string id, params string[] kinds)
+        {
+            foreach (WrittenDef written in Written)
+            {
+                if (written.Id == id && System.Array.IndexOf(kinds, written.Kind) >= 0)
+                    return true;
+            }
+            return false;
+        }
+
         private readonly HashSet<string> _rejected = new HashSet<string>();
 
         /// <summary>

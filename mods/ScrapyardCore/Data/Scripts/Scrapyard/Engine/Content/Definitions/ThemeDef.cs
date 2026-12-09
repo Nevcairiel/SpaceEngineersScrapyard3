@@ -5,7 +5,11 @@ namespace Scrapyard.Engine.Content.Definitions
     /// <summary>One kind of cluster, such as a farm.</summary>
     public sealed class ThemeDef
     {
+        /// <summary>The id within its mod, as written.</summary>
         public string Id;
+
+        /// <summary>"ModId/Id": what the registry and every reference know it by.</summary>
+        public string Key { get { return ContentIds.Key(Mod, Id); } }
 
         /// <summary>The manifest id of the mod that defines it.</summary>
         public string Mod;

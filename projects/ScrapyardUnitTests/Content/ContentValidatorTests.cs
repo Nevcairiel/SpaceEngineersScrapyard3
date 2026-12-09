@@ -81,9 +81,9 @@ namespace Scrapyard.UnitTests.Content
             Assert.Contains(Errors, m => m.Kind == "Structure" && m.Id == "Silo" && m.Text == "the slot for 'Gone1' is dropped: no structure or pool has the id 'Gone1'");
             Assert.Contains(Errors, m => m.Kind == "Pool" && m.Id == "Sheds" && m.Text == "entry 'Gone2' is dropped: no structure or pool has the id 'Gone2'");
             Assert.Contains(Errors, m => m.Kind == "Theme" && m.Id == "Farm" && m.Text == "the slot for 'Gone3' is dropped: no structure or pool has the id 'Gone3'");
-            Assert.Empty(registry.Structures["Silo"].Slots);
-            Assert.Equal("Silo", registry.Pools["Sheds"].Entries.Single().Ref);
-            Assert.Empty(registry.Themes["Farm"].Slots);
+            Assert.Empty(registry.Structures["A/Silo"].Slots);
+            Assert.Equal("A/Silo", registry.Pools["A/Sheds"].Entries.Single().Ref);
+            Assert.Empty(registry.Themes["A/Farm"].Slots);
             Assert.Equal(0, registry.Disabled);
         }
 
@@ -93,7 +93,7 @@ namespace Scrapyard.UnitTests.Content
             Load("<Structure Prefab=\"Bad\" MaxSlope=\"x\" /><Structure Prefab=\"Silo\" /><Pool Id=\"Sheds\"><Entry Ref=\"Bad\" /><Entry Ref=\"Silo\" /></Pool>" + Farm("Sheds"));
 
             Assert.Equal(2, Errors.Count);
-            Assert.Equal("entry 'Bad' is dropped: this mod's 'Bad' is not used (see its error)", Errors[1].Text);
+            Assert.Equal("entry 'Bad' is dropped: 'Bad' has an error of its own and is not used", Errors[1].Text);
         }
 
         [Fact]
@@ -117,7 +117,7 @@ namespace Scrapyard.UnitTests.Content
             // The theme that needs the structure goes too.
             Assert.Contains(Errors, m => m.Id == "Yards" && m.Text.Contains("the anchor can't be placed: 'Yard' is not used (see its error)"));
             Assert.Empty(registry.Themes);
-            Assert.False(registry.Structures.ContainsKey("Yard"));
+            Assert.False(registry.Structures.ContainsKey("A/Yard"));
             Assert.Equal(3, registry.Disabled);
         }
 
@@ -127,7 +127,7 @@ namespace Scrapyard.UnitTests.Content
             ContentRegistry registry = Load("<Structure Prefab=\"Silo\" />" + Farm("Silo", "<Slot Ref=\"Gone\">" + Scatter + "</Slot><Slot Ref=\"Silo\">" + Scatter + "</Slot>"));
 
             OnlyError();
-            Assert.Equal("Silo", registry.Themes["Farm"].Slots.Single().Ref);
+            Assert.Equal("A/Silo", registry.Themes["A/Farm"].Slots.Single().Ref);
         }
 
         [Fact]
@@ -151,13 +151,13 @@ namespace Scrapyard.UnitTests.Content
             Assert.Equal(4, Errors.Count);
 
             // What names a missing loot set stays and has no loot; a missing processing set costs the structure.
-            Assert.Equal(new[] { "Hut", "Silo" }, registry.Structures.Keys.OrderBy(k => k));
-            Assert.Equal("", registry.Structures["Silo"].Loot);
-            Assert.Equal(new[] { "Farm", "Looted", "Ruin" }, registry.Themes.Keys.OrderBy(k => k));
-            Assert.Null(registry.Themes["Ruin"].Loot);
-            Assert.Equal(new[] { "Silo", "Hut" }, registry.Pools["All"].Entries.Select(e => e.Ref));
+            Assert.Equal(new[] { "A/Hut", "A/Silo" }, registry.Structures.Keys.OrderBy(k => k));
+            Assert.Equal("", registry.Structures["A/Silo"].Loot);
+            Assert.Equal(new[] { "A/Farm", "A/Looted", "A/Ruin" }, registry.Themes.Keys.OrderBy(k => k));
+            Assert.Null(registry.Themes["A/Ruin"].Loot);
+            Assert.Equal(new[] { "A/Silo", "A/Hut" }, registry.Pools["A/All"].Entries.Select(e => e.Ref));
             // The rule keeps its loot.
-            LootRule rule = registry.LootRuleSets["Basic"].Rules.Single();
+            LootRule rule = registry.LootRuleSets["A/Basic"].Rules.Single();
             Assert.Null(rule.Datapads);
             Assert.Equal("C", rule.Container);
             Assert.Equal(1, registry.Disabled);
@@ -177,8 +177,8 @@ namespace Scrapyard.UnitTests.Content
             Assert.Equal("Processing names 'Stirp': no processing rule set has the id 'Stirp'. "
                 + "structure 'S1', structure 'S2', structure 'S3', structure 'S4', structure 'S5' and 3 more take it from here and are not used, "
                 + "and neither are the pool entries for them", message.Text);
-            Assert.Equal("Own", registry.Structures.Keys.Single());
-            Assert.Equal("Own", registry.Pools["P"].Entries.Single().Ref);
+            Assert.Equal("A/Own", registry.Structures.Keys.Single());
+            Assert.Equal("A/Own", registry.Pools["A/P"].Entries.Single().Ref);
             Assert.Equal(8, registry.Disabled);
         }
 
@@ -199,8 +199,8 @@ namespace Scrapyard.UnitTests.Content
             Assert.Contains(Errors, m => m.Kind == "Structure" && m.Id == "Hangar" && m.Text.StartsWith("is part of a reference cycle ('Hangar', 'Inside')"));
             Assert.Contains(Errors, m => m.Kind == "Pool" && m.Id == "Inside");
             Assert.Contains(Errors, m => m.Id == "Self" && m.Text.StartsWith("is part of a reference cycle ('Self')"));
-            Assert.Equal("Fine", registry.Pools.Keys.Single());
-            Assert.Equal("Shed", registry.Structures.Keys.Single());
+            Assert.Equal("A/Fine", registry.Pools.Keys.Single());
+            Assert.Equal("A/Shed", registry.Structures.Keys.Single());
             Assert.Equal(5, registry.Disabled);
         }
 
@@ -257,10 +257,10 @@ namespace Scrapyard.UnitTests.Content
         [Fact]
         public void AnEmptyPoolFilledByAnotherModsExtensionIsFine()
         {
-            ContentRegistry registry = Load("<Pool Id=\"Sheds\" />" + Farm("Sheds"), "<Pool Id=\"Sheds\" Mode=\"Extend\"><Entry Prefab=\"Shed\" /></Pool>");
+            ContentRegistry registry = Load("<Pool Id=\"Sheds\" />" + Farm("Sheds"), "<Pool Id=\"A/Sheds\" Mode=\"Extend\"><Entry Prefab=\"Shed\" /></Pool>");
 
             Assert.Empty(_log.Messages);
-            Assert.Single(registry.Pools["Sheds"].Entries);
+            Assert.Single(registry.Pools["A/Sheds"].Entries);
         }
 
         [Fact]
@@ -273,7 +273,7 @@ namespace Scrapyard.UnitTests.Content
             Assert.All(Errors, m => Assert.Equal("Farm", m.Id));
             Assert.Equal("slot 1: entry 'Gone' is dropped: no structure or pool has the id 'Gone'", Errors[0].Text);
             Assert.Equal("the slot for its own entries (slot 1) is dropped: none of its entries can be used", Errors[1].Text);
-            Assert.Empty(registry.Themes["Farm"].Slots);
+            Assert.Empty(registry.Themes["A/Farm"].Slots);
             Assert.Empty(registry.Pools);
             Assert.Equal(0, registry.Disabled);
         }
@@ -347,7 +347,7 @@ namespace Scrapyard.UnitTests.Content
             Assert.Contains(Warnings, m => m.Text.StartsWith("entry 'Fern'"));
             Assert.Contains(Warnings, m => m.Text.StartsWith("entry 'Lichen'"));
             // Warnings never take anything out.
-            Assert.Equal(5, registry.Pools["Plants"].Entries.Count);
+            Assert.Equal(5, registry.Pools["A/Plants"].Entries.Count);
         }
 
         [Fact]
@@ -421,22 +421,22 @@ namespace Scrapyard.UnitTests.Content
         {
             ContentRegistry registry = Load(
                 "<Pool Id=\"Loop\"><Entry Ref=\"Loop\" /></Pool>" + Farm("Gone"),
-                "<Pool Id=\"Loop\" Mode=\"Extend\"><Entry Prefab=\"Shed\" /></Pool><Theme Id=\"Farm\" Mode=\"Extend\"><Slot Ref=\"Shed\">" + Scatter + "</Slot></Theme>");
+                "<Pool Id=\"A/Loop\" Mode=\"Extend\"><Entry Prefab=\"Shed\" /></Pool><Theme Id=\"A/Farm\" Mode=\"Extend\"><Slot Ref=\"Shed\">" + Scatter + "</Slot></Theme>");
 
-            Assert.Contains(Warnings, m => m.Mod == "B" && m.Kind == "Pool" && m.Id == "Loop"
+            Assert.Contains(Warnings, m => m.Mod == "B" && m.Kind == "Pool" && m.Id == "A/Loop"
                 && m.Text == "this mod's extension is skipped: the pool of mod 'A' it adds to is not used (see its error)");
-            Assert.Contains(Warnings, m => m.Mod == "B" && m.Kind == "Theme" && m.Id == "Farm"
+            Assert.Contains(Warnings, m => m.Mod == "B" && m.Kind == "Theme" && m.Id == "A/Farm"
                 && m.Text == "this mod's extension is skipped: the theme of mod 'A' it adds to is not used (see its error)");
             Assert.Empty(registry.Pools);
             Assert.Empty(registry.Themes);
             // What the extending mod defined stays.
-            Assert.Equal("B", registry.Structures["Shed"].Mod);
+            Assert.Equal("B", registry.Structures["B/Shed"].Mod);
         }
 
         [Fact]
         public void ExtensionOfATargetWithAnErrorOfItsOwnSaysSo()
         {
-            Load("<Pool Id=\"Sheds\" NothingWeight=\"x\"><Entry Prefab=\"Shed1\" /></Pool>", "<Pool Id=\"Sheds\" Mode=\"Extend\"><Entry Prefab=\"Shed2\" /></Pool>");
+            Load("<Pool Id=\"Sheds\" NothingWeight=\"x\"><Entry Prefab=\"Shed1\" /></Pool>", "<Pool Id=\"A/Sheds\" Mode=\"Extend\"><Entry Prefab=\"Shed2\" /></Pool>");
 
             Assert.Contains(Warnings, m => m.Mod == "B" && m.Text == "the pool 'Sheds' of mod 'A' has an error of its own and is not used, so there is nothing to extend. The extension is skipped");
         }

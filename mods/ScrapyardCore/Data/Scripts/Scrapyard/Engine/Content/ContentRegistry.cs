@@ -32,6 +32,9 @@ namespace Scrapyard.Engine.Content
         /// <summary>How many mods have content that is not used as a whole, because of an error in their Defaults.</summary>
         public int ModsLeftOut;
 
+        /// <summary>The manifest ids of those mods, as far as they got one.</summary>
+        public HashSet<string> LeftOutIds { get; } = new HashSet<string>();
+
         /// <summary>One line saying what loaded, such as "Scrapyard content: 2 mods, 12 structures, …; 0 errors, 1 warning, 0 disabled".</summary>
         public string Summary
         {
