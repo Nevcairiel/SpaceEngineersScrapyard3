@@ -5,8 +5,9 @@ using Scrapyard.Engine.Content.Definitions;
 namespace Scrapyard.Engine.Content
 {
     /// <summary>
-    /// Puts the definitions of all mods into one registry. A later mod replaces an earlier
-    /// mod's definition of the same kind and id; extensions add to whatever ended up there.
+    /// Puts the definitions of all mods into one registry. An id belongs to the mod that
+    /// defines it first; a later mod can add to a pool or a theme (<c>Mode="Extend"</c>) but
+    /// can't replace a definition.
     /// </summary>
     public static class RegistryMerger
     {
@@ -30,13 +31,10 @@ namespace Scrapyard.Engine.Content
                 registry.Disabled += mod.RejectedCount;
             }
 
-            // Replacements first, so that an extension adds to the definition that ended up
-            // in the registry, whichever mod it came from.
+            // All definitions first, so that an extension finds its target whichever mod
+            // is loaded first.
             foreach (ModContent mod in registry.Mods)
                 AddDefinitions(registry, mod, log);
-
-            foreach (ModContent mod in registry.Mods)
-                NoteRejectedReplacements(registry, mod, log);
 
             foreach (ModContent mod in registry.Mods)
                 AddExtensions(registry, mod, log);
@@ -53,7 +51,7 @@ namespace Scrapyard.Engine.Content
         }
 
         // A pool made from the entries written in a slot is in the registry exactly when
-        // its slot is: not when the slot's owner was replaced or never got here.
+        // its slot is: not when the slot's owner never got here.
         private static void AddSlotPools(ContentRegistry registry)
         {
             foreach (StructureDef structure in registry.Structures.Values)
@@ -76,29 +74,6 @@ namespace Scrapyard.Engine.Content
                 registry.Pools[slot.OwnPool.Id] = slot.OwnPool;
         }
 
-        // A mod meant to replace a definition, but its own has an error: the author should
-        // know that the other mod's is what the game will use.
-        private static void NoteRejectedReplacements(ContentRegistry registry, ModContent mod, ContentLog log)
-        {
-            NoteRejected(registry.Structures, d => d.Mod, mod, DefinitionBuilder.StructureKind, "structure", log);
-            NoteRejected(registry.Pools, d => d.Mod, mod, DefinitionBuilder.PoolKind, "pool", log);
-            NoteRejected(registry.Themes, d => d.Mod, mod, DefinitionBuilder.ThemeKind, "theme", log);
-            NoteRejected(registry.LootRuleSets, d => d.Mod, mod, DefinitionBuilder.LootKind, "loot rule set", log);
-            NoteRejected(registry.DatapadSets, d => d.Mod, mod, DefinitionBuilder.DatapadKind, "datapad set", log);
-            NoteRejected(registry.ProcessingRuleSets, d => d.Mod, mod, DefinitionBuilder.ProcessingKind, "processing rule set", log);
-        }
-
-        private static void NoteRejected<T>(Dictionary<string, T> defs, Func<T, string> modOf, ModContent mod, string kind, string word, ContentLog log)
-        {
-            foreach (string id in mod.RejectedIds(kind))
-            {
-                T other;
-                if (defs.TryGetValue(id, out other) && modOf(other) != mod.Id)
-                    log.Warning(mod.Id, null, kind, id,
-                        "this mod's " + word + " has an error and is not used, so the " + word + " of mod '" + modOf(other) + "' with the same id stays in use");
-            }
-        }
-
         private static void AddDefinitions(ContentRegistry registry, ModContent mod, ContentLog log)
         {
             foreach (RawStructure raw in mod.Structures)
@@ -106,12 +81,9 @@ namespace Scrapyard.Engine.Content
                 StructureDef def = raw.Def;
                 PoolDef pool;
                 if (registry.Pools.TryGetValue(def.Id, out pool))
-                {
-                    SameIdAsOtherKind(registry, def.Mod, def.File, DefinitionBuilder.StructureKind, def.Id, "pool", pool.Mod, pool.File, log);
-                    continue;
-                }
-
-                Put(registry.Structures, def.Id, def, def.Mod, def.File, d => d.Mod, d => d.File, DefinitionBuilder.StructureKind, "structure", log);
+                    Taken(registry, mod, def.File, DefinitionBuilder.StructureKind, def.Id, "pool", pool.Mod, pool.File, log);
+                else
+                    Put(registry, registry.Structures, mod, def.Id, def, def.File, d => d.Mod, d => d.File, DefinitionBuilder.StructureKind, "structure", log);
             }
 
             foreach (RawPool raw in mod.Pools)
@@ -122,12 +94,9 @@ namespace Scrapyard.Engine.Content
                 PoolDef def = raw.Def;
                 StructureDef structure;
                 if (registry.Structures.TryGetValue(def.Id, out structure))
-                {
-                    SameIdAsOtherKind(registry, def.Mod, def.File, DefinitionBuilder.PoolKind, def.Id, "structure", structure.Mod, structure.File, log);
-                    continue;
-                }
-
-                Put(registry.Pools, def.Id, def, def.Mod, def.File, d => d.Mod, d => d.File, DefinitionBuilder.PoolKind, "pool", log);
+                    Taken(registry, mod, def.File, DefinitionBuilder.PoolKind, def.Id, "structure", structure.Mod, structure.File, log);
+                else
+                    Put(registry, registry.Pools, mod, def.Id, def, def.File, d => d.Mod, d => d.File, DefinitionBuilder.PoolKind, "pool", log);
             }
 
             foreach (RawTheme raw in mod.Themes)
@@ -136,35 +105,41 @@ namespace Scrapyard.Engine.Content
                     continue;
 
                 ThemeDef def = raw.Def;
-                Put(registry.Themes, def.Id, def, def.Mod, def.File, d => d.Mod, d => d.File, DefinitionBuilder.ThemeKind, "theme", log);
+                Put(registry, registry.Themes, mod, def.Id, def, def.File, d => d.Mod, d => d.File, DefinitionBuilder.ThemeKind, "theme", log);
             }
 
             foreach (LootRuleSet set in mod.LootRuleSets)
-                Put(registry.LootRuleSets, set.Id, set, set.Mod, set.File, d => d.Mod, d => d.File, DefinitionBuilder.LootKind, "loot rule set", log);
+                Put(registry, registry.LootRuleSets, mod, set.Id, set, set.File, d => d.Mod, d => d.File, DefinitionBuilder.LootKind, "loot rule set", log);
             foreach (DatapadSet set in mod.DatapadSets)
-                Put(registry.DatapadSets, set.Id, set, set.Mod, set.File, d => d.Mod, d => d.File, DefinitionBuilder.DatapadKind, "datapad set", log);
+                Put(registry, registry.DatapadSets, mod, set.Id, set, set.File, d => d.Mod, d => d.File, DefinitionBuilder.DatapadKind, "datapad set", log);
             foreach (ProcessingRuleSet set in mod.ProcessingRuleSets)
-                Put(registry.ProcessingRuleSets, set.Id, set, set.Mod, set.File, d => d.Mod, d => d.File, DefinitionBuilder.ProcessingKind, "processing rule set", log);
+                Put(registry, registry.ProcessingRuleSets, mod, set.Id, set, set.File, d => d.Mod, d => d.File, DefinitionBuilder.ProcessingKind, "processing rule set", log);
         }
 
-        // Returns the definition that was replaced, or null.
-        private static T Put<T>(Dictionary<string, T> into, string id, T def, string mod, string file, Func<T, string> modOf, Func<T, string> fileOf,
-            string kind, string word, ContentLog log) where T : class
+        private static void Put<T>(ContentRegistry registry, Dictionary<string, T> into, ModContent mod, string id, T def, string file,
+            Func<T, string> modOf, Func<T, string> fileOf, string kind, string word, ContentLog log) where T : class
         {
-            T old;
-            if (into.TryGetValue(id, out old))
-                log.Warning(mod, file, kind, id, "replaces the " + word + " of the same id from mod '" + modOf(old) + "' (" + fileOf(old) + ")");
-
-            into[id] = def;
-            return old;
+            T first;
+            if (into.TryGetValue(id, out first))
+                Taken(registry, mod, file, kind, id, word, modOf(first), fileOf(first), log);
+            else
+                into[id] = def;
         }
 
-        // References are plain ids, so a structure and a pool can't share one. The earlier mod's stays.
-        private static void SameIdAsOtherKind(ContentRegistry registry, string mod, string file, string kind, string id,
-            string otherWord, string otherMod, string otherFile, ContentLog log)
+        // An id belongs to the mod that defines it first: a later mod can add to a pool or
+        // a theme (Mode="Extend") but can't put its own definition in its place. Structures
+        // and pools share their ids, because a reference is a plain id.
+        private static void Taken(ContentRegistry registry, ModContent mod, string file, string kind, string id, string otherWord, string otherMod, string otherFile, ContentLog log)
         {
-            log.Error(mod, file, kind, id,
-                "mod '" + otherMod + "' has a " + otherWord + " of the same id (" + otherFile + "). A pool and a structure can't share an id, and a mod can only replace a definition of the same kind. This one is not used");
+            bool extendable = kind == DefinitionBuilder.PoolKind || kind == DefinitionBuilder.ThemeKind;
+            log.Error(mod.Id, file, kind, id,
+                "mod '" + otherMod + "', which is loaded before this one, already has a " + otherWord + " with this id (" + otherFile + "). "
+                + "A mod can't replace what another mod defines, so this one is not used; give it an id of its own"
+                + (extendable && otherWord != "structure" ? ", or add to the other with Mode=\"Extend\"" : ""));
+
+            // Remembered as this mod's own, so that what this mod wrote for the id doesn't
+            // end up referring to the other mod's definition.
+            mod.Reject(kind, id);
             registry.Disabled++;
         }
 

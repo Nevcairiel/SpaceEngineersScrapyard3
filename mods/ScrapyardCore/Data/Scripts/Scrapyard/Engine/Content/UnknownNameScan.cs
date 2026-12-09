@@ -12,7 +12,9 @@ namespace Scrapyard.Engine.Content
     /// </summary>
     public static class UnknownNameScan
     {
-        private const string Name = @"[\w:.\-]+";
+        // Wider than XML allows: a name the scan can't read would be taken for text, and
+        // everything after it in the file would be judged in the wrong place.
+        private const string Name = @"[^\s=<>/""']+";
 
         // Comments, CDATA, declarations and processing instructions come first, so a tag
         // written inside them is never taken for a real one.
@@ -25,8 +27,37 @@ namespace Scrapyard.Engine.Content
             @"(?<name>" + Name + @")\s*=\s*(?:""(?<value>[^""]*)""|'(?<value>[^']*)')",
             RegexOptions.Singleline);
 
-        /// <summary>Said after a message about a name inside a definition.</summary>
-        public const string NotUsed = ". The entry, slot or definition it is written in is not used";
+        /// <summary>Said after a message about a problem in a definition itself.</summary>
+        public const string NotUsed = ". The definition it is written in is not used";
+
+        /// <summary>The path that marks a problem directly in the root, which no definition holds.</summary>
+        public const string InRoot = "/";
+
+        /// <summary>
+        /// What a problem at this path costs, as the end of its message: the smallest part
+        /// that can be left out on its own.
+        /// </summary>
+        public static string Cost(string path)
+        {
+            string[] parts = path.Split('/');
+            for (int i = parts.Length - 1; i >= 0; i--)
+            {
+                switch (parts[i].Substring(0, parts[i].IndexOf('[')))
+                {
+                    case "Entry": return ". The entry is left out, with the structure if it defines one";
+                    case "Slot": return ". The slot is left out";
+                    case "Anchor": return ". The anchor is not used, and a theme can't do without it";
+                    case "Rule": return ". The rule is left out";
+                    case "RemoveBlocks": return ". The whole rule set is not used";
+                    case "Datapads": return ". The rule drops no datapads";
+                    case "Datapad": return ". The datapad is left out";
+                    case "File": return ". The file is not read";
+                    case "Defaults": return ". None of this mod's content is used";
+                }
+            }
+
+            return NotUsed;
+        }
 
         /// <summary>Scans with the schema's own table.</summary>
         public static HashSet<string> Run(string xml, string mod, string file, ContentLog log)
@@ -65,7 +96,7 @@ namespace Scrapyard.Engine.Content
                     around.TextReported = true;
                     if (around.Path != null)
                         bad.Add(around.Path);
-                    log.Error(mod, file, around.DefName ?? around.Name, around.DefName != null ? around.DefId : around.Id, "text is written in <" + around.Name + ">, which takes none" + (around.Path != null ? NotUsed : ""),
+                    log.Error(mod, file, around.DefName ?? around.Name, around.DefName != null ? around.DefId : around.Id, "text is written in <" + around.Name + ">, which takes none" + (around.Path != null ? Cost(around.Path) : ""),
                         LineAt(xml, textFrom + IndexOfText(xml, textFrom)));
                 }
                 textFrom = tag.Index + tag.Length;
@@ -106,9 +137,8 @@ namespace Scrapyard.Engine.Content
                 if (parent != null && HasNamespace(tag.Groups["attributes"].Value))
                 {
                     // Not read, so what it is written in is not what the author wrote.
-                    if (!inRoot)
-                        bad.Add(parent.Path);
-                    log.Error(mod, file, parentKind, parentId, "<" + name + "> has an xmlns of its own, so it is not read; take the xmlns away" + (inRoot ? "" : NotUsed),
+                    bad.Add(inRoot ? InRoot : parent.Path);
+                    log.Error(mod, file, parentKind, parentId, "<" + name + "> has an xmlns of its own, so it is not read; take the xmlns away" + (inRoot ? "" : Cost(parent.Path)),
                         LineAt(xml, tag.Index));
                     if (!empty)
                         skipped = 1;
@@ -148,15 +178,15 @@ namespace Scrapyard.Engine.Content
                         // The element is still checked below.
                         bad.Add((inRoot ? "" : parent.Path + "/") + name + "[0]");
                         log.Error(mod, file, parentKind, parentId, "element <" + name + "> appears more than once in <" + parent.Name + ">"
-                            + (inRoot ? ". Neither can be relied on" : NotUsed), LineAt(xml, tag.Index));
+                            + (inRoot ? ". Neither can be relied on" : Cost(parent.Path + "/" + name + "[0]")), LineAt(xml, tag.Index));
                     }
                 }
 
                 if (problem != null)
                 {
-                    if (!inRoot && parent != null)
-                        bad.Add(parent.Path);
-                    log.Error(mod, file, parentKind, parentId, problem + (!inRoot && parent != null ? NotUsed : ""), LineAt(xml, tag.Index));
+                    if (parent != null)
+                        bad.Add(inRoot ? InRoot : parent.Path);
+                    log.Error(mod, file, parentKind, parentId, problem + (!inRoot && parent != null ? Cost(parent.Path) : ""), LineAt(xml, tag.Index));
                     if (!empty)
                         skipped = 1;
                     continue;
@@ -193,7 +223,7 @@ namespace Scrapyard.Engine.Content
                     if (path != null)
                         bad.Add(path);
                     log.Error(mod, file, defName, defId, (isDefinition ? "" : "<" + name + ">: ") + "unknown attribute '" + attribute.Groups["name"].Value + "'"
-                        + (path != null ? NotUsed : ""), LineAt(xml, attributes.Index + attribute.Index));
+                        + (path != null ? Cost(path) : ""), LineAt(xml, attributes.Index + attribute.Index));
                 }
 
                 if (!empty)

@@ -344,7 +344,7 @@ namespace Scrapyard.UnitTests.Content
         [Fact]
         public void ModeExtendIsRemembered()
         {
-            var content = Build("<Pool Id=\"Sheds\" Mode=\"Extend\" Profile=\"Mine\"><Entry Prefab=\"A\" /></Pool><Pool Id=\"Other\" Mode=\"Replace\" />");
+            var content = Build("<Pool Id=\"Sheds\" Mode=\"Extend\" Profile=\"Mine\"><Entry Prefab=\"A\" /></Pool><Pool Id=\"Other\" />");
 
             Assert.Empty(_log.Messages);
             Assert.True(content.Pools[0].Extend);
@@ -352,12 +352,15 @@ namespace Scrapyard.UnitTests.Content
             Assert.Equal("Mine", content.Structures[0].PoolProfile);
         }
 
-        [Fact]
-        public void UnknownModeIsAnError()
+        [Theory]
+        [InlineData("Append")]
+        [InlineData("Replace")]
+        public void AnyModeButExtendIsAnError(string mode)
         {
-            var content = Build("<Pool Id=\"Sheds\" Mode=\"Append\"><Entry Ref=\"A\" /></Pool>");
+            // A mod can't replace a definition, its own or another mod's.
+            var content = Build("<Pool Id=\"Sheds\" Mode=\"" + mode + "\"><Entry Ref=\"A\" /></Pool>");
 
-            Assert.Contains("expected Replace or Extend", TestContent.OnlyError(_log).Text);
+            Assert.Contains("the only Mode is Extend", TestContent.OnlyError(_log).Text);
             Assert.Empty(content.Pools);
         }
 

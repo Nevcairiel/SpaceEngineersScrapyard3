@@ -8,7 +8,7 @@ data is reported, and every such rule has a unit test.
 
 **Architecture:** Content XML is read by the game's own serializer into plain "XML classes"
 whose attributes are all text. Pure engine code then parses the text into definitions, merges
-the mods (replace, extend), fills in profiles and defaults, and validates. The game is touched
+the mods (ids, extensions), fills in profiles and defaults, and validates. The game is touched
 in two small adapters only: reading a file from a mod, and turning XML text into an XML class.
 Unit tests use the same .NET `XmlSerializer` the game uses.
 
@@ -63,7 +63,8 @@ Left to later phases, each with the rule it needs:
 | `Settings` in the manifest; the admin's error summary in chat; the "show" command; content reload | 11 |
 | The editor grammar (XSD), a builder option in §4.2 | 11 |
 
-`Signal` and `Settings` are unknown names until their phase and are reported as such.
+`<Signal>` and `<Settings>` are accepted and ignored with a warning until their phase (see
+"A mistake inside a definition").
 
 ## Schema decisions (the design leaves these to the builder)
 
@@ -76,10 +77,14 @@ Left to later phases, each with the rule it needs:
 - **Other ids** may contain anything but `/` and `,` and are compared exactly (case matters),
   as the game compares subtype ids. Leading and trailing spaces are an error.
 - **A profile of another mod:** `Profile="ModId/ProfileId"`.
-- **Extending:** `<Pool Id="Sheds" Mode="Extend">` and `<Theme Id="Farm" Mode="Extend">`. `Mode`
-  is `Replace` (default) or `Extend`. An extending pool may only hold `Entry`, plus a `Profile`
-  for its own inline entries; an extending theme only `Slot`. Any other setting on it is an
-  error.
+- **Extending:** `<Pool Id="Sheds" Mode="Extend">` and `<Theme Id="Farm" Mode="Extend">`.
+  `Extend` is the only `Mode`; without one the element is a definition of its own. An
+  extending pool may only hold `Entry`, plus a `Profile` for its own inline entries; an
+  extending theme only `Slot`. Any other setting on it is an error.
+- **No replacing** (decided by Hendrik after the fourth review; this departs from design
+  §4.1, which is his to update): an id belongs to the mod that defines it first, in load
+  order. A later mod's definition with that id is an error and is not used; structures and
+  pools share their ids here too. A mod can only add to another mod's pool or theme.
 - **`Processing`** is a comma-separated list of processing rule set ids; **`Loot`** is one id.
   An empty text (`Processing=""`, `Loot=""`) means "none here".
 - **Conditions:** `<Conditions>` holds at most one `<Atmosphere>Required|Forbidden|Any</Atmosphere>`
@@ -97,7 +102,8 @@ Left to later phases, each with the rule it needs:
 - **Slot content:** attribute `Ref`, or `Entry` child elements; both or neither is an error.
 - **Processing rule:** `<RemoveBlocks Name="" Type="" Subtype="" />`, at least one of the three.
 - **Engine built-in defaults:** `MaxSlope` 10 degrees and `MaxHeightVariation` 3 m (set by
-  Hendrik); `GroundOffset` 0, `Owner` none, `Loot` none, `Processing` none, conditions none.
+  Hendrik); `GroundOffset` 0, `Loot` none, `Processing` none, conditions none. There is no built-in
+  `Owner`: a theme needs one of its own or the mod default's.
 
 ## A mistake inside a definition (decided with Hendrik)
 
@@ -113,11 +119,15 @@ Left to later phases, each with the rule it needs:
 - A name the schema doesn't have (a mistyped attribute or element) counts like a wrong value
   of whatever it is written in: the entry, the slot or the definition is left out. It is
   never used with the default in place of what the author meant. A name written directly in
-  the file's root belongs to no definition and is only reported. (Decided after the phase
-  review.)
+  the file's root belongs to no definition and is only reported, except in the manifest of
+  a mod that has no `<Defaults>` (next point). The message ends with what is left out: the
+  entry, the slot, the rule, the datapad, the file, the whole processing rule set, or the
+  definition. (Decided after the phase review.)
 - A mod whose `<Defaults>` have an error (a wrong value or an unknown name) is not used at
   all: the defaults reach nearly everything in it. Each mistake has its error, and one more
-  says that the mod is left out. (Decided after the phase review.)
+  says that the mod is left out. The same holds when an element directly in the manifest is
+  not read (an unknown name such as `<Default>`, or an `xmlns` of its own) and the mod has
+  no `<Defaults>`: that element may have been them. (Decided after the phase review.)
 - An extension can only cost itself, never what it extends (decided with Hendrik):
   - A `Required` slot of a `<Theme Mode="Extend">` that can't be used costs that one
     extension element, not the theme.
@@ -137,21 +147,37 @@ Left to later phases, each with the rule it needs:
   has another error: which of the two the author meant can't be told.
 - A structure written in a pool or slot entry is defined even when the entry is wrong. When
   the structure itself is rejected, for whatever reason, its entry is left out with it; it
-  never becomes a reference to a structure of that id from another mod.
+  never becomes a reference to a structure of that id from another mod. It is also defined
+  when what the entry is written in has no usable id and is not read. An unknown name in
+  the entry's `<Conditions>` costs the entry only, like a wrong value there.
+- What a mod wrote for an id of its own never means another mod's definition: when the
+  mod's own definition is not used (an error in it, or the id is taken by an earlier mod),
+  its references to that id (`Ref`, `Loot`, `Processing`, `<Datapads From>`) lead nowhere
+  and are handled like a reference to something missing.
 - A wrong loot rule, `<Datapads>` or datapad is left out on its own (it's just loot). A wrong
   `<RemoveBlocks>` rule rejects its whole processing rule set: a set that has lost a rule
   would leave blocks in a piece that are meant to go.
 - A mistyped `Required` on a slot is an unknown name like any other: the slot is left out and
   its owner stays. Only an unreadable value of `Required`, or a slot profile that can't be
   found, counts as `Required`.
-- An owner is always needed: `Owner=""` is an error, unlike `Loot=""` and `Processing=""`.
-- `<Signal>` (design §8a, built in phase 10) is accepted on a theme and in `<Defaults>` and
-  ignored with a warning, whatever it holds, so that content written to the design loads.
+- An owner is always needed: `Owner=""` is an error, unlike `Loot=""` and `Processing=""`,
+  and so is a theme with no `Owner` of its own in a mod without a default one.
+- `<Signal>` (design §8a, built in phase 10) on a theme and in `<Defaults>`, and `<Settings>`
+  (phase 11) in the manifest, are accepted and ignored with a warning, whatever they hold,
+  so that content written to the design loads.
+- An attribute that is needed and seems to be missing, on an element with an unknown
+  attribute, is not reported a second time ("needs a Ref"): it is probably there under the
+  wrong name.
+- A definition without a usable id is pointed at by its place ("`<Pool>` number 2 of this
+  file").
 - An anchor's `Count` can't start at 0.
 - A wrong reference among the entries written in a slot is an error at the slot's owner
   ("slot 2: entry 'X' is dropped"), like one in a named pool.
-- "Nothing refers to this" warnings are not given for a mod that has an error or an
-  extension that found nothing to extend: what went wrong may be what referred to it.
+- "Nothing refers to this" warnings are not given for a mod that has an error, at any step,
+  or an extension that found nothing to extend: what went wrong may be what referred to it.
+  They are the last messages of a load.
+- An entry dropped because the structure it names is not used is reported to the mod that
+  wrote the entry, unless that mod's own error has already said so.
 - A slot value that can't have any effect is a warning, and the slot stays in use: a `Count`
   or `Chance` of 0, `Required` on an anchor.
 - `Mode="Extend"` defines nothing, so a mod may write several extensions for one id, also
@@ -172,7 +198,7 @@ All paths below `mods/ScrapyardCore/Data/Scripts/Scrapyard/`.
 | `Engine/Content/ValueParser.cs` | Text → number, chance, weight, bool, vector, id list, with messages |
 | `Engine/Content/Definitions/*.cs` | The definitions the rest of the engine uses (below) |
 | `Engine/Content/DefinitionBuilder.cs` | One mod's XML classes → that mod's definitions, values still unresolved |
-| `Engine/Content/RegistryMerger.cs` | All mods → one set: replace, extend, id clashes |
+| `Engine/Content/RegistryMerger.cs` | All mods → one set: id clashes, extensions |
 | `Engine/Content/ValueResolver.cs` | Item, profile, pool profile, mod defaults, built-in default |
 | `Engine/Content/ContentValidator.cs` | Rules over the merged, resolved content; disabling and its cascade |
 | `Engine/Content/ContentRegistry.cs` | The result: lookups by id, the messages, the summary line |
@@ -565,13 +591,14 @@ public sealed class ContentRegistry {
 public static class RegistryMerger { public static ContentRegistry Merge(IList<ModContent> modsInLoadOrder, ContentLog log); }
 ```
 
-Replacements first, extensions after, in load order (design §4.1).
+Definitions first, extensions after, in load order. (Written for replacement as in design
+§4.1; changed after the fourth review, see "No replacing" above.)
 
-- [ ] **Step 1:** Tests: `LaterModReplacesWithAWarningNamingBothMods` (each of the six
-  kinds); `ReplacingStructureKeepsItsOwnModsValues`; `ExtendAppendsEntriesToAPool`;
+- [ ] **Step 1:** Tests: `ALaterModCantReplaceADefinition` (each of the six
+  kinds); `ExtendAppendsEntriesToAPool`;
   `ExtendAppendsSlotsToATheme`; `ExtendedEntriesBelongToTheExtendingMod`;
-  `ExtendWithoutTargetIsSkippedWithAWarning`; `ExtendAppliesToTheReplacedDefinition` (three
-  mods); `InlineStructureSurvivesWhenItsPoolIsReplaced`;
+  `ExtendWithoutTargetIsSkippedWithAWarning`; `AnExtensionLoadedBeforeItsTargetStillApplies`;
+  `AnInlineStructureStaysWhenItsPoolFindsTheIdTaken`;
   `StructureAndPoolWithTheSameIdAcrossModsIsAnError`; `TwoModsWithTheSameIdSecondIsSkipped`;
   `ExtendOfALootRuleSetIsNotPossible` (`Mode` is an unknown attribute there);
   `SummaryCountsWhatLoaded`.

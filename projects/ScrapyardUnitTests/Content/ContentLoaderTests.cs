@@ -30,7 +30,7 @@ namespace Scrapyard.UnitTests.Content
         public void ModsWithoutManifestAreSkipped()
         {
             _files.AddMod("Some other mod");
-            AddMod("Scrap", "<Structure Prefab=\"Silo\" /><Theme Id=\"Farm\"><Anchor Ref=\"Silo\" /></Theme>");
+            AddMod("Scrap", "<Structure Prefab=\"Silo\" /><Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"Silo\" /></Theme>");
             _files.AddMod("Another");
 
             ContentRegistry registry = ContentLoader.Load(_files);
@@ -45,7 +45,7 @@ namespace Scrapyard.UnitTests.Content
         {
             ContentMod broken = _files.AddMod("Broken");
             _files.AddFile(broken, ContentFileReader.ManifestPath, "<ScrapyardManifest SchemaVersion=\"1\" Id=\"Broken\"><Structure Prefab=");
-            AddMod("Scrap", "<Structure Prefab=\"Silo\" /><Theme Id=\"Farm\"><Anchor Ref=\"Silo\" /></Theme>");
+            AddMod("Scrap", "<Structure Prefab=\"Silo\" /><Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"Silo\" /></Theme>");
 
             ContentRegistry registry = ContentLoader.Load(_files);
 
@@ -58,7 +58,7 @@ namespace Scrapyard.UnitTests.Content
         public void AllStepsRunAcrossMods()
         {
             AddMod("Base", "<Defaults MaxSlope=\"20\" /><StructureProfile Id=\"Building\" MaxSlope=\"8\" />"
-                + "<Pool Id=\"Anchors\"><Entry Prefab=\"Silo\" Profile=\"Building\" /></Pool><Theme Id=\"Farm\"><Anchor Ref=\"Anchors\" /></Theme>");
+                + "<Pool Id=\"Anchors\"><Entry Prefab=\"Silo\" Profile=\"Building\" /></Pool><Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"Anchors\" /></Theme>");
             AddMod("AddOn", "<Pool Id=\"Anchors\" Mode=\"Extend\"><Entry Prefab=\"Barn\" Profile=\"Base/Building\" /><Entry Prefab=\"Hut\" /><Entry Ref=\"Gone\" /></Pool>");
 
             ContentRegistry registry = ContentLoader.Load(_files);
@@ -73,7 +73,7 @@ namespace Scrapyard.UnitTests.Content
         [Fact]
         public void TwoModsWithOneIdTheFirstIsUsed()
         {
-            AddMod("Scrap", "<Structure Prefab=\"Silo\" /><Theme Id=\"Farm\"><Anchor Ref=\"Silo\" /></Theme>");
+            AddMod("Scrap", "<Structure Prefab=\"Silo\" /><Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"Silo\" /></Theme>");
             _files.AddFile(_files.AddMod("Copy"), ContentFileReader.ManifestPath, "<ScrapyardManifest SchemaVersion=\"1\" Id=\"Scrap\"><Structure Prefab=\"Barn\" /></ScrapyardManifest>");
 
             ContentRegistry registry = ContentLoader.Load(_files);
@@ -122,7 +122,7 @@ namespace Scrapyard.UnitTests.Content
         {
             // A mod entry the loader can't work with at all stands for any unexpected failure.
             _files.Mods.Add(null);
-            AddMod("Scrap", "<Structure Prefab=\"Silo\" /><Theme Id=\"Farm\"><Anchor Ref=\"Silo\" /></Theme>");
+            AddMod("Scrap", "<Structure Prefab=\"Silo\" /><Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"Silo\" /></Theme>");
 
             ContentRegistry registry = ContentLoader.Load(_files);
 
@@ -133,7 +133,7 @@ namespace Scrapyard.UnitTests.Content
         [Fact]
         public void TheSecondModWithAnIdIsNotBuilt()
         {
-            AddMod("Scrap", "<Structure Prefab=\"Silo\" /><Theme Id=\"Farm\"><Anchor Ref=\"Silo\" /></Theme>");
+            AddMod("Scrap", "<Structure Prefab=\"Silo\" /><Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"Silo\" /></Theme>");
             _files.AddFile(_files.AddMod("Copy"), ContentFileReader.ManifestPath,
                 "<ScrapyardManifest SchemaVersion=\"1\" Id=\"Scrap\"><Structure Prefab=\"Barn\" MaxSlope=\"x\" Profile=\"Nope\" /></ScrapyardManifest>");
 
@@ -147,8 +147,8 @@ namespace Scrapyard.UnitTests.Content
         [Fact]
         public void AModWithWrongDefaultsIsLeftOutAndTheOthersLoad()
         {
-            AddMod("Base", "<Defaults MaxSlope=\"8,5\" /><Structure Prefab=\"Silo\" /><Theme Id=\"Farm\"><Anchor Ref=\"Silo\" /></Theme>");
-            AddMod("Other", "<Structure Prefab=\"Hut\" /><Theme Id=\"Camp\"><Anchor Ref=\"Hut\" /></Theme>");
+            AddMod("Base", "<Defaults MaxSlope=\"8,5\" /><Structure Prefab=\"Silo\" /><Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"Silo\" /></Theme>");
+            AddMod("Other", "<Structure Prefab=\"Hut\" /><Theme Id=\"Camp\" Owner=\"SPRT\"><Anchor Ref=\"Hut\" /></Theme>");
 
             ContentRegistry registry = ContentLoader.Load(_files);
 
@@ -161,7 +161,7 @@ namespace Scrapyard.UnitTests.Content
         [Fact]
         public void TheSecondModWithAnIdSaysNothingAboutItsFiles()
         {
-            AddMod("Scrap", "<Structure Prefab=\"Silo\" /><Theme Id=\"Farm\"><Anchor Ref=\"Silo\" /></Theme>");
+            AddMod("Scrap", "<Structure Prefab=\"Silo\" /><Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"Silo\" /></Theme>");
             _files.AddFile(_files.AddMod("Copy"), ContentFileReader.ManifestPath,
                 "<ScrapyardManifest SchemaVersion=\"1\" Id=\"Scrap\"><File>Scrapyard/Missing.xml</File><Pool Id=\"P\" Wieght=\"1\" /></ScrapyardManifest>");
 

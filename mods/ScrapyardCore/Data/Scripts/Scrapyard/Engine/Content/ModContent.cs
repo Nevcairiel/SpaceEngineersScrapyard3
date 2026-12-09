@@ -87,18 +87,6 @@ namespace Scrapyard.Engine.Content
             }
         }
 
-        /// <summary>The ids of the rejected definitions of a kind.</summary>
-        public List<string> RejectedIds(string kind)
-        {
-            var ids = new List<string>();
-            foreach (string entry in _rejected)
-            {
-                if (entry.StartsWith(kind + "\n", System.StringComparison.Ordinal))
-                    ids.Add(entry.Substring(kind.Length + 1));
-            }
-            return ids;
-        }
-
         public bool IsRejected(string kind, string id)
         {
             return _rejected.Contains(kind + "\n" + id);
@@ -152,7 +140,7 @@ namespace Scrapyard.Engine.Content
         public string Id;
         public string File;
 
-        /// <summary>Adds its entries to a pool of the same id instead of replacing it.</summary>
+        /// <summary>Adds its entries to the pool of the same id instead of defining one.</summary>
         public bool Extend;
 
         public PoolDef Def;
@@ -164,7 +152,7 @@ namespace Scrapyard.Engine.Content
         public string Id;
         public string File;
 
-        /// <summary>Adds its slots to a theme of the same id instead of replacing it.</summary>
+        /// <summary>Adds its slots to the theme of the same id instead of defining one.</summary>
         public bool Extend;
 
         public ThemeDef Def;

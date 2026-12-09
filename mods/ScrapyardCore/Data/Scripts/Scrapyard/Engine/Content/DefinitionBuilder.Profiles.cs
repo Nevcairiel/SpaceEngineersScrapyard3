@@ -123,7 +123,7 @@ namespace Scrapyard.Engine.Content
         private static void AddStructureProfile(ModContent content, StructureProfileXml xml, string file, string path, ContentLog log)
         {
             var at = new Where(content.Id, file, StructureProfileKind, xml.Id);
-            if (!ValueParser.Id(xml.Id, "Id", at, log))
+            if (!HasId(content, xml.Id, at, path, log))
             {
                 content.RejectedWithoutId++;
                 return;
@@ -143,7 +143,7 @@ namespace Scrapyard.Engine.Content
         private static void AddSlotProfile(ModContent content, SlotProfileXml xml, string file, string path, ContentLog log)
         {
             var at = new Where(content.Id, file, SlotProfileKind, xml.Id);
-            if (!ValueParser.Id(xml.Id, "Id", at, log))
+            if (!HasId(content, xml.Id, at, path, log))
             {
                 content.RejectedWithoutId++;
                 return;

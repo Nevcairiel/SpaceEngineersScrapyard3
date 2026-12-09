@@ -39,7 +39,7 @@ namespace Scrapyard.UnitTests.Content
         [Fact]
         public void OneModsDefinitionsAreAllThere()
         {
-            ContentRegistry registry = Merge("<Structure Prefab=\"Hut\" /><Pool Id=\"Sheds\"><Entry Prefab=\"Shed\" /></Pool><Theme Id=\"Farm\"><Anchor Ref=\"Sheds\" /></Theme>"
+            ContentRegistry registry = Merge("<Structure Prefab=\"Hut\" /><Pool Id=\"Sheds\"><Entry Prefab=\"Shed\" /></Pool><Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"Sheds\" /></Theme>"
                 + "<LootRules Id=\"Basic\" /><DatapadSet Id=\"Stories\" /><ProcessingRules Id=\"Strip\" />");
 
             Assert.Empty(_log.Messages);
@@ -55,19 +55,22 @@ namespace Scrapyard.UnitTests.Content
         [Theory]
         [InlineData("<Structure Prefab=\"X\" />", "Structure", "structure")]
         [InlineData("<Pool Id=\"X\"><Entry Ref=\"Y\" /></Pool>", "Pool", "pool")]
-        [InlineData("<Theme Id=\"X\"><Anchor Ref=\"Y\" /></Theme>", "Theme", "theme")]
+        [InlineData("<Theme Id=\"X\" Owner=\"SPRT\"><Anchor Ref=\"Y\" /></Theme>", "Theme", "theme")]
         [InlineData("<LootRules Id=\"X\" />", "LootRules", "loot rule set")]
         [InlineData("<DatapadSet Id=\"X\" />", "DatapadSet", "datapad set")]
         [InlineData("<ProcessingRules Id=\"X\" />", "ProcessingRules", "processing rule set")]
-        public void LaterModReplacesWithAWarningNamingBothMods(string xml, string kind, string word)
+        public void ALaterModCantReplaceADefinition(string xml, string kind, string word)
         {
             ContentRegistry registry = Merge(xml, xml);
 
-            var message = TestContent.OnlyWarning(_log);
+            var message = TestContent.OnlyError(_log);
             Assert.Equal("B", message.Mod);
             Assert.Equal(kind, message.Kind);
             Assert.Equal("X", message.Id);
-            Assert.Equal("replaces the " + word + " of the same id from mod 'A' (Scrapyard/Manifest.xml)", message.Text);
+            Assert.StartsWith("mod 'A', which is loaded before this one, already has a " + word + " with this id (Scrapyard/Manifest.xml). "
+                + "A mod can't replace what another mod defines, so this one is not used; give it an id of its own", message.Text);
+            // Only a pool and a theme can be added to.
+            Assert.Equal(kind == "Pool" || kind == "Theme", message.Text.EndsWith(", or add to the other with Mode=\"Extend\""));
 
             string mod = registry.Structures.Values.Select(d => d.Mod)
                 .Concat(registry.Pools.Values.Select(d => d.Mod))
@@ -76,20 +79,8 @@ namespace Scrapyard.UnitTests.Content
                 .Concat(registry.DatapadSets.Values.Select(d => d.Mod))
                 .Concat(registry.ProcessingRuleSets.Values.Select(d => d.Mod))
                 .Single();
-            Assert.Equal("B", mod);
-        }
-
-        [Fact]
-        public void ReplacingStructureKeepsItsOwnModsValues()
-        {
-            ContentRegistry registry = Merge("<Defaults MaxSlope=\"20\" Processing=\"Strip\" /><Structure Prefab=\"Hut\" GroundOffset=\"-1\" />",
-                "<Defaults MaxSlope=\"5\" /><Structure Prefab=\"Hut\" />");
-
-            StructureDef hut = registry.Structures["Hut"];
-            Assert.Equal("B", hut.Mod);
-            Assert.Equal(5f, hut.MaxSlope);
-            Assert.Equal(0f, hut.GroundOffset);
-            Assert.Empty(hut.Processing);
+            Assert.Equal("A", mod);
+            Assert.Equal(1, registry.Disabled);
         }
 
         [Fact]
@@ -138,7 +129,7 @@ namespace Scrapyard.UnitTests.Content
         [Fact]
         public void InlineEntriesInTwoModsSlotsOfOneThemeDontMeet()
         {
-            ContentRegistry registry = Merge("<Theme Id=\"Farm\"><Anchor Ref=\"Silo\" /><Slot><Entry Prefab=\"Shed\" />" + Scatter + "</Slot></Theme>",
+            ContentRegistry registry = Merge("<Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"Silo\" /><Slot><Entry Prefab=\"Shed\" />" + Scatter + "</Slot></Theme>",
                 "<Theme Id=\"Farm\" Mode=\"Extend\"><Slot><Entry Prefab=\"Car\" />" + Scatter + "</Slot></Theme>");
 
             Assert.Empty(_log.Messages);
@@ -168,36 +159,35 @@ namespace Scrapyard.UnitTests.Content
         }
 
         [Fact]
-        public void ExtendAppliesToTheReplacedDefinition()
+        public void AnExtensionLoadedBeforeItsTargetStillApplies()
         {
-            // The extension is loaded before the replacement and still adds to it.
-            ContentRegistry registry = Merge("<Pool Id=\"Sheds\"><Entry Ref=\"Old\" /></Pool>",
-                "<Pool Id=\"Sheds\" Mode=\"Extend\"><Entry Ref=\"Extra\" /></Pool>",
+            ContentRegistry registry = Merge("<Pool Id=\"Sheds\" Mode=\"Extend\"><Entry Ref=\"Extra\" /></Pool>",
                 "<Pool Id=\"Sheds\"><Entry Ref=\"New\" /></Pool>");
 
-            Assert.Equal("C", TestContent.OnlyWarning(_log).Mod);
-            Assert.Equal("C", registry.Pools["Sheds"].Mod);
+            Assert.Empty(_log.Messages);
+            Assert.Equal("B", registry.Pools["Sheds"].Mod);
             Assert.Equal(new[] { "New", "Extra" }, registry.Pools["Sheds"].Entries.Select(e => e.Ref));
         }
 
         [Fact]
-        public void InlineStructureSurvivesWhenItsPoolIsReplaced()
+        public void AnInlineStructureStaysWhenItsPoolFindsTheIdTaken()
         {
             ContentRegistry registry = Merge("<Pool Id=\"Sheds\"><Entry Prefab=\"Shed1\" /></Pool>", "<Pool Id=\"Sheds\"><Entry Prefab=\"Shed2\" /></Pool>");
 
+            Assert.Equal(1, _log.ErrorCount);
             Assert.Equal(new[] { "Shed1", "Shed2" }, registry.Structures.Keys.OrderBy(k => k));
-            Assert.Equal("Shed2", registry.Pools["Sheds"].Entries.Single().Ref);
+            Assert.Equal("Shed1", registry.Pools["Sheds"].Entries.Single().Ref);
         }
 
         [Fact]
-        public void PoolsOfAReplacedStructuresSlotsGoWithIt()
+        public void SlotPoolsOfADefinitionThatFindsItsIdTakenDontGetIn()
         {
             ContentRegistry registry = Merge(
+                "<Structure Prefab=\"Hut\" /><Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"Hut\" /></Theme>",
                 "<Structure Prefab=\"Hut\"><Slot><Entry Prefab=\"Barrel\" />" + Scatter + "</Slot></Structure>"
-                + "<Theme Id=\"Farm\"><Anchor><Entry Prefab=\"Silo\" /></Anchor></Theme>",
-                "<Structure Prefab=\"Hut\" /><Theme Id=\"Farm\"><Anchor Ref=\"Hut\" /></Theme>");
+                + "<Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor><Entry Prefab=\"Silo\" /></Anchor></Theme>");
 
-            Assert.Equal(2, _log.WarningCount);
+            Assert.Equal(2, _log.ErrorCount);
             Assert.Empty(registry.Pools);
             Assert.Empty(registry.Structures["Hut"].Slots);
             // Structures written in those slots are structures in their own right.
@@ -206,8 +196,8 @@ namespace Scrapyard.UnitTests.Content
         }
 
         [Theory]
-        [InlineData("<Structure Prefab=\"X\" />", "<Pool Id=\"X\"><Entry Ref=\"Y\" /></Pool>", "Pool", "mod 'A' has a structure of the same id")]
-        [InlineData("<Pool Id=\"X\"><Entry Ref=\"Y\" /></Pool>", "<Structure Prefab=\"X\" />", "Structure", "mod 'A' has a pool of the same id")]
+        [InlineData("<Structure Prefab=\"X\" />", "<Pool Id=\"X\"><Entry Ref=\"Y\" /></Pool>", "Pool", "mod 'A', which is loaded before this one, already has a structure with this id")]
+        [InlineData("<Pool Id=\"X\"><Entry Ref=\"Y\" /></Pool>", "<Structure Prefab=\"X\" />", "Structure", "mod 'A', which is loaded before this one, already has a pool with this id")]
         public void StructureAndPoolWithTheSameIdAcrossModsIsAnError(string first, string second, string kind, string expected)
         {
             ContentRegistry registry = Merge(first, second);
@@ -225,7 +215,7 @@ namespace Scrapyard.UnitTests.Content
         [Fact]
         public void AThemeMayShareAnIdWithAnotherModsPool()
         {
-            ContentRegistry registry = Merge("<Pool Id=\"Farm\"><Entry Ref=\"Y\" /></Pool>", "<Theme Id=\"Farm\"><Anchor Ref=\"Farm\" /></Theme>");
+            ContentRegistry registry = Merge("<Pool Id=\"Farm\"><Entry Ref=\"Y\" /></Pool>", "<Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"Farm\" /></Theme>");
 
             Assert.Empty(_log.Messages);
             Assert.Single(registry.Pools);
@@ -262,12 +252,12 @@ namespace Scrapyard.UnitTests.Content
         {
             ContentRegistry registry = Merge(
                 "<Structure Prefab=\"Hut\"><Slot><Entry Prefab=\"Barrel\" />" + Scatter + "</Slot></Structure><Structure Prefab=\"Bad\" MaxSlope=\"x\" />"
-                + "<Pool Id=\"Sheds\"><Entry Prefab=\"Shed\" /></Pool><Theme Id=\"Farm\"><Anchor Ref=\"Sheds\" /></Theme>"
+                + "<Pool Id=\"Sheds\"><Entry Prefab=\"Shed\" /></Pool><Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"Sheds\" /></Theme>"
                 + "<LootRules Id=\"Basic\" /><LootRules Id=\"Rich\" /><DatapadSet Id=\"Stories\" /><ProcessingRules Id=\"Strip\" />",
                 "<Structure Prefab=\"Hut\" />");
 
             // The pool made for the slot's entries is not counted: no author wrote a pool there.
-            Assert.Equal("Scrapyard content: 2 mods, 3 structures, 1 pool, 1 theme, 2 loot rule sets, 1 datapad set, 1 processing rule set; 1 error, 1 warning, 1 disabled",
+            Assert.Equal("Scrapyard content: 2 mods, 3 structures, 1 pool, 1 theme, 2 loot rule sets, 1 datapad set, 1 processing rule set; 2 errors, 0 warnings, 2 disabled",
                 registry.Summary);
         }
 

@@ -60,7 +60,7 @@ namespace Scrapyard.Engine.Content
         private static void AddLootRules(ModContent content, LootRulesXml xml, string file, string path, ContentLog log)
         {
             var at = new Where(content.Id, file, LootKind, xml.Id);
-            if (!ValueParser.Id(xml.Id, "Id", at, log))
+            if (!HasId(content, xml.Id, at, path, log))
             {
                 content.RejectedWithoutId++;
                 return;
@@ -187,7 +187,7 @@ namespace Scrapyard.Engine.Content
         private static void AddDatapadSet(ModContent content, DatapadSetXml xml, string file, string path, ContentLog log)
         {
             var at = new Where(content.Id, file, DatapadKind, xml.Id);
-            if (!ValueParser.Id(xml.Id, "Id", at, log))
+            if (!HasId(content, xml.Id, at, path, log))
             {
                 content.RejectedWithoutId++;
                 return;
@@ -237,7 +237,7 @@ namespace Scrapyard.Engine.Content
         private static void AddProcessingRules(ModContent content, ProcessingRulesXml xml, string file, string path, ContentLog log)
         {
             var at = new Where(content.Id, file, ProcessingKind, xml.Id);
-            if (!ValueParser.Id(xml.Id, "Id", at, log))
+            if (!HasId(content, xml.Id, at, path, log))
             {
                 content.RejectedWithoutId++;
                 return;
@@ -252,7 +252,6 @@ namespace Scrapyard.Engine.Content
             var set = new ProcessingRuleSet { Id = xml.Id, Mod = content.Id, File = file };
             for (int i = 0; i < xml.RemoveBlocks.Count; i++)
             {
-
                 RemoveBlocksXml remove = xml.RemoveBlocks[i];
                 var rule = new RemoveBlocksRule
                 {
@@ -263,7 +262,9 @@ namespace Scrapyard.Engine.Content
 
                 if (rule.Name == null && rule.Type == null && rule.Subtype == null)
                 {
-                    log.Error(at.Mod, at.File, at.Kind, at.Id, "rule " + (i + 1) + ": <RemoveBlocks> needs a Name, a Type or a Subtype, or it would match every block");
+                    // A mistyped attribute is reported as the unknown name it is.
+                    if (!MistypedAt(content, file, path + "/RemoveBlocks[" + i + "]"))
+                        log.Error(at.Mod, at.File, at.Kind, at.Id, "rule " + (i + 1) + ": <RemoveBlocks> needs a Name, a Type or a Subtype, or it would match every block");
                     ok = false;
                     continue;
                 }
@@ -273,7 +274,7 @@ namespace Scrapyard.Engine.Content
 
             if (!ok)
             {
-                log.Error(at.Mod, at.File, at.Kind, at.Id, "a rule of this set has an error (see above). Without it pieces would keep blocks they are meant to lose, so the set is not used");
+                log.Error(at.Mod, at.File, at.Kind, at.Id, "this set has an error (see above). With a rule missing, pieces would keep blocks they are meant to lose, so the set is not used");
                 content.Reject(ProcessingKind, xml.Id);
                 return;
             }

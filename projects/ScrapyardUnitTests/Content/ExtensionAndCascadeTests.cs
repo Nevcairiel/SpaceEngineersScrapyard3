@@ -9,7 +9,7 @@ namespace Scrapyard.UnitTests.Content
     public class ExtensionAndCascadeTests : PipelineTestBase
     {
         private const string Silo = "<Structure Prefab=\"Silo\" />";
-        private const string Farm = "<Theme Id=\"Farm\"><Anchor Ref=\"Silo\" /></Theme>";
+        private const string Farm = "<Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"Silo\" /></Theme>";
 
         // --- extensions ---------------------------------------------------------------
 
@@ -28,7 +28,7 @@ namespace Scrapyard.UnitTests.Content
         public void SeveralExtensionsOfOneModAllApply()
         {
             ContentRegistry registry = Load(
-                Silo + "<Pool Id=\"Sheds\"><Entry Prefab=\"Shed1\" /></Pool><Theme Id=\"Farm\"><Anchor Ref=\"Silo\" /><Slot Ref=\"Sheds\">" + Scatter + "</Slot></Theme>",
+                Silo + "<Pool Id=\"Sheds\"><Entry Prefab=\"Shed1\" /></Pool><Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"Silo\" /><Slot Ref=\"Sheds\">" + Scatter + "</Slot></Theme>",
                 "<Pool Id=\"Sheds\" Mode=\"Extend\"><Entry Prefab=\"Shed2\" /></Pool><Pool Id=\"Sheds\" Mode=\"Extend\"><Entry Prefab=\"Shed3\" /></Pool>"
                 + "<Theme Id=\"Farm\" Mode=\"Extend\"><Slot><Entry Prefab=\"Car\" />" + Scatter + "</Slot></Theme>"
                 + "<Theme Id=\"Farm\" Mode=\"Extend\"><Slot><Entry Prefab=\"Truck\" />" + Scatter + "</Slot></Theme>");
@@ -68,7 +68,7 @@ namespace Scrapyard.UnitTests.Content
             // must not say that the pool has an error of its own.
             ContentRegistry registry = Load(Silo + Farm,
                 "<Pool Id=\"Sheds\" Mode=\"Extend\" NothingWeight=\"1\"><Entry Prefab=\"Shed\" /></Pool><Theme Id=\"Farm\" Mode=\"Extend\" Weight=\"2\"><Slot Ref=\"Shed\">" + Scatter + "</Slot></Theme>",
-                "<Pool Id=\"Sheds\" Mode=\"Extend\"><Entry Prefab=\"Hut\" /></Pool><Theme Id=\"Camp\"><Anchor Ref=\"Silo\" /><Slot Ref=\"Sheds\">" + Scatter + "</Slot></Theme>");
+                "<Pool Id=\"Sheds\" Mode=\"Extend\"><Entry Prefab=\"Hut\" /></Pool><Theme Id=\"Camp\" Owner=\"SPRT\"><Anchor Ref=\"Silo\" /><Slot Ref=\"Sheds\">" + Scatter + "</Slot></Theme>");
 
             Assert.Contains(Warnings, m => m.Mod == "C" && m.Text == "no mod defines a pool 'Sheds', so there is nothing to extend. The extension is skipped");
             Assert.Contains(Errors, m => m.Mod == "C" && m.Text == "the slot for 'Sheds' is dropped: no structure or pool has the id 'Sheds'");
@@ -79,7 +79,7 @@ namespace Scrapyard.UnitTests.Content
         public void AnExtensionsRequiredSlotThatLeadsNowhereCostsTheExtensionOnly()
         {
             ContentRegistry registry = Load(
-                Silo + "<Structure Prefab=\"Shed\" /><Theme Id=\"Farm\"><Anchor Ref=\"Silo\" /><Slot Ref=\"Shed\">" + Scatter + "</Slot></Theme>",
+                Silo + "<Structure Prefab=\"Shed\" /><Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"Silo\" /><Slot Ref=\"Shed\">" + Scatter + "</Slot></Theme>",
                 "<Structure Prefab=\"Car\" /><Theme Id=\"Farm\" Mode=\"Extend\"><Slot Ref=\"Car\">" + Scatter + "</Slot><Slot Ref=\"Nope\" Required=\"true\">" + Scatter + "</Slot></Theme>"
                 + "<Theme Id=\"Farm\" Mode=\"Extend\"><Slot Ref=\"Car\" Count=\"2\">" + Scatter + "</Slot></Theme>");
 
@@ -99,7 +99,7 @@ namespace Scrapyard.UnitTests.Content
         {
             ContentRegistry registry = Load(
                 "<Structure Prefab=\"Hangar\"><Slot Ref=\"Inside\">" + Scatter + "</Slot></Structure><Pool Id=\"Inside\"><Entry Prefab=\"Car\" /></Pool>"
-                + "<Theme Id=\"Farm\"><Anchor Ref=\"Hangar\" /></Theme>",
+                + "<Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"Hangar\" /></Theme>",
                 "<Pool Id=\"Inside\" Mode=\"Extend\"><Entry Ref=\"Hangar\" /><Entry Prefab=\"Truck\" /></Pool>");
 
             ContentMessage message = Assert.Single(Log.Messages);
@@ -116,7 +116,7 @@ namespace Scrapyard.UnitTests.Content
         [Fact]
         public void AnExtensionOfAPoolByItselfCostsItsEntryOnly()
         {
-            ContentRegistry registry = Load(Silo + "<Pool Id=\"Sheds\"><Entry Prefab=\"Shed\" /></Pool><Theme Id=\"Farm\"><Anchor Ref=\"Silo\" /><Slot Ref=\"Sheds\" Required=\"true\">" + Scatter + "</Slot></Theme>",
+            ContentRegistry registry = Load(Silo + "<Pool Id=\"Sheds\"><Entry Prefab=\"Shed\" /></Pool><Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"Silo\" /><Slot Ref=\"Sheds\" Required=\"true\">" + Scatter + "</Slot></Theme>",
                 "<Pool Id=\"Sheds\" Mode=\"Extend\"><Entry Ref=\"Sheds\" /></Pool>");
 
             Assert.Equal("B", Assert.Single(Log.Messages).Mod);
@@ -138,7 +138,7 @@ namespace Scrapyard.UnitTests.Content
         [Fact]
         public void AnExtensionThatLeadsAnAnchorToNothingCostsItsEntryOnly()
         {
-            ContentRegistry registry = Load(Silo + "<Pool Id=\"Anchors\"><Entry Ref=\"Silo\" /></Pool><Theme Id=\"Farm\"><Anchor Ref=\"Anchors\" /></Theme>",
+            ContentRegistry registry = Load(Silo + "<Pool Id=\"Anchors\"><Entry Ref=\"Silo\" /></Pool><Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"Anchors\" /></Theme>",
                 "<Pool Id=\"Maybe\" NothingWeight=\"1\"><Entry Prefab=\"Hut\" /></Pool><Pool Id=\"Anchors\" Mode=\"Extend\"><Entry Ref=\"Maybe\" /><Entry Prefab=\"Barn\" /></Pool>");
 
             ContentMessage message = Assert.Single(Errors);
@@ -154,22 +154,21 @@ namespace Scrapyard.UnitTests.Content
         public void AnEntryWithWeight0DoesNotLeadAnAnchorToNothing()
         {
             ContentRegistry registry = Load(Silo + "<Pool Id=\"N\" NothingWeight=\"1\"><Entry Ref=\"Silo\" /></Pool><Pool Id=\"P\"><Entry Ref=\"Silo\" /><Entry Ref=\"N\" Weight=\"0\" /></Pool>"
-                + "<Theme Id=\"Farm\"><Anchor Ref=\"P\" /></Theme><Theme Id=\"Other\"><Anchor Ref=\"Silo\" /><Slot Ref=\"N\">" + Scatter + "</Slot></Theme>");
+                + "<Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"P\" /></Theme><Theme Id=\"Other\" Owner=\"SPRT\"><Anchor Ref=\"Silo\" /><Slot Ref=\"N\">" + Scatter + "</Slot></Theme>");
 
             Assert.Empty(Errors);
             Assert.True(registry.Themes.ContainsKey("Farm"));
         }
 
         [Fact]
-        public void ARejectedReplacementSaysWhatStaysInUse()
+        public void AWrongDefinitionWithAnotherModsIdCostsOnlyItself()
         {
-            ContentRegistry registry = Load(Silo + Farm, "<Structure Prefab=\"Silo\" MaxSlope=\"x\" /><Theme Id=\"Farm\" Weight=\"x\"><Anchor Ref=\"Silo\" /></Theme>");
+            ContentRegistry registry = Load(Silo + Farm, "<Structure Prefab=\"Silo\" MaxSlope=\"x\" /><Theme Id=\"Farm\" Owner=\"SPRT\" Weight=\"x\"><Anchor Ref=\"Silo\" /></Theme>");
 
             Assert.Equal(2, Errors.Count);
-            Assert.Contains(Warnings, m => m.Mod == "B" && m.Kind == "Structure" && m.Id == "Silo"
-                && m.Text == "this mod's structure has an error and is not used, so the structure of mod 'A' with the same id stays in use");
-            Assert.Contains(Warnings, m => m.Mod == "B" && m.Kind == "Theme" && m.Id == "Farm");
+            Assert.Empty(Warnings);
             Assert.Equal("A", registry.Structures["Silo"].Mod);
+            Assert.Equal("A", registry.Themes["Farm"].Mod);
         }
 
         // --- pools made from a slot's entries -----------------------------------------
@@ -182,7 +181,7 @@ namespace Scrapyard.UnitTests.Content
                 + "<Structure Prefab=\"NoProfile\" Profile=\"Nope\"><Slot><Entry Prefab=\"Barrel\" />" + Scatter + "</Slot></Structure>"
                 + "<Structure Prefab=\"BadSlot\"><Slot Chance=\"7\"><Entry Prefab=\"Crate\" />" + Scatter + "</Slot></Structure>"
                 + "<Structure Prefab=\"Good\"><Slot><Entry Prefab=\"Drum\" />" + Scatter + "</Slot></Structure>"
-                + "<Pool Id=\"All\"><Entry Ref=\"BadSlot\" /><Entry Ref=\"Good\" /></Pool><Theme Id=\"Yard\"><Anchor Ref=\"All\" /></Theme>");
+                + "<Pool Id=\"All\"><Entry Ref=\"BadSlot\" /><Entry Ref=\"Good\" /></Pool><Theme Id=\"Yard\" Owner=\"SPRT\"><Anchor Ref=\"All\" /></Theme>");
 
             Assert.Equal(new[] { "A/Good#slot1", "All" }, registry.Pools.Keys.OrderBy(k => k));
             // The mod has errors, and what they took out named Barrel and Crate; "nothing refers to this" would not be true.
@@ -194,7 +193,7 @@ namespace Scrapyard.UnitTests.Content
         {
             ContentRegistry registry = Load(
                 Silo + "<Structure Prefab=\"Yard\" Processing=\"Nope\"><Slot><Entry Prefab=\"Barrel\" />" + Scatter + "</Slot></Structure>"
-                + "<Theme Id=\"Farm\"><Anchor Ref=\"Silo\" /><Slot Ref=\"Yard\">" + Scatter + "</Slot><Slot><Entry Ref=\"Gone\" />" + Scatter + "</Slot></Theme>");
+                + "<Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"Silo\" /><Slot Ref=\"Yard\">" + Scatter + "</Slot><Slot><Entry Ref=\"Gone\" />" + Scatter + "</Slot></Theme>");
 
             Assert.Empty(registry.Pools);
             Assert.Empty(registry.Themes["Farm"].Slots);
@@ -237,7 +236,7 @@ namespace Scrapyard.UnitTests.Content
         {
             // Q has a NothingWeight but only leads nowhere, so it goes; P then always gives a Silo.
             ContentRegistry registry = Load(Silo + "<Pool Id=\"P\"><Entry Ref=\"Silo\" /><Entry Ref=\"Q\" /></Pool><Pool Id=\"Q\" NothingWeight=\"1\"><Entry Ref=\"Gone\" /></Pool>"
-                + "<Theme Id=\"Farm\"><Anchor Ref=\"P\" /></Theme>");
+                + "<Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"P\" /></Theme>");
 
             Assert.True(registry.Themes.ContainsKey("Farm"));
             Assert.Equal("Silo", registry.Pools["P"].Entries.Single().Ref);
@@ -249,7 +248,7 @@ namespace Scrapyard.UnitTests.Content
         {
             // The theme goes for its anchor pool's NothingWeight; the pool made for its slot goes with it.
             ContentRegistry registry = Load(Silo + "<Pool Id=\"P\" NothingWeight=\"1\"><Entry Ref=\"Silo\" /></Pool>"
-                + "<Theme Id=\"Farm\"><Anchor Ref=\"P\" /><Slot><Entry Ref=\"Silo\" />" + Scatter + "</Slot></Theme>");
+                + "<Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"P\" /><Slot><Entry Ref=\"Silo\" />" + Scatter + "</Slot></Theme>");
 
             Assert.Empty(registry.Themes);
             Assert.Equal("P", registry.Pools.Keys.Single());
@@ -259,7 +258,7 @@ namespace Scrapyard.UnitTests.Content
         public void AnEntryWithWeight0ClosesNoCycle()
         {
             ContentRegistry registry = Load("<Structure Prefab=\"Hangar\"><Slot Ref=\"Inside\">" + Scatter + "</Slot></Structure>"
-                + "<Pool Id=\"Inside\"><Entry Ref=\"Hangar\" Weight=\"0\" /><Entry Prefab=\"Car\" /></Pool><Theme Id=\"Farm\"><Anchor Ref=\"Hangar\" /></Theme>");
+                + "<Pool Id=\"Inside\"><Entry Ref=\"Hangar\" Weight=\"0\" /><Entry Prefab=\"Car\" /></Pool><Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"Hangar\" /></Theme>");
 
             Assert.Empty(Log.Messages);
             Assert.True(registry.Themes.ContainsKey("Farm"));
@@ -270,7 +269,7 @@ namespace Scrapyard.UnitTests.Content
         [Fact]
         public void ASlotForAStructureThatNamesAMissingSetSaysWhy()
         {
-            Load(Silo + "<Structure Prefab=\"Shed\" Processing=\"Stirp\" /><Theme Id=\"Farm\"><Anchor Ref=\"Silo\" /><Slot Ref=\"Shed\">" + Scatter + "</Slot></Theme>");
+            Load(Silo + "<Structure Prefab=\"Shed\" Processing=\"Stirp\" /><Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"Silo\" /><Slot Ref=\"Shed\">" + Scatter + "</Slot></Theme>");
 
             Assert.Equal(2, Errors.Count);
             Assert.Equal("the slot for 'Shed' is dropped: 'Shed' is not used: it names the processing rule set 'Stirp', which can't be used", Errors[1].Text);
@@ -283,7 +282,7 @@ namespace Scrapyard.UnitTests.Content
             ContentRegistry registry = Load("<Defaults Loot=\"Gone\" /><StructureProfile Id=\"Building\" Loot=\"ProfileLoot\" />"
                 + "<Structure Prefab=\"Silo\" /><Structure Prefab=\"Shed\" Profile=\"Building\" /><Structure Prefab=\"Hut\" Profile=\"Building\" /><Structure Prefab=\"Barn\" Loot=\"Own\" />"
                 + "<Pool Id=\"All\"><Entry Ref=\"Silo\" /><Entry Ref=\"Shed\" /><Entry Ref=\"Hut\" /><Entry Ref=\"Barn\" /></Pool>"
-                + "<Theme Id=\"Farm\"><Anchor Ref=\"All\" /></Theme><Theme Id=\"Camp\"><Anchor Ref=\"All\" /></Theme>");
+                + "<Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"All\" /></Theme><Theme Id=\"Camp\" Owner=\"SPRT\"><Anchor Ref=\"All\" /></Theme>");
 
             Assert.Equal(3, Errors.Count);
             Assert.Empty(Warnings);
@@ -315,7 +314,7 @@ namespace Scrapyard.UnitTests.Content
         [Fact]
         public void AProfileNamedOnlyByAPoolWithoutInlineEntriesIsNotReportedAsUnnamed()
         {
-            Load(Silo + "<StructureProfile Id=\"Building\" MaxSlope=\"8\" /><Pool Id=\"P\" Profile=\"Building\"><Entry Ref=\"Silo\" /></Pool><Theme Id=\"Farm\"><Anchor Ref=\"P\" /></Theme>");
+            Load(Silo + "<StructureProfile Id=\"Building\" MaxSlope=\"8\" /><Pool Id=\"P\" Profile=\"Building\"><Entry Ref=\"Silo\" /></Pool><Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"P\" /></Theme>");
 
             Assert.Empty(Log.Messages);
         }
@@ -328,7 +327,7 @@ namespace Scrapyard.UnitTests.Content
         [InlineData("Required=\"\"")]
         public void ARequiredThatCantBeReadCountsAsRequired(string attribute)
         {
-            ContentRegistry registry = Load(Silo + "<Theme Id=\"Farm\"><Anchor Ref=\"Silo\" /><Slot Ref=\"Silo\" " + attribute + ">" + Scatter + "</Slot></Theme>");
+            ContentRegistry registry = Load(Silo + "<Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"Silo\" /><Slot Ref=\"Silo\" " + attribute + ">" + Scatter + "</Slot></Theme>");
 
             Assert.Equal(2, Errors.Count);
             Assert.Equal("slot 1 can't be used (see its error), and whether it is Required can't be told, so it is taken as Required and this theme is not used either", Errors[1].Text);
@@ -338,7 +337,7 @@ namespace Scrapyard.UnitTests.Content
         [Fact]
         public void ARequiredFalseThatCanBeReadKeepsTheOwnerWhenTheProfileIsUnknown()
         {
-            ContentRegistry registry = Load(Silo + "<Theme Id=\"Farm\"><Anchor Ref=\"Silo\" /><Slot Ref=\"Silo\" Profile=\"Nope\" Required=\"false\">" + Scatter + "</Slot></Theme>");
+            ContentRegistry registry = Load(Silo + "<Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"Silo\" /><Slot Ref=\"Silo\" Profile=\"Nope\" Required=\"false\">" + Scatter + "</Slot></Theme>");
 
             Assert.Single(Errors);
             Assert.Empty(registry.Themes["Farm"].Slots);
@@ -352,7 +351,7 @@ namespace Scrapyard.UnitTests.Content
         [InlineData("<Anchor Ref=\"Silo\" Count=\"0-5\"><Line /></Anchor>")]
         public void AnAnchorsCountCantStartAt0(string anchor)
         {
-            ContentRegistry registry = Load(Silo + "<Theme Id=\"Farm\">" + anchor + "</Theme>");
+            ContentRegistry registry = Load(Silo + "<Theme Id=\"Farm\" Owner=\"SPRT\">" + anchor + "</Theme>");
 
             Assert.Equal("anchor: an anchor is always placed, so its Count can't start at 0", Assert.Single(Errors).Text);
             Assert.Empty(registry.Themes);
@@ -368,7 +367,7 @@ namespace Scrapyard.UnitTests.Content
         [InlineData("<Anchor Ref=\"Silo\" Required=\"true\" />", "<Slot Ref=\"Silo\">", "anchor: Required has no effect on an anchor: a theme is never placed without its anchor")]
         public void AValueWithoutEffectIsAWarningAndEverythingStaysInUse(string anchor, string slot, string expected)
         {
-            ContentRegistry registry = Load(Silo + "<Theme Id=\"Farm\">" + anchor + slot + Scatter + "</Slot></Theme>");
+            ContentRegistry registry = Load(Silo + "<Theme Id=\"Farm\" Owner=\"SPRT\">" + anchor + slot + Scatter + "</Slot></Theme>");
 
             ContentMessage message = Assert.Single(Log.Messages);
             Assert.Equal(ContentSeverity.Warning, message.Severity);
@@ -380,7 +379,7 @@ namespace Scrapyard.UnitTests.Content
         [Fact]
         public void ACountThatMayBe0IsFine()
         {
-            Load(Silo + "<Theme Id=\"Farm\"><Anchor Ref=\"Silo\" /><Slot Ref=\"Silo\" Count=\"0-2\" Chance=\"0.01\">" + Scatter + "</Slot></Theme>");
+            Load(Silo + "<Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"Silo\" /><Slot Ref=\"Silo\" Count=\"0-2\" Chance=\"0.01\">" + Scatter + "</Slot></Theme>");
 
             Assert.Empty(Log.Messages);
         }
@@ -389,7 +388,7 @@ namespace Scrapyard.UnitTests.Content
 
         [Theory]
         [InlineData("<Structure Prefab=\"Silo\" MaxSlope=\"abc\" /><Structure Prefab=\"Silo\" MaxSlope=\"20\" />", "Structure")]
-        [InlineData("<Theme Id=\"Silo\" Weight=\"x\"><Anchor Ref=\"A\" /></Theme><Theme Id=\"Silo\"><Anchor Ref=\"A\" /></Theme>", "Theme")]
+        [InlineData("<Theme Id=\"Silo\" Owner=\"SPRT\" Weight=\"x\"><Anchor Ref=\"A\" /></Theme><Theme Id=\"Silo\" Owner=\"SPRT\"><Anchor Ref=\"A\" /></Theme>", "Theme")]
         [InlineData("<LootRules Id=\"Silo\" Colour=\"x\" /><LootRules Id=\"Silo\" />", "LootRules")]
         [InlineData("<Structure Prefab=\"Silo\" MaxSlope=\"x\" /><Pool Id=\"Silo\"><Entry Ref=\"A\" /></Pool>", "Pool")]
         public void ADuplicateIdIsNotHiddenByAnotherError(string xml, string kind)
@@ -412,13 +411,15 @@ namespace Scrapyard.UnitTests.Content
             // The entry would otherwise reach the structure of the same id written elsewhere, at the default weight.
             ContentRegistry registry = Load(Silo + "<Structure Prefab=\"Shed\" /><Structure Prefab=\"Car\" />" + Farm,
                 "<Pool Id=\"P\"><Entry Prefab=\"Silo\" Wieght=\"5\" /><Entry Prefab=\"Shed\" Weight=\"x\" /><Entry Prefab=\"Hut\" /></Pool>"
-                + "<Theme Id=\"Camp\"><Anchor Ref=\"P\" /><Slot><Entry Prefab=\"Car\" Wieght=\"9\" /><Entry Prefab=\"Hut2\" />" + Scatter + "</Slot></Theme>");
+                + "<Theme Id=\"Camp\" Owner=\"SPRT\"><Anchor Ref=\"P\" /><Slot><Entry Prefab=\"Car\" Wieght=\"9\" /><Entry Prefab=\"Hut2\" />" + Scatter + "</Slot></Theme>");
 
-            Assert.Equal(3, Errors.Count);
+            Assert.Equal(4, Errors.Count);
             Assert.Equal("Hut", registry.Pools["P"].Entries.Single().Ref);
             Assert.Equal("Hut2", registry.Pools["B/Camp#theme-slot1"].Entries.Single().Ref);
-            // An inline entry with a wrong Weight still defines its structure: B's Shed replaces A's.
-            Assert.Equal("B", registry.Structures["Shed"].Mod);
+            // An inline entry with a wrong Weight still defines its structure, which then
+            // finds the id taken by A's.
+            Assert.Contains(Errors, m => m.Mod == "B" && m.Kind == "Structure" && m.Id == "Shed" && m.Text.StartsWith("mod 'A', which is loaded before this one, already has a structure with this id"));
+            Assert.Equal("A", registry.Structures["Shed"].Mod);
             Assert.Equal("A", registry.Structures["Silo"].Mod);
         }
 
@@ -428,9 +429,9 @@ namespace Scrapyard.UnitTests.Content
         [InlineData("<Pool Id=\"P\" Mode=\"extend\" NothingWeight=\"1\"><Entry Ref=\"Silo\" /></Pool>")]
         public void AnUnreadableModeGivesOneMessage(string xml)
         {
-            ContentRegistry registry = Load(Silo + Farm + "<Pool Id=\"P\"><Entry Ref=\"Silo\" /></Pool><Theme Id=\"Other\"><Anchor Ref=\"P\" /></Theme>", xml);
+            ContentRegistry registry = Load(Silo + Farm + "<Pool Id=\"P\"><Entry Ref=\"Silo\" /></Pool><Theme Id=\"Other\" Owner=\"SPRT\"><Anchor Ref=\"P\" /></Theme>", xml);
 
-            Assert.Contains("expected Replace or Extend", Assert.Single(Log.Messages).Text);
+            Assert.Contains("the only Mode is Extend", Assert.Single(Log.Messages).Text);
             Assert.Equal("A", registry.Themes["Farm"].Mod);
             Assert.Equal(1, registry.Disabled);
         }
@@ -438,10 +439,10 @@ namespace Scrapyard.UnitTests.Content
         // --- entries written in a slot ------------------------------------------------
 
         [Theory]
-        [InlineData("<Theme Id=\"Farm\"><Anchor><Entry Ref=\"Silo\" /><Entry Ref=\"Sillo\" Weight=\"5\" /></Anchor></Theme>", "Theme", "Farm", "anchor: entry 'Sillo' is dropped: no structure or pool has the id 'Sillo'")]
-        [InlineData("<Theme Id=\"Farm\"><Anchor Ref=\"Silo\" /><Slot Ref=\"Silo\"><Scatter Distance=\"5\" /></Slot><Slot><Entry Ref=\"Sillo\" /><Entry Ref=\"Silo\" /><Scatter Distance=\"5\" /></Slot></Theme>",
+        [InlineData("<Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor><Entry Ref=\"Silo\" /><Entry Ref=\"Sillo\" Weight=\"5\" /></Anchor></Theme>", "Theme", "Farm", "anchor: entry 'Sillo' is dropped: no structure or pool has the id 'Sillo'")]
+        [InlineData("<Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"Silo\" /><Slot Ref=\"Silo\"><Scatter Distance=\"5\" /></Slot><Slot><Entry Ref=\"Sillo\" /><Entry Ref=\"Silo\" /><Scatter Distance=\"5\" /></Slot></Theme>",
             "Theme", "Farm", "slot 2: entry 'Sillo' is dropped: no structure or pool has the id 'Sillo'")]
-        [InlineData("<Structure Prefab=\"Yard\"><Slot><Entry Ref=\"Sillo\" /><Entry Ref=\"Silo\" /><Scatter Distance=\"5\" /></Slot></Structure><Theme Id=\"Farm\"><Anchor Ref=\"Yard\" /></Theme>",
+        [InlineData("<Structure Prefab=\"Yard\"><Slot><Entry Ref=\"Sillo\" /><Entry Ref=\"Silo\" /><Scatter Distance=\"5\" /></Slot></Structure><Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"Yard\" /></Theme>",
             "Structure", "Yard", "slot 1: entry 'Sillo' is dropped: no structure or pool has the id 'Sillo'")]
         public void AWrongReferenceAmongASlotsEntriesIsAnError(string xml, string kind, string id, string expected)
         {
@@ -458,7 +459,7 @@ namespace Scrapyard.UnitTests.Content
         [Fact]
         public void MessagesAboutASlotsEntriesDontShowTheMadeUpPoolId()
         {
-            Load(Silo + "<Theme Id=\"Farm\"><Anchor Ref=\"Silo\" /><Slot><Entry Ref=\"Silo\"><Conditions><Planets Allowed=\"Mars\" Blocked=\"Mars\" /></Conditions></Entry><Entry Ref=\"Gone\" />"
+            Load(Silo + "<Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"Silo\" /><Slot><Entry Ref=\"Silo\"><Conditions><Planets Allowed=\"Mars\" Blocked=\"Mars\" /></Conditions></Entry><Entry Ref=\"Gone\" />"
                 + Scatter + "<Conditions><Planets Allowed=\"Pertam\" Blocked=\"Pertam\" /></Conditions></Slot></Theme>");
 
             // From the validator, about the entries and the slot; none from the scan.
@@ -473,7 +474,7 @@ namespace Scrapyard.UnitTests.Content
         public void NothingIsCalledUnreferencedInAModWithARejectedDefinition()
         {
             Load("<Defaults Loot=\"\" /><Structure Prefab=\"Silo\" Profile=\"Building\" MaxHeightVariation=\"x\" /><StructureProfile Id=\"Building\" Loot=\"Basic\" />"
-                + "<Pool Id=\"P\"><Entry Prefab=\"Shed\" /></Pool><Theme Id=\"Farm\" Weight=\"x\" Loot=\"Other\"><Anchor Ref=\"P\" /></Theme>"
+                + "<Pool Id=\"P\"><Entry Prefab=\"Shed\" /></Pool><Theme Id=\"Farm\" Owner=\"SPRT\" Weight=\"x\" Loot=\"Other\"><Anchor Ref=\"P\" /></Theme>"
                 + "<LootRules Id=\"Other\"><Rule Container=\"C\" Count=\"1\"><Block Type=\"X\" /><Datapads From=\"Stories\" Chanse=\"1\" /></Rule></LootRules>"
                 + "<LootRules Id=\"Basic\"><Rule Container=\"C\" Count=\"1\"><Block Type=\"X\" /></Rule></LootRules>"
                 + "<DatapadSet Id=\"Stories\"><Datapad Title=\"A\">Text</Datapad></DatapadSet>");
@@ -501,7 +502,7 @@ namespace Scrapyard.UnitTests.Content
         {
             // B's structure 'Shed' is rejected in four different ways; its entry must go
             // with it and not become a reference to A's 'Shed'.
-            ContentRegistry registry = Load("<Structure Id=\"Shed\" Prefab=\"AShed\" />" + Silo + Farm, pools + "<Theme Id=\"Camp\"><Anchor Ref=\"P\" /></Theme>");
+            ContentRegistry registry = Load("<Structure Id=\"Shed\" Prefab=\"AShed\" />" + Silo + Farm, pools + "<Theme Id=\"Camp\" Owner=\"SPRT\"><Anchor Ref=\"P\" /></Theme>");
 
             Assert.Equal("Other", registry.Pools["P"].Entries.Single().Ref);
             Assert.Equal("A", registry.Structures["Shed"].Mod);
@@ -531,7 +532,7 @@ namespace Scrapyard.UnitTests.Content
         [Fact]
         public void AnExtensionIsNotBlamedForAnAnchorThatLeadsToNothingAnyway()
         {
-            ContentRegistry registry = Load(Silo + "<Pool Id=\"N\" NothingWeight=\"1\"><Entry Ref=\"Silo\" /></Pool><Pool Id=\"P\"><Entry Ref=\"N\" /></Pool><Theme Id=\"Farm\"><Anchor Ref=\"P\" /></Theme>",
+            ContentRegistry registry = Load(Silo + "<Pool Id=\"N\" NothingWeight=\"1\"><Entry Ref=\"Silo\" /></Pool><Pool Id=\"P\"><Entry Ref=\"N\" /></Pool><Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"P\" /></Theme>",
                 "<Pool Id=\"P\" Mode=\"Extend\"><Entry Ref=\"N\" /></Pool>");
 
             ContentMessage error = Assert.Single(Errors);
@@ -543,7 +544,7 @@ namespace Scrapyard.UnitTests.Content
         [Fact]
         public void EveryRejectedExtensionCounts()
         {
-            ContentRegistry registry = Load(Silo + Farm + "<Pool Id=\"P\"><Entry Ref=\"Silo\" /></Pool><Theme Id=\"Other\"><Anchor Ref=\"P\" /></Theme>",
+            ContentRegistry registry = Load(Silo + Farm + "<Pool Id=\"P\"><Entry Ref=\"Silo\" /></Pool><Theme Id=\"Other\" Owner=\"SPRT\"><Anchor Ref=\"P\" /></Theme>",
                 "<Theme Id=\"Farm\" Mode=\"Extend\" Weight=\"1\" /><Theme Id=\"Farm\" Mode=\"Extend\" Weight=\"2\" /><Pool Id=\"P\" Mode=\"Extend\" NothingWeight=\"1\" />");
 
             Assert.Equal(3, Errors.Count);
@@ -551,9 +552,9 @@ namespace Scrapyard.UnitTests.Content
         }
 
         [Theory]
-        [InlineData("<Pool Id=\"P\"><Entry Ref=\"Shed\" Wieght=\"2\" /><Entry Ref=\"Silo\" /></Pool><Theme Id=\"Camp\"><Anchor Ref=\"P\" /></Theme>")]
-        [InlineData("<Pool Id=\"P\"><Entry Ref=\"Silo\" /></Pool><Theme Id=\"Camp\"><Anchor Ref=\"P\" /><Slot Ref=\"Shed\" Count=\"x\"><Scatter Distance=\"5\" /></Slot></Theme>")]
-        [InlineData("<Pool Id=\"P\"><Entry Ref=\"Silo\" /></Pool><Theme Id=\"Camp\"><Anchor Ref=\"P\" /></Theme><Theme Id=\"Nowhere\" Mode=\"Extend\"><Slot Ref=\"Shed\"><Scatter Distance=\"5\" /></Slot></Theme>")]
+        [InlineData("<Pool Id=\"P\"><Entry Ref=\"Shed\" Wieght=\"2\" /><Entry Ref=\"Silo\" /></Pool><Theme Id=\"Camp\" Owner=\"SPRT\"><Anchor Ref=\"P\" /></Theme>")]
+        [InlineData("<Pool Id=\"P\"><Entry Ref=\"Silo\" /></Pool><Theme Id=\"Camp\" Owner=\"SPRT\"><Anchor Ref=\"P\" /><Slot Ref=\"Shed\" Count=\"x\"><Scatter Distance=\"5\" /></Slot></Theme>")]
+        [InlineData("<Pool Id=\"P\"><Entry Ref=\"Silo\" /></Pool><Theme Id=\"Camp\" Owner=\"SPRT\"><Anchor Ref=\"P\" /></Theme><Theme Id=\"Nowhere\" Mode=\"Extend\"><Slot Ref=\"Shed\"><Scatter Distance=\"5\" /></Slot></Theme>")]
         public void NothingIsCalledUnreferencedAfterADroppedEntrySlotOrSkippedExtension(string xml)
         {
             // What was dropped or skipped named 'Shed'.
@@ -567,7 +568,7 @@ namespace Scrapyard.UnitTests.Content
         {
             // Reached directly and as a pool's profile, from another file than the profile's.
             var files = TestContent.Read(Log, "A", "<StructureProfile Id=\"B\" Processing=\"Nope\" />",
-                "<Structure Prefab=\"S1\" Profile=\"B\" /><Pool Id=\"P\" Profile=\"B\"><Entry Prefab=\"S2\" /><Entry Prefab=\"S3\" Processing=\"\" /></Pool><Theme Id=\"T\"><Anchor Ref=\"P\" /></Theme>");
+                "<Structure Prefab=\"S1\" Profile=\"B\" /><Pool Id=\"P\" Profile=\"B\"><Entry Prefab=\"S2\" /><Entry Prefab=\"S3\" Processing=\"\" /></Pool><Theme Id=\"T\" Owner=\"SPRT\"><Anchor Ref=\"P\" /></Theme>");
             ModContent content = DefinitionBuilder.Build(files, Log);
             ValueResolver.Resolve(content, new System.Collections.Generic.Dictionary<string, ModContent>(), Log);
             ContentRegistry registry = RegistryMerger.Merge(new[] { content }, Log);
@@ -584,12 +585,12 @@ namespace Scrapyard.UnitTests.Content
         public void AWrongProcessingRuleCostsWhatNamesTheSet()
         {
             ContentRegistry registry = Load(Silo + "<ProcessingRules Id=\"Clean\"><RemoveBlocks Type=\"Warhead\" Nmae=\"x\" /><RemoveBlocks Type=\"Beacon\" /></ProcessingRules>"
-                + "<Structure Prefab=\"Shed\" Processing=\"Clean\" /><Pool Id=\"P\"><Entry Ref=\"Silo\" /><Entry Ref=\"Shed\" /></Pool><Theme Id=\"Farm\"><Anchor Ref=\"P\" /></Theme>");
+                + "<Structure Prefab=\"Shed\" Processing=\"Clean\" /><Pool Id=\"P\"><Entry Ref=\"Silo\" /><Entry Ref=\"Shed\" /></Pool><Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"P\" /></Theme>");
 
             Assert.Equal(3, Errors.Count);
             Assert.Equal("ProcessingRules", Errors[0].Kind);
             Assert.Equal("Clean", Errors[0].Id);
-            Assert.Equal("<RemoveBlocks>: unknown attribute 'Nmae'" + UnknownNameScan.NotUsed, Errors[0].Text);
+            Assert.Equal("<RemoveBlocks>: unknown attribute 'Nmae'. The whole rule set is not used", Errors[0].Text);
             Assert.StartsWith("Processing names 'Clean': the processing rule set 'Clean' has an error of its own and is not used", Errors[2].Text);
             Assert.Empty(registry.ProcessingRuleSets);
             Assert.Equal("Silo", registry.Structures.Keys.Single());
@@ -597,7 +598,7 @@ namespace Scrapyard.UnitTests.Content
 
         [Theory]
         [InlineData("<Defaults Owner=\"SCRAP\"><Signal Label=\"Scrapyard\" Colour=\"red\"><Range Visible=\"5000\" /></Signal></Defaults>" + Silo + Farm)]
-        [InlineData(Silo + "<Theme Id=\"Farm\"><Anchor Ref=\"Silo\" /><Signal Enabled=\"false\" /></Theme>")]
+        [InlineData(Silo + "<Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"Silo\" /><Signal Enabled=\"false\" /></Theme>")]
         public void SignalIsAcceptedAndIgnoredUntilItIsBuilt(string xml)
         {
             ContentRegistry registry = Load(xml);
@@ -611,7 +612,7 @@ namespace Scrapyard.UnitTests.Content
         [Fact]
         public void IdsAreComparedExactly()
         {
-            ContentRegistry registry = Load(Silo + "<Pool Id=\"Anchors\"><Entry Ref=\"Silo\" /></Pool><Theme Id=\"Farm\"><Anchor Ref=\"anchors\" /></Theme>");
+            ContentRegistry registry = Load(Silo + "<Pool Id=\"Anchors\"><Entry Ref=\"Silo\" /></Pool><Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"anchors\" /></Theme>");
 
             Assert.Contains(Errors, m => m.Text.StartsWith("the anchor can't be placed: no structure or pool has the id 'anchors'"));
             Assert.Empty(registry.Themes);

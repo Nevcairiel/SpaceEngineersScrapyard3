@@ -404,7 +404,7 @@ namespace Scrapyard.UnitTests.Content
 
             ModFiles read = ContentFileReader.Read(_files, _mod, _log);
 
-            Assert.EndsWith(UnknownNameScan.NotUsed, TestContent.OnlyError(_log).Text);
+            Assert.EndsWith("unknown attribute 'Kind'. The file is not read", TestContent.OnlyError(_log).Text);
             Assert.Equal(new[] { Manifest, "Scrapyard/B.xml" }, read.Files.Select(f => f.Key));
         }
     }

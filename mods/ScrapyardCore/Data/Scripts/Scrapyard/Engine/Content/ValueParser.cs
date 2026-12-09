@@ -100,7 +100,7 @@ namespace Scrapyard.Engine.Content
             {
                 string written = xml == null
                     ? "missing"
-                    : Written("x", xml.x) + " " + Written("y", xml.y) + " " + Written("z", xml.z);
+                    : Written("x", xml.x) + (noHeight ? "" : " " + Written("y", xml.y)) + " " + Written("z", xml.z);
                 // The name may carry a prefix saying where the element is, such as "slot 2: <Pinned> Offset".
                 int split = name.LastIndexOf(' ') + 1;
                 log.Error(at.Mod, at.File, at.Kind, at.Id, name.Substring(0, split) + "<" + name.Substring(split) + "> is " + written + ": expected "

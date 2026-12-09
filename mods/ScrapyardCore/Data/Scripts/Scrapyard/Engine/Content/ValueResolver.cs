@@ -179,6 +179,11 @@ namespace Scrapyard.Engine.Content
             if (!theme.Extend)
             {
                 def.Owner = theme.Owner ?? mod.Defaults.Owner;
+                if (def.Owner == null)
+                {
+                    log.Error(at.Mod, at.File, at.Kind, at.Id, "a theme needs an Owner, the faction its grids belong to: its own, or the Owner of the mod's <Defaults>");
+                    ok = false;
+                }
                 def.Conditions = theme.Conditions ?? mod.Defaults.Conditions;
 
                 string loot = theme.Loot ?? mod.Defaults.Structure.Loot;

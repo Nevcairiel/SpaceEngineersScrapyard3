@@ -172,7 +172,7 @@ namespace Scrapyard.UnitTests.Content
         public void EmptyLootMeansNone()
         {
             ModContent mod = Resolve("<Defaults Loot=\"Basic\" /><Structure Prefab=\"Rock\" Loot=\"\" />"
-                + "<Theme Id=\"Farm\"><Anchor Ref=\"Rock\" /></Theme><Theme Id=\"Ruin\" Loot=\"\"><Anchor Ref=\"Rock\" /></Theme>");
+                + "<Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"Rock\" /></Theme><Theme Id=\"Ruin\" Owner=\"SPRT\" Loot=\"\"><Anchor Ref=\"Rock\" /></Theme>");
 
             ThemeDef farm = mod.Themes[0].Def;
             ThemeDef ruin = mod.Themes[1].Def;
@@ -206,21 +206,35 @@ namespace Scrapyard.UnitTests.Content
         }
 
         [Fact]
-        public void ThemeWithoutDefaultsHasNoOwnerLootOrConditions()
+        public void ThemeWithoutDefaultsHasNoLootOrConditions()
         {
-            ThemeDef theme = Resolve("<Theme Id=\"Farm\"><Anchor Ref=\"A\" /></Theme>").Themes[0].Def;
+            ThemeDef theme = Resolve("<Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"A\" /></Theme>").Themes[0].Def;
 
-            Assert.Null(theme.Owner);
+            Assert.Equal("SPRT", theme.Owner);
             Assert.Null(theme.Loot);
             Assert.Null(theme.Conditions);
+        }
+
+        [Fact]
+        public void AThemeNeedsAnOwnerItsOwnOrTheDefault()
+        {
+            // Nothing may spawn as grids nobody owns.
+            ModContent mod = Resolve("<Theme Id=\"Farm\"><Anchor Ref=\"A\" /></Theme>");
+
+            var message = TestContent.OnlyError(_log);
+            Assert.Equal("Theme", message.Kind);
+            Assert.Equal("Farm", message.Id);
+            Assert.StartsWith("a theme needs an Owner", message.Text);
+            Assert.Empty(mod.Themes);
+            Assert.True(mod.IsRejected("Theme", "Farm"));
         }
 
         [Fact]
         public void ConditionsReplaceAndAreNotCombined()
         {
             ModContent mod = Resolve("<Defaults><Conditions><Atmosphere>Required</Atmosphere><Planets Blocked=\"Pertam\" /></Conditions></Defaults>"
-                + "<Theme Id=\"Mars\"><Anchor Ref=\"A\" /><Conditions><Planets Allowed=\"Mars\" /></Conditions></Theme>"
-                + "<Theme Id=\"Anywhere\"><Anchor Ref=\"A\" /><Conditions /></Theme>");
+                + "<Theme Id=\"Mars\" Owner=\"SPRT\"><Anchor Ref=\"A\" /><Conditions><Planets Allowed=\"Mars\" /></Conditions></Theme>"
+                + "<Theme Id=\"Anywhere\" Owner=\"SPRT\"><Anchor Ref=\"A\" /><Conditions /></Theme>");
 
             ConditionSet mars = mod.Themes[0].Def.Conditions;
             Assert.Equal(AtmosphereRule.Any, mars.Atmosphere);
@@ -251,7 +265,7 @@ namespace Scrapyard.UnitTests.Content
         [Fact]
         public void SlotTakesPlacementFromItsProfile()
         {
-            ModContent mod = Resolve("<SlotProfile Id=\"Near\"><Scatter Distance=\"5-10\" /></SlotProfile><Theme Id=\"Farm\"><Anchor Ref=\"A\" /><Slot Ref=\"Cars\" Profile=\"Near\" Chance=\"0.3\" /></Theme>");
+            ModContent mod = Resolve("<SlotProfile Id=\"Near\"><Scatter Distance=\"5-10\" /></SlotProfile><Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"A\" /><Slot Ref=\"Cars\" Profile=\"Near\" Chance=\"0.3\" /></Theme>");
 
             Assert.Empty(_log.Messages);
             SlotDef slot = mod.Themes[0].Def.Slots.Single();
@@ -290,7 +304,7 @@ namespace Scrapyard.UnitTests.Content
         [Fact]
         public void AnchorWithoutPlacementIsFine()
         {
-            ModContent mod = Resolve("<Theme Id=\"Farm\"><Anchor Ref=\"A\" /></Theme>");
+            ModContent mod = Resolve("<Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"A\" /></Theme>");
 
             Assert.Empty(_log.Messages);
             Assert.Null(mod.Themes[0].Def.Anchor.Placement);
@@ -338,7 +352,7 @@ namespace Scrapyard.UnitTests.Content
         [Fact]
         public void AnchorRulesRunOnTheFinalValues()
         {
-            ModContent mod = Resolve("<SlotProfile Id=\"Near\">" + Scatter + "</SlotProfile><Theme Id=\"Farm\"><Anchor Ref=\"A\" Profile=\"Near\" /></Theme>");
+            ModContent mod = Resolve("<SlotProfile Id=\"Near\">" + Scatter + "</SlotProfile><Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"A\" Profile=\"Near\" /></Theme>");
 
             Assert.StartsWith("anchor: an anchor has no parent", TestContent.OnlyError(_log).Text);
             Assert.Empty(mod.Themes);
@@ -351,7 +365,7 @@ namespace Scrapyard.UnitTests.Content
         public void RequiredSlotThatCantBeUsedDisablesItsOwner()
         {
             ModContent mod = Resolve("<Structure Prefab=\"S\"><Slot Ref=\"A\" Required=\"true\" Chance=\"5\">" + Scatter + "</Slot></Structure>"
-                + "<Theme Id=\"Farm\"><Anchor Ref=\"A\" /><Slot Ref=\"B\" Required=\"true\" /></Theme>");
+                + "<Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"A\" /><Slot Ref=\"B\" Required=\"true\" /></Theme>");
 
             Assert.Equal(4, _log.ErrorCount);
             Assert.Contains("slot 1 is Required and can't be used (see its error), so this structure is not used either", _log.Messages.Select(m => m.Text));
@@ -365,7 +379,7 @@ namespace Scrapyard.UnitTests.Content
         [Fact]
         public void RequiredFromTheProfileCountsToo()
         {
-            ModContent mod = Resolve("<SlotProfile Id=\"Must\" Required=\"true\" /><Theme Id=\"Farm\"><Anchor Ref=\"A\" /><Slot Ref=\"B\" Profile=\"Must\" /></Theme>");
+            ModContent mod = Resolve("<SlotProfile Id=\"Must\" Required=\"true\" /><Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"A\" /><Slot Ref=\"B\" Profile=\"Must\" /></Theme>");
 
             Assert.Equal(2, _log.ErrorCount);
             Assert.Empty(mod.Themes);
@@ -374,7 +388,7 @@ namespace Scrapyard.UnitTests.Content
         [Fact]
         public void OptionalSlotThatCantBeUsedIsLeftOut()
         {
-            ModContent mod = Resolve("<Theme Id=\"Farm\"><Anchor Ref=\"A\" /><Slot Ref=\"B\" Chance=\"5\">" + Scatter + "</Slot><Slot Ref=\"C\">" + Scatter + "</Slot></Theme>");
+            ModContent mod = Resolve("<Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"A\" /><Slot Ref=\"B\" Chance=\"5\">" + Scatter + "</Slot><Slot Ref=\"C\">" + Scatter + "</Slot></Theme>");
 
             Assert.Equal(1, _log.ErrorCount);
             Assert.Equal("C", mod.Themes.Single().Def.Slots.Single().Ref);

@@ -193,7 +193,8 @@ namespace Scrapyard.UnitTests.Content
         [Fact]
         public void AProblemDirectlyInTheRootHasNoPath()
         {
-            Assert.Empty(Paths("<Root Colour=\"red\"><Puddle /><Entry /></Root>"));
+            // Only the mark that something in the root is not read.
+            Assert.Equal(new[] { UnknownNameScan.InRoot }, Paths("<Root Colour=\"red\"><Puddle /><Entry /></Root>"));
             Assert.Empty(Paths("<Root><Pool Id=\"a\" /></Root>"));
         }
 
@@ -260,7 +261,7 @@ namespace Scrapyard.UnitTests.Content
 
             Assert.Equal(2, log.ErrorCount);
             Assert.Equal("<Pool> has an xmlns of its own, so it is not read; take the xmlns away", log.Messages[0].Text);
-            Assert.Equal(new[] { "Pool[0]" }, Paths(xml));
+            Assert.Equal(new[] { UnknownNameScan.InRoot, "Pool[0]" }, Paths(xml).OrderBy(p => p));
         }
 
         [Fact]
@@ -271,7 +272,7 @@ namespace Scrapyard.UnitTests.Content
             Assert.Equal(2, log.ErrorCount);
             Assert.Equal("Pool", log.Messages[0].Kind);
             Assert.Equal("Sheds", log.Messages[0].Id);
-            Assert.Equal("<Entry>: unknown attribute 'Wieght'" + UnknownNameScan.NotUsed, log.Messages[0].Text);
+            Assert.Equal("<Entry>: unknown attribute 'Wieght'. The entry is left out, with the structure if it defines one", log.Messages[0].Text);
             Assert.Equal("unknown attribute 'Colour'" + UnknownNameScan.NotUsed, log.Messages[1].Text);
         }
 

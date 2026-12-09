@@ -364,7 +364,7 @@ namespace Scrapyard.UnitTests.Content
         [Fact]
         public void ThemeIsRead()
         {
-            var content = Build("<Theme Id=\"Farm\"><Anchor Ref=\"FarmAnchors\" /><Slot Ref=\"Sheds\"><Scatter Distance=\"35-40\" /></Slot>"
+            var content = Build("<Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"FarmAnchors\" /><Slot Ref=\"Sheds\"><Scatter Distance=\"35-40\" /></Slot>"
                 + "<Slot Ref=\"Cars\" Profile=\"NearAnchor\" Chance=\"0.3\" /></Theme>");
 
             Assert.Empty(_log.Messages);
@@ -386,7 +386,7 @@ namespace Scrapyard.UnitTests.Content
         [Fact]
         public void ThemeWeightIsRead()
         {
-            var content = Build("<Theme Id=\"Farm\" Weight=\"2.5\"><Anchor Ref=\"A\" /></Theme><Theme Id=\"Yard\" Weight=\"-1\"><Anchor Ref=\"A\" /></Theme>");
+            var content = Build("<Theme Id=\"Farm\" Owner=\"SPRT\" Weight=\"2.5\"><Anchor Ref=\"A\" /></Theme><Theme Id=\"Yard\" Owner=\"SPRT\" Weight=\"-1\"><Anchor Ref=\"A\" /></Theme>");
 
             Assert.Contains("Weight=\"-1\"", TestContent.OnlyError(_log).Text);
             Assert.Equal(2.5f, Assert.Single(content.Themes).Def.Weight);
@@ -396,7 +396,7 @@ namespace Scrapyard.UnitTests.Content
         [Fact]
         public void ThemeWithoutAnchorIsAnError()
         {
-            var content = Build("<Theme Id=\"Farm\"><Slot Ref=\"Sheds\"><Scatter Distance=\"5\" /></Slot></Theme>");
+            var content = Build("<Theme Id=\"Farm\" Owner=\"SPRT\"><Slot Ref=\"Sheds\"><Scatter Distance=\"5\" /></Slot></Theme>");
 
             var message = TestContent.OnlyError(_log);
             Assert.Equal("Theme", message.Kind);
@@ -408,7 +408,7 @@ namespace Scrapyard.UnitTests.Content
         [Fact]
         public void ThemeWithTwoAnchorsIsAnError()
         {
-            Build("<Theme Id=\"Farm\"><Anchor Ref=\"A\" /><Anchor Ref=\"B\" /></Theme>");
+            Build("<Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"A\" /><Anchor Ref=\"B\" /></Theme>");
 
             Assert.Contains("<Anchor> appears more than once in <Theme>", TestContent.OnlyError(_log).Text);
         }
@@ -416,7 +416,7 @@ namespace Scrapyard.UnitTests.Content
         [Fact]
         public void ThemeWithABadAnchorIsRejected()
         {
-            var content = Build("<Theme Id=\"Farm\"><Anchor Ref=\"A\" Count=\"x\" /></Theme>");
+            var content = Build("<Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"A\" Count=\"x\" /></Theme>");
 
             Assert.StartsWith("anchor: Count=\"x\"", TestContent.OnlyError(_log).Text);
             Assert.Empty(content.Themes);
@@ -426,7 +426,7 @@ namespace Scrapyard.UnitTests.Content
         [Fact]
         public void ThemeKeepsItsGoodSlotsNextToABadOne()
         {
-            var content = Build("<Theme Id=\"Farm\"><Anchor Ref=\"A\" /><Slot Ref=\"B\" Chance=\"7\"><Scatter Distance=\"5\" /></Slot><Slot Ref=\"C\"><Scatter Distance=\"5\" /></Slot></Theme>");
+            var content = Build("<Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"A\" /><Slot Ref=\"B\" Chance=\"7\"><Scatter Distance=\"5\" /></Slot><Slot Ref=\"C\"><Scatter Distance=\"5\" /></Slot></Theme>");
 
             Assert.Equal(1, _log.ErrorCount);
             RawTheme theme = Assert.Single(content.Themes);
@@ -437,7 +437,7 @@ namespace Scrapyard.UnitTests.Content
         [Fact]
         public void AnchorAndSlotEntriesBecomeGeneratedPools()
         {
-            var content = Build("<Theme Id=\"Farm\"><Anchor><Entry Prefab=\"Silo\" /></Anchor><Slot><Entry Prefab=\"Shed\" /><Scatter Distance=\"5\" /></Slot></Theme>"
+            var content = Build("<Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor><Entry Prefab=\"Silo\" /></Anchor><Slot><Entry Prefab=\"Shed\" /><Scatter Distance=\"5\" /></Slot></Theme>"
                 + "<Structure Prefab=\"Farm\"><Slot><Entry Prefab=\"Car\" /><Scatter Distance=\"5\" /></Slot></Structure>");
 
             Assert.Empty(_log.Messages);
@@ -451,7 +451,7 @@ namespace Scrapyard.UnitTests.Content
         [Fact]
         public void AnchorLineIsRead()
         {
-            var content = Build("<Theme Id=\"Rail\"><Anchor Ref=\"Tracks\" Count=\"10-20\"><Line Direction=\"0\" /></Anchor></Theme>");
+            var content = Build("<Theme Id=\"Rail\" Owner=\"SPRT\"><Anchor Ref=\"Tracks\" Count=\"10-20\"><Line Direction=\"0\" /></Anchor></Theme>");
 
             Assert.Empty(_log.Messages);
             var line = Assert.IsType<LinePlacement>(content.Themes[0].Anchor.Values.Placement);
@@ -491,14 +491,14 @@ namespace Scrapyard.UnitTests.Content
         {
             var content = Build("<Theme Id=\"Farm\" Mode=\"Add\"><Anchor Ref=\"A\" /></Theme>");
 
-            Assert.Contains("expected Replace or Extend", TestContent.OnlyError(_log).Text);
+            Assert.Contains("the only Mode is Extend", TestContent.OnlyError(_log).Text);
             Assert.Empty(content.Themes);
         }
 
         [Fact]
         public void SameThemeIdTwiceInOneModIsAnError()
         {
-            var content = Build("<Theme Id=\"Farm\"><Anchor Ref=\"A\" /></Theme><Theme Id=\"Yard\"><Anchor Ref=\"A\" /></Theme>", "<Theme Id=\"Farm\"><Anchor Ref=\"B\" /></Theme>");
+            var content = Build("<Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"A\" /></Theme><Theme Id=\"Yard\" Owner=\"SPRT\"><Anchor Ref=\"A\" /></Theme>", "<Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"B\" /></Theme>");
 
             var message = TestContent.OnlyError(_log);
             Assert.Equal("Farm", message.Id);
@@ -511,7 +511,7 @@ namespace Scrapyard.UnitTests.Content
         [Fact]
         public void AThemeMayShareItsIdWithAPoolOrStructure()
         {
-            var content = Build("<Theme Id=\"Farm\"><Anchor Ref=\"Farm\" /></Theme><Pool Id=\"Farm\"><Entry Prefab=\"Silo\" /></Pool>");
+            var content = Build("<Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"Farm\" /></Theme><Pool Id=\"Farm\"><Entry Prefab=\"Silo\" /></Pool>");
 
             Assert.Empty(_log.Messages);
             Assert.Single(content.Themes);
@@ -521,7 +521,7 @@ namespace Scrapyard.UnitTests.Content
         [Fact]
         public void StructuresWrittenInARejectedThemeStayDefined()
         {
-            var content = Build("<Theme Id=\"Farm\" Weight=\"x\"><Anchor><Entry Prefab=\"Silo\" /></Anchor></Theme>");
+            var content = Build("<Theme Id=\"Farm\" Owner=\"SPRT\" Weight=\"x\"><Anchor><Entry Prefab=\"Silo\" /></Anchor></Theme>");
 
             Assert.Equal(1, _log.ErrorCount);
             Assert.Empty(content.Themes);

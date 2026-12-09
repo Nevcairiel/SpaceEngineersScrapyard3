@@ -106,10 +106,17 @@ The rebuild replaces MES with a purpose-built spawning engine. The reasons:
    Structures, pools, themes, loot rule sets, datapad sets and processing rule sets are
    global: one namespace per kind across all mods. Profiles and defaults are local to their
    mod. Ids follow these rules:
-   - **Same kind, same id, different mods:** the mod loaded later replaces the earlier
-     definition, matching how vanilla definitions behave. The loader logs a warning naming both
-     mods. The replacing mod's own defaults and profiles apply to it.
-   - **A mod can add to another mod's pool or theme** instead of replacing it (`Mode="Extend"`):
+   - **Same kind, same id, different mods:** the id belongs to the mod that defines it first,
+     in load order. A later mod can't replace the definition: its own definition with that id
+     is an error naming both mods and is not used. This keeps mods from changing each other's
+     content by accident, and one mod's mistake from taking another mod's content down.
+     - What the later mod wrote for that id (a `Ref`, a `Loot`, a `Processing`) meant its
+       own definition. It doesn't fall back to the earlier mod's; it leads nowhere and is
+       handled like a reference to something missing.
+     - To use another mod's structure or pool, refer to it (`Ref`). To use another mod's
+       structure with different settings, define a structure with an `Id` of its own for
+       the same prefab.
+   - **A mod can add to another mod's pool or theme** (`Mode="Extend"`):
      its entries or slots are appended. An add-on that contributes three sheds doesn't copy the
      pool. Loot rule sets and datapad sets can't be extended in the first version: they are
      tailored to the mod they belong to. The same mechanism can cover them later.
@@ -118,10 +125,13 @@ The rebuild replaces MES with a purpose-built spawning engine. The reasons:
      - What it adds belongs to the extending mod: that mod's defaults and profiles apply, and
        the target pool's `Profile` doesn't.
      - If the target doesn't exist, the extension is skipped with a warning.
-     - Replacements are applied first, extensions after. An extension therefore adds to
-       whichever definition ended up in the registry, including one a third mod replaced.
+     - Definitions are applied first, extensions after, so an extension finds its target
+       whichever of the two mods is loaded first.
+     - An extension can only cost itself. If what it adds can't be used, or would break the
+       target (a reference cycle, an anchor that could come up empty), the addition is left
+       out with an error at the extending mod, and the target stays as it was.
      - An inline structure is a structure in its own right. It stays defined when the pool it
-       was written in is replaced by another mod.
+       was written in is not used.
    - **A structure and a pool with the same id** is an error, in one mod or across mods, because
      references are plain ids.
    - **Two structures in one mod wrapping the same prefab** must each have their own `Id`;
@@ -336,8 +346,8 @@ footprint. A site with more than that is rejected.
   defines the structure on the spot, so a prefab used in one pool is written once, not as a
   `Structure` line and again as an entry. It gets an id like any other structure (the prefab
   name unless `Id` is set) and can be referred to from elsewhere. Defining the same structure id
-  twice in one mod, inline or standalone, is an error. Across mods the later one replaces the
-  earlier (§4.1).
+  twice in one mod, inline or standalone, is an error. Across mods the id belongs to the mod
+  loaded first, and the later definition is an error (§4.1).
 
 A pool can name a structure `Profile`, which applies to its inline entries unless they name
 their own. A pool of twenty sheds then states "Building" once.
@@ -470,7 +480,8 @@ owns the slot.
 - `Slots`: the cluster's other slots, relative to the anchor.
 - `Conditions`: where the theme may appear (§4.3). Usually set once in the mod defaults.
 - `Owner`: faction tag for every grid in the cluster, `SCRAP` for Scrapyard. Usually set once in
-  the mod defaults.
+  the mod defaults. A theme needs one, its own or the default; without it the theme is an
+  error and is not used.
 - `Loot`: the loot rule set for this cluster's structures, unless a structure names its own.
   Usually set once in the mod defaults.
 - `Signal`: whether the cluster gets a signal, and its label, colour, ranges and lifetime
@@ -491,7 +502,7 @@ owns the slot.
   its profile's, then the `Loot` of the theme it was spawned in (the theme's own value, or the
   defaults of the theme's mod). A structure that
   says what it holds keeps that in every theme (a car has car loot anywhere); everything else
-  takes the theme's. Rule sets replace each other and are never combined. "The theme's" means
+  takes the theme's. The first match is used alone; rule sets are never combined. "The theme's" means
   the theme's final value, from the theme or its own mod's defaults. The structure's mod
   defaults play no part, so a structure from an add-on mod gets the loot of the theme it
   stands in.

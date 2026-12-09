@@ -16,7 +16,7 @@ namespace Scrapyard.UnitTests.Content
 
         private RawTheme Theme(string conditionsXml)
         {
-            return Build("<Theme Id=\"Farm\"><Anchor Ref=\"A\" />" + conditionsXml + "</Theme>").Themes.SingleOrDefault();
+            return Build("<Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"A\" />" + conditionsXml + "</Theme>").Themes.SingleOrDefault();
         }
 
         // --- conditions ---------------------------------------------------------------

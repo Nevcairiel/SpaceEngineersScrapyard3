@@ -58,11 +58,12 @@ namespace Scrapyard.Engine.Content.Xml
 
             return new Dictionary<string, KnownElement>
             {
-                { "ScrapyardManifest", new KnownElement { Attributes = new[] { "SchemaVersion", "Id" }, Children = Join(content, "File", "Defaults"), Repeatable = Join(content, "File") } },
+                { "ScrapyardManifest", new KnownElement { Attributes = new[] { "SchemaVersion", "Id" }, Children = Join(content, "File", "Defaults", "Settings"), Repeatable = Join(content, "File") } },
                 { "ScrapyardContent", new KnownElement { Children = content, Repeatable = content } },
                 { "File", new KnownElement { HasText = true } },
                 { "Defaults", new KnownElement { Attributes = new[] { "Owner", "Loot", "Processing", "GroundOffset", "MaxSlope", "MaxHeightVariation", "Spacing" }, Children = new[] { "Conditions", "Signal" } } },
                 { "Signal", new KnownElement { NotYet = true } },
+                { "Settings", new KnownElement { NotYet = true } },
                 { "StructureProfile", new KnownElement { Attributes = Join(structureValues, "Id") } },
                 { "SlotProfile", new KnownElement { Attributes = Join(slotValues, "Id"), Children = placements } },
                 { "Structure", new KnownElement { Attributes = structure, Children = structureChildren, Repeatable = new[] { "Slot" } } },

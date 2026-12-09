@@ -32,6 +32,7 @@ namespace Scrapyard.Engine.Content
             {
                 log.Error(owner.Mod, owner.File, owner.Kind, owner.Id, which + "has both Ref=\"" + xml.Ref + "\" and <Entry> elements; a slot names a pool or lists its own entries");
                 ok = false;
+                DefineStructuresIn(content, xml.Entries, null, label + " of " + owner.Kind.ToLowerInvariant() + " '" + owner.Id + "'", owner.File, path, log);
             }
             else if (xml.Ref != null)
             {
@@ -63,7 +64,9 @@ namespace Scrapyard.Engine.Content
             }
             else
             {
-                log.Error(owner.Mod, owner.File, owner.Kind, owner.Id, which + "needs a Ref (a pool or a structure) or <Entry> elements");
+                // A mistyped Ref is reported as the unknown name it is.
+                if (!MistypedAt(content, owner.File, path))
+                    log.Error(owner.Mod, owner.File, owner.Kind, owner.Id, which + "needs a Ref (a pool or a structure) or <Entry> elements");
                 ok = false;
             }
 
@@ -239,9 +242,12 @@ namespace Scrapyard.Engine.Content
         private static void AddTheme(ModContent content, ThemeXml xml, string file, string path, ContentLog log)
         {
             var at = new Where(content.Id, file, ThemeKind, xml.Id);
-            if (!ValueParser.Id(xml.Id, "Id", at, log))
+            if (!HasId(content, xml.Id, at, path, log))
             {
                 content.RejectedWithoutId++;
+                if (xml.Anchor != null)
+                    DefineStructuresIn(content, xml.Anchor.Entries, null, "the anchor of a theme without an id", file, path + "/Anchor[0]", log);
+                DefineStructuresIn(content, xml.Slots, file, path, log);
                 return;
             }
 
@@ -334,13 +340,13 @@ namespace Scrapyard.Engine.Content
         private static bool Mode(string text, Where at, ContentLog log, out bool extend)
         {
             extend = text == "Extend";
-            if (text == null || extend || text == "Replace")
+            if (text == null || extend)
                 return true;
 
             // Mode is only ever written to extend, so that is what the rest is read as:
             // no message about an anchor the element was never meant to have.
             extend = true;
-            log.Error(at.Mod, at.File, at.Kind, at.Id, "Mode=\"" + text + "\": expected Replace or Extend");
+            log.Error(at.Mod, at.File, at.Kind, at.Id, "Mode=\"" + text + "\": the only Mode is Extend, which adds to another definition; without a Mode this is a definition of its own");
             return false;
         }
     }

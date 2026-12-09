@@ -266,7 +266,7 @@ namespace Scrapyard.UnitTests.Content
             // A set that has lost a rule would leave blocks in that are meant to go, so the whole set goes.
             Assert.Equal(2, _log.ErrorCount);
             Assert.Contains("rule 1: <RemoveBlocks> needs a Name, a Type or a Subtype", _log.Messages[0].Text);
-            Assert.StartsWith("a rule of this set has an error (see above)", _log.Messages[1].Text);
+            Assert.StartsWith("this set has an error (see above)", _log.Messages[1].Text);
             Assert.Empty(content.ProcessingRuleSets);
             Assert.True(content.IsRejected("ProcessingRules", "Strip"));
         }

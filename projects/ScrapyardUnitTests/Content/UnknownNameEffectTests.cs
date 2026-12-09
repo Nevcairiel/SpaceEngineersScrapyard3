@@ -16,11 +16,13 @@ namespace Scrapyard.UnitTests.Content
             return TestContent.Build(Log, inManifest, inFile1);
         }
 
-        private void AssertOneUnknownNameError(string name)
+        private const string EntryCost = ". The entry is left out, with the structure if it defines one";
+
+        private void AssertOneUnknownNameError(string name, string cost = UnknownNameScan.NotUsed)
         {
             ContentMessage message = TestContent.OnlyError(Log);
             Assert.Contains(name, message.Text);
-            Assert.EndsWith(UnknownNameScan.NotUsed, message.Text);
+            Assert.EndsWith(cost, message.Text);
         }
 
         [Fact]
@@ -40,7 +42,7 @@ namespace Scrapyard.UnitTests.Content
         {
             ModContent content = Build("<Pool Id=\"P\"><Entry Ref=\"A\" Wieght=\"0.1\" /><Entry Ref=\"B\" /></Pool>");
 
-            AssertOneUnknownNameError("Wieght");
+            AssertOneUnknownNameError("Wieght", EntryCost);
             Assert.Equal("B", content.Pools.Single().Def.Entries.Single().Ref);
         }
 
@@ -49,7 +51,7 @@ namespace Scrapyard.UnitTests.Content
         {
             ModContent content = Build("<Pool Id=\"P\"><Entry Prefab=\"A\" MaxSlop=\"5\" /><Entry Prefab=\"B\" /></Pool>");
 
-            AssertOneUnknownNameError("MaxSlop");
+            AssertOneUnknownNameError("MaxSlop", EntryCost);
             Assert.Equal("B", content.Structures.Single().Id);
             Assert.True(content.IsRejected("Structure", "A"));
             Assert.Single(content.Pools);
@@ -94,7 +96,7 @@ namespace Scrapyard.UnitTests.Content
         {
             ModContent content = Build("<Structure Prefab=\"Silo\"><Slot><Entry Ref=\"A\" Wieght=\"2\" /><Entry Ref=\"B\" />" + Scatter + "</Slot></Structure>");
 
-            AssertOneUnknownNameError("Wieght");
+            AssertOneUnknownNameError("Wieght", EntryCost);
             RawSlot slot = content.Structures.Single().Slots.Single();
             Assert.False(slot.Invalid);
             Assert.Equal("B", slot.Def.OwnPool.Entries.Single().Ref);
@@ -103,7 +105,7 @@ namespace Scrapyard.UnitTests.Content
         [Fact]
         public void ARequiredSlotWithAnUnknownNameTakesItsOwnerWithIt()
         {
-            ContentRegistry registry = Load("<Structure Prefab=\"Silo\" /><Theme Id=\"Farm\"><Anchor Ref=\"Silo\" /><Slot Ref=\"Silo\" Required=\"true\" Spasing=\"2\">" + Scatter + "</Slot></Theme>");
+            ContentRegistry registry = Load("<Structure Prefab=\"Silo\" /><Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"Silo\" /><Slot Ref=\"Silo\" Required=\"true\" Spasing=\"2\">" + Scatter + "</Slot></Theme>");
 
             Assert.Equal(2, Errors.Count);
             Assert.Empty(registry.Themes);
@@ -114,22 +116,22 @@ namespace Scrapyard.UnitTests.Content
         {
             // "Requried" is an unknown name, so the slot is left out. Its owner stays: a
             // mistyped name doesn't make a slot Required (decided with Hendrik).
-            ContentRegistry registry = Load("<Structure Prefab=\"Silo\" /><Theme Id=\"Farm\"><Anchor Ref=\"Silo\" /><Slot Ref=\"Silo\" Requried=\"true\">" + Scatter + "</Slot></Theme>");
+            ContentRegistry registry = Load("<Structure Prefab=\"Silo\" /><Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"Silo\" /><Slot Ref=\"Silo\" Requried=\"true\">" + Scatter + "</Slot></Theme>");
 
             Assert.Single(Errors);
             Assert.Empty(registry.Themes["Farm"].Slots);
         }
 
         [Theory]
-        [InlineData("<Theme Id=\"Farm\" Wieght=\"2\"><Anchor Ref=\"A\" /></Theme>")]
-        [InlineData("<Theme Id=\"Farm\"><Anchor Ref=\"A\" Chanse=\"1\" /></Theme>")]
-        [InlineData("<Theme Id=\"Farm\"><Anchor Ref=\"A\" /><Condition /></Theme>")]
-        [InlineData("<Theme Id=\"Farm\"><Anchor Ref=\"A\" /><Conditions><Atmosfere>Any</Atmosfere></Conditions></Theme>")]
+        [InlineData("<Theme Id=\"Farm\" Owner=\"SPRT\" Wieght=\"2\"><Anchor Ref=\"A\" /></Theme>")]
+        [InlineData("<Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"A\" Chanse=\"1\" /></Theme>")]
+        [InlineData("<Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"A\" /><Condition /></Theme>")]
+        [InlineData("<Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"A\" /><Conditions><Atmosfere>Any</Atmosfere></Conditions></Theme>")]
         public void OnAThemeOrItsAnchorRejectsTheTheme(string xml)
         {
             ModContent content = Build(xml);
 
-            Assert.EndsWith(UnknownNameScan.NotUsed, TestContent.OnlyError(Log).Text);
+            Assert.Contains(" is not used", TestContent.OnlyError(Log).Text);
             Assert.Empty(content.Themes);
             Assert.True(content.IsRejected("Theme", "Farm"));
         }
@@ -137,7 +139,7 @@ namespace Scrapyard.UnitTests.Content
         [Fact]
         public void TwoAnchorsRejectTheTheme()
         {
-            ModContent content = Build("<Theme Id=\"Farm\"><Anchor Ref=\"A\" /><Anchor Ref=\"B\" /></Theme>");
+            ModContent content = Build("<Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"A\" /><Anchor Ref=\"B\" /></Theme>");
 
             Assert.Contains("<Anchor> appears more than once in <Theme>", TestContent.OnlyError(Log).Text);
             Assert.Empty(content.Themes);
@@ -182,13 +184,111 @@ namespace Scrapyard.UnitTests.Content
         }
 
         [Fact]
-        public void DirectlyInTheRootRejectsNothing()
+        public void DirectlyInAFilesRootRejectsNothing()
         {
-            ModContent content = Build("<Strukture Prefab=\"X\" /><Structure Prefab=\"Silo\" />");
+            ModContent content = Build("", "<Strukture Prefab=\"X\" /><Structure Prefab=\"Silo\" />");
 
             ContentMessage message = TestContent.OnlyError(Log);
-            Assert.Contains("unknown element <Strukture>", message.Text);
-            Assert.DoesNotContain(UnknownNameScan.NotUsed, message.Text);
+            Assert.Equal("unknown element <Strukture> in <ScrapyardContent>", message.Text);
+            Assert.Equal("Silo", content.Structures.Single().Id);
+        }
+
+        [Theory]
+        [InlineData("<Default Owner=\"SPRT\" Processing=\"Strip\" />")]
+        [InlineData("<Defaults xmlns=\"urn:x\" Owner=\"SPRT\" />")]
+        [InlineData("<Strukture Prefab=\"X\" />")]
+        public void WhatIsNotReadInTheManifestMayBeTheDefaultsSoTheModIsLeftOut(string xml)
+        {
+            // Every structure would otherwise lose the Processing the author gave it.
+            ModFiles files = TestContent.Read(Log, "Scrap", xml + "<Structure Prefab=\"Silo\" />");
+
+            Assert.Null(DefinitionBuilder.Build(files, Log));
+            Assert.Equal(2, Log.ErrorCount);
+            Assert.Equal("Defaults", Log.Messages[1].Kind);
+            Assert.StartsWith("an element of the manifest is not read (see above) and the mod has no <Defaults>", Log.Messages[1].Text);
+        }
+
+        [Fact]
+        public void WithDefaultsReadAnUnknownElementInTheManifestRejectsNothing()
+        {
+            ModContent content = Build("<Defaults Owner=\"SPRT\" /><Strukture Prefab=\"X\" /><Structure Prefab=\"Silo\" />");
+
+            Assert.Contains("unknown element <Strukture>", TestContent.OnlyError(Log).Text);
+            Assert.Equal("Silo", content.Structures.Single().Id);
+        }
+
+        [Fact]
+        public void InAnInlineEntrysConditionsDropsTheEntryAndKeepsItsStructure()
+        {
+            // The conditions are the entry's, exactly as a wrong value in them is.
+            ModContent content = Build("<Pool Id=\"P\"><Entry Prefab=\"a\"><Conditions><Bogus /></Conditions></Entry><Entry Prefab=\"b\" /></Pool>");
+
+            AssertOneUnknownNameError("Bogus", EntryCost);
+            Assert.Equal(new[] { "a", "b" }, content.Structures.Select(s => s.Id));
+            Assert.Equal("b", content.Pools.Single().Def.Entries.Single().Ref);
+        }
+
+        [Theory]
+        [InlineData("<Pool Ix=\"P\"><Entry Ref=\"a\" /></Pool>")]
+        [InlineData("<Structure Prefba=\"x\" />")]
+        [InlineData("<Pool Id=\"P\"><Entry Reff=\"a\" /><Entry Ref=\"b\" /></Pool>")]
+        [InlineData("<Theme Id=\"T\" Owner=\"SPRT\"><Anchor Ref=\"a\" /><Slot Reff=\"a\">" + Scatter + "</Slot></Theme>")]
+        public void AMistypedAttributeThatIsNeededGivesOneError(string xml)
+        {
+            // Not also "needs a ...": the attribute is there, under a wrong name.
+            Build(xml);
+
+            Assert.StartsWith("unknown attribute", TestContent.OnlyError(Log).Text.Replace("<Entry>: ", "").Replace("<Slot>: ", ""));
+        }
+
+        [Fact]
+        public void ADefinitionWithoutAnIdIsPointedAtByItsPlace()
+        {
+            Build("<Pool Id=\"A\"><Entry Ref=\"x\" /></Pool><Pool NothingWeight=\"1\"><Entry Ref=\"x\" /></Pool><Structure Profile=\"B\" />"
+                + "<Pool Id=\"C\"><Entry Ref=\"x\" /><Entry Prefab=\"\" /></Pool>");
+
+            Assert.Equal(3, Log.ErrorCount);
+            Assert.Equal("<Structure> number 1 of this file: a structure needs a Prefab", Log.Messages[0].Text);
+            Assert.StartsWith("<Pool> number 2 of this file: Id is missing: expected an id", Log.Messages[1].Text);
+            Assert.Equal("<Entry> number 2 in <Pool> number 3 of this file: a structure needs a Prefab", Log.Messages[2].Text);
+            Assert.All(Log.Messages, m => Assert.Null(m.Id));
+        }
+
+        [Theory]
+        [InlineData("<Structure Prefab=\"h\" Id=\"a/b\"><Slot><Entry Prefab=\"car\" />" + Scatter + "</Slot></Structure>")]
+        [InlineData("<Pool><Entry Prefab=\"car\" /></Pool>")]
+        [InlineData("<Theme><Anchor><Entry Prefab=\"car\" /></Anchor></Theme>")]
+        [InlineData("<Theme><Anchor Ref=\"x\" /><Slot><Entry Prefab=\"car\" />" + Scatter + "</Slot></Theme>")]
+        [InlineData("<Theme Id=\"T\" Owner=\"SPRT\"><Anchor Ref=\"x\" /><Slot Ref=\"y\"><Entry Prefab=\"car\" />" + Scatter + "</Slot></Theme>")]
+        public void AStructureWrittenInWhatIsNotReadIsStillDefined(string xml)
+        {
+            // It is a structure in its own right; a reference to it must not say it doesn't exist.
+            ModContent content = Build(xml + "<Pool Id=\"P\"><Entry Ref=\"car\" /></Pool>");
+
+            Assert.Equal(1, Log.ErrorCount);
+            Assert.Equal("car", content.Structures.Single().Id);
+        }
+
+        [Fact]
+        public void ANameTheScanCantTellFromXmlDoesNotMisplaceWhatFollows()
+        {
+            // The first tag was once taken for text, and every later mistake judged in the wrong place.
+            ModContent content = Build("<Pool Id=\"P2\" a\u00B7b=\"1\"><Entry Ref=\"x\" /></Pool><Pool Id=\"P3\"><Entry Prefab=\"c\" Wieght=\"3\" /><Entry Ref=\"x\" /></Pool>");
+
+            Assert.Equal(2, Log.ErrorCount);
+            Assert.Equal("unknown attribute 'a\u00B7b'" + UnknownNameScan.NotUsed, Log.Messages[0].Text);
+            Assert.Equal("<Entry>: unknown attribute 'Wieght'" + EntryCost, Log.Messages[1].Text);
+            Assert.Equal("P3", content.Pools.Single().Id);
+            // The entry goes with its structure when the values are resolved.
+            Assert.True(content.IsRejected("Structure", "c"));
+        }
+
+        [Fact]
+        public void SettingsAreAcceptedAndIgnoredUntilTheyAreBuilt()
+        {
+            ModContent content = Build("<Settings><Setting Id=\"Density\" Default=\"1\" /></Settings><Structure Prefab=\"Silo\" />");
+
+            Assert.Equal("<Settings> is not used by this version yet and is ignored", TestContent.OnlyWarning(Log).Text);
             Assert.Equal("Silo", content.Structures.Single().Id);
         }
     }

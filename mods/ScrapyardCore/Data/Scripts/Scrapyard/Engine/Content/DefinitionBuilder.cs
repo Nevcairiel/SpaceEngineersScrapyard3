@@ -58,6 +58,16 @@ namespace Scrapyard.Engine.Content
                     AddSlotProfile(content, file.Value.SlotProfiles[i], file.Key, "SlotProfile[" + i + "]", log);
             }
 
+            // Something directly in the manifest that isn't read may well be the mod's
+            // defaults under a wrong name, and without them the mod is not what was written.
+            HashSet<string> inManifest;
+            if (files.Manifest.Defaults == null && files.UnknownNames.TryGetValue(ContentFileReader.ManifestPath, out inManifest) && inManifest.Contains(UnknownNameScan.InRoot))
+            {
+                log.Error(content.Id, ContentFileReader.ManifestPath, DefaultsKind, null,
+                    "an element of the manifest is not read (see above) and the mod has no <Defaults>, which that element may have been. They would apply to nearly everything in the mod, so none of this mod's content is used");
+                return null;
+            }
+
             if (files.Manifest.Defaults != null && !ReadDefaults(content, files.Manifest.Defaults, ContentFileReader.ManifestPath, log))
             {
                 log.Error(content.Id, ContentFileReader.ManifestPath, DefaultsKind, null,
@@ -73,26 +83,30 @@ namespace Scrapyard.Engine.Content
         // path: where the element is in its file, for names the schema doesn't have.
         private static string AddStructure(ModContent content, StructureXml xml, string file, string poolProfile, string inlineIn, string path, ContentLog log)
         {
-            var at = new Where(content.Id, file, StructureKind, xml.Id ?? xml.Prefab);
+            var at = new Where(content.Id, file, StructureKind, xml.Id ?? (string.IsNullOrEmpty(xml.Prefab) ? null : xml.Prefab));
 
             // With an Id of its own the structure is still known by it: it can clash with
             // another of that id, and what is written in its slots is read.
             bool noPrefab = string.IsNullOrEmpty(xml.Prefab);
             if (noPrefab)
             {
-                log.Error(at.Mod, at.File, at.Kind, at.Id, "a structure needs a Prefab");
+                // A mistyped Prefab is reported as the unknown name it is.
+                if (xml.Prefab != null || !MistypedAt(content, file, path))
+                    log.Error(at.Mod, at.File, at.Kind, at.Id, (at.Id == null ? Place(path) + ": " : "") + "a structure needs a Prefab");
                 if (xml.Id == null)
                 {
                     content.RejectedWithoutId++;
+                    DefineStructuresIn(content, xml.Slots, file, path, log);
                     return null;
                 }
             }
 
             if (xml.Id != null)
             {
-                if (!ValueParser.Id(xml.Id, "Id", at, log))
+                if (!HasId(content, xml.Id, at, path, log))
                 {
                     content.RejectedWithoutId++;
+                    DefineStructuresIn(content, xml.Slots, file, path, log);
                     return null;
                 }
             }
@@ -101,12 +115,14 @@ namespace Scrapyard.Engine.Content
                 log.Error(at.Mod, at.File, at.Kind, at.Id,
                     "Prefab=\"" + xml.Prefab + "\": this name can't serve as the structure's id (it has '/' or ',' or spaces around it); give the structure an Id");
                 content.RejectedWithoutId++;
+                DefineStructuresIn(content, xml.Slots, file, path, log);
                 return null;
             }
 
             content.Wrote(StructureKind, at.Id, file, inlineIn);
             var def = new StructureDef { Id = at.Id, Mod = content.Id, File = file, Prefab = xml.Prefab };
-            bool ok = !noPrefab & !HasUnknownName(content, file, path, "Slot");
+            // The conditions of an entry are the entry's, not the structure's written in it.
+            bool ok = !noPrefab & (inlineIn != null ? !HasUnknownName(content, file, path, "Slot", "Conditions") : !HasUnknownName(content, file, path, "Slot"));
 
             if (xml.ForceStatic != null)
                 ok &= ValueParser.Bool(xml.ForceStatic, "ForceStatic", at, log, out def.ForceStatic);
@@ -193,9 +209,10 @@ namespace Scrapyard.Engine.Content
         private static void AddPool(ModContent content, PoolXml xml, string file, string path, ContentLog log)
         {
             var at = new Where(content.Id, file, PoolKind, xml.Id);
-            if (!ValueParser.Id(xml.Id, "Id", at, log))
+            if (!HasId(content, xml.Id, at, path, log))
             {
                 content.RejectedWithoutId++;
+                DefineStructuresIn(content, xml.Entries, xml.Profile, "a pool without an id", file, path, log);
                 return;
             }
 
@@ -260,13 +277,16 @@ namespace Scrapyard.Engine.Content
 
             if (xml.Ref == null && xml.Prefab == null)
             {
-                log.Error(at.Mod, at.File, at.Kind, at.Id, which + "needs a Ref (a structure or pool) or a Prefab (a structure written here)");
+                // A mistyped Ref or Prefab is reported as the unknown name it is.
+                if (!MistypedAt(content, at.File, path))
+                    log.Error(at.Mod, at.File, at.Kind, at.Id, which + "needs a Ref (a structure or pool) or a Prefab (a structure written here)");
                 return null;
             }
 
             var entry = new PoolEntry { Mod = content.Id, File = at.File, Inline = xml.Ref == null };
             bool ok = xml.Weight == null || ValueParser.Weight(xml.Weight, which + "Weight", at, log, out entry.Weight);
             ok &= Conditions(xml.Conditions, which, at, log, out entry.Conditions);
+            ok &= !HasUnknownName(content, at.File, path + "/Conditions[0]");
 
             if (xml.Ref != null)
             {
@@ -323,6 +343,58 @@ namespace Scrapyard.Engine.Content
         // Whether the element at the path, or something inside it, holds a name the schema
         // doesn't have. What is inside the named parts doesn't count: those are left out on
         // their own (an entry of a pool, a slot of a structure).
+        // Whether a name on the element itself is unknown: an attribute that seems to be
+        // missing may be there under a wrong name, which the scan has reported.
+        private static bool MistypedAt(ModContent content, string file, string path)
+        {
+            HashSet<string> unknown;
+            return content.Source.UnknownNames.TryGetValue(file, out unknown) && unknown.Contains(path);
+        }
+
+        // A definition without a usable id can only be pointed at by its place in the file.
+        private static bool HasId(ModContent content, string id, Where at, string path, ContentLog log)
+        {
+            if (ValueParser.IsId(id))
+                return true;
+
+            if (id != null || !MistypedAt(content, at.File, path))
+                log.Error(at.Mod, at.File, at.Kind, null, Place(path) + ": " + (id == null ? "Id is missing" : "Id=\"" + id + "\"")
+                    + ": expected an id without '/' or ',' and without spaces around it");
+            return false;
+        }
+
+        // "Pool[2]/Entry[0]" in words: "<Entry> number 1 in <Pool> number 3 of this file".
+        private static string Place(string path)
+        {
+            string[] parts = path.Split('/');
+            string text = "";
+            for (int i = parts.Length - 1; i >= 0; i--)
+            {
+                int bracket = parts[i].IndexOf('[');
+                int number = int.Parse(parts[i].Substring(bracket + 1, parts[i].Length - bracket - 2)) + 1;
+                text += (text.Length > 0 ? " in " : "") + "<" + parts[i].Substring(0, bracket) + "> number " + number;
+            }
+
+            return text + " of this file";
+        }
+
+        // A structure written in an entry is a structure in its own right, also when what
+        // the entry is written in can't be read: it is defined, and can clash, all the same.
+        private static void DefineStructuresIn(ModContent content, List<EntryXml> entries, string poolProfile, string inlineIn, string file, string path, ContentLog log)
+        {
+            for (int i = 0; i < entries.Count; i++)
+            {
+                if (entries[i].Ref == null && entries[i].Prefab != null)
+                    AddStructure(content, entries[i], file, poolProfile, inlineIn, path + "/Entry[" + i + "]", log);
+            }
+        }
+
+        private static void DefineStructuresIn(ModContent content, List<SlotXml> slots, string file, string path, ContentLog log)
+        {
+            for (int i = 0; i < slots.Count; i++)
+                DefineStructuresIn(content, slots[i].Entries, null, "a slot of a definition that is not read", file, path + "/Slot[" + i + "]", log);
+        }
+
         private static bool HasUnknownName(ModContent content, string file, string path, params string[] parts)
         {
             HashSet<string> unknown;
