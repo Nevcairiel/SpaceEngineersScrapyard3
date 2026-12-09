@@ -80,11 +80,11 @@ namespace Scrapyard.UnitTests.Content
 
             Assert.Empty(_log.Messages);
             RawSlot slot = content.Structures.Single(s => s.Id == "S").Slots[1];
-            Assert.Equal("S#slot2", slot.Def.Ref);
+            Assert.Equal("Scrap/S#slot2", slot.Def.Ref);
 
             RawPool pool = Assert.Single(content.Pools);
             Assert.True(pool.Generated);
-            Assert.Equal("S#slot2", pool.Id);
+            Assert.Equal("Scrap/S#slot2", pool.Id);
             Assert.Equal(new[] { "Car", "Wreck" }, pool.Def.Entries.Select(e => e.Ref));
             Assert.Equal(3f, pool.Def.Entries[0].Weight);
 
@@ -440,8 +440,8 @@ namespace Scrapyard.UnitTests.Content
 
             Assert.Empty(_log.Messages);
             // A theme and a structure of the same id get different generated ids.
-            Assert.Equal(new[] { "Farm#slot1", "Farm#theme-anchor", "Farm#theme-slot1" }, content.Pools.Select(p => p.Id).OrderBy(id => id));
-            Assert.Equal("Farm#theme-anchor", content.Themes[0].Anchor.Def.Ref);
+            Assert.Equal(new[] { "Scrap/Farm#slot1", "Scrap/Farm#theme-anchor", "Scrap/Farm#theme-slot1" }, content.Pools.Select(p => p.Id).OrderBy(id => id));
+            Assert.Equal("Scrap/Farm#theme-anchor", content.Themes[0].Anchor.Def.Ref);
             Assert.Equal("anchor of theme 'Farm'", content.Structures.Single(s => s.Id == "Silo").InlineIn);
         }
 

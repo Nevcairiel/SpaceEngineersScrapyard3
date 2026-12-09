@@ -15,6 +15,9 @@ namespace Scrapyard.Engine.Content.Definitions
         /// <summary>The weight of placing nothing. 0: the pool always gives a piece.</summary>
         public float NothingWeight;
 
+        /// <summary>Made from the entries written in a slot; no author named it.</summary>
+        public bool Generated;
+
         public List<PoolEntry> Entries = new List<PoolEntry>();
     }
 

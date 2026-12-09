@@ -44,6 +44,12 @@ namespace Scrapyard.Engine.Content
             _rejected.Add(kind + "\n" + id);
         }
 
+        /// <summary>How many definitions were written but can't be used.</summary>
+        public int RejectedCount
+        {
+            get { return _rejected.Count; }
+        }
+
         public bool IsRejected(string kind, string id)
         {
             return _rejected.Contains(kind + "\n" + id);

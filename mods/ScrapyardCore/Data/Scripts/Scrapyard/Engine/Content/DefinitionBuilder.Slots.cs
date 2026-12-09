@@ -41,7 +41,7 @@ namespace Scrapyard.Engine.Content
             else if (xml.Entries.Count > 0)
             {
                 // The entries become a pool of their own, so that a slot always has one Ref.
-                var pool = new PoolDef { Id = generatedPoolId, Mod = content.Id, File = owner.File };
+                var pool = new PoolDef { Id = generatedPoolId, Mod = content.Id, File = owner.File, Generated = true };
                 string inlineIn = label + " of " + owner.Kind.ToLowerInvariant() + " '" + owner.Id + "'";
                 for (int i = 0; i < xml.Entries.Count; i++)
                 {
@@ -277,10 +277,10 @@ namespace Scrapyard.Engine.Content
 
             // Structures written in the slots are defined even when the theme is rejected.
             if (xml.Anchor != null)
-                theme.Anchor = Slot(content, xml.Anchor, at, "anchor", xml.Id + "#theme-anchor", true, log);
+                theme.Anchor = Slot(content, xml.Anchor, at, "anchor", GeneratedPoolId(content.Id, xml.Id, ThemeSlotMark) + "anchor", true, log);
 
             for (int i = 0; i < xml.Slots.Count; i++)
-                theme.Slots.Add(Slot(content, xml.Slots[i], at, "slot " + (i + 1), xml.Id + "#theme-slot" + (i + 1), false, log));
+                theme.Slots.Add(Slot(content, xml.Slots[i], at, "slot " + (i + 1), GeneratedPoolId(content.Id, xml.Id, ThemeSlotMark) + "slot" + (i + 1), false, log));
 
             // A theme can't do without its anchor; the anchor's own error is already logged.
             if (!theme.Extend && theme.Anchor != null && theme.Anchor.Invalid)

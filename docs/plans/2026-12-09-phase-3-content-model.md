@@ -178,7 +178,8 @@ namespace Scrapyard.Engine.Content.Definitions
 ```
 
 - A slot's inline `Entry` elements become a pool of their own with a generated id
-  (`<owner id>#slot<n>`), so a `SlotDef` always has one `Ref`. Generated pools are never
+  (`<mod id>/<owner id>#slot<n>`; the `/` keeps it apart from written ids, the mod id from
+  another mod's extension of the same theme), so a `SlotDef` always has one `Ref`. Generated pools are never
   reported as unreferenced or by id clash.
 - An inline structure becomes a `StructureDef`, and its pool entry a reference to it.
 - `Mod` on an entry or slot is the mod that wrote it (it decides whose defaults apply, §4.1).

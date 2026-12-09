@@ -135,10 +135,22 @@ namespace Scrapyard.Engine.Content
 
             var structure = new RawStructure { Xml = xml, Id = def.Id, File = file, PoolProfile = poolProfile, InlineIn = inlineIn, Values = values, Def = def };
             for (int i = 0; i < xml.Slots.Count; i++)
-                structure.Slots.Add(Slot(content, xml.Slots[i], at, "slot " + (i + 1), def.Id + "#slot" + (i + 1), false, log));
+                structure.Slots.Add(Slot(content, xml.Slots[i], at, "slot " + (i + 1), GeneratedPoolId(content.Id, def.Id, StructureSlotMark) + (i + 1), false, log));
 
             content.Structures.Add(structure);
             return def.Id;
+        }
+
+        public const string StructureSlotMark = "#slot";
+        public const string ThemeSlotMark = "#theme-";
+
+        /// <summary>
+        /// The start of the id of a pool made from entries written in a slot. The '/' keeps it
+        /// apart from every id an author can write, and the mod id from other mods' pools.
+        /// </summary>
+        public static string GeneratedPoolId(string mod, string owner, string mark)
+        {
+            return mod + "/" + owner + mark;
         }
 
         private static BoxOverride Footprint(FootprintXml xml, Where at, ContentLog log)
