@@ -327,7 +327,7 @@ purity tests can't pass on an empty or moved folder.
 ### Task 4: Mod folders and the link script
 
 **Files:**
-- Create: `mods/ScrapyardExample/metadata.mod`, `modinfo.sbmi`, `Scrapyard/Manifest.xml`
+- Create: `mods/ScrapyardExample/metadata.mod`, `mods/ScrapyardExample/Scrapyard/Manifest.xml`
 - Create: `mods/ScrapyardTests/metadata.mod`
 - Create: `tools/Link-Mods.ps1`
 
