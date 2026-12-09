@@ -213,14 +213,16 @@ So nothing may be measured in the saved frame.
   content never overrides it. That becomes `SpawningOptions.RotateFirstCockpitTowardsDirection`.
 - Vanilla `MyPrefabManager.CreateGridsFromPrefab` then places the prefab's bounding-sphere centre
   (saved frame) at the spawn point, and `SpawnPrefabInternalSetProperties` rotates all grids so
-  the first functional cockpit, or else the first Remote Control, matches the requested forward
-  and up, pivoting about that block.
+  the block picked by the rule under *Gotchas* matches the requested forward and up, pivoting
+  about that block.
 - Today's `Position.Y` offsets are relative to that placement. The one-time conversion uses this
   maths to recompute them; the engine does not reproduce it.
-- Across the 208 prefabs the chosen block is a cockpit in 91 and a Remote Control in 117. In
-  about 158 its "up" equals its grid's "up"; about 50 differ (Flatliner cars, highways, dumpsters,
-  some industrial towers and rail ballast). Counts are approximate (regex over the prefab files;
-  the functional/ship-control conditions vanilla applies to cockpits were not checked).
+- Across the 208 prefabs the game's rule (under *Gotchas*) picks a cockpit in 21 and a Remote
+  Control in 187 (a script over the files in phase 4, with "functional" estimated from the
+  build values). All 208 hold a Remote Control. An earlier tally of 91 and 117 used "first
+  cockpit, else first Remote Control" and was wrong. In about 158 the block's "up" equals its
+  grid's "up"; about 50 differ (Flatliner cars, highways, dumpsters, some industrial towers and
+  rail ballast); that count is still the approximate one.
 
 **How vanilla does planetary structures** (`SpaceEngineers.Game.SessionComponents.
 MyPlanetaryEncountersGenerator`, `Sandbox.Game.Entities.Planet.MyPlanetSurfacePlacement`; the
@@ -246,11 +248,21 @@ trading stations in `MyStationCellGenerator` use the same option).
     equivalent); without it a structure can spawn with a tree through it.
 
 **Engine: one frame, one box, one pivot, whichever way the orientation is found.**
-- Orientation source: the structure's `Up`/`Forward` if set (written in the largest grid's
-  block axes); else the marker block (selection rule under *Gotchas*; its orientation in the
-  saved frame, from the grid's saved matrix and the block's `BlockOrientation`); else the main
-  grid's saved matrix (vanilla convention). Only the rotation is taken from the source; its
-  position is not used.
+- The main grid is the static grid with the most blocks, else the grid with the most blocks;
+  counted as in the file, the first on a tie. (The game's own "main grid" for
+  `UseOnlyWorldMatrix` is simply the one with the most blocks.)
+- Orientation source: the structure's `Up`/`Forward` if set (written in the main grid's
+  block axes; where the two are not quite square, up stays and forward gives way); else the
+  marker block (selection rule under *Gotchas*, asked of the main grid first and of all grids
+  only if that gives none; its orientation in the saved frame, from the grid's saved matrix and
+  the block's `BlockOrientation`); else the main grid's saved matrix (vanilla convention). Only
+  the rotation is taken from the source; its position is not used. A saved matrix that is no
+  rotation counts as upright, and so does a block whose forward and up lie on one axis.
+- Asking the main grid first changes 11 of the 208 prefabs, where a working cockpit on a
+  dynamic subgrid would beat the Remote Control on the static base: Tower Crane #02 to #08,
+  Excavator #03, Rail Ballast 3B, Rail Bridge 3B, Warehouse #01 (design §11).
+- A `Footprint` is read from the default pivot and moves the pivot to its own bottom centre;
+  `Pivot` is added last.
 - Pivot (user decision): the centre of the bottom face of the box below, plus the structure's
   optional `Pivot` offset. The frame is that orientation with the pivot as origin. Compute the
   box in the oriented frame first, then move the origin.
@@ -264,9 +276,35 @@ trading stations in `MyStationCellGenerator` use the same option).
   off the middle of the blocks. A grid's lowest point is taken from its blocks in the same way.
 - Vanilla's corner-based slope check and oriented free-volume check carry over unchanged, since
   they only need that box and a world matrix. The box is tighter than the one the game works
-  out for a prefab with tilted subgrids. `CalculateBoundingBox` is an extension method in
-  `Sandbox.MyCubeGridExtensions`; confirm it's whitelisted, otherwise compute the same from the
-  block builders (it's a dozen lines).
+  out for a prefab with tilted subgrids.
+- `Sandbox.MyCubeGridExtensions.CalculateBoundingBox` is **not** whitelisted. The engine has
+  the same maths (`GridBoxes`): per block with a definition, in
+  grid-local metres, `min = Min * cell - cell / 2` and `max = min + size as turned * cell`,
+  with a cell of 2.5 m (large) or 0.5 m (small). A block without a definition, or of the wrong
+  cube size for its grid, is not in the live grid at all and is left out.
+- Mechanical links: a base block (`MyObjectBuilder_MechanicalConnectionBlock`: rotor, advanced
+  rotor and hinge stators, piston bases, wheel suspensions) holds `TopBlockId`, the `EntityId`
+  of its top block on the other grid; older files have `MotorBase.RotorEntityId`, which wins
+  when both are set. 0 means no link. Connectors, merge blocks and landing gear are separate
+  fields and are not links here. Grids that only stand on locked landing gear are common (the
+  three train cars on Rail Bridge 1A) and have no parent; a prefab like that has several
+  candidates for `ForceStatic`'s base, which is an error by decision: the base grid is made a
+  station in the prefab file.
+- Ownable: a block gets an owner if its definition has a `Computer` component, or if its model
+  has an "ownership" detector. The second can't be read from definitions and is not counted.
+- A grid builder's `IsStatic` is taken as written, also for a small grid (an error at load).
+  Its `PositionAndOrientation` may be null, which is the identity. `GetPrefabDefinition` and
+  `GetContainerTypeDefinition` return null for an unknown name. `MyObjectBuilderType.TryParse`
+  accepts `CargoContainer` and `MyObjectBuilder_CargoContainer`. A block's custom name is
+  `MyObjectBuilder_TerminalBlock.CustomName`, null when unset. Reading one prefab loads its
+  whole file, so a file holding several prefabs loads all of them.
+- The warnings' tolerances: two orientation candidates differ when forward or up are more than
+  0.5° apart; a small grid is below the ground when it reaches more than 0.05 m under it.
+- "Functional", as the game judges a builder:
+  `new MyComponentStack(definition, IntegrityPercent, BuildPercent).IsFunctional`.
+- The recorded measures of the example prefabs are in
+  `mods/ScrapyardTests/Expected/PrefabMeasures.txt` (in-game case `example-prefabs-measured`);
+  `tools/Check-PrefabBoxes.py` works out a single-grid prefab's box from the files alone.
 - Spawn transform per grid: `savedMatrix * Invert(frame) * plannedWorldMatrix`.
 
 ## Grid ownership and tracking (design §5.1, §8)
@@ -281,8 +319,8 @@ trading stations in `MyStationCellGenerator` use the same option).
   original's component container, so the new piece never has the marker.
 - Grids with no ownable blocks: a grid can only get an owner through blocks that have an
   ownership component (functional blocks). Armour-only grids always have empty `BigOwners`.
-  Decide "ownable" from the block definitions at load, per grid of each prefab. (Reasoned, not
-  checked in code.)
+  "Ownable" is decided from the block definitions at load, per grid of each prefab (*Piece
+  frame*: a Computer component).
 - Travel rule (design §5.1): MES `SpawnRequest` keeps `player.InstallationDistanceCoordCheck`
   and requires `Distance(planet.GetPositionAtAverageRadius(now),
   planet.GetPositionAtAverageRadius(last)) >= PlayerDistanceSpawnTrigger` (default 6000), then
@@ -372,9 +410,16 @@ trading stations in `MyStationCellGenerator` use the same option).
     several times that in memory.
   - **Measured (phase 4, in-game case `prefabs-readable` and a one-off run):** reading the 17
     prefabs of the example mods from XML (2.4 MB, 4869 blocks) took 1.5 s on the game thread
-    at session time. By size that is about 30 s for the old mod's 49 MB, the first time; the
-    game then keeps a binary copy of each file next to it (`<file>.sbcB5`) and reads that
-    from then on, without comparing dates.
+    at session time. The whole content load of the two example mods, reading, measuring and
+    validating included, takes 1.6 to 2.4 s (the game log's "content loaded in" line over
+    several runs); the measuring itself is not noticeable in it. By size the reading is about
+    30 s for the old mod's 49 MB, the first time; the game then keeps a binary copy of each
+    file next to it (`<file>.sbcB5`) and reads that
+    from then on, without comparing dates. The mod folders are links into the repository, so
+    these files appear there, and an edited `.sbc` is ignored while its cache exists;
+    `tools/Run-Tests.ps1` deletes them before a run.
+  - `CubeGrids` parses on the calling thread without a lock. A file that fails to load throws
+    (`NullReferenceException`); a prefab without grids returns null from `CubeGrids`.
   - After `Unload()`, `Initialized` is false and `CubeGrids` reads the file again.
   - **Not settled:** whether `Unload()` gives the memory back. A mod can't ask (`System.GC` is
     not on the whitelist), and from outside the server's memory moved by 2 MB at the read and
@@ -531,17 +576,25 @@ Read from MES (`Spawning/PrefabSpawner.cs`, `PrefabContainer.cs`, `PathPlacement
 
 **Which block defines "up" is not simply "first cockpit, else first Remote Control".** Vanilla
 picks, across all grids of the prefab:
-1. functional cockpits, sorted main cockpit first, then those that enable ship control;
+1. functional cockpits (any `MyCockpit`, so seats, beds and cryo chambers too), sorted main
+   cockpit first, then those that enable ship control;
 2. the top cockpit is used only if it enables ship control, or if there is no Remote Control;
-3. otherwise a Remote Control (main one preferred);
+3. otherwise a Remote Control, functional or not. The game means to prefer the main one, but
+   its comparer is wrong (it compares one block's main flag with the other's cockpit flag), so
+   with several the pick depends on the sort's internals: simulated with .NET's `List.Sort`,
+   with two or three the main one is taken, but of two main ones the second, and with four or
+   more always the first. 4 of the 208 old prefabs hold more than one Remote Control and none
+   has a main one, so the first is taken there. The engine takes the main one, else the first
+   in the file;
 4. otherwise the first flight movement (AI) block.
 
 So a passenger seat, bed or toilet (a cockpit without ship control) loses to a Remote Control, and
-a non-functional cockpit is ignored. Ties are broken by block iteration order on the live grid,
-which is not the file order. LiteNPCSpawner re-implements the rule on the builders
-(`GetMatrixForMainControllerInPrefab`); copy that. The earlier tally in *Piece frame* used the
-simple rule and must be redone with this one. Warn at load when a prefab has several equal
-candidates, because the result is then not predictable.
+a non-functional cockpit is ignored. Ties are broken by the order of the blocks on the live
+grid. That set is filled in file order, so in practice it is the file order, but nothing
+guarantees it. LiteNPCSpawner re-implements the rule on the builders
+(`GetMatrixForMainControllerInPrefab`). The engine applies the rule to the main grid first
+(*Piece frame*) and warns at load when a second candidate ties with the winner and would face
+more than 0.5° differently.
 
 **Old relative offsets are in the parent's Remote Control frame.** MES relative spawns
 (`UseRelativeSpawnPosition`, 4 uses in the old content: hangar, highway, service station) use

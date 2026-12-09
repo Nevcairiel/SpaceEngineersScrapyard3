@@ -19,7 +19,7 @@ namespace Scrapyard.Engine.Content.Definitions
         /// <summary>The footprint box written on the structure. Null: measured from the prefab.</summary>
         public BoxOverride Footprint;
 
-        /// <summary>Unit vectors in the block axes of the prefab's largest grid. Null: taken from the prefab.</summary>
+        /// <summary>Unit vectors in the block axes of the prefab's main grid. Null: taken from the prefab.</summary>
         public Vector3? Up;
         public Vector3? Forward;
 

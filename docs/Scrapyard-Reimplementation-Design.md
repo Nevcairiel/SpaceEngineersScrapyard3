@@ -48,7 +48,8 @@ The rebuild replaces MES with a purpose-built spawning engine. The reasons:
     - *Rail Bridge 1A:* static, 18 grids with 6 rotors and 14 wheels, the largest multi-grid prefab
       in the set.
   - both ways of finding "up" (§4.2): a prefab oriented by its cockpit or Remote Control, and
-    one with neither that uses the vanilla convention
+    one with neither that uses the vanilla convention (the base game's `P24_Alien1`, which the
+    example names directly without copying it)
   - a line slot (a run of fence from a structure) and a piece pinned to the ground
   - structures defined inline in a pool, and one defined on its own with slots
   - a loot rule set with a datapad set
@@ -192,21 +193,38 @@ The rebuild replaces MES with a purpose-built spawning engine. The reasons:
      or `Gap` outside a line,
      a line with neither a ring nor an `Offset` (except on an anchor) or with both, any placement other than a line on an anchor, a `Chance` below 1 on an anchor
    - a plain pinned slot (without `OnGround`) that can place a structure with a static grid,
-     directly or through its pool. The message names the slot and the structure.
+     directly or through its pool. The message names the slot and the structure, and the slot
+     is not used; a `Required` one takes its owner with it, or, when another mod added the
+     slot to a theme, that mod's extension, and the theme stays. When the structure only got there
+     through an entry another mod added to a pool, that entry is left out with an error at that
+     mod, and the slot stays. Neither the order the mods load in nor the order of the files
+     changes the outcome.
    - a `Count` above 1 on a pinned slot or on an anchor that isn't a line (every piece would
      land on the same spot)
    - a ring or an `Offset` on an anchor line (its first piece is at the site)
    - a plain pinned offset (without `OnGround`) that puts the child's pivot far outside its
-     parent's footprint (warning:
-     probably a wrong sign or a swapped axis)
+     parent's footprint (warning: probably a wrong sign or a swapped axis). Far outside means
+     further out than the parent's box, measured and overridden together, grown on every side
+     by its longest side. On a theme's slot it is reported only if that holds for every
+     structure the anchor can be.
 
    *Structures*
-   - the prefab has at least one grid, and the piece frame can be worked out (§4.2)
-   - several equally good cockpits or Remote Controls to take the orientation from (warning)
+   - the prefab exists, its file can be read, it has at least one grid and at least one block
+     the game knows that processing leaves, and the piece frame can be worked out (§4.2). A
+     structure with any error found when its prefab is measured, these and those under *Grids
+     and ground*, is not used, and neither is a pool entry for it.
+   - blocks the game doesn't know, which are left out of every measure as the game leaves them
+     out of the grid (warning; a block mod may be missing)
+   - several equally good cockpits or Remote Controls to take the orientation from, facing
+     different ways (warning)
    - `Footprint` and `Pivot` overrides leave the pivot inside the footprint box (warning)
 
    *Loot and datapads*
    - a loot rule matches at least one block type, and has either `Count` or `Fraction`
+   - a loot rule's container type exists in the game; one that doesn't costs the rule, and the
+     set stays
+   - a block type in a loot rule or a processing rule that the game doesn't have (warning: it
+     matches nothing, and may belong to a block mod that isn't loaded; the rule stays)
    - a loot rule whose block types occur in no structure that can get its rule set (warning)
    - datapad entries have a title and a body; placeholders are known (§4.2, §14)
 
@@ -226,9 +244,10 @@ The rebuild replaces MES with a purpose-built spawning engine. The reasons:
    - an anchor can't resolve to "nothing": no `NothingWeight` on an anchor's pool, except for
      an anchor line, where it applies to every piece but the first
    - no reference cycles
-   - on flat ground, no small grid joined to a static structure is below the ground. This is a
-     sanity check with a warning only. The real check needs the terrain at the site and runs when
-     a cluster is planned (§5.3).
+   - on flat ground, no small grid of a structure with a static grid is below the ground,
+     whether it is joined to that grid or only stands on it. This is a sanity check with a
+     warning only. The real check needs the terrain at the site and runs when a cluster is
+     planned (§5.3).
 
    Invalid definitions are disabled with a clear log line naming the mod, file and id, the
    setting that is wrong and what was expected. A reference to a disabled definition is
@@ -271,7 +290,7 @@ ground.
   own planetary spawner works the same way: one box per prefab, used for the slope check and the
   free-space check.
 - `Up` and `Forward`: optional override of the piece's orientation (below), for odd cases. They
-  are written in the block axes of the prefab's largest grid.
+  are written in the block axes of the prefab's main grid (below).
 - `Pivot`: optional override of the piece's pivot point (below), for lopsided prefabs.
 - **Static grids come from the prefab.** Which grid is static is set in the prefab itself, as
   today: a building's base grid is static, and everything joined to it (rotor tops, wheels, small
@@ -280,15 +299,19 @@ ground.
 - `ForceStatic`: optional, for the rare prefab saved without a static base. Makes the prefab's
   base grid static: the one the other grids hang from through rotors, hinges, pistons and wheels.
   All other grids keep their own flag. It's a validation error if the base can't be identified
-  unambiguously (more than one candidate) or if it's a small grid.
+  unambiguously (more than one candidate) or if it's a small grid. Links and the base are
+  judged after processing (§6.2). Locked landing gear is not such a link: a prefab with a grid
+  that only stands on its landing gear has more than one candidate, and its base grid has to
+  be made a station in the prefab itself.
 - **Small grids are never in the ground.** Small grids can't be static, so they always spawn
   dynamic, and a dynamic grid inside terrain gets pushed out violently.
   - A structure that is entirely small grid is placed with its lowest point at or just above the
     highest terrain point under it, never below. A `GroundOffset` that would sink it has no
     effect under the ground height rule (below), and is a validation warning when written on
     the structure itself.
-  - Small grids joined to a larger structure (for example by rotors, like the small parts of a
-    tower crane) move with that structure and can't be lifted on their own. If one of them would
+  - Small grids that belong to a larger structure, joined to it (for example by rotors, like
+    the small parts of a tower crane) or only standing on it (a train car on a bridge), move
+    with that structure and can't be lifted on their own. If one of them would
     end up below ground at a spot, the piece can't stand there (§5.3): an optional piece is
     dropped, and the anchor or a required piece rejects the site. A
     prefab where that already happens on flat ground gets a warning at load.
@@ -308,13 +331,26 @@ forward direction and a pivot point. Ground height, the footprint, pinned offset
 **measure** command (§9) all use it. The tilt a prefab happens to be saved with never matters.
 
 *Orientation* comes from the prefab:
+- **The main grid** is the grid with the most blocks among those that are static in the prefab
+  file; a prefab without a static grid uses the grid with the most blocks. Blocks are counted
+  as the prefab file has them, before
+  processing; on a tie the first grid in the file is taken.
 - **If the prefab has a cockpit or a Remote Control,** that block defines up and forward. The
-  engine picks the same block the game does today: a cockpit that can control the grid, or else a
-  Remote Control, or else any other seat. Existing prefabs then stand as they do now. A prefab
-  with several equal candidates gets a warning at load. The engine reads the block before
-  processing (§6.2) removes it.
+  engine asks the main grid first and uses the game's own rule on its blocks. Of the working
+  cockpits the best is looked at: the main one first, then one that can control the grid, then
+  the first in the file. It is used if it can control the grid. Else a Remote Control is used
+  (the main one, else the first in the file); else that cockpit, though it is only a seat or a
+  bed; else a flight movement (AI) block. A cockpit that is not built far enough to work is
+  not asked. Only if the main grid
+  gives no block is the same rule used over all grids together, as the game does. A building
+  then faces the way the building was built, not the way a rotor was left or a vehicle was
+  parked on it. Of the 208 existing prefabs 197 stand as they do now; the 11 others have a
+  working cockpit on a subgrid and are listed for the conversion (§11). A prefab gets a warning
+  at load when a second candidate is equally good and would face a different way; the first in
+  the file is used, and `Up` / `Forward` on the structure settle it. The engine reads the block
+  before processing (§6.2) removes it.
 - **Otherwise the vanilla convention applies,** the one the game uses for its own planetary
-  encounters and trading stations: the largest grid's own block axes give up and forward. The
+  encounters and trading stations: the main grid's own block axes give up and forward. The
   author builds the structure upright. No extra block is needed.
 - **`Up` / `Forward` on the structure** override both. A building with a decorative seat in it
   would otherwise be oriented by that seat.
@@ -1067,9 +1103,13 @@ optional experiment, probably not worth the effort. A cluster appears over a few
 **Prefab loading.** The game reads a prefab's file the first time it's used.
 - At session load, behind the loading screen, the engine reads every referenced prefab once:
   it validates that the prefab exists and records what it needs (the piece frame, default
-  `Footprint`, the pivot, block counts for the budget, which grids have ownable blocks). All of
-  these describe the prefab as it will spawn, after processing (§6.2); only the block that
-  gives the orientation is read before processing removes it. Then it frees the prefab again, so the
+  `Footprint`, the pivot, block counts for the budget, which grids have ownable blocks). A
+  block counts as ownable when it is built with a Computer component; the few blocks that can
+  only be owned through their model are not counted. A block the game doesn't know is left out
+  of all of it. All of
+  these describe the prefab as it will spawn, after processing and before any parts come
+  loose (§6.2); only the block that gives the orientation is read before processing removes
+  it. Then it frees the prefab again, so the
   prefabs don't sit in memory for the whole session.
 - When a cluster spawns, each distinct prefab it uses is read again in the background, off the
   game thread, once per job.
@@ -1096,7 +1136,7 @@ Processing rules are defined in content and applied to the cloned builders befor
   creating a grid that lost blocks the engine makes the game do that check. The parts settle
   under spawn protection (§7). The Remote Controls
   also define which way is up for many prefabs (§4.2), so the engine reads the piece frame before
-  it removes them. All 208 current prefabs then work unchanged.
+  it removes them. The current prefabs then keep their orientation, except the eleven in §11.
 - **Room for later:** damage or partial build states, colour or skin variation, removing a random
   fraction of blocks, and turning functional blocks off.
 
@@ -1367,6 +1407,13 @@ into the new content. No translation logic for old content lives in the engine.
 | `SCRAP` faction definition | Unchanged |
 
 Known issues in today's content to decide on during that conversion:
+- eleven prefabs take their orientation from a different block than today, because the engine
+  asks the main grid first (§4.2) and the game took a working cockpit on a subgrid: Tower
+  Crane #02 to #08 (facing off by 48° to 163°), Excavator #03 (35°), Rail Ballast 3B (90°),
+  Rail Bridge 3B (180°) and Warehouse #01 (same facing). Up is the same within 1°. Offsets and
+  slots that depend on their facing are worked out anew. The eleven were found by a script
+  over the files that estimates whether a cockpit works from its build values; the conversion
+  confirms them with the game's own test
 - the two missing spawners (VehiclePlaneSecondary, WarehouseSecondary): decide what they should
   have placed
 - excavators using the service-station behaviour (car and dumpster attached)
@@ -1411,7 +1458,8 @@ Known issues in today's content to decide on during that conversion:
 folder to load:
 - **The core:** the engine. It contains no content and no test code.
 - **The example content mod** (§2): a few real prefabs from today's Scrapyard with their
-  container types, and content files that use every feature of the first version.
+  container types, one base-game prefab named directly for the vanilla convention, and content
+  files that use every feature of the first version.
 - **The testing mod:** the core's script source plus in-game tests, compiled as one mod.
 
 Project files, the unit test project and tools sit outside the mod folders, so only what the
