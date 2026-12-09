@@ -1,0 +1,578 @@
+# Phase 3: Content Model Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** The example mod's content files load into a registry of structures, pools, themes,
+profiles, loot, datapad and processing rule sets; every mistake the loader can see without game
+data is reported, and every such rule has a unit test.
+
+**Architecture:** Content XML is read by the game's own serializer into plain "XML classes"
+whose attributes are all text. Pure engine code then parses the text into definitions, merges
+the mods (replace, extend), fills in profiles and defaults, and validates. The game is touched
+in two small adapters only: reading a file from a mod, and turning XML text into an XML class.
+Unit tests use the same .NET `XmlSerializer` the game uses.
+
+**Tech Stack:** C# 6, `System.Xml.Serialization` attributes, `Regex`; xUnit on net48;
+`MyAPIGateway.Utilities.SerializeFromXML<T>`, `ReadFileInModLocation`, `FileExistsInModLocation`,
+`MyAPIGateway.Session.Mods`.
+
+**Spec:** `docs/Scrapyard-Reimplementation-Design.md` §4.1 to §4.4 (and §13a for the split).
+Notes: `docs/Scrapyard-Implementation-Notes.md`, *Content discovery and loading* and *XML
+schema*. Roadmap: `docs/plans/2026-12-09-roadmap.md`.
+
+## Global Constraints
+
+- Mod script code is C# 6 and must pass the MDK whitelist analyzer (no warnings in the build).
+- Everything under `Scrapyard/Engine` imports only `System…`, `VRageMath…` and
+  `Scrapyard.Engine…` (checked by `EngineIsPureTests`). Game calls live in `Scrapyard/Game`.
+- No own wrappers for what .NET or the game provides.
+- Files are written with LF line endings and follow `.editorconfig`.
+- The loader never silently falls back to a default when a value is wrong (design §4.1).
+- Every message names the mod, the file, the kind and id of the item, the setting that is
+  wrong and what was expected (design §4.1).
+- Numbers in content are read with the invariant culture (`.` as decimal point).
+- Each task stops for Hendrik's review. Commit only after approval, on `master`, without
+  attribution lines.
+- Verification command for every task: `powershell -File tools\Run-Tests.ps1` ends with
+  `RESULT: passed`. Unit tests only: `dotnet test Scrapyard.sln`.
+
+## What is already known
+
+- The mod whitelist (`SpaceEngineers.Game.MySpaceGameDefaultIlChecker`) allows the
+  `System.Xml.Serialization` attributes but not `XmlSerializer`, `XmlReader`, `XDocument`,
+  `XmlNode` or `XmlAttribute`. `Regex`, `TextReader` and `StringBuilder` are allowed.
+- `SerializeFromXML<T>(string)` is `new XmlSerializer(typeof(T)).Deserialize(XmlReader)`. It
+  returns `default(T)` for an empty text, throws `InvalidOperationException` ("There is an
+  error in XML document (line, column)") on bad XML, and ignores unknown names.
+- `ReadFileInModLocation` and `FileExistsInModLocation` refuse paths under `Data\Scripts` and
+  paths that leave the mod's folder.
+- Decided with Hendrik: use the game's serializer, not an own XML reader. Unknown names are
+  found by a separate scan of the file text.
+
+## Scope
+
+In this phase: everything in design §4.1 to §4.3 that needs no game data.
+
+Left to later phases, each with the rule it needs:
+
+| Left out | Phase |
+|---|---|
+| Does a prefab, container type or block type exist; everything under *Structures* and *Grids and ground* that needs the prefab's grids; "pinned slot can place a static structure"; "pinned offset far outside the parent's footprint"; "loot rule whose block types occur in no structure" | 4 |
+| Does the `Owner` faction exist (§6.3) | 6 |
+| `Signal` on themes and defaults | 10 |
+| `Settings` in the manifest; the admin's error summary in chat; the "show" command; content reload | 11 |
+| The editor grammar (XSD), a builder option in §4.2 | 11 |
+
+`Signal` and `Settings` are unknown names until their phase and are reported as such.
+
+## Schema decisions (the design leaves these to the builder)
+
+- **Roots:** `ScrapyardManifest` (attributes `SchemaVersion`, `Id`) and `ScrapyardContent`.
+  Both may hold `Structure`, `Pool`, `Theme`, `LootRules`, `DatapadSet`, `ProcessingRules`,
+  `StructureProfile` and `SlotProfile`. Only the manifest may hold `File` and `Defaults`.
+- **`SchemaVersion`** must be `1`; anything else disables the mod's content with an error.
+- **Mod `Id`:** letters, digits, `_` and `-`. Two mods with the same `Id`: the later one is
+  skipped with an error.
+- **Other ids** may contain anything but `/` and `,` and are compared exactly (case matters),
+  as the game compares subtype ids. Leading and trailing spaces are an error.
+- **A profile of another mod:** `Profile="ModId/ProfileId"`.
+- **Extending:** `<Pool Id="Sheds" Mode="Extend">` and `<Theme Id="Farm" Mode="Extend">`. `Mode`
+  is `Replace` (default) or `Extend`. An extending pool may only hold `Entry`; an extending
+  theme only `Slot`. Any other setting on it is an error.
+- **`Processing`** is a comma-separated list of processing rule set ids; **`Loot`** is one id.
+  An empty text (`Processing=""`, `Loot=""`) means "none here".
+- **Conditions:** `<Conditions>` holds at most one `<Atmosphere>Required|Forbidden|Any</Atmosphere>`
+  and at most one `<Planets Allowed="EarthLike, Mars" Blocked="Pertam" />`. An empty
+  `<Conditions />` means "no conditions here" and replaces inherited ones.
+- **Footprint override:** `<Footprint><Min x="" y="" z="" /><Max x="" y="" z="" /></Footprint>`.
+- **Vectors** (`Offset`, `Forward`, `Up`, `Pivot`, `Min`, `Max`): attributes `x`, `y`, `z`, all
+  three required.
+- **Booleans:** `true` or `false`, lower case.
+- **Slot placement:** child element `Scatter`, `Pinned` or `Line`, as in design §4.4.
+- **Slot content:** attribute `Ref`, or `Entry` child elements; both or neither is an error.
+- **Processing rule:** `<RemoveBlocks Name="" Type="" Subtype="" />`, at least one of the three.
+- **Engine built-in defaults:** `MaxSlope` 10 degrees and `MaxHeightVariation` 3 m (set by
+  Hendrik); `GroundOffset` 0, `Owner` none, `Loot` none, `Processing` none, conditions none.
+
+## File structure
+
+All paths below `mods/ScrapyardCore/Data/Scripts/Scrapyard/`.
+
+| File | Responsibility |
+|---|---|
+| `Engine/Content/ContentMessage.cs` | One load message: severity, mod, file, line, kind, id, text. `ContentLog` collects them |
+| `Engine/Content/IContentFiles.cs` | What the loader needs from outside: mods in load order, file exists, read file, XML text to class |
+| `Engine/Content/Xml/*.cs` | The XML classes. One file per root or definition kind; no logic |
+| `Engine/Content/Xml/KnownNames.cs` | Table: element name → its attributes and child elements |
+| `Engine/Content/UnknownNameScan.cs` | Finds element and attribute names that are not in the table |
+| `Engine/Content/ContentFileReader.cs` | One mod: manifest, listed files → XML classes plus messages |
+| `Engine/Content/ValueParser.cs` | Text → number, chance, weight, bool, vector, id list, with messages |
+| `Engine/Content/Definitions/*.cs` | The definitions the rest of the engine uses (below) |
+| `Engine/Content/DefinitionBuilder.cs` | One mod's XML classes → that mod's definitions, values still unresolved |
+| `Engine/Content/RegistryMerger.cs` | All mods → one set: replace, extend, id clashes |
+| `Engine/Content/ValueResolver.cs` | Item, profile, pool profile, mod defaults, built-in default |
+| `Engine/Content/ContentValidator.cs` | Rules over the merged, resolved content; disabling and its cascade |
+| `Engine/Content/ContentRegistry.cs` | The result: lookups by id, the messages, the summary line |
+| `Engine/Content/ContentLoader.cs` | Runs the steps above in order |
+| `Game/Content/GameContentFiles.cs` | `IContentFiles` on the ModAPI |
+| `Game/ScrapyardSession.cs` | Loads the content on the server at session start and logs the messages |
+
+Unit tests: `projects/ScrapyardUnitTests/Content/*Tests.cs`, one file per engine file, with
+`FakeContentFiles.cs` (mods and files in memory, `XmlSerializer` for XML).
+In-game tests: `mods/ScrapyardTests/Data/Scripts/ScrapyardTests/Tests/Cases/`.
+
+## Definitions
+
+```csharp
+namespace Scrapyard.Engine.Content.Definitions
+{
+    public sealed class StructureDef {
+        public string Id, Mod, File, Prefab;
+        public float GroundOffset; public bool GroundOffsetIsOwn;   // own = written on the structure itself
+        public float MaxSlope, MaxHeightVariation;
+        public BoxOverride Footprint;        // null when not set; Min, Max as Vector3
+        public Vector3? Up, Forward, Pivot;
+        public bool ForceStatic;
+        public IList<string> Processing;     // rule set ids, empty for none
+        public string Loot;                  // own or profile value only; null = take the theme's
+        public IList<SlotDef> Slots;
+    }
+    public sealed class PoolDef  { public string Id, Mod, File; public float NothingWeight; public IList<PoolEntry> Entries; }
+    public sealed class PoolEntry { public string Ref, Mod; public float Weight; public ConditionSet Conditions; }
+    public sealed class SlotDef {
+        public string Mod; public string Ref;          // a pool or structure id
+        public IntRange Count; public float Chance; public bool Required;
+        public float Spacing; public ConditionSet Conditions; public Placement Placement;
+    }
+    public abstract class Placement { }
+    public sealed class ScatterPlacement : Placement { public FloatRange Distance; public float? Yaw; public bool FaceParent; }
+    public sealed class PinnedPlacement  : Placement { public Vector3 Offset; public Vector3? Forward, Up; public bool OnGround; public float Yaw; }
+    public sealed class LinePlacement    : Placement { public FloatRange? Distance; public Vector3? Offset; public float? Yaw; public bool FaceParent; public float Direction; public FloatRange Gap; }
+    public sealed class ThemeDef { public string Id, Mod, File; public float Weight; public SlotDef Anchor; public IList<SlotDef> Slots; public ConditionSet Conditions; public string Owner, Loot; }
+    public sealed class ConditionSet { public AtmosphereRule Atmosphere; public IList<string> AllowedPlanets, BlockedPlanets; }
+    public enum AtmosphereRule { Any, Required, Forbidden }
+    public sealed class LootRuleSet { public string Id, Mod, File; public IList<LootRule> Rules; }
+    public sealed class LootRule { public string Container; public IList<BlockMatch> Blocks; public IntRange? Count; public float? Fraction; public DatapadDrop Datapads; }
+    public sealed class BlockMatch { public string Type, Subtype; }          // Subtype null = every subtype
+    public sealed class DatapadDrop { public string From; public float Chance; public IntRange Count; }
+    public sealed class DatapadSet { public string Id, Mod, File; public IList<DatapadEntry> Entries; }
+    public sealed class DatapadEntry { public string Title, Body; public float Weight; }
+    public sealed class ProcessingRuleSet { public string Id, Mod, File; public IList<RemoveBlocksRule> Rules; }
+    public sealed class RemoveBlocksRule { public string Name, Type, Subtype; }
+}
+```
+
+- A slot's inline `Entry` elements become a pool of their own with a generated id
+  (`<owner id>#slot<n>`), so a `SlotDef` always has one `Ref`. Generated pools are never
+  reported as unreferenced or by id clash.
+- An inline structure becomes a `StructureDef`, and its pool entry a reference to it.
+- `Mod` on an entry or slot is the mod that wrote it (it decides whose defaults apply, §4.1).
+
+## Review Focus
+
+Inputs the design implies but states no rule for; each has a test in the task named.
+
+1. A content file that is empty, not XML, or has the wrong root element: one error naming the
+   file, the mod's other files still load. (Task 4)
+2. A manifest `File` path that is missing, listed twice, points under `Data/Scripts` or out of
+   the mod (`..\`): an error per case, no exception. (Task 4)
+3. A decimal comma (`MaxSlope="8,5"`), a number with spaces, an empty attribute where a number
+   is expected: an error naming the attribute and the text, never a silent 0. (Task 3)
+4. The same id twice in one mod and kind, in two different files: an error naming both files;
+   neither is silently dropped in favour of the other without a message. (Task 5)
+5. An extension whose target was disabled by validation: skipped with its own message, and the
+   extending mod's structures stay defined. (Task 10)
+
+---
+
+### Task 1: Read a content file in the game
+
+Proves the two game calls the phase rests on, before anything is built on them. The test stays.
+
+**Files:**
+- Create: `Engine/Content/IContentFiles.cs`, `Engine/Content/Xml/ManifestXml.cs`,
+  `Game/Content/GameContentFiles.cs`
+- Create: `mods/ScrapyardTests/.../Cases/ContentFilesTest.cs`; modify `GameTestList.cs`
+- Modify: `tests/worlds/SYTest/Sandbox_config.sbc` and `Sandbox.sbc` (add the local mod
+  `ScrapyardExample` to the mod list, after `ScrapyardTests`; keep the files' line endings)
+- Modify: `mods/ScrapyardExample/Scrapyard/Manifest.xml` (add `<File>Scrapyard/Structures.xml</File>`),
+  create `mods/ScrapyardExample/Scrapyard/Structures.xml` (`<ScrapyardContent />`)
+
+**Interfaces — produces:**
+
+```csharp
+namespace Scrapyard.Engine.Content
+{
+    public sealed class ContentMod { public string Name; public object Handle; }   // Handle: the game's mod item, opaque to the engine
+    public interface IContentFiles
+    {
+        IList<ContentMod> Mods { get; }                       // load order
+        bool Exists(ContentMod mod, string path);
+        string Read(ContentMod mod, string path);            // whole text; throws when missing
+        T FromXml<T>(string xml);                            // throws InvalidOperationException on bad XML
+    }
+}
+namespace Scrapyard.Engine.Content.Xml
+{
+    [XmlRoot("ScrapyardManifest")]
+    public class ManifestXml { [XmlAttribute] public string SchemaVersion, Id; [XmlElement("File")] public List<string> Files; }
+}
+```
+
+- [ ] **Step 1:** Write `ContentFilesTest` (`content-files-readable`). It fails unless:
+  `GameContentFiles.Mods` contains `ScrapyardTests` before `ScrapyardExample`;
+  `Exists(example, "Scrapyard/Manifest.xml")` is true and `Exists(example, "Scrapyard/Nope.xml")`
+  false; `FromXml<ManifestXml>(Read(...))` has `Id == "ScrapyardExample"`, `SchemaVersion == "1"`
+  and one file `Scrapyard/Structures.xml`; `FromXml<ManifestXml>("<Broken")` throws
+  `InvalidOperationException`; a manifest text with an unknown attribute still loads.
+- [ ] **Step 2:** Run `tools\Run-Tests.ps1`. Expected: `FAIL` or a compile error for the new case.
+- [ ] **Step 3:** Write `GameContentFiles` on `MyAPIGateway.Session.Mods` and
+  `MyAPIGateway.Utilities`. `Read` disposes the `TextReader`.
+- [ ] **Step 4:** Run `tools\Run-Tests.ps1`. Expected: `PASS content-files-readable`,
+  `RESULT: passed`.
+- [ ] **Step 5:** Record in the notes what was seen: whether a backslash path works, the mod
+  names the server reports, the exception type and text for bad XML.
+- [ ] **Step 6:** Stop for review; commit after approval.
+
+If `SerializeFromXML` fails on classes of a mod assembly, stop and report: the phase's
+architecture depends on it.
+
+### Task 2: Messages and the unknown-name scan
+
+**Files:** create `Engine/Content/ContentMessage.cs`, `Engine/Content/UnknownNameScan.cs`,
+`Engine/Content/Xml/KnownNames.cs`; tests `Content/UnknownNameScanTests.cs`,
+`Content/ContentLogTests.cs`.
+
+**Interfaces — produces:**
+
+```csharp
+public enum ContentSeverity { Warning, Error }
+public sealed class ContentMessage {
+    public ContentSeverity Severity; public string Mod, File, Kind, Id, Text; public int Line;   // Line 0 = unknown
+    public override string ToString();   // "ERROR Scrapyard: Scrapyard/Themes.xml(12): Theme 'Farm': <text>"
+}
+public sealed class ContentLog {
+    public IList<ContentMessage> Messages { get; }
+    public void Error(string mod, string file, string kind, string id, string text, int line = 0);
+    public void Warning(string mod, string file, string kind, string id, string text, int line = 0);
+    public int ErrorCount { get; } public int WarningCount { get; }
+}
+public sealed class KnownElement { public string[] Attributes, Children; public bool HasText; }
+public static class KnownNames { public static KnownElement Find(string element); }   // null when unknown
+public static class UnknownNameScan {
+    // Reports each unknown element (once, with everything inside it skipped) and each unknown
+    // attribute of a known element, with its line. Never throws on malformed text.
+    public static void Run(string xml, string mod, string file, ContentLog log);
+}
+```
+
+The scan is a `Regex` over tags with a stack of open elements. It skips comments, CDATA, the
+XML declaration and `xmlns` attributes. A child is checked against its parent's `Children`.
+In this task `KnownNames` holds only what task 1 defined (`ScrapyardManifest`, `File`,
+`ScrapyardContent`); task 3 fills it.
+
+- [ ] **Step 1:** Tests, each on a small XML text with a table given to the scan:
+  `UnknownAttributeIsReportedWithItsLine` (`<Pool Wieght="5">` on line 3 → one error, line 3,
+  text contains `Wieght` and `Pool`); `UnknownElementIsReportedOnce` (its unknown children and
+  attributes give no further messages); `KnownElementInTheWrongParentIsReported`;
+  `CommentsAndCDataAreIgnored` (a `<Wrong a="1">` inside a comment gives nothing);
+  `AttributeValuesMayContainAngleBrackets`; `SingleQuotedAttributesWork`;
+  `MalformedTextDoesNotThrow`; `NamesAreCaseSensitive` (`weight` is unknown where `Weight` is
+  known); `MessageTextHasModFileKindAndId`.
+- [ ] **Step 2:** `dotnet test` — the new tests fail to compile.
+- [ ] **Step 3:** Implement. **Step 4:** `dotnet test` passes. **Step 5:** review, commit.
+
+### Task 3: The XML classes, the names table and value parsing
+
+**Files:** create `Engine/Content/Xml/` — `ContentXml.cs` (shared lists; `ManifestXml` derives
+from it), `StructureXml.cs`, `PoolXml.cs`, `SlotXml.cs`, `ThemeXml.cs`, `ProfilesXml.cs`
+(`DefaultsXml`, `StructureProfileXml`, `SlotProfileXml`), `ConditionsXml.cs`, `LootXml.cs`,
+`DatapadXml.cs`, `ProcessingXml.cs`, `VectorXml.cs`; `Engine/Content/ValueParser.cs`; fill
+`KnownNames.cs`. Tests: `Content/XmlClassesTests.cs`, `Content/KnownNamesTests.cs`,
+`Content/ValueParserTests.cs`, and `Content/FakeContentFiles.cs`.
+
+**Rules for the XML classes:**
+- Every attribute is a `string` field, `null` when absent. Nothing is parsed here.
+- Element and attribute names are those of design §4.4 and of *Schema decisions* above.
+  `StructureXml` serves `Structure` and (as base of `EntryXml`, which adds `Ref` and `Weight`)
+  an inline pool entry. `SlotXml` serves `Slot` and `Anchor`.
+- `DatapadXml` takes its body with `[XmlText]`.
+
+**Interfaces — produces:**
+
+```csharp
+public static class ValueParser {   // each returns false and logs one error naming attribute and text
+    public static bool Float(string text, string name, float min, float max, Where at, ContentLog log, out float value);
+    public static bool Chance(string text, string name, Where at, ContentLog log, out float value);     // 0..1
+    public static bool Weight(string text, string name, Where at, ContentLog log, out float value);     // >= 0
+    public static bool Bool(string text, string name, Where at, ContentLog log, out bool value);
+    public static bool Count(string text, string name, Where at, ContentLog log, out IntRange value);   // IntRange.TryParse, min >= 0
+    public static bool Distance(string text, string name, Where at, ContentLog log, out FloatRange value); // FloatRange.TryParse, min >= 0
+    public static bool Vector(VectorXml xml, string name, Where at, ContentLog log, out Vector3 value);
+    public static IList<string> IdList(string text);                                                    // "" → empty list
+    public static bool Id(string text, string name, Where at, ContentLog log);                          // no '/', ',', outer spaces, not empty
+}
+public struct Where { public string Mod, File, Kind, Id; }
+```
+
+- [ ] **Step 1:** Tests. `XmlClassesTests.TheDesignExampleLoads`: the five files of design
+  §4.4, copied into `projects/ScrapyardUnitTests/Content/Samples/`, deserialize with
+  `XmlSerializer`, and spot checks hold (manifest: 4 files, `Defaults.Owner == "SCRAP"`, 2
+  structure profiles; hangar: 2 slots, the first `Pinned.Offset.y == "3"`; pool `FarmAnchors`:
+  4 entries, the third has `Ref`; theme `Farm`: anchor `Ref == "FarmAnchors"`, 4 slots;
+  `BasicLoot`: 3 rules, the second has `Datapads.From == "SettlerStories"`; datapad `Day 41`
+  body contains both paragraphs). `UnknownNameScan` over the same files reports nothing.
+  `KnownNamesTests.TableMatchesTheClasses`: by reflection from `ManifestXml` and `ContentXml`,
+  every element's attributes and children equal the table's, both ways.
+  `ValueParserTests`: for each method the accepted forms, and rejected: empty, spaces inside,
+  `8,5`, `NaN`, `1e3`, out of range, `True`; `Vector` with a missing `z`; each rejection logs
+  exactly one error whose text contains the attribute name and the offending text.
+- [ ] **Step 2:** fails. **Step 3:** implement. **Step 4:** `dotnet test` passes, and the
+  build has no analyzer warning. **Step 5:** review, commit.
+
+### Task 4: Read one mod's files
+
+**Files:** create `Engine/Content/ContentFileReader.cs`; test `Content/ContentFileReaderTests.cs`.
+
+**Interfaces — consumes** `IContentFiles`, `UnknownNameScan`, the XML classes. **Produces:**
+
+```csharp
+public sealed class ModFiles {
+    public ContentMod Mod; public string Id;            // the manifest's Id
+    public ManifestXml Manifest;
+    public IList<KeyValuePair<string, ContentXml>> Files;   // path → content, manifest first (as ContentXml)
+}
+public static class ContentFileReader {
+    public const string ManifestPath = "Scrapyard/Manifest.xml";
+    // null when the mod has no manifest (no message) or its manifest can't be used (one error).
+    public static ModFiles Read(IContentFiles files, ContentMod mod, ContentLog log);
+}
+```
+
+- [ ] **Step 1:** Tests: `ModWithoutManifestIsIgnoredSilently`; `ManifestOnlyModLoads`;
+  `ListedFilesAreReadInOrder`; `MissingListedFileIsAnErrorAndTheRestLoads`;
+  `FileListedTwiceIsReadOnceWithAWarning`; `PathOutOfTheModIsAnError` (`..\x.xml`, and a path
+  for which `Exists` is false); `EmptyFileIsAnError`; `BrokenXmlIsAnErrorWithTheSerializersText`;
+  `WrongRootElementIsAnError` (a manifest listed as a content file);
+  `MissingIdIsAnError`; `BadIdIsAnError` (`My Mod`); `SchemaVersionOtherThan1IsAnError` (also
+  missing); `UnknownNamesAreReported`; `ExceptionFromReadIsAnErrorNotACrash`;
+  `FileOrDefaultsInAContentFileIsReported` (they are unknown names there).
+- [ ] **Steps 2–5:** fail, implement, pass, review and commit.
+
+### Task 5: Structures and pools of one mod
+
+**Files:** create `Engine/Content/Definitions/StructureDef.cs`, `PoolDef.cs`,
+`Engine/Content/DefinitionBuilder.cs` (structure and pool part), `ModContent.cs`; test
+`Content/StructureAndPoolTests.cs`.
+
+**Interfaces — produces:**
+
+```csharp
+public sealed class ModContent {            // one mod, values not yet resolved
+    public string Id; public ContentMod Mod;
+    public IList<RawStructure> Structures; public IList<RawPool> Pools; /* later tasks add the rest */
+}
+public sealed class RawStructure { public StructureXml Xml; public string Id, File, PoolProfile; public StructureDef Def; }
+public sealed class RawPool { public PoolXml Xml; public string Id, File; public bool Extend; public PoolDef Def; }
+public static class DefinitionBuilder { public static ModContent Build(ModFiles files, ContentLog log); }
+```
+
+`Def` holds what is parsed at this stage (ids, weights, vectors, flags); settings that can
+come from a profile or the defaults stay in `Xml` until task 8.
+
+- [ ] **Step 1:** Tests: `StructureIdDefaultsToThePrefab`; `StructureWithoutPrefabIsAnError`;
+  `InlineEntryDefinesAStructureAndReferencesIt`; `InlineEntryRemembersThePoolsProfile`;
+  `EntryWithBothRefAndPrefabIsAnError`; `EntryWithNeitherIsAnError`;
+  `StructureSettingsOnARefEntryAreAnError`; `SameStructureIdTwiceInOneModIsAnError` (standalone
+  and inline, and across two files; the message names both files; both are disabled);
+  `SamePoolIdTwiceInOneModIsAnError`; `StructureAndPoolWithTheSameIdIsAnError`;
+  `WeightDefaultsTo1`; `NegativeWeightIsAnError`; `PoolWithNoEntryAboveZeroWeightIsAnError`
+  (also with only `NothingWeight`); `RepeatedEntryIsAWarning`; `ExtendPoolWithNothingWeightIsAnError`;
+  `UpWithoutForwardIsAnError`; `UpAndForwardNotPerpendicularIsAnError`;
+  `ZeroLengthUpIsAnError`; `SlightlyOffLengthVectorsAreNormalisedSilently`;
+  `FootprintWithMinAboveMaxIsAnError`; `ForceStaticMustBeABoolean`.
+- [ ] **Steps 2–5:** fail, implement, pass, review and commit.
+
+### Task 6: Slots, placements and themes
+
+**Files:** create `Definitions/SlotDef.cs`, `Placement.cs`, `ThemeDef.cs`; extend
+`DefinitionBuilder` and `ModContent` (`Themes`, slots on structures); test
+`Content/SlotAndThemeTests.cs`.
+
+A slot's placement may come from its profile, so the "exactly one placement" rule and the
+checks on the final placement run in task 8. This task parses what the slot itself writes and
+checks what can be wrong in it alone.
+
+- [ ] **Step 1:** Tests, one per rule of design §4.1 *Directions and placement* and §4.2:
+  `SlotWithRefAndEntriesIsAnError`; `SlotWithNeitherIsAnError`;
+  `InlineEntriesBecomeAGeneratedPool`; `TwoPlacementsOnOneSlotIsAnError`;
+  `CountDefaultsTo1AndAcceptsARange`; `ChanceOutside0To1IsAnError`;
+  `ScatterNeedsMinAndMaxDistance`; `ScatterMinAboveMaxIsAnError`; `YawWithFaceParentIsAnError`
+  (scatter and line); `PinnedNeedsAnOffset`; `ForwardAndUpWithOnGroundIsAnError`;
+  `YawOnAPlainPinnedSlotIsAnError`; `PinnedForwardAndUpAreCheckedLikeAStructures`;
+  `LineWithRingAndOffsetIsAnError`; `LineWithNeitherIsAnError`; `GapAcceptsARange`;
+  `CountAbove1OnAPinnedSlotIsAnError`; `NegativeSpacingIsAnError`;
+  `ThemeWithoutAnchorIsAnError`; `ThemeWithTwoAnchorsIsAnError`;
+  `AnchorWithScatterOrPinnedIsAnError`; `AnchorLineWithRingOrOffsetIsAnError`;
+  `AnchorLineWithoutRingOrOffsetIsFine`; `AnchorWithYawIsAnError`;
+  `AnchorWithChanceBelow1IsAnError`; `AnchorWithCountAbove1AndNoLineIsAnError`;
+  `ExtendThemeMayOnlyHoldSlots`; `ThemeWeightDefaultsTo1`.
+- [ ] **Steps 2–5:** fail, implement, pass, review and commit.
+
+### Task 7: Conditions, loot, datapads, processing rules, profiles and defaults
+
+**Files:** create `Definitions/ConditionSet.cs`, `LootRuleSet.cs`, `DatapadSet.cs`,
+`ProcessingRuleSet.cs`; extend `DefinitionBuilder` and `ModContent` (`LootRuleSets`,
+`DatapadSets`, `ProcessingRuleSets`, `StructureProfiles`, `SlotProfiles`, `Defaults`, the
+last three kept as XML classes keyed by id); tests `Content/ConditionTests.cs`,
+`Content/LootAndDatapadTests.cs`, `Content/ProfileTests.cs`.
+
+**Datapad body:** split into lines; drop empty lines at the start and end; remove the common
+leading whitespace of the remaining non-empty lines; join with `\n`. Then placeholders: `{{`
+and `}}` become `{` and `}`; any other `{` or `}` is an error for that entry.
+
+- [ ] **Step 1:** Tests: `AtmosphereAcceptsRequiredForbiddenAny` (anything else an error);
+  `PlanetListsAreSplitAndTrimmed`; `PlanetAllowedAndBlockedIsAWarning`;
+  `EmptyConditionsElementMeansNone`; `RuleWithoutBlockIsAnError`;
+  `RuleWithCountAndFractionIsAnError`; `RuleWithNeitherIsAnError`;
+  `RuleWithoutContainerIsAnError`; `FractionOutside0To1IsAnError`;
+  `BlockWithoutSubtypeMatchesAll` (`Subtype == null`); `BlockWithoutTypeIsAnError`;
+  `DatapadDropDefaults` (chance 1, count 1); `DatapadBodyLosesIndentationAndOuterBlankLines`
+  (the `Day 41` text of §4.4 gives exactly two paragraphs with one blank line between);
+  `DatapadWithoutTitleOrBodyIsLeftOutWithAnError` (the set keeps its other entries);
+  `PlaceholderIsAnError` (`{GPS}`); `DoubledBracesBecomeSingle`; `RemoveBlocksNeedsOneOfNameTypeSubtype`;
+  `SameProfileIdTwiceIsAnError`; `StructureAndSlotProfileMayShareAnId`;
+  `SlotProfileWithTwoPlacementsIsAnError`; `TwoDefaultsElementsIsAnError`;
+  `DuplicateIdsPerKindAreErrors` (loot, datapad, processing sets).
+- [ ] **Steps 2–5:** fail, implement, pass, review and commit.
+
+### Task 8: Profiles and defaults fill in the values
+
+**Files:** create `Engine/Content/ValueResolver.cs`; test `Content/ValueResolverTests.cs`.
+
+**Interfaces — produces:**
+
+```csharp
+public static class ValueResolver {
+    // Fills every StructureDef, SlotDef and ThemeDef of this mod. otherMods: for "ModId/Profile".
+    public static void Resolve(ModContent mod, IDictionary<string, ModContent> otherMods, ContentLog log);
+    public static string LootFor(StructureDef structure, ThemeDef theme);   // design §4.2 "Which loot applies"
+}
+```
+
+Order for each setting: the item, its profile (for an inline entry without one: the pool's),
+the mod defaults, the built-in default. `Loot` on a structure stops after the profile.
+An item whose profile doesn't exist is disabled with an error (no fallback to defaults).
+
+- [ ] **Step 1:** Tests: `OwnValueBeatsProfileBeatsDefaultsBeatsBuiltIn` (for `MaxSlope`,
+  `MaxHeightVariation`, `GroundOffset`, `Processing`); `InlineEntryTakesThePoolsProfile`;
+  `InlineEntryWithItsOwnProfileIgnoresThePools`; `RefEntryDoesNotTakeThePoolsProfile`;
+  `EmptyProcessingMeansNoneAndStopsTheSearch`; `EmptyLootMeansNone`;
+  `ConditionsReplaceAndAreNotCombined`; `ThemeTakesOwnerLootConditionsFromDefaults`;
+  `StructureLootIgnoresModDefaults`; `LootForPrefersStructureThenTheme`;
+  `SlotTakesPlacementFromItsProfile`; `SlotsOwnPlacementReplacesTheProfiles`;
+  `SlotWithNoPlacementFromEitherIsAnError`; `AnchorWithoutPlacementIsFine`;
+  `SlotProfileGivesCountChanceSpacingRequired`; `ProfileOfAnotherModIsFound`
+  (`Scrapyard/Building`); `UnknownProfileDisablesTheItem`; `UnknownModInProfileRefIsAnError`;
+  `GroundOffsetIsOwnOnlyWhenWrittenOnTheStructure`;
+  `PlacementChecksRunOnTheFinalPlacement` (a profile's `Pinned` with the slot's `Count="2"` is
+  an error).
+- [ ] **Steps 2–5:** fail, implement, pass, review and commit.
+
+### Task 9: One registry from all mods
+
+**Files:** create `Engine/Content/RegistryMerger.cs`, `ContentRegistry.cs`; test
+`Content/RegistryMergerTests.cs`.
+
+**Interfaces — produces:**
+
+```csharp
+public sealed class ContentRegistry {
+    public IDictionary<string, StructureDef> Structures { get; }
+    public IDictionary<string, PoolDef> Pools { get; }
+    public IDictionary<string, ThemeDef> Themes { get; }
+    public IDictionary<string, LootRuleSet> LootRuleSets { get; }
+    public IDictionary<string, DatapadSet> DatapadSets { get; }
+    public IDictionary<string, ProcessingRuleSet> ProcessingRuleSets { get; }
+    public ContentLog Log { get; }
+    public string Summary { get; }   // "Scrapyard content: 2 mods, 12 structures, 5 pools, 1 theme, … ; 0 errors, 1 warning, 0 disabled"
+}
+public static class RegistryMerger { public static ContentRegistry Merge(IList<ModContent> modsInLoadOrder, ContentLog log); }
+```
+
+Replacements first, extensions after, in load order (design §4.1).
+
+- [ ] **Step 1:** Tests: `LaterModReplacesWithAWarningNamingBothMods` (each of the six
+  kinds); `ReplacingStructureKeepsItsOwnModsValues`; `ExtendAppendsEntriesToAPool`;
+  `ExtendAppendsSlotsToATheme`; `ExtendedEntriesBelongToTheExtendingMod`;
+  `ExtendWithoutTargetIsSkippedWithAWarning`; `ExtendAppliesToTheReplacedDefinition` (three
+  mods); `InlineStructureSurvivesWhenItsPoolIsReplaced`;
+  `StructureAndPoolWithTheSameIdAcrossModsIsAnError`; `TwoModsWithTheSameIdSecondIsSkipped`;
+  `ExtendOfALootRuleSetIsNotPossible` (`Mode` is an unknown attribute there);
+  `SummaryCountsWhatLoaded`.
+- [ ] **Steps 2–5:** fail, implement, pass, review and commit.
+
+### Task 10: Validation across definitions
+
+**Files:** create `Engine/Content/ContentValidator.cs`; test `Content/ContentValidatorTests.cs`.
+
+**Interfaces — produces:** `public static class ContentValidator { public static void Run(ContentRegistry registry); }`
+— removes disabled definitions from the registry and logs why.
+
+Rules (design §4.1), each with the test named after it:
+- `MissingPoolOrStructureRefIsDroppedWithAnError` (pool entry, slot, anchor)
+- `MissingLootProcessingOrDatapadSetIsAnError` (the item naming it is disabled; a loot rule
+  naming a missing datapad set loses its `Datapads` only)
+- `ReferenceCycleIsAnError` (pool → pool; structure → slot → pool → the same structure); every
+  definition on the cycle is disabled
+- `PoolLeftEmptyIsDisabled`; `ThemeWhoseAnchorIsGoneIsDisabled`;
+  `ThemeWhoseRequiredSlotIsGoneIsDisabled`; `OptionalSlotWhoseRefIsGoneIsDroppedAndTheThemeStays`;
+  `DisablingCascadesToADependentTheme` (theme → anchor pool → only entry → structure with a
+  missing processing set); each message says which definition caused it
+- `NothingWeightOnAnAnchorsPoolIsAnError`; `NothingWeightOnAnAnchorLinesPoolIsFine`
+- `EntryConditionsThatCanNeverHoldAreAWarning` (theme requires a planet the entry blocks)
+- `UnreferencedPoolStructureProfileLootOrDatapadSetIsAWarning`; a structure only reachable from
+  an unreferenced pool is reported once, through the pool
+- `WarningsNeverDisable`; `ExtensionOfADisabledTargetIsSkipped` (Review Focus 5)
+- `SummaryCountsDisabledDefinitions`
+
+- [ ] **Steps 1–5:** tests, fail, implement, pass, review and commit.
+
+### Task 11: The loader, the example content and the core's session
+
+**Files:** create `Engine/Content/ContentLoader.cs`; modify `Game/ScrapyardSession.cs`;
+create the example content under `mods/ScrapyardExample/Scrapyard/` (`Manifest.xml`,
+`Structures.xml`, `Themes.xml`, `Loot.xml`, `Stories.xml`); create
+`mods/ScrapyardTests/.../Cases/ExampleContentTest.cs`; tests `Content/ContentLoaderTests.cs`,
+`Content/ExampleContentTests.cs`.
+
+**Interfaces — produces:**
+`public static class ContentLoader { public static ContentRegistry Load(IContentFiles files); }`
+— never throws; an unexpected exception becomes one error and an empty registry.
+
+**Example content:** the design's §4.4 example with real prefabs of the old mod
+(`Reference Addons/SYCoreOld/Data/Prefabs/Planetary`): `(NPC-SY) Silo #01`,
+`(NPC-SY) Water Tower #01`, `(NPC-SY) Hangar #01`, `(NPC-SY) Fence #01`, `(NPC-SY) Fence #02`,
+`(NPC-SY) Dumpster #01`, `NPC-SY_Wheelbarrow`. It uses every feature of this phase at least
+once: both roots, a listed file, defaults, both profile kinds, inline and referenced entries,
+`NothingWeight`, entry conditions, all four placements, an anchor, `Required`, `Spacing`, a
+structure override (`Pivot`), loot with `Count`, `Fraction` and datapads, a datapad set, a
+processing rule set. The prefab files themselves come in phase 4; nothing checks them yet.
+
+- [ ] **Step 1:** Tests. `ContentLoaderTests`: `NoModsGivesAnEmptyRegistryAndASummary`;
+  `ModsWithoutManifestAreSkipped`; `OneBrokenModDoesNotStopTheOthers`;
+  `ExceptionInAStepBecomesOneError`. `ExampleContentTests.TheExampleModLoadsWithoutMessages`:
+  reads the real files from `mods/ScrapyardExample` through `FakeContentFiles` backed by the
+  folder; the log is empty and the registry has theme `Farm`.
+  `ExampleContentTests.EveryFeatureIsUsed`: the XML classes of the example hold at least one of
+  each placement, `NothingWeight`, `Required`, `Fraction`, `Datapads`.
+  In-game `ExampleContentTest` (`example-content-loads`): `ContentLoader.Load(new GameContentFiles())`
+  gives no error, theme `Farm` exists, and its anchor pool has 4 entries.
+- [ ] **Step 2:** fail. **Step 3:** implement the loader; write the content.
+- [ ] **Step 4:** `ScrapyardSession.LoadData`, on the server only: load the content, write
+  every message and the summary to the game log, keep the registry in a static property
+  `ScrapyardSession.Content` that `UnloadData` clears.
+- [ ] **Step 5:** `tools\Run-Tests.ps1` ends with `RESULT: passed`; the game log of the run
+  holds the summary line.
+- [ ] **Step 6:** Update the notes (*Content discovery and loading*, *XML schema*) with the
+  final schema decisions and anything the game did differently. Review, commit.
