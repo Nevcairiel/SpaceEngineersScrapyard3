@@ -522,3 +522,40 @@ Checks worth automating once a harness exists:
   physics*).
 - Every multi-grid piece in the sample content spawns intact: all rotor and wheel connections
   attached, nothing falling off.
+
+## Measure command (design §9)
+
+- Clipboard: `VRage.Utils.MyClipboardHelper.SetClipboard(string)` is usable from a mod; MES
+  calls it in several places (`Sync/ChatManager.cs`, `Sync/ChatMessage.cs`). It must run on the
+  admin's client. On a dedicated server the server computes the result and sends the text to
+  that client, as MES does with its `ClipboardPayload`.
+- The marker needs the grid's index within its prefab, so the measure command can find the
+  prefab's reference grid among a spawned piece's live grids.
+- Grid selection: a ray from the camera, then the mechanical group of the hit grid (not the
+  logical or physical group, which would include connectors and landing gear).
+
+## Testing and tooling (design §13a)
+
+- The game's editor link: `VRage.Game.SessionComponents.MySessionComponentExtDebug` listens on
+  loopback TCP 13000, client only (`IsRemoteDebuggingSupported`). Fixed message structs for the
+  Animation Controller (`AC…Msg`), Behaviour Tree (`SelectedTreeMsg`) and Visual Scripting
+  (`VS…Msg`: entities, waypoints, triggers, save world) editors. No message loads a world, runs
+  a command or quits. Not in the mod whitelist (`MySpaceGameDefaultIlChecker`), and network
+  types aren't allowed for mods. A plugin could add a handler, but gains nothing over its own
+  local pipe.
+- The Mod SDK with VRageEditor is at `F:\Games\Steam\steamapps\common\SpaceEngineersModSDK`.
+- No dedicated server install was found under `E:\Games\Steam\steamapps\common`; one is needed
+  for the automatic server run.
+- **To confirm first:** the script loader follows a directory junction inside a mod's
+  `Data\Scripts` folder (the testing mod links the core's source this way).
+- A mod can write test results with `WriteFileInLocalStorage` (lands under
+  `%AppData%\SpaceEngineers\Storage`).
+- Script assemblies: `MyScriptManager.LoadScripts` compiles each first-level folder under
+  `Data\Scripts` as its own assembly, and warns about `.cs` files placed directly in `Scripts`.
+  All scripts of one mod must sit under a single such folder to share internals. The compiler
+  is fixed to `LanguageVersion.CSharp6` (`MyScriptCompiler`).
+- Project setup follows the user's other mods (`D:\Modding\SpaceEngineers\Mods\BlockPicker`):
+  MDK2 packages `Mal.Mdk2.References` and `Mal.Mdk2.ModAnalyzers`, here without the packager.
+- The MDK2 whitelist analyzer covers source files linked into the project from another folder,
+  and also generated files: it rejects `InternalsVisibleTo` and the SDK's generated assembly
+  attributes (`MDK01`). Keep `GenerateAssemblyInfo` off in projects that use it.

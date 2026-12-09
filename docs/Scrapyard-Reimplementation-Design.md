@@ -33,6 +33,7 @@ The rebuild replaces MES with a purpose-built spawning engine. The reasons:
 
 **Deliverables (first version)**
 - The engine mod (a new, standalone Workshop item).
+- A **testing mod** and a unit test project (§13a). They are not published.
 - A small **sample content mod** that uses a handful of existing Scrapyard prefabs to exercise
   every feature:
   - a theme with scatter slots and a pool with `NothingWeight`
@@ -1204,11 +1205,30 @@ secure message handler):
 - spawn a single structure (to test offsets). With no theme around it, it takes `Owner` and
   `Loot` from the defaults of its own mod. An option draws its piece frame, footprint box and
   bottom, so an author sees what the engine measured.
-- **measure:** print the position and rotation of the grid the admin is looking at, relative to
-  another grid (usually the structure it belongs to), ready to paste as a pinned `Offset`, `Forward` and `Up` in the game's format, plus the `Yaw` for a piece pinned to the
-  ground. It
-  uses both pieces' frames (§4.2) and says which grids it used. Authors then place a car in a
-  garage in creative mode and copy the numbers, instead of working them out.
+- **measure:** print the position and rotation of one piece relative to another, ready to
+  paste as a pinned `Offset`, `Forward` and `Up` in the game's format, plus the `Yaw` for a
+  piece pinned to the ground. Authors place a car in a garage in creative mode and copy the
+  numbers, instead of working them out.
+  - *Two steps, by chat command and crosshair.* Look at the parent (the hangar) and type the
+    "measure from" command; then look at the child (the car) and type the "measure" command.
+    The parent stays selected until it is changed or cleared, so several children are one
+    command each. The engine never guesses the parent.
+  - *From a grid to a piece.* A ray from the admin's view picks a grid. It is extended to
+    every grid mechanically joined to it (rotors, pistons, hinges, wheels). Connectors and
+    locked landing gear don't join pieces, so a car parked with its gear locked to the floor
+    is its own piece.
+  - *Each piece's frame* (§4.2). A piece the engine spawned names its structure in its marker,
+    and the definition's frame is used, overrides included. A piece that was pasted or built
+    by hand is measured as it stands, by the same rules the loader uses, and the output says
+    so; an optional argument names a structure whose overrides to apply. A pasted prefab
+    still has the helper blocks that processing removes, which can shift its box a little, so
+    spawning both pieces with the spawn-structure command is the normal way.
+  - *Feedback.* A selected piece's footprint box and frame axes are drawn, parent and child in
+    different colours, with a short HUD message naming the piece and its grid count. The
+    parent's box stays drawn while it is selected.
+  - *Output.* The XML is copied to the admin's clipboard, and chat shows a one-line summary
+    with the grids used on each side. The child should be at rest when measured: a pinned
+    piece is spawned in exactly that pose.
 - **show:** print an item's final values and where each came from (item, profile, mod defaults
   or engine default)
 - list loaded content and validation errors. A short summary of errors is also sent to an
@@ -1311,6 +1331,53 @@ Known issues in today's content to decide on during that conversion:
   (§14) are another, and starter help (§15) a third. A request can name a specific theme and
   its own distance range. Site choice (§5.2), planning (§5.3) and the pipeline (§6) take requests from
   any source.
+- **A public API for other mods:** later, over mod messages, designed for real users: spawn a
+  theme at a position, list clusters, be told when a cluster spawns or ends. It is not built
+  for the tests (§13a); when it exists, a few tests use it the way an outside mod would.
+
+## 13a. Project structure and testing
+
+**Three mods,** each in its own sub-folder of the repository and linked into the game's mod
+folder to load:
+- **The core:** the engine. It contains no content and no test code.
+- **The example content mod** (§2): a few real prefabs from today's Scrapyard with their
+  container types, and content files that use every feature of the first version.
+- **The testing mod:** the core's script source plus in-game tests, compiled as one mod.
+
+Project files, the unit test project and tools sit outside the mod folders, so only what the
+game should see is linked in. The authoring tools (spawn-structure, measure, §9) are part of
+the core for now; they can move to a mod of their own later.
+
+**The testing mod is the core plus tests.** The game compiles every script file of a mod into
+one assembly, and mods can't call each other's code. So the testing mod's script folder holds
+a link to the core's script folder (the same files, not a copy) and a folder of test scripts.
+A test world loads it in place of the core. The tests then call the engine directly, and the
+core needs no test interface. Two rules follow:
+- The core never depends on its own mod name or folder, for storage paths or anything else, so
+  it behaves the same when compiled as the testing mod.
+- Whether the game's script loader follows a linked folder is confirmed first. If it doesn't,
+  a copy step in the build does the same job.
+
+**Built to be tested.** The core is split so that most of it runs without the game:
+- *Pure logic:* reading and validating content, resolving profiles and defaults, rolling
+  content, planning geometry (footprints, distances, lines, ground height), the travel rule,
+  counting and cluster lifecycle, loot and datapad selection. It reaches the game only through
+  small interfaces: terrain height and gravity at a point, random numbers, time, prefab data.
+- *Game adapters:* thin code behind those interfaces, plus what can only be done in the game:
+  measuring real prefabs, spawning, markers, inventories, saving, messages to clients.
+
+**Three layers of tests.**
+1. *Outside the game.* A normal test project compiles the pure logic from the same source
+   files and runs it against fake terrain and a seeded random source. This is the bulk of the
+   tests and runs on every change.
+2. *In the game, by the testing mod.* Scripted scenarios for what needs the real game:
+   measuring real prefabs, terrain sampling, spawning a structure and a theme, heights on a
+   slope, markers, loot, save and reload. Results are written to a file in the mod's storage,
+   so a run can be checked without watching the game.
+3. *Driving the game.* Starting a test world and collecting the results automatically: a
+   dedicated server run first, since nearly everything is server-side; a small client plugin
+   with its own local interface later, for signals and debug drawing. The game's own editor
+   link (local port 13000) only carries messages for Keen's editors and is not used.
 
 ## 14. Planned feature: datapad leads and deferred sites
 

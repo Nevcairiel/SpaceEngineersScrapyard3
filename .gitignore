@@ -1,2 +1,13 @@
 # Reference mods (old Scrapyard core), kept locally for lookup only
 /Reference Addons/
+
+# build output
+bin/
+obj/
+.vs/
+
+# machine-specific settings
+/Directory.Build.local.props
+
+# link to the core's scripts, created by tools/Link-Mods.ps1
+/mods/ScrapyardTests/Data/Scripts/ScrapyardTests/Core

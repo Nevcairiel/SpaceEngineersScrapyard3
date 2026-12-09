@@ -1,0 +1,12 @@
+<Project>
+  <!-- Machine-specific overrides, not in source control. -->
+  <Import Project="$(MSBuildThisFileDirectory)Directory.Build.local.props"
+      Condition="Exists('$(MSBuildThisFileDirectory)Directory.Build.local.props')" />
+
+  <PropertyGroup>
+    <!-- The game's binaries. Override in Directory.Build.local.props. -->
+    <SpaceEngineersBin Condition="'$(SpaceEngineersBin)' == ''">E:\Games\Steam\steamapps\common\SpaceEngineers\Bin64</SpaceEngineersBin>
+    <Platforms>x64</Platforms>
+    <Configurations>Debug;Release</Configurations>
+  </PropertyGroup>
+</Project>
