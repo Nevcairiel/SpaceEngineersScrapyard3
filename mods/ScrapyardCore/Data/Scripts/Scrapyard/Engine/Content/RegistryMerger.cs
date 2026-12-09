@@ -136,6 +136,17 @@ namespace Scrapyard.Engine.Content
                 registry.Pools.Remove(id);
         }
 
+        private static string NoTarget(ContentRegistry registry, string kind, string id, string word)
+        {
+            foreach (ModContent mod in registry.Mods)
+            {
+                if (mod.IsRejected(kind, id))
+                    return "the " + word + " '" + id + "' of mod '" + mod.Id + "' has an error of its own and is not used";
+            }
+
+            return "no mod defines a " + word + " '" + id + "'";
+        }
+
         private static void AddExtensions(ContentRegistry registry, ModContent mod, ContentLog log)
         {
             foreach (RawPool raw in mod.Pools)
@@ -152,7 +163,7 @@ namespace Scrapyard.Engine.Content
                 }
 
                 log.Warning(mod.Id, raw.File, DefinitionBuilder.PoolKind, raw.Id,
-                    (registry.Structures.ContainsKey(raw.Id) ? "'" + raw.Id + "' is a structure, not a pool" : "no mod defines a pool '" + raw.Id + "'")
+                    (registry.Structures.ContainsKey(raw.Id) ? "'" + raw.Id + "' is a structure, not a pool" : NoTarget(registry, DefinitionBuilder.PoolKind, raw.Id, "pool"))
                     + ", so there is nothing to extend. The extension is skipped");
             }
 
@@ -169,7 +180,7 @@ namespace Scrapyard.Engine.Content
                 }
 
                 log.Warning(mod.Id, raw.File, DefinitionBuilder.ThemeKind, raw.Id,
-                    "no mod defines a theme '" + raw.Id + "', so there is nothing to extend. The extension is skipped");
+                    NoTarget(registry, DefinitionBuilder.ThemeKind, raw.Id, "theme") + ", so there is nothing to extend. The extension is skipped");
             }
         }
     }

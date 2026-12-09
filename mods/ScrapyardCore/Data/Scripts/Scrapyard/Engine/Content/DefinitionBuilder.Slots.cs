@@ -22,7 +22,7 @@ namespace Scrapyard.Engine.Content
                 File = owner.File,
                 Label = label,
                 IsAnchor = isAnchor,
-                Def = new SlotDef { Mod = content.Id },
+                Def = new SlotDef { Mod = content.Id, File = owner.File },
             };
             bool ok = true;
 

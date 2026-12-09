@@ -6,6 +6,9 @@ namespace Scrapyard.Engine.Content.Definitions
         /// <summary>The manifest id of the mod that wrote the slot.</summary>
         public string Mod;
 
+        /// <summary>The file the slot is written in.</summary>
+        public string File;
+
         /// <summary>The id of a pool or a structure. Entries written in the slot become a pool of their own.</summary>
         public string Ref;
 

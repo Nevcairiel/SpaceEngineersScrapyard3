@@ -234,7 +234,7 @@ namespace Scrapyard.Engine.Content
                 return null;
             }
 
-            var entry = new PoolEntry { Mod = content.Id };
+            var entry = new PoolEntry { Mod = content.Id, File = at.File };
             if (xml.Weight != null && !ValueParser.Weight(xml.Weight, which + "Weight", at, log, out entry.Weight))
                 return null;
             if (!Conditions(xml.Conditions, which, at, log, out entry.Conditions))

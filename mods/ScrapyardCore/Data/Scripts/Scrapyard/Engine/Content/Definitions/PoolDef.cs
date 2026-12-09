@@ -29,6 +29,9 @@ namespace Scrapyard.Engine.Content.Definitions
         /// <summary>The manifest id of the mod that wrote the entry. Differs from the pool's for an extension.</summary>
         public string Mod;
 
+        /// <summary>The file the entry is written in.</summary>
+        public string File;
+
         public float Weight = 1;
 
         /// <summary>Null: the entry may always be picked.</summary>

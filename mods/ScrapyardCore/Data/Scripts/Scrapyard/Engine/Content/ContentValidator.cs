@@ -1,0 +1,717 @@
+using System;
+using System.Collections.Generic;
+using Scrapyard.Engine.Content.Definitions;
+
+namespace Scrapyard.Engine.Content
+{
+    /// <summary>
+    /// Checks the merged content across definitions. A definition that can't work is taken
+    /// out of the registry with an error, and so is whatever can't work without it; a
+    /// reference to it is dropped with a message of its own. Warnings never take anything out.
+    /// </summary>
+    public static class ContentValidator
+    {
+        private const int NamesInAMessage = 5;
+
+        public static void Run(ContentRegistry registry)
+        {
+            var run = new Validation(registry);
+            run.WarnUnreferenced();
+            run.WarnConditionsThatNeverHold();
+            run.CheckDatapadSets();
+            run.CheckLootAndProcessing();
+            run.CheckCycles();
+            run.CheckAnchorsAlwaysGiveAPiece();
+            run.DropDeadReferences();
+            run.WarnEntriesNoThemeCanUse();
+        }
+
+        private sealed class Validation
+        {
+            private readonly ContentRegistry _registry;
+            private readonly ContentLog _log;
+
+            // Structures and pools this run took out, for the message of a reference to them.
+            private readonly HashSet<string> _disabled = new HashSet<string>();
+
+            public Validation(ContentRegistry registry)
+            {
+                _registry = registry;
+                _log = registry.Log;
+            }
+
+            // --- content nothing refers to --------------------------------------------
+
+            public void WarnUnreferenced()
+            {
+                var pieces = new HashSet<string>();
+                var loot = new HashSet<string>();
+                var datapads = new HashSet<string>();
+
+                foreach (PoolDef pool in _registry.Pools.Values)
+                {
+                    foreach (PoolEntry entry in pool.Entries)
+                        pieces.Add(entry.Ref);
+                }
+
+                foreach (StructureDef structure in _registry.Structures.Values)
+                {
+                    foreach (SlotDef slot in structure.Slots)
+                        pieces.Add(slot.Ref);
+                    if (structure.Loot != null)
+                        loot.Add(structure.Loot);
+                }
+
+                foreach (ThemeDef theme in _registry.Themes.Values)
+                {
+                    pieces.Add(theme.Anchor.Ref);
+                    foreach (SlotDef slot in theme.Slots)
+                        pieces.Add(slot.Ref);
+                    if (theme.Loot != null)
+                        loot.Add(theme.Loot);
+                }
+
+                foreach (LootRuleSet set in _registry.LootRuleSets.Values)
+                {
+                    foreach (LootRule rule in set.Rules)
+                    {
+                        if (rule.Datapads != null)
+                            datapads.Add(rule.Datapads.From);
+                    }
+                }
+
+                foreach (ModContent mod in _registry.Mods)
+                {
+                    // A set named by the defaults or by a profile is meant to be used; if
+                    // nothing takes it from there, the unused profile is what gets reported.
+                    if (mod.Defaults.Structure.Loot != null)
+                        loot.Add(mod.Defaults.Structure.Loot);
+
+                    foreach (Profile<StructureValues> profile in mod.StructureProfiles)
+                    {
+                        if (profile.Values.Loot != null)
+                            loot.Add(profile.Values.Loot);
+                        if (!profile.Used)
+                            _log.Warning(mod.Id, profile.File, DefinitionBuilder.StructureProfileKind, profile.Id, "nothing names this profile");
+                    }
+
+                    foreach (Profile<SlotValues> profile in mod.SlotProfiles)
+                    {
+                        if (!profile.Used)
+                            _log.Warning(mod.Id, profile.File, DefinitionBuilder.SlotProfileKind, profile.Id, "nothing names this profile");
+                    }
+                }
+
+                foreach (StructureDef structure in _registry.Structures.Values)
+                {
+                    if (!pieces.Contains(structure.Id))
+                        _log.Warning(structure.Mod, structure.File, DefinitionBuilder.StructureKind, structure.Id, "no pool, slot or anchor refers to this structure, so it never appears");
+                }
+
+                foreach (PoolDef pool in _registry.Pools.Values)
+                {
+                    if (!pool.Generated && !pieces.Contains(pool.Id))
+                        _log.Warning(pool.Mod, pool.File, DefinitionBuilder.PoolKind, pool.Id, "no pool, slot or anchor refers to this pool, so it is never used");
+                }
+
+                foreach (LootRuleSet set in _registry.LootRuleSets.Values)
+                {
+                    if (!loot.Contains(set.Id))
+                        _log.Warning(set.Mod, set.File, DefinitionBuilder.LootKind, set.Id, "no structure, profile, theme or mod default names this loot rule set");
+                }
+
+                foreach (DatapadSet set in _registry.DatapadSets.Values)
+                {
+                    if (!datapads.Contains(set.Id))
+                        _log.Warning(set.Mod, set.File, DefinitionBuilder.DatapadKind, set.Id, "no loot rule takes datapads from this set");
+                }
+            }
+
+            // --- conditions -----------------------------------------------------------
+
+            public void WarnConditionsThatNeverHold()
+            {
+                foreach (ThemeDef theme in _registry.Themes.Values)
+                {
+                    string planet = OnlyBlockedPlanets(theme.Conditions);
+                    if (planet != null)
+                        _log.Warning(theme.Mod, theme.File, DefinitionBuilder.ThemeKind, theme.Id, "every planet it allows is also blocked (" + planet + "), so the theme never appears");
+
+                    WarnSlot(theme.Anchor, DefinitionBuilder.ThemeKind, theme.Id);
+                    foreach (SlotDef slot in theme.Slots)
+                        WarnSlot(slot, DefinitionBuilder.ThemeKind, theme.Id);
+                }
+
+                foreach (StructureDef structure in _registry.Structures.Values)
+                {
+                    foreach (SlotDef slot in structure.Slots)
+                        WarnSlot(slot, DefinitionBuilder.StructureKind, structure.Id);
+                }
+
+                foreach (PoolDef pool in _registry.Pools.Values)
+                {
+                    foreach (PoolEntry entry in pool.Entries)
+                    {
+                        string planet = OnlyBlockedPlanets(entry.Conditions);
+                        if (planet != null)
+                            _log.Warning(entry.Mod, entry.File, DefinitionBuilder.PoolKind, pool.Id,
+                                "entry '" + entry.Ref + "': every planet it allows is also blocked (" + planet + "), so it is never picked");
+                    }
+                }
+            }
+
+            private void WarnSlot(SlotDef slot, string kind, string id)
+            {
+                string planet = OnlyBlockedPlanets(slot.Conditions);
+                if (planet != null)
+                    _log.Warning(slot.Mod, slot.File, kind, id, "the slot for '" + slot.Ref + "': every planet it allows is also blocked (" + planet + "), so it is never used");
+            }
+
+            // The allowed planets when all of them are blocked too; null otherwise.
+            private static string OnlyBlockedPlanets(ConditionSet conditions)
+            {
+                if (conditions == null || conditions.AllowedPlanets.Count == 0)
+                    return null;
+
+                foreach (string planet in conditions.AllowedPlanets)
+                {
+                    if (!conditions.BlockedPlanets.Contains(planet))
+                        return null;
+                }
+
+                return string.Join(", ", conditions.AllowedPlanets);
+            }
+
+            // An entry with conditions that hold in none of the themes whose content can reach it.
+            public void WarnEntriesNoThemeCanUse()
+            {
+                var reached = new Dictionary<PoolEntry, List<string>>();
+                var usable = new HashSet<PoolEntry>();
+                var pools = new Dictionary<PoolEntry, PoolDef>();
+
+                foreach (ThemeDef theme in _registry.Themes.Values)
+                {
+                    var seen = new HashSet<string>();
+                    var open = new Stack<string>();
+                    open.Push(theme.Anchor.Ref);
+                    foreach (SlotDef slot in theme.Slots)
+                        open.Push(slot.Ref);
+
+                    while (open.Count > 0)
+                    {
+                        string id = open.Pop();
+                        if (!seen.Add(id))
+                            continue;
+
+                        PoolDef pool;
+                        StructureDef structure;
+                        if (_registry.Pools.TryGetValue(id, out pool))
+                        {
+                            foreach (PoolEntry entry in pool.Entries)
+                            {
+                                open.Push(entry.Ref);
+                                if (entry.Conditions == null)
+                                    continue;
+
+                                List<string> themes;
+                                if (!reached.TryGetValue(entry, out themes))
+                                {
+                                    themes = new List<string>();
+                                    reached[entry] = themes;
+                                    pools[entry] = pool;
+                                }
+                                themes.Add(theme.Id);
+                                if (CanHoldTogether(theme.Conditions, entry.Conditions))
+                                    usable.Add(entry);
+                            }
+                        }
+                        else if (_registry.Structures.TryGetValue(id, out structure))
+                        {
+                            foreach (SlotDef slot in structure.Slots)
+                                open.Push(slot.Ref);
+                        }
+                    }
+                }
+
+                foreach (var pair in reached)
+                {
+                    PoolEntry entry = pair.Key;
+                    if (usable.Contains(entry) || OnlyBlockedPlanets(entry.Conditions) != null)
+                        continue;
+
+                    pair.Value.Sort(StringComparer.Ordinal);
+                    _log.Warning(entry.Mod, entry.File, DefinitionBuilder.PoolKind, pools[entry].Id,
+                        "entry '" + entry.Ref + "': its conditions can't hold together with those of any theme that uses this pool (" + Names(pair.Value)
+                        + "), so it is never picked");
+                }
+            }
+
+            private static bool CanHoldTogether(ConditionSet a, ConditionSet b)
+            {
+                if (a == null || b == null)
+                    return true;
+
+                if ((a.Atmosphere == AtmosphereRule.Required && b.Atmosphere == AtmosphereRule.Forbidden)
+                    || (a.Atmosphere == AtmosphereRule.Forbidden && b.Atmosphere == AtmosphereRule.Required))
+                    return false;
+
+                // Without an allowed list any planet does, and nobody can block them all.
+                List<string> allowed = a.AllowedPlanets.Count > 0 ? a.AllowedPlanets : b.AllowedPlanets;
+                if (allowed.Count == 0)
+                    return true;
+
+                foreach (string planet in allowed)
+                {
+                    if (a.BlockedPlanets.Contains(planet) || b.BlockedPlanets.Contains(planet))
+                        continue;
+                    if (a.AllowedPlanets.Count > 0 && !a.AllowedPlanets.Contains(planet))
+                        continue;
+                    if (b.AllowedPlanets.Count > 0 && !b.AllowedPlanets.Contains(planet))
+                        continue;
+                    return true;
+                }
+
+                return false;
+            }
+
+            // --- loot, datapads, processing -------------------------------------------
+
+            // A rule that names a missing datapad set keeps its loot and drops no datapads.
+            public void CheckDatapadSets()
+            {
+                foreach (LootRuleSet set in _registry.LootRuleSets.Values)
+                {
+                    for (int i = 0; i < set.Rules.Count; i++)
+                    {
+                        DatapadDrop drop = set.Rules[i].Datapads;
+                        if (drop == null || _registry.DatapadSets.ContainsKey(drop.From))
+                            continue;
+
+                        _log.Error(set.Mod, set.File, DefinitionBuilder.LootKind, set.Id,
+                            "rule " + (i + 1) + ": <Datapads> From=\"" + drop.From + "\": " + Missing(DefinitionBuilder.DatapadKind, drop.From, "datapad set") + ". The rule drops no datapads");
+                        set.Rules[i].Datapads = null;
+                    }
+                }
+            }
+
+            // A structure or theme that names a missing set is taken out. One message per
+            // mod and missing set: a wrong mod default would otherwise repeat for every item.
+            public void CheckLootAndProcessing()
+            {
+                var users = new Dictionary<string, List<string>>();
+                var first = new Dictionary<string, ContentMessage>();
+                var structures = new List<StructureDef>();
+                var themes = new List<ThemeDef>();
+
+                foreach (StructureDef structure in _registry.Structures.Values)
+                {
+                    bool gone = false;
+                    if (!string.IsNullOrEmpty(structure.Loot) && !_registry.LootRuleSets.ContainsKey(structure.Loot))
+                    {
+                        Note(users, first, structure.Mod, structure.File, DefinitionBuilder.LootKind, structure.Loot, "structure '" + structure.Id + "'");
+                        gone = true;
+                    }
+
+                    foreach (string id in structure.Processing)
+                    {
+                        if (_registry.ProcessingRuleSets.ContainsKey(id))
+                            continue;
+                        Note(users, first, structure.Mod, structure.File, DefinitionBuilder.ProcessingKind, id, "structure '" + structure.Id + "'");
+                        gone = true;
+                    }
+
+                    if (gone)
+                        structures.Add(structure);
+                }
+
+                foreach (ThemeDef theme in _registry.Themes.Values)
+                {
+                    if (theme.Loot == null || _registry.LootRuleSets.ContainsKey(theme.Loot))
+                        continue;
+                    Note(users, first, theme.Mod, theme.File, DefinitionBuilder.LootKind, theme.Loot, "theme '" + theme.Id + "'");
+                    themes.Add(theme);
+                }
+
+                foreach (var pair in users)
+                {
+                    ContentMessage at = first[pair.Key];
+                    bool loot = at.Kind == DefinitionBuilder.LootKind;
+                    _log.Error(at.Mod, at.File, at.Kind, at.Id,
+                        Missing(at.Kind, at.Id, loot ? "loot rule set" : "processing rule set") + ". " + Names(pair.Value)
+                        + (pair.Value.Count == 1 ? " names it and is not used" : " name it and are not used")
+                        + " (the value may come from a profile or the mod defaults)");
+                }
+
+                foreach (StructureDef structure in structures)
+                    RemoveStructure(structure);
+                foreach (ThemeDef theme in themes)
+                    RemoveTheme(theme);
+            }
+
+            private static void Note(Dictionary<string, List<string>> users, Dictionary<string, ContentMessage> first, string mod, string file, string kind, string id, string user)
+            {
+                string key = mod + "\n" + kind + "\n" + id;
+                List<string> list;
+                if (!users.TryGetValue(key, out list))
+                {
+                    list = new List<string>();
+                    users[key] = list;
+                    first[key] = new ContentMessage { Mod = mod, File = file, Kind = kind, Id = id };
+                }
+                list.Add(user);
+            }
+
+            // --- cycles ---------------------------------------------------------------
+
+            // A pool that leads back to itself, or a structure whose slots do, would nest
+            // without end. Everything on the cycle is taken out.
+            public void CheckCycles()
+            {
+                var index = new Dictionary<string, int>();
+                var low = new Dictionary<string, int>();
+                var stack = new List<string>();
+                var onStack = new HashSet<string>();
+                var cycles = new List<List<string>>();
+                int next = 0;
+
+                var nodes = new List<string>(_registry.Pools.Keys);
+                nodes.AddRange(_registry.Structures.Keys);
+                foreach (string node in nodes)
+                {
+                    if (!index.ContainsKey(node))
+                        Visit(node, index, low, stack, onStack, cycles, ref next);
+                }
+
+                foreach (List<string> cycle in cycles)
+                {
+                    var named = new List<string>();
+                    foreach (string id in cycle)
+                    {
+                        PoolDef pool;
+                        if (!_registry.Pools.TryGetValue(id, out pool) || !pool.Generated)
+                            named.Add("'" + id + "'");
+                    }
+                    named.Sort(StringComparer.Ordinal);
+                    string text = "is part of a reference cycle (" + string.Join(", ", named) + "): a piece would lead back to itself without end. None of them is used";
+
+                    foreach (string id in cycle)
+                    {
+                        PoolDef pool;
+                        StructureDef structure;
+                        if (_registry.Pools.TryGetValue(id, out pool))
+                        {
+                            if (!pool.Generated)
+                                _log.Error(pool.Mod, pool.File, DefinitionBuilder.PoolKind, pool.Id, text);
+                            RemovePool(pool);
+                        }
+                        else if (_registry.Structures.TryGetValue(id, out structure))
+                        {
+                            _log.Error(structure.Mod, structure.File, DefinitionBuilder.StructureKind, structure.Id, text);
+                            RemoveStructure(structure);
+                        }
+                    }
+                }
+            }
+
+            private List<string> Targets(string id)
+            {
+                var targets = new List<string>();
+                PoolDef pool;
+                StructureDef structure;
+                if (_registry.Pools.TryGetValue(id, out pool))
+                {
+                    foreach (PoolEntry entry in pool.Entries)
+                        targets.Add(entry.Ref);
+                }
+                else if (_registry.Structures.TryGetValue(id, out structure))
+                {
+                    foreach (SlotDef slot in structure.Slots)
+                        targets.Add(slot.Ref);
+                }
+                return targets;
+            }
+
+            // Tarjan's strongly connected components; a component is a cycle when it has
+            // more than one member or refers to itself.
+            private void Visit(string node, Dictionary<string, int> index, Dictionary<string, int> low, List<string> stack, HashSet<string> onStack,
+                List<List<string>> cycles, ref int next)
+            {
+                index[node] = next;
+                low[node] = next;
+                next++;
+                stack.Add(node);
+                onStack.Add(node);
+
+                bool toItself = false;
+                foreach (string target in Targets(node))
+                {
+                    if (target == node)
+                        toItself = true;
+                    if (!_registry.Pools.ContainsKey(target) && !_registry.Structures.ContainsKey(target))
+                        continue;
+
+                    if (!index.ContainsKey(target))
+                    {
+                        Visit(target, index, low, stack, onStack, cycles, ref next);
+                        low[node] = Math.Min(low[node], low[target]);
+                    }
+                    else if (onStack.Contains(target))
+                    {
+                        low[node] = Math.Min(low[node], index[target]);
+                    }
+                }
+
+                if (low[node] != index[node])
+                    return;
+
+                var component = new List<string>();
+                string member;
+                do
+                {
+                    member = stack[stack.Count - 1];
+                    stack.RemoveAt(stack.Count - 1);
+                    onStack.Remove(member);
+                    component.Add(member);
+                }
+                while (member != node);
+
+                if (component.Count > 1 || toItself)
+                    cycles.Add(component);
+            }
+
+            // --- anchors --------------------------------------------------------------
+
+            // An anchor must always give a piece, so no pool it draws from may have a weight
+            // for "nothing". On an anchor line that weight leaves gaps and is fine.
+            public void CheckAnchorsAlwaysGiveAPiece()
+            {
+                var gone = new List<ThemeDef>();
+                foreach (ThemeDef theme in _registry.Themes.Values)
+                {
+                    if (theme.Anchor.Placement is LinePlacement)
+                        continue;
+
+                    var seen = new HashSet<string>();
+                    var open = new Stack<string>();
+                    open.Push(theme.Anchor.Ref);
+                    while (open.Count > 0)
+                    {
+                        string id = open.Pop();
+                        PoolDef pool;
+                        if (!seen.Add(id) || !_registry.Pools.TryGetValue(id, out pool))
+                            continue;
+
+                        if (pool.NothingWeight > 0)
+                        {
+                            _log.Error(theme.Mod, theme.File, DefinitionBuilder.ThemeKind, theme.Id,
+                                "the anchor draws from pool '" + pool.Id + "', which has a NothingWeight. An anchor must always give a piece, so the theme is not used; "
+                                + "use a pool without NothingWeight for the anchor");
+                            gone.Add(theme);
+                            break;
+                        }
+
+                        foreach (PoolEntry entry in pool.Entries)
+                            open.Push(entry.Ref);
+                    }
+                }
+
+                foreach (ThemeDef theme in gone)
+                    RemoveTheme(theme);
+            }
+
+            // --- references to what isn't there ---------------------------------------
+
+            // Runs until nothing changes: taking one definition out can leave another
+            // without something it needs.
+            public void DropDeadReferences()
+            {
+                bool changed = true;
+                while (changed)
+                {
+                    changed = false;
+
+                    foreach (PoolDef pool in new List<PoolDef>(_registry.Pools.Values))
+                    {
+                        for (int i = pool.Entries.Count - 1; i >= 0; i--)
+                        {
+                            PoolEntry entry = pool.Entries[i];
+                            if (Exists(entry.Ref))
+                                continue;
+
+                            // What goes wrong for a pool made from a slot's entries is said at the slot.
+                            if (!pool.Generated)
+                                _log.Error(entry.Mod, entry.File, DefinitionBuilder.PoolKind, pool.Id, "entry '" + entry.Ref + "' is dropped: " + MissingPiece(entry.Ref));
+                            pool.Entries.RemoveAt(i);
+                            changed = true;
+                        }
+
+                        if (HasAWeight(pool))
+                            continue;
+
+                        if (!pool.Generated)
+                            _log.Error(pool.Mod, pool.File, DefinitionBuilder.PoolKind, pool.Id,
+                                (pool.Entries.Count == 0 ? "has no entries" : "has no entry with a Weight above 0") + ", so it can never give a piece. It is not used");
+                        RemovePool(pool);
+                        changed = true;
+                    }
+
+                    foreach (StructureDef structure in new List<StructureDef>(_registry.Structures.Values))
+                    {
+                        if (DropSlots(structure.Slots, structure.Mod, structure.File, DefinitionBuilder.StructureKind, structure.Id, "structure", ref changed))
+                            continue;
+
+                        RemoveStructure(structure);
+                        changed = true;
+                    }
+
+                    foreach (ThemeDef theme in new List<ThemeDef>(_registry.Themes.Values))
+                    {
+                        bool ok = true;
+                        if (!Exists(theme.Anchor.Ref))
+                        {
+                            _log.Error(theme.Mod, theme.File, DefinitionBuilder.ThemeKind, theme.Id,
+                                "the anchor can't be placed: " + MissingPiece(theme.Anchor.Ref) + ". A theme can't do without its anchor, so it is not used");
+                            ok = false;
+                        }
+
+                        ok &= DropSlots(theme.Slots, theme.Mod, theme.File, DefinitionBuilder.ThemeKind, theme.Id, "theme", ref changed);
+                        if (ok)
+                            continue;
+
+                        RemoveTheme(theme);
+                        changed = true;
+                    }
+                }
+            }
+
+            // False when a Required slot had to go: the owner can't do without it.
+            private bool DropSlots(List<SlotDef> slots, string ownerMod, string ownerFile, string kind, string id, string ownerWord, ref bool changed)
+            {
+                bool ok = true;
+                for (int i = slots.Count - 1; i >= 0; i--)
+                {
+                    SlotDef slot = slots[i];
+                    if (Exists(slot.Ref))
+                        continue;
+
+                    string what = MissingPiece(slot.Ref);
+                    if (slot.Required)
+                    {
+                        _log.Error(slot.Mod, slot.File, kind, id, "the Required slot for " + SlotTarget(slot) + " can't be placed: " + what + ". So this " + ownerWord + " is not used either");
+                        ok = false;
+                    }
+                    else
+                    {
+                        _log.Error(slot.Mod, slot.File, kind, id, "the slot for " + SlotTarget(slot) + " is dropped: " + what);
+                    }
+
+                    slots.RemoveAt(i);
+                    changed = true;
+                }
+
+                return ok;
+            }
+
+            private static string SlotTarget(SlotDef slot)
+            {
+                return slot.Ref.IndexOf('/') >= 0 ? "its own entries" : "'" + slot.Ref + "'";
+            }
+
+            private static bool HasAWeight(PoolDef pool)
+            {
+                foreach (PoolEntry entry in pool.Entries)
+                {
+                    if (entry.Weight > 0)
+                        return true;
+                }
+                return false;
+            }
+
+            private bool Exists(string id)
+            {
+                return _registry.Structures.ContainsKey(id) || _registry.Pools.ContainsKey(id);
+            }
+
+            // Why a reference to a structure or pool leads nowhere.
+            private string MissingPiece(string id)
+            {
+                if (id.IndexOf('/') >= 0)
+                    return "none of its entries can be used";
+                if (_disabled.Contains(id))
+                    return "'" + id + "' is not used (see its error)";
+
+                foreach (ModContent mod in _registry.Mods)
+                {
+                    if (mod.IsRejected(DefinitionBuilder.StructureKind, id) || mod.IsRejected(DefinitionBuilder.PoolKind, id))
+                        return "'" + id + "' has an error of its own and is not used";
+                }
+
+                return "no structure or pool has the id '" + id + "'";
+            }
+
+            private string Missing(string kind, string id, string word)
+            {
+                foreach (ModContent mod in _registry.Mods)
+                {
+                    if (mod.IsRejected(kind, id))
+                        return "the " + word + " '" + id + "' has an error of its own and is not used";
+                }
+
+                return "no " + word + " has the id '" + id + "'";
+            }
+
+            // --- taking definitions out -----------------------------------------------
+
+            private void RemoveStructure(StructureDef structure)
+            {
+                if (!_registry.Structures.Remove(structure.Id))
+                    return;
+                _disabled.Add(structure.Id);
+                _registry.Disabled++;
+            }
+
+            private void RemovePool(PoolDef pool)
+            {
+                if (!_registry.Pools.Remove(pool.Id))
+                    return;
+                _disabled.Add(pool.Id);
+                if (pool.Generated)
+                    return;
+
+                _registry.Disabled++;
+
+                // Another mod's extension goes with the pool; that mod is told.
+                var told = new HashSet<string>();
+                foreach (PoolEntry entry in pool.Entries)
+                {
+                    if (entry.Mod != pool.Mod && told.Add(entry.Mod))
+                        _log.Warning(entry.Mod, entry.File, DefinitionBuilder.PoolKind, pool.Id,
+                            "this mod's extension is skipped: the pool of mod '" + pool.Mod + "' it adds to is not used (see its error)");
+                }
+            }
+
+            private void RemoveTheme(ThemeDef theme)
+            {
+                if (!_registry.Themes.Remove(theme.Id))
+                    return;
+                _registry.Disabled++;
+
+                var told = new HashSet<string>();
+                foreach (SlotDef slot in theme.Slots)
+                {
+                    if (slot.Mod != theme.Mod && told.Add(slot.Mod))
+                        _log.Warning(slot.Mod, slot.File, DefinitionBuilder.ThemeKind, theme.Id,
+                            "this mod's extension is skipped: the theme of mod '" + theme.Mod + "' it adds to is not used (see its error)");
+                }
+            }
+
+            // "'A', 'B' and 3 more" for a long list.
+            private static string Names(List<string> names)
+            {
+                if (names.Count <= NamesInAMessage)
+                    return string.Join(", ", names);
+                return string.Join(", ", names.GetRange(0, NamesInAMessage)) + " and " + (names.Count - NamesInAMessage) + " more";
+            }
+        }
+    }
+}
