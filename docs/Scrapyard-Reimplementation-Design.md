@@ -832,6 +832,14 @@ or nothing) and the time is recorded. It isn't rolled again until that record ex
 
 ### 5.2 Choosing a site
 
+**One seed per job.** Every placement job has a seed, and everything the job rolls (theme,
+content, candidates, positions, yaws, loot, datapads) comes from one random number generator
+created from it. The server keeps one master generator for the session and takes each job's
+seed from it. The seed is logged with the job and stored in the cluster record (§8). The same
+theme, position and seed give the same cluster on the same terrain, so a reported bad spawn can
+be repeated with the spawn-theme command (§9). A job's generator is never shared with another
+job or thread. The engine uses .NET's own generator and has no random number code of its own.
+
 The placement job runs over several ticks with a fixed budget of terrain samples per tick.
 
 1. **Pick a theme.** Do a weighted random pick among themes whose conditions pass for the
@@ -1085,7 +1093,8 @@ area (§5.1). Every spawned grid carries mod storage:
   in-engine cleanup can also treat a cluster as a unit.
 
 **Cluster table.** Things that must survive a restart but don't belong to any one grid go in a
-small per-cluster record in world storage: centre, footprint radius, theme, spawn time,
+small per-cluster record in world storage: centre, footprint radius, theme, spawn time, the
+seed it was rolled from (§5.2),
 whether it is made only of grids without ownable blocks (§5.1) and whether its signal is
 still active. The marker on the grids is the liveness check. A cluster
 record whose grids are all gone (or no longer counted, §5.1) has ended: it turns into an
@@ -1201,7 +1210,8 @@ wrong:
 
 **Admin chat commands** (server-side, admin-only; clients send them to the server with a
 secure message handler):
-- spawn a given theme at or near the admin's position
+- spawn a given theme at or near the admin's position. An optional seed repeats an earlier
+  spawn (§5.2).
 - spawn a single structure (to test offsets). With no theme around it, it takes `Owner` and
   `Loot` from the defaults of its own mod. An option draws its piece frame, footprint box and
   bottom, so an author sees what the engine measured.

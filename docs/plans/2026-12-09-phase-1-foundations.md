@@ -59,7 +59,7 @@ mods/
     metadata.mod
     Data/Scripts/Scrapyard/
       Engine/                         pure logic
-        IRandom.cs, SeededRandom.cs, IntRange.cs, FloatRange.cs
+        IntRange.cs, FloatRange.cs
       Game/
         ScrapyardSession.cs           the core's session component
   ScrapyardExample/
@@ -154,24 +154,19 @@ project layout needs Hendrik's decision.
 
 ### Task 2: Unit test project and the pure-code rule
 
+(Changed during review: no random-number types of our own. Engine code takes a
+`System.Random`; see task 3 and design §5.2.)
+
 **Files:**
 - Create: `projects/ScrapyardUnitTests/ScrapyardUnitTests.csproj`
 - Create: `projects/ScrapyardUnitTests/RepositoryPaths.cs`
-- Create: `projects/ScrapyardUnitTests/EngineIsPureTests.cs`
-- Create: `mods/ScrapyardCore/Data/Scripts/Scrapyard/Engine/IRandom.cs`
-- Create: `mods/ScrapyardCore/Data/Scripts/Scrapyard/Engine/SeededRandom.cs`
-- Test: `projects/ScrapyardUnitTests/SeededRandomTests.cs`
+- Test: `projects/ScrapyardUnitTests/EngineIsPureTests.cs`
 
 **Interfaces:**
 - Consumes: assembly `ScrapyardCore`, property `SpaceEngineersBin` (task 1).
-- Produces:
-  - `static string RepositoryPaths.Root` (walks up from the test assembly to the folder holding
-    `Scrapyard.sln`) and `static string RepositoryPaths.EngineSource`
-    (`mods/ScrapyardCore/Data/Scripts/Scrapyard/Engine`).
-  - `namespace Scrapyard.Engine`:
-    `public interface IRandom { int NextInt(int minInclusive, int maxInclusive); double NextDouble(); }`
-  - `public sealed class SeededRandom : IRandom { public SeededRandom(int seed); }`
-    `NextDouble` returns a value in [0, 1).
+- Produces: `static string RepositoryPaths.Root` (walks up from the test assembly to the folder
+  holding `Scrapyard.sln`) and `static string RepositoryPaths.EngineSource`
+  (`mods/ScrapyardCore/Data/Scripts/Scrapyard/Engine`).
 
 - [ ] **Step 1: Write the test project**
 
@@ -180,86 +175,22 @@ project layout needs Hendrik's decision.
 `ScrapyardCore`, and a reference to `$(SpaceEngineersBin)\VRage.Math.dll` with `Private` true,
 so vector types load when tests run. Add the project to the solution.
 
-- [ ] **Step 2: Write the failing tests**
+- [ ] **Step 2: Write `EngineIsPureTests`**
 
-```csharp
-public class SeededRandomTests
-{
-    [Fact]
-    public void SameSeedGivesSameSequence()
-    {
-        var a = new SeededRandom(42); var b = new SeededRandom(42);
-        for (int i = 0; i < 100; i++) Assert.Equal(a.NextInt(0, 1000), b.NextInt(0, 1000));
-    }
+Two tests over every `*.cs` file under `RepositoryPaths.EngineSource` (none yet; a missing
+folder counts as no files):
+- `EngineFilesImportOnlyAllowedNamespaces`: every `using` names `System`, `VRageMath` or
+  `Scrapyard.Engine`, or a namespace below one of them.
+- `EngineFilesNeverNameTheGameGateway`: no file matches
+  `\b(MyAPIGateway|Sandbox\.|SpaceEngineers\.)`.
 
-    [Fact]
-    public void NextIntIncludesBothEnds()
-    {
-        var r = new SeededRandom(1); var seen = new HashSet<int>();
-        for (int i = 0; i < 1000; i++) seen.Add(r.NextInt(4, 6));
-        Assert.Equal(new[] { 4, 5, 6 }, seen.OrderBy(x => x));
-    }
+- [ ] **Step 3: Prove the tests bite**
 
-    [Fact]
-    public void NextIntWithEqualEndsReturnsThatValue() =>
-        Assert.Equal(7, new SeededRandom(1).NextInt(7, 7));
-
-    [Fact]
-    public void NextIntRejectsReversedEnds() =>
-        Assert.Throws<ArgumentException>(() => new SeededRandom(1).NextInt(6, 4));
-}
-
-public class EngineIsPureTests
-{
-    // Engine code may only import these namespaces.
-    static readonly string[] Allowed = { "System", "VRageMath", "Scrapyard.Engine" };
-
-    [Fact]
-    public void EngineFilesImportOnlyAllowedNamespaces()
-    {
-        var bad = new List<string>();
-        foreach (var file in Directory.GetFiles(RepositoryPaths.EngineSource, "*.cs", SearchOption.AllDirectories))
-            foreach (var line in File.ReadAllLines(file))
-            {
-                var m = Regex.Match(line, @"^\s*using\s+(?:static\s+)?([\w.]+)\s*;");
-                if (m.Success && !Allowed.Any(a => m.Groups[1].Value == a || m.Groups[1].Value.StartsWith(a + ".")))
-                    bad.Add(Path.GetFileName(file) + ": " + m.Groups[1].Value);
-            }
-        Assert.Empty(bad);
-    }
-
-    [Fact]
-    public void EngineFilesNeverNameTheGameGateway()
-    {
-        var bad = Directory.GetFiles(RepositoryPaths.EngineSource, "*.cs", SearchOption.AllDirectories)
-            .Where(f => Regex.IsMatch(File.ReadAllText(f), @"\b(MyAPIGateway|Sandbox\.|SpaceEngineers\.)"))
-            .Select(Path.GetFileName);
-        Assert.Empty(bad);
-    }
-}
-```
-
-- [ ] **Step 3: Run the tests to see them fail**
-
+Temporarily create `Engine/Probe.cs` containing `using Sandbox.ModAPI;`.
 Run: `dotnet test Scrapyard.sln`
-Expected: compile error, `SeededRandom` not defined.
+Expected: both tests fail naming `Probe.cs`. Delete the file; both pass.
 
-- [ ] **Step 4: Implement `IRandom` and `SeededRandom`**
-
-`SeededRandom` wraps `System.Random`. `NextInt` throws `ArgumentException` when
-`minInclusive > maxInclusive`.
-
-- [ ] **Step 5: Run the tests**
-
-Run: `dotnet test Scrapyard.sln`
-Expected: all pass.
-
-- [ ] **Step 6: Prove the purity test bites**
-
-Temporarily add `using Sandbox.ModAPI;` to `SeededRandom.cs`. Run `dotnet test`: 
-`EngineFilesImportOnlyAllowedNamespaces` fails naming `SeededRandom.cs`. Remove the line.
-
-- [ ] **Step 7: Stop for review**
+- [ ] **Step 4: Stop for review**
 
 ---
 
@@ -274,11 +205,14 @@ include both ends everywhere.
 - Test: `projects/ScrapyardUnitTests/IntRangeTests.cs`, `projects/ScrapyardUnitTests/FloatRangeTests.cs`
 
 **Interfaces:**
-- Consumes: `IRandom` (task 2).
+- Consumes: the unit test project (task 2). Randomness is a `System.Random`, created by the
+  caller from a seed.
 - Produces, in `Scrapyard.Engine`:
-  - `public struct IntRange { public readonly int Min; public readonly int Max; public IntRange(int min, int max); public static bool TryParse(string text, out IntRange range, out string error); public int Roll(IRandom random); }`
+  - `public struct IntRange { public readonly int Min; public readonly int Max; public IntRange(int min, int max); public static bool TryParse(string text, out IntRange range, out string error); public int Roll(Random random); }`
   - `public struct FloatRange` with the same members on `double`; `Roll` returns
     `Min + random.NextDouble() * (Max - Min)`.
+  - `IntRange.Roll` includes both ends. `Random.Next` excludes its upper bound, so the roll
+    is `Min + (int)(random.NextDouble() * ((long)Max - Min + 1))`.
   - `TryParse` never throws. On failure `error` is a short English sentence that names the
     text, for the loader's validation messages in phase 3.
 
@@ -308,9 +242,19 @@ public class IntRangeTests
     }
 
     [Fact]
+    public void RollIsRepeatableFromASeed()
+    {
+        var range = new IntRange(0, 1000); var a = new Random(42); var b = new Random(42);
+        for (int i = 0; i < 100; i++) Assert.Equal(range.Roll(a), range.Roll(b));
+    }
+
+    [Fact]
+    public void RollOfASingleValueReturnsIt() => Assert.Equal(7, new IntRange(7, 7).Roll(new Random(1)));
+
+    [Fact]
     public void RollIncludesBothEnds()
     {
-        var range = new IntRange(4, 6); var r = new SeededRandom(3); var seen = new HashSet<int>();
+        var range = new IntRange(4, 6); var r = new Random(3); var seen = new HashSet<int>();
         for (int i = 0; i < 1000; i++) seen.Add(range.Roll(r));
         Assert.Equal(new[] { 4, 5, 6 }, seen.OrderBy(x => x));
     }
@@ -351,7 +295,7 @@ public class FloatRangeTests
     [Fact]
     public void RollStaysInsideTheRange()
     {
-        var range = new FloatRange(2.5, 4); var r = new SeededRandom(5);
+        var range = new FloatRange(2.5, 4); var r = new Random(5);
         for (int i = 0; i < 1000; i++) Assert.InRange(range.Roll(r), 2.5, 4.0);
     }
 }
@@ -372,7 +316,9 @@ when `min > max` or `min < 0`. Remember C# 6 in these files: no `out var`, no tu
 - [ ] **Step 4: Run the tests**
 
 Run: `dotnet test Scrapyard.sln`
-Expected: all pass, including the purity tests from task 2.
+Expected: all pass, including the purity tests from task 2. Then add
+`ThereAreEngineFilesToCheck` to `EngineIsPureTests` (asserts the file list isn't empty), so the
+purity tests can't pass on an empty or moved folder.
 
 - [ ] **Step 5: Stop for review**
 
@@ -448,7 +394,7 @@ Expected: exit code 0; `%AppData%\SpaceEngineers\Mods` lists the three mods.
 - Test: `projects/ScrapyardUnitTests/GameTestRunnerTests.cs`
 
 **Interfaces:**
-- Consumes: `IntRange`, `SeededRandom` (tasks 2, 3); the `Core` junction (task 4).
+- Consumes: `IntRange` (task 3); the `Core` junction (task 4).
 - Produces, in `Scrapyard.Tests`:
 
 ```csharp
