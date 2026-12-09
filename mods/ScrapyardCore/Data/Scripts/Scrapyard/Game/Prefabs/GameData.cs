@@ -125,7 +125,8 @@ namespace Scrapyard.Game.Prefabs
 
             var terminal = block as MyObjectBuilder_TerminalBlock;
             if (terminal != null)
-                data.Name = terminal.CustomName;
+                // To the game an empty name is no name.
+                data.Name = string.IsNullOrEmpty(terminal.CustomName) ? null : terminal.CustomName;
 
             var remote = block as MyObjectBuilder_RemoteControl;
             if (remote != null)

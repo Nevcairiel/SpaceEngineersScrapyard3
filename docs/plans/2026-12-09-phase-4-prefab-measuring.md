@@ -158,7 +158,9 @@ Verified in the decompiled game code (files in the session scratchpad, `phase4-a
    exactly (ordinal): `Name` against the custom name, `Type` with or without
    `MyObjectBuilder_`, `Subtype` as written.
 7. **`ForceStatic`'s base grid** is the one grid that is not the top end of any link. More than
-   one such grid, or a small one, is an error (design §4.2).
+   one such grid, or a small one, is an error (design §4.2). Links and the base are judged after
+   processing (decided with Hendrik during task 6): a link whose holder or top block is removed
+   is no link, and a grid with no block left is no candidate.
 8. **A static structure with a lifting `GroundOffset` of its own** gets the "can't be lifted"
    warning only, not also the "rests on the terrain" one.
 9. **"Far outside the parent's footprint"** (warning) means: the child's pivot lies outside the
@@ -510,7 +512,7 @@ centre; `Pivot` is added last. `ForceStatic` sets `Static` on the base grid.
 
 ### Task 6: What processing removes, and what is left
 
-**Files:** create `Engine/Prefabs/BlockRemoval.cs`; modify `PieceMeasurer.cs`; test
+**Files:** create `Engine/Prefabs/BlockRemoval.cs`; modify `PieceMeasurer.cs`, `PieceMeasure.cs`, `GridLinks.cs`; test
 `Prefabs/BlockRemovalTests.cs`.
 
 **Interfaces — produces:**

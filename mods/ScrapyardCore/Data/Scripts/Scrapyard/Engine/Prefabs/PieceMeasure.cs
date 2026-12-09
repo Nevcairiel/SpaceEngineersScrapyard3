@@ -11,7 +11,7 @@ namespace Scrapyard.Engine.Prefabs
         /// <summary>As the grid will spawn: the prefab's own flag, or set by ForceStatic.</summary>
         public bool Static;
 
-        /// <summary>The grid this one hangs from through a rotor, hinge, piston or wheel, or -1.</summary>
+        /// <summary>The grid this one hangs from through a rotor, hinge, piston or wheel, or -1. After processing.</summary>
         public int Parent = -1;
 
         /// <summary>
@@ -23,8 +23,14 @@ namespace Scrapyard.Engine.Prefabs
         /// <summary>The box around its blocks in its own coordinates; null when no block is left.</summary>
         public BoundingBox? LocalBox;
 
-        /// <summary>Blocks left after processing.</summary>
+        /// <summary>Blocks left after processing. With none left the grid is not spawned.</summary>
         public int Blocks;
+
+        /// <summary>
+        /// How many blocks the grid has in the prefab, known or not. <see cref="Removed"/>
+        /// only fits a prefab that still has as many.
+        /// </summary>
+        public int BlocksInFile;
 
         /// <summary>Has a block that can have an owner.</summary>
         public bool Ownable;
@@ -32,7 +38,10 @@ namespace Scrapyard.Engine.Prefabs
         /// <summary>How far its lowest point lies above the pivot; negative when below. 0 when no block is left.</summary>
         public float Lowest;
 
-        /// <summary>The blocks processing removes, as indexes into the grid's blocks in the prefab.</summary>
+        /// <summary>
+        /// The blocks processing removes, as indexes into the grid's blocks in the prefab.
+        /// All of them when the grid is left with no block.
+        /// </summary>
         public List<int> Removed = new List<int>();
     }
 

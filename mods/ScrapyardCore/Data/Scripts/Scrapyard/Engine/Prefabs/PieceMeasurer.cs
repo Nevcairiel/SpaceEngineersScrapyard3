@@ -23,7 +23,7 @@ namespace Scrapyard.Engine.Prefabs
                 return Error(problems, "the prefab has no grid");
 
             var piece = new PieceMeasure();
-            int[] parents = GridLinks.Parents(prefab);
+            int[] parents = GridLinks.Parents(prefab, removed);
             var types = new SortedSet<string>(StringComparer.Ordinal);
             int unknown = 0, removedBlocks = 0;
             string firstUnknown = null;
@@ -32,7 +32,14 @@ namespace Scrapyard.Engine.Prefabs
             {
                 GridData grid = prefab.Grids[g];
                 ICollection<int> gone = removed == null ? null : removed[g];
-                var measure = new GridMeasure { Large = grid.Large, Static = grid.Static, Parent = parents[g], LocalBox = GridBoxes.Of(grid, gone) };
+                var measure = new GridMeasure
+                {
+                    Large = grid.Large,
+                    Static = grid.Static,
+                    Parent = parents[g],
+                    LocalBox = GridBoxes.Of(grid, gone),
+                    BlocksInFile = grid.Blocks.Count,
+                };
 
                 for (int b = 0; b < grid.Blocks.Count; b++)
                 {
@@ -53,6 +60,14 @@ namespace Scrapyard.Engine.Prefabs
                         measure.Ownable |= block.HasComputer;
                         types.Add(block.Type + "/" + block.Subtype);
                     }
+                }
+
+                // A grid with no block left doesn't spawn: what the game doesn't know goes with it.
+                if (measure.Blocks == 0)
+                {
+                    measure.Removed.Clear();
+                    for (int b = 0; b < grid.Blocks.Count; b++)
+                        measure.Removed.Add(b);
                 }
 
                 piece.Blocks += measure.Blocks;
@@ -81,7 +96,7 @@ namespace Scrapyard.Engine.Prefabs
                     + firstUnknown + "'); they are left out. A block mod may be missing");
             }
 
-            if (!SetStatics(prefab, structure, piece, problems))
+            if (!SetStatics(prefab, structure, removed, piece, problems))
                 return null;
 
             MatrixD rotation = Rotation(prefab, structure, piece, problems);
@@ -89,21 +104,22 @@ namespace Scrapyard.Engine.Prefabs
             return piece;
         }
 
-        private static bool SetStatics(PrefabData prefab, StructureDef structure, PieceMeasure piece, List<PieceProblem> problems)
+        private static bool SetStatics(PrefabData prefab, StructureDef structure, IList<ICollection<int>> removed, PieceMeasure piece, List<PieceProblem> problems)
         {
             if (structure.ForceStatic)
             {
                 int unheld = 0;
                 foreach (GridMeasure grid in piece.Grids)
                 {
-                    if (grid.Parent == -1)
+                    if (grid.Parent == -1 && grid.Blocks > 0)
                         unheld++;
                 }
 
-                int root = GridLinks.Base(prefab);
+                int root = GridLinks.Base(prefab, removed);
                 if (root == -1)
                 {
-                    Error(problems, "ForceStatic: the prefab has " + unheld + " grids that no other grid holds, so it is not clear which one is the base. Make the base grid a station in the prefab itself");
+                    Error(problems, "ForceStatic: the prefab has " + unheld + " grids that no other grid holds"
+                        + (removed == null ? "" : " once its processing rules are applied") + ", so it is not clear which one is the base. Make the base grid a station in the prefab itself");
                     return false;
                 }
 

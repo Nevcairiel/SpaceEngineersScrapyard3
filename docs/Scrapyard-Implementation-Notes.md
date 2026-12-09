@@ -622,6 +622,43 @@ and clear the queue.
 - MES resets the player's travel reference point when it is outside gravity, and checks water
   depth through the water mod at every sample.
 
+**Removing blocks from a builder is not what the old mod did.** Found when reviewing phase 4's
+block removal against MES (`Behavior/Subsystems/GridSystem.cs`), LiteNPCSpawner (`Actions.cs`)
+and the old content (`SYCoreOld/Data/Behaviours/Triggers.sbc`).
+- The old content razed `DeleteThisBlock` blocks and the RivalAI Remote Controls on the live
+  grid, when a player came within 2800 m and no sooner than 7.5 to 10 s after the spawn. The game
+  then split the grid where those blocks had joined it.
+- A grid created from a builder is never checked for parts that don't hang together
+  (`MyCubeGrid.Init`); the check runs only after a block is removed, after a split block, and
+  after a paste. A builder with separate islands spawns as one rigid body and falls apart the
+  first time any block is removed.
+- Of the 208 planetary prefabs, at least 32 grids fall into two or three islands once
+  `DeleteThisBlock` and the Remote Controls are gone (counted by cell adjacency, so a lower
+  bound); 11 grids are in separate parts in the file already.
+- Decided with Hendrik (2026-12-09): the parts come loose right at spawn. The blocks are removed
+  from the builders, and after creation the engine makes the game split the grid:
+  `MyCubeGrid.DetectDisconnectsAfterFrame` is public, but whether a mod may call it is not
+  checked yet; otherwise one block is kept and razed on the live grid. Until then the measures
+  taken at load (grids, parents, static flags, lowest points) describe the grids before the split.
+- The old rules matched the live block's name, which falls back to the block type's display
+  name when the file has no custom name. The new `Name` matches the file's custom name only;
+  an old rule such as `RazeBlocksNames:Hydrogen Tank` converts to `Type`/`Subtype`.
+- Only the primary Remote Control per grid was retyped and razed, and only on grids physically
+  joined to it. "All Remote Controls" removes more: two grids have more than one.
+- "Cluster Core" and "Dummy Grid" lose every block; they are MES helpers and are dropped.
+- For the code that removes blocks from the builders at spawn:
+  - Remove by index first, on a fresh clone, highest index first, and only when the grid still
+    has `GridMeasure.BlocksInFile` blocks. Other mods edit prefab builders in place
+    (LiteNPCSpawner does) and MES reorders the block list.
+  - Set the grid builder's `ConveyorLines` to null when a block was removed: the game trusts
+    saved lines (`MyGridConveyorSystem.BeforeBlockDeserialization`) and rebuilds them when
+    there are none. 94 planetary prefabs carry lines.
+  - `BlockGroups` tolerate a missing block. A holder whose top is gone ends with no top, as
+    long as entity ids are remapped. A top whose holder is gone stays a loose grid.
+  - Not checked: toolbar, timer and sensor references to a removed block; `Skeleton` and
+    `OxygenRooms` data at removed cells.
+  - Neither reference strips DLC blocks, and the game does so only when pasting.
+
 ## Future test harness
 
 Checks worth automating once a harness exists:

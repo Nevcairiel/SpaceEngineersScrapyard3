@@ -1092,7 +1092,11 @@ Processing rules are defined in content and applied to the cloned builders befor
 - **Remove blocks** by custom name, by block type or subtype, or both.
 
   Scrapyard needs one rule set, `StripLegacyHelpers`. It removes blocks named `DeleteThisBlock`
-  and all Remote Controls. The `DeleteThisBlock` blocks exist only for MES. The Remote Controls
+  and all Remote Controls. The `DeleteThisBlock` blocks hold parts of a grid together that the
+  old mod let come loose when a player came near. The engine lets them come loose at spawn: a
+  grid created from builders is not checked for parts that don't hang together, so after
+  creating a grid that lost blocks the engine makes the game do that check. The parts settle
+  under spawn protection (§7). The Remote Controls
   also define which way is up for many prefabs (§4.2), so the engine reads the piece frame before
   it removes them. All 208 current prefabs then work unchanged.
 - **Room for later:** damage or partial build states, colour or skin variation, removing a random
