@@ -574,3 +574,32 @@ Checks worth automating once a harness exists:
   missing file as a failure, and (2) check the game log for compile errors of the mod. The
   run script of phase 2 does both; until then it is a manual rule. The file is rewritten after
   every test, so a run that dies shows how far it got and has no `DONE` line.
+
+### Test runs on the Torch dev server (phase 2)
+
+- **A dedicated server refuses local mods.** `MyWorkshop.DownloadWorldModsBlockingInternal`
+  returns an empty result for any mod with `PublishedFileId == 0` when `Game.IsDedicated`
+  ("Local mods are not allowed in multiplayer"); Torch's `ModsDownloadingPatch` then throws on
+  the empty result. A second place fails later: the setter of `MyDedicatedServerBase.Mods`
+  calls `ModItem.GetModData()` on every mod to add up Workshop sizes, and a local mod has none
+  ("Mod data not initialized").
+- **The plugin `plugins/ScrapyardTestHost` patches both** (Torch `PatchShim`). For the download
+  step it removes the local mods from the list and inserts them again afterwards, at their old
+  places. It must be the same list object: `ModItem` is a struct, and the step attaches each
+  Workshop mod's download data to the entries of the list it is given. Handing it a filtered
+  copy left a Workshop mod in the same world without its data, and it then failed to load.
+  Giving a local mod dummy data doesn't work either: `ModItem.GetPath()` uses the data's folder
+  when data is set, and `<ModsPath>\<Name>` only when it isn't.
+- With the patch, the server loads a local mod from `<instance>\Mods\<Name>` (a junction
+  works) and compiles its scripts as the client does. A Workshop mod in the same world still
+  downloads and loads (checked with mod 3830005764).
+- **Start:** `Torch.Server.exe -autostart -nogui -noupdate -testplugin <folder>`. The folder is
+  the plugin's build output, `plugins\ScrapyardTestHost\bin\x64\Debug\net48`. From start to a
+  finished test run takes about 12 seconds with the small test world.
+- **Result file on the server:**
+  `<instance>\Storage\ScrapyardTests_ScrapyardTests\ScrapyardTestResults.txt`.
+- **Stopping:** Torch doesn't exit when the session stops. The run ends the process it
+  started (`Stop-Process`); it exited within seconds each time. When loading the world fails,
+  the process exits by itself after a while with code -1073741510.
+- The server's logs are `Logs\Keen-<date>.log` (game) and `Logs\Torch-<date>.log`, both appended
+  across runs on the same day; read only the part written by the current run.

@@ -1,0 +1,6 @@
+<?xml version="1.0"?>
+<PluginManifest xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <Name>ScrapyardTestHost</Name>
+  <Guid>C483829A-6697-4BB6-9C1A-71CCBC8990D8</Guid>
+  <Version>v0.1.0</Version>
+</PluginManifest>

@@ -9,6 +9,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ScrapyardUnitTests", "proje
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ScrapyardTests", "projects\ScrapyardTests\ScrapyardTests.csproj", "{AC86B490-AA4E-49E2-925D-1D45CC8F9EE4}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ScrapyardTestHost", "plugins\ScrapyardTestHost\ScrapyardTestHost.csproj", "{5E78B061-F11D-404F-B19F-14DFA3019395}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -55,6 +57,18 @@ Global
 		{AC86B490-AA4E-49E2-925D-1D45CC8F9EE4}.Release|x64.Build.0 = Release|x64
 		{AC86B490-AA4E-49E2-925D-1D45CC8F9EE4}.Release|x86.ActiveCfg = Release|x64
 		{AC86B490-AA4E-49E2-925D-1D45CC8F9EE4}.Release|x86.Build.0 = Release|x64
+		{5E78B061-F11D-404F-B19F-14DFA3019395}.Debug|Any CPU.ActiveCfg = Debug|x64
+		{5E78B061-F11D-404F-B19F-14DFA3019395}.Debug|Any CPU.Build.0 = Debug|x64
+		{5E78B061-F11D-404F-B19F-14DFA3019395}.Debug|x64.ActiveCfg = Debug|x64
+		{5E78B061-F11D-404F-B19F-14DFA3019395}.Debug|x64.Build.0 = Debug|x64
+		{5E78B061-F11D-404F-B19F-14DFA3019395}.Debug|x86.ActiveCfg = Debug|x64
+		{5E78B061-F11D-404F-B19F-14DFA3019395}.Debug|x86.Build.0 = Debug|x64
+		{5E78B061-F11D-404F-B19F-14DFA3019395}.Release|Any CPU.ActiveCfg = Release|x64
+		{5E78B061-F11D-404F-B19F-14DFA3019395}.Release|Any CPU.Build.0 = Release|x64
+		{5E78B061-F11D-404F-B19F-14DFA3019395}.Release|x64.ActiveCfg = Release|x64
+		{5E78B061-F11D-404F-B19F-14DFA3019395}.Release|x64.Build.0 = Release|x64
+		{5E78B061-F11D-404F-B19F-14DFA3019395}.Release|x86.ActiveCfg = Release|x64
+		{5E78B061-F11D-404F-B19F-14DFA3019395}.Release|x86.Build.0 = Release|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
