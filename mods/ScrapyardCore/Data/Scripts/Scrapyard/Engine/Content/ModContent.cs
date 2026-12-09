@@ -18,7 +18,10 @@ namespace Scrapyard.Engine.Content
         /// <summary>Standalone structures and those written inline in a pool.</summary>
         public List<RawStructure> Structures = new List<RawStructure>();
 
+        /// <summary>Pools as written, and those made from entries written in a slot.</summary>
         public List<RawPool> Pools = new List<RawPool>();
+
+        public List<RawTheme> Themes = new List<RawTheme>();
 
         private readonly HashSet<string> _rejected = new HashSet<string>();
 
@@ -46,8 +49,11 @@ namespace Scrapyard.Engine.Content
         /// <summary>For a structure written inline in a pool: that pool's Profile. Null otherwise.</summary>
         public string PoolProfile;
 
-        /// <summary>The pool it was written in. Null for a standalone structure.</summary>
+        /// <summary>Where it was written when not standalone, such as "pool 'Sheds'". Null otherwise.</summary>
         public string InlineIn;
+
+        /// <summary>The slots that always go with this structure, in the order written.</summary>
+        public List<RawSlot> Slots = new List<RawSlot>();
 
         public StructureDef Def;
     }
@@ -61,6 +67,53 @@ namespace Scrapyard.Engine.Content
         /// <summary>Adds its entries to a pool of the same id instead of replacing it.</summary>
         public bool Extend;
 
+        /// <summary>Made from the entries written in a slot; no author named it.</summary>
+        public bool Generated;
+
         public PoolDef Def;
+    }
+
+    public sealed class RawTheme
+    {
+        public ThemeXml Xml;
+        public string Id;
+        public string File;
+
+        /// <summary>Adds its slots to a theme of the same id instead of replacing it.</summary>
+        public bool Extend;
+
+        public ThemeDef Def;
+
+        /// <summary>Null on an extension.</summary>
+        public RawSlot Anchor;
+
+        public List<RawSlot> Slots = new List<RawSlot>();
+    }
+
+    /// <summary>
+    /// A slot as its owner wrote it. What the slot itself states is parsed; anything not
+    /// stated (null below) may still come from its profile.
+    /// </summary>
+    public sealed class RawSlot
+    {
+        public SlotXml Xml;
+        public string File;
+
+        /// <summary>"anchor" or "slot 2": the slot's place in its owner, for messages.</summary>
+        public string Label;
+
+        public bool IsAnchor;
+
+        /// <summary>The slot was written wrongly; the error is logged. Whether its owner can do without it is decided once profiles are known.</summary>
+        public bool Invalid;
+
+        public IntRange? Count;
+        public float? Chance;
+        public float? Spacing;
+        public bool? Required;
+        public Placement Placement;
+
+        /// <summary>Holds what is final already: the mod and what the slot places.</summary>
+        public SlotDef Def;
     }
 }

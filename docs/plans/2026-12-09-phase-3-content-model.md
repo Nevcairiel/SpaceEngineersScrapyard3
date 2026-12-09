@@ -99,6 +99,16 @@ Left to later phases, each with the rule it needs:
 - **Engine built-in defaults:** `MaxSlope` 10 degrees and `MaxHeightVariation` 3 m (set by
   Hendrik); `GroundOffset` 0, `Owner` none, `Loot` none, `Processing` none, conditions none.
 
+## A mistake inside a definition (decided with Hendrik)
+
+- A definition's own setting written wrongly (a pool's `NothingWeight`, a theme's `Weight`, a
+  structure's `Up`) rejects that definition.
+- A single pool entry or slot written wrongly is left out with an error, and the rest of the
+  definition is used.
+- A theme is rejected when the part it can't do without is the wrong one: its anchor, or a
+  slot that is `Required` (its own or its profile's; decided in task 8, when profiles are
+  known). The same holds for a structure and its `Required` slots.
+
 ## File structure
 
 All paths below `mods/ScrapyardCore/Data/Scripts/Scrapyard/`.

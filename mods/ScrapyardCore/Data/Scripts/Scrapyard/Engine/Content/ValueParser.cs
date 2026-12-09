@@ -91,7 +91,9 @@ namespace Scrapyard.Engine.Content
                 string written = xml == null
                     ? "missing"
                     : "x=\"" + xml.x + "\" y=\"" + xml.y + "\" z=\"" + xml.z + "\"";
-                log.Error(at.Mod, at.File, at.Kind, at.Id, "<" + name + "> is " + written + ": expected "
+                // The name may carry a prefix saying where the element is, such as "slot 2: <Pinned> Offset".
+                int split = name.LastIndexOf(' ') + 1;
+                log.Error(at.Mod, at.File, at.Kind, at.Id, name.Substring(0, split) + "<" + name.Substring(split) + "> is " + written + ": expected "
                     + (heightOptional ? "x and z, and optionally y" : "x, y and z") + ", each a number");
                 return false;
             }

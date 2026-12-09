@@ -10,10 +10,11 @@ namespace Scrapyard.Engine.Content
     /// definition on its own. A definition with an error is left out and remembered as
     /// rejected; an entry with an error is left out of its pool.
     /// </summary>
-    public static class DefinitionBuilder
+    public static partial class DefinitionBuilder
     {
         public const string StructureKind = "Structure";
         public const string PoolKind = "Pool";
+        public const string ThemeKind = "Theme";
 
         public static ModContent Build(ModFiles files, ContentLog log)
         {
@@ -22,7 +23,7 @@ namespace Scrapyard.Engine.Content
             foreach (var file in files.Files)
             {
                 foreach (StructureXml structure in file.Value.Structures)
-                    AddStructure(content, structure, file.Key, null, log);
+                    AddStructure(content, structure, file.Key, null, null, log);
             }
 
             foreach (var file in files.Files)
@@ -31,12 +32,19 @@ namespace Scrapyard.Engine.Content
                     AddPool(content, pool, file.Key, log);
             }
 
+            foreach (var file in files.Files)
+            {
+                foreach (ThemeXml theme in file.Value.Themes)
+                    AddTheme(content, theme, file.Key, log);
+            }
+
             RejectClashingIds(content, log);
+            RejectRepeatedThemes(content, log);
             return content;
         }
 
         // Returns the structure's id, also when the structure was rejected; null when it has none.
-        private static string AddStructure(ModContent content, StructureXml xml, string file, PoolXml inlineIn, ContentLog log)
+        private static string AddStructure(ModContent content, StructureXml xml, string file, string poolProfile, string inlineIn, ContentLog log)
         {
             var at = new Where(content.Id, file, StructureKind, xml.Id ?? xml.Prefab);
 
@@ -100,15 +108,11 @@ namespace Scrapyard.Engine.Content
                 return def.Id;
             }
 
-            content.Structures.Add(new RawStructure
-            {
-                Xml = xml,
-                Id = def.Id,
-                File = file,
-                PoolProfile = inlineIn != null ? inlineIn.Profile : null,
-                InlineIn = inlineIn != null ? inlineIn.Id : null,
-                Def = def,
-            });
+            var structure = new RawStructure { Xml = xml, Id = def.Id, File = file, PoolProfile = poolProfile, InlineIn = inlineIn, Def = def };
+            for (int i = 0; i < xml.Slots.Count; i++)
+                structure.Slots.Add(Slot(content, xml.Slots[i], at, "slot " + (i + 1), def.Id + "#slot" + (i + 1), false, log));
+
+            content.Structures.Add(structure);
             return def.Id;
         }
 
@@ -138,12 +142,8 @@ namespace Scrapyard.Engine.Content
             var def = new PoolDef { Id = xml.Id, Mod = content.Id, File = file };
             bool ok = true;
 
-            bool extend = xml.Mode == "Extend";
-            if (xml.Mode != null && !extend && xml.Mode != "Replace")
-            {
-                log.Error(at.Mod, at.File, at.Kind, at.Id, "Mode=\"" + xml.Mode + "\": expected Replace or Extend");
-                ok = false;
-            }
+            bool extend;
+            ok &= Mode(xml.Mode, at, log, out extend);
 
             if (xml.NothingWeight != null)
             {
@@ -163,7 +163,7 @@ namespace Scrapyard.Engine.Content
             var seen = new HashSet<string>();
             for (int i = 0; i < xml.Entries.Count; i++)
             {
-                PoolEntry entry = Entry(content, xml, xml.Entries[i], i + 1, file, at, log);
+                PoolEntry entry = Entry(content, xml.Entries[i], "entry " + (i + 1) + ": ", xml.Profile, "pool '" + xml.Id + "'", at, log);
                 if (entry == null)
                     continue;
 
@@ -182,10 +182,9 @@ namespace Scrapyard.Engine.Content
         }
 
         // Null, after an error, when the entry can't be used.
-        private static PoolEntry Entry(ModContent content, PoolXml pool, EntryXml xml, int number, string file, Where at, ContentLog log)
+        // poolProfile and inlineIn describe where the entry is written, for a structure defined in it.
+        private static PoolEntry Entry(ModContent content, EntryXml xml, string which, string poolProfile, string inlineIn, Where at, ContentLog log)
         {
-            string which = "entry " + number + ": ";
-
             if (xml.Ref != null && xml.Prefab != null)
             {
                 log.Error(at.Mod, at.File, at.Kind, at.Id, which + "has both Ref=\"" + xml.Ref + "\" and Prefab=\"" + xml.Prefab + "\"; an entry is one or the other");
@@ -219,7 +218,7 @@ namespace Scrapyard.Engine.Content
                 return entry;
             }
 
-            entry.Ref = AddStructure(content, xml, file, pool, log);
+            entry.Ref = AddStructure(content, xml, at.File, poolProfile, inlineIn, log);
             return entry.Ref == null ? null : entry;
         }
 
@@ -262,7 +261,7 @@ namespace Scrapyard.Engine.Content
                 bool inline = false;
                 foreach (RawStructure structure in group.Value)
                 {
-                    places.Add(structure.File + (structure.InlineIn != null ? " (in pool '" + structure.InlineIn + "')" : ""));
+                    places.Add(structure.File + (structure.InlineIn != null ? " (in " + structure.InlineIn + ")" : ""));
                     inline |= structure.InlineIn != null;
                 }
 

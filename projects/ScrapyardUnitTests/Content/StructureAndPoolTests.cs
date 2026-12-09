@@ -225,7 +225,7 @@ namespace Scrapyard.UnitTests.Content
             Assert.Empty(_log.Messages);
             Assert.Equal(new[] { "Shed #01", "Leaning" }, content.Structures.Select(s => s.Id));
             Assert.True(content.Structures[0].Def.ForceStatic);
-            Assert.Equal("Sheds", content.Structures[0].InlineIn);
+            Assert.Equal("pool 'Sheds'", content.Structures[0].InlineIn);
             Assert.Equal(new[] { "Shed #01", "Leaning" }, content.Pools[0].Def.Entries.Select(e => e.Ref));
             Assert.Equal(3f, content.Pools[0].Def.Entries[0].Weight);
         }

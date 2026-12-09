@@ -1,0 +1,600 @@
+using System.Linq;
+using Scrapyard.Engine;
+using Scrapyard.Engine.Content;
+using Scrapyard.Engine.Content.Definitions;
+using VRageMath;
+using Xunit;
+
+namespace Scrapyard.UnitTests.Content
+{
+    public class SlotAndThemeTests
+    {
+        private readonly ContentLog _log = new ContentLog();
+
+        private ModContent Build(string inManifest, string inFile1 = null)
+        {
+            return TestContent.Build(_log, inManifest, inFile1);
+        }
+
+        // The first slot of a structure "S" with the given slot XML.
+        private RawSlot Slot(string slotXml)
+        {
+            var content = Build("<Structure Prefab=\"S\">" + slotXml + "</Structure>");
+            return content.Structures.Single(s => s.Id == "S").Slots[0];
+        }
+
+        private RawSlot BadSlot(string slotXml, string expectedInMessage)
+        {
+            RawSlot slot = Slot(slotXml);
+            var message = TestContent.OnlyError(_log);
+            Assert.Equal("Structure", message.Kind);
+            Assert.Equal("S", message.Id);
+            Assert.StartsWith("slot 1: ", message.Text);
+            Assert.Contains(expectedInMessage, message.Text);
+            Assert.True(slot.Invalid);
+            return slot;
+        }
+
+        // --- what a slot places -------------------------------------------------------
+
+        [Fact]
+        public void SlotWithARef()
+        {
+            RawSlot slot = Slot("<Slot Ref=\"Cars\"><Scatter Distance=\"5-10\" /></Slot>");
+
+            Assert.Empty(_log.Messages);
+            Assert.False(slot.Invalid);
+            Assert.False(slot.IsAnchor);
+            Assert.Equal("slot 1", slot.Label);
+            Assert.Equal("Cars", slot.Def.Ref);
+            Assert.Equal("Scrap", slot.Def.Mod);
+            Assert.Null(slot.Count);
+            Assert.Null(slot.Chance);
+            Assert.Null(slot.Spacing);
+            Assert.Null(slot.Required);
+        }
+
+        [Fact]
+        public void SlotWithRefAndEntriesIsAnError()
+        {
+            BadSlot("<Slot Ref=\"Cars\"><Entry Ref=\"A\" /><Scatter Distance=\"5\" /></Slot>", "both Ref=\"Cars\" and <Entry>");
+        }
+
+        [Fact]
+        public void SlotWithNeitherIsAnError()
+        {
+            BadSlot("<Slot><Scatter Distance=\"5\" /></Slot>", "needs a Ref");
+        }
+
+        [Fact]
+        public void BadRefIsAnError()
+        {
+            BadSlot("<Slot Ref=\"Other/Cars\"><Scatter Distance=\"5\" /></Slot>", "Ref=\"Other/Cars\"");
+        }
+
+        [Fact]
+        public void InlineEntriesBecomeAGeneratedPool()
+        {
+            var content = Build("<Structure Prefab=\"S\"><Slot Ref=\"X\"><Scatter Distance=\"1\" /></Slot>"
+                + "<Slot><Entry Prefab=\"Car\" Weight=\"3\" /><Entry Ref=\"Wreck\" /><Scatter Distance=\"5\" /></Slot></Structure>");
+
+            Assert.Empty(_log.Messages);
+            RawSlot slot = content.Structures.Single(s => s.Id == "S").Slots[1];
+            Assert.Equal("S#slot2", slot.Def.Ref);
+
+            RawPool pool = Assert.Single(content.Pools);
+            Assert.True(pool.Generated);
+            Assert.Equal("S#slot2", pool.Id);
+            Assert.Equal(new[] { "Car", "Wreck" }, pool.Def.Entries.Select(e => e.Ref));
+            Assert.Equal(3f, pool.Def.Entries[0].Weight);
+
+            RawStructure car = content.Structures.Single(s => s.Id == "Car");
+            Assert.Equal("slot 2 of structure 'S'", car.InlineIn);
+            Assert.Null(car.PoolProfile);
+        }
+
+        [Fact]
+        public void BadEntryInASlotIsDroppedAndTheSlotStays()
+        {
+            var content = Build("<Structure Prefab=\"S\"><Slot><Entry Ref=\"A\" Weight=\"x\" /><Entry Ref=\"B\" /><Scatter Distance=\"5\" /></Slot></Structure>");
+
+            Assert.Contains("slot 1: entry 1: Weight=\"x\"", TestContent.OnlyError(_log).Text);
+            Assert.False(content.Structures[0].Slots[0].Invalid);
+            Assert.Equal("B", Assert.Single(content.Pools[0].Def.Entries).Ref);
+        }
+
+        [Fact]
+        public void SlotsOfAnInlineStructureAreRead()
+        {
+            var content = Build("<Pool Id=\"P\"><Entry Prefab=\"Hangar\"><Slot Ref=\"Cars\"><Pinned><Offset x=\"0\" y=\"3\" z=\"5\" /></Pinned></Slot></Entry></Pool>");
+
+            Assert.Empty(_log.Messages);
+            Assert.Equal("Cars", content.Structures.Single(s => s.Id == "Hangar").Slots[0].Def.Ref);
+        }
+
+        // --- a slot's own values ------------------------------------------------------
+
+        [Fact]
+        public void CountChanceSpacingRequiredAreRead()
+        {
+            RawSlot slot = Slot("<Slot Ref=\"A\" Count=\"3-4\" Chance=\"0.5\" Spacing=\"2.5\" Required=\"true\"><Scatter Distance=\"5\" /></Slot>");
+
+            Assert.Empty(_log.Messages);
+            Assert.Equal(3, slot.Count.Value.Min);
+            Assert.Equal(4, slot.Count.Value.Max);
+            Assert.Equal(0.5f, slot.Chance);
+            Assert.Equal(2.5f, slot.Spacing);
+            Assert.True(slot.Required);
+        }
+
+        [Theory]
+        [InlineData("Count=\"2.5\"", "Count=\"2.5\"")]
+        [InlineData("Count=\"4-3\"", "Count=\"4-3\"")]
+        [InlineData("Chance=\"1.5\"", "Chance=\"1.5\"")]
+        [InlineData("Chance=\"-0.1\"", "Chance=\"-0.1\"")]
+        [InlineData("Spacing=\"-1\"", "Spacing=\"-1\"")]
+        [InlineData("Required=\"yes\"", "Required=\"yes\"")]
+        public void BadOwnValueIsAnError(string attribute, string expected)
+        {
+            BadSlot("<Slot Ref=\"A\" " + attribute + "><Scatter Distance=\"5\" /></Slot>", expected);
+        }
+
+        [Fact]
+        public void AStructureKeepsItsGoodSlotsNextToABadOne()
+        {
+            var content = Build("<Structure Prefab=\"S\"><Slot Ref=\"A\" Chance=\"2\"><Scatter Distance=\"5\" /></Slot><Slot Ref=\"B\"><Scatter Distance=\"5\" /></Slot></Structure>");
+
+            Assert.Equal(1, _log.ErrorCount);
+            var slots = Assert.Single(content.Structures).Slots;
+            Assert.True(slots[0].Invalid);
+            Assert.False(slots[1].Invalid);
+            Assert.Equal("slot 2", slots[1].Label);
+        }
+
+        // --- placements ---------------------------------------------------------------
+
+        [Fact]
+        public void SlotWithoutPlacementIsReadAsHavingNone()
+        {
+            // Its profile may supply one; that is checked when profiles are known.
+            RawSlot slot = Slot("<Slot Ref=\"A\" Profile=\"NearAnchor\" />");
+
+            Assert.Empty(_log.Messages);
+            Assert.False(slot.Invalid);
+            Assert.Null(slot.Placement);
+        }
+
+        [Theory]
+        [InlineData("<Scatter Distance=\"5\" /><Pinned><Offset x=\"0\" y=\"0\" z=\"0\" /></Pinned>")]
+        [InlineData("<Scatter Distance=\"5\" /><Line Distance=\"5\" />")]
+        public void TwoPlacementsOnOneSlotIsAnError(string placements)
+        {
+            BadSlot("<Slot Ref=\"A\">" + placements + "</Slot>", "more than one placement");
+        }
+
+        [Fact]
+        public void ScatterIsRead()
+        {
+            var scatter = Assert.IsType<ScatterPlacement>(Slot("<Slot Ref=\"A\"><Scatter Distance=\"35-40\" Yaw=\"90\" /></Slot>").Placement);
+
+            Assert.Empty(_log.Messages);
+            Assert.Equal(35, scatter.Distance.Min);
+            Assert.Equal(40, scatter.Distance.Max);
+            Assert.Equal(90f, scatter.Yaw);
+            Assert.False(scatter.FaceParent);
+        }
+
+        [Fact]
+        public void ScatterWithASingleDistanceAndFaceParent()
+        {
+            var scatter = Assert.IsType<ScatterPlacement>(Slot("<Slot Ref=\"A\"><Scatter Distance=\"10\" FaceParent=\"true\" /></Slot>").Placement);
+
+            Assert.Equal(10, scatter.Distance.Min);
+            Assert.Equal(10, scatter.Distance.Max);
+            Assert.Null(scatter.Yaw);
+            Assert.True(scatter.FaceParent);
+        }
+
+        [Fact]
+        public void ScatterNeedsADistance()
+        {
+            BadSlot("<Slot Ref=\"A\"><Scatter /></Slot>", "<Scatter> needs a Distance");
+        }
+
+        [Theory]
+        [InlineData("40-35")]
+        [InlineData("-5")]
+        [InlineData("near")]
+        public void BadDistanceIsAnError(string distance)
+        {
+            BadSlot("<Slot Ref=\"A\"><Scatter Distance=\"" + distance + "\" /></Slot>", "<Scatter> Distance=\"" + distance + "\"");
+        }
+
+        [Theory]
+        [InlineData("<Scatter Distance=\"5\" Yaw=\"0\" FaceParent=\"true\" />")]
+        [InlineData("<Line Distance=\"5\" Yaw=\"90\" FaceParent=\"true\" />")]
+        public void YawWithFaceParentIsAnError(string placement)
+        {
+            BadSlot("<Slot Ref=\"A\">" + placement + "</Slot>", "both Yaw and FaceParent");
+        }
+
+        [Fact]
+        public void YawWithFaceParentFalseIsFine()
+        {
+            RawSlot slot = Slot("<Slot Ref=\"A\"><Scatter Distance=\"5\" Yaw=\"0\" FaceParent=\"false\" /></Slot>");
+
+            Assert.Empty(_log.Messages);
+            Assert.Equal(0f, ((ScatterPlacement)slot.Placement).Yaw);
+        }
+
+        [Fact]
+        public void YawOutOfRangeIsAnError()
+        {
+            BadSlot("<Slot Ref=\"A\"><Scatter Distance=\"5\" Yaw=\"400\" /></Slot>", "Yaw=\"400\"");
+        }
+
+        [Fact]
+        public void PinnedIsRead()
+        {
+            var pinned = Assert.IsType<PinnedPlacement>(Slot(
+                "<Slot Ref=\"A\"><Pinned><Offset x=\"0\" y=\"3\" z=\"5\" /><Forward x=\"2\" y=\"0\" z=\"0\" /><Up x=\"0\" y=\"1\" z=\"0\" /></Pinned></Slot>").Placement);
+
+            Assert.Empty(_log.Messages);
+            Assert.Equal(new Vector3(0, 3, 5), pinned.Offset);
+            Assert.Equal(new Vector3(1, 0, 0), pinned.Forward);
+            Assert.Equal(new Vector3(0, 1, 0), pinned.Up);
+            Assert.False(pinned.OnGround);
+        }
+
+        [Fact]
+        public void PinnedWithoutDirectionsFacesTheParentsWay()
+        {
+            var pinned = (PinnedPlacement)Slot("<Slot Ref=\"A\"><Pinned><Offset x=\"0\" y=\"3\" z=\"5\" /></Pinned></Slot>").Placement;
+
+            Assert.Empty(_log.Messages);
+            Assert.Null(pinned.Forward);
+            Assert.Null(pinned.Up);
+        }
+
+        [Fact]
+        public void PinnedNeedsAnOffset()
+        {
+            BadSlot("<Slot Ref=\"A\"><Pinned /></Slot>", "<Pinned> <Offset> is missing");
+        }
+
+        [Fact]
+        public void PlainPinnedOffsetNeedsY()
+        {
+            BadSlot("<Slot Ref=\"A\"><Pinned><Offset x=\"0\" z=\"5\" /></Pinned></Slot>", "expected x, y and z");
+        }
+
+        [Fact]
+        public void GroundAndLineOffsetsMayLeaveOutY()
+        {
+            var content = Build("<Structure Prefab=\"S\">"
+                + "<Slot Ref=\"A\"><Pinned OnGround=\"true\" Yaw=\"90\"><Offset x=\"14\" z=\"-3\" /></Pinned></Slot>"
+                + "<Slot Ref=\"B\"><Line><Offset x=\"12\" z=\"0\" /></Line></Slot>"
+                + "<Slot Ref=\"C\"><Pinned OnGround=\"true\"><Offset x=\"1\" y=\"7\" z=\"2\" /></Pinned></Slot></Structure>");
+
+            Assert.Empty(_log.Messages);
+            var slots = content.Structures[0].Slots;
+            var ground = (PinnedPlacement)slots[0].Placement;
+            Assert.True(ground.OnGround);
+            Assert.Equal(new Vector3(14, 0, -3), ground.Offset);
+            Assert.Equal(90f, ground.Yaw);
+            Assert.Equal(new Vector3(12, 0, 0), ((LinePlacement)slots[1].Placement).Offset);
+            // A height written there is accepted, so measure output pastes in; the planner ignores it.
+            Assert.Equal(7f, ((PinnedPlacement)slots[2].Placement).Offset.Y);
+        }
+
+        [Theory]
+        [InlineData("<Forward x=\"1\" y=\"0\" z=\"0\" /><Up x=\"0\" y=\"1\" z=\"0\" />")]
+        [InlineData("<Up x=\"0\" y=\"1\" z=\"0\" />")]
+        public void ForwardAndUpWithOnGroundIsAnError(string directions)
+        {
+            BadSlot("<Slot Ref=\"A\"><Pinned OnGround=\"true\"><Offset x=\"1\" z=\"2\" />" + directions + "</Pinned></Slot>", "<Forward> and <Up> don't apply");
+        }
+
+        [Fact]
+        public void YawOnAPlainPinnedSlotIsAnError()
+        {
+            BadSlot("<Slot Ref=\"A\"><Pinned Yaw=\"90\"><Offset x=\"1\" y=\"0\" z=\"2\" /></Pinned></Slot>", "Yaw applies with OnGround only");
+        }
+
+        [Theory]
+        [InlineData("<Up x=\"0\" y=\"1\" z=\"0\" />", "only <Up> is given")]
+        [InlineData("<Forward x=\"0\" y=\"1\" z=\"0\" /><Up x=\"0\" y=\"1\" z=\"0\" />", "right angle")]
+        [InlineData("<Forward x=\"0\" y=\"0\" z=\"0\" /><Up x=\"0\" y=\"1\" z=\"0\" />", "<Forward> has no length")]
+        public void PinnedForwardAndUpAreCheckedLikeAStructures(string directions, string expected)
+        {
+            RawSlot slot = Slot("<Slot Ref=\"A\"><Pinned><Offset x=\"1\" y=\"0\" z=\"2\" />" + directions + "</Pinned></Slot>");
+
+            Assert.Contains(expected, TestContent.OnlyError(_log).Text);
+            Assert.True(slot.Invalid);
+        }
+
+        [Fact]
+        public void LineWithARingIsRead()
+        {
+            var line = Assert.IsType<LinePlacement>(Slot("<Slot Ref=\"A\" Count=\"4-6\"><Line Distance=\"25-60\" Direction=\"90\" Gap=\"0.5-2\" /></Slot>").Placement);
+
+            Assert.Empty(_log.Messages);
+            Assert.Equal(25, line.Distance.Value.Min);
+            Assert.Equal(60, line.Distance.Value.Max);
+            Assert.Null(line.Offset);
+            Assert.Null(line.Yaw);
+            Assert.Equal(90f, line.Direction);
+            Assert.Equal(0.5, line.Gap.Min);
+            Assert.Equal(2, line.Gap.Max);
+        }
+
+        [Fact]
+        public void LineDefaults()
+        {
+            var line = (LinePlacement)Slot("<Slot Ref=\"A\"><Line Yaw=\"0\"><Offset x=\"12\" y=\"0\" z=\"0\" /></Line></Slot>").Placement;
+
+            Assert.Empty(_log.Messages);
+            Assert.Null(line.Distance);
+            Assert.Equal(new Vector3(12, 0, 0), line.Offset);
+            Assert.Equal(0f, line.Yaw);
+            Assert.Equal(0f, line.Direction);
+            Assert.Equal(0, line.Gap.Min);
+            Assert.Equal(0, line.Gap.Max);
+        }
+
+        [Fact]
+        public void LineWithRingAndOffsetIsAnError()
+        {
+            BadSlot("<Slot Ref=\"A\"><Line Distance=\"5\"><Offset x=\"1\" z=\"2\" /></Line></Slot>", "both a Distance and an <Offset>");
+        }
+
+        [Theory]
+        [InlineData("Gap=\"-1\"", "Gap=\"-1\"")]
+        [InlineData("Gap=\"3-1\"", "Gap=\"3-1\"")]
+        [InlineData("Direction=\"east\"", "Direction=\"east\"")]
+        public void BadLineValueIsAnError(string attribute, string expected)
+        {
+            BadSlot("<Slot Ref=\"A\"><Line Distance=\"5\" " + attribute + " /></Slot>", expected);
+        }
+
+        // --- themes -------------------------------------------------------------------
+
+        [Fact]
+        public void ThemeIsRead()
+        {
+            var content = Build("<Theme Id=\"Farm\"><Anchor Ref=\"FarmAnchors\" /><Slot Ref=\"Sheds\"><Scatter Distance=\"35-40\" /></Slot>"
+                + "<Slot Ref=\"Cars\" Profile=\"NearAnchor\" Chance=\"0.3\" /></Theme>");
+
+            Assert.Empty(_log.Messages);
+            RawTheme theme = Assert.Single(content.Themes);
+            Assert.Equal("Farm", theme.Id);
+            Assert.False(theme.Extend);
+            Assert.Equal("Farm", theme.Def.Id);
+            Assert.Equal("Scrap", theme.Def.Mod);
+            Assert.Equal(1f, theme.Def.Weight);
+            Assert.True(theme.Anchor.IsAnchor);
+            Assert.Equal("anchor", theme.Anchor.Label);
+            Assert.Equal("FarmAnchors", theme.Anchor.Def.Ref);
+            Assert.Null(theme.Anchor.Placement);
+            Assert.Equal(new[] { "Sheds", "Cars" }, theme.Slots.Select(s => s.Def.Ref));
+            Assert.Equal(0.3f, theme.Slots[1].Chance);
+            Assert.False(theme.Slots[1].IsAnchor);
+        }
+
+        [Fact]
+        public void ThemeWeightIsRead()
+        {
+            var content = Build("<Theme Id=\"Farm\" Weight=\"2.5\"><Anchor Ref=\"A\" /></Theme><Theme Id=\"Yard\" Weight=\"-1\"><Anchor Ref=\"A\" /></Theme>");
+
+            Assert.Contains("Weight=\"-1\"", TestContent.OnlyError(_log).Text);
+            Assert.Equal(2.5f, Assert.Single(content.Themes).Def.Weight);
+            Assert.True(content.IsRejected("Theme", "Yard"));
+        }
+
+        [Fact]
+        public void ThemeWithoutAnchorIsAnError()
+        {
+            var content = Build("<Theme Id=\"Farm\"><Slot Ref=\"Sheds\"><Scatter Distance=\"5\" /></Slot></Theme>");
+
+            var message = TestContent.OnlyError(_log);
+            Assert.Equal("Theme", message.Kind);
+            Assert.Equal("Farm", message.Id);
+            Assert.Contains("needs an <Anchor>", message.Text);
+            Assert.Empty(content.Themes);
+        }
+
+        [Fact]
+        public void ThemeWithTwoAnchorsIsAnError()
+        {
+            Build("<Theme Id=\"Farm\"><Anchor Ref=\"A\" /><Anchor Ref=\"B\" /></Theme>");
+
+            Assert.Contains("<Anchor> appears more than once in <Theme>", TestContent.OnlyError(_log).Text);
+        }
+
+        [Fact]
+        public void ThemeWithABadAnchorIsRejected()
+        {
+            var content = Build("<Theme Id=\"Farm\"><Anchor Ref=\"A\" Count=\"x\" /></Theme>");
+
+            Assert.StartsWith("anchor: Count=\"x\"", TestContent.OnlyError(_log).Text);
+            Assert.Empty(content.Themes);
+            Assert.True(content.IsRejected("Theme", "Farm"));
+        }
+
+        [Fact]
+        public void ThemeKeepsItsGoodSlotsNextToABadOne()
+        {
+            var content = Build("<Theme Id=\"Farm\"><Anchor Ref=\"A\" /><Slot Ref=\"B\" Chance=\"7\"><Scatter Distance=\"5\" /></Slot><Slot Ref=\"C\"><Scatter Distance=\"5\" /></Slot></Theme>");
+
+            Assert.Equal(1, _log.ErrorCount);
+            RawTheme theme = Assert.Single(content.Themes);
+            Assert.True(theme.Slots[0].Invalid);
+            Assert.False(theme.Slots[1].Invalid);
+        }
+
+        [Fact]
+        public void AnchorAndSlotEntriesBecomeGeneratedPools()
+        {
+            var content = Build("<Theme Id=\"Farm\"><Anchor><Entry Prefab=\"Silo\" /></Anchor><Slot><Entry Prefab=\"Shed\" /><Scatter Distance=\"5\" /></Slot></Theme>"
+                + "<Structure Prefab=\"Farm\"><Slot><Entry Prefab=\"Car\" /><Scatter Distance=\"5\" /></Slot></Structure>");
+
+            Assert.Empty(_log.Messages);
+            // A theme and a structure of the same id get different generated ids.
+            Assert.Equal(new[] { "Farm#slot1", "Farm#theme-anchor", "Farm#theme-slot1" }, content.Pools.Select(p => p.Id).OrderBy(id => id));
+            Assert.Equal("Farm#theme-anchor", content.Themes[0].Anchor.Def.Ref);
+            Assert.Equal("anchor of theme 'Farm'", content.Structures.Single(s => s.Id == "Silo").InlineIn);
+        }
+
+        [Fact]
+        public void AnchorLineIsRead()
+        {
+            var content = Build("<Theme Id=\"Rail\"><Anchor Ref=\"Tracks\" Count=\"10-20\"><Line Direction=\"0\" /></Anchor></Theme>");
+
+            Assert.Empty(_log.Messages);
+            var line = Assert.IsType<LinePlacement>(content.Themes[0].Anchor.Placement);
+            Assert.Null(line.Distance);
+            Assert.Null(line.Offset);
+            Assert.Equal(20, content.Themes[0].Anchor.Count.Value.Max);
+        }
+
+        [Fact]
+        public void ExtendThemeOnlyAddsSlots()
+        {
+            var content = Build("<Theme Id=\"Farm\" Mode=\"Extend\"><Slot Ref=\"MySheds\"><Scatter Distance=\"20-30\" /></Slot></Theme>");
+
+            Assert.Empty(_log.Messages);
+            RawTheme theme = Assert.Single(content.Themes);
+            Assert.True(theme.Extend);
+            Assert.Null(theme.Anchor);
+            Assert.Equal("MySheds", Assert.Single(theme.Slots).Def.Ref);
+        }
+
+        [Theory]
+        [InlineData("Weight=\"2\"", "", "Weight")]
+        [InlineData("Owner=\"SCRAP\"", "", "Owner")]
+        [InlineData("Loot=\"X\"", "", "Loot")]
+        [InlineData("", "<Anchor Ref=\"A\" />", "<Anchor>")]
+        [InlineData("", "<Conditions />", "<Conditions>")]
+        public void ExtendThemeMayOnlyHoldSlots(string attribute, string element, string name)
+        {
+            var content = Build("<Theme Id=\"Farm\" Mode=\"Extend\" " + attribute + ">" + element + "<Slot Ref=\"A\"><Scatter Distance=\"5\" /></Slot></Theme>");
+
+            Assert.StartsWith(name + " can't be set by an extension", TestContent.OnlyError(_log).Text);
+            Assert.Empty(content.Themes);
+        }
+
+        [Fact]
+        public void UnknownThemeModeIsAnError()
+        {
+            var content = Build("<Theme Id=\"Farm\" Mode=\"Add\"><Anchor Ref=\"A\" /></Theme>");
+
+            Assert.Contains("expected Replace or Extend", TestContent.OnlyError(_log).Text);
+            Assert.Empty(content.Themes);
+        }
+
+        [Fact]
+        public void SameThemeIdTwiceInOneModIsAnError()
+        {
+            var content = Build("<Theme Id=\"Farm\"><Anchor Ref=\"A\" /></Theme><Theme Id=\"Yard\"><Anchor Ref=\"A\" /></Theme>", "<Theme Id=\"Farm\"><Anchor Ref=\"B\" /></Theme>");
+
+            var message = TestContent.OnlyError(_log);
+            Assert.Equal("Farm", message.Id);
+            Assert.Contains("defined 2 times", message.Text);
+            Assert.Contains(TestContent.File1, message.Text);
+            Assert.Equal("Yard", Assert.Single(content.Themes).Id);
+            Assert.True(content.IsRejected("Theme", "Farm"));
+        }
+
+        [Fact]
+        public void AThemeMayShareItsIdWithAPoolOrStructure()
+        {
+            var content = Build("<Theme Id=\"Farm\"><Anchor Ref=\"Farm\" /></Theme><Pool Id=\"Farm\"><Entry Prefab=\"Silo\" /></Pool>");
+
+            Assert.Empty(_log.Messages);
+            Assert.Single(content.Themes);
+            Assert.Single(content.Pools);
+        }
+
+        [Fact]
+        public void StructuresWrittenInARejectedThemeStayDefined()
+        {
+            var content = Build("<Theme Id=\"Farm\" Weight=\"x\"><Anchor><Entry Prefab=\"Silo\" /></Anchor></Theme>");
+
+            Assert.Equal(1, _log.ErrorCount);
+            Assert.Empty(content.Themes);
+            Assert.Equal("Silo", Assert.Single(content.Structures).Id);
+        }
+
+        // --- rules for a slot as a whole ----------------------------------------------
+
+        private static SlotDef Final(Placement placement, int maxCount = 1, float chance = 1)
+        {
+            return new SlotDef { Ref = "A", Placement = placement, Count = new IntRange(1, maxCount), Chance = chance };
+        }
+
+        private static readonly FloatRange Ring = new FloatRange(5, 10);
+
+        [Fact]
+        public void GoodSlotsPassTheRules()
+        {
+            Assert.Null(SlotRules.Check(Final(new ScatterPlacement { Distance = Ring }, 4, 0.5f), false));
+            Assert.Null(SlotRules.Check(Final(new PinnedPlacement()), false));
+            Assert.Null(SlotRules.Check(Final(new LinePlacement { Distance = Ring }, 20), false));
+            Assert.Null(SlotRules.Check(Final(new LinePlacement { Offset = Vector3.Zero, Yaw = 0 }, 20), false));
+            Assert.Null(SlotRules.Check(Final(null), true));
+            Assert.Null(SlotRules.Check(Final(new LinePlacement { Direction = 90 }, 20), true));
+        }
+
+        [Fact]
+        public void SlotWithNoPlacementIsAnError()
+        {
+            Assert.Contains("needs a placement", SlotRules.Check(Final(null), false));
+        }
+
+        [Fact]
+        public void CountAbove1OnAPinnedSlotIsAnError()
+        {
+            Assert.Contains("same spot", SlotRules.Check(Final(new PinnedPlacement(), 2), false));
+            Assert.Contains("same spot", SlotRules.Check(Final(new PinnedPlacement { OnGround = true }, 2), false));
+        }
+
+        [Fact]
+        public void LineWithNeitherRingNorOffsetIsAnError()
+        {
+            Assert.Contains("a line needs a Distance", SlotRules.Check(Final(new LinePlacement(), 5), false));
+        }
+
+        [Fact]
+        public void AnchorWithScatterOrPinnedIsAnError()
+        {
+            Assert.Contains("no placement except a <Line>", SlotRules.Check(Final(new ScatterPlacement { Distance = Ring }), true));
+            Assert.Contains("no placement except a <Line>", SlotRules.Check(Final(new PinnedPlacement()), true));
+        }
+
+        [Fact]
+        public void AnchorLineWithRingOrOffsetIsAnError()
+        {
+            Assert.Contains("starts at the site", SlotRules.Check(Final(new LinePlacement { Distance = Ring }, 5), true));
+            Assert.Contains("starts at the site", SlotRules.Check(Final(new LinePlacement { Offset = Vector3.Zero }, 5), true));
+        }
+
+        [Fact]
+        public void AnchorWithYawOrFaceParentIsAnError()
+        {
+            Assert.Contains("always random", SlotRules.Check(Final(new LinePlacement { Yaw = 90 }, 5), true));
+            Assert.Contains("always random", SlotRules.Check(Final(new LinePlacement { FaceParent = true }, 5), true));
+        }
+
+        [Fact]
+        public void AnchorWithChanceBelow1IsAnError()
+        {
+            Assert.Contains("Chance below 1", SlotRules.Check(Final(null, 1, 0.9f), true));
+        }
+
+        [Fact]
+        public void AnchorWithCountAbove1AndNoLineIsAnError()
+        {
+            Assert.Contains("Count above 1 needs a <Line>", SlotRules.Check(Final(null, 2), true));
+        }
+    }
+}

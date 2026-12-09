@@ -1,0 +1,352 @@
+using System.Collections.Generic;
+using Scrapyard.Engine.Content.Definitions;
+using Scrapyard.Engine.Content.Xml;
+using VRageMath;
+
+namespace Scrapyard.Engine.Content
+{
+    // Slots, their placements, and themes.
+    public static partial class DefinitionBuilder
+    {
+        private const float MaxAngle = 360;
+
+        // Always returns the slot. One that is written wrongly is marked Invalid, after an
+        // error: whether its owner can do without it depends on Required, which may come
+        // from a profile.
+        private static RawSlot Slot(ModContent content, SlotXml xml, Where owner, string label, string generatedPoolId, bool isAnchor, ContentLog log)
+        {
+            string which = label + ": ";
+            var slot = new RawSlot
+            {
+                Xml = xml,
+                File = owner.File,
+                Label = label,
+                IsAnchor = isAnchor,
+                Def = new SlotDef { Mod = content.Id },
+            };
+            bool ok = true;
+
+            if (xml.Ref != null && xml.Entries.Count > 0)
+            {
+                log.Error(owner.Mod, owner.File, owner.Kind, owner.Id, which + "has both Ref=\"" + xml.Ref + "\" and <Entry> elements; a slot names a pool or lists its own entries");
+                ok = false;
+            }
+            else if (xml.Ref != null)
+            {
+                if (ValueParser.Id(xml.Ref, which + "Ref", owner, log))
+                    slot.Def.Ref = xml.Ref;
+                else
+                    ok = false;
+            }
+            else if (xml.Entries.Count > 0)
+            {
+                // The entries become a pool of their own, so that a slot always has one Ref.
+                var pool = new PoolDef { Id = generatedPoolId, Mod = content.Id, File = owner.File };
+                string inlineIn = label + " of " + owner.Kind.ToLowerInvariant() + " '" + owner.Id + "'";
+                for (int i = 0; i < xml.Entries.Count; i++)
+                {
+                    PoolEntry entry = Entry(content, xml.Entries[i], which + "entry " + (i + 1) + ": ", null, inlineIn, owner, log);
+                    if (entry != null)
+                        pool.Entries.Add(entry);
+                }
+
+                content.Pools.Add(new RawPool { Id = pool.Id, File = pool.File, Generated = true, Def = pool });
+                slot.Def.Ref = pool.Id;
+            }
+            else
+            {
+                log.Error(owner.Mod, owner.File, owner.Kind, owner.Id, which + "needs a Ref (a pool or a structure) or <Entry> elements");
+                ok = false;
+            }
+
+            if (xml.Count != null)
+            {
+                IntRange count;
+                if (ValueParser.Count(xml.Count, which + "Count", owner, log, out count))
+                    slot.Count = count;
+                else
+                    ok = false;
+            }
+
+            if (xml.Chance != null)
+            {
+                float chance;
+                if (ValueParser.Chance(xml.Chance, which + "Chance", owner, log, out chance))
+                    slot.Chance = chance;
+                else
+                    ok = false;
+            }
+
+            if (xml.Spacing != null)
+            {
+                float spacing;
+                if (ValueParser.Float(xml.Spacing, which + "Spacing", 0, float.MaxValue, owner, log, out spacing))
+                    slot.Spacing = spacing;
+                else
+                    ok = false;
+            }
+
+            if (xml.Required != null)
+            {
+                bool required;
+                if (ValueParser.Bool(xml.Required, which + "Required", owner, log, out required))
+                    slot.Required = required;
+                else
+                    ok = false;
+            }
+
+            Placement placement;
+            if (Placement(xml, which, owner, log, out placement))
+                slot.Placement = placement;
+            else
+                ok = false;
+
+            slot.Invalid = !ok;
+            return slot;
+        }
+
+        // False after an error. True with a null placement when none is written.
+        private static bool Placement(SlotValuesXml xml, string which, Where at, ContentLog log, out Placement placement)
+        {
+            placement = null;
+            int written = (xml.Scatter != null ? 1 : 0) + (xml.Pinned != null ? 1 : 0) + (xml.Line != null ? 1 : 0);
+            if (written > 1)
+            {
+                log.Error(at.Mod, at.File, at.Kind, at.Id, which + "has more than one placement; write one of <Scatter>, <Pinned> and <Line>");
+                return false;
+            }
+
+            if (xml.Scatter != null)
+                placement = Scatter(xml.Scatter, which + "<Scatter> ", at, log);
+            else if (xml.Pinned != null)
+                placement = Pinned(xml.Pinned, which + "<Pinned> ", at, log);
+            else if (xml.Line != null)
+                placement = Line(xml.Line, which + "<Line> ", at, log);
+            else
+                return true;
+
+            return placement != null;
+        }
+
+        private static ScatterPlacement Scatter(ScatterXml xml, string which, Where at, ContentLog log)
+        {
+            var scatter = new ScatterPlacement();
+            bool ok = true;
+
+            if (xml.Distance == null)
+            {
+                log.Error(at.Mod, at.File, at.Kind, at.Id, which + "needs a Distance, such as Distance=\"5-10\"");
+                ok = false;
+            }
+            else
+            {
+                ok &= ValueParser.Distance(xml.Distance, which + "Distance", at, log, out scatter.Distance);
+            }
+
+            ok &= Heading(xml.Yaw, xml.FaceParent, which, at, log, out scatter.Yaw, out scatter.FaceParent);
+            return ok ? scatter : null;
+        }
+
+        private static PinnedPlacement Pinned(PinnedXml xml, string which, Where at, ContentLog log)
+        {
+            var pinned = new PinnedPlacement();
+            bool ok = true;
+
+            if (xml.OnGround != null)
+                ok &= ValueParser.Bool(xml.OnGround, which + "OnGround", at, log, out pinned.OnGround);
+
+            // On the ground only the horizontal part is used, so y may be left out.
+            ok &= ValueParser.Vector(xml.Offset, which + "Offset", at, log, out pinned.Offset, pinned.OnGround);
+
+            if (pinned.OnGround)
+            {
+                if (xml.Forward != null || xml.Up != null)
+                {
+                    log.Error(at.Mod, at.File, at.Kind, at.Id, which + "with OnGround the piece stands upright by gravity, so <Forward> and <Up> don't apply; turn it with Yaw");
+                    ok = false;
+                }
+
+                if (xml.Yaw != null)
+                    ok &= ValueParser.Float(xml.Yaw, which + "Yaw", -MaxAngle, MaxAngle, at, log, out pinned.Yaw);
+            }
+            else
+            {
+                if (xml.Yaw != null)
+                {
+                    log.Error(at.Mod, at.File, at.Kind, at.Id, which + "Yaw applies with OnGround only; turn a pinned piece with <Forward> and <Up>");
+                    ok = false;
+                }
+
+                if (xml.Forward != null || xml.Up != null)
+                {
+                    Vector3 up;
+                    Vector3 forward;
+                    if (ValueParser.Directions(xml.Up, xml.Forward, at, log, out up, out forward))
+                    {
+                        pinned.Up = up;
+                        pinned.Forward = forward;
+                    }
+                    else
+                    {
+                        ok = false;
+                    }
+                }
+            }
+
+            return ok ? pinned : null;
+        }
+
+        private static LinePlacement Line(LineXml xml, string which, Where at, ContentLog log)
+        {
+            var line = new LinePlacement();
+            bool ok = true;
+
+            if (xml.Distance != null && xml.Offset != null)
+            {
+                log.Error(at.Mod, at.File, at.Kind, at.Id, which + "has both a Distance and an <Offset>; the first piece is placed by one or the other");
+                ok = false;
+            }
+            else if (xml.Distance != null)
+            {
+                FloatRange distance;
+                if (ValueParser.Distance(xml.Distance, which + "Distance", at, log, out distance))
+                    line.Distance = distance;
+                else
+                    ok = false;
+            }
+            else if (xml.Offset != null)
+            {
+                Vector3 offset;
+                if (ValueParser.Vector(xml.Offset, which + "Offset", at, log, out offset, true))
+                    line.Offset = offset;
+                else
+                    ok = false;
+            }
+
+            ok &= Heading(xml.Yaw, xml.FaceParent, which, at, log, out line.Yaw, out line.FaceParent);
+
+            if (xml.Direction != null)
+                ok &= ValueParser.Float(xml.Direction, which + "Direction", -MaxAngle, MaxAngle, at, log, out line.Direction);
+
+            if (xml.Gap != null)
+                ok &= ValueParser.Distance(xml.Gap, which + "Gap", at, log, out line.Gap);
+
+            return ok ? line : null;
+        }
+
+        // Yaw and FaceParent, of which a piece can have one.
+        private static bool Heading(string yawText, string faceParentText, string which, Where at, ContentLog log, out float? yaw, out bool faceParent)
+        {
+            yaw = null;
+            faceParent = false;
+            bool ok = true;
+
+            if (yawText != null)
+            {
+                float value;
+                if (ValueParser.Float(yawText, which + "Yaw", -MaxAngle, MaxAngle, at, log, out value))
+                    yaw = value;
+                else
+                    ok = false;
+            }
+
+            if (faceParentText != null)
+                ok &= ValueParser.Bool(faceParentText, which + "FaceParent", at, log, out faceParent);
+
+            if (yaw != null && faceParent)
+            {
+                log.Error(at.Mod, at.File, at.Kind, at.Id, which + "has both Yaw and FaceParent; a piece faces one way");
+                ok = false;
+            }
+
+            return ok;
+        }
+
+        private static void AddTheme(ModContent content, ThemeXml xml, string file, ContentLog log)
+        {
+            var at = new Where(content.Id, file, ThemeKind, xml.Id);
+            if (!ValueParser.Id(xml.Id, "Id", at, log))
+                return;
+
+            var theme = new RawTheme { Xml = xml, Id = xml.Id, File = file, Def = new ThemeDef { Id = xml.Id, Mod = content.Id, File = file } };
+            bool ok = Mode(xml.Mode, at, log, out theme.Extend);
+
+            if (theme.Extend)
+            {
+                string setting = xml.Weight != null ? "Weight"
+                    : xml.Owner != null ? "Owner"
+                    : xml.Loot != null ? "Loot"
+                    : xml.Anchor != null ? "<Anchor>"
+                    : xml.Conditions != null ? "<Conditions>"
+                    : null;
+                if (setting != null)
+                {
+                    log.Error(at.Mod, at.File, at.Kind, at.Id, setting + " can't be set by an extension; it belongs to the theme that is extended. An extension only adds slots");
+                    ok = false;
+                }
+            }
+            else
+            {
+                if (xml.Weight != null)
+                    ok &= ValueParser.Weight(xml.Weight, "Weight", at, log, out theme.Def.Weight);
+
+                if (xml.Anchor == null)
+                {
+                    log.Error(at.Mod, at.File, at.Kind, at.Id, "a theme needs an <Anchor>: the pool or structure for its central piece");
+                    ok = false;
+                }
+            }
+
+            // Structures written in the slots are defined even when the theme is rejected.
+            if (xml.Anchor != null)
+                theme.Anchor = Slot(content, xml.Anchor, at, "anchor", xml.Id + "#theme-anchor", true, log);
+
+            for (int i = 0; i < xml.Slots.Count; i++)
+                theme.Slots.Add(Slot(content, xml.Slots[i], at, "slot " + (i + 1), xml.Id + "#theme-slot" + (i + 1), false, log));
+
+            // A theme can't do without its anchor; the anchor's own error is already logged.
+            if (!theme.Extend && theme.Anchor != null && theme.Anchor.Invalid)
+                ok = false;
+
+            if (!ok)
+            {
+                content.Reject(ThemeKind, theme.Id);
+                return;
+            }
+
+            content.Themes.Add(theme);
+        }
+
+        private static bool Mode(string text, Where at, ContentLog log, out bool extend)
+        {
+            extend = text == "Extend";
+            if (text == null || extend || text == "Replace")
+                return true;
+
+            log.Error(at.Mod, at.File, at.Kind, at.Id, "Mode=\"" + text + "\": expected Replace or Extend");
+            return false;
+        }
+
+        private static void RejectRepeatedThemes(ModContent content, ContentLog log)
+        {
+            var themes = new Dictionary<string, List<RawTheme>>();
+            foreach (RawTheme theme in content.Themes)
+                Group(themes, theme.Id).Add(theme);
+
+            foreach (var group in themes)
+            {
+                if (group.Value.Count < 2)
+                    continue;
+
+                var places = new List<string>();
+                foreach (RawTheme theme in group.Value)
+                    places.Add(theme.File);
+
+                log.Error(content.Id, group.Value[0].File, ThemeKind, group.Key,
+                    "defined " + group.Value.Count + " times in this mod: " + string.Join(", ", places) + ". None of them is used.");
+                content.Themes.RemoveAll(t => t.Id == group.Key);
+                content.Reject(ThemeKind, group.Key);
+            }
+        }
+    }
+}
