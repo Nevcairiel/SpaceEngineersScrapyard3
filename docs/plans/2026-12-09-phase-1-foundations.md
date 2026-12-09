@@ -21,8 +21,8 @@ task 3). Until task 1 the file is in the repository root. Roadmap:
 
 ## Global Constraints
 
-- **Hendrik reviews every task and makes every commit.** A task ends with "Stop for review".
-  Do not commit, and do not start the next task before the review.
+- **Hendrik reviews every task.** A task ends with "Stop for review". Do not start the next
+  task before the review. Commit the task once he has approved it, and not before.
 - Mod names: `ScrapyardCore`, `ScrapyardExample`, `ScrapyardTests`. Namespace `Scrapyard` for the
   core, `Scrapyard.Tests` for in-game tests.
 - Script files the game compiles use C# 6 only and only whitelisted types.

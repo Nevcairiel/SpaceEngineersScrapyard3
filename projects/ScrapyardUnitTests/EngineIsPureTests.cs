@@ -22,6 +22,13 @@ namespace Scrapyard.UnitTests
             return Directory.GetFiles(RepositoryPaths.EngineSource, "*.cs", SearchOption.AllDirectories);
         }
 
+        // Without this, the tests below would pass on an empty or moved folder.
+        [Fact]
+        public void ThereAreEngineFilesToCheck()
+        {
+            Assert.NotEmpty(EngineFiles());
+        }
+
         [Fact]
         public void EngineFilesImportOnlyAllowedNamespaces()
         {
