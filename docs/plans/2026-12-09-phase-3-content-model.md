@@ -473,8 +473,8 @@ public sealed class ModContent {            // one mod, values not yet resolved
     public string Id; public ContentMod Mod;
     public IList<RawStructure> Structures; public IList<RawPool> Pools; /* later tasks add the rest */
 }
-public sealed class RawStructure { public StructureXml Xml; public string Id, File, PoolProfile; public StructureDef Def; }
-public sealed class RawPool { public PoolXml Xml; public string Id, File; public bool Extend; public PoolDef Def; }
+public sealed class RawStructure { public string Id, File, Profile, PoolProfile; public StructureDef Def; }
+public sealed class RawPool { public string Id, File, Profile; public bool Extend; public PoolDef Def; }
 public static class DefinitionBuilder { public static ModContent Build(ModFiles files, ContentLog log); }
 ```
 
@@ -554,8 +554,9 @@ and `}}` become `{` and `}`; any other `{` or `}` is an error for that entry.
 
 ```csharp
 public static class ValueResolver {
-    // Fills every StructureDef, SlotDef and ThemeDef of this mod. otherMods: for "ModId/Profile".
-    public static void Resolve(ModContent mod, IDictionary<string, ModContent> otherMods, ContentLog log);
+    // Fills every StructureDef, SlotDef and ThemeDef of this mod. mods: all mods read, this one
+    // too, by manifest id (null: content left out), for "ModId/Profile".
+    public static void Resolve(ModContent mod, IDictionary<string, ModContent> mods, ContentLog log);
     public static string LootFor(StructureDef structure, ThemeDef theme);   // design §4.2 "Which loot applies"
 }
 ```
@@ -611,7 +612,7 @@ replacement as in the first design; changed to mod namespaces after the fifth re
   `AModMayExtendItsOwnPoolWithoutNamingItself`;
   `ExtendWithoutTargetIsSkippedWithAWarning`;
   `AnExtensionThatLeavesOutTheModIdIsToldWhichModHasThePool`;
-  `AnExtensionLoadedBeforeItsTargetStillApplies`; `TwoModsWithTheSameIdSecondIsSkipped`;
+  `AnExtensionLoadedBeforeItsTargetStillApplies`;
   `ExtendOfALootRuleSetIsNotPossible` (`Mode` is an unknown attribute there);
   `SummaryCountsWhatLoaded`.
 - [ ] **Steps 2–5:** fail, implement, pass, review and commit.

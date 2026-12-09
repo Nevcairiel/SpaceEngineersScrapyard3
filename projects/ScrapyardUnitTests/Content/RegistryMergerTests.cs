@@ -15,19 +15,13 @@ namespace Scrapyard.UnitTests.Content
         // Mods "A", "B", "C" in load order, each with the given manifest content.
         private ContentRegistry Merge(params string[] modXmls)
         {
-            return MergeNamed(modXmls.Select((xml, i) => new KeyValuePair<string, string>(((char)('A' + i)).ToString(), xml)).ToArray());
-        }
-
-        private ContentRegistry MergeNamed(params KeyValuePair<string, string>[] mods)
-        {
             var built = new List<ModContent>();
             var byId = new Dictionary<string, ModContent>();
-            foreach (var mod in mods)
+            for (int i = 0; i < modXmls.Length; i++)
             {
-                ModContent content = DefinitionBuilder.Build(TestContent.Read(_log, mod.Key, mod.Value), _log);
+                ModContent content = DefinitionBuilder.Build(TestContent.Read(_log, ((char)('A' + i)).ToString(), modXmls[i]), _log);
                 built.Add(content);
-                if (!byId.ContainsKey(content.Id))
-                    byId[content.Id] = content;
+                byId[content.Id] = content;
             }
 
             foreach (ModContent content in built)
@@ -223,22 +217,6 @@ namespace Scrapyard.UnitTests.Content
             Assert.Empty(registry.Pools);
             // Structures written in those slots are structures in their own right.
             Assert.Equal(new[] { "A/Barrel", "A/Silo" }, registry.Structures.Keys.OrderBy(k => k));
-        }
-
-        [Fact]
-        public void TwoModsWithTheSameIdSecondIsSkipped()
-        {
-            ContentRegistry registry = MergeNamed(
-                new KeyValuePair<string, string>("Scrap", "<Structure Prefab=\"Hut\" MaxSlope=\"1\" />"),
-                new KeyValuePair<string, string>("Scrap", "<Structure Prefab=\"Hut\" MaxSlope=\"2\" /><Structure Prefab=\"Shed\" />"));
-
-            var message = TestContent.OnlyError(_log);
-            Assert.Equal("Mod", message.Kind);
-            Assert.Equal("Scrap", message.Id);
-            Assert.Contains("has the same manifest Id as the mod 'Scrap folder'", message.Text);
-            Assert.Single(registry.Mods);
-            Assert.Equal(1f, registry.Structures["Scrap/Hut"].MaxSlope);
-            Assert.False(registry.Structures.ContainsKey("Scrap/Shed"));
         }
 
         [Fact]

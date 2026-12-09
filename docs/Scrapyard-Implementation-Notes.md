@@ -130,6 +130,14 @@ draws.
   messages show a key without the mod id when it is the reading mod's own. Nothing can
   clash across mods, so the merger only adds, and the validator has no notion of whose a
   missing definition was.
+- The six kinds of definition share `Definition` (`Id`, `Mod`, `File`, `Key`, `Kind`, `At`);
+  a message about one is `log.Error(def.At, text)`. Two mods with one manifest id are the
+  loader's business alone; the merger and the resolver take every mod as having its own.
+- `ContentRegistry.Disabled` is computed: what the mods rejected while building and
+  resolving, plus what the validator took out (`TakenOut`).
+- `UnknownNameScan.LeftOutOnTheirOwn` is the one list of the parts that an unknown name
+  costs without costing the definition; the builder's checks and the message endings
+  (`Cost`) both go by it.
 
 - `SerializeFromXML<T>` uses the standard .NET `XmlSerializer`.
 - Ranges such as `Count="3-4"` need either a custom-parsed string property or separate

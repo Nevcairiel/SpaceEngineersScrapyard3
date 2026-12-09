@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using Scrapyard.Engine.Content.Definitions;
-using Scrapyard.Engine.Content.Xml;
 
 namespace Scrapyard.Engine.Content
 {
@@ -39,11 +38,11 @@ namespace Scrapyard.Engine.Content
         /// <summary>How many extensions of each theme this mod has written so far; keeps the ids of their slots' pools apart.</summary>
         public Dictionary<string, int> ThemeExtensions = new Dictionary<string, int>();
 
-        /// <summary>Definitions that can't be used and have no usable id to remember them by.</summary>
-        public int RejectedWithoutId;
-
-        /// <summary>Extensions that can't be used; several may be for one id.</summary>
-        public int RejectedExtensions;
+        /// <summary>
+        /// What can't be used and is not among the written definitions: definitions without
+        /// a usable id, and extensions, which define nothing.
+        /// </summary>
+        public int RejectedUnnamed;
 
         /// <summary>Whether an extension of this mod found nothing to extend. What it wrote is then not referred to, through no mistake in it.</summary>
         public bool ExtensionSkipped;
@@ -86,15 +85,14 @@ namespace Scrapyard.Engine.Content
         {
             get
             {
-                int count = RejectedWithoutId;
+                int count = RejectedUnnamed;
                 foreach (WrittenDef written in Written)
                 {
                     if (IsRejected(written.Kind, written.Id))
                         count++;
                 }
 
-                // Extensions define nothing, so they are not among the written definitions.
-                return count + RejectedExtensions;
+                return count;
             }
         }
 
@@ -117,6 +115,7 @@ namespace Scrapyard.Engine.Content
     public sealed class Profile<T>
     {
         public string Id;
+        public string Mod;
         public string File;
         public T Values;
 
@@ -126,9 +125,11 @@ namespace Scrapyard.Engine.Content
 
     public sealed class RawStructure
     {
-        public StructureXml Xml;
         public string Id;
         public string File;
+
+        /// <summary>The structure profile it names. Null: none of its own.</summary>
+        public string Profile;
 
         /// <summary>For a structure written inline in a pool: that pool's Profile. Null otherwise.</summary>
         public string PoolProfile;
@@ -147,9 +148,11 @@ namespace Scrapyard.Engine.Content
 
     public sealed class RawPool
     {
-        public PoolXml Xml;
         public string Id;
         public string File;
+
+        /// <summary>The structure profile for the structures written in the pool. Null: none.</summary>
+        public string Profile;
 
         /// <summary>Adds its entries to the pool of the same id instead of defining one.</summary>
         public bool Extend;
@@ -159,7 +162,6 @@ namespace Scrapyard.Engine.Content
 
     public sealed class RawTheme
     {
-        public ThemeXml Xml;
         public string Id;
         public string File;
 
@@ -185,8 +187,10 @@ namespace Scrapyard.Engine.Content
     /// </summary>
     public sealed class RawSlot
     {
-        public SlotXml Xml;
         public string File;
+
+        /// <summary>The slot profile it names. Null: none.</summary>
+        public string Profile;
 
         /// <summary>"anchor" or "slot 2": the slot's place in its owner, for messages.</summary>
         public string Label;
@@ -196,7 +200,7 @@ namespace Scrapyard.Engine.Content
         /// <summary>The slot was written wrongly; the error is logged. Whether its owner can do without it is decided once profiles are known.</summary>
         public bool Invalid;
 
-        /// <summary>Whether the slot is Required can't be told: the text is unreadable, or the profile that may say so can't be found. It then counts as Required.</summary>
+        /// <summary>Whether the slot is Required can't be told: the text is unreadable, or (known once values are resolved) the profile that may say so can't be found. It then counts as Required.</summary>
         public bool RequiredUnsure;
 
         /// <summary>Count, Chance, Spacing, Required and placement, as far as the slot states them.</summary>

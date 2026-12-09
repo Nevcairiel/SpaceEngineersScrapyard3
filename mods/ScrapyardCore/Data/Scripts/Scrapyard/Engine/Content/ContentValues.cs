@@ -6,15 +6,6 @@ namespace Scrapyard.Engine.Content
     // Values as one place states them. Null means "not stated here", so the next place in
     // line is asked: the item, its profile, the mod defaults, the built-in default.
 
-    /// <summary>Where a value was taken from when the item doesn't state it itself: a profile or the mod's Defaults.</summary>
-    public sealed class ValueSource
-    {
-        public string Mod, File, Kind;
-
-        /// <summary>Null for the Defaults.</summary>
-        public string Id;
-    }
-
     /// <summary>The structure settings a structure, a structure profile or the mod defaults can state.</summary>
     public sealed class StructureValues
     {

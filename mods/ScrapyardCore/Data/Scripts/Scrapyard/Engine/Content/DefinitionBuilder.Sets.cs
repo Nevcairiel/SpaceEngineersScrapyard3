@@ -34,7 +34,7 @@ namespace Scrapyard.Engine.Content
                         result.Atmosphere = AtmosphereRule.Any;
                         break;
                     default:
-                        log.Error(at.Mod, at.File, at.Kind, at.Id, which + "<Atmosphere>" + xml.Atmosphere + "</Atmosphere>: expected Required, Forbidden or Any");
+                        log.Error(at, which + "<Atmosphere>" + xml.Atmosphere + "</Atmosphere>: expected Required, Forbidden or Any");
                         return false;
                 }
             }
@@ -49,7 +49,7 @@ namespace Scrapyard.Engine.Content
                 foreach (string planet in result.AllowedPlanets)
                 {
                     if (result.BlockedPlanets.Contains(planet))
-                        log.Warning(at.Mod, at.File, at.Kind, at.Id, which + "<Planets>: '" + planet + "' is both allowed and blocked; blocked wins, so it never appears there");
+                        log.Warning(at, which + "<Planets>: '" + planet + "' is both allowed and blocked; blocked wins, so it never appears there");
                 }
             }
 
@@ -62,12 +62,11 @@ namespace Scrapyard.Engine.Content
             var at = new Where(content.Id, file, LootKind, xml.Id);
             if (!HasId(content, xml.Id, at, path, log))
             {
-                content.RejectedWithoutId++;
                 return;
             }
             content.Wrote(LootKind, xml.Id, file);
 
-            if (HasUnknownName(content, file, path, "Rule"))
+            if (HasUnknownName(content, file, path))
             {
                 content.Reject(LootKind, xml.Id);
                 return;
@@ -78,7 +77,7 @@ namespace Scrapyard.Engine.Content
             {
                 // A rule with an unknown name is left out; one in its <Datapads> costs the datapads only.
                 string rulePath = path + "/Rule[" + i + "]";
-                if (HasUnknownName(content, file, rulePath, "Datapads"))
+                if (HasUnknownName(content, file, rulePath))
                     continue;
 
                 LootRule rule = LootRule(xml.Rules[i], "rule " + (i + 1) + ": ", at, log);
@@ -101,13 +100,13 @@ namespace Scrapyard.Engine.Content
 
             if (string.IsNullOrEmpty(xml.Container))
             {
-                log.Error(at.Mod, at.File, at.Kind, at.Id, which + "needs a Container: the id of a container type definition");
+                log.Error(at, which + "needs a Container: the id of a container type definition");
                 ok = false;
             }
 
             if (xml.Blocks.Count == 0)
             {
-                log.Error(at.Mod, at.File, at.Kind, at.Id, which + "needs at least one <Block>, or it fills nothing");
+                log.Error(at, which + "needs at least one <Block>, or it fills nothing");
                 ok = false;
             }
 
@@ -115,7 +114,7 @@ namespace Scrapyard.Engine.Content
             {
                 if (string.IsNullOrEmpty(block.Type))
                 {
-                    log.Error(at.Mod, at.File, at.Kind, at.Id, which + "a <Block> needs a Type, such as CargoContainer");
+                    log.Error(at, which + "a <Block> needs a Type, such as CargoContainer");
                     ok = false;
                     continue;
                 }
@@ -126,7 +125,7 @@ namespace Scrapyard.Engine.Content
 
             if (xml.Count != null && xml.Fraction != null)
             {
-                log.Error(at.Mod, at.File, at.Kind, at.Id, which + "has both Count and Fraction; a rule fills a number of blocks or a share of them");
+                log.Error(at, which + "has both Count and Fraction; a rule fills a number of blocks or a share of them");
                 ok = false;
             }
             else if (xml.Count != null)
@@ -147,7 +146,7 @@ namespace Scrapyard.Engine.Content
             }
             else
             {
-                log.Error(at.Mod, at.File, at.Kind, at.Id, which + "needs a Count or a Fraction: how many of the matching blocks get filled");
+                log.Error(at, which + "needs a Count or a Fraction: how many of the matching blocks get filled");
                 ok = false;
             }
 
@@ -168,7 +167,7 @@ namespace Scrapyard.Engine.Content
 
             if (xml.From == null)
             {
-                log.Error(at.Mod, at.File, at.Kind, at.Id, which + "needs From: the id of a datapad set");
+                log.Error(at, which + "needs From: the id of a datapad set");
                 ok = false;
             }
             else
@@ -189,12 +188,11 @@ namespace Scrapyard.Engine.Content
             var at = new Where(content.Id, file, DatapadKind, xml.Id);
             if (!HasId(content, xml.Id, at, path, log))
             {
-                content.RejectedWithoutId++;
                 return;
             }
             content.Wrote(DatapadKind, xml.Id, file);
 
-            if (HasUnknownName(content, file, path, "Datapad"))
+            if (HasUnknownName(content, file, path))
             {
                 content.Reject(DatapadKind, xml.Id);
                 return;
@@ -213,14 +211,14 @@ namespace Scrapyard.Engine.Content
 
                 if (string.IsNullOrWhiteSpace(datapad.Title))
                 {
-                    log.Error(at.Mod, at.File, at.Kind, at.Id, which + "needs a Title: the datapad's name in the inventory");
+                    log.Error(at, which + "needs a Title: the datapad's name in the inventory");
                     ok = false;
                 }
 
                 string problem;
                 if (!DatapadText.Clean(datapad.Body, out entry.Body, out problem))
                 {
-                    log.Error(at.Mod, at.File, at.Kind, at.Id, which + problem);
+                    log.Error(at, which + problem);
                     ok = false;
                 }
 
@@ -239,7 +237,6 @@ namespace Scrapyard.Engine.Content
             var at = new Where(content.Id, file, ProcessingKind, xml.Id);
             if (!HasId(content, xml.Id, at, path, log))
             {
-                content.RejectedWithoutId++;
                 return;
             }
             content.Wrote(ProcessingKind, xml.Id, file);
@@ -264,7 +261,7 @@ namespace Scrapyard.Engine.Content
                 {
                     // A mistyped attribute is reported as the unknown name it is.
                     if (!MistypedAt(content, file, path + "/RemoveBlocks[" + i + "]"))
-                        log.Error(at.Mod, at.File, at.Kind, at.Id, "rule " + (i + 1) + ": <RemoveBlocks> needs a Name, a Type or a Subtype, or it would match every block");
+                        log.Error(at, "rule " + (i + 1) + ": <RemoveBlocks> needs a Name, a Type or a Subtype, or it would match every block");
                     ok = false;
                     continue;
                 }
@@ -274,7 +271,7 @@ namespace Scrapyard.Engine.Content
 
             if (!ok)
             {
-                log.Error(at.Mod, at.File, at.Kind, at.Id, "this set has an error (see above). With a rule missing, pieces would keep blocks they are meant to lose, so the set is not used");
+                log.Error(at, "this set has an error (see above). With a rule missing, pieces would keep blocks they are meant to lose, so the set is not used");
                 content.Reject(ProcessingKind, xml.Id);
                 return;
             }

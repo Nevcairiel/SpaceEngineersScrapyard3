@@ -68,6 +68,16 @@ namespace Scrapyard.Engine.Content
             WarningCount++;
         }
 
+        public void Error(Where at, string text)
+        {
+            Error(at.Mod, at.File, at.Kind, at.Id, text);
+        }
+
+        public void Warning(Where at, string text)
+        {
+            Warning(at.Mod, at.File, at.Kind, at.Id, text);
+        }
+
         /// <summary>Takes over the messages of another log, in their order.</summary>
         public void Add(ContentLog other)
         {

@@ -3,18 +3,12 @@ using System.Collections.Generic;
 namespace Scrapyard.Engine.Content.Definitions
 {
     /// <summary>A weighted list to pick one structure from.</summary>
-    public sealed class PoolDef
+    public sealed class PoolDef : Definition
     {
-        /// <summary>The id within its mod, as written.</summary>
-        public string Id;
-
-        /// <summary>"ModId/Id": what the registry and every reference know it by.</summary>
-        public string Key { get { return ContentIds.Key(Mod, Id); } }
-
-        /// <summary>The manifest id of the mod that defines it.</summary>
-        public string Mod;
-
-        public string File;
+        public override string Kind
+        {
+            get { return DefinitionBuilder.PoolKind; }
+        }
 
         /// <summary>The weight of placing nothing. 0: the pool always gives a piece.</summary>
         public float NothingWeight;

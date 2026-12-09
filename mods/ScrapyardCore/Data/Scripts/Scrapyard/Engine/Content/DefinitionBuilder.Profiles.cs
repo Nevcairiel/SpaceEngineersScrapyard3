@@ -104,16 +104,9 @@ namespace Scrapyard.Engine.Content
             {
                 bool required;
                 if (ValueParser.Bool(xml.Required, which + "Required", at, log, out required))
-                {
                     values.Required = required;
-                }
                 else
-                {
-                    // The author wrote something about it, so the slot is taken as one its
-                    // owner can't do without, not as an optional one.
-                    values.Required = true;
                     ok = false;
-                }
             }
 
             ok &= Placement(xml, which, at, log, out values.Placement);
@@ -125,7 +118,6 @@ namespace Scrapyard.Engine.Content
             var at = new Where(content.Id, file, StructureProfileKind, xml.Id);
             if (!HasId(content, xml.Id, at, path, log))
             {
-                content.RejectedWithoutId++;
                 return;
             }
             content.Wrote(StructureProfileKind, xml.Id, file);
@@ -137,7 +129,7 @@ namespace Scrapyard.Engine.Content
                 return;
             }
 
-            content.StructureProfiles.Add(new Profile<StructureValues> { Id = xml.Id, File = file, Values = values });
+            content.StructureProfiles.Add(new Profile<StructureValues> { Id = xml.Id, Mod = content.Id, File = file, Values = values });
         }
 
         private static void AddSlotProfile(ModContent content, SlotProfileXml xml, string file, string path, ContentLog log)
@@ -145,7 +137,6 @@ namespace Scrapyard.Engine.Content
             var at = new Where(content.Id, file, SlotProfileKind, xml.Id);
             if (!HasId(content, xml.Id, at, path, log))
             {
-                content.RejectedWithoutId++;
                 return;
             }
             content.Wrote(SlotProfileKind, xml.Id, file);
@@ -157,7 +148,7 @@ namespace Scrapyard.Engine.Content
                 return;
             }
 
-            content.SlotProfiles.Add(new Profile<SlotValues> { Id = xml.Id, File = file, Values = values });
+            content.SlotProfiles.Add(new Profile<SlotValues> { Id = xml.Id, Mod = content.Id, File = file, Values = values });
         }
 
         // False when a default is written wrongly; each mistake has its own error. The caller
@@ -196,7 +187,7 @@ namespace Scrapyard.Engine.Content
             if (text.Length > 0 && text.Trim() == text)
                 return text;
 
-            log.Error(at.Mod, at.File, at.Kind, at.Id, "Owner=\"" + text + "\": expected a faction tag, such as SCRAP");
+            log.Error(at, "Owner=\"" + text + "\": expected a faction tag, such as SCRAP");
             return null;
         }
     }

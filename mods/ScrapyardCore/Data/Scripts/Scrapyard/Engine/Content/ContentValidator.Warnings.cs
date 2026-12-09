@@ -1,0 +1,273 @@
+using System;
+using System.Collections.Generic;
+using Scrapyard.Engine.Content.Definitions;
+
+namespace Scrapyard.Engine.Content
+{
+    // What is worth a warning: content nothing refers to, and conditions that can never hold. Nothing here changes the registry.
+    public static partial class ContentValidator
+    {
+        private sealed partial class Validation
+        {
+            // Found on the content as written, before anything is taken out, and said at
+            // the end, and only to a mod without errors: what a mod got wrong may well be
+            // what named the thing, and "nothing refers to this" would then send the author
+            // the wrong way. The warnings come once the errors are gone.
+            public void EmitUnreferenced()
+            {
+                var unsure = new HashSet<string>();
+                foreach (ContentMessage message in _log.Messages)
+                {
+                    if (message.Severity == ContentSeverity.Error)
+                        unsure.Add(message.Mod);
+                }
+
+                foreach (ModContent mod in _registry.Mods)
+                {
+                    if (mod.ExtensionSkipped)
+                        unsure.Add(mod.Id);
+                }
+
+                foreach (var warning in _unreferenced)
+                {
+                    if (!unsure.Contains(warning.Key.Mod))
+                        _log.Warning(warning.Key, warning.Value);
+                }
+            }
+
+            private void Later(Where at, string text)
+            {
+                _unreferenced.Add(new KeyValuePair<Where, string>(at, text));
+            }
+
+            public void WarnUnreferenced()
+            {
+                var pieces = new HashSet<string>();
+                var loot = new HashSet<string>();
+                var datapads = new HashSet<string>();
+
+                foreach (PoolDef pool in _registry.Pools.Values)
+                {
+                    foreach (PoolEntry entry in pool.Entries)
+                        pieces.Add(entry.Ref);
+                }
+
+                foreach (StructureDef structure in _registry.Structures.Values)
+                {
+                    foreach (SlotDef slot in structure.Slots)
+                        pieces.Add(slot.Ref);
+                    if (structure.Loot != null)
+                        loot.Add(structure.Loot);
+                }
+
+                foreach (ThemeDef theme in _registry.Themes.Values)
+                {
+                    pieces.Add(theme.Anchor.Ref);
+                    foreach (SlotDef slot in theme.Slots)
+                        pieces.Add(slot.Ref);
+                    if (theme.Loot != null)
+                        loot.Add(theme.Loot);
+                }
+
+                foreach (LootRuleSet set in _registry.LootRuleSets.Values)
+                {
+                    foreach (LootRule rule in set.Rules)
+                    {
+                        if (rule.Datapads != null)
+                            datapads.Add(rule.Datapads.From);
+                    }
+                }
+
+                foreach (ModContent mod in _registry.Mods)
+                {
+                    // A set named by the defaults or by a profile is meant to be used; if
+                    // nothing takes it from there, the unused profile is what gets reported.
+                    if (!string.IsNullOrEmpty(mod.Defaults.Structure.Loot))
+                        loot.Add(ContentIds.Qualify(mod.Defaults.Structure.Loot, mod.Id));
+
+                    foreach (Profile<StructureValues> profile in mod.StructureProfiles)
+                    {
+                        if (!string.IsNullOrEmpty(profile.Values.Loot))
+                            loot.Add(ContentIds.Qualify(profile.Values.Loot, mod.Id));
+                        if (!profile.Used)
+                            Later(new Where(mod.Id, profile.File, DefinitionBuilder.StructureProfileKind, profile.Id), "nothing names this profile");
+                    }
+
+                    foreach (Profile<SlotValues> profile in mod.SlotProfiles)
+                    {
+                        if (!profile.Used)
+                            Later(new Where(mod.Id, profile.File, DefinitionBuilder.SlotProfileKind, profile.Id), "nothing names this profile");
+                    }
+                }
+
+                foreach (StructureDef structure in _registry.Structures.Values)
+                {
+                    if (!pieces.Contains(structure.Key))
+                        Later(structure.At, "no pool, slot or anchor refers to this structure, so it never appears");
+                }
+
+                foreach (PoolDef pool in _registry.Pools.Values)
+                {
+                    if (!pieces.Contains(pool.Key))
+                        Later(pool.At, "no pool, slot or anchor refers to this pool, so it is never used");
+                }
+
+                foreach (LootRuleSet set in _registry.LootRuleSets.Values)
+                {
+                    if (!loot.Contains(set.Key))
+                        Later(set.At, "no structure, profile, theme or mod default names this loot rule set");
+                }
+
+                foreach (DatapadSet set in _registry.DatapadSets.Values)
+                {
+                    if (!datapads.Contains(set.Key))
+                        Later(set.At, "no loot rule takes datapads from this set");
+                }
+            }
+
+            public void WarnConditionsThatNeverHold()
+            {
+                foreach (ThemeDef theme in _registry.Themes.Values)
+                {
+                    string planet = OnlyBlockedPlanets(theme.Conditions);
+                    if (planet != null)
+                        _log.Warning(theme.At, "every planet it allows is also blocked (" + planet + "), so the theme never appears");
+
+                    WarnSlot(theme.Anchor, DefinitionBuilder.ThemeKind, theme.Key);
+                    foreach (SlotDef slot in theme.Slots)
+                        WarnSlot(slot, DefinitionBuilder.ThemeKind, theme.Key);
+                }
+
+                foreach (StructureDef structure in _registry.Structures.Values)
+                {
+                    foreach (SlotDef slot in structure.Slots)
+                        WarnSlot(slot, DefinitionBuilder.StructureKind, structure.Key);
+                }
+
+                foreach (PoolDef pool in _registry.Pools.Values)
+                {
+                    foreach (PoolEntry entry in pool.Entries)
+                    {
+                        string planet = OnlyBlockedPlanets(entry.Conditions);
+                        if (planet != null)
+                            EntryMessage(false, pool, entry, ": every planet it allows is also blocked (" + planet + "), so it is never picked");
+                    }
+                }
+            }
+
+            private void WarnSlot(SlotDef slot, string kind, string ownerKey)
+            {
+                string id = ContentIds.Shown(ownerKey, slot.Mod);
+                string planet = OnlyBlockedPlanets(slot.Conditions);
+                if (planet != null)
+                    _log.Warning(slot.Mod, slot.File, kind, id, "the slot for " + SlotTarget(slot) + ": every planet it allows is also blocked (" + planet + "), so it is never used");
+            }
+
+            // The allowed planets when all of them are blocked too; null otherwise.
+            private static string OnlyBlockedPlanets(ConditionSet conditions)
+            {
+                if (conditions == null || conditions.AllowedPlanets.Count == 0)
+                    return null;
+
+                foreach (string planet in conditions.AllowedPlanets)
+                {
+                    if (!conditions.BlockedPlanets.Contains(planet))
+                        return null;
+                }
+
+                return string.Join(", ", conditions.AllowedPlanets);
+            }
+
+            // An entry with conditions that hold in none of the themes whose content can reach it.
+            public void WarnEntriesNoThemeCanUse()
+            {
+                var reached = new Dictionary<PoolEntry, List<string>>();
+                var usable = new HashSet<PoolEntry>();
+                var pools = new Dictionary<PoolEntry, PoolDef>();
+
+                foreach (ThemeDef theme in _registry.Themes.Values)
+                {
+                    var seen = new HashSet<string>();
+                    var open = new Stack<string>();
+                    open.Push(theme.Anchor.Ref);
+                    foreach (SlotDef slot in theme.Slots)
+                        open.Push(slot.Ref);
+
+                    while (open.Count > 0)
+                    {
+                        string id = open.Pop();
+                        if (!seen.Add(id))
+                            continue;
+
+                        PoolDef pool;
+                        StructureDef structure;
+                        if (_registry.Pools.TryGetValue(id, out pool))
+                        {
+                            foreach (PoolEntry entry in pool.Entries)
+                            {
+                                open.Push(entry.Ref);
+                                if (entry.Conditions == null)
+                                    continue;
+
+                                List<string> themes;
+                                if (!reached.TryGetValue(entry, out themes))
+                                {
+                                    themes = new List<string>();
+                                    reached[entry] = themes;
+                                    pools[entry] = pool;
+                                }
+                                themes.Add(ContentIds.Shown(theme.Key, entry.Mod));
+                                if (CanHoldTogether(theme.Conditions, entry.Conditions))
+                                    usable.Add(entry);
+                            }
+                        }
+                        else if (_registry.Structures.TryGetValue(id, out structure))
+                        {
+                            foreach (SlotDef slot in structure.Slots)
+                                open.Push(slot.Ref);
+                        }
+                    }
+                }
+
+                foreach (var pair in reached)
+                {
+                    PoolEntry entry = pair.Key;
+                    if (usable.Contains(entry) || OnlyBlockedPlanets(entry.Conditions) != null)
+                        continue;
+
+                    pair.Value.Sort(StringComparer.Ordinal);
+                    EntryMessage(false, pools[entry], entry, ": its conditions can't hold together with those of any theme that uses "
+                        + (pools[entry].Generated ? "it" : "this pool") + " (" + Names(pair.Value) + "), so it is never picked");
+                }
+            }
+
+            private static bool CanHoldTogether(ConditionSet a, ConditionSet b)
+            {
+                if (a == null || b == null)
+                    return true;
+
+                if ((a.Atmosphere == AtmosphereRule.Required && b.Atmosphere == AtmosphereRule.Forbidden)
+                    || (a.Atmosphere == AtmosphereRule.Forbidden && b.Atmosphere == AtmosphereRule.Required))
+                    return false;
+
+                // Without an allowed list any planet does, and nobody can block them all.
+                List<string> allowed = a.AllowedPlanets.Count > 0 ? a.AllowedPlanets : b.AllowedPlanets;
+                if (allowed.Count == 0)
+                    return true;
+
+                foreach (string planet in allowed)
+                {
+                    if (a.BlockedPlanets.Contains(planet) || b.BlockedPlanets.Contains(planet))
+                        continue;
+                    if (a.AllowedPlanets.Count > 0 && !a.AllowedPlanets.Contains(planet))
+                        continue;
+                    if (b.AllowedPlanets.Count > 0 && !b.AllowedPlanets.Contains(planet))
+                        continue;
+                    return true;
+                }
+
+                return false;
+            }
+        }
+    }
+}

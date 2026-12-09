@@ -16,21 +16,22 @@ namespace Scrapyard.Engine.Content
 
         /// <summary>
         /// Fills the definitions of this mod. An item that can't get its values is taken out,
-        /// with an error. otherMods, by manifest id, are searched for a profile named as
+        /// with an error. mods: every mod that was read, this one too, by manifest id, with
+        /// null for one whose content is left out; searched for a profile named as
         /// "ModId/ProfileId".
         /// </summary>
-        public static void Resolve(ModContent mod, IDictionary<string, ModContent> otherMods, ContentLog log)
+        public static void Resolve(ModContent mod, IDictionary<string, ModContent> mods, ContentLog log)
         {
             // A pool's profile is for the structures written in it. One that doesn't exist is
             // reported once, at the pool, and not again for each of those structures.
             var poolsReported = new HashSet<string>();
             foreach (RawPool pool in mod.Pools)
             {
-                if (pool.Xml.Profile == null)
+                if (pool.Profile == null)
                     continue;
 
                 string problem;
-                Profile<StructureValues> named = Find(pool.Xml.Profile, mod, otherMods, m => m.StructureProfiles, DefinitionBuilder.StructureProfileKind, "structure", out problem);
+                Profile<StructureValues> named = Find(pool.Profile, mod, mods, m => m.StructureProfiles, DefinitionBuilder.StructureProfileKind, "structure", out problem);
                 if (named != null)
                 {
                     // Named, even if no structure is written in the pool to take values from it.
@@ -39,14 +40,14 @@ namespace Scrapyard.Engine.Content
                 }
 
                 log.Error(mod.Id, pool.File, DefinitionBuilder.PoolKind, pool.Id,
-                    "Profile=\"" + pool.Xml.Profile + "\": " + problem + ". The structures written in this pool without a Profile of their own are not used");
+                    "Profile=\"" + pool.Profile + "\": " + problem + ". The structures written in this pool without a Profile of their own are not used");
                 poolsReported.Add("pool '" + pool.Id + "'");
             }
 
             var structures = new List<RawStructure>();
             foreach (RawStructure structure in mod.Structures)
             {
-                if (Structure(mod, otherMods, structure, poolsReported, log))
+                if (Structure(mod, mods, structure, poolsReported, log))
                     structures.Add(structure);
                 else
                     mod.Reject(DefinitionBuilder.StructureKind, structure.Id);
@@ -56,14 +57,12 @@ namespace Scrapyard.Engine.Content
             var themes = new List<RawTheme>();
             foreach (RawTheme theme in mod.Themes)
             {
-                if (Theme(mod, otherMods, theme, log))
+                if (Theme(mod, mods, theme, log))
                     themes.Add(theme);
+                else if (theme.Extend)
+                    mod.RejectedUnnamed++;
                 else
-                {
-                    if (theme.Extend)
-                        mod.RejectedExtensions++;
-                    mod.Reject(theme.Extend ? DefinitionBuilder.ThemeKind + DefinitionBuilder.ExtensionMark : DefinitionBuilder.ThemeKind, theme.Id);
-                }
+                    mod.Reject(DefinitionBuilder.ThemeKind, theme.Id);
             }
             mod.Themes = themes;
 
@@ -158,32 +157,32 @@ namespace Scrapyard.Engine.Content
             return string.IsNullOrEmpty(loot) ? null : loot;
         }
 
-        private static bool Structure(ModContent mod, IDictionary<string, ModContent> otherMods, RawStructure structure, HashSet<string> poolsReported, ContentLog log)
+        private static bool Structure(ModContent mod, IDictionary<string, ModContent> mods, RawStructure structure, HashSet<string> poolsReported, ContentLog log)
         {
             var at = new Where(mod.Id, structure.File, DefinitionBuilder.StructureKind, structure.Id);
             StructureValues own = structure.Values;
             StructureValues profile = null;
             StructureValues defaults = mod.Defaults.Structure;
 
-            string profileFile = null;
-            bool fromPool = structure.Xml.Profile == null && structure.PoolProfile != null;
-            string profileName = structure.Xml.Profile ?? structure.PoolProfile;
+            Where? fromProfile = null;
+            bool fromPool = structure.Profile == null && structure.PoolProfile != null;
+            string profileName = structure.Profile ?? structure.PoolProfile;
             if (profileName != null)
             {
                 string problem;
-                Profile<StructureValues> found = Find(profileName, mod, otherMods, m => m.StructureProfiles, DefinitionBuilder.StructureProfileKind, "structure", out problem);
+                Profile<StructureValues> found = Find(profileName, mod, mods, m => m.StructureProfiles, DefinitionBuilder.StructureProfileKind, "structure", out problem);
                 if (found == null)
                 {
                     if (!fromPool)
-                        log.Error(at.Mod, at.File, at.Kind, at.Id, "Profile=\"" + profileName + "\": " + problem);
+                        log.Error(at, "Profile=\"" + profileName + "\": " + problem);
                     else if (!poolsReported.Contains(structure.InlineIn))
-                        log.Error(at.Mod, at.File, at.Kind, at.Id, "Profile=\"" + profileName + "\" of " + structure.InlineIn + ": " + problem);
+                        log.Error(at, "Profile=\"" + profileName + "\" of " + structure.InlineIn + ": " + problem);
                     return false;
                 }
 
                 found.Used = true;
                 profile = found.Values;
-                profileFile = found.File;
+                fromProfile = new Where(found.Mod, found.File, DefinitionBuilder.StructureProfileKind, found.Id);
             }
 
             StructureDef def = structure.Def;
@@ -192,20 +191,7 @@ namespace Scrapyard.Engine.Content
             def.MaxSlope = own.MaxSlope ?? profile?.MaxSlope ?? defaults.MaxSlope ?? BuiltInMaxSlope;
             def.MaxHeightVariation = own.MaxHeightVariation ?? profile?.MaxHeightVariation ?? defaults.MaxHeightVariation ?? BuiltInMaxHeightVariation;
 
-            ValueSource fromProfile = null;
-            if (profileName != null)
-            {
-                int slash = profileName.IndexOf('/');
-                fromProfile = new ValueSource
-                {
-                    Mod = slash >= 0 ? profileName.Substring(0, slash) : mod.Id,
-                    File = profileFile,
-                    Kind = DefinitionBuilder.StructureProfileKind,
-                    Id = profileName.Substring(slash + 1),
-                };
-            }
-
-            var fromDefaults = new ValueSource { Mod = mod.Id, File = ContentFileReader.ManifestPath, Kind = DefinitionBuilder.DefaultsKind };
+            Where? fromDefaults = new Where(mod.Id, ContentFileReader.ManifestPath, DefinitionBuilder.DefaultsKind, null);
 
             // A name means the set of the mod it is written in: the profile's mod for a
             // value taken from a profile, whoever takes it.
@@ -224,10 +210,10 @@ namespace Scrapyard.Engine.Content
             if (!string.IsNullOrEmpty(def.Loot))
                 def.Loot = ContentIds.Qualify(def.Loot, def.LootFrom?.Mod ?? mod.Id);
 
-            return Slots(mod, otherMods, structure.Slots, at, def.Slots, "structure", log);
+            return Slots(mod, mods, structure.Slots, at, def.Slots, "structure", log);
         }
 
-        private static bool Theme(ModContent mod, IDictionary<string, ModContent> otherMods, RawTheme theme, ContentLog log)
+        private static bool Theme(ModContent mod, IDictionary<string, ModContent> mods, RawTheme theme, ContentLog log)
         {
             var at = new Where(mod.Id, theme.File, DefinitionBuilder.ThemeKind, theme.Id);
             ThemeDef def = theme.Def;
@@ -239,42 +225,42 @@ namespace Scrapyard.Engine.Content
                 def.Owner = theme.Owner ?? mod.Defaults.Owner;
                 if (def.Owner == null)
                 {
-                    log.Error(at.Mod, at.File, at.Kind, at.Id, "a theme needs an Owner, the faction its grids belong to: its own, or the Owner of the mod's <Defaults>");
+                    log.Error(at, "a theme needs an Owner, the faction its grids belong to: its own, or the Owner of the mod's <Defaults>");
                     ok = false;
                 }
                 def.Conditions = theme.Conditions ?? mod.Defaults.Conditions;
 
                 string loot = theme.Loot ?? mod.Defaults.Structure.Loot;
                 def.Loot = string.IsNullOrEmpty(loot) ? null : ContentIds.Qualify(loot, mod.Id);
-                def.LootFrom = theme.Loot != null ? null : new ValueSource { Mod = mod.Id, File = ContentFileReader.ManifestPath, Kind = DefinitionBuilder.DefaultsKind };
+                def.LootFrom = theme.Loot != null ? (Where?)null : new Where(mod.Id, ContentFileReader.ManifestPath, DefinitionBuilder.DefaultsKind, null);
 
                 // A theme can't do without its anchor; the anchor's error says why.
                 bool required;
-                if (Slot(mod, otherMods, theme.Anchor, at, log, out required))
+                if (Slot(mod, mods, theme.Anchor, at, log, out required))
                     def.Anchor = theme.Anchor.Def;
                 else
                     ok = false;
             }
 
-            ok &= Slots(mod, otherMods, theme.Slots, at, def.Slots, theme.Extend ? "extension" : "theme", log);
+            ok &= Slots(mod, mods, theme.Slots, at, def.Slots, theme.Extend ? "extension" : "theme", log);
             return ok;
         }
 
         // Puts the usable slots into the list. False when a Required slot isn't usable: its
         // owner can't do without it.
-        private static bool Slots(ModContent mod, IDictionary<string, ModContent> otherMods, List<RawSlot> slots, Where owner, List<SlotDef> into, string ownerWord, ContentLog log)
+        private static bool Slots(ModContent mod, IDictionary<string, ModContent> mods, List<RawSlot> slots, Where owner, List<SlotDef> into, string ownerWord, ContentLog log)
         {
             bool ok = true;
             foreach (RawSlot slot in slots)
             {
                 bool required;
-                if (Slot(mod, otherMods, slot, owner, log, out required))
+                if (Slot(mod, mods, slot, owner, log, out required))
                 {
                     into.Add(slot.Def);
                 }
                 else if (required)
                 {
-                    log.Error(owner.Mod, owner.File, owner.Kind, owner.Id,
+                    log.Error(owner,
                         (slot.RequiredUnsure
                             ? slot.Label + " can't be used (see its error), and whether it is Required can't be told, so it is taken as Required and this "
                             : slot.Label + " is Required and can't be used (see its error), so this ")
@@ -288,20 +274,20 @@ namespace Scrapyard.Engine.Content
 
         // False when the slot can't be used; the error is logged here or was logged where the
         // slot was read. required is set either way, as far as it is known.
-        private static bool Slot(ModContent mod, IDictionary<string, ModContent> otherMods, RawSlot slot, Where owner, ContentLog log, out bool required)
+        private static bool Slot(ModContent mod, IDictionary<string, ModContent> mods, RawSlot slot, Where owner, ContentLog log, out bool required)
         {
             SlotValues own = slot.Values;
             SlotValues profile = null;
             bool ok = !slot.Invalid;
             bool profileUnknown = false;
 
-            if (slot.Xml.Profile != null)
+            if (slot.Profile != null)
             {
                 string problem;
-                Profile<SlotValues> found = Find(slot.Xml.Profile, mod, otherMods, m => m.SlotProfiles, DefinitionBuilder.SlotProfileKind, "slot", out problem);
+                Profile<SlotValues> found = Find(slot.Profile, mod, mods, m => m.SlotProfiles, DefinitionBuilder.SlotProfileKind, "slot", out problem);
                 if (found == null)
                 {
-                    log.Error(owner.Mod, owner.File, owner.Kind, owner.Id, slot.Label + ": Profile=\"" + slot.Xml.Profile + "\": " + problem);
+                    log.Error(owner, slot.Label + ": Profile=\"" + slot.Profile + "\": " + problem);
                     ok = false;
                     profileUnknown = true;
                 }
@@ -312,11 +298,11 @@ namespace Scrapyard.Engine.Content
                 }
             }
 
-            // The profile that can't be found may have said Required; the slot is then taken
-            // as one its owner can't do without, not as an optional one.
-            required = own.Required ?? profile?.Required ?? profileUnknown;
-            if (own.Required == null && profileUnknown)
-                slot.RequiredUnsure = true;
+            // The author wrote something about it that can't be read, or the profile that
+            // can't be found may have said so: the slot is then taken as one its owner can't
+            // do without, not as an optional one.
+            slot.RequiredUnsure |= own.Required == null && profileUnknown;
+            required = slot.RequiredUnsure || (own.Required ?? profile?.Required ?? false);
             if (!ok)
                 return false;
 
@@ -334,17 +320,17 @@ namespace Scrapyard.Engine.Content
             {
                 string noEffect = SlotRules.WithoutEffect(def, slot.IsAnchor, own.Required != null);
                 if (noEffect != null)
-                    log.Warning(owner.Mod, owner.File, owner.Kind, owner.Id, slot.Label + ": " + noEffect);
+                    log.Warning(owner, slot.Label + ": " + noEffect);
                 return true;
             }
 
-            log.Error(owner.Mod, owner.File, owner.Kind, owner.Id, slot.Label + ": " + wrong);
+            log.Error(owner, slot.Label + ": " + wrong);
             return false;
         }
 
         // The profile a name refers to: "Id" in this mod, "ModId/Id" in that mod. Null with
         // the reason when there is none.
-        private static Profile<T> Find<T>(string name, ModContent mod, IDictionary<string, ModContent> otherMods,
+        private static Profile<T> Find<T>(string name, ModContent mod, IDictionary<string, ModContent> mods,
             Func<ModContent, List<Profile<T>>> profilesOf, string kind, string word, out string problem)
         {
             problem = null;
@@ -356,14 +342,14 @@ namespace Scrapyard.Engine.Content
             {
                 string modId = name.Substring(0, slash);
                 id = name.Substring(slash + 1);
-                if (modId != mod.Id && (otherMods == null || !otherMods.TryGetValue(modId, out owner)))
+                if (!mods.TryGetValue(modId, out owner))
                 {
                     problem = "no loaded mod has the id '" + modId + "'";
                     return null;
                 }
 
                 // Known, but left out for an error of its own.
-                if (modId != mod.Id && owner == null)
+                if (owner == null)
                 {
                     problem = "the content of mod '" + modId + "' is not used (see its error)";
                     return null;

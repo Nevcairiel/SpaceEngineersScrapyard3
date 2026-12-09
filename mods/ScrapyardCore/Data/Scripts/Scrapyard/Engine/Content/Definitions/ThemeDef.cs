@@ -3,18 +3,12 @@ using System.Collections.Generic;
 namespace Scrapyard.Engine.Content.Definitions
 {
     /// <summary>One kind of cluster, such as a farm.</summary>
-    public sealed class ThemeDef
+    public sealed class ThemeDef : Definition
     {
-        /// <summary>The id within its mod, as written.</summary>
-        public string Id;
-
-        /// <summary>"ModId/Id": what the registry and every reference know it by.</summary>
-        public string Key { get { return ContentIds.Key(Mod, Id); } }
-
-        /// <summary>The manifest id of the mod that defines it.</summary>
-        public string Mod;
-
-        public string File;
+        public override string Kind
+        {
+            get { return DefinitionBuilder.ThemeKind; }
+        }
 
         /// <summary>Relative chance among the themes that may appear at a site.</summary>
         public float Weight = 1;
@@ -35,6 +29,6 @@ namespace Scrapyard.Engine.Content.Definitions
         public string Loot;
 
         /// <summary>Where Loot was taken from, for messages: null when the theme states it itself.</summary>
-        public ValueSource LootFrom;
+        public Where? LootFrom;
     }
 }

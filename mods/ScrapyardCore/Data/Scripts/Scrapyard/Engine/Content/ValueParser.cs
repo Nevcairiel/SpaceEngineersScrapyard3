@@ -103,7 +103,7 @@ namespace Scrapyard.Engine.Content
                     : Written("x", xml.x) + (noHeight ? "" : " " + Written("y", xml.y)) + " " + Written("z", xml.z);
                 // The name may carry a prefix saying where the element is, such as "slot 2: <Pinned> Offset".
                 int split = name.LastIndexOf(' ') + 1;
-                log.Error(at.Mod, at.File, at.Kind, at.Id, name.Substring(0, split) + "<" + name.Substring(split) + "> is " + written + ": expected "
+                log.Error(at, name.Substring(0, split) + "<" + name.Substring(split) + "> is " + written + ": expected "
                     + (heightOptional ? "x and z, and optionally y" : "x, y and z") + ", each a number");
                 return false;
             }
@@ -112,7 +112,7 @@ namespace Scrapyard.Engine.Content
             if (float.IsInfinity(value.X) || float.IsInfinity(value.Y) || float.IsInfinity(value.Z))
             {
                 int cut = name.LastIndexOf(' ') + 1;
-                log.Error(at.Mod, at.File, at.Kind, at.Id, name.Substring(0, cut) + "<" + name.Substring(cut) + "> is x=\"" + xml.x + "\" y=\"" + xml.y + "\" z=\"" + xml.z
+                log.Error(at, name.Substring(0, cut) + "<" + name.Substring(cut) + "> is x=\"" + xml.x + "\" y=\"" + xml.y + "\" z=\"" + xml.z
                     + "\": a number is too large");
                 value = Vector3.Zero;
                 return false;
@@ -176,7 +176,7 @@ namespace Scrapyard.Engine.Content
             forward = Vector3.Zero;
             if (upXml == null || forwardXml == null)
             {
-                log.Error(at.Mod, at.File, at.Kind, at.Id, which + "<Up> and <Forward> go together; only <" + (upXml == null ? "Forward" : "Up") + "> is given");
+                log.Error(at, which + "<Up> and <Forward> go together; only <" + (upXml == null ? "Forward" : "Up") + "> is given");
                 return false;
             }
 
@@ -187,7 +187,7 @@ namespace Scrapyard.Engine.Content
 
             if (up.Length() < MinDirectionLength || forward.Length() < MinDirectionLength)
             {
-                log.Error(at.Mod, at.File, at.Kind, at.Id, which + "<" + (up.Length() < MinDirectionLength ? "Up" : "Forward") + "> has no length; a direction such as x=\"0\" y=\"1\" z=\"0\" is expected");
+                log.Error(at, which + "<" + (up.Length() < MinDirectionLength ? "Up" : "Forward") + "> has no length; a direction such as x=\"0\" y=\"1\" z=\"0\" is expected");
                 return false;
             }
 
@@ -195,7 +195,7 @@ namespace Scrapyard.Engine.Content
             forward = Vector3.Normalize(forward);
             if (System.Math.Abs(Vector3.Dot(up, forward)) > MaxDirectionDot)
             {
-                log.Error(at.Mod, at.File, at.Kind, at.Id, which + "<Up> and <Forward> must be at a right angle to each other");
+                log.Error(at, which + "<Up> and <Forward> must be at a right angle to each other");
                 return false;
             }
 
@@ -253,7 +253,7 @@ namespace Scrapyard.Engine.Content
         private static bool Fail(string text, string name, string expected, Where at, ContentLog log)
         {
             // An attribute that isn't there is not the same mistake as an empty one.
-            log.Error(at.Mod, at.File, at.Kind, at.Id, (text == null ? name + " is missing: " : name + "=\"" + text + "\": ") + expected);
+            log.Error(at, (text == null ? name + " is missing: " : name + "=\"" + text + "\": ") + expected);
             return false;
         }
     }

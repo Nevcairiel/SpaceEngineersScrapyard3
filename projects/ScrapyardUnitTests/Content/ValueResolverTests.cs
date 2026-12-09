@@ -17,15 +17,15 @@ namespace Scrapyard.UnitTests.Content
         private ModContent Resolve(string xml, string otherModXml = null)
         {
             ModContent mod = TestContent.Build(_log, xml);
-            var others = new Dictionary<string, ModContent>();
+            var mods = new Dictionary<string, ModContent> { { mod.Id, mod } };
             if (otherModXml != null)
             {
                 ModContent other = DefinitionBuilder.Build(TestContent.Read(_log, "Other", otherModXml), _log);
-                others[other.Id] = other;
-                ValueResolver.Resolve(other, new Dictionary<string, ModContent> { { mod.Id, mod } }, _log);
+                mods[other.Id] = other;
+                ValueResolver.Resolve(other, mods, _log);
             }
 
-            ValueResolver.Resolve(mod, others, _log);
+            ValueResolver.Resolve(mod, mods, _log);
             return mod;
         }
 

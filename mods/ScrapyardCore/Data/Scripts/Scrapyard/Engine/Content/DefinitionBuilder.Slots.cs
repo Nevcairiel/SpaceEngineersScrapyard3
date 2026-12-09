@@ -18,19 +18,19 @@ namespace Scrapyard.Engine.Content
             string which = label + ": ";
             var slot = new RawSlot
             {
-                Xml = xml,
                 File = owner.File,
+                Profile = xml.Profile,
                 Label = label,
                 IsAnchor = isAnchor,
                 Def = new SlotDef { Mod = content.Id, File = owner.File },
             };
 
             // A name the schema doesn't have, on the slot or in its placement or conditions.
-            bool ok = !HasUnknownName(content, owner.File, path, "Entry");
+            bool ok = !HasUnknownName(content, owner.File, path);
 
             if (xml.Ref != null && xml.Entries.Count > 0)
             {
-                log.Error(owner.Mod, owner.File, owner.Kind, owner.Id, which + "has both Ref=\"" + xml.Ref + "\" and <Entry> elements; a slot names a pool or lists its own entries");
+                log.Error(owner, which + "has both Ref=\"" + xml.Ref + "\" and <Entry> elements; a slot names a pool or lists its own entries");
                 ok = false;
                 DefineStructuresIn(content, xml.Entries, null, label + " of " + owner.Kind.ToLowerInvariant() + " '" + owner.Id + "'", owner.File, path, log);
             }
@@ -54,7 +54,7 @@ namespace Scrapyard.Engine.Content
                         continue;
 
                     if (!seen.Add(entry.Ref))
-                        log.Warning(owner.Mod, owner.File, owner.Kind, owner.Id, which + "'" + entry.Ref + "' is listed more than once; use Weight to make an entry more likely");
+                        log.Warning(owner, which + "'" + entry.Ref + "' is listed more than once; use Weight to make an entry more likely");
                     pool.Entries.Add(entry);
                 }
 
@@ -66,12 +66,12 @@ namespace Scrapyard.Engine.Content
             {
                 // A mistyped Ref is reported as the unknown name it is.
                 if (!MistypedAt(content, owner.File, path))
-                    log.Error(owner.Mod, owner.File, owner.Kind, owner.Id, which + "needs a Ref (a pool or a structure) or <Entry> elements");
+                    log.Error(owner, which + "needs a Ref (a pool or a structure) or <Entry> elements");
                 ok = false;
             }
 
             ok &= SlotValues(xml, which, owner, log, out slot.Values);
-            slot.RequiredUnsure = xml.Required != null && xml.Required != "true" && xml.Required != "false";
+            slot.RequiredUnsure = xml.Required != null && slot.Values.Required == null;
             ok &= Conditions(xml.Conditions, which, owner, log, out slot.Def.Conditions);
 
             slot.Invalid = !ok;
@@ -85,7 +85,7 @@ namespace Scrapyard.Engine.Content
             int written = (xml.Scatter != null ? 1 : 0) + (xml.Pinned != null ? 1 : 0) + (xml.Line != null ? 1 : 0);
             if (written > 1)
             {
-                log.Error(at.Mod, at.File, at.Kind, at.Id, which + "has more than one placement; write one of <Scatter>, <Pinned> and <Line>");
+                log.Error(at, which + "has more than one placement; write one of <Scatter>, <Pinned> and <Line>");
                 return false;
             }
 
@@ -108,7 +108,7 @@ namespace Scrapyard.Engine.Content
 
             if (xml.Distance == null)
             {
-                log.Error(at.Mod, at.File, at.Kind, at.Id, which + "needs a Distance, such as Distance=\"5-10\"");
+                log.Error(at, which + "needs a Distance, such as Distance=\"5-10\"");
                 ok = false;
             }
             else
@@ -139,7 +139,7 @@ namespace Scrapyard.Engine.Content
             {
                 if (xml.Forward != null || xml.Up != null)
                 {
-                    log.Error(at.Mod, at.File, at.Kind, at.Id, which + "with OnGround the piece stands upright by gravity, so <Forward> and <Up> don't apply; turn it with Yaw");
+                    log.Error(at, which + "with OnGround the piece stands upright by gravity, so <Forward> and <Up> don't apply; turn it with Yaw");
                     ok = false;
                 }
 
@@ -150,7 +150,7 @@ namespace Scrapyard.Engine.Content
             {
                 if (xml.Yaw != null)
                 {
-                    log.Error(at.Mod, at.File, at.Kind, at.Id, which + "Yaw applies with OnGround only; turn a pinned piece with <Forward> and <Up>");
+                    log.Error(at, which + "Yaw applies with OnGround only; turn a pinned piece with <Forward> and <Up>");
                     ok = false;
                 }
 
@@ -180,7 +180,7 @@ namespace Scrapyard.Engine.Content
 
             if (xml.Distance != null && xml.Offset != null)
             {
-                log.Error(at.Mod, at.File, at.Kind, at.Id, which + "has both a Distance and an <Offset>; the first piece is placed by one or the other");
+                log.Error(at, which + "has both a Distance and an <Offset>; the first piece is placed by one or the other");
                 ok = false;
             }
             else if (xml.Distance != null)
@@ -232,7 +232,7 @@ namespace Scrapyard.Engine.Content
 
             if (yaw != null && faceParent)
             {
-                log.Error(at.Mod, at.File, at.Kind, at.Id, which + "has both Yaw and FaceParent; a piece faces one way");
+                log.Error(at, which + "has both Yaw and FaceParent; a piece faces one way");
                 ok = false;
             }
 
@@ -246,20 +246,19 @@ namespace Scrapyard.Engine.Content
             bool modeIsRead = Mode(xml.Mode, at, log, out extends);
             if (!HasId(content, xml.Id, at, path, log, extends))
             {
-                content.RejectedWithoutId++;
                 if (xml.Anchor != null)
                     DefineStructuresIn(content, xml.Anchor.Entries, null, "the anchor of a theme without an id", file, path + "/Anchor[0]", log);
                 DefineStructuresIn(content, xml.Slots, file, path, log);
                 return;
             }
 
-            var theme = new RawTheme { Xml = xml, Id = xml.Id, File = file, Def = new ThemeDef { Id = xml.Id, Mod = content.Id, File = file } };
+            var theme = new RawTheme { Id = xml.Id, File = file, Def = new ThemeDef { Id = xml.Id, Mod = content.Id, File = file } };
             bool modeRead = modeIsRead;
             theme.Extend = extends;
             bool ok = modeRead;
             if (!theme.Extend)
                 content.Wrote(ThemeKind, xml.Id, file);
-            ok &= !HasUnknownName(content, file, path, "Slot", "Anchor");
+            ok &= !HasUnknownName(content, file, path);
 
             // A mod may extend one theme from several places; the number keeps the ids of
             // the pools made for their slots apart.
@@ -283,7 +282,7 @@ namespace Scrapyard.Engine.Content
                 // With the Mode unreadable there is one error already, and no telling what is allowed.
                 if (setting != null && modeRead)
                 {
-                    log.Error(at.Mod, at.File, at.Kind, at.Id, setting + " can't be set by an extension; it belongs to the theme that is extended. An extension only adds slots");
+                    log.Error(at, setting + " can't be set by an extension; it belongs to the theme that is extended. An extension only adds slots");
                     ok = false;
                 }
             }
@@ -311,7 +310,7 @@ namespace Scrapyard.Engine.Content
 
                 if (xml.Anchor == null)
                 {
-                    log.Error(at.Mod, at.File, at.Kind, at.Id, "a theme needs an <Anchor>: the pool or structure for its central piece");
+                    log.Error(at, "a theme needs an <Anchor>: the pool or structure for its central piece");
                     ok = false;
                 }
             }
@@ -321,8 +320,14 @@ namespace Scrapyard.Engine.Content
                 theme.Anchor = Slot(content, xml.Anchor, at, "anchor", GeneratedPoolId(xml.Id, mark) + "anchor", true, path + "/Anchor[0]", log);
 
             for (int i = 0; i < xml.Slots.Count; i++)
-                theme.Slots.Add(Slot(content, xml.Slots[i], at, "slot " + (i + 1), GeneratedPoolId(xml.Id, mark) + "slot" + (i + 1), false,
-                    path + "/Slot[" + i + "]", log));
+            {
+                RawSlot slot = Slot(content, xml.Slots[i], at, "slot " + (i + 1), GeneratedPoolId(xml.Id, mark) + "slot" + (i + 1), false,
+                    path + "/Slot[" + i + "]", log);
+                // One name per <Theme Mode="Extend">: its slots stand or fall together.
+                if (theme.Extend)
+                    slot.Def.Extension = ContentIds.Key(content.Id, GeneratedPoolId(xml.Id, mark));
+                theme.Slots.Add(slot);
+            }
 
             // A theme can't do without its anchor; the anchor's own error is already logged.
             if (!theme.Extend && theme.Anchor != null && theme.Anchor.Invalid)
@@ -332,8 +337,9 @@ namespace Scrapyard.Engine.Content
             {
                 // A wrong extension is not a wrong theme: the theme it adds to may be fine.
                 if (theme.Extend)
-                    content.RejectedExtensions++;
-                content.Reject(theme.Extend ? ThemeKind + ExtensionMark : ThemeKind, theme.Id);
+                    content.RejectedUnnamed++;
+                else
+                    content.Reject(ThemeKind, theme.Id);
                 return;
             }
 
@@ -349,7 +355,7 @@ namespace Scrapyard.Engine.Content
             // Mode is only ever written to extend, so that is what the rest is read as:
             // no message about an anchor the element was never meant to have.
             extend = true;
-            log.Error(at.Mod, at.File, at.Kind, at.Id, "Mode=\"" + text + "\": the only Mode is Extend, which adds to another definition; without a Mode this is a definition of its own");
+            log.Error(at, "Mode=\"" + text + "\": the only Mode is Extend, which adds to another definition; without a Mode this is a definition of its own");
             return false;
         }
     }

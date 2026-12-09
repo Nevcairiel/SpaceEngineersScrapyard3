@@ -34,6 +34,13 @@ namespace Scrapyard.Engine.Content
         public const string InRoot = "/";
 
         /// <summary>
+        /// The parts of a definition that are left out on their own when something in them
+        /// is wrong: the definition they are written in stays. <see cref="Cost"/> has the
+        /// words for each.
+        /// </summary>
+        public static readonly string[] LeftOutOnTheirOwn = { "Entry", "Slot", "Anchor", "Rule", "Datapads", "Datapad" };
+
+        /// <summary>
         /// What a problem at this path costs, as the end of its message: the smallest part
         /// that can be left out on its own.
         /// </summary>
@@ -44,7 +51,8 @@ namespace Scrapyard.Engine.Content
             {
                 switch (parts[i].Substring(0, parts[i].IndexOf('[')))
                 {
-                    case "Entry": return ". The entry is left out, with the structure if it defines one";
+                    // The conditions are the entry's: a structure written in it stays defined.
+                    case "Entry": return i + 1 < parts.Length && parts[i + 1].StartsWith("Conditions[") ? ". The entry is left out" : ". The entry is left out, with the structure if it defines one";
                     case "Slot": return ". The slot is left out";
                     case "Anchor": return ". The anchor is not used, and a theme can't do without it";
                     case "Rule": return ". The rule is left out";

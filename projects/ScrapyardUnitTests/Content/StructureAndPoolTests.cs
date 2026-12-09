@@ -237,7 +237,7 @@ namespace Scrapyard.UnitTests.Content
 
             Assert.Equal("Building", content.Structures.Single(s => s.Id == "A").PoolProfile);
             Assert.Equal("Building", content.Structures.Single(s => s.Id == "B").PoolProfile);
-            Assert.Equal("Own", content.Structures.Single(s => s.Id == "B").Xml.Profile);
+            Assert.Equal("Own", content.Structures.Single(s => s.Id == "B").Profile);
             Assert.Null(content.Structures.Single(s => s.Id == "C").PoolProfile);
         }
 

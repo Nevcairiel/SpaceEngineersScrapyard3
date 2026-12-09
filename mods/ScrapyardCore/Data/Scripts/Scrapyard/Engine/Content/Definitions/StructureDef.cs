@@ -4,18 +4,12 @@ using VRageMath;
 namespace Scrapyard.Engine.Content.Definitions
 {
     /// <summary>One placeable piece: a prefab and how to put it on the ground.</summary>
-    public sealed class StructureDef
+    public sealed class StructureDef : Definition
     {
-        /// <summary>The id within its mod, as written.</summary>
-        public string Id;
-
-        /// <summary>"ModId/Id": what the registry and every reference know it by.</summary>
-        public string Key { get { return ContentIds.Key(Mod, Id); } }
-
-        /// <summary>The manifest id of the mod that defines it.</summary>
-        public string Mod;
-
-        public string File;
+        public override string Kind
+        {
+            get { return DefinitionBuilder.StructureKind; }
+        }
         public string Prefab;
 
         /// <summary>Makes the prefab's base grid static.</summary>
@@ -47,7 +41,7 @@ namespace Scrapyard.Engine.Content.Definitions
         public List<string> Processing = new List<string>();
 
         /// <summary>Where Processing and Loot were taken from, for messages. Null when the structure states them itself.</summary>
-        public ValueSource ProcessingFrom, LootFrom;
+        public Where? ProcessingFrom, LootFrom;
 
         /// <summary>
         /// The structure's own loot rule set or its profile's. Null: it takes the loot of the

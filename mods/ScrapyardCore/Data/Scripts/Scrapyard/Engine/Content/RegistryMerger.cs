@@ -11,25 +11,12 @@ namespace Scrapyard.Engine.Content
     /// </summary>
     public static class RegistryMerger
     {
-        public const string ModKind = "Mod";
-
-        /// <summary>Takes mods whose values are resolved, in load order.</summary>
+        /// <summary>Takes mods whose values are resolved, in load order, each with a manifest id of its own.</summary>
         public static ContentRegistry Merge(IList<ModContent> modsInLoadOrder, ContentLog log)
         {
             var registry = new ContentRegistry(log);
 
-            foreach (ModContent mod in modsInLoadOrder)
-            {
-                ModContent first = registry.Mods.Find(m => m.Id == mod.Id);
-                if (first != null)
-                {
-                    SameModId(mod.Id, mod.Mod, first.Mod, log);
-                    continue;
-                }
-
-                registry.Mods.Add(mod);
-                registry.Disabled += mod.RejectedCount;
-            }
+            registry.Mods.AddRange(modsInLoadOrder);
 
             // All definitions first, so that an extension finds its target whichever mod
             // is loaded first.
@@ -41,13 +28,6 @@ namespace Scrapyard.Engine.Content
 
             AddSlotPools(registry);
             return registry;
-        }
-
-        /// <summary>The error for the later of two mods with one manifest Id.</summary>
-        public static void SameModId(string id, ContentMod mod, ContentMod first, ContentLog log)
-        {
-            log.Error(id, ContentFileReader.ManifestPath, ModKind, id,
-                "the mod '" + mod.Name + "' has the same manifest Id as the mod '" + first.Name + "', which is loaded before it. Its content is not used; give it an Id of its own");
         }
 
         // A pool made from the entries written in a slot is in the registry exactly when
@@ -147,8 +127,6 @@ namespace Scrapyard.Engine.Content
                 if (registry.Pools.TryGetValue(key, out target))
                 {
                     // The entries keep the extending mod as theirs.
-                    foreach (PoolEntry entry in raw.Def.Entries)
-                        entry.Extension = true;
                     target.Entries.AddRange(raw.Def.Entries);
                     continue;
                 }
@@ -159,7 +137,6 @@ namespace Scrapyard.Engine.Content
                 mod.ExtensionSkipped = true;
             }
 
-            int extension = 0;
             foreach (RawTheme raw in mod.Themes)
             {
                 if (!raw.Extend)
@@ -169,10 +146,6 @@ namespace Scrapyard.Engine.Content
                 ThemeDef target;
                 if (registry.Themes.TryGetValue(key, out target))
                 {
-                    // One name per <Theme Mode="Extend">: its slots stand or fall together.
-                    extension++;
-                    foreach (SlotDef slot in raw.Def.Slots)
-                        slot.Extension = mod.Id + "#" + extension;
                     target.Slots.AddRange(raw.Def.Slots);
                     continue;
                 }

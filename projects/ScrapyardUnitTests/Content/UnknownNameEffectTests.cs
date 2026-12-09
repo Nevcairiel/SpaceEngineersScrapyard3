@@ -223,7 +223,7 @@ namespace Scrapyard.UnitTests.Content
             // The conditions are the entry's, exactly as a wrong value in them is.
             ModContent content = Build("<Pool Id=\"P\"><Entry Prefab=\"a\"><Conditions><Bogus /></Conditions></Entry><Entry Prefab=\"b\" /></Pool>");
 
-            AssertOneUnknownNameError("Bogus", EntryCost);
+            AssertOneUnknownNameError("Bogus", ". The entry is left out");
             Assert.Equal(new[] { "a", "b" }, content.Structures.Select(s => s.Id));
             Assert.Equal("b", content.Pools.Single().Def.Entries.Single().Ref);
         }

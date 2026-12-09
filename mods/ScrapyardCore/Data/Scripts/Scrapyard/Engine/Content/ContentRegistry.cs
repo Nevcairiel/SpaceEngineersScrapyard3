@@ -26,8 +26,20 @@ namespace Scrapyard.Engine.Content
 
         public ContentLog Log { get; }
 
+        /// <summary>How many definitions and extensions the validator took out.</summary>
+        public int TakenOut;
+
         /// <summary>How many definitions were written but are not used because of an error.</summary>
-        public int Disabled;
+        public int Disabled
+        {
+            get
+            {
+                int count = TakenOut;
+                foreach (ModContent mod in Mods)
+                    count += mod.RejectedCount;
+                return count;
+            }
+        }
 
         /// <summary>How many mods have content that is not used as a whole, because of an error in their Defaults.</summary>
         public int ModsLeftOut;

@@ -7,6 +7,7 @@ namespace Scrapyard.Engine.Content
     public static class ContentLoader
     {
         public const string EngineName = "Scrapyard";
+        public const string ModKind = "Mod";
 
         /// <summary>
         /// Never throws. A mod that fails unexpectedly gives one error and is left out; a
@@ -35,7 +36,8 @@ namespace Scrapyard.Engine.Content
                         ContentMod first;
                         if (read != null && firstWithId.TryGetValue(read.Id, out first))
                         {
-                            RegistryMerger.SameModId(read.Id, mod, first, log);
+                            log.Error(read.Id, ContentFileReader.ManifestPath, ModKind, read.Id,
+                                "the mod '" + mod.Name + "' has the same manifest Id as the mod '" + first.Name + "', which is loaded before it. Its content is not used; give it an Id of its own");
                             continue;
                         }
 

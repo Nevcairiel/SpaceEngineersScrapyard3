@@ -571,7 +571,7 @@ namespace Scrapyard.UnitTests.Content
             var files = TestContent.Read(Log, "A", "<StructureProfile Id=\"B\" Processing=\"Nope\" />",
                 "<Structure Prefab=\"S1\" Profile=\"B\" /><Pool Id=\"P\" Profile=\"B\"><Entry Prefab=\"S2\" /><Entry Prefab=\"S3\" Processing=\"\" /></Pool><Theme Id=\"T\" Owner=\"SPRT\"><Anchor Ref=\"P\" /></Theme>");
             ModContent content = DefinitionBuilder.Build(files, Log);
-            ValueResolver.Resolve(content, new System.Collections.Generic.Dictionary<string, ModContent>(), Log);
+            ValueResolver.Resolve(content, new System.Collections.Generic.Dictionary<string, ModContent> { { content.Id, content } }, Log);
             ContentRegistry registry = RegistryMerger.Merge(new[] { content }, Log);
             ContentValidator.Run(registry);
 
@@ -616,6 +616,32 @@ namespace Scrapyard.UnitTests.Content
             ContentRegistry registry = Load(Silo + "<Pool Id=\"Anchors\"><Entry Ref=\"Silo\" /></Pool><Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"anchors\" /></Theme>");
 
             Assert.Contains(Errors, m => m.Text.StartsWith("the anchor can't be placed: no structure or pool has the id 'anchors'"));
+            Assert.Empty(registry.Themes);
+        }
+
+        // --- the order of the validator's passes ---------------------------------------
+
+        [Fact]
+        public void APoolThatGoesForACycleIsNotHeldAgainstAnAnchor()
+        {
+            // N has a NothingWeight, but it goes with the cycle before anchors are checked.
+            ContentRegistry registry = Load("<Structure Prefab=\"S\"><Slot Ref=\"S\">" + Scatter + "</Slot></Structure><Structure Prefab=\"Hut\" />"
+                + "<Pool Id=\"N\" NothingWeight=\"1\"><Entry Ref=\"S\" /></Pool><Pool Id=\"P\"><Entry Ref=\"N\" /><Entry Ref=\"Hut\" /></Pool>"
+                + "<Theme Id=\"T\" Owner=\"SPRT\"><Anchor Ref=\"P\" /></Theme>");
+
+            Assert.DoesNotContain(Errors, m => m.Kind == "Theme");
+            Assert.Equal("A/Hut", registry.Pools["A/P"].Entries.Single().Ref);
+            Assert.True(registry.Themes.ContainsKey("A/T"));
+        }
+
+        [Fact]
+        public void APoolLeftWithNothingToGiveAfterTheAnchorCheckGoesToo()
+        {
+            // The anchor check leaves B's entry out of P, and P then has no weight left.
+            ContentRegistry registry = Load("<Structure Prefab=\"a\" /><Pool Id=\"P\"><Entry Ref=\"a\" Weight=\"0\" /></Pool><Theme Id=\"T\" Owner=\"SPRT\"><Anchor Ref=\"P\" /></Theme>",
+                "<Pool Id=\"N\" NothingWeight=\"1\"><Entry Prefab=\"b\" /></Pool><Pool Id=\"A/P\" Mode=\"Extend\"><Entry Ref=\"N\" /></Pool>");
+
+            Assert.False(registry.Pools.ContainsKey("A/P"));
             Assert.Empty(registry.Themes);
         }
     }

@@ -621,11 +621,12 @@ namespace Scrapyard.UnitTests.Content
         }
 
         [Fact]
-        public void AnUnreadableRequiredIsKeptAsRequired()
+        public void AnUnreadableRequiredIsRememberedAsUnsure()
         {
+            // The resolver then takes the slot as Required.
             RawSlot slot = BadSlot("<Slot Ref=\"A\" Required=\"True\"><Scatter Distance=\"5\" /></Slot>", "Required=\"True\"");
 
-            Assert.True(slot.Values.Required);
+            Assert.Null(slot.Values.Required);
             Assert.True(slot.RequiredUnsure);
         }
     }
