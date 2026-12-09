@@ -212,9 +212,12 @@ In this order; a failure in one step stops the run with the exit code above:
       `LoadWorld` in `Instance\SpaceEngineers-Dedicated.cfg` to it.
    4. Delete `Instance\Storage\ScrapyardTests_ScrapyardTests\ScrapyardTestResults.txt` if it
       exists. Note the current length of the game log, so only this run's lines are read.
+      Set `AutoSaveInMinutes` to 0 in the copied world, so nothing writes into it during a run.
    5. Start `Torch.Server.exe -autostart -nogui -noupdate -testplugin <plugin folder>` and keep
       the process object.
-   6. Wait until the result file has a `DONE` line, the process exits, or the timeout passes.
+   6. Wait until the result file has a `DONE` line, the process exits, the game log shows the
+      mod failed to compile or load, or the timeout passes. (The log check while waiting was
+      added during task 2, so a compile error ends the run in seconds, not at the timeout.)
    7. End the process it started, if it is still running, and wait for it to exit.
    8. Read this run's part of the game log for the mod's compile errors (the exact text is
       found in step 4 below). Print the result file. Decide the outcome.

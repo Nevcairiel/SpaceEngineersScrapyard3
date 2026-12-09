@@ -603,3 +603,27 @@ Checks worth automating once a harness exists:
   the process exits by itself after a while with code -1073741510.
 - The server's logs are `Logs\Keen-<date>.log` (game) and `Logs\Torch-<date>.log`, both appended
   across runs on the same day; read only the part written by the current run.
+
+### Running the tests
+
+- `tools\Run-Tests.ps1` builds, runs the unit tests, then runs the in-game tests on the Torch
+  dev server. A whole run takes about half a minute. Options: `-ServerPath` (default: the
+  environment variable `SCRAPYARD_TORCH`, else `D:\Modding\SpaceEngineers\SY-Torch-DevServer`),
+  `-TimeoutSeconds` (default 300), `-SkipUnitTests`, `-SkipServer`.
+- Exit code 0: all passed. 1: a unit test or in-game test failed. 2: the run itself failed.
+  The last output line is `RESULT: passed`, `RESULT: failed` or `RESULT: run failed: <why>`.
+- What it changes on the dev server, all inside `Instance`: links in `Mods`, the world
+  `Saves\SYTest` (replaced by a fresh copy of `tests\worlds\SYTest` on every run, with autosave
+  set to 0), the `LoadWorld` entry in `SpaceEngineers-Dedicated.cfg`, and the old result file,
+  which it deletes before starting.
+- It refuses to run while a `Torch.Server.exe` from that folder is running, and ends only the
+  process it started.
+- A mod that fails to compile shows in the game log as `MOD_ERROR: <mod name>`, followed by
+  "Compilation of ... failed:" and one `MOD_ERROR` block per compiler message with file, line
+  and text. A mod that fails while loading shows as `MOD_CRITICAL_ERROR: <mod name>`. The
+  script watches for both while it waits and stops at once.
+- The test world `tests\worlds\SYTest` is a survival world with one planet (EarthLike) and
+  `ScrapyardTests` as its single local mod. Economy, encounters, cargo ships, container drops,
+  wolves and spiders are off. It holds five grids near the start position (the respawn
+  vehicle), which count as player grids for clearance checks; tests that need clear ground
+  pick a spot away from the start. `.gitattributes` keeps git from touching its line endings.

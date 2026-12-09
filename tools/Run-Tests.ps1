@@ -1,0 +1,251 @@
+<#
+.SYNOPSIS
+    Runs the unit tests, then the in-game tests on the Torch dev server.
+
+.DESCRIPTION
+    1. Builds the solution and runs the unit tests.
+    2. Prepares the dev server: links the mods into its instance, replaces its test world
+       with a fresh copy of tests\worlds\SYTest and deletes the old result file.
+    3. Starts the server with the test host plugin, waits for the testing mod's result file,
+       ends the server and reads the result and the game log.
+
+    The script ends only the server process it started, and changes nothing outside the
+    dev server's instance folder.
+
+    Exit code 0: everything passed.
+              1: at least one unit test or in-game test failed.
+              2: the run itself failed (build error, server already running, the mod did
+                 not compile, no result, timeout).
+    The last line of output is "RESULT: passed", "RESULT: failed" or
+    "RESULT: run failed: <why>".
+
+.PARAMETER ServerPath
+    The Torch dev server's folder. Default: the environment variable SCRAPYARD_TORCH, else
+    D:\Modding\SpaceEngineers\SY-Torch-DevServer.
+
+.PARAMETER TimeoutSeconds
+    How long to wait for the in-game tests to finish. Default 300.
+
+.PARAMETER SkipUnitTests
+    Build, but don't run the unit tests.
+
+.PARAMETER SkipServer
+    Don't run the in-game tests.
+#>
+[CmdletBinding()]
+param(
+    [string] $ServerPath = $(if ($env:SCRAPYARD_TORCH) { $env:SCRAPYARD_TORCH } else { 'D:\Modding\SpaceEngineers\SY-Torch-DevServer' }),
+    [int] $TimeoutSeconds = 300,
+    [switch] $SkipUnitTests,
+    [switch] $SkipServer
+)
+
+$ErrorActionPreference = 'Stop'
+
+$repoRoot = Split-Path -Parent $PSScriptRoot
+$solution = Join-Path $repoRoot 'Scrapyard.sln'
+$pluginFolder = Join-Path $repoRoot 'plugins\ScrapyardTestHost\bin\x64\Debug\net48'
+$worldSource = Join-Path $repoRoot 'tests\worlds\SYTest'
+$worldName = 'SYTest'
+$resultFileName = 'ScrapyardTestResults.txt'
+# The game names a mod's storage folder after its script assembly: <mod>_<script folder>.
+$storageFolder = 'ScrapyardTests_ScrapyardTests'
+$modName = 'ScrapyardTests'
+
+function Write-Step([string] $text) {
+    Write-Host ''
+    Write-Host "== $text" -ForegroundColor Cyan
+}
+
+function Exit-RunFailed([string] $why) {
+    Write-Host ''
+    Write-Host "RESULT: run failed: $why" -ForegroundColor Red
+    exit 2
+}
+
+# Reads what was appended to a file after a given length, also while another process
+# still has it open for writing.
+function Read-FileFrom([string] $path, [long] $offset) {
+    $stream = [System.IO.File]::Open($path, 'Open', 'Read', 'ReadWrite')
+    try {
+        if ($offset -gt $stream.Length) { $offset = 0 }
+        $stream.Seek($offset, 'Begin') | Out-Null
+        $reader = New-Object System.IO.StreamReader($stream)
+        return $reader.ReadToEnd()
+    } finally {
+        $stream.Dispose()
+    }
+}
+
+# --- 1. Build and unit tests ------------------------------------------------------------
+
+Write-Step 'Build'
+& dotnet build $solution --nologo -v quiet
+if ($LASTEXITCODE -ne 0) { Exit-RunFailed 'the build failed' }
+
+$unitTestsFailed = $false
+if (-not $SkipUnitTests) {
+    Write-Step 'Unit tests'
+    & dotnet test $solution --no-build --nologo -v quiet
+    if ($LASTEXITCODE -ne 0) { $unitTestsFailed = $true }
+}
+
+if ($SkipServer) {
+    Write-Host ''
+    if ($unitTestsFailed) { Write-Host 'RESULT: failed' -ForegroundColor Red; exit 1 }
+    Write-Host 'RESULT: passed' -ForegroundColor Green
+    exit 0
+}
+
+# --- 2. Prepare the dev server ----------------------------------------------------------
+
+Write-Step 'Prepare the dev server'
+
+$ServerPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ServerPath)
+$serverExe = Join-Path $ServerPath 'Torch.Server.exe'
+$instance = Join-Path $ServerPath 'Instance'
+$dedicatedConfig = Join-Path $instance 'SpaceEngineers-Dedicated.cfg'
+$logFolder = Join-Path $ServerPath 'Logs'
+
+if (-not (Test-Path -LiteralPath $serverExe -PathType Leaf)) { Exit-RunFailed "no Torch server at $ServerPath" }
+if (-not (Test-Path -LiteralPath $dedicatedConfig -PathType Leaf)) { Exit-RunFailed "no server settings at $dedicatedConfig" }
+if (-not (Test-Path -LiteralPath (Join-Path $pluginFolder 'ScrapyardTestHost.dll') -PathType Leaf)) { Exit-RunFailed "the test host plugin is not built at $pluginFolder" }
+
+# Any Torch server running from this folder is someone else's: leave it alone.
+$running = @(Get-Process -Name 'Torch.Server' -ErrorAction SilentlyContinue | Where-Object {
+    try { $_.Path -and ([System.IO.Path]::GetFullPath($_.Path) -eq [System.IO.Path]::GetFullPath($serverExe)) } catch { $true }
+})
+if ($running.Count -gt 0) { Exit-RunFailed "a server is already running from $ServerPath (process $($running[0].Id))" }
+
+# Mods: the three mods into the server's mod folder, the core's scripts into the testing mod.
+$serverMods = Join-Path $instance 'Mods'
+if (-not (Test-Path -LiteralPath $serverMods -PathType Container)) { New-Item -ItemType Directory -Path $serverMods | Out-Null }
+& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'Link-Mods.ps1') -GameModsPath $serverMods
+if ($LASTEXITCODE -ne 0) { Exit-RunFailed 'the mods could not be linked into the server' }
+
+# World: always a fresh copy, so every run starts from the same state.
+$saves = Join-Path $instance 'Saves'
+$world = Join-Path $saves $worldName
+if (-not (Test-Path -LiteralPath $saves -PathType Container)) { New-Item -ItemType Directory -Path $saves | Out-Null }
+if (Test-Path -LiteralPath $world) { Remove-Item -LiteralPath $world -Recurse -Force }
+Copy-Item -LiteralPath $worldSource -Destination $world -Recurse
+
+# No autosave during a run: nothing may write into the world while tests check it.
+foreach ($file in 'Sandbox_config.sbc', 'Sandbox.sbc') {
+    $path = Join-Path $world $file
+    $text = [System.IO.File]::ReadAllText($path)
+    $text = $text -replace '<AutoSaveInMinutes>\d+</AutoSaveInMinutes>', '<AutoSaveInMinutes>0</AutoSaveInMinutes>'
+    [System.IO.File]::WriteAllText($path, $text)
+}
+
+# Tell the server which world to load.
+$config = [System.IO.File]::ReadAllText($dedicatedConfig)
+$loadWorld = "<LoadWorld>$([System.Security.SecurityElement]::Escape($world))</LoadWorld>"
+if ($config -match '<LoadWorld>[^<]*</LoadWorld>|<LoadWorld\s*/>') {
+    $config = [regex]::Replace($config, '<LoadWorld>[^<]*</LoadWorld>|<LoadWorld\s*/>', { param($m) $loadWorld })
+} else {
+    $config = $config -replace '</MyConfigDedicated>', "  $loadWorld`r`n</MyConfigDedicated>"
+}
+[System.IO.File]::WriteAllText($dedicatedConfig, $config)
+
+# An old result must never be read as this run's.
+$resultFile = Join-Path $instance (Join-Path 'Storage' (Join-Path $storageFolder $resultFileName))
+if (Test-Path -LiteralPath $resultFile) { Remove-Item -LiteralPath $resultFile -Force }
+
+# The game log is appended to across runs; remember where this run starts.
+$logLengths = @{}
+if (Test-Path -LiteralPath $logFolder) {
+    Get-ChildItem -LiteralPath $logFolder -Filter 'Keen-*.log' | ForEach-Object { $logLengths[$_.FullName] = $_.Length }
+}
+
+# This run's part of the game log.
+function Get-RunLog {
+    $text = ''
+    if (Test-Path -LiteralPath $logFolder) {
+        Get-ChildItem -LiteralPath $logFolder -Filter 'Keen-*.log' | ForEach-Object {
+            $from = 0
+            if ($logLengths.ContainsKey($_.FullName)) { $from = $logLengths[$_.FullName] }
+            $text += Read-FileFrom $_.FullName $from
+        }
+    }
+    return $text
+}
+
+# A mod that fails to compile or load runs no code, so only the game log can tell. The
+# game writes "MOD_ERROR: <mod>" or "MOD_CRITICAL_ERROR: <mod>" followed by the details.
+$modErrorPattern = "MOD_(CRITICAL_)?ERROR: $([regex]::Escape($modName))\b"
+
+# --- 3. Run -----------------------------------------------------------------------------
+
+Write-Step 'In-game tests'
+
+$arguments = "-autostart -nogui -noupdate -testplugin `"$pluginFolder`""
+$server = Start-Process -FilePath $serverExe -ArgumentList $arguments -WorkingDirectory $ServerPath -PassThru
+Write-Host "started the server (process $($server.Id)), waiting up to $TimeoutSeconds s"
+
+$stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
+$done = $false
+$exitedEarly = $false
+$modFailed = $false
+try {
+    while ($stopwatch.Elapsed.TotalSeconds -lt $TimeoutSeconds) {
+        Start-Sleep -Seconds 1
+        if ((Test-Path -LiteralPath $resultFile) -and ((Read-FileFrom $resultFile 0) -match '(?m)^DONE ')) {
+            $done = $true
+            break
+        }
+        if ($server.HasExited) {
+            $exitedEarly = $true
+            break
+        }
+        # No point in waiting for tests of a mod that didn't compile.
+        if ((Get-RunLog) -match $modErrorPattern) {
+            $modFailed = $true
+            break
+        }
+    }
+} finally {
+    # End the process this script started, and only that one.
+    if (-not $server.HasExited) {
+        Stop-Process -Id $server.Id -Force
+        $server.WaitForExit(30000) | Out-Null
+    }
+}
+Write-Host ("the server ran for {0:n0} s" -f $stopwatch.Elapsed.TotalSeconds)
+
+$result = ''
+if (Test-Path -LiteralPath $resultFile) {
+    $result = Read-FileFrom $resultFile 0
+    Write-Host ''
+    Write-Host $result.TrimEnd()
+}
+
+$logLines = @((Get-RunLog) -split "`n")
+$firstError = -1
+for ($i = 0; $i -lt $logLines.Count; $i++) {
+    if ($logLines[$i] -match $modErrorPattern) { $firstError = $i; break }
+}
+if ($modFailed -or $firstError -ge 0) {
+    Write-Host ''
+    if ($firstError -ge 0) {
+        $logLines[$firstError..([Math]::Min($firstError + 8, $logLines.Count - 1))] | ForEach-Object { Write-Host $_.TrimEnd() }
+    }
+    Exit-RunFailed 'the testing mod did not compile or load; see the game log lines above'
+}
+
+if (-not $done) {
+    if ($exitedEarly) { Exit-RunFailed "the server exited before the tests finished (exit code $($server.ExitCode)); see $logFolder" }
+    Exit-RunFailed "timed out after $TimeoutSeconds s without a finished result"
+}
+
+$match = [regex]::Match($result, '(?m)^DONE passed=(\d+) failed=(\d+)')
+if (-not $match.Success) { Exit-RunFailed 'the result file has no readable DONE line' }
+$inGameFailed = [int]$match.Groups[2].Value -gt 0
+
+Write-Host ''
+if ($unitTestsFailed -or $inGameFailed) {
+    Write-Host 'RESULT: failed' -ForegroundColor Red
+    exit 1
+}
+Write-Host 'RESULT: passed' -ForegroundColor Green
+exit 0
