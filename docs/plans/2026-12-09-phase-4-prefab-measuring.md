@@ -281,16 +281,17 @@ public sealed class GridMeasure
     public BoundingBox? LocalBox;      // grid-local, after processing; null when no block is left
     public int Blocks;                 // after processing
     public bool Ownable;
-    public float Lowest;               // lowest corner of LocalBox along the frame's up, from the pivot
+    public float Lowest;               // lowest corner of its blocks along the frame's up, from the pivot
     public List<int> Removed;          // indexes into GridData.Blocks; empty grid: all of them
 }
 
 public sealed class PieceMeasure
 {
     public OrientationSource Source;
+    public int SourceGrid;             // the grid whose axes or whose block the orientation is taken from
     public string SourceBlock;         // "RemoteControl/LargeBlockRemoteControl 'name'", or null
     public BoundingBox Box;            // piece frame, from the pivot; the Footprint if overridden
-    public BoundingBox MeasuredBox;    // the box around all grids, from the pivot
+    public BoundingBox MeasuredBox;    // the box around every block left, from the pivot
     public List<GridMeasure> Grids;
     public int Blocks;
     public bool HasStatic;
@@ -310,7 +311,7 @@ one.
 Inputs the spec implies and that are likely to bite, each pinned by a test in the task named.
 
 1. A subgrid saved at an odd angle to its base (a crane's jib turned 30°): the footprint box
-   holds all of its corners, and the box is the same whichever tilt the prefab was saved with.
+   holds all of its blocks' corners, and the box is the same whichever tilt the prefab was saved with.
    (Task 5)
 2. A prefab whose only orientation block is removed by processing (every Scrapyard prefab):
    the frame is still taken from it, and the block is not in the count or the box. (Tasks 4, 6)
@@ -500,14 +501,16 @@ public struct PieceProblem { public bool IsError; public string Text; }
 ```
 
 Method (notes, *Engine: one frame, one box, one pivot*): rotation from the structure's
-`Up`/`Forward` (in the main grid's block axes), else `OrientationPick`; every grid's box
-corners through `Saved` and the inverse rotation into one box; pivot at the centre of its
+`Up`/`Forward` (in the main grid's block axes), else `OrientationPick`; every block's
+corners through its grid's `Saved` and the inverse rotation into one box (changed in task 9,
+with Hendrik: the corners of each grid's own box reach further than the blocks do for a
+tilted subgrid, which widened the footprint and moved the pivot); pivot at the centre of its
 bottom face; a `Footprint` is read from that pivot and moves the pivot to its own bottom
 centre; `Pivot` is added last. `ForceStatic` sets `Static` on the base grid.
 
 - [ ] **Step 1:** Tests. A 2x1x3-cell upright slab: box and pivot by hand. The same prefab
   saved under three different tilts gives the same box and `ToPiece` up to 1e-4. A second grid
-  turned 30° about up widens the box to its corners (Review Focus 1). `Up`/`Forward` on the
+  turned 30° about up widens the box to its blocks' corners (Review Focus 1). `Up`/`Forward` on the
   structure override a Remote Control. `Footprint` and `Pivot`, each alone and together.
   Errors: no grid; no known block left; a static small grid; `ForceStatic` with two base
   candidates, with a small base. Warnings: `Ambiguous`; unknown blocks (count and first);

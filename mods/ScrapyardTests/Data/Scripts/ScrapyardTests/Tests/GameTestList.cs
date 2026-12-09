@@ -15,6 +15,7 @@ namespace Scrapyard.Tests
                 new ContentFilesTest(),
                 new ExampleContentTest(),
                 new PrefabDataTest(),
+                new PrefabMeasuresTest(),
             };
         }
     }

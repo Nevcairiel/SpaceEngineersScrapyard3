@@ -20,7 +20,12 @@ namespace Scrapyard.Engine.Prefabs
         /// </summary>
         public MatrixD ToPiece;
 
-        /// <summary>The box around its blocks in its own coordinates; null when no block is left.</summary>
+        /// <summary>
+        /// The box around its blocks in its own coordinates; null when no block is left. The
+        /// piece's box and <see cref="Lowest"/> are not taken from this one but from each
+        /// block's corners: turned into the piece frame, this box reaches further than the
+        /// blocks do wherever the grid is tilted.
+        /// </summary>
         public BoundingBox? LocalBox;
 
         /// <summary>Blocks left after processing. With none left the grid is not spawned.</summary>
@@ -53,13 +58,16 @@ namespace Scrapyard.Engine.Prefabs
     {
         public OrientationSource Source;
 
+        /// <summary>The grid whose axes or whose block the orientation is taken from.</summary>
+        public int SourceGrid;
+
         /// <summary>The block the orientation is taken from, such as "RemoteControl/LargeBlockRemoteControl 'Remote Control'"; else null.</summary>
         public string SourceBlock;
 
         /// <summary>The footprint: the structure's Footprint if it has one, else <see cref="MeasuredBox"/>.</summary>
         public BoundingBox Box;
 
-        /// <summary>The box around all grids.</summary>
+        /// <summary>The box around every block left, over all grids.</summary>
         public BoundingBox MeasuredBox;
 
         public List<GridMeasure> Grids = new List<GridMeasure>();

@@ -55,6 +55,61 @@ namespace Scrapyard.UnitTests.Prefabs
         }
 
         [Fact]
+        public void ATiltedGridIsMeasuredByItsBlocksNotByItsOwnBox()
+        {
+            // Two blocks corner to corner, on a grid turned an eighth about z, 20 m up: the
+            // blocks then stand one above the other. The grid's own box is a square with two
+            // empty corners, which turned would reach 3.54 m to each side; the blocks reach 1.77 m.
+            MatrixD tilted = MatrixD.CreateRotationZ(Math.PI / 4) * MatrixD.CreateTranslation(0, 20, 0);
+
+            PieceMeasure piece = Measure(new PrefabBuilder("P").Grid(isStatic: true).Armor(0, 0, 0).Grid(saved: tilted).Armor(0, 0, 0).Armor(1, 1, 0));
+
+            double half = 2.5 / Math.Sqrt(2);
+            Box(piece.MeasuredBox, -half, 0, -1.25, half, 1.25 + 20 + 3 * half, 1.25);
+            Assert.Equal(1.25 + 20 - half, piece.Grids[1].Lowest, 4);
+        }
+
+        [Fact]
+        public void TheLowestPointOfATiltedGridIsThatOfTheBlocksLeft()
+        {
+            // The second grid, turned an eighth about z and 20 m up, has two blocks that then
+            // lie side by side, (0,0,0) and (1,-1,0). The corner of its own box between them
+            // points straight down and is empty. Below hang a block the game doesn't know and
+            // one that processing removes; neither counts.
+            MatrixD tilted = MatrixD.CreateRotationZ(Math.PI / 4) * MatrixD.CreateTranslation(0, 20, 0);
+            PrefabData prefab = new PrefabBuilder("P").Grid(isStatic: true).Armor(0, 0, 0)
+                .Grid(saved: tilted).Armor(0, 0, 0).Armor(1, -1, 0).Block("Modded", "Thing", -1, -1, 0, b => b.Known = false).Armor(-2, -2, 0)
+                .Build();
+            var removed = new List<ICollection<int>> { new HashSet<int>(), new HashSet<int> { 3 } };
+
+            PieceMeasure piece = PieceMeasurer.Measure(prefab, new StructureDef(), removed, _problems);
+
+            double half = 2.5 / Math.Sqrt(2);
+            Assert.Equal(1.25 + 20 - half, piece.Grids[1].Lowest, 4);
+            Box(piece.MeasuredBox, -2 * half, 0, -1.25, 2 * half, 1.25 + 20 + half, 1.25);
+            Assert.Equal(0, piece.Grids[0].Lowest, 4);
+        }
+
+        [Fact]
+        public void TheGridTheOrientationIsTakenFromIsKept()
+        {
+            // The second grid is the main one each time: it is static, or it has more blocks.
+            PieceMeasure overridden = Measure(new PrefabBuilder("P").Grid().Armor(0, 0, 0).Grid(isStatic: true).Armor(0, 0, 0),
+                new StructureDef { Up = Vector3.Up, Forward = Vector3.Forward });
+            Assert.Equal(OrientationSource.Override, overridden.Source);
+            Assert.Equal(1, overridden.SourceGrid);
+
+            PieceMeasure byGrid = Measure(new PrefabBuilder("P").Grid().Armor(0, 0, 0).Grid().Armor(0, 0, 0).Armor(1, 0, 0));
+            Assert.Equal(OrientationSource.MainGrid, byGrid.Source);
+            Assert.Equal(1, byGrid.SourceGrid);
+
+            // The main grid has no block to ask, so the Remote Control of the other one is taken.
+            PieceMeasure byBlock = Measure(new PrefabBuilder("P").Grid().Armor(0, 0, 0).Remote(1, 0, 0).Grid(isStatic: true).Armor(0, 0, 0));
+            Assert.Equal(OrientationSource.Block, byBlock.Source);
+            Assert.Equal(0, byBlock.SourceGrid);
+        }
+
+        [Fact]
         public void ThePivotIsTheMiddleOfTheBottomAndTheBoxIsMeasuredFromIt()
         {
             PieceMeasure piece = Measure(Slab());
@@ -103,6 +158,7 @@ namespace Scrapyard.UnitTests.Prefabs
 
             // Forward is the grid's +x now, so its 7.5 m lie across and its 5 m along; one block higher.
             Assert.Equal("RemoteControl/LargeBlockRemoteControl", byBlock.SourceBlock);
+            Assert.Equal(0, byBlock.SourceGrid);
             Box(byBlock.Box, -3.75, 0, -2.5, 3.75, 5, 2.5);
             Same(Vector3D.Up, byBlock.Grids[0].ToPiece.Up);
             Same(Vector3D.Left, byBlock.Grids[0].ToPiece.Forward);

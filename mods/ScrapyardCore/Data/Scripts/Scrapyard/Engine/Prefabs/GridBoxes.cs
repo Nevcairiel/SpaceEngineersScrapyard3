@@ -16,7 +16,6 @@ namespace Scrapyard.Engine.Prefabs
         /// </summary>
         public static BoundingBox? Of(GridData grid, ICollection<int> removed)
         {
-            float cell = grid.Large ? LargeCell : SmallCell;
             BoundingBox box = BoundingBox.CreateInvalid();
             bool any = false;
 
@@ -26,13 +25,19 @@ namespace Scrapyard.Engine.Prefabs
                 if (!block.Known || (removed != null && removed.Contains(i)))
                     continue;
 
-                Vector3 min = new Vector3(block.Min) * cell - new Vector3(cell / 2);
-                box.Include(min);
-                box.Include(min + new Vector3(CellsAsTurned(block)) * cell);
+                box.Include(OfBlock(grid, block));
                 any = true;
             }
 
             return any ? box : (BoundingBox?)null;
+        }
+
+        /// <summary>The box of one block in its grid's own coordinates, in metres.</summary>
+        public static BoundingBox OfBlock(GridData grid, BlockData block)
+        {
+            float cell = grid.Large ? LargeCell : SmallCell;
+            Vector3 min = new Vector3(block.Min) * cell - new Vector3(cell / 2);
+            return new BoundingBox(min, min + new Vector3(CellsAsTurned(block)) * cell);
         }
 
         /// <summary>

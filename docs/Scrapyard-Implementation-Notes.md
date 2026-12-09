@@ -254,12 +254,17 @@ trading stations in `MyStationCellGenerator` use the same option).
 - Pivot (user decision): the centre of the bottom face of the box below, plus the structure's
   optional `Pivot` offset. The frame is that orientation with the pivot as origin. Compute the
   box in the oriented frame first, then move the origin.
-- For every grid: take `CalculateBoundingBox()` (grid-local), transform its 8 corners by the
-  grid's saved matrix and then by `Invert(frame)`, and include them in one box. That box is in
-  the piece frame: its minimum along up is the bottom (the pivot's height), and it is the
-  footprint for the slope and free-space checks. Pure maths, done once at load.
+- For every block left after processing: take its box in its grid's coordinates, transform its
+  8 corners by the grid's saved matrix and then by `Invert(frame)`, and include them in one
+  box. That box is in the piece frame: its minimum along up is the bottom (the pivot's height),
+  and it is the footprint for the slope and free-space checks. Pure maths, done once at load.
+  The corners of each grid's own box (`CalculateBoundingBox()`) are not used: turned into the
+  frame they reach further than the blocks do wherever a subgrid is tilted. On the example
+  prefabs that was up to 3.3 m on one side of the tower crane, and it put the pivot up to 1.9 m
+  off the middle of the blocks. A grid's lowest point is taken from its blocks in the same way.
 - Vanilla's corner-based slope check and oriented free-volume check carry over unchanged, since
-  they only need that box and a world matrix. `CalculateBoundingBox` is an extension method in
+  they only need that box and a world matrix. The box is tighter than the one the game works
+  out for a prefab with tilted subgrids. `CalculateBoundingBox` is an extension method in
   `Sandbox.MyCubeGridExtensions`; confirm it's whitelisted, otherwise compute the same from the
   block builders (it's a dozen lines).
 - Spawn transform per grid: `savedMatrix * Invert(frame) * plannedWorldMatrix`.

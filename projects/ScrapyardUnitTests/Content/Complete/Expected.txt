@@ -26,6 +26,7 @@ Structure Complete/Barrow
   Loot: (null)
   Piece: PieceMeasure
     Source: MainGrid
+    SourceGrid: 0
     SourceBlock: (null)
     Box: (-8.75, 0, -1.25) to (8.75, 2.5, 1.25)
     MeasuredBox: (-8.75, 0, -1.25) to (8.75, 2.5, 1.25)
@@ -76,6 +77,7 @@ Structure Complete/Crate Prefab
   Loot: (null)
   Piece: PieceMeasure
     Source: MainGrid
+    SourceGrid: 0
     SourceBlock: (null)
     Box: (-8.75, 0, -1.25) to (8.75, 2.5, 1.25)
     MeasuredBox: (-8.75, 0, -1.25) to (8.75, 2.5, 1.25)
@@ -126,6 +128,7 @@ Structure Complete/Dumpster Prefab
   Loot: (null)
   Piece: PieceMeasure
     Source: MainGrid
+    SourceGrid: 0
     SourceBlock: (null)
     Box: (-8.75, 0, -1.25) to (8.75, 2.5, 1.25)
     MeasuredBox: (-8.75, 0, -1.25) to (8.75, 2.5, 1.25)
@@ -174,6 +177,7 @@ Structure Complete/Fence
   Loot: ""
   Piece: PieceMeasure
     Source: MainGrid
+    SourceGrid: 0
     SourceBlock: (null)
     Box: (-8.75, 0, -1.25) to (8.75, 2.5, 1.25)
     MeasuredBox: (-8.75, 0, -1.25) to (8.75, 2.5, 1.25)
@@ -225,6 +229,7 @@ Structure Complete/Hangar
   Loot: "Complete/OwnLoot"
   Piece: PieceMeasure
     Source: Override
+    SourceGrid: 0
     SourceBlock: (null)
     Box: (-11.5, -2, -23.5) to (9.5, 7, 17.5)
     MeasuredBox: (-2.75, -1, -6) to (-0.25, 4, -1)
@@ -324,6 +329,7 @@ Structure Complete/Silo
   Loot: "Complete/DefaultLoot"
   Piece: PieceMeasure
     Source: Override
+    SourceGrid: 0
     SourceBlock: (null)
     Box: (-3.5, -0.5, -6.5) to (2.5, 7.5, 3.5)
     MeasuredBox: (-1.75, 3.5, -2.75) to (0.75, 15.5, -0.25)
@@ -402,10 +408,22 @@ Structure Complete/Tank
   Loot: "Complete/ProfileLoot"
   Piece: PieceMeasure
     Source: Block
+    SourceGrid: 1
     SourceBlock: "RemoteControl/SmallRemote 'Front'"
     Box: (-2.5, 0, -1.25) to (2.5, 2.5, 1.25)
     MeasuredBox: (-2.5, 0, -1.25) to (2.5, 2.5, 1.25)
     Grids:
+      - GridMeasure
+          Large: False
+          Static: False
+          Parent: -1
+          ToPiece: forward (-1, 0, 0) up (0, 1, 0) at (-1.25, 1.25, 0)
+          LocalBox: (-0.25, -0.25, -0.25) to (0.25, 0.25, 0.25)
+          Blocks: 1
+          BlocksInFile: 1
+          Ownable: False
+          Lowest: 1
+          Removed: (none)
       - GridMeasure
           Large: True
           Static: False
@@ -418,10 +436,11 @@ Structure Complete/Tank
           Lowest: 0
           Removed:
             - 2
-    Blocks: 2
+    Blocks: 3
     HasStatic: False
     BlockTypes:
       - "CubeBlock/LargeBlockArmorBlock"
+      - "CubeBlock/SmallBlockArmorBlock"
   Slots: (none)
 
 Structure CompleteAddOn/Tower
@@ -446,6 +465,7 @@ Structure CompleteAddOn/Tower
   Loot: "Complete/ProfileLoot"
   Piece: PieceMeasure
     Source: MainGrid
+    SourceGrid: 0
     SourceBlock: (null)
     Box: (-8.75, 0, -1.25) to (8.75, 2.5, 1.25)
     MeasuredBox: (-8.75, 0, -1.25) to (8.75, 2.5, 1.25)

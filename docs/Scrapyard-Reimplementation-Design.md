@@ -263,7 +263,7 @@ ground.
   fully dynamic ones. On uneven ground a static piece is lowered further only
   as far as needed to keep every side on the ground (see *Ground height* below).
 - `Footprint`: optional override for the box that terrain checks, ground height and
-  distances to other pieces use. By default it is the box around all of the prefab's grids,
+  distances to other pieces use. By default it is the box around all blocks of the prefab's grids,
   measured in the piece frame (below), so a tower crane's covers its jib as well as its tower.
   An override is a box in the piece's orientation, with its corners given relative to the
   default pivot (the bottom centre of the default box). The pivot then becomes the bottom

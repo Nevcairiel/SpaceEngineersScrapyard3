@@ -100,7 +100,7 @@ namespace Scrapyard.Engine.Prefabs
                 return null;
 
             MatrixD rotation = Rotation(prefab, structure, piece, problems);
-            SetBoxesAndFrame(prefab, structure, piece, rotation, problems);
+            SetBoxesAndFrame(prefab, structure, removed, piece, rotation, problems);
             return piece;
         }
 
@@ -158,14 +158,16 @@ namespace Scrapyard.Engine.Prefabs
                 // Written in the main grid's block axes. Where the two are not quite square,
                 // up stays as written and forward gives way: up decides what the bottom is.
                 piece.Source = OrientationSource.Override;
+                piece.SourceGrid = OrientationPick.MainGrid(prefab);
                 Vector3D up = structure.Up.Value;
                 Vector3D right = Vector3D.Cross(structure.Forward.Value, up);
                 return MatrixD.CreateWorld(Vector3D.Zero, Vector3D.Cross(up, right), up)
-                    * OrientationPick.RotationOf(prefab.Grids[OrientationPick.MainGrid(prefab)]);
+                    * OrientationPick.RotationOf(prefab.Grids[piece.SourceGrid]);
             }
 
             OrientationPick pick = OrientationPick.From(prefab);
             piece.Source = pick.Source;
+            piece.SourceGrid = pick.Grid;
             if (pick.Block != -1)
             {
                 BlockData block = prefab.Grids[pick.Grid].Blocks[pick.Block];
@@ -181,18 +183,18 @@ namespace Scrapyard.Engine.Prefabs
             return pick.Rotation;
         }
 
-        private static void SetBoxesAndFrame(PrefabData prefab, StructureDef structure, PieceMeasure piece, MatrixD rotation, List<PieceProblem> problems)
+        private static void SetBoxesAndFrame(PrefabData prefab, StructureDef structure, IList<ICollection<int>> removed, PieceMeasure piece, MatrixD rotation,
+            List<PieceProblem> problems)
         {
             // First in the piece's orientation with the file's origin; the pivot comes out of the box.
             MatrixD toOriented = MatrixD.Transpose(rotation);
             BoundingBoxD measured = BoundingBoxD.CreateInvalid();
+            var bottoms = new double[prefab.Grids.Count];
             for (int g = 0; g < prefab.Grids.Count; g++)
             {
-                if (piece.Grids[g].LocalBox == null)
-                    continue;
-
-                foreach (Vector3 corner in piece.Grids[g].LocalBox.Value.GetCorners())
-                    measured.Include(Vector3D.Transform(Vector3D.Transform(corner, Placed(prefab.Grids[g])), toOriented));
+                BoundingBoxD blocks = BlocksBox(prefab.Grids[g], removed == null ? null : removed[g], Placed(prefab.Grids[g]) * toOriented);
+                bottoms[g] = blocks.Min.Y;
+                measured.Include(blocks);
             }
 
             Vector3D pivot = BottomCentre(measured);
@@ -223,14 +225,30 @@ namespace Scrapyard.Engine.Prefabs
             {
                 GridMeasure grid = piece.Grids[g];
                 grid.ToPiece = Placed(prefab.Grids[g]) * fromFile;
-                if (grid.LocalBox == null)
+                if (grid.Blocks > 0)
+                    grid.Lowest = (float)(bottoms[g] - pivot.Y);
+            }
+        }
+
+        // The box around a grid's blocks as the matrix places them; invalid when no block is
+        // left. Every block's own corners are taken: the corners of the grid's box would
+        // reach further than the blocks do wherever the grid is tilted.
+        private static BoundingBoxD BlocksBox(GridData grid, ICollection<int> gone, MatrixD matrix)
+        {
+            BoundingBoxD box = BoundingBoxD.CreateInvalid();
+            var corners = new Vector3[8];
+            for (int b = 0; b < grid.Blocks.Count; b++)
+            {
+                BlockData block = grid.Blocks[b];
+                if (!block.Known || (gone != null && gone.Contains(b)))
                     continue;
 
-                double lowest = double.MaxValue;
-                foreach (Vector3 corner in grid.LocalBox.Value.GetCorners())
-                    lowest = Math.Min(lowest, Vector3D.Transform(corner, grid.ToPiece).Y);
-                grid.Lowest = (float)lowest;
+                GridBoxes.OfBlock(grid, block).GetCorners(corners);
+                foreach (Vector3 corner in corners)
+                    box.Include(Vector3D.Transform(corner, matrix));
             }
+
+            return box;
         }
 
         // Where a grid lies in the file, with the rotation the orientation is taken from: a

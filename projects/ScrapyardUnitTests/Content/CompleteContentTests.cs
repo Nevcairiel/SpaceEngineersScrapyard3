@@ -68,8 +68,10 @@ namespace Scrapyard.UnitTests.Content
                     .Grid(large: false, saved: MatrixD.CreateTranslation(0, 10, 0)).Armor(0, 0, 0)
                     .Link(0, 1, new Vector3I(0, 2, 0), new Vector3I(0, 1, 0))
                     .Build())
-                // Its orientation is that of a Remote Control that StripB removes.
+                // Its orientation is that of a Remote Control that StripB removes. The main grid
+                // is the second in the file; the first is one small block inside the tank.
                 .With(new PrefabBuilder("Tank Prefab")
+                    .Grid(large: false).Armor(0, 0, 0)
                     .Grid().Armor(0, 0, 0).Armor(0, 0, 1)
                     .Remote(0, 1, 0, b => { b.Subtype = "SmallRemote"; b.Name = "Front"; b.Forward = Base6Directions.Direction.Right; })
                     .Build());

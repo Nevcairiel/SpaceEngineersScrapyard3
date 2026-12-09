@@ -5,8 +5,9 @@
 .DESCRIPTION
     1. Builds the solution and runs the unit tests.
     2. Prepares the dev server: links the mods into its instance, replaces its test world
-       with a fresh copy of tests\worlds\SYTest, deletes the old result file and the
-       game's prefab caches (*.sbcB5) in the mods.
+       with a fresh copy of tests\worlds\SYTest, deletes the old result file, the text an
+       earlier run left of prefab measures that differed, and the game's prefab caches
+       (*.sbcB5) in the mods.
     3. Starts the server with the test host plugin, waits for the testing mod's result file,
        ends the server and reads the result and the game log.
 
@@ -54,6 +55,8 @@ $pluginFolder = Join-Path $repoRoot 'plugins\ScrapyardTestHost\bin\x64\Debug\net
 $worldSource = Join-Path $repoRoot 'tests\worlds\SYTest'
 $worldName = 'SYTest'
 $resultFileName = 'ScrapyardTestResults.txt'
+# Written by the case example-prefabs-measured when the measures are not the recorded ones.
+$measuresFileName = 'PrefabMeasures.Actual.txt'
 # The game names a mod's storage folder after its script assembly: <mod>_<script folder>.
 $storageFolder = 'ScrapyardTests_ScrapyardTests'
 $modName = 'ScrapyardTests'
@@ -168,6 +171,8 @@ if ($config -match '<IgnoreLastSession>[^<]*</IgnoreLastSession>') {
 # An old result must never be read as this run's.
 $resultFile = Join-Path $instance (Join-Path 'Storage' (Join-Path $storageFolder $resultFileName))
 if (Test-Path -LiteralPath $resultFile) { Remove-Item -LiteralPath $resultFile -Force }
+$measuresFile = Join-Path (Split-Path -Parent $resultFile) $measuresFileName
+if (Test-Path -LiteralPath $measuresFile) { Remove-Item -LiteralPath $measuresFile -Force }
 
 # The game log is appended to across runs; remember where this run starts.
 $logLengths = @{}
@@ -237,6 +242,11 @@ if (Test-Path -LiteralPath $resultFile) {
     $result = Read-FileFrom $resultFile 0
     Write-Host ''
     Write-Host $result.TrimEnd()
+}
+
+if (Test-Path -LiteralPath $measuresFile) {
+    Write-Host ''
+    Write-Host "the prefab measures differ from mods\ScrapyardTests\Expected\PrefabMeasures.txt; this run's are in $measuresFile"
 }
 
 $logLines = @((Get-RunLog) -split "`n")

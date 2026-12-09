@@ -1,0 +1,177 @@
+Structure ScrapyardExample/(NPC-SY) Combine Harvester 01
+  oriented by: Block on grid 0, RemoteControl/SmallBlockRemoteControl
+  box: (-4.750, 0.000, -7.168) to (4.750, 6.222, 7.168)
+  measured: (-4.750, 0.000, -7.168) to (4.750, 6.222, 7.168)
+  blocks: 1030, static: no
+  grid 0: small, dynamic, parent none, blocks 633 of 637, ownable, lowest 0.290
+    forward (0.000, 0.000, -1.000), up (0.000, 1.000, 0.000), at (-0.500, 0.040, -7.082)
+  grid 1: small, dynamic, parent 0, blocks 50 of 50, ownable, lowest 1.367
+    forward (0.000, 0.973, 0.229), up (-1.000, 0.000, 0.000), at (0.500, 2.040, -0.582)
+  grid 2: small, dynamic, parent 0, blocks 1 of 1, not ownable, lowest 0.000
+    forward (0.000, -0.001, 1.000), up (-1.000, -0.001, 0.000), at (-2.125, 1.251, 5.418)
+  grid 3: small, dynamic, parent 1, blocks 169 of 169, ownable, lowest 1.290
+    forward (0.000, -0.992, -0.127), up (1.000, 0.000, 0.000), at (0.000, 2.498, -2.529)
+  grid 4: small, dynamic, parent 3, blocks 45 of 45, not ownable, lowest 1.415
+    forward (0.000, -0.148, 0.989), up (-1.000, 0.000, 0.000), at (4.000, 2.194, -4.081)
+  grid 5: small, dynamic, parent 3, blocks 132 of 132, not ownable, lowest 2.514
+    forward (0.000, -0.985, 0.174), up (-1.000, 0.000, 0.000), at (4.000, 4.368, -5.314)
+Structure ScrapyardExample/(NPC-SY) Dumpster #01
+  oriented by: Block on grid 0, RemoteControl/SmallBlockRemoteControl
+  box: (-1.750, 0.000, -1.000) to (1.750, 2.000, 1.000)
+  measured: (-1.750, 0.000, -1.000) to (1.750, 2.000, 1.000)
+  blocks: 87, static: no
+  grid 0: small, dynamic, parent none, blocks 87 of 90, ownable, lowest 0.000
+    forward (0.000, 1.000, 0.000), up (0.000, 0.000, -1.000), at (1.000, 0.250, -0.750)
+Structure ScrapyardExample/(NPC-SY) Excavator #01
+  oriented by: Block on grid 0, RemoteControl/SmallBlockRemoteControl
+  box: (-2.796, 0.000, -3.939) to (2.796, 6.009, 3.939)
+  measured: (-2.796, 0.000, -3.939) to (2.796, 6.009, 3.939)
+  blocks: 358, static: no
+  grid 0: small, dynamic, parent none, blocks 127 of 130, ownable, lowest 0.000
+    forward (0.000, 0.000, 1.000), up (-1.000, 0.000, 0.000), at (0.683, -2.250, 3.183)
+  grid 1: small, dynamic, parent 0, blocks 78 of 78, ownable, lowest 0.500
+    forward (0.815, 0.000, -0.580), up (0.000, 1.000, 0.000), at (0.300, 0.750, -0.014)
+  grid 2: small, dynamic, parent 1, blocks 72 of 72, ownable, lowest 1.710
+    forward (0.322, 0.832, 0.452), up (-0.815, 0.000, 0.580), at (0.917, 3.443, -0.010)
+  grid 3: small, dynamic, parent 2, blocks 52 of 52, ownable, lowest 0.877
+    forward (0.018, -1.000, 0.024), up (0.815, 0.000, -0.580), at (-1.421, 5.663, -2.430)
+  grid 4: small, dynamic, parent 3, blocks 29 of 29, not ownable, lowest 0.308
+    forward (-0.076, -0.991, -0.107), up (-0.815, 0.000, 0.580), at (-1.632, 1.150, -2.728)
+Structure ScrapyardExample/(NPC-SY) Fence #01
+  oriented by: Block on grid 0, RemoteControl/LargeBlockRemoteControl 'Remote Control'
+  box: (-2.500, 0.000, -3.750) to (2.500, 2.500, 3.750)
+  measured: (-2.500, 0.000, -3.750) to (2.500, 2.500, 3.750)
+  blocks: 4, static: yes
+  grid 0: large, static, parent none, blocks 4 of 6, not ownable, lowest 0.000
+    forward (0.000, 0.000, -1.000), up (0.000, 1.000, 0.000), at (1.250, -1.250, 0.000)
+Structure ScrapyardExample/(NPC-SY) Fence #02
+  oriented by: Block on grid 0, RemoteControl/LargeBlockRemoteControl 'Remote Control'
+  box: (-2.500, 0.000, -5.000) to (2.500, 2.500, 5.000)
+  measured: (-2.500, 0.000, -5.000) to (2.500, 2.500, 5.000)
+  blocks: 5, static: yes
+  grid 0: large, static, parent none, blocks 5 of 7, not ownable, lowest 0.000
+    forward (0.000, 0.000, -1.000), up (0.000, 1.000, 0.000), at (1.250, -1.250, 1.250)
+Structure ScrapyardExample/(NPC-SY) Hangar #01
+  oriented by: Block on grid 0, RemoteControl/LargeBlockRemoteControl 'Remote Control'
+  box: (-20.000, 0.000, -16.250) to (20.000, 17.500, 18.750)
+  measured: (-20.000, 0.000, -16.250) to (20.000, 17.500, 18.750)
+  blocks: 535, static: yes
+  grid 0: large, static, parent none, blocks 535 of 537, ownable, lowest 0.000
+    forward (-1.000, 0.000, 0.000), up (0.000, 1.000, 0.000), at (-16.250, 1.250, -10.000)
+Structure ScrapyardExample/(NPC-SY) Rail Bridge 1A
+  oriented by: Block on grid 0, RemoteControl/LargeBlockRemoteControl 'Remote Control'
+  box: (-30.000, 0.000, -5.785) to (30.000, 27.512, 5.785)
+  measured: (-30.000, 0.000, -5.785) to (30.000, 27.512, 5.785)
+  blocks: 2052, static: yes
+  grid 0: large, static, parent none, blocks 200 of 210, not ownable, lowest 0.000
+    forward (0.000, 0.000, 1.000), up (0.000, 1.000, 0.000), at (-21.250, 13.750, 0.298)
+  grid 1: small, dynamic, parent none, blocks 538 of 538, ownable, lowest 10.241
+    forward (0.053, 0.017, 0.998), up (0.987, -0.151, -0.050), at (3.899, 12.850, 2.197)
+  grid 2: small, dynamic, parent 1, blocks 1 of 1, not ownable, lowest 10.725
+    forward (-0.886, 0.123, -0.447), up (-0.150, -0.988, 0.025), at (7.219, 11.148, 1.367)
+  grid 3: small, dynamic, parent 1, blocks 1 of 1, not ownable, lowest 13.050
+    forward (-0.391, 0.036, -0.920), up (0.150, 0.988, -0.025), at (7.140, 13.526, 1.716)
+  grid 4: small, dynamic, parent 1, blocks 1 of 1, not ownable, lowest 10.708
+    forward (-0.645, 0.106, 0.757), up (-0.135, -0.991, 0.024), at (6.658, 11.197, 0.091)
+  grid 5: small, dynamic, parent 1, blocks 1 of 1, not ownable, lowest 10.660
+    forward (-0.349, 0.076, 0.934), up (-0.150, -0.988, 0.025), at (6.594, 11.167, -1.668)
+  grid 6: small, dynamic, parent 1, blocks 1 of 1, not ownable, lowest 13.035
+    forward (-0.968, 0.152, 0.200), up (0.150, 0.988, -0.025), at (7.304, 13.473, 0.572)
+  grid 7: small, dynamic, parent 1, blocks 1 of 1, not ownable, lowest 12.966
+    forward (-0.281, 0.067, 0.957), up (0.150, 0.988, -0.025), at (7.915, 13.331, -1.392)
+  grid 8: small, dynamic, parent none, blocks 650 of 650, ownable, lowest 22.160
+    forward (-0.008, -0.052, -0.999), up (0.036, 0.998, -0.053), at (-7.708, 20.536, 0.798)
+  grid 9: small, dynamic, parent 8, blocks 1 of 1, not ownable, lowest 22.211
+    forward (-0.530, 0.847, -0.040), up (0.008, 0.052, 0.999), at (-6.294, 23.415, 1.302)
+  grid 10: small, dynamic, parent 8, blocks 1 of 1, not ownable, lowest 22.302
+    forward (-0.144, 0.988, -0.053), up (-0.005, -0.054, -0.999), at (-5.200, 23.730, -1.056)
+  grid 11: small, dynamic, parent 8, blocks 1 of 1, not ownable, lowest 22.372
+    forward (-0.483, 0.875, -0.042), up (0.008, 0.052, 0.999), at (-10.281, 23.599, 1.325)
+  grid 12: small, dynamic, parent 8, blocks 1 of 1, not ownable, lowest 22.217
+    forward (-0.613, 0.790, -0.036), up (-0.008, -0.052, -0.999), at (-9.532, 23.981, -1.034)
+  grid 13: small, dynamic, parent none, blocks 650 of 650, ownable, lowest 22.145
+    forward (-0.003, 0.014, -1.000), up (0.000, 1.000, 0.014), at (-18.576, 20.407, 0.723)
+  grid 14: small, dynamic, parent 13, blocks 1 of 1, not ownable, lowest 22.126
+    forward (-0.557, 0.831, 0.014), up (0.003, -0.015, 1.000), at (-17.267, 23.307, 1.426)
+  grid 15: small, dynamic, parent 13, blocks 1 of 1, not ownable, lowest 22.427
+    forward (-0.014, 1.000, 0.014), up (-0.003, 0.014, -1.000), at (-16.087, 23.698, -0.902)
+  grid 16: small, dynamic, parent 13, blocks 1 of 1, not ownable, lowest 22.136
+    forward (-0.518, 0.855, 0.014), up (0.003, -0.015, 1.000), at (-21.260, 23.339, 1.436)
+  grid 17: small, dynamic, parent 13, blocks 1 of 1, not ownable, lowest 22.144
+    forward (-0.592, 0.806, 0.013), up (-0.003, 0.014, -1.000), at (-20.473, 23.895, -0.888)
+Structure ScrapyardExample/(NPC-SY) Silo #01
+  oriented by: Block on grid 0, RemoteControl/LargeBlockRemoteControl
+  box: (-2.500, 0.000, -2.500) to (2.500, 12.500, 2.500)
+  measured: (-2.500, 0.000, -2.500) to (2.500, 12.500, 2.500)
+  blocks: 20, static: yes
+  grid 0: large, static, parent none, blocks 20 of 22, not ownable, lowest 0.000
+    forward (1.000, 0.000, 0.000), up (0.000, 1.000, 0.000), at (3.750, -1.250, 28.750)
+Structure ScrapyardExample/(NPC-SY) Tower Crane #04
+  oriented by: Block on grid 0, RemoteControl/LargeBlockRemoteControl 'Remote Control'
+  box: (-23.150, 0.000, -21.912) to (23.150, 62.860, 21.912)
+  measured: (-23.150, 0.000, -21.912) to (23.150, 62.860, 21.912)
+  blocks: 373, static: yes
+  grid 0: large, static, parent none, blocks 151 of 153, ownable, lowest 0.000
+    forward (0.000, 0.000, 1.000), up (0.000, 1.000, 0.000), at (-2.149, -1.250, 3.248)
+  grid 1: large, dynamic, parent 0, blocks 129 of 129, ownable, lowest 30.360
+    forward (0.668, 0.000, 0.744), up (0.000, 1.000, 0.000), at (-4.649, 44.110, 3.248)
+  grid 2: small, dynamic, parent 1, blocks 67 of 67, ownable, lowest 39.939
+    forward (0.747, 0.000, -0.665), up (0.000, -1.000, 0.000), at (-17.665, 43.689, 14.945)
+  grid 3: small, dynamic, parent 2, blocks 26 of 26, not ownable, lowest 39.903
+    forward (-0.665, 0.000, -0.747), up (0.000, -1.000, 0.000), at (-17.665, 40.653, 14.945)
+Structure ScrapyardExample/(NPC-SY) Water Tower #01
+  oriented by: Block on grid 0, RemoteControl/LargeBlockRemoteControl 'Remote Control'
+  box: (-2.500, 0.000, -1.250) to (2.500, 12.500, 1.250)
+  measured: (-2.500, 0.000, -1.250) to (2.500, 12.500, 1.250)
+  blocks: 9, static: yes
+  grid 0: large, static, parent none, blocks 9 of 11, not ownable, lowest 0.000
+    forward (1.000, 0.000, 0.000), up (0.000, 1.000, 0.000), at (13.750, -1.250, 22.500)
+Structure ScrapyardExample/(NPC-SY) Water Tower #02
+  oriented by: Block on grid 0, RemoteControl/LargeBlockRemoteControl 'Remote Control'
+  box: (-5.000, 0.000, -5.000) to (5.000, 20.000, 5.000)
+  measured: (-5.000, 0.000, -5.000) to (5.000, 20.000, 5.000)
+  blocks: 76, static: yes
+  grid 0: large, static, parent none, blocks 76 of 78, not ownable, lowest 0.000
+    forward (-1.000, 0.000, 0.000), up (0.000, -1.000, 0.000), at (1.250, 11.250, -1.250)
+Structure ScrapyardExample/(NPC-SY) Wheelbarrow
+  oriented by: Block on grid 0, RemoteControl/SmallBlockRemoteControl
+  box: (-1.250, 0.000, -1.000) to (1.250, 1.500, 1.000)
+  measured: (-1.250, 0.000, -1.000) to (1.250, 1.500, 1.000)
+  blocks: 30, static: no
+  grid 0: small, dynamic, parent none, blocks 30 of 33, not ownable, lowest 0.000
+    forward (0.000, -1.000, 0.000), up (0.000, 0.000, 1.000), at (0.500, 0.250, -0.250)
+Structure ScrapyardExample/Outpost
+  oriented by: MainGrid on grid 0
+  box: (-6.250, 0.000, -6.250) to (6.250, 22.500, 6.250)
+  measured: (-6.250, 0.000, -6.250) to (6.250, 22.500, 6.250)
+  blocks: 100, static: yes
+  grid 0: large, static, parent none, blocks 100 of 100, ownable, lowest 0.000
+    forward (0.000, 0.000, -1.000), up (0.000, 1.000, 0.000), at (0.000, 6.250, 0.000)
+Structure ScrapyardExampleAddOn/(NPC-SY) Dumpster #02
+  oriented by: Block on grid 0, RemoteControl/SmallBlockRemoteControl
+  box: (-1.750, 0.000, -1.000) to (1.750, 2.000, 1.000)
+  measured: (-1.750, 0.000, -1.000) to (1.750, 2.000, 1.000)
+  blocks: 90, static: no
+  grid 0: small, dynamic, parent none, blocks 90 of 93, ownable, lowest 0.000
+    forward (0.000, 1.000, 0.000), up (0.000, 0.000, -1.000), at (1.000, 0.250, -0.750)
+Structure ScrapyardExampleAddOn/(NPC-SY) Farm Crush
+  oriented by: Block on grid 0, RemoteControl/LargeBlockRemoteControl 'Remote Control'
+  box: (-6.250, 0.000, -6.250) to (6.250, 5.000, 6.250)
+  measured: (-6.250, 0.000, -6.250) to (6.250, 5.000, 6.250)
+  blocks: 23, static: yes
+  grid 0: large, static, parent none, blocks 23 of 25, not ownable, lowest 0.000
+    forward (0.000, 0.000, -1.000), up (0.000, 1.000, 0.000), at (5.000, -1.250, -5.000)
+Structure ScrapyardExampleAddOn/(NPC-SY) Feed Trough
+  oriented by: Block on grid 0, RemoteControl/LargeBlockRemoteControl 'Remote Control'
+  box: (-3.750, 0.000, -3.750) to (3.750, 7.500, 3.750)
+  measured: (-3.750, 0.000, -3.750) to (3.750, 7.500, 3.750)
+  blocks: 11, static: yes
+  grid 0: large, static, parent none, blocks 11 of 13, not ownable, lowest 0.000
+    forward (0.000, 0.000, 1.000), up (0.000, 1.000, 0.000), at (-22.500, 1.250, 5.000)
+Structure ScrapyardExampleAddOn/(NPC-SY) Silo #02
+  oriented by: Block on grid 0, RemoteControl/LargeBlockRemoteControl
+  box: (-3.750, 0.000, -2.500) to (3.750, 12.500, 2.500)
+  measured: (-3.750, 0.000, -2.500) to (3.750, 12.500, 2.500)
+  blocks: 20, static: yes
+  grid 0: large, static, parent none, blocks 20 of 22, not ownable, lowest 0.000
+    forward (1.000, 0.000, 0.000), up (0.000, 1.000, 0.000), at (2.500, -1.250, 28.750)
