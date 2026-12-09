@@ -4,9 +4,10 @@ Technical findings gathered while writing the design (`Scrapyard-Reimplementatio
 They describe how the game behaves, checked against the decompiled game code, and belong in the
 implementation plan rather than the design.
 
-## HUD markers, option B: screen-space ModAPI (WF3)
+## HUD markers: screen-space ModAPI (WF3)
 
-Design reference: §8a, option B.
+Design reference: §8a. Local GPS entries were considered as an alternative and dropped: the
+display is custom markers or none.
 
 **API.** `MyScreenSpaceSprite`, `MyScreenSpaceText`, `MyScreenSpace` (all in `Sandbox.Game.dll`)
 and the `MyScreenSpaceLayer` enum (`Sandbox.Common.dll`), all in namespace `Sandbox.ModAPI`. That
@@ -299,21 +300,6 @@ trading stations in `MyStationCellGenerator` use the same option).
 - Register the storage GUID with a `ModStorageComponent` entity component definition
   (`RegisteredStorageGuids`) in the engine's own `.sbc`, as MES does. Without it, storage isn't
   saved with the world.
-
-## HUD markers, option A: local GPS (design §8a)
-
-- `MyAPIGateway.Session.GPS.Create(...)` plus `AddLocalGps`.
-- Not saved: the save skips entries marked `IsLocal`.
-- They do appear in the GPS terminal list: `AddLocalGps` adds them to the same per-player
-  collection `MyTerminalGpsController.PopulateList` shows, with no `IsLocal` filter.
-- Pulsing:
-  - Toggling `ShowOnHud` does nothing visible: the setter only changes a field, and the HUD
-    marker is registered once in `AddLocalGps`.
-  - `SetShowOnHud` updates the HUD but sends a network event to the server for every toggle.
-  - Use `GPSColor` on a timer (believed to be read every frame; confirm in game), or
-    `RemoveLocalGps` and `AddLocalGps`.
-- Entries are keyed by a hash of name and position, and a duplicate is silently refused. Every
-  signal needs a unique name or position.
 
 ## Background work (design §10)
 
