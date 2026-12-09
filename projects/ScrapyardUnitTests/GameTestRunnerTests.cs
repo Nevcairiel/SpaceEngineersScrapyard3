@@ -1,0 +1,177 @@
+using System;
+using System.Collections.Generic;
+using Scrapyard.Tests;
+using Xunit;
+
+namespace Scrapyard.UnitTests
+{
+    public class GameTestRunnerTests
+    {
+        /// <summary>A test that reports a scripted list of statuses, one per call.</summary>
+        private sealed class FakeTest : IGameTest
+        {
+            private readonly GameTestStatus[] _statuses;
+
+            public FakeTest(string name, int timeoutTicks, params GameTestStatus[] statuses)
+            {
+                Name = name;
+                TimeoutTicks = timeoutTicks;
+                _statuses = statuses;
+            }
+
+            public string Name { get; }
+            public int TimeoutTicks { get; }
+            public string FailMessage;
+            public Exception Throws;
+            public int Calls;
+            public List<int> SeenTicks = new List<int>();
+
+            public GameTestStatus Update(GameTestContext context)
+            {
+                SeenTicks.Add(context.Tick);
+                Calls++;
+                if (Throws != null)
+                    throw Throws;
+                // The last status repeats, so a single Running never finishes.
+                var status = _statuses[Math.Min(Calls - 1, _statuses.Length - 1)];
+                if (status == GameTestStatus.Failed)
+                    context.Message = FailMessage;
+                return status;
+            }
+        }
+
+        private static GameTestRunner Run(params IGameTest[] tests)
+        {
+            var runner = new GameTestRunner(tests);
+            for (int i = 0; i < 1000 && !runner.IsDone; i++)
+                runner.Tick();
+            Assert.True(runner.IsDone);
+            return runner;
+        }
+
+        [Fact]
+        public void ReportBeforeTheEndHasNoDoneLine()
+        {
+            var runner = new GameTestRunner(new IGameTest[] { new FakeTest("a", 10, GameTestStatus.Running) });
+            runner.Tick();
+            Assert.Equal("RUN r1\n", runner.Report("r1"));
+            Assert.False(runner.IsDone);
+        }
+
+        [Fact]
+        public void PassAndFailAreReportedInOrder()
+        {
+            var runner = Run(
+                new FakeTest("a", 10, GameTestStatus.Running, GameTestStatus.Passed),
+                new FakeTest("b", 10, GameTestStatus.Failed) { FailMessage = "height 3.2, expected 1.0" });
+            Assert.Equal(
+                "RUN r1\nPASS a\nFAIL b: height 3.2, expected 1.0\nDONE passed=1 failed=1\n",
+                runner.Report("r1"));
+            Assert.Equal(1, runner.Passed);
+            Assert.Equal(1, runner.Failed);
+        }
+
+        [Fact]
+        public void AFinishedTestIsReportedBeforeTheRunEnds()
+        {
+            var runner = new GameTestRunner(new IGameTest[]
+            {
+                new FakeTest("a", 10, GameTestStatus.Passed),
+                new FakeTest("b", 10, GameTestStatus.Running),
+            });
+            runner.Tick();
+            runner.Tick();
+            Assert.Equal("RUN r1\nPASS a\n", runner.Report("r1"));
+        }
+
+        [Fact]
+        public void AThrowingTestFailsAndTheRunGoesOn()
+        {
+            var runner = Run(
+                new FakeTest("a", 10) { Throws = new InvalidOperationException("boom") },
+                new FakeTest("b", 10, GameTestStatus.Passed));
+            Assert.Equal(
+                "RUN r1\nFAIL a: InvalidOperationException: boom\nPASS b\nDONE passed=1 failed=1\n",
+                runner.Report("r1"));
+        }
+
+        [Fact]
+        public void ATestThatNeverFinishesTimesOut()
+        {
+            var never = new FakeTest("a", 3, GameTestStatus.Running);
+            var runner = Run(never, new FakeTest("b", 10, GameTestStatus.Passed));
+            Assert.Contains("FAIL a: timed out after 3 ticks\n", runner.Report("r1"));
+            Assert.Contains("PASS b\n", runner.Report("r1"));
+            Assert.Equal(3, never.Calls);
+        }
+
+        [Fact]
+        public void ATestMayFinishOnItsLastAllowedTick()
+        {
+            var runner = Run(new FakeTest("a", 3, GameTestStatus.Running, GameTestStatus.Running, GameTestStatus.Passed));
+            Assert.Contains("PASS a\n", runner.Report("r1"));
+        }
+
+        [Fact]
+        public void ContextTickStartsAtZeroForEachTest()
+        {
+            var a = new FakeTest("a", 10, GameTestStatus.Running, GameTestStatus.Passed);
+            var b = new FakeTest("b", 10, GameTestStatus.Passed);
+            Run(a, b);
+            Assert.Equal(new[] { 0, 1 }, a.SeenTicks);
+            Assert.Equal(new[] { 0 }, b.SeenTicks);
+        }
+
+        [Fact]
+        public void OneTestIsCalledPerTick()
+        {
+            var a = new FakeTest("a", 10, GameTestStatus.Passed);
+            var b = new FakeTest("b", 10, GameTestStatus.Passed);
+            var runner = new GameTestRunner(new IGameTest[] { a, b });
+            runner.Tick();
+            Assert.Equal(1, a.Calls);
+            Assert.Equal(0, b.Calls);
+        }
+
+        [Fact]
+        public void MessagesAreKeptOnOneLine()
+        {
+            var runner = Run(new FakeTest("a", 10, GameTestStatus.Failed) { FailMessage = "line1\r\nline2" });
+            Assert.Contains("FAIL a: line1 line2\n", runner.Report("r1"));
+        }
+
+        [Fact]
+        public void AFailureWithoutAMessageSaysSo()
+        {
+            var runner = Run(new FakeTest("a", 10, GameTestStatus.Failed));
+            Assert.Contains("FAIL a: (no message)\n", runner.Report("r1"));
+        }
+
+        [Fact]
+        public void AMessageFromAnEarlierTestDoesNotLeakIntoTheNext()
+        {
+            var runner = Run(
+                new FakeTest("a", 10, GameTestStatus.Failed) { FailMessage = "first" },
+                new FakeTest("b", 10, GameTestStatus.Failed));
+            Assert.Contains("FAIL b: (no message)\n", runner.Report("r1"));
+        }
+
+        [Fact]
+        public void AnEmptyListIsDoneAtOnce()
+        {
+            var runner = new GameTestRunner(new IGameTest[0]);
+            Assert.True(runner.IsDone);
+            Assert.Equal("RUN r1\nDONE passed=0 failed=0\n", runner.Report("r1"));
+        }
+
+        [Fact]
+        public void TickAfterTheEndDoesNothing()
+        {
+            var a = new FakeTest("a", 10, GameTestStatus.Passed);
+            var runner = Run(a);
+            runner.Tick();
+            Assert.Equal(1, a.Calls);
+            Assert.Equal("RUN r1\nPASS a\nDONE passed=1 failed=0\n", runner.Report("r1"));
+        }
+    }
+}

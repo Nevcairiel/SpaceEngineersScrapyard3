@@ -546,8 +546,14 @@ Checks worth automating once a harness exists:
 - The Mod SDK with VRageEditor is at `F:\Games\Steam\steamapps\common\SpaceEngineersModSDK`.
 - No dedicated server install was found under `E:\Games\Steam\steamapps\common`; one is needed
   for the automatic server run.
-- **To confirm first:** the script loader follows a directory junction inside a mod's
-  `Data\Scripts` folder (the testing mod links the core's source this way).
+- Confirmed in the game (2026-12-09): the script loader follows a directory junction inside a
+  mod's `Data\Scripts` folder. The testing mod links the core's source this way, and the game
+  compiled both into one assembly, `ScrapyardTests_ScrapyardTests` (`<mod>_<script folder>`).
+  The core alone compiles as `ScrapyardCore_Scrapyard`.
+- `WriteFileInLocalStorage` put the result file in
+  `%AppData%\SpaceEngineers\Storage\ScrapyardTests_ScrapyardTests\`, the folder named after the
+  assembly. A session component that is updated before simulation got its first update about
+  ten seconds after `LoadData`, when the world had finished loading.
 - A mod can write test results with `WriteFileInLocalStorage` (lands under
   `%AppData%\SpaceEngineers\Storage`).
 - Script assemblies: `MyScriptManager.LoadScripts` compiles each first-level folder under
@@ -559,3 +565,6 @@ Checks worth automating once a harness exists:
 - The MDK2 whitelist analyzer covers source files linked into the project from another folder,
   and also generated files: it rejects `InternalsVisibleTo` and the SDK's generated assembly
   attributes (`MDK01`). Keep `GenerateAssemblyInfo` off in projects that use it.
+- The whitelist analyzer rejects every type from a referenced project (`MDK01` on our own
+  `IntRange`), so a mod project can't reference another mod's project. Compile the shared
+  source files into each project instead. `Type.Assembly` is not whitelisted either.

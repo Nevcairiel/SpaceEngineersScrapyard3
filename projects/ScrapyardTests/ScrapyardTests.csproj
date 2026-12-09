@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Compiles the testing mod as the game does: the core's scripts and the in-game tests
+       in one assembly. In the mod folder the core's scripts are a link named "Core"; here
+       they are taken from the core mod directly, so no file is compiled twice. A project
+       reference to ScrapyardCore doesn't work: the whitelist analyzer rejects every type
+       that comes from another assembly. -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <RootNamespace>Scrapyard.Tests</RootNamespace>
+    <AssemblyName>ScrapyardTests</AssemblyName>
+    <LangVersion>6</LangVersion>
+    <!-- See ScrapyardCore.csproj: the whitelist analyzer rejects generated assembly attributes. -->
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Mal.Mdk2.ModAnalyzers" Version="2.1.15">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Mal.Mdk2.References" Version="2.2.8">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\..\mods\ScrapyardCore\Data\Scripts\Scrapyard\**\*.cs" LinkBase="Core" />
+    <Compile Include="..\..\mods\ScrapyardTests\Data\Scripts\ScrapyardTests\Tests\**\*.cs" LinkBase="Tests" />
+  </ItemGroup>
+</Project>

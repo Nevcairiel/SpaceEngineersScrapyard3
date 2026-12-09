@@ -418,6 +418,8 @@ public sealed class GameTestRunner
 {
     public GameTestRunner(IList<IGameTest> tests);
     public bool IsDone { get; }
+    public int Passed { get; }
+    public int Failed { get; }
     public void Tick();                 // advances the current test by one tick
     public string Report(string runId); // the result file's text, complete or not
 }
@@ -438,15 +440,18 @@ DONE passed=<n> failed=<m>
 
 - [ ] **Step 1: Write `ScrapyardTests.csproj`**
 
-Like `ScrapyardCore.csproj` (MDK references and analyzers, C# 6, `net48`), with a project
-reference to `ScrapyardCore` and these sources:
+Like `ScrapyardCore.csproj` (MDK references and analyzers, C# 6, `net48`), compiling the core's
+scripts and the in-game tests into one assembly, as the game does for the testing mod:
 
 ```xml
+<Compile Include="..\..\mods\ScrapyardCore\Data\Scripts\Scrapyard\**\*.cs" LinkBase="Core" />
 <Compile Include="..\..\mods\ScrapyardTests\Data\Scripts\ScrapyardTests\Tests\**\*.cs" LinkBase="Tests" />
 ```
 
-Do not include the `Core` junction; the project reference stands in for it. Add the project to
-the solution and reference it from `ScrapyardUnitTests`.
+Take the core's files from the core mod, not through the `Core` junction. Add the project to
+the solution. `ScrapyardUnitTests` references this project only, no longer `ScrapyardCore`.
+(Changed during task 5: a project reference to `ScrapyardCore` doesn't work, because the
+whitelist analyzer rejects every type that comes from another assembly.)
 
 - [ ] **Step 2: Write the failing unit tests for the runner**
 
@@ -544,14 +549,11 @@ Expected: all pass.
   The file is written with
   `MyAPIGateway.Utilities.WriteFileInLocalStorage("ScrapyardTestResults.txt", typeof(GameTestSession))`.
 - `CoreIsLinkedTest` (name `core-is-linked`, timeout 1): passes when
-  `typeof(Scrapyard.Engine.IntRange).Assembly == typeof(CoreIsLinkedTest).Assembly` and
-  `IntRange.TryParse("4-6", …)` gives 4 and 6. It proves the game compiled the core's sources
-  into the testing mod's assembly through the link.
+  `IntRange.TryParse("4-6", …)` gives 4 and 6. The file only compiles in the game if the core's
+  sources are part of the testing mod's assembly, so a passing run proves the link works.
+  (Changed during task 5: `Type.Assembly` is not whitelisted, so the assemblies can't be
+  compared directly.)
 - `GameTestList.All()` returns that one case.
-
-Before using `Type.Assembly` in a mod script, check that the whitelist analyzer accepts it. If
-it doesn't, the case checks only `IntRange.TryParse`, and step 8 confirms the single assembly
-from the game log instead.
 
 - [ ] **Step 7: Build**
 

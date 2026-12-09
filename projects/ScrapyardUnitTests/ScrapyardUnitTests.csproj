@@ -7,7 +7,9 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\ScrapyardCore\ScrapyardCore.csproj" />
+    <!-- ScrapyardTests holds the core's code and the in-game test runner in one assembly,
+         as the testing mod does in the game. -->
+    <ProjectReference Include="..\ScrapyardTests\ScrapyardTests.csproj" />
     <!-- Vector and matrix types, copied next to the tests so they load at run time. -->
     <Reference Include="VRage.Math">
       <HintPath>$(SpaceEngineersBin)\VRage.Math.dll</HintPath>

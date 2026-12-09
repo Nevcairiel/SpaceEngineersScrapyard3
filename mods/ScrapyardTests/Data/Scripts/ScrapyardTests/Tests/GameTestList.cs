@@ -1,0 +1,17 @@
+using System.Collections.Generic;
+using Scrapyard.Tests.Cases;
+
+namespace Scrapyard.Tests
+{
+    /// <summary>The in-game tests, in the order they run.</summary>
+    public static class GameTestList
+    {
+        public static IList<IGameTest> All()
+        {
+            return new List<IGameTest>
+            {
+                new CoreIsLinkedTest(),
+            };
+        }
+    }
+}
