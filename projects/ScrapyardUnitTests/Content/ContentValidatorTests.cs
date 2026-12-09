@@ -6,42 +6,8 @@ using Xunit;
 
 namespace Scrapyard.UnitTests.Content
 {
-    public class ContentValidatorTests
+    public class ContentValidatorTests : PipelineTestBase
     {
-        private const string Scatter = "<Scatter Distance=\"5\" />";
-
-        private readonly ContentLog _log = new ContentLog();
-
-        // Mods "A", "B", "C" in load order, built, resolved, merged and validated.
-        private ContentRegistry Load(params string[] modXmls)
-        {
-            var built = new List<ModContent>();
-            var byId = new Dictionary<string, ModContent>();
-            for (int i = 0; i < modXmls.Length; i++)
-            {
-                ModContent content = DefinitionBuilder.Build(TestContent.Read(_log, ((char)('A' + i)).ToString(), modXmls[i]), _log);
-                built.Add(content);
-                byId[content.Id] = content;
-            }
-
-            foreach (ModContent content in built)
-                ValueResolver.Resolve(content, byId, _log);
-
-            ContentRegistry registry = RegistryMerger.Merge(built, _log);
-            ContentValidator.Run(registry);
-            return registry;
-        }
-
-        private List<ContentMessage> Errors
-        {
-            get { return _log.Messages.Where(m => m.Severity == ContentSeverity.Error).ToList(); }
-        }
-
-        private List<ContentMessage> Warnings
-        {
-            get { return _log.Messages.Where(m => m.Severity == ContentSeverity.Warning).ToList(); }
-        }
-
         private ContentMessage OnlyError()
         {
             return Assert.Single(Errors);
@@ -64,7 +30,7 @@ namespace Scrapyard.UnitTests.Content
                 + "<LootRules Id=\"Basic\"><Rule Container=\"C\" Count=\"1\"><Block Type=\"CargoContainer\" /><Datapads From=\"Stories\" /></Rule></LootRules>"
                 + "<DatapadSet Id=\"Stories\"><Datapad Title=\"T\">Text</Datapad></DatapadSet><ProcessingRules Id=\"Strip\"><RemoveBlocks Type=\"Beacon\" /></ProcessingRules>");
 
-            Assert.Empty(_log.Messages);
+            Assert.Empty(Log.Messages);
             Assert.Equal(0, registry.Disabled);
             Assert.Equal(3, registry.Structures.Count);
         }
@@ -223,7 +189,7 @@ namespace Scrapyard.UnitTests.Content
                 + "<Structure Prefab=\"Shed\"><Slot Ref=\"Cars\">" + Scatter + "</Slot></Structure><Structure Prefab=\"Silo\"><Slot Ref=\"Cars\">" + Scatter + "</Slot><Slot Ref=\"Shed\">" + Scatter + "</Slot></Structure>"
                 + Farm("Silo", "<Slot Ref=\"Cars\">" + Scatter + "</Slot>"));
 
-            Assert.Empty(_log.Messages);
+            Assert.Empty(Log.Messages);
         }
 
         // --- pools --------------------------------------------------------------------
@@ -255,11 +221,24 @@ namespace Scrapyard.UnitTests.Content
         }
 
         [Fact]
-        public void AnEmptyPoolFilledByAnotherModsExtensionIsFine()
+        public void APoolHasToWorkWithoutWhatOtherModsAddToIt()
         {
+            // Whether A's content works must not depend on which other mods are loaded.
             ContentRegistry registry = Load("<Pool Id=\"Sheds\" />" + Farm("Sheds"), "<Pool Id=\"A/Sheds\" Mode=\"Extend\"><Entry Prefab=\"Shed\" /></Pool>");
 
-            Assert.Empty(_log.Messages);
+            Assert.Contains(Errors, m => m.Mod == "A" && m.Id == "Sheds"
+                && m.Text == "has no entries, so it can never give a piece. It is not used; what other mods add to it doesn't count, a pool has to work on its own");
+            Assert.Contains(Warnings, m => m.Mod == "B" && m.Text == "this mod's extension is skipped: the pool of mod 'A' it adds to is not used (see its error)");
+            Assert.False(registry.Pools.ContainsKey("A/Sheds"));
+            Assert.Empty(registry.Themes);
+        }
+
+        [Fact]
+        public void WhatAModAddsToItsOwnPoolCountsAsWrittenInIt()
+        {
+            ContentRegistry registry = Load("<Pool Id=\"Sheds\" /><Pool Id=\"Sheds\" Mode=\"Extend\"><Entry Prefab=\"Shed\" /></Pool>" + Farm("Sheds"));
+
+            Assert.Empty(Log.Messages);
             Assert.Single(registry.Pools["A/Sheds"].Entries);
         }
 
@@ -313,7 +292,7 @@ namespace Scrapyard.UnitTests.Content
             ContentRegistry registry = Load("<Pool Id=\"Tracks\" NothingWeight=\"1\"><Entry Prefab=\"Track\" /></Pool>"
                 + "<Theme Id=\"Rail\" Owner=\"SPRT\"><Anchor Ref=\"Tracks\" Count=\"5-10\"><Line /></Anchor></Theme>");
 
-            Assert.Empty(_log.Messages);
+            Assert.Empty(Log.Messages);
             Assert.Single(registry.Themes);
         }
 
@@ -322,7 +301,7 @@ namespace Scrapyard.UnitTests.Content
         {
             Load("<Structure Prefab=\"Silo\" /><Pool Id=\"Sheds\" NothingWeight=\"10\"><Entry Prefab=\"Shed\" /></Pool>" + Farm("Silo", "<Slot Ref=\"Sheds\">" + Scatter + "</Slot>"));
 
-            Assert.Empty(_log.Messages);
+            Assert.Empty(Log.Messages);
         }
 
         // --- conditions ---------------------------------------------------------------
@@ -357,7 +336,7 @@ namespace Scrapyard.UnitTests.Content
                 + "<Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"Rock\" /><Slot Ref=\"Plants\">" + Scatter + "</Slot><Conditions><Planets Allowed=\"EarthLike\" /></Conditions></Theme>"
                 + "<Theme Id=\"Camp\" Owner=\"SPRT\"><Anchor Ref=\"Rock\" /><Slot Ref=\"Plants\">" + Scatter + "</Slot><Conditions><Planets Blocked=\"Pertam\" /></Conditions></Theme>");
 
-            Assert.Empty(_log.Messages);
+            Assert.Empty(Log.Messages);
         }
 
         [Fact]
@@ -399,7 +378,7 @@ namespace Scrapyard.UnitTests.Content
             Load("<Defaults Loot=\"Basic\" /><StructureProfile Id=\"Vehicle\" Loot=\"CarLoot\" /><LootRules Id=\"Basic\" /><LootRules Id=\"CarLoot\" />");
 
             // Only the unused profile is.
-            Assert.Equal("Vehicle", TestContent.OnlyWarning(_log).Id);
+            Assert.Equal("Vehicle", TestContent.OnlyWarning(Log).Id);
         }
 
         [Fact]
@@ -438,7 +417,7 @@ namespace Scrapyard.UnitTests.Content
         {
             Load("<Pool Id=\"Sheds\" NothingWeight=\"x\"><Entry Prefab=\"Shed1\" /></Pool>", "<Pool Id=\"A/Sheds\" Mode=\"Extend\"><Entry Prefab=\"Shed2\" /></Pool>");
 
-            Assert.Contains(Warnings, m => m.Mod == "B" && m.Text == "the pool 'Sheds' of mod 'A' has an error of its own and is not used, so there is nothing to extend. The extension is skipped");
+            Assert.Contains(Warnings, m => m.Mod == "B" && m.Text == "the pool 'A/Sheds' has an error of its own and is not used, so there is nothing to extend. The extension is skipped");
         }
 
         // --- summary ------------------------------------------------------------------

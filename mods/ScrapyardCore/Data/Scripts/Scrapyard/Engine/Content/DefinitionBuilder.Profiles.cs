@@ -6,66 +6,64 @@ namespace Scrapyard.Engine.Content
     // The values an item, a profile or the mod defaults state, and the profiles and defaults themselves.
     public static partial class DefinitionBuilder
     {
-        public const string StructureProfileKind = "StructureProfile";
-        public const string SlotProfileKind = "SlotProfile";
-        public const string DefaultsKind = "Defaults";
-
         private const float MaxSlopeDegrees = 90;
 
         // What is written is parsed; what isn't stays null. False after an error.
         private static bool StructureValues(StructureValuesXml xml, Where at, ContentLog log, out StructureValues values)
         {
             values = new StructureValues();
-            return StructureValues(xml.GroundOffset, xml.MaxSlope, xml.MaxHeightVariation, xml.Processing, xml.Loot, at, log, values);
-        }
-
-        private static bool StructureValues(string groundOffset, string maxSlope, string maxHeightVariation, string processing, string loot,
-            Where at, ContentLog log, StructureValues values)
-        {
             bool ok = true;
-            float number;
+            values.GroundOffset = Number(xml.GroundOffset, "GroundOffset", float.MinValue, float.MaxValue, at, log, ref ok);
+            values.MaxSlope = Number(xml.MaxSlope, "MaxSlope", 0, MaxSlopeDegrees, at, log, ref ok);
+            values.MaxHeightVariation = Number(xml.MaxHeightVariation, "MaxHeightVariation", 0, float.MaxValue, at, log, ref ok);
 
-            if (groundOffset != null)
+            if (xml.Processing != null)
             {
-                if (ValueParser.Float(groundOffset, "GroundOffset", float.MinValue, float.MaxValue, at, log, out number))
-                    values.GroundOffset = number;
-                else
-                    ok = false;
-            }
-
-            if (maxSlope != null)
-            {
-                if (ValueParser.Float(maxSlope, "MaxSlope", 0, MaxSlopeDegrees, at, log, out number))
-                    values.MaxSlope = number;
-                else
-                    ok = false;
-            }
-
-            if (maxHeightVariation != null)
-            {
-                if (ValueParser.Float(maxHeightVariation, "MaxHeightVariation", 0, float.MaxValue, at, log, out number))
-                    values.MaxHeightVariation = number;
-                else
-                    ok = false;
-            }
-
-            if (processing != null)
-            {
-                values.Processing = new System.Collections.Generic.List<string>(ValueParser.IdList(processing));
+                values.Processing = new System.Collections.Generic.List<string>(ValueParser.IdList(xml.Processing));
                 foreach (string id in values.Processing)
                     ok &= ValueParser.Reference(id, "Processing", at, log);
             }
 
-            if (loot != null)
+            if (xml.Loot != null)
             {
                 // An empty text states "no loot here".
-                if (loot.Length == 0 || ValueParser.Reference(loot, "Loot", at, log))
-                    values.Loot = loot;
+                if (xml.Loot.Length == 0 || ValueParser.Reference(xml.Loot, "Loot", at, log))
+                    values.Loot = xml.Loot;
                 else
                     ok = false;
             }
 
             return ok;
+        }
+
+        private delegate bool Parse<T>(string text, string name, Where at, ContentLog log, out T value);
+
+        // What an attribute states: null when it isn't written. Null after an error too,
+        // which also clears ok.
+        private static T? Stated<T>(Parse<T> parse, string text, string name, Where at, ContentLog log, ref bool ok)
+            where T : struct
+        {
+            T value;
+            if (text == null)
+                return null;
+            if (parse(text, name, at, log, out value))
+                return value;
+
+            ok = false;
+            return null;
+        }
+
+        // The same for a number from min to max.
+        private static float? Number(string text, string name, float min, float max, Where at, ContentLog log, ref bool ok)
+        {
+            float value;
+            if (text == null)
+                return null;
+            if (ValueParser.Float(text, name, min, max, at, log, out value))
+                return value;
+
+            ok = false;
+            return null;
         }
 
         private static bool SlotValues(SlotValuesXml xml, string which, Where at, ContentLog log, out SlotValues values)
@@ -73,59 +71,27 @@ namespace Scrapyard.Engine.Content
             values = new SlotValues();
             bool ok = true;
 
-            if (xml.Count != null)
-            {
-                IntRange count;
-                if (ValueParser.Count(xml.Count, which + "Count", at, log, out count))
-                    values.Count = count;
-                else
-                    ok = false;
-            }
-
-            if (xml.Chance != null)
-            {
-                float chance;
-                if (ValueParser.Chance(xml.Chance, which + "Chance", at, log, out chance))
-                    values.Chance = chance;
-                else
-                    ok = false;
-            }
-
-            if (xml.Spacing != null)
-            {
-                float spacing;
-                if (ValueParser.Float(xml.Spacing, which + "Spacing", 0, float.MaxValue, at, log, out spacing))
-                    values.Spacing = spacing;
-                else
-                    ok = false;
-            }
-
-            if (xml.Required != null)
-            {
-                bool required;
-                if (ValueParser.Bool(xml.Required, which + "Required", at, log, out required))
-                    values.Required = required;
-                else
-                    ok = false;
-            }
-
+            values.Count = Stated<IntRange>(ValueParser.Count, xml.Count, which + "Count", at, log, ref ok);
+            values.Chance = Stated<float>(ValueParser.Chance, xml.Chance, which + "Chance", at, log, ref ok);
+            values.Spacing = Number(xml.Spacing, which + "Spacing", 0, float.MaxValue, at, log, ref ok);
+            values.Required = Stated<bool>(ValueParser.Bool, xml.Required, which + "Required", at, log, ref ok);
             ok &= Placement(xml, which, at, log, out values.Placement);
             return ok;
         }
 
         private static void AddStructureProfile(ModContent content, StructureProfileXml xml, string file, string path, ContentLog log)
         {
-            var at = new Where(content.Id, file, StructureProfileKind, xml.Id);
+            var at = new Where(content.Id, file, Kinds.StructureProfile, xml.Id);
             if (!HasId(content, xml.Id, at, path, log))
             {
                 return;
             }
-            content.Wrote(StructureProfileKind, xml.Id, file);
+            content.Wrote(Kinds.StructureProfile, xml.Id, file);
 
             StructureValues values;
             if (!StructureValues(xml, at, log, out values) | HasUnknownName(content, file, path))
             {
-                content.Reject(StructureProfileKind, xml.Id);
+                content.Reject(Kinds.StructureProfile, xml.Id);
                 return;
             }
 
@@ -134,17 +100,17 @@ namespace Scrapyard.Engine.Content
 
         private static void AddSlotProfile(ModContent content, SlotProfileXml xml, string file, string path, ContentLog log)
         {
-            var at = new Where(content.Id, file, SlotProfileKind, xml.Id);
+            var at = new Where(content.Id, file, Kinds.SlotProfile, xml.Id);
             if (!HasId(content, xml.Id, at, path, log))
             {
                 return;
             }
-            content.Wrote(SlotProfileKind, xml.Id, file);
+            content.Wrote(Kinds.SlotProfile, xml.Id, file);
 
             SlotValues values;
             if (!SlotValues(xml, "", at, log, out values) | HasUnknownName(content, file, path))
             {
-                content.Reject(SlotProfileKind, xml.Id);
+                content.Reject(Kinds.SlotProfile, xml.Id);
                 return;
             }
 
@@ -156,11 +122,11 @@ namespace Scrapyard.Engine.Content
         // every item of the mod without the author having asked for it.
         private static bool ReadDefaults(ModContent content, DefaultsXml xml, string file, ContentLog log)
         {
-            var at = new Where(content.Id, file, DefaultsKind, null);
+            var at = new Where(content.Id, file, Kinds.Defaults, null);
             var defaults = content.Defaults;
 
             bool ok = !HasUnknownName(content, file, "Defaults[0]");
-            ok &= StructureValues(xml.GroundOffset, xml.MaxSlope, xml.MaxHeightVariation, xml.Processing, xml.Loot, at, log, defaults.Structure);
+            ok &= StructureValues(xml, at, log, out defaults.Structure);
 
             if (xml.Owner != null)
             {
@@ -168,15 +134,7 @@ namespace Scrapyard.Engine.Content
                 ok &= defaults.Owner != null;
             }
 
-            if (xml.Spacing != null)
-            {
-                float spacing;
-                if (ValueParser.Float(xml.Spacing, "Spacing", 0, float.MaxValue, at, log, out spacing))
-                    defaults.Spacing = spacing;
-                else
-                    ok = false;
-            }
-
+            defaults.Spacing = Number(xml.Spacing, "Spacing", 0, float.MaxValue, at, log, ref ok);
             ok &= Conditions(xml.Conditions, "", at, log, out defaults.Conditions);
             return ok;
         }

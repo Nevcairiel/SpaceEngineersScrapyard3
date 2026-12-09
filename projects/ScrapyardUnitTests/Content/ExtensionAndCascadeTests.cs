@@ -70,7 +70,7 @@ namespace Scrapyard.UnitTests.Content
                 "<Pool Id=\"A/Sheds\" Mode=\"Extend\" NothingWeight=\"1\"><Entry Prefab=\"Shed\" /></Pool><Theme Id=\"A/Farm\" Mode=\"Extend\" Weight=\"2\"><Slot Ref=\"Shed\">" + Scatter + "</Slot></Theme>",
                 "<Pool Id=\"A/Sheds\" Mode=\"Extend\"><Entry Prefab=\"Hut\" /></Pool><Theme Id=\"Camp\" Owner=\"SPRT\"><Anchor Ref=\"A/Silo\" /><Slot Ref=\"A/Sheds\">" + Scatter + "</Slot></Theme>");
 
-            Assert.Contains(Warnings, m => m.Mod == "C" && m.Text == "mod 'A' has no pool 'Sheds', so there is nothing to extend. The extension is skipped");
+            Assert.Contains(Warnings, m => m.Mod == "C" && m.Text == "mod 'A' has no pool with the id 'Sheds', so there is nothing to extend. The extension is skipped");
             Assert.Contains(Errors, m => m.Mod == "C" && m.Text == "the slot for 'A/Sheds' is dropped: mod 'A' has no structure or pool with the id 'Sheds'");
             Assert.True(registry.Themes.ContainsKey("A/Farm"));
         }
@@ -145,7 +145,7 @@ namespace Scrapyard.UnitTests.Content
             Assert.Equal("B", message.Mod);
             Assert.Equal("A/Anchors", message.Id);
             Assert.Equal("the entry 'Maybe' this extension adds is left out: the anchor of theme 'A/Farm' draws from this pool, and the entry leads to pool 'Maybe', "
-                + "which has a NothingWeight. An anchor must always give a piece", message.Text);
+                + "which has a NothingWeight. An anchor must always give a piece, and any theme may use a pool for its anchor: what is added to another mod's pool must always give one", message.Text);
             Assert.Equal(new[] { "A/Silo", "B/Barn" }, registry.Pools["A/Anchors"].Entries.Select(e => e.Ref));
             Assert.True(registry.Themes.ContainsKey("A/Farm"));
         }
@@ -272,7 +272,7 @@ namespace Scrapyard.UnitTests.Content
             Load(Silo + "<Structure Prefab=\"Shed\" Processing=\"Stirp\" /><Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"Silo\" /><Slot Ref=\"Shed\">" + Scatter + "</Slot></Theme>");
 
             Assert.Equal(2, Errors.Count);
-            Assert.Equal("the slot for 'Shed' is dropped: 'Shed' is not used: it names the processing rule set 'Stirp', which can't be used", Errors[1].Text);
+            Assert.Equal("the slot for 'Shed' is dropped: 'Shed' is not used (see its error)", Errors[1].Text);
         }
 
         [Fact]

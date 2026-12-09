@@ -54,7 +54,6 @@ namespace Scrapyard.UnitTests.Content
 
             Assert.Empty(_log.Messages);
             Assert.Equal("Scrap", result.Id);
-            Assert.Same(_mod, result.Mod);
             var file = Assert.Single(result.Files);
             Assert.Equal(Manifest, file.Key);
             Assert.Same(result.Manifest, file.Value);
@@ -167,7 +166,7 @@ namespace Scrapyard.UnitTests.Content
         {
             _files.AddFile(_mod, Manifest, "");
 
-            Assert.Null(Read());
+            Assert.True(Read().Unusable);
             var message = OnlyError();
             Assert.Equal("Mod Folder", message.Mod);
             Assert.Equal(Manifest, message.File);
@@ -194,7 +193,7 @@ namespace Scrapyard.UnitTests.Content
         {
             _files.AddFile(_mod, Manifest, "<ScrapyardManifest SchemaVersion=\"1\" Id=\"Scrap\">");
 
-            Assert.Null(Read());
+            Assert.True(Read().Unusable);
             Assert.StartsWith("not valid XML: ", OnlyError().Text);
         }
 
@@ -221,7 +220,7 @@ namespace Scrapyard.UnitTests.Content
         {
             _files.AddFile(_mod, Manifest, "<ScrapyardContent />");
 
-            Assert.Null(Read());
+            Assert.True(Read().Unusable);
             Assert.Contains("expected <ScrapyardManifest>", OnlyError().Text);
         }
 
@@ -243,7 +242,7 @@ namespace Scrapyard.UnitTests.Content
         {
             _files.AddFile(_mod, Manifest, ManifestText(attributes: attributes));
 
-            Assert.Null(Read());
+            Assert.True(Read().Unusable);
             var message = OnlyError();
             Assert.Equal("Mod Folder", message.Mod);
             Assert.Contains("needs an Id", message.Text);
@@ -259,7 +258,7 @@ namespace Scrapyard.UnitTests.Content
             _files.AddFile(_mod, Manifest, ManifestText("<File>Scrapyard/A.xml</File>", attributes));
             _files.AddFile(_mod, "Scrapyard/A.xml", "<ScrapyardContent />");
 
-            Assert.Null(Read());
+            Assert.True(Read().Unusable);
             var message = OnlyError();
             Assert.Equal("Scrap", message.Mod);
             Assert.Contains("SchemaVersion", message.Text);
@@ -317,7 +316,7 @@ namespace Scrapyard.UnitTests.Content
             var files = new ThrowingFiles(_files) { ThrowOnExists = Manifest };
             _files.AddFile(_mod, Manifest, ManifestText());
 
-            Assert.Null(ContentFileReader.Read(files, _mod, _log));
+            Assert.True(ContentFileReader.Read(files, _mod, _log).Unusable);
             Assert.Contains("disk on fire", OnlyError().Text);
         }
 
@@ -364,7 +363,7 @@ namespace Scrapyard.UnitTests.Content
         {
             _files.AddFile(_mod, Manifest, "<ScrapyardManifest SchemaVersoin=\"1\" Id=\"Scrap\" />");
 
-            Assert.Null(ContentFileReader.Read(_files, _mod, _log));
+            Assert.True(ContentFileReader.Read(_files, _mod, _log).Unusable);
             Assert.Equal(2, _log.ErrorCount);
             Assert.Equal("unknown attribute 'SchemaVersoin'", _log.Messages[0].Text);
             Assert.StartsWith("SchemaVersion is missing", _log.Messages[1].Text);

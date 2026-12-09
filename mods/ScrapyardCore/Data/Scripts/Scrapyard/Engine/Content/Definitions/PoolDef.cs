@@ -7,20 +7,26 @@ namespace Scrapyard.Engine.Content.Definitions
     {
         public override string Kind
         {
-            get { return DefinitionBuilder.PoolKind; }
+            get { return Kinds.Pool; }
         }
 
         /// <summary>The weight of placing nothing. 0: the pool always gives a piece.</summary>
         public float NothingWeight;
 
         /// <summary>Made from the entries written in a slot; no author named it.</summary>
-        public bool Generated;
+        public bool Generated
+        {
+            get { return SlotLabel != null; }
+        }
 
         /// <summary>For a pool made from a slot's entries: the slot, in words for a message, such as "slot 2"; and the kind and id of what the slot belongs to.</summary>
         public string SlotLabel, OwnerKind, OwnerId;
 
         /// <summary>Whether entries were written for the pool, whatever became of them.</summary>
         public bool HadEntries;
+
+        /// <summary>Whether an entry written for the pool was left out for an error of its own, before the mods were merged.</summary>
+        public bool LostEntries;
 
         public List<PoolEntry> Entries = new List<PoolEntry>();
     }
@@ -36,7 +42,10 @@ namespace Scrapyard.Engine.Content.Definitions
         /// <summary>The file the entry is written in.</summary>
         public string File;
 
-        /// <summary>Whether the entry was added by a Mode="Extend" pool, not written with the pool itself.</summary>
+        /// <summary>
+        /// Whether another mod added the entry with a Mode="Extend" pool. What a mod adds to
+        /// its own pool that way counts as written in the pool.
+        /// </summary>
         public bool Extension;
 
         /// <summary>Whether the entry is a structure written in place (Prefab), not a reference (Ref).</summary>

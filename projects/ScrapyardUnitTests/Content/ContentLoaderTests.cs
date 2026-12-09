@@ -180,7 +180,8 @@ namespace Scrapyard.UnitTests.Content
             ContentRegistry registry = ContentLoader.Load(_files);
 
             Assert.EndsWith("1 disabled, 1 mod left out", registry.Summary);
-            Assert.Contains(registry.Log.Messages, m => m.Mod == "Other" && m.Text == "Profile=\"Base/Building\": the content of mod 'Base' is not used (see its error)");
+            Assert.Contains(registry.Log.Messages, m => m.Mod == "Other" && m.Text == "this mod uses content of mod 'Base', whose content is not used (see its error). "
+                + "1 place that needs it is not used: Scrapyard/Manifest.xml: Structure 'Hut': Profile=\"Base/Building\"");
         }
     }
 }

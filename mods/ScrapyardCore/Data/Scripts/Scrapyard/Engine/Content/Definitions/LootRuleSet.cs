@@ -7,7 +7,7 @@ namespace Scrapyard.Engine.Content.Definitions
     {
         public override string Kind
         {
-            get { return DefinitionBuilder.LootKind; }
+            get { return Kinds.LootRules; }
         }
 
         /// <summary>Applied in this order; a block is filled at most once.</summary>

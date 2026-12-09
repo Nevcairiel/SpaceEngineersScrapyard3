@@ -3407,6 +3407,10 @@
       <Name>ScrapyardExample</Name>
       <PublishedServiceName>Steam</PublishedServiceName>
     </ModItem>
+    <ModItem FriendlyName="ScrapyardExampleAddOn">
+      <Name>ScrapyardExampleAddOn</Name>
+      <PublishedServiceName>Steam</PublishedServiceName>
+    </ModItem>
   </Mods>
   <Scenario Type="MyObjectBuilder_ScenarioDefinition" Subtype="StarSystem" />
   <RespawnCooldowns>

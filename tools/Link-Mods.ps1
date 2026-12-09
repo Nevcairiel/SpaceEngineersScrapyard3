@@ -5,7 +5,8 @@
 .DESCRIPTION
     Creates directory junctions, which need no admin rights:
       <GameModsPath>\ScrapyardCore     -> mods\ScrapyardCore
-      <GameModsPath>\ScrapyardExample  -> mods\ScrapyardExample
+      <GameModsPath>\ScrapyardExample       -> mods\ScrapyardExample
+      <GameModsPath>\ScrapyardExampleAddOn  -> mods\ScrapyardExampleAddOn
       <GameModsPath>\ScrapyardTests    -> mods\ScrapyardTests
     and, inside the testing mod, a link to the core's scripts, so the game compiles the
     core and the in-game tests into one assembly:
@@ -43,6 +44,7 @@ if (-not (Test-Path -LiteralPath $GameModsPath -PathType Container)) {
 $links = @(
     @{ Link = Join-Path $GameModsPath 'ScrapyardCore';    Target = Join-Path $modsRoot 'ScrapyardCore' }
     @{ Link = Join-Path $GameModsPath 'ScrapyardExample'; Target = Join-Path $modsRoot 'ScrapyardExample' }
+    @{ Link = Join-Path $GameModsPath 'ScrapyardExampleAddOn'; Target = Join-Path $modsRoot 'ScrapyardExampleAddOn' }
     @{ Link = Join-Path $GameModsPath 'ScrapyardTests';   Target = Join-Path $modsRoot 'ScrapyardTests' }
     @{ Link = Join-Path $modsRoot 'ScrapyardTests\Data\Scripts\ScrapyardTests\Core'
        Target = Join-Path $modsRoot 'ScrapyardCore\Data\Scripts\Scrapyard' }

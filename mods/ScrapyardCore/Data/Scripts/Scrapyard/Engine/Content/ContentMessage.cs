@@ -56,10 +56,10 @@ namespace Scrapyard.Engine.Content
 
         public int WarningCount { get; private set; }
 
-        public void Error(string mod, string file, string kind, string id, string text, int line = 0)
+        public ContentMessage Error(string mod, string file, string kind, string id, string text, int line = 0)
         {
-            Add(ContentSeverity.Error, mod, file, kind, id, text, line);
             ErrorCount++;
+            return Add(ContentSeverity.Error, mod, file, kind, id, text, line);
         }
 
         public void Warning(string mod, string file, string kind, string id, string text, int line = 0)
@@ -86,9 +86,9 @@ namespace Scrapyard.Engine.Content
             WarningCount += other.WarningCount;
         }
 
-        private void Add(ContentSeverity severity, string mod, string file, string kind, string id, string text, int line)
+        private ContentMessage Add(ContentSeverity severity, string mod, string file, string kind, string id, string text, int line)
         {
-            _messages.Add(new ContentMessage
+            var message = new ContentMessage
             {
                 Severity = severity,
                 Mod = mod,
@@ -97,7 +97,9 @@ namespace Scrapyard.Engine.Content
                 Kind = kind,
                 Id = id,
                 Text = text,
-            });
+            };
+            _messages.Add(message);
+            return message;
         }
     }
 }

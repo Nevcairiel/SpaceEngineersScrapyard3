@@ -26,6 +26,23 @@ namespace Scrapyard.Engine.Content
 
         public ContentLog Log { get; }
 
+        /// <summary>Every slot: those of the structures, and each theme's anchor and slots.</summary>
+        public IEnumerable<SlotDef> Slots()
+        {
+            foreach (StructureDef structure in Structures.Values)
+            {
+                foreach (SlotDef slot in structure.Slots)
+                    yield return slot;
+            }
+
+            foreach (ThemeDef theme in Themes.Values)
+            {
+                yield return theme.Anchor;
+                foreach (SlotDef slot in theme.Slots)
+                    yield return slot;
+            }
+        }
+
         /// <summary>How many definitions and extensions the validator took out.</summary>
         public int TakenOut;
 
@@ -41,11 +58,29 @@ namespace Scrapyard.Engine.Content
             }
         }
 
-        /// <summary>How many mods have content that is not used as a whole, because of an error in their Defaults.</summary>
-        public int ModsLeftOut;
+        /// <summary>
+        /// Every mod with a manifest id, by it. Null for one whose content is left out as a
+        /// whole: a reference to it can then say so.
+        /// </summary>
+        public Dictionary<string, ModContent> Known { get; } = new Dictionary<string, ModContent>();
 
-        /// <summary>The manifest ids of those mods, as far as they got one.</summary>
-        public HashSet<string> LeftOutIds { get; } = new HashSet<string>();
+        /// <summary>Mods that are left out and have no manifest id of their own: it can't be read, or an earlier mod has it.</summary>
+        public int LeftOutWithoutId;
+
+        /// <summary>How many mods have a manifest and content that is not used as a whole.</summary>
+        public int ModsLeftOut
+        {
+            get
+            {
+                int count = LeftOutWithoutId;
+                foreach (ModContent mod in Known.Values)
+                {
+                    if (mod == null)
+                        count++;
+                }
+                return count;
+            }
+        }
 
         /// <summary>One line saying what loaded, such as "Scrapyard content: 2 mods, 12 structures, …; 0 errors, 1 warning, 0 disabled".</summary>
         public string Summary
@@ -65,6 +100,12 @@ namespace Scrapyard.Engine.Content
                     + Count(Log.ErrorCount, "error") + ", " + Count(Log.WarningCount, "warning") + ", " + Disabled + " disabled"
                     + (ModsLeftOut > 0 ? ", " + Count(ModsLeftOut, "mod") + " left out" : "");
             }
+        }
+
+        /// <summary>Why nothing of these kinds has the key that a reference written in the given mod stands for (see <see cref="Missing.Why"/>).</summary>
+        public string WhyMissing(string key, string word, string mod, string attribute, params string[] kinds)
+        {
+            return Missing.Why(key, word, mod, attribute, Known, kinds);
         }
 
         private static string Count(int count, string what)

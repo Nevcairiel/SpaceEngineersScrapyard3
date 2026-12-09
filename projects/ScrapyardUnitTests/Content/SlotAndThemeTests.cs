@@ -46,7 +46,7 @@ namespace Scrapyard.UnitTests.Content
             Assert.False(slot.Invalid);
             Assert.False(slot.IsAnchor);
             Assert.Equal("slot 1", slot.Label);
-            Assert.Equal("Cars", slot.Def.Ref);
+            Assert.Equal("Scrap/Cars", slot.Def.Ref);
             Assert.Equal("Scrap", slot.Def.Mod);
             Assert.Null(slot.Values.Count);
             Assert.Null(slot.Values.Chance);
@@ -88,7 +88,7 @@ namespace Scrapyard.UnitTests.Content
             Assert.True(pool.Generated);
             Assert.Equal("S/#slot2", pool.Id);
             Assert.Equal("Scrap/S/#slot2", pool.Key);
-            Assert.Equal(new[] { "Car", "Wreck" }, pool.Entries.Select(e => e.Ref));
+            Assert.Equal(new[] { "Scrap/Car", "Scrap/Wreck" }, pool.Entries.Select(e => e.Ref));
             Assert.Equal(3f, pool.Entries[0].Weight);
 
             RawStructure car = content.Structures.Single(s => s.Id == "Car");
@@ -103,7 +103,7 @@ namespace Scrapyard.UnitTests.Content
 
             Assert.Contains("slot 1: entry 1: Weight=\"x\"", TestContent.OnlyError(_log).Text);
             Assert.False(content.Structures[0].Slots[0].Invalid);
-            Assert.Equal("B", Assert.Single(content.Structures[0].Slots[0].Def.OwnPool.Entries).Ref);
+            Assert.Equal("Scrap/B", Assert.Single(content.Structures[0].Slots[0].Def.OwnPool.Entries).Ref);
         }
 
         [Fact]
@@ -112,7 +112,7 @@ namespace Scrapyard.UnitTests.Content
             var content = Build("<Pool Id=\"P\"><Entry Prefab=\"Hangar\"><Slot Ref=\"Cars\"><Pinned><Offset x=\"0\" y=\"3\" z=\"5\" /></Pinned></Slot></Entry></Pool>");
 
             Assert.Empty(_log.Messages);
-            Assert.Equal("Cars", content.Structures.Single(s => s.Id == "Hangar").Slots[0].Def.Ref);
+            Assert.Equal("Scrap/Cars", content.Structures.Single(s => s.Id == "Hangar").Slots[0].Def.Ref);
         }
 
         // --- a slot's own values ------------------------------------------------------
@@ -377,9 +377,9 @@ namespace Scrapyard.UnitTests.Content
             Assert.Equal(1f, theme.Def.Weight);
             Assert.True(theme.Anchor.IsAnchor);
             Assert.Equal("anchor", theme.Anchor.Label);
-            Assert.Equal("FarmAnchors", theme.Anchor.Def.Ref);
+            Assert.Equal("Scrap/FarmAnchors", theme.Anchor.Def.Ref);
             Assert.Null(theme.Anchor.Values.Placement);
-            Assert.Equal(new[] { "Sheds", "Cars" }, theme.Slots.Select(s => s.Def.Ref));
+            Assert.Equal(new[] { "Scrap/Sheds", "Scrap/Cars" }, theme.Slots.Select(s => s.Def.Ref));
             Assert.Equal(0.3f, theme.Slots[1].Values.Chance);
             Assert.False(theme.Slots[1].IsAnchor);
         }
@@ -470,7 +470,7 @@ namespace Scrapyard.UnitTests.Content
             RawTheme theme = Assert.Single(content.Themes);
             Assert.True(theme.Extend);
             Assert.Null(theme.Anchor);
-            Assert.Equal("MySheds", Assert.Single(theme.Slots).Def.Ref);
+            Assert.Equal("Scrap/MySheds", Assert.Single(theme.Slots).Def.Ref);
         }
 
         [Theory]

@@ -88,7 +88,7 @@ Left to later phases, each with the rule it needs:
   on it is an error.
 - **Keys:** the registry holds every definition under its key `ModId/Id` (`Def.Key`;
   `Def.Id` stays the id as written), and every reference in a loaded definition is a key.
-  `ValueResolver` turns the written references into keys: a name is completed with the mod
+  `DefinitionBuilder` turns the written references into keys: a name is completed with the mod
   it is written in, which for a value taken from a profile is the profile's mod. Messages
   show a key the way the reading mod's author writes it (`ContentIds.Shown`).
 - **`Processing`** is a comma-separated list of processing rule set ids; **`Loot`** is one id.
@@ -204,9 +204,11 @@ All paths below `mods/ScrapyardCore/Data/Scripts/Scrapyard/`.
 | `Engine/Content/UnknownNameScan.cs` | Finds element and attribute names that are not in the table |
 | `Engine/Content/ContentFileReader.cs` | One mod: manifest, listed files → XML classes plus messages |
 | `Engine/Content/ValueParser.cs` | Text → number, chance, weight, bool, vector, id list, with messages |
+| `Engine/Content/Where.cs`, `Kinds.cs` | The place of a message; the kind names used in messages |
+| `Engine/Content/Missing.cs` | The one wording for why a named definition is not there |
 | `Engine/Content/Definitions/*.cs` | The definitions the rest of the engine uses (below) |
 | `Engine/Content/DefinitionBuilder.cs` | One mod's XML classes → that mod's definitions, values still unresolved |
-| `Engine/Content/RegistryMerger.cs` | All mods → one set: id clashes, extensions |
+| `Engine/Content/RegistryMerger.cs` | All mods → one set; extensions |
 | `Engine/Content/ValueResolver.cs` | Item, profile, pool profile, mod defaults, built-in default |
 | `Engine/Content/ContentValidator.cs` | Rules over the merged, resolved content; disabling and its cascade |
 | `Engine/Content/ContentRegistry.cs` | The result: lookups by id, the messages, the summary line |

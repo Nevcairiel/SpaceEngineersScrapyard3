@@ -171,11 +171,11 @@ namespace Scrapyard.UnitTests.Content
             Assert.All(warnings, m => Assert.Equal("B", m.Mod));
             Assert.Equal(new[]
             {
-                "mod 'A' has no pool 'Sheds', so there is nothing to extend. The extension is skipped",
+                "mod 'A' has no pool with the id 'Sheds', so there is nothing to extend. The extension is skipped",
                 "'A/Hut' is a structure, not a pool, so there is nothing to extend. The extension is skipped",
                 "no loaded mod has the id 'Nope', so there is nothing to extend. The extension is skipped",
-                "the pool 'Bad' of mod 'A' has an error of its own and is not used, so there is nothing to extend. The extension is skipped",
-                "this mod has no theme 'Farm', so there is nothing to extend. The extension is skipped",
+                "the pool 'A/Bad' has an error of its own and is not used, so there is nothing to extend. The extension is skipped",
+                "no theme has the id 'Farm', so there is nothing to extend. The extension is skipped",
             }, warnings.Select(m => m.Text));
             // The message names the target as the author wrote it.
             Assert.Equal(new[] { "A/Sheds", "A/Hut", "Nope/Sheds", "A/Bad", "Farm" }, warnings.Select(m => m.Id));
@@ -191,7 +191,7 @@ namespace Scrapyard.UnitTests.Content
             // Without a mod id the extension means this mod's own pool.
             ContentRegistry registry = Merge("<Pool Id=\"Sheds\"><Entry Ref=\"One\" /></Pool>", "<Pool Id=\"Sheds\" Mode=\"Extend\"><Entry Ref=\"Two\" /></Pool>");
 
-            Assert.Equal("this mod has no pool 'Sheds' (mod 'A' has one of that id; to mean that one, write Id=\"A/Sheds\"), so there is nothing to extend. The extension is skipped",
+            Assert.Equal("no pool has the id 'Sheds' (mod 'A' has one of that id; to mean that one, write Id=\"A/Sheds\"), so there is nothing to extend. The extension is skipped",
                 TestContent.OnlyWarning(_log).Text);
             Assert.Single(registry.Pools["A/Sheds"].Entries);
         }

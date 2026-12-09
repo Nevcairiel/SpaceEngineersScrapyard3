@@ -7,7 +7,7 @@ namespace Scrapyard.Engine.Content.Definitions
     {
         public override string Kind
         {
-            get { return DefinitionBuilder.ThemeKind; }
+            get { return Kinds.Theme; }
         }
 
         /// <summary>Relative chance among the themes that may appear at a site.</summary>

@@ -9,27 +9,30 @@ namespace Scrapyard.UnitTests.Content
     {
         protected const string Scatter = "<Scatter Distance=\"5\" />";
 
-        protected readonly ContentLog Log = new ContentLog();
+        protected ContentLog Log = new ContentLog();
 
         /// <summary>Mods "A", "B", "C" in load order, each with the given manifest content: built, resolved, merged, validated.</summary>
         protected ContentRegistry Load(params string[] modXmls)
         {
-            var built = new List<ModContent>();
-            var byId = new Dictionary<string, ModContent>();
+            var named = new string[modXmls.Length];
             for (int i = 0; i < modXmls.Length; i++)
+                named[i] = (char)('A' + i) + "|" + modXmls[i];
+            return LoadNamed(named);
+        }
+
+        /// <summary>The same with the mods' ids given, each as "Id|manifest content", in load order.</summary>
+        protected ContentRegistry LoadNamed(params string[] mods)
+        {
+            var files = new FakeContentFiles();
+            foreach (string mod in mods)
             {
-                ModContent content = DefinitionBuilder.Build(TestContent.Read(Log, ((char)('A' + i)).ToString(), modXmls[i]), Log);
-                if (content == null)
-                    continue;
-                built.Add(content);
-                byId[content.Id] = content;
+                string id = mod.Substring(0, mod.IndexOf('|'));
+                files.AddFile(files.AddMod(id + " folder"), ContentFileReader.ManifestPath,
+                    "<ScrapyardManifest SchemaVersion=\"1\" Id=\"" + id + "\">" + mod.Substring(id.Length + 1) + "</ScrapyardManifest>");
             }
 
-            foreach (ModContent content in built)
-                ValueResolver.Resolve(content, byId, Log);
-
-            ContentRegistry registry = RegistryMerger.Merge(built, Log);
-            ContentValidator.Run(registry);
+            ContentRegistry registry = ContentLoader.Load(files);
+            Log = registry.Log;
             return registry;
         }
 

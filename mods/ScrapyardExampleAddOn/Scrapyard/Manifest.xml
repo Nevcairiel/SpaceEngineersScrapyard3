@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  A small add-on for the example content mod: it adds to that mod's content and builds on
+  it. What belongs to another mod is named with that mod's id in front, as in
+  "ScrapyardExample/Farm". A name without a mod id always means this mod's own.
+-->
+<ScrapyardManifest SchemaVersion="1" Id="ScrapyardExampleAddOn">
+  <!-- Defaults apply to their own mod only, so this mod names the example's sets itself -->
+  <Defaults Owner="SCRAP" Loot="ScrapyardExample/BasicLoot" Processing="ScrapyardExample/StripLegacyHelpers" />
+
+  <!--
+    One more anchor for the example's farm. The profile is the example's: it gives what is
+    written in that profile, and nothing of the example's Defaults.
+  -->
+  <Pool Id="ScrapyardExample/FarmAnchors" Mode="Extend" Profile="ScrapyardExample/Building">
+    <Entry Prefab="(NPC-SY) Silo #02" />
+  </Pool>
+
+  <!-- One more slot for the farm. "Troughs" is this mod's pool, also in here -->
+  <Theme Id="ScrapyardExample/Farm" Mode="Extend">
+    <Slot Ref="Troughs" Chance="0.5" Profile="ScrapyardExample/NearAnchor" />
+  </Theme>
+
+  <!-- A pool of this mod, with a structure of its own next to one of the example's -->
+  <Pool Id="Troughs" Profile="ScrapyardExample/Loose">
+    <Entry Prefab="(NPC-SY) Feed Trough" Loot="TroughLoot" Weight="2" />
+    <Entry Ref="ScrapyardExample/(NPC-SY) Wheelbarrow" />
+  </Pool>
+
+  <!-- Ids are local to their mod: this "Clutter" and the example's are two pools -->
+  <Pool Id="Clutter">
+    <Entry Ref="Troughs" />
+    <Entry Ref="ScrapyardExample/Clutter" Weight="3" />
+  </Pool>
+
+  <!-- A theme of this mod, built from both mods -->
+  <Theme Id="Paddock">
+    <Anchor Ref="ScrapyardExample/(NPC-SY) Hangar #01" />
+    <Slot Ref="Clutter" Count="1-2"><Scatter Distance="10-20" /></Slot>
+    <!-- Entries written in the slot itself -->
+    <Slot Chance="0.3">
+      <Entry Prefab="(NPC-SY) Farm Crush" />
+      <Scatter Distance="20-30" />
+    </Slot>
+  </Theme>
+
+  <LootRules Id="TroughLoot">
+    <Rule Container="(NPC-SY)Locker-LootContainer" Count="1">
+      <Block Type="CargoContainer" Subtype="LargeBlockLockers" />
+      <!-- Datapads from the example's stories -->
+      <Datapads From="ScrapyardExample/SettlerStories" Chance="0.5" />
+    </Rule>
+  </LootRules>
+</ScrapyardManifest>

@@ -5,23 +5,6 @@ using VRageMath;
 
 namespace Scrapyard.Engine.Content
 {
-    /// <summary>The item a value belongs to, for messages.</summary>
-    public struct Where
-    {
-        public string Mod;
-        public string File;
-        public string Kind;
-        public string Id;
-
-        public Where(string mod, string file, string kind, string id)
-        {
-            Mod = mod;
-            File = file;
-            Kind = kind;
-            Id = id;
-        }
-    }
-
     /// <summary>
     /// Turns attribute text into values. Each method returns false and logs one error naming
     /// the attribute and the text when the text is wrong; it never substitutes a default.
@@ -139,12 +122,6 @@ namespace Scrapyard.Engine.Content
             return ids;
         }
 
-        /// <summary>An id as an author may write it: not empty, no '/' or ',', no spaces around it.</summary>
-        public static bool Id(string text, string name, Where at, ContentLog log)
-        {
-            return IsId(text) || Fail(text, name, "expected an id without '/' or ',' and without spaces around it", at, log);
-        }
-
         /// <summary>A reference to a definition: an id of this mod, or "ModId/Id" for another mod's.</summary>
         public static bool Reference(string text, string name, Where at, ContentLog log)
         {
@@ -160,6 +137,7 @@ namespace Scrapyard.Engine.Content
             return slash < 0 ? IsId(text) : IsId(text.Substring(0, slash)) && IsId(text.Substring(slash + 1));
         }
 
+        /// <summary>An id as an author may write it: not empty, no '/' or ',', no spaces around it.</summary>
         public static bool IsId(string text)
         {
             return !string.IsNullOrEmpty(text) && text.Trim() == text && text.IndexOf('/') < 0 && text.IndexOf(',') < 0;

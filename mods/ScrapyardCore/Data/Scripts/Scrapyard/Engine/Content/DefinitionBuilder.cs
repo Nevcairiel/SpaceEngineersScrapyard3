@@ -13,17 +13,13 @@ namespace Scrapyard.Engine.Content
     /// </summary>
     public static partial class DefinitionBuilder
     {
-        public const string StructureKind = "Structure";
-        public const string PoolKind = "Pool";
-        public const string ThemeKind = "Theme";
-
         /// <summary>
         /// Null, after an error, when the mod's Defaults are wrong: they reach nearly
         /// everything in the mod, so none of its content is used.
         /// </summary>
         public static ModContent Build(ModFiles files, ContentLog log)
         {
-            var content = new ModContent { Id = files.Id, Mod = files.Mod, Source = files };
+            var content = new ModContent { Id = files.Id, Source = files };
 
             // The place of an element in its list is its place in the file (see UnknownNameScan).
             foreach (var file in files.Files)
@@ -63,14 +59,14 @@ namespace Scrapyard.Engine.Content
             HashSet<string> inManifest;
             if (files.Manifest.Defaults == null && files.UnknownNames.TryGetValue(ContentFileReader.ManifestPath, out inManifest) && inManifest.Contains(UnknownNameScan.InRoot))
             {
-                log.Error(content.Id, ContentFileReader.ManifestPath, DefaultsKind, null,
+                log.Error(content.Id, ContentFileReader.ManifestPath, Kinds.Defaults, null,
                     "an element of the manifest is not read (see above) and the mod has no <Defaults>, which that element may have been. They would apply to nearly everything in the mod, so none of this mod's content is used");
                 return null;
             }
 
             if (files.Manifest.Defaults != null && !ReadDefaults(content, files.Manifest.Defaults, ContentFileReader.ManifestPath, log))
             {
-                log.Error(content.Id, ContentFileReader.ManifestPath, DefaultsKind, null,
+                log.Error(content.Id, ContentFileReader.ManifestPath, Kinds.Defaults, null,
                     "the mod's <Defaults> have an error (see above). They apply to nearly everything in the mod, so none of this mod's content is used");
                 return null;
             }
@@ -83,7 +79,7 @@ namespace Scrapyard.Engine.Content
         // path: where the element is in its file, for names the schema doesn't have.
         private static string AddStructure(ModContent content, StructureXml xml, string file, string poolProfile, string inlineIn, string path, ContentLog log)
         {
-            var at = new Where(content.Id, file, StructureKind, xml.Id ?? (string.IsNullOrEmpty(xml.Prefab) ? null : xml.Prefab));
+            var at = new Where(content.Id, file, Kinds.Structure, xml.Id ?? (string.IsNullOrEmpty(xml.Prefab) ? null : xml.Prefab));
 
             // With an Id of its own the structure is still known by it: it can clash with
             // another of that id, and what is written in its slots is read.
@@ -115,10 +111,9 @@ namespace Scrapyard.Engine.Content
                 return null;
             }
 
-            content.Wrote(StructureKind, at.Id, file, inlineIn);
+            content.Wrote(Kinds.Structure, at.Id, file, inlineIn);
             var def = new StructureDef { Id = at.Id, Mod = content.Id, File = file, Prefab = xml.Prefab };
-            // The conditions of an entry are the entry's, not the structure's written in it.
-            bool ok = !noPrefab & (inlineIn != null ? !HasUnknownName(content, file, path, "Conditions") : !HasUnknownName(content, file, path));
+            bool ok = !noPrefab & !HasUnknownName(content, file, path, inlineIn != null ? OnTheirOwnInAnEntry : null);
 
             if (xml.ForceStatic != null)
                 ok &= ValueParser.Bool(xml.ForceStatic, "ForceStatic", at, log, out def.ForceStatic);
@@ -155,6 +150,11 @@ namespace Scrapyard.Engine.Content
 
             StructureValues values;
             ok &= StructureValues(xml, at, log, out values);
+            if (xml.Profile != null)
+                ok &= ValueParser.Reference(xml.Profile, "Profile", at, log);
+
+            // The pool's error has said that these structures go with its Profile.
+            ok &= xml.Profile != null || poolProfile != UnreadableProfile;
 
             // Read also when the structure is rejected: a structure written in one of its
             // slots is a structure in its own right.
@@ -165,13 +165,16 @@ namespace Scrapyard.Engine.Content
 
             if (!ok)
             {
-                content.Reject(StructureKind, def.Id);
+                content.Reject(Kinds.Structure, def.Id);
                 return def.Id;
             }
 
             content.Structures.Add(structure);
             return def.Id;
         }
+
+        // Stands for the Profile of a pool that can't be read, for the structures written in the pool.
+        private const string UnreadableProfile = "";
 
         public const string StructureSlotMark = "#slot";
         public const string ThemeSlotMark = "#theme-";
@@ -204,7 +207,7 @@ namespace Scrapyard.Engine.Content
 
         private static void AddPool(ModContent content, PoolXml xml, string file, string path, ContentLog log)
         {
-            var at = new Where(content.Id, file, PoolKind, xml.Id);
+            var at = new Where(content.Id, file, Kinds.Pool, xml.Id);
             bool extend;
             bool modeRead = Mode(xml.Mode, at, log, out extend);
             if (!HasId(content, xml.Id, at, path, log, extend))
@@ -214,18 +217,30 @@ namespace Scrapyard.Engine.Content
             }
 
             var def = new PoolDef { Id = xml.Id, Mod = content.Id, File = file, HadEntries = xml.Entries.Count > 0 };
+
+            // What a mod adds to its own pool counts as written in the pool.
+            bool addsToAnotherMod = extend && ContentIds.ModOf(ContentIds.Qualify(xml.Id, content.Id)) != content.Id;
             bool ok = !HasUnknownName(content, file, path);
 
             ok &= modeRead;
             if (!extend)
-                content.Wrote(PoolKind, xml.Id, file);
+                content.Wrote(Kinds.Pool, xml.Id, file);
+
+            string profile = xml.Profile;
+            if (profile != null && !ValueParser.IsReference(profile))
+            {
+                log.Error(at, "Profile=\"" + profile + "\": expected an id, or ModId/Id for another mod's, without ',' and without spaces around it. "
+                    + "The structures written in this pool without a Profile of their own are not used");
+                profile = UnreadableProfile;
+                ok = false;
+            }
 
             if (xml.NothingWeight != null)
             {
                 if (extend)
                 {
                     if (modeRead)
-                        log.Error(at, "NothingWeight can't be set by an extension; it belongs to the pool that is extended");
+                        log.Error(at, "NothingWeight can't be set by an extension; it belongs to the pool that is extended. This extension is not used");
                     ok = false;
                 }
                 else
@@ -239,15 +254,22 @@ namespace Scrapyard.Engine.Content
             var seen = new HashSet<string>();
             for (int i = 0; i < xml.Entries.Count; i++)
             {
-                PoolEntry entry = Entry(content, xml.Entries[i], "entry " + (i + 1) + ": ", xml.Profile, "pool '" + xml.Id + "'", at, path + "/Entry[" + i + "]", log);
+                PoolEntry entry = Entry(content, xml.Entries[i], "entry " + (i + 1) + ": ", profile, "pool '" + xml.Id + "'", at, path + "/Entry[" + i + "]", log);
                 if (entry == null)
+                {
+                    def.LostEntries = true;
                     continue;
+                }
 
+                // By what they stand for: "Shed" and "ThisMod/Shed" are one structure.
                 if (!seen.Add(entry.Ref))
-                    log.Warning(at, "'" + entry.Ref + "' is listed more than once; use Weight to make an entry more likely");
-                entry.Extension = extend;
+                    log.Warning(at, "'" + ContentIds.Shown(entry.Ref, content.Id) + "' is listed more than once; use Weight to make an entry more likely");
+                entry.Extension = addsToAnotherMod;
                 def.Entries.Add(entry);
             }
+
+            if (ok && extend && xml.Entries.Count == 0)
+                log.Warning(at, "this extension has no entries, so it adds nothing");
 
             if (!ok)
             {
@@ -255,11 +277,11 @@ namespace Scrapyard.Engine.Content
                 if (extend)
                     content.RejectedUnnamed++;
                 else
-                    content.Reject(PoolKind, def.Id);
+                    content.Reject(Kinds.Pool, def.Id);
                 return;
             }
 
-            content.Pools.Add(new RawPool { Id = def.Id, File = file, Profile = xml.Profile, Extend = extend, Def = def });
+            content.Pools.Add(new RawPool { Id = def.Id, File = file, Profile = profile, Extend = extend, Def = def });
         }
 
         // Null, after an error, when the entry can't be used.
@@ -291,7 +313,7 @@ namespace Scrapyard.Engine.Content
                     return null;
 
                 // The scan has said which name is unknown. A reference has no parts of its own.
-                if (HasUnknownName(content, at.File, path, null, false))
+                if (HasUnknownName(content, at.File, path, Nothing))
                     return null;
                 if (!ValueParser.Reference(xml.Ref, which + "Ref", at, log))
                     return null;
@@ -304,15 +326,18 @@ namespace Scrapyard.Engine.Content
                     return null;
                 }
 
-                entry.Ref = xml.Ref;
+                entry.Ref = ContentIds.Qualify(xml.Ref, content.Id);
                 return entry;
             }
 
             // The structure is one in its own right, so it is read also when the entry is
             // wrong. Whether it can be used is known only once the whole mod is read and
             // resolved; its entry is then left out with it (ValueResolver).
-            entry.Ref = AddStructure(content, xml, at.File, poolProfile, inlineIn, path, log);
-            return ok && entry.Ref != null ? entry : null;
+            string id = AddStructure(content, xml, at.File, poolProfile, inlineIn, path, log);
+            if (!ok || id == null)
+                return null;
+            entry.Ref = ContentIds.Key(content.Id, id);
+            return entry;
         }
 
         // The first structure setting written on an entry, or null.
@@ -357,10 +382,18 @@ namespace Scrapyard.Engine.Content
                     + (extension
                         ? ": expected the id of what to add to, or ModId/Id for another mod's, without ',' and without spaces around it"
                         : ": expected an id without '/' or ',' and without spaces around it")
-                    + (!extension && ValueParser.IsReference(id) && (at.Kind == PoolKind || at.Kind == ThemeKind)
-                        ? ". An id belongs to this mod; to add to another mod's " + at.Kind.ToLowerInvariant() + ", set Mode=\"Extend\""
-                        : ""));
+                    + (!extension && ValueParser.IsReference(id) ? WithAModId(content, id, at.Kind) : ""));
             return false;
+        }
+
+        // What to say to an Id of a definition that is written as "ModId/Id".
+        private static string WithAModId(ModContent content, string id, string kind)
+        {
+            if (ContentIds.ModOf(id) == content.Id)
+                return ". Write Id=\"" + ContentIds.IdOf(id) + "\": the Id of a definition is written without the mod id; only a reference and the Id of an extension take one";
+            if (kind == Kinds.Pool || kind == Kinds.Theme)
+                return ". An id belongs to this mod; to add to another mod's " + kind.ToLowerInvariant() + ", set Mode=\"Extend\"";
+            return ". An id belongs to this mod, and of another mod's content only a pool or a theme can be added to (Mode=\"Extend\"); the rest is used as it is, or written anew in this mod";
         }
 
         // "Pool[2]/Entry[0]" in words: "<Entry> number 1 in <Pool> number 3 of this file".
@@ -395,11 +428,18 @@ namespace Scrapyard.Engine.Content
                 DefineStructuresIn(content, slots[i].Entries, null, "a slot of a definition that is not read", file, path + "/Slot[" + i + "]", log);
         }
 
+        // The conditions of an entry are the entry's, not the structure's written in it.
+        private static readonly string[] OnTheirOwnInAnEntry = { "Entry", "Slot", "Anchor", "Rule", "Datapads", "Datapad", "Conditions" };
+
+        // A reference has no parts of its own: a name anywhere in it counts.
+        private static readonly string[] Nothing = new string[0];
+
         // Whether the element at the path, or something inside it, holds a name the schema
         // doesn't have. What is inside a part that is left out on its own doesn't count (an
         // entry of a pool, a slot of a structure), nor what is inside the part named here.
-        private static bool HasUnknownName(ModContent content, string file, string path, string alsoOnItsOwn = null, bool partsOnTheirOwn = true)
+        private static bool HasUnknownName(ModContent content, string file, string path, string[] onTheirOwn = null)
         {
+            onTheirOwn = onTheirOwn ?? UnknownNameScan.LeftOutOnTheirOwn;
             HashSet<string> unknown;
             if (!content.Source.UnknownNames.TryGetValue(file, out unknown))
                 return false;
@@ -413,7 +453,7 @@ namespace Scrapyard.Engine.Content
 
                 string below = at.Substring(path.Length + 1);
                 string name = below.Substring(0, below.IndexOf('['));
-                if (name != alsoOnItsOwn && (!partsOnTheirOwn || System.Array.IndexOf(UnknownNameScan.LeftOutOnTheirOwn, name) < 0))
+                if (System.Array.IndexOf(onTheirOwn, name) < 0)
                     return true;
             }
 
@@ -445,20 +485,20 @@ namespace Scrapyard.Engine.Content
                 string kind = group[0].Kind;
                 log.Error(content.Id, group[0].File, kind, group[0].Id,
                     "defined " + group.Count + " times in this mod: " + string.Join(", ", places) + ". None of them is used."
-                    + (kind != StructureKind ? "" : inline ? " Write a prefab once and refer to it with Ref elsewhere, or give each its own Id." : " Give each its own Id."));
+                    + (kind != Kinds.Structure ? "" : inline ? " Write a prefab once and refer to it with Ref elsewhere, or give each its own Id." : " Give each its own Id."));
                 Remove(content, kind, group[0].Id);
             }
 
             foreach (WrittenDef pool in content.Written)
             {
                 List<WrittenDef> same;
-                if (pool.Kind != PoolKind || !groups.TryGetValue(StructureKind + "\n" + pool.Id, out same) || groups[PoolKind + "\n" + pool.Id][0] != pool)
+                if (pool.Kind != Kinds.Pool || !groups.TryGetValue(Kinds.Structure + "\n" + pool.Id, out same) || groups[Kinds.Pool + "\n" + pool.Id][0] != pool)
                     continue;
 
-                log.Error(content.Id, pool.File, PoolKind, pool.Id,
+                log.Error(content.Id, pool.File, Kinds.Pool, pool.Id,
                     "a structure has the same id (" + same[0].File + "). References are plain ids, so a pool and a structure can't share one. Neither is used.");
-                Remove(content, PoolKind, pool.Id);
-                Remove(content, StructureKind, pool.Id);
+                Remove(content, Kinds.Pool, pool.Id);
+                Remove(content, Kinds.Structure, pool.Id);
             }
         }
 
@@ -467,14 +507,14 @@ namespace Scrapyard.Engine.Content
             content.Reject(kind, id);
             switch (kind)
             {
-                case StructureKind: content.Structures.RemoveAll(s => s.Id == id); break;
-                case PoolKind: content.Pools.RemoveAll(p => !p.Extend && p.Id == id); break;
-                case ThemeKind: content.Themes.RemoveAll(t => !t.Extend && t.Id == id); break;
-                case LootKind: content.LootRuleSets.RemoveAll(s => s.Id == id); break;
-                case DatapadKind: content.DatapadSets.RemoveAll(s => s.Id == id); break;
-                case ProcessingKind: content.ProcessingRuleSets.RemoveAll(s => s.Id == id); break;
-                case StructureProfileKind: content.StructureProfiles.RemoveAll(p => p.Id == id); break;
-                case SlotProfileKind: content.SlotProfiles.RemoveAll(p => p.Id == id); break;
+                case Kinds.Structure: content.Structures.RemoveAll(s => s.Id == id); break;
+                case Kinds.Pool: content.Pools.RemoveAll(p => !p.Extend && p.Id == id); break;
+                case Kinds.Theme: content.Themes.RemoveAll(t => !t.Extend && t.Id == id); break;
+                case Kinds.LootRules: content.LootRuleSets.RemoveAll(s => s.Id == id); break;
+                case Kinds.DatapadSet: content.DatapadSets.RemoveAll(s => s.Id == id); break;
+                case Kinds.ProcessingRules: content.ProcessingRuleSets.RemoveAll(s => s.Id == id); break;
+                case Kinds.StructureProfile: content.StructureProfiles.RemoveAll(p => p.Id == id); break;
+                case Kinds.SlotProfile: content.SlotProfiles.RemoveAll(p => p.Id == id); break;
             }
         }
 

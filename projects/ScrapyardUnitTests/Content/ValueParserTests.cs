@@ -291,10 +291,7 @@ namespace Scrapyard.UnitTests.Content
         [InlineData("A,B", false)]
         public void IdRules(string text, bool ok)
         {
-            var log = new ContentLog();
-
-            Assert.Equal(ok, ValueParser.Id(text, "Id", At, log));
-            Assert.Equal(ok ? 0 : 1, log.Messages.Count);
+            Assert.Equal(ok, ValueParser.IsId(text));
         }
 
         [Theory]
@@ -339,7 +336,7 @@ namespace Scrapyard.UnitTests.Content
             var at = new Where("Mod", "File.xml", "Pool", null);
             Vector3 value;
 
-            Assert.False(ValueParser.Id(null, "Id", at, log));
+            Assert.False(ValueParser.Reference(null, "Id", at, log));
             Assert.False(ValueParser.Vector(new VectorXml { x = "1", z = "2" }, "Offset", at, log, out value));
             Assert.StartsWith("Id is missing: ", log.Messages[0].Text);
             Assert.StartsWith("<Offset> is x=\"1\" without y z=\"2\": ", log.Messages[1].Text);

@@ -104,7 +104,7 @@ namespace Scrapyard.Engine.Content
                     around.TextReported = true;
                     if (around.Path != null)
                         bad.Add(around.Path);
-                    log.Error(mod, file, around.DefName ?? around.Name, around.DefName != null ? around.DefId : around.Id, "text is written in <" + around.Name + ">, which takes none" + (around.Path != null ? Cost(around.Path) : ""),
+                    log.Error(mod, file, around.DefName, around.DefId, "text is written in <" + around.Name + ">, which takes none" + (around.Path != null ? Cost(around.Path) : ""),
                         LineAt(xml, textFrom + IndexOfText(xml, textFrom)));
                 }
                 textFrom = tag.Index + tag.Length;
@@ -235,7 +235,7 @@ namespace Scrapyard.Engine.Content
                 }
 
                 if (!empty)
-                    open.Push(new Open { Name = name, Element = element, Path = path, Id = id, DefName = defName, DefId = defId });
+                    open.Push(new Open { Name = name, Element = element, Path = path, DefName = defName, DefId = defId });
             }
 
             return bad;
@@ -249,8 +249,6 @@ namespace Scrapyard.Engine.Content
 
             /// <summary>Null for the root.</summary>
             public string Path;
-
-            public string Id;
 
             /// <summary>The definition the element is in, or is: the element below the root.</summary>
             public string DefName, DefId;

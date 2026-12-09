@@ -7,7 +7,7 @@ namespace Scrapyard.Engine.Content.Definitions
     {
         public override string Kind
         {
-            get { return DefinitionBuilder.ProcessingKind; }
+            get { return Kinds.ProcessingRules; }
         }
         public List<RemoveBlocksRule> Rules = new List<RemoveBlocksRule>();
     }

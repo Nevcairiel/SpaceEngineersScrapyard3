@@ -109,7 +109,9 @@ draws.
 
 - **The schema as built (phase 3)** is the "Schema decisions" section of
   `docs/plans/2026-12-09-phase-3-content-model.md`; `mods/ScrapyardExample/Scrapyard` shows
-  the main parts of it (not, for example, `Mode="Extend"` or entries written in a slot). The element and attribute names live in the XML classes
+  the main parts of it, and `mods/ScrapyardExampleAddOn` what a mod does with another mod's
+  content (`Mode="Extend"`, references with a mod id, entries written in a slot). Both are
+  loaded by the unit tests and by the in-game case `example-content-loads`. The element and attribute names live in the XML classes
   (`Engine/Content/Xml`) and, for the unknown-name scan, in `KnownNames`; a unit test keeps
   the two equal.
 - All attributes are read as text and parsed by `ValueParser`, so a wrong value gives the
@@ -124,17 +126,37 @@ draws.
 - An element with an `xmlns` of its own below the root is left out by `XmlSerializer` without
   a message (it is in another namespace), so the scan reports it and doesn't count it.
 - The loader holds back what reading a mod has to say until its manifest id is known to be
-  free, and the summary line counts mods left out for their `<Defaults>`.
+  free. Every mod that is left out is treated alike, whatever the reason (manifest error,
+  wrong `SchemaVersion`, `<Defaults>`, an exception while building): its id stays known
+  (`ContentRegistry.Known`, with null for a mod left out), so a reference to it says "the
+  content of mod 'X' is not used" and not "no loaded mod has the id", and the summary counts
+  it. A mod whose id can't be read or is taken is only counted (`LeftOutWithoutId`).
 - Ids are local to their mod (design §4.1). `ContentIds` holds the rules: the registry is
-  keyed by `ModId/Id`, `ValueResolver` turns every written reference into a key, and
-  messages show a key without the mod id when it is the reading mod's own. Nothing can
-  clash across mods, so the merger only adds, and the validator has no notion of whose a
-  missing definition was.
+  keyed by `ModId/Id`, `DefinitionBuilder` turns every written reference into a key as it
+  reads it, and messages show a key without the mod id when it is the reading mod's own.
+  Nothing can clash across mods, so the merger only adds.
+- `Missing` holds the one wording for "why is this not there", used for references,
+  profiles and extension targets alike, and tells whether the reason is a mod that isn't
+  there. In that case nothing is logged per place: `ModContent.Needs` keeps one error per
+  needed mod and rewrites its text as places are added (count, first place). The resolver
+  and the validator both feed it; a pool that ends up empty for that reason alone is covered
+  by it too (`_goneFor` in the validator).
+- `Kinds` holds the kind names used in messages; `Where` is the place of a message.
+- The validator's order matters: warnings about unused content and conditions, the set
+  checks, cycles, dead references, the anchor check, then what other mods' extensions added
+  (`DropDeadExtensionEntries`, `DropDeadExtensionSlots`), then unused slot pools. The
+  extension steps come after everything about the targets is settled, which keeps the
+  result independent of the mods' load order; a pool is judged on its own entries only.
+- The cycle check is an iterative Tarjan over pools and structures. It runs once without
+  what other mods' extensions add and once with it, so a cycle that exists only through an
+  extension costs the extension and not the target.
+- `DefinitionBuilder` parses optional attributes through `Stated<T>` and `Number`, which
+  give null for "not written" and clear the caller's `ok` on a wrong value.
 - The six kinds of definition share `Definition` (`Id`, `Mod`, `File`, `Key`, `Kind`, `At`);
   a message about one is `log.Error(def.At, text)`. Two mods with one manifest id are the
   loader's business alone; the merger and the resolver take every mod as having its own.
 - `ContentRegistry.Disabled` is computed: what the mods rejected while building and
-  resolving, plus what the validator took out (`TakenOut`).
+  resolving (a skipped extension included), plus what the validator took out (`TakenOut`).
 - `UnknownNameScan.LeftOutOnTheirOwn` is the one list of the parts that an unknown name
   costs without costing the definition; the builder's checks and the message endings
   (`Cost`) both go by it.

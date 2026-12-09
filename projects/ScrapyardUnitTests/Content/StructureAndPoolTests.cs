@@ -195,7 +195,7 @@ namespace Scrapyard.UnitTests.Content
             Assert.Contains("refer to it with Ref", message.Text);
             Assert.Empty(content.Structures);
             // The pool stays; its entry now points at a rejected structure, which validation reports.
-            Assert.Equal("A", Assert.Single(content.Pools).Def.Entries[0].Ref);
+            Assert.Equal("Scrap/A", Assert.Single(content.Pools).Def.Entries[0].Ref);
         }
 
         // --- pools --------------------------------------------------------------------
@@ -211,7 +211,7 @@ namespace Scrapyard.UnitTests.Content
             Assert.Equal("Sheds", pool.Def.Id);
             Assert.Equal("Scrap", pool.Def.Mod);
             Assert.Equal(10f, pool.Def.NothingWeight);
-            Assert.Equal(new[] { "A", "Other" }, pool.Def.Entries.Select(e => e.Ref));
+            Assert.Equal(new[] { "Scrap/A", "Scrap/Other" }, pool.Def.Entries.Select(e => e.Ref));
             Assert.Equal(new[] { 2f, 1f }, pool.Def.Entries.Select(e => e.Weight));
             Assert.Equal("Scrap", pool.Def.Entries[0].Mod);
             Assert.Empty(content.Structures);
@@ -226,7 +226,7 @@ namespace Scrapyard.UnitTests.Content
             Assert.Equal(new[] { "Shed #01", "Leaning" }, content.Structures.Select(s => s.Id));
             Assert.True(content.Structures[0].Def.ForceStatic);
             Assert.Equal("pool 'Sheds'", content.Structures[0].InlineIn);
-            Assert.Equal(new[] { "Shed #01", "Leaning" }, content.Pools[0].Def.Entries.Select(e => e.Ref));
+            Assert.Equal(new[] { "Scrap/Shed #01", "Scrap/Leaning" }, content.Pools[0].Def.Entries.Select(e => e.Ref));
             Assert.Equal(3f, content.Pools[0].Def.Entries[0].Weight);
         }
 
@@ -250,7 +250,7 @@ namespace Scrapyard.UnitTests.Content
             Assert.Equal("Pool", message.Kind);
             Assert.Equal("P", message.Id);
             Assert.Contains("entry 1", message.Text);
-            Assert.Equal("C", Assert.Single(content.Pools[0].Def.Entries).Ref);
+            Assert.Equal("Scrap/C", Assert.Single(content.Pools[0].Def.Entries).Ref);
             Assert.Empty(content.Structures);
         }
 
@@ -304,7 +304,7 @@ namespace Scrapyard.UnitTests.Content
             var content = Build("<Pool Id=\"P\"><Entry Ref=\"A\" Weight=\"" + weight + "\" /><Entry Ref=\"B\" /></Pool>");
 
             Assert.Contains("entry 1: Weight=\"" + weight + "\"", TestContent.OnlyError(_log).Text);
-            Assert.Equal("B", Assert.Single(content.Pools[0].Def.Entries).Ref);
+            Assert.Equal("Scrap/B", Assert.Single(content.Pools[0].Def.Entries).Ref);
         }
 
         [Fact]

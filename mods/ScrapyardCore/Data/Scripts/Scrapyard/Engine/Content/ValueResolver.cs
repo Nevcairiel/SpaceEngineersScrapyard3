@@ -22,129 +22,7 @@ namespace Scrapyard.Engine.Content
         /// </summary>
         public static void Resolve(ModContent mod, IDictionary<string, ModContent> mods, ContentLog log)
         {
-            // A pool's profile is for the structures written in it. One that doesn't exist is
-            // reported once, at the pool, and not again for each of those structures.
-            var poolsReported = new HashSet<string>();
-            foreach (RawPool pool in mod.Pools)
-            {
-                if (pool.Profile == null)
-                    continue;
-
-                string problem;
-                Profile<StructureValues> named = Find(pool.Profile, mod, mods, m => m.StructureProfiles, DefinitionBuilder.StructureProfileKind, "structure", out problem);
-                if (named != null)
-                {
-                    // Named, even if no structure is written in the pool to take values from it.
-                    named.Used = true;
-                    continue;
-                }
-
-                log.Error(mod.Id, pool.File, DefinitionBuilder.PoolKind, pool.Id,
-                    "Profile=\"" + pool.Profile + "\": " + problem + ". The structures written in this pool without a Profile of their own are not used");
-                poolsReported.Add("pool '" + pool.Id + "'");
-            }
-
-            var structures = new List<RawStructure>();
-            foreach (RawStructure structure in mod.Structures)
-            {
-                if (Structure(mod, mods, structure, poolsReported, log))
-                    structures.Add(structure);
-                else
-                    mod.Reject(DefinitionBuilder.StructureKind, structure.Id);
-            }
-            mod.Structures = structures;
-
-            var themes = new List<RawTheme>();
-            foreach (RawTheme theme in mod.Themes)
-            {
-                if (Theme(mod, mods, theme, log))
-                    themes.Add(theme);
-                else if (theme.Extend)
-                    mod.RejectedUnnamed++;
-                else
-                    mod.Reject(DefinitionBuilder.ThemeKind, theme.Id);
-            }
-            mod.Themes = themes;
-
-            DropEntriesOfRejectedStructures(mod);
-            QualifyReferences(mod);
-        }
-
-        // From here on every reference is a key, "ModId/Id": one written without a mod id
-        // means this mod's definition and nothing else. (The Loot and Processing of a
-        // structure and a theme are qualified where they are taken, which may be a profile
-        // of another mod.)
-        private static void QualifyReferences(ModContent mod)
-        {
-            foreach (RawPool pool in mod.Pools)
-                Qualify(pool.Def, mod);
-
-            foreach (RawStructure structure in mod.Structures)
-            {
-                foreach (SlotDef slot in structure.Def.Slots)
-                    Qualify(slot, mod);
-            }
-
-            foreach (RawTheme theme in mod.Themes)
-            {
-                if (theme.Def.Anchor != null)
-                    Qualify(theme.Def.Anchor, mod);
-                foreach (SlotDef slot in theme.Def.Slots)
-                    Qualify(slot, mod);
-            }
-
-            foreach (LootRuleSet set in mod.LootRuleSets)
-            {
-                foreach (LootRule rule in set.Rules)
-                {
-                    if (rule.Datapads != null)
-                        rule.Datapads.From = ContentIds.Qualify(rule.Datapads.From, mod.Id);
-                }
-            }
-        }
-
-        private static void Qualify(SlotDef slot, ModContent mod)
-        {
-            // The pool made from a slot's own entries is set by its key from the start.
-            if (slot.OwnPool == null)
-                slot.Ref = ContentIds.Qualify(slot.Ref, mod.Id);
-            else
-                Qualify(slot.OwnPool, mod);
-        }
-
-        private static void Qualify(PoolDef pool, ModContent mod)
-        {
-            foreach (PoolEntry entry in pool.Entries)
-                entry.Ref = ContentIds.Qualify(entry.Ref, mod.Id);
-        }
-
-        // A structure written in an entry that can't be used takes its entry with it. Left
-        // in, the entry would be a plain reference to the id, and could reach a structure
-        // of that id from another mod. The structure's own error has said what is wrong.
-        private static void DropEntriesOfRejectedStructures(ModContent mod)
-        {
-            foreach (RawPool pool in mod.Pools)
-                DropEntriesOfRejectedStructures(mod, pool.Def);
-
-            foreach (RawStructure structure in mod.Structures)
-            {
-                foreach (RawSlot slot in structure.Slots)
-                    DropEntriesOfRejectedStructures(mod, slot.Def.OwnPool);
-            }
-
-            foreach (RawTheme theme in mod.Themes)
-            {
-                if (theme.Anchor != null)
-                    DropEntriesOfRejectedStructures(mod, theme.Anchor.Def.OwnPool);
-                foreach (RawSlot slot in theme.Slots)
-                    DropEntriesOfRejectedStructures(mod, slot.Def.OwnPool);
-            }
-        }
-
-        private static void DropEntriesOfRejectedStructures(ModContent mod, PoolDef pool)
-        {
-            if (pool != null)
-                pool.Entries.RemoveAll(entry => entry.Inline && mod.IsRejected(DefinitionBuilder.StructureKind, entry.Ref));
+            new Run(mod, mods, log).All();
         }
 
         /// <summary>
@@ -157,216 +35,360 @@ namespace Scrapyard.Engine.Content
             return string.IsNullOrEmpty(loot) ? null : loot;
         }
 
-        private static bool Structure(ModContent mod, IDictionary<string, ModContent> mods, RawStructure structure, HashSet<string> poolsReported, ContentLog log)
+        private sealed class Run
         {
-            var at = new Where(mod.Id, structure.File, DefinitionBuilder.StructureKind, structure.Id);
-            StructureValues own = structure.Values;
-            StructureValues profile = null;
-            StructureValues defaults = mod.Defaults.Structure;
+            private readonly ModContent _mod;
+            private readonly IDictionary<string, ModContent> _mods;
+            private readonly ContentLog _log;
 
-            Where? fromProfile = null;
-            bool fromPool = structure.Profile == null && structure.PoolProfile != null;
-            string profileName = structure.Profile ?? structure.PoolProfile;
-            if (profileName != null)
+            // For the item being resolved: the errors logged about it here, and a mod it
+            // needs that isn't there. An item that fails with no error of its own fails for
+            // that mod, which the one error about the mod has said (ModContent.Needs).
+            private int _errors;
+            private string _needed;
+
+            public Run(ModContent mod, IDictionary<string, ModContent> mods, ContentLog log)
             {
-                string problem;
-                Profile<StructureValues> found = Find(profileName, mod, mods, m => m.StructureProfiles, DefinitionBuilder.StructureProfileKind, "structure", out problem);
-                if (found == null)
-                {
-                    if (!fromPool)
-                        log.Error(at, "Profile=\"" + profileName + "\": " + problem);
-                    else if (!poolsReported.Contains(structure.InlineIn))
-                        log.Error(at, "Profile=\"" + profileName + "\" of " + structure.InlineIn + ": " + problem);
-                    return false;
-                }
-
-                found.Used = true;
-                profile = found.Values;
-                fromProfile = new Where(found.Mod, found.File, DefinitionBuilder.StructureProfileKind, found.Id);
+                _mod = mod;
+                _mods = mods;
+                _log = log;
             }
 
-            StructureDef def = structure.Def;
-            def.GroundOffsetIsOwn = own.GroundOffset != null;
-            def.GroundOffset = own.GroundOffset ?? profile?.GroundOffset ?? defaults.GroundOffset ?? 0;
-            def.MaxSlope = own.MaxSlope ?? profile?.MaxSlope ?? defaults.MaxSlope ?? BuiltInMaxSlope;
-            def.MaxHeightVariation = own.MaxHeightVariation ?? profile?.MaxHeightVariation ?? defaults.MaxHeightVariation ?? BuiltInMaxHeightVariation;
-
-            Where? fromDefaults = new Where(mod.Id, ContentFileReader.ManifestPath, DefinitionBuilder.DefaultsKind, null);
-
-            // A name means the set of the mod it is written in: the profile's mod for a
-            // value taken from a profile, whoever takes it.
-            List<string> processing = own.Processing ?? profile?.Processing ?? defaults.Processing;
-            def.ProcessingFrom = own.Processing != null ? null : profile?.Processing != null ? fromProfile : fromDefaults;
-            def.Processing = new List<string>();
-            if (processing != null)
+            public void All()
             {
-                foreach (string id in processing)
-                    def.Processing.Add(ContentIds.Qualify(id, def.ProcessingFrom?.Mod ?? mod.Id));
+                // A pool's profile is for the structures written in it. One that doesn't exist is
+                // reported once, at the pool, and not again for each of those structures.
+                var reported = new HashSet<string>();
+                foreach (RawPool pool in _mod.Pools)
+                {
+                    if (pool.Profile == null)
+                        continue;
+
+                    string problem;
+                    string needed;
+                    Profile<StructureValues> named = Find(pool.Profile, m => m.StructureProfiles, Kinds.StructureProfile, "structure profile", out problem, out needed);
+                    if (named != null)
+                    {
+                        // Named, even if no structure is written in the pool to take values from it.
+                        named.Used = true;
+                        continue;
+                    }
+
+                    var at = new Where(_mod.Id, pool.File, Kinds.Pool, pool.Id);
+                    if (needed != null)
+                        Need(needed, at, "Profile=\"" + pool.Profile + "\"");
+                    else
+                        Error(at, "Profile=\"" + pool.Profile + "\": " + problem + ". The structures written in this pool without a Profile of their own are not used");
+                    reported.Add(pool.Profile);
+                }
+
+                var structures = new List<RawStructure>();
+                foreach (RawStructure structure in _mod.Structures)
+                {
+                    Start();
+                    if (Structure(structure, reported))
+                        structures.Add(structure);
+                    else
+                        _mod.Reject(Kinds.Structure, structure.Id, NeededOnly);
+                }
+                _mod.Structures = structures;
+
+                var themes = new List<RawTheme>();
+                foreach (RawTheme theme in _mod.Themes)
+                {
+                    Start();
+                    if (Theme(theme))
+                        themes.Add(theme);
+                    else if (theme.Extend)
+                        _mod.SkipExtension();
+                    else
+                        _mod.Reject(Kinds.Theme, theme.Id, NeededOnly);
+                }
+                _mod.Themes = themes;
+
+                DropEntriesOfRejectedStructures();
             }
 
-            // The mod defaults play no part: after the profile comes the theme the structure is spawned in.
-            def.Loot = own.Loot ?? profile?.Loot;
-            def.LootFrom = own.Loot != null ? null : fromProfile;
-            if (!string.IsNullOrEmpty(def.Loot))
-                def.Loot = ContentIds.Qualify(def.Loot, def.LootFrom?.Mod ?? mod.Id);
-
-            return Slots(mod, mods, structure.Slots, at, def.Slots, "structure", log);
-        }
-
-        private static bool Theme(ModContent mod, IDictionary<string, ModContent> mods, RawTheme theme, ContentLog log)
-        {
-            var at = new Where(mod.Id, theme.File, DefinitionBuilder.ThemeKind, theme.Id);
-            ThemeDef def = theme.Def;
-            bool ok = true;
-
-            // An extension only adds slots; the rest belongs to the theme it extends.
-            if (!theme.Extend)
+            private void Start()
             {
-                def.Owner = theme.Owner ?? mod.Defaults.Owner;
-                if (def.Owner == null)
-                {
-                    log.Error(at, "a theme needs an Owner, the faction its grids belong to: its own, or the Owner of the mod's <Defaults>");
-                    ok = false;
-                }
-                def.Conditions = theme.Conditions ?? mod.Defaults.Conditions;
-
-                string loot = theme.Loot ?? mod.Defaults.Structure.Loot;
-                def.Loot = string.IsNullOrEmpty(loot) ? null : ContentIds.Qualify(loot, mod.Id);
-                def.LootFrom = theme.Loot != null ? (Where?)null : new Where(mod.Id, ContentFileReader.ManifestPath, DefinitionBuilder.DefaultsKind, null);
-
-                // A theme can't do without its anchor; the anchor's error says why.
-                bool required;
-                if (Slot(mod, mods, theme.Anchor, at, log, out required))
-                    def.Anchor = theme.Anchor.Def;
-                else
-                    ok = false;
+                _errors = 0;
+                _needed = null;
             }
 
-            ok &= Slots(mod, mods, theme.Slots, at, def.Slots, theme.Extend ? "extension" : "theme", log);
-            return ok;
-        }
-
-        // Puts the usable slots into the list. False when a Required slot isn't usable: its
-        // owner can't do without it.
-        private static bool Slots(ModContent mod, IDictionary<string, ModContent> mods, List<RawSlot> slots, Where owner, List<SlotDef> into, string ownerWord, ContentLog log)
-        {
-            bool ok = true;
-            foreach (RawSlot slot in slots)
+            // The mod the item needs, when that is all that is wrong with it.
+            private string NeededOnly
             {
-                bool required;
-                if (Slot(mod, mods, slot, owner, log, out required))
+                get { return _errors == 0 ? _needed : null; }
+            }
+
+            private void Error(Where at, string text)
+            {
+                _errors++;
+                _log.Error(at, text);
+            }
+
+            private void Need(string neededMod, Where at, string what)
+            {
+                _needed = neededMod;
+                _mod.Needs(neededMod, at, what, _mods, _log);
+            }
+
+            // A structure written in an entry that has an error takes its entry with it:
+            // the structure's own error has said what is wrong, and the entry needs no
+            // message of its own. (One that only lacks a mod keeps its entry until the
+            // mods are merged, where the entry becomes part of the error about that mod.)
+            private void DropEntriesOfRejectedStructures()
+            {
+                foreach (RawPool pool in _mod.Pools)
+                    DropEntriesOfRejectedStructures(pool.Def);
+
+                foreach (RawStructure structure in _mod.Structures)
                 {
-                    into.Add(slot.Def);
+                    foreach (RawSlot slot in structure.Slots)
+                        DropEntriesOfRejectedStructures(slot.Def.OwnPool);
                 }
-                else if (required)
+
+                foreach (RawTheme theme in _mod.Themes)
                 {
-                    log.Error(owner,
-                        (slot.RequiredUnsure
-                            ? slot.Label + " can't be used (see its error), and whether it is Required can't be told, so it is taken as Required and this "
-                            : slot.Label + " is Required and can't be used (see its error), so this ")
-                        + ownerWord + " is not used either");
-                    ok = false;
+                    if (theme.Anchor != null)
+                        DropEntriesOfRejectedStructures(theme.Anchor.Def.OwnPool);
+                    foreach (RawSlot slot in theme.Slots)
+                        DropEntriesOfRejectedStructures(slot.Def.OwnPool);
                 }
             }
 
-            return ok;
-        }
-
-        // False when the slot can't be used; the error is logged here or was logged where the
-        // slot was read. required is set either way, as far as it is known.
-        private static bool Slot(ModContent mod, IDictionary<string, ModContent> mods, RawSlot slot, Where owner, ContentLog log, out bool required)
-        {
-            SlotValues own = slot.Values;
-            SlotValues profile = null;
-            bool ok = !slot.Invalid;
-            bool profileUnknown = false;
-
-            if (slot.Profile != null)
+            private void DropEntriesOfRejectedStructures(PoolDef pool)
             {
-                string problem;
-                Profile<SlotValues> found = Find(slot.Profile, mod, mods, m => m.SlotProfiles, DefinitionBuilder.SlotProfileKind, "slot", out problem);
-                if (found == null)
+                if (pool != null && pool.Entries.RemoveAll(entry => entry.Inline && HasAnError(ContentIds.IdOf(entry.Ref))) > 0)
+                    pool.LostEntries = true;
+            }
+
+            private bool HasAnError(string structure)
+            {
+                return _mod.IsRejected(Kinds.Structure, structure) && _mod.NeededBy(Kinds.Structure, structure) == null;
+            }
+
+            private bool Structure(RawStructure structure, HashSet<string> poolProfilesReported)
+            {
+                var at = new Where(_mod.Id, structure.File, Kinds.Structure, structure.Id);
+                StructureValues own = structure.Values;
+                StructureValues profile = null;
+                StructureValues defaults = _mod.Defaults.Structure;
+
+                Where? fromProfile = null;
+                bool fromPool = structure.Profile == null && structure.PoolProfile != null;
+                string profileName = structure.Profile ?? structure.PoolProfile;
+                if (profileName != null)
                 {
-                    log.Error(owner, slot.Label + ": Profile=\"" + slot.Profile + "\": " + problem);
-                    ok = false;
-                    profileUnknown = true;
-                }
-                else
-                {
+                    string problem;
+                    string needed;
+                    Profile<StructureValues> found = Find(profileName, m => m.StructureProfiles, Kinds.StructureProfile, "structure profile", out problem, out needed);
+                    if (found == null)
+                    {
+                        // Said at the pool, when the pool has said it.
+                        bool said = fromPool && poolProfilesReported.Contains(profileName);
+                        if (needed != null && said)
+                            _needed = needed;
+                        else if (needed != null)
+                            Need(needed, at, "Profile=\"" + profileName + "\"" + (fromPool ? " of " + structure.InlineIn : ""));
+                        else if (!said)
+                            Error(at, "Profile=\"" + profileName + "\"" + (fromPool ? " of " + structure.InlineIn : "") + ": " + problem);
+                        return false;
+                    }
+
                     found.Used = true;
                     profile = found.Values;
+                    fromProfile = new Where(found.Mod, found.File, Kinds.StructureProfile, found.Id);
                 }
+
+                StructureDef def = structure.Def;
+                def.GroundOffsetIsOwn = own.GroundOffset != null;
+                def.GroundOffset = own.GroundOffset ?? profile?.GroundOffset ?? defaults.GroundOffset ?? 0;
+                def.MaxSlope = own.MaxSlope ?? profile?.MaxSlope ?? defaults.MaxSlope ?? BuiltInMaxSlope;
+                def.MaxHeightVariation = own.MaxHeightVariation ?? profile?.MaxHeightVariation ?? defaults.MaxHeightVariation ?? BuiltInMaxHeightVariation;
+
+                Where? fromDefaults = DefaultsOf(_mod.Id);
+
+                // A name means the set of the mod it is written in: the profile's mod for a
+                // value taken from a profile, whoever takes it.
+                List<string> processing = own.Processing ?? profile?.Processing ?? defaults.Processing;
+                def.ProcessingFrom = own.Processing != null ? null : profile?.Processing != null ? fromProfile : fromDefaults;
+                def.Processing = new List<string>();
+                if (processing != null)
+                {
+                    foreach (string id in processing)
+                        def.Processing.Add(ContentIds.Qualify(id, def.ProcessingFrom?.Mod ?? _mod.Id));
+                }
+
+                // The mod defaults play no part: after the profile comes the theme the structure is spawned in.
+                def.Loot = own.Loot ?? profile?.Loot;
+                def.LootFrom = own.Loot != null ? null : fromProfile;
+                if (!string.IsNullOrEmpty(def.Loot))
+                    def.Loot = ContentIds.Qualify(def.Loot, def.LootFrom?.Mod ?? _mod.Id);
+
+                return Slots(structure.Slots, at, def.Slots, "structure");
             }
 
-            // The author wrote something about it that can't be read, or the profile that
-            // can't be found may have said so: the slot is then taken as one its owner can't
-            // do without, not as an optional one.
-            slot.RequiredUnsure |= own.Required == null && profileUnknown;
-            required = slot.RequiredUnsure || (own.Required ?? profile?.Required ?? false);
-            if (!ok)
-                return false;
-
-            SlotDef def = slot.Def;
-            def.Count = own.Count ?? profile?.Count ?? new IntRange(1, 1);
-            def.Chance = own.Chance ?? profile?.Chance ?? 1;
-            def.Spacing = own.Spacing ?? profile?.Spacing ?? mod.Defaults.Spacing ?? 0;
-            def.Required = required;
-
-            // The slot's own placement replaces its profile's as a whole.
-            def.Placement = own.Placement ?? profile?.Placement;
-
-            string wrong = SlotRules.Check(def, slot.IsAnchor);
-            if (wrong == null)
+            private bool Theme(RawTheme theme)
             {
-                string noEffect = SlotRules.WithoutEffect(def, slot.IsAnchor, own.Required != null);
-                if (noEffect != null)
-                    log.Warning(owner, slot.Label + ": " + noEffect);
-                return true;
+                var at = new Where(_mod.Id, theme.File, Kinds.Theme, theme.Id);
+                ThemeDef def = theme.Def;
+                bool ok = true;
+
+                // An extension only adds slots; the rest belongs to the theme it extends.
+                if (!theme.Extend)
+                {
+                    def.Owner = theme.Owner ?? _mod.Defaults.Owner;
+                    if (def.Owner == null)
+                    {
+                        Error(at, "a theme needs an Owner, the faction its grids belong to: its own, or the Owner of the mod's <Defaults>");
+                        ok = false;
+                    }
+                    def.Conditions = theme.Conditions ?? _mod.Defaults.Conditions;
+
+                    string loot = theme.Loot ?? _mod.Defaults.Structure.Loot;
+                    def.Loot = string.IsNullOrEmpty(loot) ? null : ContentIds.Qualify(loot, _mod.Id);
+                    def.LootFrom = theme.Loot != null ? (Where?)null : DefaultsOf(_mod.Id);
+
+                    // A theme can't do without its anchor; the anchor's error says why.
+                    bool required;
+                    bool forNeededOnly;
+                    if (Slot(theme.Anchor, at, out required, out forNeededOnly))
+                        def.Anchor = theme.Anchor.Def;
+                    else
+                        ok = false;
+                }
+
+                ok &= Slots(theme.Slots, at, def.Slots, theme.Extend ? "extension" : "theme");
+                return ok;
             }
 
-            log.Error(owner, slot.Label + ": " + wrong);
-            return false;
+            // Puts the usable slots into the list. False when a Required slot isn't usable: its
+            // owner can't do without it.
+            private bool Slots(List<RawSlot> slots, Where owner, List<SlotDef> into, string ownerWord)
+            {
+                bool ok = true;
+                foreach (RawSlot slot in slots)
+                {
+                    bool required;
+                    bool forNeededOnly;
+                    if (Slot(slot, owner, out required, out forNeededOnly))
+                    {
+                        into.Add(slot.Def);
+                        continue;
+                    }
+
+                    if (!required)
+                        continue;
+
+                    // For a slot that only lacks a mod, the one error about that mod covers its owner too.
+                    if (!forNeededOnly)
+                        Error(owner,
+                            (slot.RequiredUnsure
+                                ? slot.Label + " can't be used (see its error), and whether it is Required can't be told, so it is taken as Required and this "
+                                : slot.Label + " is Required and can't be used (see its error), so this ")
+                            + ownerWord + " is not used either");
+                    ok = false;
+                }
+
+                return ok;
+            }
+
+            // False when the slot can't be used; the error is logged here or was logged where the
+            // slot was read. required is set either way, as far as it is known. forNeededOnly:
+            // all that is wrong is that its profile is in a mod that isn't there.
+            private bool Slot(RawSlot slot, Where owner, out bool required, out bool forNeededOnly)
+            {
+                SlotValues own = slot.Values;
+                SlotValues profile = null;
+                bool ok = !slot.Invalid;
+                bool profileUnknown = false;
+                forNeededOnly = false;
+
+                if (slot.Profile != null)
+                {
+                    string problem;
+                    string needed;
+                    Profile<SlotValues> found = Find(slot.Profile, m => m.SlotProfiles, Kinds.SlotProfile, "slot profile", out problem, out needed);
+                    if (found == null)
+                    {
+                        if (needed != null)
+                        {
+                            Need(needed, owner, slot.Label + ": Profile=\"" + slot.Profile + "\"");
+                            forNeededOnly = ok;
+                        }
+                        else
+                        {
+                            Error(owner, slot.Label + ": Profile=\"" + slot.Profile + "\": " + problem);
+                        }
+
+                        ok = false;
+                        profileUnknown = true;
+                    }
+                    else
+                    {
+                        found.Used = true;
+                        profile = found.Values;
+                    }
+                }
+
+                // The author wrote something about it that can't be read, or the profile that
+                // can't be found may have said so: the slot is then taken as one its owner can't
+                // do without, not as an optional one.
+                slot.RequiredUnsure |= own.Required == null && profileUnknown;
+                required = slot.RequiredUnsure || (own.Required ?? profile?.Required ?? false);
+                if (!ok)
+                    return false;
+
+                SlotDef def = slot.Def;
+                def.Count = own.Count ?? profile?.Count ?? new IntRange(1, 1);
+                def.Chance = own.Chance ?? profile?.Chance ?? 1;
+                def.Spacing = own.Spacing ?? profile?.Spacing ?? _mod.Defaults.Spacing ?? 0;
+                def.Required = required;
+
+                // The slot's own placement replaces its profile's as a whole.
+                def.Placement = own.Placement ?? profile?.Placement;
+
+                string wrong = SlotRules.Check(def, slot.IsAnchor);
+                if (wrong == null)
+                {
+                    string noEffect = SlotRules.WithoutEffect(def, slot.IsAnchor, own.Required != null);
+                    if (noEffect != null)
+                        _log.Warning(owner, slot.Label + ": " + noEffect);
+                    return true;
+                }
+
+                Error(owner, slot.Label + ": " + wrong);
+                return false;
+            }
+
+            // The profile a name refers to: "Id" in this mod, "ModId/Id" in that mod. Null
+            // when there is none: with the mod it is in when that mod isn't there, else with
+            // the reason.
+            private Profile<T> Find<T>(string name, Func<ModContent, List<Profile<T>>> profilesOf, string kind, string word, out string problem, out string needed)
+            {
+                problem = null;
+                string key = ContentIds.Qualify(name, _mod.Id);
+                needed = Missing.Mod(key, _mods);
+                if (needed != null)
+                    return null;
+
+                string id = ContentIds.IdOf(key);
+                foreach (Profile<T> profile in profilesOf(_mods[ContentIds.ModOf(key)]))
+                {
+                    if (profile.Id == id)
+                        return profile;
+                }
+
+                problem = Missing.Why(key, word, _mod.Id, "Profile", _mods, kind);
+                return null;
+            }
         }
 
-        // The profile a name refers to: "Id" in this mod, "ModId/Id" in that mod. Null with
-        // the reason when there is none.
-        private static Profile<T> Find<T>(string name, ModContent mod, IDictionary<string, ModContent> mods,
-            Func<ModContent, List<Profile<T>>> profilesOf, string kind, string word, out string problem)
+        /// <summary>Where a mod's Defaults are written.</summary>
+        public static Where DefaultsOf(string mod)
         {
-            problem = null;
-            ModContent owner = mod;
-            string id = name;
-
-            int slash = name.IndexOf('/');
-            if (slash >= 0)
-            {
-                string modId = name.Substring(0, slash);
-                id = name.Substring(slash + 1);
-                if (!mods.TryGetValue(modId, out owner))
-                {
-                    problem = "no loaded mod has the id '" + modId + "'";
-                    return null;
-                }
-
-                // Known, but left out for an error of its own.
-                if (owner == null)
-                {
-                    problem = "the content of mod '" + modId + "' is not used (see its error)";
-                    return null;
-                }
-            }
-
-            foreach (Profile<T> profile in profilesOf(owner))
-            {
-                if (profile.Id == id)
-                    return profile;
-            }
-
-            string where = owner == mod ? "" : " in mod '" + owner.Id + "'";
-            problem = owner.IsRejected(kind, id)
-                ? "the " + word + " profile '" + id + "'" + where + " has an error of its own and can't be used"
-                : "there is no " + word + " profile '" + id + "'" + where;
-            return null;
+            return new Where(mod, ContentFileReader.ManifestPath, Kinds.Defaults, null);
         }
     }
 }

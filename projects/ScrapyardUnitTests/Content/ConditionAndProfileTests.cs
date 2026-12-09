@@ -100,7 +100,7 @@ namespace Scrapyard.UnitTests.Content
             var content = Build("<Pool Id=\"P\"><Entry Ref=\"A\"><Conditions><Atmosphere>Thick</Atmosphere></Conditions></Entry><Entry Ref=\"B\" /></Pool>");
 
             Assert.StartsWith("entry 1: <Atmosphere>Thick", TestContent.OnlyError(_log).Text);
-            Assert.Equal("B", Assert.Single(content.Pools[0].Def.Entries).Ref);
+            Assert.Equal("Scrap/B", Assert.Single(content.Pools[0].Def.Entries).Ref);
         }
 
         [Fact]

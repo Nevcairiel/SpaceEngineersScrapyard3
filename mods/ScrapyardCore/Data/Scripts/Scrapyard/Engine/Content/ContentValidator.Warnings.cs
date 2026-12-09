@@ -52,19 +52,17 @@ namespace Scrapyard.Engine.Content
                         pieces.Add(entry.Ref);
                 }
 
+                foreach (SlotDef slot in _registry.Slots())
+                    pieces.Add(slot.Ref);
+
                 foreach (StructureDef structure in _registry.Structures.Values)
                 {
-                    foreach (SlotDef slot in structure.Slots)
-                        pieces.Add(slot.Ref);
                     if (structure.Loot != null)
                         loot.Add(structure.Loot);
                 }
 
                 foreach (ThemeDef theme in _registry.Themes.Values)
                 {
-                    pieces.Add(theme.Anchor.Ref);
-                    foreach (SlotDef slot in theme.Slots)
-                        pieces.Add(slot.Ref);
                     if (theme.Loot != null)
                         loot.Add(theme.Loot);
                 }
@@ -90,13 +88,13 @@ namespace Scrapyard.Engine.Content
                         if (!string.IsNullOrEmpty(profile.Values.Loot))
                             loot.Add(ContentIds.Qualify(profile.Values.Loot, mod.Id));
                         if (!profile.Used)
-                            Later(new Where(mod.Id, profile.File, DefinitionBuilder.StructureProfileKind, profile.Id), "nothing names this profile");
+                            Later(new Where(mod.Id, profile.File, Kinds.StructureProfile, profile.Id), "nothing names this profile");
                     }
 
                     foreach (Profile<SlotValues> profile in mod.SlotProfiles)
                     {
                         if (!profile.Used)
-                            Later(new Where(mod.Id, profile.File, DefinitionBuilder.SlotProfileKind, profile.Id), "nothing names this profile");
+                            Later(new Where(mod.Id, profile.File, Kinds.SlotProfile, profile.Id), "nothing names this profile");
                     }
                 }
 
@@ -133,15 +131,15 @@ namespace Scrapyard.Engine.Content
                     if (planet != null)
                         _log.Warning(theme.At, "every planet it allows is also blocked (" + planet + "), so the theme never appears");
 
-                    WarnSlot(theme.Anchor, DefinitionBuilder.ThemeKind, theme.Key);
+                    WarnSlot(theme.Anchor, theme);
                     foreach (SlotDef slot in theme.Slots)
-                        WarnSlot(slot, DefinitionBuilder.ThemeKind, theme.Key);
+                        WarnSlot(slot, theme);
                 }
 
                 foreach (StructureDef structure in _registry.Structures.Values)
                 {
                     foreach (SlotDef slot in structure.Slots)
-                        WarnSlot(slot, DefinitionBuilder.StructureKind, structure.Key);
+                        WarnSlot(slot, structure);
                 }
 
                 foreach (PoolDef pool in _registry.Pools.Values)
@@ -150,17 +148,17 @@ namespace Scrapyard.Engine.Content
                     {
                         string planet = OnlyBlockedPlanets(entry.Conditions);
                         if (planet != null)
-                            EntryMessage(false, pool, entry, ": every planet it allows is also blocked (" + planet + "), so it is never picked");
+                            _log.Warning(EntryAt(pool, entry), EntryName(pool, entry) + ": every planet it allows is also blocked (" + planet + "), so it is never picked");
                     }
                 }
             }
 
-            private void WarnSlot(SlotDef slot, string kind, string ownerKey)
+            private void WarnSlot(SlotDef slot, Definition owner)
             {
-                string id = ContentIds.Shown(ownerKey, slot.Mod);
+                string id = ContentIds.Shown(owner.Key, slot.Mod);
                 string planet = OnlyBlockedPlanets(slot.Conditions);
                 if (planet != null)
-                    _log.Warning(slot.Mod, slot.File, kind, id, "the slot for " + SlotTarget(slot) + ": every planet it allows is also blocked (" + planet + "), so it is never used");
+                    _log.Warning(slot.Mod, slot.File, owner.Kind, id, "the slot for " + SlotTarget(slot) + ": every planet it allows is also blocked (" + planet + "), so it is never used");
             }
 
             // The allowed planets when all of them are blocked too; null otherwise.
@@ -236,7 +234,7 @@ namespace Scrapyard.Engine.Content
                         continue;
 
                     pair.Value.Sort(StringComparer.Ordinal);
-                    EntryMessage(false, pools[entry], entry, ": its conditions can't hold together with those of any theme that uses "
+                    _log.Warning(EntryAt(pools[entry], entry), EntryName(pools[entry], entry) + ": its conditions can't hold together with those of any theme that uses "
                         + (pools[entry].Generated ? "it" : "this pool") + " (" + Names(pair.Value) + "), so it is never picked");
                 }
             }

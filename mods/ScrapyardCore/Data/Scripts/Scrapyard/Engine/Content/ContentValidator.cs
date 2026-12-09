@@ -22,11 +22,15 @@ namespace Scrapyard.Engine.Content
 
             run.CheckCycles();
 
-            // The anchor check looks at the pools as they end up, so dead references go
-            // first; a theme it takes out can leave more of them behind.
+            // The anchor check looks at the pools as they end up, so dead references go first.
             run.DropDeadReferences();
             run.CheckAnchorsAlwaysGiveAPiece();
-            run.DropDeadReferences();
+
+            // Last, when it is known which pools and themes stay: what an extension of one
+            // that goes had wrong need not be said, and one that loses a part is told that
+            // its target stays.
+            run.DropDeadExtensionEntries();
+            run.DropDeadExtensionSlots();
             run.RemoveUnusedSlotPools();
             run.WarnEntriesNoThemeCanUse();
             run.EmitUnreferenced();
@@ -37,24 +41,28 @@ namespace Scrapyard.Engine.Content
             private readonly ContentRegistry _registry;
             private readonly ContentLog _log;
 
-            // Structures and pools this run took out, for the message of a reference to them.
-            // The value is the key of the processing rule set a structure went for, when
-            // that is why and the structure's own id is in no error; null otherwise.
-            private readonly Dictionary<string, string> _disabled = new Dictionary<string, string>();
+            // Structures and pools this run took out with an error of their own.
+            private readonly HashSet<string> _disabled = new HashSet<string>();
+
+            // Structures and pools this run took out for nothing but a mod that isn't there,
+            // with that mod: a reference to one of them is part of the one error about the mod.
+            private readonly Dictionary<string, string> _goneFor = new Dictionary<string, string>();
+
+            // Pools that lost an entry here: to a mod that isn't there (with that mod), or
+            // to an error.
+            private readonly Dictionary<string, string> _lostToAMod = new Dictionary<string, string>();
+            private readonly HashSet<string> _lostToAnError = new HashSet<string>();
 
             // Structures whose error has already said that the pool entries for them go too.
             // By structure key: the mods that error was logged at.
             private readonly Dictionary<string, HashSet<string>> _toldWith = new Dictionary<string, HashSet<string>>();
 
             private readonly List<KeyValuePair<Where, string>> _unreferenced = new List<KeyValuePair<Where, string>>();
-            private readonly Dictionary<string, ModContent> _mods = new Dictionary<string, ModContent>();
 
             public Validation(ContentRegistry registry)
             {
                 _registry = registry;
                 _log = registry.Log;
-                foreach (ModContent mod in registry.Mods)
-                    _mods[mod.Id] = mod;
             }
 
             // --- anchors --------------------------------------------------------------
@@ -145,9 +153,10 @@ namespace Scrapyard.Engine.Content
                     KeyValuePair<PoolDef, PoolEntry> last = path.FindLast(step => step.Value.Extension);
                     PoolDef pool = last.Key;
                     PoolEntry entry = last.Value;
-                    _log.Error(entry.Mod, entry.File, DefinitionBuilder.PoolKind, ContentIds.Shown(pool.Key, entry.Mod),
+                    _log.Error(entry.Mod, entry.File, Kinds.Pool, ContentIds.Shown(pool.Key, entry.Mod),
                         "the entry '" + ContentIds.Shown(entry.Ref, entry.Mod) + "' this extension adds is left out: the anchor of theme '" + ContentIds.Shown(theme.Key, entry.Mod)
-                        + "' draws from this pool, and the entry leads to pool '" + ContentIds.Shown(nothing.Key, entry.Mod) + "', which has a NothingWeight. An anchor must always give a piece");
+                        + "' draws from this pool, and the entry leads to pool '" + ContentIds.Shown(nothing.Key, entry.Mod) + "', which has a NothingWeight. An anchor must always give a piece, "
+                        + "and any theme may use a pool for its anchor: what is added to another mod's pool must always give one");
                     pool.Entries.Remove(entry);
                 }
             }
@@ -155,7 +164,8 @@ namespace Scrapyard.Engine.Content
             // --- references to what isn't there ---------------------------------------
 
             // Runs until nothing changes: taking one definition out can leave another
-            // without something it needs.
+            // without something it needs. What another mod's extension added is left alone
+            // here: it never decides whether a definition stays.
             public void DropDeadReferences()
             {
                 bool changed = true;
@@ -165,34 +175,56 @@ namespace Scrapyard.Engine.Content
 
                     foreach (PoolDef pool in new List<PoolDef>(_registry.Pools.Values))
                     {
-                        for (int i = pool.Entries.Count - 1; i >= 0; i--)
+                        for (int i = 0; i < pool.Entries.Count;)
                         {
                             PoolEntry entry = pool.Entries[i];
-                            if (Exists(entry.Ref))
+                            if (entry.Extension || Exists(entry.Ref))
+                            {
+                                i++;
                                 continue;
+                            }
 
-                            // What goes wrong for a pool made from a slot's entries is said at the slot.
-                            // Not said again to a mod that has the error about the structure itself.
-                            HashSet<string> told;
-                            if (!_toldWith.TryGetValue(entry.Ref, out told) || !told.Contains(entry.Mod))
-                                EntryMessage(true, pool, entry, " is dropped: " + MissingPiece(entry.Ref, entry.Mod, "Ref"));
+                            if (DropEntry(pool, entry) != null)
+                                _lostToAMod[pool.Key] = NeededMod(entry.Ref);
+                            else
+                                _lostToAnError.Add(pool.Key);
                             pool.Entries.RemoveAt(i);
                             changed = true;
                         }
 
-                        if (HasAWeight(pool))
+                        // A pool has to work on its own: whether it does must not depend on
+                        // which other mods are loaded and add to it.
+                        int own = 0;
+                        bool ownWeight = false;
+                        bool otherWeight = false;
+                        foreach (PoolEntry entry in pool.Entries)
+                        {
+                            if (!entry.Extension)
+                                own++;
+                            if (entry.Weight > 0 && entry.Extension)
+                                otherWeight = true;
+                            else if (entry.Weight > 0)
+                                ownWeight = true;
+                        }
+
+                        if (ownWeight)
                             continue;
 
-                        if (!pool.Generated)
+                        // Empty for nothing but a mod that isn't there: the error about that mod covers it.
+                        string lostTo;
+                        if (own == 0 && !pool.LostEntries && !_lostToAnError.Contains(pool.Key) && _lostToAMod.TryGetValue(pool.Key, out lostTo))
+                            _goneFor[pool.Key] = lostTo;
+                        else if (!pool.Generated)
                             _log.Error(pool.At,
-                                (pool.Entries.Count > 0 ? "has no entry with a Weight above 0" : pool.HadEntries ? "none of its entries can be used" : "has no entries") + ", so it can never give a piece. It is not used");
+                                (own > 0 ? "has no entry with a Weight above 0" : pool.HadEntries ? "none of its entries can be used" : "has no entries") + ", so it can never give a piece. It is not used"
+                                + (otherWeight ? "; what other mods add to it doesn't count, a pool has to work on its own" : ""));
                         RemovePool(pool);
                         changed = true;
                     }
 
                     foreach (StructureDef structure in new List<StructureDef>(_registry.Structures.Values))
                     {
-                        if (DropSlots(structure.Slots, DefinitionBuilder.StructureKind, structure.Key, "structure", ref changed))
+                        if (DropSlots(structure, structure.Slots, ref changed))
                             continue;
 
                         RemoveStructure(structure);
@@ -204,13 +236,17 @@ namespace Scrapyard.Engine.Content
                         bool ok = true;
                         if (!Exists(theme.Anchor.Ref))
                         {
-                            _log.Error(theme.At,
-                                "the anchor can't be placed: " + MissingPiece(theme.Anchor.Ref, theme.Mod, "Ref") + ". A theme can't do without its anchor, so it is not used");
+                            string needed = NeededMod(theme.Anchor.Ref);
+                            if (needed != null)
+                                Need(theme.Mod, needed, theme.At, "the anchor, " + SlotTarget(theme.Anchor));
+                            else
+                                _log.Error(theme.At,
+                                    "the anchor can't be placed: " + MissingPiece(theme.Anchor.Ref, theme.Mod) + ". A theme can't do without its anchor, so it is not used");
                             ok = false;
                         }
 
                         // With the theme gone for its anchor, its slots need no lines of their own.
-                        ok = ok && DropSlots(theme.Slots, DefinitionBuilder.ThemeKind, theme.Key, "theme", ref changed);
+                        ok = ok && DropSlots(theme, theme.Slots, ref changed);
                         if (ok)
                             continue;
 
@@ -220,71 +256,136 @@ namespace Scrapyard.Engine.Content
                 }
             }
 
-            // False when a Required slot had to go: the owner can't do without it.
-            private bool DropSlots(List<SlotDef> slots, string kind, string ownerKey, string ownerWord, ref bool changed)
+            // Says that an entry leads nowhere. Returns the mod that isn't there, when that is why.
+            private string DropEntry(PoolDef pool, PoolEntry entry)
             {
-                string id;
+                // What goes wrong for a pool made from a slot's entries is said at the slot.
+                // Not said again to a mod that has the error about the structure itself.
+                string needed = NeededMod(entry.Ref);
+                HashSet<string> told;
+                if (needed != null)
+                    Need(entry.Mod, needed, EntryAt(pool, entry), EntryName(pool, entry));
+                else if (!_toldWith.TryGetValue(entry.Ref, out told) || !told.Contains(entry.Mod))
+                    _log.Error(EntryAt(pool, entry), EntryName(pool, entry) + " is dropped: " + MissingPiece(entry.Ref, entry.Mod));
+                return needed;
+            }
+
+            // The entries another mod's extension added to a pool that stays.
+            public void DropDeadExtensionEntries()
+            {
+                foreach (PoolDef pool in _registry.Pools.Values)
+                {
+                    for (int i = 0; i < pool.Entries.Count;)
+                    {
+                        PoolEntry entry = pool.Entries[i];
+                        if (!entry.Extension || Exists(entry.Ref))
+                        {
+                            i++;
+                            continue;
+                        }
+
+                        DropEntry(pool, entry);
+                        pool.Entries.RemoveAt(i);
+                    }
+                }
+            }
+
+            // Drops the owner's own slots that lead nowhere. False when a Required slot had
+            // to go: the owner can't do without it.
+            private bool DropSlots(Definition owner, List<SlotDef> slots, ref bool changed)
+            {
+                string ownerWord = owner.Kind.ToLowerInvariant();
                 bool ok = true;
-                var extensionsGone = new HashSet<string>();
-                for (int i = slots.Count - 1; i >= 0; i--)
+                bool ownError = false;
+                string neededMod = null;
+                for (int i = 0; i < slots.Count;)
                 {
                     SlotDef slot = slots[i];
-                    if (Exists(slot.Ref))
-                        continue;
-
-                    // An extension's slot is in another mod's theme, which its author named with the mod id.
-                    id = ContentIds.Shown(ownerKey, slot.Mod);
-                    string what = MissingPiece(slot.Ref, slot.Mod, "Ref");
-                    if (slot.Required && slot.Extension != null)
+                    if (slot.Extension != null || Exists(slot.Ref))
                     {
-                        // An extension added the slot. Its mistake costs that extension,
-                        // not the definition it adds to.
-                        _log.Error(slot.Mod, slot.File, kind, id, "the Required slot for " + SlotTarget(slot) + " can't be placed: " + what
-                            + ". So this extension of the " + ownerWord + " is not used; the " + ownerWord + " itself stays");
-                        extensionsGone.Add(slot.Extension);
+                        i++;
                         continue;
                     }
 
-                    if (slot.Required)
+                    var at = new Where(slot.Mod, slot.File, owner.Kind, owner.Id);
+                    string needed = NeededMod(slot.Ref);
+                    if (needed != null)
                     {
-                        _log.Error(slot.Mod, slot.File, kind, id, "the Required slot for " + SlotTarget(slot) + " can't be placed: " + what + ". So this " + ownerWord + " is not used either");
+                        Need(slot.Mod, needed, at, "the " + (slot.Required ? "Required " : "") + "slot for " + SlotTarget(slot));
+                        neededMod = slot.Required ? needed : neededMod;
+                        ok &= !slot.Required;
+                    }
+                    else if (slot.Required)
+                    {
+                        _log.Error(at, "the Required slot for " + SlotTarget(slot) + " can't be placed: " + MissingPiece(slot.Ref, slot.Mod) + ". So this " + ownerWord + " is not used either");
                         ok = false;
+                        ownError = true;
                     }
                     else
                     {
-                        _log.Error(slot.Mod, slot.File, kind, id, "the slot for " + SlotTarget(slot) + " is dropped: " + what);
+                        _log.Error(at, "the slot for " + SlotTarget(slot) + " is dropped: " + MissingPiece(slot.Ref, slot.Mod));
                     }
 
                     slots.RemoveAt(i);
                     changed = true;
                 }
 
-                if (extensionsGone.Count > 0)
-                {
-                    _registry.TakenOut += extensionsGone.Count;
-                    slots.RemoveAll(s => s.Extension != null && extensionsGone.Contains(s.Extension));
-                    changed = true;
-                }
-
+                // Gone for nothing but a mod that isn't there: the error about that mod covers it.
+                if (!ok && !ownError)
+                    _goneFor[owner.Key] = neededMod;
                 return ok;
+            }
+
+            // The slots another mod's extension added to a theme. Its mistake costs that
+            // extension, not the theme it adds to: one Required slot that can't be placed
+            // takes the slots of its <Theme Mode="Extend"> with it.
+            public void DropDeadExtensionSlots()
+            {
+                foreach (ThemeDef theme in _registry.Themes.Values)
+                {
+                    var gone = new HashSet<string>();
+                    for (int i = 0; i < theme.Slots.Count;)
+                    {
+                        SlotDef slot = theme.Slots[i];
+                        if (slot.Extension == null || Exists(slot.Ref))
+                        {
+                            i++;
+                            continue;
+                        }
+
+                        // The theme is another mod's, which the extension's author named with the mod id.
+                        var at = new Where(slot.Mod, slot.File, Kinds.Theme, ContentIds.Shown(theme.Key, slot.Mod));
+                        string needed = NeededMod(slot.Ref);
+                        if (needed != null)
+                            Need(slot.Mod, needed, at, "the " + (slot.Required ? "Required " : "") + "slot for " + SlotTarget(slot));
+                        else if (slot.Required)
+                            _log.Error(at, "the Required slot for " + SlotTarget(slot) + " can't be placed: " + MissingPiece(slot.Ref, slot.Mod)
+                                + ". So this extension of the theme is not used; the theme itself stays");
+                        else
+                            _log.Error(at, "the slot for " + SlotTarget(slot) + " is dropped: " + MissingPiece(slot.Ref, slot.Mod));
+
+                        if (slot.Required)
+                        {
+                            gone.Add(slot.Extension);
+                            i++;
+                        }
+                        else
+                        {
+                            theme.Slots.RemoveAt(i);
+                        }
+                    }
+
+                    _registry.TakenOut += gone.Count;
+                    theme.Slots.RemoveAll(s => s.Extension != null && gone.Contains(s.Extension));
+                }
             }
 
             // A pool made from a slot's entries goes when its slot or the slot's owner went.
             public void RemoveUnusedSlotPools()
             {
                 var used = new HashSet<string>();
-                foreach (StructureDef structure in _registry.Structures.Values)
-                {
-                    foreach (SlotDef slot in structure.Slots)
-                        used.Add(slot.Ref);
-                }
-
-                foreach (ThemeDef theme in _registry.Themes.Values)
-                {
-                    used.Add(theme.Anchor.Ref);
-                    foreach (SlotDef slot in theme.Slots)
-                        used.Add(slot.Ref);
-                }
+                foreach (SlotDef slot in _registry.Slots())
+                    used.Add(slot.Ref);
 
                 foreach (PoolDef pool in new List<PoolDef>(_registry.Pools.Values))
                 {
@@ -298,113 +399,99 @@ namespace Scrapyard.Engine.Content
                 return slot.OwnPool != null ? "its own entries (" + slot.OwnPool.SlotLabel + ")" : "'" + ContentIds.Shown(slot.Ref, slot.Mod) + "'";
             }
 
-            private static bool HasAWeight(PoolDef pool)
-            {
-                foreach (PoolEntry entry in pool.Entries)
-                {
-                    if (entry.Weight > 0)
-                        return true;
-                }
-                return false;
-            }
-
             private bool Exists(string key)
             {
                 return _registry.Structures.ContainsKey(key) || _registry.Pools.ContainsKey(key);
             }
 
+            // The mod that isn't there and is why this structure or pool isn't either: its
+            // own mod, or one that is all it lacked. Null when it is gone for another reason.
+            private string NeededMod(string key)
+            {
+                string needed = Missing.Mod(key, _registry.Known);
+                if (needed != null || _goneFor.TryGetValue(key, out needed))
+                    return needed;
+                return _registry.Known[ContentIds.ModOf(key)].NeededBy(Kinds.Structure, ContentIds.IdOf(key));
+            }
+
+            // One error per mod and mod it needs, whatever needs it (see ModContent.Needs).
+            private void Need(string mod, string neededMod, Where at, string what)
+            {
+                _registry.Known[mod].Needs(neededMod, at, what, _registry.Known, _log);
+            }
+
             // Why a reference to a structure or pool, written in the given mod, leads nowhere.
-            private string MissingPiece(string key, string mod, string attribute)
+            private string MissingPiece(string key, string mod)
             {
                 if (ContentIds.IsGenerated(key))
                     return "none of its entries can be used";
 
-                string shown = ContentIds.Shown(key, mod);
-                string reason;
-                if (_disabled.TryGetValue(key, out reason))
-                    return "'" + shown + "' is not used"
-                        + (reason != null ? ": it names the processing rule set '" + ContentIds.Shown(reason, mod) + "', which can't be used" : " (see its error)");
+                if (_disabled.Contains(key))
+                    return "'" + ContentIds.Shown(key, mod) + "' is not used (see its error)";
 
-                return WhyMissing(key, "structure or pool", mod, attribute, DefinitionBuilder.StructureKind, DefinitionBuilder.PoolKind);
+                return _registry.WhyMissing(key, "structure or pool", mod, "Ref", Kinds.Structure, Kinds.Pool);
             }
 
-            // Why nothing of these kinds has the key that a reference written in the given
-            // mod stands for.
-            private string WhyMissing(string key, string word, string mod, string attribute, params string[] kinds)
-            {
-                string owner = ContentIds.ModOf(key);
-                string id = ContentIds.IdOf(key);
-                ModContent content;
-                if (!_mods.TryGetValue(owner, out content))
-                    return _registry.LeftOutIds.Contains(owner) ? "the content of mod '" + owner + "' is not used (see its error)" : "no loaded mod has the id '" + owner + "'";
-
-                foreach (string kind in kinds)
-                {
-                    if (content.IsRejected(kind, id))
-                        return (kinds.Length == 1 ? "the " + word + " " : "") + "'" + ContentIds.Shown(key, mod) + "' has an error of its own and is not used";
-                }
-
-                return (owner == mod ? "no " + word + " has the id '" + id + "'" : "mod '" + owner + "' has no " + word + " with the id '" + id + "'")
-                    + RegistryMerger.ElsewhereHint(_registry, mod, key, attribute, kinds);
-            }
-
-            // A message about an entry: at its pool, or for an entry written in a slot at
+            // A message about an entry is at its pool, or for an entry written in a slot at
             // the slot's owner, whose pool the author never named.
-            private void EntryMessage(bool error, PoolDef pool, PoolEntry entry, string text)
+            private static Where EntryAt(PoolDef pool, PoolEntry entry)
             {
-                string kind = pool.Generated ? pool.OwnerKind : DefinitionBuilder.PoolKind;
                 // An extension's entry is in another mod's pool, which its author named with the mod id.
-                string id = pool.Generated ? pool.OwnerId : ContentIds.Shown(pool.Key, entry.Mod);
-                text = (pool.Generated ? pool.SlotLabel + ": " : "") + "entry '" + ContentIds.Shown(entry.Ref, entry.Mod) + "'" + text;
-                if (error)
-                    _log.Error(entry.Mod, entry.File, kind, id, text);
-                else
-                    _log.Warning(entry.Mod, entry.File, kind, id, text);
+                return pool.Generated
+                    ? new Where(entry.Mod, entry.File, pool.OwnerKind, pool.OwnerId)
+                    : new Where(entry.Mod, entry.File, Kinds.Pool, ContentIds.Shown(pool.Key, entry.Mod));
+            }
+
+            private static string EntryName(PoolDef pool, PoolEntry entry)
+            {
+                return (pool.Generated ? pool.SlotLabel + ": " : "") + "entry '" + ContentIds.Shown(entry.Ref, entry.Mod) + "'";
             }
 
             // --- taking definitions out -----------------------------------------------
 
-            private void RemoveStructure(StructureDef structure, string reason = null)
+            private void RemoveStructure(StructureDef structure)
             {
-                if (!_registry.Structures.Remove(structure.Key))
-                    return;
-                _disabled[structure.Key] = reason;
+                _registry.Structures.Remove(structure.Key);
+                _disabled.Add(structure.Key);
                 _registry.TakenOut++;
             }
 
             private void RemovePool(PoolDef pool)
             {
-                if (!_registry.Pools.Remove(pool.Key))
-                    return;
+                _registry.Pools.Remove(pool.Key);
                 if (pool.Generated)
                     return;
 
-                _disabled[pool.Key] = null;
+                _disabled.Add(pool.Key);
                 _registry.TakenOut++;
 
                 // Another mod's extension goes with the pool; that mod is told.
                 var told = new HashSet<string>();
                 foreach (PoolEntry entry in pool.Entries)
                 {
-                    if (entry.Mod != pool.Mod && told.Add(entry.Mod))
-                        _log.Warning(entry.Mod, entry.File, DefinitionBuilder.PoolKind, pool.Key,
-                            "this mod's extension is skipped: the pool of mod '" + pool.Mod + "' it adds to is not used (see its error)");
+                    if (entry.Extension && told.Add(entry.Mod))
+                        ExtensionGoesWith(entry.Mod, entry.File, pool);
                 }
             }
 
             private void RemoveTheme(ThemeDef theme)
             {
-                if (!_registry.Themes.Remove(theme.Key))
-                    return;
+                _registry.Themes.Remove(theme.Key);
                 _registry.TakenOut++;
 
                 var told = new HashSet<string>();
                 foreach (SlotDef slot in theme.Slots)
                 {
-                    if (slot.Mod != theme.Mod && told.Add(slot.Mod))
-                        _log.Warning(slot.Mod, slot.File, DefinitionBuilder.ThemeKind, theme.Key,
-                            "this mod's extension is skipped: the theme of mod '" + theme.Mod + "' it adds to is not used (see its error)");
+                    if (slot.Extension != null && told.Add(slot.Mod))
+                        ExtensionGoesWith(slot.Mod, slot.File, theme);
                 }
+            }
+
+            private void ExtensionGoesWith(string mod, string file, Definition target)
+            {
+                string word = target.Kind.ToLowerInvariant();
+                _log.Warning(mod, file, target.Kind, target.Key, "this mod's extension is skipped: the " + word + " of mod '" + target.Mod + "' it adds to is not used (see its error)");
+                _registry.Known[mod].SkipExtension();
             }
 
             // "'A', 'B' and 3 more" for a long list.

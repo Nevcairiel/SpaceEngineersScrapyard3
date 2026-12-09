@@ -7,7 +7,7 @@ namespace Scrapyard.Engine.Content.Definitions
     {
         public override string Kind
         {
-            get { return DefinitionBuilder.DatapadKind; }
+            get { return Kinds.DatapadSet; }
         }
         public List<DatapadEntry> Entries = new List<DatapadEntry>();
     }

@@ -133,7 +133,7 @@ namespace Scrapyard.UnitTests.Content
 
             Assert.Empty(_log.Messages);
             DatapadDrop drop = set.Rules[0].Datapads;
-            Assert.Equal("Stories", drop.From);
+            Assert.Equal("Scrap/Stories", drop.From);
             Assert.Equal(1f, drop.Chance);
             Assert.Equal(1, drop.Count.Min);
             Assert.Equal(1, drop.Count.Max);

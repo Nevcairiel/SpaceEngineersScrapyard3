@@ -8,16 +8,73 @@ using Xunit;
 
 namespace Scrapyard.UnitTests.Content
 {
-    /// <summary>The example content mod, read from its real files.</summary>
+    /// <summary>The example content mod and its add-on, read from their real files.</summary>
     public class ExampleContentTests
     {
         private static readonly string Folder = Path.Combine(RepositoryPaths.Root, "mods", "ScrapyardExample");
+        private static readonly string AddOnFolder = Path.Combine(RepositoryPaths.Root, "mods", "ScrapyardExampleAddOn");
 
-        private static ContentRegistry Load()
+        private static ContentRegistry Load(bool withAddOn = false, bool withExample = true)
         {
             var files = new FolderContentFiles();
-            files.AddMod(Folder);
+            if (withAddOn)
+                files.AddMod(AddOnFolder);
+            if (withExample)
+                files.AddMod(Folder);
             return ContentLoader.Load(files);
+        }
+
+        [Fact]
+        public void TheAddOnLoadsWithTheExampleWithoutMessages()
+        {
+            // The add-on first: an extension finds its target whichever mod is loaded first.
+            ContentRegistry registry = Load(withAddOn: true);
+
+            Assert.Empty(registry.Log.Messages.Select(m => m.ToString()));
+            Assert.Equal("Scrapyard content: 2 mods, 11 structures, 6 pools, 2 themes, 2 loot rule sets, 1 datapad set, 1 processing rule set; 0 errors, 0 warnings, 0 disabled",
+                registry.Summary);
+        }
+
+        [Fact]
+        public void TheAddOnAddsToTheExampleAndBuildsOnIt()
+        {
+            ContentRegistry registry = Load(withAddOn: true);
+            const string Example = "ScrapyardExample/";
+            const string AddOn = "ScrapyardExampleAddOn/";
+
+            // Added to the example's pool and theme.
+            Assert.Contains(AddOn + "(NPC-SY) Silo #02", registry.Pools[Example + "FarmAnchors"].Entries.Select(e => e.Ref));
+            SlotDef added = registry.Themes[Example + "Farm"].Slots.Last();
+            Assert.Equal(AddOn + "Troughs", added.Ref);
+            Assert.Equal(10, ((ScatterPlacement)added.Placement).Distance.Max);
+
+            // The example's profile gives its own values; the rest is the add-on's.
+            StructureDef silo = registry.Structures[AddOn + "(NPC-SY) Silo #02"];
+            Assert.Equal(8f, silo.MaxSlope);
+            Assert.Equal(-0.5f, silo.GroundOffset);
+            Assert.Equal(new[] { Example + "StripLegacyHelpers" }, silo.Processing);
+
+            // Two pools of one id, one in each mod.
+            Assert.Equal(new[] { AddOn + "Troughs", Example + "Clutter" }, registry.Pools[AddOn + "Clutter"].Entries.Select(e => e.Ref));
+            Assert.Equal(2, registry.Pools[Example + "Clutter"].Entries.Count);
+
+            ThemeDef paddock = registry.Themes[AddOn + "Paddock"];
+            Assert.Equal(Example + "(NPC-SY) Hangar #01", paddock.Anchor.Ref);
+            Assert.Equal(Example + "BasicLoot", paddock.Loot);
+            Assert.Equal(AddOn + "TroughLoot", registry.Structures[AddOn + "(NPC-SY) Feed Trough"].Loot);
+            Assert.Equal(Example + "SettlerStories", registry.LootRuleSets[AddOn + "TroughLoot"].Rules.Single().Datapads.From);
+        }
+
+        [Fact]
+        public void TheAddOnWithoutTheExampleSaysSoOnce()
+        {
+            ContentRegistry registry = Load(withAddOn: true, withExample: false);
+
+            ContentMessage error = Assert.Single(registry.Log.Messages, m => m.Severity == ContentSeverity.Error);
+            Assert.StartsWith("this mod uses content of mod 'ScrapyardExample', which is not loaded. ", error.Text);
+            Assert.Equal("no loaded mod has the id 'ScrapyardExample', so there is nothing to extend. The extension is skipped",
+                Assert.Single(registry.Log.Messages, m => m.Severity == ContentSeverity.Warning).Text);
+            Assert.Empty(registry.Themes);
         }
 
         [Fact]

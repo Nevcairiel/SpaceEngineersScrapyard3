@@ -1,0 +1,425 @@
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using Scrapyard.Engine.Content;
+using Scrapyard.Engine.Content.Xml;
+using Xunit;
+
+namespace Scrapyard.UnitTests.Content
+{
+    /// <summary>What mods mean to each other: a mod that isn't there, extensions, and who pays for a mistake.</summary>
+    public class ModInteractionTests : PipelineTestBase
+    {
+        private const string Silo = "<Structure Prefab=\"Silo\" />";
+
+        private static string Theme(string id, string anchor)
+        {
+            return "<Theme Id=\"" + id + "\" Owner=\"SPRT\"><Anchor Ref=\"" + anchor + "\" /></Theme>";
+        }
+
+        // --- a mod that isn't there ---------------------------------------------------
+
+        [Fact]
+        public void AModThatIsNotLoadedGivesOneErrorHoweverManyPlacesNeedIt()
+        {
+            ContentRegistry registry = Load(
+                "<Structure Prefab=\"H1\" Profile=\"Base/Building\" /><Structure Prefab=\"H2\" Profile=\"Base/Building\" /><Structure Prefab=\"H3\" Profile=\"Base/Building\" />"
+                + "<Pool Id=\"Mine\"><Entry Ref=\"H1\" /><Entry Ref=\"H2\" /><Entry Ref=\"H3\" /></Pool>" + Theme("Y", "Mine"));
+
+            // The structures, the pool entries for them and the theme whose anchor pool is left with nothing.
+            ContentMessage error = Assert.Single(Log.Messages);
+            Assert.Equal("this mod uses content of mod 'Base', which is not loaded. 7 places that need it are not used, the first: Scrapyard/Manifest.xml: Structure 'H1': Profile=\"Base/Building\". "
+                + "In a reference, what stands before '/' is the id of a mod", error.Text);
+            Assert.Null(error.File);
+            Assert.Empty(registry.Structures);
+            Assert.Empty(registry.Pools);
+            Assert.Empty(registry.Themes);
+            Assert.Equal(5, registry.Disabled);
+        }
+
+        [Fact]
+        public void APoolThatAlsoLostAnEntryToAnErrorIsStillSaidToBeEmpty()
+        {
+            Load("<Pool Id=\"Mine\"><Entry Ref=\"Base/Shed\" /><Entry Ref=\"Nope\" /></Pool><Pool Id=\"Other\"><Entry Ref=\"Base/Shed\" /><Entry Prefab=\"Hut\" MaxSlope=\"x\" /></Pool>");
+
+            Assert.Equal(new[] { "Mine: entry 'Nope' is dropped: no structure or pool has the id 'Nope'", "Mine: none of its entries can be used, so it can never give a piece. It is not used",
+                "Other: none of its entries can be used, so it can never give a piece. It is not used" },
+                Errors.Where(m => m.Kind == "Pool").Select(m => m.Id + ": " + m.Text));
+        }
+
+        [Fact]
+        public void EveryKindOfReferenceIntoAModThatIsNotLoadedIsPartOfThatError()
+        {
+            ContentRegistry registry = Load(
+                "<Defaults Owner=\"SPRT\" Loot=\"Base/Loot\" Processing=\"Base/Strip\" />"
+                + "<Structure Prefab=\"TakesTheDefault\" />"
+                + "<Structure Prefab=\"NeedsASlot\" Processing=\"\"><Slot Ref=\"Base/Sheds\" Required=\"true\">" + Scatter + "</Slot></Structure>"
+                + "<Structure Prefab=\"NeedsAProfile\" Processing=\"\"><Slot Ref=\"Own\" Profile=\"Base/Near\" /></Structure>"
+                + "<LootRules Id=\"L\"><Rule Container=\"C\" Count=\"1\"><Block Type=\"CargoContainer\" /><Datapads From=\"Base/Stories\" /></Rule></LootRules>"
+                + "<Pool Id=\"Mine\"><Entry Ref=\"TakesTheDefault\" /><Entry Ref=\"NeedsASlot\" /><Entry Ref=\"NeedsAProfile\" /><Entry Ref=\"Base/Silo\" /><Entry Prefab=\"Own\" Processing=\"\" Loot=\"L\" /></Pool>"
+                + "<Theme Id=\"Y\"><Anchor Ref=\"Mine\" /><Slot Ref=\"Base/Sheds\">" + Scatter + "</Slot></Theme><Theme Id=\"Z\"><Anchor Ref=\"Base/Anchors\" /></Theme>");
+
+            ContentMessage error = Assert.Single(Errors);
+            Assert.StartsWith("this mod uses content of mod 'Base', which is not loaded. 11 places that need it are not used, the first: Scrapyard/Manifest.xml: Structure 'NeedsAProfile': slot 1: Profile=\"Base/Near\"",
+                error.Text);
+            Assert.Empty(Warnings);
+
+            // What doesn't need the mod is used.
+            Assert.Equal(new[] { "A/Own" }, registry.Structures.Keys);
+            Assert.Equal(new[] { "A/Own" }, registry.Pools["A/Mine"].Entries.Select(e => e.Ref));
+            Assert.Equal(new[] { "A/Y" }, registry.Themes.Keys);
+            Assert.Empty(registry.Themes["A/Y"].Slots);
+            Assert.Null(registry.Themes["A/Y"].Loot);
+            Assert.Null(registry.LootRuleSets["A/L"].Rules.Single().Datapads);
+        }
+
+        [Fact]
+        public void AnErrorOfItsOwnIsStillSaidNextToAModThatIsNotLoaded()
+        {
+            Load("<Structure Prefab=\"S\"><Slot Ref=\"Base/Sheds\" Required=\"true\">" + Scatter + "</Slot><Slot Ref=\"Nope\" Required=\"true\">" + Scatter + "</Slot></Structure>"
+                + "<Pool Id=\"P\"><Entry Ref=\"S\" /><Entry Prefab=\"Ok\" /></Pool>" + Theme("T", "P"));
+
+            Assert.Equal(new[]
+            {
+                "this mod uses content of mod 'Base', which is not loaded. 1 place that needs it is not used: Scrapyard/Manifest.xml: Structure 'S': the Required slot for 'Base/Sheds'. "
+                    + "In a reference, what stands before '/' is the id of a mod",
+                "the Required slot for 'Nope' can't be placed: no structure or pool has the id 'Nope'. So this structure is not used either",
+                "entry 'S' is dropped: 'S' is not used (see its error)",
+            }, Errors.Select(m => m.Text));
+        }
+
+        [Fact]
+        public void AModRejectedAtItsManifestIsKnownByItsIdAndCounted()
+        {
+            var files = new FakeContentFiles();
+            files.AddFile(files.AddMod("Base folder"), ContentFileReader.ManifestPath, "<ScrapyardManifest SchemaVersion=\"2\" Id=\"Base\"><Structure Prefab=\"Silo\" /></ScrapyardManifest>");
+            files.AddFile(files.AddMod("AddOn folder"), ContentFileReader.ManifestPath,
+                "<ScrapyardManifest SchemaVersion=\"1\" Id=\"AddOn\"><Structure Prefab=\"Hut\" /><Pool Id=\"Base/Sheds\" Mode=\"Extend\"><Entry Ref=\"Hut\" /></Pool>" + Theme("Y", "Base/Silo") + "</ScrapyardManifest>");
+            files.AddFile(files.AddMod("Copy folder"), ContentFileReader.ManifestPath, "<ScrapyardManifest SchemaVersion=\"1\" Id=\"AddOn\" />");
+            files.AddFile(files.AddMod("NoId folder"), ContentFileReader.ManifestPath, "<ScrapyardManifest SchemaVersion=\"1\" />");
+            files.AddMod("Not a Scrapyard mod");
+
+            ContentRegistry registry = ContentLoader.Load(files);
+            var texts = registry.Log.Messages.Select(m => m.ToString()).ToList();
+
+            Assert.Contains("ERROR Base: Scrapyard/Manifest.xml: SchemaVersion=\"2\": this engine reads SchemaVersion=\"1\" only. This mod's content is not used", texts);
+            Assert.Contains("ERROR AddOn: this mod uses content of mod 'Base', whose content is not used (see its error). 1 place that needs it is not used: Scrapyard/Manifest.xml: Theme 'Y': the anchor, 'Base/Silo'", texts);
+            Assert.Contains("WARNING AddOn: Scrapyard/Manifest.xml: Pool 'Base/Sheds': the content of mod 'Base' is not used (see its error), so there is nothing to extend. The extension is skipped", texts);
+            Assert.EndsWith("3 mods left out", registry.Summary);
+        }
+
+        [Fact]
+        public void AModWhoseContentCantBeBuiltIsKnownByItsIdToo()
+        {
+            var files = new FilesWithABrokenMod();
+            files.AddFile(files.AddMod("Base folder"), ContentFileReader.ManifestPath, "<ScrapyardManifest SchemaVersion=\"1\" Id=\"Base\"><File>Scrapyard/More.xml</File></ScrapyardManifest>");
+            files.AddFile(files.Mods[0], "Scrapyard/More.xml", "<ScrapyardContent />");
+            files.AddFile(files.AddMod("AddOn folder"), ContentFileReader.ManifestPath,
+                "<ScrapyardManifest SchemaVersion=\"1\" Id=\"AddOn\"><Structure Prefab=\"Hut\" Profile=\"Base/Building\" /></ScrapyardManifest>");
+
+            ContentRegistry registry = ContentLoader.Load(files);
+
+            Assert.Contains(registry.Log.Messages, m => m.Mod == "Base" && m.Text.StartsWith("this mod's content is not used, because reading it failed unexpectedly"));
+            Assert.Contains(registry.Log.Messages, m => m.Mod == "AddOn" && m.Text.StartsWith("this mod uses content of mod 'Base', whose content is not used (see its error)"));
+            Assert.EndsWith("1 mod left out", registry.Summary);
+        }
+
+        // Hands out a content file the builder can't walk.
+        private sealed class FilesWithABrokenMod : IContentFiles
+        {
+            private readonly FakeContentFiles _files = new FakeContentFiles();
+
+            public IList<ContentMod> Mods
+            {
+                get { return _files.Mods; }
+            }
+
+            public ContentMod AddMod(string name)
+            {
+                return _files.AddMod(name);
+            }
+
+            public void AddFile(ContentMod mod, string path, string text)
+            {
+                _files.AddFile(mod, path, text);
+            }
+
+            public bool Exists(ContentMod mod, string path)
+            {
+                return _files.Exists(mod, path);
+            }
+
+            public string Read(ContentMod mod, string path)
+            {
+                return _files.Read(mod, path);
+            }
+
+            public T FromXml<T>(string xml)
+            {
+                T result = _files.FromXml<T>(xml);
+                var content = result as ContentXml;
+                if (content != null && !(result is ManifestXml))
+                    content.Structures = null;
+                return result;
+            }
+        }
+
+        [Fact]
+        public void ASecondModWithTheSameIdDoesNotCountAgainstTheFirst()
+        {
+            var files = new FakeContentFiles();
+            files.AddFile(files.AddMod("One"), ContentFileReader.ManifestPath, "<ScrapyardManifest SchemaVersion=\"1\" Id=\"A\"><Structure Prefab=\"Lonely\" /></ScrapyardManifest>");
+            files.AddFile(files.AddMod("Two"), ContentFileReader.ManifestPath, "<ScrapyardManifest SchemaVersion=\"1\" Id=\"A\" />");
+
+            ContentRegistry registry = ContentLoader.Load(files);
+
+            // The first mod has no mistake, so it still hears what nothing refers to.
+            ContentMessage error = Assert.Single(registry.Log.Messages, m => m.Severity == ContentSeverity.Error);
+            Assert.Equal("Two", error.Mod);
+            Assert.Equal("this mod has the same manifest Id as the mod 'One', which is loaded before it. Its content is not used; give it an Id of its own", error.Text);
+            Assert.Equal("A", Assert.Single(registry.Log.Messages, m => m.Severity == ContentSeverity.Warning).Mod);
+            Assert.EndsWith("1 mod left out", registry.Summary);
+        }
+
+        // --- who pays -----------------------------------------------------------------
+
+        [Fact]
+        public void WhatAModAddsToItsOwnPoolIsNotLeftOutForAnotherModsAnchor()
+        {
+            // B chose a pool that can come up empty for its anchor: that is B's mistake,
+            // the same as when A had written the entry in the pool itself.
+            ContentRegistry registry = Load(
+                "<Structure Prefab=\"s\" /><Pool Id=\"N\" NothingWeight=\"1\"><Entry Ref=\"s\" /></Pool><Pool Id=\"P\"><Entry Ref=\"s\" /></Pool><Pool Id=\"P\" Mode=\"Extend\"><Entry Ref=\"N\" /></Pool>"
+                + "<Structure Prefab=\"h\"><Slot Ref=\"P\">" + Scatter + "</Slot></Structure>" + Theme("T", "h"),
+                Theme("U", "A/P"));
+
+            ContentMessage error = Assert.Single(Errors);
+            Assert.Equal("B", error.Mod);
+            Assert.StartsWith("the anchor draws from pool 'A/N', which has a NothingWeight", error.Text);
+            Assert.Equal(new[] { "A/s", "A/N" }, registry.Pools["A/P"].Entries.Select(e => e.Ref));
+            Assert.False(registry.Themes.ContainsKey("B/U"));
+        }
+
+        [Fact]
+        public void WhatAModAddsToItsOwnThemeCountsAsWrittenInIt()
+        {
+            ContentRegistry registry = Load(Silo + Theme("T", "Silo") + "<Theme Id=\"T\" Mode=\"Extend\"><Slot Ref=\"Nope\" Required=\"true\">" + Scatter + "</Slot></Theme>");
+
+            Assert.Equal("the Required slot for 'Nope' can't be placed: no structure or pool has the id 'Nope'. So this theme is not used either", Assert.Single(Errors).Text);
+            Assert.Empty(registry.Themes);
+        }
+
+        [Theory]
+        [InlineData(0, 1, 2)]
+        [InlineData(2, 1, 0)]
+        [InlineData(1, 0, 2)]
+        public void AnExtensionOfAThemeThatGoesIsToldSoInEveryLoadOrder(int first, int second, int third)
+        {
+            string[] mods =
+            {
+                "A|<Pool Id=\"p\"><Entry Ref=\"B/q\" /></Pool><Theme Id=\"t\" Owner=\"X\"><Anchor Ref=\"p\" /></Theme>",
+                "B|<Pool Id=\"q\"><Entry Ref=\"nope\" /></Pool>",
+                "C|<Theme Id=\"A/t\" Mode=\"Extend\"><Slot Ref=\"nope\" Required=\"true\">" + Scatter + "</Slot></Theme>",
+            };
+
+            ContentRegistry registry = LoadNamed(mods[first], mods[second], mods[third]);
+
+            // Never "the theme itself stays" for a theme that goes.
+            ContentMessage toC = Assert.Single(registry.Log.Messages, m => m.Mod == "C");
+            Assert.Equal("this mod's extension is skipped: the theme of mod 'A' it adds to is not used (see its error)", toC.Text);
+            Assert.EndsWith("5 errors, 1 warning, 4 disabled", registry.Summary);
+        }
+
+        [Fact]
+        public void AnExtensionThatLosesARequiredSlotGoesAndTheThemeStays()
+        {
+            ContentRegistry registry = Load(Silo + Theme("t", "Silo"),
+                "<Structure Prefab=\"u\" /><Theme Id=\"A/t\" Mode=\"Extend\"><Slot Ref=\"nope\" Required=\"true\">" + Scatter + "</Slot><Slot Ref=\"u\">" + Scatter + "</Slot></Theme>"
+                + "<Theme Id=\"A/t\" Mode=\"Extend\"><Slot Ref=\"u\">" + Scatter + "</Slot></Theme>");
+
+            Assert.Equal("the Required slot for 'nope' can't be placed: no structure or pool has the id 'nope'. So this extension of the theme is not used; the theme itself stays", Assert.Single(Errors).Text);
+            Assert.Equal("B/u", registry.Themes["A/t"].Slots.Single().Ref);
+            Assert.Equal(1, registry.Disabled);
+        }
+
+        [Fact]
+        public void ACycleTwoModsCloseTogetherTellsEachAboutTheOther()
+        {
+            ContentRegistry registry = Load(
+                Silo + "<Pool Id=\"Sheds\"><Entry Ref=\"Silo\" /></Pool><Pool Id=\"Anchors\"><Entry Ref=\"Silo\" /></Pool>" + Theme("Farm", "Anchors"),
+                "<Pool Id=\"PA\"><Entry Prefab=\"A1\" /><Entry Ref=\"A/Sheds\" /></Pool><Pool Id=\"A/Anchors\" Mode=\"Extend\"><Entry Ref=\"PA\" /></Pool>",
+                "<Pool Id=\"A/Sheds\" Mode=\"Extend\"><Entry Ref=\"A/Anchors\" /></Pool>");
+
+            Assert.Equal(new[]
+            {
+                "B: the entry 'PA' this extension adds is left out: it closes a reference cycle ('A/Anchors' -> 'PA' -> 'A/Sheds' -> 'A/Anchors'; "
+                    + "it is there only together with what mod 'C' adds to 'A/Sheds'), so a piece would lead back to itself without end",
+                "C: the entry 'A/Anchors' this extension adds is left out: it closes a reference cycle ('A/Sheds' -> 'A/Anchors' -> 'B/PA' -> 'A/Sheds'; "
+                    + "it is there only together with what mod 'B' adds to 'A/Anchors'), so a piece would lead back to itself without end",
+            }, Errors.Select(m => m.Mod + ": " + m.Text).OrderBy(t => t));
+            Assert.Single(registry.Pools["A/Anchors"].Entries);
+            Assert.Single(registry.Pools["A/Sheds"].Entries);
+        }
+
+        [Fact]
+        public void AnExtensionThatNamesItsOwnTargetClosesACycleOfOne()
+        {
+            Load(Silo + "<Pool Id=\"Sheds\"><Entry Ref=\"Silo\" /></Pool>" + Theme("Farm", "Sheds"), "<Pool Id=\"A/Sheds\" Mode=\"Extend\"><Entry Ref=\"A/Sheds\" /></Pool>");
+
+            Assert.Equal("the entry 'A/Sheds' this extension adds is left out: it closes a reference cycle ('A/Sheds' -> 'A/Sheds'), so a piece would lead back to itself without end", Assert.Single(Errors).Text);
+        }
+
+        [Fact]
+        public void ALongChainOfPoolsIsWalkedWithoutRunningOutOfStack()
+        {
+            var xml = new StringBuilder(Silo + Theme("T", "p0"));
+            const int Length = 20000;
+            for (int i = 0; i < Length; i++)
+                xml.Append("<Pool Id=\"p" + i + "\"><Entry Ref=\"" + (i + 1 < Length ? "p" + (i + 1) : "Silo") + "\" /></Pool>");
+
+            ContentRegistry registry = Load(xml.ToString());
+
+            Assert.Empty(Log.Messages);
+            Assert.Equal(Length, registry.Pools.Count);
+        }
+
+        // --- extensions ---------------------------------------------------------------
+
+        [Fact]
+        public void AnExtensionThatIsSkippedCountsAsDisabled()
+        {
+            ContentRegistry registry = Load(Silo + "<Pool Id=\"Sheds\"><Entry Ref=\"Silo\" /></Pool>" + Theme("Farm", "Sheds"),
+                "<Pool Id=\"Sheds\" Mode=\"Extend\"><Entry Prefab=\"Hut\" /></Pool><Theme Id=\"Farm\" Mode=\"Extend\"><Slot Ref=\"Hut\">" + Scatter + "</Slot></Theme>");
+
+            Assert.Empty(Errors);
+            Assert.Equal(new[]
+            {
+                "no pool has the id 'Sheds' (mod 'A' has one of that id; to mean that one, write Id=\"A/Sheds\"), so there is nothing to extend. The extension is skipped",
+                "no theme has the id 'Farm' (mod 'A' has one of that id; to mean that one, write Id=\"A/Farm\"), so there is nothing to extend. The extension is skipped",
+            }, Warnings.Select(m => m.Text));
+            Assert.EndsWith("0 errors, 2 warnings, 2 disabled", registry.Summary);
+        }
+
+        [Fact]
+        public void AnExtensionThatGoesWithItsTargetCountsAsDisabled()
+        {
+            ContentRegistry registry = Load("<Pool Id=\"Sheds\"><Entry Ref=\"Nope\" /></Pool>", "<Pool Id=\"A/Sheds\" Mode=\"Extend\"><Entry Prefab=\"Hut\" /></Pool>");
+
+            Assert.Equal("this mod's extension is skipped: the pool of mod 'A' it adds to is not used (see its error)", Assert.Single(Warnings).Text);
+            Assert.Equal(2, registry.Disabled);
+        }
+
+        [Fact]
+        public void AnExtensionWithNothingInItSaysSo()
+        {
+            Load(Silo + "<Pool Id=\"Sheds\"><Entry Ref=\"Silo\" /></Pool>" + Theme("Farm", "Sheds"), "<Pool Id=\"A/Sheds\" Mode=\"Extend\" /><Theme Id=\"A/Farm\" Mode=\"Extend\" />");
+
+            Assert.Empty(Errors);
+            Assert.Equal(new[] { "this extension has no entries, so it adds nothing", "this extension has no slots, so it adds nothing" }, Warnings.Select(m => m.Text));
+        }
+
+        [Fact]
+        public void AnExtensionIsToldEverythingItCantSetAtOnce()
+        {
+            Load(Silo + Theme("Farm", "Silo"),
+                "<Structure Prefab=\"Hut\" /><Theme Id=\"A/Farm\" Mode=\"Extend\" Weight=\"3\" Owner=\"SPRT\"><Anchor Ref=\"Hut\" /><Slot Ref=\"Hut\">" + Scatter + "</Slot></Theme>");
+
+            Assert.Equal("Weight, Owner, <Anchor> can't be set by an extension; they belong to the theme that is extended. An extension only adds slots, and this one is not used", Assert.Single(Errors).Text);
+        }
+
+        [Fact]
+        public void AnEntryIsARepeatByWhatItStandsFor()
+        {
+            Load(Silo + "<Structure Prefab=\"Hut\" /><Pool Id=\"P\"><Entry Ref=\"Hut\" /><Entry Ref=\"A/Hut\" /><Entry Ref=\"Silo\" /></Pool>"
+                + "<Theme Id=\"T\" Owner=\"SPRT\"><Anchor Ref=\"P\" /><Slot><Entry Ref=\"A/Silo\" /><Entry Ref=\"Silo\" />" + Scatter + "</Slot></Theme>",
+                // Adding what the pool already has makes it more likely there, which an extension can't do by Weight.
+                "<Pool Id=\"A/P\" Mode=\"Extend\"><Entry Ref=\"A/Hut\" /></Pool>");
+
+            Assert.Empty(Errors);
+            Assert.Equal(new[] { "'Hut' is listed more than once; use Weight to make an entry more likely", "slot 1: 'Silo' is listed more than once; use Weight to make an entry more likely" },
+                Warnings.Select(m => m.Text));
+        }
+
+        // --- names in profiles and defaults -------------------------------------------
+
+        [Fact]
+        public void ANameInAProfileOrTheDefaultsIsCheckedAlsoWhenNothingTakesIt()
+        {
+            Load("<Defaults Loot=\"NoLoot\" Processing=\"Gone\" /><StructureProfile Id=\"Building\" Processing=\"Stripp\" Loot=\"BasicLoots\" />");
+
+            Assert.Equal(new[]
+            {
+                "Defaults: Loot names 'NoLoot': no loot rule set has the id 'NoLoot'. What takes it from here gets no loot from it",
+                "Defaults: Processing names 'Gone': no processing rule set has the id 'Gone'. A structure that takes it from here is not used",
+                "StructureProfile: Loot names 'BasicLoots': no loot rule set has the id 'BasicLoots'. What takes it from here gets no loot from it",
+                "StructureProfile: Processing names 'Stripp': no processing rule set has the id 'Stripp'. A structure that takes it from here is not used",
+            }, Errors.Select(m => m.Kind + ": " + m.Text));
+            Assert.Empty(Warnings);
+        }
+
+        [Fact]
+        public void AStructureThatNothingRefersToStillHearsThatAnotherModsProfileCostIt()
+        {
+            ContentRegistry registry = Load("<StructureProfile Id=\"Prof\" Processing=\"Strip\" />", "<Structure Prefab=\"b\" Profile=\"A/Prof\" /><Structure Prefab=\"ok\" />" + Theme("T", "ok"));
+
+            ContentMessage error = Assert.Single(Errors, m => m.Mod == "B");
+            Assert.Equal("b", error.Id);
+            Assert.Equal("is not used: the profile 'A/Prof' it takes its Processing from names 'A/Strip', which can't be used (see the error at mod 'A'). A pool entry for it is not used either", error.Text);
+            Assert.False(registry.Structures.ContainsKey("B/b"));
+        }
+
+        // --- names that are written wrongly -------------------------------------------
+
+        [Theory]
+        [InlineData("/Building")]
+        [InlineData("B/")]
+        [InlineData(" Building")]
+        [InlineData("B/Near/")]
+        public void AProfileNameThatIsNoReferenceIsSaidAsSuch(string profile)
+        {
+            ContentRegistry registry = Load(Silo + "<Structure Prefab=\"Hut\" Profile=\"" + profile + "\" /><Pool Id=\"P\" Profile=\"" + profile + "\"><Entry Prefab=\"In\" /><Entry Ref=\"Silo\" /></Pool>"
+                + "<Theme Id=\"T\" Owner=\"SPRT\"><Anchor Ref=\"Silo\" /><Slot Ref=\"Silo\" Profile=\"" + profile + "\">" + Scatter + "</Slot></Theme>");
+
+            string expected = "Profile=\"" + profile + "\": expected an id, or ModId/Id for another mod's, without ',' and without spaces around it";
+            Assert.Equal(new[]
+            {
+                expected,
+                expected + ". The structures written in this pool without a Profile of their own are not used",
+                "slot 1: " + expected,
+                "slot 1 can't be used (see its error), and whether it is Required can't be told, so it is taken as Required and this theme is not used either",
+            }, Errors.Select(m => m.Text));
+            Assert.Equal(new[] { "A/Silo" }, registry.Structures.Keys);
+        }
+
+        [Fact]
+        public void TheHintForALeftOutModIdDoesNotNameADefinitionThatIsRejected()
+        {
+            Load("<Structure Prefab=\"Shed\" MaxSlope=\"x\" />", "<Pool Id=\"Q\"><Entry Ref=\"Shed\" /><Entry Prefab=\"k\" /></Pool>" + Theme("T", "Q"));
+
+            Assert.Contains(Errors, m => m.Mod == "B" && m.Text == "entry 'Shed' is dropped: no structure or pool has the id 'Shed'");
+        }
+
+        [Fact]
+        public void AnIdOfADefinitionWrittenWithAModIdSaysWhatToWrite()
+        {
+            Load(Silo, "<Pool Id=\"B/Mine\"><Entry Prefab=\"Hut\" /></Pool><Structure Id=\"A/Silo\" Prefab=\"Silo\" /><Theme Id=\"A/Farm\"><Anchor Ref=\"Hut\" /></Theme>");
+
+            Assert.Equal(new[]
+            {
+                "<Structure> number 1 of this file: Id=\"A/Silo\": expected an id without '/' or ',' and without spaces around it. "
+                    + "An id belongs to this mod, and of another mod's content only a pool or a theme can be added to (Mode=\"Extend\"); the rest is used as it is, or written anew in this mod",
+                "<Pool> number 1 of this file: Id=\"B/Mine\": expected an id without '/' or ',' and without spaces around it. "
+                    + "Write Id=\"Mine\": the Id of a definition is written without the mod id; only a reference and the Id of an extension take one",
+                "<Theme> number 1 of this file: Id=\"A/Farm\": expected an id without '/' or ',' and without spaces around it. An id belongs to this mod; to add to another mod's theme, set Mode=\"Extend\"",
+            }, Errors.Select(m => m.Text));
+        }
+
+        [Fact]
+        public void AStructureIsNotLostWithoutAMessageWhenTwoPoolsOfOneIdNameMissingProfiles()
+        {
+            Load(Silo + "<Pool Id=\"P\" Profile=\"Nope\" Bogus=\"1\"><Entry Prefab=\"Shed\" /></Pool><Pool Id=\"P\" Mode=\"Extend\" Profile=\"Gone\"><Entry Ref=\"Silo\" /></Pool>");
+
+            Assert.Contains(Errors, m => m.Id == "Shed" && m.Text == "Profile=\"Nope\" of pool 'P': no structure profile has the id 'Nope'");
+        }
+    }
+}

@@ -208,6 +208,10 @@
       <Name>ScrapyardExample</Name>
       <PublishedServiceName>Steam</PublishedServiceName>
     </ModItem>
+    <ModItem FriendlyName="ScrapyardExampleAddOn">
+      <Name>ScrapyardExampleAddOn</Name>
+      <PublishedServiceName>Steam</PublishedServiceName>
+    </ModItem>
   </Mods>
   <SessionName>SY Test</SessionName>
   <LastSaveTime>2026-12-09T13:14:42.0543162+01:00</LastSaveTime>

@@ -121,23 +121,39 @@ The rebuild replaces MES with a purpose-built spawning engine. The reasons:
    - To use another mod's structure with different settings, define a structure of your own
      for the same prefab.
    - **A mod can add to another mod's pool or theme:**
-     `<Pool Id="Scrapyard/Sheds" Mode="Extend">`. Its entries or slots are appended. Without
-     a mod id the extension adds to the mod's own pool or theme. An add-on that contributes three sheds doesn't copy the
-     pool. Loot rule sets and datapad sets can't be extended in the first version: they are
+     `<Pool Id="Scrapyard/Sheds" Mode="Extend">`. Its entries or slots are appended. An
+     add-on that contributes three sheds doesn't copy the pool. Without a mod id the
+     extension adds to the mod's own pool or theme, and what it adds counts as written in
+     that pool or theme itself: the rules below about another mod's extension don't apply. Loot rule sets and datapad sets can't be extended in the first version: they are
      tailored to the mod they belong to. The same mechanism can cover them later.
      - An extension only adds entries or slots. It can't change the target's own settings,
-       such as `NothingWeight`, `Weight` or the anchor.
+       such as `NothingWeight`, `Weight` or the anchor; writing one is an error, and the
+       extension is not used. A slot it adds may be `Required`.
      - What it adds belongs to the extending mod: that mod's defaults and profiles apply, the
        target pool's `Profile` doesn't, and a plain id in it means the extending mod's
        definition.
-     - If the target doesn't exist, the extension is skipped with a warning.
+     - If the target doesn't exist, the extension is skipped with a warning, and counted
+       as disabled in the summary. This is a warning so that an add-on for an optional mod
+       loads cleanly without it.
      - Definitions are applied first, extensions after, so an extension finds its target
        whichever of the two mods is loaded first.
      - An extension can only cost itself. If what it adds can't be used, or would break the
        target (a reference cycle, an anchor that could come up empty), the addition is left
-       out with an error at the extending mod, and the target stays as it was.
+       out with an error at the extending mod, and the target stays as it was. When a cycle
+       is closed only by the extensions of two mods together, both additions go, and each
+       mod's error names the other.
+     - A pool has to work on its own. One with no usable entry of its own is not used,
+       whatever other mods add to it.
      - An inline structure is a structure in its own right. It stays defined when the pool it
        was written in is not used.
+   - **A mod that is needed but not there** gives one error at the mod that needs it,
+     however many places name it: the error counts the places and shows the first. The same
+     holds for a mod whose content is not used at all (a manifest with an error, for
+     example). What follows from it, such as a theme that loses its anchor, is still
+     reported where it happens.
+   - **What an add-on can't do:** change or replace another mod's definition, change its
+     `<Defaults>`, remove an entry or slot, or extend a loot rule set, datapad set or
+     processing rule set. `mods/ScrapyardExampleAddOn` shows what it can do.
    - **A structure and a pool with the same id in one mod** is an error, because a `Ref` names
      either.
    - **Two structures in one mod wrapping the same prefab** must each have their own `Id`;
@@ -563,9 +579,13 @@ appears in 7 spawners. Those values are written once:
 - **List values replace, they don't add.** `Processing`, `Conditions` and `Loot` set on an item
   replace what the profile or the defaults say. An explicit empty value (for example
   `Processing=""`) means "none for this item".
-- Profiles and defaults apply only within the mod that defines them. A profile from another mod
-  is named with that mod's `Id` in front, like any other reference (§4.1), for example
-  `Scrapyard/Building`.
+- Defaults apply only within the mod that defines them. A profile can be used by another mod,
+  named with its mod's `Id` in front like any other reference (§4.1), for example
+  `Scrapyard/Building`. It gives the values written in the profile, with the set names in it
+  meaning its own mod's sets, and nothing of that mod's defaults: what the profile leaves open
+  comes from the defaults of the mod that uses it.
+- A wrong set name in a profile or in `<Defaults>` is reported where it is written, whether or
+  not anything takes the value from there.
 - An admin command shows an item's final values and where each came from (§9).
 
 **Engine settings defaults** (`Settings` element in a manifest). The content mod suggests values,

@@ -19,21 +19,24 @@ namespace Scrapyard.Engine.Content
                         if (drop == null || _registry.DatapadSets.ContainsKey(drop.From))
                             continue;
 
-                        _log.Error(set.At,
-                            "rule " + (i + 1) + ": <Datapads> From=\"" + ContentIds.Shown(drop.From, set.Mod) + "\": "
-                            + WhyMissing(drop.From, "datapad set", set.Mod, "From", DefinitionBuilder.DatapadKind) + ". The rule drops no datapads");
+                        string from = "rule " + (i + 1) + ": <Datapads> From=\"" + ContentIds.Shown(drop.From, set.Mod) + "\"";
+                        string needed = Missing.Mod(drop.From, _registry.Known);
+                        if (needed != null)
+                            Need(set.Mod, needed, set.At, from);
+                        else
+                            _log.Error(set.At, from + ": " + _registry.WhyMissing(drop.From, "datapad set", set.Mod, "From", Kinds.DatapadSet) + ". The rule drops no datapads");
                         set.Rules[i].Datapads = null;
                     }
                 }
             }
 
-            // A structure or theme that names a missing set is taken out. One message per
-            // mod and missing set: a wrong mod default would otherwise repeat for every item.
+            // A structure that names a missing processing rule set is taken out; missing loot
+            // only costs the loot. One message per place a name is written, however many
+            // take it from there: a wrong mod default would otherwise repeat for every item.
             public void CheckLootAndProcessing()
             {
                 var uses = new Dictionary<string, SetUse>();
-                var structures = new List<StructureDef>();
-                var reasons = new Dictionary<string, string>();
+                var gone = new List<KeyValuePair<StructureDef, SetUse>>();
 
                 foreach (StructureDef structure in _registry.Structures.Values)
                 {
@@ -47,25 +50,15 @@ namespace Scrapyard.Engine.Content
 
                     // Without its processing a piece would spawn with blocks the author
                     // meant to take out, so it is not used.
-                    string reason = null;
+                    SetUse reason = null;
                     foreach (string id in structure.Processing)
                     {
-                        if (_registry.ProcessingRuleSets.ContainsKey(id))
-                            continue;
-
-                        // Whoever loses a pool entry to this is told, unless the error is at their own mod.
-                        SetUse use = Note(uses, false, id, structure.ProcessingFrom, structure);
-                        HashSet<string> told;
-                        if (!_toldWith.TryGetValue(structure.Key, out told))
-                            _toldWith[structure.Key] = told = new HashSet<string>();
-                        told.Add(use.At.Mod);
-                        reason = id;
+                        if (!_registry.ProcessingRuleSets.ContainsKey(id))
+                            reason = Note(uses, false, id, structure.ProcessingFrom, structure);
                     }
 
-                    if (reason == null)
-                        continue;
-                    structures.Add(structure);
-                    reasons[structure.Key] = reason;
+                    if (reason != null)
+                        gone.Add(new KeyValuePair<StructureDef, SetUse>(structure, reason));
                 }
 
                 foreach (ThemeDef theme in _registry.Themes.Values)
@@ -76,19 +69,39 @@ namespace Scrapyard.Engine.Content
                     theme.Loot = null;
                 }
 
+                // A name in a profile or the Defaults is checked where it is written, also
+                // when nothing takes it from there: the author of a profile that other mods
+                // are meant to name finds the mistake without one of them loaded.
+                foreach (ModContent mod in _registry.Mods)
+                {
+                    NoteWritten(uses, mod.Defaults.Structure, ValueResolver.DefaultsOf(mod.Id));
+                    foreach (Profile<StructureValues> profile in mod.StructureProfiles)
+                        NoteWritten(uses, profile.Values, new Where(mod.Id, profile.File, Kinds.StructureProfile, profile.Id));
+                }
+
                 // One error where the name is written: on the item itself, or in the
                 // profile or the Defaults it is taken from, however many take it there.
                 foreach (SetUse use in uses.Values)
                 {
+                    string name = (use.Loot ? "Loot" : "Processing") + " names '" + ContentIds.Shown(use.Set, use.At.Mod) + "'";
+                    string needed = Missing.Mod(use.Set, _registry.Known);
+                    if (needed != null)
+                    {
+                        Need(use.At.Mod, needed, use.At, name);
+                        continue;
+                    }
+
                     bool one = use.Users.Count == 1;
-                    string text = (use.Loot ? "Loot" : "Processing") + " names '" + ContentIds.Shown(use.Set, use.At.Mod) + "': "
-                        + WhyMissing(use.Set, use.Loot ? "loot rule set" : "processing rule set", use.At.Mod, use.Loot ? "Loot" : "Processing",
-                            use.Loot ? DefinitionBuilder.LootKind : DefinitionBuilder.ProcessingKind) + ". ";
+                    string text = name + ": "
+                        + _registry.WhyMissing(use.Set, use.Loot ? "loot rule set" : "processing rule set", use.At.Mod, use.Loot ? "Loot" : "Processing",
+                            use.Loot ? Kinds.LootRules : Kinds.ProcessingRules) + ". ";
 
                     if (!use.Shared)
                         text += use.Loot
                             ? "It gets no loot from it"
                             : "Without it the piece would keep blocks it is meant to lose, so the structure is not used, and neither is a pool entry for it";
+                    else if (use.Users.Count == 0)
+                        text += use.Loot ? "What takes it from here gets no loot from it" : "A structure that takes it from here is not used";
                     else
                         text += Names(use.Users) + (one ? " takes it from here and " : " take it from here and ")
                             + (use.Loot
@@ -98,10 +111,46 @@ namespace Scrapyard.Engine.Content
                     _log.Error(use.At, text);
                 }
 
-                foreach (StructureDef structure in structures)
+                foreach (var pair in gone)
                 {
-                    // The one error above has said it; not one more for each pool entry.
-                    RemoveStructure(structure, reasons[structure.Key]);
+                    StructureDef structure = pair.Key;
+                    SetUse use = pair.Value;
+                    RemoveStructure(structure);
+
+                    // The error above has said that the pool entries go too: not one more
+                    // for each entry, at the mod that has that error.
+                    HashSet<string> told;
+                    if (!_toldWith.TryGetValue(structure.Key, out told))
+                        _toldWith[structure.Key] = told = new HashSet<string>();
+                    told.Add(use.At.Mod);
+
+                    string needed = Missing.Mod(use.Set, _registry.Known);
+                    if (use.At.Mod != structure.Mod)
+                    {
+                        // The name is in another mod's profile, where the error is. This
+                        // mod loses the structure, and its author has to hear of it here.
+                        _log.Error(structure.At, "is not used: the profile '" + ContentIds.Key(use.At.Mod, use.At.Id) + "' it takes its Processing from names '"
+                            + ContentIds.Shown(use.Set, structure.Mod) + "', which can't be used (see the error at mod '" + use.At.Mod + "'). A pool entry for it is not used either");
+                        told.Add(structure.Mod);
+                    }
+                    else if (needed != null)
+                    {
+                        _goneFor[structure.Key] = needed;
+                    }
+                }
+            }
+
+            private void NoteWritten(Dictionary<string, SetUse> uses, StructureValues values, Where at)
+            {
+                if (!string.IsNullOrEmpty(values.Loot) && !_registry.LootRuleSets.ContainsKey(ContentIds.Qualify(values.Loot, at.Mod)))
+                    Note(uses, true, ContentIds.Qualify(values.Loot, at.Mod), at, null);
+
+                if (values.Processing == null)
+                    return;
+                foreach (string id in values.Processing)
+                {
+                    if (!_registry.ProcessingRuleSets.ContainsKey(ContentIds.Qualify(id, at.Mod)))
+                        Note(uses, false, ContentIds.Qualify(id, at.Mod), at, null);
                 }
             }
 
@@ -120,6 +169,7 @@ namespace Scrapyard.Engine.Content
             }
 
             // from: where the user takes the name from, when it doesn't state it itself.
+            // user: null to note only that the name is written there.
             private static SetUse Note(Dictionary<string, SetUse> uses, bool loot, string set, Where? from, Definition user)
             {
                 Where at = from ?? user.At;
@@ -127,7 +177,8 @@ namespace Scrapyard.Engine.Content
                 SetUse use;
                 if (!uses.TryGetValue(key, out use))
                     uses[key] = use = new SetUse { Loot = loot, Set = set, Shared = from != null, At = at };
-                use.Users.Add(user.Kind.ToLowerInvariant() + " '" + ContentIds.Shown(user.Key, at.Mod) + "'");
+                if (user != null)
+                    use.Users.Add(user.Kind.ToLowerInvariant() + " '" + ContentIds.Shown(user.Key, at.Mod) + "'");
                 return use;
             }
         }

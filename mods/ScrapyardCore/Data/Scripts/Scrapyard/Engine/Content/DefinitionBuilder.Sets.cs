@@ -7,10 +7,6 @@ namespace Scrapyard.Engine.Content
     // Conditions, loot rule sets, datapad sets and processing rule sets.
     public static partial class DefinitionBuilder
     {
-        public const string LootKind = "LootRules";
-        public const string DatapadKind = "DatapadSet";
-        public const string ProcessingKind = "ProcessingRules";
-
         // False after an error. True with null conditions when the element isn't written; an
         // empty element gives conditions that always hold.
         private static bool Conditions(ConditionsXml xml, string which, Where at, ContentLog log, out ConditionSet conditions)
@@ -59,16 +55,16 @@ namespace Scrapyard.Engine.Content
 
         private static void AddLootRules(ModContent content, LootRulesXml xml, string file, string path, ContentLog log)
         {
-            var at = new Where(content.Id, file, LootKind, xml.Id);
+            var at = new Where(content.Id, file, Kinds.LootRules, xml.Id);
             if (!HasId(content, xml.Id, at, path, log))
             {
                 return;
             }
-            content.Wrote(LootKind, xml.Id, file);
+            content.Wrote(Kinds.LootRules, xml.Id, file);
 
             if (HasUnknownName(content, file, path))
             {
-                content.Reject(LootKind, xml.Id);
+                content.Reject(Kinds.LootRules, xml.Id);
                 return;
             }
 
@@ -180,21 +176,24 @@ namespace Scrapyard.Engine.Content
             if (xml.Count != null)
                 ok &= ValueParser.Count(xml.Count, which + "Count", at, log, out drop.Count);
 
-            return ok ? drop : null;
+            if (!ok)
+                return null;
+            drop.From = ContentIds.Qualify(xml.From, at.Mod);
+            return drop;
         }
 
         private static void AddDatapadSet(ModContent content, DatapadSetXml xml, string file, string path, ContentLog log)
         {
-            var at = new Where(content.Id, file, DatapadKind, xml.Id);
+            var at = new Where(content.Id, file, Kinds.DatapadSet, xml.Id);
             if (!HasId(content, xml.Id, at, path, log))
             {
                 return;
             }
-            content.Wrote(DatapadKind, xml.Id, file);
+            content.Wrote(Kinds.DatapadSet, xml.Id, file);
 
             if (HasUnknownName(content, file, path))
             {
-                content.Reject(DatapadKind, xml.Id);
+                content.Reject(Kinds.DatapadSet, xml.Id);
                 return;
             }
 
@@ -234,12 +233,12 @@ namespace Scrapyard.Engine.Content
 
         private static void AddProcessingRules(ModContent content, ProcessingRulesXml xml, string file, string path, ContentLog log)
         {
-            var at = new Where(content.Id, file, ProcessingKind, xml.Id);
+            var at = new Where(content.Id, file, Kinds.ProcessingRules, xml.Id);
             if (!HasId(content, xml.Id, at, path, log))
             {
                 return;
             }
-            content.Wrote(ProcessingKind, xml.Id, file);
+            content.Wrote(Kinds.ProcessingRules, xml.Id, file);
 
             // Unlike a loot rule, a rule here is not left out on its own: with one rule
             // missing, a piece would spawn with blocks the author meant to take out. So a
@@ -272,7 +271,7 @@ namespace Scrapyard.Engine.Content
             if (!ok)
             {
                 log.Error(at, "this set has an error (see above). With a rule missing, pieces would keep blocks they are meant to lose, so the set is not used");
-                content.Reject(ProcessingKind, xml.Id);
+                content.Reject(Kinds.ProcessingRules, xml.Id);
                 return;
             }
 

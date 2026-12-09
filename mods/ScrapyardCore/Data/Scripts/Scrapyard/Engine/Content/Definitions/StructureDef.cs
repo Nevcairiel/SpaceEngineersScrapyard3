@@ -8,7 +8,7 @@ namespace Scrapyard.Engine.Content.Definitions
     {
         public override string Kind
         {
-            get { return DefinitionBuilder.StructureKind; }
+            get { return Kinds.Structure; }
         }
         public string Prefab;
 

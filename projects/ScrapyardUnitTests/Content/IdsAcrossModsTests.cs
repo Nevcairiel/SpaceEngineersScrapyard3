@@ -73,7 +73,8 @@ namespace Scrapyard.UnitTests.Content
             Assert.Equal(new[]
             {
                 "entry 'Gone' is dropped: no structure or pool has the id 'Gone'",
-                "entry 'Nope/Shed' is dropped: no loaded mod has the id 'Nope'",
+                "this mod uses content of mod 'Nope', which is not loaded. 1 place that needs it is not used: Scrapyard/Manifest.xml: Pool 'Q': entry 'Nope/Shed'. "
+                + "In a reference, what stands before '/' is the id of a mod",
                 "entry 'A/Gone' is dropped: mod 'A' has no structure or pool with the id 'Gone'",
             }, Errors.Select(m => m.Text).OrderBy(t => t.Contains("A/Gone")).ThenBy(t => t.Contains("Nope")));
             Assert.True(registry.Themes.ContainsKey("A/T"));
@@ -107,9 +108,11 @@ namespace Scrapyard.UnitTests.Content
             Assert.Equal("A", Errors[0].Mod);
             Assert.Equal("StructureProfile", Errors[0].Kind);
             Assert.Equal("Processing names 'Nope': no processing rule set has the id 'Nope'. structure 'B/b' takes it from here and is not used, and neither is a pool entry for it", Errors[0].Text);
+
+            // At the structure, which names nothing itself: one line, and none more for its pool entry.
             Assert.Equal("B", Errors[1].Mod);
-            Assert.Equal("PB", Errors[1].Id);
-            Assert.Equal("entry 'b' is dropped: 'b' is not used: it names the processing rule set 'A/Nope', which can't be used", Errors[1].Text);
+            Assert.Equal("b", Errors[1].Id);
+            Assert.Equal("is not used: the profile 'A/Prof' it takes its Processing from names 'A/Nope', which can't be used (see the error at mod 'A'). A pool entry for it is not used either", Errors[1].Text);
             Assert.Equal("B/t", registry.Pools["B/PB"].Entries.Single().Ref);
             Assert.Equal(1, registry.Disabled);
         }
@@ -127,7 +130,7 @@ namespace Scrapyard.UnitTests.Content
             Assert.Equal("Structure", Errors[0].Kind);
             Assert.Equal("B", Errors[1].Mod);
             Assert.Equal("PB", Errors[1].Id);
-            Assert.Equal("entry 'A/s' is dropped: 'A/s' is not used: it names the processing rule set 'A/Nope', which can't be used", Errors[1].Text);
+            Assert.Equal("entry 'A/s' is dropped: 'A/s' is not used (see its error)", Errors[1].Text);
             Assert.Equal("B/t", registry.Pools["B/PB"].Entries.Single().Ref);
             Assert.Equal("A/u", registry.Pools["A/PA"].Entries.Single().Ref);
         }

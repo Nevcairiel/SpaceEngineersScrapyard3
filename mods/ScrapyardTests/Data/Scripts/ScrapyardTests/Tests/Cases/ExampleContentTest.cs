@@ -6,12 +6,14 @@ using Scrapyard.Game.Content;
 namespace Scrapyard.Tests.Cases
 {
     /// <summary>
-    /// Proves the whole content load in the game: the example mod's files become a registry
-    /// without errors, and the core's session loaded the same content at session start.
+    /// Proves the whole content load in the game: the files of the example mod and of its
+    /// add-on become a registry without errors, and the core's session loaded the same
+    /// content at session start.
     /// </summary>
     public sealed class ExampleContentTest : IGameTest
     {
-        private const int AnchorEntries = 4;
+        // Four of the example's own and one the add-on adds.
+        private const int AnchorEntries = 5;
 
         public string Name
         {
@@ -51,6 +53,9 @@ namespace Scrapyard.Tests.Cases
                 return which + ": the anchor pool '" + farm.Anchor.Ref + "' is missing";
             if (anchors.Entries.Count != AnchorEntries)
                 return which + ": the anchor pool has " + anchors.Entries.Count + " entries, expected " + AnchorEntries;
+
+            if (!registry.Themes.ContainsKey("ScrapyardExampleAddOn/Paddock"))
+                return which + " has no theme 'ScrapyardExampleAddOn/Paddock'. " + registry.Summary;
 
             return null;
         }

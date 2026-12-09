@@ -9,10 +9,13 @@ namespace Scrapyard.Engine.Content.Definitions
         /// <summary>The file the slot is written in.</summary>
         public string File;
 
-        /// <summary>The id of a pool or a structure. Entries written in the slot become a pool of their own.</summary>
+        /// <summary>The key of a pool or a structure. Entries written in the slot become a pool of their own.</summary>
         public string Ref;
 
-        /// <summary>Null for a slot written with its owner. For one added by a Mode="Extend" theme: a name the slots of that one extension share.</summary>
+        /// <summary>
+        /// Null for a slot of the theme's own mod. For one another mod added with a
+        /// Mode="Extend" theme: a name the slots of that one extension share.
+        /// </summary>
         public string Extension;
 
         /// <summary>The pool made from entries written in the slot itself; Ref is its id. Null when the slot names a pool or structure.</summary>

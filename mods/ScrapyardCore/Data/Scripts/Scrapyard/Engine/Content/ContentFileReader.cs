@@ -8,10 +8,14 @@ namespace Scrapyard.Engine.Content
     /// <summary>One mod's content files, read but not yet interpreted.</summary>
     public sealed class ModFiles
     {
-        public ContentMod Mod;
-
         /// <summary>The manifest's Id: the mod's name in messages and in references from other mods.</summary>
         public string Id;
+
+        /// <summary>
+        /// The manifest can't be used, which an error has said; nothing of the mod is read.
+        /// The Id is still set when the manifest got as far as stating a usable one.
+        /// </summary>
+        public bool Unusable;
 
         public ManifestXml Manifest;
 
@@ -40,9 +44,9 @@ namespace Scrapyard.Engine.Content
         private static readonly Regex LineInMessage = new Regex(@"\((\d+), \d+\)");
 
         /// <summary>
-        /// Null when the mod has no manifest, which is no mistake and gives no message, or
-        /// when its manifest can't be used, which gives one error. A listed file that can't
-        /// be used gives an error and is left out; the rest of the mod still loads.
+        /// Null when the mod has no manifest, which is no mistake and gives no message. A
+        /// manifest that can't be used gives one error and a result marked Unusable. A listed
+        /// file that can't be used gives an error and is left out; the rest of the mod still loads.
         /// </summary>
         public static ModFiles Read(IContentFiles files, ContentMod mod, ContentLog log)
         {
@@ -54,13 +58,13 @@ namespace Scrapyard.Engine.Content
             catch (Exception e)
             {
                 log.Error(mod.Name, ManifestPath, null, null, "can't be looked up: " + e.Message);
-                return null;
+                return new ModFiles { Unusable = true };
             }
 
             string text;
             var manifest = ReadFile<ManifestXml>(files, mod, mod.Name, ManifestPath, ManifestRoot, log, out text);
             if (manifest == null)
-                return null;
+                return new ModFiles { Unusable = true };
 
             // Scanned before the two checks below, so that a mistyped "SchemaVersoin" or "id"
             // is named as such next to the check's own message.
@@ -71,17 +75,17 @@ namespace Scrapyard.Engine.Content
             {
                 log.Error(mod.Name, ManifestPath, null, null,
                     (manifest.Id == null ? "Id is missing" : "Id=\"" + manifest.Id + "\"") + ": the manifest needs an Id made of letters, digits, '_' and '-'");
-                return null;
+                return new ModFiles { Unusable = true };
             }
 
             if (manifest.SchemaVersion != SchemaVersion)
             {
                 log.Error(manifest.Id, ManifestPath, null, null,
-                    (manifest.SchemaVersion == null ? "SchemaVersion is missing" : "SchemaVersion=\"" + manifest.SchemaVersion + "\"") + ": this engine reads SchemaVersion=\"" + SchemaVersion + "\" only");
-                return null;
+                    (manifest.SchemaVersion == null ? "SchemaVersion is missing" : "SchemaVersion=\"" + manifest.SchemaVersion + "\"") + ": this engine reads SchemaVersion=\"" + SchemaVersion + "\" only. This mod's content is not used");
+                return new ModFiles { Id = manifest.Id, Unusable = true };
             }
 
-            var result = new ModFiles { Mod = mod, Id = manifest.Id, Manifest = manifest };
+            var result = new ModFiles { Id = manifest.Id, Manifest = manifest };
             result.Files.Add(new KeyValuePair<string, ContentXml>(ManifestPath, manifest));
             result.UnknownNames[ManifestPath] = unknown;
 

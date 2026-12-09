@@ -16,17 +16,18 @@ namespace Scrapyard.Engine.Content
         private static RawSlot Slot(ModContent content, SlotXml xml, Where owner, string label, string generatedPoolId, bool isAnchor, string path, ContentLog log)
         {
             string which = label + ": ";
+            // A name the schema doesn't have, on the slot or in its placement or conditions.
+            bool ok = !HasUnknownName(content, owner.File, path);
+
+            bool profileRead = xml.Profile == null || ValueParser.Reference(xml.Profile, which + "Profile", owner, log);
+            ok &= profileRead;
             var slot = new RawSlot
             {
-                File = owner.File,
-                Profile = xml.Profile,
+                Profile = profileRead ? xml.Profile : null,
                 Label = label,
                 IsAnchor = isAnchor,
                 Def = new SlotDef { Mod = content.Id, File = owner.File },
             };
-
-            // A name the schema doesn't have, on the slot or in its placement or conditions.
-            bool ok = !HasUnknownName(content, owner.File, path);
 
             if (xml.Ref != null && xml.Entries.Count > 0)
             {
@@ -37,24 +38,27 @@ namespace Scrapyard.Engine.Content
             else if (xml.Ref != null)
             {
                 if (ValueParser.Reference(xml.Ref, which + "Ref", owner, log))
-                    slot.Def.Ref = xml.Ref;
+                    slot.Def.Ref = ContentIds.Qualify(xml.Ref, content.Id);
                 else
                     ok = false;
             }
             else if (xml.Entries.Count > 0)
             {
                 // The entries become a pool of their own, so that a slot always has one Ref.
-                var pool = new PoolDef { Id = generatedPoolId, Mod = content.Id, File = owner.File, Generated = true, HadEntries = true, SlotLabel = label, OwnerKind = owner.Kind, OwnerId = owner.Id };
+                var pool = new PoolDef { Id = generatedPoolId, Mod = content.Id, File = owner.File, HadEntries = true, SlotLabel = label, OwnerKind = owner.Kind, OwnerId = owner.Id };
                 string inlineIn = label + " of " + owner.Kind.ToLowerInvariant() + " '" + owner.Id + "'";
                 var seen = new HashSet<string>();
                 for (int i = 0; i < xml.Entries.Count; i++)
                 {
                     PoolEntry entry = Entry(content, xml.Entries[i], which + "entry " + (i + 1) + ": ", null, inlineIn, owner, path + "/Entry[" + i + "]", log);
                     if (entry == null)
+                    {
+                        pool.LostEntries = true;
                         continue;
+                    }
 
                     if (!seen.Add(entry.Ref))
-                        log.Warning(owner, which + "'" + entry.Ref + "' is listed more than once; use Weight to make an entry more likely");
+                        log.Warning(owner, which + "'" + ContentIds.Shown(entry.Ref, content.Id) + "' is listed more than once; use Weight to make an entry more likely");
                     pool.Entries.Add(entry);
                 }
 
@@ -71,7 +75,8 @@ namespace Scrapyard.Engine.Content
             }
 
             ok &= SlotValues(xml, which, owner, log, out slot.Values);
-            slot.RequiredUnsure = xml.Required != null && slot.Values.Required == null;
+            // Unreadable, or not stated while the profile that may state it can't be read.
+            slot.RequiredUnsure = xml.Required != null ? slot.Values.Required == null : !profileRead;
             ok &= Conditions(xml.Conditions, which, owner, log, out slot.Def.Conditions);
 
             slot.Invalid = !ok;
@@ -185,11 +190,7 @@ namespace Scrapyard.Engine.Content
             }
             else if (xml.Distance != null)
             {
-                FloatRange distance;
-                if (ValueParser.Distance(xml.Distance, which + "Distance", at, log, out distance))
-                    line.Distance = distance;
-                else
-                    ok = false;
+                line.Distance = Stated<FloatRange>(ValueParser.Distance, xml.Distance, which + "Distance", at, log, ref ok);
             }
             else if (xml.Offset != null)
             {
@@ -214,18 +215,9 @@ namespace Scrapyard.Engine.Content
         // Yaw and FaceParent, of which a piece can have one.
         private static bool Heading(string yawText, string faceParentText, string which, Where at, ContentLog log, out float? yaw, out bool faceParent)
         {
-            yaw = null;
             faceParent = false;
             bool ok = true;
-
-            if (yawText != null)
-            {
-                float value;
-                if (ValueParser.Float(yawText, which + "Yaw", -MaxAngle, MaxAngle, at, log, out value))
-                    yaw = value;
-                else
-                    ok = false;
-            }
+            yaw = Number(yawText, which + "Yaw", -MaxAngle, MaxAngle, at, log, ref ok);
 
             if (faceParentText != null)
                 ok &= ValueParser.Bool(faceParentText, which + "FaceParent", at, log, out faceParent);
@@ -241,10 +233,10 @@ namespace Scrapyard.Engine.Content
 
         private static void AddTheme(ModContent content, ThemeXml xml, string file, string path, ContentLog log)
         {
-            var at = new Where(content.Id, file, ThemeKind, xml.Id);
-            bool extends;
-            bool modeIsRead = Mode(xml.Mode, at, log, out extends);
-            if (!HasId(content, xml.Id, at, path, log, extends))
+            var at = new Where(content.Id, file, Kinds.Theme, xml.Id);
+            bool extend;
+            bool modeRead = Mode(xml.Mode, at, log, out extend);
+            if (!HasId(content, xml.Id, at, path, log, extend))
             {
                 if (xml.Anchor != null)
                     DefineStructuresIn(content, xml.Anchor.Entries, null, "the anchor of a theme without an id", file, path + "/Anchor[0]", log);
@@ -252,12 +244,10 @@ namespace Scrapyard.Engine.Content
                 return;
             }
 
-            var theme = new RawTheme { Id = xml.Id, File = file, Def = new ThemeDef { Id = xml.Id, Mod = content.Id, File = file } };
-            bool modeRead = modeIsRead;
-            theme.Extend = extends;
+            var theme = new RawTheme { Id = xml.Id, File = file, Extend = extend, Def = new ThemeDef { Id = xml.Id, Mod = content.Id, File = file } };
             bool ok = modeRead;
             if (!theme.Extend)
-                content.Wrote(ThemeKind, xml.Id, file);
+                content.Wrote(Kinds.Theme, xml.Id, file);
             ok &= !HasUnknownName(content, file, path);
 
             // A mod may extend one theme from several places; the number keeps the ids of
@@ -269,21 +259,24 @@ namespace Scrapyard.Engine.Content
                 content.ThemeExtensions.TryGetValue(xml.Id, out extensions);
                 content.ThemeExtensions[xml.Id] = extensions + 1;
                 mark += "extension" + (extensions + 1) + "-";
-            }
 
-            if (theme.Extend)
-            {
-                string setting = xml.Weight != null ? "Weight"
-                    : xml.Owner != null ? "Owner"
-                    : xml.Loot != null ? "Loot"
-                    : xml.Anchor != null ? "<Anchor>"
-                    : xml.Conditions != null ? "<Conditions>"
-                    : null;
+                var settings = new List<string>();
+                if (xml.Weight != null) settings.Add("Weight");
+                if (xml.Owner != null) settings.Add("Owner");
+                if (xml.Loot != null) settings.Add("Loot");
+                if (xml.Anchor != null) settings.Add("<Anchor>");
+                if (xml.Conditions != null) settings.Add("<Conditions>");
+
                 // With the Mode unreadable there is one error already, and no telling what is allowed.
-                if (setting != null && modeRead)
+                if (settings.Count > 0 && modeRead)
                 {
-                    log.Error(at, setting + " can't be set by an extension; it belongs to the theme that is extended. An extension only adds slots");
+                    log.Error(at, string.Join(", ", settings) + " can't be set by an extension; " + (settings.Count == 1 ? "it belongs" : "they belong")
+                        + " to the theme that is extended. An extension only adds slots, and this one is not used");
                     ok = false;
+                }
+                else if (ok && xml.Slots.Count == 0)
+                {
+                    log.Warning(at, "this extension has no slots, so it adds nothing");
                 }
             }
             else
@@ -323,8 +316,9 @@ namespace Scrapyard.Engine.Content
             {
                 RawSlot slot = Slot(content, xml.Slots[i], at, "slot " + (i + 1), GeneratedPoolId(xml.Id, mark) + "slot" + (i + 1), false,
                     path + "/Slot[" + i + "]", log);
-                // One name per <Theme Mode="Extend">: its slots stand or fall together.
-                if (theme.Extend)
+                // One name per <Theme Mode="Extend"> for another mod's theme: its slots stand
+                // or fall together. What a mod adds to its own theme counts as written in it.
+                if (theme.Extend && ContentIds.ModOf(ContentIds.Qualify(xml.Id, content.Id)) != content.Id)
                     slot.Def.Extension = ContentIds.Key(content.Id, GeneratedPoolId(xml.Id, mark));
                 theme.Slots.Add(slot);
             }
@@ -339,7 +333,7 @@ namespace Scrapyard.Engine.Content
                 if (theme.Extend)
                     content.RejectedUnnamed++;
                 else
-                    content.Reject(ThemeKind, theme.Id);
+                    content.Reject(Kinds.Theme, theme.Id);
                 return;
             }
 
@@ -355,7 +349,7 @@ namespace Scrapyard.Engine.Content
             // Mode is only ever written to extend, so that is what the rest is read as:
             // no message about an anchor the element was never meant to have.
             extend = true;
-            log.Error(at, "Mode=\"" + text + "\": the only Mode is Extend, which adds to another definition; without a Mode this is a definition of its own");
+            log.Error(at, "Mode=\"" + text + "\": the only Mode is Extend, which adds to another definition; without a Mode this is a definition of its own. As written it is not used");
             return false;
         }
     }

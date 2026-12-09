@@ -51,29 +51,88 @@ namespace Scrapyard.Engine.Content
                 return "is part of a reference cycle (" + string.Join(", ", Named(cycle, mod)) + "): a piece would lead back to itself without end. None of them is used";
             }
 
+            // Found first and dropped after: each entry is told the cycle it closes as the
+            // content stands, with what the others added still in it.
             private void DropExtensionEntriesOnCycles()
             {
+                var drops = new List<KeyValuePair<PoolDef, PoolEntry>>();
+                var texts = new List<string>();
                 foreach (List<string> cycle in FindCycles(true))
                 {
+                    var members = new HashSet<string>(cycle);
                     foreach (string id in cycle)
                     {
                         PoolDef pool;
                         if (!_registry.Pools.TryGetValue(id, out pool))
                             continue;
 
-                        for (int i = pool.Entries.Count - 1; i >= 0; i--)
+                        foreach (PoolEntry entry in pool.Entries)
                         {
-                            PoolEntry entry = pool.Entries[i];
-                            if (!entry.Extension || entry.Weight <= 0 || !cycle.Contains(entry.Ref))
+                            if (!entry.Extension || entry.Weight <= 0 || !members.Contains(entry.Ref))
                                 continue;
 
-                            _log.Error(entry.Mod, entry.File, DefinitionBuilder.PoolKind, ContentIds.Shown(pool.Key, entry.Mod),
-                                "the entry '" + ContentIds.Shown(entry.Ref, entry.Mod) + "' this extension adds is left out: it is part of a reference cycle (" + string.Join(", ", Named(cycle, entry.Mod))
-                                + "), so a piece would lead back to itself without end");
-                            pool.Entries.RemoveAt(i);
+                            drops.Add(new KeyValuePair<PoolDef, PoolEntry>(pool, entry));
+                            texts.Add("the entry '" + ContentIds.Shown(entry.Ref, entry.Mod) + "' this extension adds is left out: it closes a reference cycle ("
+                                + WayBack(pool, entry, members) + ", so a piece would lead back to itself without end");
                         }
                     }
                 }
+
+                for (int i = 0; i < drops.Count; i++)
+                {
+                    PoolDef pool = drops[i].Key;
+                    PoolEntry entry = drops[i].Value;
+                    _log.Error(entry.Mod, entry.File, Kinds.Pool, ContentIds.Shown(pool.Key, entry.Mod), texts[i]);
+                    pool.Entries.Remove(entry);
+                }
+            }
+
+            // The cycle an entry closes, in the order a piece would follow it, as the entry's
+            // author writes the ids: "'P' -> 'Q' -> 'P')", and after it what another mod's
+            // extension has to do with it.
+            private string WayBack(PoolDef pool, PoolEntry entry, HashSet<string> members)
+            {
+                // The shortest way from what the entry names back to its pool.
+                var cameBy = new Dictionary<string, KeyValuePair<string, PoolEntry>>();
+                var open = new Queue<string>();
+                open.Enqueue(entry.Ref);
+                while (open.Count > 0 && entry.Ref != pool.Key && !cameBy.ContainsKey(pool.Key))
+                {
+                    string at = open.Dequeue();
+                    foreach (var edge in Edges(at, true))
+                    {
+                        if (!members.Contains(edge.Key) || cameBy.ContainsKey(edge.Key))
+                            continue;
+                        cameBy[edge.Key] = new KeyValuePair<string, PoolEntry>(at, edge.Value);
+                        open.Enqueue(edge.Key);
+                    }
+                }
+
+                var way = new List<string> { pool.Key };
+                var others = new List<string>();
+                string key = pool.Key;
+                while (key != entry.Ref)
+                {
+                    KeyValuePair<string, PoolEntry> step = cameBy[key];
+                    if (step.Value != null && step.Value.Extension && step.Value.Mod != entry.Mod)
+                    {
+                        string other = "mod '" + step.Value.Mod + "' adds to '" + ContentIds.Shown(step.Key, entry.Mod) + "'";
+                        if (!others.Contains(other))
+                            others.Insert(0, other);
+                    }
+                    key = step.Key;
+                    way.Insert(0, key);
+                }
+                way.Insert(0, pool.Key);
+
+                var named = new List<string>();
+                foreach (string member in way)
+                {
+                    if (!ContentIds.IsGenerated(member))
+                        named.Add("'" + ContentIds.Shown(member, entry.Mod) + "'");
+                }
+
+                return string.Join(" -> ", named) + (others.Count > 0 ? "; it is there only together with what " + string.Join(" and ", others) : "") + ")";
             }
 
             // The members as the author of the given mod writes them.
@@ -89,29 +148,11 @@ namespace Scrapyard.Engine.Content
                 return named;
             }
 
-            private List<List<string>> FindCycles(bool withExtensions)
+            // What a pool or structure leads to, each with the pool entry that leads there
+            // (null for a structure's slot).
+            private List<KeyValuePair<string, PoolEntry>> Edges(string id, bool withExtensions)
             {
-                var index = new Dictionary<string, int>();
-                var low = new Dictionary<string, int>();
-                var stack = new List<string>();
-                var onStack = new HashSet<string>();
-                var cycles = new List<List<string>>();
-                int next = 0;
-
-                var nodes = new List<string>(_registry.Pools.Keys);
-                nodes.AddRange(_registry.Structures.Keys);
-                foreach (string node in nodes)
-                {
-                    if (!index.ContainsKey(node))
-                        Visit(node, withExtensions, index, low, stack, onStack, cycles, ref next);
-                }
-
-                return cycles;
-            }
-
-            private List<string> Targets(string id, bool withExtensions)
-            {
-                var targets = new List<string>();
+                var edges = new List<KeyValuePair<string, PoolEntry>>();
                 PoolDef pool;
                 StructureDef structure;
                 if (_registry.Pools.TryGetValue(id, out pool))
@@ -120,63 +161,95 @@ namespace Scrapyard.Engine.Content
                     foreach (PoolEntry entry in pool.Entries)
                     {
                         if (entry.Weight > 0 && (withExtensions || !entry.Extension))
-                            targets.Add(entry.Ref);
+                            edges.Add(new KeyValuePair<string, PoolEntry>(entry.Ref, entry));
                     }
                 }
                 else if (_registry.Structures.TryGetValue(id, out structure))
                 {
                     foreach (SlotDef slot in structure.Slots)
-                        targets.Add(slot.Ref);
+                        edges.Add(new KeyValuePair<string, PoolEntry>(slot.Ref, null));
                 }
-                return targets;
+                return edges;
+            }
+
+            private sealed class Visit
+            {
+                public string Node;
+                public List<KeyValuePair<string, PoolEntry>> Edges;
+                public int Next;
             }
 
             // Tarjan's strongly connected components; a component is a cycle when it has
-            // more than one member or refers to itself.
-            private void Visit(string node, bool withExtensions, Dictionary<string, int> index, Dictionary<string, int> low, List<string> stack, HashSet<string> onStack,
-                List<List<string>> cycles, ref int next)
+            // more than one member or refers to itself. The walk keeps its own stack: a long
+            // chain of pools must not overflow the program's.
+            private List<List<string>> FindCycles(bool withExtensions)
             {
-                index[node] = next;
-                low[node] = next;
-                next++;
-                stack.Add(node);
-                onStack.Add(node);
+                var index = new Dictionary<string, int>();
+                var low = new Dictionary<string, int>();
+                var stack = new List<string>();
+                var onStack = new HashSet<string>();
+                var toItself = new HashSet<string>();
+                var cycles = new List<List<string>>();
+                var walk = new Stack<Visit>();
 
-                bool toItself = false;
-                foreach (string target in Targets(node, withExtensions))
+                var nodes = new List<string>(_registry.Pools.Keys);
+                nodes.AddRange(_registry.Structures.Keys);
+                foreach (string start in nodes)
                 {
-                    if (target == node)
-                        toItself = true;
-                    if (!_registry.Pools.ContainsKey(target) && !_registry.Structures.ContainsKey(target))
+                    if (index.ContainsKey(start))
                         continue;
 
-                    if (!index.ContainsKey(target))
+                    string enter = start;
+                    while (enter != null || walk.Count > 0)
                     {
-                        Visit(target, withExtensions, index, low, stack, onStack, cycles, ref next);
-                        low[node] = Math.Min(low[node], low[target]);
-                    }
-                    else if (onStack.Contains(target))
-                    {
-                        low[node] = Math.Min(low[node], index[target]);
+                        if (enter != null)
+                        {
+                            index[enter] = low[enter] = index.Count;
+                            stack.Add(enter);
+                            onStack.Add(enter);
+                            walk.Push(new Visit { Node = enter, Edges = Edges(enter, withExtensions) });
+                            enter = null;
+                        }
+
+                        Visit visit = walk.Peek();
+                        if (visit.Next < visit.Edges.Count)
+                        {
+                            string target = visit.Edges[visit.Next++].Key;
+                            if (target == visit.Node)
+                                toItself.Add(target);
+                            if (!Exists(target))
+                                continue;
+
+                            if (!index.ContainsKey(target))
+                                enter = target;
+                            else if (onStack.Contains(target))
+                                low[visit.Node] = Math.Min(low[visit.Node], index[target]);
+                            continue;
+                        }
+
+                        walk.Pop();
+                        if (walk.Count > 0)
+                            low[walk.Peek().Node] = Math.Min(low[walk.Peek().Node], low[visit.Node]);
+                        if (low[visit.Node] != index[visit.Node])
+                            continue;
+
+                        var component = new List<string>();
+                        string member;
+                        do
+                        {
+                            member = stack[stack.Count - 1];
+                            stack.RemoveAt(stack.Count - 1);
+                            onStack.Remove(member);
+                            component.Add(member);
+                        }
+                        while (member != visit.Node);
+
+                        if (component.Count > 1 || toItself.Contains(visit.Node))
+                            cycles.Add(component);
                     }
                 }
 
-                if (low[node] != index[node])
-                    return;
-
-                var component = new List<string>();
-                string member;
-                do
-                {
-                    member = stack[stack.Count - 1];
-                    stack.RemoveAt(stack.Count - 1);
-                    onStack.Remove(member);
-                    component.Add(member);
-                }
-                while (member != node);
-
-                if (component.Count > 1 || toItself)
-                    cycles.Add(component);
+                return cycles;
             }
         }
     }

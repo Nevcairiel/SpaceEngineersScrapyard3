@@ -43,7 +43,7 @@ namespace Scrapyard.UnitTests.Content
             ModContent content = Build("<Pool Id=\"P\"><Entry Ref=\"A\" Wieght=\"0.1\" /><Entry Ref=\"B\" /></Pool>");
 
             AssertOneUnknownNameError("Wieght", EntryCost);
-            Assert.Equal("B", content.Pools.Single().Def.Entries.Single().Ref);
+            Assert.Equal("Scrap/B", content.Pools.Single().Def.Entries.Single().Ref);
         }
 
         [Fact]
@@ -99,7 +99,7 @@ namespace Scrapyard.UnitTests.Content
             AssertOneUnknownNameError("Wieght", EntryCost);
             RawSlot slot = content.Structures.Single().Slots.Single();
             Assert.False(slot.Invalid);
-            Assert.Equal("B", slot.Def.OwnPool.Entries.Single().Ref);
+            Assert.Equal("Scrap/B", slot.Def.OwnPool.Entries.Single().Ref);
         }
 
         [Fact]
@@ -225,7 +225,7 @@ namespace Scrapyard.UnitTests.Content
 
             AssertOneUnknownNameError("Bogus", ". The entry is left out");
             Assert.Equal(new[] { "a", "b" }, content.Structures.Select(s => s.Id));
-            Assert.Equal("b", content.Pools.Single().Def.Entries.Single().Ref);
+            Assert.Equal("Scrap/b", content.Pools.Single().Def.Entries.Single().Ref);
         }
 
         [Theory]

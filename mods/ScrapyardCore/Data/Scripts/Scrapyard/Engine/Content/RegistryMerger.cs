@@ -11,12 +11,22 @@ namespace Scrapyard.Engine.Content
     /// </summary>
     public static class RegistryMerger
     {
-        /// <summary>Takes mods whose values are resolved, in load order, each with a manifest id of its own.</summary>
-        public static ContentRegistry Merge(IList<ModContent> modsInLoadOrder, ContentLog log)
+        /// <summary>
+        /// Takes mods whose values are resolved, in load order, each with a manifest id of
+        /// its own. known: every mod with a manifest id, with null for one that is left out.
+        /// </summary>
+        public static ContentRegistry Merge(IList<ModContent> modsInLoadOrder, ContentLog log, IDictionary<string, ModContent> known = null)
         {
             var registry = new ContentRegistry(log);
 
             registry.Mods.AddRange(modsInLoadOrder);
+            if (known != null)
+            {
+                foreach (var mod in known)
+                    registry.Known[mod.Key] = mod.Value;
+            }
+            foreach (ModContent mod in modsInLoadOrder)
+                registry.Known[mod.Id] = mod;
 
             // All definitions first, so that an extension finds its target whichever mod
             // is loaded first.
@@ -34,24 +44,11 @@ namespace Scrapyard.Engine.Content
         // its slot is: not when the slot's owner never got here.
         private static void AddSlotPools(ContentRegistry registry)
         {
-            foreach (StructureDef structure in registry.Structures.Values)
+            foreach (SlotDef slot in registry.Slots())
             {
-                foreach (SlotDef slot in structure.Slots)
-                    AddSlotPool(registry, slot);
+                if (slot.OwnPool != null)
+                    registry.Pools[slot.OwnPool.Key] = slot.OwnPool;
             }
-
-            foreach (ThemeDef theme in registry.Themes.Values)
-            {
-                AddSlotPool(registry, theme.Anchor);
-                foreach (SlotDef slot in theme.Slots)
-                    AddSlotPool(registry, slot);
-            }
-        }
-
-        private static void AddSlotPool(ContentRegistry registry, SlotDef slot)
-        {
-            if (slot.OwnPool != null)
-                registry.Pools[slot.OwnPool.Key] = slot.OwnPool;
         }
 
         // Ids are local to a mod, so two mods never meet here: everything goes in by its key.
@@ -80,41 +77,6 @@ namespace Scrapyard.Engine.Content
                 registry.ProcessingRuleSets[set.Key] = set;
         }
 
-        // Why there is nothing to extend. key: what the extension names, "ModId/Id".
-        private static string NoTarget(ContentRegistry registry, ModContent mod, string kind, string key, string word)
-        {
-            string owner = ContentIds.ModOf(key);
-            string id = ContentIds.IdOf(key);
-            ModContent content = registry.Mods.Find(m => m.Id == owner);
-            if (content == null)
-                return registry.LeftOutIds.Contains(owner) ? "the content of mod '" + owner + "' is not used (see its error)" : "no loaded mod has the id '" + owner + "'";
-            if (content.IsRejected(kind, id))
-                return (owner == mod.Id ? "this mod's " + word + " '" + id + "'" : "the " + word + " '" + id + "' of mod '" + owner + "'") + " has an error of its own and is not used";
-
-            return (owner == mod.Id ? "this mod has no " + word + " '" + id + "'" : "mod '" + owner + "' has no " + word + " '" + id + "'")
-                + ElsewhereHint(registry, mod.Id, key, "Id", kind);
-        }
-
-        /// <summary>
-        /// For an id that this mod doesn't have: a word on the loaded mod that does, since
-        /// leaving out the mod id is the likely mistake. Empty when the key names another
-        /// mod, or no other mod has the id.
-        /// </summary>
-        public static string ElsewhereHint(ContentRegistry registry, string mod, string key, string attribute, params string[] kinds)
-        {
-            if (ContentIds.ModOf(key) != mod)
-                return "";
-
-            string id = ContentIds.IdOf(key);
-            foreach (ModContent other in registry.Mods)
-            {
-                if (other.Id != mod && other.HasWritten(id, kinds))
-                    return " (mod '" + other.Id + "' has one of that id; to mean that one, write " + attribute + "=\"" + ContentIds.Key(other.Id, id) + "\")";
-            }
-
-            return "";
-        }
-
         private static void AddExtensions(ContentRegistry registry, ModContent mod, ContentLog log)
         {
             foreach (RawPool raw in mod.Pools)
@@ -131,10 +93,10 @@ namespace Scrapyard.Engine.Content
                     continue;
                 }
 
-                log.Warning(mod.Id, raw.File, DefinitionBuilder.PoolKind, raw.Id,
-                    (registry.Structures.ContainsKey(key) ? "'" + raw.Id + "' is a structure, not a pool" : NoTarget(registry, mod, DefinitionBuilder.PoolKind, key, "pool"))
+                log.Warning(mod.Id, raw.File, Kinds.Pool, raw.Id,
+                    (registry.Structures.ContainsKey(key) ? "'" + raw.Id + "' is a structure, not a pool" : registry.WhyMissing(key, "pool", mod.Id, "Id", Kinds.Pool))
                     + ", so there is nothing to extend. The extension is skipped");
-                mod.ExtensionSkipped = true;
+                mod.SkipExtension();
             }
 
             foreach (RawTheme raw in mod.Themes)
@@ -150,9 +112,9 @@ namespace Scrapyard.Engine.Content
                     continue;
                 }
 
-                log.Warning(mod.Id, raw.File, DefinitionBuilder.ThemeKind, raw.Id,
-                    NoTarget(registry, mod, DefinitionBuilder.ThemeKind, key, "theme") + ", so there is nothing to extend. The extension is skipped");
-                mod.ExtensionSkipped = true;
+                log.Warning(mod.Id, raw.File, Kinds.Theme, raw.Id,
+                    registry.WhyMissing(key, "theme", mod.Id, "Id", Kinds.Theme) + ", so there is nothing to extend. The extension is skipped");
+                mod.SkipExtension();
             }
         }
     }

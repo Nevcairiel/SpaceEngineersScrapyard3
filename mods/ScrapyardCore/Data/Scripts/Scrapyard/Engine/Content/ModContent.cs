@@ -5,14 +5,12 @@ namespace Scrapyard.Engine.Content
 {
     /// <summary>
     /// One mod's definitions as written, before the mods are merged. Settings that a profile
-    /// or the mod defaults can supply are still text in the XML classes.
+    /// or the mod defaults can supply are parsed as far as the definition states them.
     /// </summary>
     public sealed class ModContent
     {
         /// <summary>The manifest id.</summary>
         public string Id;
-
-        public ContentMod Mod;
 
         /// <summary>The files the content was built from.</summary>
         public ModFiles Source;
@@ -45,7 +43,14 @@ namespace Scrapyard.Engine.Content
         public int RejectedUnnamed;
 
         /// <summary>Whether an extension of this mod found nothing to extend. What it wrote is then not referred to, through no mistake in it.</summary>
-        public bool ExtensionSkipped;
+        public bool ExtensionSkipped { get; private set; }
+
+        /// <summary>An extension of this mod is not used, whatever the reason: it counts as disabled.</summary>
+        public void SkipExtension()
+        {
+            ExtensionSkipped = true;
+            RejectedUnnamed++;
+        }
 
         /// <summary>
         /// Every definition the mod wrote with a usable id, also those that were rejected:
@@ -58,26 +63,76 @@ namespace Scrapyard.Engine.Content
             Written.Add(new WrittenDef { Kind = kind, Id = id, File = file, InlineIn = inlineIn });
         }
 
-        /// <summary>Whether the mod wrote a definition of one of the kinds with this id, used or not.</summary>
-        public bool HasWritten(string id, params string[] kinds)
+        /// <summary>Whether the mod wrote a definition of one of the kinds with this id that was not rejected.</summary>
+        public bool HasUsable(string id, params string[] kinds)
         {
             foreach (WrittenDef written in Written)
             {
-                if (written.Id == id && System.Array.IndexOf(kinds, written.Kind) >= 0)
+                if (written.Id == id && System.Array.IndexOf(kinds, written.Kind) >= 0 && !IsRejected(written.Kind, id))
                     return true;
             }
             return false;
         }
 
-        private readonly HashSet<string> _rejected = new HashSet<string>();
+        // By kind and id: the mod the definition needs and that isn't there, when that is
+        // all that is wrong with it; null otherwise.
+        private readonly Dictionary<string, string> _rejected = new Dictionary<string, string>();
 
         /// <summary>
         /// Remembers a definition that was written but can't be used, so that a reference to
-        /// it can be told from a reference to something that never existed.
+        /// it can be told from a reference to something that never existed. neededMod: the
+        /// mod it needs and that isn't there, when that is the only reason.
         /// </summary>
-        public void Reject(string kind, string id)
+        public void Reject(string kind, string id, string neededMod = null)
         {
-            _rejected.Add(kind + "\n" + id);
+            string key = kind + "\n" + id;
+            string before;
+            _rejected[key] = _rejected.TryGetValue(key, out before) ? null : neededMod;
+        }
+
+        /// <summary>The mod a rejected definition needs and that isn't there, when that is the only reason it is rejected.</summary>
+        public string NeededBy(string kind, string id)
+        {
+            string needed;
+            _rejected.TryGetValue(kind + "\n" + id, out needed);
+            return needed;
+        }
+
+        private sealed class Need
+        {
+            public ContentMessage Message;
+            public string Start, First, End;
+            public int Places;
+        }
+
+        private readonly Dictionary<string, Need> _needs = new Dictionary<string, Need>();
+
+        /// <summary>
+        /// Notes a place in this mod that is not used because it needs a mod that isn't
+        /// there. All of them together give one error, where the first came up: a mod that
+        /// is not loaded would otherwise give an error for every reference to it.
+        /// mods: every mod with a manifest id, with null for one that is left out.
+        /// </summary>
+        public void Needs(string neededMod, Where place, string what, IDictionary<string, ModContent> mods, ContentLog log)
+        {
+            Need need;
+            if (!_needs.TryGetValue(neededMod, out need))
+            {
+                need = new Need
+                {
+                    Start = "this mod uses content of mod '" + neededMod + "', " + Missing.ModState(neededMod, mods) + ". ",
+                    // A '/' in a name that was not meant as a mod id is the other way to get here.
+                    End = mods.ContainsKey(neededMod) ? "" : ". In a reference, what stands before '/' is the id of a mod",
+                    First = (place.File != null ? place.File + ": " : "") + (place.Kind != null ? place.Kind + (place.Id != null ? " '" + place.Id + "'" : "") + ": " : "") + what,
+                };
+                need.Message = log.Error(Id, null, null, null, "");
+                _needs[neededMod] = need;
+            }
+
+            need.Places++;
+            need.Message.Text = need.Start
+                + (need.Places == 1 ? "1 place that needs it is not used: " : need.Places + " places that need it are not used, the first: ") + need.First
+                + need.End;
         }
 
         /// <summary>How many definitions were written but can't be used.</summary>
@@ -98,7 +153,7 @@ namespace Scrapyard.Engine.Content
 
         public bool IsRejected(string kind, string id)
         {
-            return _rejected.Contains(kind + "\n" + id);
+            return _rejected.ContainsKey(kind + "\n" + id);
         }
     }
 
@@ -187,8 +242,6 @@ namespace Scrapyard.Engine.Content
     /// </summary>
     public sealed class RawSlot
     {
-        public string File;
-
         /// <summary>The slot profile it names. Null: none.</summary>
         public string Profile;
 

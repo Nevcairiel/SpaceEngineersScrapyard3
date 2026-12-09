@@ -428,7 +428,7 @@ namespace Scrapyard.UnitTests.Content
         {
             ModContent mod = Resolve("<Structure Prefab=\"Shed\" Profile=\"Building\" />", "<StructureProfile Id=\"Building\" MaxSlope=\"8\" />");
 
-            Assert.Contains("there is no structure profile 'Building'", TestContent.OnlyError(_log).Text);
+            Assert.Equal("Profile=\"Building\": no structure profile has the id 'Building' (mod 'Other' has one of that id; to mean that one, write Profile=\"Other/Building\")", TestContent.OnlyError(_log).Text);
             Assert.Empty(mod.Structures);
         }
 
@@ -440,8 +440,8 @@ namespace Scrapyard.UnitTests.Content
             Assert.Equal(3, _log.ErrorCount);
             Assert.Equal("Structure", _log.Messages[0].Kind);
             Assert.Equal("Shed", _log.Messages[0].Id);
-            Assert.Equal("Profile=\"Bulding\": there is no structure profile 'Bulding'", _log.Messages[0].Text);
-            Assert.Equal("slot 1: Profile=\"Nope\": there is no slot profile 'Nope'", _log.Messages[1].Text);
+            Assert.Equal("Profile=\"Bulding\": no structure profile has the id 'Bulding'", _log.Messages[0].Text);
+            Assert.Equal("slot 1: Profile=\"Nope\": no slot profile has the id 'Nope'", _log.Messages[1].Text);
             // The profile that can't be found may have said Required.
             Assert.Equal("slot 1 can't be used (see its error), and whether it is Required can't be told, so it is taken as Required and this structure is not used either",
                 _log.Messages[2].Text);
@@ -455,8 +455,9 @@ namespace Scrapyard.UnitTests.Content
             ModContent mod = Resolve("<Structure Prefab=\"Shed\" Profile=\"Nobody/Building\" /><Structure Prefab=\"Hut\" Profile=\"Other/Missing\" />", "");
 
             Assert.Equal(2, _log.ErrorCount);
-            Assert.Contains("no loaded mod has the id 'Nobody'", _log.Messages[0].Text);
-            Assert.Contains("there is no structure profile 'Missing' in mod 'Other'", _log.Messages[1].Text);
+            Assert.Equal("this mod uses content of mod 'Nobody', which is not loaded. 1 place that needs it is not used: Scrapyard/Manifest.xml: Structure 'Shed': Profile=\"Nobody/Building\". "
+                + "In a reference, what stands before '/' is the id of a mod", _log.Messages[0].Text);
+            Assert.Equal("Profile=\"Other/Missing\": mod 'Other' has no structure profile with the id 'Missing'", _log.Messages[1].Text);
             Assert.Empty(mod.Structures);
         }
 
@@ -479,7 +480,7 @@ namespace Scrapyard.UnitTests.Content
             var message = TestContent.OnlyError(_log);
             Assert.Equal("Pool", message.Kind);
             Assert.Equal("Sheds", message.Id);
-            Assert.Contains("there is no structure profile 'Bulding'", message.Text);
+            Assert.Contains("no structure profile has the id 'Bulding'", message.Text);
             Assert.Equal(new[] { "Car", "Hut" }, mod.Structures.Select(s => s.Id).OrderBy(id => id));
             Assert.True(mod.IsRejected("Structure", "A"));
             // The pool stays; its entries for A and B now lead nowhere, which validation reports.
