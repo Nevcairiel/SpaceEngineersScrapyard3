@@ -1,6 +1,9 @@
+using System;
+using System.Globalization;
 using Sandbox.ModAPI;
 using Scrapyard.Engine.Content;
 using Scrapyard.Game.Content;
+using Scrapyard.Game.Prefabs;
 using VRage.Game.Components;
 using VRage.Utils;
 
@@ -23,10 +26,13 @@ namespace Scrapyard.Game
             if (!MyAPIGateway.Session.IsServer)
                 return;
 
-            Content = ContentLoader.Load(new GameContentFiles());
+            DateTime start = DateTime.UtcNow;
+            Content = ContentLoader.Load(new GameContentFiles(), new GameData());
+            double seconds = (DateTime.UtcNow - start).TotalSeconds;
             foreach (ContentMessage message in Content.Log.Messages)
                 MyLog.Default.WriteLineAndConsole(LogPrefix + message);
             MyLog.Default.WriteLineAndConsole(Content.Summary);
+            MyLog.Default.WriteLineAndConsole(LogPrefix + "content loaded in " + seconds.ToString("0.0", CultureInfo.InvariantCulture) + " s, " + Content.PrefabsRead + " prefabs read");
         }
 
         protected override void UnloadData()

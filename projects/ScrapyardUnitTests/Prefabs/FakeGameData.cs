@@ -13,6 +13,7 @@ namespace Scrapyard.UnitTests.Prefabs
 
         private readonly Dictionary<string, PrefabData> _prefabs = new Dictionary<string, PrefabData>();
         private readonly HashSet<string> _unreadable = new HashSet<string>();
+        private readonly HashSet<string> _failing = new HashSet<string>();
         private readonly HashSet<string> _containers = new HashSet<string>();
         private readonly HashSet<string> _blocks = new HashSet<string>();
 
@@ -64,6 +65,13 @@ namespace Scrapyard.UnitTests.Prefabs
             return this;
         }
 
+        /// <summary>A prefab that makes the adapter fail in a way it is not meant to.</summary>
+        public FakeGameData WithFailing(string name)
+        {
+            _failing.Add(name);
+            return this;
+        }
+
         public FakeGameData WithContainer(string name)
         {
             _containers.Add(name);
@@ -83,7 +91,9 @@ namespace Scrapyard.UnitTests.Prefabs
         {
             Read.Add(name);
             if (_unreadable.Contains(name))
-                throw new PrefabUnreadable("the file is broken");
+                throw new PrefabUnreadable("the file is broken.");
+            if (_failing.Contains(name))
+                throw new InvalidOperationException("boom");
 
             PrefabData prefab;
             if (_prefabs.TryGetValue(name, out prefab))

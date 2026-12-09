@@ -19,7 +19,7 @@ namespace Scrapyard.UnitTests.Content
         [Fact]
         public void NoModsGivesAnEmptyRegistryAndASummary()
         {
-            ContentRegistry registry = ContentLoader.Load(_files);
+            ContentRegistry registry = ContentLoader.Load(_files, new Scrapyard.UnitTests.Prefabs.FakeGameData { AnyPrefab = true });
 
             Assert.Empty(registry.Log.Messages);
             Assert.Empty(registry.Structures);
@@ -33,7 +33,7 @@ namespace Scrapyard.UnitTests.Content
             AddMod("Scrap", "<Structure Prefab=\"Silo\" /><Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"Silo\" /></Theme>");
             _files.AddMod("Another");
 
-            ContentRegistry registry = ContentLoader.Load(_files);
+            ContentRegistry registry = ContentLoader.Load(_files, new Scrapyard.UnitTests.Prefabs.FakeGameData { AnyPrefab = true });
 
             Assert.Empty(registry.Log.Messages);
             Assert.Equal("Scrap", registry.Mods.Single().Id);
@@ -47,7 +47,7 @@ namespace Scrapyard.UnitTests.Content
             _files.AddFile(broken, ContentFileReader.ManifestPath, "<ScrapyardManifest SchemaVersion=\"1\" Id=\"Broken\"><Structure Prefab=");
             AddMod("Scrap", "<Structure Prefab=\"Silo\" /><Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"Silo\" /></Theme>");
 
-            ContentRegistry registry = ContentLoader.Load(_files);
+            ContentRegistry registry = ContentLoader.Load(_files, new Scrapyard.UnitTests.Prefabs.FakeGameData { AnyPrefab = true });
 
             Assert.Equal("Broken", TestContent.OnlyError(registry.Log).Mod);
             Assert.True(registry.Structures.ContainsKey("Scrap/Silo"));
@@ -61,7 +61,7 @@ namespace Scrapyard.UnitTests.Content
                 + "<Pool Id=\"Anchors\"><Entry Prefab=\"Silo\" Profile=\"Building\" /></Pool><Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"Anchors\" /></Theme>");
             AddMod("AddOn", "<Pool Id=\"Base/Anchors\" Mode=\"Extend\"><Entry Prefab=\"Barn\" Profile=\"Base/Building\" /><Entry Prefab=\"Hut\" /><Entry Ref=\"Gone\" /></Pool>");
 
-            ContentRegistry registry = ContentLoader.Load(_files);
+            ContentRegistry registry = ContentLoader.Load(_files, new Scrapyard.UnitTests.Prefabs.FakeGameData { AnyPrefab = true });
 
             Assert.Equal("entry 'Gone' is dropped: no structure or pool has the id 'Gone'", TestContent.OnlyError(registry.Log).Text);
             Assert.Equal("AddOn", registry.Log.Messages[0].Mod);
@@ -77,7 +77,7 @@ namespace Scrapyard.UnitTests.Content
             AddMod("Scrap", "<Structure Prefab=\"Silo\" /><Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"Silo\" /></Theme>");
             _files.AddFile(_files.AddMod("Copy"), ContentFileReader.ManifestPath, "<ScrapyardManifest SchemaVersion=\"1\" Id=\"Scrap\"><Structure Prefab=\"Barn\" /></ScrapyardManifest>");
 
-            ContentRegistry registry = ContentLoader.Load(_files);
+            ContentRegistry registry = ContentLoader.Load(_files, new Scrapyard.UnitTests.Prefabs.FakeGameData { AnyPrefab = true });
 
             Assert.Contains("has the same manifest Id as the mod 'Scrap folder'", TestContent.OnlyError(registry.Log).Text);
             Assert.Equal("Scrap/Silo", registry.Structures.Keys.Single());
@@ -86,7 +86,7 @@ namespace Scrapyard.UnitTests.Content
         [Fact]
         public void ExceptionInAStepBecomesOneError()
         {
-            ContentRegistry registry = ContentLoader.Load(new ThrowingFiles());
+            ContentRegistry registry = ContentLoader.Load(new ThrowingFiles(), new Scrapyard.UnitTests.Prefabs.FakeGameData { AnyPrefab = true });
 
             ContentMessage message = TestContent.OnlyError(registry.Log);
             Assert.Equal("Scrapyard", message.Mod);
@@ -125,7 +125,7 @@ namespace Scrapyard.UnitTests.Content
             _files.Mods.Add(null);
             AddMod("Scrap", "<Structure Prefab=\"Silo\" /><Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"Silo\" /></Theme>");
 
-            ContentRegistry registry = ContentLoader.Load(_files);
+            ContentRegistry registry = ContentLoader.Load(_files, new Scrapyard.UnitTests.Prefabs.FakeGameData { AnyPrefab = true });
 
             Assert.StartsWith("this mod's content is not used, because reading it failed unexpectedly: System.NullReferenceException", TestContent.OnlyError(registry.Log).Text);
             Assert.True(registry.Themes.ContainsKey("Scrap/Farm"));
@@ -138,7 +138,7 @@ namespace Scrapyard.UnitTests.Content
             _files.AddFile(_files.AddMod("Copy"), ContentFileReader.ManifestPath,
                 "<ScrapyardManifest SchemaVersion=\"1\" Id=\"Scrap\"><Structure Prefab=\"Barn\" MaxSlope=\"x\" Profile=\"Nope\" /></ScrapyardManifest>");
 
-            ContentRegistry registry = ContentLoader.Load(_files);
+            ContentRegistry registry = ContentLoader.Load(_files, new Scrapyard.UnitTests.Prefabs.FakeGameData { AnyPrefab = true });
 
             // No messages about content that isn't used.
             Assert.Contains("has the same manifest Id", TestContent.OnlyError(registry.Log).Text);
@@ -151,7 +151,7 @@ namespace Scrapyard.UnitTests.Content
             AddMod("Base", "<Defaults MaxSlope=\"8,5\" /><Structure Prefab=\"Silo\" /><Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"Silo\" /></Theme>");
             AddMod("Other", "<Structure Prefab=\"Hut\" /><Theme Id=\"Camp\" Owner=\"SPRT\"><Anchor Ref=\"Hut\" /></Theme>");
 
-            ContentRegistry registry = ContentLoader.Load(_files);
+            ContentRegistry registry = ContentLoader.Load(_files, new Scrapyard.UnitTests.Prefabs.FakeGameData { AnyPrefab = true });
 
             Assert.Equal(2, registry.Log.ErrorCount);
             Assert.All(registry.Log.Messages, m => Assert.Equal("Base", m.Mod));
@@ -166,7 +166,7 @@ namespace Scrapyard.UnitTests.Content
             _files.AddFile(_files.AddMod("Copy"), ContentFileReader.ManifestPath,
                 "<ScrapyardManifest SchemaVersion=\"1\" Id=\"Scrap\"><File>Scrapyard/Missing.xml</File><Pool Id=\"P\" Wieght=\"1\" /></ScrapyardManifest>");
 
-            ContentRegistry registry = ContentLoader.Load(_files);
+            ContentRegistry registry = ContentLoader.Load(_files, new Scrapyard.UnitTests.Prefabs.FakeGameData { AnyPrefab = true });
 
             Assert.Contains("has the same manifest Id", TestContent.OnlyError(registry.Log).Text);
         }
@@ -177,7 +177,7 @@ namespace Scrapyard.UnitTests.Content
             AddMod("Base", "<Defaults MaxSlope=\"8,5\" /><StructureProfile Id=\"Building\" MaxSlope=\"8\" />");
             AddMod("Other", "<Structure Prefab=\"Hut\" Profile=\"Base/Building\" />");
 
-            ContentRegistry registry = ContentLoader.Load(_files);
+            ContentRegistry registry = ContentLoader.Load(_files, new Scrapyard.UnitTests.Prefabs.FakeGameData { AnyPrefab = true });
 
             Assert.EndsWith("1 disabled, 1 mod left out", registry.Summary);
             Assert.Contains(registry.Log.Messages, m => m.Mod == "Other" && m.Text == "this mod uses content of mod 'Base', whose content is not used (see its error), "

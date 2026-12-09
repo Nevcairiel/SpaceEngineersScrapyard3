@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Scrapyard.Engine.Content.Definitions;
+using Scrapyard.Engine.Prefabs;
 
 namespace Scrapyard.Engine.Content
 {
@@ -12,13 +13,16 @@ namespace Scrapyard.Engine.Content
     {
         private const int NamesInAMessage = 5;
 
-        public static void Run(ContentRegistry registry)
+        public static void Run(ContentRegistry registry, IGameData game)
         {
             var run = new Validation(registry);
             run.WarnUnreferenced();
             run.WarnConditionsThatNeverHold();
             run.CheckDatapadSets();
             run.CheckLootAndProcessing();
+
+            // After the processing sets are known to be there: what they remove is not measured.
+            run.MeasureStructures(game);
 
             run.CheckCycles();
 
@@ -34,6 +38,7 @@ namespace Scrapyard.Engine.Content
             run.RemoveUnusedSlotPools();
             run.WarnEntriesNoThemeCanUse();
             run.WarnWhatNeverDoesAnything();
+            run.EmitStructureWarnings();
             run.EmitUnreferenced();
         }
 

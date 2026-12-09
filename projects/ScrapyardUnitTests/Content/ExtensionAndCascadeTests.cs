@@ -573,7 +573,7 @@ namespace Scrapyard.UnitTests.Content
             ModContent content = DefinitionBuilder.Build(files, Log);
             ValueResolver.Resolve(content, new System.Collections.Generic.Dictionary<string, ModContent> { { content.Id, content } }, Log);
             ContentRegistry registry = RegistryMerger.Merge(new[] { content }, Log);
-            ContentValidator.Run(registry);
+            ContentValidator.Run(registry, new Scrapyard.UnitTests.Prefabs.FakeGameData { AnyPrefab = true });
 
             ContentMessage error = Assert.Single(Errors);
             Assert.Equal(ContentFileReader.ManifestPath, error.File);

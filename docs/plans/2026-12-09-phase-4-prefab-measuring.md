@@ -162,7 +162,7 @@ Verified in the decompiled game code (files in the session scratchpad, `phase4-a
    processing (decided with Hendrik during task 6): a link whose holder or top block is removed
    is no link, and a grid with no block left is no candidate.
 8. **A static structure with a lifting `GroundOffset` of its own** gets the "can't be lifted"
-   warning only, not also the "rests on the terrain" one.
+   warning. (The "rests on the terrain" warning this call set it apart from is gone, see task 7.)
 9. **"Far outside the parent's footprint"** (warning) means: the child's pivot lies outside the
    parent's box (the measured box and the `Footprint` together) grown on every side by its
    longest side. For a theme slot it is reported only if that holds for every structure the
@@ -574,9 +574,16 @@ Messages (at the structure):
 - `Prefab="X": the game has no prefab with this name. The structure is not used` (error)
 - `Prefab="X": the prefab's file could not be read: <reason>. The structure is not used` (error)
 - the errors and warnings of tasks 5 and 6, each ending in what it costs
+- every error of this step ends in `The structure is not used, and neither is a pool entry for it`,
+  and a pool entry for the structure then goes without a line of its own (decided in the review
+  of task 7: a mistyped prefab in an inline entry is one error, as for a missing processing set)
+- `Prefab="X": measuring the prefab failed unexpectedly: <exception>` (error): one prefab the
+  code can't cope with costs its structures, not all content
 - `GroundOffset="-1": the structure has no static grid, so it can't be sunk into the ground; this has no effect` (warning; own value only)
 - `GroundOffset="1": the structure has a static grid, so it can't be lifted off the ground; this has no effect` (warning; own value only)
-- `the structure has a static grid and a GroundOffset of 0 or above, so on flat ground it only rests on the terrain without reaching into it` (warning; not together with the one before, call 8)
+- No warning for a static structure that is not sunk ("only rests on the terrain"): taken out
+  on Hendrik's word in the review of task 7. It looked at the `GroundOffset` number alone, so
+  it came up for every static structure at 0 or above whatever its shape.
 - `a small grid of this static structure reaches 0.8 m below the ground on flat terrain` (warning; call 3)
 
 - [ ] **Step 1:** Tests, one per message; `TwoStructuresOfOnePrefabReadItOnce`;
@@ -588,9 +595,7 @@ Messages (at the structure):
   `Footprint` and a `Pivot` offset).
 - [ ] **Step 2:** fail. **Step 3:** implement. **Step 4:** `ScrapyardSession` and the in-game
   `ExampleContentTest` pass `new GameData()`.
-- [ ] **Step 5:** The example content: Feed Trough and Farm Crush are static with a
-  `GroundOffset` of 0 and would now warn; give them the sinking profile or a value of their
-  own. A sinking `GroundOffset` written on a dynamic piece is removed. Unit tests pass; `tools\Run-Tests.ps1` passes, and the game log shows no message for the
+- [ ] **Step 5:** The example content: a sinking `GroundOffset` written on a dynamic piece is removed. Unit tests pass; `tools\Run-Tests.ps1` passes, and the game log shows no message for the
   example mods. Review, commit.
 
 ### Task 8: Slots and loot against the measures

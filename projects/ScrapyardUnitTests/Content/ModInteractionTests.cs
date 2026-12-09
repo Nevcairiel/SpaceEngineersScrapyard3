@@ -99,7 +99,7 @@ namespace Scrapyard.UnitTests.Content
             files.AddFile(files.AddMod("NoId folder"), ContentFileReader.ManifestPath, "<ScrapyardManifest SchemaVersion=\"1\" />");
             files.AddMod("Not a Scrapyard mod");
 
-            ContentRegistry registry = ContentLoader.Load(files);
+            ContentRegistry registry = ContentLoader.Load(files, new Scrapyard.UnitTests.Prefabs.FakeGameData { AnyPrefab = true });
             var texts = registry.Log.Messages.Select(m => m.ToString()).ToList();
 
             Assert.Contains("ERROR Base: Scrapyard/Manifest.xml: SchemaVersion=\"2\": this engine reads SchemaVersion=\"1\" only. This mod's content is not used", texts);
@@ -117,7 +117,7 @@ namespace Scrapyard.UnitTests.Content
             files.AddFile(files.AddMod("AddOn folder"), ContentFileReader.ManifestPath,
                 "<ScrapyardManifest SchemaVersion=\"1\" Id=\"AddOn\"><Structure Prefab=\"Hut\" Profile=\"Base/Building\" /></ScrapyardManifest>");
 
-            ContentRegistry registry = ContentLoader.Load(files);
+            ContentRegistry registry = ContentLoader.Load(files, new Scrapyard.UnitTests.Prefabs.FakeGameData { AnyPrefab = true });
 
             Assert.Contains(registry.Log.Messages, m => m.Mod == "Base" && m.Text.StartsWith("this mod's content is not used, because reading it failed unexpectedly"));
             Assert.Contains(registry.Log.Messages, m => m.Mod == "AddOn" && m.Text.StartsWith("this mod uses content of mod 'Base', whose content is not used (see its error)"));
@@ -171,7 +171,7 @@ namespace Scrapyard.UnitTests.Content
             files.AddFile(files.AddMod("One"), ContentFileReader.ManifestPath, "<ScrapyardManifest SchemaVersion=\"1\" Id=\"A\"><Structure Prefab=\"Lonely\" /></ScrapyardManifest>");
             files.AddFile(files.AddMod("Two"), ContentFileReader.ManifestPath, "<ScrapyardManifest SchemaVersion=\"1\" Id=\"A\" />");
 
-            ContentRegistry registry = ContentLoader.Load(files);
+            ContentRegistry registry = ContentLoader.Load(files, new Scrapyard.UnitTests.Prefabs.FakeGameData { AnyPrefab = true });
 
             // The first mod has no mistake, so it still hears what nothing refers to.
             ContentMessage error = Assert.Single(registry.Log.Messages, m => m.Severity == ContentSeverity.Error);

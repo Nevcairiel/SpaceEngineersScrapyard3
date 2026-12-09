@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Scrapyard.Engine.Content;
+using Scrapyard.UnitTests.Prefabs;
 
 namespace Scrapyard.UnitTests.Content
 {
@@ -10,6 +11,9 @@ namespace Scrapyard.UnitTests.Content
         protected const string Scatter = "<Scatter Distance=\"5\" />";
 
         protected ContentLog Log = new ContentLog();
+
+        /// <summary>The game's prefabs. Null: every prefab name gives a simple grid (see <see cref="FakeGameData.For"/>).</summary>
+        protected FakeGameData Game;
 
         /// <summary>Mods "A", "B", "C" in load order, each with the given manifest content: built, resolved, merged, validated.</summary>
         protected ContentRegistry Load(params string[] modXmls)
@@ -31,7 +35,7 @@ namespace Scrapyard.UnitTests.Content
                     "<ScrapyardManifest SchemaVersion=\"1\" Id=\"" + id + "\">" + mod.Substring(id.Length + 1) + "</ScrapyardManifest>");
             }
 
-            ContentRegistry registry = ContentLoader.Load(files);
+            ContentRegistry registry = ContentLoader.Load(files, Game ?? FakeGameData.For(mods));
             Log = registry.Log;
             return registry;
         }

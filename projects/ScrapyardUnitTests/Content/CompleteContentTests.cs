@@ -11,6 +11,8 @@ using Scrapyard.Engine;
 using Scrapyard.Engine.Content;
 using Scrapyard.Engine.Content.Definitions;
 using Scrapyard.Engine.Content.Xml;
+using Scrapyard.Engine.Prefabs;
+using Scrapyard.UnitTests.Prefabs;
 using VRageMath;
 using Xunit;
 
@@ -40,7 +42,35 @@ namespace Scrapyard.UnitTests.Content
             var files = new FolderContentFiles();
             foreach (string mod in ModFolders)
                 files.AddMod(Path.Combine(Folder, mod));
-            return ContentLoader.Load(files);
+            return ContentLoader.Load(files, Prefabs());
+        }
+
+        // Three prefabs built by hand, so that every part of a measure has a value somewhere;
+        // every other name gives one dynamic large grid with the blocks the loot rules name.
+        private static FakeGameData Prefabs()
+        {
+            string[] xml = Directory.GetFiles(Folder, "*.xml", SearchOption.AllDirectories).Select(File.ReadAllText).ToArray();
+            return FakeGameData.For(xml)
+                // One dynamic grid, which ForceStatic makes static; one block goes with StripA.
+                .With(new PrefabBuilder("Hangar Prefab")
+                    .Grid().Armor(0, 0, 0).Armor(1, 0, 0).Armor(0, 0, 1)
+                    .Block("CargoContainer", "Small", 0, 1, 0, b => b.Name = "DeleteMe")
+                    .Build())
+                // A static grid that loses its Remote Control and one named block, keeps a
+                // block with a computer, and holds a small grid 10 m up.
+                .With(new PrefabBuilder("Silo Prefab")
+                    .Grid(isStatic: true).Armor(0, 0, 0)
+                    .Remote(1, 0, 0, b => b.Subtype = "SmallRemote")
+                    .Block("CargoContainer", "Small", 2, 0, 0, b => b.Name = "DeleteMe")
+                    .Block("Assembler", "LargeAssembler", 0, 1, 0, b => b.HasComputer = true)
+                    .Grid(large: false, saved: MatrixD.CreateTranslation(0, 10, 0)).Armor(0, 0, 0)
+                    .Link(0, 1, new Vector3I(0, 2, 0), new Vector3I(0, 1, 0))
+                    .Build())
+                // Its orientation is that of a Remote Control that StripB removes.
+                .With(new PrefabBuilder("Tank Prefab")
+                    .Grid().Armor(0, 0, 0).Armor(0, 0, 1)
+                    .Remote(0, 1, 0, b => { b.Subtype = "SmallRemote"; b.Name = "Front"; b.Forward = Base6Directions.Direction.Right; })
+                    .Build());
         }
 
         [Fact]
@@ -207,6 +237,18 @@ namespace Scrapyard.UnitTests.Content
                     var vector = (Vector3)value;
                     return "(" + Simple(vector.X) + ", " + Simple(vector.Y) + ", " + Simple(vector.Z) + ")";
                 }
+                if (value is Vector3D)
+                {
+                    var vector = (Vector3D)value;
+                    return "(" + Rounded(vector.X) + ", " + Rounded(vector.Y) + ", " + Rounded(vector.Z) + ")";
+                }
+                if (value is BoundingBox)
+                    return Simple((Vector3D)((BoundingBox)value).Min) + " to " + Simple((Vector3D)((BoundingBox)value).Max);
+                if (value is MatrixD)
+                {
+                    var matrix = (MatrixD)value;
+                    return "forward " + Simple(matrix.Forward) + " up " + Simple(matrix.Up) + " at " + Simple(matrix.Translation);
+                }
                 if (value is IntRange)
                     return Simple(((IntRange)value).Min) + " to " + Simple(((IntRange)value).Max);
                 if (value is FloatRange)
@@ -219,8 +261,16 @@ namespace Scrapyard.UnitTests.Content
                 return null;
             }
 
+            // Three decimals: what is worked out differs in the last digits from one machine to another.
+            private static string Rounded(double value)
+            {
+                return (Math.Round(value, 3) + 0.0).ToString("0.###", CultureInfo.InvariantCulture);
+            }
+
             private static bool IsEmpty(object value)
             {
+                if (value is BoundingBox || value is MatrixD)
+                    return value.Equals(Activator.CreateInstance(value.GetType()));
                 if (value == null || "".Equals(value) || false.Equals(value))
                     return true;
                 if (value is IList)

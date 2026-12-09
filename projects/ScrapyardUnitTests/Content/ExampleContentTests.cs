@@ -21,7 +21,7 @@ namespace Scrapyard.UnitTests.Content
                 files.AddMod(AddOnFolder);
             if (withExample)
                 files.AddMod(Folder);
-            return ContentLoader.Load(files);
+            return ContentLoader.Load(files, Scrapyard.UnitTests.Prefabs.ExamplePrefabs.Game());
         }
 
         [Fact]

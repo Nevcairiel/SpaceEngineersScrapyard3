@@ -2,6 +2,7 @@ using Scrapyard.Engine.Content;
 using Scrapyard.Engine.Content.Definitions;
 using Scrapyard.Game;
 using Scrapyard.Game.Content;
+using Scrapyard.Game.Prefabs;
 
 namespace Scrapyard.Tests.Cases
 {
@@ -27,7 +28,7 @@ namespace Scrapyard.Tests.Cases
 
         public GameTestStatus Update(GameTestContext context)
         {
-            context.Message = Check(ContentLoader.Load(new GameContentFiles()), "a fresh load")
+            context.Message = Check(ContentLoader.Load(new GameContentFiles(), new GameData()), "a fresh load")
                 ?? Check(ScrapyardSession.Content, "the session's content");
             return context.Message == null ? GameTestStatus.Passed : GameTestStatus.Failed;
         }
@@ -38,11 +39,10 @@ namespace Scrapyard.Tests.Cases
             if (registry == null)
                 return which + " is missing";
 
+            // The example mods are meant to load without a word, warnings included: some
+            // can only come from the real prefab files.
             foreach (ContentMessage message in registry.Log.Messages)
-            {
-                if (message.Severity == ContentSeverity.Error)
-                    return which + " has an error: " + message;
-            }
+                return which + " has a message: " + message;
 
             ThemeDef farm;
             if (!registry.Themes.TryGetValue("ScrapyardExample/Farm", out farm))

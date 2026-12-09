@@ -223,8 +223,6 @@ The rebuild replaces MES with a purpose-built spawning engine. The reasons:
    - static grids are large grid (§4.2)
    - a fully dynamic structure with a sinking `GroundOffset` of its own, or a static one with a
      lifting `GroundOffset` of its own (warning: it has no effect, §4.2). One inherited from a profile or the defaults is not reported.
-   - a structure with a static grid whose final `GroundOffset` is 0 or above (warning: on flat
-     ground it only rests on the terrain without reaching into it, §6.1)
    - an anchor can't resolve to "nothing": no `NothingWeight` on an anchor's pool, except for
      an anchor line, where it applies to every piece but the first
    - no reference cycles

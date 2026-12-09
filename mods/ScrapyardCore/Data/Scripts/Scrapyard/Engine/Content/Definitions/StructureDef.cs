@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Scrapyard.Engine.Prefabs;
 using VRageMath;
 
 namespace Scrapyard.Engine.Content.Definitions
@@ -48,6 +49,9 @@ namespace Scrapyard.Engine.Content.Definitions
         /// theme it is spawned in. Empty: it never has loot. See ValueResolver.LootFor.
         /// </summary>
         public string Loot;
+
+        /// <summary>The shape of the prefab as it will spawn. Set when the content is validated.</summary>
+        public PieceMeasure Piece;
 
         /// <summary>The slots that always go with this structure.</summary>
         public List<SlotDef> Slots = new List<SlotDef>();

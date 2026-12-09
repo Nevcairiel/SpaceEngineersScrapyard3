@@ -24,6 +24,33 @@ Structure Complete/Barrow
   ProcessingFrom: at Complete: Scrapyard/Manifest.xml: Defaults ''
   LootFrom: (null)
   Loot: (null)
+  Piece: PieceMeasure
+    Source: MainGrid
+    SourceBlock: (null)
+    Box: (-8.75, 0, -1.25) to (8.75, 2.5, 1.25)
+    MeasuredBox: (-8.75, 0, -1.25) to (8.75, 2.5, 1.25)
+    Grids:
+      - GridMeasure
+          Large: True
+          Static: False
+          Parent: -1
+          ToPiece: forward (0, 0, -1) up (0, 1, 0) at (-7.5, 1.25, 0)
+          LocalBox: (-1.25, -1.25, -1.25) to (16.25, 1.25, 1.25)
+          Blocks: 7
+          BlocksInFile: 7
+          Ownable: False
+          Lowest: 0
+          Removed: (none)
+    Blocks: 7
+    HasStatic: False
+    BlockTypes:
+      - "Assembler/"
+      - "CargoContainer/Small"
+      - "Cockpit/"
+      - "CubeBlock/LargeBlockArmorBlock"
+      - "Locker/"
+      - "OxygenGenerator/"
+      - "Reactor/"
   Slots: (none)
 
 Structure Complete/Crate Prefab
@@ -47,6 +74,33 @@ Structure Complete/Crate Prefab
   ProcessingFrom: at Complete: Scrapyard/Manifest.xml: Defaults ''
   LootFrom: (null)
   Loot: (null)
+  Piece: PieceMeasure
+    Source: MainGrid
+    SourceBlock: (null)
+    Box: (-8.75, 0, -1.25) to (8.75, 2.5, 1.25)
+    MeasuredBox: (-8.75, 0, -1.25) to (8.75, 2.5, 1.25)
+    Grids:
+      - GridMeasure
+          Large: True
+          Static: False
+          Parent: -1
+          ToPiece: forward (0, 0, -1) up (0, 1, 0) at (-7.5, 1.25, 0)
+          LocalBox: (-1.25, -1.25, -1.25) to (16.25, 1.25, 1.25)
+          Blocks: 7
+          BlocksInFile: 7
+          Ownable: False
+          Lowest: 0
+          Removed: (none)
+    Blocks: 7
+    HasStatic: False
+    BlockTypes:
+      - "Assembler/"
+      - "CargoContainer/Small"
+      - "Cockpit/"
+      - "CubeBlock/LargeBlockArmorBlock"
+      - "Locker/"
+      - "OxygenGenerator/"
+      - "Reactor/"
   Slots: (none)
 
 Structure Complete/Dumpster Prefab
@@ -70,6 +124,33 @@ Structure Complete/Dumpster Prefab
   ProcessingFrom: at Complete: Scrapyard/Manifest.xml: Defaults ''
   LootFrom: (null)
   Loot: (null)
+  Piece: PieceMeasure
+    Source: MainGrid
+    SourceBlock: (null)
+    Box: (-8.75, 0, -1.25) to (8.75, 2.5, 1.25)
+    MeasuredBox: (-8.75, 0, -1.25) to (8.75, 2.5, 1.25)
+    Grids:
+      - GridMeasure
+          Large: True
+          Static: False
+          Parent: -1
+          ToPiece: forward (0, 0, -1) up (0, 1, 0) at (-7.5, 1.25, 0)
+          LocalBox: (-1.25, -1.25, -1.25) to (16.25, 1.25, 1.25)
+          Blocks: 7
+          BlocksInFile: 7
+          Ownable: False
+          Lowest: 0
+          Removed: (none)
+    Blocks: 7
+    HasStatic: False
+    BlockTypes:
+      - "Assembler/"
+      - "CargoContainer/Small"
+      - "Cockpit/"
+      - "CubeBlock/LargeBlockArmorBlock"
+      - "Locker/"
+      - "OxygenGenerator/"
+      - "Reactor/"
   Slots: (none)
 
 Structure Complete/Fence
@@ -91,6 +172,33 @@ Structure Complete/Fence
   ProcessingFrom: (null)
   LootFrom: (null)
   Loot: ""
+  Piece: PieceMeasure
+    Source: MainGrid
+    SourceBlock: (null)
+    Box: (-8.75, 0, -1.25) to (8.75, 2.5, 1.25)
+    MeasuredBox: (-8.75, 0, -1.25) to (8.75, 2.5, 1.25)
+    Grids:
+      - GridMeasure
+          Large: True
+          Static: False
+          Parent: -1
+          ToPiece: forward (0, 0, -1) up (0, 1, 0) at (-7.5, 1.25, 0)
+          LocalBox: (-1.25, -1.25, -1.25) to (16.25, 1.25, 1.25)
+          Blocks: 7
+          BlocksInFile: 7
+          Ownable: False
+          Lowest: 0
+          Removed: (none)
+    Blocks: 7
+    HasStatic: False
+    BlockTypes:
+      - "Assembler/"
+      - "CargoContainer/Small"
+      - "Cockpit/"
+      - "CubeBlock/LargeBlockArmorBlock"
+      - "Locker/"
+      - "OxygenGenerator/"
+      - "Reactor/"
   Slots: (none)
 
 Structure Complete/Hangar
@@ -115,6 +223,28 @@ Structure Complete/Hangar
   ProcessingFrom: (null)
   LootFrom: (null)
   Loot: "Complete/OwnLoot"
+  Piece: PieceMeasure
+    Source: Override
+    SourceBlock: (null)
+    Box: (-11.5, -2, -23.5) to (9.5, 7, 17.5)
+    MeasuredBox: (-2.75, -1, -6) to (-0.25, 4, -1)
+    Grids:
+      - GridMeasure
+          Large: True
+          Static: True
+          Parent: -1
+          ToPiece: forward (0, -1, 0) up (-1, 0, 0) at (-1.5, 0.25, -2.25)
+          LocalBox: (-1.25, -1.25, -1.25) to (3.75, 1.25, 3.75)
+          Blocks: 3
+          BlocksInFile: 4
+          Ownable: False
+          Lowest: -1
+          Removed:
+            - 3
+    Blocks: 3
+    HasStatic: True
+    BlockTypes:
+      - "CubeBlock/LargeBlockArmorBlock"
   Slots:
     - SlotDef
         Mod: "Complete"
@@ -180,7 +310,7 @@ Structure Complete/Silo
     Max: (3, 4, 5)
   Up: (0, 1, 0)
   Forward: (0, 0, 1)
-  Pivot: (0.5, -0.5, 1.5)
+  Pivot: (0.5, 0.5, 1.5)
   GroundOffset: -2.5
   GroundOffsetIsOwn: True
   MaxSlope: 6
@@ -191,6 +321,44 @@ Structure Complete/Silo
   ProcessingFrom: (null)
   LootFrom: (null)
   Loot: "Complete/DefaultLoot"
+  Piece: PieceMeasure
+    Source: Override
+    SourceBlock: (null)
+    Box: (-3.5, -0.5, -6.5) to (2.5, 7.5, 3.5)
+    MeasuredBox: (-1.75, 3.5, -2.75) to (0.75, 15.5, -0.25)
+    Grids:
+      - GridMeasure
+          Large: True
+          Static: True
+          Parent: -1
+          ToPiece: forward (0, 0, 1) up (0, 1, 0) at (-0.5, 4.75, -1.5)
+          LocalBox: (-1.25, -1.25, -1.25) to (1.25, 6.25, 1.25)
+          Blocks: 3
+          BlocksInFile: 5
+          Ownable: True
+          Lowest: 3.5
+          Removed:
+            - 1
+            - 2
+      - GridMeasure
+          Large: False
+          Static: False
+          Parent: 0
+          ToPiece: forward (0, 0, 1) up (0, 1, 0) at (-0.5, 14.75, -1.5)
+          LocalBox: (-0.25, -0.25, -0.25) to (0.25, 0.75, 0.25)
+          Blocks: 2
+          BlocksInFile: 2
+          Ownable: False
+          Lowest: 14.5
+          Removed: (none)
+    Blocks: 5
+    HasStatic: True
+    BlockTypes:
+      - "Assembler/LargeAssembler"
+      - "CubeBlock/LargeBlockArmorBlock"
+      - "CubeBlock/SmallBlockArmorBlock"
+      - "MotorRotor/LargeRotor"
+      - "MotorStator/LargeStator"
   Slots:
     - SlotDef
         Mod: "Complete"
@@ -231,6 +399,28 @@ Structure Complete/Tank
   ProcessingFrom: at Complete: Scrapyard/Manifest.xml: StructureProfile 'Building'
   LootFrom: at Complete: Scrapyard/Manifest.xml: StructureProfile 'Building'
   Loot: "Complete/ProfileLoot"
+  Piece: PieceMeasure
+    Source: Block
+    SourceBlock: "RemoteControl/SmallRemote 'Front'"
+    Box: (-2.5, 0, -1.25) to (2.5, 2.5, 1.25)
+    MeasuredBox: (-2.5, 0, -1.25) to (2.5, 2.5, 1.25)
+    Grids:
+      - GridMeasure
+          Large: True
+          Static: False
+          Parent: -1
+          ToPiece: forward (-1, 0, 0) up (0, 1, 0) at (-1.25, 1.25, 0)
+          LocalBox: (-1.25, -1.25, -1.25) to (1.25, 1.25, 3.75)
+          Blocks: 2
+          BlocksInFile: 3
+          Ownable: False
+          Lowest: 0
+          Removed:
+            - 2
+    Blocks: 2
+    HasStatic: False
+    BlockTypes:
+      - "CubeBlock/LargeBlockArmorBlock"
   Slots: (none)
 
 Structure CompleteAddOn/Tower
@@ -253,6 +443,33 @@ Structure CompleteAddOn/Tower
   ProcessingFrom: at Complete: Scrapyard/Manifest.xml: StructureProfile 'Building'
   LootFrom: at Complete: Scrapyard/Manifest.xml: StructureProfile 'Building'
   Loot: "Complete/ProfileLoot"
+  Piece: PieceMeasure
+    Source: MainGrid
+    SourceBlock: (null)
+    Box: (-8.75, 0, -1.25) to (8.75, 2.5, 1.25)
+    MeasuredBox: (-8.75, 0, -1.25) to (8.75, 2.5, 1.25)
+    Grids:
+      - GridMeasure
+          Large: True
+          Static: False
+          Parent: -1
+          ToPiece: forward (0, 0, -1) up (0, 1, 0) at (-7.5, 1.25, 0)
+          LocalBox: (-1.25, -1.25, -1.25) to (16.25, 1.25, 1.25)
+          Blocks: 7
+          BlocksInFile: 7
+          Ownable: False
+          Lowest: 0
+          Removed: (none)
+    Blocks: 7
+    HasStatic: False
+    BlockTypes:
+      - "Assembler/"
+      - "CargoContainer/Small"
+      - "Cockpit/"
+      - "CubeBlock/LargeBlockArmorBlock"
+      - "Locker/"
+      - "OxygenGenerator/"
+      - "Reactor/"
   Slots: (none)
 
 Pool Complete/Anchors

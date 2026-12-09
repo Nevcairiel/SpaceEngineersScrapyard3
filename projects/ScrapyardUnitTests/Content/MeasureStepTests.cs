@@ -1,0 +1,343 @@
+using System.Collections.Generic;
+using System.Linq;
+using Scrapyard.Engine.Content;
+using Scrapyard.Engine.Content.Definitions;
+using Scrapyard.Engine.Prefabs;
+using Scrapyard.UnitTests.Prefabs;
+using VRageMath;
+using Xunit;
+using Dir = VRageMath.Base6Directions.Direction;
+
+namespace Scrapyard.UnitTests.Content
+{
+    /// <summary>The validator reads and measures the prefab of every structure.</summary>
+    public class MeasureStepTests : PipelineTestBase
+    {
+        private const string Theme = "<Theme Id=\"T\" Owner=\"SPRT\"><Anchor Ref=\"Shed\" /></Theme>";
+
+        public MeasureStepTests()
+        {
+            Game = new FakeGameData();
+        }
+
+        private static PrefabBuilder Building(string name)
+        {
+            return new PrefabBuilder(name).Grid(isStatic: true).Armor(0, 0, 0);
+        }
+
+        private static PrefabBuilder Loose(string name)
+        {
+            return new PrefabBuilder(name).Grid().Armor(0, 0, 0);
+        }
+
+        // What is said at the structure, as "E: text" or "W: text".
+        private List<string> About(string id)
+        {
+            return Log.Messages.Where(m => m.Kind == Kinds.Structure && m.Id == id)
+                .Select(m => (m.Severity == ContentSeverity.Error ? "E: " : "W: ") + m.Text).ToList();
+        }
+
+        [Fact]
+        public void AStructureGetsItsMeasure()
+        {
+            Game.With(Building("Shed").Armor(1, 0, 0).Build());
+
+            ContentRegistry registry = Load("<Structure Prefab=\"Shed\" GroundOffset=\"-0.5\" />" + Theme);
+
+            Assert.Empty(Log.Messages);
+            PieceMeasure piece = registry.Structures["A/Shed"].Piece;
+            Assert.Equal(new Vector3(-2.5f, 0, -1.25f), piece.Box.Min);
+            Assert.Equal(new Vector3(2.5f, 2.5f, 1.25f), piece.Box.Max);
+            Assert.True(piece.HasStatic);
+            Assert.Equal(1, registry.PrefabsRead);
+        }
+
+        [Fact]
+        public void ProcessingIsAppliedBeforeMeasuring()
+        {
+            Game.With(Building("Shed").Remote(1, 0, 0, b => b.Forward = Dir.Right).Build());
+
+            ContentRegistry registry = Load("<ProcessingRules Id=\"Strip\"><RemoveBlocks Type=\"RemoteControl\" /></ProcessingRules>"
+                + "<ProcessingRules Id=\"More\"><RemoveBlocks Name=\"Nothing\" /></ProcessingRules>"
+                + "<Structure Prefab=\"Shed\" GroundOffset=\"-0.5\" Processing=\"More, Strip\" />" + Theme);
+
+            Assert.Empty(Log.Messages);
+            PieceMeasure piece = registry.Structures["A/Shed"].Piece;
+            Assert.Equal(OrientationSource.Block, piece.Source);
+            Assert.Equal(1, piece.Blocks);
+            Assert.Equal(new[] { 1 }, piece.Grids[0].Removed);
+        }
+
+        // ---- Errors: the structure is not used ----
+
+        [Fact]
+        public void APrefabTheGameDoesNotHaveIsAnError()
+        {
+            ContentRegistry registry = Load("<Structure Prefab=\"Shed\" />" + Theme);
+
+            Assert.Equal(new[] { "E: Prefab=\"Shed\": the game has no prefab with this name. The structure is not used, and neither is a pool entry for it" }, About("Shed"));
+            Assert.Empty(registry.Structures);
+            Assert.Equal(0, registry.PrefabsRead);
+        }
+
+        [Fact]
+        public void APrefabWhoseFileCantBeReadIsAnError()
+        {
+            Game.WithUnreadable("Shed");
+
+            Load("<Structure Prefab=\"Shed\" />" + Theme);
+
+            Assert.Equal(new[] { "E: Prefab=\"Shed\": the prefab's file could not be read: the file is broken. The structure is not used, and neither is a pool entry for it" }, About("Shed"));
+        }
+
+        [Fact]
+        public void APrefabThatCantBeMeasuredIsAnError()
+        {
+            Game.With(Building("Shed").Grid(large: false, isStatic: true).Armor(0, 0, 0).Build());
+
+            ContentRegistry registry = Load("<Structure Prefab=\"Shed\" />" + Theme);
+
+            Assert.Equal(new[] { "E: grid 2 of the prefab is a small grid that is set static, and a small grid can't be static. The structure is not used, and neither is a pool entry for it" }, About("Shed"));
+            Assert.Empty(registry.Structures);
+        }
+
+        [Fact]
+        public void RulesThatRemoveEveryBlockAreAnError()
+        {
+            Game.With(Building("Shed").Build());
+
+            Load("<ProcessingRules Id=\"Strip\"><RemoveBlocks Type=\"CubeBlock\" /></ProcessingRules><Structure Prefab=\"Shed\" Processing=\"Strip\" />" + Theme);
+
+            Assert.Equal(new[] { "E: its processing rules remove every block of the prefab. The structure is not used, and neither is a pool entry for it" }, About("Shed"));
+        }
+
+        [Fact]
+        public void AStructureWithoutAUsablePrefabGoesThroughTheCascade()
+        {
+            Game.With(Loose("Cart").Build());
+
+            ContentRegistry registry = Load("<Structure Prefab=\"Shed\" /><Structure Prefab=\"Cart\" />"
+                + "<Pool Id=\"P\"><Entry Ref=\"Shed\" /><Entry Ref=\"Cart\" /></Pool>"
+                + Theme + "<Theme Id=\"U\" Owner=\"SPRT\"><Anchor Ref=\"P\" /></Theme>");
+
+            Assert.Equal(new[]
+            {
+                "Structure Shed: Prefab=\"Shed\": the game has no prefab with this name. The structure is not used, and neither is a pool entry for it",
+                "Theme T: the anchor can't be placed: 'Shed' is not used (see its error). A theme can't do without its anchor, so it is not used",
+            }, Errors.Select(m => m.Kind + " " + m.Id + ": " + m.Text));
+            Assert.Equal(new[] { "A/Cart" }, registry.Structures.Keys);
+            Assert.Equal(new[] { "A/Cart" }, registry.Pools["A/P"].Entries.Select(e => e.Ref));
+            Assert.Equal(new[] { "A/U" }, registry.Themes.Keys);
+            Assert.Equal(2, registry.Disabled);
+        }
+
+        [Fact]
+        public void AnUnreadablePrefabCostsOnlyItsStructures()
+        {
+            Game.WithUnreadable("Broken").With(Building("Shed").Build());
+
+            ContentRegistry registry = Load("<Structure Prefab=\"Shed\" GroundOffset=\"-0.5\" /><Structure Id=\"One\" Prefab=\"Broken\" /><Structure Id=\"Two\" Prefab=\"Broken\" />" + Theme);
+
+            Assert.Equal(2, Errors.Count);
+            Assert.Single(About("One"));
+            Assert.Single(About("Two"));
+            Assert.Equal(new[] { "A/Shed" }, registry.Structures.Keys);
+            Assert.Equal(new[] { "A/T" }, registry.Themes.Keys);
+            Assert.Equal(new[] { "Shed", "Broken" }, Game.Read);
+        }
+
+        [Fact]
+        public void AMistypedPrefabInAPoolEntryIsOneError()
+        {
+            Game.With(Loose("Cart").Build());
+
+            ContentRegistry registry = Load("<Pool Id=\"P\"><Entry Prefab=\"Typo\" /><Entry Prefab=\"Cart\" /></Pool><Theme Id=\"T\" Owner=\"SPRT\"><Anchor Ref=\"P\" /></Theme>");
+
+            Assert.Equal("Prefab=\"Typo\": the game has no prefab with this name. The structure is not used, and neither is a pool entry for it", Assert.Single(Log.Messages).Text);
+            Assert.Single(registry.Pools["A/P"].Entries);
+        }
+
+        [Fact]
+        public void APrefabThatMakesMeasuringFailCostsOnlyItsStructures()
+        {
+            Game.WithFailing("Odd").With(Building("Shed").Build());
+
+            ContentRegistry registry = Load("<Structure Prefab=\"Shed\" GroundOffset=\"-0.5\" /><Structure Prefab=\"Odd\" />" + Theme);
+
+            string error = Assert.Single(About("Odd"));
+            Assert.StartsWith("E: Prefab=\"Odd\": measuring the prefab failed unexpectedly: System.InvalidOperationException: boom", error);
+            Assert.EndsWith(". The structure is not used, and neither is a pool entry for it", error);
+            Assert.Single(Errors);
+            Assert.Equal(new[] { "A/Shed" }, registry.Structures.Keys);
+            Assert.Equal(new[] { "Odd", "Shed" }, Game.Freed.OrderBy(n => n));
+        }
+
+        [Fact]
+        public void AStructureAlreadyOutIsNotMeasured()
+        {
+            Load("<Structure Prefab=\"Shed\" Processing=\"Nope\" />" + Theme);
+
+            Assert.Empty(Game.Read);
+            string error = Assert.Single(About("Shed"));
+            Assert.StartsWith("E: Processing names 'Nope'", error);
+        }
+
+        // ---- Reading and freeing ----
+
+        [Fact]
+        public void TwoStructuresOfOnePrefabReadItOnce()
+        {
+            Game.With(Loose("Cart").Build());
+
+            ContentRegistry registry = Load("<Structure Id=\"Shed\" Prefab=\"Cart\" /><Structure Id=\"Other\" Prefab=\"Cart\" MaxSlope=\"3\" />" + Theme);
+
+            Assert.Equal(new[] { "Cart" }, Game.Read);
+            Assert.Equal(new[] { "Cart" }, Game.Freed);
+            Assert.Equal(1, registry.PrefabsRead);
+            Assert.NotNull(registry.Structures["A/Shed"].Piece);
+            Assert.NotNull(registry.Structures["A/Other"].Piece);
+            Assert.NotSame(registry.Structures["A/Shed"].Piece, registry.Structures["A/Other"].Piece);
+        }
+
+        [Fact]
+        public void EveryPrefabReadIsFreed()
+        {
+            Game.With(Loose("Cart").Build())
+                .With(Building("Bad").Grid(large: false, isStatic: true).Armor(0, 0, 0).Build())
+                .WithUnreadable("Broken");
+
+            ContentRegistry registry = Load("<Structure Id=\"Shed\" Prefab=\"Cart\" /><Structure Prefab=\"Bad\" /><Structure Prefab=\"Broken\" /><Structure Prefab=\"Missing\" />" + Theme);
+
+            Assert.Equal(new[] { "Bad", "Broken", "Cart" }, Game.Freed.OrderBy(n => n));
+            Assert.Equal(2, registry.PrefabsRead);
+        }
+
+        // ---- Warnings ----
+
+        [Fact]
+        public void WhatTheMeasuringWarnsAboutIsSaidAtTheStructure()
+        {
+            Game.With(Loose("Shed").Remote(1, 0, 0).Remote(2, 0, 0, b => b.Forward = Dir.Left).Build());
+
+            ContentRegistry registry = Load("<Structure Prefab=\"Shed\" />" + Theme);
+
+            string warning = Assert.Single(About("Shed"));
+            Assert.StartsWith("W: the prefab has several blocks that are equally good to take its orientation from", warning);
+            Assert.NotNull(registry.Structures["A/Shed"].Piece);
+        }
+
+        [Fact]
+        public void AWarningAboutAStructureThatGoesIsNotSaid()
+        {
+            Game.With(Loose("Shed").Remote(1, 0, 0).Remote(2, 0, 0, b => b.Forward = Dir.Left).Build());
+
+            ContentRegistry registry = Load("<Structure Prefab=\"Shed\" GroundOffset=\"-1\"><Slot Ref=\"Nope\" Required=\"true\">" + Scatter + "</Slot></Structure>" + Theme);
+
+            Assert.Empty(registry.Structures);
+            Assert.DoesNotContain(Warnings, m => m.Id == "Shed" && (m.Text.Contains("equally good") || m.Text.Contains("GroundOffset")));
+        }
+
+        [Fact]
+        public void SinkingAStructureWithoutAStaticGridIsAWarning()
+        {
+            Game.With(Loose("Shed").Build());
+
+            Load("<Structure Prefab=\"Shed\" GroundOffset=\"-1\" />" + Theme);
+
+            Assert.Equal(new[] { "W: GroundOffset=\"-1\": the structure has no static grid, so it can't be sunk into the ground; this has no effect" }, About("Shed"));
+        }
+
+        [Fact]
+        public void LiftingAStructureWithAStaticGridIsAWarning()
+        {
+            Game.With(Building("Shed").Build());
+
+            Load("<Structure Prefab=\"Shed\" GroundOffset=\"1.5\" />" + Theme);
+
+            Assert.Equal(new[] { "W: GroundOffset=\"1.5\": the structure has a static grid, so it can't be lifted off the ground; this has no effect" }, About("Shed"));
+        }
+
+        [Theory]
+        [InlineData("")]
+        [InlineData(" GroundOffset=\"0\"")]
+        [InlineData(" Profile=\"Up\"")]
+        public void AStaticStructureThatIsNotSunkIsFine(string attributes)
+        {
+            Game.With(Building("Shed").Build());
+
+            Load("<StructureProfile Id=\"Up\" GroundOffset=\"1\" /><Structure Prefab=\"Shed\"" + attributes + " />" + Theme);
+
+            Assert.Empty(About("Shed"));
+        }
+
+        [Fact]
+        public void AnInheritedGroundOffsetIsNotReported()
+        {
+            Game.With(Loose("Shed").Build());
+
+            Load("<StructureProfile Id=\"Sunk\" GroundOffset=\"-1\" /><Structure Prefab=\"Shed\" Profile=\"Sunk\" />" + Theme);
+
+            Assert.Empty(Log.Messages);
+        }
+
+        [Fact]
+        public void AStructureWithoutAStaticGridMayBeLifted()
+        {
+            Game.With(Loose("Shed").Build());
+
+            Load("<Structure Prefab=\"Shed\" GroundOffset=\"0.5\" />" + Theme);
+
+            Assert.Empty(Log.Messages);
+        }
+
+        [Theory]
+        [InlineData(-0.7, "W: a small grid of this static structure reaches 0.20 m below the ground on flat terrain")]
+        [InlineData(-0.57, "W: a small grid of this static structure reaches 0.07 m below the ground on flat terrain")]
+        [InlineData(-0.55, null)]
+        [InlineData(0.0, null)]
+        public void ASmallGridOfAStaticStructureInTheGroundIsAWarning(double height, string expected)
+        {
+            // The large block's bottom is the piece's, 1.25 m below its grid's origin, and the
+            // piece is sunk by 0.5 m: the ground is 0.75 m below that origin. The small grid
+            // reaches 0.25 m below its own origin, and 0.05 m in the ground is let pass.
+            Game.With(Building("Shed").Grid(large: false, saved: MatrixD.CreateTranslation(5, height, 0)).Armor(0, 0, 0).Build());
+
+            Load("<Structure Prefab=\"Shed\" GroundOffset=\"-0.5\" />" + Theme);
+
+            Assert.Equal(expected == null ? new string[0] : new[] { expected }, About("Shed"));
+        }
+
+        [Fact]
+        public void ALargeGridThatIsNotStaticMayReachIntoTheGround()
+        {
+            Game.With(Building("Shed").Armor(0, 1, 0).Grid(saved: MatrixD.CreateTranslation(5, 0.5, 0)).Armor(0, 0, 0).Build());
+
+            Load("<Structure Prefab=\"Shed\" GroundOffset=\"-2\" />" + Theme);
+
+            Assert.Empty(About("Shed"));
+        }
+
+        [Fact]
+        public void ASmallGridThatLosesEveryBlockIsNotReported()
+        {
+            Game.With(Building("Shed").Grid(large: false, saved: MatrixD.CreateTranslation(5, -1.05, 0)).Block("CargoContainer", "X", 0, 0, 0).Build());
+
+            Load("<ProcessingRules Id=\"Strip\"><RemoveBlocks Type=\"CargoContainer\" /></ProcessingRules><Structure Prefab=\"Shed\" GroundOffset=\"-0.5\" Processing=\"Strip\" />" + Theme);
+
+            Assert.Empty(About("Shed"));
+        }
+
+        [Fact]
+        public void TheSmallGridWarningUsesTheFootprintsBottom()
+        {
+            // The footprint's bottom is 1 m below the large block's and the pivot 0.5 m above
+            // that; sunk by 2.4 m the ground is 1.9 m above the pivot. The small grid's bottom
+            // is 1 m above the large block's, so 1.5 m above the pivot.
+            Game.With(Building("Shed").Grid(large: false, saved: MatrixD.CreateTranslation(5, 0, 0)).Armor(0, 0, 0).Build());
+
+            Load("<Structure Prefab=\"Shed\" GroundOffset=\"-2.4\"><Footprint><Min x=\"-2\" y=\"-1\" z=\"-2\" /><Max x=\"2\" y=\"3\" z=\"2\" /></Footprint><Pivot x=\"0\" y=\"0.5\" z=\"0\" /></Structure>" + Theme);
+
+            Assert.Equal(new[] { "W: a small grid of this static structure reaches 0.40 m below the ground on flat terrain" }, About("Shed"));
+        }
+    }
+}

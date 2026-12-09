@@ -43,6 +43,9 @@ namespace Scrapyard.Engine.Content
             }
         }
 
+        /// <summary>How many prefabs were read to measure the structures.</summary>
+        public int PrefabsRead;
+
         /// <summary>How many definitions and extensions the validator took out.</summary>
         public int TakenOut;
 
