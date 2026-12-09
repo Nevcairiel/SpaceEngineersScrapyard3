@@ -358,5 +358,41 @@ namespace Scrapyard.UnitTests.Content
                 return _inner.FromXml<T>(xml);
             }
         }
+
+        [Fact]
+        public void AMistypedSchemaVersionOrIdNameIsNamed()
+        {
+            _files.AddFile(_mod, Manifest, "<ScrapyardManifest SchemaVersoin=\"1\" Id=\"Scrap\" />");
+
+            Assert.Null(ContentFileReader.Read(_files, _mod, _log));
+            Assert.Equal(2, _log.ErrorCount);
+            Assert.Equal("unknown attribute 'SchemaVersoin'", _log.Messages[0].Text);
+            Assert.Contains("SchemaVersion=\"\"", _log.Messages[1].Text);
+        }
+
+        [Fact]
+        public void TheSameFileUnderTwoSpellingsIsReadOnce()
+        {
+            _files.AddFile(_mod, Manifest, ManifestText("<File>Scrapyard/A.xml</File><File>./Scrapyard//A.xml</File><File>Scrapyard\\.\\a.XML</File>"));
+            _files.AddFile(_mod, "Scrapyard/A.xml", "<ScrapyardContent><Pool Id=\"P\" /></ScrapyardContent>");
+
+            ModFiles read = ContentFileReader.Read(_files, _mod, _log);
+
+            Assert.Equal(2, read.Files.Count);
+            Assert.Equal(2, _log.WarningCount);
+            Assert.Equal(0, _log.ErrorCount);
+        }
+
+        [Fact]
+        public void WhereUnknownNamesAreIsKeptPerFile()
+        {
+            _files.AddFile(_mod, Manifest, ManifestText("<File>Scrapyard/A.xml</File><Pool Id=\"M\" Wieght=\"1\" />"));
+            _files.AddFile(_mod, "Scrapyard/A.xml", "<ScrapyardContent><Pool Id=\"P\" /><Pool Id=\"Q\"><Entry Reff=\"x\" /></Pool></ScrapyardContent>");
+
+            ModFiles read = ContentFileReader.Read(_files, _mod, _log);
+
+            Assert.Equal(new[] { "Pool[0]" }, read.UnknownNames[Manifest]);
+            Assert.Equal(new[] { "Pool[1]/Entry[0]" }, read.UnknownNames["Scrapyard/A.xml"]);
+        }
     }
 }

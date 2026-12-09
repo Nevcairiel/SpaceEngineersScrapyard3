@@ -22,8 +22,7 @@ namespace Scrapyard.Engine.Content
                 ModContent first = registry.Mods.Find(m => m.Id == mod.Id);
                 if (first != null)
                 {
-                    log.Error(mod.Id, ContentFileReader.ManifestPath, ModKind, mod.Id,
-                        "the mod '" + mod.Mod.Name + "' has the same manifest Id as the mod '" + first.Mod.Name + "', which is loaded before it. Its content is not used; give it an Id of its own");
+                    SameModId(mod.Id, mod.Mod, first.Mod, log);
                     continue;
                 }
 
@@ -37,9 +36,67 @@ namespace Scrapyard.Engine.Content
                 AddDefinitions(registry, mod, log);
 
             foreach (ModContent mod in registry.Mods)
+                NoteRejectedReplacements(registry, mod, log);
+
+            foreach (ModContent mod in registry.Mods)
                 AddExtensions(registry, mod, log);
 
+            AddSlotPools(registry);
             return registry;
+        }
+
+        /// <summary>The error for the later of two mods with one manifest Id.</summary>
+        public static void SameModId(string id, ContentMod mod, ContentMod first, ContentLog log)
+        {
+            log.Error(id, ContentFileReader.ManifestPath, ModKind, id,
+                "the mod '" + mod.Name + "' has the same manifest Id as the mod '" + first.Name + "', which is loaded before it. Its content is not used; give it an Id of its own");
+        }
+
+        // A pool made from the entries written in a slot is in the registry exactly when
+        // its slot is: not when the slot's owner was replaced or never got here.
+        private static void AddSlotPools(ContentRegistry registry)
+        {
+            foreach (StructureDef structure in registry.Structures.Values)
+            {
+                foreach (SlotDef slot in structure.Slots)
+                    AddSlotPool(registry, slot);
+            }
+
+            foreach (ThemeDef theme in registry.Themes.Values)
+            {
+                AddSlotPool(registry, theme.Anchor);
+                foreach (SlotDef slot in theme.Slots)
+                    AddSlotPool(registry, slot);
+            }
+        }
+
+        private static void AddSlotPool(ContentRegistry registry, SlotDef slot)
+        {
+            if (slot.OwnPool != null)
+                registry.Pools[slot.OwnPool.Id] = slot.OwnPool;
+        }
+
+        // A mod meant to replace a definition, but its own has an error: the author should
+        // know that the other mod's is what the game will use.
+        private static void NoteRejectedReplacements(ContentRegistry registry, ModContent mod, ContentLog log)
+        {
+            NoteRejected(registry.Structures, d => d.Mod, mod, DefinitionBuilder.StructureKind, "structure", log);
+            NoteRejected(registry.Pools, d => d.Mod, mod, DefinitionBuilder.PoolKind, "pool", log);
+            NoteRejected(registry.Themes, d => d.Mod, mod, DefinitionBuilder.ThemeKind, "theme", log);
+            NoteRejected(registry.LootRuleSets, d => d.Mod, mod, DefinitionBuilder.LootKind, "loot rule set", log);
+            NoteRejected(registry.DatapadSets, d => d.Mod, mod, DefinitionBuilder.DatapadKind, "datapad set", log);
+            NoteRejected(registry.ProcessingRuleSets, d => d.Mod, mod, DefinitionBuilder.ProcessingKind, "processing rule set", log);
+        }
+
+        private static void NoteRejected<T>(Dictionary<string, T> defs, Func<T, string> modOf, ModContent mod, string kind, string word, ContentLog log)
+        {
+            foreach (string id in mod.RejectedIds(kind))
+            {
+                T other;
+                if (defs.TryGetValue(id, out other) && modOf(other) != mod.Id)
+                    log.Warning(mod.Id, null, kind, id,
+                        "this mod's " + word + " has an error and is not used, so the " + word + " of mod '" + modOf(other) + "' with the same id stays in use");
+            }
         }
 
         private static void AddDefinitions(ContentRegistry registry, ModContent mod, ContentLog log)
@@ -54,9 +111,7 @@ namespace Scrapyard.Engine.Content
                     continue;
                 }
 
-                StructureDef old = Put(registry.Structures, def.Id, def, def.Mod, def.File, d => d.Mod, d => d.File, DefinitionBuilder.StructureKind, "structure", log);
-                if (old != null)
-                    RemoveGeneratedPools(registry, DefinitionBuilder.GeneratedPoolId(old.Mod, old.Id, DefinitionBuilder.StructureSlotMark));
+                Put(registry.Structures, def.Id, def, def.Mod, def.File, d => d.Mod, d => d.File, DefinitionBuilder.StructureKind, "structure", log);
             }
 
             foreach (RawPool raw in mod.Pools)
@@ -65,13 +120,6 @@ namespace Scrapyard.Engine.Content
                     continue;
 
                 PoolDef def = raw.Def;
-                if (raw.Generated)
-                {
-                    // Its id holds the mod's id, so it can't meet another mod's.
-                    registry.Pools[def.Id] = def;
-                    continue;
-                }
-
                 StructureDef structure;
                 if (registry.Structures.TryGetValue(def.Id, out structure))
                 {
@@ -88,9 +136,7 @@ namespace Scrapyard.Engine.Content
                     continue;
 
                 ThemeDef def = raw.Def;
-                ThemeDef old = Put(registry.Themes, def.Id, def, def.Mod, def.File, d => d.Mod, d => d.File, DefinitionBuilder.ThemeKind, "theme", log);
-                if (old != null)
-                    RemoveGeneratedPools(registry, DefinitionBuilder.GeneratedPoolId(old.Mod, old.Id, DefinitionBuilder.ThemeSlotMark));
+                Put(registry.Themes, def.Id, def, def.Mod, def.File, d => d.Mod, d => d.File, DefinitionBuilder.ThemeKind, "theme", log);
             }
 
             foreach (LootRuleSet set in mod.LootRuleSets)
@@ -122,20 +168,6 @@ namespace Scrapyard.Engine.Content
             registry.Disabled++;
         }
 
-        // The pools made from the slots of a definition that was replaced go with it.
-        private static void RemoveGeneratedPools(ContentRegistry registry, string idStart)
-        {
-            var gone = new List<string>();
-            foreach (PoolDef pool in registry.Pools.Values)
-            {
-                if (pool.Generated && pool.Id.StartsWith(idStart, StringComparison.Ordinal))
-                    gone.Add(pool.Id);
-            }
-
-            foreach (string id in gone)
-                registry.Pools.Remove(id);
-        }
-
         private static string NoTarget(ContentRegistry registry, string kind, string id, string word)
         {
             foreach (ModContent mod in registry.Mods)
@@ -158,6 +190,8 @@ namespace Scrapyard.Engine.Content
                 if (registry.Pools.TryGetValue(raw.Id, out target))
                 {
                     // The entries keep the extending mod as theirs.
+                    foreach (PoolEntry entry in raw.Def.Entries)
+                        entry.Extension = true;
                     target.Entries.AddRange(raw.Def.Entries);
                     continue;
                 }
@@ -167,6 +201,7 @@ namespace Scrapyard.Engine.Content
                     + ", so there is nothing to extend. The extension is skipped");
             }
 
+            int extension = 0;
             foreach (RawTheme raw in mod.Themes)
             {
                 if (!raw.Extend)
@@ -175,6 +210,10 @@ namespace Scrapyard.Engine.Content
                 ThemeDef target;
                 if (registry.Themes.TryGetValue(raw.Id, out target))
                 {
+                    // One name per <Theme Mode="Extend">: its slots stand or fall together.
+                    extension++;
+                    foreach (SlotDef slot in raw.Def.Slots)
+                        slot.Extension = mod.Id + "#" + extension;
                     target.Slots.AddRange(raw.Def.Slots);
                     continue;
                 }

@@ -107,7 +107,34 @@ Left to later phases, each with the rule it needs:
   definition is used.
 - A theme is rejected when the part it can't do without is the wrong one: its anchor, or a
   slot that is `Required` (its own or its profile's; decided in task 8, when profiles are
-  known). The same holds for a structure and its `Required` slots.
+  known). The same holds for a structure and its `Required` slots. A `Required` that can't
+  be read, or a slot profile that can't be found (it may have said `Required`), counts as
+  `Required`.
+- A name the schema doesn't have (a mistyped attribute or element) counts like a wrong value
+  of whatever it is written in: the entry, the slot or the definition is left out. It is
+  never used with the default in place of what the author meant. A name written directly in
+  the file's root belongs to no definition and is only reported. (Decided after the phase
+  review.)
+- A mod whose `<Defaults>` have an error (a wrong value or an unknown name) is not used at
+  all: the defaults reach nearly everything in it. Each mistake has its error, and one more
+  says that the mod is left out. (Decided after the phase review.)
+- An extension can only cost itself, never what it extends (decided with Hendrik):
+  - A `Required` slot of a `<Theme Mode="Extend">` that can't be used costs that one
+    extension element, not the theme.
+  - An entry an extension adds to a pool that closes a reference cycle, or that leads a
+    theme's anchor to a pool with a `NothingWeight`, is left out with an error at the
+    extending mod. The pool and the theme stay.
+- Loot is not worth losing a piece over (decided with Hendrik). A `Loot` that names a set
+  that isn't there (mistyped, with an error of its own, or in a mod that isn't loaded) is one
+  error where the name is written; what takes it stays in use and has no loot. The same will
+  hold for a game item a loot rule names that the game doesn't have (checked in a later
+  phase): the rule is skipped, the piece keeps the rest. A `Processing` that names a missing
+  set does cost the structure: without it the piece would spawn with blocks the author meant
+  to take out. It too is reported once where the name is written.
+- A slot value that can't have any effect is a warning, and the slot stays in use: a `Count`
+  or `Chance` of 0, `Required` on an anchor.
+- `Mode="Extend"` defines nothing, so a mod may write several extensions for one id, also
+  next to its own definition of it.
 
 ## File structure
 
@@ -179,8 +206,9 @@ namespace Scrapyard.Engine.Content.Definitions
 
 - A slot's inline `Entry` elements become a pool of their own with a generated id
   (`<mod id>/<owner id>#slot<n>`; the `/` keeps it apart from written ids, the mod id from
-  another mod's extension of the same theme), so a `SlotDef` always has one `Ref`. Generated pools are never
-  reported as unreferenced or by id clash.
+  another mod's extension of the same theme), so a `SlotDef` always has one `Ref`. The pool is kept on its slot
+  (`SlotDef.OwnPool`) and reaches the registry only with it; it is never reported as
+  unreferenced or by id clash.
 - An inline structure becomes a `StructureDef`, and its pool entry a reference to it.
 - `Mod` on an entry or slot is the mod that wrote it (it decides whose defaults apply, §4.1).
 

@@ -373,7 +373,7 @@ namespace Scrapyard.UnitTests.Content
         [Fact]
         public void SamePoolIdTwiceInOneModIsAnError()
         {
-            var content = Build("<Pool Id=\"Keep\" />", "<Pool Id=\"P\"><Entry Ref=\"A\" /></Pool>", "<Pool Id=\"P\" Mode=\"Extend\"><Entry Ref=\"B\" /></Pool>");
+            var content = Build("<Pool Id=\"Keep\" />", "<Pool Id=\"P\"><Entry Ref=\"A\" /></Pool>", "<Pool Id=\"P\"><Entry Ref=\"B\" /></Pool>");
 
             var message = TestContent.OnlyError(_log);
             Assert.Equal("P", message.Id);

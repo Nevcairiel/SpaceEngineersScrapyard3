@@ -82,11 +82,13 @@ namespace Scrapyard.UnitTests.Content
             RawSlot slot = content.Structures.Single(s => s.Id == "S").Slots[1];
             Assert.Equal("Scrap/S#slot2", slot.Def.Ref);
 
-            RawPool pool = Assert.Single(content.Pools);
+            // The pool belongs to its slot; it is not among the mod's written pools.
+            Assert.Empty(content.Pools);
+            PoolDef pool = slot.Def.OwnPool;
             Assert.True(pool.Generated);
             Assert.Equal("Scrap/S#slot2", pool.Id);
-            Assert.Equal(new[] { "Car", "Wreck" }, pool.Def.Entries.Select(e => e.Ref));
-            Assert.Equal(3f, pool.Def.Entries[0].Weight);
+            Assert.Equal(new[] { "Car", "Wreck" }, pool.Entries.Select(e => e.Ref));
+            Assert.Equal(3f, pool.Entries[0].Weight);
 
             RawStructure car = content.Structures.Single(s => s.Id == "Car");
             Assert.Equal("slot 2 of structure 'S'", car.InlineIn);
@@ -100,7 +102,7 @@ namespace Scrapyard.UnitTests.Content
 
             Assert.Contains("slot 1: entry 1: Weight=\"x\"", TestContent.OnlyError(_log).Text);
             Assert.False(content.Structures[0].Slots[0].Invalid);
-            Assert.Equal("B", Assert.Single(content.Pools[0].Def.Entries).Ref);
+            Assert.Equal("B", Assert.Single(content.Structures[0].Slots[0].Def.OwnPool.Entries).Ref);
         }
 
         [Fact]
@@ -283,8 +285,8 @@ namespace Scrapyard.UnitTests.Content
             Assert.Equal(new Vector3(14, 0, -3), ground.Offset);
             Assert.Equal(90f, ground.Yaw);
             Assert.Equal(new Vector3(12, 0, 0), ((LinePlacement)slots[1].Values.Placement).Offset);
-            // A height written there is accepted, so measure output pastes in; the planner ignores it.
-            Assert.Equal(7f, ((PinnedPlacement)slots[2].Values.Placement).Offset.Y);
+            // A height written there is accepted, so measure output pastes in, and dropped.
+            Assert.Equal(new Vector3(1, 0, 2), ((PinnedPlacement)slots[2].Values.Placement).Offset);
         }
 
         [Theory]
@@ -440,7 +442,8 @@ namespace Scrapyard.UnitTests.Content
 
             Assert.Empty(_log.Messages);
             // A theme and a structure of the same id get different generated ids.
-            Assert.Equal(new[] { "Scrap/Farm#slot1", "Scrap/Farm#theme-anchor", "Scrap/Farm#theme-slot1" }, content.Pools.Select(p => p.Id).OrderBy(id => id));
+            Assert.Equal("Scrap/Farm#slot1", content.Structures.Single(s => s.Id == "Farm").Slots[0].Def.Ref);
+            Assert.Equal("Scrap/Farm#theme-slot1", content.Themes[0].Slots[0].Def.Ref);
             Assert.Equal("Scrap/Farm#theme-anchor", content.Themes[0].Anchor.Def.Ref);
             Assert.Equal("anchor of theme 'Farm'", content.Structures.Single(s => s.Id == "Silo").InlineIn);
         }
@@ -595,6 +598,34 @@ namespace Scrapyard.UnitTests.Content
         public void AnchorWithCountAbove1AndNoLineIsAnError()
         {
             Assert.Contains("Count above 1 needs a <Line>", SlotRules.Check(Final(null, 2), true));
+        }
+
+        [Theory]
+        [InlineData("<Up x=\"0\" y=\"1\" z=\"0\" />", "slot 1: <Pinned> <Up> and <Forward> go together")]
+        [InlineData("<Forward x=\"0\" y=\"1\" z=\"0\" /><Up x=\"0\" y=\"1\" z=\"0\" />", "slot 1: <Pinned> <Up> and <Forward> must be")]
+        [InlineData("<Forward x=\"0\" y=\"0\" z=\"0\" /><Up x=\"0\" y=\"1\" z=\"0\" />", "slot 1: <Pinned> <Forward> has no length")]
+        [InlineData("<Forward x=\"a\" y=\"0\" z=\"0\" /><Up x=\"0\" y=\"1\" z=\"0\" />", "slot 1: <Pinned> <Forward> is x=\"a\"")]
+        public void PinnedDirectionErrorsSayWhichSlot(string directions, string expectedStart)
+        {
+            Slot("<Slot Ref=\"A\"><Pinned><Offset x=\"1\" y=\"0\" z=\"2\" />" + directions + "</Pinned></Slot>");
+
+            Assert.StartsWith(expectedStart, TestContent.OnlyError(_log).Text);
+        }
+
+        [Fact]
+        public void AnUnreadableOnGroundGivesOneError()
+        {
+            // Not also errors about the offset's y and the Yaw, which depend on it.
+            BadSlot("<Slot Ref=\"A\"><Pinned OnGround=\"True\" Yaw=\"90\"><Offset x=\"14\" z=\"-3\" /></Pinned></Slot>", "<Pinned> OnGround=\"True\": expected true or false");
+        }
+
+        [Fact]
+        public void AnUnreadableRequiredIsKeptAsRequired()
+        {
+            RawSlot slot = BadSlot("<Slot Ref=\"A\" Required=\"True\"><Scatter Distance=\"5\" /></Slot>", "Required=\"True\"");
+
+            Assert.True(slot.Values.Required);
+            Assert.True(slot.RequiredUnsure);
         }
     }
 }

@@ -13,7 +13,7 @@ namespace Scrapyard.Engine.Content
         // Always returns the slot. One that is written wrongly is marked Invalid, after an
         // error: whether its owner can do without it depends on Required, which may come
         // from a profile.
-        private static RawSlot Slot(ModContent content, SlotXml xml, Where owner, string label, string generatedPoolId, bool isAnchor, ContentLog log)
+        private static RawSlot Slot(ModContent content, SlotXml xml, Where owner, string label, string generatedPoolId, bool isAnchor, string path, ContentLog log)
         {
             string which = label + ": ";
             var slot = new RawSlot
@@ -24,7 +24,9 @@ namespace Scrapyard.Engine.Content
                 IsAnchor = isAnchor,
                 Def = new SlotDef { Mod = content.Id, File = owner.File },
             };
-            bool ok = true;
+
+            // A name the schema doesn't have, on the slot or in its placement or conditions.
+            bool ok = !HasUnknownName(content, owner.File, path, "Entry");
 
             if (xml.Ref != null && xml.Entries.Count > 0)
             {
@@ -43,14 +45,20 @@ namespace Scrapyard.Engine.Content
                 // The entries become a pool of their own, so that a slot always has one Ref.
                 var pool = new PoolDef { Id = generatedPoolId, Mod = content.Id, File = owner.File, Generated = true };
                 string inlineIn = label + " of " + owner.Kind.ToLowerInvariant() + " '" + owner.Id + "'";
+                var seen = new HashSet<string>();
                 for (int i = 0; i < xml.Entries.Count; i++)
                 {
-                    PoolEntry entry = Entry(content, xml.Entries[i], which + "entry " + (i + 1) + ": ", null, inlineIn, owner, log);
-                    if (entry != null)
-                        pool.Entries.Add(entry);
+                    PoolEntry entry = Entry(content, xml.Entries[i], which + "entry " + (i + 1) + ": ", null, inlineIn, owner, path + "/Entry[" + i + "]", log);
+                    if (entry == null)
+                        continue;
+
+                    if (!seen.Add(entry.Ref))
+                        log.Warning(owner.Mod, owner.File, owner.Kind, owner.Id, which + "'" + entry.Ref + "' is listed more than once; use Weight to make an entry more likely");
+                    pool.Entries.Add(entry);
                 }
 
-                content.Pools.Add(new RawPool { Id = pool.Id, File = pool.File, Generated = true, Def = pool });
+                // The pool goes where the slot goes: it reaches the registry only with it.
+                slot.Def.OwnPool = pool;
                 slot.Def.Ref = pool.Id;
             }
             else
@@ -60,6 +68,7 @@ namespace Scrapyard.Engine.Content
             }
 
             ok &= SlotValues(xml, which, owner, log, out slot.Values);
+            slot.RequiredUnsure = xml.Required != null && xml.Required != "true" && xml.Required != "false";
             ok &= Conditions(xml.Conditions, which, owner, log, out slot.Def.Conditions);
 
             slot.Invalid = !ok;
@@ -113,11 +122,15 @@ namespace Scrapyard.Engine.Content
             var pinned = new PinnedPlacement();
             bool ok = true;
 
-            if (xml.OnGround != null)
-                ok &= ValueParser.Bool(xml.OnGround, which + "OnGround", at, log, out pinned.OnGround);
+            // Everything else is read by it, so with OnGround unreadable nothing more can be said.
+            if (xml.OnGround != null && !ValueParser.Bool(xml.OnGround, which + "OnGround", at, log, out pinned.OnGround))
+                return null;
 
-            // On the ground only the horizontal part is used, so y may be left out.
+            // On the ground only the horizontal part is used, so y may be left out. One that
+            // is written is dropped here, so that nothing later can use it by accident.
             ok &= ValueParser.Vector(xml.Offset, which + "Offset", at, log, out pinned.Offset, pinned.OnGround);
+            if (pinned.OnGround)
+                pinned.Offset.Y = 0;
 
             if (pinned.OnGround)
             {
@@ -142,7 +155,7 @@ namespace Scrapyard.Engine.Content
                 {
                     Vector3 up;
                     Vector3 forward;
-                    if (ValueParser.Directions(xml.Up, xml.Forward, at, log, out up, out forward))
+                    if (ValueParser.Directions(xml.Up, xml.Forward, at, log, out up, out forward, which))
                     {
                         pinned.Up = up;
                         pinned.Forward = forward;
@@ -179,7 +192,7 @@ namespace Scrapyard.Engine.Content
             {
                 Vector3 offset;
                 if (ValueParser.Vector(xml.Offset, which + "Offset", at, log, out offset, true))
-                    line.Offset = offset;
+                    line.Offset = new Vector3(offset.X, 0, offset.Z);
                 else
                     ok = false;
             }
@@ -223,14 +236,29 @@ namespace Scrapyard.Engine.Content
             return ok;
         }
 
-        private static void AddTheme(ModContent content, ThemeXml xml, string file, ContentLog log)
+        private static void AddTheme(ModContent content, ThemeXml xml, string file, string path, ContentLog log)
         {
             var at = new Where(content.Id, file, ThemeKind, xml.Id);
             if (!ValueParser.Id(xml.Id, "Id", at, log))
+            {
+                content.RejectedWithoutId++;
                 return;
+            }
 
             var theme = new RawTheme { Xml = xml, Id = xml.Id, File = file, Def = new ThemeDef { Id = xml.Id, Mod = content.Id, File = file } };
             bool ok = Mode(xml.Mode, at, log, out theme.Extend);
+            ok &= !HasUnknownName(content, file, path, "Slot", "Anchor");
+
+            // A mod may extend one theme from several places; the number keeps the ids of
+            // the pools made for their slots apart.
+            string mark = ThemeSlotMark;
+            if (theme.Extend)
+            {
+                int extensions;
+                content.ThemeExtensions.TryGetValue(xml.Id, out extensions);
+                content.ThemeExtensions[xml.Id] = extensions + 1;
+                mark += "extension" + (extensions + 1) + "-";
+            }
 
             if (theme.Extend)
             {
@@ -277,10 +305,11 @@ namespace Scrapyard.Engine.Content
 
             // Structures written in the slots are defined even when the theme is rejected.
             if (xml.Anchor != null)
-                theme.Anchor = Slot(content, xml.Anchor, at, "anchor", GeneratedPoolId(content.Id, xml.Id, ThemeSlotMark) + "anchor", true, log);
+                theme.Anchor = Slot(content, xml.Anchor, at, "anchor", GeneratedPoolId(content.Id, xml.Id, mark) + "anchor", true, path + "/Anchor[0]", log);
 
             for (int i = 0; i < xml.Slots.Count; i++)
-                theme.Slots.Add(Slot(content, xml.Slots[i], at, "slot " + (i + 1), GeneratedPoolId(content.Id, xml.Id, ThemeSlotMark) + "slot" + (i + 1), false, log));
+                theme.Slots.Add(Slot(content, xml.Slots[i], at, "slot " + (i + 1), GeneratedPoolId(content.Id, xml.Id, mark) + "slot" + (i + 1), false,
+                    path + "/Slot[" + i + "]", log));
 
             // A theme can't do without its anchor; the anchor's own error is already logged.
             if (!theme.Extend && theme.Anchor != null && theme.Anchor.Invalid)
@@ -288,7 +317,8 @@ namespace Scrapyard.Engine.Content
 
             if (!ok)
             {
-                content.Reject(ThemeKind, theme.Id);
+                // A wrong extension is not a wrong theme: the theme it adds to may be fine.
+                content.Reject(theme.Extend ? ThemeKind + ExtensionMark : ThemeKind, theme.Id);
                 return;
             }
 

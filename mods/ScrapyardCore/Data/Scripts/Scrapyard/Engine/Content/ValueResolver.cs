@@ -26,12 +26,17 @@ namespace Scrapyard.Engine.Content
             var poolsReported = new HashSet<string>();
             foreach (RawPool pool in mod.Pools)
             {
-                if (pool.Generated || pool.Xml.Profile == null)
+                if (pool.Xml.Profile == null)
                     continue;
 
                 string problem;
-                if (Find(pool.Xml.Profile, mod, otherMods, m => m.StructureProfiles, DefinitionBuilder.StructureProfileKind, "structure", out problem) != null)
+                Profile<StructureValues> named = Find(pool.Xml.Profile, mod, otherMods, m => m.StructureProfiles, DefinitionBuilder.StructureProfileKind, "structure", out problem);
+                if (named != null)
+                {
+                    // Named, even if no structure is written in the pool to take values from it.
+                    named.Used = true;
                     continue;
+                }
 
                 log.Error(mod.Id, pool.File, DefinitionBuilder.PoolKind, pool.Id,
                     "Profile=\"" + pool.Xml.Profile + "\": " + problem + ". The structures written in this pool without a Profile of their own are not used");
@@ -54,7 +59,7 @@ namespace Scrapyard.Engine.Content
                 if (Theme(mod, otherMods, theme, log))
                     themes.Add(theme);
                 else
-                    mod.Reject(DefinitionBuilder.ThemeKind, theme.Id);
+                    mod.Reject(theme.Extend ? DefinitionBuilder.ThemeKind + DefinitionBuilder.ExtensionMark : DefinitionBuilder.ThemeKind, theme.Id);
             }
             mod.Themes = themes;
         }
@@ -63,6 +68,9 @@ namespace Scrapyard.Engine.Content
         /// The loot rule set for a structure spawned in a theme, or null for none: the
         /// structure's own or its profile's, else the theme's.
         /// </summary>
+        /// <summary>Said in a message for a value an item takes from its mod's Defaults.</summary>
+        public const string FromDefaults = "the mod's <Defaults>";
+
         public static string LootFor(StructureDef structure, ThemeDef theme)
         {
             string loot = structure.Loot ?? theme.Loot;
@@ -101,11 +109,15 @@ namespace Scrapyard.Engine.Content
             def.MaxSlope = own.MaxSlope ?? profile?.MaxSlope ?? defaults.MaxSlope ?? BuiltInMaxSlope;
             def.MaxHeightVariation = own.MaxHeightVariation ?? profile?.MaxHeightVariation ?? defaults.MaxHeightVariation ?? BuiltInMaxHeightVariation;
 
+            string profileWord = profileName == null ? null : fromPool ? "the profile '" + profileName + "' of " + structure.InlineIn : "the structure profile '" + profileName + "'";
+
             List<string> processing = own.Processing ?? profile?.Processing ?? defaults.Processing;
             def.Processing = processing != null ? new List<string>(processing) : new List<string>();
+            def.ProcessingFrom = own.Processing != null ? null : profile?.Processing != null ? profileWord : FromDefaults;
 
             // The mod defaults play no part: after the profile comes the theme the structure is spawned in.
             def.Loot = own.Loot ?? profile?.Loot;
+            def.LootFrom = own.Loot != null ? null : profileWord;
 
             return Slots(mod, otherMods, structure.Slots, at, def.Slots, "structure", log);
         }
@@ -124,6 +136,7 @@ namespace Scrapyard.Engine.Content
 
                 string loot = theme.Loot ?? mod.Defaults.Structure.Loot;
                 def.Loot = string.IsNullOrEmpty(loot) ? null : loot;
+                def.LootFrom = theme.Loot != null ? null : FromDefaults;
 
                 // A theme can't do without its anchor; the anchor's error says why.
                 bool required;
@@ -152,7 +165,10 @@ namespace Scrapyard.Engine.Content
                 else if (required)
                 {
                     log.Error(owner.Mod, owner.File, owner.Kind, owner.Id,
-                        slot.Label + " is Required and can't be used (see its error), so this " + ownerWord + " is not used either");
+                        (slot.RequiredUnsure
+                            ? slot.Label + " can't be used (see its error), and whether it is Required can't be told, so it is taken as Required and this "
+                            : slot.Label + " is Required and can't be used (see its error), so this ")
+                        + ownerWord + " is not used either");
                     ok = false;
                 }
             }
@@ -167,6 +183,7 @@ namespace Scrapyard.Engine.Content
             SlotValues own = slot.Values;
             SlotValues profile = null;
             bool ok = !slot.Invalid;
+            bool profileUnknown = false;
 
             if (slot.Xml.Profile != null)
             {
@@ -176,6 +193,7 @@ namespace Scrapyard.Engine.Content
                 {
                     log.Error(owner.Mod, owner.File, owner.Kind, owner.Id, slot.Label + ": Profile=\"" + slot.Xml.Profile + "\": " + problem);
                     ok = false;
+                    profileUnknown = true;
                 }
                 else
                 {
@@ -184,7 +202,11 @@ namespace Scrapyard.Engine.Content
                 }
             }
 
-            required = own.Required ?? profile?.Required ?? false;
+            // The profile that can't be found may have said Required; the slot is then taken
+            // as one its owner can't do without, not as an optional one.
+            required = own.Required ?? profile?.Required ?? profileUnknown;
+            if (own.Required == null && profileUnknown)
+                slot.RequiredUnsure = true;
             if (!ok)
                 return false;
 
@@ -199,7 +221,12 @@ namespace Scrapyard.Engine.Content
 
             string wrong = SlotRules.Check(def, slot.IsAnchor);
             if (wrong == null)
+            {
+                string noEffect = SlotRules.WithoutEffect(def, slot.IsAnchor, own.Required != null);
+                if (noEffect != null)
+                    log.Warning(owner.Mod, owner.File, owner.Kind, owner.Id, slot.Label + ": " + noEffect);
                 return true;
+            }
 
             log.Error(owner.Mod, owner.File, owner.Kind, owner.Id, slot.Label + ": " + wrong);
             return false;

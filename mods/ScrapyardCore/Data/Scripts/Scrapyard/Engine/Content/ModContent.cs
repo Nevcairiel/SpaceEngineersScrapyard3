@@ -15,10 +15,13 @@ namespace Scrapyard.Engine.Content
 
         public ContentMod Mod;
 
+        /// <summary>The files the content was built from.</summary>
+        public ModFiles Source;
+
         /// <summary>Standalone structures and those written inline in a pool.</summary>
         public List<RawStructure> Structures = new List<RawStructure>();
 
-        /// <summary>Pools as written, and those made from entries written in a slot.</summary>
+        /// <summary>Pools as written. A pool made from entries written in a slot belongs to that slot (SlotDef.OwnPool).</summary>
         public List<RawPool> Pools = new List<RawPool>();
 
         public List<RawTheme> Themes = new List<RawTheme>();
@@ -32,6 +35,12 @@ namespace Scrapyard.Engine.Content
 
         /// <summary>The manifest's Defaults. Never null; without the element nothing is stated.</summary>
         public ModDefaults Defaults = new ModDefaults();
+
+        /// <summary>How many extensions of each theme this mod has written so far; keeps the ids of their slots' pools apart.</summary>
+        public Dictionary<string, int> ThemeExtensions = new Dictionary<string, int>();
+
+        /// <summary>Definitions that can't be used and have no usable id to remember them by.</summary>
+        public int RejectedWithoutId;
 
         private readonly HashSet<string> _rejected = new HashSet<string>();
 
@@ -47,7 +56,19 @@ namespace Scrapyard.Engine.Content
         /// <summary>How many definitions were written but can't be used.</summary>
         public int RejectedCount
         {
-            get { return _rejected.Count; }
+            get { return _rejected.Count + RejectedWithoutId; }
+        }
+
+        /// <summary>The ids of the rejected definitions of a kind.</summary>
+        public List<string> RejectedIds(string kind)
+        {
+            var ids = new List<string>();
+            foreach (string entry in _rejected)
+            {
+                if (entry.StartsWith(kind + "\n", System.StringComparison.Ordinal))
+                    ids.Add(entry.Substring(kind.Length + 1));
+            }
+            return ids;
         }
 
         public bool IsRejected(string kind, string id)
@@ -97,9 +118,6 @@ namespace Scrapyard.Engine.Content
         /// <summary>Adds its entries to a pool of the same id instead of replacing it.</summary>
         public bool Extend;
 
-        /// <summary>Made from the entries written in a slot; no author named it.</summary>
-        public bool Generated;
-
         public PoolDef Def;
     }
 
@@ -141,6 +159,9 @@ namespace Scrapyard.Engine.Content
 
         /// <summary>The slot was written wrongly; the error is logged. Whether its owner can do without it is decided once profiles are known.</summary>
         public bool Invalid;
+
+        /// <summary>Whether the slot is Required can't be told: the text is unreadable, or the profile that may say so can't be found. It then counts as Required.</summary>
+        public bool RequiredUnsure;
 
         /// <summary>Count, Chance, Spacing, Required and placement, as far as the slot states them.</summary>
         public SlotValues Values = new SlotValues();

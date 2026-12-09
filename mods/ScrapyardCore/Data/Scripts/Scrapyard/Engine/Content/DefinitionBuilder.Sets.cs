@@ -57,18 +57,36 @@ namespace Scrapyard.Engine.Content
             return true;
         }
 
-        private static void AddLootRules(ModContent content, LootRulesXml xml, string file, ContentLog log)
+        private static void AddLootRules(ModContent content, LootRulesXml xml, string file, string path, ContentLog log)
         {
             var at = new Where(content.Id, file, LootKind, xml.Id);
             if (!ValueParser.Id(xml.Id, "Id", at, log))
+            {
+                content.RejectedWithoutId++;
                 return;
+            }
+
+            if (HasUnknownName(content, file, path, "Rule"))
+            {
+                content.Reject(LootKind, xml.Id);
+                return;
+            }
 
             var set = new LootRuleSet { Id = xml.Id, Mod = content.Id, File = file };
             for (int i = 0; i < xml.Rules.Count; i++)
             {
+                // A rule with an unknown name is left out; one in its <Datapads> costs the datapads only.
+                string rulePath = path + "/Rule[" + i + "]";
+                if (HasUnknownName(content, file, rulePath, "Datapads"))
+                    continue;
+
                 LootRule rule = LootRule(xml.Rules[i], "rule " + (i + 1) + ": ", at, log);
-                if (rule != null)
-                    set.Rules.Add(rule);
+                if (rule == null)
+                    continue;
+
+                if (HasUnknownName(content, file, rulePath + "/Datapads[0]"))
+                    rule.Datapads = null;
+                set.Rules.Add(rule);
             }
 
             content.LootRuleSets.Add(set);
@@ -165,15 +183,27 @@ namespace Scrapyard.Engine.Content
             return ok ? drop : null;
         }
 
-        private static void AddDatapadSet(ModContent content, DatapadSetXml xml, string file, ContentLog log)
+        private static void AddDatapadSet(ModContent content, DatapadSetXml xml, string file, string path, ContentLog log)
         {
             var at = new Where(content.Id, file, DatapadKind, xml.Id);
             if (!ValueParser.Id(xml.Id, "Id", at, log))
+            {
+                content.RejectedWithoutId++;
                 return;
+            }
+
+            if (HasUnknownName(content, file, path, "Datapad"))
+            {
+                content.Reject(DatapadKind, xml.Id);
+                return;
+            }
 
             var set = new DatapadSet { Id = xml.Id, Mod = content.Id, File = file };
             for (int i = 0; i < xml.Datapads.Count; i++)
             {
+                if (HasUnknownName(content, file, path + "/Datapad[" + i + "]"))
+                    continue;
+
                 DatapadXml datapad = xml.Datapads[i];
                 string which = "datapad " + (i + 1) + (string.IsNullOrEmpty(datapad.Title) ? "" : " '" + datapad.Title + "'") + ": ";
                 var entry = new DatapadEntry { Title = datapad.Title };
@@ -202,15 +232,27 @@ namespace Scrapyard.Engine.Content
             content.DatapadSets.Add(set);
         }
 
-        private static void AddProcessingRules(ModContent content, ProcessingRulesXml xml, string file, ContentLog log)
+        private static void AddProcessingRules(ModContent content, ProcessingRulesXml xml, string file, string path, ContentLog log)
         {
             var at = new Where(content.Id, file, ProcessingKind, xml.Id);
             if (!ValueParser.Id(xml.Id, "Id", at, log))
+            {
+                content.RejectedWithoutId++;
                 return;
+            }
+
+            if (HasUnknownName(content, file, path, "RemoveBlocks"))
+            {
+                content.Reject(ProcessingKind, xml.Id);
+                return;
+            }
 
             var set = new ProcessingRuleSet { Id = xml.Id, Mod = content.Id, File = file };
             for (int i = 0; i < xml.RemoveBlocks.Count; i++)
             {
+                if (HasUnknownName(content, file, path + "/RemoveBlocks[" + i + "]"))
+                    continue;
+
                 RemoveBlocksXml remove = xml.RemoveBlocks[i];
                 var rule = new RemoveBlocksRule
                 {
@@ -233,11 +275,16 @@ namespace Scrapyard.Engine.Content
 
         // An id may be defined once per mod and kind. All definitions of a repeated id are
         // taken out: picking one would hide the mistake.
-        private static void RejectRepeated<T>(ModContent content, List<T> items, string kind, System.Func<T, string> id, System.Func<T, string> fileOf, ContentLog log)
+        // counts: which items define something; an extension doesn't, and a mod may write several.
+        private static void RejectRepeated<T>(ModContent content, List<T> items, string kind, System.Func<T, string> id, System.Func<T, string> fileOf, ContentLog log,
+            System.Func<T, bool> counts = null)
         {
             var groups = new Dictionary<string, List<T>>();
             foreach (T item in items)
-                Group(groups, id(item)).Add(item);
+            {
+                if (counts == null || counts(item))
+                    Group(groups, id(item)).Add(item);
+            }
 
             foreach (var group in groups)
             {
@@ -251,7 +298,7 @@ namespace Scrapyard.Engine.Content
                 log.Error(content.Id, places[0], kind, group.Key,
                     "defined " + group.Value.Count + " times in this mod: " + string.Join(", ", places) + ". None of them is used.");
                 string repeated = group.Key;
-                items.RemoveAll(item => id(item) == repeated);
+                items.RemoveAll(item => (counts == null || counts(item)) && id(item) == repeated);
                 content.Reject(kind, repeated);
             }
         }

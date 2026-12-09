@@ -20,6 +20,12 @@ namespace Scrapyard.Engine.Content
             var lines = new List<string>((written ?? "").Replace("\r\n", "\n").Replace('\r', '\n').Split('\n'));
             for (int i = 0; i < lines.Count; i++)
                 lines[i] = lines[i].TrimEnd();
+
+            // Text that starts right behind the opening tag has no indentation of its own and
+            // says nothing about that of the lines below it.
+            bool startsOnTagLine = lines[0].Trim().Length > 0;
+            if (startsOnTagLine)
+                lines[0] = lines[0].TrimStart();
             while (lines.Count > 0 && lines[0].Length == 0)
                 lines.RemoveAt(0);
             while (lines.Count > 0 && lines[lines.Count - 1].Length == 0)
@@ -32,8 +38,9 @@ namespace Scrapyard.Engine.Content
             }
 
             int indent = int.MaxValue;
-            foreach (string line in lines)
+            for (int i = startsOnTagLine ? 1 : 0; i < lines.Count; i++)
             {
+                string line = lines[i];
                 if (line.Length == 0)
                     continue;
                 int leading = 0;
@@ -48,7 +55,7 @@ namespace Scrapyard.Engine.Content
             {
                 if (i > 0)
                     result.Append('\n');
-                string line = lines[i].Length == 0 ? "" : lines[i].Substring(indent);
+                string line = lines[i].Length == 0 || (i == 0 && startsOnTagLine) ? lines[i] : lines[i].Substring(indent);
                 for (int c = 0; c < line.Length; c++)
                 {
                     char ch = line[c];

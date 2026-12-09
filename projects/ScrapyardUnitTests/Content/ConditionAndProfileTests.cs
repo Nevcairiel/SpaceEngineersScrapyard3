@@ -295,25 +295,62 @@ namespace Scrapyard.UnitTests.Content
         }
 
         [Fact]
-        public void AWrongDefaultIsAnErrorAndCountsAsNotStated()
+        public void AWrongDefaultMeansTheModIsNotUsed()
         {
-            ModDefaults defaults = Build("<Defaults Owner=\"\" MaxSlope=\"steep\" Spacing=\"-1\" Loot=\"BasicLoot\"><Conditions><Atmosphere>Thin</Atmosphere></Conditions></Defaults>").Defaults;
+            ModContent content = Build("<Defaults Owner=\"\" MaxSlope=\"steep\" Spacing=\"-1\" Loot=\"BasicLoot\"><Conditions><Atmosphere>Thin</Atmosphere></Conditions></Defaults>"
+                + "<Structure Prefab=\"Silo\" />");
 
-            Assert.Equal(4, _log.ErrorCount);
+            // Each mistake has its error, then one says what follows from them.
+            Assert.Null(content);
+            Assert.Equal(5, _log.ErrorCount);
             Assert.All(_log.Messages, m => Assert.Equal("Defaults", m.Kind));
-            Assert.Null(defaults.Owner);
-            Assert.Null(defaults.Structure.MaxSlope);
-            Assert.Null(defaults.Spacing);
-            Assert.Null(defaults.Conditions);
-            Assert.Equal("BasicLoot", defaults.Structure.Loot);
+            Assert.Contains("MaxSlope=\"steep\"", _log.Messages[0].Text);
+            Assert.Contains("none of this mod's content is used", _log.Messages[4].Text);
+        }
+
+        [Theory]
+        [InlineData("MaxSlope=\"8,5\"")]
+        [InlineData("MaxHeightVariation=\"-1\"")]
+        [InlineData("GroundOffset=\"low\"")]
+        [InlineData("Owner=\" SCRAP\"")]
+        [InlineData("Loot=\"A,B\"")]
+        [InlineData("Processing=\"Other/Strip\"")]
+        [InlineData("Spacing=\"wide\"")]
+        [InlineData("MaxSlop=\"8\"")]
+        public void EachKindOfWrongDefaultCounts(string attribute)
+        {
+            Assert.Null(Build("<Defaults " + attribute + " /><Structure Prefab=\"Silo\" />"));
+            Assert.Equal(2, _log.ErrorCount);
+        }
+
+        [Fact]
+        public void AWrongNameInTheDefaultsConditionsCounts()
+        {
+            Assert.Null(Build("<Defaults><Conditions><Atmosfere>Required</Atmosfere></Conditions></Defaults>"));
+            Assert.Equal(2, _log.ErrorCount);
+        }
+
+        [Theory]
+        [InlineData("<StructureProfile Id=\"P\" MaxSlop=\"8\" />", "StructureProfile")]
+        [InlineData("<SlotProfile Id=\"P\"><Scatter Distanse=\"5\" Distance=\"5\" /></SlotProfile>", "SlotProfile")]
+        public void UnknownNameInAProfileRejectsIt(string xml, string kind)
+        {
+            ModContent content = Build(xml);
+
+            Assert.EndsWith(UnknownNameScan.NotUsed, TestContent.OnlyError(_log).Text);
+            Assert.Empty(content.StructureProfiles);
+            Assert.Empty(content.SlotProfiles);
+            Assert.True(content.IsRejected(kind, "P"));
         }
 
         [Fact]
         public void TwoDefaultsElementsIsAnError()
         {
-            Build("<Defaults Owner=\"A\" /><Defaults Owner=\"B\" />");
+            // The serializer reads one of the two, so neither can be relied on.
+            Assert.Null(Build("<Defaults Owner=\"A\" /><Defaults Owner=\"B\" />"));
 
-            Assert.Contains("<Defaults> appears more than once", TestContent.OnlyError(_log).Text);
+            Assert.Equal(2, _log.ErrorCount);
+            Assert.Contains("<Defaults> appears more than once", _log.Messages[0].Text);
         }
     }
 }

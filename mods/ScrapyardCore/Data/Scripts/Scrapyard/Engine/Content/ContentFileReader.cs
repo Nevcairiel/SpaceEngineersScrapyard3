@@ -17,6 +17,12 @@ namespace Scrapyard.Engine.Content
 
         /// <summary>Path and content of every file that was read. The manifest is the first.</summary>
         public List<KeyValuePair<string, ContentXml>> Files = new List<KeyValuePair<string, ContentXml>>();
+
+        /// <summary>
+        /// Per file, the paths of the elements that hold a name the schema doesn't have (see
+        /// <see cref="UnknownNameScan"/>). What holds such a name is not used.
+        /// </summary>
+        public Dictionary<string, HashSet<string>> UnknownNames = new Dictionary<string, HashSet<string>>();
     }
 
     /// <summary>Reads a mod's manifest and the content files it lists.</summary>
@@ -56,7 +62,12 @@ namespace Scrapyard.Engine.Content
             if (manifest == null)
                 return null;
 
-            if (manifest.Id == null || !ModId.IsMatch(manifest.Id))
+            // Scanned before the two checks below, so that a mistyped "SchemaVersoin" or "id"
+            // is named as such next to the check's own message.
+            bool hasId = manifest.Id != null && ModId.IsMatch(manifest.Id);
+            HashSet<string> unknown = UnknownNameScan.Run(text, hasId ? manifest.Id : mod.Name, ManifestPath, log);
+
+            if (!hasId)
             {
                 log.Error(mod.Name, ManifestPath, null, null,
                     "Id=\"" + manifest.Id + "\": the manifest needs an Id made of letters, digits, '_' and '-'");
@@ -70,10 +81,9 @@ namespace Scrapyard.Engine.Content
                 return null;
             }
 
-            UnknownNameScan.Run(text, manifest.Id, ManifestPath, log);
-
             var result = new ModFiles { Mod = mod, Id = manifest.Id, Manifest = manifest };
             result.Files.Add(new KeyValuePair<string, ContentXml>(ManifestPath, manifest));
+            result.UnknownNames[ManifestPath] = unknown;
 
             var seen = new HashSet<string> { Key(ManifestPath) };
             foreach (string listed in manifest.Files)
@@ -119,7 +129,7 @@ namespace Scrapyard.Engine.Content
                 if (content == null)
                     continue;
 
-                UnknownNameScan.Run(text, manifest.Id, path, log);
+                result.UnknownNames[path] = UnknownNameScan.Run(text, manifest.Id, path, log);
                 result.Files.Add(new KeyValuePair<string, ContentXml>(path, content));
             }
 
@@ -194,7 +204,13 @@ namespace Scrapyard.Engine.Content
         // Windows paths: one file, however its path is written.
         private static string Key(string path)
         {
-            return path.Replace('\\', '/').ToLowerInvariant();
+            var parts = new List<string>();
+            foreach (string part in path.Replace('\\', '/').ToLowerInvariant().Split('/'))
+            {
+                if (part.Length > 0 && part != ".")
+                    parts.Add(part);
+            }
+            return string.Join("/", parts);
         }
     }
 }

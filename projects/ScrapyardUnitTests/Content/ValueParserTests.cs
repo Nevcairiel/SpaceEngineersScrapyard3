@@ -296,5 +296,29 @@ namespace Scrapyard.UnitTests.Content
             Assert.Equal(ok, ValueParser.Id(text, "Id", At, log));
             Assert.Equal(ok ? 0 : 1, log.Messages.Count);
         }
+
+        [Theory]
+        [InlineData("5 - 10")]
+        [InlineData(" 3")]
+        [InlineData("3 ")]
+        [InlineData("3\t-4")]
+        [InlineData("NaN")]
+        [InlineData("1e3")]
+        [InlineData("Infinity")]
+        [InlineData("3,5")]
+        [InlineData("")]
+        public void RangesTakeNoSpacesAndNoOtherNotation(string text)
+        {
+            var log = new ContentLog();
+            var at = new Where("Mod", "File.xml", "Pool", "P");
+            IntRange count;
+            FloatRange distance;
+
+            Assert.False(ValueParser.Count(text, "Count", at, log, out count));
+            Assert.False(ValueParser.Distance(text, "Distance", at, log, out distance));
+            Assert.Equal(2, log.ErrorCount);
+            Assert.StartsWith("Count=\"" + text + "\": ", log.Messages[0].Text);
+            Assert.StartsWith("Distance=\"" + text + "\": ", log.Messages[1].Text);
+        }
     }
 }

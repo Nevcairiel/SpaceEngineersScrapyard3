@@ -108,14 +108,19 @@ draws.
 ## XML schema (design §4.2, schema rule)
 
 - **The schema as built (phase 3)** is the "Schema decisions" section of
-  `docs/plans/2026-12-09-phase-3-content-model.md`; `mods/ScrapyardExample/Scrapyard` uses
-  every part of it. The element and attribute names live in the XML classes
+  `docs/plans/2026-12-09-phase-3-content-model.md`; `mods/ScrapyardExample/Scrapyard` shows
+  the main parts of it (not, for example, `Mode="Extend"` or entries written in a slot). The element and attribute names live in the XML classes
   (`Engine/Content/Xml`) and, for the unknown-name scan, in `KnownNames`; a unit test keeps
   the two equal.
 - All attributes are read as text and parsed by `ValueParser`, so a wrong value gives the
   loader's own message (attribute, text, what was expected) instead of failing the whole file.
 - A pool made from entries written in a slot gets the id `<mod id>/<owner id>#slot<n>` (for a
-  theme: `#theme-anchor`, `#theme-slot<n>`). Written ids can't contain `/`.
+  theme: `#theme-anchor`, `#theme-slot<n>`; for the n-th extension a mod writes for a theme:
+  `#theme-extension<n>-slot<k>`). Written ids can't contain `/`. The pool belongs to its slot
+  (`SlotDef.OwnPool`) and is in the registry exactly as long as that slot is.
+- A name the schema doesn't have is found by `UnknownNameScan`, which also returns where it
+  is (`Pool[2]/Entry[0]`: the place among same-named siblings, from 0). `DefinitionBuilder`
+  walks the XML classes in the same order and leaves out whatever holds such a name.
 
 - `SerializeFromXML<T>` uses the standard .NET `XmlSerializer`.
 - Ranges such as `Count="3-4"` need either a custom-parsed string property or separate

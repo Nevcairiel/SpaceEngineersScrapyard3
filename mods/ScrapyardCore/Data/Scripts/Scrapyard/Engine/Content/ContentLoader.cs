@@ -19,6 +19,7 @@ namespace Scrapyard.Engine.Content
             {
                 var mods = new List<ModContent>();
                 var byId = new Dictionary<string, ModContent>();
+                var firstWithId = new Dictionary<string, ContentMod>();
 
                 foreach (ContentMod mod in files.Mods)
                 {
@@ -28,16 +29,26 @@ namespace Scrapyard.Engine.Content
                         if (read == null)
                             continue;
 
-                        ModContent content = DefinitionBuilder.Build(read, log);
-                        mods.Add(content);
+                        // Of two mods with one id the first is used. The second is not even
+                        // built: messages about content that isn't used would only mislead.
+                        ContentMod first;
+                        if (firstWithId.TryGetValue(read.Id, out first))
+                        {
+                            RegistryMerger.SameModId(read.Id, mod, first, log);
+                            continue;
+                        }
+                        firstWithId[read.Id] = mod;
 
-                        // Of two mods with one id the first is used; the merge reports the second.
-                        if (!byId.ContainsKey(content.Id))
-                            byId[content.Id] = content;
+                        ModContent content = DefinitionBuilder.Build(read, log);
+                        if (content == null)
+                            continue;
+
+                        mods.Add(content);
+                        byId[content.Id] = content;
                     }
                     catch (Exception e)
                     {
-                        log.Error(mod.Name, null, null, null, "this mod's content is not used, because reading it failed unexpectedly: " + e);
+                        log.Error(mod == null ? EngineName : mod.Name, null, null, null, "this mod's content is not used, because reading it failed unexpectedly: " + e);
                     }
                 }
 

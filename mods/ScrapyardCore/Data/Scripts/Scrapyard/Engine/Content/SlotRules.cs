@@ -19,6 +19,8 @@ namespace Scrapyard.Engine.Content
                     return "an anchor has no parent, so it takes no placement except a <Line>";
                 if (slot.Chance < 1)
                     return "an anchor is always placed, so it can't have a Chance below 1";
+                if (slot.Count.Min < 1)
+                    return "an anchor is always placed, so its Count can't start at 0";
                 if (line == null && slot.Count.Max > 1)
                     return "an anchor is one piece; a Count above 1 needs a <Line>";
                 if (line != null && (line.Distance != null || line.Offset != null))
@@ -34,6 +36,23 @@ namespace Scrapyard.Engine.Content
                 return "a Count above 1 on a pinned slot would put every piece on the same spot";
             if (line != null && line.Distance == null && line.Offset == null)
                 return "a line needs a Distance (a ring around the parent) or an <Offset> for its first piece";
+            return null;
+        }
+
+        /// <summary>
+        /// What a usable slot states that can't have any effect, or null. Nothing is wrong
+        /// with such a slot, so this is for a warning.
+        /// </summary>
+        /// <param name="requiredWritten">Whether the slot itself, not its profile, says Required.</param>
+        public static string WithoutEffect(SlotDef slot, bool isAnchor, bool requiredWritten)
+        {
+            if (isAnchor)
+                return requiredWritten ? "Required has no effect on an anchor: a theme is never placed without its anchor" : null;
+
+            if (slot.Count.Max < 1)
+                return "its Count is 0, so this slot never places anything";
+            if (slot.Chance <= 0)
+                return "its Chance is 0, so this slot never places anything";
             return null;
         }
     }

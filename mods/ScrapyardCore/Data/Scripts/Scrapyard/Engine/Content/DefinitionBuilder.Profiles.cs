@@ -104,23 +104,33 @@ namespace Scrapyard.Engine.Content
             {
                 bool required;
                 if (ValueParser.Bool(xml.Required, which + "Required", at, log, out required))
+                {
                     values.Required = required;
+                }
                 else
+                {
+                    // The author wrote something about it, so the slot is taken as one its
+                    // owner can't do without, not as an optional one.
+                    values.Required = true;
                     ok = false;
+                }
             }
 
             ok &= Placement(xml, which, at, log, out values.Placement);
             return ok;
         }
 
-        private static void AddStructureProfile(ModContent content, StructureProfileXml xml, string file, ContentLog log)
+        private static void AddStructureProfile(ModContent content, StructureProfileXml xml, string file, string path, ContentLog log)
         {
             var at = new Where(content.Id, file, StructureProfileKind, xml.Id);
             if (!ValueParser.Id(xml.Id, "Id", at, log))
+            {
+                content.RejectedWithoutId++;
                 return;
+            }
 
             StructureValues values;
-            if (!StructureValues(xml, at, log, out values))
+            if (!StructureValues(xml, at, log, out values) | HasUnknownName(content, file, path))
             {
                 content.Reject(StructureProfileKind, xml.Id);
                 return;
@@ -129,14 +139,17 @@ namespace Scrapyard.Engine.Content
             content.StructureProfiles.Add(new Profile<StructureValues> { Id = xml.Id, File = file, Values = values });
         }
 
-        private static void AddSlotProfile(ModContent content, SlotProfileXml xml, string file, ContentLog log)
+        private static void AddSlotProfile(ModContent content, SlotProfileXml xml, string file, string path, ContentLog log)
         {
             var at = new Where(content.Id, file, SlotProfileKind, xml.Id);
             if (!ValueParser.Id(xml.Id, "Id", at, log))
+            {
+                content.RejectedWithoutId++;
                 return;
+            }
 
             SlotValues values;
-            if (!SlotValues(xml, "", at, log, out values))
+            if (!SlotValues(xml, "", at, log, out values) | HasUnknownName(content, file, path))
             {
                 content.Reject(SlotProfileKind, xml.Id);
                 return;
@@ -145,25 +158,34 @@ namespace Scrapyard.Engine.Content
             content.SlotProfiles.Add(new Profile<SlotValues> { Id = xml.Id, File = file, Values = values });
         }
 
-        // A default written wrongly is reported and then counts as not stated.
-        private static void ReadDefaults(ModContent content, DefaultsXml xml, string file, ContentLog log)
+        // False when a default is written wrongly; each mistake has its own error. The caller
+        // then leaves the whole mod out: using a built-in value instead would change nearly
+        // every item of the mod without the author having asked for it.
+        private static bool ReadDefaults(ModContent content, DefaultsXml xml, string file, ContentLog log)
         {
             var at = new Where(content.Id, file, DefaultsKind, null);
             var defaults = content.Defaults;
 
-            StructureValues(xml.GroundOffset, xml.MaxSlope, xml.MaxHeightVariation, xml.Processing, xml.Loot, at, log, defaults.Structure);
+            bool ok = !HasUnknownName(content, file, "Defaults[0]");
+            ok &= StructureValues(xml.GroundOffset, xml.MaxSlope, xml.MaxHeightVariation, xml.Processing, xml.Loot, at, log, defaults.Structure);
 
             if (xml.Owner != null)
+            {
                 defaults.Owner = Owner(xml.Owner, at, log);
+                ok &= defaults.Owner != null;
+            }
 
             if (xml.Spacing != null)
             {
                 float spacing;
                 if (ValueParser.Float(xml.Spacing, "Spacing", 0, float.MaxValue, at, log, out spacing))
                     defaults.Spacing = spacing;
+                else
+                    ok = false;
             }
 
-            Conditions(xml.Conditions, "", at, log, out defaults.Conditions);
+            ok &= Conditions(xml.Conditions, "", at, log, out defaults.Conditions);
+            return ok;
         }
 
         // A faction tag, or null after an error.

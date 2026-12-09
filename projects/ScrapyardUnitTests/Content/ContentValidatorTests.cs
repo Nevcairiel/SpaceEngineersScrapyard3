@@ -141,34 +141,43 @@ namespace Scrapyard.UnitTests.Content
                 + "<LootRules Id=\"Basic\"><Rule Container=\"C\" Count=\"1\"><Block Type=\"X\" /><Datapads From=\"NoStories\" /></Rule></LootRules>"
                 + "<Theme Id=\"Looted\" Loot=\"Basic\"><Anchor Ref=\"All\" /></Theme>");
 
-            Assert.Contains(Errors, m => m.Kind == "LootRules" && m.Id == "NoLoot" && m.Text.StartsWith("no loot rule set has the id 'NoLoot'. structure 'Silo' names it and is not used"));
+            Assert.Contains(Errors, m => m.Kind == "LootRules" && m.Id == "NoLoot" && m.Text == "no loot rule set has the id 'NoLoot'. structure 'Silo' names it and gets no loot from it");
             Assert.Contains(Errors, m => m.Kind == "ProcessingRules" && m.Id == "NoRules" && m.Text.StartsWith("no processing rule set has the id 'NoRules'. structure 'Shed' names it"));
-            Assert.Contains(Errors, m => m.Kind == "LootRules" && m.Id == "NoThemeLoot" && m.Text.Contains("theme 'Ruin' names it and is not used"));
+            Assert.Contains(Errors, m => m.Kind == "LootRules" && m.Id == "NoThemeLoot" && m.Text.Contains("theme 'Ruin' names it and gets no loot from it"));
             Assert.Contains(Errors, m => m.Kind == "LootRules" && m.Id == "Basic"
                 && m.Text == "rule 1: <Datapads> From=\"NoStories\": no datapad set has the id 'NoStories'. The rule drops no datapads");
-            // Two entries of the pool are dropped.
-            Assert.Equal(6, Errors.Count);
+            // Not one more for the pool entry of the structure that is not used.
+            Assert.Equal(4, Errors.Count);
 
-            Assert.Equal("Hut", registry.Structures.Keys.Single());
-            Assert.Equal(new[] { "Farm", "Looted" }, registry.Themes.Keys.OrderBy(k => k));
+            // What names a missing loot set stays and has no loot; a missing processing set costs the structure.
+            Assert.Equal(new[] { "Hut", "Silo" }, registry.Structures.Keys.OrderBy(k => k));
+            Assert.Equal("", registry.Structures["Silo"].Loot);
+            Assert.Equal(new[] { "Farm", "Looted", "Ruin" }, registry.Themes.Keys.OrderBy(k => k));
+            Assert.Null(registry.Themes["Ruin"].Loot);
+            Assert.Equal(new[] { "Silo", "Hut" }, registry.Pools["All"].Entries.Select(e => e.Ref));
             // The rule keeps its loot.
             LootRule rule = registry.LootRuleSets["Basic"].Rules.Single();
             Assert.Null(rule.Datapads);
             Assert.Equal("C", rule.Container);
-            Assert.Equal(3, registry.Disabled);
+            Assert.Equal(1, registry.Disabled);
         }
 
         [Fact]
         public void AWrongModDefaultIsReportedOnceAndNotPerStructure()
         {
             string structures = string.Concat(Enumerable.Range(1, 8).Select(i => "<Structure Prefab=\"S" + i + "\" />"));
-            ContentRegistry registry = Load("<Defaults Processing=\"Stirp\" />" + structures);
+            ContentRegistry registry = Load("<Defaults Processing=\"Stirp\" />" + structures + "<Structure Prefab=\"Own\" Processing=\"\" />"
+                + "<Pool Id=\"P\"><Entry Ref=\"S1\" /><Entry Ref=\"S7\" /><Entry Ref=\"Own\" /></Pool>" + Farm("P"));
 
+            // Said once, at the Defaults: not per structure and not per pool entry.
             var message = OnlyError();
-            Assert.Equal("ProcessingRules", message.Kind);
-            Assert.Equal("Stirp", message.Id);
-            Assert.Contains("structure 'S1', structure 'S2', structure 'S3', structure 'S4', structure 'S5' and 3 more name it and are not used", message.Text);
-            Assert.Empty(registry.Structures);
+            Assert.Equal("Defaults", message.Kind);
+            Assert.Equal(ContentFileReader.ManifestPath, message.File);
+            Assert.Equal("Processing=\"Stirp\": no processing rule set has the id 'Stirp'. It is named in the mod's <Defaults>: "
+                + "structure 'S1', structure 'S2', structure 'S3', structure 'S4', structure 'S5' and 3 more take it from there and are not used, "
+                + "and neither are the pool entries for them", message.Text);
+            Assert.Equal("Own", registry.Structures.Keys.Single());
+            Assert.Equal("Own", registry.Pools["P"].Entries.Single().Ref);
             Assert.Equal(8, registry.Disabled);
         }
 
@@ -270,11 +279,10 @@ namespace Scrapyard.UnitTests.Content
         {
             ContentRegistry registry = Load("<Pool Id=\"Anchors\"><Entry Prefab=\"Silo\" Processing=\"NoRules\" /></Pool>" + Farm("Anchors"));
 
-            Assert.Equal(4, Errors.Count);
-            Assert.StartsWith("no processing rule set has the id 'NoRules'. structure 'Silo' names it", Errors[0].Text);
-            Assert.Equal("entry 'Silo' is dropped: 'Silo' is not used (see its error)", Errors[1].Text);
-            Assert.StartsWith("has no entries, so it can never give a piece", Errors[2].Text);
-            Assert.StartsWith("the anchor can't be placed: 'Anchors' is not used (see its error)", Errors[3].Text);
+            Assert.Equal(3, Errors.Count);
+            Assert.Equal("no processing rule set has the id 'NoRules'. structure 'Silo' names it and is not used, and neither is a pool entry for it", Errors[0].Text);
+            Assert.StartsWith("has no entries, so it can never give a piece", Errors[1].Text);
+            Assert.StartsWith("the anchor can't be placed: 'Anchors' is not used (see its error)", Errors[2].Text);
             Assert.Empty(registry.Structures);
             Assert.Empty(registry.Pools);
             Assert.Empty(registry.Themes);

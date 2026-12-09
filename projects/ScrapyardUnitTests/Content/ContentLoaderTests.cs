@@ -116,5 +116,46 @@ namespace Scrapyard.UnitTests.Content
                 return default(T);
             }
         }
+
+        [Fact]
+        public void AFailureInOneModIsOneErrorAndTheOthersLoad()
+        {
+            // A mod entry the loader can't work with at all stands for any unexpected failure.
+            _files.Mods.Add(null);
+            AddMod("Scrap", "<Structure Prefab=\"Silo\" /><Theme Id=\"Farm\"><Anchor Ref=\"Silo\" /></Theme>");
+
+            ContentRegistry registry = ContentLoader.Load(_files);
+
+            Assert.StartsWith("this mod's content is not used, because reading it failed unexpectedly: System.NullReferenceException", TestContent.OnlyError(registry.Log).Text);
+            Assert.True(registry.Themes.ContainsKey("Farm"));
+        }
+
+        [Fact]
+        public void TheSecondModWithAnIdIsNotBuilt()
+        {
+            AddMod("Scrap", "<Structure Prefab=\"Silo\" /><Theme Id=\"Farm\"><Anchor Ref=\"Silo\" /></Theme>");
+            _files.AddFile(_files.AddMod("Copy"), ContentFileReader.ManifestPath,
+                "<ScrapyardManifest SchemaVersion=\"1\" Id=\"Scrap\"><Structure Prefab=\"Barn\" MaxSlope=\"x\" Profile=\"Nope\" /></ScrapyardManifest>");
+
+            ContentRegistry registry = ContentLoader.Load(_files);
+
+            // No messages about content that isn't used.
+            Assert.Contains("has the same manifest Id", TestContent.OnlyError(registry.Log).Text);
+            Assert.Equal(0, registry.Disabled);
+        }
+
+        [Fact]
+        public void AModWithWrongDefaultsIsLeftOutAndTheOthersLoad()
+        {
+            AddMod("Base", "<Defaults MaxSlope=\"8,5\" /><Structure Prefab=\"Silo\" /><Theme Id=\"Farm\"><Anchor Ref=\"Silo\" /></Theme>");
+            AddMod("Other", "<Structure Prefab=\"Hut\" /><Theme Id=\"Camp\"><Anchor Ref=\"Hut\" /></Theme>");
+
+            ContentRegistry registry = ContentLoader.Load(_files);
+
+            Assert.Equal(2, registry.Log.ErrorCount);
+            Assert.All(registry.Log.Messages, m => Assert.Equal("Base", m.Mod));
+            Assert.Equal("Other", registry.Mods.Single().Id);
+            Assert.Equal("Camp", registry.Themes.Keys.Single());
+        }
     }
 }

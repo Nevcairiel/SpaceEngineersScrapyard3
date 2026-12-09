@@ -210,7 +210,9 @@ namespace Scrapyard.UnitTests.Content
         [InlineData("\n    Indented:\n      deeper line\n    back\n", "Indented:\n  deeper line\nback")]
         [InlineData("\n\tTabbed.\n\tAgain.   \n", "Tabbed.\nAgain.")]
         [InlineData("Set {{x}} to 5.", "Set {x} to 5.")]
-        [InlineData("First.\n   \n\n   Third.", "First.\n\n\n   Third.")]
+        [InlineData("\n   First.\n   \n\n     Third.", "First.\n\n\n  Third.")]
+        [InlineData("First on the tag's line.\n      Second.\n\n      Third.\n    ", "First on the tag's line.\nSecond.\n\nThird.")]
+        [InlineData("First.\n      Second.\n        deeper", "First.\nSecond.\n  deeper")]
         public void DatapadTextIsCleaned(string written, string expected)
         {
             string text;

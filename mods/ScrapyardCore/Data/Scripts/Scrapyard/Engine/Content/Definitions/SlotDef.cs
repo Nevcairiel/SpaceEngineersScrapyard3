@@ -12,6 +12,12 @@ namespace Scrapyard.Engine.Content.Definitions
         /// <summary>The id of a pool or a structure. Entries written in the slot become a pool of their own.</summary>
         public string Ref;
 
+        /// <summary>Null for a slot written with its owner. For one added by a Mode="Extend" theme: a name the slots of that one extension share.</summary>
+        public string Extension;
+
+        /// <summary>The pool made from entries written in the slot itself; Ref is its id. Null when the slot names a pool or structure.</summary>
+        public PoolDef OwnPool;
+
         public IntRange Count = new IntRange(1, 1);
 
         /// <summary>The chance the slot is used at all, 0 to 1.</summary>

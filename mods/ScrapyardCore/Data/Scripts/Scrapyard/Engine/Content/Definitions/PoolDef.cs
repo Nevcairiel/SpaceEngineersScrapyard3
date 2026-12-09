@@ -32,6 +32,9 @@ namespace Scrapyard.Engine.Content.Definitions
         /// <summary>The file the entry is written in.</summary>
         public string File;
 
+        /// <summary>Whether the entry was added by a Mode="Extend" pool, not written with the pool itself.</summary>
+        public bool Extension;
+
         public float Weight = 1;
 
         /// <summary>Null: the entry may always be picked.</summary>

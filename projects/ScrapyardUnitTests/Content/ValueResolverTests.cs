@@ -423,13 +423,16 @@ namespace Scrapyard.UnitTests.Content
         {
             ModContent mod = Resolve("<Defaults MaxSlope=\"20\" /><Structure Prefab=\"Shed\" Profile=\"Bulding\" /><Structure Prefab=\"S\"><Slot Ref=\"A\" Profile=\"Nope\">" + Scatter + "</Slot></Structure>");
 
-            Assert.Equal(2, _log.ErrorCount);
+            Assert.Equal(3, _log.ErrorCount);
             Assert.Equal("Structure", _log.Messages[0].Kind);
             Assert.Equal("Shed", _log.Messages[0].Id);
             Assert.Equal("Profile=\"Bulding\": there is no structure profile 'Bulding'", _log.Messages[0].Text);
             Assert.Equal("slot 1: Profile=\"Nope\": there is no slot profile 'Nope'", _log.Messages[1].Text);
+            // The profile that can't be found may have said Required.
+            Assert.Equal("slot 1 can't be used (see its error), and whether it is Required can't be told, so it is taken as Required and this structure is not used either",
+                _log.Messages[2].Text);
             Assert.True(mod.IsRejected("Structure", "Shed"));
-            Assert.Empty(Structure(mod, "S").Slots);
+            Assert.True(mod.IsRejected("Structure", "S"));
         }
 
         [Fact]

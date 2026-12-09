@@ -169,5 +169,68 @@ namespace Scrapyard.UnitTests.Content
         {
             Scan(xml);
         }
+
+        private static System.Collections.Generic.HashSet<string> Paths(string xml)
+        {
+            return UnknownNameScan.Run(xml, Known, "Mod", "Scrapyard/File.xml", new ContentLog());
+        }
+
+        [Fact]
+        public void ThePathOfEachProblemIsReturned()
+        {
+            var paths = Paths("<Root>"
+                + "<Pool Id=\"a\" />"
+                + "<Note>x</Note>"
+                + "<Pool Id=\"b\" Colour=\"red\"><Entry Ref=\"x\" /><Entry Ref=\"y\" Wieght=\"1\" /></Pool>"
+                + "<Pool Id=\"c\"><Drop /></Pool>"
+                + "<Pool Id=\"d\"><Entry Ref=\"z\"><Pool /></Entry></Pool>"
+                + "</Root>");
+
+            // Counted per name among the children of one parent, from 0.
+            Assert.Equal(new[] { "Pool[1]", "Pool[1]/Entry[1]", "Pool[2]", "Pool[3]/Entry[0]" }, paths.OrderBy(p => p));
+        }
+
+        [Fact]
+        public void AProblemDirectlyInTheRootHasNoPath()
+        {
+            Assert.Empty(Paths("<Root Colour=\"red\"><Puddle /><Entry /></Root>"));
+            Assert.Empty(Paths("<Root><Pool Id=\"a\" /></Root>"));
+        }
+
+        [Fact]
+        public void AnElementWrittenTwiceWhereOneIsAllowedGivesThePathOfTheFirst()
+        {
+            Assert.Equal(new[] { "Note[0]" }, Paths("<Root><Note>a</Note><Pool /><Note>b</Note></Root>"));
+        }
+
+        [Fact]
+        public void AProblemInsideADefinitionSaysThatItIsNotUsedAndNamesIt()
+        {
+            var log = Scan("<Root Colour=\"red\"><Pool Id=\"Sheds\"><Drop /></Pool></Root>");
+
+            Assert.Equal(2, log.ErrorCount);
+            Assert.Equal("unknown attribute 'Colour'", log.Messages[0].Text);
+            Assert.Equal("unknown element <Drop> in <Pool>" + UnknownNameScan.NotUsed, log.Messages[1].Text);
+            Assert.Equal("Pool", log.Messages[1].Kind);
+            Assert.Equal("Sheds", log.Messages[1].Id);
+        }
+
+        [Theory]
+        [InlineData("<Root><Pool Id = \"a\" Weight\n=\n'2' /></Root>")]
+        [InlineData("<Root><Pool Id=\"a\"  ></Pool ></Root >")]
+        [InlineData("<Root><Pool Id=\"a\"\n/></Root>")]
+        [InlineData("<Root><?pi <Puddle> ?><Pool Id=\"a > b\" /><!DOCTYPE x></Root>")]
+        public void LegalButUnusualXmlGivesNoMessage(string xml)
+        {
+            Assert.Empty(Scan(xml).Messages);
+        }
+
+        [Fact]
+        public void AnAttributeAfterAValueOverSeveralLinesHasTheRightLine()
+        {
+            var log = Scan("<Root>\n<Pool Id=\"a\nb\nc\"\n   Colour=\"red\" />\n</Root>");
+
+            Assert.Equal(5, Assert.Single(log.Messages).Line);
+        }
     }
 }

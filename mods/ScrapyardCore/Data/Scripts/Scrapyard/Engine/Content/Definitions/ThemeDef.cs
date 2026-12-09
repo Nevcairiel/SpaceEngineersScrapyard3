@@ -29,5 +29,8 @@ namespace Scrapyard.Engine.Content.Definitions
 
         /// <summary>The loot rule set for structures that name none. Null: none.</summary>
         public string Loot;
+
+        /// <summary>Where Loot was taken from, for messages: null when the theme states it itself.</summary>
+        public string LootFrom;
     }
 }

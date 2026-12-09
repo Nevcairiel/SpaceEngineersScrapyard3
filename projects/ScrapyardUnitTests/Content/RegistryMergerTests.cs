@@ -144,7 +144,7 @@ namespace Scrapyard.UnitTests.Content
             Assert.Empty(_log.Messages);
             var slots = registry.Themes["Farm"].Slots;
             Assert.Equal("A/Farm#theme-slot1", slots[0].Ref);
-            Assert.Equal("B/Farm#theme-slot1", slots[1].Ref);
+            Assert.Equal("B/Farm#theme-extension1-slot1", slots[1].Ref);
             Assert.Equal("Shed", registry.Pools[slots[0].Ref].Entries.Single().Ref);
             Assert.Equal("Car", registry.Pools[slots[1].Ref].Entries.Single().Ref);
         }
@@ -254,7 +254,7 @@ namespace Scrapyard.UnitTests.Content
             Merge("<LootRules Id=\"Basic\" />", "<LootRules Id=\"Basic\" Mode=\"Extend\" />");
 
             Assert.Equal(1, _log.ErrorCount);
-            Assert.Contains(_log.Messages, m => m.Mod == "B" && m.Text == "unknown attribute 'Mode'");
+            Assert.Contains(_log.Messages, m => m.Mod == "B" && m.Text == "unknown attribute 'Mode'" + UnknownNameScan.NotUsed);
         }
 
         [Fact]

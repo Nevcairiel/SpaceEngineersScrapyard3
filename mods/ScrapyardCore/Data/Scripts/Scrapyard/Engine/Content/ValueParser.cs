@@ -65,6 +65,11 @@ namespace Scrapyard.Engine.Content
         public static bool Count(string text, string name, Where at, ContentLog log, out IntRange value)
         {
             string error;
+            if (HasSpace(text))
+            {
+                value = default(IntRange);
+                return Fail(text, name, "expected a whole number or a range such as 3-4, without spaces", at, log);
+            }
             return IntRange.TryParse(text, out value, out error) || Fail(text, name, error, at, log);
         }
 
@@ -72,6 +77,11 @@ namespace Scrapyard.Engine.Content
         public static bool Distance(string text, string name, Where at, ContentLog log, out FloatRange value)
         {
             string error;
+            if (HasSpace(text))
+            {
+                value = default(FloatRange);
+                return Fail(text, name, "expected a number or a range such as 5-10, without spaces", at, log);
+            }
             return FloatRange.TryParse(text, out value, out error) || Fail(text, name, error, at, log);
         }
 
@@ -136,24 +146,25 @@ namespace Scrapyard.Engine.Content
         /// An Up and Forward pair: both given, neither zero-length, at a right angle. Lengths
         /// slightly off 1 are normalised without a message.
         /// </summary>
-        public static bool Directions(VectorXml upXml, VectorXml forwardXml, Where at, ContentLog log, out Vector3 up, out Vector3 forward)
+        /// <param name="which">Said before each message, such as "slot 2: &lt;Pinned&gt; ".</param>
+        public static bool Directions(VectorXml upXml, VectorXml forwardXml, Where at, ContentLog log, out Vector3 up, out Vector3 forward, string which = "")
         {
             up = Vector3.Zero;
             forward = Vector3.Zero;
             if (upXml == null || forwardXml == null)
             {
-                log.Error(at.Mod, at.File, at.Kind, at.Id, "<Up> and <Forward> go together; only <" + (upXml == null ? "Forward" : "Up") + "> is given");
+                log.Error(at.Mod, at.File, at.Kind, at.Id, which + "<Up> and <Forward> go together; only <" + (upXml == null ? "Forward" : "Up") + "> is given");
                 return false;
             }
 
-            bool ok = Vector(upXml, "Up", at, log, out up);
-            ok &= Vector(forwardXml, "Forward", at, log, out forward);
+            bool ok = Vector(upXml, which + "Up", at, log, out up);
+            ok &= Vector(forwardXml, which + "Forward", at, log, out forward);
             if (!ok)
                 return false;
 
             if (up.Length() < MinDirectionLength || forward.Length() < MinDirectionLength)
             {
-                log.Error(at.Mod, at.File, at.Kind, at.Id, "<" + (up.Length() < MinDirectionLength ? "Up" : "Forward") + "> has no length; a direction such as x=\"0\" y=\"1\" z=\"0\" is expected");
+                log.Error(at.Mod, at.File, at.Kind, at.Id, which + "<" + (up.Length() < MinDirectionLength ? "Up" : "Forward") + "> has no length; a direction such as x=\"0\" y=\"1\" z=\"0\" is expected");
                 return false;
             }
 
@@ -161,11 +172,24 @@ namespace Scrapyard.Engine.Content
             forward = Vector3.Normalize(forward);
             if (System.Math.Abs(Vector3.Dot(up, forward)) > MaxDirectionDot)
             {
-                log.Error(at.Mod, at.File, at.Kind, at.Id, "<Up> and <Forward> must be at a right angle to each other");
+                log.Error(at.Mod, at.File, at.Kind, at.Id, which + "<Up> and <Forward> must be at a right angle to each other");
                 return false;
             }
 
             return true;
+        }
+
+        // The range types themselves allow spaces; content files don't, as for plain numbers.
+        private static bool HasSpace(string text)
+        {
+            if (text == null)
+                return false;
+            foreach (char c in text)
+            {
+                if (char.IsWhiteSpace(c))
+                    return true;
+            }
+            return false;
         }
 
         private const float MinDirectionLength = 0.001f;

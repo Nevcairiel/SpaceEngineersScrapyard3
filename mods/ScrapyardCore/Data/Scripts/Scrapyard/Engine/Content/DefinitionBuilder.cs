@@ -8,7 +8,8 @@ namespace Scrapyard.Engine.Content
     /// <summary>
     /// Turns one mod's XML classes into its definitions and checks what can be wrong in a
     /// definition on its own. A definition with an error is left out and remembered as
-    /// rejected; an entry with an error is left out of its pool.
+    /// rejected; an entry or slot with an error is left out of its owner. A name the schema
+    /// doesn't have counts as such an error of whatever it is written in.
     /// </summary>
     public static partial class DefinitionBuilder
     {
@@ -16,47 +17,56 @@ namespace Scrapyard.Engine.Content
         public const string PoolKind = "Pool";
         public const string ThemeKind = "Theme";
 
+        /// <summary>
+        /// Null, after an error, when the mod's Defaults are wrong: they reach nearly
+        /// everything in the mod, so none of its content is used.
+        /// </summary>
         public static ModContent Build(ModFiles files, ContentLog log)
         {
-            var content = new ModContent { Id = files.Id, Mod = files.Mod };
+            var content = new ModContent { Id = files.Id, Mod = files.Mod, Source = files };
 
+            // The place of an element in its list is its place in the file (see UnknownNameScan).
             foreach (var file in files.Files)
             {
-                foreach (StructureXml structure in file.Value.Structures)
-                    AddStructure(content, structure, file.Key, null, null, log);
+                for (int i = 0; i < file.Value.Structures.Count; i++)
+                    AddStructure(content, file.Value.Structures[i], file.Key, null, null, "Structure[" + i + "]", log);
             }
 
             foreach (var file in files.Files)
             {
-                foreach (PoolXml pool in file.Value.Pools)
-                    AddPool(content, pool, file.Key, log);
+                for (int i = 0; i < file.Value.Pools.Count; i++)
+                    AddPool(content, file.Value.Pools[i], file.Key, "Pool[" + i + "]", log);
             }
 
             foreach (var file in files.Files)
             {
-                foreach (ThemeXml theme in file.Value.Themes)
-                    AddTheme(content, theme, file.Key, log);
+                for (int i = 0; i < file.Value.Themes.Count; i++)
+                    AddTheme(content, file.Value.Themes[i], file.Key, "Theme[" + i + "]", log);
             }
 
             foreach (var file in files.Files)
             {
-                foreach (LootRulesXml loot in file.Value.LootRules)
-                    AddLootRules(content, loot, file.Key, log);
-                foreach (DatapadSetXml datapads in file.Value.DatapadSets)
-                    AddDatapadSet(content, datapads, file.Key, log);
-                foreach (ProcessingRulesXml processing in file.Value.ProcessingRules)
-                    AddProcessingRules(content, processing, file.Key, log);
-                foreach (StructureProfileXml profile in file.Value.StructureProfiles)
-                    AddStructureProfile(content, profile, file.Key, log);
-                foreach (SlotProfileXml profile in file.Value.SlotProfiles)
-                    AddSlotProfile(content, profile, file.Key, log);
+                for (int i = 0; i < file.Value.LootRules.Count; i++)
+                    AddLootRules(content, file.Value.LootRules[i], file.Key, "LootRules[" + i + "]", log);
+                for (int i = 0; i < file.Value.DatapadSets.Count; i++)
+                    AddDatapadSet(content, file.Value.DatapadSets[i], file.Key, "DatapadSet[" + i + "]", log);
+                for (int i = 0; i < file.Value.ProcessingRules.Count; i++)
+                    AddProcessingRules(content, file.Value.ProcessingRules[i], file.Key, "ProcessingRules[" + i + "]", log);
+                for (int i = 0; i < file.Value.StructureProfiles.Count; i++)
+                    AddStructureProfile(content, file.Value.StructureProfiles[i], file.Key, "StructureProfile[" + i + "]", log);
+                for (int i = 0; i < file.Value.SlotProfiles.Count; i++)
+                    AddSlotProfile(content, file.Value.SlotProfiles[i], file.Key, "SlotProfile[" + i + "]", log);
             }
 
-            if (files.Manifest.Defaults != null)
-                ReadDefaults(content, files.Manifest.Defaults, ContentFileReader.ManifestPath, log);
+            if (files.Manifest.Defaults != null && !ReadDefaults(content, files.Manifest.Defaults, ContentFileReader.ManifestPath, log))
+            {
+                log.Error(content.Id, ContentFileReader.ManifestPath, DefaultsKind, null,
+                    "the mod's <Defaults> have an error (see above). They apply to nearly everything in the mod, so none of this mod's content is used");
+                return null;
+            }
 
             RejectClashingIds(content, log);
-            RejectRepeated(content, content.Themes, ThemeKind, t => t.Id, t => t.File, log);
+            RejectRepeated(content, content.Themes, ThemeKind, t => t.Id, t => t.File, log, t => !t.Extend);
             RejectRepeated(content, content.LootRuleSets, LootKind, s => s.Id, s => s.File, log);
             RejectRepeated(content, content.DatapadSets, DatapadKind, s => s.Id, s => s.File, log);
             RejectRepeated(content, content.ProcessingRuleSets, ProcessingKind, s => s.Id, s => s.File, log);
@@ -66,30 +76,36 @@ namespace Scrapyard.Engine.Content
         }
 
         // Returns the structure's id, also when the structure was rejected; null when it has none.
-        private static string AddStructure(ModContent content, StructureXml xml, string file, string poolProfile, string inlineIn, ContentLog log)
+        // path: where the element is in its file, for names the schema doesn't have.
+        private static string AddStructure(ModContent content, StructureXml xml, string file, string poolProfile, string inlineIn, string path, ContentLog log)
         {
             var at = new Where(content.Id, file, StructureKind, xml.Id ?? xml.Prefab);
 
             if (string.IsNullOrEmpty(xml.Prefab))
             {
                 log.Error(at.Mod, at.File, at.Kind, at.Id, "a structure needs a Prefab");
+                content.RejectedWithoutId++;
                 return null;
             }
 
             if (xml.Id != null)
             {
                 if (!ValueParser.Id(xml.Id, "Id", at, log))
+                {
+                    content.RejectedWithoutId++;
                     return null;
+                }
             }
             else if (!ValueParser.IsId(xml.Prefab))
             {
                 log.Error(at.Mod, at.File, at.Kind, at.Id,
                     "Prefab=\"" + xml.Prefab + "\": this name can't serve as the structure's id (it has '/' or ',' or spaces around it); give the structure an Id");
+                content.RejectedWithoutId++;
                 return null;
             }
 
             var def = new StructureDef { Id = at.Id, Mod = content.Id, File = file, Prefab = xml.Prefab };
-            bool ok = true;
+            bool ok = !HasUnknownName(content, file, path, "Slot");
 
             if (xml.ForceStatic != null)
                 ok &= ValueParser.Bool(xml.ForceStatic, "ForceStatic", at, log, out def.ForceStatic);
@@ -127,15 +143,18 @@ namespace Scrapyard.Engine.Content
             StructureValues values;
             ok &= StructureValues(xml, at, log, out values);
 
+            // Read also when the structure is rejected: a structure written in one of its
+            // slots is a structure in its own right.
+            var structure = new RawStructure { Xml = xml, Id = def.Id, File = file, PoolProfile = poolProfile, InlineIn = inlineIn, Values = values, Def = def };
+            for (int i = 0; i < xml.Slots.Count; i++)
+                structure.Slots.Add(Slot(content, xml.Slots[i], at, "slot " + (i + 1), GeneratedPoolId(content.Id, def.Id, StructureSlotMark) + (i + 1), false,
+                    path + "/Slot[" + i + "]", log));
+
             if (!ok)
             {
                 content.Reject(StructureKind, def.Id);
                 return def.Id;
             }
-
-            var structure = new RawStructure { Xml = xml, Id = def.Id, File = file, PoolProfile = poolProfile, InlineIn = inlineIn, Values = values, Def = def };
-            for (int i = 0; i < xml.Slots.Count; i++)
-                structure.Slots.Add(Slot(content, xml.Slots[i], at, "slot " + (i + 1), GeneratedPoolId(content.Id, def.Id, StructureSlotMark) + (i + 1), false, log));
 
             content.Structures.Add(structure);
             return def.Id;
@@ -170,14 +189,17 @@ namespace Scrapyard.Engine.Content
             return box;
         }
 
-        private static void AddPool(ModContent content, PoolXml xml, string file, ContentLog log)
+        private static void AddPool(ModContent content, PoolXml xml, string file, string path, ContentLog log)
         {
             var at = new Where(content.Id, file, PoolKind, xml.Id);
             if (!ValueParser.Id(xml.Id, "Id", at, log))
+            {
+                content.RejectedWithoutId++;
                 return;
+            }
 
             var def = new PoolDef { Id = xml.Id, Mod = content.Id, File = file };
-            bool ok = true;
+            bool ok = !HasUnknownName(content, file, path, "Entry");
 
             bool extend;
             ok &= Mode(xml.Mode, at, log, out extend);
@@ -200,7 +222,7 @@ namespace Scrapyard.Engine.Content
             var seen = new HashSet<string>();
             for (int i = 0; i < xml.Entries.Count; i++)
             {
-                PoolEntry entry = Entry(content, xml.Entries[i], "entry " + (i + 1) + ": ", xml.Profile, "pool '" + xml.Id + "'", at, log);
+                PoolEntry entry = Entry(content, xml.Entries[i], "entry " + (i + 1) + ": ", xml.Profile, "pool '" + xml.Id + "'", at, path + "/Entry[" + i + "]", log);
                 if (entry == null)
                     continue;
 
@@ -211,7 +233,8 @@ namespace Scrapyard.Engine.Content
 
             if (!ok)
             {
-                content.Reject(PoolKind, def.Id);
+                // A wrong extension is not a wrong pool: the pool it adds to may be fine.
+                content.Reject(extend ? PoolKind + ExtensionMark : PoolKind, def.Id);
                 return;
             }
 
@@ -220,7 +243,7 @@ namespace Scrapyard.Engine.Content
 
         // Null, after an error, when the entry can't be used.
         // poolProfile and inlineIn describe where the entry is written, for a structure defined in it.
-        private static PoolEntry Entry(ModContent content, EntryXml xml, string which, string poolProfile, string inlineIn, Where at, ContentLog log)
+        private static PoolEntry Entry(ModContent content, EntryXml xml, string which, string poolProfile, string inlineIn, Where at, string path, ContentLog log)
         {
             if (xml.Ref != null && xml.Prefab != null)
             {
@@ -242,6 +265,9 @@ namespace Scrapyard.Engine.Content
 
             if (xml.Ref != null)
             {
+                // The scan has said which name is unknown.
+                if (HasUnknownName(content, at.File, path))
+                    return null;
                 if (!ValueParser.Id(xml.Ref, which + "Ref", at, log))
                     return null;
 
@@ -257,7 +283,7 @@ namespace Scrapyard.Engine.Content
                 return entry;
             }
 
-            entry.Ref = AddStructure(content, xml, at.File, poolProfile, inlineIn, log);
+            entry.Ref = AddStructure(content, xml, at.File, poolProfile, inlineIn, path, log);
             return entry.Ref == null ? null : entry;
         }
 
@@ -280,7 +306,36 @@ namespace Scrapyard.Engine.Content
             return null;
         }
 
+        /// <summary>Added to a kind to remember a rejected extension apart from a rejected definition.</summary>
+        public const string ExtensionMark = " extension";
+
+        // Whether the element at the path, or something inside it, holds a name the schema
+        // doesn't have. What is inside the named parts doesn't count: those are left out on
+        // their own (an entry of a pool, a slot of a structure).
+        private static bool HasUnknownName(ModContent content, string file, string path, params string[] parts)
+        {
+            HashSet<string> unknown;
+            if (content.Source == null || !content.Source.UnknownNames.TryGetValue(file, out unknown))
+                return false;
+
+            foreach (string at in unknown)
+            {
+                if (at == path)
+                    return true;
+                if (!at.StartsWith(path + "/", System.StringComparison.Ordinal))
+                    continue;
+
+                string below = at.Substring(path.Length + 1);
+                string name = below.Substring(0, below.IndexOf('['));
+                if (System.Array.IndexOf(parts, name) < 0)
+                    return true;
+            }
+
+            return false;
+        }
+
         // Structure and pool ids share one namespace, and an id may be defined once per mod.
+        // Extensions don't define anything, so a mod may write several for one id.
         private static void RejectClashingIds(ModContent content, ContentLog log)
         {
             var structures = new Dictionary<string, List<RawStructure>>();
@@ -289,7 +344,10 @@ namespace Scrapyard.Engine.Content
 
             var pools = new Dictionary<string, List<RawPool>>();
             foreach (RawPool pool in content.Pools)
-                Group(pools, pool.Id).Add(pool);
+            {
+                if (!pool.Extend)
+                    Group(pools, pool.Id).Add(pool);
+            }
 
             foreach (var group in structures)
             {
@@ -322,7 +380,7 @@ namespace Scrapyard.Engine.Content
 
                 log.Error(content.Id, group.Value[0].File, PoolKind, group.Key,
                     "defined " + group.Value.Count + " times in this mod: " + string.Join(", ", places) + ". None of them is used.");
-                content.Pools.RemoveAll(p => p.Id == group.Key);
+                content.Pools.RemoveAll(p => !p.Extend && p.Id == group.Key);
                 content.Reject(PoolKind, group.Key);
             }
 
@@ -334,7 +392,7 @@ namespace Scrapyard.Engine.Content
 
                 log.Error(content.Id, group.Value[0].File, PoolKind, group.Key,
                     "a structure has the same id (" + same[0].File + "). References are plain ids, so a pool and a structure can't share one. Neither is used.");
-                content.Pools.RemoveAll(p => p.Id == group.Key);
+                content.Pools.RemoveAll(p => !p.Extend && p.Id == group.Key);
                 content.Structures.RemoveAll(s => s.Id == group.Key);
                 content.Reject(PoolKind, group.Key);
                 content.Reject(StructureKind, group.Key);

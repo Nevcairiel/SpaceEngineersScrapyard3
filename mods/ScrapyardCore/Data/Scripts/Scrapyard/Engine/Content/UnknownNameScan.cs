@@ -25,21 +25,31 @@ namespace Scrapyard.Engine.Content
             @"(?<name>" + Name + @")\s*=\s*(?:""(?<value>[^""]*)""|'(?<value>[^']*)')",
             RegexOptions.Singleline);
 
+        /// <summary>Said after a message about a name inside a definition.</summary>
+        public const string NotUsed = ". The entry, slot or definition it is written in is not used";
+
         /// <summary>Scans with the schema's own table.</summary>
-        public static void Run(string xml, string mod, string file, ContentLog log)
+        public static HashSet<string> Run(string xml, string mod, string file, ContentLog log)
         {
-            Run(xml, KnownNames.Find, mod, file, log);
+            return Run(xml, KnownNames.Find, mod, file, log);
         }
 
         /// <summary>
         /// Reports each unknown element once, skipping everything inside it, each unknown
         /// attribute of a known element, and an element written twice where one is allowed. Never throws on text that isn't well-formed XML;
         /// saying so is the serializer's job.
+        /// <para>
+        /// Returns where the problems are, so that what holds them can be left out: the path
+        /// of each element with a problem, from below the root, such as "Pool[2]/Entry[0]".
+        /// The number counts the elements of that name in their parent, from 0, which is the
+        /// element's place in the list the serializer fills.
+        /// </para>
         /// </summary>
-        public static void Run(string xml, Func<string, KnownElement> known, string mod, string file, ContentLog log)
+        public static HashSet<string> Run(string xml, Func<string, KnownElement> known, string mod, string file, ContentLog log)
         {
+            var bad = new HashSet<string>();
             if (string.IsNullOrEmpty(xml))
-                return;
+                return bad;
 
             var open = new Stack<Open>();
             int skipped = 0; // how deep inside an unknown element
@@ -69,27 +79,47 @@ namespace Scrapyard.Engine.Content
                 }
 
                 KnownElement element = known(name);
+                Open parent = open.Count > 0 ? open.Peek() : null;
+
+                // The root itself is no definition, so nothing is left out for a name on it.
+                bool inRoot = parent != null && parent.Path == null;
+                string parentKind = parent == null || inRoot ? null : parent.Name;
+                string parentId = parent == null || inRoot ? null : parent.Id;
+
                 string problem = null;
-                if (open.Count == 0)
+                string path = null;
+                if (parent == null)
                 {
                     if (element == null)
                         problem = "unknown element <" + name + ">";
                 }
-                else if (Array.IndexOf(open.Peek().Element.Children, name) < 0)
+                else if (Array.IndexOf(parent.Element.Children, name) < 0)
                 {
                     problem = (element == null ? "unknown element <" + name + "> in <" : "element <" + name + "> is not allowed in <")
-                        + open.Peek().Name + ">";
+                        + parent.Name + ">";
                 }
-                else if (!open.Peek().Seen.Add(name) && Array.IndexOf(open.Peek().Element.Repeatable, name) < 0)
+                else
                 {
-                    // Still checked below: the serializer reads one of the two.
-                    log.Error(mod, file, null, null, "element <" + name + "> appears more than once in <" + open.Peek().Name + ">",
-                        LineAt(xml, tag.Index));
+                    int place;
+                    parent.Counts.TryGetValue(name, out place);
+                    parent.Counts[name] = place + 1;
+                    path = (inRoot ? "" : parent.Path + "/") + name + "[" + place + "]";
+
+                    if (place > 0 && Array.IndexOf(parent.Element.Repeatable, name) < 0)
+                    {
+                        // The serializer reads one of the two, so neither can be relied on.
+                        // The element is still checked below.
+                        bad.Add((inRoot ? "" : parent.Path + "/") + name + "[0]");
+                        log.Error(mod, file, parentKind, parentId, "element <" + name + "> appears more than once in <" + parent.Name + ">" + NotUsed,
+                            LineAt(xml, tag.Index));
+                    }
                 }
 
                 if (problem != null)
                 {
-                    log.Error(mod, file, null, null, problem, LineAt(xml, tag.Index));
+                    if (!inRoot && parent != null)
+                        bad.Add(parent.Path);
+                    log.Error(mod, file, parentKind, parentId, problem + (!inRoot && parent != null ? NotUsed : ""), LineAt(xml, tag.Index));
                     if (!empty)
                         skipped = 1;
                     continue;
@@ -115,13 +145,17 @@ namespace Scrapyard.Engine.Content
 
                 foreach (Match attribute in unknown)
                 {
-                    log.Error(mod, file, name, id, "unknown attribute '" + attribute.Groups["name"].Value + "'",
+                    if (path != null)
+                        bad.Add(path);
+                    log.Error(mod, file, name, id, "unknown attribute '" + attribute.Groups["name"].Value + "'" + (path != null ? NotUsed : ""),
                         LineAt(xml, attributes.Index + attribute.Index));
                 }
 
                 if (!empty)
-                    open.Push(new Open { Name = name, Element = element });
+                    open.Push(new Open { Name = name, Element = element, Path = path, Id = id });
             }
+
+            return bad;
         }
 
         // An element whose end tag hasn't come yet.
@@ -129,7 +163,14 @@ namespace Scrapyard.Engine.Content
         {
             public string Name;
             public KnownElement Element;
-            public readonly HashSet<string> Seen = new HashSet<string>();
+
+            /// <summary>Null for the root.</summary>
+            public string Path;
+
+            public string Id;
+
+            /// <summary>How many children of each name have come so far.</summary>
+            public readonly Dictionary<string, int> Counts = new Dictionary<string, int>();
         }
 
         private static int LineAt(string text, int index)
