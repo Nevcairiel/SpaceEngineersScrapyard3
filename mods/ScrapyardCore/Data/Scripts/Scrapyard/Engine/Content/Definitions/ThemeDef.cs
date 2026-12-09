@@ -20,5 +20,14 @@ namespace Scrapyard.Engine.Content.Definitions
 
         /// <summary>The cluster's other slots, relative to the anchor.</summary>
         public List<SlotDef> Slots = new List<SlotDef>();
+
+        /// <summary>Where the theme may appear. Null: anywhere.</summary>
+        public ConditionSet Conditions;
+
+        /// <summary>The tag of the faction that owns the cluster's grids. Null: nobody.</summary>
+        public string Owner;
+
+        /// <summary>The loot rule set for structures that name none. Null: none.</summary>
+        public string Loot;
     }
 }

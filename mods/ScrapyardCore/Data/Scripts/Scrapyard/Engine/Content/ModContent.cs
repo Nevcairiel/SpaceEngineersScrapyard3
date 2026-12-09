@@ -56,6 +56,9 @@ namespace Scrapyard.Engine.Content
         public string Id;
         public string File;
         public T Values;
+
+        /// <summary>Something names this profile. Set while values are resolved.</summary>
+        public bool Used;
     }
 
     public sealed class RawStructure
