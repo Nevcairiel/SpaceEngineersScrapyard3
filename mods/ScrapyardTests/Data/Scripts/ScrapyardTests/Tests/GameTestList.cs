@@ -11,6 +11,7 @@ namespace Scrapyard.Tests
             return new List<IGameTest>
             {
                 new CoreIsLinkedTest(),
+                new PlanetSurfaceTest(),
             };
         }
     }

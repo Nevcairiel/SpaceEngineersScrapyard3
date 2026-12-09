@@ -211,6 +211,15 @@ trading stations in `MyStationCellGenerator` use the same option).
 
 - `MyPlanet.GetClosestSurfacePointGlobal` projects onto the planet's shape provider, so it
   ignores voxel edits.
+- **It works on an empty dedicated server** (checked by the in-game case
+  `planet-surface-query`, phase 2): with no player in the world, on the first ticks after
+  load, `GetClosestSurfacePointGlobal` returns real terrain heights (eight points around the
+  planet, all between `MinimumRadius` and `MaximumRadius` and not all equal), and
+  `MyAPIGateway.Physics.CalculateNaturalGravityAt` returns gravity pointing at the planet's
+  centre. Neither needs loaded voxel physics or a nearby player.
+- The mod whitelist allows `MyPlanet` with `AverageRadius`, `MinimumRadius`, `MaximumRadius`,
+  `GetClosestSurfacePointGlobal(ref Vector3D)` and `PositionComp.WorldAABB`; planets are found
+  with `MyAPIGateway.Entities.GetEntities(set, e => e is MyPlanet)`.
 
 ## Creating grids (design §6.1)
 
