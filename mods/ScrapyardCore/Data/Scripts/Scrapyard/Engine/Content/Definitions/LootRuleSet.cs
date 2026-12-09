@@ -16,6 +16,9 @@ namespace Scrapyard.Engine.Content.Definitions
 
     public sealed class LootRule
     {
+        /// <summary>Its place among the rules as written, from 1: what messages call it.</summary>
+        public int Number;
+
         /// <summary>The id of a vanilla container type definition.</summary>
         public string Container;
 

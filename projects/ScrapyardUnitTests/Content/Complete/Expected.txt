@@ -265,7 +265,6 @@ Pool Complete/Anchors
   SlotLabel: (null)
   OwnerKind: (null)
   OwnerId: (null)
-  HadEntries: True
   LostEntries: False
   Entries:
     - PoolEntry
@@ -314,7 +313,6 @@ Pool Complete/Clutter
   SlotLabel: (null)
   OwnerKind: (null)
   OwnerId: (null)
-  HadEntries: True
   LostEntries: False
   Entries:
     - PoolEntry
@@ -354,7 +352,6 @@ Pool Complete/Hangar/#slot3
   SlotLabel: "slot 3"
   OwnerKind: "Structure"
   OwnerId: "Hangar"
-  HadEntries: True
   LostEntries: False
   Entries:
     - PoolEntry
@@ -383,7 +380,6 @@ Pool Complete/Row/#theme-anchor
   SlotLabel: "anchor"
   OwnerKind: "Theme"
   OwnerId: "Row"
-  HadEntries: True
   LostEntries: False
   Entries:
     - PoolEntry
@@ -571,6 +567,7 @@ LootRules Complete/DefaultLoot
   ExtendedFrom: (none)
   Rules:
     - LootRule
+        Number: 1
         Container: "BoxA"
         Blocks:
           - BlockMatch
@@ -586,6 +583,7 @@ LootRules Complete/DefaultLoot
           Chance: 0.2
           Count: 2 to 3
     - LootRule
+        Number: 2
         Container: "BoxB"
         Blocks:
           - BlockMatch
@@ -602,6 +600,7 @@ LootRules Complete/OwnLoot
   ExtendedFrom: (none)
   Rules:
     - LootRule
+        Number: 1
         Container: "BoxD"
         Blocks:
           - BlockMatch
@@ -618,6 +617,7 @@ LootRules Complete/ProfileLoot
   ExtendedFrom: (none)
   Rules:
     - LootRule
+        Number: 1
         Container: "BoxC"
         Blocks:
           - BlockMatch
@@ -634,6 +634,7 @@ LootRules Complete/ThemeLoot
   ExtendedFrom: (none)
   Rules:
     - LootRule
+        Number: 1
         Container: "BoxE"
         Blocks:
           - BlockMatch

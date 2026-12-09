@@ -19,7 +19,7 @@ namespace Scrapyard.Engine.Content
                         if (drop == null || _registry.DatapadSets.ContainsKey(drop.From))
                             continue;
 
-                        string from = "rule " + (i + 1) + ": <Datapads> From=\"" + ContentIds.Shown(drop.From, set.Mod) + "\"";
+                        string from = "rule " + set.Rules[i].Number + ": <Datapads> From=\"" + ContentIds.Shown(drop.From, set.Mod) + "\"";
                         string needed = Missing.Mod(drop.From, _registry.Known);
                         if (needed != null)
                             Need(set.Mod, needed, set.At, from, drop.From);
@@ -53,8 +53,13 @@ namespace Scrapyard.Engine.Content
                     SetUse reason = null;
                     foreach (string id in structure.Processing)
                     {
-                        if (!_registry.ProcessingRuleSets.ContainsKey(id))
-                            reason = Note(uses, false, id, structure.ProcessingFrom, structure);
+                        if (_registry.ProcessingRuleSets.ContainsKey(id))
+                            continue;
+
+                        // A set that is wrong counts before one that only lacks its mod, whatever the order they are written in.
+                        SetUse use = Note(uses, false, id, structure.ProcessingFrom, structure);
+                        if (reason == null || Missing.Mod(reason.Set, _registry.Known) != null)
+                            reason = use;
                     }
 
                     if (reason != null)
@@ -119,12 +124,9 @@ namespace Scrapyard.Engine.Content
 
                     // The error above has said that the pool entries go too: not one more
                     // for each entry, at the mod that has that error.
-                    HashSet<string> told;
-                    if (!_toldWith.TryGetValue(structure.Key, out told))
-                        _toldWith[structure.Key] = told = new HashSet<string>();
                     string needed = Missing.Mod(use.Set, _registry.Known);
                     if (needed == null)
-                        told.Add(use.At.Mod);
+                        _told.Add(structure.Key + "\n" + use.At.Mod);
 
                     if (use.At.Mod != structure.Mod)
                     {
@@ -132,7 +134,7 @@ namespace Scrapyard.Engine.Content
                         // mod loses the structure, and its author has to hear of it here.
                         _log.Error(structure.At, "is not used: the profile '" + ContentIds.Key(use.At.Mod, use.At.Id) + "' it takes its Processing from names '"
                             + ContentIds.Shown(use.Set, structure.Mod) + "', which can't be used (see the error at mod '" + use.At.Mod + "'). A pool entry for it is not used either");
-                        told.Add(structure.Mod);
+                        _told.Add(structure.Key + "\n" + structure.Mod);
                     }
                     else if (needed != null)
                     {

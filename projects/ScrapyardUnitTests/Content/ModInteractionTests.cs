@@ -28,8 +28,8 @@ namespace Scrapyard.UnitTests.Content
 
             // The structures, the pool entries for them and the theme whose anchor pool is left with nothing.
             ContentMessage error = Assert.Single(Log.Messages);
-            Assert.Equal("this mod uses content of mod 'Base', which is not loaded. 7 places that need it are not used, for example: Scrapyard/Manifest.xml: Structure 'H1': Profile=\"Base/Building\". "
-                + "In a reference, what stands before '/' is the id of a mod", error.Text);
+            Assert.Equal("this mod uses content of mod 'Base', which is not loaded, in 7 places, for example: Scrapyard/Manifest.xml: Structure 'H1': Profile=\"Base/Building\". "
+                + "What needs it is not used; a structure or rule that only takes its loot or datapads from it stays and gets none. In a reference, what stands before '/' is the id of a mod", error.Text);
             Assert.Null(error.File);
             Assert.Empty(registry.Structures);
             Assert.Empty(registry.Pools);
@@ -60,7 +60,7 @@ namespace Scrapyard.UnitTests.Content
                 + "<Theme Id=\"Y\"><Anchor Ref=\"Mine\" /><Slot Ref=\"Base/Sheds\">" + Scatter + "</Slot></Theme><Theme Id=\"Z\"><Anchor Ref=\"Base/Anchors\" /></Theme>");
 
             ContentMessage error = Assert.Single(Errors);
-            Assert.StartsWith("this mod uses content of mod 'Base', which is not loaded. 11 places that need it are not used, for example: Scrapyard/Manifest.xml: Defaults: Loot names 'Base/Loot'",
+            Assert.StartsWith("this mod uses content of mod 'Base', which is not loaded, in 11 places, for example: Scrapyard/Manifest.xml: Defaults: Loot names 'Base/Loot'",
                 error.Text);
             Assert.Empty(Warnings);
 
@@ -81,8 +81,8 @@ namespace Scrapyard.UnitTests.Content
 
             Assert.Equal(new[]
             {
-                "this mod uses content of mod 'Base', which is not loaded. 1 place that needs it is not used: Scrapyard/Manifest.xml: Structure 'S': the Required slot for 'Base/Sheds'. "
-                    + "In a reference, what stands before '/' is the id of a mod",
+                "this mod uses content of mod 'Base', which is not loaded, in 1 place: Scrapyard/Manifest.xml: Structure 'S': the Required slot for 'Base/Sheds'. "
+                    + "What needs it is not used; a structure or rule that only takes its loot or datapads from it stays and gets none. In a reference, what stands before '/' is the id of a mod",
                 "the Required slot for 'Nope' can't be placed: no structure or pool has the id 'Nope'. So this structure is not used either",
                 "entry 'S' is dropped: 'S' is not used (see its error)",
             }, Errors.Select(m => m.Text));
@@ -103,7 +103,7 @@ namespace Scrapyard.UnitTests.Content
             var texts = registry.Log.Messages.Select(m => m.ToString()).ToList();
 
             Assert.Contains("ERROR Base: Scrapyard/Manifest.xml: SchemaVersion=\"2\": this engine reads SchemaVersion=\"1\" only. This mod's content is not used", texts);
-            Assert.Contains("ERROR AddOn: this mod uses content of mod 'Base', whose content is not used (see its error). 1 place that needs it is not used: Scrapyard/Manifest.xml: Theme 'Y': the anchor, 'Base/Silo'", texts);
+            Assert.Contains("ERROR AddOn: this mod uses content of mod 'Base', whose content is not used (see its error), in 1 place: Scrapyard/Manifest.xml: Theme 'Y': the anchor, 'Base/Silo'. What needs it is not used; a structure or rule that only takes its loot or datapads from it stays and gets none", texts);
             Assert.Contains("WARNING AddOn: Scrapyard/Manifest.xml: Pool 'Base/Sheds': the content of mod 'Base' is not used (see its error), so there is nothing to extend. The extension is skipped", texts);
             Assert.EndsWith("3 mods left out", registry.Summary);
         }
@@ -230,7 +230,7 @@ namespace Scrapyard.UnitTests.Content
         {
             ContentRegistry registry = Load(Silo + Theme("T", "Silo") + "<Theme Id=\"T\" Mode=\"Extend\"><Slot Ref=\"Silo\" Profile=\"X/Near\" /></Theme>");
 
-            Assert.StartsWith("this mod uses content of mod 'X', which is not loaded. 1 place that needs it is not used: Scrapyard/Manifest.xml: Theme 'T': slot 1: Profile=\"X/Near\"",
+            Assert.StartsWith("this mod uses content of mod 'X', which is not loaded, in 1 place: Scrapyard/Manifest.xml: Theme 'T': slot 1: Profile=\"X/Near\"",
                 Assert.Single(Log.Messages).Text);
             Assert.Empty(registry.Themes);
         }
@@ -255,7 +255,7 @@ namespace Scrapyard.UnitTests.Content
             else
                 LoadNamed(a, b);
 
-            Assert.Contains(Errors, m => m.Mod == "A" && m.Text.StartsWith("this mod uses content of mod 'X', which is not loaded. 2 places that need it are not used, for example: Scrapyard/Manifest.xml: Pool 'P1': entry 'X/Other'"));
+            Assert.Contains(Errors, m => m.Mod == "A" && m.Text.StartsWith("this mod uses content of mod 'X', which is not loaded, in 2 places, for example: Scrapyard/Manifest.xml: Pool 'P1': entry 'X/Other'"));
         }
 
         [Fact]
@@ -299,6 +299,81 @@ namespace Scrapyard.UnitTests.Content
             LoadNamed("A|<StructureProfile Id=\"f\" Processing=\"X/r\" /><Pool Id=\"P\"><Entry Ref=\"B/S\" /></Pool>" + Theme("T", "P"), "B|<Structure Prefab=\"S\" Profile=\"A/f\" />");
 
             Assert.Contains(Errors, m => m.Mod == "A" && m.Text == "entry 'B/S' is dropped: 'B/S' is not used (see its error)");
+        }
+
+        [Fact]
+        public void ASlotPoolGoesWithTheExtensionItsSlotIsIn()
+        {
+            ContentRegistry registry = Load(
+                Silo + "<Structure Prefab=\"Shed\" /><Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"Silo\" /><Slot Ref=\"Shed\">" + Scatter + "</Slot></Theme>",
+                "<Theme Id=\"A/Farm\" Mode=\"Extend\"><Slot><Entry Prefab=\"Car\" />" + Scatter + "</Slot><Slot Ref=\"Nope\" Required=\"true\">" + Scatter + "</Slot></Theme>");
+
+            Assert.Single(Errors);
+            Assert.DoesNotContain(registry.Pools.Values, p => p.Generated);
+        }
+
+        [Fact]
+        public void AThemeThatLacksAModSaysNothingAboutAStructureOfItsId()
+        {
+            Load(Silo + "<Structure Id=\"Farm\" Prefab=\"F\"><Slot Ref=\"Nope\" Required=\"true\">" + Scatter + "</Slot></Structure>"
+                + "<Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"Silo\" /><Slot Ref=\"Z/Car\" Required=\"true\">" + Scatter + "</Slot></Theme>"
+                + "<Pool Id=\"P\"><Entry Ref=\"Silo\" /><Entry Ref=\"Farm\" /></Pool>" + Theme("T", "P"));
+
+            Assert.Contains(Errors, m => m.Text == "entry 'Farm' is dropped: 'Farm' is not used (see its error)");
+            Assert.Contains(Errors, m => m.Text.StartsWith("this mod uses content of mod 'Z', which is not loaded, in 1 place: "));
+        }
+
+        [Theory]
+        [InlineData("Nope, Z/r")]
+        [InlineData("Z/r, Nope")]
+        public void AStructureWithAWrongSetIsNotCoveredByAModItAlsoLacks(string processing)
+        {
+            Load("<Structure Prefab=\"S\" Processing=\"" + processing + "\" /><Pool Id=\"P\"><Entry Ref=\"S\" /></Pool>" + Theme("T", "P"));
+
+            Assert.Contains(Errors, m => m.Text.StartsWith("Processing names 'Nope': no processing rule set has the id 'Nope'"));
+            Assert.Contains(Errors, m => m.Kind == "Pool" && m.Text == "none of its entries can be used, so it can never give a piece. It is not used");
+            Assert.Contains(Errors, m => m.Text.StartsWith("this mod uses content of mod 'Z', which is not loaded, in 1 place: "));
+        }
+
+        [Fact]
+        public void APoolWhoseOnlyEntryNeverCountedIsNotCoveredByTheModThatEntryLacks()
+        {
+            Load("<Pool Id=\"P\"><Entry Ref=\"Z/S\" Weight=\"0\" /></Pool>" + Theme("T", "P"));
+
+            Assert.Contains(Errors, m => m.Kind == "Pool" && m.Text == "none of its entries can be used, so it can never give a piece. It is not used");
+        }
+
+        [Fact]
+        public void AnAnchorThatLacksAModDoesNotHideAWrongSlot()
+        {
+            Load("<Theme Id=\"T\" Owner=\"SPRT\"><Anchor Ref=\"Z/S\" /><Slot Ref=\"Nope\" Required=\"true\">" + Scatter + "</Slot></Theme>");
+
+            Assert.Contains(Errors, m => m.Text == "the Required slot for 'Nope' can't be placed: no structure or pool has the id 'Nope'. So this theme is not used either");
+        }
+
+        [Theory]
+        [InlineData("<Theme Id=\"T\"><Anchor Ref=\"Silo\" /></Theme>")]
+        [InlineData("<Theme Id=\"T\" Owner=\"SPRT\"><Anchor Ref=\"Nope\" /></Theme>")]
+        public void WhatAModAddsToItsOwnThemeIsNeverCountedOnItsOwn(string theme)
+        {
+            // Rejected for its missing Owner before the mods are merged, or taken out for its anchor after.
+            ContentRegistry registry = Load(Silo + theme + "<Theme Id=\"T\" Mode=\"Extend\"><Slot Ref=\"Silo\">" + Scatter + "</Slot></Theme>"
+                + "<Theme Id=\"A/T\" Mode=\"Extend\"><Slot Ref=\"Silo\" Required=\"true\" Profile=\"Nope\" /></Theme>");
+
+            Assert.Empty(Warnings.Where(m => m.Text.Contains("skipped")));
+            Assert.Equal(1, registry.Disabled);
+        }
+
+        [Fact]
+        public void EveryExtensionOfAThemeThatWasNeverWrittenCounts()
+        {
+            ContentRegistry registry = Load(Silo + "<Theme Id=\"T\" Mode=\"Extend\"><Slot Ref=\"Silo\" Required=\"true\" Profile=\"Nope\" /></Theme>"
+                + "<Theme Id=\"T\" Mode=\"Extend\"><Slot Ref=\"Silo\" Required=\"true\" Profile=\"Nope\" /></Theme>"
+                + "<Theme Id=\"T\" Mode=\"Extend\"><Slot Ref=\"Silo\">" + Scatter + "</Slot></Theme>");
+
+            Assert.Equal(3, registry.Disabled);
+            Assert.All(Errors.Where(m => m.Text.Contains("not used either")), m => Assert.EndsWith("this extension is not used either", m.Text));
+            Assert.Equal("no theme has the id 'T', so there is nothing to extend. The extension is skipped", Assert.Single(Warnings, m => m.Text.Contains("skipped")).Text);
         }
 
         [Theory]

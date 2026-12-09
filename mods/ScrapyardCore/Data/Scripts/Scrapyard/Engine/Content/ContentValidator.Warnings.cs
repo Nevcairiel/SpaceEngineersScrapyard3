@@ -176,6 +176,58 @@ namespace Scrapyard.Engine.Content
                 return string.Join(", ", conditions.AllowedPlanets);
             }
 
+            // What is written so that it can never do anything: a 0 where a weight, a count or
+            // a chance is expected, datapads from a set without entries, a slot of a theme
+            // whose conditions rule out the theme's. Looked at in what is left at the end,
+            // so that nothing is said about what an error has taken out.
+            public void WarnWhatNeverDoesAnything()
+            {
+                foreach (ThemeDef theme in _registry.Themes.Values)
+                {
+                    if (theme.Weight <= 0)
+                        _log.Warning(theme.At, "its Weight is 0, so the theme never appears");
+
+                    foreach (SlotDef slot in theme.Slots)
+                    {
+                        if (!CanHoldTogether(theme.Conditions, slot.Conditions) && OnlyBlockedPlanets(slot.Conditions) == null)
+                            _log.Warning(slot.Mod, slot.File, Kinds.Theme, ContentIds.Shown(theme.Key, slot.Mod),
+                                "the slot for " + SlotTarget(slot) + ": its conditions can't hold together with the theme's, so it is never used");
+                    }
+                }
+
+                foreach (PoolDef pool in _registry.Pools.Values)
+                {
+                    foreach (PoolEntry entry in pool.Entries)
+                    {
+                        if (entry.Weight <= 0)
+                            _log.Warning(EntryAt(pool, entry), EntryName(pool, entry) + ": its Weight is 0, so it is never picked");
+                    }
+                }
+
+                foreach (LootRuleSet set in _registry.LootRuleSets.Values)
+                {
+                    foreach (LootRule rule in set.Rules)
+                    {
+                        string which = "rule " + rule.Number + ": ";
+                        if (rule.Count != null && rule.Count.Value.Max < 1)
+                            _log.Warning(set.At, which + "its Count is 0, so it fills nothing");
+                        if (rule.Fraction != null && rule.Fraction.Value <= 0)
+                            _log.Warning(set.At, which + "its Fraction is 0, so it fills nothing");
+
+                        DatapadDrop drop = rule.Datapads;
+                        DatapadSet from;
+                        if (drop == null)
+                            continue;
+                        if (drop.Count.Max < 1)
+                            _log.Warning(set.At, which + "<Datapads>: its Count is 0, so the rule drops no datapads");
+                        if (drop.Chance <= 0)
+                            _log.Warning(set.At, which + "<Datapads>: its Chance is 0, so the rule drops no datapads");
+                        if (_registry.DatapadSets.TryGetValue(drop.From, out from) && from.Entries.Count == 0)
+                            _log.Warning(set.At, which + "<Datapads> From=\"" + ContentIds.Shown(drop.From, set.Mod) + "\": the datapad set has no entries, so the rule drops no datapads");
+                    }
+                }
+            }
+
             // An entry with conditions that hold in none of the themes whose content can reach it.
             public void WarnEntriesNoThemeCanUse()
             {

@@ -22,10 +22,7 @@ namespace Scrapyard.Engine.Content.Definitions
         /// <summary>For a pool made from a slot's entries: the slot, in words for a message, such as "slot 2"; and the kind and id of what the slot belongs to.</summary>
         public string SlotLabel, OwnerKind, OwnerId;
 
-        /// <summary>Whether entries were written for the pool, whatever became of them.</summary>
-        public bool HadEntries;
-
-        /// <summary>Whether an entry written for the pool was left out for an error of its own, before the mods were merged.</summary>
+        /// <summary>Whether an entry written for the pool was left out for an error, its own or that of what it names.</summary>
         public bool LostEntries;
 
         public List<PoolEntry> Entries = new List<PoolEntry>();
@@ -33,7 +30,7 @@ namespace Scrapyard.Engine.Content.Definitions
 
     public sealed class PoolEntry
     {
-        /// <summary>The key of a structure or of another pool; as written until the mod's values are resolved.</summary>
+        /// <summary>The key of a structure or of another pool.</summary>
         public string Ref;
 
         /// <summary>The manifest id of the mod that wrote the entry. Differs from the pool's for an extension.</summary>

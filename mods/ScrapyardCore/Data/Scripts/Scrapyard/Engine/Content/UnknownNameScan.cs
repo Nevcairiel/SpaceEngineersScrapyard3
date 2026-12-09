@@ -27,6 +27,9 @@ namespace Scrapyard.Engine.Content
             @"(?<name>" + Name + @")\s*=\s*(?:""(?<value>[^""]*)""|'(?<value>[^']*)')",
             RegexOptions.Singleline);
 
+        private const string CDataStart = "<![CDATA[";
+        private const string CDataEnd = "]]>";
+
         /// <summary>Said after a message about a problem in a definition itself.</summary>
         public const string NotUsed = ". The definition it is written in is not used";
 
@@ -75,8 +78,9 @@ namespace Scrapyard.Engine.Content
 
         /// <summary>
         /// Reports each unknown element once, skipping everything inside it, each unknown
-        /// attribute of a known element, and an element written twice where one is allowed. Never throws on text that isn't well-formed XML;
-        /// saying so is the serializer's job.
+        /// attribute of a known element, an element written twice where one is allowed, and
+        /// text where none is read. Never throws on text that isn't well-formed XML; saying
+        /// so is the serializer's job.
         /// <para>
         /// Returns where the problems are, so that what holds them can be left out: the path
         /// of each element with a problem, from below the root, such as "Pool[2]/Entry[0]".
@@ -99,13 +103,33 @@ namespace Scrapyard.Engine.Content
                 // Text between two tags, in an element that takes none: the serializer
                 // drops it without a word, and the author meant something by it.
                 Open around = open.Count > 0 ? open.Peek() : null;
-                if (skipped == 0 && around != null && !around.Element.HasText && !around.TextReported && xml.Substring(textFrom, tag.Index - textFrom).Trim().Length > 0)
+                bool textBefore = xml.Substring(textFrom, tag.Index - textFrom).Trim().Length > 0;
+                // A CDATA section is text too.
+                bool cdata = tag.Value.StartsWith(CDataStart, StringComparison.Ordinal) && tag.Length > CDataStart.Length + CDataEnd.Length;
+                if (skipped == 0 && around != null && !around.TextReported && (textBefore || cdata))
                 {
-                    around.TextReported = true;
-                    if (around.Path != null)
-                        bad.Add(around.Path);
-                    log.Error(mod, file, around.DefName, around.DefId, "text is written in <" + around.Name + ">, which takes none" + (around.Path != null ? Cost(around.Path) : ""),
-                        LineAt(xml, textFrom + IndexOfText(xml, textFrom)));
+                    string textProblem = null;
+                    if (!around.Element.HasText)
+                    {
+                        textProblem = "text is written in <" + around.Name + ">, which takes none";
+                    }
+                    else
+                    {
+                        // The serializer reads only the last piece of a text that a comment or
+                        // a CDATA section splits, and drops the rest without a word.
+                        around.TextPieces += (textBefore ? 1 : 0) + (cdata ? 1 : 0);
+                        if (around.TextPieces > 1)
+                            textProblem = "the text in <" + around.Name + "> is split by a comment or a CDATA section, and only its last piece would be read. Write the text in one piece";
+                    }
+
+                    if (textProblem != null)
+                    {
+                        around.TextReported = true;
+                        if (around.Path != null)
+                            bad.Add(around.Path);
+                        log.Error(mod, file, around.DefName, around.DefId, textProblem + (around.Path != null ? Cost(around.Path) : ""),
+                            LineAt(xml, textBefore ? textFrom + IndexOfText(xml, textFrom) : tag.Index));
+                    }
                 }
                 textFrom = tag.Index + tag.Length;
 
@@ -254,6 +278,9 @@ namespace Scrapyard.Engine.Content
             public string DefName, DefId;
 
             public bool TextReported;
+
+            /// <summary>How many pieces of text have come so far, in an element that takes text.</summary>
+            public int TextPieces;
 
             /// <summary>How many children of each name have come so far.</summary>
             public readonly Dictionary<string, int> Counts = new Dictionary<string, int>();

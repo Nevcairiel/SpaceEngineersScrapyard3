@@ -235,9 +235,41 @@ namespace Scrapyard.UnitTests.Content
         }
 
         [Fact]
+        public void ACDataSectionIsText()
+        {
+            var log = Scan("<Root>\n<Pool Id=\"b\">\n<![CDATA[x]]></Pool></Root>");
+
+            var message = Assert.Single(log.Messages);
+            Assert.Equal("text is written in <Pool>, which takes none" + UnknownNameScan.NotUsed, message.Text);
+            Assert.Equal(3, message.Line);
+        }
+
+        [Theory]
+        [InlineData("First.\n<!-- note -->\nSecond.", 4)]
+        [InlineData("<![CDATA[a <b> c]]> and more", 2)]
+        [InlineData("One <?pi?> two", 2)]
+        public void TextSplitByACommentOrCDataIsReported(string text, int line)
+        {
+            var log = Scan("<Root>\n<Note>" + text + "</Note></Root>");
+
+            var message = Assert.Single(log.Messages);
+            Assert.StartsWith("the text in <Note> is split by a comment or a CDATA section, and only its last piece would be read. Write the text in one piece", message.Text);
+            Assert.Equal(line, message.Line);
+        }
+
+        [Theory]
+        [InlineData("<!-- note -->\nAll of it.")]
+        [InlineData("All of it.<!-- note -->")]
+        [InlineData("<![CDATA[a <b> c]]>")]
+        public void TextInOnePieceIsFine(string text)
+        {
+            Assert.Empty(Scan("<Root><Note>" + text + "</Note></Root>").Messages);
+        }
+
+        [Fact]
         public void TextInAnElementThatTakesNoneIsReportedOnce()
         {
-            var log = Scan("<Root>\n<Pool Id=\"Sheds\">\n  some text\n  <Entry Ref=\"x\" />more\n</Pool>\n<Note>fine here</Note>\n<Pool Id=\"b\"><![CDATA[x]]><!-- a comment --></Pool></Root>");
+            var log = Scan("<Root>\n<Pool Id=\"Sheds\">\n  some text\n  <Entry Ref=\"x\" />more\n</Pool>\n<Note>fine here</Note>\n<Pool Id=\"b\"><![CDATA[]]><!-- a comment --></Pool></Root>");
 
             var message = Assert.Single(log.Messages);
             Assert.Equal("text is written in <Pool>, which takes none" + UnknownNameScan.NotUsed, message.Text);

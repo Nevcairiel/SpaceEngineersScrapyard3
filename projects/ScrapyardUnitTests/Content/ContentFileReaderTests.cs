@@ -6,6 +6,18 @@ using Xunit;
 
 namespace Scrapyard.UnitTests.Content
 {
+    public class ManifestIdTests : PipelineTestBase
+    {
+        [Fact]
+        public void AnIdThatEndsInALineBreakIsNotAnId()
+        {
+            ContentRegistry registry = LoadNamed("A&#10;|<Structure Prefab=\"S\" />");
+
+            Assert.Empty(registry.Mods);
+            Assert.Single(Errors);
+        }
+    }
+
     public class ContentFileReaderTests
     {
         private const string Manifest = ContentFileReader.ManifestPath;

@@ -105,7 +105,7 @@ namespace Scrapyard.Engine.Content
                     {
                         themes.Add(theme);
                     }
-                    else if (theme.Extend && ExtendsOwn(theme))
+                    else if (theme.Extend && AddsToAThemeWrittenHere(theme))
                     {
                         string id = ContentIds.IdOf(ContentIds.Qualify(theme.Id, _mod.Id));
                         string before;
@@ -123,24 +123,21 @@ namespace Scrapyard.Engine.Content
 
                 foreach (var lost in lostWithOwnExtension)
                 {
-                    if (themes.RemoveAll(theme => !theme.Extend && theme.Id == lost.Key) == 0)
-                    {
-                        // The theme isn't there anyway; the extension is one more thing not used.
-                        _mod.SkipExtension();
-                        continue;
-                    }
-
-                    themes.RemoveAll(theme => theme.Extend && ExtendsOwn(theme) && ContentIds.IdOf(ContentIds.Qualify(theme.Id, _mod.Id)) == lost.Key);
-                    _mod.Reject(Kinds.Theme, lost.Key, lost.Value);
+                    // When the theme is out already, its own error has said so.
+                    if (themes.RemoveAll(theme => !theme.Extend && theme.Id == lost.Key) > 0)
+                        _mod.Reject(Kinds.Theme, lost.Key, lost.Value);
                 }
                 _mod.Themes = themes;
 
                 DropEntriesOfRejectedStructures();
             }
 
-            private bool ExtendsOwn(RawTheme theme)
+            // Whether the extension adds to a theme this mod wrote, used or not: it is then
+            // part of that theme, and not an extension to be skipped or counted on its own.
+            private bool AddsToAThemeWrittenHere(RawTheme theme)
             {
-                return ContentIds.ModOf(ContentIds.Qualify(theme.Id, _mod.Id)) == _mod.Id;
+                string key = ContentIds.Qualify(theme.Id, _mod.Id);
+                return ContentIds.ModOf(key) == _mod.Id && _mod.HasWritten(Kinds.Theme, ContentIds.IdOf(key));
             }
 
             private void Start()
@@ -293,7 +290,7 @@ namespace Scrapyard.Engine.Content
                         ok = false;
                 }
 
-                ok &= Slots(theme.Slots, at, def.Slots, theme.Extend && !ExtendsOwn(theme) ? "extension" : "theme");
+                ok &= Slots(theme.Slots, at, def.Slots, theme.Extend && !AddsToAThemeWrittenHere(theme) ? "extension" : "theme");
                 return ok;
             }
 

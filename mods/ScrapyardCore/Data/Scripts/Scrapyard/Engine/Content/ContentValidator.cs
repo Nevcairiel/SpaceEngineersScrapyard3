@@ -33,6 +33,7 @@ namespace Scrapyard.Engine.Content
             run.DropDeadExtensionSlots();
             run.RemoveUnusedSlotPools();
             run.WarnEntriesNoThemeCanUse();
+            run.WarnWhatNeverDoesAnything();
             run.EmitUnreferenced();
         }
 
@@ -41,21 +42,20 @@ namespace Scrapyard.Engine.Content
             private readonly ContentRegistry _registry;
             private readonly ContentLog _log;
 
-            // Structures and pools this run took out with an error of their own.
+            // Structures and pools this run took out.
             private readonly HashSet<string> _disabled = new HashSet<string>();
 
             // Structures and pools this run took out for nothing but a mod that isn't there,
             // with that mod: a reference to one of them is part of the one error about the mod.
             private readonly Dictionary<string, string> _goneFor = new Dictionary<string, string>();
 
-            // Pools that lost an entry here: to a mod that isn't there (with that mod), or
-            // to an error.
+            // Pools that lost an entry here to a mod that isn't there, with that mod. One
+            // lost to an error is noted at the pool (PoolDef.LostEntries).
             private readonly Dictionary<string, string> _lostToAMod = new Dictionary<string, string>();
-            private readonly HashSet<string> _lostToAnError = new HashSet<string>();
 
-            // Structures whose error has already said that the pool entries for them go too.
-            // By structure key: the mods that error was logged at.
-            private readonly Dictionary<string, HashSet<string>> _toldWith = new Dictionary<string, HashSet<string>>();
+            // Structures whose error has already said that the pool entries for them go too:
+            // the structure's key and the mod that error was logged at, as "key\nmod".
+            private readonly HashSet<string> _told = new HashSet<string>();
 
             private readonly List<KeyValuePair<Where, string>> _unreferenced = new List<KeyValuePair<Where, string>>();
 
@@ -175,21 +175,14 @@ namespace Scrapyard.Engine.Content
 
                     foreach (PoolDef pool in new List<PoolDef>(_registry.Pools.Values))
                     {
-                        for (int i = 0; i < pool.Entries.Count;)
+                        foreach (PoolEntry entry in pool.Entries.FindAll(e => !e.Extension && !Exists(e.Ref)))
                         {
-                            PoolEntry entry = pool.Entries[i];
-                            if (entry.Extension || Exists(entry.Ref))
-                            {
-                                i++;
-                                continue;
-                            }
-
                             string lostTo = DropEntry(pool, entry);
-                            if (lostTo != null)
+                            // One with a Weight of 0 was never going to be picked: the pool is not empty for the mod alone.
+                            if (lostTo != null && entry.Weight > 0)
                                 _lostToAMod[pool.Key] = lostTo;
                             else
-                                _lostToAnError.Add(pool.Key);
-                            pool.Entries.RemoveAt(i);
+                                pool.LostEntries = true;
                             changed = true;
                         }
 
@@ -213,11 +206,12 @@ namespace Scrapyard.Engine.Content
 
                         // Empty for nothing but a mod that isn't there: the error about that mod covers it.
                         string lacked;
-                        if (own == 0 && !pool.LostEntries && !_lostToAnError.Contains(pool.Key) && _lostToAMod.TryGetValue(pool.Key, out lacked))
+                        bool lostToAMod = _lostToAMod.TryGetValue(pool.Key, out lacked);
+                        if (own == 0 && !pool.LostEntries && lostToAMod)
                             _goneFor[pool.Key] = lacked;
                         else if (!pool.Generated)
                             _log.Error(pool.At,
-                                (own > 0 ? "has no entry with a Weight above 0" : pool.HadEntries ? "none of its entries can be used" : "has no entries") + ", so it can never give a piece. It is not used"
+                                (own > 0 ? "has no entry with a Weight above 0" : pool.LostEntries || lostToAMod ? "none of its entries can be used" : "has no entries") + ", so it can never give a piece. It is not used"
                                 + (otherWeight ? "; what other mods add to it doesn't count, a pool has to work on its own" : ""));
                         RemovePool(pool);
                         changed = true;
@@ -235,9 +229,11 @@ namespace Scrapyard.Engine.Content
                     foreach (ThemeDef theme in new List<ThemeDef>(_registry.Themes.Values))
                     {
                         bool ok = true;
+                        bool anchorError = false;
                         if (!Exists(theme.Anchor.Ref))
                         {
                             string needed = NeededMod(theme.Anchor.Ref, theme.Mod);
+                            anchorError = needed == null;
                             if (needed != null)
                                 Need(theme.Mod, needed, theme.At, "the anchor, " + SlotTarget(theme.Anchor), theme.Anchor.Ref);
                             else
@@ -246,8 +242,10 @@ namespace Scrapyard.Engine.Content
                             ok = false;
                         }
 
-                        // With the theme gone for its anchor, its slots need no lines of their own.
-                        ok = ok && DropSlots(theme, theme.Slots, ref changed);
+                        // With the theme gone for an error at its anchor, its slots need no lines of
+                        // their own. An anchor that only lacks a mod doesn't hide what else is wrong.
+                        if (!anchorError)
+                            ok &= DropSlots(theme, theme.Slots, ref changed);
                         if (ok)
                             continue;
 
@@ -257,17 +255,17 @@ namespace Scrapyard.Engine.Content
                 }
             }
 
-            // Says that an entry leads nowhere. Returns the mod that isn't there, when that is why.
+            // Drops an entry that leads nowhere, and says so. Returns the mod that isn't there, when that is why.
             private string DropEntry(PoolDef pool, PoolEntry entry)
             {
                 // What goes wrong for a pool made from a slot's entries is said at the slot.
                 // Not said again to a mod that has the error about the structure itself.
                 string needed = NeededMod(entry.Ref, entry.Mod);
-                HashSet<string> told;
                 if (needed != null)
                     Need(entry.Mod, needed, EntryAt(pool, entry), EntryName(pool, entry), entry.Ref);
-                else if (!_toldWith.TryGetValue(entry.Ref, out told) || !told.Contains(entry.Mod))
+                else if (!_told.Contains(entry.Ref + "\n" + entry.Mod))
                     _log.Error(EntryAt(pool, entry), EntryName(pool, entry) + " is dropped: " + MissingPiece(entry.Ref, entry.Mod));
+                pool.Entries.Remove(entry);
                 return needed;
             }
 
@@ -276,18 +274,8 @@ namespace Scrapyard.Engine.Content
             {
                 foreach (PoolDef pool in _registry.Pools.Values)
                 {
-                    for (int i = 0; i < pool.Entries.Count;)
-                    {
-                        PoolEntry entry = pool.Entries[i];
-                        if (!entry.Extension || Exists(entry.Ref))
-                        {
-                            i++;
-                            continue;
-                        }
-
+                    foreach (PoolEntry entry in pool.Entries.FindAll(e => e.Extension && !Exists(e.Ref)))
                         DropEntry(pool, entry);
-                        pool.Entries.RemoveAt(i);
-                    }
                 }
             }
 
@@ -299,42 +287,41 @@ namespace Scrapyard.Engine.Content
                 bool ok = true;
                 bool ownError = false;
                 string neededMod = null;
-                for (int i = 0; i < slots.Count;)
+                foreach (SlotDef slot in slots.FindAll(s => s.Extension == null && !Exists(s.Ref)))
                 {
-                    SlotDef slot = slots[i];
-                    if (slot.Extension != null || Exists(slot.Ref))
+                    string needed = SayDeadSlot(owner, slot, ownerWord + " is not used either");
+                    if (slot.Required)
                     {
-                        i++;
-                        continue;
-                    }
-
-                    var at = new Where(slot.Mod, slot.File, owner.Kind, owner.Id);
-                    string needed = NeededMod(slot.Ref, slot.Mod);
-                    if (needed != null)
-                    {
-                        Need(slot.Mod, needed, at, "the " + (slot.Required ? "Required " : "") + "slot for " + SlotTarget(slot), slot.Ref);
-                        neededMod = slot.Required ? needed : neededMod;
-                        ok &= !slot.Required;
-                    }
-                    else if (slot.Required)
-                    {
-                        _log.Error(at, "the Required slot for " + SlotTarget(slot) + " can't be placed: " + MissingPiece(slot.Ref, slot.Mod) + ". So this " + ownerWord + " is not used either");
                         ok = false;
-                        ownError = true;
-                    }
-                    else
-                    {
-                        _log.Error(at, "the slot for " + SlotTarget(slot) + " is dropped: " + MissingPiece(slot.Ref, slot.Mod));
+                        neededMod = needed ?? neededMod;
+                        ownError |= needed == null;
                     }
 
-                    slots.RemoveAt(i);
+                    slots.Remove(slot);
                     changed = true;
                 }
 
-                // Gone for nothing but a mod that isn't there: the error about that mod covers it.
-                if (!ok && !ownError)
+                // Gone for nothing but a mod that isn't there: the error about that mod covers
+                // it. Noted for a structure, which others refer to; a theme may have the same id.
+                if (!ok && !ownError && owner is StructureDef)
                     _goneFor[owner.Key] = neededMod;
                 return ok;
+            }
+
+            // Says that a slot leads nowhere. Returns the mod that isn't there, when that is why.
+            // soThis: what follows from a Required slot, after "So this ".
+            private string SayDeadSlot(Definition owner, SlotDef slot, string soThis)
+            {
+                // An extension's slot is in another mod's theme, which its author named with the mod id.
+                var at = new Where(slot.Mod, slot.File, owner.Kind, ContentIds.Shown(owner.Key, slot.Mod));
+                string needed = NeededMod(slot.Ref, slot.Mod);
+                if (needed != null)
+                    Need(slot.Mod, needed, at, "the " + (slot.Required ? "Required " : "") + "slot for " + SlotTarget(slot), slot.Ref);
+                else if (slot.Required)
+                    _log.Error(at, "the Required slot for " + SlotTarget(slot) + " can't be placed: " + MissingPiece(slot.Ref, slot.Mod) + ". So this " + soThis);
+                else
+                    _log.Error(at, "the slot for " + SlotTarget(slot) + " is dropped: " + MissingPiece(slot.Ref, slot.Mod));
+                return needed;
             }
 
             // The slots another mod's extension added to a theme. Its mistake costs that
@@ -345,35 +332,13 @@ namespace Scrapyard.Engine.Content
                 foreach (ThemeDef theme in _registry.Themes.Values)
                 {
                     var gone = new HashSet<string>();
-                    for (int i = 0; i < theme.Slots.Count;)
+                    foreach (SlotDef slot in theme.Slots.FindAll(s => s.Extension != null && !Exists(s.Ref)))
                     {
-                        SlotDef slot = theme.Slots[i];
-                        if (slot.Extension == null || Exists(slot.Ref))
-                        {
-                            i++;
-                            continue;
-                        }
-
-                        // The theme is another mod's, which the extension's author named with the mod id.
-                        var at = new Where(slot.Mod, slot.File, Kinds.Theme, ContentIds.Shown(theme.Key, slot.Mod));
-                        string needed = NeededMod(slot.Ref, slot.Mod);
-                        if (needed != null)
-                            Need(slot.Mod, needed, at, "the " + (slot.Required ? "Required " : "") + "slot for " + SlotTarget(slot), slot.Ref);
-                        else if (slot.Required)
-                            _log.Error(at, "the Required slot for " + SlotTarget(slot) + " can't be placed: " + MissingPiece(slot.Ref, slot.Mod)
-                                + ". So this extension of the theme is not used; the theme itself stays");
-                        else
-                            _log.Error(at, "the slot for " + SlotTarget(slot) + " is dropped: " + MissingPiece(slot.Ref, slot.Mod));
-
+                        SayDeadSlot(theme, slot, "extension of the theme is not used; the theme itself stays");
                         if (slot.Required)
-                        {
                             gone.Add(slot.Extension);
-                            i++;
-                        }
                         else
-                        {
-                            theme.Slots.RemoveAt(i);
-                        }
+                            theme.Slots.Remove(slot);
                     }
 
                     _registry.TakenOut += gone.Count;

@@ -48,7 +48,9 @@ namespace Scrapyard.Engine.Content
 
             private string CycleText(List<string> cycle, string mod)
             {
-                return "is part of a reference cycle (" + string.Join(", ", Named(cycle, mod)) + "): a piece would lead back to itself without end. None of them is used";
+                List<string> named = Named(cycle, mod);
+                named.Sort(StringComparer.Ordinal);
+                return "is part of a reference cycle (" + string.Join(", ", named) + "): a piece would lead back to itself without end. None of them is used";
             }
 
             // Found first and dropped after: each entry is told the cycle it closes as the
@@ -125,26 +127,18 @@ namespace Scrapyard.Engine.Content
                 }
                 way.Insert(0, pool.Key);
 
-                var named = new List<string>();
-                foreach (string member in way)
-                {
-                    if (!ContentIds.IsGenerated(member))
-                        named.Add("'" + ContentIds.Shown(member, entry.Mod) + "'");
-                }
-
-                return string.Join(" -> ", named) + (others.Count > 0 ? "; it is there only together with what " + string.Join(" and ", others) : "") + ")";
+                return string.Join(" -> ", Named(way, entry.Mod)) + (others.Count > 0 ? "; it is there only together with what " + string.Join(" and ", others) : "") + ")";
             }
 
-            // The members as the author of the given mod writes them.
-            private static List<string> Named(List<string> cycle, string mod)
+            // The keys an author can name, as the author of the given mod writes them.
+            private static List<string> Named(List<string> keys, string mod)
             {
                 var named = new List<string>();
-                foreach (string key in cycle)
+                foreach (string key in keys)
                 {
                     if (!ContentIds.IsGenerated(key))
                         named.Add("'" + ContentIds.Shown(key, mod) + "'");
                 }
-                named.Sort(StringComparer.Ordinal);
                 return named;
             }
 

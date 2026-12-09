@@ -75,6 +75,9 @@ namespace Scrapyard.Engine.Content
         public static bool Vector(VectorXml xml, string name, Where at, ContentLog log, out Vector3 value, bool heightOptional = false)
         {
             value = Vector3.Zero;
+            // The name may carry a prefix saying where the element is, such as "slot 2: <Pinned> Offset".
+            int split = name.LastIndexOf(' ') + 1;
+            string element = name.Substring(0, split) + "<" + name.Substring(split) + "> is ";
             double x = 0;
             double y = 0;
             double z = 0;
@@ -84,9 +87,7 @@ namespace Scrapyard.Engine.Content
                 string written = xml == null
                     ? "missing"
                     : Written("x", xml.x) + (noHeight ? "" : " " + Written("y", xml.y)) + " " + Written("z", xml.z);
-                // The name may carry a prefix saying where the element is, such as "slot 2: <Pinned> Offset".
-                int split = name.LastIndexOf(' ') + 1;
-                log.Error(at, name.Substring(0, split) + "<" + name.Substring(split) + "> is " + written + ": expected "
+                log.Error(at, element + written + ": expected "
                     + (heightOptional ? "x and z, and optionally y" : "x, y and z") + ", each a number");
                 return false;
             }
@@ -94,8 +95,7 @@ namespace Scrapyard.Engine.Content
             value = new Vector3((float)x, (float)y, (float)z);
             if (float.IsInfinity(value.X) || float.IsInfinity(value.Y) || float.IsInfinity(value.Z))
             {
-                int cut = name.LastIndexOf(' ') + 1;
-                log.Error(at, name.Substring(0, cut) + "<" + name.Substring(cut) + "> is x=\"" + xml.x + "\" y=\"" + xml.y + "\" z=\"" + xml.z
+                log.Error(at, element + "x=\"" + xml.x + "\" y=\"" + xml.y + "\" z=\"" + xml.z
                     + "\": a number is too large");
                 value = Vector3.Zero;
                 return false;

@@ -118,6 +118,15 @@ namespace Scrapyard.Engine.Content
             if (xml.ForceStatic != null)
                 ok &= ValueParser.Bool(xml.ForceStatic, "ForceStatic", at, log, out def.ForceStatic);
 
+            // A part with a name the schema doesn't have is not read: the unknown name is the
+            // error, and what seems to be missing in it may be there under that name.
+            if (HasUnknownName(content, file, path + "/Up[0]") || HasUnknownName(content, file, path + "/Forward[0]"))
+                xml.Up = xml.Forward = null;
+            if (HasUnknownName(content, file, path + "/Pivot[0]"))
+                xml.Pivot = null;
+            if (HasUnknownName(content, file, path + "/Footprint[0]"))
+                xml.Footprint = null;
+
             if (xml.Up != null || xml.Forward != null)
             {
                 Vector3 up;
@@ -216,7 +225,7 @@ namespace Scrapyard.Engine.Content
                 return;
             }
 
-            var def = new PoolDef { Id = xml.Id, Mod = content.Id, File = file, HadEntries = xml.Entries.Count > 0 };
+            var def = new PoolDef { Id = xml.Id, Mod = content.Id, File = file };
 
             // What a mod adds to its own pool counts as written in the pool.
             bool addsToAnotherMod = extend && ContentIds.ModOf(ContentIds.Qualify(xml.Id, content.Id)) != content.Id;
@@ -251,22 +260,9 @@ namespace Scrapyard.Engine.Content
 
             // Inline structures are defined even when their pool is rejected: a structure
             // written in a pool is a structure in its own right.
-            var seen = new HashSet<string>();
-            for (int i = 0; i < xml.Entries.Count; i++)
-            {
-                PoolEntry entry = Entry(content, xml.Entries[i], "entry " + (i + 1) + ": ", profile, "pool '" + xml.Id + "'", at, path + "/Entry[" + i + "]", log);
-                if (entry == null)
-                {
-                    def.LostEntries = true;
-                    continue;
-                }
-
-                // By what they stand for: "Shed" and "ThisMod/Shed" are one structure.
-                if (!seen.Add(entry.Ref))
-                    log.Warning(at, "'" + ContentIds.Shown(entry.Ref, content.Id) + "' is listed more than once; use Weight to make an entry more likely");
+            AddEntries(content, xml.Entries, def, "", profile, "pool '" + xml.Id + "'", at, path, log);
+            foreach (PoolEntry entry in def.Entries)
                 entry.Extension = addsToAnotherMod;
-                def.Entries.Add(entry);
-            }
 
             if (ok && extend && xml.Entries.Count == 0)
                 log.Warning(at, "this extension has no entries, so it adds nothing");
@@ -282,6 +278,26 @@ namespace Scrapyard.Engine.Content
             }
 
             content.Pools.Add(new RawPool { Id = def.Id, File = file, Profile = profile, Extend = extend, Def = def });
+        }
+
+        // Puts the entries that can be used into the pool. which: said before each message.
+        private static void AddEntries(ModContent content, List<EntryXml> entries, PoolDef pool, string which, string poolProfile, string inlineIn, Where at, string path, ContentLog log)
+        {
+            var seen = new HashSet<string>();
+            for (int i = 0; i < entries.Count; i++)
+            {
+                PoolEntry entry = Entry(content, entries[i], which + "entry " + (i + 1) + ": ", poolProfile, inlineIn, at, path + "/Entry[" + i + "]", log);
+                if (entry == null)
+                {
+                    pool.LostEntries = true;
+                    continue;
+                }
+
+                // By what they stand for: "Shed" and "ThisMod/Shed" are one structure.
+                if (!seen.Add(entry.Ref))
+                    log.Warning(at, which + "'" + ContentIds.Shown(entry.Ref, content.Id) + "' is listed more than once; use Weight to make an entry more likely");
+                pool.Entries.Add(entry);
+            }
         }
 
         // Null, after an error, when the entry can't be used.

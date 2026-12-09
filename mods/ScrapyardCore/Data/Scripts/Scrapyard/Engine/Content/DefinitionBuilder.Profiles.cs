@@ -83,9 +83,8 @@ namespace Scrapyard.Engine.Content
         {
             var at = new Where(content.Id, file, Kinds.StructureProfile, xml.Id);
             if (!HasId(content, xml.Id, at, path, log))
-            {
                 return;
-            }
+
             content.Wrote(Kinds.StructureProfile, xml.Id, file);
 
             StructureValues values;
@@ -102,12 +101,12 @@ namespace Scrapyard.Engine.Content
         {
             var at = new Where(content.Id, file, Kinds.SlotProfile, xml.Id);
             if (!HasId(content, xml.Id, at, path, log))
-            {
                 return;
-            }
+
             content.Wrote(Kinds.SlotProfile, xml.Id, file);
 
             SlotValues values;
+            LeaveOutMistypedPlacements(content, file, path, xml);
             if (!SlotValues(xml, "", at, log, out values) | HasUnknownName(content, file, path))
             {
                 content.Reject(Kinds.SlotProfile, xml.Id);

@@ -124,17 +124,22 @@ The rebuild replaces MES with a purpose-built spawning engine. The reasons:
      `<Pool Id="Scrapyard/Sheds" Mode="Extend">`. Its entries or slots are appended. An
      add-on that contributes three sheds doesn't copy the pool. Without a mod id the
      extension adds to the mod's own pool or theme, and what it adds counts as written in
-     that pool or theme itself: the rules below about another mod's extension don't apply. Loot rule sets and datapad sets can't be extended in the first version: they are
+     that pool or theme itself: a mistake in it costs what a mistake written in the pool or
+     theme would cost, and it is never skipped or counted on its own. Loot rule sets and datapad sets can't be extended in the first version: they are
      tailored to the mod they belong to. The same mechanism can cover them later.
      - An extension only adds entries or slots. It can't change the target's own settings,
        such as `NothingWeight`, `Weight` or the anchor; writing one is an error, and the
-       extension is not used. A slot it adds may be `Required`.
+       extension is not used. That holds for an extension of the mod's own pool or theme
+       too: the settings belong in the definition. A slot it adds may be `Required`.
      - What it adds belongs to the extending mod: that mod's defaults and profiles apply, the
        target pool's `Profile` doesn't, and a plain id in it means the extending mod's
        definition.
      - If the target doesn't exist, the extension is skipped with a warning, and counted
        as disabled in the summary. This is a warning so that an add-on for an optional mod
-       loads cleanly without it.
+       loads without an error when the mod is not there. That holds as long as the
+       extension names nothing else of that mod: a profile, a structure or a set of the
+       missing mod named inside it is an error like anywhere else (see *A mod that is
+       needed but not there*).
      - Definitions are applied first, extensions after, so an extension finds its target
        whichever of the two mods is loaded first.
      - An extension can only cost itself. If what it adds can't be used, or would break the
@@ -142,12 +147,19 @@ The rebuild replaces MES with a purpose-built spawning engine. The reasons:
        out with an error at the extending mod, and the target stays as it was. When a cycle
        is closed only by the extensions of two mods together, both additions go, and each
        mod's error names the other.
+     - Any theme may use a pool for its anchor, also a theme of a third mod. An entry added
+       to another mod's pool that can lead to a pool with a `NothingWeight` is therefore left
+       out, with an error at the mod that added it, when a loaded theme anchors on that
+       pool. Without such a theme the entry is used. Whether it is used can so depend on
+       the other mods loaded; the target and its own entries never do.
      - A pool has to work on its own. One with no usable entry of its own is not used,
        whatever other mods add to it.
      - An inline structure is a structure in its own right. It stays defined when the pool it
        was written in is not used.
    - **A mod that is needed but not there** gives one error at the mod that needs it,
-     however many places name it: the error counts the places and shows one of them. The same
+     however many places name it: the error counts the places, shows one of them, and says
+     that what needs the mod is not used, while a structure or loot rule that only takes its
+     loot or datapads from it stays and gets none. The same
      holds for a mod whose content is not used at all (a manifest with an error, for
      example). What follows from it, such as a theme that loses its anchor, is still
      reported where it happens.
@@ -202,6 +214,10 @@ The rebuild replaces MES with a purpose-built spawning engine. The reasons:
    - a pool, structure, profile, loot rule set or datapad set that nothing refers to (warning)
    - a theme or pool entry whose conditions can never hold together, such as a planet that is
      both required and blocked (warning)
+   - what is written so that it never does anything (warning): a theme or pool entry with a
+     `Weight` of 0, a slot with a `Count` or `Chance` of 0, a loot rule with a `Count` or
+     `Fraction` of 0, datapads with a `Count` or `Chance` of 0 or from a set without entries,
+     a slot of a theme whose conditions can't hold together with the theme's
 
    *Grids and ground*
    - static grids are large grid (§4.2)
@@ -549,6 +565,8 @@ owns the slot.
   `Weight` (default 1) makes an entry more or less common.
 - The body is written as plain text in the XML. The engine removes the indentation of each line
   and the empty lines at the start and end, and keeps the blank lines between paragraphs.
+  The text has to be in one piece: a comment or a CDATA section in the middle of it is an
+  error for that entry, because the game's reader would keep only the part after it.
 - Entries are picked at random by weight. Within one cluster no entry is used twice, as long as
   the set has unused entries left.
 - The datapad is the game's own datapad item, so players read, carry and trade it as usual.
@@ -565,8 +583,9 @@ times. All 208 prefabs need the same processing rule, every theme has the same o
 all buildings share one set of terrain limits, and the "vehicle next to the anchor" ring (5–10 m)
 appears in 7 spawners. Those values are written once:
 - **Mod defaults:** a `Defaults` element in the manifest. It holds values for the whole mod:
-  `Owner`, `Loot`, `Conditions`, `Processing`, `Signal`, and fallback values for structures and
-  slots.
+  `Owner`, `Loot`, `Conditions`, `Processing`, `Signal`, the structure values `GroundOffset`,
+  `MaxSlope` and `MaxHeightVariation`, and `Spacing` for slots. Other slot values (`Count`,
+  `Chance`, `Required`, a placement) have no mod default; a slot profile sets those.
 - **Profiles:** named sets of values. A *structure profile* (for example "Building": terrain
   limits) or a *slot profile* (for example "NearAnchor": scatter 5–10 m). An item names
   at most one profile with `Profile="…"`. A slot profile holds its placement the same way a slot

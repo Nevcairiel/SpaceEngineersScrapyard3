@@ -42,9 +42,11 @@ namespace Scrapyard.Engine.Content
                 if (xml.Planets.Blocked != null)
                     result.BlockedPlanets.AddRange(ValueParser.IdList(xml.Planets.Blocked));
 
+                // When every allowed planet is blocked, that is said once, for all of them (ContentValidator).
+                bool allBlocked = result.AllowedPlanets.TrueForAll(result.BlockedPlanets.Contains);
                 foreach (string planet in result.AllowedPlanets)
                 {
-                    if (result.BlockedPlanets.Contains(planet))
+                    if (!allBlocked && result.BlockedPlanets.Contains(planet))
                         log.Warning(at, which + "<Planets>: '" + planet + "' is both allowed and blocked; blocked wins, so it never appears there");
                 }
             }
@@ -57,9 +59,8 @@ namespace Scrapyard.Engine.Content
         {
             var at = new Where(content.Id, file, Kinds.LootRules, xml.Id);
             if (!HasId(content, xml.Id, at, path, log))
-            {
                 return;
-            }
+
             content.Wrote(Kinds.LootRules, xml.Id, file);
 
             if (HasUnknownName(content, file, path))
@@ -76,12 +77,15 @@ namespace Scrapyard.Engine.Content
                 if (HasUnknownName(content, file, rulePath))
                     continue;
 
+                // Not read at all: what seems to be missing in it may be there under the unknown name.
+                if (HasUnknownName(content, file, rulePath + "/Datapads[0]"))
+                    xml.Rules[i].Datapads = null;
+
                 LootRule rule = LootRule(xml.Rules[i], "rule " + (i + 1) + ": ", at, log);
                 if (rule == null)
                     continue;
 
-                if (HasUnknownName(content, file, rulePath + "/Datapads[0]"))
-                    rule.Datapads = null;
+                rule.Number = i + 1;
                 set.Rules.Add(rule);
             }
 
@@ -186,9 +190,8 @@ namespace Scrapyard.Engine.Content
         {
             var at = new Where(content.Id, file, Kinds.DatapadSet, xml.Id);
             if (!HasId(content, xml.Id, at, path, log))
-            {
                 return;
-            }
+
             content.Wrote(Kinds.DatapadSet, xml.Id, file);
 
             if (HasUnknownName(content, file, path))
@@ -235,9 +238,8 @@ namespace Scrapyard.Engine.Content
         {
             var at = new Where(content.Id, file, Kinds.ProcessingRules, xml.Id);
             if (!HasId(content, xml.Id, at, path, log))
-            {
                 return;
-            }
+
             content.Wrote(Kinds.ProcessingRules, xml.Id, file);
 
             // Unlike a loot rule, a rule here is not left out on its own: with one rule
@@ -277,6 +279,5 @@ namespace Scrapyard.Engine.Content
 
             content.ProcessingRuleSets.Add(set);
         }
-
     }
 }

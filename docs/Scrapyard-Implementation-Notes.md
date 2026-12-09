@@ -146,7 +146,7 @@ draws.
   message at the entry or slot ("'B/Q' is not used: it needs content of mod 'X', …").
 - What a mod adds to its own pool or theme is part of that pool or theme from the resolver
   on: an own theme extension that can't be used rejects the theme, and the merger carries an
-  own pool extension's `HadEntries`/`LostEntries` over. Extensions of other mods are noted on
+  own pool extension's `LostEntries` over. Such an extension is never skipped or counted on its own. Extensions of other mods are noted on
   their target (`Definition.ExtendedFrom`), one per element, so each is told and counted
   when the target goes.
 - **Complete-content test** (`CompleteContentTests`, files in
@@ -155,6 +155,17 @@ draws.
   compares it with `Expected.txt`; it also fails when a name in `KnownNames` is not used by
   those files, or when a field of a definition never gets a value from them. A new attribute
   or field therefore has to be added to the files and the expected text.
+- The key of a pool made from the entries of a slot that an extension adds holds the number
+  of that extension among the mod's extensions of the theme, in the order written
+  (`#theme-extension<n>-slot<k>`). Reordering the extension elements changes these keys, so
+  nothing that is saved with the world may hold them.
+- The unknown-name scan also reports text that the game's reader would drop: text in an
+  element that takes none (a CDATA section counts), and text in an element that takes it
+  when a comment, a CDATA section or a processing instruction splits it, because only the
+  last piece is read. A part of a definition that holds an unknown name is not parsed at
+  all (a placement, a vector, `<Datapads>`), so a mistyped attribute is reported once, as
+  the unknown name, and not again as a missing value.
+- A loot rule keeps its place as written (`LootRule.Number`) so that every step names it alike.
 - `Kinds` holds the kind names used in messages; `Where` is the place of a message.
 - The validator's order matters: warnings about unused content and conditions, the set
   checks, cycles, dead references, the anchor check, then what other mods' extensions added

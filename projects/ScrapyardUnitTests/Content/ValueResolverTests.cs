@@ -455,8 +455,8 @@ namespace Scrapyard.UnitTests.Content
             ModContent mod = Resolve("<Structure Prefab=\"Shed\" Profile=\"Nobody/Building\" /><Structure Prefab=\"Hut\" Profile=\"Other/Missing\" />", "");
 
             Assert.Equal(2, _log.ErrorCount);
-            Assert.Equal("this mod uses content of mod 'Nobody', which is not loaded. 1 place that needs it is not used: Scrapyard/Manifest.xml: Structure 'Shed': Profile=\"Nobody/Building\". "
-                + "In a reference, what stands before '/' is the id of a mod", _log.Messages[0].Text);
+            Assert.Equal("this mod uses content of mod 'Nobody', which is not loaded, in 1 place: Scrapyard/Manifest.xml: Structure 'Shed': Profile=\"Nobody/Building\". "
+                + "What needs it is not used; a structure or rule that only takes its loot or datapads from it stays and gets none. In a reference, what stands before '/' is the id of a mod", _log.Messages[0].Text);
             Assert.Equal("Profile=\"Other/Missing\": mod 'Other' has no structure profile with the id 'Missing'", _log.Messages[1].Text);
             Assert.Empty(mod.Structures);
         }

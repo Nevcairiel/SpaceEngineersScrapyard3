@@ -260,7 +260,7 @@ namespace Scrapyard.UnitTests.Content
             ContentRegistry registry = Load("<Structure Prefab=\"Hangar\"><Slot Ref=\"Inside\">" + Scatter + "</Slot></Structure>"
                 + "<Pool Id=\"Inside\"><Entry Ref=\"Hangar\" Weight=\"0\" /><Entry Prefab=\"Car\" /></Pool><Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"Hangar\" /></Theme>");
 
-            Assert.Empty(Log.Messages);
+            Assert.Equal("entry 'Hangar': its Weight is 0, so it is never picked", Assert.Single(Log.Messages).Text);
             Assert.True(registry.Themes.ContainsKey("A/Farm"));
         }
 

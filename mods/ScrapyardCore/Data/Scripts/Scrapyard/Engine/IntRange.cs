@@ -36,6 +36,12 @@ namespace Scrapyard.Engine
                 return false;
             }
 
+            if (text.TrimStart().StartsWith("-", StringComparison.Ordinal))
+            {
+                error = "'" + text + "' is below 0; a whole number from 0 on or a range like 4-6 is expected.";
+                return false;
+            }
+
             string[] parts = text.Split('-');
             int min;
             int max;

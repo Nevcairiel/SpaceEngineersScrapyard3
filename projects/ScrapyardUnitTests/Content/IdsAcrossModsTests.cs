@@ -73,8 +73,8 @@ namespace Scrapyard.UnitTests.Content
             Assert.Equal(new[]
             {
                 "entry 'Gone' is dropped: no structure or pool has the id 'Gone'",
-                "this mod uses content of mod 'Nope', which is not loaded. 1 place that needs it is not used: Scrapyard/Manifest.xml: Pool 'Q': entry 'Nope/Shed'. "
-                + "In a reference, what stands before '/' is the id of a mod",
+                "this mod uses content of mod 'Nope', which is not loaded, in 1 place: Scrapyard/Manifest.xml: Pool 'Q': entry 'Nope/Shed'. "
+                + "What needs it is not used; a structure or rule that only takes its loot or datapads from it stays and gets none. In a reference, what stands before '/' is the id of a mod",
                 "entry 'A/Gone' is dropped: mod 'A' has no structure or pool with the id 'Gone'",
             }, Errors.Select(m => m.Text).OrderBy(t => t.Contains("A/Gone")).ThenBy(t => t.Contains("Nope")));
             Assert.True(registry.Themes.ContainsKey("A/T"));

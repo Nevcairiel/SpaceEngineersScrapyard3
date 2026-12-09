@@ -5,6 +5,88 @@ using Xunit;
 
 namespace Scrapyard.UnitTests.Content
 {
+    public class LootMessagesTests : PipelineTestBase
+    {
+        private const string Rule = "<Rule Container=\"C\" Count=\"1\"><Block Type=\"CargoContainer\" />";
+        private const string Uses = "<Structure Prefab=\"S\" Loot=\"L\" /><Theme Id=\"T\" Owner=\"SPRT\"><Anchor Ref=\"S\" /></Theme>";
+
+        [Fact]
+        public void ARuleKeepsItsNumberAsWrittenWhenRulesBeforeItAreLeftOut()
+        {
+            Load(Uses + "<LootRules Id=\"L\"><Rule Count=\"1\"><Block Type=\"X\" /></Rule>" + Rule + "<Datapads From=\"Nope\" /></Rule></LootRules>");
+
+            Assert.Equal(new[] { "rule 1: needs a Container: the id of a container type definition", "rule 2: <Datapads> From=\"Nope\": no datapad set has the id 'Nope'. The rule drops no datapads" },
+                Errors.Select(m => m.Text));
+        }
+
+        [Fact]
+        public void AMistypedAttributeIsReportedOnceAsTheUnknownNameItIs()
+        {
+            Load(Uses + "<LootRules Id=\"L\">" + Rule + "<Datapads from=\"D\" /></Rule></LootRules>"
+                + "<Theme Id=\"U\" Owner=\"SPRT\"><Anchor Ref=\"S\" /><Slot Ref=\"S\"><Scatter distance=\"5\" /></Slot><Slot Ref=\"S\"><Pinned><Offset X=\"1\" y=\"1\" z=\"1\" /></Pinned></Slot></Theme>"
+                + "<Structure Prefab=\"V\"><Pivot X=\"1\" y=\"1\" z=\"1\" /></Structure><Pool Id=\"P\"><Entry Ref=\"V\" /></Pool>");
+
+            Assert.Equal(new[] { "unknown attribute 'from'", "unknown attribute 'distance'", "unknown attribute 'X'", "unknown attribute 'X'" },
+                Errors.Where(m => m.Text.Contains("unknown attribute")).Select(m => m.Text.Substring(m.Text.IndexOf("unknown"), m.Text.IndexOf('\'', m.Text.IndexOf('\'') + 1) - m.Text.IndexOf("unknown") + 1)));
+            Assert.DoesNotContain(Errors, m => m.Text.Contains("needs") || m.Text.Contains("is missing") || m.Text.Contains("expected"));
+        }
+
+        [Fact]
+        public void ACommentInsideADatapadCostsTheDatapad()
+        {
+            ContentRegistry registry = Load(Uses + "<LootRules Id=\"L\">" + Rule + "<Datapads From=\"D\" /></Rule></LootRules>"
+                + "<DatapadSet Id=\"D\"><Datapad Title=\"a\">First.\n<!-- todo -->\nSecond.</Datapad><Datapad Title=\"b\">Whole.</Datapad></DatapadSet>");
+
+            Assert.Equal("the text in <Datapad> is split by a comment or a CDATA section, and only its last piece would be read. Write the text in one piece. The datapad is left out",
+                Assert.Single(Errors).Text);
+            Assert.Equal("b", Assert.Single(registry.DatapadSets["A/D"].Entries).Title);
+        }
+
+        [Fact]
+        public void WhatCanNeverDoAnythingGetsAWarning()
+        {
+            Load("<Structure Prefab=\"S\" Loot=\"L\" /><Pool Id=\"P\"><Entry Ref=\"S\" /><Entry Ref=\"S2\" Weight=\"0\" /></Pool><Structure Prefab=\"S2\" Loot=\"M\" />"
+                + "<Theme Id=\"T\" Owner=\"SPRT\" Weight=\"0\"><Anchor Ref=\"P\" /><Slot Ref=\"S\">" + Scatter + "<Conditions><Atmosphere>Required</Atmosphere></Conditions></Slot>"
+                + "<Conditions><Atmosphere>Forbidden</Atmosphere></Conditions></Theme>"
+                + "<LootRules Id=\"L\"><Rule Container=\"C\" Count=\"0\"><Block Type=\"X\" /><Datapads From=\"D\" Count=\"0\" Chance=\"0\" /></Rule></LootRules>"
+                + "<LootRules Id=\"M\"><Rule Container=\"C\" Fraction=\"0\"><Block Type=\"X\" /></Rule></LootRules><DatapadSet Id=\"D\" />");
+
+            Assert.Empty(Errors);
+            Assert.Equal(new[]
+            {
+                "entry 'S2': its Weight is 0, so it is never picked",
+                "its Weight is 0, so the theme never appears",
+                "rule 1: <Datapads> From=\"D\": the datapad set has no entries, so the rule drops no datapads",
+                "rule 1: <Datapads>: its Chance is 0, so the rule drops no datapads",
+                "rule 1: <Datapads>: its Count is 0, so the rule drops no datapads",
+                "rule 1: its Count is 0, so it fills nothing",
+                "rule 1: its Fraction is 0, so it fills nothing",
+                "the slot for 'S': its conditions can't hold together with the theme's, so it is never used",
+            }, Warnings.Select(m => m.Text).OrderBy(t => t, System.StringComparer.Ordinal));
+        }
+
+        [Fact]
+        public void APlanetThatIsAllowedAndBlockedIsSaidOnce()
+        {
+            Load(Silo() + "<Theme Id=\"T\" Owner=\"SPRT\"><Anchor Ref=\"Silo\" /><Conditions><Planets Allowed=\"Mars\" Blocked=\"Mars\" /></Conditions></Theme>");
+
+            Assert.Equal("every planet it allows is also blocked (Mars), so the theme never appears", Assert.Single(Log.Messages).Text);
+        }
+
+        [Fact]
+        public void ANegativeCountIsCalledThat()
+        {
+            Load(Silo() + "<Theme Id=\"T\" Owner=\"SPRT\"><Anchor Ref=\"Silo\" /><Slot Ref=\"Silo\" Count=\"-1\">" + Scatter + "</Slot></Theme>");
+
+            Assert.Equal("slot 1: Count=\"-1\": '-1' is below 0; a whole number from 0 on or a range like 4-6 is expected.", Assert.Single(Errors).Text);
+        }
+
+        private static string Silo()
+        {
+            return "<Structure Prefab=\"Silo\" />";
+        }
+    }
+
     public class LootAndDatapadTests
     {
         private const string Block = "<Block Type=\"CargoContainer\" Subtype=\"LargeBlockLockers\" />";

@@ -77,6 +77,13 @@ namespace Scrapyard.Engine.Content
                 registry.ProcessingRuleSets[set.Key] = set;
         }
 
+        // What a mod adds to a pool or theme it wrote itself is part of that definition: when
+        // the definition is not used, its own error has said so, and nothing is skipped.
+        private static bool AddsToItsOwn(ModContent mod, string key, string kind)
+        {
+            return ContentIds.ModOf(key) == mod.Id && mod.HasWritten(kind, ContentIds.IdOf(key));
+        }
+
         private static void AddExtensions(ContentRegistry registry, ModContent mod, ContentLog log)
         {
             foreach (RawPool raw in mod.Pools)
@@ -90,18 +97,16 @@ namespace Scrapyard.Engine.Content
                 {
                     // The entries keep the extending mod as theirs.
                     target.Entries.AddRange(raw.Def.Entries);
+                    // Its own extension counts as written in the pool.
                     if (target.Mod == mod.Id)
-                    {
-                        // Its own extension counts as written in the pool.
-                        target.HadEntries |= raw.Def.HadEntries;
                         target.LostEntries |= raw.Def.LostEntries;
-                    }
                     else
-                    {
                         target.ExtendedFrom.Add(new Where(mod.Id, raw.File, Kinds.Pool, raw.Id));
-                    }
                     continue;
                 }
+
+                if (AddsToItsOwn(mod, key, Kinds.Pool))
+                    continue;
 
                 log.Warning(mod.Id, raw.File, Kinds.Pool, raw.Id,
                     (registry.Structures.ContainsKey(key) ? "'" + raw.Id + "' is a structure, not a pool" : registry.WhyMissing(key, "pool", mod.Id, "Id", Kinds.Pool))
@@ -123,6 +128,9 @@ namespace Scrapyard.Engine.Content
                         target.ExtendedFrom.Add(new Where(mod.Id, raw.File, Kinds.Theme, raw.Id));
                     continue;
                 }
+
+                if (AddsToItsOwn(mod, key, Kinds.Theme))
+                    continue;
 
                 log.Warning(mod.Id, raw.File, Kinds.Theme, raw.Id,
                     registry.WhyMissing(key, "theme", mod.Id, "Id", Kinds.Theme) + ", so there is nothing to extend. The extension is skipped");

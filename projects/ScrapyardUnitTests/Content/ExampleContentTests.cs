@@ -71,7 +71,7 @@ namespace Scrapyard.UnitTests.Content
             ContentRegistry registry = Load(withAddOn: true, withExample: false);
 
             ContentMessage error = Assert.Single(registry.Log.Messages, m => m.Severity == ContentSeverity.Error);
-            Assert.StartsWith("this mod uses content of mod 'ScrapyardExample', which is not loaded. ", error.Text);
+            Assert.StartsWith("this mod uses content of mod 'ScrapyardExample', which is not loaded, in ", error.Text);
             Assert.Equal("no loaded mod has the id 'ScrapyardExample', so there is nothing to extend. The extension is skipped",
                 Assert.Single(registry.Log.Messages, m => m.Severity == ContentSeverity.Warning).Text);
             Assert.Empty(registry.Themes);

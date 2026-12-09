@@ -38,7 +38,7 @@ namespace Scrapyard.Engine.Content
         private const string ManifestRoot = "ScrapyardManifest";
         private const string ContentRoot = "ScrapyardContent";
 
-        private static readonly Regex ModId = new Regex(@"^[A-Za-z0-9_\-]+$");
+        private static readonly Regex ModId = new Regex(@"^[A-Za-z0-9_\-]+\z");
         private static readonly Regex NotAnElement = new Regex(@"<!--.*?-->|<\?.*?\?>|<![^>]*>", RegexOptions.Singleline);
         private static readonly Regex FirstElement = new Regex(@"<([\w:.\-]+)");
         private static readonly Regex LineInMessage = new Regex(@"\((\d+), \d+\)");
@@ -129,7 +129,7 @@ namespace Scrapyard.Engine.Content
 
                 if (!exists)
                 {
-                    log.Error(manifest.Id, path, null, null, "the file is listed in the manifest but not found in the mod (files under Data/Scripts can't be read)");
+                    log.Error(manifest.Id, path, null, null, "the file is listed in the manifest but not found in the mod. Write the path from the mod's root, such as Scrapyard/Loot.xml (files under Data/Scripts can't be read)");
                     continue;
                 }
 

@@ -16,6 +16,7 @@ namespace Scrapyard.Engine.Content
         private static RawSlot Slot(ModContent content, SlotXml xml, Where owner, string label, string generatedPoolId, bool isAnchor, string path, ContentLog log)
         {
             string which = label + ": ";
+            string inlineIn = label + " of " + owner.Kind.ToLowerInvariant() + " '" + owner.Id + "'";
             // A name the schema doesn't have, on the slot or in its placement or conditions.
             bool ok = !HasUnknownName(content, owner.File, path);
 
@@ -33,7 +34,7 @@ namespace Scrapyard.Engine.Content
             {
                 log.Error(owner, which + "has both Ref=\"" + xml.Ref + "\" and <Entry> elements; a slot names a pool or lists its own entries");
                 ok = false;
-                DefineStructuresIn(content, xml.Entries, null, label + " of " + owner.Kind.ToLowerInvariant() + " '" + owner.Id + "'", owner.File, path, log);
+                DefineStructuresIn(content, xml.Entries, null, inlineIn, owner.File, path, log);
             }
             else if (xml.Ref != null)
             {
@@ -45,22 +46,8 @@ namespace Scrapyard.Engine.Content
             else if (xml.Entries.Count > 0)
             {
                 // The entries become a pool of their own, so that a slot always has one Ref.
-                var pool = new PoolDef { Id = generatedPoolId, Mod = content.Id, File = owner.File, HadEntries = true, SlotLabel = label, OwnerKind = owner.Kind, OwnerId = owner.Id };
-                string inlineIn = label + " of " + owner.Kind.ToLowerInvariant() + " '" + owner.Id + "'";
-                var seen = new HashSet<string>();
-                for (int i = 0; i < xml.Entries.Count; i++)
-                {
-                    PoolEntry entry = Entry(content, xml.Entries[i], which + "entry " + (i + 1) + ": ", null, inlineIn, owner, path + "/Entry[" + i + "]", log);
-                    if (entry == null)
-                    {
-                        pool.LostEntries = true;
-                        continue;
-                    }
-
-                    if (!seen.Add(entry.Ref))
-                        log.Warning(owner, which + "'" + ContentIds.Shown(entry.Ref, content.Id) + "' is listed more than once; use Weight to make an entry more likely");
-                    pool.Entries.Add(entry);
-                }
+                var pool = new PoolDef { Id = generatedPoolId, Mod = content.Id, File = owner.File, SlotLabel = label, OwnerKind = owner.Kind, OwnerId = owner.Id };
+                AddEntries(content, xml.Entries, pool, which, null, inlineIn, owner, path, log);
 
                 // The pool goes where the slot goes: it reaches the registry only with it.
                 slot.Def.OwnPool = pool;
@@ -74,6 +61,7 @@ namespace Scrapyard.Engine.Content
                 ok = false;
             }
 
+            LeaveOutMistypedPlacements(content, owner.File, path, xml);
             ok &= SlotValues(xml, which, owner, log, out slot.Values);
             // Unreadable, or not stated while the profile that may state it can't be read.
             slot.RequiredUnsure = xml.Required != null ? slot.Values.Required == null : !profileRead;
@@ -81,6 +69,18 @@ namespace Scrapyard.Engine.Content
 
             slot.Invalid = !ok;
             return slot;
+        }
+
+        // A placement with a name the schema doesn't have is not read: the unknown name is
+        // the error, and what seems to be missing in it may be there under that name.
+        private static void LeaveOutMistypedPlacements(ModContent content, string file, string path, SlotValuesXml xml)
+        {
+            if (HasUnknownName(content, file, path + "/Scatter[0]"))
+                xml.Scatter = null;
+            if (HasUnknownName(content, file, path + "/Pinned[0]"))
+                xml.Pinned = null;
+            if (HasUnknownName(content, file, path + "/Line[0]"))
+                xml.Line = null;
         }
 
         // False after an error. True with a null placement when none is written.

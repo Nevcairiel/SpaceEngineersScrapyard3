@@ -63,6 +63,12 @@ namespace Scrapyard.Engine.Content
             Written.Add(new WrittenDef { Kind = kind, Id = id, File = file, InlineIn = inlineIn });
         }
 
+        /// <summary>Whether the mod wrote a definition of this kind and id, used or not.</summary>
+        public bool HasWritten(string kind, string id)
+        {
+            return Written.Exists(written => written.Kind == kind && written.Id == id);
+        }
+
         /// <summary>Whether the mod wrote a definition of one of the kinds with this id that was not rejected.</summary>
         public bool HasUsable(string id, params string[] kinds)
         {
@@ -124,9 +130,10 @@ namespace Scrapyard.Engine.Content
             {
                 need = new Need
                 {
-                    Start = "this mod uses content of mod '" + neededMod + "', " + Missing.ModState(neededMod, mods) + ". ",
+                    Start = "this mod uses content of mod '" + neededMod + "', " + Missing.ModState(neededMod, mods) + ", ",
                     // A '/' in a name that was not meant as a mod id is the other way to get here.
-                    End = mods.ContainsKey(neededMod) ? "" : ". In a reference, what stands before '/' is the id of a mod",
+                    End = ". What needs it is not used; a structure or rule that only takes its loot or datapads from it stays and gets none"
+                        + (mods.ContainsKey(neededMod) ? "" : ". In a reference, what stands before '/' is the id of a mod"),
                 };
                 need.Message = log.Error(Id, null, null, null, "");
                 _needs[neededMod] = need;
@@ -141,7 +148,7 @@ namespace Scrapyard.Engine.Content
 
             need.Places++;
             need.Message.Text = need.Start
-                + (need.Places == 1 ? "1 place that needs it is not used: " : need.Places + " places that need it are not used, for example: ") + need.Shown
+                + (need.Places == 1 ? "in 1 place: " : "in " + need.Places + " places, for example: ") + need.Shown
                 + need.End;
         }
 
