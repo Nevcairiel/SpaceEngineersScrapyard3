@@ -47,7 +47,7 @@ namespace Scrapyard.Tests
                 if (piece.Spacing != piece.Slot.Spacing)
                     return name + ": Spacing is not its slot's";
 
-                if (piece.Kind != KindOf(piece.Slot, i))
+                if (piece.Kind != KindOf(piece, i))
                     return name + ": Kind is " + piece.Kind + ", which is not how its slot places";
 
                 string wrong = piece.Kind == PieceKind.Pinned ? Hangs(plan, i) : Stands(piece, terrain, frame, tolerance);
@@ -68,9 +68,21 @@ namespace Scrapyard.Tests
                         return name + " and piece " + j + " (" + plan.Pieces[j].Structure.Id + "): " + wrong;
                 }
 
-                if (piece.Kind == PieceKind.Scatter)
+                wrong = InLine(plan, i);
+                if (wrong != null)
+                    return name + ": " + wrong;
+
+                var line = piece.Slot.Placement as LinePlacement;
+                if (piece.Kind == PieceKind.Scatter || piece.Kind == PieceKind.LineFirst && !piece.LineByOffset)
                 {
-                    wrong = ScatterGap(piece, plan.Pieces[piece.Parent]);
+                    FloatRange distance = line != null ? line.Distance.Value : ((ScatterPlacement)piece.Slot.Placement).Distance;
+                    wrong = ScatterGap(piece, plan.Pieces[piece.Parent], distance);
+                    if (wrong != null)
+                        return name + ": " + wrong;
+                }
+                else if (piece.Kind == PieceKind.LineFirst)
+                {
+                    wrong = LineFirstAt(piece, plan.Pieces[piece.Parent], line);
                     if (wrong != null)
                         return name + ": " + wrong;
                 }
@@ -84,6 +96,13 @@ namespace Scrapyard.Tests
                     return "a dropped " + dropped.Structure.Id + " has Parent " + dropped.Parent;
                 if (string.IsNullOrEmpty(dropped.Reason))
                     return "a dropped " + dropped.Structure.Id + " has no reason";
+
+                // Its slot is one of the piece it would have stood by, or the theme's, or the anchor's own line.
+                bool owned = plan.Pieces[dropped.Parent].Structure.Slots.Contains(dropped.Slot);
+                if (dropped.Parent == 0)
+                    owned |= plan.Theme.Slots.Contains(dropped.Slot) || plan.Theme.Anchor == dropped.Slot;
+                if (!owned)
+                    return "a dropped " + dropped.Structure.Id + " has Parent " + dropped.Parent + ", which does not own its slot";
             }
 
             if (Math.Abs(plan.Radius - radius) > 1e-9)
@@ -208,16 +227,82 @@ namespace Scrapyard.Tests
             return null;
         }
 
-        // The kind a slot's placement gives its piece. Lines are not planned yet.
-        private static PieceKind KindOf(SlotDef slot, int index)
+        // The kind a slot's placement gives its piece.
+        private static PieceKind KindOf(PlannedPiece piece, int index)
         {
             if (index == 0)
                 return PieceKind.Anchor;
 
-            var pinned = slot.Placement as PinnedPlacement;
+            var pinned = piece.Slot.Placement as PinnedPlacement;
             if (pinned != null)
                 return pinned.OnGround ? PieceKind.PinnedToGround : PieceKind.Pinned;
+            if (piece.Slot.Placement is LinePlacement)
+                return piece.Line == index ? PieceKind.LineFirst : PieceKind.LineNext;
             return PieceKind.Scatter;
+        }
+
+        // How far a piece standing level reaches from its pivot along a direction on the map.
+        private static double Along(PlannedPiece piece, Vector2D direction)
+        {
+            return PieceStand.FootprintAt(piece.Structure, Vector2D.Zero, piece.Heading).Extent(Vector2D.Zero, direction);
+        }
+
+        // Whether a piece of a line is in its line as the rules say: after the first, on
+        // the straight line through the first pivot, looking the way the first does, and no
+        // closer behind the piece before it than the smallest gap. How long a hole may be
+        // the plan does not say: pieces that found no ground and rolled gaps leave them.
+        private static string InLine(ClusterPlan plan, int index)
+        {
+            PlannedPiece piece = plan.Pieces[index];
+            var line = piece.Slot.Placement as LinePlacement;
+            if (line == null)
+                return piece.Line != -1 || piece.LineByOffset ? "it is in a line though its slot places none" : null;
+
+            if (piece.Line < 0 || piece.Line > index)
+                return "Line is " + piece.Line;
+            PlannedPiece first = plan.Pieces[piece.Line];
+            if (first.Line != piece.Line || first.Slot != piece.Slot)
+                return "Line does not name the first piece of its line";
+            if (piece.LineByOffset != (line.Offset != null))
+                return "LineByOffset is not what its slot says";
+            if (piece.Line == index)
+                return null;
+
+            if (piece.Parent != (piece.Line == 0 ? 0 : first.Parent))
+                return "its parent is not its line's";
+            if (piece.Heading != first.Heading)
+                return "it does not look the way its line's first piece does";
+
+            Vector2D along = Headings.Direction(first.Heading + line.Direction * Math.PI / 180);
+            Vector2D from = piece.Spot - first.Spot;
+            if (Math.Abs(from.X * along.Y - from.Y * along.X) > 1e-6)
+                return "its pivot is not on its line";
+
+            int before = index - 1;
+            while (plan.Pieces[before].Line != piece.Line)
+                before--;
+            PlannedPiece earlier = plan.Pieces[before];
+            double gap = Vector2D.Dot(from, along) - Along(piece, -along) - (Vector2D.Dot(earlier.Spot - first.Spot, along) + Along(earlier, along));
+            if (gap < line.Gap.Min - 1e-6)
+                return "it is " + Text(gap) + " m behind the piece before it, less than its line's smallest Gap of " + Text(line.Gap.Min);
+
+            return null;
+        }
+
+        // A line's first piece at an Offset has its pivot there, on the map, and looks as its slot says.
+        private static string LineFirstAt(PlannedPiece piece, PlannedPiece parent, LinePlacement line)
+        {
+            Vector3 offset = line.Offset.Value;
+            if (Vector2D.Distance(piece.Spot, parent.Spot + Headings.Turn(new Vector2D(offset.X, offset.Z), parent.Heading)) > 1e-9)
+                return "Spot is not at its line's offset from its parent";
+            if (line.Yaw != null && Math.Abs(piece.Heading - (parent.Heading + line.Yaw.Value * Math.PI / 180)) > 1e-9)
+                return "Heading is not its parent's turned by its Yaw";
+
+            Vector2D towards = parent.Spot - piece.Spot;
+            if (line.Yaw == null && line.FaceParent && towards.Length() > 1e-9
+                && Vector2D.Distance(Headings.Direction(piece.Heading), towards / towards.Length()) > 1e-9)
+                return "it does not face its parent";
+            return null;
         }
 
         // A plain pinned slot's frame in its parent's: up as written, forward squared against it.
@@ -313,10 +398,10 @@ namespace Scrapyard.Tests
             if (piece.Kind != PieceKind.Pinned)
                 return false;
 
-            PieceKind parent = plan.Pieces[piece.Parent].Kind;
-            if (parent == PieceKind.Pinned)
+            PlannedPiece parent = plan.Pieces[piece.Parent];
+            if (parent.Kind == PieceKind.Pinned)
                 return MayOverlap(plan, piece.Parent, earlier);
-            return parent == PieceKind.PinnedToGround && plan.Pieces[piece.Parent].Parent == earlier;
+            return (parent.Kind == PieceKind.PinnedToGround || parent.Kind == PieceKind.LineFirst && parent.LineByOffset) && parent.Parent == earlier;
         }
 
         // Whether two boxes reach more than 2 mm into each other: no direction among the
@@ -351,7 +436,18 @@ namespace Scrapyard.Tests
         private static string Room(ClusterPlan plan, int laterIndex, int earlierIndex)
         {
             PlannedPiece later = plan.Pieces[laterIndex], earlier = plan.Pieces[earlierIndex];
-            if (later.Kind == PieceKind.Pinned || later.Kind == PieceKind.PinnedToGround)
+
+            // The pieces of one line stand as the line puts them, short of overlapping:
+            // one without a static grid lies on its own ground and could lean into a neighbour.
+            if (later.Line >= 0 && later.Line == earlier.Line)
+                return MapRect.Overlap(later.Footprint, earlier.Footprint) ? "they overlap, though in one line" : null;
+
+            // A later piece of a line that its author started at an offset may come as
+            // close to the line's parent as it does, short of overlapping it.
+            if (later.Kind == PieceKind.LineNext && later.LineByOffset && earlierIndex == later.Parent)
+                return MapRect.Overlap(later.Footprint, earlier.Footprint) ? "they overlap" : null;
+
+            if (later.Kind == PieceKind.Pinned || later.Kind == PieceKind.PinnedToGround || later.Kind == PieceKind.LineFirst && later.LineByOffset)
             {
                 // It stands where its author put it, and only must not overlap.
                 if (MayOverlap(plan, laterIndex, earlierIndex))
@@ -382,9 +478,8 @@ namespace Scrapyard.Tests
         // for the piece standing level: one without a static grid was put there level, and
         // lying on a slope its outline is another. That it keeps the spacing as it lies is
         // Room's matter.
-        private static string ScatterGap(PlannedPiece piece, PlannedPiece parent)
+        private static string ScatterGap(PlannedPiece piece, PlannedPiece parent, FloatRange distance)
         {
-            FloatRange distance = ((ScatterPlacement)piece.Slot.Placement).Distance;
             double gap = MapRect.Gap(PieceStand.FootprintAt(piece.Structure, piece.Spot, piece.Heading), parent.Footprint);
             double least = Math.Min(Math.Max(distance.Min, Math.Max(piece.Spacing, parent.Spacing)), distance.Max);
             if (gap < least - MapRect.Tolerance || gap > distance.Max + RadiusBound.ScatterSlack + MapRect.Tolerance)

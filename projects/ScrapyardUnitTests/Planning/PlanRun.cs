@@ -39,7 +39,10 @@ namespace Scrapyard.UnitTests.Planning
                 PlannedPiece piece = plan.Pieces[i];
                 text.Append(i).Append(' ').Append(piece.Structure.Id).Append(' ').Append(piece.Kind).Append(" of ").Append(piece.Parent)
                     .Append(" at ").Append(Number(piece.Spot.X)).Append(' ').Append(Number(piece.Spot.Y))
-                    .Append(" heading ").Append(Number(piece.Heading)).Append('\n');
+                    .Append(" heading ").Append(Number(piece.Heading));
+                if (piece.Line >= 0)
+                    text.Append(" line ").Append(piece.Line);
+                text.Append('\n');
             }
 
             foreach (DroppedPiece dropped in plan.Dropped)
@@ -66,6 +69,8 @@ namespace Scrapyard.UnitTests.Planning
                 Assert.Same(a.Pieces[i].Slot, b.Pieces[i].Slot);
                 Assert.Equal(a.Pieces[i].Parent, b.Pieces[i].Parent);
                 Assert.Equal(a.Pieces[i].Kind, b.Pieces[i].Kind);
+                Assert.Equal(a.Pieces[i].Line, b.Pieces[i].Line);
+                Assert.Equal(a.Pieces[i].LineByOffset, b.Pieces[i].LineByOffset);
                 Assert.Equal(a.Pieces[i].Spot, b.Pieces[i].Spot);
                 Assert.Equal(a.Pieces[i].Heading, b.Pieces[i].Heading);
                 Assert.Equal(a.Pieces[i].Bottom, b.Pieces[i].Bottom);

@@ -83,7 +83,10 @@ its parent. The inner circle is the plan's radius, the dashed one the radius bou
                 return 1;
             }
 
-            ContentRegistry registry = Load(addOn);
+            var unmeasured = new List<string>();
+            ContentRegistry registry = ExampleContent.Load(addOn, unmeasured);
+            foreach (string key in unmeasured)
+                Console.Error.WriteLine("No recorded measure for " + key + "; it is drawn as a stand-in.");
             ThemeDef theme = registry.Themes.Values.FirstOrDefault(t => t.Id == themeId || t.Key == themeId);
             if (theme == null)
             {
@@ -120,49 +123,6 @@ its parent. The inner circle is the plan's radius, the dashed one the radius bou
             for (int i = 0; i < jobs.Count; i++)
                 Console.WriteLine("seed " + (first + i) + ": " + Summary(jobs[i], terrains[i]));
             return 0;
-        }
-
-        private static ContentRegistry Load(bool addOn)
-        {
-            var files = new FolderContentFiles();
-            if (addOn)
-                files.AddMod(Path.Combine(RepositoryPaths.Root, "mods", "ScrapyardExampleAddOn"));
-            files.AddMod(Path.Combine(RepositoryPaths.Root, "mods", "ScrapyardExample"));
-            ContentRegistry registry = ContentLoader.Load(files, ExamplePrefabs.Game());
-            UseRecordedMeasures(registry);
-            return registry;
-        }
-
-        // Outside the game the example prefabs are stand-ins of a block or two. Their real
-        // boxes are in the file the in-game test records, so the pieces get those: the size
-        // and whether there is a static grid. The small grids stay the stand-ins'.
-        private static void UseRecordedMeasures(ContentRegistry registry)
-        {
-            string file = Path.Combine(RepositoryPaths.Root, "mods", "ScrapyardTests", "Expected", "PrefabMeasures.txt");
-            StructureDef structure = null;
-            var found = new HashSet<string>();
-            foreach (string line in File.ReadAllLines(file))
-            {
-                if (line.StartsWith("Structure "))
-                {
-                    registry.Structures.TryGetValue(line.Substring(10).Trim(), out structure);
-                }
-                else if (structure != null && line.StartsWith("  box: "))
-                {
-                    float[] n = line.Substring(7).Split(new[] { '(', ')', ',', ' ' }, StringSplitOptions.RemoveEmptyEntries)
-                        .Where(part => part != "to").Select(part => float.Parse(part, CultureInfo.InvariantCulture)).ToArray();
-                    structure.Piece.Box = new BoundingBox(new Vector3(n[0], n[1], n[2]), new Vector3(n[3], n[4], n[5]));
-                    structure.Piece.MeasuredBox = structure.Piece.Box;
-                    found.Add(structure.Key);
-                }
-                else if (structure != null && line.StartsWith("  blocks: "))
-                {
-                    structure.Piece.HasStatic = line.EndsWith("static: yes");
-                }
-            }
-
-            foreach (string key in registry.Structures.Keys.Where(key => !found.Contains(key)).OrderBy(key => key, StringComparer.Ordinal))
-                Console.Error.WriteLine("No recorded measure for " + key + "; it is drawn as a stand-in.");
         }
 
         private static string Summary(PlanJob job, ITerrain terrain)

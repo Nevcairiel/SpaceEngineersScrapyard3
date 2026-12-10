@@ -151,7 +151,13 @@ game with a throw-away test case on the test world's planet (removed again).
    author who wants no room kept around a pinned piece writes `Spacing="0"` on the slot.
 6. **A line started by `Offset`** may run as close to its parent as the author put it: none
    of its pieces keeps a `Spacing` from the line's parent, but the pieces after the first may
-   not overlap it. Against all other pieces the normal `Spacing` holds.
+   not overlap it. The first piece stands where the author put it, like a pinned piece
+   (decision 5): against the other pieces it only must not overlap them. For the pieces
+   after it the normal `Spacing` holds against everything but the line's parent. An author
+   who wants the other pieces to stay away from a fence writes the fence's slot first, with
+   a `Spacing`: slots are placed in the order written, and every later piece keeps the
+   larger `Spacing` from what stands already (decision 4). (Corrected after the review of
+   task 8, which found this decision and gap rule 3 saying different things.)
 7. **A required slot that fails blocks its parent, not more.** The piece that owns the slot
    can't stand at that spot, and everything already placed under it there is taken back.
    Whether that goes further up is the parent's own slot's matter: optional, the piece is
@@ -483,7 +489,11 @@ its slot's `Spacing`, the anchor too. The first line that fits decides:
 1. E is in N's **exempt set**: not checked. The exempt set of a plain pinned piece is its
    parent and the parent's exempt set; of a pinned-to-ground piece and of a line's first
    piece by `Offset` it is the parent; of every other piece it is empty.
-2. N and E are pieces of the same line: not checked.
+2. N and E are pieces of the same line: no overlap. Standing level they can't overlap, by
+   the way a line's places are counted; a piece without a static grid lies on its own
+   ground and can lean into its neighbour, and is then left out like one that finds no
+   ground (decided with Hendrik after the review of task 8, which measured loose
+   neighbours up to 1.1 m in each other on furrowed ground).
 3. N is a plain pinned piece, a pinned-to-ground piece or a line's first piece by `Offset`:
    no overlap. Where N and E are both plain pinned and have the same nearest ancestor that
    stands on the terrain, that is asked of their boxes in 3D, each turned and moved by its
@@ -1161,6 +1171,25 @@ If it is the first piece, the line goes with it. This is the one place where a p
 taken from the middle of the list; a piece that was dropped earlier for standing too close
 to the one taken out stays dropped. `Required` on the line's slot counts the first piece
 only.
+
+As built. `Line` places the first piece (`LineFirstAt` for an `Offset`; `Scatter` with
+`startsLine` for a `Distance`, which then leaves the piece's own slots alone), `LineRest` the
+pieces after it and `LineSlots` their own slots; `TakeOut` is the removal from the middle. An
+anchor's line runs `LineRest`, then the anchor's own slots, which are the site's, then
+`LineSlots` for the others. Places along the line are counted with the pieces standing level,
+the first one too. A line that has no first piece, or loses it, leaves a `Dropped` entry for
+every real piece rolled: the first with the reason, the others with
+`PlanJob.LineNotStarted`. A first piece at an `Offset` of zero with `FaceParent` has no way
+to face and looks as its parent does. A plain pinned piece on such a first piece may overlap
+the line's parent too, as one on a pinned-to-ground piece may (the exempt set, rule 1).
+`PlanChecker` holds a line piece's `Line`, `LineByOffset`, parent and heading, its pivot on
+the line and the smallest `Gap` to the piece before it; how long a hole may be it can't
+know, since the plan doesn't say which places found no ground or were rolled as gaps. The
+example content's real boxes come from `ExampleContent.Load` (`Planning/ExampleContent.cs`),
+which the picture tool uses too, and the recorded plans are in
+`Planning/Recorded/FarmPlans.txt`. The stake test takes the near end of each panel for the
+required case: at the far end the first panel's stake fails and the whole line goes, which
+is a test of its own.
 
 - [ ] **Step 1: Failing tests.** Five equal 5 m panels, `Direction` 90, `Gap` 0, flat: the
   pivots lie 5 m apart on a straight line to the first panel's right, all headings equal,

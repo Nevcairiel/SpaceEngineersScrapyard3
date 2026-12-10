@@ -175,21 +175,6 @@ namespace Scrapyard.UnitTests.Planning
             Assert.Equal(new[] { "Farm", "Car", "Crate" }, plan.Pieces.Select(piece => piece.Structure.Id));
         }
 
-        [Fact]
-        public void LinesAreLeftOutForNow()
-        {
-            ThemeDef theme = _content.Theme("Later", PlanContent.Slot("House"),
-                PlanContent.Slot("Crate", PlanContent.Pinned(8, 0, 0, true), required: true),
-                PlanContent.Slot("Crate", PlanContent.Line(5, 10), 3, 3));
-
-            PlanJob job = PlanRun.ToEnd(Roll(theme, 1), new FlatTerrain(), Site);
-
-            Assert.Equal(PlanState.Planned, job.State);
-            Assert.Equal(2, job.Plan.Pieces.Count);
-            Assert.Equal(3, job.Plan.Dropped.Count);
-            Assert.All(job.Plan.Dropped, dropped => Assert.Equal(PlanJob.NotYetPlanned, dropped.Reason));
-        }
-
         // --- the budget ----------------------------------------------------------------------
 
         public static IEnumerable<object[]> Grounds()

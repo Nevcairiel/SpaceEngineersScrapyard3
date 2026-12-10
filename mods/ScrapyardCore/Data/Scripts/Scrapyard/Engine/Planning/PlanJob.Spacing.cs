@@ -9,12 +9,19 @@ namespace Scrapyard.Engine.Planning
         // Whether a piece with this footprint and spacing has the room it needs from every
         // placed piece: no overlap, and a gap of the larger of the two spacings. Null when
         // it has, else what is in the way.
-        private string Crowded(MapRect footprint, float spacing)
+        //
+        // A later piece of a line only must not overlap the pieces of its own line, nor
+        // the parent of a line that the author started at an offset. Standing level the
+        // pieces of a line are clear of each other by the way their places are counted;
+        // one without a static grid lies on its own ground and can lean into a neighbour.
+        private string Crowded(MapRect footprint, float spacing, int line = -1, int overlapOnly = -1)
         {
-            foreach (PlannedPiece placed in _plan.Pieces)
+            for (int i = 0; i < _plan.Pieces.Count; i++)
             {
+                PlannedPiece placed = _plan.Pieces[i];
                 double gap = Math.Max(spacing, placed.Spacing);
-                if (MapRect.KeepsGap(footprint, placed.Footprint, gap))
+                bool noSpacing = i == overlapOnly || line >= 0 && placed.Line == line;
+                if (noSpacing ? !MapRect.Overlap(footprint, placed.Footprint) : MapRect.KeepsGap(footprint, placed.Footprint, gap))
                     continue;
 
                 return MapRect.Overlap(footprint, placed.Footprint)
@@ -58,20 +65,21 @@ namespace Scrapyard.Engine.Planning
         }
 
         // Whether a piece is one that a pinned piece may overlap as it may its own parent:
-        // a plain pinned piece its parent and what that may, a piece pinned to ground its
-        // parent only.
+        // a plain pinned piece its parent and what that may, a piece pinned to ground and
+        // the first piece of a line started at an offset its parent only.
         private bool Exempt(int pinned, int piece)
         {
             while (true)
             {
-                PieceKind kind = _plan.Pieces[pinned].Kind;
-                if (kind != PieceKind.Pinned && kind != PieceKind.PinnedToGround)
+                PlannedPiece placed = _plan.Pieces[pinned];
+                bool onGround = placed.Kind == PieceKind.PinnedToGround || placed.Kind == PieceKind.LineFirst && placed.LineByOffset;
+                if (placed.Kind != PieceKind.Pinned && !onGround)
                     return false;
 
-                pinned = _plan.Pieces[pinned].Parent;
+                pinned = placed.Parent;
                 if (pinned == piece)
                     return true;
-                if (kind == PieceKind.PinnedToGround)
+                if (onGround)
                     return false;
             }
         }

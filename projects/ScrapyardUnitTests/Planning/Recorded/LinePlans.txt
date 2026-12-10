@@ -1,0 +1,44 @@
+seed 1 radius 56.283772
+0 Post Anchor of -1 at 0 0 heading 4.60915375
+1 Panel LineFirst of 0 at -13.4053337 -3.37238397 heading 2.86052699 line 1
+2 Long LineNext of 0 at -19.500497 2.96228541 heading 2.86052699 line 1
+3 Long LineNext of 0 at -25.4226877 9.11718546 heading 2.86052699 line 1
+4 Long LineNext of 0 at -32.0965032 16.053245 heading 2.86052699 line 1
+5 Long LineNext of 0 at -38.0751402 22.2668093 heading 2.86052699 line 1
+6 Long LineNext of 0 at -43.9938662 28.4181084 heading 2.86052699 line 1
+7 Long LineFirst of 0 at -6.5863676 -5.34974409 heading 5.37360912 line 7
+8 Panel LineNext of 0 at -1.96488593 -11.2894797 heading 5.37360912 line 7
+9 Long LineNext of 0 at 2.58956827 -17.1430686 heading 5.37360912 line 7
+10 Long LineNext of 0 at 7.9075335 -23.9779561 heading 5.37360912 line 7
+11 Long LineNext of 0 at 13.3383017 -30.9578231 heading 5.37360912 line 7
+12 Crate Scatter of 0 at -0.0573830072 7.988311 heading 2.74916717
+13 Crate Scatter of 0 at -11.0189167 9.29428626 heading 5.53676741
+14 Crate Scatter of 0 at -11.3871982 3.45649707 heading 6.22676487
+seed 2 radius 33.2736876
+0 Post Anchor of -1 at 0 0 heading 4.81291515
+1 Panel LineFirst of 0 at 3.32336585 -11.952336 heading 2.83676531 line 1
+2 Long LineNext of 0 at -1.58181552 -6.60577046 heading 2.83676531 line 1
+3 Panel LineNext of 0 at -6.47437335 -1.2729644 heading 2.83676531 line 1
+4 Long LineNext of 0 at -17.3934245 10.6286184 heading 2.83676531 line 1
+5 Long LineNext of 0 at -23.6517734 17.4501138 heading 2.83676531 line 1
+6 Long LineFirst of 0 at -5.36756734 -6.57185064 heading 1.993119 line 6
+7 Long LineNext of 0 at -13.9853408 12.605976 heading 1.993119 line 6
+8 Long LineNext of 0 at -17.694665 20.8606344 heading 1.993119 line 6
+9 Crate Scatter of 0 at -25.7806988 -6.15739589 heading 5.69748303
+10 Crate Scatter of 0 at -23.6663955 -1.06557265 heading 3.67593818
+11 Crate Scatter of 0 at 25.6798716 -9.60728998 heading 2.70272671
+dropped Panel of 0: it overlaps Panel
+seed 3 radius 55.4062961
+0 Post Anchor of -1 at 0 0 heading 5.82729158
+1 Long LineFirst of 0 at -9.52691288 7.38902684 heading 4.04674238 line 1
+2 Long LineNext of 0 at -18.3677243 3.84198535 heading 4.04674238 line 1
+3 Long LineNext of 0 at -43.2147657 -6.12695105 heading 4.04674238 line 1
+4 Long LineNext of 0 at -51.3390102 -9.38649718 heading 4.04674238 line 1
+5 Panel LineFirst of 0 at 2.74561787 -8.02879708 heading 0.536537445 line 5
+6 Panel LineNext of 0 at 8.09566165 -4.84695138 heading 0.536537445 line 5
+7 Long LineNext of 0 at 14.2618985 -1.17968904 heading 0.536537445 line 5
+8 Long LineNext of 0 at 21.678085 3.23095919 heading 0.536537445 line 5
+9 Panel LineNext of 0 at 27.755065 6.8451376 heading 0.536537445 line 5
+10 Crate Scatter of 0 at -6.32617833 4.67981293 heading 4.03484856
+11 Crate Scatter of 0 at 2.91297591 -16.0921628 heading 5.91222154
+12 Crate Scatter of 0 at 18.2547399 -17.1637113 heading 4.01044184

@@ -24,8 +24,6 @@ namespace Scrapyard.Engine.Planning
         /// <summary>How many spots a scattered piece tries, and how many headings the anchor.</summary>
         public const int ScatterTries = 8;
 
-        public const string NotYetPlanned = "not yet planned";
-
         private readonly RolledCluster _rolled;
         private readonly ITerrain _terrain;
         private readonly Vector3D _site;
@@ -138,13 +136,22 @@ namespace Scrapyard.Engine.Planning
                 yield break;
             }
 
+            // An anchor that starts a line: the line's pieces, then the anchor's own slots, then theirs.
+            var lineIndexes = new List<int>();
+            var linePieces = new List<RolledPiece>();
             if (anchorSlot.Slot.Placement is LinePlacement)
             {
-                for (int i = 1; i < anchorSlot.Pieces.Count; i++)
-                    Drop(anchorSlot.Pieces[i], anchorSlot.Slot, 0, NotYetPlanned);
+                _plan.Pieces[0].Line = 0;
+                IEnumerator<int> rest = LineRest(0, 0, anchorSlot, lineIndexes, linePieces);
+                while (rest.MoveNext())
+                    yield return rest.Current;
             }
 
             IEnumerator<int> slots = PlaceSlots(0, anchor.Slots, true);
+            while (slots.MoveNext())
+                yield return slots.Current;
+
+            slots = LineSlots(0, anchorSlot, lineIndexes, linePieces, false, 0);
             while (slots.MoveNext())
                 yield return slots.Current;
 
@@ -173,30 +180,40 @@ namespace Scrapyard.Engine.Planning
                 if (State == PlanState.Rejected || _blocked != null)
                     continue;
 
-                if (slot.Slot.Placement is LinePlacement)
-                {
-                    foreach (RolledPiece piece in slot.Pieces)
-                        Drop(piece, slot.Slot, parent, NotYetPlanned);
-                    continue;
-                }
-
                 int placed = 0;
                 string reason = null;
-                foreach (RolledPiece piece in slot.Pieces)
+                var scatter = slot.Slot.Placement as ScatterPlacement;
+                if (slot.Slot.Placement is LinePlacement)
                 {
+                    // A line stands or falls with its first piece, and so does the slot.
                     int before = _plan.Pieces.Count;
-                    IEnumerator<int> tries = slot.Slot.Placement is PinnedPlacement ? Pin(parent, slot.Slot, piece) : Scatter(parent, slot.Slot, piece);
-                    while (tries.MoveNext())
-                        yield return tries.Current;
+                    IEnumerator<int> line = Line(parent, slot);
+                    while (line.MoveNext())
+                        yield return line.Current;
 
-                    if (_plan.Pieces.Count == before)
+                    reason = _reason;
+                    placed = _plan.Pieces.Count > before ? 1 : 0;
+                }
+                else
+                {
+                    foreach (RolledPiece piece in slot.Pieces)
                     {
-                        reason = _reason;
-                        Drop(piece, slot.Slot, parent, reason);
-                    }
-                    else
-                    {
-                        placed++;
+                        int before = _plan.Pieces.Count;
+                        IEnumerator<int> tries = scatter == null
+                            ? Pin(parent, slot.Slot, piece)
+                            : Scatter(parent, slot.Slot, piece, scatter.Distance, scatter.Yaw, scatter.FaceParent, false);
+                        while (tries.MoveNext())
+                            yield return tries.Current;
+
+                        if (_plan.Pieces.Count == before)
+                        {
+                            reason = _reason;
+                            Drop(piece, slot.Slot, parent, reason);
+                        }
+                        else
+                        {
+                            placed++;
+                        }
                     }
                 }
 

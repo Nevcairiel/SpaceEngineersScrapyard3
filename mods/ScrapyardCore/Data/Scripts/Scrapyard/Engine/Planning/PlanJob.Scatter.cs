@@ -18,9 +18,11 @@ namespace Scrapyard.Engine.Planning
         //
         // A try draws, in this order: where on the parent's middle line the ray starts, the
         // ray's direction, the gap, and the heading if it is random.
-        private IEnumerator<int> Scatter(int parentIndex, SlotDef slot, RolledPiece rolled)
+        //
+        // A line's first piece is found the same way around its parent, but its own slots
+        // wait until the line stands: the first spot at which it stands is its place.
+        private IEnumerator<int> Scatter(int parentIndex, SlotDef slot, RolledPiece rolled, FloatRange distance, float? yaw, bool faceParent, bool startsLine)
         {
-            var scatter = (ScatterPlacement)slot.Placement;
             StructureDef structure = rolled.Structure;
             PlannedPiece parent = _plan.Pieces[parentIndex];
 
@@ -28,13 +30,13 @@ namespace Scrapyard.Engine.Planning
             // A spacing is a single-precision number and a distance is not: 5.3 and 5.3 differ
             // by less than the gap may fall short anyway.
             double spacing = Math.Max(slot.Spacing, parent.Spacing);
-            if (spacing > scatter.Distance.Max + MapRect.Tolerance)
+            if (spacing > distance.Max + MapRect.Tolerance)
             {
-                _reason = "the spacing of " + Text(spacing) + " m to its parent is over its largest Distance of " + Text(scatter.Distance.Max) + " m";
+                _reason = "the spacing of " + Text(spacing) + " m to its parent is over its largest Distance of " + Text(distance.Max) + " m";
                 yield break;
             }
 
-            var gaps = new FloatRange(Math.Min(Math.Max(scatter.Distance.Min, spacing), scatter.Distance.Max), scatter.Distance.Max);
+            var gaps = new FloatRange(Math.Min(Math.Max(distance.Min, spacing), distance.Max), distance.Max);
             MapRect around = parent.Footprint;
             bool wide = around.Half.X >= around.Half.Y;
             Vector2D along = Headings.Turn(wide ? new Vector2D(1, 0) : new Vector2D(0, 1), around.Heading);
@@ -46,9 +48,9 @@ namespace Scrapyard.Engine.Planning
                 double direction = 2 * Math.PI * _random.NextDouble();
                 double gap = gaps.Roll(_random);
                 double heading;
-                if (scatter.Yaw != null)
-                    heading = parent.Heading + Headings.FromDegrees(scatter.Yaw.Value);
-                else if (scatter.FaceParent)
+                if (yaw != null)
+                    heading = parent.Heading + Headings.FromDegrees(yaw.Value);
+                else if (faceParent)
                     heading = direction + Math.PI;
                 else
                     heading = 2 * Math.PI * _random.NextDouble();
@@ -86,8 +88,12 @@ namespace Scrapyard.Engine.Planning
                     if (_reason == null)
                     {
                         int dropped = _plan.Dropped.Count;
-                        int index = Add(structure, slot, PieceKind.Scatter, parentIndex, spot, heading, standing);
+                        int index = Add(structure, slot, startsLine ? PieceKind.LineFirst : PieceKind.Scatter, parentIndex, spot, heading, standing);
+                        if (startsLine)
+                            _plan.Pieces[index].Line = index;
                         yield return Spent();
+                        if (startsLine)
+                            yield break;
 
                         IEnumerator<int> own = PlaceSlots(index, rolled.Slots, false);
                         while (own.MoveNext())
