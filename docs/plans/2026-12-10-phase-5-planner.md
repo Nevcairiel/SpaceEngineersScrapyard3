@@ -433,6 +433,7 @@ public struct MapRect
     public static double Gap(MapRect a, MapRect b);            // 0 when they touch or overlap
     public static bool Overlap(MapRect a, MapRect b);          // more than Tolerance deep
     public const double Tolerance = 0.001;
+    public static bool KeepsGap(MapRect a, MapRect b, double gap); // no overlap and the gap, each within Tolerance; every caller uses this
     public double Extent(Vector2D from, Vector2D direction);   // farthest corner from 'from' along a unit direction
     public double Reach(Vector2D from);                        // farthest corner's distance from 'from'
 }
