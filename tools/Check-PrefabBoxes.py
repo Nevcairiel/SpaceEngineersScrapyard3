@@ -8,8 +8,8 @@ right, y up, -z forward, in metres.
 
 The line it prints has the form of the "measured:" line in
 mods/ScrapyardTests/Expected/PrefabMeasures.txt, so the two can be compared. The script
-shares no code with the engine. It knows nothing of the content files (Up, Forward, Pivot,
-Footprint), does not handle prefabs of several grids, and always takes the first Remote
+shares no code with the engine. It knows nothing of the content files (Up, Forward, Yaw,
+Pivot, Footprint), does not handle prefabs of several grids, and always takes the first Remote
 Control: where the game would ask a working cockpit first, its box is not the engine's.
 
     python tools/Check-PrefabBoxes.py --without-type RemoteControl --without-name DeleteThisBlock <prefab.sbc>...

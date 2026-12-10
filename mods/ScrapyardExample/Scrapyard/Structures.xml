@@ -27,10 +27,14 @@
     <Entry Ref="(NPC-SY) Hangar #01" />
   </Pool>
 
-  <!-- One time in five a panel is missing -->
+  <!--
+    One time in five a panel is missing. The prefabs were built with the wall running
+    along their forward. Yaw turns the pieces a quarter to the right, so that a panel
+    looks across its wall and a line to its right (Direction 90) joins the walls end to end
+  -->
   <Pool Id="FencePanels" Profile="Building" NothingWeight="1">
-    <Entry Prefab="(NPC-SY) Fence #01" Weight="3" />
-    <Entry Prefab="(NPC-SY) Fence #02" />
+    <Entry Prefab="(NPC-SY) Fence #01" Weight="3" Yaw="90" />
+    <Entry Prefab="(NPC-SY) Fence #02" Yaw="90" />
   </Pool>
 
   <Pool Id="Dumpsters">

@@ -19,6 +19,7 @@ namespace Scrapyard.Engine.Content.Xml
         [XmlAttribute] public string Id;
         [XmlAttribute] public string Profile;
         [XmlAttribute] public string ForceStatic;
+        [XmlAttribute] public string Yaw;
 
         [XmlElement("Footprint")] public FootprintXml Footprint;
         [XmlElement("Up")] public VectorXml Up;

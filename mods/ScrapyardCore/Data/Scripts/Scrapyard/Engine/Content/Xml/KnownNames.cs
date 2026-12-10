@@ -44,7 +44,7 @@ namespace Scrapyard.Engine.Content.Xml
         {
             var content = new[] { "Structure", "Pool", "Theme", "LootRules", "DatapadSet", "ProcessingRules", "StructureProfile", "SlotProfile" };
             var structureValues = new[] { "GroundOffset", "MaxSlope", "MaxHeightVariation", "Processing", "Loot" };
-            var structure = Join(structureValues, "Prefab", "Id", "Profile", "ForceStatic");
+            var structure = Join(structureValues, "Prefab", "Id", "Profile", "ForceStatic", "Yaw");
             var structureChildren = new[] { "Footprint", "Up", "Forward", "Pivot", "Slot" };
             var slotValues = new[] { "Count", "Chance", "Spacing", "Required" };
             var placements = new[] { "Scatter", "Pinned", "Line" };

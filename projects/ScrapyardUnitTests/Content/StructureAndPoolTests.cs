@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using Scrapyard.Engine.Content;
 using VRageMath;
@@ -93,6 +94,81 @@ namespace Scrapyard.UnitTests.Content
             Assert.Empty(_log.Messages);
             Assert.Equal(new Vector3(0, 0, 1), content.Structures[0].Def.Up);
             Assert.Equal(new Vector3(1, 0, 0), content.Structures[0].Def.Forward);
+        }
+
+        [Theory]
+        [InlineData("0", 0, -1)]
+        [InlineData("90", 1, 0)]
+        [InlineData("180", 0, 1)]
+        [InlineData("-90", -1, 0)]
+        [InlineData("270", -1, 0)]
+        [InlineData("360", 0, -1)]
+        public void YawIsAQuarterTurnInWholeNumbers(string yaw, float x, float z)
+        {
+            // Clockwise seen from above: a quarter turn looks along the grid's right.
+            var content = Build("<Structure Prefab=\"A\" Yaw=\"" + yaw + "\" />");
+
+            Assert.Empty(_log.Messages);
+            Assert.Equal(new Vector3(0, 1, 0), content.Structures[0].Def.Up);
+            Assert.Equal(new Vector3(x, 0, z), content.Structures[0].Def.Forward);
+
+            // No zero with a minus sign, which would be printed as -0 in places.
+            Vector3 forward = content.Structures[0].Def.Forward.Value;
+            Assert.False(1 / forward.X < 0 && forward.X == 0);
+            Assert.False(1 / forward.Z < 0 && forward.Z == 0);
+        }
+
+        [Fact]
+        public void YawOfAnyAngleGivesAForwardOfLengthOne()
+        {
+            var content = Build("<Structure Prefab=\"A\" Yaw=\"30\" />");
+
+            Vector3 forward = content.Structures[0].Def.Forward.Value;
+            Assert.Equal(0.5, forward.X, 6);
+            Assert.Equal(0, forward.Y, 6);
+            Assert.Equal(-Math.Sqrt(3) / 2, forward.Z, 6);
+            Assert.InRange(forward.Length(), 1 - 2e-7, 1 + 2e-7);
+        }
+
+        [Theory]
+        [InlineData("<Up x=\"0\" y=\"1\" z=\"0\" /><Forward x=\"1\" y=\"0\" z=\"0\" />")]
+        [InlineData("<Up x=\"0\" y=\"1\" z=\"0\" />")]
+        [InlineData("<Forward x=\"1\" y=\"0\" z=\"0\" />")]
+        public void YawWithUpOrForwardIsAnError(string inner)
+        {
+            var content = Build("<Structure Prefab=\"A\" Yaw=\"90\">" + inner + "</Structure>");
+
+            Assert.Contains("has both Yaw and <Up> / <Forward>", TestContent.OnlyError(_log).Text);
+            Assert.Empty(content.Structures);
+        }
+
+        [Theory]
+        [InlineData("east")]
+        [InlineData("400")]
+        [InlineData("")]
+        public void AYawThatIsNoAngleIsAnError(string yaw)
+        {
+            var content = Build("<Structure Prefab=\"A\" Yaw=\"" + yaw + "\" />");
+
+            Assert.Contains("Yaw", TestContent.OnlyError(_log).Text);
+            Assert.Empty(content.Structures);
+        }
+
+        [Fact]
+        public void AnEntryThatWritesItsStructureTakesAYaw()
+        {
+            var content = Build("<Pool Id=\"P\"><Entry Prefab=\"A\" Yaw=\"90\" /></Pool>");
+
+            Assert.Empty(_log.Messages);
+            Assert.Equal(new Vector3(1, 0, 0), content.Structures[0].Def.Forward);
+        }
+
+        [Fact]
+        public void YawOnAnEntryThatNamesAStructureIsAnError()
+        {
+            Build("<Structure Prefab=\"A\" /><Pool Id=\"P\"><Entry Ref=\"A\" Yaw=\"90\" /></Pool>");
+
+            Assert.Contains("Yaw is a structure setting", TestContent.OnlyError(_log).Text);
         }
 
         [Theory]

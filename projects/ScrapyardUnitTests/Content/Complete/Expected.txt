@@ -11,8 +11,8 @@ Structure Complete/Barrow
   Prefab: "Barrow"
   ForceStatic: False
   Footprint: (null)
-  Up: (null)
-  Forward: (null)
+  Up: (0, 1, 0)
+  Forward: (0, 0, 1)
   Pivot: (null)
   GroundOffset: -0.25
   GroundOffsetIsOwn: False
@@ -25,7 +25,7 @@ Structure Complete/Barrow
   LootFrom: (null)
   Loot: (null)
   Piece: PieceMeasure
-    Source: MainGrid
+    Source: Override
     SourceGrid: 0
     SourceBlock: (null)
     Box: (-8.75, 0, -1.25) to (8.75, 2.5, 1.25)
@@ -35,7 +35,7 @@ Structure Complete/Barrow
           Large: True
           Static: False
           Parent: -1
-          ToPiece: forward (0, 0, -1) up (0, 1, 0) at (-7.5, 1.25, 0)
+          ToPiece: forward (0, 0, 1) up (0, 1, 0) at (7.5, 1.25, 0)
           LocalBox: (-1.25, -1.25, -1.25) to (16.25, 1.25, 1.25)
           Box: (-8.75, 0, -1.25) to (8.75, 2.5, 1.25)
           Blocks: 7
@@ -63,8 +63,8 @@ Structure Complete/Crate Prefab
   Prefab: "Crate Prefab"
   ForceStatic: False
   Footprint: (null)
-  Up: (null)
-  Forward: (null)
+  Up: (0, 1, 0)
+  Forward: (1, 0, 0)
   Pivot: (null)
   GroundOffset: -0.25
   GroundOffsetIsOwn: False
@@ -77,19 +77,19 @@ Structure Complete/Crate Prefab
   LootFrom: (null)
   Loot: (null)
   Piece: PieceMeasure
-    Source: MainGrid
+    Source: Override
     SourceGrid: 0
     SourceBlock: (null)
-    Box: (-8.75, 0, -1.25) to (8.75, 2.5, 1.25)
-    MeasuredBox: (-8.75, 0, -1.25) to (8.75, 2.5, 1.25)
+    Box: (-1.25, 0, -8.75) to (1.25, 2.5, 8.75)
+    MeasuredBox: (-1.25, 0, -8.75) to (1.25, 2.5, 8.75)
     Grids:
       - GridMeasure
           Large: True
           Static: False
           Parent: -1
-          ToPiece: forward (0, 0, -1) up (0, 1, 0) at (-7.5, 1.25, 0)
+          ToPiece: forward (-1, 0, 0) up (0, 1, 0) at (0, 1.25, 7.5)
           LocalBox: (-1.25, -1.25, -1.25) to (16.25, 1.25, 1.25)
-          Box: (-8.75, 0, -1.25) to (8.75, 2.5, 1.25)
+          Box: (-1.25, 0, -8.75) to (1.25, 2.5, 8.75)
           Blocks: 7
           BlocksInFile: 7
           Ownable: False

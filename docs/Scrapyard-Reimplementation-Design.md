@@ -186,6 +186,7 @@ The rebuild replaces MES with a purpose-built spawning engine. The reasons:
    *Directions and placement*
    - a `Forward` and `Up` pair, on a pinned slot or a structure, isn't zero-length and is
      perpendicular. Vectors that are slightly off length are normalised without a message.
+   - a structure has `Yaw` or the `Forward` and `Up` pair, not both.
    - a slot ends up with exactly one placement. Its own placement replaces its profile's; a
      slot with none from either is an error, and so is one that writes two itself.
    - settings that don't belong to the chosen placement are errors, not ignored: `Forward` and
@@ -291,6 +292,14 @@ ground.
   free-space check.
 - `Up` and `Forward`: optional override of the piece's orientation (below), for odd cases. They
   are written in the block axes of the prefab's main grid (below).
+- `Yaw`: the short form of the two for a prefab that stands upright but faces the wrong way,
+  such as a fence panel built with its wall along its forward. It is an angle in degrees,
+  clockwise seen from above, from the main grid's forward: `Yaw="90"` makes the grid's right
+  the piece's forward. It is the same as writing `Up` as the grid's up (y = 1) and `Forward`
+  as the grid's forward turned by that angle, and it is turned into the two when the content
+  loads. Like them it replaces the orientation a cockpit or Remote Control would give; it is
+  not a turn added to that. `Yaw` together with `Up` or `Forward` is an error. It is not a
+  slot's `Yaw` (below), which turns the finished piece on the map.
 - `Pivot`: optional override of the piece's pivot point (below), for lopsided prefabs.
 - **Static grids come from the prefab.** Which grid is static is set in the prefab itself, as
   today: a building's base grid is static, and everything joined to it (rotor tops, wheels, small
@@ -352,8 +361,8 @@ forward direction and a pivot point. Ground height, the footprint, pinned offset
 - **Otherwise the vanilla convention applies,** the one the game uses for its own planetary
   encounters and trading stations: the main grid's own block axes give up and forward. The
   author builds the structure upright. No extra block is needed.
-- **`Up` / `Forward` on the structure** override both. A building with a decorative seat in it
-  would otherwise be oriented by that seat.
+- **`Up` / `Forward` on the structure, or its `Yaw`,** override both. A building with a
+  decorative seat in it would otherwise be oriented by that seat.
 
 *The pivot is the same for every prefab:* the centre of the bottom face of the footprint box.
 - It is computed from the blocks, not taken from any one block. It doesn't depend on where a

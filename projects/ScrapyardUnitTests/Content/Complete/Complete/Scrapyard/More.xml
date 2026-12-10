@@ -32,7 +32,7 @@
   </DatapadSet>
 
   <!-- A structure that states nothing: everything from the Defaults -->
-  <Structure Prefab="Barrow" />
+  <Structure Prefab="Barrow" Yaw="180" />
   <Structure Prefab="Fence" Profile="Loose" Processing="" Loot="" />
 
   <!-- An entry with everything an inline structure can state -->

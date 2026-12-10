@@ -6,8 +6,8 @@
     <Slot Ref="Clutter" Profile="NearAnchor" Required="true" />
     <!-- Up to three more pieces further out, at least 4 m from everything else -->
     <Slot Ref="Clutter" Count="0-3" Spacing="4"><Scatter Distance="15-30" /></Slot>
-    <!-- A short run of fence somewhere around the farm, most of the time -->
-    <Slot Ref="FencePanels" Count="4-6" Chance="0.8"><Line Distance="25-60" Direction="90" /></Slot>
+    <!-- A short run of fence somewhere around the farm, most of the time: it faces the farm and runs across the view from it -->
+    <Slot Ref="FencePanels" Count="4-6" Chance="0.8"><Line Distance="25-60" Direction="90" FaceParent="true" /></Slot>
   </Theme>
 
   <Theme Id="Works">

@@ -3,24 +3,24 @@ seed 1 radius 30.4170803
 1 (NPC-SY) Wheelbarrow Scatter of 0 at -10.265315 -2.7855625 heading 2.86052699
 2 (NPC-SY) Wheelbarrow Scatter of 0 at 25.9712796 -13.0936122 heading 1.39670567
 3 (NPC-SY) Wheelbarrow Scatter of 0 at -19.4910685 -14.4315776 heading 1.74550194
-seed 2 radius 55.3980761
+seed 2 radius 65.7052244
 0 (NPC-SY) Water Tower #01 Anchor of -1 at 0 0 heading 4.81291515
 1 (NPC-SY) Dumpster #01 Scatter of 0 at 2.63523651 -10.1574283 heading 2.83676531
 2 (NPC-SY) Dumpster #01 Scatter of 0 at 30.7094541 -13.9543376 heading 5.55289895
 3 (NPC-SY) Dumpster #01 Scatter of 0 at 21.5944435 9.60072775 heading 2.08873964
-4 (NPC-SY) Fence #01 LineFirst of 0 at 37.6155764 34.2991548 heading 4.94683442 line 4
-5 (NPC-SY) Fence #01 LineNext of 0 at 38.7770946 29.4359382 heading 4.94683442 line 4
-6 (NPC-SY) Fence #01 LineNext of 0 at 39.9386128 24.5727216 heading 4.94683442 line 4
-7 (NPC-SY) Fence #01 LineNext of 0 at 41.1001309 19.709505 heading 4.94683442 line 4
-8 (NPC-SY) Fence #01 LineNext of 0 at 42.2616491 14.8462884 heading 4.94683442 line 4
-9 (NPC-SY) Fence #01 LineNext of 0 at 43.4231672 9.98307183 heading 4.94683442 line 4
-seed 3 radius 58.4112758
+4 (NPC-SY) Fence #01 LineFirst of 0 at 36.1524135 32.9841844 heading 5.44449513 line 4
+5 (NPC-SY) Fence #01 LineNext of 0 at 41.1656955 27.4059228 heading 5.44449513 line 4
+6 (NPC-SY) Fence #01 LineNext of 0 at 46.1789776 21.8276611 heading 5.44449513 line 4
+7 (NPC-SY) Fence #01 LineNext of 0 at 51.1922596 16.2493994 heading 5.44449513 line 4
+8 (NPC-SY) Fence #01 LineNext of 0 at 56.2055416 10.6711378 heading 5.44449513 line 4
+9 (NPC-SY) Fence #01 LineNext of 0 at 61.2188237 5.09287609 heading 5.44449513 line 4
+seed 3 radius 61.6900056
 0 (NPC-SY) Silo #01 Anchor of -1 at 0 0 heading 5.82729158
 1 (NPC-SY) Wheelbarrow Scatter of 0 at -9.45141456 7.33047072 heading 4.04674238
 2 (NPC-SY) Wheelbarrow Scatter of 0 at -8.75841951 23.1068653 heading 1.57473995
 3 (NPC-SY) Wheelbarrow Scatter of 0 at 13.7324792 -23.0901722 heading 0.730313122
 4 (NPC-SY) Wheelbarrow Scatter of 0 at 8.87649706 -29.179325 heading 4.07547791
-5 (NPC-SY) Fence #01 LineFirst of 0 at -42.064832 33.8454253 heading 0.50894585 line 5
-6 (NPC-SY) Fence #02 LineNext of 0 at -37.6985388 36.2817102 heading 0.50894585 line 5
-7 (NPC-SY) Fence #01 LineNext of 0 at -33.3322456 38.717995 heading 0.50894585 line 5
-8 (NPC-SY) Fence #01 LineNext of 0 at -28.9659524 41.1542799 heading 0.50894585 line 5
+5 (NPC-SY) Fence #01 LineFirst of 0 at -40.5772512 32.6485157 heading 7.17644121 line 5
+6 (NPC-SY) Fence #02 LineNext of 0 at -35.0920633 39.4657888 heading 7.17644121 line 5
+7 (NPC-SY) Fence #01 LineNext of 0 at -29.6068753 46.283062 heading 7.17644121 line 5
+8 (NPC-SY) Fence #01 LineNext of 0 at -24.9052856 52.126439 heading 7.17644121 line 5

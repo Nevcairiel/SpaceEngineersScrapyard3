@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Scrapyard.Engine.Content.Definitions;
 using Scrapyard.Engine.Content.Xml;
@@ -127,7 +128,32 @@ namespace Scrapyard.Engine.Content
             if (HasUnknownName(content, file, path + "/Footprint[0]"))
                 xml.Footprint = null;
 
-            if (xml.Up != null || xml.Forward != null)
+            // Yaw is the short form of the two for a turn about the main grid's up: they are
+            // worked out here, and nothing else knows of it.
+            if (xml.Yaw != null && (xml.Up != null || xml.Forward != null))
+            {
+                log.Error(at, "has both Yaw and <Up> / <Forward>; Yaw is the short form of the two, so write one or the other");
+                ok = false;
+            }
+            else if (xml.Yaw != null)
+            {
+                float yaw;
+                if (ValueParser.Float(xml.Yaw, "Yaw", -MaxAngle, MaxAngle, at, log, out yaw))
+                {
+                    // Clockwise seen from above, from the grid's forward (-z): a quarter
+                    // turn looks along its right (+x). Rounded, since the sine of 180° is
+                    // not quite 0 and a quarter turn should give whole numbers. Adding 0
+                    // makes a zero with a minus sign a plain one.
+                    double radians = yaw * Math.PI / 180;
+                    def.Up = Vector3.Up;
+                    def.Forward = Vector3.Normalize(new Vector3((float)Math.Round(Math.Sin(radians), 6) + 0f, 0, (float)-Math.Round(Math.Cos(radians), 6) + 0f));
+                }
+                else
+                {
+                    ok = false;
+                }
+            }
+            else if (xml.Up != null || xml.Forward != null)
             {
                 Vector3 up;
                 Vector3 forward;
@@ -362,6 +388,7 @@ namespace Scrapyard.Engine.Content
             if (xml.Id != null) return "Id";
             if (xml.Profile != null) return "Profile";
             if (xml.ForceStatic != null) return "ForceStatic";
+            if (xml.Yaw != null) return "Yaw";
             if (xml.GroundOffset != null) return "GroundOffset";
             if (xml.MaxSlope != null) return "MaxSlope";
             if (xml.MaxHeightVariation != null) return "MaxHeightVariation";

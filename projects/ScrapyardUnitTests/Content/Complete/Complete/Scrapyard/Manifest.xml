@@ -68,7 +68,7 @@
     <!-- Everything a slot can state itself, with entries of its own -->
     <Slot Count="1-2" Chance="0.7" Spacing="4" Required="true">
       <Entry Ref="Barrow" Weight="3" />
-      <Entry Prefab="Crate Prefab" />
+      <Entry Prefab="Crate Prefab" Yaw="90" />
       <Scatter Distance="15-30" FaceParent="true" />
       <Conditions>
         <Planets Blocked="Pertam" />
