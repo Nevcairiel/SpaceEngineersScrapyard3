@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- A tool for looking at what the planner does: it plans clusters of the example
+       content on a made-up terrain and draws them from above. It borrows the unit tests'
+       content loader and terrains, so it runs outside the game. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <RootNamespace>Scrapyard.PlanPicture</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ScrapyardUnitTests\ScrapyardUnitTests.csproj" />
+    <ProjectReference Include="..\ScrapyardTests\ScrapyardTests.csproj" />
+    <Reference Include="VRage.Math">
+      <HintPath>$(SpaceEngineersBin)\VRage.Math.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="System.Drawing" />
+  </ItemGroup>
+</Project>
