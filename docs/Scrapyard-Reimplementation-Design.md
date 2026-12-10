@@ -190,7 +190,7 @@ The rebuild replaces MES with a purpose-built spawning engine. The reasons:
    - a slot ends up with exactly one placement. Its own placement replaces its profile's; a
      slot with none from either is an error, and so is one that writes two itself.
    - settings that don't belong to the chosen placement are errors, not ignored: `Forward` and
-     `Up` with `OnGround`, `Yaw` on a plain pinned slot or on an anchor, `Yaw` together with `FaceParent`, `Direction`
+     `Up` with `OnGround`, `Yaw` on a plain pinned slot or on an anchor, `Direction`
      or `Gap` outside a line,
      a line with neither a ring nor an `Offset` (except on an anchor) or with both, any placement other than a line on an anchor, a `Chance` below 1 on an anchor
    - a plain pinned slot (without `OnGround`) that can place a structure with a static grid,
@@ -511,13 +511,21 @@ owns the slot.
       rolled among the pool's real entries only, on an anchor and on any other slot, because
       the rest of the line takes its heading from it.
     - The line's pieces can have slots of their own, like any structure.
-- *`Yaw` means the same in every placement:* an angle in degrees from the parent's heading,
+- *`Yaw` means the same in every placement:* an angle in degrees from the parent's heading
+  (with `FaceParent` from the direction towards the parent, below),
   clockwise seen from above (the same sense as a line's `Direction`). `Yaw="0"` faces the way
   the parent does, so sheds can stand parallel to a farm house and a fence can run along its
   wall. Where a placement says "random unless `Yaw` is set", leaving it out gives a random
   heading.
 - *`FaceParent`* (Scatter, and a line's first piece) turns the piece so that its forward points
-  at the parent's pivot. Setting it together with `Yaw` is an error.
+  at the parent: in a ring at the point on the parent's middle line its spot was found
+  from, at an `Offset` at the parent's pivot. *With a `Yaw` as well,* the piece is turned by
+  that angle from there, clockwise seen from above: `Yaw="180"` puts its back to the parent,
+  `Yaw="90"` has the parent on its left, so a wall built along its piece's forward lies
+  across the view from the parent. `Yaw` then counts from the direction towards the parent
+  instead of from the parent's heading. A line's first piece at an `Offset` of 0 stands on
+  its parent's pivot and has no way to face: it looks as its parent does, turned by its
+  `Yaw` if it has one.
 - *The anchor has no parent,* so it has no `Yaw`: its heading is always random.
 - *Axes* are the game's own: in a piece frame, right is +X, up is +Y and forward is -Z. An
   `Offset` of `x="14"` is 14 m to the parent's right, and `z="-3"` is 3 m in front of its

@@ -295,13 +295,16 @@ namespace Scrapyard.Tests
             Vector3 offset = line.Offset.Value;
             if (Vector2D.Distance(piece.Spot, parent.Spot + Headings.Turn(new Vector2D(offset.X, offset.Z), parent.Heading)) > 1e-9)
                 return "Spot is not at its line's offset from its parent";
-            if (line.Yaw != null && Math.Abs(piece.Heading - (parent.Heading + line.Yaw.Value * Math.PI / 180)) > 1e-9)
+            double yaw = line.Yaw != null ? line.Yaw.Value * Math.PI / 180 : 0;
+            if (line.Yaw != null && !line.FaceParent && Math.Abs(piece.Heading - (parent.Heading + yaw)) > 1e-9)
                 return "Heading is not its parent's turned by its Yaw";
 
+            // With a Yaw it faces its parent and is turned by the yaw from there. At its
+            // parent's own pivot there is no way to face, and it looks as its parent does.
             Vector2D towards = parent.Spot - piece.Spot;
-            if (line.Yaw == null && line.FaceParent && towards.Length() > 1e-9
-                && Vector2D.Distance(Headings.Direction(piece.Heading), towards / towards.Length()) > 1e-9)
-                return "it does not face its parent";
+            Vector2D facing = towards.Length() > 1e-9 ? towards / towards.Length() : Headings.Direction(parent.Heading);
+            if (line.FaceParent && Vector2D.Distance(Headings.Direction(piece.Heading - yaw), facing) > 1e-9)
+                return "it does not face its parent" + (line.Yaw != null ? ", turned by its Yaw" : "");
             return null;
         }
 

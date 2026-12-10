@@ -58,11 +58,13 @@ namespace Scrapyard.Engine.Planning
             Vector2D spot = parent.Spot + Headings.Turn(new Vector2D(offset.X, offset.Z), parent.Heading);
 
             // At its parent's own pivot there is no way to face: it looks as its parent does.
+            // A yaw turns it on from where it faces, or without FaceParent from its parent's heading.
+            double yaw = line.Yaw != null ? Headings.FromDegrees(line.Yaw.Value) : 0;
             double heading;
-            if (line.Yaw != null)
-                heading = parent.Heading + Headings.FromDegrees(line.Yaw.Value);
-            else if (line.FaceParent)
-                heading = spot == parent.Spot ? parent.Heading : Headings.Of(parent.Spot - spot);
+            if (line.FaceParent)
+                heading = (spot == parent.Spot ? parent.Heading : Headings.Of(parent.Spot - spot)) + yaw;
+            else if (line.Yaw != null)
+                heading = parent.Heading + yaw;
             else
                 heading = 2 * Math.PI * _random.NextDouble();
 

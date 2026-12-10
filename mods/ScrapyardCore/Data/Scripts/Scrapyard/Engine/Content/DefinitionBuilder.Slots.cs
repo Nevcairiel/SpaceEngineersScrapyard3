@@ -212,7 +212,7 @@ namespace Scrapyard.Engine.Content
             return ok ? line : null;
         }
 
-        // Yaw and FaceParent, of which a piece can have one.
+        // Yaw and FaceParent. With both the piece faces its parent and is turned by the yaw from there.
         private static bool Heading(string yawText, string faceParentText, string which, Where at, ContentLog log, out float? yaw, out bool faceParent)
         {
             faceParent = false;
@@ -221,12 +221,6 @@ namespace Scrapyard.Engine.Content
 
             if (faceParentText != null)
                 ok &= ValueParser.Bool(faceParentText, which + "FaceParent", at, log, out faceParent);
-
-            if (yaw != null && faceParent)
-            {
-                log.Error(at, which + "has both Yaw and FaceParent; a piece faces one way");
-                ok = false;
-            }
 
             return ok;
         }

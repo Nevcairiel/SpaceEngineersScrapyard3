@@ -213,12 +213,24 @@ namespace Scrapyard.UnitTests.Content
             BadSlot("<Slot Ref=\"A\"><Scatter Distance=\"" + distance + "\" /></Slot>", "<Scatter> Distance=\"" + distance + "\"");
         }
 
-        [Theory]
-        [InlineData("<Scatter Distance=\"5\" Yaw=\"0\" FaceParent=\"true\" />")]
-        [InlineData("<Line Distance=\"5\" Yaw=\"90\" FaceParent=\"true\" />")]
-        public void YawWithFaceParentIsAnError(string placement)
+        [Fact]
+        public void AScatterTakesYawWithFaceParent()
         {
-            BadSlot("<Slot Ref=\"A\">" + placement + "</Slot>", "both Yaw and FaceParent");
+            var scatter = (ScatterPlacement)Slot("<Slot Ref=\"A\"><Scatter Distance=\"5\" Yaw=\"90\" FaceParent=\"true\" /></Slot>").Values.Placement;
+
+            Assert.Empty(_log.Messages);
+            Assert.Equal(90f, scatter.Yaw);
+            Assert.True(scatter.FaceParent);
+        }
+
+        [Fact]
+        public void ALineTakesYawWithFaceParent()
+        {
+            var line = (LinePlacement)Slot("<Slot Ref=\"A\"><Line Distance=\"5\" Yaw=\"-90\" FaceParent=\"true\" /></Slot>").Values.Placement;
+
+            Assert.Empty(_log.Messages);
+            Assert.Equal(-90f, line.Yaw);
+            Assert.True(line.FaceParent);
         }
 
         [Fact]

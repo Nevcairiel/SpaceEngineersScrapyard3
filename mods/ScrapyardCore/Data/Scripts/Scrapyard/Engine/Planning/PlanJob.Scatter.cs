@@ -48,10 +48,10 @@ namespace Scrapyard.Engine.Planning
                 double direction = 2 * Math.PI * _random.NextDouble();
                 double gap = gaps.Roll(_random);
                 double heading;
-                if (yaw != null)
+                if (faceParent)
+                    heading = direction + Math.PI + (yaw != null ? Headings.FromDegrees(yaw.Value) : 0);
+                else if (yaw != null)
                     heading = parent.Heading + Headings.FromDegrees(yaw.Value);
-                else if (faceParent)
-                    heading = direction + Math.PI;
                 else
                     heading = 2 * Math.PI * _random.NextDouble();
 

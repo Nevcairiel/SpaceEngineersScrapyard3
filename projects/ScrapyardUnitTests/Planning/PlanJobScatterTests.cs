@@ -151,6 +151,23 @@ namespace Scrapyard.UnitTests.Planning
         }
 
         [Fact]
+        public void APieceFacingItsParentWithAYawIsTurnedFromThere()
+        {
+            // A quarter to the right of looking at the post: every crate has the post on its left.
+            _content.Structure("Post", PlanBuilder.Box(1, 3, 1).Static());
+            ThemeDef theme = Theme("Post", PlanContent.Slot("Crate", new ScatterPlacement { Distance = new FloatRange(5, 10), FaceParent = true, Yaw = 90 }));
+
+            for (int seed = 1; seed <= 50; seed++)
+            {
+                ClusterPlan plan = Plan(theme, seed);
+                PlannedPiece crate = plan.Pieces[1];
+                Vector2D toPost = Vector2D.Normalize(plan.Pieces[0].Spot - crate.Spot);
+                Vector2D left = Headings.Direction(crate.Heading - Math.PI / 2);
+                Assert.True(Vector2D.Dot(left, toPost) > 0.99, "seed " + seed);
+            }
+        }
+
+        [Fact]
         public void APieceFacingALongParentLooksAtItsMiddleLine()
         {
             _content.Structure("Bridge", PlanBuilder.Box(60, 4, 10).Static());

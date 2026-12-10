@@ -13,10 +13,13 @@ namespace Scrapyard.Engine.Content.Definitions
         /// <summary>The open ground between parent and piece, in metres.</summary>
         public FloatRange Distance;
 
-        /// <summary>Degrees from the parent's heading, clockwise from above. Null: random.</summary>
+        /// <summary>
+        /// Degrees clockwise from above, from the parent's heading, or with <see cref="FaceParent"/>
+        /// from the direction towards the parent. Null: random, or with FaceParent straight at the parent.
+        /// </summary>
         public float? Yaw;
 
-        /// <summary>Turns the piece so that its forward points at the parent.</summary>
+        /// <summary>Turns the piece so that its forward points at the parent, and then by its Yaw if it has one.</summary>
         public bool FaceParent;
     }
 
@@ -45,7 +48,11 @@ namespace Scrapyard.Engine.Content.Definitions
         /// <summary>The first piece at a fixed spot; only X and Z are used. Null when it has a Distance, or on an anchor.</summary>
         public Vector3? Offset;
 
-        /// <summary>The first piece's heading. Null: random.</summary>
+        /// <summary>
+        /// The first piece's heading, in degrees clockwise from its parent's heading, or with
+        /// <see cref="FaceParent"/> from the direction towards its parent. Null: random, or
+        /// with FaceParent straight at the parent.
+        /// </summary>
         public float? Yaw;
 
         public bool FaceParent;

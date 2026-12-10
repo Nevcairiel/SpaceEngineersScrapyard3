@@ -467,6 +467,81 @@ namespace Scrapyard.UnitTests.Planning
             Near(Vector2D.Normalize(plan.Pieces[0].Spot - first.Spot), Headings.Direction(first.Heading));
         }
 
+        [Theory]
+        [InlineData(90)]
+        [InlineData(180)]
+        [InlineData(-45)]
+        public void AFirstPieceAtAnOffsetFacingItsParentIsTurnedByItsYawFromThere(float yaw)
+        {
+            var line = new LinePlacement { Offset = new Vector3(15, 0, -20), FaceParent = true, Yaw = yaw, Direction = 0 };
+            ThemeDef theme = Theme("Hall", Row("Panel", line, 2));
+
+            ClusterPlan plan = Plan(theme, 1);
+
+            PlannedPiece first = plan.Pieces[1];
+            double facing = Headings.Of(plan.Pieces[0].Spot - first.Spot);
+            Near(Headings.Direction(facing + Headings.FromDegrees(yaw)), Headings.Direction(first.Heading));
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData(90f)]
+        public void AFirstPieceOnItsParentsPivotLooksAsItsParentDoesTurnedByItsYaw(float? yaw)
+        {
+            // There is no way to face from there.
+            var line = new LinePlacement { Offset = new Vector3(0, 0, 0), FaceParent = true, Yaw = yaw, Direction = 0 };
+            ThemeDef theme = Theme("Post", Row("Panel", line, 1));
+
+            ClusterPlan plan = Plan(theme, 1);
+
+            Near(Headings.Direction(plan.Pieces[0].Heading + Headings.FromDegrees(yaw ?? 0)), Headings.Direction(plan.Pieces[1].Heading));
+
+            // The checker holds it to that: with another yaw on the slot the plan is wrong.
+            line.Yaw = (yaw ?? 0) + 10;
+            Assert.EndsWith("it does not face its parent, turned by its Yaw", PlanChecker.Check(plan, _terrain, 0.001));
+        }
+
+        [Fact]
+        public void TheCheckerSeesAFirstPieceThatDoesNotFaceAsItsSlotSays()
+        {
+            // The plan is made with one slot and held against what the slot says afterwards.
+            var line = new LinePlacement { Offset = new Vector3(15, 0, -20), FaceParent = true, Yaw = 90, Direction = 0 };
+            ThemeDef theme = Theme("Hall", Row("Panel", line, 1));
+            ClusterPlan plan = Plan(theme, 1);
+
+            line.Yaw = 80;
+            Assert.EndsWith("it does not face its parent, turned by its Yaw", PlanChecker.Check(plan, _terrain, 0.001));
+
+            line.Yaw = null;
+            Assert.EndsWith("it does not face its parent", PlanChecker.Check(plan, _terrain, 0.001));
+
+            line.FaceParent = false;
+            line.Yaw = 90;
+            Assert.EndsWith("Heading is not its parent's turned by its Yaw", PlanChecker.Check(plan, _terrain, 0.001));
+
+            line.FaceParent = true;
+            Assert.Null(PlanChecker.Check(plan, _terrain, 0.001));
+        }
+
+        [Fact]
+        public void AFirstPieceInARingFacingItsParentIsTurnedByItsYawFromThere()
+        {
+            // A quarter to the right of looking at the post: the post is on its left.
+            var line = new LinePlacement { Distance = new FloatRange(10, 20), FaceParent = true, Yaw = 90, Direction = 0 };
+            ThemeDef theme = Theme("Post", Row("Panel", line, 3));
+
+            for (int seed = 1; seed <= 20; seed++)
+            {
+                ClusterPlan plan = Plan(theme, seed);
+                PlannedPiece first = plan.Pieces[1];
+                Vector2D toPost = Vector2D.Normalize(plan.Pieces[0].Spot - first.Spot);
+                Vector2D forward = Headings.Direction(first.Heading);
+                Assert.InRange(Vector2D.Dot(forward, toPost), -0.05, 0.05);
+                Vector2D left = -Headings.Direction(first.Heading + Math.PI / 2);
+                Assert.True(Vector2D.Dot(left, toPost) > 0.99);
+            }
+        }
+
         [Fact]
         public void AFirstPieceAtAnOffsetWithoutAYawLooksAnyWay()
         {
