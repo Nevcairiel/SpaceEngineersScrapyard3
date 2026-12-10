@@ -47,7 +47,10 @@ namespace Scrapyard.Engine.Prefabs
         public bool Ownable;
 
         /// <summary>How far its lowest point lies above the pivot; negative when below. 0 when no block is left.</summary>
-        public float Lowest;
+        public float Lowest
+        {
+            get { return Box == null ? 0 : Box.Value.Min.Y; }
+        }
 
         /// <summary>
         /// The blocks processing removes, as indexes into the grid's blocks in the prefab.

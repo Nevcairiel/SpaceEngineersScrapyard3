@@ -54,28 +54,13 @@ namespace Scrapyard.Engine.Planning
         private void LineFirstAt(int parentIndex, SlotDef slot, LinePlacement line, StructureDef structure)
         {
             PlannedPiece parent = _plan.Pieces[parentIndex];
-            Vector3 offset = line.Offset.Value;
-            Vector2D spot = parent.Spot + Headings.Turn(new Vector2D(offset.X, offset.Z), parent.Heading);
+            Vector2D spot = Beside(parent, line.Offset.Value);
 
             // At its parent's own pivot there is no way to face: it looks as its parent does.
-            // A yaw turns it on from where it faces, or without FaceParent from its parent's heading.
-            double yaw = line.Yaw != null ? Headings.FromDegrees(line.Yaw.Value) : 0;
-            double heading;
-            if (line.FaceParent)
-                heading = (spot == parent.Spot ? parent.Heading : Headings.Of(parent.Spot - spot)) + yaw;
-            else if (line.Yaw != null)
-                heading = parent.Heading + yaw;
-            else
-                heading = 2 * Math.PI * _random.NextDouble();
+            double towardsParent = spot == parent.Spot ? parent.Heading : Headings.Of(parent.Spot - spot);
+            double heading = HeadingBy(line.FaceParent, line.Yaw, towardsParent, parent.Heading);
 
-            _reason = PinnedCrowded(parentIndex, PieceStand.FootprintAt(structure, spot, heading), null, -1, MatrixD.Identity);
-            if (_reason != null)
-                return;
-
-            Standing standing = Stand(structure, spot, heading, false);
-            _reason = standing.Failure;
-            if (_reason == null && !structure.Piece.HasStatic)
-                _reason = PinnedCrowded(parentIndex, standing.Footprint, null, -1, MatrixD.Identity);
+            Standing standing = StandClear(structure, spot, heading, PieceStand.FootprintAt(structure, spot, heading), Room.AtItsSpot(parentIndex));
             if (_reason != null)
                 return;
 
@@ -99,8 +84,9 @@ namespace Scrapyard.Engine.Planning
             Vector2D along = Headings.Direction(heading + Headings.FromDegrees(line.Direction));
 
             // How far along the line the last position reached, and how long the last real piece rolled is.
-            double end = PieceStand.FootprintAt(first.Structure, Vector2D.Zero, heading).Extent(Vector2D.Zero, along);
-            double length = end + PieceStand.FootprintAt(first.Structure, Vector2D.Zero, heading).Extent(Vector2D.Zero, -along);
+            MapRect firstLevel = PieceStand.FootprintAt(first.Structure, Vector2D.Zero, heading);
+            double end = firstLevel.Extent(Vector2D.Zero, along);
+            double length = end + firstLevel.Extent(Vector2D.Zero, -along);
 
             for (int i = 1; i < rolled.Pieces.Count; i++)
             {
@@ -119,26 +105,21 @@ namespace Scrapyard.Engine.Planning
                 length = back + front;
                 end += gap + length;
 
-                _reason = Crowded(PieceStand.FootprintAt(structure, spot, heading), slot.Spacing, firstIndex, first.LineByOffset ? parentIndex : -1);
+                Standing standing = StandClear(structure, spot, heading, own.Moved(spot),
+                    Room.InLine(slot.Spacing, firstIndex, first.LineByOffset ? parentIndex : -1));
                 if (_reason == null)
                 {
-                    Standing standing = Stand(structure, spot, heading, false);
-                    _reason = standing.Failure;
-                    if (_reason == null && !structure.Piece.HasStatic)
-                        _reason = Crowded(standing.Footprint, slot.Spacing, firstIndex, first.LineByOffset ? parentIndex : -1);
-
-                    if (_reason == null)
-                    {
-                        int index = Add(structure, slot, PieceKind.LineNext, parentIndex, spot, heading, standing);
-                        _plan.Pieces[index].Line = firstIndex;
-                        _plan.Pieces[index].LineByOffset = first.LineByOffset;
-                        indexes.Add(index);
-                        pieces.Add(rolled.Pieces[i]);
-                    }
+                    int index = Add(structure, slot, PieceKind.LineNext, parentIndex, spot, heading, standing);
+                    _plan.Pieces[index].Line = firstIndex;
+                    _plan.Pieces[index].LineByOffset = first.LineByOffset;
+                    indexes.Add(index);
+                    pieces.Add(rolled.Pieces[i]);
+                }
+                else
+                {
+                    Drop(rolled.Pieces[i], slot, parentIndex, _reason);
                 }
 
-                if (_reason != null)
-                    Drop(rolled.Pieces[i], slot, parentIndex, _reason);
                 yield return Spent();
             }
         }

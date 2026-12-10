@@ -33,7 +33,7 @@ Job 3: ScrapyardExample/Farm, seed 24, towards (0.005, 0.962, -0.649)
   left out: ScrapyardExample/(NPC-SY) Fence #01 of 0: its line was not started
   left out: ScrapyardExample/(NPC-SY) Fence #02 of 0: its line was not started
 Job 4: ScrapyardExample/Farm, seed 13, towards (-0.656, 0.577, -0.601)
-  rejected: the anchor (NPC-SY) Water Tower #01 can't stand here: slope 24.3° over MaxSlope 8°
+  rejected: the anchor ScrapyardExample/(NPC-SY) Water Tower #01 can't stand here: slope 24.3° over MaxSlope 8°
 Job 5: ScrapyardExample/Works, seed 2, towards (0.251, -0.073, 0.857)
   planned: radius 60.5 m of 190.0 m at most
   0: ScrapyardExample/Outpost, Anchor, at (0.0, 0.0), bottom -1.2, heading 275.8
@@ -55,7 +55,7 @@ Job 7: ScrapyardExample/Works, seed 20, towards (-0.033, -0.129, 0.443)
   3: ScrapyardExample/(NPC-SY) Combine Harvester 01, Scatter of 0, at (24.5, -44.9), bottom 0.0, heading 297.9
   4: ScrapyardExample/(NPC-SY) Combine Harvester 01, Scatter of 0, at (5.8, -50.8), bottom 0.0, heading 176.4
 Job 8: ScrapyardExample/Works, seed 42, towards (0.114, 0.94, -0.415)
-  rejected: the anchor Outpost can't stand here: slope 8.6° over MaxSlope 8°
+  rejected: the anchor ScrapyardExample/Outpost can't stand here: slope 8.6° over MaxSlope 8°
 Job 9: ScrapyardExampleAddOn/Paddock, seed 11, towards (-0.934, 0.541, -0.384)
   planned: radius 44.6 m of 55.7 m at most
   0: ScrapyardExample/(NPC-SY) Hangar #01, Anchor, at (0.0, 0.0), bottom -0.9, heading 158.3
@@ -79,4 +79,4 @@ Job 11: ScrapyardExampleAddOn/Paddock, seed 110, towards (-0.752, 0.245, -0.036)
   3: ScrapyardExample/(NPC-SY) Wheelbarrow, Scatter of 0, at (-31.1, -13.0), bottom 0.0, heading 171.7
   4: ScrapyardExample/(NPC-SY) Wheelbarrow, Scatter of 0, at (31.2, 11.5), bottom 0.0, heading 29.2
 Job 12: ScrapyardExampleAddOn/Paddock, seed 13, towards (-0.656, 0.577, -0.601)
-  rejected: the anchor (NPC-SY) Hangar #01 can't stand here: height variation 16.4 m over MaxHeightVariation 2 m
+  rejected: the anchor ScrapyardExample/(NPC-SY) Hangar #01 can't stand here: height variation 16.4 m over MaxHeightVariation 2 m

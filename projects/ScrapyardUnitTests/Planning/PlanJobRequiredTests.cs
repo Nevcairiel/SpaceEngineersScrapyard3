@@ -1,4 +1,3 @@
-using System;
 using System.Linq;
 using Scrapyard.Engine.Content.Definitions;
 using Scrapyard.Engine.Planning;
@@ -8,25 +7,21 @@ using Xunit;
 
 namespace Scrapyard.UnitTests.Planning
 {
-    public class PlanJobRequiredTests
+    public class PlanJobRequiredTests : PlanJobTestBase
     {
         private const string NoTank = "the required slot T/Tank could not be placed: height variation ";
 
-        private static readonly Vector3D Site = new Vector3D(0, 300, 0);
 
-        private readonly PlanContent _content = new PlanContent();
-        private FakeTerrain _terrain;
-        private int _themes;
 
         public PlanJobRequiredTests()
         {
             // Level and clear for 15 m around the house, furrowed 3 m deep beyond. A tank
             // and a crate need level ground; the others stand on the furrows too.
-            _terrain = new RidgeTerrain(new FlatTerrain(), Vector3D.Zero, 15, 3, 3.7);
-            _content.Structure("House");
-            _content.Structure("Tank", PlanBuilder.Box(4, 2, 4).Static().Limits(90, 0.5f));
-            _content.Structure("Crate", PlanBuilder.Box(4, 2, 4).Static().Limits(90, 0.5f));
-            _content.Structure("Car", PlanBuilder.Box(4, 2, 6).Limits(90, 10));
+            Terrain = new RidgeTerrain(new FlatTerrain(), Vector3D.Zero, 15, 3, 3.7);
+            Content.Structure("House");
+            Content.Structure("Tank", PlanBuilder.Box(4, 2, 4).Static().Limits(90, 0.5f));
+            Content.Structure("Crate", PlanBuilder.Box(4, 2, 4).Static().Limits(90, 0.5f));
+            Content.Structure("Car", PlanBuilder.Box(4, 2, 6).Limits(90, 10));
         }
 
         // A tank 40 m away: never on the level ground, whatever it is scattered from here.
@@ -37,30 +32,7 @@ namespace Scrapyard.UnitTests.Planning
 
         private void Shed(params SlotDef[] slots)
         {
-            _content.Structure("Shed", PlanBuilder.Box(6, 3, 6).Static().Limits(90, 10), slots);
-        }
-
-        private ThemeDef Theme(string anchor, params SlotDef[] slots)
-        {
-            return _content.Theme("Theme" + _themes++, PlanContent.Slot(anchor), slots);
-        }
-
-        private RolledCluster Roll(ThemeDef theme, int seed)
-        {
-            return ClusterRoll.Roll(_content.Registry, theme, PlanContent.EarthLike, seed);
-        }
-
-        private PlanJob Run(ThemeDef theme, int seed)
-        {
-            return PlanRun.ToEnd(Roll(theme, seed), _terrain, Site);
-        }
-
-        private ClusterPlan Plan(ThemeDef theme, int seed)
-        {
-            PlanJob job = Run(theme, seed);
-            Assert.Equal(PlanState.Planned, job.State);
-            Assert.Null(PlanChecker.Check(job.Plan, _terrain, 0.001));
-            return job.Plan;
+            Content.Structure("Shed", PlanBuilder.Box(6, 3, 6).Static().Limits(90, 10), slots);
         }
 
         // --- a piece whose required slot finds no place -------------------------------------------
@@ -104,9 +76,9 @@ namespace Scrapyard.UnitTests.Planning
 
             for (int seed = 1; seed <= 10; seed++)
             {
-                int before = _terrain.Calls;
+                int before = Terrain.Calls;
                 Run(alone, seed);
-                int house = _terrain.Calls - before;
+                int house = Terrain.Calls - before;
                 PlanJob job = Run(theme, seed);
 
                 // Eight spots of the shed with its ten samples, and at each eight of the tank.
@@ -123,9 +95,9 @@ namespace Scrapyard.UnitTests.Planning
 
             for (int seed = 1; seed <= 10; seed++)
             {
-                int before = _terrain.Calls;
+                int before = Terrain.Calls;
                 Run(alone, seed);
-                int house = _terrain.Calls - before;
+                int house = Terrain.Calls - before;
                 PlanJob job = Run(theme, seed);
 
                 // No spot for the crates: the cost and the reason are the tank's alone.
@@ -138,7 +110,7 @@ namespace Scrapyard.UnitTests.Planning
         public void ARequiredPieceInsideAnOptionalOneTakesItAlong()
         {
             Shed(FarTank());
-            _content.Structure("Yard", PlanBuilder.Box(8, 1, 8).Static().Limits(90, 10), PlanContent.Slot("Shed", PlanContent.Scatter(1, 2), required: true));
+            Content.Structure("Yard", PlanBuilder.Box(8, 1, 8).Static().Limits(90, 10), PlanContent.Slot("Shed", PlanContent.Scatter(1, 2), required: true));
             ThemeDef theme = Theme("House", PlanContent.Slot("Yard", PlanContent.Scatter(2, 4)), PlanContent.Slot("Car", PlanContent.Scatter(0, 3)));
 
             for (int seed = 1; seed <= 5; seed++)
@@ -171,7 +143,7 @@ namespace Scrapyard.UnitTests.Planning
         [Fact]
         public void AsTheAnchorsOwnSlotItRejectsTheSite()
         {
-            _content.Structure("Hall", null, FarTank());
+            Content.Structure("Hall", null, FarTank());
             ThemeDef theme = Theme("Hall");
 
             PlanJob job = Run(theme, 1);
@@ -232,7 +204,7 @@ namespace Scrapyard.UnitTests.Planning
         // on furrows, where the crate it needs finds no place.
         private ThemeDef OneSided(bool required)
         {
-            _terrain = new RidgeTerrain(new FlatTerrain(), new Vector3D(14, 0, 0), 21, 3, 3.7);
+            Terrain = new RidgeTerrain(new FlatTerrain(), new Vector3D(14, 0, 0), 21, 3, 3.7);
             Shed(PlanContent.Slot("Crate", PlanContent.Scatter(1, 2), required: required));
             return Theme("House",
                 PlanContent.Slot("Shed", PlanContent.Scatter(2, 4), 2, 2),
@@ -302,7 +274,7 @@ namespace Scrapyard.UnitTests.Planning
             for (int seed = 1; seed <= 20; seed++)
             {
                 PlanJob atOnce = Run(theme, seed);
-                PlanJob stepped = PlanRun.ToEnd(Roll(theme, seed), _terrain, Site, budget);
+                PlanJob stepped = PlanRun.ToEnd(Roll(theme, seed), Terrain, Site, budget);
                 PlanRun.AssertSame(atOnce, stepped);
             }
         }

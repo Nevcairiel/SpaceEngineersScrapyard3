@@ -175,11 +175,12 @@ namespace Scrapyard.UnitTests.Planning
         public void APieceWithoutAStaticGridMayLeanOnASlope()
         {
             // 10 × 4 × 10 m, on up to 30° with 2 m of height variation and lifted 1 m: its top
-            // can be 7 m above the ground at its pivot, and half of that it leans out.
+            // can be 7 m above the ground at its pivot, and half of that it leans out. The
+            // millimetre is the room for rounding it is given where it is stood.
             StructureDef vehicle = PlanBuilder.Box(10, 4, 10).Limits(30, 2).GroundOffset(1).Build();
 
-            Assert.Equal(Anchor + 0.5 * 7, PieceStand.ReachOf(vehicle), 9);
-            Assert.Equal(Anchor + 0.5 * 7, Bound(Piece(vehicle)), 9);
+            Assert.Equal(Anchor + 0.5 * 7 + MapRect.Tolerance, PieceStand.ReachOf(vehicle), 9);
+            Assert.Equal(PieceStand.ReachOf(vehicle), Bound(Piece(vehicle)));
         }
 
         [Fact]
@@ -187,7 +188,7 @@ namespace Scrapyard.UnitTests.Planning
         {
             StructureDef vehicle = PlanBuilder.Box(10, 4, 10).Limits(120, 2).GroundOffset(-3).Build();
 
-            Assert.Equal(Anchor + 6, PieceStand.ReachOf(vehicle), 9);
+            Assert.Equal(Anchor + 6 + MapRect.Tolerance, PieceStand.ReachOf(vehicle), 9);
         }
     }
 }

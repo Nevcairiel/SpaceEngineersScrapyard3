@@ -56,6 +56,15 @@ namespace Scrapyard.Engine.Planning
             BoundingBox box = piece.Box;
             var standing = new Standing { Footprint = FootprintAt(structure, spot, heading) };
 
+            // A footprint written with a wrong number must not take the server's memory.
+            long needed = quickLook ? 5 : GroundSamples.Needed(box, terrain.SampleStep);
+            if (needed > GroundSamples.MostForOnePiece)
+            {
+                standing.Failure = "the ground under it would take " + needed.ToString(CultureInfo.InvariantCulture) + " terrain samples, more than the "
+                    + GroundSamples.MostForOnePiece.ToString(CultureInfo.InvariantCulture) + " one piece may take";
+                return standing;
+            }
+
             Vector3D ground = terrain.SurfaceAt(frame.ToWorld(spot));
             Vector3D up = terrain.UpAt(ground);
 
@@ -108,18 +117,15 @@ namespace Scrapyard.Engine.Planning
                 Vector3D levelForward = Vector3D.Cross(up, right);
                 var min = new Vector2D(double.MaxValue);
                 var max = new Vector2D(double.MinValue);
-                for (int i = 0; i < 8; i++)
+                foreach (Vector3 corner in box.Corners)
                 {
-                    double x = (i & 1) == 0 ? box.Min.X : box.Max.X;
-                    double y = (i & 2) == 0 ? box.Min.Y : box.Max.Y;
-                    double z = (i & 4) == 0 ? box.Min.Z : box.Max.Z;
-                    Vector3D offset = pieceRight * x + pieceUp * (y + lift) - forward * z;
+                    Vector3D offset = pieceRight * corner.X + pieceUp * (corner.Y + lift) - forward * corner.Z;
                     var seen = new Vector2D(Vector3D.Dot(offset, right), -Vector3D.Dot(offset, levelForward));
                     min = Vector2D.Min(min, seen);
                     max = Vector2D.Max(max, seen);
                 }
 
-                standing.Footprint = new MapRect(spot + Headings.Turn((min + max) / 2, heading), (max - min) / 2, heading);
+                standing.Footprint = MapRect.Around(spot, min, max, heading);
             }
 
             // Every limit is written so that a value that is no number fails it.
@@ -132,7 +138,7 @@ namespace Scrapyard.Engine.Planning
                 standing.Failure = "slope " + Text(standing.Slope, "0.0") + "° over MaxSlope " + Text(structure.MaxSlope, "0.##") + "°";
             else if (piece.HasStatic && !quickLook)
                 CheckSmallGrids(terrain, piece, ground, right, forward, up, ref standing);
-            else if (!piece.HasStatic && !(standing.Footprint.Reach(spot) <= ReachOf(structure) + MapRect.Tolerance))
+            else if (!piece.HasStatic && !(standing.Footprint.Reach(spot) <= ReachOf(structure)))
                 standing.Failure = "it lies " + Text(standing.Footprint.Reach(spot) - ReachOf(structure), "0.00") + " m further from its pivot than its limits allow";
 
             return standing;
@@ -146,9 +152,7 @@ namespace Scrapyard.Engine.Planning
         public static MapRect FootprintAt(StructureDef structure, Vector2D spot, double heading)
         {
             BoundingBox box = structure.Piece.Box;
-            var centre = new Vector2D(((double)box.Min.X + box.Max.X) / 2, ((double)box.Min.Z + box.Max.Z) / 2);
-            var half = new Vector2D(((double)box.Max.X - box.Min.X) / 2, ((double)box.Max.Z - box.Min.Z) / 2);
-            return new MapRect(spot + Headings.Turn(centre, heading), half, heading);
+            return MapRect.Around(spot, new Vector2D(box.Min.X, box.Min.Z), new Vector2D(box.Max.X, box.Max.Z), heading);
         }
 
         /// <summary>
@@ -159,7 +163,8 @@ namespace Scrapyard.Engine.Planning
         /// one lies on the slope and leans out of that rectangle, by the sine of its tilt for
         /// every metre a corner is above the ground at its pivot. With the pivot under the
         /// piece its limits bound that; with the pivot beside it they don't, and
-        /// <see cref="At"/> fails a spot where it reaches further.
+        /// <see cref="At"/> fails a spot where it reaches further. The room for rounding
+        /// that it is given there is part of this number, so that the radius bound holds.
         /// </remarks>
         public static double ReachOf(StructureDef structure)
         {
@@ -169,7 +174,7 @@ namespace Scrapyard.Engine.Planning
                 return level;
 
             double height = (double)piece.Box.Max.Y - piece.Box.Min.Y + structure.MaxHeightVariation + Math.Max(structure.GroundOffset, 0);
-            return level + Math.Sin(Math.Min(structure.MaxSlope, 90.0) * Math.PI / 180) * height;
+            return level + Math.Sin(Math.Min(structure.MaxSlope, 90.0) * Math.PI / 180) * height + MapRect.Tolerance;
         }
 
         // A small grid can't be static, and the ground pushes a dynamic grid out: a static
@@ -185,6 +190,12 @@ namespace Scrapyard.Engine.Planning
                     continue;
 
                 BoundingBox box = grid.Box.Value;
+                if (GroundSamples.Needed(box, terrain.SampleStep) > GroundSamples.MostForOnePiece)
+                {
+                    standing.Failure = "the ground under one of its small grids would take more terrain samples than one piece may take";
+                    return;
+                }
+
                 GroundFit under = GroundSamples.Under(terrain, ground, right, forward, up,
                     new Vector2D(box.Min.X, box.Min.Z), new Vector2D(box.Max.X, box.Max.Z), false);
                 standing.Samples += under.Samples;

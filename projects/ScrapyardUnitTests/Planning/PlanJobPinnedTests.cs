@@ -9,24 +9,20 @@ using Xunit;
 
 namespace Scrapyard.UnitTests.Planning
 {
-    public class PlanJobPinnedTests
+    public class PlanJobPinnedTests : PlanJobTestBase
     {
-        private static readonly Vector3D Site = new Vector3D(0, 300, 0);
         private static readonly float Slanted = (float)Math.Sqrt(0.5);
 
-        private readonly PlanContent _content = new PlanContent();
-        private FakeTerrain _terrain = new FlatTerrain();
-        private int _themes;
 
         public PlanJobPinnedTests()
         {
             // A hangar is 20 m wide, 8 high and 30 long. What is pinned plainly has no static grid.
-            _content.Structure("Post", PlanBuilder.Box(1, 3, 1).Static());
-            _content.Structure("Car", PlanBuilder.Box(4, 2, 6));
-            _content.Structure("Box", PlanBuilder.Box(1, 1, 1));
-            _content.Structure("Drum", PlanBuilder.Box(2, 2, 2));
-            _content.Structure("Dumpster", PlanBuilder.Box(2, 2, 3).Static().Limits(90, 0.5f));
-            _content.Structure("Crate", PlanBuilder.Box(4, 2, 4).Static().Limits(90, 0.5f));
+            Content.Structure("Post", PlanBuilder.Box(1, 3, 1).Static());
+            Content.Structure("Car", PlanBuilder.Box(4, 2, 6));
+            Content.Structure("Box", PlanBuilder.Box(1, 1, 1));
+            Content.Structure("Drum", PlanBuilder.Box(2, 2, 2));
+            Content.Structure("Dumpster", PlanBuilder.Box(2, 2, 3).Static().Limits(90, 0.5f));
+            Content.Structure("Crate", PlanBuilder.Box(4, 2, 4).Static().Limits(90, 0.5f));
         }
 
         private static PinnedPlacement At(float x, float y, float z, Vector3? forward = null, Vector3? up = null)
@@ -46,25 +42,7 @@ namespace Scrapyard.UnitTests.Planning
 
         private void Hangar(params SlotDef[] slots)
         {
-            _content.Structure("Hangar", PlanBuilder.Box(20, 8, 30).Static(), slots);
-        }
-
-        private ThemeDef Theme(string anchor, params SlotDef[] slots)
-        {
-            return _content.Theme("Theme" + _themes++, PlanContent.Slot(anchor), slots);
-        }
-
-        private PlanJob Run(ThemeDef theme, int seed)
-        {
-            return PlanRun.ToEnd(ClusterRoll.Roll(_content.Registry, theme, PlanContent.EarthLike, seed), _terrain, Site);
-        }
-
-        private ClusterPlan Plan(ThemeDef theme, int seed, double tolerance = 0.001)
-        {
-            PlanJob job = Run(theme, seed);
-            Assert.Equal(PlanState.Planned, job.State);
-            Assert.Null(PlanChecker.Check(job.Plan, _terrain, tolerance));
-            return job.Plan;
+            Content.Structure("Hangar", PlanBuilder.Box(20, 8, 30).Static(), slots);
         }
 
         private static string[] Ids(ClusterPlan plan)
@@ -99,16 +77,16 @@ namespace Scrapyard.UnitTests.Planning
         {
             Hangar(Pin("Car", At(2, 1, -3)));
             ThemeDef theme = Theme("Hangar");
-            _content.Structure("Empty", PlanBuilder.Box(20, 8, 30).Static());
+            Content.Structure("Empty", PlanBuilder.Box(20, 8, 30).Static());
             ThemeDef empty = Theme("Empty");
 
             PlanJob without = Run(empty, seed);
-            int before = _terrain.Calls;
+            int before = Terrain.Calls;
             PlanJob job = Run(theme, seed);
-            int calls = _terrain.Calls - before;
+            int calls = Terrain.Calls - before;
             ClusterPlan plan = job.Plan;
 
-            Assert.Null(PlanChecker.Check(plan, _terrain, 0.001));
+            Assert.Null(PlanChecker.Check(plan, Terrain, 0.001));
             Assert.Equal(new[] { "Hangar", "Car" }, Ids(plan));
             PlannedPiece hangar = plan.Pieces[0], car = plan.Pieces[1];
             Assert.Equal(PieceKind.Pinned, car.Kind);
@@ -140,7 +118,7 @@ namespace Scrapyard.UnitTests.Planning
         [Fact]
         public void OnASlopeTheOffsetIsStillInTheParentsFrame()
         {
-            _terrain = new SlopeTerrain(5, new Vector3D(1, 0, 0.4));
+            Terrain = new SlopeTerrain(5, new Vector3D(1, 0, 0.4));
             Hangar(Pin("Car", At(2, 1, -3)));
             ThemeDef theme = Theme("Hangar");
 
@@ -200,7 +178,7 @@ namespace Scrapyard.UnitTests.Planning
         {
             var right = new Vector3(1, 0, 0);
             var up = new Vector3(0, 1, 0);
-            _content.Structure("Loaded", PlanBuilder.Box(4, 2, 6), Pin("Box", At(0, 2, -1, right, up)));
+            Content.Structure("Loaded", PlanBuilder.Box(4, 2, 6), Pin("Box", At(0, 2, -1, right, up)));
             Hangar(Pin("Loaded", At(2, 1, -3, right, up)));
 
             ClusterPlan plan = Plan(Theme("Hangar"), 1);
@@ -236,7 +214,7 @@ namespace Scrapyard.UnitTests.Planning
             var sphere = new SphereTerrain(centre, radius) { SampleStep = GroundSamples.StepFor(radius) };
             Vector3D ground = sphere.SurfaceAt(Site);
             var plateau = new BumpTerrain(sphere, ground, 5000, 50);
-            _terrain = new BumpTerrain(plateau, plateau.SurfaceAt(Site), 100, -50);
+            Terrain = new BumpTerrain(plateau, plateau.SurfaceAt(Site), 100, -50);
             Hangar(Pin("Car", At(2, 1, -3)));
             ThemeDef theme = Theme("Post", PlanContent.Slot("Hangar", PlanContent.Scatter(300, 300)));
 
@@ -259,7 +237,7 @@ namespace Scrapyard.UnitTests.Planning
         [Fact]
         public void ABoxOnACarMayOverlapCarAndHangar()
         {
-            _content.Structure("Loaded", PlanBuilder.Box(4, 2, 6), Pin("Box", At(0, 1.5f, 1)));
+            Content.Structure("Loaded", PlanBuilder.Box(4, 2, 6), Pin("Box", At(0, 1.5f, 1)));
             Hangar(Pin("Loaded", At(2, 1, -3)));
 
             ClusterPlan plan = Plan(Theme("Hangar"), 1);
@@ -273,7 +251,7 @@ namespace Scrapyard.UnitTests.Planning
         [Fact]
         public void TwoBoxesPinnedIntoEachOtherOnOneCarAreNotBothPlaced()
         {
-            _content.Structure("Loaded", PlanBuilder.Box(4, 2, 6), Pin("Box", At(0, 2, 0)), Pin("Box", At(0.5f, 2, 0)));
+            Content.Structure("Loaded", PlanBuilder.Box(4, 2, 6), Pin("Box", At(0, 2, 0)), Pin("Box", At(0.5f, 2, 0)));
             Hangar(Pin("Loaded", At(2, 1, -3)));
 
             ClusterPlan plan = Plan(Theme("Hangar"), 1);
@@ -281,7 +259,7 @@ namespace Scrapyard.UnitTests.Planning
             Assert.Equal(new[] { "Hangar", "Loaded", "Box" }, Ids(plan));
             DroppedPiece dropped = Assert.Single(plan.Dropped);
             Assert.Equal(1, dropped.Parent);
-            Assert.Equal("it overlaps Box", dropped.Reason);
+            Assert.Equal("it overlaps T/Box", dropped.Reason);
         }
 
         [Fact]
@@ -325,7 +303,7 @@ namespace Scrapyard.UnitTests.Planning
 
             Assert.Equal(placed ? 3 : 2, plan.Pieces.Count);
             if (!placed)
-                Assert.Equal("it overlaps Drum", Assert.Single(plan.Dropped).Reason);
+                Assert.Equal("it overlaps T/Drum", Assert.Single(plan.Dropped).Reason);
         }
 
         [Fact]
@@ -341,7 +319,7 @@ namespace Scrapyard.UnitTests.Planning
         [Fact]
         public void ABoxOnAnUpperCarIsHeldAgainstTheLowerCarIn3D()
         {
-            _content.Structure("Loaded", PlanBuilder.Box(4, 2, 6), Pin("Box", At(0, 2, 0)));
+            Content.Structure("Loaded", PlanBuilder.Box(4, 2, 6), Pin("Box", At(0, 2, 0)));
             Hangar(Pin("Car", At(2, 0, -3)), Pin("Loaded", At(2, 6, -3)));
 
             Assert.Equal(new[] { "Hangar", "Car", "Loaded", "Box" }, Ids(Plan(Theme("Hangar"), 1)));
@@ -350,13 +328,13 @@ namespace Scrapyard.UnitTests.Planning
         [Fact]
         public void ABoxHangingIntoTheLowerCarIsDropped()
         {
-            _content.Structure("Loaded", PlanBuilder.Box(4, 2, 6), Pin("Box", At(0, -4.5f, 0)));
+            Content.Structure("Loaded", PlanBuilder.Box(4, 2, 6), Pin("Box", At(0, -4.5f, 0)));
             Hangar(Pin("Car", At(2, 0, -3)), Pin("Loaded", At(2, 6, -3)));
 
             ClusterPlan plan = Plan(Theme("Hangar"), 1);
 
             Assert.Equal(new[] { "Hangar", "Car", "Loaded" }, Ids(plan));
-            Assert.Equal("it overlaps Car", Assert.Single(plan.Dropped).Reason);
+            Assert.Equal("it overlaps T/Car", Assert.Single(plan.Dropped).Reason);
         }
 
         [Theory]
@@ -371,7 +349,7 @@ namespace Scrapyard.UnitTests.Planning
 
             // One of them stands on the terrain: the map decides, and has no levels.
             Assert.Equal(new[] { "Hangar", carFirst ? "Car" : "Dumpster" }, Ids(plan));
-            Assert.Equal("it overlaps " + (carFirst ? "Car" : "Dumpster"), Assert.Single(plan.Dropped).Reason);
+            Assert.Equal("it overlaps T/" + (carFirst ? "Car" : "Dumpster"), Assert.Single(plan.Dropped).Reason);
         }
 
         [Theory]
@@ -386,14 +364,14 @@ namespace Scrapyard.UnitTests.Planning
             if (required)
             {
                 Assert.Equal(PlanState.Rejected, job.State);
-                Assert.Equal("the required slot T/Car could not be placed: it overlaps Car", job.Rejection);
+                Assert.Equal("the required slot T/Car could not be placed: it overlaps T/Car", job.Rejection);
             }
             else
             {
                 Assert.Equal(PlanState.Planned, job.State);
-                Assert.Null(PlanChecker.Check(job.Plan, _terrain, 0.001));
+                Assert.Null(PlanChecker.Check(job.Plan, Terrain, 0.001));
                 Assert.Equal(2, job.Plan.Pieces.Count);
-                Assert.Equal("it overlaps Car", Assert.Single(job.Plan.Dropped).Reason);
+                Assert.Equal("it overlaps T/Car", Assert.Single(job.Plan.Dropped).Reason);
             }
         }
 
@@ -402,15 +380,15 @@ namespace Scrapyard.UnitTests.Planning
         {
             // The bin is pinned to ground from a car in the hangar: what stands on it may
             // overlap the bin and the car, and no more.
-            _content.Structure("Bin", PlanBuilder.Box(2, 2, 3).Static(), Pin("Box", At(-1.8f, 2, 0)));
-            _content.Structure("Tanker", PlanBuilder.Box(4, 2, 6), Pin("Bin", OnGround(5, 0)));
+            Content.Structure("Bin", PlanBuilder.Box(2, 2, 3).Static(), Pin("Box", At(-1.8f, 2, 0)));
+            Content.Structure("Tanker", PlanBuilder.Box(4, 2, 6), Pin("Bin", OnGround(5, 0)));
             Hangar(Pin("Tanker", At(7, 0, 0)));
 
             ClusterPlan plan = Plan(Theme("Hangar"), 1);
 
             Assert.Equal(new[] { "Hangar", "Tanker", "Bin" }, Ids(plan));
             Assert.Equal(1, MapRect.Gap(plan.Pieces[2].Footprint, plan.Pieces[0].Footprint), 9);
-            Assert.Equal("it overlaps Hangar", Assert.Single(plan.Dropped).Reason);
+            Assert.Equal("it overlaps T/Hangar", Assert.Single(plan.Dropped).Reason);
         }
 
         // --- a pinned piece with a required slot ---------------------------------------------------
@@ -419,8 +397,8 @@ namespace Scrapyard.UnitTests.Planning
         public void APinnedPieceWhoseRequiredSlotFailsIsTakenBack()
         {
             // The second car's box would hang into the first car's; the drum then takes the second car's place.
-            _content.Structure("Loaded", PlanBuilder.Box(4, 2, 6), Pin("Box", At(0, 2, 0)));
-            _content.Structure("Needy", PlanBuilder.Box(4, 2, 6), Pin("Drum", At(0, 2, 0)), Pin("Box", At(-5, 2, 0), required: true));
+            Content.Structure("Loaded", PlanBuilder.Box(4, 2, 6), Pin("Box", At(0, 2, 0)));
+            Content.Structure("Needy", PlanBuilder.Box(4, 2, 6), Pin("Drum", At(0, 2, 0)), Pin("Box", At(-5, 2, 0), required: true));
             Hangar(Pin("Loaded", At(-3, 0, 0)), Pin("Needy", At(2, 0, 0)), Pin("Drum", At(2, 0, 0)));
 
             ClusterPlan plan = Plan(Theme("Hangar"), 1);
@@ -429,31 +407,31 @@ namespace Scrapyard.UnitTests.Planning
             Assert.Equal(0, plan.Pieces[3].Parent);
             DroppedPiece dropped = Assert.Single(plan.Dropped);
             Assert.Equal("Needy", dropped.Structure.Id);
-            Assert.Equal("the required slot T/Box could not be placed: it overlaps Box", dropped.Reason);
+            Assert.Equal("the required slot T/Box could not be placed: it overlaps T/Box", dropped.Reason);
         }
 
         [Fact]
         public void APieceOnTheGroundWhoseRequiredSlotFailsIsTakenBack()
         {
-            _content.Structure("Bin", PlanBuilder.Box(2, 2, 3).Static(), Pin("Box", At(0, 2, 0)), Pin("Box", At(0.5f, 2, 0), required: true));
+            Content.Structure("Bin", PlanBuilder.Box(2, 2, 3).Static(), Pin("Box", At(0, 2, 0)), Pin("Box", At(0.5f, 2, 0), required: true));
             Hangar(Pin("Bin", OnGround(12, 0)));
 
             ClusterPlan plan = Plan(Theme("Hangar"), 1);
 
             Assert.Single(plan.Pieces);
-            Assert.Equal("the required slot T/Box could not be placed: it overlaps Box", Assert.Single(plan.Dropped).Reason);
+            Assert.Equal("the required slot T/Box could not be placed: it overlaps T/Box", Assert.Single(plan.Dropped).Reason);
         }
 
         [Fact]
         public void ARequiredPinnedPieceOfTheAnchorThatCantKeepItsOwnRejectsTheSite()
         {
-            _content.Structure("Needy", PlanBuilder.Box(4, 2, 6), Pin("Box", At(0, 2, 0)), Pin("Box", At(0.5f, 2, 0), required: true));
+            Content.Structure("Needy", PlanBuilder.Box(4, 2, 6), Pin("Box", At(0, 2, 0)), Pin("Box", At(0.5f, 2, 0), required: true));
             Hangar(Pin("Needy", At(2, 0, 0), required: true));
 
             PlanJob job = Run(Theme("Hangar"), 1);
 
             Assert.Equal(PlanState.Rejected, job.State);
-            Assert.Equal("the required slot T/Needy could not be placed: the required slot T/Box could not be placed: it overlaps Box", job.Rejection);
+            Assert.Equal("the required slot T/Needy could not be placed: the required slot T/Box could not be placed: it overlaps T/Box", job.Rejection);
         }
 
         // --- pinned to ground ----------------------------------------------------------------------
@@ -463,7 +441,7 @@ namespace Scrapyard.UnitTests.Planning
         {
             // The dumpster is 1 m beside the hangar and 2 m from the car in it.
             Hangar(Pin("Car", At(7, 0, 0), 3), Pin("Dumpster", OnGround(12, 0), 3));
-            ThemeDef theme = _content.Theme("Spaced", PlanContent.Slot("Hangar", spacing: 3));
+            ThemeDef theme = Content.Theme("Spaced", PlanContent.Slot("Hangar", spacing: 3));
 
             ClusterPlan plan = Plan(theme, 1);
 
@@ -476,8 +454,8 @@ namespace Scrapyard.UnitTests.Planning
         [Fact]
         public void OnASlopeItStandsUprightOnTheGroundOfItsOwnSpot()
         {
-            _terrain = new SlopeTerrain(5, new Vector3D(1, 0, 0.4));
-            _content.Structure("Tank", PlanBuilder.Box(2, 2, 3).Static());
+            Terrain = new SlopeTerrain(5, new Vector3D(1, 0, 0.4));
+            Content.Structure("Tank", PlanBuilder.Box(2, 2, 3).Static());
             Hangar(Pin("Tank", OnGround(14, 5, 30)));
             ThemeDef theme = Theme("Hangar");
 
@@ -499,9 +477,9 @@ namespace Scrapyard.UnitTests.Planning
         public void OnGroundOverItsLimitsItIsDroppedAfterOneTry()
         {
             // Level for 20 m around the site, furrowed beyond; a dumpster takes half a metre.
-            _terrain = new RidgeTerrain(new FlatTerrain(), Vector3D.Zero, 20, 3, 3.7);
+            Terrain = new RidgeTerrain(new FlatTerrain(), Vector3D.Zero, 20, 3, 3.7);
             Hangar(Pin("Dumpster", OnGround(25, 0)));
-            _content.Structure("Empty", PlanBuilder.Box(20, 8, 30).Static());
+            Content.Structure("Empty", PlanBuilder.Box(20, 8, 30).Static());
 
             PlanJob without = Run(Theme("Empty"), 1);
             PlanJob job = Run(Theme("Hangar"), 1);
@@ -518,20 +496,20 @@ namespace Scrapyard.UnitTests.Planning
         public void OverAPieceScatteredBeforeItItIsDropped()
         {
             // The slab lies around the post, where the shed already stands.
-            _content.Structure("Shed", PlanBuilder.Box(6, 3, 6).Static());
-            _content.Structure("Slab", PlanBuilder.Box(30, 1, 30).Static());
+            Content.Structure("Shed", PlanBuilder.Box(6, 3, 6).Static());
+            Content.Structure("Slab", PlanBuilder.Box(30, 1, 30).Static());
             ThemeDef theme = Theme("Post", PlanContent.Slot("Shed", PlanContent.Scatter(0, 2)), Pin("Slab", OnGround(0, 0)));
 
             ClusterPlan plan = Plan(theme, 1);
 
             Assert.Equal(new[] { "Post", "Shed" }, Ids(plan));
-            Assert.Equal("it overlaps Shed", Assert.Single(plan.Dropped).Reason);
+            Assert.Equal("it overlaps T/Shed", Assert.Single(plan.Dropped).Reason);
         }
 
         [Fact]
         public void ItMayOverlapItsParentOnly()
         {
-            _content.Structure("Slab", PlanBuilder.Box(30, 1, 30).Static());
+            Content.Structure("Slab", PlanBuilder.Box(30, 1, 30).Static());
             ThemeDef theme = Theme("Post", Pin("Slab", OnGround(0, 0)));
 
             Assert.Equal(new[] { "Post", "Slab" }, Ids(Plan(theme, 1)));
@@ -541,8 +519,8 @@ namespace Scrapyard.UnitTests.Planning
         public void UnderAPlainPinnedParentItTakesSpotAndHeadingFromThatParentsMapPlace()
         {
             // The car looks to the hangar's right, and the tank stands 20 m ahead of it.
-            _content.Structure("Tank", PlanBuilder.Box(2, 2, 3).Static());
-            _content.Structure("Tanker", PlanBuilder.Box(4, 2, 6), Pin("Tank", OnGround(0, -20, 90)));
+            Content.Structure("Tank", PlanBuilder.Box(2, 2, 3).Static());
+            Content.Structure("Tanker", PlanBuilder.Box(4, 2, 6), Pin("Tank", OnGround(0, -20, 90)));
             Hangar(Pin("Tanker", At(2, 1, -3, new Vector3(1, 0, 0), new Vector3(0, 1, 0))));
 
             for (int seed = 1; seed <= 3; seed++)
@@ -560,7 +538,7 @@ namespace Scrapyard.UnitTests.Planning
         [Fact]
         public void ADynamicPieceLiesOnTheSlopeOfItsSpot()
         {
-            _terrain = new SlopeTerrain(8, new Vector3D(1, 0, 0.4));
+            Terrain = new SlopeTerrain(8, new Vector3D(1, 0, 0.4));
             Hangar(Pin("Car", OnGround(14, 0)));
 
             ClusterPlan plan = Plan(Theme("Hangar"), 1);
@@ -577,10 +555,10 @@ namespace Scrapyard.UnitTests.Planning
             // A mast 20 m high between four walls, each 1 m from it when it stands level.
             // On the slope it leans 3.5 m downhill, whichever way that is from the hangar.
             if (slope > 0)
-                _terrain = new SlopeTerrain(slope, new Vector3D(1, 0, 0.4));
-            _content.Structure("Mast", PlanBuilder.Box(2, 20, 2));
-            _content.Structure("Wall", PlanBuilder.Box(2, 1, 8).Static());
-            _content.Structure("End", PlanBuilder.Box(2, 1, 2).Static());
+                Terrain = new SlopeTerrain(slope, new Vector3D(1, 0, 0.4));
+            Content.Structure("Mast", PlanBuilder.Box(2, 20, 2));
+            Content.Structure("Wall", PlanBuilder.Box(2, 1, 8).Static());
+            Content.Structure("End", PlanBuilder.Box(2, 1, 2).Static());
             Hangar(
                 Pin("Wall", OnGround(27, 0)), Pin("Wall", OnGround(33, 0)), Pin("End", OnGround(30, -3)), Pin("End", OnGround(30, 3)),
                 Pin("Mast", OnGround(30, 0)));
@@ -596,8 +574,8 @@ namespace Scrapyard.UnitTests.Planning
 
         private double NearestCrate(float pinnedSpacing, float crateSpacing, string to)
         {
-            _content.Structure("Mast" + _themes, PlanBuilder.Box(1, 3, 1).Static(), Pin("Car", At(-6, 0, 0), pinnedSpacing));
-            ThemeDef theme = Theme("Mast" + _themes,
+            Content.Structure("Mast" + Themes, PlanBuilder.Box(1, 3, 1).Static(), Pin("Car", At(-6, 0, 0), pinnedSpacing));
+            ThemeDef theme = Theme("Mast" + Themes,
                 Pin("Dumpster", OnGround(6, 0), pinnedSpacing),
                 PlanContent.Slot("Crate", PlanContent.Scatter(0, 12), 3, 3, spacing: crateSpacing));
 
@@ -637,8 +615,8 @@ namespace Scrapyard.UnitTests.Planning
                 car.PivotAt(-1, 1.5f);
             }
 
-            _content.Structure("Loaded", car, Pin("Box", At(0, 2, 0)), Pin("Box", At(0, 2, 1.5f, new Vector3(Slanted, 0, -Slanted), new Vector3(0, 1, 0))));
-            _content.Structure("Shed", shed,
+            Content.Structure("Loaded", car, Pin("Box", At(0, 2, 0)), Pin("Box", At(0, 2, 1.5f, new Vector3(Slanted, 0, -Slanted), new Vector3(0, 1, 0))));
+            Content.Structure("Shed", shed,
                 Pin("Drum", At(0, 3, 0)),
                 Pin("Dumpster", OnGround(6, 0, 90), required: true),
                 PlanContent.Slot("Crate", PlanContent.Scatter(1, 3)));
@@ -668,7 +646,7 @@ namespace Scrapyard.UnitTests.Planning
         public void OverManySeedsEveryRuleIsKept(bool ridged)
         {
             if (ridged)
-                _terrain = new RidgeTerrain(new FlatTerrain(), Vector3D.Zero, 32, 3, 3.7);
+                Terrain = new RidgeTerrain(new FlatTerrain(), Vector3D.Zero, 32, 3, 3.7);
             ThemeDef theme = Mixed();
 
             var kinds = new Dictionary<PieceKind, int>();
@@ -698,7 +676,7 @@ namespace Scrapyard.UnitTests.Planning
         [InlineData(9500)]
         public void OnAPlanetEveryRuleIsKept(double radius)
         {
-            _terrain = new SphereTerrain(new Vector3D(100, -radius, 50), radius) { SampleStep = GroundSamples.StepFor(radius) };
+            Terrain = new SphereTerrain(new Vector3D(100, -radius, 50), radius) { SampleStep = GroundSamples.StepFor(radius) };
             ThemeDef theme = Mixed(true);
 
             int pieces = 0;
@@ -726,7 +704,7 @@ namespace Scrapyard.UnitTests.Planning
             {
                 Func<FakeTerrain> ground = () => new RidgeTerrain(new FlatTerrain(), Vector3D.Zero, 32, 3, 3.7) { Asked = new List<Vector3D>() };
                 FakeTerrain whole = ground(), parts = ground();
-                RolledCluster rolled = ClusterRoll.Roll(_content.Registry, theme, PlanContent.EarthLike, seed);
+                RolledCluster rolled = ClusterRoll.Roll(Content.Registry, theme, PlanContent.EarthLike, seed);
 
                 PlanJob atOnce = PlanRun.ToEnd(rolled, whole, Site);
                 PlanJob stepped = PlanRun.ToEnd(rolled, parts, Site, budget);
@@ -734,6 +712,71 @@ namespace Scrapyard.UnitTests.Planning
                 PlanRun.AssertSame(atOnce, stepped);
                 Assert.Equal(whole.Asked, parts.Asked);
                 Assert.Equal(atOnce.Samples, whole.Calls);
+            }
+        }
+
+        // --- what the reviews of the phase found untested -----------------------------------------
+
+        [Fact]
+        public void OnTheGroundTheHeightOfTheOffsetIsNotUsed()
+        {
+            Hangar(Pin("Dumpster", new PinnedPlacement { Offset = new Vector3(14, 5, 3), OnGround = true }));
+
+            ClusterPlan plan = Plan(Theme("Hangar"), 1);
+
+            PlannedPiece hangar = plan.Pieces[0];
+            Near(hangar.Spot + Headings.Turn(new Vector2D(14, 3), hangar.Heading), plan.Pieces[1].Spot);
+            Assert.Equal(-0.5, plan.Pieces[1].Bottom, 9);
+        }
+
+        [Fact]
+        public void ASpotThatTakesNoSampleCountsAsOneAgainstTheBudget()
+        {
+            // Five boxes pinned in the hangar: none of them asks the terrain anything.
+            Hangar(Pin("Box", At(-4, 0, 0)), Pin("Box", At(-2, 0, 0)), Pin("Box", At(0, 0, 0)), Pin("Box", At(2, 0, 0)), Pin("Box", At(4, 0, 0)));
+            ThemeDef theme = Theme("Hangar");
+
+            // With a budget of 1 a step is one spot: the anchor's heading, the five boxes,
+            // and the step that finds nothing left.
+            Assert.Equal(7, Steps(theme, 1));
+
+            // With 2 it is the anchor, whose samples are over the budget alone, then two
+            // boxes, two more, and the last with the end.
+            Assert.Equal(4, Steps(theme, 2));
+        }
+
+        private int Steps(ThemeDef theme, int budget)
+        {
+            var job = new PlanJob(ClusterRoll.Roll(Content.Registry, theme, PlanContent.EarthLike, 1), Terrain, Site);
+            int steps = 0;
+            while (job.State == PlanState.Running)
+            {
+                job.Step(budget);
+                steps++;
+            }
+
+            Assert.Equal(6, job.Plan.Pieces.Count);
+            return steps;
+        }
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(5)]
+        public void LoosePiecesPinnedSideBySideOnTheGroundAreAllPlacedOnASlope(double slope)
+        {
+            // Two drums 2 m wide, flush beside each other 5 m from the hangar. On a slope
+            // both lean the same way and don't touch, though seen from above one reaches
+            // over the other.
+            if (slope > 0)
+                Terrain = new SlopeTerrain(slope, new Vector3D(1, 0, 0.4));
+            Hangar(Pin("Drum", OnGround(16, 0)), Pin("Drum", OnGround(18, 0)), Pin("Drum", OnGround(16, 2)), Pin("Drum", OnGround(18, 2)));
+            ThemeDef theme = Theme("Hangar");
+
+            for (int seed = 1; seed <= 20; seed++)
+            {
+                ClusterPlan plan = Plan(theme, seed);
+                Assert.Equal(5, plan.Pieces.Count);
+                Assert.Empty(plan.Dropped);
             }
         }
     }

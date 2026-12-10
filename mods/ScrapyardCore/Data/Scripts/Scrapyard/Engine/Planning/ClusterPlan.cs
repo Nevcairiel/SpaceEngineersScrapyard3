@@ -33,8 +33,6 @@ namespace Scrapyard.Engine.Planning
         public Vector2D Spot;
         public double Heading;
         public MapRect Footprint;
-        /// <summary>Its slot's.</summary>
-        public float Spacing;
         /// <summary>See <see cref="Standing.Bottom"/>. No number for a plain pinned piece.</summary>
         public double Bottom;
     }

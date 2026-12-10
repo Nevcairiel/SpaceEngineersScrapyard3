@@ -208,20 +208,21 @@ namespace Scrapyard.Tests.Cases
                 string wrong = PlanChecker.Check(plan, _terrain, HeightTolerance);
                 if (wrong != null)
                     return name + ": " + wrong;
+
+                // The checker takes the bound from the plan, so here it is held against the roll.
+                if (plan.RadiusBound != Roll(site).RadiusBound)
+                    return name + ": RadiusBound is not the one its content was rolled with";
             }
 
             // However a job is stepped, it gives the same plan.
-            if (_next == 0)
+            PlanJob again = Start(site);
+            while (again.Step(7) == PlanState.Running)
             {
-                PlanJob again = Start(site);
-                while (again.Step(7) == PlanState.Running)
-                {
-                }
-
-                string differs = Differs(_job, again);
-                if (differs != null)
-                    return name + ", planned again 7 samples at a time: " + differs;
             }
+
+            string differs = Differs(_job, again);
+            if (differs != null)
+                return name + ", planned again 7 samples at a time: " + differs;
 
             _job = null;
             _next++;
@@ -231,13 +232,16 @@ namespace Scrapyard.Tests.Cases
         // Null: the theme is not known or has no cluster on this planet.
         private PlanJob Start(Site site)
         {
+            RolledCluster rolled = Roll(site);
+            return rolled == null ? null : new PlanJob(rolled, _terrain, WorldOf(site));
+        }
+
+        // Null: the theme is not known or has no cluster on this planet.
+        private RolledCluster Roll(Site site)
+        {
             ContentRegistry registry = ScrapyardSession.Content;
             ThemeDef theme;
-            if (!registry.Themes.TryGetValue(site.Theme, out theme))
-                return null;
-
-            RolledCluster rolled = ClusterRoll.Roll(registry, theme, _terrain.Info, site.Seed);
-            return rolled == null ? null : new PlanJob(rolled, _terrain, WorldOf(site));
+            return registry.Themes.TryGetValue(site.Theme, out theme) ? ClusterRoll.Roll(registry, theme, _terrain.Info, site.Seed) : null;
         }
 
         private Vector3D WorldOf(Site site)

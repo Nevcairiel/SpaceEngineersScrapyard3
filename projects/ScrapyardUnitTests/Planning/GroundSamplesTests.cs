@@ -39,6 +39,16 @@ namespace Scrapyard.UnitTests.Planning
         }
 
         [Theory]
+        [InlineData(50000, 5, 10001)]
+        [InlineData(50001, 5, 10001)]
+        [InlineData(1e30, 1, 10001)]
+        [InlineData(double.PositiveInfinity, 5, 10001)]
+        public void ASideHasAMostNumberOfSamples(double length, double step, int count)
+        {
+            Assert.Equal(count, GroundSamples.Count(length, step));
+        }
+
+        [Theory]
         [InlineData(0.0)]
         [InlineData(-3.0)]
         [InlineData(double.NaN)]

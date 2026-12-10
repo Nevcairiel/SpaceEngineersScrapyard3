@@ -54,7 +54,7 @@ namespace Scrapyard.UnitTests.Planning
         public PlanBuilder SmallGrid(BoundingBox box, float lowest)
         {
             box.Min.Y = lowest;
-            _piece.Grids.Add(new GridMeasure { Large = false, Blocks = 1, BlocksInFile = 1, Parent = 0, ToPiece = MatrixD.Identity, Box = box, LocalBox = box, Lowest = lowest });
+            _piece.Grids.Add(new GridMeasure { Large = false, Blocks = 1, BlocksInFile = 1, Parent = 0, ToPiece = MatrixD.Identity, Box = box, LocalBox = box });
             _piece.Blocks++;
             return this;
         }

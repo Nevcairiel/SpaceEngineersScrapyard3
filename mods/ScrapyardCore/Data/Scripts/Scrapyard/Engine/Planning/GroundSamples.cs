@@ -41,6 +41,19 @@ namespace Scrapyard.Engine.Planning
         public const double ReferenceRadius = 60000;
 
         /// <summary>
+        /// The most samples a side gets: beyond it the steps grow wider. No piece comes near
+        /// it; it keeps a number written wrong in a content file from counting without end.
+        /// </summary>
+        public const int MostPerSide = 10001;
+
+        /// <summary>
+        /// The most samples the grid under one piece may have; a piece that needs more can
+        /// stand nowhere. A 300 m bridge on a 9.5 km moon takes 2601, and a square of 1.5 km
+        /// on a large planet this many.
+        /// </summary>
+        public const int MostForOnePiece = 100000;
+
+        /// <summary>
         /// The step between samples for a planet of this radius.
         /// </summary>
         /// <remarks>
@@ -77,9 +90,15 @@ namespace Scrapyard.Engine.Planning
             step = Math.Min(step, LargestStep);
 
             int count = 3;
-            while (length / (count - 1) > step)
+            while (count < MostPerSide && length / (count - 1) > step)
                 count += 2;
             return count;
+        }
+
+        /// <summary>How many samples the grid under a box takes, seen from above.</summary>
+        public static long Needed(BoundingBox box, double step)
+        {
+            return (long)Count((double)box.Max.X - box.Min.X, step) * Count((double)box.Max.Z - box.Min.Z, step);
         }
 
         /// <summary>

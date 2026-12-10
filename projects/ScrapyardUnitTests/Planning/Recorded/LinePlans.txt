@@ -27,7 +27,7 @@ seed 2 radius 33.2736876
 9 Crate Scatter of 0 at -25.7806988 -6.15739589 heading 5.69748303
 10 Crate Scatter of 0 at -23.6663955 -1.06557265 heading 3.67593818
 11 Crate Scatter of 0 at 25.6798716 -9.60728998 heading 2.70272671
-dropped Panel of 0: it overlaps Panel
+dropped Panel of 0: it overlaps T/Panel
 seed 3 radius 55.4062961
 0 Post Anchor of -1 at 0 0 heading 5.82729158
 1 Long LineFirst of 0 at -9.52691288 7.38902684 heading 4.04674238 line 1

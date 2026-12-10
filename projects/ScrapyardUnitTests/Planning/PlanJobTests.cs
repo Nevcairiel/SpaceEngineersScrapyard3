@@ -104,7 +104,7 @@ namespace Scrapyard.UnitTests.Planning
 
             Assert.Equal(PlanState.Rejected, job.State);
             Assert.Null(job.Plan);
-            Assert.Equal("the anchor Level can't stand here: slope 20.0° over MaxSlope 10°", job.Rejection);
+            Assert.Equal("the anchor T/Level can't stand here: slope 20.0° over MaxSlope 10°", job.Rejection);
 
             // The map frame, and eight quick looks of six samples.
             Assert.Equal(49, job.Samples);
@@ -128,7 +128,7 @@ namespace Scrapyard.UnitTests.Planning
                 PlanJob job = PlanRun.ToEnd(Roll(theme, seed), terrain, Site);
                 if (job.State != PlanState.Planned)
                 {
-                    Assert.StartsWith("the anchor Hall can't stand here: height variation ", job.Rejection);
+                    Assert.StartsWith("the anchor T/Hall can't stand here: height variation ", job.Rejection);
                     continue;
                 }
 

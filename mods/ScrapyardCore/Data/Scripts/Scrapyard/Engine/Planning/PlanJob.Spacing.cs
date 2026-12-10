@@ -6,48 +6,106 @@ namespace Scrapyard.Engine.Planning
 {
     public sealed partial class PlanJob
     {
-        // Whether a piece with this footprint and spacing has the room it needs from every
-        // placed piece: no overlap, and a gap of the larger of the two spacings. Null when
-        // it has, else what is in the way.
-        //
-        // A later piece of a line only must not overlap the pieces of its own line, nor
-        // the parent of a line that the author started at an offset. Standing level the
-        // pieces of a line are clear of each other by the way their places are counted;
-        // one without a static grid lies on its own ground and can lean into a neighbour.
-        private string Crowded(MapRect footprint, float spacing, int line = -1, int overlapOnly = -1)
+        // What a piece that stands on the terrain has to keep clear of.
+        private struct Room
+        {
+            // The spacing of its slot.
+            public float Spacing;
+
+            // A later piece of a line: the index of the line's first piece. It only must
+            // not overlap the pieces of its own line. Else -1.
+            public int Line;
+
+            // One piece it only must not overlap: the parent of a line that the author
+            // started at an offset, for the line's later pieces. Else -1.
+            public int OverlapOnly;
+
+            // A piece put at a fixed spot (pinned to ground, or the first of a line at an
+            // offset): the parent it is put beside, which it may overlap. It stands where
+            // its author put it and only must not overlap the others. Else -1.
+            public int PutBeside;
+
+            public static Room Scattered(float spacing)
+            {
+                return new Room { Spacing = spacing, Line = -1, OverlapOnly = -1, PutBeside = -1 };
+            }
+
+            public static Room InLine(float spacing, int line, int overlapOnly)
+            {
+                return new Room { Spacing = spacing, Line = line, OverlapOnly = overlapOnly, PutBeside = -1 };
+            }
+
+            public static Room AtItsSpot(int beside)
+            {
+                return new Room { Line = -1, OverlapOnly = -1, PutBeside = beside };
+            }
+        }
+
+        // Whether a piece that stands on the terrain has the room it needs from every placed
+        // piece: no overlap, and a gap of the larger of the two spacings. Null when it has,
+        // else what is in the way. Without a world it is asked for the piece's level
+        // rectangle, before it stands; see StandClear.
+        private string Crowded(StructureDef structure, MapRect footprint, MatrixD? world, Room room)
         {
             for (int i = 0; i < _plan.Pieces.Count; i++)
             {
                 PlannedPiece placed = _plan.Pieces[i];
-                double gap = Math.Max(spacing, placed.Spacing);
-                bool noSpacing = i == overlapOnly || line >= 0 && placed.Line == line;
-                if (noSpacing ? !MapRect.Overlap(footprint, placed.Footprint) : MapRect.KeepsGap(footprint, placed.Footprint, gap))
+                if (i == room.PutBeside || world == null && BothLie(structure, placed))
                     continue;
 
-                return MapRect.Overlap(footprint, placed.Footprint)
-                    ? "it overlaps " + placed.Structure.Id
-                    : "it is " + Text(MapRect.Gap(footprint, placed.Footprint)) + " m from " + placed.Structure.Id + ", closer than the spacing of " + Text(gap) + " m";
+                if (Overlaps(structure, footprint, world, placed))
+                    return "it overlaps " + placed.Structure.Key;
+                if (room.PutBeside >= 0 || i == room.OverlapOnly || room.Line >= 0 && placed.Line == room.Line)
+                    continue;
+
+                double gap = Math.Max(room.Spacing, placed.Slot.Spacing);
+                if (!(MapRect.Gap(footprint, placed.Footprint) >= gap - MapRect.Tolerance))
+                    return "it is " + Text(MapRect.Gap(footprint, placed.Footprint)) + " m from " + placed.Structure.Key + ", closer than the spacing of " + Text(gap) + " m";
             }
 
             return null;
         }
 
-        // Whether a pinned piece is clear of every placed piece but the one it is pinned
-        // to: it stands where its author put it and only must not overlap. A plain pinned
-        // piece (one with a box) may also overlap what its parent may, up the pinned
-        // pieces, and is held against another that hangs on the same standing piece as
-        // boxes in 3D, so that pieces can be pinned above each other.
+        // Two pieces without a static grid that both lie on the terrain.
+        private static bool BothLie(StructureDef structure, PlannedPiece placed)
+        {
+            return !structure.Piece.HasStatic && !placed.Structure.Piece.HasStatic && placed.Kind != PieceKind.Pinned;
+        }
+
+        // Whether a piece that stands on the terrain overlaps a placed one: their
+        // footprints do, seen from above. Two pieces that both lie on the terrain overlap
+        // only when their boxes reach into each other as they lie. On one slope their tops
+        // lean the same way, and the footprint of the upper reaches over the lower though
+        // the two don't touch: a row of wrecks would lose every second one. Before the
+        // piece lies (no world) such a pair is not judged.
+        private static bool Overlaps(StructureDef structure, MapRect footprint, MatrixD? world, PlannedPiece placed)
+        {
+            bool bothLie = BothLie(structure, placed);
+            if (bothLie && world == null || !MapRect.Overlap(footprint, placed.Footprint))
+                return false;
+            if (!bothLie)
+                return true;
+
+            MyOrientedBoundingBoxD box = Shrunk(structure, world.Value), other = Shrunk(placed.Structure, placed.World);
+            return box.Intersects(ref other);
+        }
+
+        // Whether a plain pinned piece is clear of every placed piece but the one it is
+        // pinned to: it is where its author put it and only must not overlap. It may also
+        // overlap what its parent may, up the pinned pieces, and is held against another
+        // that hangs on the same standing piece as boxes in 3D, so that pieces can be
+        // pinned above each other.
         private string PinnedCrowded(int parentIndex, MapRect footprint, StructureDef plain, int standing, MatrixD local)
         {
-            MyOrientedBoundingBoxD box = plain != null ? Shrunk(plain, local) : default(MyOrientedBoundingBoxD);
+            MyOrientedBoundingBoxD box = Shrunk(plain, local);
             for (int i = 0; i < _plan.Pieces.Count; i++)
             {
-                if (i == parentIndex || plain != null && Exempt(parentIndex, i))
+                if (i == parentIndex || Exempt(parentIndex, i))
                     continue;
 
                 PlannedPiece placed = _plan.Pieces[i];
                 bool overlap;
-                if (plain != null && placed.Kind == PieceKind.Pinned && _standing[i] == standing)
+                if (placed.Kind == PieceKind.Pinned && _standing[i] == standing)
                 {
                     MyOrientedBoundingBoxD other = Shrunk(placed.Structure, _local[i]);
                     overlap = box.Intersects(ref other);
@@ -58,7 +116,7 @@ namespace Scrapyard.Engine.Planning
                 }
 
                 if (overlap)
-                    return "it overlaps " + placed.Structure.Id;
+                    return "it overlaps " + placed.Structure.Key;
             }
 
             return null;

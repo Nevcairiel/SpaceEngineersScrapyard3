@@ -41,7 +41,6 @@ Structure Complete/Barrow
           Blocks: 7
           BlocksInFile: 7
           Ownable: False
-          Lowest: 0
           Removed: (none)
     Blocks: 7
     HasStatic: False
@@ -93,7 +92,6 @@ Structure Complete/Crate Prefab
           Blocks: 7
           BlocksInFile: 7
           Ownable: False
-          Lowest: 0
           Removed: (none)
     Blocks: 7
     HasStatic: False
@@ -145,7 +143,6 @@ Structure Complete/Dumpster Prefab
           Blocks: 7
           BlocksInFile: 7
           Ownable: False
-          Lowest: 0
           Removed: (none)
     Blocks: 7
     HasStatic: False
@@ -195,7 +192,6 @@ Structure Complete/Fence
           Blocks: 7
           BlocksInFile: 7
           Ownable: False
-          Lowest: 0
           Removed: (none)
     Blocks: 7
     HasStatic: False
@@ -248,7 +244,6 @@ Structure Complete/Hangar
           Blocks: 3
           BlocksInFile: 4
           Ownable: False
-          Lowest: -1
           Removed:
             - 3
     Blocks: 3
@@ -349,7 +344,6 @@ Structure Complete/Silo
           Blocks: 3
           BlocksInFile: 5
           Ownable: True
-          Lowest: 3.5
           Removed:
             - 1
             - 2
@@ -363,7 +357,6 @@ Structure Complete/Silo
           Blocks: 2
           BlocksInFile: 2
           Ownable: False
-          Lowest: 14.5
           Removed: (none)
     Blocks: 5
     HasStatic: True
@@ -430,7 +423,6 @@ Structure Complete/Tank
           Blocks: 1
           BlocksInFile: 1
           Ownable: False
-          Lowest: 1
           Removed: (none)
       - GridMeasure
           Large: True
@@ -442,7 +434,6 @@ Structure Complete/Tank
           Blocks: 2
           BlocksInFile: 3
           Ownable: False
-          Lowest: 0
           Removed:
             - 2
     Blocks: 3
@@ -489,7 +480,6 @@ Structure CompleteAddOn/Tower
           Blocks: 7
           BlocksInFile: 7
           Ownable: False
-          Lowest: 0
           Removed: (none)
     Blocks: 7
     HasStatic: False

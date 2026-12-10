@@ -10,39 +10,15 @@ using Xunit;
 
 namespace Scrapyard.UnitTests.Planning
 {
-    public class PlanJobScatterTests
+    public class PlanJobScatterTests : PlanJobTestBase
     {
-        private static readonly Vector3D Site = new Vector3D(0, 300, 0);
 
-        private readonly PlanContent _content = new PlanContent();
-        private FakeTerrain _terrain = new FlatTerrain();
-        private int _themes;
 
         public PlanJobScatterTests()
         {
-            _content.Structure("House");
-            _content.Structure("Crate", PlanBuilder.Box(4, 2, 4).Static().Limits(90, 0.5f));
-            _content.Structure("Car", PlanBuilder.Box(4, 2, 6).Limits(25, 3));
-        }
-
-        // A theme of an anchor and slots around it.
-        private ThemeDef Theme(string anchor, params SlotDef[] slots)
-        {
-            return _content.Theme("Theme" + _themes++, PlanContent.Slot(anchor), slots);
-        }
-
-        private PlanJob Run(ThemeDef theme, int seed)
-        {
-            return PlanRun.ToEnd(ClusterRoll.Roll(_content.Registry, theme, PlanContent.EarthLike, seed), _terrain, Site);
-        }
-
-        // The plan, which must be one the checker finds nothing wrong with.
-        private ClusterPlan Plan(ThemeDef theme, int seed)
-        {
-            PlanJob job = Run(theme, seed);
-            Assert.Equal(PlanState.Planned, job.State);
-            Assert.Null(PlanChecker.Check(job.Plan, _terrain, 0.001));
-            return job.Plan;
+            Content.Structure("House");
+            Content.Structure("Crate", PlanBuilder.Box(4, 2, 4).Static().Limits(90, 0.5f));
+            Content.Structure("Car", PlanBuilder.Box(4, 2, 6).Limits(25, 3));
         }
 
         private static double Gap(PlannedPiece a, PlannedPiece b)
@@ -98,7 +74,7 @@ namespace Scrapyard.UnitTests.Planning
         public void APieceThatFacesItsParentLooksAtItFromItsOwnPivot()
         {
             // The crate's pivot is off its middle; the house is square, with its pivot in the middle.
-            _content.Structure("Lopsided", PlanBuilder.Box(4, 2, 6).Static().PivotAt(1.5f, -2));
+            Content.Structure("Lopsided", PlanBuilder.Box(4, 2, 6).Static().PivotAt(1.5f, -2));
             ThemeDef theme = Theme("House", PlanContent.Slot("Lopsided", new ScatterPlacement { Distance = new FloatRange(5, 10), FaceParent = true }));
 
             for (int seed = 1; seed <= 50; seed++)
@@ -119,7 +95,7 @@ namespace Scrapyard.UnitTests.Planning
             var sectors = new int[8];
             for (int seed = 1; seed <= 2000; seed++)
             {
-                ClusterPlan plan = PlanRun.ToEnd(ClusterRoll.Roll(_content.Registry, theme, PlanContent.EarthLike, seed), _terrain, Site).Plan;
+                ClusterPlan plan = PlanRun.ToEnd(ClusterRoll.Roll(Content.Registry, theme, PlanContent.EarthLike, seed), Terrain, Site).Plan;
                 sectors[(int)(Headings.Of(plan.Pieces[1].Spot) / (Math.PI / 4)) % 8]++;
             }
 
@@ -130,14 +106,14 @@ namespace Scrapyard.UnitTests.Planning
         public void AlongALongParentPiecesLieEvenly()
         {
             // 60 × 10 m: the ray to a piece starts anywhere on the 50 m of its middle line.
-            _content.Structure("Bridge", PlanBuilder.Box(60, 4, 10).Static());
+            Content.Structure("Bridge", PlanBuilder.Box(60, 4, 10).Static());
             ThemeDef theme = Theme("Bridge", PlanContent.Slot("Crate", PlanContent.Scatter(5, 10)));
 
             var sixths = new int[6];
             int beside = 0;
             for (int seed = 1; seed <= 2000; seed++)
             {
-                ClusterPlan plan = PlanRun.ToEnd(ClusterRoll.Roll(_content.Registry, theme, PlanContent.EarthLike, seed), _terrain, Site).Plan;
+                ClusterPlan plan = PlanRun.ToEnd(ClusterRoll.Roll(Content.Registry, theme, PlanContent.EarthLike, seed), Terrain, Site).Plan;
                 double along = SeenFrom(plan.Pieces[0], plan.Pieces[1].Spot).X;
                 if (Math.Abs(along) < 30)
                 {
@@ -154,7 +130,7 @@ namespace Scrapyard.UnitTests.Planning
         public void APieceFacingItsParentWithAYawIsTurnedFromThere()
         {
             // A quarter to the right of looking at the post: every crate has the post on its left.
-            _content.Structure("Post", PlanBuilder.Box(1, 3, 1).Static());
+            Content.Structure("Post", PlanBuilder.Box(1, 3, 1).Static());
             ThemeDef theme = Theme("Post", PlanContent.Slot("Crate", new ScatterPlacement { Distance = new FloatRange(5, 10), FaceParent = true, Yaw = 90 }));
 
             for (int seed = 1; seed <= 50; seed++)
@@ -170,7 +146,7 @@ namespace Scrapyard.UnitTests.Planning
         [Fact]
         public void APieceFacingALongParentLooksAtItsMiddleLine()
         {
-            _content.Structure("Bridge", PlanBuilder.Box(60, 4, 10).Static());
+            Content.Structure("Bridge", PlanBuilder.Box(60, 4, 10).Static());
             ThemeDef theme = Theme("Bridge", PlanContent.Slot("Crate", new ScatterPlacement { Distance = new FloatRange(5, 10), FaceParent = true }));
 
             var met = new List<double>();
@@ -206,7 +182,7 @@ namespace Scrapyard.UnitTests.Planning
         [Fact]
         public void APieceWithoutAStaticGridIsScatteredToo()
         {
-            _terrain = new SlopeTerrain(15, new Vector3D(1, 0, 3));
+            Terrain = new SlopeTerrain(15, new Vector3D(1, 0, 3));
             ThemeDef theme = Theme("House", PlanContent.Slot("Car", PlanContent.Scatter(0, 6), 4, 4));
 
             int cars = 0;
@@ -255,7 +231,7 @@ namespace Scrapyard.UnitTests.Planning
         public void TheLargerSpacingOfTwoPiecesIsKeptWhicheverWasPlacedFirst()
         {
             // Crates that want 4 m, then barrels that want none, in a ring so narrow they meet.
-            _content.Structure("Barrel", PlanBuilder.Box(2, 2, 2).Static());
+            Content.Structure("Barrel", PlanBuilder.Box(2, 2, 2).Static());
             ThemeDef cratesFirst = Theme("House",
                 PlanContent.Slot("Crate", PlanContent.Scatter(4, 6), 3, 3, spacing: 4), PlanContent.Slot("Barrel", PlanContent.Scatter(2, 6), 8, 8));
             ThemeDef barrelsFirst = Theme("House",
@@ -294,7 +270,7 @@ namespace Scrapyard.UnitTests.Planning
         [Fact]
         public void TheParentsSpacingNarrowsTheDistanceAPieceIsRolledAt()
         {
-            ThemeDef theme = _content.Theme("Wide", PlanContent.Slot("House", spacing: 6), PlanContent.Slot("Crate", PlanContent.Scatter(2, 10)));
+            ThemeDef theme = Content.Theme("Wide", PlanContent.Slot("House", spacing: 6), PlanContent.Slot("Crate", PlanContent.Scatter(2, 10)));
 
             var gaps = new List<double>();
             for (int seed = 1; seed <= 200; seed++)
@@ -313,8 +289,8 @@ namespace Scrapyard.UnitTests.Planning
         [Fact]
         public void APieceThatCanNeverKeepTheSpacingToItsParentIsDroppedWithoutATry()
         {
-            ThemeDef alone = _content.Theme("WideAlone", PlanContent.Slot("House", spacing: 6));
-            ThemeDef theme = _content.Theme("TooNear", PlanContent.Slot("House", spacing: 6), PlanContent.Slot("Crate", PlanContent.Scatter(2, 5), 2, 2));
+            ThemeDef alone = Content.Theme("WideAlone", PlanContent.Slot("House", spacing: 6));
+            ThemeDef theme = Content.Theme("TooNear", PlanContent.Slot("House", spacing: 6), PlanContent.Slot("Crate", PlanContent.Scatter(2, 5), 2, 2));
 
             PlanJob job = Run(theme, 1);
 
@@ -334,7 +310,7 @@ namespace Scrapyard.UnitTests.Planning
         public void APieceKeepsItsSpacingFromItsParentsParentToo()
         {
             // Sheds right at the house, each with crates that want 5 m from everything.
-            _content.Structure("Shed", PlanBuilder.Box(6, 3, 6).Static(), PlanContent.Slot("Crate", PlanContent.Scatter(5, 6), 2, 2, spacing: 5));
+            Content.Structure("Shed", PlanBuilder.Box(6, 3, 6).Static(), PlanContent.Slot("Crate", PlanContent.Scatter(5, 6), 2, 2, spacing: 5));
             ThemeDef theme = Theme("House", PlanContent.Slot("Shed", PlanContent.Scatter(1, 2), 2, 2));
 
             int crates = 0;
@@ -359,7 +335,7 @@ namespace Scrapyard.UnitTests.Planning
         // Level and clear around the house, furrowed 3 m deep beyond.
         private void Furrows(double clearRadius)
         {
-            _terrain = new RidgeTerrain(new FlatTerrain(), Vector3D.Zero, clearRadius, 3, 3.7);
+            Terrain = new RidgeTerrain(new FlatTerrain(), Vector3D.Zero, clearRadius, 3, 3.7);
         }
 
         [Fact]
@@ -370,12 +346,12 @@ namespace Scrapyard.UnitTests.Planning
             ThemeDef theme = Theme("House", PlanContent.Slot("Crate", PlanContent.Scatter(5, 10)));
 
             PlanJob job = Run(theme, 1);
-            int calls = _terrain.Calls;
+            int calls = Terrain.Calls;
             Run(alone, 1);
-            int callsAlone = _terrain.Calls - calls;
+            int callsAlone = Terrain.Calls - calls;
 
             Assert.Equal(PlanState.Planned, job.State);
-            Assert.Null(PlanChecker.Check(job.Plan, _terrain, 0.001));
+            Assert.Null(PlanChecker.Check(job.Plan, Terrain, 0.001));
             Assert.Single(job.Plan.Pieces);
             DroppedPiece dropped = Assert.Single(job.Plan.Dropped);
             Assert.Equal("Crate", dropped.Structure.Id);
@@ -430,10 +406,10 @@ namespace Scrapyard.UnitTests.Planning
         public void OnAPlanetEveryRuleIsKept(double radius)
         {
             // The sample grid a planet of this size gets, and pivots off the middle of their boxes.
-            _terrain = new SphereTerrain(new Vector3D(100, -radius, 50), radius) { SampleStep = GroundSamples.StepFor(radius) };
-            _content.Structure("Shed", PlanBuilder.Box(6, 3, 6).Static().PivotAt(1, -2).Limits(25, 3), PlanContent.Slot("Crate", PlanContent.Scatter(1, 3), 2, 2));
-            _content.Structure("Bridge", PlanBuilder.Box(60, 4, 10).Static().PivotAt(-7, 3).Limits(25, 3));
-            _content.Structure("Truck", PlanBuilder.Box(5, 3, 10).PivotAt(1.5f, 2).Limits(25, 3));
+            Terrain = new SphereTerrain(new Vector3D(100, -radius, 50), radius) { SampleStep = GroundSamples.StepFor(radius) };
+            Content.Structure("Shed", PlanBuilder.Box(6, 3, 6).Static().PivotAt(1, -2).Limits(25, 3), PlanContent.Slot("Crate", PlanContent.Scatter(1, 3), 2, 2));
+            Content.Structure("Bridge", PlanBuilder.Box(60, 4, 10).Static().PivotAt(-7, 3).Limits(25, 3));
+            Content.Structure("Truck", PlanBuilder.Box(5, 3, 10).PivotAt(1.5f, 2).Limits(25, 3));
             ThemeDef theme = Theme("Bridge",
                 PlanContent.Slot("Shed", PlanContent.Scatter(3, 8), 2, 2),
                 PlanContent.Slot("Crate", PlanContent.Scatter(10, 40), 4, 4, spacing: 2),
@@ -445,6 +421,55 @@ namespace Scrapyard.UnitTests.Planning
                 pieces += Plan(theme, seed).Pieces.Count;
 
             Assert.True(pieces > 1000);
+        }
+
+        // --- around a piece that lies on a slope ------------------------------------------------
+
+        [Fact]
+        public void AroundAPieceLyingOnASlopeTheDistanceCountsFromWhereItLies()
+        {
+            // A mast 20 m high leans 3.5 m downhill. The pegs stand 1 m from the ground it
+            // covers as it lies, also on the downhill side, where 1 m from its foot would be
+            // under it.
+            Terrain = new SlopeTerrain(10, new Vector3D(1, 0, 0.4));
+            Content.Structure("Mast", PlanBuilder.Box(2, 20, 2).Limits(25, 3));
+            Content.Structure("Peg", PlanBuilder.Box(1, 1, 1).Static());
+            ThemeDef theme = Theme("Mast", PlanContent.Slot("Peg", PlanContent.Scatter(1, 1), 4, 4));
+
+            int downhill = 0;
+            for (int seed = 1; seed <= 50; seed++)
+            {
+                ClusterPlan plan = Plan(theme, seed);
+                PlannedPiece mast = plan.Pieces[0];
+                Vector2D lean = mast.Footprint.Centre - mast.Spot;
+                Assert.InRange(lean.Length(), 1.5, 2);
+                foreach (PlannedPiece peg in PlanRun.Of(plan, "Peg"))
+                {
+                    Assert.InRange(Gap(peg, mast), 1 - MapRect.Tolerance, 1 + RadiusBound.ScatterSlack + MapRect.Tolerance);
+                    if (Vector2D.Dot(peg.Spot - mast.Spot, lean / lean.Length()) > 4.5)
+                        downhill++;
+                }
+            }
+
+            // Measured: 49 of the 200 pegs rolled.
+            Assert.InRange(downhill, 25, 60);
+        }
+
+        // --- a required slot whose pool gives nothing ---------------------------------------------
+
+        [Fact]
+        public void ARequiredSlotWhosePoolGivesNothingIsNoFailure()
+        {
+            // That is the content's own choice: nothing was to be placed.
+            Content.Pool("Rarely", 1e9f, PlanContent.Entry("Crate"));
+            ThemeDef theme = Theme("House", PlanContent.Slot("Rarely", PlanContent.Scatter(5, 10), required: true));
+
+            for (int seed = 1; seed <= 20; seed++)
+            {
+                ClusterPlan plan = Plan(theme, seed);
+                Assert.Single(plan.Pieces);
+                Assert.Empty(plan.Dropped);
+            }
         }
     }
 }

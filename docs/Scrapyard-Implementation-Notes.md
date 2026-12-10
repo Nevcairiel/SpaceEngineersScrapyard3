@@ -279,9 +279,11 @@ trading stations in `MyStationCellGenerator` use the same option).
   frame they reach further than the blocks do wherever a subgrid is tilted. On the example
   prefabs that was up to 3.3 m on one side of the tower crane, and it put the pivot up to 1.9 m
   off the middle of the blocks. A grid's lowest point is taken from its blocks in the same way.
-- Vanilla's corner-based slope check and oriented free-volume check carry over unchanged, since
-  they only need that box and a world matrix. The box is tighter than the one the game works
-  out for a prefab with tilted subgrids.
+- The planner does not use vanilla's slope check from four corners: it fits a plane through
+  all samples under the footprint (*Terrain sampling*). Vanilla's oriented free-volume check
+  only needs that box and a world matrix and can be used as it is where clearance from
+  other grids is checked (phase 8). The box is tighter than the one the game works out for
+  a prefab with tilted subgrids.
 - `Sandbox.MyCubeGridExtensions.CalculateBoundingBox` is **not** whitelisted. The engine has
   the same maths (`GridBoxes`): per block with a definition, in
   grid-local metres, `min = Min * cell - cell / 2` and `max = min + size as turned * cell`,
@@ -364,8 +366,9 @@ trading stations in `MyStationCellGenerator` use the same option).
   `MyPlanetShapeProvider.ProjectToSurface`: the point is projected along the line to the
   planet's centre onto the height map (bicubic sample). So "closest" is not the nearest
   point of the surface but the one straight below or above.
-  - It is a function of the height map files alone: no cache, nothing loaded or generated,
-    safe on any thread. It ignores voxel edits (dug holes, craters, voxel hands), which
+  - It is a function of the height map files alone: no cache, nothing loaded or generated.
+    By its code it would be safe on any thread; the engine still asks it on the game thread
+    only (*Background work*), within the sample budget. It ignores voxel edits (dug holes, craters, voxel hands), which
     live in the storage above the height map. Ore does not change the surface.
   - On a planet that failed to load it returns the planet's centre. `PlanetTerrain` refuses
     a planet without a generator or with a `MinimumRadius` of 0; the planner fails a spot
@@ -499,12 +502,31 @@ trading stations in `MyStationCellGenerator` use the same option).
 - **"Nothing"** outside a line means one piece less. In a line it is a gap as long as the
   last real piece rolled before it, whether that one could be placed or not. The anchor and
   a line's first piece are picked among real entries only, at every pool level.
-- **Angles** are doubles in radians from `Math.PI`. `MathHelper.ToRadians`, `MathHelper.Pi`
-  and `MathHelper.TwoPi` are float and would put float error into every recorded draw.
+- **Angles** are doubles in radians from `Math.PI` (`Headings`). `MathHelper.Pi` and
+  `MathHelper.TwoPi` are float and would put float error into every recorded draw. The
+  game has double helpers too (`MathHelper.ToRadians(double)`, `MathHelperD`), but they
+  multiply in another order than `Headings.FromDegrees` and would move every recorded plan
+  in its last digits, so the planner keeps its own.
 - **Other float traps:** a `Vector3D` narrows to `Vector3` silently where a `Vector3` is
-  expected, and loses its precision far from the origin; `BoundingBoxD.GetCorners()` is marked obsolete (a warning in the
-  build), the corners are made by hand instead; `MyOrientedBoundingBoxD.Intersects` counts
-  touching boxes as intersecting, so two pinned boxes are each shrunk by 0.5 mm a side.
+  expected, and loses its precision far from the origin; `BoundingBoxD.GetCorners()` is
+  marked obsolete (a warning in the build), a piece's float box gives its corners with
+  `BoundingBox.Corners`; `MyOrientedBoundingBoxD.Intersects` counts touching boxes as
+  intersecting, so two boxes compared in 3D are each shrunk by 0.5 mm a side.
+- **Room is asked for twice** (`StandClear`): with the level rectangle before any ground is
+  sampled, which costs nothing, and for a piece without a static grid again as it lies.
+  Two pieces that both lie on the terrain are skipped in the first check and compared in
+  3D in the second (design §4.2): seen from above their leaning outlines overlap on any
+  slope even when the pieces only touch, which dropped every second car of a row.
+- **1 mm tolerances meet.** A lying piece may reach `MapRect.Tolerance` further from its
+  pivot than `PieceStand.ReachOf` works out, and `ReachOf` includes it; without that a
+  plan's `Radius` could come out 1 mm over the `RadiusBound` it was rolled with.
+- **A limit on samples.** A side gets 10001 samples at most and a piece 100000
+  (`GroundSamples.MostPerSide`, `MostForOnePiece`); a piece over it fails with a reason
+  before anything is sampled. A footprint of kilometres from a mistyped override would
+  otherwise hold the game thread for one step, since a single piece is never split over
+  ticks.
+- **Reasons** name a structure by its key (`Scrapyard/Hangar`), as slots are named, and
+  give distances to the millimetre, the tolerance of every gap.
 - **The budget is no part of the result.** The job's work is an iterator that yields after
   every spot tried; `Step` runs it until the samples of this call reach the budget. A test
   holds that a job stepped with 1, 7 or 64 samples gives the same plan.
@@ -676,8 +698,9 @@ trading stations in `MyStationCellGenerator` use the same option).
 - Turn off vanilla trash removal in worlds that use the engine. It can delete the NPC-owned grids
   the engine spawns.
 - Keep "Unsupported stations" off (`MyObjectBuilder_SessionSettings.StationVoxelSupport`,
-  default false). The split re-check in `MyCubeGrid` only runs when it is false; with it on,
-  cut-off pieces of a static grid stay static.
+  default false). When blocks are destroyed, the disconnect path asks `ShouldBeStatic` only
+  when it is false; with it on, cut-off pieces of a static grid stay static. A split asked
+  for by code (`CreateSplit`) asks it either way (*Creating grids*).
 - Log a warning at load for either setting (`MyAPIGateway.Session.SessionSettings`).
 - Reference: `ViewDistance` defaults to 15000; `SyncDistance` to 3000.
 
@@ -874,8 +897,9 @@ Checks worth automating once a harness exists:
   (standalone, and joined to a larger structure) at or just above the terrain reliably, without
   elaborate measures (extra terrain sampling, settling tricks). If it can't, the fallback is an
   authored offset that spawns them a little higher, accepting that they drop and land with a
-  small crash. Outcome decides whether the design's "lowest point at or just above the terrain"
-  rule (§4.2) stays automatic or becomes an authoring value.
+  small crash. Outcome decides whether the design's rule for a fully dynamic piece (§4.2
+  *Ground height*: its bottom clears the highest ground under it, with no clearance) stays
+  automatic or becomes an authoring value.
 - Freeing prefabs after load actually releases memory (see *Creating grids*).
 - Converted content: a converted prefab stands at the same height and orientation as the old MES
   spawn did (checks the conversion, not the engine).
@@ -905,6 +929,17 @@ Checks worth automating once a harness exists:
   a command or quits. Not in the mod whitelist (`MySpaceGameDefaultIlChecker`), and network
   types aren't allowed for mods. A plugin could add a handler, but gains nothing over its own
   local pipe.
+- **Looking at plans without the game:** `projects\PlanPicture` plans a theme of the example
+  content on a made-up terrain and draws the clusters from above, one cell per seed
+  (`dotnet run --project projects\PlanPicture -- Farm --seeds 1-6 --slope 5`; `--ridges`,
+  `--addon`, `--out`, `--cell`). The anchor is dark, pieces with a static grid blue, those
+  without orange; an arrow shows the heading, a thin line the parent, the circles the
+  plan's radius and its bound. It borrows the unit tests' content loader and terrains.
+- **Recorded plans.** `projects\ScrapyardUnitTests\Planning\Recorded` holds plans as text.
+  When one differs, the test names the first line that does and writes what was planned
+  beside the test assembly (`FarmPlans.Actual.txt`); it is copied over the recorded text
+  only when a rule or the order of draws was meant to change. The in-game case does the
+  same with `mods\ScrapyardTests\Expected\ClusterPlans.txt`.
 - The Mod SDK with VRageEditor is at `F:\Games\Steam\steamapps\common\SpaceEngineersModSDK`.
 - No dedicated server install was found under `E:\Games\Steam\steamapps\common`; one is needed
   for the automatic server run.

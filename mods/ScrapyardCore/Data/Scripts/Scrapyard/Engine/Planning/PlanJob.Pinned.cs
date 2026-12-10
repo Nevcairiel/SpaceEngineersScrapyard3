@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using Scrapyard.Engine.Content.Definitions;
 using VRageMath;
@@ -8,10 +7,10 @@ namespace Scrapyard.Engine.Planning
     public sealed partial class PlanJob
     {
         /// <summary>
-        /// How much smaller on every side a plain pinned piece's box is taken when two are
-        /// compared in 3D, in metres: boxes that touch don't overlap.
+        /// How much smaller on every side a piece's box is taken when two are compared in
+        /// 3D, in metres: boxes that touch don't overlap.
         /// </summary>
-        public const double BoxShrink = 0.0005;
+        private const double BoxShrink = 0.0005;
 
         /// <summary>
         /// Under this length a pinned piece's forward, seen from above, gives no heading; its
@@ -55,8 +54,7 @@ namespace Scrapyard.Engine.Planning
                 local = local * _local[parentIndex];
 
             PlannedPiece standing = _plan.Pieces[standingIndex];
-            Vector3D origin = local.Translation;
-            Vector2D spot = standing.Spot + Headings.Turn(new Vector2D(origin.X, origin.Z), standing.Heading);
+            Vector2D spot = Beside(standing, local.Translation);
 
             // Its forward seen from above; its up where forward points straight up or down.
             var ahead = new Vector2D(local.Forward.X, local.Forward.Z);
@@ -68,16 +66,15 @@ namespace Scrapyard.Engine.Planning
             // The rectangle with that heading around its box's corners, seen from above.
             BoundingBox box = structure.Piece.Box;
             Vector2D min = new Vector2D(double.MaxValue), max = new Vector2D(double.MinValue);
-            for (int i = 0; i < 8; i++)
+            foreach (Vector3 corner in box.Corners)
             {
-                var corner = new Vector3D((i & 1) == 0 ? box.Min.X : box.Max.X, (i & 2) == 0 ? box.Min.Y : box.Max.Y, (i & 4) == 0 ? box.Min.Z : box.Max.Z);
-                Vector3D inStanding = Vector3D.Transform(corner, local);
+                Vector3D inStanding = Vector3D.Transform((Vector3D)corner, local);
                 Vector2D inOwn = Headings.Turn(new Vector2D(inStanding.X, inStanding.Z), -turned);
                 min = Vector2D.Min(min, inOwn);
                 max = Vector2D.Max(max, inOwn);
             }
 
-            var footprint = new MapRect(standing.Spot + Headings.Turn((min + max) / 2, heading), (max - min) / 2, heading);
+            MapRect footprint = MapRect.Around(standing.Spot, min, max, heading);
 
             _reason = PinnedCrowded(parentIndex, footprint, structure, standingIndex, local);
             if (_reason != null)
@@ -94,20 +91,10 @@ namespace Scrapyard.Engine.Planning
         private int PinToGround(int parentIndex, SlotDef slot, PinnedPlacement pinned, StructureDef structure)
         {
             PlannedPiece parent = _plan.Pieces[parentIndex];
-            Vector2D spot = parent.Spot + Headings.Turn(new Vector2D(pinned.Offset.X, pinned.Offset.Z), parent.Heading);
+            Vector2D spot = Beside(parent, pinned.Offset);
             double heading = parent.Heading + Headings.FromDegrees(pinned.Yaw);
 
-            _reason = PinnedCrowded(parentIndex, PieceStand.FootprintAt(structure, spot, heading), null, -1, MatrixD.Identity);
-            if (_reason != null)
-                return -1;
-
-            Standing standing = Stand(structure, spot, heading, false);
-            _reason = standing.Failure;
-
-            // A piece without a static grid lies on the slope and covers other ground than when level.
-            if (_reason == null && !structure.Piece.HasStatic)
-                _reason = PinnedCrowded(parentIndex, standing.Footprint, null, -1, MatrixD.Identity);
-
+            Standing standing = StandClear(structure, spot, heading, PieceStand.FootprintAt(structure, spot, heading), Room.AtItsSpot(parentIndex));
             return _reason != null ? -1 : Add(structure, slot, PieceKind.PinnedToGround, parentIndex, spot, heading, standing);
         }
 

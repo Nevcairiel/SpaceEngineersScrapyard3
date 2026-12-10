@@ -745,5 +745,51 @@ namespace Scrapyard.UnitTests.Planning
 
             Assert.Equal("the ground could not be read", standing.Failure);
         }
+
+        // --- what the reviews of the phase found untested -----------------------------------------
+
+        [Fact]
+        public void EverySmallGridIsLookedAtNotOnlyTheFirst()
+        {
+            // The first lies on the downhill side and is free, the second on the uphill side is not.
+            _terrain = new SlopeTerrain(5, MapRight);
+
+            Standing standing = Stand(Building().SmallGrid(GridBox(3, 5), 0.7f).SmallGrid(GridBox(-5, -3), 0.7f).Build());
+
+            Assert.Equal("a small grid reaches 0.67 m into the ground", standing.Failure);
+        }
+
+        [Theory]
+        [InlineData(-0.55f, null)]
+        [InlineData(-0.56f, "a small grid reaches 0.06 m into the ground")]
+        public void ASmallGridsHeightCountsFromThePivotWhereverTheBottomOfTheBoxIs(float lowest, string failure)
+        {
+            // The box reaches 1 m below the pivot. On level ground its bottom is sunk half a
+            // metre, so the pivot is half a metre above the ground, and a small grid that
+            // starts 0.55 m below the pivot is 0.05 m in.
+            StructureDef structure = Building().SmallGrid(GridBox(3, 5), lowest).Build();
+            structure.Piece.Box = new BoundingBox(new Vector3(-5, -1, -5), new Vector3(5, 3, 5));
+
+            Standing standing = Stand(structure);
+
+            Assert.Equal(-0.5, standing.Bottom, 12);
+            Assert.Equal(failure, standing.Failure);
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void APieceWhoseFootprintWouldTakeTooManySamplesStandsNowhere(bool isStatic)
+        {
+            // 100 km wide and 100 m long, as a number written wrong in a content file gives:
+            // 10001 × 21 samples, a side having 10001 at most.
+            PlanBuilder builder = PlanBuilder.Box(100000, 4, 100);
+            StructureDef structure = (isStatic ? builder.Static() : builder).Build();
+
+            Standing standing = Stand(structure);
+
+            Assert.Equal("the ground under it would take 210021 terrain samples, more than the 100000 one piece may take", standing.Failure);
+            Assert.Equal(0, _terrain.Calls - _callsBefore);
+        }
     }
 }

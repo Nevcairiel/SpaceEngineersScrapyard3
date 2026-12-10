@@ -26,7 +26,11 @@ namespace Scrapyard.Engine.Content.Definitions
         /// <summary>An offset from the computed pivot. Null: the computed pivot.</summary>
         public Vector3? Pivot;
 
-        /// <summary>An adjustment to the height at the pivot, in metres. Negative sinks the structure.</summary>
+        /// <summary>
+        /// An adjustment to the structure's height, in metres, counted from the highest ground
+        /// under its footprint. Negative sinks a piece with a static grid, positive lifts one
+        /// without; the other way round it has no effect.
+        /// </summary>
         public float GroundOffset;
 
         /// <summary>The offset is written on the structure itself and not taken from a profile or the defaults.</summary>

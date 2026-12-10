@@ -14,9 +14,10 @@ namespace Scrapyard.Engine.Content
 
         /// <summary>
         /// How deep a piece with a static grid is in the ground at least, at the lowest
-        /// ground under it, in metres. The terrain is only known at samples, and what a grid
-        /// meets in the game is a mesh made from it: without this the low edge could show a
-        /// gap. To become a setting.
+        /// ground under it, in metres. The terrain is only known at samples, up to 5 m
+        /// apart, and the ground between them can lie lower: without this the low edge could
+        /// show a gap. The mesh a grid meets in the game was measured to follow the sampled
+        /// ground within centimetres, so that is no reason for it. To become a setting.
         /// </summary>
         public const float StaticBurial = 0.5f;
 

@@ -29,7 +29,7 @@ namespace Scrapyard.Engine.Planning
             // The gap is rolled from what the spacing towards the parent leaves of the distance.
             // A spacing is a single-precision number and a distance is not: 5.3 and 5.3 differ
             // by less than the gap may fall short anyway.
-            double spacing = Math.Max(slot.Spacing, parent.Spacing);
+            double spacing = Math.Max(slot.Spacing, parent.Slot.Spacing);
             if (spacing > distance.Max + MapRect.Tolerance)
             {
                 _reason = "the spacing of " + Text(spacing) + " m to its parent is over its largest Distance of " + Text(distance.Max) + " m";
@@ -45,77 +45,65 @@ namespace Scrapyard.Engine.Planning
             for (int i = 0; i < ScatterTries; i++)
             {
                 Vector2D start = around.Centre + along * ((_random.NextDouble() - 0.5) * middle);
-                double direction = 2 * Math.PI * _random.NextDouble();
+                double direction = AnyHeading();
                 double gap = gaps.Roll(_random);
-                double heading;
-                if (faceParent)
-                    heading = direction + Math.PI + (yaw != null ? Headings.FromDegrees(yaw.Value) : 0);
-                else if (yaw != null)
-                    heading = parent.Heading + Headings.FromDegrees(yaw.Value);
-                else
-                    heading = 2 * Math.PI * _random.NextDouble();
+                double heading = HeadingBy(faceParent, yaw, direction + Math.PI, parent.Heading);
 
                 // Out along the ray, to where the gap to the parent is the one rolled.
                 Vector2D ray = Headings.Direction(direction);
+                MapRect own = PieceStand.FootprintAt(structure, Vector2D.Zero, heading);
                 double near = 0;
-                double far = 2 * (around.Half.X + around.Half.Y) + gap + PieceStand.FootprintAt(structure, Vector2D.Zero, heading).Reach(Vector2D.Zero);
+                double far = 2 * (around.Half.X + around.Half.Y) + gap + own.Reach(Vector2D.Zero);
                 while (far - near > SearchEnd)
                 {
                     double between = (near + far) / 2;
-                    if (MapRect.Gap(around, PieceStand.FootprintAt(structure, start + ray * between, heading)) > gap)
+                    if (MapRect.Gap(around, own.Moved(start + ray * between)) > gap)
                         far = between;
                     else
                         near = between;
                 }
 
                 Vector2D spot = start + ray * far;
-                MapRect level = PieceStand.FootprintAt(structure, spot, heading);
+                MapRect level = own.Moved(spot);
                 double found = MapRect.Gap(around, level);
+                var standing = default(Standing);
                 if (!(found >= gap && found <= gap + RadiusBound.ScatterSlack))
                     _reason = "no spot " + Text(gap) + " m from its parent on the way drawn";
                 else
-                    _reason = Crowded(level, slot.Spacing);
+                    standing = StandClear(structure, spot, heading, level, Room.Scattered(slot.Spacing));
 
                 if (_reason == null)
                 {
-                    Standing standing = Stand(structure, spot, heading, false);
-                    _reason = standing.Failure;
+                    int dropped = _plan.Dropped.Count;
+                    int index = Add(structure, slot, startsLine ? PieceKind.LineFirst : PieceKind.Scatter, parentIndex, spot, heading, standing);
+                    if (startsLine)
+                        _plan.Pieces[index].Line = index;
+                    yield return Spent();
+                    if (startsLine)
+                        yield break;
 
-                    // A piece without a static grid lies on the slope and covers other ground than when level.
-                    if (_reason == null && !structure.Piece.HasStatic)
-                        _reason = Crowded(standing.Footprint, slot.Spacing);
+                    IEnumerator<int> slots = PlaceSlots(index, rolled.Slots, false);
+                    while (slots.MoveNext())
+                        yield return slots.Current;
 
-                    if (_reason == null)
-                    {
-                        int dropped = _plan.Dropped.Count;
-                        int index = Add(structure, slot, startsLine ? PieceKind.LineFirst : PieceKind.Scatter, parentIndex, spot, heading, standing);
-                        if (startsLine)
-                            _plan.Pieces[index].Line = index;
-                        yield return Spent();
-                        if (startsLine)
-                            yield break;
+                    if (_blocked == null)
+                        yield break;
 
-                        IEnumerator<int> own = PlaceSlots(index, rolled.Slots, false);
-                        while (own.MoveNext())
-                            yield return own.Current;
-
-                        if (_blocked == null)
-                            yield break;
-
-                        TakeBack(index, dropped);
-                        _reason = _blocked;
-                        _blocked = null;
-                        continue;
-                    }
+                    TakeBack(index, dropped);
+                    _reason = _blocked;
+                    _blocked = null;
+                    continue;
                 }
 
                 yield return Spent();
             }
         }
 
+        // To the millimetre, which is the tolerance of every gap: a distance that is too
+        // short never reads like the one it is held against.
         private static string Text(double value)
         {
-            return value.ToString("0.##", CultureInfo.InvariantCulture);
+            return value.ToString("0.###", CultureInfo.InvariantCulture);
         }
     }
 }

@@ -226,5 +226,17 @@ namespace Scrapyard.UnitTests.Planning
             Pick("None", random);
             Assert.Equal(3, random.Draws);
         }
+
+        [Fact]
+        public void APoolOfEntriesOfWeightZeroOnlyGivesNothingAndDrawsNothing()
+        {
+            _content.Pool("P", 0, PlanContent.Entry("A", 0), PlanContent.Entry("B", 0));
+            var random = new CountingRandom(1);
+
+            Assert.Null(Pick("P", random));
+            Assert.Null(Pick("P", random, mustGive: true));
+            Assert.Equal(0, random.Draws);
+            Assert.False(CanGive("P"));
+        }
     }
 }

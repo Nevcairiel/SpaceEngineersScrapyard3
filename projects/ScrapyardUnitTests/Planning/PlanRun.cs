@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Text;
 using Scrapyard.Engine.Planning;
 using VRageMath;
@@ -18,6 +20,9 @@ namespace Scrapyard.UnitTests.Planning
             {
             }
 
+            // The checker takes the bound from the plan, so here it is held against the roll.
+            if (job.State == PlanState.Planned)
+                Assert.Equal(rolled.RadiusBound, job.Plan.RadiusBound);
             return job;
         }
 
@@ -87,6 +92,29 @@ namespace Scrapyard.UnitTests.Planning
                 Assert.Equal(a.Dropped[i].Parent, b.Dropped[i].Parent);
                 Assert.Equal(a.Dropped[i].Reason, b.Dropped[i].Reason);
             }
+        }
+
+        /// <summary>
+        /// Holds plans as text against the ones recorded in Planning/Recorded. When they
+        /// differ, what was planned is written beside the test assembly, to be looked at
+        /// and, if the change is meant, copied over the recorded text.
+        /// </summary>
+        public static void AssertRecorded(string name, string plans)
+        {
+            string file = Path.Combine(RepositoryPaths.Root, "projects", "ScrapyardUnitTests", "Planning", "Recorded", name);
+            string[] expected = File.ReadAllText(file).Replace("\r\n", "\n").Split('\n');
+            string[] actual = plans.Split('\n');
+            int line = 0;
+            while (line < expected.Length && line < actual.Length && expected[line] == actual[line])
+                line++;
+            if (line == expected.Length && line == actual.Length)
+                return;
+
+            string actualPath = Path.Combine(AppContext.BaseDirectory, Path.GetFileNameWithoutExtension(name) + ".Actual.txt");
+            File.WriteAllText(actualPath, plans);
+            Assert.Fail("The plans are not what Planning/Recorded/" + name + " says. First difference at line " + (line + 1) + ":\n  expected: "
+                + (line < expected.Length ? expected[line] : "(end)") + "\n  actual:   " + (line < actual.Length ? actual[line] : "(end)")
+                + "\nThe whole actual text is in " + actualPath + ". A plan only changes when a rule or the order of the random draws does: copy it over the recorded text only when that was meant.");
         }
 
         /// <summary>The planned pieces of a structure.</summary>

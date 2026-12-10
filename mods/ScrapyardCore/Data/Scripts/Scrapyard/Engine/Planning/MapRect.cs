@@ -34,6 +34,30 @@ namespace Scrapyard.Engine.Planning
             _back = Headings.Turn(new Vector2D(0, 1), heading);
         }
 
+        private MapRect(Vector2D centre, MapRect like)
+        {
+            Centre = centre;
+            Half = like.Half;
+            Heading = like.Heading;
+            _right = like._right;
+            _back = like._back;
+        }
+
+        /// <summary>
+        /// The rectangle that reaches from <paramref name="min"/> to <paramref name="max"/>
+        /// in the frame of something that has its pivot at a spot and looks along a heading.
+        /// </summary>
+        public static MapRect Around(Vector2D pivot, Vector2D min, Vector2D max, double heading)
+        {
+            return new MapRect(pivot + Headings.Turn((min + max) / 2, heading), (max - min) / 2, heading);
+        }
+
+        /// <summary>The same rectangle somewhere else, without working out its directions again.</summary>
+        public MapRect Moved(Vector2D by)
+        {
+            return new MapRect(Centre + by, this);
+        }
+
         /// <summary>One of the four corners, 0 to 3, going round.</summary>
         public Vector2D Corner(int index)
         {

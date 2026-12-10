@@ -22,7 +22,7 @@ namespace Scrapyard.Engine.Planning
     public sealed partial class PlanJob
     {
         /// <summary>How many spots a scattered piece tries, and how many headings the anchor.</summary>
-        public const int ScatterTries = 8;
+        private const int ScatterTries = 8;
 
         private readonly RolledCluster _rolled;
         private readonly ITerrain _terrain;
@@ -115,7 +115,7 @@ namespace Scrapyard.Engine.Planning
             bool stands = false;
             for (int i = 0; i < ScatterTries && !stands; i++)
             {
-                double heading = 2 * Math.PI * _random.NextDouble();
+                double heading = AnyHeading();
                 Standing standing = Stand(anchor.Structure, Vector2D.Zero, heading, true);
                 if (standing.Failure == null)
                     standing = Stand(anchor.Structure, Vector2D.Zero, heading, false);
@@ -132,7 +132,7 @@ namespace Scrapyard.Engine.Planning
 
             if (!stands)
             {
-                Reject("the anchor " + anchor.Structure.Id + " can't stand here: " + _reason);
+                Reject("the anchor " + anchor.Structure.Key + " can't stand here: " + _reason);
                 yield break;
             }
 
@@ -238,6 +238,46 @@ namespace Scrapyard.Engine.Planning
             _plan.Dropped.RemoveRange(dropped, _plan.Dropped.Count - dropped);
         }
 
+        // Stands a piece at a spot if it has room there. It is asked for room twice: with
+        // its level rectangle before any ground is sampled, and, as one without a static
+        // grid lies on the slope and covers other ground than when level, again as it
+        // lies. _reason says what was wrong, and is null when it stands.
+        private Standing StandClear(StructureDef structure, Vector2D spot, double heading, MapRect level, Room room)
+        {
+            var standing = default(Standing);
+            _reason = Crowded(structure, level, null, room);
+            if (_reason != null)
+                return standing;
+
+            standing = Stand(structure, spot, heading, false);
+            _reason = standing.Failure;
+            if (_reason == null && !structure.Piece.HasStatic)
+                _reason = Crowded(structure, standing.Footprint, standing.World, room);
+            return standing;
+        }
+
+        // The heading a slot gives its piece: facing its parent and turned by its yaw from
+        // there, or its parent's heading turned by its yaw, or any. Only the last draws.
+        private double HeadingBy(bool faceParent, float? yaw, double towardsParent, double parentHeading)
+        {
+            if (faceParent)
+                return towardsParent + (yaw != null ? Headings.FromDegrees(yaw.Value) : 0);
+            if (yaw != null)
+                return parentHeading + Headings.FromDegrees(yaw.Value);
+            return AnyHeading();
+        }
+
+        private double AnyHeading()
+        {
+            return 2 * Math.PI * _random.NextDouble();
+        }
+
+        // Where an offset in a piece's frame lies on the map; its height is not used.
+        private static Vector2D Beside(PlannedPiece piece, Vector3D offset)
+        {
+            return piece.Spot + Headings.Turn(new Vector2D(offset.X, offset.Z), piece.Heading);
+        }
+
         private Standing Stand(StructureDef structure, Vector2D spot, double heading, bool quickLook)
         {
             Standing standing = PieceStand.At(_terrain, _frame, structure, spot, heading, quickLook);
@@ -275,7 +315,6 @@ namespace Scrapyard.Engine.Planning
                 Spot = spot,
                 Heading = heading,
                 Footprint = footprint,
-                Spacing = slot.Spacing,
                 Bottom = bottom,
             });
             return _plan.Pieces.Count - 1;

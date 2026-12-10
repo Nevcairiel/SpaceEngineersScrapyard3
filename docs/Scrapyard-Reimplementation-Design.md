@@ -50,7 +50,7 @@ The rebuild replaces MES with a purpose-built spawning engine. The reasons:
   - both ways of finding "up" (§4.2): a prefab oriented by its cockpit or Remote Control, and
     one with neither that uses the vanilla convention (the base game's `P24_Alien1`, which the
     example names directly without copying it)
-  - a line slot (a run of fence from a structure) and a piece pinned to the ground
+  - a line slot (a run of fence in a theme) and a piece pinned to the ground
   - structures defined inline in a pool, and one defined on its own with slots
   - a loot rule set with a datapad set
   - the prefab processing rule
@@ -190,7 +190,7 @@ The rebuild replaces MES with a purpose-built spawning engine. The reasons:
    - a slot ends up with exactly one placement. Its own placement replaces its profile's; a
      slot with none from either is an error, and so is one that writes two itself.
    - settings that don't belong to the chosen placement are errors, not ignored: `Forward` and
-     `Up` with `OnGround`, `Yaw` on a plain pinned slot or on an anchor, `Direction`
+     `Up` with `OnGround`, `Yaw` on a plain pinned slot, `Yaw` or `FaceParent` on an anchor, `Direction`
      or `Gap` outside a line,
      a line with neither a ring nor an `Offset` (except on an anchor) or with both, any placement other than a line on an anchor, a `Chance` below 1 on an anchor
    - a plain pinned slot (without `OnGround`) that can place a structure with a static grid,
@@ -259,8 +259,8 @@ The rebuild replaces MES with a purpose-built spawning engine. The reasons:
 
 ### 4.2 Definition types
 
-Names here are illustrative; the exact schema is up to the builder. The structure is what's
-decided.
+The schema is built as described here (phase 3); the wiki (roadmap, phase 13) will list every
+element and attribute.
 
 **Authoring principles.** Content is written by people who build grids, not programmers.
 - Every value has a sensible default, so a typical line states only what makes that item
@@ -280,8 +280,10 @@ ground.
 - `GroundOffset`: an adjustment to the structure's height, in metres, counted from the highest
   ground under it (see *Ground height* below). A negative value sinks a piece with a static
   grid: that much of the highest ground lies over its bottom. A positive value lifts a fully
-  dynamic piece that much over the highest ground. It is usually a small negative value, set
-  once in a profile. A static piece can't be lifted and a dynamic one can't be sunk.
+  dynamic piece that much over the highest ground. A static piece is sunk 0.5 m under the
+  lowest ground under it in any case, so only an offset that sinks it deeper than that shows:
+  `-0.5` and smaller values change nothing. A static piece can't be lifted and a dynamic one
+  can't be sunk.
 - `Footprint`: optional override for the box that terrain checks, ground height and
   distances to other pieces use. By default it is the box around all blocks of the prefab's grids,
   measured in the piece frame (below), so a tower crane's covers its jib as well as its tower.
@@ -394,11 +396,12 @@ terrain under the whole footprint:
 - **The samples.** The terrain is sampled on a grid under the footprint rectangle: in each
   direction the smallest odd number of points, 3 at least, that are one step apart at most,
   so the corners, the centre and points in between. The step is 5 m on a planet of 60 km
-  radius and shrinks with the square root of the radius, down to 1 m at least (2 m on a
-  9.5 km moon): the game's height maps have the same number of pixels on every planet, so a
+  radius or more and shrinks with the square root of the radius below that, down to 1 m at
+  least (2 m on a 9.5 km moon): the game's height maps have the same number of pixels on every planet, so a
   small planet's relief is finer. The ground at the pivot is one more sample where the pivot
   lies inside the footprint box; a pivot moved outside it is allowed, and its ground is not
-  counted.
+  counted. One piece takes 100000 samples at most; a footprint that would need more (a
+  mistyped `Footprint` override of kilometres) can't stand anywhere, and the reason says so.
 - **A piece with a static grid stands upright by gravity and is sunk.** Its bottom lies
   `GroundOffset` under the highest ground (an offset above 0 counts as 0), and goes down
   further, as far as it takes, to be 0.5 m under the lowest ground: the lower of the two. So
@@ -420,7 +423,8 @@ terrain under the whole footprint:
 - **A dynamic piece's footprint is its real outline.** Lying on a slope it leans out of the
   rectangle it covers when level, downhill by the sine of its tilt for every metre a corner
   is above the ground at its pivot. Overlap and distances are judged with the rectangle
-  around its box as it lies, seen from above. Its spot is searched with the level
+  around its box as it lies, seen from above; against another piece that lies on the slope,
+  overlap is judged in 3D (*Distances between pieces* below). Its spot is searched with the level
   rectangle and checked again as it lies. With the pivot under the piece its limits bound
   the lean; one whose pivot was moved outside its box can't lie where it would reach
   further from its pivot than `MaxSlope`, `MaxHeightVariation` and its height allow.
@@ -608,6 +612,13 @@ owns the slot.
   of crowding around its middle.
 - *Touching is not overlapping.* Two footprints overlap when they share more than 1 mm of
   depth, and a gap may be 1 mm under what is asked.
+- *Two pieces that lie on the slope are compared as they lie.* A piece without a static grid
+  leans with the ground, and seen from above its outline is wider than when level: two cars
+  parked side by side, touching, would overlap on the map on any slope. So between two such
+  pieces that both stand on the terrain, overlap is judged in 3D, between their boxes as
+  they lie, shrunk by half a millimetre. As soon as one of the two has a static grid, the
+  footprints seen from above count, as everywhere else. `Spacing` is always measured on
+  the map.
 - `Spacing`: minimum distance from other pieces of the same cluster. The default (0) keeps
   footprints from overlapping and lets them touch.
   - *Between two pieces the larger of their two slots' values counts,* whichever was placed
@@ -807,7 +818,7 @@ yet. It is checked per candidate site and comes with the director (§5.2).
     <RemoveBlocks Type="RemoteControl" />
   </ProcessingRules>
 
-  <StructureProfile Id="Building" MaxSlope="8" MaxHeightVariation="2" GroundOffset="-0.5" />
+  <StructureProfile Id="Building" MaxSlope="8" MaxHeightVariation="2" />
   <StructureProfile Id="Vehicle"  MaxSlope="15" />
   <SlotProfile Id="NearAnchor"><Scatter Distance="5-10" /></SlotProfile>
 </ScrapyardManifest>
@@ -844,8 +855,9 @@ yet. It is checked per candidate site and comes with the director (§5.2).
     <Entry Ref="(NPC-SY) Farm House #01" />
   </Pool>
   <Pool Id="FencePanels" Profile="Building" NothingWeight="1">
-    <Entry Prefab="(NPC-SY) Fence #01" Weight="4" />
-    <Entry Prefab="(NPC-SY) Fence Broken #01" />
+    <!-- The panels are built along their forward: turned a quarter, they run along the line -->
+    <Entry Prefab="(NPC-SY) Fence #01" Weight="4" Yaw="90" />
+    <Entry Prefab="(NPC-SY) Fence Broken #01" Yaw="90" />
   </Pool>
   <Pool Id="Sheds" Profile="Building" NothingWeight="10">
     <Entry Prefab="(NPC-SY) Shed Long #01" Weight="2" />
@@ -867,9 +879,9 @@ yet. It is checked per candidate site and comes with the director (§5.2).
     <Anchor Ref="FarmAnchors" />
     <Slot Ref="Sheds"><Scatter Distance="35-40" /></Slot>
     <Slot Ref="GarageCars" Profile="NearAnchor" Chance="0.3" />
-    <!-- Two short runs of fence somewhere around the farm -->
-    <Slot Ref="FencePanels" Count="4-6"><Line Distance="25-60" Direction="90" /></Slot>
-    <Slot Ref="FencePanels" Count="4-6"><Line Distance="25-60" Direction="90" /></Slot>
+    <!-- Two short runs of fence somewhere around the farm, each across the view from it -->
+    <Slot Ref="FencePanels" Count="4-6"><Line Distance="25-60" Direction="90" FaceParent="true" /></Slot>
+    <Slot Ref="FencePanels" Count="4-6"><Line Distance="25-60" Direction="90" FaceParent="true" /></Slot>
   </Theme>
 </ScrapyardContent>
 
@@ -1031,8 +1043,10 @@ or nothing) and the time is recorded. It isn't rolled again until that record ex
 
 **One seed per job.** Every placement job has a seed. The server keeps one master generator
 for the session and takes each job's seed from it. The seed is logged with the job and stored
-in the cluster record (§8). The same theme, site and seed give the same cluster on the same
-terrain, so a reported bad spawn can be repeated with the spawn-theme command (§9). A job's
+in the cluster record (§8), and so is the site as it was given, in full precision. The same
+theme, site and seed give the same cluster on the same terrain, so a reported bad spawn can
+be repeated with the spawn-theme command (§9), which takes all three or the id of a
+recorded cluster. A job's
 generators are never shared with another job or thread. The engine uses .NET's own generator
 and has no random number code of its own.
 
@@ -1047,8 +1061,11 @@ and has no random number code of its own.
   so that the spawn-theme command, which is given theme and site, repeats the cluster from
   the seed alone.
 - *What a seed stands for:* the same plan for the same content (the same mods in the same
-  load order), the same planet and the exact same site position. The plan keeps the site
-  as it was given. A slot an add-on appends to a theme leaves the pieces before it where
+  load order), the same planet and the exact same site position. That is the site as it
+  was given to the planner, not the ground point under it that becomes the cluster's
+  centre: the map is laid out from the given point, and a plan from the centre differs in
+  its last digits, which is enough for a piece near a limit to be placed or dropped. The
+  plan, the log and the cluster record therefore keep the site as given, to the last bit. A slot an add-on appends to a theme leaves the pieces before it where
   they were; any other change of content may change the whole cluster.
 
 The placement job runs over several ticks with a budget of terrain samples per tick (§10).
@@ -1136,8 +1153,9 @@ the ground at the site (§4.2 *Limits*); each piece then stands on the terrain o
      a heading unless `Yaw` or `FaceParent` gives it. The piece is moved out along that
      direction until the gap between the two footprints is the one drawn (§4.2), to within
      2 cm. There it must keep its spacing from the cluster's other pieces, pass the ground
-     checks below, and find places for its own required slots. The first try that does is
-     its place. A piece that fails all tries is dropped.
+     checks below, and find places for its own required slots. A piece without a static
+     grid is held against the others once more as it lies on the slope there (§4.2). The
+     first try that passes all of it is its place. A piece that fails all tries is dropped.
    - **Pinned:** compute the position from the parent's frame. There are no terrain
      checks. Its footprint may overlap its parent's and what that parent may overlap, but no
      other piece's; against another plain pinned piece under the same standing piece the
@@ -1179,13 +1197,13 @@ the ground at the site (§4.2 *Limits*); each piece then stands on the terrain o
    Each has its structure, its slot, how it was placed, its parent, its world matrix, and
    its pivot's spot, heading and footprint on the map. With it come the seed and the two
    seeds drawn from it, the site as given, the up there, and the cluster's centre (the
-   ground point at the site) and radius, which is what the cluster record (§8) stores, and
+   ground point at the site) and radius, all of which the cluster record (§8) stores, and
    the upper bound the content was rolled with. The radius is the distance from
    the site to the farthest footprint corner of any piece, not the upper bound used while
    searching.
 5. **What was left out is reported.** The plan lists every rolled piece that found no place,
    with the reason at the last spot tried ("slope 14.2° over MaxSlope 8°", "it overlaps
-   Hangar"), and a rejected job says why the site failed. That is for the debug log (§5.2
+   Scrapyard/(NPC-SY) Hangar #01"), and a rejected job says why the site failed. That is for the debug log (§5.2
    *Odds in rough terrain*) and for tests. A gap in a line is not a dropped piece.
 
 If planning fails, the plan is thrown away and the next candidate is tried. Nothing has spawned
@@ -1351,7 +1369,8 @@ area (§5.1). Every spawned grid carries mod storage:
 
 **Cluster table.** Things that must survive a restart but don't belong to any one grid go in a
 small per-cluster record in world storage: centre, footprint radius, theme, spawn time, the
-seed it was rolled from (§5.2),
+seed it was rolled from and the site as it was given to the planner, which together repeat
+it (§5.2),
 whether it is made only of grids without ownable blocks (§5.1) and whether its signal is
 still active. The marker on the grids is the liveness check. A cluster
 record whose grids are all gone (or no longer counted, §5.1) has ended: it turns into an
@@ -1467,8 +1486,10 @@ wrong:
 
 **Admin chat commands** (server-side, admin-only; clients send them to the server with a
 secure message handler):
-- spawn a given theme at or near the admin's position. An optional seed repeats an earlier
-  spawn (§5.2).
+- spawn a given theme at the admin's position, or at a position given with the command. An
+  optional seed repeats an earlier spawn (§5.2): theme, seed and the exact site, as the log
+  and the cluster record hold them. Naming a recorded cluster instead ("repeat cluster N")
+  takes all three from its record.
 - spawn a single structure (to test offsets). With no theme around it, it takes `Owner` and
   `Loot` from the defaults of its own mod. An option draws its piece frame, footprint box and
   bottom, so an author sees what the engine measured.
@@ -1506,8 +1527,8 @@ secure message handler):
 
 **Logging.**
 - **The engine's own log file** in world storage: content load summary, validation errors, and
-  (optionally) placement decisions and rejections with reasons, and placement attempts and
-  successes per theme (§5.2). Off by default except errors.
+  (optionally) placement decisions and rejections with reasons, each job with its theme, its
+  seed and its site in full precision, and placement attempts and successes per theme (§5.2). Off by default except errors.
 - **The game's log** (the server log on a dedicated server, the game log in single-player) also
   gets every error and validation problem, plus the one-line load summary. Server admins find
   them where they look first, without knowing about the engine's own file. Debug output stays
@@ -1605,7 +1626,6 @@ Known issues in today's content to decide on during that conversion:
 
 ## 12. Left to the builder
 
-- The exact XML schema and element names, keeping the model in §4.2.
 - Default values for all distances, densities, timings and budgets, tuned in game.
 - Which game call creates the grids, if one proves more reliable in testing (§6.1).
 - Water-mod support (avoid placing under water). Optional for the first version.
@@ -1637,12 +1657,14 @@ Known issues in today's content to decide on during that conversion:
 
 ## 13a. Project structure and testing
 
-**Three mods,** each in its own sub-folder of the repository and linked into the game's mod
+**Four mods,** each in its own sub-folder of the repository and linked into the game's mod
 folder to load:
 - **The core:** the engine. It contains no content and no test code.
 - **The example content mod** (§2): a few real prefabs from today's Scrapyard with their
   container types, one base-game prefab named directly for the vanilla convention, and content
   files that use every feature of the first version.
+- **The example add-on:** a second, small content mod that extends and replaces content of
+  the first, so that what one mod may do to another's content is tested with real files.
 - **The testing mod:** the core's script source plus in-game tests, compiled as one mod.
 
 Project files, the unit test project and tools sit outside the mod folders, so only what the
@@ -1663,14 +1685,19 @@ core needs no test interface. Two rules follow:
 - *Pure logic:* reading and validating content, resolving profiles and defaults, rolling
   content, planning geometry (footprints, distances, lines, ground height), the travel rule,
   counting and cluster lifecycle, loot and datapad selection. It reaches the game only through
-  small interfaces: terrain height and gravity at a point, random numbers, time, prefab data.
+  small interfaces: terrain height and gravity at a point, time, prefab data. Random numbers
+  are .NET's own generator, started from a seed (§5.2).
 - *Game adapters:* thin code behind those interfaces, plus what can only be done in the game:
   measuring real prefabs, spawning, markers, inventories, saving, messages to clients.
 
 **Three layers of tests.**
 1. *Outside the game.* A normal test project compiles the pure logic from the same source
-   files and runs it against fake terrain and a seeded random source. This is the bulk of the
-   tests and runs on every change.
+   files and runs it against fake terrain and fixed seeds. This is the bulk of the
+   tests and runs on every change. A few plans are recorded as text, in the unit tests and
+   for the in-game case, and compared on every run: a change in the order of random draws
+   or in a rule shows there first. A small tool beside the tests (`projects/PlanPicture`)
+   draws the plans of a theme from above, one cell per seed, to look at what the planner
+   does without starting the game.
 2. *In the game, by the testing mod.* Scripted scenarios for what needs the real game:
    measuring real prefabs, terrain sampling, spawning a structure and a theme, heights on a
    slope, markers, loot, save and reload. Results are written to a file in the mod's storage,

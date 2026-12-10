@@ -226,10 +226,7 @@ namespace Scrapyard.Engine.Prefabs
                 GridMeasure grid = piece.Grids[g];
                 grid.ToPiece = Placed(prefab.Grids[g]) * fromFile;
                 if (grid.Blocks > 0)
-                {
                     grid.Box = (BoundingBox)new BoundingBoxD(boxes[g].Min - pivot, boxes[g].Max - pivot);
-                    grid.Lowest = grid.Box.Value.Min.Y;
-                }
             }
         }
 

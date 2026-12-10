@@ -10,9 +10,11 @@ namespace Scrapyard.Engine.Planning
     /// right (1, 0).
     /// </summary>
     /// <remarks>
-    /// All of it is done in double from Math.PI. MathHelper.ToRadians, Pi and TwoPi are float
-    /// and would put float error into every planned position. An angle from a content file
-    /// is a float to begin with and keeps that rounding.
+    /// All of it is done in double from Math.PI. The game's MathHelper.Pi and TwoPi are
+    /// float and would put float error into every planned position; its double helpers
+    /// (MathHelper.ToRadians(double), MathHelperD) multiply in another order than
+    /// <see cref="FromDegrees"/> and would move every recorded plan in its last digits. An
+    /// angle from a content file is a float to begin with and keeps that rounding.
     /// </remarks>
     public static class Headings
     {

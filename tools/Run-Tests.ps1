@@ -255,7 +255,7 @@ if (Test-Path -LiteralPath $measuresFile) {
 
 if (Test-Path -LiteralPath $plansFile) {
     Write-Host ''
-    Write-Host "the cluster plans differ from mods\ScrapyardTests\Expected\ClusterPlans.txt; this run's are in $plansFile"
+    Write-Host "the cluster plans are not as in mods\ScrapyardTests\Expected\ClusterPlans.txt, or a job failed (the case's message above says which); what was planned is in $plansFile"
 }
 
 $logLines = @((Get-RunLog) -split "`n")
