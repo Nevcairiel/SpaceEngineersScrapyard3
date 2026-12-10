@@ -127,7 +127,7 @@ game with a throw-away test case on the test world's planet (removed again).
 - **From phase 3.** The validator guarantees: no cycles through pools and structure slots; a
   non-line anchor's pool has no `NothingWeight` anywhere (conditions can still empty it); a
   pinned slot has `Count` 1 at most; a plain pinned slot places fully dynamic pieces only;
-  `Yaw` and `FaceParent` are not both set. Planet ids are compared ordinally
+  `Yaw` and `FaceParent` are not both set (allowed since task 9). Planet ids are compared ordinally
   (`List<string>.Contains`). `FloatRange.Roll(Random)` and `IntRange.Roll(Random)` exist;
   a `Distance` or `Gap` of 0 is allowed.
 - **`Vector3D.CalculatePerpendicularVector(+Y)` is `(-1, 0, 0)`**: on the flat fakes the
@@ -382,7 +382,8 @@ Each is my reading or choice where the design leaves room. Say which you want di
 21. **The example's fence gets `FaceParent="true"`** (to decision 12), so that its first
     panel faces the farm and `Direction="90"` runs the fence across the view from the farm
     instead of any way. Whether the panels then stand end to end is looked at in task 9;
-    the review suspects that with these prefabs `Direction` 90 puts them side by side.
+    the review suspects that with these prefabs `Direction` 90 puts them side by side. They
+    did; task 9 turned the panels with a `Yaw` on their entries (see there).
 
 ## Scope
 
@@ -1296,6 +1297,82 @@ there is no expected file; `Run-Tests.ps1` handles that file as it does
   before it is built, and they go to phase 6.
 - [ ] **Step 6:** Report the ticks and samples each job took. Stop for review; commit after
   approval.
+
+As built. `PlanetTerrain` is as above. The case plans 12 jobs, chosen from a search over
+200 random places with each theme (run once, not kept): `Farm` planned 3 and refused 1
+(slope 24.3°), `Works` 3 and 1 (slope 8.6°), `Paddock` 3 and 1 (height variation 16.4 m).
+All six placement kinds occur, and pieces left out for a slope, a height variation and "its
+line was not started". The recorded text was checked by hand for the first Farm: the
+pinned wheelbarrow and the dumpster pinned to ground lie where the hangar's heading turns
+their offsets to, the scatter gaps are 6.1 m (5 to 10) and 21.1, 19.6 and 20.7 m (15 to
+30), the fence's first panel is 50.4 m out (25 to 60), its four panels stand on one
+straight line at heading + 90° in steps of 15, 15 and 7.5 m (two panels rolled "nothing"),
+and every static piece's bottom is its offset or 0.5 m under the lowest ground. Two runs
+in a row pass; the first job planned again 7 samples at a time has the same pieces at the
+same places to the last bit, the same left-out pieces and reasons, and took the same samples.
+
+**What the search showed about the planet.** EarthLike is rougher than the limits of the
+example's buildings allow in most places: of 200 random places 34 took the `Works`, 26
+the `Farm` and 8 the `Paddock`, whose hangar is 40 m long with a `MaxHeightVariation` of
+2 m. Nearly all refusals are the anchor's height variation. Of 4000 random places 48 %
+have a slope over 27° across a 30 m square. Phase 8's search for candidates has to
+expect that most of them fail, and the example's limits are tight for this planet.
+
+**The fence** (call 21). With `Direction="90"` the panels stood side by side, 5 m apart:
+the prefabs' walls run along their forward (7.5 m and 10 m long, the box 5 m wide).
+Hendrik chose to turn the panels in the content, not in the prefab or in code, and asked
+for a `Yaw` on structures and entries for that: a turn about the main grid's up,
+clockwise seen from above, worked out into `Up` and `Forward` at load (rounded, so a
+quarter turn gives whole numbers); with `Up` or `Forward` it is an error. Like them it
+replaces the orientation by cockpit or Remote Control. The two fence entries have
+`Yaw="90"` and the farm's line `FaceParent="true"`: the panels look at the farm and join
+end to end across the view from it. The recorded prefab measures of the two fences and
+the unit tests' recorded farm plans changed with it.
+
+**`Yaw` with `FaceParent`** was an error and is now allowed, asked for by Hendrik in the
+same talk: the piece faces its parent and is turned by the yaw from there (Scatter, and a
+line's first piece in a ring or at an `Offset`; on its parent's own pivot, where there is
+no way to face, from its parent's heading). Content that was valid keeps its meaning.
+The example does not use it; its fence stays turned by the entries' `Yaw`.
+
+**The ground a grid would meet** (step 5), from `GetIntersectionWithLine`: on 30 m squares
+(49 points each) around the 9 places the 12 jobs use and at 12 further spots chosen for
+their slope, and at 220 points under the planned pieces' footprints. A place or a piece
+that two jobs share is measured once. The query works on a server with no player near. Its
+line is a single-precision one from the planet's corner, so a single value is good to
+about 1.5 cm.
+
+| Ground | Points | Meshed ground above the queried ground |
+|---|---|---|
+| around the sites, slope under 5° (5 places) | 245 | -0.020 to 0.015 m, mean -0.004 m |
+| 5° to 10° (3 places) | 147 | -0.023 to 0.014 m, mean -0.005 m |
+| 10° to 25° (1 place) | 48 (1 not met) | -0.016 to 0.009 m, mean -0.006 m |
+| under static pieces | 100 | -0.017 to 0.007 m |
+| under dynamic pieces | 120 | -0.017 to 0.010 m |
+| spots of 13.9°, 14.9°, 16.3°, 17.7° and 19.9° | 245 | -0.020 to 0.010 m, means -0.007 to -0.001 m |
+| a spot of 29.9° | 49 | -0.014 to 0.004 m |
+| 32.9° | 49 | -0.016 to 0.119 m |
+| 35.9° | 49 | 0.357 to 4.470 m, mean 3.1 m |
+| 39.9° to 59.9° (4 spots) | 196 | -0.008 to 4.901 m, means 1.0 to 2.4 m |
+
+So up to 30° the meshed ground is the queried ground, to within what can be measured,
+and on average half a centimetre under it. From 30° on the surface detail comes in as
+*What is already known* expected, with up to 4.9 m; the built-in `MaxSlope` of 25° keeps
+pieces off it on EarthLike. **For the 0.5 m of decision 15** the mesh gives no reason:
+they stand for the ground between samples and for edges in the air only, and can become
+smaller if wanted. **For a dynamic piece** (decision 10) the mesh asks for no clearance.
+What was measured is the mesh of the finest level, not the simplified one physics uses
+(thresholds 0.02 and 0.04, so some centimetres more are possible); what a grid does when
+it is spawned on it is phase 6's test.
+
+**Cost** (step 6), at 64 samples a tick: the nine planned jobs took 2, 2, 2, 2, 3, 3, 3,
+3 and 17 ticks with 87 to 1569 samples; a refused one 1 tick and 49 samples. The 17 ticks
+are a `Works` whose crane and bridge each failed all 8 tries.
+
+Left as it is: a heading in the plan can be over 360° or under 0° (with `FaceParent` it is
+the ray's direction plus 180°, and a `Yaw` is added as written); nothing reads it as a
+range. The plan checker does not check the heading of a piece placed in a ring, since the
+point its ray started from is not in the plan; unit tests do.
 
 ### Task 10: Documents
 

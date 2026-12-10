@@ -1,0 +1,82 @@
+Job 1: ScrapyardExample/Farm, seed 110, towards (-0.752, 0.245, -0.036)
+  planned: radius 88.6 m of 141.5 m at most
+  0: ScrapyardExample/(NPC-SY) Hangar #01, Anchor, at (0.0, 0.0), bottom -0.5, heading 127.7
+  1: ScrapyardExample/(NPC-SY) Wheelbarrow, Pinned of 0, at (-4.0, -3.1), heading 217.7
+  2: ScrapyardExample/(NPC-SY) Dumpster #01, PinnedToGround of 0, at (-6.2, 12.9), bottom 0.0, heading 217.7
+  3: ScrapyardExample/(NPC-SY) Wheelbarrow, Scatter of 0, at (-25.3, -10.5), bottom 0.0, heading 171.7
+  4: ScrapyardExample/(NPC-SY) Dumpster #01, Scatter of 0, at (38.2, 14.7), bottom 0.0, heading 29.2
+  5: ScrapyardExample/(NPC-SY) Dumpster #01, Scatter of 0, at (-47.9, 2.6), bottom 0.0, heading 263.6
+  6: ScrapyardExample/(NPC-SY) Wheelbarrow, Scatter of 0, at (-34.5, 26.6), bottom 0.0, heading 113.6
+  7: ScrapyardExample/(NPC-SY) Fence #01, LineFirst of 0, line 7, at (-46.0, -59.1), bottom -0.6, heading 143.7
+  8: ScrapyardExample/(NPC-SY) Fence #01, LineNext of 0, line 7, at (-58.0, -50.2), bottom -0.6, heading 143.7
+  9: ScrapyardExample/(NPC-SY) Fence #01, LineNext of 0, line 7, at (-70.1, -41.3), bottom -0.6, heading 143.7
+  10: ScrapyardExample/(NPC-SY) Fence #01, LineNext of 0, line 7, at (-76.2, -36.9), bottom -0.5, heading 143.7
+Job 2: ScrapyardExample/Farm, seed 15, towards (0.959, 0.679, 0.087)
+  planned: radius 45.4 m of 98.9 m at most
+  0: ScrapyardExample/(NPC-SY) Water Tower #01, Anchor, at (0.0, 0.0), bottom -0.7, heading 306.2
+  1: ScrapyardExample/(NPC-SY) Wheelbarrow, Scatter of 0, at (13.3, 1.3), bottom 0.0, heading 123.1
+  2: ScrapyardExample/(NPC-SY) Dumpster #01, Scatter of 0, at (27.0, -9.1), bottom 0.0, heading 35.6
+  3: ScrapyardExample/(NPC-SY) Fence #01, LineFirst of 0, line 3, at (38.6, 1.2), bottom -0.7, heading 272.6
+  4: ScrapyardExample/(NPC-SY) Fence #01, LineNext of 0, line 3, at (38.9, -6.3), bottom -0.7, heading 272.6
+  5: ScrapyardExample/(NPC-SY) Fence #01, LineNext of 0, line 3, at (39.3, -13.8), bottom -1.0, heading 272.6
+  6: ScrapyardExample/(NPC-SY) Wheelbarrow, Scatter of 0, at (2.4, 8.8), bottom 0.0, heading 152.3
+  left out: ScrapyardExample/(NPC-SY) Fence #01 of 0: slope 11.0° over MaxSlope 8°
+Job 3: ScrapyardExample/Farm, seed 24, towards (0.005, 0.962, -0.649)
+  planned: radius 33.7 m of 129.6 m at most
+  0: ScrapyardExample/(NPC-SY) Silo #01, Anchor, at (0.0, 0.0), bottom -1.3, heading 149.3
+  1: ScrapyardExample/(NPC-SY) Wheelbarrow, Scatter of 0, at (-4.7, -9.4), bottom 0.0, heading 332.3
+  2: ScrapyardExample/(NPC-SY) Dumpster #01, Scatter of 0, at (28.4, -13.3), bottom 0.0, heading 22.1
+  3: ScrapyardExample/(NPC-SY) Wheelbarrow, Scatter of 0, at (-13.2, -17.7), bottom 0.0, heading 243.6
+  left out: ScrapyardExample/(NPC-SY) Fence #01 of 0: height variation 2.9 m over MaxHeightVariation 2 m
+  left out: ScrapyardExample/(NPC-SY) Fence #01 of 0: its line was not started
+  left out: ScrapyardExample/(NPC-SY) Fence #01 of 0: its line was not started
+  left out: ScrapyardExample/(NPC-SY) Fence #01 of 0: its line was not started
+  left out: ScrapyardExample/(NPC-SY) Fence #02 of 0: its line was not started
+Job 4: ScrapyardExample/Farm, seed 13, towards (-0.656, 0.577, -0.601)
+  rejected: the anchor (NPC-SY) Water Tower #01 can't stand here: slope 24.3° over MaxSlope 8°
+Job 5: ScrapyardExample/Works, seed 2, towards (0.251, -0.073, 0.857)
+  planned: radius 60.5 m of 190.0 m at most
+  0: ScrapyardExample/Outpost, Anchor, at (0.0, 0.0), bottom -1.2, heading 275.8
+  1: ScrapyardExample/(NPC-SY) Combine Harvester 01, Scatter of 0, at (48.6, 15.7), bottom 0.0, heading 319.3
+  2: ScrapyardExample/(NPC-SY) Combine Harvester 01, Scatter of 0, at (-40.9, 30.1), bottom 0.1, heading 251.5
+  left out: ScrapyardExample/(NPC-SY) Tower Crane #04 of 0: height variation 4.1 m over MaxHeightVariation 2 m
+  left out: ScrapyardExample/(NPC-SY) Rail Bridge 1A of 0: height variation 5.0 m over MaxHeightVariation 2 m
+Job 6: ScrapyardExample/Works, seed 79, towards (-0.975, 0.52, 0.179)
+  planned: radius 172.2 m of 190.0 m at most
+  0: ScrapyardExample/Outpost, Anchor, at (0.0, 0.0), bottom -0.6, heading 206.8
+  1: ScrapyardExample/(NPC-SY) Tower Crane #04, Scatter of 0, at (-16.0, -81.0), bottom -1.0, heading 42.0
+  2: ScrapyardExample/(NPC-SY) Rail Bridge 1A, Scatter of 0, at (139.6, -26.9), bottom -0.8, heading 146.3
+  3: ScrapyardExample/(NPC-SY) Combine Harvester 01, Scatter of 0, at (-13.7, 32.1), bottom 0.0, heading 282.1
+Job 7: ScrapyardExample/Works, seed 20, towards (-0.033, -0.129, 0.443)
+  planned: radius 124.1 m of 190.0 m at most
+  0: ScrapyardExample/Outpost, Anchor, at (0.0, 0.0), bottom -0.7, heading 81.8
+  1: ScrapyardExample/(NPC-SY) Tower Crane #04, Scatter of 0, at (-38.4, -83.0), bottom -1.4, heading 231.2
+  2: ScrapyardExample/(NPC-SY) Rail Bridge 1A, Scatter of 0, at (-86.4, -46.6), bottom -0.8, heading 75.5
+  3: ScrapyardExample/(NPC-SY) Combine Harvester 01, Scatter of 0, at (24.5, -44.9), bottom 0.0, heading 297.9
+  4: ScrapyardExample/(NPC-SY) Combine Harvester 01, Scatter of 0, at (5.8, -50.8), bottom 0.0, heading 176.4
+Job 8: ScrapyardExample/Works, seed 42, towards (0.114, 0.94, -0.415)
+  rejected: the anchor Outpost can't stand here: slope 8.6° over MaxSlope 8°
+Job 9: ScrapyardExampleAddOn/Paddock, seed 11, towards (-0.934, 0.541, -0.384)
+  planned: radius 44.6 m of 55.7 m at most
+  0: ScrapyardExample/(NPC-SY) Hangar #01, Anchor, at (0.0, 0.0), bottom -0.9, heading 158.3
+  1: ScrapyardExample/(NPC-SY) Wheelbarrow, Pinned of 0, at (-1.8, -4.6), heading 248.3
+  2: ScrapyardExample/(NPC-SY) Dumpster #01, PinnedToGround of 0, at (-11.9, 8.0), bottom 0.0, heading 248.3
+  3: ScrapyardExample/(NPC-SY) Dumpster #01, Scatter of 0, at (42.7, 0.4), bottom 0.0, heading 48.5
+  4: ScrapyardExample/(NPC-SY) Wheelbarrow, Scatter of 0, at (-31.5, 8.7), bottom 0.0, heading 226.5
+Job 10: ScrapyardExampleAddOn/Paddock, seed 20, towards (-0.033, -0.129, 0.443)
+  planned: radius 67.4 m of 75.1 m at most
+  0: ScrapyardExample/(NPC-SY) Hangar #01, Anchor, at (0.0, 0.0), bottom -1.1, heading 81.8
+  1: ScrapyardExample/(NPC-SY) Wheelbarrow, Pinned of 0, at (-4.9, 0.7), heading 171.8
+  2: ScrapyardExample/(NPC-SY) Dumpster #01, PinnedToGround of 0, at (5.0, 13.4), bottom 0.0, heading 171.8
+  3: ScrapyardExample/(NPC-SY) Wheelbarrow, Scatter of 0, at (-17.7, -35.1), bottom 0.0, heading 231.2
+  4: ScrapyardExample/(NPC-SY) Wheelbarrow, Scatter of 0, at (-33.9, -17.2), bottom 0.0, heading 75.5
+  5: ScrapyardExampleAddOn/(NPC-SY) Farm Crush, Scatter of 0, at (28.7, -53.6), bottom -0.6, heading 297.9
+Job 11: ScrapyardExampleAddOn/Paddock, seed 110, towards (-0.752, 0.245, -0.036)
+  planned: radius 35.3 m of 53.0 m at most
+  0: ScrapyardExample/(NPC-SY) Hangar #01, Anchor, at (0.0, 0.0), bottom -0.5, heading 127.7
+  1: ScrapyardExample/(NPC-SY) Wheelbarrow, Pinned of 0, at (-4.0, -3.1), heading 217.7
+  2: ScrapyardExample/(NPC-SY) Dumpster #01, PinnedToGround of 0, at (-6.2, 12.9), bottom 0.0, heading 217.7
+  3: ScrapyardExample/(NPC-SY) Wheelbarrow, Scatter of 0, at (-31.1, -13.0), bottom 0.0, heading 171.7
+  4: ScrapyardExample/(NPC-SY) Wheelbarrow, Scatter of 0, at (31.2, 11.5), bottom 0.0, heading 29.2
+Job 12: ScrapyardExampleAddOn/Paddock, seed 13, towards (-0.656, 0.577, -0.601)
+  rejected: the anchor (NPC-SY) Hangar #01 can't stand here: height variation 16.4 m over MaxHeightVariation 2 m
