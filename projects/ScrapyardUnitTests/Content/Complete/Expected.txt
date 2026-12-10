@@ -37,6 +37,7 @@ Structure Complete/Barrow
           Parent: -1
           ToPiece: forward (0, 0, -1) up (0, 1, 0) at (-7.5, 1.25, 0)
           LocalBox: (-1.25, -1.25, -1.25) to (16.25, 1.25, 1.25)
+          Box: (-8.75, 0, -1.25) to (8.75, 2.5, 1.25)
           Blocks: 7
           BlocksInFile: 7
           Ownable: False
@@ -88,6 +89,7 @@ Structure Complete/Crate Prefab
           Parent: -1
           ToPiece: forward (0, 0, -1) up (0, 1, 0) at (-7.5, 1.25, 0)
           LocalBox: (-1.25, -1.25, -1.25) to (16.25, 1.25, 1.25)
+          Box: (-8.75, 0, -1.25) to (8.75, 2.5, 1.25)
           Blocks: 7
           BlocksInFile: 7
           Ownable: False
@@ -139,6 +141,7 @@ Structure Complete/Dumpster Prefab
           Parent: -1
           ToPiece: forward (0, 0, -1) up (0, 1, 0) at (-7.5, 1.25, 0)
           LocalBox: (-1.25, -1.25, -1.25) to (16.25, 1.25, 1.25)
+          Box: (-8.75, 0, -1.25) to (8.75, 2.5, 1.25)
           Blocks: 7
           BlocksInFile: 7
           Ownable: False
@@ -188,6 +191,7 @@ Structure Complete/Fence
           Parent: -1
           ToPiece: forward (0, 0, -1) up (0, 1, 0) at (-7.5, 1.25, 0)
           LocalBox: (-1.25, -1.25, -1.25) to (16.25, 1.25, 1.25)
+          Box: (-8.75, 0, -1.25) to (8.75, 2.5, 1.25)
           Blocks: 7
           BlocksInFile: 7
           Ownable: False
@@ -240,6 +244,7 @@ Structure Complete/Hangar
           Parent: -1
           ToPiece: forward (0, -1, 0) up (-1, 0, 0) at (-1.5, 0.25, -2.25)
           LocalBox: (-1.25, -1.25, -1.25) to (3.75, 1.25, 3.75)
+          Box: (-2.75, -1, -6) to (-0.25, 4, -1)
           Blocks: 3
           BlocksInFile: 4
           Ownable: False
@@ -340,6 +345,7 @@ Structure Complete/Silo
           Parent: -1
           ToPiece: forward (0, 0, 1) up (0, 1, 0) at (-0.5, 4.75, -1.5)
           LocalBox: (-1.25, -1.25, -1.25) to (1.25, 6.25, 1.25)
+          Box: (-1.75, 3.5, -2.75) to (0.75, 11, -0.25)
           Blocks: 3
           BlocksInFile: 5
           Ownable: True
@@ -353,6 +359,7 @@ Structure Complete/Silo
           Parent: 0
           ToPiece: forward (0, 0, 1) up (0, 1, 0) at (-0.5, 14.75, -1.5)
           LocalBox: (-0.25, -0.25, -0.25) to (0.25, 0.75, 0.25)
+          Box: (-0.75, 14.5, -1.75) to (-0.25, 15.5, -1.25)
           Blocks: 2
           BlocksInFile: 2
           Ownable: False
@@ -419,6 +426,7 @@ Structure Complete/Tank
           Parent: -1
           ToPiece: forward (-1, 0, 0) up (0, 1, 0) at (-1.25, 1.25, 0)
           LocalBox: (-0.25, -0.25, -0.25) to (0.25, 0.25, 0.25)
+          Box: (-1.5, 1, -0.25) to (-1, 1.5, 0.25)
           Blocks: 1
           BlocksInFile: 1
           Ownable: False
@@ -430,6 +438,7 @@ Structure Complete/Tank
           Parent: -1
           ToPiece: forward (-1, 0, 0) up (0, 1, 0) at (-1.25, 1.25, 0)
           LocalBox: (-1.25, -1.25, -1.25) to (1.25, 1.25, 3.75)
+          Box: (-2.5, 0, -1.25) to (2.5, 2.5, 1.25)
           Blocks: 2
           BlocksInFile: 3
           Ownable: False
@@ -476,6 +485,7 @@ Structure CompleteAddOn/Tower
           Parent: -1
           ToPiece: forward (0, 0, -1) up (0, 1, 0) at (-7.5, 1.25, 0)
           LocalBox: (-1.25, -1.25, -1.25) to (16.25, 1.25, 1.25)
+          Box: (-8.75, 0, -1.25) to (8.75, 2.5, 1.25)
           Blocks: 7
           BlocksInFile: 7
           Ownable: False

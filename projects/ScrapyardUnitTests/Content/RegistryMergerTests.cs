@@ -110,13 +110,13 @@ namespace Scrapyard.UnitTests.Content
         {
             ContentRegistry registry = Merge(
                 "<StructureProfile Id=\"Building\" MaxSlope=\"8\" /><Pool Id=\"Sheds\" Profile=\"Building\"><Entry Prefab=\"Shed1\" /></Pool>",
-                "<Defaults MaxSlope=\"25\" /><Pool Id=\"A/Sheds\" Mode=\"Extend\"><Entry Prefab=\"Shed2\" /></Pool>");
+                "<Defaults MaxSlope=\"22\" /><Pool Id=\"A/Sheds\" Mode=\"Extend\"><Entry Prefab=\"Shed2\" /></Pool>");
 
             Assert.Empty(_log.Messages);
             Assert.Equal(new[] { "A", "B" }, registry.Pools["A/Sheds"].Entries.Select(e => e.Mod));
             Assert.Equal(8f, registry.Structures["A/Shed1"].MaxSlope);
             // The extending mod's defaults apply, and the target pool's profile doesn't.
-            Assert.Equal(25f, registry.Structures["B/Shed2"].MaxSlope);
+            Assert.Equal(22f, registry.Structures["B/Shed2"].MaxSlope);
         }
 
         [Fact]

@@ -291,8 +291,8 @@ namespace Scrapyard.UnitTests.Content
         }
 
         [Theory]
-        [InlineData(-0.7, "W: a small grid of this static structure reaches 0.20 m below the ground on flat terrain")]
-        [InlineData(-0.57, "W: a small grid of this static structure reaches 0.07 m below the ground on flat terrain")]
+        [InlineData(-0.7, "W: a small grid of this static structure reaches 0.20 m below the ground on flat terrain, where the structure is sunk by 0.5 m")]
+        [InlineData(-0.57, "W: a small grid of this static structure reaches 0.07 m below the ground on flat terrain, where the structure is sunk by 0.5 m")]
         [InlineData(-0.55, null)]
         [InlineData(0.0, null)]
         public void ASmallGridOfAStaticStructureInTheGroundIsAWarning(double height, string expected)
@@ -305,6 +305,23 @@ namespace Scrapyard.UnitTests.Content
             Load("<Structure Prefab=\"Shed\" GroundOffset=\"-0.5\" />" + Theme);
 
             Assert.Equal(expected == null ? new string[0] : new[] { expected }, About("Shed"));
+        }
+
+        [Theory]
+        [InlineData("0", -0.57, "W: a small grid of this static structure reaches 0.07 m below the ground on flat terrain, where the structure is sunk by 0.5 m")]
+        [InlineData("0", -0.55, null)]
+        [InlineData("-0.2", -0.57, "W: a small grid of this static structure reaches 0.07 m below the ground on flat terrain, where the structure is sunk by 0.5 m")]
+        [InlineData("1", -0.57, "W: a small grid of this static structure reaches 0.07 m below the ground on flat terrain, where the structure is sunk by 0.5 m")]
+        public void TheSmallGridWarningCountsTheHalfMetreEveryStaticStructureIsBuried(string offset, double height, string expected)
+        {
+            // As above: a static structure is 0.5 m in the ground whatever its offset says less.
+            Game.With(Building("Shed").Grid(large: false, saved: MatrixD.CreateTranslation(5, height, 0)).Armor(0, 0, 0).Build());
+
+            Load("<Structure Prefab=\"Shed\" GroundOffset=\"" + offset + "\" />" + Theme);
+
+            var all = new List<string>(About("Shed"));
+            all.RemoveAll(m => m.Contains("can't be lifted"));
+            Assert.Equal(expected == null ? new string[0] : new[] { expected }, all);
         }
 
         [Fact]
@@ -337,7 +354,7 @@ namespace Scrapyard.UnitTests.Content
 
             Load("<Structure Prefab=\"Shed\" GroundOffset=\"-2.4\"><Footprint><Min x=\"-2\" y=\"-1\" z=\"-2\" /><Max x=\"2\" y=\"3\" z=\"2\" /></Footprint><Pivot x=\"0\" y=\"0.5\" z=\"0\" /></Structure>" + Theme);
 
-            Assert.Equal(new[] { "W: a small grid of this static structure reaches 0.40 m below the ground on flat terrain" }, About("Shed"));
+            Assert.Equal(new[] { "W: a small grid of this static structure reaches 0.40 m below the ground on flat terrain, where the structure is sunk by 2.4 m" }, About("Shed"));
         }
     }
 }

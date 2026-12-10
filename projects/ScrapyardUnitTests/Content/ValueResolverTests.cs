@@ -37,12 +37,22 @@ namespace Scrapyard.UnitTests.Content
         // --- structures ---------------------------------------------------------------
 
         [Fact]
+        public void AMaxSlopeOfNinetyIsAllowedSoThatTheCheckCanBeSwitchedOff()
+        {
+            // No fitted slope is steeper than 90°, so this means any slope.
+            StructureDef def = Structure(Resolve("<Structure Prefab=\"A\" MaxSlope=\"90\" />"), "A");
+
+            Assert.Empty(_log.Messages);
+            Assert.Equal(90f, def.MaxSlope);
+        }
+
+        [Fact]
         public void BuiltInDefaultsApplyWhenNothingIsStated()
         {
             StructureDef def = Structure(Resolve("<Structure Prefab=\"A\" />"), "A");
 
             Assert.Empty(_log.Messages);
-            Assert.Equal(10f, def.MaxSlope);
+            Assert.Equal(25f, def.MaxSlope);
             Assert.Equal(3f, def.MaxHeightVariation);
             Assert.Equal(0f, def.GroundOffset);
             Assert.Empty(def.Processing);
@@ -129,7 +139,7 @@ namespace Scrapyard.UnitTests.Content
             ModContent mod = Resolve("<StructureProfile Id=\"Building\" MaxSlope=\"8\" /><Structure Prefab=\"Shed\" /><Pool Id=\"Sheds\" Profile=\"Building\"><Entry Ref=\"Shed\" /></Pool>");
 
             Assert.Empty(_log.Messages);
-            Assert.Equal(10f, Structure(mod, "Shed").MaxSlope);
+            Assert.Equal(25f, Structure(mod, "Shed").MaxSlope);
         }
 
         [Fact]

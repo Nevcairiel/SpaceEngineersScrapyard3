@@ -189,11 +189,11 @@ namespace Scrapyard.Engine.Prefabs
             // First in the piece's orientation with the file's origin; the pivot comes out of the box.
             MatrixD toOriented = MatrixD.Transpose(rotation);
             BoundingBoxD measured = BoundingBoxD.CreateInvalid();
-            var bottoms = new double[prefab.Grids.Count];
+            var boxes = new BoundingBoxD[prefab.Grids.Count];
             for (int g = 0; g < prefab.Grids.Count; g++)
             {
                 BoundingBoxD blocks = BlocksBox(prefab.Grids[g], removed == null ? null : removed[g], Placed(prefab.Grids[g]) * toOriented);
-                bottoms[g] = blocks.Min.Y;
+                boxes[g] = blocks;
                 measured.Include(blocks);
             }
 
@@ -226,7 +226,10 @@ namespace Scrapyard.Engine.Prefabs
                 GridMeasure grid = piece.Grids[g];
                 grid.ToPiece = Placed(prefab.Grids[g]) * fromFile;
                 if (grid.Blocks > 0)
-                    grid.Lowest = (float)(bottoms[g] - pivot.Y);
+                {
+                    grid.Box = (BoundingBox)new BoundingBoxD(boxes[g].Min - pivot, boxes[g].Max - pivot);
+                    grid.Lowest = grid.Box.Value.Min.Y;
+                }
             }
         }
 

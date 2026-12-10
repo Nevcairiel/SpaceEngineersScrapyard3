@@ -12,6 +12,14 @@ namespace Scrapyard.Engine.Content
         /// <summary>How far a small grid of a static structure may reach below the ground before it is reported, in metres.</summary>
         public const float SmallGridInGround = 0.05f;
 
+        /// <summary>
+        /// How deep a piece with a static grid is in the ground at least, at the lowest
+        /// ground under it, in metres. The terrain is only known at samples, and what a grid
+        /// meets in the game is a mesh made from it: without this the low edge could show a
+        /// gap. To become a setting.
+        /// </summary>
+        public const float StaticBurial = 0.5f;
+
         private sealed partial class Validation
         {
             // Warnings about a structure, held back until it is known whether it stays.
@@ -122,9 +130,12 @@ namespace Scrapyard.Engine.Content
                 if (structure.GroundOffsetIsOwn && structure.GroundOffset > 0)
                     Hold(structure, offset + "the structure has a static grid, so it can't be lifted off the ground; this has no effect");
 
-                // On flat ground the terrain lies as far above the footprint's bottom as the piece is sunk.
-                float ground = piece.Box.Min.Y + (structure.GroundOffset < 0 ? -structure.GroundOffset : 0);
-                float deepest = 0;
+                // On flat ground the terrain lies as far above the footprint's bottom as the
+                // piece is sunk: by its offset, and by what every static piece is buried at least.
+                // In doubles, as the planner counts.
+                double sunk = Math.Max(-(double)structure.GroundOffset, StaticBurial);
+                double ground = piece.Box.Min.Y + sunk;
+                double deepest = 0;
                 foreach (GridMeasure grid in piece.Grids)
                 {
                     if (!grid.Large && grid.Blocks > 0 && ground - grid.Lowest > deepest)
@@ -133,8 +144,11 @@ namespace Scrapyard.Engine.Content
 
                 // A small grid can't be static, and the ground pushes a dynamic grid out.
                 // With a little room for what the sums lose: a grid right at the limit is fine.
-                if (deepest > SmallGridInGround + 0.0001f)
-                    Hold(structure, "a small grid of this static structure reaches " + deepest.ToString("0.00", CultureInfo.InvariantCulture) + " m below the ground on flat terrain");
+                if (deepest > SmallGridInGround + 0.0001)
+                {
+                    Hold(structure, "a small grid of this static structure reaches " + deepest.ToString("0.00", CultureInfo.InvariantCulture)
+                        + " m below the ground on flat terrain, where the structure is sunk by " + sunk.ToString("0.##", CultureInfo.InvariantCulture) + " m");
+                }
             }
 
             private void Hold(StructureDef structure, string text)

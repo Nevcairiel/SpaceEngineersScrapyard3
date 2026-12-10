@@ -68,7 +68,7 @@ namespace Scrapyard.UnitTests.Content
             Assert.Equal("Base/Anchors", registry.Log.Messages[0].Id);
             Assert.Equal(new[] { "Base/Silo", "AddOn/Barn", "AddOn/Hut" }, registry.Pools["Base/Anchors"].Entries.Select(e => e.Ref));
             Assert.Equal(8f, registry.Structures["AddOn/Barn"].MaxSlope);
-            Assert.Equal(10f, registry.Structures["AddOn/Hut"].MaxSlope);
+            Assert.Equal(25f, registry.Structures["AddOn/Hut"].MaxSlope);
         }
 
         [Fact]

@@ -32,7 +32,10 @@ namespace Scrapyard.Engine.Content.Definitions
         /// <summary>The offset is written on the structure itself and not taken from a profile or the defaults.</summary>
         public bool GroundOffsetIsOwn;
 
-        /// <summary>The steepest ground it may stand on, in degrees.</summary>
+        /// <summary>
+        /// The steepest ground it may stand on, in degrees: the tilt of the plane that fits
+        /// the ground under it best. 90 means any slope.
+        /// </summary>
         public float MaxSlope;
 
         /// <summary>The largest height difference of the ground under it, in metres.</summary>

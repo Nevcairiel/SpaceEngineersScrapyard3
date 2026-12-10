@@ -28,6 +28,12 @@ namespace Scrapyard.Engine.Prefabs
         /// </summary>
         public BoundingBox? LocalBox;
 
+        /// <summary>
+        /// The box around its blocks in the piece frame, by each block's corners; null when
+        /// no block is left. Seen from above it is the ground the grid covers.
+        /// </summary>
+        public BoundingBox? Box;
+
         /// <summary>Blocks left after processing. With none left the grid is not spawned.</summary>
         public int Blocks;
 

@@ -70,6 +70,53 @@ namespace Scrapyard.UnitTests.Prefabs
         }
 
         [Fact]
+        public void EachGridHasTheBoxOfItsBlocksInThePieceFrame()
+        {
+            // The same two grids: a block on the ground, and two blocks one above the other
+            // on a grid turned an eighth about z, 20 m up.
+            MatrixD tilted = MatrixD.CreateRotationZ(Math.PI / 4) * MatrixD.CreateTranslation(0, 20, 0);
+
+            PieceMeasure piece = Measure(new PrefabBuilder("P").Grid(isStatic: true).Armor(0, 0, 0).Grid(saved: tilted).Armor(0, 0, 0).Armor(1, 1, 0));
+
+            double half = 2.5 / Math.Sqrt(2);
+            Box(piece.Grids[0].Box.Value, -1.25, 0, -1.25, 1.25, 2.5, 1.25);
+            Box(piece.Grids[1].Box.Value, -half, 1.25 + 20 - half, -1.25, half, 1.25 + 20 + 3 * half, 1.25);
+            Assert.Equal(piece.Grids[1].Lowest, piece.Grids[1].Box.Value.Min.Y);
+            Assert.Equal(piece.Grids[0].Lowest, piece.Grids[0].Box.Value.Min.Y);
+        }
+
+        [Fact]
+        public void AGridsBoxIsMeasuredFromThePivotAndOnlyAroundTheBlocksLeft()
+        {
+            // The second grid stands 10 m to the right; its far block is removed. The pivot is
+            // moved 1 m to the right as well.
+            PrefabData prefab = new PrefabBuilder("P").Grid(isStatic: true).Armor(0, 0, 0)
+                .Grid(saved: MatrixD.CreateTranslation(10, 0, 0)).Armor(0, 0, 0).Armor(1, 0, 0)
+                .Build();
+            var removed = new List<ICollection<int>> { new HashSet<int>(), new HashSet<int> { 1 } };
+
+            PieceMeasure piece = PieceMeasurer.Measure(prefab, new StructureDef { Pivot = new Vector3(1, 0, 0) }, removed, _problems);
+
+            // Measured: x from -1.25 to 11.25, so the computed pivot is at x = 5 and the moved one at 6.
+            Box(piece.Grids[1].Box.Value, 10 - 1.25 - 6, 0, -1.25, 10 + 1.25 - 6, 2.5, 1.25);
+            Box(piece.Grids[0].Box.Value, -1.25 - 6, 0, -1.25, 1.25 - 6, 2.5, 1.25);
+        }
+
+        [Fact]
+        public void AGridLeftWithoutBlocksHasNoBox()
+        {
+            PrefabData prefab = new PrefabBuilder("P").Grid(isStatic: true).Armor(0, 0, 0)
+                .Grid(saved: MatrixD.CreateTranslation(10, 0, 0)).Armor(0, 0, 0)
+                .Build();
+            var removed = new List<ICollection<int>> { new HashSet<int>(), new HashSet<int> { 0 } };
+
+            PieceMeasure piece = PieceMeasurer.Measure(prefab, new StructureDef(), removed, _problems);
+
+            Assert.Null(piece.Grids[1].Box);
+            Assert.NotNull(piece.Grids[0].Box);
+        }
+
+        [Fact]
         public void TheLowestPointOfATiltedGridIsThatOfTheBlocksLeft()
         {
             // The second grid, turned an eighth about z and 20 m up, has two blocks that then

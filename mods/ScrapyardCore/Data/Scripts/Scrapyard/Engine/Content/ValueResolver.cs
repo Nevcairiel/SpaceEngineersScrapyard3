@@ -11,7 +11,7 @@ namespace Scrapyard.Engine.Content
     /// </summary>
     public static class ValueResolver
     {
-        public const float BuiltInMaxSlope = 10;
+        public const float BuiltInMaxSlope = 25;
         public const float BuiltInMaxHeightVariation = 3;
 
         /// <summary>

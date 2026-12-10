@@ -107,7 +107,8 @@ game with a throw-away test case on the test world's planet (removed again).
   material, water (MES), boulders and trees (the game clears vegetation over twice the
   box's half-diagonal). Two things to watch from it: the game's 0.25 m suggests a base
   resting exactly on the queried surface does not sit well, and nobody rests a dynamic
-  grid on the surface; task 9's measurement of the collision mesh speaks to both. And
+  grid on the surface; task 9's measurement of the collision mesh speaks to both, and to
+  the 0.5 m every static piece is buried (decision 15). And
   since heights are measured along the up at the pivot, level ground reads as dropping
   towards the ends of a long piece: 150 m from the pivot 0.19 m on a 60 km planet, 1.2 m
   on a 9.5 km moon, which counts against `MaxHeightVariation`.
@@ -116,7 +117,7 @@ game with a throw-away test case on the test world's planet (removed again).
   off; `MyCubeGrid.CreateSplit` (behind `IMyCubeGrid.Split` and `SplitByPlane`) asks it for
   every static grid. Its test counts voxel content over 10 % in the block boxes grown by
   0.12 m, which by the density formula reaches some way above the surface. Whether a static piece
-  resting exactly on the surface (`GroundOffset` 0) stays static after a split is a phase 6
+  buried by no more than the 0.5 m of decision 15 stays static after a split is a phase 6
   test; it needs no planner rule.
 - **From phase 4.** `StructureDef.Piece` (`PieceMeasure`) holds everything in the piece frame:
   pivot at the origin, +y up, -z forward. `Piece.Box` is the footprint box (its bottom is at
@@ -191,6 +192,39 @@ game with a throw-away test case on the test world's planet (removed again).
     from above, edges included). A pivot outside it is allowed, with a warning; counting
     its ground would put a vehicle up to that ground's height into the air and count ground
     the piece doesn't stand on against a building's `MaxHeightVariation`.
+
+15. **Ground height, counted from the highest ground.** A piece with a static grid is set
+    so that the highest ground under it is buried by its `GroundOffset`, and then goes
+    down further, as far as it takes for its bottom to be 0.5 m under the lowest ground,
+    so that no edge hangs in the air: bottom = `min(high + GroundOffset, low - 0.5)`. The
+    0.5 m (`ContentValidator.StaticBurial`) make up for what the samples don't see of the
+    terrain and for the collision mesh not being the queried surface; Hendrik asked for
+    them, on now and to become a setting. Task 9's measurement confirms or changes the
+    figure. So on flat ground a static piece is 0.5 m in at least; where the ground
+    differs by less than the offset allows, all of it lies within the band the offset
+    stands for (a foundation: never above its top, never less than 0.5 m above its
+    bottom); where it differs by more, the low edge is 0.5 m in and the high side is
+    buried by the difference more, which `MaxHeightVariation` limits. The high side is
+    never buried by more than the larger of the offset and the difference plus 0.5 m.
+    A small grid of a static piece therefore has to start 0.45 m above the piece's bottom
+    at least, or the piece fits nowhere; the load-time warning for flat ground says so and
+    names how far the structure is sunk.
+    Before, the offset was counted from the ground at the pivot, which buried the
+    high side by the offset plus the rise from the pivot to it, and made the result depend
+    on where the pivot is. A fully dynamic piece is raised over the highest ground along
+    its own up, and a `GroundOffset` above 0 lifts it by that much more: bottom =
+    `high + max(GroundOffset, 0)`. That is the clearance a vehicle can be given if task 9
+    shows it needs one. A static piece still can't be lifted nor a dynamic one sunk.
+
+16. **A fully dynamic piece's footprint is its real outline.** Lying on a slope it leans
+    out of the rectangle it covers when level: a 10 × 10 m box by 0.1 m at 15° and 0.3 m
+    at 25°, by up to 1.5 m with the pivot far off its middle, and its top by its height ×
+    sin(tilt) more (measured in the review of task 3). So once it stands, its `Footprint`
+    is the rectangle, with its heading, around the eight corners of its box as it lies,
+    seen from above; overlap and spacing are judged with that. On level ground it is the
+    level rectangle. `FootprintAt` gives the level rectangle and is exact for a piece with
+    a static grid only; for a dynamic one it serves a first look before the ground is
+    sampled, and the check is made again with `Standing.Footprint`.
 
 ## Calls made in this plan (to check in review)
 
@@ -302,7 +336,7 @@ Each is my reading or choice where the design leaves room. Say which you want di
     8. This phase builds `Conditions.Hold(set, planet)` only.
 18. **The roadmap's two phase 5 points from phase 4.** (a) "No warning tells an author that a
     static structure may not reach the ground": by the ground height rule a static piece is
-    always lowered onto the lowest sample, so there is nothing to warn about; the point is
+    always lowered to 0.5 m under the lowest sample, so there is nothing to warn about; the point is
     closed. (b) "The box describes the prefab as measured, parts may come loose or have
     moved at spawn": the planner can't know that; it plans with the measured box, and the
     point moves to phase 6.
@@ -312,8 +346,8 @@ Each is my reading or choice where the design leaves room. Say which you want di
 20. **`MaxHeightVariation` of a fully dynamic piece** (to decision 10) is measured from its
     own tilted bottom: highest minus lowest sample along the piece's up. The slope itself is
     `MaxSlope`'s matter there; measured along gravity, the height variation would refuse
-    the very slopes the tilt is for. Its footprint on the map stays the level rectangle,
-    which is larger than its true outline from above by 3.4 % at 15° and 9.4 % at 25°.
+    the very slopes the tilt is for. Its footprint on the map is its real outline
+    (decision 16).
 21. **The example's fence gets `FaceParent="true"`** (to decision 12), so that its first
     panel faces the farm and `Direction="90"` runs the fence across the view from the farm
     instead of any way. Whether the panels then stand end to end is looked at in task 9;
@@ -391,15 +425,18 @@ makes, the one for the map frame's origin included.
    inside the box's x/z rectangle (decision 14), the pivot's 0. Slope:
    least-squares plane `h = a·x + b·z + c` through the grid samples only, angle
    `atan(sqrt(a² + b²))`; a side of length 0 gives no tilt in its direction.
-5. With a static grid: bottom `min(GroundOffset, low)`.
-   Fully dynamic (decision 10, call 20): the piece's up is the fitted plane's,
-   `n = Normalize(up - a·right + b·forward)`, its forward is `forward` with its part along
-   `n` taken out, normalised. `low` and `high` are taken anew as the lowest and highest
+5. With a static grid: bottom `min(high + GroundOffset, low - StaticBurial)`,
+   `ContentValidator.StaticBurial = 0.5` (decision 15); an offset above 0 never wins.
+   Fully dynamic (decisions 10 and 15, call 20): the piece's up is the fitted plane's,
+   `n = Normalize(up - a·right + b·forward)`; its forward is `forward` tipped onto that
+   plane within the upright plane it lies in, `Normalize(forward - up · Dot(forward, n) /
+   Dot(up, n))`, so that seen from above it still looks along its heading. `low` and `high` are taken anew as the lowest and highest
    `Dot(S - G, n)` of the grid samples and, as above, the pivot's 0; bottom
-   `max(GroundOffset, high)`.
+   `high + max(GroundOffset, 0)`.
 6. `World = MatrixD.CreateWorld(G + up * (bottom - Piece.Box.Min.Y), forward, up)`, for a
    fully dynamic piece with `n` and its forward.
-7. It fails with the first of these reasons: `high - low > MaxHeightVariation`; the slope is
+7. It fails with the first of these reasons: a height is not a number (the ground could
+   not be read); `high - low > MaxHeightVariation`; the slope is
    over `MaxSlope`; a small grid is in the ground (call 7): for each small grid with blocks
    of a piece with a static grid, grid samples under `GridMeasure.Box`'s x/z rectangle (the
    pivot's 0 is not part of them), and `bottom - Piece.Box.Min.Y + grid.Lowest < highest of
@@ -408,7 +445,9 @@ makes, the one for the map frame's origin included.
 The quick look takes the four corners and the centre of the box instead of the grid, and
 does not look at small grids: 6 samples with `G`.
 
-**Footprint** of a standing piece: the `MapRect` with centre `p + Turn(boxCentreXZ, θ)`, the
+**Footprint** of a standing piece (for a fully dynamic one see decision 16: the rectangle
+with heading θ around its box's corners as it lies, each taken as `Dot` with step 2's
+`right` and `-Dot` with the level forward): the `MapRect` with centre `p + Turn(boxCentreXZ, θ)`, the
 box's half sizes in x and z, heading θ.
 
 **What must lie between a piece being placed, N, and a placed piece E.** Every piece carries
@@ -574,6 +613,8 @@ footprint out there passes a small `MaxHeightVariation`.
 **Files:**
 - Modify: `Engine/Content/ValueResolver.cs` (`BuiltInMaxSlope`), the comment on
   `StructureDef.MaxSlope`, and the tests named below (decision 13), `Engine/Prefabs/PieceMeasure.cs`, `Engine/Prefabs/PieceMeasurer.cs`,
+  `Engine/Content/ContentValidator.Measure.cs` (`StaticBurial`, and the small grid warning
+  counts and names it), `Content/MeasureStepTests.cs`,
   `projects/ScrapyardUnitTests/Content/Complete/Expected.txt`
 - Create: `Engine/Planning/PieceStand.cs`
 - Test: `Prefabs/PieceMeasurerTests.cs`, `Planning/PieceStandTests.cs`, `Planning/PlanBuilder.cs`
@@ -591,9 +632,9 @@ public struct Standing
 {
     public MatrixD World;        // piece frame → world
     public MapRect Footprint;
-    public double Low, High;     // with the pivot's 0
+    public double Low, High;     // with the pivot's 0 (decision 14); along the piece's own up
     public double Slope;         // degrees
-    public double Bottom;        // the footprint bottom's height over the ground at the pivot
+    public double Bottom;        // the box bottom's height over the ground at the pivot, measured likewise
     public string Failure;       // null, or e.g. "slope 14.2° over MaxSlope 8°"
     public int Samples;
 }
@@ -615,11 +656,13 @@ public static class PieceStand
   corners in the piece frame, and `Box.Value.Min.Y == Lowest`; a grid emptied by processing
   has `Box == null`.
 - [ ] **Step 2: Failing tests for `PieceStand.At`**, static 10 × 4 × 10 piece unless said:
-  flat, `GroundOffset` -0.5 → `Bottom` -0.5, `World.Translation` 0.5 under the surface,
+  flat, `GroundOffset` -2 → `Bottom` -2, `World.Translation` 2 m under the surface,
   `World.Up` = the terrain's up, `World.Forward` = the frame's direction of the heading;
-  `GroundOffset` +1 static → `Bottom` 0. Slope 5° static: with offset 0 → `Bottom` = `Low`
-  (about -0.44) and the low edge of the bottom lies on the terrain; with offset -0.2 →
-  still `Low`; with offset -1 → -1 (the two are not added). Dynamic piece on the same
+  `GroundOffset` 0, -0.2 or +1 static → `Bottom` -0.5 (the 0.5 m every static
+  piece is buried). Slope 5° static: with offset 0 → `Bottom` = `Low` - 0.5
+  (about -0.94) and the low edge of the bottom is 0.5 m in the terrain; with offset -1 →
+  the same; with offset -2 → `High` - 2 (the two are not added, decision 15); on a 2°
+  slope with offset -2 the high edge is buried 2 m and the low edge by what is left. Dynamic piece on the same
   slope, offset 0 (decision 10) → `World.Up` is the slope's normal, 5° off the terrain's
   up, `World.Forward` is perpendicular to it and has the heading seen from above, `Bottom`
   is 0 and all four bottom corners lie on the terrain within 1 mm; a dynamic piece across
@@ -628,9 +671,11 @@ public static class PieceStand
   on that slope it fails on the height variation; dynamic with offset -0.5 on flat → 0;
   dynamic with +1 on flat → 1. Slope 12° with `MaxSlope` 10 and a
   wide `MaxHeightVariation` → `Failure` names the slope; a 4 m bump with
-  `MaxHeightVariation` 3 → names the height variation; both over → the height variation
+  `MaxHeightVariation` 3 → names the height variation; the footprint of a dynamic piece
+  on a 25° slope holds every corner of its box seen from above and one reaches each side
+  (decision 16), on level ground it is `FootprintAt`'s, a static piece's always; both over → the height variation
   (the order of *Standing a piece*); within both → null. Small grid: static piece on a 5°
-  slope with a small grid at `Lowest` 0.2 on its uphill side fails, the same grid on the
+  slope with a small grid at `Lowest` 0.7 on its uphill side fails, the same grid on the
   downhill side passes, and a bump under a small grid that lies outside a narrowed
   footprint fails (design §5.3). `PivotAt(3, 0)`: the footprint's centre is 3 m to the
   piece's left of the spot; a bump under the far left of the footprint is seen and one the
@@ -845,6 +890,11 @@ least): `lo = 0`, `hi = T`; while `hi - lo > 0.01`, at the middle `m`:
 gap over `g` → `hi = m`, else `lo = m`. The spot is at `hi`. If the gap there is not within
 `g` to `g + 0.02` (possible only with a pivot outside its footprint), the try fails. Then
 the gaps to all placed pieces (*Definitions*; it costs no samples), then `PieceStand.At`.
+For a fully dynamic piece all of this is done with the level rectangle (`FootprintAt`);
+once it stands, the gaps to all placed pieces are checked again with its
+`Standing.Footprint` (decision 16), and the try fails if one is not kept. Its gap to the
+parent may then be off `g` by what it leans; `PlanChecker` allows a dynamic piece's gap to
+its parent that much over or under `Distance` only in so far as the spacing is kept.
 
 A slot fails when none of its pieces could be placed. In this task a failed required slot
 rejects the site wherever it is; task 6 changes that. A piece that is dropped takes its own
@@ -858,8 +908,8 @@ above a bottom by the miss the planner accepts. It checks
 no small grid against the real planet (0.05 m is within that noise's reach). It returns
 what is wrong or null: `Parent` is lower than
 the piece's own index, and a dropped piece's is in range; each standing piece is upright at
-its spot; a static piece's bottom is at or under the lowest terrain under its footprint and
-not under `min(GroundOffset, lowest)`; a dynamic one's up is within `MaxSlope` of the
+its spot; a static piece's bottom is `StaticBurial` under the lowest terrain under its footprint
+at least and not under `min(highest + GroundOffset, lowest - StaticBurial)` (offset 0 where it is above 0); a dynamic one's up is within `MaxSlope` of the
 terrain's and no terrain under its footprint is above its bottom; height variation and
 slope are within the limits; every pair of pieces keeps what *Definitions*
 asks; every scattered piece's gap to its parent is within its `Distance`, 0.02 over at
@@ -1166,7 +1216,12 @@ there is no expected file; `Run-Tests.ps1` handles that file as it does
   - *Scatter* (§4.2 and §5.3): the start on the parent's middle line (decision 8), the gap
     rolled from what the spacing allows (call 16), a line's spot (decision 12).
   - *The anchor's heading tries* (decision 9): §5.2 and §5.3 step 1.
-  - *Ground height* (§4.2): a fully dynamic piece lies on the slope (decision 10) and how
+  - *Ground height* (§4.2): the rule counted from the highest ground, for static and for
+    dynamic pieces, the 0.5 m every static piece is buried and what that asks of a
+    structure's small grids, and the pivot's part in it (decisions 14 and 15); with it the
+    sentence on `MaxHeightVariation` and burial under *Structure*, and the validator's
+    messages on `GroundOffset` if they still read right;
+    a fully dynamic piece lies on the slope (decision 10) and how
     its height variation is measured (call 20).
   - *Pinned* (§4.2, §5.3): plain pinned pieces compared in 3D (decision 11).
   - *Line* (§4.2, §5.3): a line's pieces are placed before their own slots.
