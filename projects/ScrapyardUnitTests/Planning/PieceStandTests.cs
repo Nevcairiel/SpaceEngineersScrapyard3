@@ -262,6 +262,45 @@ namespace Scrapyard.UnitTests.Planning
             Assert.True(Vector2D.Distance(level.Centre, footprint.Centre) > 0.5);
         }
 
+        [Theory]
+        [InlineData(0f, 0f, 20)]
+        [InlineData(4f, -3f, 23)]
+        [InlineData(5f, 5f, 12)]
+        public void WithThePivotUnderItADynamicPieceStaysWithinItsReach(float pivotX, float pivotZ, double degrees)
+        {
+            // On the steepest slope its limits allow, with a bump that uses up its height variation.
+            var slope = new SlopeTerrain(degrees, new Vector3D(2, 0, 1));
+            _terrain = new BumpTerrain(slope, slope.SurfaceAt(Ground(-pivotX, -pivotZ)), 1, 1.9);
+            StructureDef structure = Vehicle().PivotAt(pivotX, pivotZ).Limits(25, 2).GroundOffset(1).Build();
+
+            foreach (int heading in new[] { 0, 37, 90, 180, 233 })
+            {
+                Standing standing = Stand(structure, 0, 0, heading);
+
+                Assert.Null(standing.Failure);
+                Assert.True(standing.Footprint.Reach(Vector2D.Zero) <= PieceStand.ReachOf(structure));
+            }
+        }
+
+        [Fact]
+        public void ADynamicPieceThatLiesFurtherFromItsPivotThanItsLimitsAllowFails()
+        {
+            // The pivot lies 3 m beside the box, on a pillar 30 m high: seen along the slope's
+            // normal the ground under the box is far below it, and so is the piece.
+            var slope = new SlopeTerrain(20, MapRight);
+            _terrain = new BumpTerrain(slope, slope.SurfaceAt(Ground(0, 0)), 2, 30);
+            StructureDef structure = Vehicle().PivotAt(8, 0).Limits(25, 0.5f).Build();
+
+            Standing standing = Stand(structure);
+
+            Assert.StartsWith("it lies ", standing.Failure);
+            Assert.EndsWith(" m further from its pivot than its limits allow", standing.Failure);
+
+            // The same piece on the slope alone is fine.
+            _terrain = slope;
+            Assert.Null(Stand(structure).Failure);
+        }
+
         [Fact]
         public void OnLevelGroundTheFootprintOfADynamicPieceIsTheLevelRectangle()
         {

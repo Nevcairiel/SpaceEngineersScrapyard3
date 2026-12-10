@@ -132,6 +132,8 @@ namespace Scrapyard.Engine.Planning
                 standing.Failure = "slope " + Text(standing.Slope, "0.0") + "° over MaxSlope " + Text(structure.MaxSlope, "0.##") + "°";
             else if (piece.HasStatic && !quickLook)
                 CheckSmallGrids(terrain, piece, ground, right, forward, up, ref standing);
+            else if (!piece.HasStatic && !(standing.Footprint.Reach(spot) <= ReachOf(structure) + MapRect.Tolerance))
+                standing.Failure = "it lies " + Text(standing.Footprint.Reach(spot) - ReachOf(structure), "0.00") + " m further from its pivot than its limits allow";
 
             return standing;
         }
@@ -147,6 +149,27 @@ namespace Scrapyard.Engine.Planning
             var centre = new Vector2D(((double)box.Min.X + box.Max.X) / 2, ((double)box.Min.Z + box.Max.Z) / 2);
             var half = new Vector2D(((double)box.Max.X - box.Min.X) / 2, ((double)box.Max.Z - box.Min.Z) / 2);
             return new MapRect(spot + Headings.Turn(centre, heading), half, heading);
+        }
+
+        /// <summary>
+        /// How far from its pivot a piece can reach on the map at most, wherever it stands.
+        /// </summary>
+        /// <remarks>
+        /// With a static grid that is its level footprint's farthest corner. A piece without
+        /// one lies on the slope and leans out of that rectangle, by the sine of its tilt for
+        /// every metre a corner is above the ground at its pivot. With the pivot under the
+        /// piece its limits bound that; with the pivot beside it they don't, and
+        /// <see cref="At"/> fails a spot where it reaches further.
+        /// </remarks>
+        public static double ReachOf(StructureDef structure)
+        {
+            PieceMeasure piece = structure.Piece;
+            double level = FootprintAt(structure, Vector2D.Zero, 0).Reach(Vector2D.Zero);
+            if (piece.HasStatic)
+                return level;
+
+            double height = (double)piece.Box.Max.Y - piece.Box.Min.Y + structure.MaxHeightVariation + Math.Max(structure.GroundOffset, 0);
+            return level + Math.Sin(Math.Min(structure.MaxSlope, 90.0) * Math.PI / 180) * height;
         }
 
         // A small grid can't be static, and the ground pushes a dynamic grid out: a static

@@ -226,6 +226,16 @@ game with a throw-away test case on the test world's planet (removed again).
     a static grid only; for a dynamic one it serves a first look before the ground is
     sampled, and the check is made again with `Standing.Footprint`.
 
+17. **The radius bound counts the lean.** How far a fully dynamic piece can reach from
+    its pivot (`PieceStand.ReachOf`) is its level reach plus `sin(MaxSlope)` × (the box's
+    height + `MaxHeightVariation` + a `GroundOffset` above 0): with the pivot under the
+    piece no corner can be higher above the ground at the pivot than that, and it leans by
+    the sine of its tilt per metre of height. With the pivot outside the box the limits
+    bound nothing (the ground at the pivot is not held against them, decision 14), so
+    there a spot where the footprint reaches further fails: "it lies 2.4 m further from
+    its pivot than its limits allow". A piece with a static grid reaches as far as its
+    level footprint. At the built-in limits a 4 m high vehicle's reach grows by 3 m.
+
 ## Calls made in this plan (to check in review)
 
 Each is my reading or choice where the design leaves room. Say which you want differently.
@@ -315,6 +325,9 @@ Each is my reading or choice where the design leaves room. Say which you want di
 13. **The cluster radius** is the distance from the site to the farthest footprint corner of
     any planned piece. The **radius bound** adds up, down the rolled tree, the largest
     distance a child's pivot can have from its parent's pivot plus the child's own reach.
+    Both are distances on the map. A piece pinned high on a tilted dynamic parent lies its
+    height × sin(tilt) off its map place in the world, which neither counts (call 14);
+    phase 8 keeps that in mind where it takes the bound for a distance in the world.
 14. **A plain pinned piece's place on the map** is worked out in the frame of the nearest
     piece above it that stands on the terrain, not through world coordinates (which would
     shift it against its parent where the ground is higher than at the site). Its footprint
@@ -390,7 +403,8 @@ it `projects/ScrapyardUnitTests/Content/Complete/Expected.txt`.
 Game, `Scrapyard/Game/Planning/PlanetTerrain.cs`.
 
 Unit tests, `projects/ScrapyardUnitTests/Planning/`: one test file per engine file, plus
-`FakeTerrain.cs` and `PlanBuilder.cs` (content for tests, built in code).
+`FakeTerrain.cs`, `PlanBuilder.cs` (a structure for tests, built in code) and
+`PlanContent.cs` (pools, slots and themes around such structures).
 
 Shared by unit tests and the in-game case:
 `mods/ScrapyardTests/Data/Scripts/ScrapyardTests/Tests/PlanChecker.cs` (the unit test
@@ -440,7 +454,8 @@ makes, the one for the map frame's origin included.
    over `MaxSlope`; a small grid is in the ground (call 7): for each small grid with blocks
    of a piece with a static grid, grid samples under `GridMeasure.Box`'s x/z rectangle (the
    pivot's 0 is not part of them), and `bottom - Piece.Box.Min.Y + grid.Lowest < highest of
-   those - (SmallGridInGround + 0.0001)` fails.
+   those - (SmallGridInGround + 0.0001)` fails; a fully dynamic piece whose footprint
+   reaches further from the spot than `ReachOf` + 0.001 (decision 17).
 
 The quick look takes the four corners and the centre of the box instead of the grid, and
 does not look at small grids: 6 samples with `G`.
@@ -644,6 +659,7 @@ public static class PieceStand
     public static Standing At(ITerrain terrain, MapFrame frame, StructureDef structure,
         Vector2D spot, double heading, bool quickLook);
     public static MapRect FootprintAt(StructureDef structure, Vector2D spot, double heading);
+    public static double ReachOf(StructureDef structure);   // decision 17; built with task 4
 }
 ```
 
@@ -710,7 +726,10 @@ public static class PieceStand
 - Create: `Engine/Planning/PlanetInfo.cs`, `Conditions.cs`, `RolledCluster.cs`,
   `PoolPick.cs`, `ClusterRoll.cs`, `RadiusBound.cs`
 - Test: `Planning/ConditionsTests.cs`, `PoolPickTests.cs`, `ClusterRollTests.cs`,
-  `RadiusBoundTests.cs`; `PlanBuilder.cs` grows pools, slots and themes in a registry
+  `RadiusBoundTests.cs`; `PlanContent.cs` makes pools, slots and themes in a registry by
+  hand and prints a rolled cluster
+- Modify: `Engine/Planning/PieceStand.cs` (`ReachOf` and the failure of decision 17),
+  `Planning/PieceStandTests.cs`
 
 **Interfaces — produces:**
 
@@ -768,14 +787,23 @@ among entries with a weight above 0 whose conditions hold, by weight, plus `Noth
 drawn with `mustGive` (no piece: the slot is left out) and gaps stay in the list as pieces
 without structure, trailing ones too.
 
-The bound. `own(piece)`: how far the piece itself reaches from its pivot: its footprint's
-`Reach` from the pivot when it stands on the terrain; for a plain pinned piece the distance
+The bound. `own(piece)`: how far the piece itself reaches from its pivot:
+`PieceStand.ReachOf` when it stands on the terrain (its level footprint's `Reach` from the
+pivot, and for a fully dynamic piece the lean of decision 17 more); for a plain pinned piece the distance
 of its box's farthest corner in 3D, since it may lie turned any way. `reach(piece)` = the
 larger of `own(piece)` and, per child, the child's largest pivot distance plus
 `reach(child)`. Largest pivot distance: Scatter `own(parent) + Distance.Max + own(child)`;
 pinned the offset's length (horizontal for `OnGround`); a line's first piece as Scatter or
 as pinned to ground, and each further position adds `2 · own(longest piece of the line) +
-Gap.Max`, the reach of a line piece being counted from the farthest position.
+Gap.Max`, the reach of a line piece being counted from the farthest position. Two things from the review of
+this task: a Scatter distance counts `RadiusBound.ScatterSlack` = 0.02 more (task 5's
+search for the spot accepts a gap that much over), and a plain pinned piece's `own` is its
+farthest corner in 3D times √2 (turned about two axes, the rectangle around what is seen of
+it from above, task 7, reaches up to that much further than any of its corners; measured
+1.36). Task 5 uses `ScatterSlack` for what it accepts. In the tests of tasks 5 to 8 a
+fully dynamic piece gets real limits (`Limits(25, 3)`), not `PlanBuilder`'s wide ones:
+with those its reach is a kilometre and "`Radius` is not over `RadiusBound`" checks
+nothing.
 `RadiusBound.Of` = `reach(anchor)` with the theme's slots as its children.
 
 - [ ] **Step 1: Failing tests.** `Conditions`: each of `Atmosphere` Required/Forbidden/Any
