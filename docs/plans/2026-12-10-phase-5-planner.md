@@ -1029,9 +1029,15 @@ types only, so the in-game case can use it against the real planet.
 Decision 7 and call 1. When a required slot of a placed piece fails, that piece's placement
 attempt fails: the pieces and `Dropped` entries added since the attempt began are removed
 (they are the end of both lists, so no index changes), and the attempt's reason is
-"required slot … could not be placed: " + that slot's last reason. A Scatter piece goes on
+"the required slot … could not be placed: " + that slot's last reason. A Scatter piece goes on
 to its next try; a piece with one spot is dropped. The generator is not wound back: the
 draws stay used. A failed required slot of the theme or of the anchor rejects the site.
+
+As built: `PlaceSlots(parent, slots, ofTheSite)` rejects for the theme's and the anchor's
+slots and sets `_blocked` otherwise; `Scatter` places the piece's own slots inside each try
+and calls `TakeBack` when they block. The cost multiplies with depth: a piece whose required
+slot never fits is tried at 8 spots, each with 8 tries of that slot (8 × 8 × 10 samples for
+the test's tank), and 8 times that again one level deeper. Task 10 weighs this with the budget.
 
 - [ ] **Step 1: Failing tests.** A required Scatter slot that fits nowhere (its pieces are
   larger than the clear ground allows), inside an optional scattered piece → `Planned`

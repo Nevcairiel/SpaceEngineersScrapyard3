@@ -11,8 +11,10 @@ namespace Scrapyard.Engine.Planning
         /// <summary>How close to the gap rolled the search for a scattered piece's spot ends, in metres.</summary>
         private const double SearchEnd = 0.01;
 
-        // One scattered piece: up to ScatterTries spots around its parent. It is in the
-        // plan afterwards, or _reason says what was wrong at the last spot.
+        // One scattered piece: up to ScatterTries spots around its parent, at each of which
+        // its own slots must find their places too, as far as they are required. It is in
+        // the plan afterwards with what goes with it, or _reason says what was wrong at the
+        // last spot. What a failed spot drew stays drawn.
         //
         // A try draws, in this order: where on the parent's middle line the ray starts, the
         // ray's direction, the gap, and the heading if it is random.
@@ -83,9 +85,21 @@ namespace Scrapyard.Engine.Planning
 
                     if (_reason == null)
                     {
-                        Add(structure, slot, PieceKind.Scatter, parentIndex, spot, heading, standing);
+                        int dropped = _plan.Dropped.Count;
+                        int index = Add(structure, slot, PieceKind.Scatter, parentIndex, spot, heading, standing);
                         yield return Spent();
-                        yield break;
+
+                        IEnumerator<int> own = PlaceSlots(index, rolled.Slots, false);
+                        while (own.MoveNext())
+                            yield return own.Current;
+
+                        if (_blocked == null)
+                            yield break;
+
+                        TakeBack(index, dropped);
+                        _reason = _blocked;
+                        _blocked = null;
+                        continue;
                     }
                 }
 

@@ -39,6 +39,10 @@ namespace Scrapyard.Engine.Planning
         private int _cost;
         private string _reason;
 
+        // Set when a required slot of a piece could not be placed: the piece can't stand
+        // where it was put, and whoever put it there takes it back.
+        private string _blocked;
+
         public PlanJob(RolledCluster rolled, ITerrain terrain, Vector3D site)
         {
             _rolled = rolled;
@@ -134,11 +138,11 @@ namespace Scrapyard.Engine.Planning
                     Drop(anchorSlot.Pieces[i], anchorSlot.Slot, 0, NotYetPlanned);
             }
 
-            IEnumerator<int> slots = PlaceSlots(0, anchor.Slots);
+            IEnumerator<int> slots = PlaceSlots(0, anchor.Slots, true);
             while (slots.MoveNext())
                 yield return slots.Current;
 
-            slots = PlaceSlots(0, _rolled.Slots);
+            slots = PlaceSlots(0, _rolled.Slots, true);
             while (slots.MoveNext())
                 yield return slots.Current;
 
@@ -152,12 +156,15 @@ namespace Scrapyard.Engine.Planning
             State = PlanState.Planned;
         }
 
-        // The slots of one parent, in their order; each placed piece's own slots straight after it.
-        private IEnumerator<int> PlaceSlots(int parent, List<RolledSlot> slots)
+        // The slots of one parent, in their order; each placed piece's own slots straight
+        // after it. A required slot that can't be placed rejects the site if it is the
+        // theme's or the anchor's; under any other piece it blocks that piece, and the
+        // slots after it are left.
+        private IEnumerator<int> PlaceSlots(int parent, List<RolledSlot> slots, bool ofTheSite)
         {
             foreach (RolledSlot slot in slots)
             {
-                if (State == PlanState.Rejected)
+                if (State == PlanState.Rejected || _blocked != null)
                     continue;
 
                 if (!(slot.Slot.Placement is ScatterPlacement))
@@ -171,9 +178,6 @@ namespace Scrapyard.Engine.Planning
                 string reason = null;
                 foreach (RolledPiece piece in slot.Pieces)
                 {
-                    if (State == PlanState.Rejected)
-                        continue;
-
                     int before = _plan.Pieces.Count;
                     IEnumerator<int> tries = Scatter(parent, slot.Slot, piece);
                     while (tries.MoveNext())
@@ -183,18 +187,30 @@ namespace Scrapyard.Engine.Planning
                     {
                         reason = _reason;
                         Drop(piece, slot.Slot, parent, reason);
-                        continue;
                     }
-
-                    placed++;
-                    IEnumerator<int> own = PlaceSlots(before, piece.Slots);
-                    while (own.MoveNext())
-                        yield return own.Current;
+                    else
+                    {
+                        placed++;
+                    }
                 }
 
-                if (placed == 0 && slot.Slot.Required && State != PlanState.Rejected)
-                    Reject("the required slot " + slot.Slot.Ref + " could not be placed: " + reason);
+                if (placed == 0 && slot.Slot.Required)
+                {
+                    string failed = "the required slot " + slot.Slot.Ref + " could not be placed: " + reason;
+                    if (ofTheSite)
+                        Reject(failed);
+                    else
+                        _blocked = failed;
+                }
             }
+        }
+
+        // Takes back a piece that was placed and everything placed or dropped under it
+        // since: they are the end of both lists.
+        private void TakeBack(int piece, int dropped)
+        {
+            _plan.Pieces.RemoveRange(piece, _plan.Pieces.Count - piece);
+            _plan.Dropped.RemoveRange(dropped, _plan.Dropped.Count - dropped);
         }
 
         private Standing Stand(StructureDef structure, Vector2D spot, double heading, bool quickLook)
