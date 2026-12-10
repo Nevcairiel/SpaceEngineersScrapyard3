@@ -47,13 +47,23 @@ namespace Scrapyard.Tests
                 if (piece.Spacing != piece.Slot.Spacing)
                     return name + ": Spacing is not its slot's";
 
-                string wrong = Stands(piece, terrain, frame, tolerance);
+                if (piece.Kind != KindOf(piece.Slot, i))
+                    return name + ": Kind is " + piece.Kind + ", which is not how its slot places";
+
+                string wrong = piece.Kind == PieceKind.Pinned ? Hangs(plan, i) : Stands(piece, terrain, frame, tolerance);
                 if (wrong != null)
                     return name + ": " + wrong;
 
+                if (piece.Kind == PieceKind.PinnedToGround)
+                {
+                    wrong = PinnedToGround(piece, plan.Pieces[piece.Parent]);
+                    if (wrong != null)
+                        return name + ": " + wrong;
+                }
+
                 for (int j = 0; j < i; j++)
                 {
-                    wrong = Room(piece, plan.Pieces[j]);
+                    wrong = Room(plan, i, j);
                     if (wrong != null)
                         return name + " and piece " + j + " (" + plan.Pieces[j].Structure.Id + "): " + wrong;
                 }
@@ -198,9 +208,166 @@ namespace Scrapyard.Tests
             return null;
         }
 
-        // What must lie between a piece and one placed before it.
-        private static string Room(PlannedPiece later, PlannedPiece earlier)
+        // The kind a slot's placement gives its piece. Lines are not planned yet.
+        private static PieceKind KindOf(SlotDef slot, int index)
         {
+            if (index == 0)
+                return PieceKind.Anchor;
+
+            var pinned = slot.Placement as PinnedPlacement;
+            if (pinned != null)
+                return pinned.OnGround ? PieceKind.PinnedToGround : PieceKind.Pinned;
+            return PieceKind.Scatter;
+        }
+
+        // A plain pinned slot's frame in its parent's: up as written, forward squared against it.
+        private static MatrixD FrameOf(PinnedPlacement pinned)
+        {
+            Vector3D up = Vector3D.Normalize(pinned.Up ?? new Vector3(0, 1, 0));
+            Vector3D right = Vector3D.Normalize(Vector3D.Cross(pinned.Forward ?? new Vector3(0, 0, -1), up));
+            Vector3D back = Vector3D.Cross(right, up);
+            Vector3 at = pinned.Offset;
+            return new MatrixD(right.X, right.Y, right.Z, 0, up.X, up.Y, up.Z, 0, back.X, back.Y, back.Z, 0, at.X, at.Y, at.Z, 1);
+        }
+
+        // The frame of a piece in that of the nearest piece that stands on the terrain,
+        // from itself up its parents: a plain pinned piece hangs on another.
+        private static MatrixD Local(ClusterPlan plan, int index, out int standing)
+        {
+            PlannedPiece piece = plan.Pieces[index];
+            if (piece.Kind != PieceKind.Pinned)
+            {
+                standing = index;
+                return MatrixD.Identity;
+            }
+
+            return FrameOf((PinnedPlacement)piece.Slot.Placement) * Local(plan, piece.Parent, out standing);
+        }
+
+        // Whether a plain pinned piece is where its slot says, in its parent's frame, and
+        // its place on the map is the one worked out from the piece it hangs on.
+        private static string Hangs(ClusterPlan plan, int index)
+        {
+            PlannedPiece piece = plan.Pieces[index];
+            int standingIndex;
+            MatrixD local = Local(plan, index, out standingIndex);
+            PlannedPiece standing = plan.Pieces[standingIndex];
+
+            MatrixD world = local * standing.World;
+            if (Vector3D.Distance(world.Translation, piece.World.Translation) > 1e-6 || Vector3D.Distance(world.Forward, piece.World.Forward) > 1e-9
+                || Vector3D.Distance(world.Up, piece.World.Up) > 1e-9 || Vector3D.Distance(world.Right, piece.World.Right) > 1e-9)
+                return "it is not where its slot pins it in its parent's frame";
+            if (!double.IsNaN(piece.Bottom))
+                return "Bottom is a number, though it stands on no ground";
+
+            Vector3D origin = local.Translation;
+            if (Vector2D.Distance(piece.Spot, standing.Spot + Headings.Turn(new Vector2D(origin.X, origin.Z), standing.Heading)) > 1e-9)
+                return "Spot is not under its pivot";
+
+            var ahead = new Vector2D(local.Forward.X, local.Forward.Z);
+            if (ahead.Length() < PlanJob.NoHeadingLength)
+                ahead = new Vector2D(local.Up.X, local.Up.Z);
+            if (Vector2D.Distance(Headings.Direction(piece.Heading - standing.Heading), ahead / ahead.Length()) > 1e-9)
+                return "Heading is not the way it looks seen from above";
+            if (piece.Footprint.Heading != piece.Heading)
+                return "its footprint is not turned to its heading";
+
+            // Its footprint is the rectangle around its box seen from above: every corner
+            // is inside, and every side has one on it.
+            BoundingBox box = piece.Structure.Piece.Box;
+            Vector2D least = new Vector2D(double.MaxValue), most = new Vector2D(double.MinValue);
+            for (int i = 0; i < 8; i++)
+            {
+                var corner = new Vector3D((i & 1) == 0 ? box.Min.X : box.Max.X, (i & 2) == 0 ? box.Min.Y : box.Max.Y, (i & 4) == 0 ? box.Min.Z : box.Max.Z);
+                Vector3D inStanding = Vector3D.Transform(corner, local);
+                Vector2D onMap = standing.Spot + Headings.Turn(new Vector2D(inStanding.X, inStanding.Z), standing.Heading);
+                Vector2D inRect = Headings.Turn(onMap - piece.Footprint.Centre, -piece.Footprint.Heading);
+                least = Vector2D.Min(least, inRect);
+                most = Vector2D.Max(most, inRect);
+            }
+
+            if (Vector2D.Distance(most, piece.Footprint.Half) > 1e-6 || Vector2D.Distance(least, -piece.Footprint.Half) > 1e-6)
+                return "its footprint is not the rectangle around its box seen from above";
+
+            return null;
+        }
+
+        // A piece pinned to ground has its pivot at its slot's offset from its parent's, on the map.
+        private static string PinnedToGround(PlannedPiece piece, PlannedPiece parent)
+        {
+            var pinned = (PinnedPlacement)piece.Slot.Placement;
+            if (Vector2D.Distance(piece.Spot, parent.Spot + Headings.Turn(new Vector2D(pinned.Offset.X, pinned.Offset.Z), parent.Heading)) > 1e-9)
+                return "Spot is not at its slot's offset from its parent";
+            if (Math.Abs(piece.Heading - (parent.Heading + pinned.Yaw * Math.PI / 180)) > 1e-9)
+                return "Heading is not its parent's turned by its Yaw";
+            return null;
+        }
+
+        // Whether a pinned piece may overlap this earlier piece as it may its own parent:
+        // a plain pinned piece its parent and what that may, one pinned to ground its parent only.
+        private static bool MayOverlap(ClusterPlan plan, int pinned, int earlier)
+        {
+            PlannedPiece piece = plan.Pieces[pinned];
+            if (piece.Parent == earlier)
+                return true;
+            if (piece.Kind != PieceKind.Pinned)
+                return false;
+
+            PieceKind parent = plan.Pieces[piece.Parent].Kind;
+            if (parent == PieceKind.Pinned)
+                return MayOverlap(plan, piece.Parent, earlier);
+            return parent == PieceKind.PinnedToGround && plan.Pieces[piece.Parent].Parent == earlier;
+        }
+
+        // Whether two boxes reach more than 2 mm into each other: no direction among the
+        // boxes' sides and the crossings of their edges holds them that close to apart.
+        // The planner takes half a millimetre off every side, which a slanted direction
+        // sees as up to 1.8 mm for the pair.
+        private static bool BoxesOverlap(BoundingBox a, MatrixD aLocal, BoundingBox b, MatrixD bLocal)
+        {
+            var aAxes = new[] { aLocal.Right, aLocal.Up, aLocal.Backward };
+            var bAxes = new[] { bLocal.Right, bLocal.Up, bLocal.Backward };
+            Vector3D aHalf = ((Vector3D)a.Max - a.Min) / 2, bHalf = ((Vector3D)b.Max - b.Min) / 2;
+            Vector3D between = Vector3D.Transform(((Vector3D)b.Max + b.Min) / 2, bLocal) - Vector3D.Transform(((Vector3D)a.Max + a.Min) / 2, aLocal);
+
+            for (int i = 0; i < 15; i++)
+            {
+                Vector3D axis = i < 3 ? aAxes[i] : i < 6 ? bAxes[i - 3] : Vector3D.Cross(aAxes[(i - 6) / 3], bAxes[(i - 6) % 3]);
+                if (axis.Length() < 1e-6)
+                    continue;
+
+                axis /= axis.Length();
+                double reach = 0;
+                for (int k = 0; k < 3; k++)
+                    reach += aHalf.GetDim(k) * Math.Abs(Vector3D.Dot(aAxes[k], axis)) + bHalf.GetDim(k) * Math.Abs(Vector3D.Dot(bAxes[k], axis));
+                if (Math.Abs(Vector3D.Dot(between, axis)) - reach > -0.002)
+                    return false;
+            }
+
+            return true;
+        }
+
+        // What must lie between a piece and one placed before it.
+        private static string Room(ClusterPlan plan, int laterIndex, int earlierIndex)
+        {
+            PlannedPiece later = plan.Pieces[laterIndex], earlier = plan.Pieces[earlierIndex];
+            if (later.Kind == PieceKind.Pinned || later.Kind == PieceKind.PinnedToGround)
+            {
+                // It stands where its author put it, and only must not overlap.
+                if (MayOverlap(plan, laterIndex, earlierIndex))
+                    return null;
+
+                if (later.Kind == PieceKind.Pinned && earlier.Kind == PieceKind.Pinned)
+                {
+                    int on, earlierOn;
+                    MatrixD local = Local(plan, laterIndex, out on), earlierLocal = Local(plan, earlierIndex, out earlierOn);
+                    if (on == earlierOn)
+                        return BoxesOverlap(later.Structure.Piece.Box, local, earlier.Structure.Piece.Box, earlierLocal) ? "their boxes overlap" : null;
+                }
+
+                return MapRect.Overlap(later.Footprint, earlier.Footprint) ? "they overlap" : null;
+            }
+
             if (MapRect.Overlap(later.Footprint, earlier.Footprint))
                 return "they overlap";
 

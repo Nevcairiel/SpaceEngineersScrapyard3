@@ -39,6 +39,12 @@ namespace Scrapyard.Engine.Planning
         private int _cost;
         private string _reason;
 
+        // For every planned piece: the nearest piece that stands on the terrain, from itself
+        // up its parents, and its frame in that piece's. A plain pinned piece hangs on
+        // another; every other piece stands on the terrain itself.
+        private readonly List<int> _standing = new List<int>();
+        private readonly List<MatrixD> _local = new List<MatrixD>();
+
         // Set when a required slot of a piece could not be placed: the piece can't stand
         // where it was put, and whoever put it there takes it back.
         private string _blocked;
@@ -167,7 +173,7 @@ namespace Scrapyard.Engine.Planning
                 if (State == PlanState.Rejected || _blocked != null)
                     continue;
 
-                if (!(slot.Slot.Placement is ScatterPlacement))
+                if (slot.Slot.Placement is LinePlacement)
                 {
                     foreach (RolledPiece piece in slot.Pieces)
                         Drop(piece, slot.Slot, parent, NotYetPlanned);
@@ -179,7 +185,7 @@ namespace Scrapyard.Engine.Planning
                 foreach (RolledPiece piece in slot.Pieces)
                 {
                     int before = _plan.Pieces.Count;
-                    IEnumerator<int> tries = Scatter(parent, slot.Slot, piece);
+                    IEnumerator<int> tries = slot.Slot.Placement is PinnedPlacement ? Pin(parent, slot.Slot, piece) : Scatter(parent, slot.Slot, piece);
                     while (tries.MoveNext())
                         yield return tries.Current;
 
@@ -210,6 +216,8 @@ namespace Scrapyard.Engine.Planning
         private void TakeBack(int piece, int dropped)
         {
             _plan.Pieces.RemoveRange(piece, _plan.Pieces.Count - piece);
+            _standing.RemoveRange(piece, _standing.Count - piece);
+            _local.RemoveRange(piece, _local.Count - piece);
             _plan.Dropped.RemoveRange(dropped, _plan.Dropped.Count - dropped);
         }
 
@@ -232,18 +240,26 @@ namespace Scrapyard.Engine.Planning
 
         private int Add(StructureDef structure, SlotDef slot, PieceKind kind, int parent, Vector2D spot, double heading, Standing standing)
         {
+            return Add(structure, slot, kind, parent, spot, heading, standing.World, standing.Footprint, standing.Bottom);
+        }
+
+        private int Add(StructureDef structure, SlotDef slot, PieceKind kind, int parent, Vector2D spot, double heading, MatrixD world, MapRect footprint,
+            double bottom)
+        {
+            _standing.Add(_plan.Pieces.Count);
+            _local.Add(MatrixD.Identity);
             _plan.Pieces.Add(new PlannedPiece
             {
                 Structure = structure,
                 Slot = slot,
                 Kind = kind,
                 Parent = parent,
-                World = standing.World,
+                World = world,
                 Spot = spot,
                 Heading = heading,
-                Footprint = standing.Footprint,
+                Footprint = footprint,
                 Spacing = slot.Spacing,
-                Bottom = standing.Bottom,
+                Bottom = bottom,
             });
             return _plan.Pieces.Count - 1;
         }

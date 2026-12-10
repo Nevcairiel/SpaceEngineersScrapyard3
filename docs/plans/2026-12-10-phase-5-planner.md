@@ -1078,11 +1078,25 @@ notes' rule is that up stays and forward gives way; the validator lets the two b
 1.15° off square. The
 map place below is still worked out, for all other pairs. On the map: `Spot = A.Spot + Turn(local's origin
 x/z, A.Heading)`; `Heading` = A's + the heading of `local.Forward`'s x/z part, or of
-`local.Up`'s where that part is shorter than 0.01; `Footprint` = the rectangle with that
+`local.Up`'s where that part is shorter than 0.05 (over the 0.02 that a forward written
+straight up can keep where it is not quite square to its up); `Footprint` = the rectangle with that
 heading around the eight box corners, each taken through `local` to A's x/z and turned
 onto the map like the spot. Pinned to ground: `Spot = parent.Spot + Turn((Offset.X,
 Offset.Z), parent.Heading)`, heading = parent's + `Yaw`, one `PieceStand.At`. What must lie
 between pieces: *Definitions*.
+
+As built: `PlanJob` keeps two lists beside the plan's pieces, `_standing` (the nearest piece
+that stands on the terrain, from the piece itself up its parents) and `_local` (its frame in
+that piece's); `TakeBack` cuts them with the pieces. `Pin` places a pinned piece at its one
+spot, which costs one spot of the budget, and then its own slots as `Scatter` does;
+`PinnedCrowded` holds it against the placed pieces (`PlanJob.BoxShrink = 0.0005`,
+`PlanJob.NoHeadingLength = 0.05`). The oriented box keeps its turn as a single-precision
+quaternion, which is some micrometres on a box of tens of metres. `PlanChecker` works the
+frames out again by itself, without `CreateWorld` (the map place from them by the planner's
+own formulas), and compares two plain pinned boxes with
+its own separating-axis test: it complains from 2 mm into each other, since the 0.5 mm off
+every side are up to 1.8 mm for the pair along a slanted direction. It also holds every
+piece's `Kind` against its slot's placement.
 
 - [ ] **Step 1: Failing tests.** A car pinned in a hangar at `(2, 1, -3)` on flat ground:
   its world position is the hangar's pivot + 2 right, 1 up, 3 forward for three anchor

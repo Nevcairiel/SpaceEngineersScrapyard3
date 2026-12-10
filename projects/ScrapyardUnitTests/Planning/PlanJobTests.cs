@@ -176,7 +176,7 @@ namespace Scrapyard.UnitTests.Planning
         }
 
         [Fact]
-        public void PinnedPiecesAndLinesAreLeftOutForNow()
+        public void LinesAreLeftOutForNow()
         {
             ThemeDef theme = _content.Theme("Later", PlanContent.Slot("House"),
                 PlanContent.Slot("Crate", PlanContent.Pinned(8, 0, 0, true), required: true),
@@ -185,8 +185,8 @@ namespace Scrapyard.UnitTests.Planning
             PlanJob job = PlanRun.ToEnd(Roll(theme, 1), new FlatTerrain(), Site);
 
             Assert.Equal(PlanState.Planned, job.State);
-            Assert.Single(job.Plan.Pieces);
-            Assert.Equal(4, job.Plan.Dropped.Count);
+            Assert.Equal(2, job.Plan.Pieces.Count);
+            Assert.Equal(3, job.Plan.Dropped.Count);
             Assert.All(job.Plan.Dropped, dropped => Assert.Equal(PlanJob.NotYetPlanned, dropped.Reason));
         }
 
