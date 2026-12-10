@@ -277,11 +277,11 @@ ground.
 - `Prefab`: the vanilla prefab subtype.
 - `Id`: optional. Defaults to the prefab subtype, so most structures need no separate id.
 - `Profile`: optional structure profile (see *Shared values*).
-- `GroundOffset`: an adjustment to the structure's height, in metres. It is measured at the
-  pivot: by default (0) the bottom of the structure sits on the ground there; a negative value
-  sinks it, a positive one lifts it. Sinking works for pieces with a static grid, lifting for
-  fully dynamic ones. On uneven ground a static piece is lowered further only
-  as far as needed to keep every side on the ground (see *Ground height* below).
+- `GroundOffset`: an adjustment to the structure's height, in metres, counted from the highest
+  ground under it (see *Ground height* below). A negative value sinks a piece with a static
+  grid: that much of the highest ground lies over its bottom. A positive value lifts a fully
+  dynamic piece that much over the highest ground. It is usually a small negative value, set
+  once in a profile. A static piece can't be lifted and a dynamic one can't be sunk.
 - `Footprint`: optional override for the box that terrain checks, ground height and
   distances to other pieces use. By default it is the box around all blocks of the prefab's grids,
   measured in the piece frame (below), so a tower crane's covers its jib as well as its tower.
@@ -314,20 +314,33 @@ ground.
   be made a station in the prefab itself.
 - **Small grids are never in the ground.** Small grids can't be static, so they always spawn
   dynamic, and a dynamic grid inside terrain gets pushed out violently.
-  - A structure that is entirely small grid is placed with its lowest point at or just above the
-    highest terrain point under it, never below. A `GroundOffset` that would sink it has no
-    effect under the ground height rule (below), and is a validation warning when written on
-    the structure itself.
+  - A structure without a static grid, entirely small grid or not, lies on the slope with its
+    bottom clear of the highest ground under it, never below (*Ground height* below). A
+    `GroundOffset` that would sink it has no effect, and is a validation warning when written
+    on the structure itself.
   - Small grids that belong to a larger structure, joined to it (for example by rotors, like
     the small parts of a tower crane) or only standing on it (a train car on a bridge), move
     with that structure and can't be lifted on their own. If one of them would
-    end up below ground at a spot, the piece can't stand there (§5.3): an optional piece is
-    dropped, and the anchor or a required piece rejects the site. A
-    prefab where that already happens on flat ground gets a warning at load.
+    end up more than 0.05 m below the ground at a spot, the piece can't stand there (§5.3):
+    an optional piece is dropped, and a required one blocks its parent (see `Required`). A
+    prefab where that already happens on flat ground gets a warning at load. Since a static
+    piece is always sunk by 0.5 m at least (*Ground height*), a small grid of one has to
+    start 0.45 m above the piece's bottom at least, or the piece fits nowhere.
   - A static small grid, from the prefab or from `ForceStatic`, is a validation error.
-- `MaxSlope` and `MaxHeightVariation`: terrain tolerance over the footprint. For a static
-  piece, `MaxHeightVariation` is also how deep its high side may be buried (see *Ground height*
-  below).
+- `MaxSlope` and `MaxHeightVariation`: terrain tolerance over the footprint.
+  - `MaxSlope` is the overall tilt of the ground, in degrees: the angle of the plane that fits
+    all terrain samples under the footprint best. One bump or hole hardly changes it. It
+    applies to every piece, also to a vehicle. Without a value it is 25°, a generous last
+    check so that nothing is spawned where it is hard to reach, and under the 30° from which
+    most planets add surface detail the engine does not see (§5.2). It is no cap: content may
+    set more, and `MaxSlope="90"` switches the check off, since no fitted slope is more.
+  - `MaxHeightVariation` is the difference between the highest and the lowest sample, in
+    metres. For a static piece it also bounds how deep its high side is buried (see *Ground
+    height* below). For a fully dynamic piece it is measured from the slope the piece lies
+    on, so it says how rough the ground is, not how steep.
+  - Without a value `MaxHeightVariation` is 3 m. In practice the height variation is what
+    limits a building and the slope a vehicle: on a plain slope those 3 m bind before 25°
+    for any static piece longer than 6.4 m.
 - `Processing`: zero or more prefab processing rules (§6.2).
 - `Loot`: optional loot rule set for this structure, used in whatever theme it appears (see
   *Which loot applies* under *Loot rule set*).
@@ -377,40 +390,60 @@ forward direction and a pivot point. Ground height, the footprint, pinned offset
   tower.
 
 **Ground height.** The pivot decides where a piece stands on the map. Its height comes from the
-terrain under the whole footprint, sampled at the corners, the centre and points in between:
-- **`GroundOffset` says where the bottom sits relative to the ground at the pivot,** the middle
-  of the piece. It is what the author sees on flat ground: 0 puts the bottom on the ground, a
-  negative value sinks the piece by that much, a positive one lifts it. It is usually a small
-  negative value, set once in a profile.
-- **A piece with a static grid never hangs in the air.** If that height would leave any part of
-  the bottom above the terrain, the piece is lowered just far enough for its bottom to reach
-  the lowest terrain sample. On uneven ground the low side then rests on the terrain and the
-  high side is buried.
-- **The two are not added together.** The piece takes the lower of the two heights: the ground
-  at the pivot plus `GroundOffset`, or the lowest terrain sample. Where the slope alone already
-  buries the middle deeper than `GroundOffset` asks, `GroundOffset` sinks it no further. For
-  the same reason a positive `GroundOffset` can't lift a static piece off the ground; lifting
-  works for dynamic pieces only.
+terrain under the whole footprint:
+- **The samples.** The terrain is sampled on a grid under the footprint rectangle: in each
+  direction the smallest odd number of points, 3 at least, that are one step apart at most,
+  so the corners, the centre and points in between. The step is 5 m on a planet of 60 km
+  radius and shrinks with the square root of the radius, down to 1 m at least (2 m on a
+  9.5 km moon): the game's height maps have the same number of pixels on every planet, so a
+  small planet's relief is finer. The ground at the pivot is one more sample where the pivot
+  lies inside the footprint box; a pivot moved outside it is allowed, and its ground is not
+  counted.
+- **A piece with a static grid stands upright by gravity and is sunk.** Its bottom lies
+  `GroundOffset` under the highest ground (an offset above 0 counts as 0), and goes down
+  further, as far as it takes, to be 0.5 m under the lowest ground: the lower of the two. So
+  no edge hangs in the air, and on flat ground a static piece is 0.5 m in at least. The 0.5 m
+  make up for what lies between the samples; they are a fixed value for now and can become
+  a setting.
+  - Where the ground differs by less than the offset allows, all of it lies within the band
+    the offset stands for, a foundation: never above its top, never less than 0.5 m above
+    its bottom.
+  - Where it differs by more, the low edge is 0.5 m in and the high side is buried by the
+    difference more, which `MaxHeightVariation` limits. The high side is never buried by
+    more than the larger of the offset and the height difference plus 0.5 m.
+- **A fully dynamic piece lies on the slope and never starts in the ground.** Its up is that
+  of the plane fitted through its samples, and it is raised along that up until its bottom
+  clears the highest sample, by its `GroundOffset` more if that is above 0. Level above the
+  highest ground, a 17 m vehicle on a 10° slope would hang 3 m up at one end and drop. A
+  `GroundOffset` that would sink it has no effect (see *Small grids* above). Seen from above
+  it still looks along its heading.
+- **A dynamic piece's footprint is its real outline.** Lying on a slope it leans out of the
+  rectangle it covers when level, downhill by the sine of its tilt for every metre a corner
+  is above the ground at its pivot. Overlap and distances are judged with the rectangle
+  around its box as it lies, seen from above. Its spot is searched with the level
+  rectangle and checked again as it lies. With the pivot under the piece its limits bound
+  the lean; one whose pivot was moved outside its box can't lie where it would reach
+  further from its pivot than `MaxSlope`, `MaxHeightVariation` and its height allow.
 - **The ground under the whole footprint counts,** including under parts that overhang, such
   as a tower crane's jib. A dip under the jib would sink the tower. A prefab with a long
   overhang should narrow its `Footprint` to the part that stands on the ground; terrain
   checks, ground height, distances and the pivot then all follow that part, and the engine no
   longer keeps other pieces away from the overhang.
-- **A fully dynamic piece never starts in the ground.** It takes the higher of the two: the
-  ground at the pivot plus `GroundOffset`, or the highest terrain sample. A `GroundOffset` that
-  would sink it has no effect (see *Small grids* above).
+- **Heights are measured along the up at the pivot,** so under a long piece level ground reads
+  as dropping towards its ends: 150 m from the pivot by 0.19 m on a 60 km planet and by
+  1.2 m on a 9.5 km moon. That counts against `MaxHeightVariation`.
 
 *Foundations are the author's job.* How deep a building may be buried on its high side is set by
 `MaxHeightVariation`: the difference between the highest and the lowest terrain sample under the
-footprint. A site with more than that is rejected.
-- A building whose floor is the bottom of the prefab has its uphill doorway under ground by up
-  to that amount. It should use a small `MaxHeightVariation` and will only appear on nearly
-  flat ground.
-- A building with a foundation (solid blocks below the floor) can allow as much variation as
-  the foundation is high, less the amount `GroundOffset` sinks it: in the worst case the high
-  side is buried by both together. The foundation shows on the low side and disappears into
-  the ground on the high side, and the floor stays clear on every side. The deeper the foundation, the
-  rougher the ground the building can stand on.
+footprint. A piece can't stand where there is more than that.
+- A building whose floor is the bottom of the prefab has its floor 0.5 m under ground at its
+  lowest edge and its uphill doorway deeper by up to the variation. It needs solid blocks
+  under its floor, or it will only look right with those 0.5 m in mind.
+- A building with a foundation (solid blocks below the floor) keeps its floor clear on every
+  side when the foundation is as high as the larger of the two: what `GroundOffset` sinks
+  it, or `MaxHeightVariation` plus 0.5 m. The foundation shows on the low side and
+  disappears into the ground on the high side. The deeper the foundation, the rougher the
+  ground the building can stand on.
 - The spawn-structure command (§9) draws the footprint box and its bottom, so an author sees
   how much foundation a prefab has.
 
@@ -420,6 +453,11 @@ footprint. A site with more than that is rejected.
 - A prefab with an uneven bottom, such as a bridge with one longer pillar, is placed by its
   lowest point. Its shorter parts can still end above the ground; the engine doesn't check
   individual pillars.
+- The planet's curve is ignored within a cluster, for the question where pieces lie in
+  relation to each other only: gaps, overlaps and line steps are worked out on a flat map
+  laid on the ground at the site. At 500 m from the site that is off by 0.07 mm per metre
+  on a 60 km planet and by 2.8 mm per metre on a 9.5 km moon. Every piece still stands on
+  the terrain under its own footprint, by the ground height rule there.
 - Today's `Position.Y` values don't carry over; the one-time conversion (§11) recomputes them.
 
 **Pool.** A weighted list of entries, each with a `Weight` (default 1). An entry is one of:
@@ -454,16 +492,25 @@ owns the slot.
   - **Scatter:** a random position in a ring around the parent (`Distance`, a range such as `5-10`),
     snapped to terrain, with a random yaw unless `Yaw` is set or `FaceParent` is on. The
     distances are the open ground between the two pieces (see *Distances between pieces*
-    below), so "5 to 10 m" means the same next to a small silo and a large hangar. The piece stands
-    upright by gravity at its own spot.
+    below), so "5 to 10 m" means the same next to a small silo and a large hangar. A piece
+    with a static grid stands upright by gravity at its own spot; a fully dynamic one lies on
+    the slope there (*Ground height* above). A piece gets 8 tries, each with a new direction,
+    distance and heading, and is left out when none of them fits.
   - **Pinned:** an exact `Offset` and rotation (`Forward` and `Up`) in the parent's piece frame,
     placing the child's own pivot there. Without `Forward` and `Up` the piece faces the way its
-    parent does. It follows the parent's orientation, ignores terrain
-    checks for its own footprint and the child's `GroundOffset`, and is allowed to overlap its
-    parent. Use it for pieces inside or on a structure, such as a car in a
+    parent does. It follows the parent's orientation, also where the parent lies tilted on a
+    slope, and ignores terrain checks for its own footprint and the child's `GroundOffset`.
+    Use it for pieces inside or on a structure, such as a car in a
     garage or a car on a highway deck. It places fully dynamic pieces only: a piece with a
     static grid would touch no terrain there, and the game doesn't keep such a grid static. A
     static piece next to a structure uses `OnGround`.
+    - *Overlap:* it may overlap its parent and everything that parent may overlap, up the
+      chain of pinned pieces: a box on a car in a hangar may overlap the car and the hangar.
+      It may not overlap any other piece.
+    - *Above each other:* two pinned pieces under the same piece that stands on the ground
+      are compared as boxes in 3D, in that piece's frame, so pieces can be pinned on
+      different floors of a building. Every other pair of pieces is compared on the map,
+      by footprint.
   - **Pinned to ground:** a `Pinned` element with `OnGround="true"`. The piece stands at a fixed
     spot beside its parent, at the height of the terrain there. Use it for outdoor pieces next
     to a structure, such as a dumpster beside a service station, so they're neither buried nor
@@ -473,15 +520,16 @@ owns the slot.
       and `y` may be left out.
     - *Height:* from the terrain under its footprint at that spot and the piece's
       `GroundOffset`, by the same rule as any other piece (*Ground height* above).
-    - *Orientation:* upright by gravity at its own spot, not tilted with the parent. Its
+    - *Orientation:* by the ground at its own spot, not tilted with the parent: upright by
+      gravity with a static grid, lying on the slope without. Its
       heading is the parent's heading turned by `Yaw` (degrees, default 0). `Forward` and `Up`
       aren't allowed here.
     - *Checks:* its own terrain limits (`MaxSlope`, `MaxHeightVariation`) and the ground checks
       of §5.3, exactly as for a scattered piece. There is one spot and no second try: a piece
-      that fails is dropped, or the cluster is abandoned if the slot is `Required`.
+      that fails is dropped, or blocks its parent if the slot is `Required` (below).
     - *Spacing:* not checked against its parent, which it may touch or overlap; the author
       chose the spot. Against every other piece of the cluster its footprint must not
-      overlap, or it can't be placed.
+      overlap, or it can't be placed. It keeps no `Spacing` from them (see `Spacing`).
   - **Line:** a row of pieces running in one direction, such as a fence, a road or a pipeline.
     - *The first piece* is the start of the line. It is placed either in a ring around the
       parent (`Distance`, as Scatter) or at a fixed `Offset` (x, y, z) in the parent's frame, of
@@ -496,21 +544,31 @@ owns the slot.
     - *How many:* the slot's `Count`, which is the number of pieces in the line. A piece that
       is left out, by a failed check or by the pool rolling "nothing", still counts, so a
       line over bad ground doesn't stretch further to make up for it.
-    - *If the first piece can't be placed,* there is no line. With a ring it gets a few tries,
-      as a scattered piece does; with an `Offset` there is one spot.
+    - *If the first piece can't be placed,* there is no line. With a ring it gets 8 tries,
+      as a scattered piece does; with an `Offset` there is one spot. A line's spot is judged
+      by its first piece only: a hole where a later piece meets something placed earlier
+      is accepted.
     - *`Required`* on a line slot refers to the first piece only. Gaps further along never
-      abandon the cluster.
+      block anything.
     - Every piece is rolled from the slot's pool on its own, keeps the first piece's yaw, and
       gets its height from the terrain under it by the ground height rule (above). The line is
       straight on the map and follows the ground up and down.
     - A piece that fails its terrain or spacing check is left out and the line continues from
-      where that piece would have ended, which leaves a gap of its length.
+      where that piece would have ended, which leaves a gap of its length. Each further
+      piece has one spot and no second try.
+    - Two pieces of one line keep no `Spacing` from each other but must not overlap.
+      Standing level they can't; a piece without a static grid lies on its own ground and
+      can lean into its neighbour, and is then left out.
     - `NothingWeight` in the pool leaves gaps on purpose. A "nothing" roll leaves a gap as
       long as the last real piece before it, plus the `Gap` as usual. Several in a row each
       leave that length. The first piece of a line is never "nothing": it is
       rolled among the pool's real entries only, on an anchor and on any other slot, because
       the rest of the line takes its heading from it.
-    - The line's pieces can have slots of their own, like any structure.
+    - The line's pieces can have slots of their own, like any structure. They are placed
+      once the whole line stands, piece by piece in the line's order, so that a panel's
+      own pieces don't take the next panel's place. A later piece whose required slot
+      fails is taken out of the line again and leaves a hole; if it is the first piece's,
+      the whole line goes.
 - *`Yaw` means the same in every placement:* an angle in degrees from the parent's heading
   (with `FaceParent` from the direction towards the parent, below),
   clockwise seen from above (the same sense as a line's `Direction`). `Yaw="0"` faces the way
@@ -539,21 +597,50 @@ owns the slot.
 - *Distances between pieces* are measured between their footprints, not between their
   pivots. Each footprint is a rectangle on the ground, turned by the piece's heading, and the
   distance is the gap between the two rectangles: the shortest way from an edge of one to an
-  edge of the other. Height is ignored. This holds for a Scatter ring, for the ring that
+  edge of the other. Height is ignored, so a 5 m gap is about 5.2 m along the ground of a
+  15° slope. This holds for a Scatter ring, for the ring that
   places a line's first piece, and for `Spacing`. A long piece such as a bridge then has
-  "5 m away" mean 5 m from its side, all along it. To pick a spot the engine chooses a
-  direction from the parent and a gap within the range, and moves the child outward along
-  that direction until the gap is reached.
-- `Spacing`: minimum distance from other pieces of the same cluster. The default (0) keeps footprints
-  from overlapping. Pinned pieces, on the ground or not, and a line's first piece placed by
-  `Offset` are exempt against their own parent only: against every other piece their
-  footprints must still not overlap. Pieces placed after them keep their distance from them. The pieces of one line don't apply it to each other.
-- `Required`: if true and the slot can't be placed, the candidate site is rejected. Default
-  false: the slot is quietly dropped.
-  - "Can't be placed" means no site was found for it. With a `Count` above 1 the slot is
+  "5 m away" mean 5 m from its side, all along it. To pick a spot the engine takes a random
+  point on the parent's middle line (the line through the footprint's centre along its
+  longer side, as long as the longer side minus the shorter; a single point for a square),
+  a direction from there and a gap within the range, and moves the child outward along that
+  direction until the gap is reached. Pieces then spread evenly along a long parent instead
+  of crowding around its middle.
+- *Touching is not overlapping.* Two footprints overlap when they share more than 1 mm of
+  depth, and a gap may be 1 mm under what is asked.
+- `Spacing`: minimum distance from other pieces of the same cluster. The default (0) keeps
+  footprints from overlapping and lets them touch.
+  - *Between two pieces the larger of their two slots' values counts,* whichever was placed
+    first, also between a piece and its parent. In a Scatter ring the gap is therefore
+    rolled from the part of `Distance` the spacing leaves: a `Distance` of `5-10` under a
+    spacing of 8 gives 8 to 10 m. Where the spacing is over the largest `Distance` the
+    piece can never be placed, and is left out without a try.
+  - *A piece put at a fixed spot stands where the author said:* a pinned piece, on the ground
+    or not, and a line's first piece placed by `Offset`. It is not checked against its own
+    parent at all, and against other pieces it only must not overlap them, whatever their
+    `Spacing` or its own. Pieces placed after it do keep the larger `Spacing` from it; an
+    author who wants no room kept around a pinned piece writes `Spacing="0"` on its slot.
+  - *A line started by `Offset`* may run as close to its parent as the author put it: its
+    later pieces keep no `Spacing` from the line's parent, but may not overlap it. Against
+    everything else they keep the normal `Spacing`.
+  - *The pieces of one line* don't apply it to each other.
+  - *Slots are placed in the order written,* so what is written first has the first choice
+    of ground. An author who wants the other pieces to stay away from a fence writes the
+    fence's slot first, with a `Spacing`.
+- `Required`: if true and the slot can't be placed, the piece that owns the slot can't stand
+  where it was put. Default false: the slot is quietly dropped.
+  - *What happens then is the parent's matter.* The parent is taken back with everything
+    already placed under it, and its spot counts as a failed spot: a scattered parent tries
+    its next one (a line's first piece does not: see *Line*). If it finds none, an optional parent is dropped and the cluster goes on; a
+    parent that is itself required blocks its own parent in turn. Only a required slot of
+    the theme or of the anchor rejects the candidate site.
+  - "Can't be placed" means no spot was found for it. With a `Count` above 1 the slot is
     satisfied once one piece is placed.
   - A slot that isn't used at all, because its `Chance` failed, its conditions don't hold or
     its pool rolled "nothing", is not a failure. That is the content's own choice.
+  - Once a required slot has failed, the owner's later slots are not tried.
+  - Required Scatter slots inside each other multiply their tries (8 × 8 spots for two
+    levels), so content that deep costs planning time (§10).
 - `Conditions`: optional (§4.3). The slot is skipped where they don't hold.
 
 **Theme.** One kind of cluster, such as "Farm", "Industrial yard" or "Rail line".
@@ -693,10 +780,11 @@ Conditions on pool entries and slots are checked when the content is rolled, bef
 exists (§5.2), so they can only be first-stage conditions. A site-stage condition there is a
 validation error; on a theme it is allowed.
 
-The first version's conditions all belong to the first stage. The second stage exists from day
-one so that later conditions need no rework: altitude band, distance from a world point, biome
-or surface material, time since world start, player count, and similar. Each is a new typed
-condition class.
+The first version's conditions all belong to the first stage. The second stage is meant for
+later conditions: altitude band, distance from a world point, biome or surface material, time
+since world start, player count, and similar, each a new typed condition class. As built, the
+planner only asks whether a set of conditions holds on a planet; the second stage has no hook
+yet. It is checked per candidate site and comes with the director (§5.2).
 
 ### 4.4 Example (illustrative)
 
@@ -941,15 +1029,29 @@ or nothing) and the time is recorded. It isn't rolled again until that record ex
 
 ### 5.2 Choosing a site
 
-**One seed per job.** Every placement job has a seed, and everything the job rolls (theme,
-content, candidates, positions, yaws, loot, datapads) comes from one random number generator
-created from it. The server keeps one master generator for the session and takes each job's
-seed from it. The seed is logged with the job and stored in the cluster record (§8). The same
-theme, position and seed give the same cluster on the same terrain, so a reported bad spawn can
-be repeated with the spawn-theme command (§9). A job's generator is never shared with another
-job or thread. The engine uses .NET's own generator and has no random number code of its own.
+**One seed per job.** Every placement job has a seed. The server keeps one master generator
+for the session and takes each job's seed from it. The seed is logged with the job and stored
+in the cluster record (§8). The same theme, site and seed give the same cluster on the same
+terrain, so a reported bad spawn can be repeated with the spawn-theme command (§9). A job's
+generators are never shared with another job or thread. The engine uses .NET's own generator
+and has no random number code of its own.
 
-The placement job runs over several ticks with a fixed budget of terrain samples per tick.
+- *The content* is rolled from a generator started with the seed, stirred first: .NET's
+  generator depends on its seed in a straight line, and clusters rolled from seeds 1, 2 and
+  3 would look alike in places.
+- *Its first two draws are two further seeds.* Every plan of that content starts a new
+  generator from the first, the plan seed, so each candidate site is planned from the same
+  draws and a plan does not depend on how many candidates failed before it. The second, the
+  loot seed, is for what is rolled once the cluster is planned: loot and datapads.
+- *The theme pick and the candidate centres* are drawn apart from the content's generator,
+  so that the spawn-theme command, which is given theme and site, repeats the cluster from
+  the seed alone.
+- *What a seed stands for:* the same plan for the same content (the same mods in the same
+  load order), the same planet and the exact same site position. The plan keeps the site
+  as it was given. A slot an add-on appends to a theme leaves the pieces before it where
+  they were; any other change of content may change the whole cluster.
+
+The placement job runs over several ticks with a budget of terrain samples per tick (§10).
 
 1. **Pick a theme.** Do a weighted random pick among themes whose conditions pass for the
    player's planet (§4.3, first stage).
@@ -974,9 +1076,18 @@ The placement job runs over several ticks with a fixed budget of terrain samples
    - **Anchor terrain.** A cheap first look: sample the surface under the corners and centre
      of the anchor's footprint box, as the game's own planetary spawner does. Reject if the
      slope or height variation exceeds the anchor's limits. The full plan samples more points
-     (§4.2 *Ground height*) and applies the limits again. The check sees the planet's natural surface
-     only, not player-dug pits and tunnels. That's accepted: dug areas are usually near player
-     grids, which the clearance check already avoids.
+     (§4.2 *Ground height*) and applies the limits again. As built this look is the plan's
+     own first step (§5.3): the anchor gets a random heading, the quick look and then the
+     full one, and up to 8 headings are tried before the site is rejected, since a long
+     anchor may fit one way and not the other.
+   - **What the terrain checks see** is the planet's height map only. Player-dug pits and
+     tunnels are not seen. That's accepted: dug areas are usually near player grids, which
+     the clearance check already avoids. Nor is the surface detail most planets add on
+     steep ground (from 30° on EarthLike, Mars, Alien, the Moon, Europa and Titan, 40° on
+     Pertam, 8° on Triton), where the real ground lies higher than the checks say: on
+     EarthLike by up to 0.12 m at 33° and by up to 4.9 m from 36° on, measured. Up to 30°
+     the ground a grid meets there was within 2.3 cm of what the checks saw. The built-in
+     `MaxSlope` of 25° keeps pieces off such ground on most planets.
    - **Not under water**, if a water mod is present. That's a builder option; see §12.
    - **Full plan** (§5.3). Only a candidate that passed everything above is planned in detail.
 5. The first candidate that passes becomes the site. If none pass within
@@ -1007,52 +1118,81 @@ weights or terrain limits.
 ### 5.3 Planning a cluster
 
 The whole cluster is planned at the candidate site before anything spawns, using the content
-rolled in §5.2:
+rolled in §5.2. Where pieces lie in relation to each other is worked out on a flat map laid on
+the ground at the site (§4.2 *Limits*); each piece then stands on the terrain of its own spot.
 
-1. Place the anchor at the site, aligned to gravity "up", with a random heading. Its
-   height follows the ground height rule (§4.2), like every other piece.
+1. Place the anchor at the site with a random heading. Its height and its up follow the
+   ground height rule (§4.2), like every other piece: upright by gravity with a static grid,
+   on the slope without. Up to 8 headings are tried, each with the quick look of §5.2 first.
+   If the anchor stands at none, the site is rejected.
 2. Resolve slots depth-first, in the order they are written. As soon as a structure is placed,
    its own slots are resolved, before anything else: first the anchor's own slots (the car in
    the hangar, the dumpster beside it), then the theme's slots one by one, each placed
    structure's own slots straight after it. Pieces fixed to a structure are therefore in place
-   before anything is scattered around it.
-   - **Scatter:** pick positions in the ring around the parent, measured between the two
-     footprints (§4.2), and snap each to terrain. Each
-     piece must pass its own terrain tolerance and spacing from the cluster's other pieces. Try a
-     few positions per piece. A failed optional piece is dropped. The height follows the ground
-     height rule (§4.2): `GroundOffset` at the pivot, with a static piece lowered as far as
-     needed to rest on the lowest terrain sample and a dynamic one raised to the highest.
-   - **Pinned:** compute the position from the parent's world matrix. There are no terrain
-     checks. Its footprint may overlap its parent's but no other piece's.
-   - **Pinned to ground:** take the horizontal position and heading from the parent's frame.
-     Snap that point to terrain and align the piece to gravity "up" there. Check it like a
-     Scatter piece (terrain limits, then the ground checks below), with no spacing check against its parent, no overlap with any other piece, and no second try.
+   before anything is scattered around it. A line is the one exception: all its pieces are
+   placed first, then their own slots, piece by piece.
+   - **Scatter:** up to 8 tries. Each draws a point on the parent's middle line, a
+     direction, a gap from the part of `Distance` the spacing towards the parent leaves, and
+     a heading unless `Yaw` or `FaceParent` gives it. The piece is moved out along that
+     direction until the gap between the two footprints is the one drawn (§4.2), to within
+     2 cm. There it must keep its spacing from the cluster's other pieces, pass the ground
+     checks below, and find places for its own required slots. The first try that does is
+     its place. A piece that fails all tries is dropped.
+   - **Pinned:** compute the position from the parent's frame. There are no terrain
+     checks. Its footprint may overlap its parent's and what that parent may overlap, but no
+     other piece's; against another plain pinned piece under the same standing piece the
+     boxes are compared in 3D (§4.2).
+   - **Pinned to ground:** take the position on the map and the heading from the parent's.
+     Stand the piece on the terrain there. Check it like a Scatter piece (the ground checks
+     below), with no spacing check against its parent, no overlap with any other piece, and
+     no second try.
    - **Line:** place the first piece like a Scatter or a Pinned-to-ground piece (for an anchor
-     line it is the anchor itself). Then step along the direction: move on from the last piece's pivot by its footprint's extent in that direction, the gap
-     and the next piece's extent back to its own pivot, snap that point to terrain and align it
-     to gravity "up" there, and check it like a Scatter piece. A piece that fails is left out
+     line it is the anchor itself). Then step along the direction: move on from the last
+     piece's pivot by its footprint's extent in that direction, the gap
+     and the next piece's extent back to its own pivot, stand the piece on the terrain there,
+     and check it like a Scatter piece with one try. A piece that fails is left out
      and the line continues from where it would have ended; a "nothing" roll skips the length of
-     the piece before it. Stop at the count.
-3. **Ground checks per piece**, using the terrain samples under its footprint. Plain pinned
-   pieces are exempt; they don't stand on the terrain:
+     the last real piece rolled before it. Stop at the count.
+3. **Ground checks per piece**, using the terrain samples under its footprint (§4.2 *Ground
+   height*). Plain pinned pieces are exempt; they don't stand on the terrain:
    - The difference between the highest and the lowest sample is within the piece's
-     `MaxHeightVariation`. For a static piece that, together with its `GroundOffset`, bounds how
-     deep its high side is buried.
-   - No small grid joined to a larger structure may be below the terrain (§4.2). This is
-     checked with terrain samples under those small grids themselves, wherever they are, also
-     outside a narrowed `Footprint`. Because a
-     static piece is lowered to rest on the lowest ground under it, this is what limits such
-     structures on slopes.
+     `MaxHeightVariation`: measured along gravity's up for a piece with a static grid, and
+     from the slope it lies on for a fully dynamic one.
+   - The tilt of the plane fitted through the samples is within its `MaxSlope`.
+   - No small grid of a piece with a static grid may start more than 0.05 m below the
+     highest terrain under that small grid (§4.2), the same room as the check on flat
+     ground at load. This is checked with terrain samples under those small grids
+     themselves, wherever they are, also outside a narrowed `Footprint`. Because a static
+     piece is sunk under the lowest ground under it, this is what limits such structures
+     on slopes. A fully dynamic piece is raised above every sample under its footprint and
+     is not checked; its small grids outside a narrowed `Footprint` therefore are not
+     either.
+   - A place where the terrain can't be read (a planet that did not load) fails.
 
    A static piece needs no "reaches the ground" check: by the ground height rule it always
    does.
 
-   A required piece that fails rejects the candidate; an optional one is dropped.
-4. The result is a list of `(structure, world matrix)` entries, plus the cluster's centre and radius, which is what the cluster record (§8) stores. The
-   radius is the planned extent, not the upper bound used while searching.
+   An optional piece that fails is dropped. A required one blocks its parent, which is taken
+   back with everything under it and tries its next spot; a required slot of the theme or of
+   the anchor rejects the candidate (§4.2 `Required`).
+4. The result is the list of placed pieces in the order they were placed, the anchor first.
+   Each has its structure, its slot, how it was placed, its parent, its world matrix, and
+   its pivot's spot, heading and footprint on the map. With it come the seed and the two
+   seeds drawn from it, the site as given, the up there, and the cluster's centre (the
+   ground point at the site) and radius, which is what the cluster record (§8) stores, and
+   the upper bound the content was rolled with. The radius is the distance from
+   the site to the farthest footprint corner of any piece, not the upper bound used while
+   searching.
+5. **What was left out is reported.** The plan lists every rolled piece that found no place,
+   with the reason at the last spot tried ("slope 14.2° over MaxSlope 8°", "it overlaps
+   Hangar"), and a rejected job says why the site failed. That is for the debug log (§5.2
+   *Odds in rough terrain*) and for tests. A gap in a line is not a dropped piece.
 
 If planning fails, the plan is thrown away and the next candidate is tried. Nothing has spawned
 yet, so nothing needs to be undone.
+
+The job never decides anything from its budget: the same job gives the same plan however its
+work is spread over ticks.
 
 ### 5.4 Ended-cluster memory
 
@@ -1378,7 +1518,7 @@ secure message handler):
 | Item | Budget (default, configurable) |
 |---|---|
 | Director run | about 1 per second, a few players per run |
-| Terrain samples | a fixed number per tick per placement job (e.g. 16–32) |
+| Terrain samples | a number per tick per placement job (proposed: 500, see below) |
 | Placement jobs in flight | 1–2 server-wide |
 | Grid creation | a block count per tick; a piece's grids always together |
 | Grid queries | one box query for nearby grids per candidate |
@@ -1393,6 +1533,33 @@ dynamic grid keeps the planet's physics active around it for as long as it exist
 of dynamic pieces left in the world matters more than the number of static ones. Everything heavy is spread over ticks. Background work is
 allowed only for pure data work, such as copying and processing prefabs, never for anything that
 touches the live game.
+
+**What planning costs,** measured on the test server with the example content on EarthLike
+(one run per job, the planner alone, without the director's checks):
+
+| Job | Terrain samples | Time |
+|---|---|---|
+| Farm, planned (3 jobs) | 87 to 179 | 0.14 to 0.34 ms |
+| Works, planned (3 jobs) | 426 to 1569 | 0.15 to 0.65 ms |
+| Paddock, planned (3 jobs) | 119 to 145 | 0.08 to 0.12 ms |
+| any theme, anchor refused at all 8 headings | 49 | 0.02 to 0.03 ms |
+| rolling the content | | 0.003 to 0.010 ms |
+
+- A terrain sample alone costs 0.11 µs. Most of a spot's time is the map work: the search
+  for the spot and the gaps to the pieces already placed. All in, a sample stood for 0.35
+  to 2.3 µs in these jobs.
+- The budget is counted in samples because they are simple to count and no job is decided
+  by it. It is a soft limit: a step tries one spot at least and stops after the first that
+  reaches the budget, and a spot that took no sample counts as one.
+- **Proposed default: 500 samples per tick,** by the figures above 0.2 to 1.2 ms. Every
+  example job but the largest then ends within one tick, and that one within four.
+- A rejected candidate is cheap (one tick). The expensive job is the one that plans: on
+  EarthLike most candidates fail at the anchor.
+- Content can make a job far more expensive. Required Scatter slots inside each other
+  multiply their tries, 8 × 8 spots for two levels (§4.2 `Required`). A job made up for a
+  review, with three levels of required slots on ridged test ground, took 94,681 samples,
+  against 2,665 at most without nested required slots. At 500 a tick that is 190 ticks, a
+  little over three seconds at 60 ticks a second. Its time in the game was not measured.
 
 **Sync distance.** A high world sync distance is wanted, so players can spot clusters from far
 away. A cluster spawning inside sync range appears over a few ticks, but at 2.5 km or more that
@@ -1441,7 +1608,6 @@ Known issues in today's content to decide on during that conversion:
 - The exact XML schema and element names, keeping the model in §4.2.
 - Default values for all distances, densities, timings and budgets, tuned in game.
 - Which game call creates the grids, if one proves more reliable in testing (§6.1).
-- How to sample terrain (grid of points or random samples) and the exact slope maths.
 - Water-mod support (avoid placing under water). Optional for the first version.
 - Clearing trees and bushes under a spawned piece, as the game's own planetary spawner does, if
   mods can do it. Otherwise a structure may spawn with a tree through it.

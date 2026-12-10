@@ -26,7 +26,10 @@ namespace Scrapyard.Engine.Content.Definitions
         /// <summary>The chance the slot is used at all, 0 to 1.</summary>
         public float Chance = 1;
 
-        /// <summary>The cluster's site is rejected when the slot can't be placed.</summary>
+        /// <summary>
+        /// When the slot can't be placed, the piece that owns it can't stand where it was
+        /// put. A slot of the theme or of the anchor rejects the cluster's site.
+        /// </summary>
         public bool Required;
 
         /// <summary>Minimum open ground to the cluster's other pieces, in metres.</summary>

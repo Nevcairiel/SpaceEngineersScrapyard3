@@ -65,6 +65,11 @@ draws.
 - The game compiles mod scripts against the script whitelist (`MySpaceGameDefaultIlChecker`).
   No reflection, no file system access outside the ModAPI, no threads except
   `MyAPIGateway.Parallel`.
+- **Iterators.** The game's profiling rewriter wraps a mod's iterator methods to count
+  their calls. Its counts go wrong when an enumerator is disposed while it waits at a
+  `yield`. So an own enumerator is never disposed before it has ended, which also means no
+  `foreach` over an own iterator that is left early (`foreach` disposes). A `yield` is only
+  written in a method, not in a property.
 - Server check: `MyAPIGateway.Multiplayer.IsServer` (true in single-player and on a local host).
 
 ## Content discovery and loading (design §3, §4.1)
@@ -355,8 +360,93 @@ trading stations in `MyStationCellGenerator` use the same option).
 
 ## Terrain sampling (design §5.2)
 
-- `MyPlanet.GetClosestSurfacePointGlobal` projects onto the planet's shape provider, so it
-  ignores voxel edits.
+- `MyPlanet.GetClosestSurfacePointGlobal(ref Vector3D)` calls
+  `MyPlanetShapeProvider.ProjectToSurface`: the point is projected along the line to the
+  planet's centre onto the height map (bicubic sample). So "closest" is not the nearest
+  point of the surface but the one straight below or above.
+  - It is a function of the height map files alone: no cache, nothing loaded or generated,
+    safe on any thread. It ignores voxel edits (dug holes, craters, voxel hands), which
+    live in the storage above the height map. Ore does not change the surface.
+  - On a planet that failed to load it returns the planet's centre. `PlanetTerrain` refuses
+    a planet without a generator or with a `MinimumRadius` of 0; the planner fails a spot
+    whose heights are no number.
+  - **Cost:** 100,000 samples in 11.0 ms, 0.11 µs each.
+  - **Precision:** asked from two heights above the same spot, the surface points were
+    0.002 m apart and 0.0007 m off the radial line. The largest height step over 1 cm of
+    ground was 0.0108 m, so heights are good to about 1 cm.
+  - **The float lattice.** Input and output are float `Vector3` relative to the planet's
+    centre. On a 60 km planet a returned point lies on a lattice of 3.9 mm steps (7.8 mm
+    above 65,536 m from the centre), so a height carries up to about 7 mm of noise, and two
+    points 1e-10 m apart can give heights millimetres apart. The plan checker therefore
+    allows 0.02 m on a real planet, and a plan repeats only from the exact same site
+    vector: planning again from the surface point under it moves every sample by about a
+    millimetre.
+- **It does not see `SurfaceDetail`.** That is part of the voxel signed-distance function
+  only: extra height, added where the height map's own slope at a point is over a start
+  angle, nothing at that angle and in full a transition further. From
+  `PlanetGeneratorDefinitions.sbc`: start 30° on EarthLike, Alien, Mars, Moon, Europa and
+  Titan (transition 5° to 10°, scale 1 to 15 m), 40° on Pertam, and 8° on Triton
+  (transition 100°, scale 7 m: at most 0.03 m at 10°, 0.13 m at 15°, 0.27 m at 20° and
+  0.45 m at 25°, times the detail texture's value, which was not read). There the real
+  ground is higher than the query says.
+  - That slope is the map's at one point; the planner's is a fit over a footprint. A
+    footprint fitted at 20° to 25° holds a point over 30° in 7 % of cases on EarthLike
+    (15 m footprint), 19 % on Europa and 92 % on the Moon (57 % even at 10° to 20°). So on
+    steep ground, and on the Moon and Triton from moderate slopes on, a piece can stand a
+    few decimetres into the real ground. Accepted; authors keep it small with `MaxSlope`.
+- **What a grid collides with** is a mesh made from the height map: a dual-contouring
+  mesher over 8-bit density on a 1 m lattice at the finest level (`UseLod1VoxelPhysics` is
+  off), then decimated for physics (EarthLike: plane threshold 0.02, edge threshold 0.04).
+  The density's zero level is the queried surface, without a half-voxel shift.
+  - **Measured** (in-game case `example-clusters-planned`, EarthLike) with
+    `MyPlanet.GetIntersectionWithLine(ref LineD, out Vector3D?)`, a line from 20 m above to
+    20 m below the queried point. It works on a server with no player near. Its line is a
+    single-precision one from the planet's corner, so a single value is good to about
+    1.5 cm. Meshed ground above the queried ground:
+
+    | Ground | Points | Difference |
+    |---|---|---|
+    | around the sites, slope under 5° (5 places) | 245 | -0.020 to 0.015 m, mean -0.004 m |
+    | 5° to 10° (3 places) | 147 | -0.023 to 0.014 m, mean -0.005 m |
+    | 10° to 25° (1 place) | 48 (1 not met) | -0.016 to 0.009 m, mean -0.006 m |
+    | under static pieces | 100 | -0.017 to 0.007 m |
+    | under dynamic pieces | 120 | -0.017 to 0.010 m |
+    | spots of 13.9°, 14.9°, 16.3°, 17.7° and 19.9° | 245 | -0.020 to 0.010 m |
+    | a spot of 29.9° | 49 | -0.014 to 0.004 m |
+    | 32.9° | 49 | -0.016 to 0.119 m |
+    | 35.9° | 49 | 0.357 to 4.470 m, mean 3.1 m |
+    | 39.9° to 59.9° (4 spots) | 196 | -0.008 to 4.901 m |
+
+  - So up to 30° the meshed ground is the queried ground, to within what can be measured,
+    and from 30° on the surface detail comes in. This is the mesh of the finest level, not
+    the decimated one physics uses; some centimetres more are possible there. Not measured.
+- **The sample grid's step** (`GroundSamples.StepFor`): the height maps have 2048 pixels a
+  side on every planet, so a small planet's relief is finer. Between samples 5 m apart,
+  ground under 10° leaves the straight line between them by 0.07 m in the worst 1 % of
+  spots on EarthLike, and by 0.32 m on the Moon. The miss grows with the square of the step
+  and shrinks with the radius, so the step is `5 m · sqrt(radius / 60 km)` within 1 to 5 m:
+  5 m on EarthLike, Mars and Alien, 4.1 m on Triton, 3.5 m on Pertam, 2.0 m on the 9.5 km
+  moons (the Moon then 0.05 m). A 300 × 30 m bridge takes 61 × 7 samples on EarthLike and
+  153 × 17 on the Moon.
+- **The planet's curve is ignored within a cluster** for where pieces lie in relation to
+  each other: gaps, overlaps and line steps are worked out on a flat map at the site
+  (`MapFrame`). That is off by up to 0.07 mm per metre at 500 m from the site on a 60 km
+  planet, and 2.8 mm per metre on a 9.5 km moon; ground higher or lower than the site adds
+  its height difference over the planet's radius (50 m: 0.8 mm per metre on the planet,
+  5 mm on the moon). Heights are measured along the up at a piece's pivot, so level ground
+  reads as dropping towards the ends of a long piece: 150 m from the pivot 0.19 m on a
+  60 km planet, 1.2 m on a 9.5 km moon.
+- **Up and gravity.** The planet's centre is `WorldMatrix.Translation` =
+  `PositionComp.GetPosition()` = `WorldAABB.Center`. A planet's gravity points exactly at
+  its centre. Natural gravity is the sum over all planets in range, so "up" away from the
+  centre is gravity's up only where no second planet's gravity reaches, which is true in
+  the default star system. `PlanetTerrain` takes up as away from the centre.
+- **How rough EarthLike is** (test world, 60 km): of 4000 random 30 m squares 48 % were
+  over 27°, and of 200 random places the example's `Works` could be planned at 34, its
+  `Farm` at 26 and its `Paddock` at 8. The director must expect most candidates to fail.
+- **Test world's planet:** generator `EarthLike` (`planet.Generator.Id.SubtypeName`),
+  radius average/min/max 60000/59400/67200 m. `HasAtmosphere` is the planet's saved flag:
+  it has one, not that it can be breathed.
 - **It works on an empty dedicated server** (checked by the in-game case
   `planet-surface-query`, phase 2): with no player in the world, on the first ticks after
   load, `GetClosestSurfacePointGlobal` returns real terrain heights (eight points around the
@@ -364,8 +454,60 @@ trading stations in `MyStationCellGenerator` use the same option).
   `MyAPIGateway.Physics.CalculateNaturalGravityAt` returns gravity pointing at the planet's
   centre. Neither needs loaded voxel physics or a nearby player.
 - The mod whitelist allows `MyPlanet` with `AverageRadius`, `MinimumRadius`, `MaximumRadius`,
-  `GetClosestSurfacePointGlobal(ref Vector3D)` and `PositionComp.WorldAABB`; planets are found
+  `GetClosestSurfacePointGlobal(ref Vector3D)`, `GetIntersectionWithLine`, `Generator.Id.SubtypeName`,
+  `HasAtmosphere`, `WorldMatrix` and `PositionComp.WorldAABB`; planets are found
   with `MyAPIGateway.Entities.GetEntities(set, e => e is MyPlanet)`.
+  `System.Diagnostics.Stopwatch` compiles in a mod too.
+- **How others probe the ground.** The game's planetary encounters and economy outposts
+  (`MyPlanetSurfacePlacement`) take 3 samples on a fixed 15 m circle and the prefab box's
+  corners, 7 in all, and refuse a corner whose ground lies more than 14.2° above or below
+  the centre as seen from it (`Dot > 0.245`); nothing inside the box is sampled and there
+  is no height limit. Outposts are sunk by a fixed 0.25 m. 8 candidates around the player,
+  the first that passes. MES and LiteNPCSpawner sample along 8 or 6 rays every 10 m out to
+  40, 70 or 100 m by size class and refuse a height more than 2.5 m off the centre's; only
+  the group's first prefab is tested. None of them looks at voxel edits or sets a dynamic
+  grid directly on the ground (the game drops ships from a deploy altitude). What they
+  have and the planner lacks: voxel material, water (MES), boulders and trees (the game
+  clears vegetation over twice the box's half-diagonal).
+
+## Planner (design §5.2, §5.3)
+
+- **The order of draws is fixed,** since a recorded seed must keep its meaning; recorded
+  texts in the unit tests and in the in-game case pin it.
+  - *Roll* (`ClusterRoll`, a generator from `Seeds.Mix(seed)`): the plan seed, the loot
+    seed; then per slot: one whose conditions fail draws nothing; else one `NextDouble` for
+    `Chance` (always, also at chance 1, also the anchor); if that fails nothing more; else
+    the count, then per piece its pool pick and straight after it that piece's own slots.
+  - A pool pick draws one `NextDouble` per pool it passes through, also when only one entry
+    is left, and none for a pool with nothing to draw from. The entries count in list order
+    with "nothing" last, weights summed as doubles; a draw that falls past the end through
+    rounding gives the last entry.
+  - *Plan* (`PlanJob`, a generator from the plan seed): the anchor's heading per try;
+    Scatter per try the start on the parent's middle line, the direction, the gap, then
+    the heading if it is random; a line's first piece by `Offset` its heading if it is
+    random; a line per further piece the gap.
+- **The seed is stirred first** (`Seeds.Mix`, the last step of MurmurHash3). What
+  `System.Random` gives depends on its seed in a straight line: through the plan seed the
+  plan generator's second draw moved by 0.035 from one seed to the next and its third not
+  at all in three digits, so seeds 1, 2 and 3 put the first scattered piece on nearly the
+  same spot.
+- **Taking back.** When a required slot of a placed piece fails, the piece and everything
+  placed or dropped under it since are removed. They are the end of both lists, so no
+  index changes (`TakeBack`). A line is the exception: its pieces are all placed before
+  their own slots, so a later piece whose required slot fails is taken out of the middle,
+  and the indexes after it are renumbered (`TakeOut`). The generator is not wound back: what a failed spot drew stays drawn.
+- **"Nothing"** outside a line means one piece less. In a line it is a gap as long as the
+  last real piece rolled before it, whether that one could be placed or not. The anchor and
+  a line's first piece are picked among real entries only, at every pool level.
+- **Angles** are doubles in radians from `Math.PI`. `MathHelper.ToRadians`, `MathHelper.Pi`
+  and `MathHelper.TwoPi` are float and would put float error into every recorded draw.
+- **Other float traps:** a `Vector3D` narrows to `Vector3` silently where a `Vector3` is
+  expected, and loses its precision far from the origin; `BoundingBoxD.GetCorners()` is marked obsolete (a warning in the
+  build), the corners are made by hand instead; `MyOrientedBoundingBoxD.Intersects` counts
+  touching boxes as intersecting, so two pinned boxes are each shrunk by 0.5 mm a side.
+- **The budget is no part of the result.** The job's work is an iterator that yields after
+  every spot tried; `Step` runs it until the samples of this call reach the budget. A test
+  holds that a job stepped with 1, 7 or 64 samples gives the same plan.
 
 ## Creating grids (design §6.1)
 
@@ -442,8 +584,13 @@ trading stations in `MyStationCellGenerator` use the same option).
     the attached top block. The grid holding that top block is a child; the base is the single
     grid that is nobody's child. More than one
     such grid is a validation error.
-  - After a static grid splits, the game re-checks each piece (`TestDynamic` →
-    `ShouldBeStatic`): a piece touching terrain stays static, one that doesn't becomes dynamic.
+  - `MyCubeGrid.ShouldBeStatic` runs only after a split, a copy or a convert request, not
+    at spawn. `MyCubeGrid.CreateSplit` (behind `IMyCubeGrid.Split` and `SplitByPlane`) asks
+    it for every static grid; the disconnect path asks it only when `StationVoxelSupport`
+    is off. A piece touching terrain stays static, one that doesn't becomes dynamic.
+  - Its test counts voxel content over 10 % in the block boxes grown by 0.12 m, which by
+    the density formula reaches some way above the surface. It asks the voxel storage
+    (`GetVoxelContentInBoundingBox_Fast`), not the height map.
   - `IsUnsupportedStation = true` skips that check and keeps every piece static.
   - Pieces of more than 1024 blocks that still overlap terrain keep their current state without
     a per-block check.
