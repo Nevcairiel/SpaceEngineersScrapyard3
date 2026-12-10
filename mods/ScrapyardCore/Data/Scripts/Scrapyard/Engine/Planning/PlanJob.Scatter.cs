@@ -1,0 +1,101 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using Scrapyard.Engine.Content.Definitions;
+using VRageMath;
+
+namespace Scrapyard.Engine.Planning
+{
+    public sealed partial class PlanJob
+    {
+        /// <summary>How close to the gap rolled the search for a scattered piece's spot ends, in metres.</summary>
+        private const double SearchEnd = 0.01;
+
+        // One scattered piece: up to ScatterTries spots around its parent. It is in the
+        // plan afterwards, or _reason says what was wrong at the last spot.
+        //
+        // A try draws, in this order: where on the parent's middle line the ray starts, the
+        // ray's direction, the gap, and the heading if it is random.
+        private IEnumerator<int> Scatter(int parentIndex, SlotDef slot, RolledPiece rolled)
+        {
+            var scatter = (ScatterPlacement)slot.Placement;
+            StructureDef structure = rolled.Structure;
+            PlannedPiece parent = _plan.Pieces[parentIndex];
+
+            // The gap is rolled from what the spacing towards the parent leaves of the distance.
+            // A spacing is a single-precision number and a distance is not: 5.3 and 5.3 differ
+            // by less than the gap may fall short anyway.
+            double spacing = Math.Max(slot.Spacing, parent.Spacing);
+            if (spacing > scatter.Distance.Max + MapRect.Tolerance)
+            {
+                _reason = "the spacing of " + Text(spacing) + " m to its parent is over its largest Distance of " + Text(scatter.Distance.Max) + " m";
+                yield break;
+            }
+
+            var gaps = new FloatRange(Math.Min(Math.Max(scatter.Distance.Min, spacing), scatter.Distance.Max), scatter.Distance.Max);
+            MapRect around = parent.Footprint;
+            bool wide = around.Half.X >= around.Half.Y;
+            Vector2D along = Headings.Turn(wide ? new Vector2D(1, 0) : new Vector2D(0, 1), around.Heading);
+            double middle = 2 * Math.Abs(around.Half.X - around.Half.Y);
+
+            for (int i = 0; i < ScatterTries; i++)
+            {
+                Vector2D start = around.Centre + along * ((_random.NextDouble() - 0.5) * middle);
+                double direction = 2 * Math.PI * _random.NextDouble();
+                double gap = gaps.Roll(_random);
+                double heading;
+                if (scatter.Yaw != null)
+                    heading = parent.Heading + Headings.FromDegrees(scatter.Yaw.Value);
+                else if (scatter.FaceParent)
+                    heading = direction + Math.PI;
+                else
+                    heading = 2 * Math.PI * _random.NextDouble();
+
+                // Out along the ray, to where the gap to the parent is the one rolled.
+                Vector2D ray = Headings.Direction(direction);
+                double near = 0;
+                double far = 2 * (around.Half.X + around.Half.Y) + gap + PieceStand.FootprintAt(structure, Vector2D.Zero, heading).Reach(Vector2D.Zero);
+                while (far - near > SearchEnd)
+                {
+                    double between = (near + far) / 2;
+                    if (MapRect.Gap(around, PieceStand.FootprintAt(structure, start + ray * between, heading)) > gap)
+                        far = between;
+                    else
+                        near = between;
+                }
+
+                Vector2D spot = start + ray * far;
+                MapRect level = PieceStand.FootprintAt(structure, spot, heading);
+                double found = MapRect.Gap(around, level);
+                if (!(found >= gap && found <= gap + RadiusBound.ScatterSlack))
+                    _reason = "no spot " + Text(gap) + " m from its parent on the way drawn";
+                else
+                    _reason = Crowded(level, slot.Spacing);
+
+                if (_reason == null)
+                {
+                    Standing standing = Stand(structure, spot, heading, false);
+                    _reason = standing.Failure;
+
+                    // A piece without a static grid lies on the slope and covers other ground than when level.
+                    if (_reason == null && !structure.Piece.HasStatic)
+                        _reason = Crowded(standing.Footprint, slot.Spacing);
+
+                    if (_reason == null)
+                    {
+                        Add(structure, slot, PieceKind.Scatter, parentIndex, spot, heading, standing);
+                        yield return Spent();
+                        yield break;
+                    }
+                }
+
+                yield return Spent();
+            }
+        }
+
+        private static string Text(double value)
+        {
+            return value.ToString("0.##", CultureInfo.InvariantCulture);
+        }
+    }
+}

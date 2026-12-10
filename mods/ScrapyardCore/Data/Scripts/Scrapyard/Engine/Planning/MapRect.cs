@@ -21,11 +21,17 @@ namespace Scrapyard.Engine.Planning
 
         public readonly double Heading;
 
+        // Where its right and its back point on the map. Kept, since gaps are asked for
+        // many times for every spot tried and a sine is slow.
+        private readonly Vector2D _right, _back;
+
         public MapRect(Vector2D centre, Vector2D half, double heading)
         {
             Centre = centre;
             Half = half;
             Heading = heading;
+            _right = Headings.Turn(new Vector2D(1, 0), heading);
+            _back = Headings.Turn(new Vector2D(0, 1), heading);
         }
 
         /// <summary>One of the four corners, 0 to 3, going round.</summary>
@@ -33,7 +39,7 @@ namespace Scrapyard.Engine.Planning
         {
             double x = index == 0 || index == 3 ? -Half.X : Half.X;
             double y = index < 2 ? -Half.Y : Half.Y;
-            return Centre + Headings.Turn(new Vector2D(x, y), Heading);
+            return Centre + _right * x + _back * y;
         }
 
         /// <summary>
@@ -47,18 +53,11 @@ namespace Scrapyard.Engine.Planning
                 return 0;
 
             // Apart, the two are closest where a corner of one faces an edge of the other.
-            double smallest = double.MaxValue;
-            for (int i = 0; i < 4; i++)
-            {
-                Vector2D cornerOfA = a.Corner(i);
-                Vector2D cornerOfB = b.Corner(i);
-                for (int j = 0; j < 4; j++)
-                {
-                    smallest = Math.Min(smallest, DistanceToEdge(cornerOfA, b.Corner(j), b.Corner((j + 1) % 4)));
-                    smallest = Math.Min(smallest, DistanceToEdge(cornerOfB, a.Corner(j), a.Corner((j + 1) % 4)));
-                }
-            }
-            return smallest;
+            Vector2D a0 = a.Corner(0), a1 = a.Corner(1), a2 = a.Corner(2), a3 = a.Corner(3);
+            Vector2D b0 = b.Corner(0), b1 = b.Corner(1), b2 = b.Corner(2), b3 = b.Corner(3);
+            return Math.Min(
+                Math.Min(Math.Min(ToEdges(a0, b0, b1, b2, b3), ToEdges(a1, b0, b1, b2, b3)), Math.Min(ToEdges(a2, b0, b1, b2, b3), ToEdges(a3, b0, b1, b2, b3))),
+                Math.Min(Math.Min(ToEdges(b0, a0, a1, a2, a3), ToEdges(b1, a0, a1, a2, a3)), Math.Min(ToEdges(b2, a0, a1, a2, a3), ToEdges(b3, a0, a1, a2, a3))));
         }
 
         /// <summary>Whether two rectangles reach into each other by more than <see cref="Tolerance"/>.</summary>
@@ -104,8 +103,7 @@ namespace Scrapyard.Engine.Planning
             double widest = double.MinValue;
             for (int i = 0; i < 4; i++)
             {
-                double heading = (i < 2 ? a.Heading : b.Heading) + (i % 2) * Math.PI / 2;
-                Vector2D axis = Headings.Direction(heading);
+                Vector2D axis = i == 0 ? a._right : i == 1 ? a._back : i == 2 ? b._right : b._back;
                 widest = Math.Max(widest, Math.Abs(Vector2D.Dot(between, axis)) - a.Radius(axis) - b.Radius(axis));
             }
             return widest;
@@ -114,9 +112,13 @@ namespace Scrapyard.Engine.Planning
         /// <summary>How far the rectangle reaches from its centre along a unit direction.</summary>
         private double Radius(Vector2D direction)
         {
-            Vector2D right = Headings.Turn(new Vector2D(1, 0), Heading);
-            Vector2D back = Headings.Turn(new Vector2D(0, 1), Heading);
-            return Half.X * Math.Abs(Vector2D.Dot(right, direction)) + Half.Y * Math.Abs(Vector2D.Dot(back, direction));
+            return Half.X * Math.Abs(Vector2D.Dot(_right, direction)) + Half.Y * Math.Abs(Vector2D.Dot(_back, direction));
+        }
+
+        // From a point to the nearest of the four edges of a rectangle, given by its corners going round.
+        private static double ToEdges(Vector2D point, Vector2D c0, Vector2D c1, Vector2D c2, Vector2D c3)
+        {
+            return Math.Min(Math.Min(DistanceToEdge(point, c0, c1), DistanceToEdge(point, c1, c2)), Math.Min(DistanceToEdge(point, c2, c3), DistanceToEdge(point, c3, c0)));
         }
 
         private static double DistanceToEdge(Vector2D point, Vector2D start, Vector2D end)

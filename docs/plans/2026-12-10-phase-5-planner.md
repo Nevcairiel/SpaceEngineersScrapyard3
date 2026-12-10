@@ -284,9 +284,15 @@ Each is my reading or choice where the design leaves room. Say which you want di
    the first one that reaches the budget, so a step can go over by one piece's samples. A
    spot that took no sample (it failed on a gap, or the piece is plain pinned) counts as
    one against the budget, so that a step's work is bounded. §10's example of 16 to 32 samples per tick was written before the cost was
-   measured; with 0.11 µs per sample the documents task proposes about 1000 (0.1 ms). The
-   value itself is a phase 8 setting.
-9. **Seeds.** `ClusterRoll.Roll` makes `new Random(seed)`, draws `PlanSeed` and `LootSeed`
+   measured. **Samples are not what a spot costs:** the review of task 5 measured about
+   0.2 ms for a spot in an ordinary yard, nearly all of it the map work (the search along
+   the ray and the gaps to the placed pieces, 7.8 µs for one gap then), against about 1 µs
+   for its samples at 0.11 µs each. The rectangles have since been made to keep their
+   directions, so a gap no longer takes a sine. The documents task measures a spot again
+   and proposes the budget from that, in spots or in time; the "about 1000 samples
+   (0.1 ms)" first written here was wrong by two to three orders of magnitude. The value
+   itself is a phase 8 setting.
+9. **Seeds.** `ClusterRoll.Roll` makes `new Random(Seeds.Mix(seed))`, draws `PlanSeed` and `LootSeed`
    (one `Next()` each) before anything else and then rolls the content. Every `PlanJob` of
    that content starts `new Random(PlanSeed)`. So each candidate site plans the same way
    (a failure that comes from the map alone, not from the ground, then repeats at every
@@ -312,7 +318,13 @@ Each is my reading or choice where the design leaves room. Say which you want di
     weights summed as doubles, and a draw that falls past the end through rounding gives the
     last entry. Plan: the anchor's heading per try; Scatter per try start, direction, gap, then
     heading if it is random; a line's first piece by `Offset` its heading if it is random; a line per further
-    piece the gap. Seeds `s` and `-s` give `System.Random` the same sequence.
+    piece the gap. **The seed is stirred first** (`Seeds.Mix`, the last step of
+    MurmurHash3; decided with Hendrik while task 5 was built): what `System.Random` gives
+    depends on its seed in a straight line, and through `PlanSeed` the plan generator's
+    second draw moved by 0.035 from one seed to the next and its third not at all in
+    three digits, so that seeds 1, 2 and 3 put the first scattered piece on nearly the
+    same spot. Seeds far apart never showed it; neighbours come from tests and from a
+    person typing them into the spawn command.
 11. **"Nothing" outside a line** just means one piece less. In a line it is a gap as long as
     the last real piece rolled before it, whether that one could be placed or not.
 12. **A line's first piece and the anchor are picked among real entries only,** at every pool
@@ -847,8 +859,12 @@ nothing.
 
 **Files:**
 - Create: `Engine/Planning/ClusterPlan.cs`, `PlanJob.cs`, `PlanJob.Scatter.cs`,
-  `PlanJob.Spacing.cs`, `mods/ScrapyardTests/.../Tests/PlanChecker.cs`
-- Test: `Planning/PlanJobTests.cs`, `PlanJobScatterTests.cs`
+  `PlanJob.Spacing.cs`, `Seeds.cs`, `mods/ScrapyardTests/.../Tests/PlanChecker.cs`
+- Modify: `Engine/Planning/ClusterRoll.cs` (the seed is stirred),
+  `Planning/ClusterRollTests.cs` (recorded anew), `Planning/FakeTerrain.cs`
+  (`RidgeTerrain`, and a list of the points asked for), `Planning/PlanContent.cs`
+- Test: `Planning/PlanJobTests.cs`, `PlanJobScatterTests.cs`, `Planning/PlanRun.cs` (runs
+  a job to its end, prints and compares plans)
 
 **Interfaces:**
 - Consumes: tasks 1 to 4.
@@ -921,8 +937,10 @@ the gaps to all placed pieces (*Definitions*; it costs no samples), then `PieceS
 For a fully dynamic piece all of this is done with the level rectangle (`FootprintAt`);
 once it stands, the gaps to all placed pieces are checked again with its
 `Standing.Footprint` (decision 16), and the try fails if one is not kept. Its gap to the
-parent may then be off `g` by what it leans; `PlanChecker` allows a dynamic piece's gap to
-its parent that much over or under `Distance` only in so far as the spacing is kept.
+parent may then be off `g` by what it leans and by what its outline is shorter on a slope
+(a 60 m piece at 24° by 2.5 m); `PlanChecker` therefore holds `Distance` against the level
+rectangle and the spacing against the real outline. A spacing is a single-precision
+number: it is over a `Distance.Max` only when it is so by more than the 1 mm of call 2.
 
 A slot fails when none of its pieces could be placed. In this task a failed required slot
 rejects the site wherever it is; task 6 changes that. A piece that is dropped takes its own
@@ -935,12 +953,14 @@ on the grid of `terrain.SampleStep`, as the planner does: a finer one would find
 above a bottom by the miss the planner accepts. It checks
 no small grid against the real planet (0.05 m is within that noise's reach). It returns
 what is wrong or null: `Parent` is lower than
-the piece's own index, and a dropped piece's is in range; each standing piece is upright at
-its spot; a static piece's bottom is `StaticBurial` under the lowest terrain under its footprint
-at least and not under `min(highest + GroundOffset, lowest - StaticBurial)` (offset 0 where it is above 0); a dynamic one's up is within `MaxSlope` of the
-terrain's and no terrain under its footprint is above its bottom; height variation and
-slope are within the limits; every pair of pieces keeps what *Definitions*
-asks; every scattered piece's gap to its parent is within its `Distance`, 0.02 over at
+the piece's own index, and a dropped piece's is in range; only the first piece is an anchor
+and it is at the site; each piece's `World` is a right-handed frame of unit directions;
+each standing piece is upright at its spot, a fully dynamic one lies on the fitted plane; a static piece's bottom is `StaticBurial` under the lowest terrain under its footprint
+at least, the highest by its `GroundOffset` at least, and it is not under `min(highest + GroundOffset, lowest - StaticBurial)` (offset 0 where it is above 0); a dynamic one's up is within `MaxSlope` of the
+terrain's and its bottom touches the highest terrain under it, no more and no less; height variation and
+the fitted slope are within the limits, for both kinds; every pair of pieces keeps what *Definitions*
+asks; every scattered piece's gap to its parent, counted for the piece standing level as
+it was placed, is within its `Distance` (from the spacing to the parent on), 0.02 over at
 most; `Radius` covers every footprint corner and is not over `RadiusBound`. It uses engine
 types only, so the in-game case can use it against the real planet.
 
@@ -949,8 +969,10 @@ types only, so the in-game case can use it against the real planet.
   reach. Two plans of the same rolled content and site are equal; the heading changes with
   the seed. Anchor on a 20° slope with `MaxSlope` 10: `Rejected`, the rejection names the
   anchor and the slope, and `Samples` is 49 (the frame, and 8 quick looks of 6). Decision
-  9: a static 40 × 10 anchor with `MaxHeightVariation` 2 on a 5° slope is planned in at
-  least 45 of 50 seeds, each time with its long side within 30° of level, and with
+  9: a static 40 × 10 anchor with `MaxHeightVariation` 2 on a 5° slope is planned in 155
+  to 190 of 200 seeds (it fits within 20° of level, one heading in five, so eight tries
+  find one in 86 of 100; the "45 of 50" first written here was too high), each time with
+  its long side within 30° of level, and with
   `Samples` showing the quick looks that failed before; the anchor's heading still varies
   with the seed on flat ground, where the first try is taken. One Scatter slot
   5-10, 200 seeds on flat ground: `PlanChecker` passes each and the child is there each
@@ -971,7 +993,8 @@ types only, so the in-game case can use it against the real planet.
   against its grandparent. Ridges everywhere beyond the anchor (`RidgeTerrain`): an
   optional slot → `Planned` with one `Dropped` entry whose reason names the height
   variation, after 8 tries (count the fake's calls); `Required` → `Rejected`. `Count` 3
-  required where the ridges leave room for one → `Planned`. Slot order: a structure's own
+  required where the clear ground has room for a crate here and there → `Planned` in
+  every one of 100 seeds, with one to three crates, and with crates dropped in some. Slot order: a structure's own
   slots come right after it in `Pieces`, before the theme's next slot. Sphere of radius
   2000, 100 seeds: `PlanChecker` passes (Review Focus 3). **Budget** (Review Focus 5): for
   20 seeds on flat ground and 20 on ridged ground where pieces fail, `Step(1)` until done

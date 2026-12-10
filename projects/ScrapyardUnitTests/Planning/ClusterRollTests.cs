@@ -62,70 +62,64 @@ namespace Scrapyard.UnitTests.Planning
             // Written once from a run and read through by hand. A seed someone wrote down
             // means the cluster it gave then: a change here changes every recorded seed.
             const string Recorded = @"
-seed 1 plan 534011718 loot 237820880
+seed 1 plan 874675148 loot 731086709
 anchor T/Anchors
   House
     slot T/Crate
       Crate
+slot T/Clutter
+  Barrel
+  Barrel
 slot T/Fence
   Panel
   Panel
   -
   -
-seed 2 plan 1655911537 loot 867932563
+  -
+seed 2 plan 18725046 loot 12284443
 anchor T/Anchors
   House
-    slot T/Crate
-      Crate
-      Crate
+slot T/Clutter
+  Crate
+  Barrel
 slot T/Fence
   Panel
   Panel
-  Panel
-  Panel
-  Panel
   -
+  Panel
+  Panel
+  Panel
 slot T/Barn
   Barn
-seed 3 plan 630327709 loot 1498044246
+seed 3 plan 261436792 loot 1081254705
 anchor T/Anchors
   House
-    slot T/Crate
-      Crate
-slot T/Clutter
-  Crate
-slot T/Fence
-  Panel
-  Panel
-  Panel
-  -
-  Panel
-  -
-seed 4 plan 1752227528 loot 2128155929
-anchor T/Anchors
-  House
-    slot T/Crate
-      Crate
-      Crate
-slot T/Clutter
-  Crate
-slot T/Fence
-  Panel
-  -
-  Panel
-  Panel
-  Panel
-seed 5 plan 726643700 loot 610783965
+slot T/Barn
+  Barn
+seed 4 plan 273070141 loot 1162504723
 anchor T/Anchors
   House
 slot T/Clutter
   Barrel
+slot T/Fence
+  Panel
+  Panel
+  Panel
+  Panel
+slot T/Barn
+  Barn
+seed 5 plan 358381020 loot 371262439
+anchor T/Anchors
+  House
+slot T/Clutter
   Crate
 slot T/Fence
   Panel
   Panel
   Panel
+  Panel
   -
+  Panel
 slot T/Barn
   Barn
 ";

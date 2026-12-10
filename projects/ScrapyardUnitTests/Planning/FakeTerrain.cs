@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Scrapyard.Engine.Planning;
 using VRageMath;
 
@@ -20,9 +21,14 @@ namespace Scrapyard.UnitTests.Planning
 
         public abstract Vector3D UpAt(Vector3D point);
 
+        /// <summary>Every point the surface was asked for, in order, once a test sets a list here.</summary>
+        public List<Vector3D> Asked;
+
         public Vector3D SurfaceAt(Vector3D point)
         {
             Calls++;
+            if (Asked != null)
+                Asked.Add(point);
             return Surface(point);
         }
 
@@ -126,6 +132,46 @@ namespace Scrapyard.UnitTests.Planning
             if (Vector3D.Distance(surface, _centre) > _radius)
                 return surface;
             return surface + _inner.UpAt(surface) * _height;
+        }
+    }
+
+    /// <summary>
+    /// Another terrain left as it is around a point and furrowed everywhere else: beyond
+    /// the clear radius the ground rises and drops like a saw's teeth, going outwards, so
+    /// that nothing out there passes a small height variation.
+    /// </summary>
+    public sealed class RidgeTerrain : FakeTerrain
+    {
+        private readonly ITerrain _inner;
+        private readonly Vector3D _centre;
+        private readonly double _clearRadius;
+        private readonly double _height;
+        private readonly double _period;
+
+        /// <param name="centre">A point on the inner terrain's surface.</param>
+        public RidgeTerrain(ITerrain inner, Vector3D centre, double clearRadius, double height, double period)
+        {
+            _inner = inner;
+            _centre = centre;
+            _clearRadius = clearRadius;
+            _height = height;
+            _period = period;
+            SampleStep = inner.SampleStep;
+        }
+
+        public override Vector3D UpAt(Vector3D point)
+        {
+            return _inner.UpAt(point);
+        }
+
+        protected override Vector3D Surface(Vector3D point)
+        {
+            Vector3D surface = _inner.SurfaceAt(point);
+            double beyond = Vector3D.Distance(surface, _centre) - _clearRadius;
+            if (beyond <= 0)
+                return surface;
+            double tooth = beyond / _period;
+            return surface + _inner.UpAt(surface) * (_height * (tooth - Math.Floor(tooth)));
         }
     }
 }

@@ -56,9 +56,20 @@ namespace Scrapyard.UnitTests.Planning
         }
 
         /// <summary>A slot naming a structure or pool of this content. Without a placement it is an anchor's.</summary>
-        public static SlotDef Slot(string id, Placement placement = null, int min = 1, int max = 1, float chance = 1, ConditionSet conditions = null)
+        public static SlotDef Slot(string id, Placement placement = null, int min = 1, int max = 1, float chance = 1, ConditionSet conditions = null,
+            float spacing = 0, bool required = false)
         {
-            return new SlotDef { Mod = Mod, Ref = Key(id), Placement = placement, Count = new IntRange(min, max), Chance = chance, Conditions = conditions };
+            return new SlotDef
+            {
+                Mod = Mod,
+                Ref = Key(id),
+                Placement = placement,
+                Count = new IntRange(min, max),
+                Chance = chance,
+                Conditions = conditions,
+                Spacing = spacing,
+                Required = required,
+            };
         }
 
         public static ScatterPlacement Scatter(double min, double max)

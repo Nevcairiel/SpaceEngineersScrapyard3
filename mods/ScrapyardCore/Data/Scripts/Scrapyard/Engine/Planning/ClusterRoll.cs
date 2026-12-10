@@ -23,7 +23,7 @@ namespace Scrapyard.Engine.Planning
             if (!Conditions.Hold(theme.Conditions, planet))
                 return null;
 
-            var random = new Random(seed);
+            var random = new Random(Seeds.Mix(seed));
             var rolled = new RolledCluster { Theme = theme, Seed = seed };
             rolled.PlanSeed = random.Next();
             rolled.LootSeed = random.Next();
