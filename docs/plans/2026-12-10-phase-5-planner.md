@@ -68,12 +68,19 @@ game with a throw-away test case on the test world's planet (removed again).
   it can be breathed.
 - **Whitelist:** `planet.Generator.Id.SubtypeName`, `planet.HasAtmosphere` and
   `System.Diagnostics.Stopwatch` compile in a mod.
-- **What the query does not see.** The planet's `SurfaceDetail` (5 to 15 m scale, added on
-  slopes of about 30° to 80°) is only part of the voxel signed-distance function. On steep
-  ground the voxel surface can differ from the query. Pieces are limited to much flatter
-  ground by `MaxSlope`, so this is accepted. In the code the detail is added where the
-  height map's own slope is between 30° and 80°, fading in over the first 10°; a
-  `MaxSlope` of 30° or more therefore reaches ground the query describes wrongly. Dug
+- **What the query does not see.** The planet's `SurfaceDetail` is only part of the voxel
+  signed-distance function: extra height, added where the height map's own slope at a
+  point is over a start angle, nothing at that angle and in full a transition further.
+  From `PlanetGeneratorDefinitions.sbc`: start 30° on EarthLike, Alien, Mars, Moon, Europa
+  and Titan (transition 5° to 10°, scale 1 to 15 m), 40° on Pertam, and **8° on Triton**
+  (transition 100°, scale 7 m: at most 0.03 m at 10°, 0.13 m at 15°, 0.27 m at 20° and
+  0.45 m at 25°, times the detail texture's value, which was not read). There the real
+  ground is higher than the query says. That slope is the map's at one point; the
+  planner's is a fit over a footprint, and a footprint fitted at 20° to 25° holds a point
+  over 30° in 7 % of cases on EarthLike (15 m footprint), 19 % on Europa and 92 % on the
+  Moon (57 % even at 10° to 20°). So on steep ground, and on the Moon and Triton from
+  moderate slopes on, a piece can stand a few decimetres into the real ground. This is
+  accepted; task 9 measures it on a slope, and authors keep it small with `MaxSlope`. Dug
   holes, craters and voxel hands are not seen either (design §5.2): voxel edits live in
   the storage above the height map, and the query never asks it. Ore does not change the
   surface.
@@ -169,6 +176,21 @@ game with a throw-away test case on the test world's planet (removed again).
 12. **A line's spot is judged by its first piece only.** A hole in a fence where a later
     panel meets something placed earlier is accepted. Which way a line runs in relation to
     its parent is the author's matter (`FaceParent` and `Direction`).
+13. **`MaxSlope` applies to every piece, is 25° unless the content says otherwise, and
+    `MaxSlope="90"` switches it off.** The built-in value goes from 10 to 25: a generous
+    last check, so that nothing is spawned where it is hard to reach, and under the 30°
+    from which most planets' surface detail comes in (*What the query does not see* has
+    the exceptions). It is no cap: content may set more. 90 means any slope, since a
+    fitted slope can't be more; that needs no new value and no special case, only saying
+    so in the design. In practice the height difference is what limits a building (on a
+    plain slope a `MaxHeightVariation` of 3 binds first for anything longer than 6.4 m),
+    and the slope a vehicle. A fully dynamic piece with a high `MaxSlope` is laid on
+    whatever slope it finds (decision 10) and may slide; that is the author's risk.
+
+14. **The ground at the pivot counts only when the pivot lies inside the piece's box** (seen
+    from above, edges included). A pivot outside it is allowed, with a warning; counting
+    its ground would put a vehicle up to that ground's height into the air and count ground
+    the piece doesn't stand on against a building's `MaxHeightVariation`.
 
 ## Calls made in this plan (to check in review)
 
@@ -190,8 +212,18 @@ Each is my reading or choice where the design leaves room. Say which you want di
    height and upright by gravity there. As the design says, gaps ignore height, so a 5 m gap
    is about 5.2 m along the ground of a 15° slope.
 4. **Sample grid:** under the footprint rectangle, in each direction the smallest odd number
-   of points, 3 at least, that are 5 m apart at most (corners, centre, points in between),
-   plus the pivot. A 300 × 30 m bridge takes 61 × 7 samples.
+   of points, 3 at least, that are one step apart at most (corners, centre, points in
+   between), plus the pivot. **The step follows the planet's size,** decided with Hendrik
+   after the height maps were measured: `5 m · sqrt(radius / 60 km)`, kept within 1 to
+   5 m (`GroundSamples.StepFor`, handed on as `ITerrain.SampleStep`; `PlanetTerrain` takes
+   the planet's `AverageRadius`). The maps have 2048 pixels a side on every planet, so a
+   small planet's relief is finer: between samples 5 m apart, ground within the limits is
+   missed by 0.07 m in the worst 1 % of spots on EarthLike, but by 0.32 m on the Moon
+   (how far ground under 10° leaves the straight line between two samples; with the rule
+   no vanilla body is worse than EarthLike, the Moon at 0.05 m). The miss grows with the square of the step and shrinks with the radius, so
+   a step by the radius's square root keeps it the same: 5 m on EarthLike, Mars and Alien,
+   4.1 m on Triton, 3.5 m on Pertam, 2.0 m on the 9.5 km moons. A 300 × 30 m bridge takes
+   61 × 7 samples on EarthLike and 153 × 17 on the Moon.
 5. **The cheap first look at the anchor** (§5.2: corners and centre) is the first step of
    `PlanJob`, with the anchor's heading and the same limits. Phase 8 runs its own cheap
    checks before it starts the job.
@@ -220,7 +252,8 @@ Each is my reading or choice where the design leaves room. Say which you want di
    phase only draws and hands it on. Theme pick and candidate centres (phase 8) must not
    draw from this generator. **What a seed is good for:** the same plan for the same
    content (the same mods in the same load order, which fixes the order of entries in
-   extended pools), the same planet and the exact same site vector; the plan keeps the site
+   extended pools), the same planet (its radius sets the sample grid, so a change to
+   `StepFor` means recording the plans again) and the exact same site vector; the plan keeps the site
    as it was given, since planning again from the surface point under it moves every sample
    by about a millimetre. With the seeds drawn first, a slot an add-on appends to a theme
    leaves the pieces before it where they were; any other change of content may change the
@@ -280,7 +313,7 @@ Each is my reading or choice where the design leaves room. Say which you want di
     own tilted bottom: highest minus lowest sample along the piece's up. The slope itself is
     `MaxSlope`'s matter there; measured along gravity, the height variation would refuse
     the very slopes the tilt is for. Its footprint on the map stays the level rectangle,
-    which is larger than its true outline from above by 3.4 % at most (at 15°).
+    which is larger than its true outline from above by 3.4 % at 15° and 9.4 % at 25°.
 21. **The example's fence gets `FaceParent="true"`** (to decision 12), so that its first
     panel faces the farm and `Direction="90"` runs the fence across the view from the farm
     instead of any way. Whether the panels then stand end to end is looked at in task 9;
@@ -354,14 +387,16 @@ makes, the one for the map frame's origin included.
    normalised. `right = Cross(forward, up)`.
 3. Grid samples: for each grid point `(x, z)` of `Piece.Box`'s x/z rectangle,
    `S = terrain.SurfaceAt(G + x * right - z * forward)`, height `h = Dot(S - G, up)`.
-4. `low`, `high` = lowest and highest `h` of the grid samples and the pivot's 0. Slope:
+4. `low`, `high` = lowest and highest `h` of the grid samples and, where the pivot lies
+   inside the box's x/z rectangle (decision 14), the pivot's 0. Slope:
    least-squares plane `h = a·x + b·z + c` through the grid samples only, angle
    `atan(sqrt(a² + b²))`; a side of length 0 gives no tilt in its direction.
 5. With a static grid: bottom `min(GroundOffset, low)`.
    Fully dynamic (decision 10, call 20): the piece's up is the fitted plane's,
    `n = Normalize(up - a·right + b·forward)`, its forward is `forward` with its part along
    `n` taken out, normalised. `low` and `high` are taken anew as the lowest and highest
-   `Dot(S - G, n)` of the grid samples and the pivot's 0; bottom `max(GroundOffset, high)`.
+   `Dot(S - G, n)` of the grid samples and, as above, the pivot's 0; bottom
+   `max(GroundOffset, high)`.
 6. `World = MatrixD.CreateWorld(G + up * (bottom - Piece.Box.Min.Y), forward, up)`, for a
    fully dynamic piece with `n` and its forward.
 7. It fails with the first of these reasons: `high - low > MaxHeightVariation`; the slope is
@@ -470,6 +505,7 @@ are float and would put float error into every recorded draw. The same holds for
 ```csharp
 public interface ITerrain
 {
+    double SampleStep { get; }            // metres between samples under a piece (call 4)
     Vector3D UpAt(Vector3D point);        // unit vector against gravity
     Vector3D SurfaceAt(Vector3D point);   // the surface straight below or above the point
 }
@@ -482,12 +518,18 @@ public sealed class MapFrame
     public Vector3D DirectionToWorld(double heading);
 }
 
-public struct GroundFit { public double Low, High, Slope; public int Samples; }  // Slope in degrees
+public struct GroundFit
+{
+    public double Low, High, Slope; public int Samples;   // Slope in degrees
+    public Vector3D Normal;                // the fitted plane's up (decision 10)
+    public double TiltedLow, TiltedHigh;   // lowest and highest sample along Normal (call 20)
+}
 
 public static class GroundSamples
 {
-    public const double Step = 5;
-    public static int Count(double length);   // smallest odd n ≥ 3 with length / (n - 1) ≤ Step
+    public const double LargestStep = 5, SmallestStep = 1, ReferenceRadius = 60000;
+    public static double StepFor(double radius);          // call 4
+    public static int Count(double length, double step);  // smallest odd n ≥ 3 with length / (n - 1) ≤ step
     /// origin, right, forward, up: the piece's axes in the world; min/max: the rectangle in
     /// piece x/z. The grid's samples only; the caller adds the pivot.
     public static GroundFit Under(ITerrain terrain, Vector3D origin, Vector3D right, Vector3D forward,
@@ -500,12 +542,14 @@ world points and directions for them from a `MapFrame`:
 `FlatTerrain(height)` and `SlopeTerrain(degrees, Vector3D downhill)` (planes, up = +Y);
 `SphereTerrain(centre, radius)` (projects along the line to the centre, as the game does);
 `BumpTerrain(inner, Vector3D centre, radius, height)` raises a disc on another terrain;
-`RidgeTerrain(inner, Vector3D centre, clearRadius, height, period)` leaves the ground as it
+and, written in task 5 where it is first used, `RidgeTerrain(inner, Vector3D centre, clearRadius, height, period)` leaves the ground as it
 is within `clearRadius` and beyond it adds a sawtooth of that height and period, so no
 footprint out there passes a small `MaxHeightVariation`.
 
-- [ ] **Step 1: Failing tests.** `Count`: 0 → 3, 10 → 3, 10.01 → 5, 20 → 5, 300 → 61. Flat:
-  `Low == High == 0`, slope 0, `Samples` 9 for a 10 × 10 rectangle. `SlopeTerrain(10°)`
+- [ ] **Step 1: Failing tests.** `StepFor`: 60 km → 5, 120 km → 5, 15 km → 2.5, 9.5 km →
+  1.99, 500 m → 1. `Count` at step 5: 0 → 3, 10 → 3, 10.01 → 5, 20 → 5, 300 → 61; at step
+  2: 300 → 151. The fakes have step 5 unless a test sets another. Flat:
+  `Low == High == 0`, slope 0, `Samples` 9 for a 10 × 10 rectangle, 49 at step 2. `SlopeTerrain(10°)`
   under 20 × 10: slope 10.00 ± 0.01, `High - Low` = the rise over the rectangle by hand,
   the same slope for a rectangle whose axes are turned 30° against the fall. A 1 m bump
   under one sample on flat ground: `High` 1, slope well under 10° (the fit, decision 2).
@@ -528,7 +572,8 @@ footprint out there passes a small `MaxHeightVariation`.
 ### Task 3: Standing one piece on the ground
 
 **Files:**
-- Modify: `Engine/Prefabs/PieceMeasure.cs`, `Engine/Prefabs/PieceMeasurer.cs`,
+- Modify: `Engine/Content/ValueResolver.cs` (`BuiltInMaxSlope`), the comment on
+  `StructureDef.MaxSlope`, and the tests named below (decision 13), `Engine/Prefabs/PieceMeasure.cs`, `Engine/Prefabs/PieceMeasurer.cs`,
   `projects/ScrapyardUnitTests/Content/Complete/Expected.txt`
 - Create: `Engine/Planning/PieceStand.cs`
 - Test: `Prefabs/PieceMeasurerTests.cs`, `Planning/PieceStandTests.cs`, `Planning/PlanBuilder.cs`
@@ -593,6 +638,17 @@ public static class PieceStand
   no small grid check, same limits. Sphere of radius 1000, piece 400 m from the site:
   `World.Up` = the sphere's normal there, forward perpendicular to it (Review Focus 3).
   `Samples` equals the fake's call count.
+  A terrain that answers with NaN (in the game: a planet that failed to load gives its
+  centre, and the up there has no direction): `Failure` says the ground could not be
+  read. Every limit is written so that NaN fails (`!(high - low <= max)`), since NaN
+  passes any `>`.
+  Decision 13: `MaxSlope` 90 on a 60° slope with a wide `MaxHeightVariation` → no failure,
+  for a static and for a dynamic piece. In the content tests: a structure without any
+  `MaxSlope` resolves to 25 (`ValueResolver.BuiltInMaxSlope`); the tests that assert the
+  built-in 10 (`ValueResolverTests`, `ContentLoaderTests`) change, and `RegistryMergerTests`
+  takes another number than 25 for its `Defaults`, or it would pass with the defaults
+  ignored. `PlanBuilder` sets both limits itself (wide ones unless a test says otherwise)
+  and never relies on the built-in values.
 - [ ] **Step 3:** Run; fail.
 - [ ] **Step 4: Implement** `Box` in the measurer's existing single pass over the blocks,
   and `PieceStand` as under *Standing a piece*.
@@ -796,7 +852,9 @@ slots with it.
 
 `PlanChecker.Check(plan, terrain, tolerance)` takes how far a height may be off: 0.001 m
 on the fakes, 0.02 m against `PlanetTerrain`, whose heights carry the float lattice's noise
-and which the checker reaches through other expressions than `PieceStand` did. It checks
+and which the checker reaches through other expressions than `PieceStand` did. It samples
+on the grid of `terrain.SampleStep`, as the planner does: a finer one would find ground
+above a bottom by the miss the planner accepts. It checks
 no small grid against the real planet (0.05 m is within that noise's reach). It returns
 what is wrong or null: `Parent` is lower than
 the piece's own index, and a dropped piece's is in range; each standing piece is upright at
@@ -1036,6 +1094,7 @@ public sealed class PlanetTerrain : ITerrain
 {
     public PlanetTerrain(MyPlanet planet);      // throws when Generator is null or MinimumRadius is 0
     public PlanetInfo Info { get; }       // Generator.Id.SubtypeName, HasAtmosphere
+    public double SampleStep { get; }     // GroundSamples.StepFor(planet.AverageRadius), worked out once in the constructor
     public Vector3D UpAt(Vector3D point);       // away from the planet's centre
     public Vector3D SurfaceAt(Vector3D point);  // GetClosestSurfacePointGlobal
 }
@@ -1081,7 +1140,7 @@ there is no expected file; `Run-Tests.ps1` handles that file as it does
   `SurfaceAt` along the up with `planet.GetIntersectionWithLine(ref LineD, out Vector3D?)`
   (`MyVoxelBase`; it meshes the finest level from the storage, needs no player and sees
   voxel edits, but is too dear for the planner) and log the largest and the mean
-  difference to `SurfaceAt`, per theme and by slope under 5°, 5° to 10° and over. The
+  difference to `SurfaceAt`, per theme and by slope under 5°, 5° to 10°, 10° to 25° and over. The
   numbers are not part of the recorded text. Report them: they decide whether a dynamic
   piece (decision 10) needs a clearance over the highest sample, which would be asked
   before it is built, and they go to phase 6.
@@ -1102,7 +1161,8 @@ there is no expected file; `Run-Tests.ps1` handles that file as it does
     piece's own slots); §4.2 *Structure*, small grids ("the anchor or a required piece
     rejects the site"); §5.3 step 3 ("A required piece that fails rejects the candidate").
   - *Pinned overlap* (decision 3): §4.2 *Pinned* and §5.3 *Pinned* ("no other piece's").
-  - *`MaxSlope`* as the fitted tilt (decision 2): §4.2 *Structure*.
+  - *`MaxSlope`* as the fitted tilt (decision 2): §4.2 *Structure*; its built-in 25 and
+    that 90 switches it off (decision 13).
   - *Scatter* (§4.2 and §5.3): the start on the parent's middle line (decision 8), the gap
     rolled from what the spacing allows (call 16), a line's spot (decision 12).
   - *The anchor's heading tries* (decision 9): §5.2 and §5.3 step 1.
@@ -1134,7 +1194,8 @@ there is no expected file; `Run-Tests.ps1` handles that file as it does
   phases 6 and 8: a terrain re-check before spawn can't use `ITerrain`, which answers the
   same for ever; to notice digging it must ask the storage (`GetIntersectionWithLine`, or
   `GetVoxelContentInBoundingBox_Fast` as the game's own static test does); for phase 12
-  also a validator warning for a `MaxSlope` of 30° or more; new for phase 8: the budget setting, the scatter tries, that theme pick and
+  also a validator warning for a `MaxSlope` of 30° or more (surface detail; Triton's
+  starts at 8°); new for phase 8: the budget setting, the scatter tries, that theme pick and
   candidates must not draw from the content's generator, that a weighted theme pick goes
   over the themes' keys in ordinal order (a dictionary's own order is not fixed), and that
   the clearance from other grids must count a piece's overhang outside a narrowed
