@@ -38,7 +38,9 @@ The rebuild replaces MES with a purpose-built spawning engine. The reasons:
   every feature:
   - a theme with scatter slots and a pool with `NothingWeight`
   - a structure with pinned child slots (the service station with its car and dumpster, or the
-    hangar with its car)
+    hangar with its car), and a piece pinned to a pinned piece. As built: a truck in the hangar
+    with a wheelbarrow on its roof; the same truck is also scattered, so the wheelbarrow lies
+    on a piece that lies on a slope
   - **grids with mechanical connections** (rotors and wheels), static and dynamic, to prove that
     multi-grid pieces spawn intact. Picks from the current prefabs (none of them use pistons):
     - *Tower Crane #04:* a static construction crane, 4 grids joined by 3 rotors, with small-grid
@@ -50,7 +52,8 @@ The rebuild replaces MES with a purpose-built spawning engine. The reasons:
   - both ways of finding "up" (§4.2): a prefab oriented by its cockpit or Remote Control, and
     one with neither that uses the vanilla convention (the base game's `P24_Alien1`, which the
     example names directly without copying it)
-  - a line slot (a run of fence in a theme) and a piece pinned to the ground
+  - a line slot in a ring (a run of fence in a theme), a line slot at an offset (a fence along
+    the hangar's wall) and a piece pinned to the ground
   - structures defined inline in a pool, and one defined on its own with slots
   - a loot rule set with a datapad set
   - the prefab processing rule

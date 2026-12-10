@@ -58,6 +58,13 @@ Structure ScrapyardExample/(NPC-SY) Hangar #01
   blocks: 535, static: yes
   grid 0: large, static, parent none, blocks 535 of 537, ownable, lowest 0.000
     forward (-1.000, 0.000, 0.000), up (0.000, 1.000, 0.000), at (-16.250, 1.250, -10.000)
+Structure ScrapyardExample/(NPC-SY) KCLang Truck #03
+  oriented by: Block on grid 0, RemoteControl/SmallBlockRemoteControl
+  box: (-2.000, 0.000, -5.000) to (2.000, 3.500, 5.000)
+  measured: (-2.000, 0.000, -5.000) to (2.000, 3.500, 5.000)
+  blocks: 509, static: no
+  grid 0: small, dynamic, parent none, blocks 509 of 512, ownable, lowest 0.000
+    forward (0.000, 0.000, 1.000), up (0.000, 1.000, 0.000), at (-0.250, -0.750, 6.250)
 Structure ScrapyardExample/(NPC-SY) Rail Bridge 1A
   oriented by: Block on grid 0, RemoteControl/LargeBlockRemoteControl 'Remote Control'
   box: (-30.000, 0.000, -5.785) to (30.000, 27.512, 5.785)

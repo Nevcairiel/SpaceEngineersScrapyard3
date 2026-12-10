@@ -31,7 +31,7 @@ namespace Scrapyard.UnitTests.Content
             ContentRegistry registry = Load(withAddOn: true);
 
             Assert.Empty(registry.Log.Messages.Select(m => m.ToString()));
-            Assert.Equal("Scrapyard content: 2 mods, 17 structures, 7 pools, 3 themes, 2 loot rule sets, 1 datapad set, 1 processing rule set; 0 errors, 0 warnings, 0 disabled",
+            Assert.Equal("Scrapyard content: 2 mods, 18 structures, 7 pools, 3 themes, 2 loot rule sets, 1 datapad set, 1 processing rule set; 0 errors, 0 warnings, 0 disabled",
                 registry.Summary);
         }
 
@@ -83,7 +83,7 @@ namespace Scrapyard.UnitTests.Content
             ContentRegistry registry = Load();
 
             Assert.Empty(registry.Log.Messages.Select(m => m.ToString()));
-            Assert.Equal("Scrapyard content: 1 mod, 13 structures, 5 pools, 2 themes, 1 loot rule set, 1 datapad set, 1 processing rule set; 0 errors, 0 warnings, 0 disabled",
+            Assert.Equal("Scrapyard content: 1 mod, 14 structures, 5 pools, 2 themes, 1 loot rule set, 1 datapad set, 1 processing rule set; 0 errors, 0 warnings, 0 disabled",
                 registry.Summary);
         }
 
@@ -111,7 +111,7 @@ namespace Scrapyard.UnitTests.Content
             StructureDef hangar = registry.Structures["ScrapyardExample/(NPC-SY) Hangar #01"];
             Assert.Equal(-0.5f, hangar.GroundOffset);
             Assert.False(hangar.GroundOffsetIsOwn);
-            Assert.Equal(2, hangar.Slots.Count);
+            Assert.Equal(4, hangar.Slots.Count);
             Assert.Equal(15f, registry.Structures["ScrapyardExample/(NPC-SY) Wheelbarrow"].MaxSlope);
 
             ThemeDef works = registry.Themes["ScrapyardExample/Works"];
@@ -120,7 +120,7 @@ namespace Scrapyard.UnitTests.Content
             Assert.Equal(-0.5f, outpost.GroundOffset);
             Assert.Equal(new[] { "ScrapyardExample/(NPC-SY) Tower Crane #04", "ScrapyardExample/(NPC-SY) Rail Bridge 1A", "ScrapyardExample/Machines" },
                 works.Slots.Select(s => s.Ref));
-            Assert.Equal(2, registry.Pools["ScrapyardExample/Machines"].Entries.Count);
+            Assert.Equal(3, registry.Pools["ScrapyardExample/Machines"].Entries.Count);
 
             Assert.Equal(2, registry.DatapadSets["ScrapyardExample/SettlerStories"].Entries.Count);
             Assert.StartsWith("The pump failed again last night.", registry.DatapadSets["ScrapyardExample/SettlerStories"].Entries[0].Body);

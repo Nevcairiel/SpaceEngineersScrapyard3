@@ -23,10 +23,13 @@ namespace Scrapyard.UnitTests.Prefabs
 
             foreach (string name in new[]
             {
-                "(NPC-SY) Hangar #01", "(NPC-SY) Silo #01", "(NPC-SY) Silo #02", "(NPC-SY) Water Tower #01", "(NPC-SY) Water Tower #02",
+                "(NPC-SY) Silo #01", "(NPC-SY) Silo #02", "(NPC-SY) Water Tower #01", "(NPC-SY) Water Tower #02",
                 "(NPC-SY) Fence #01", "(NPC-SY) Fence #02", "(NPC-SY) Feed Trough", "(NPC-SY) Farm Crush", "P24_Alien1",
             })
                 game.With(Building(name).Build());
+
+            // Wider than a block or two, or the check of pinned offsets would call the truck in it far outside it.
+            game.With(Building("(NPC-SY) Hangar #01").Armor(3, 0, 0).Build());
 
             game.With(Building("(NPC-SY) Tower Crane #04").Block("CargoContainer", "LargeBlockSmallContainer", 0, 1, 0).Build());
 
@@ -37,6 +40,9 @@ namespace Scrapyard.UnitTests.Prefabs
 
             game.With(Loose("(NPC-SY) Wheelbarrow").Build());
             game.With(Loose("(NPC-SY) Excavator #01").Build());
+
+            // As long as the real one, or the check of pinned offsets would call its roof far outside it.
+            game.With(Loose("(NPC-SY) KCLang Truck #03").Armor(0, 0, 19).Build());
             game.With(Loose("(NPC-SY) Dumpster #01").Block("CargoContainer", "SmallBlockSmallContainer", 0, 1, 0).Build());
             game.With(Loose("(NPC-SY) Dumpster #02").Block("CargoContainer", "SmallBlockSmallContainer", 0, 1, 0).Build());
             game.With(Loose("(NPC-SY) Combine Harvester 01").Block("CargoContainer", "SmallBlockMediumContainer", 0, 1, 0).Build());

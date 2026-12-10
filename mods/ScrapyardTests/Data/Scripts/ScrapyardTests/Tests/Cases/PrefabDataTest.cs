@@ -34,6 +34,7 @@ namespace Scrapyard.Tests.Cases
             { "(NPC-SY) Farm Crush", 1 },
             { "(NPC-SY) Tower Crane #04", 4 },
             { "(NPC-SY) Excavator #01", 5 },
+            { "(NPC-SY) KCLang Truck #03", 1 },
             { "(NPC-SY) Combine Harvester 01", 6 },
             { "(NPC-SY) Rail Bridge 1A", 18 },
             { "P24_Alien1", 1 },

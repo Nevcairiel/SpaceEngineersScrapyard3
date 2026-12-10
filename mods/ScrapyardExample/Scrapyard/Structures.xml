@@ -15,9 +15,30 @@
     <Slot Ref="Dumpsters" Chance="0.5">
       <Pinned OnGround="true" Yaw="90"><Offset x="14" z="-3" /></Pinned>
     </Slot>
+    <!-- A truck parked inside, left of the wheelbarrow. It faces the way the hangar does -->
+    <Slot Ref="(NPC-SY) KCLang Truck #03">
+      <Pinned><Offset x="-4" y="3" z="5" /></Pinned>
+    </Slot>
+    <!--
+      A fence along the right wall, 4 m outside it. The first panel stands at a fixed spot and
+      looks away from the hangar (Yaw 90); the line runs to its right, towards the hangar's back
+    -->
+    <Slot Ref="FencePanels" Count="3-4">
+      <Line Yaw="90" Direction="90"><Offset x="24" z="-12" /></Line>
+    </Slot>
   </Structure>
 
   <Structure Prefab="(NPC-SY) Wheelbarrow" Profile="Loose" />
+
+  <!--
+    A piece pinned to a piece that can itself be pinned: a wheelbarrow on the roof of the truck,
+    over its rear. It lies there wherever the truck is, in the hangar or out on a slope
+  -->
+  <Structure Prefab="(NPC-SY) KCLang Truck #03" Profile="Loose">
+    <Slot Ref="(NPC-SY) Wheelbarrow">
+      <Pinned><Offset x="0" y="3.5" z="-3.25" /></Pinned>
+    </Slot>
+  </Structure>
 
   <!-- Inline structures: each prefab is written once, in its pool -->
   <Pool Id="FarmAnchors" Profile="Building">
@@ -50,6 +71,7 @@
   <Pool Id="Machines" Profile="Loose">
     <Entry Prefab="(NPC-SY) Excavator #01" />
     <Entry Prefab="(NPC-SY) Combine Harvester 01" />
+    <Entry Ref="(NPC-SY) KCLang Truck #03" Weight="0.5" />
   </Pool>
 
   <Pool Id="Clutter">
