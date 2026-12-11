@@ -46,7 +46,7 @@ namespace Scrapyard.Engine.Content
         /// <summary>How many prefabs were read to measure the structures.</summary>
         public int PrefabsRead;
 
-        /// <summary>How many definitions and extensions the validator took out.</summary>
+        /// <summary>How many definitions and extensions were taken out after the mods' content was merged.</summary>
         public int TakenOut;
 
         /// <summary>How many definitions were written but are not used because of an error.</summary>
@@ -59,6 +59,37 @@ namespace Scrapyard.Engine.Content
                     count += mod.RejectedCount;
                 return count;
             }
+        }
+
+        /// <summary>
+        /// Takes a theme with an error out, with the pools made from its slots' entries.
+        /// A mod whose extension added to it is told.
+        /// </summary>
+        public void RemoveTheme(ThemeDef theme)
+        {
+            Themes.Remove(theme.Key);
+            TakenOut++;
+
+            // A pool made from a slot's entries goes with the slot's owner.
+            if (theme.Anchor.OwnPool != null)
+                Pools.Remove(theme.Anchor.OwnPool.Key);
+            foreach (SlotDef slot in theme.Slots)
+            {
+                if (slot.OwnPool != null)
+                    Pools.Remove(slot.OwnPool.Key);
+            }
+
+            foreach (Where extension in theme.ExtendedFrom)
+                ExtensionGoesWith(extension, theme);
+        }
+
+        /// <summary>Tells a mod that its extension is skipped because the pool or theme it adds to is not used.</summary>
+        public void ExtensionGoesWith(Where extension, Definition target)
+        {
+            string word = target.Kind.ToLowerInvariant();
+            Log.Warning(extension.Mod, extension.File, target.Kind, target.Key,
+                "this mod's extension is skipped: the " + word + " of mod '" + target.Mod + "' it adds to is not used (see its error)");
+            Known[extension.Mod].SkipExtension();
         }
 
         /// <summary>

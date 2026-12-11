@@ -2,8 +2,10 @@ using System;
 using System.Globalization;
 using Sandbox.ModAPI;
 using Scrapyard.Engine.Content;
+using Scrapyard.Engine.Spawning;
 using Scrapyard.Game.Content;
 using Scrapyard.Game.Prefabs;
+using Scrapyard.Game.Spawning;
 using VRage.Game.Components;
 using VRage.Utils;
 
@@ -33,6 +35,24 @@ namespace Scrapyard.Game
                 MyLog.Default.WriteLineAndConsole(LogPrefix + message);
             MyLog.Default.WriteLineAndConsole(Content.Summary);
             MyLog.Default.WriteLineAndConsole(LogPrefix + "content loaded in " + seconds.ToString("0.0", CultureInfo.InvariantCulture) + " s, " + Content.PrefabsRead + " prefabs read");
+        }
+
+        public override void BeforeStart()
+        {
+            if (Content == null)
+                return;
+
+            // Not in LoadData: the game creates the factions that mods define after it.
+            int before = Content.Log.Messages.Count;
+            OwnerCheck.Apply(Content, new GameFactions());
+            if (Content.Log.Messages.Count == before)
+                return;
+
+            for (int i = before; i < Content.Log.Messages.Count; i++)
+                MyLog.Default.WriteLineAndConsole(LogPrefix + Content.Log.Messages[i]);
+
+            // The summary written at load no longer holds.
+            MyLog.Default.WriteLineAndConsole(Content.Summary);
         }
 
         protected override void UnloadData()

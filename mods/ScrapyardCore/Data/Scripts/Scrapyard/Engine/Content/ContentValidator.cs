@@ -465,20 +465,12 @@ namespace Scrapyard.Engine.Content
 
                 // Another mod's extension goes with the pool; that mod is told.
                 foreach (Where extension in pool.ExtendedFrom)
-                    ExtensionGoesWith(extension, pool);
+                    _registry.ExtensionGoesWith(extension, pool);
             }
 
             private void RemoveTheme(ThemeDef theme)
             {
-                _registry.Themes.Remove(theme.Key);
-                _registry.TakenOut++;
-
-                RemoveSlotPools(theme.Anchor);
-                foreach (SlotDef slot in theme.Slots)
-                    RemoveSlotPools(slot);
-
-                foreach (Where extension in theme.ExtendedFrom)
-                    ExtensionGoesWith(extension, theme);
+                _registry.RemoveTheme(theme);
             }
 
             // A pool made from a slot's entries goes with the slot's owner: nothing more
@@ -487,14 +479,6 @@ namespace Scrapyard.Engine.Content
             {
                 if (slot.OwnPool != null)
                     _registry.Pools.Remove(slot.OwnPool.Key);
-            }
-
-            private void ExtensionGoesWith(Where extension, Definition target)
-            {
-                string word = target.Kind.ToLowerInvariant();
-                _log.Warning(extension.Mod, extension.File, target.Kind, target.Key,
-                    "this mod's extension is skipped: the " + word + " of mod '" + target.Mod + "' it adds to is not used (see its error)");
-                _registry.Known[extension.Mod].SkipExtension();
             }
 
             // "'A', 'B' and 3 more" for a long list.

@@ -14,6 +14,7 @@ namespace Scrapyard.Tests
                 new PlanetSurfaceTest(),
                 new ContentFilesTest(),
                 new ExampleContentTest(),
+                new OwnerFactionTest(),
                 new PrefabDataTest(),
                 new PrefabMeasuresTest(),
                 new ClusterPlansTest(),

@@ -310,26 +310,26 @@ for them.
   ships its faction as a faction definition with IsDefault (Data/Factions.sbc). The theme is
   disabled`.
 
-- [ ] **Step 1: Unit tests** in `OwnerCheckTests`: a theme with a known owner stays and
+- [x] **Step 1: Unit tests** in `OwnerCheckTests`: a theme with a known owner stays and
   nothing is logged; a theme with an unknown owner is gone from `registry.Themes` and one
   error with the text above names it; two themes with the same unknown owner give two
   errors; the structures and pools of a disabled theme stay.
-- [ ] **Step 2: Run them.** Expected: FAIL, `OwnerCheck` not defined.
-- [ ] **Step 3: Implement `OwnerCheck` and `GameFactions`**
+- [x] **Step 2: Run them.** Expected: FAIL, `OwnerCheck` not defined.
+- [x] **Step 3: Implement `OwnerCheck` and `GameFactions`**
   (`MyAPIGateway.Session.Factions.TryGetFactionByTag(tag)`, its `FounderId`).
-- [ ] **Step 4: `Factions.sbc` in the example mod:** tag `SCRAP`, name "Scrapyard
+- [x] **Step 4: `Factions.sbc` in the example mod:** tag `SCRAP`, name "Scrapyard
   Wreckers", `IsDefault` true, `<Type>None</Type>`, `DefaultRelation` Enemies,
   `AcceptHumans` false, `AutoAcceptMember` false, `StaticReputation` true,
   `StartingReputation` -1500.
-- [ ] **Step 5: The session runs the check in `BeforeStart()`,** not in `LoadData()`: the
+- [x] **Step 5: The session runs the check in `BeforeStart()`,** not in `LoadData()`: the
   game creates default factions while it loads the session, and whether that is before a
   mod's `LoadData` is not known. The messages go to the game log as the load messages do.
-- [ ] **Step 6: In-game case `owner-faction-found`:** `SCRAP` exists and has a founder; the
+- [x] **Step 6: In-game case `owner-faction-found`:** `SCRAP` exists and has a founder; the
   three example themes are still in the registry; `OwnerCheck.Apply` on a copy of the
   registry with a theme owned by `NOPE` removes it.
-- [ ] **Step 7: Rewrite design §6.3** to the decision above, with the `<Type>` trap for the
+- [x] **Step 7: Rewrite design §6.3** to the decision above, with the `<Type>` trap for the
   conversion (phase 12 gets a line in the roadmap).
-- [ ] **Step 8: Run the suite.** Expected: `RESULT: passed`. Stop for review; commit.
+- [x] **Step 8: Run the suite.** Expected: `RESULT: passed`. Stop for review; commit.
 
 ### Task 3: One loader for prefabs
 

@@ -707,9 +707,22 @@ trading stations in `MyStationCellGenerator` use the same option).
 
 - Grid owner: LiteNPCSpawner uses the faction's `FounderId`.
 
-- Check: `MyAPIGateway.Session.Factions.TryGetFactionByTag`.
-- Create if missing: `CreateNPCFaction`. Confirm in game how a newly created faction's relations
-  behave.
+- Check: `MyAPIGateway.Session.Factions.TryGetFactionByTag`. The tag table ignores case.
+- The engine creates no faction. `CreateNPCFaction` cuts the tag to 4 characters. A faction
+  definition with `IsDefault` is created by the game on every load of a world
+  (`MyFactionCollection.CreateDefaultFactions`, server only, skipped when the tag exists),
+  with a new NPC identity named after the definition's `Founder` as its founder.
+  `CreateFactionInternal` refuses when `MaxFactionsCount` is above 0 and that many factions
+  with `AcceptHumans` exist; the new identity is removed again and nothing is logged.
+- Relations: with `StaticReputation` the faction's type is not asked for players
+  (`ForceRelationToPlayers` returns at once); `StartingReputation` -1500 is below the
+  neutral limit, so every player is an enemy. Without `<Type>` the type is `Custom`, new
+  identities get the default reputation 0, and `CompatDefaultFactions` takes the type from
+  the definition again on the next load, which gives `None`: that is the old definition's "neutral until saved and loaded".
+- Order at session start: the mods' `LoadData`, then the default factions, then
+  `BeforeStart`. The check of the themes' owners therefore runs in `BeforeStart`.
+- Shown in game (case `owner-faction-found`): `SCRAP` from the example mod's `Factions.sbc`
+  exists with a founder at the first tick.
 
 ## Loot (design §7)
 

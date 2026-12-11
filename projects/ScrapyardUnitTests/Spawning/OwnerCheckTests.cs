@@ -1,0 +1,117 @@
+using System.Collections.Generic;
+using System.Linq;
+using Scrapyard.Engine.Content;
+using Scrapyard.Engine.Spawning;
+using Scrapyard.UnitTests.Content;
+using Xunit;
+
+namespace Scrapyard.UnitTests.Spawning
+{
+    public class OwnerCheckTests : PipelineTestBase
+    {
+        private const string Pool = "<Pool Id=\"Sheds\"><Entry Prefab=\"Shed\" /></Pool>";
+
+        private sealed class FakeFactions : IFactions
+        {
+            public readonly Dictionary<string, long> Founders = new Dictionary<string, long>();
+
+            public long? FounderOf(string tag)
+            {
+                long founder;
+                return Founders.TryGetValue(tag, out founder) ? founder : (long?)null;
+            }
+        }
+
+        private readonly FakeFactions _factions = new FakeFactions { Founders = { { "SCRAP", 77 } } };
+
+        private static string Theme(string id, string owner)
+        {
+            return "<Theme Id=\"" + id + "\" Owner=\"" + owner + "\"><Anchor Ref=\"Sheds\" /></Theme>";
+        }
+
+        [Fact]
+        public void AThemeWhoseOwnerExistsStays()
+        {
+            ContentRegistry registry = Load(Pool + Theme("Farm", "SCRAP"));
+
+            OwnerCheck.Apply(registry, _factions);
+
+            Assert.Empty(Log.Messages);
+            Assert.Equal("A/Farm", registry.Themes.Keys.Single());
+            Assert.Equal(0, registry.Disabled);
+        }
+
+        [Fact]
+        public void AThemeWhoseOwnerIsMissingIsDisabledWithAnError()
+        {
+            ContentRegistry registry = Load(Pool + Theme("Farm", "SCRAP") + Theme("Works", "NOPE"));
+
+            OwnerCheck.Apply(registry, _factions);
+
+            Assert.Equal("A/Farm", registry.Themes.Keys.Single());
+            ContentMessage error = Log.Messages.Single();
+            Assert.Equal(ContentSeverity.Error, error.Severity);
+            Assert.Equal("Theme", error.Kind);
+            Assert.Equal("Works", error.Id);
+            Assert.Equal("A", error.Mod);
+            Assert.Equal("its Owner faction 'NOPE' does not exist in this world. A content mod ships its faction as a faction definition with IsDefault (Data/Factions.sbc). The theme is disabled", error.Text);
+            Assert.Equal(1, Log.ErrorCount);
+            Assert.Equal(1, registry.Disabled);
+        }
+
+        [Fact]
+        public void TwoThemesWithTheSameMissingOwnerGiveTwoErrors()
+        {
+            ContentRegistry registry = Load(Pool + Theme("Farm", "NOPE") + Theme("Works", "NOPE"));
+
+            OwnerCheck.Apply(registry, _factions);
+
+            Assert.Empty(registry.Themes);
+            Assert.Equal(new[] { "Farm", "Works" }, Log.Messages.Select(m => m.Id).OrderBy(id => id));
+            Assert.Equal(2, registry.Disabled);
+        }
+
+        [Fact]
+        public void TheStructuresAndPoolsOfADisabledThemeStay()
+        {
+            ContentRegistry registry = Load(Pool + Theme("Farm", "NOPE"));
+
+            OwnerCheck.Apply(registry, _factions);
+
+            Assert.Equal("A/Shed", registry.Structures.Keys.Single());
+            Assert.Equal("A/Sheds", registry.Pools.Keys.Single());
+        }
+
+        [Fact]
+        public void ADisabledThemeGoesAsOneWithAnyOtherErrorDoes()
+        {
+            // The theme's anchor has its own entry, and mod B adds a slot to the theme.
+            ContentRegistry registry = Load(
+                Pool + "<Theme Id=\"Farm\" Owner=\"NOPE\"><Anchor><Entry Prefab=\"Barn\" /></Anchor></Theme>",
+                "<Theme Id=\"A/Farm\" Mode=\"Extend\"><Slot Ref=\"A/Sheds\">" + Scatter + "</Slot></Theme>");
+            Assert.Empty(Log.Messages);
+            Assert.Equal(2, registry.Pools.Count);
+
+            OwnerCheck.Apply(registry, _factions);
+
+            Assert.Empty(registry.Themes);
+            Assert.Equal("A/Sheds", registry.Pools.Keys.Single());
+            ContentMessage warning = Warnings.Single();
+            Assert.Equal("B", warning.Mod);
+            Assert.Equal("this mod's extension is skipped: the theme of mod 'A' it adds to is not used (see its error)", warning.Text);
+            Assert.Equal(2, registry.Disabled);
+        }
+
+        [Fact]
+        public void AFactionWithoutAFounderDisablesItsThemes()
+        {
+            _factions.Founders["LOST"] = 0;
+            ContentRegistry registry = Load(Pool + Theme("Farm", "LOST"));
+
+            OwnerCheck.Apply(registry, _factions);
+
+            Assert.Empty(registry.Themes);
+            Assert.Equal("its Owner faction 'LOST' has no founder, so its grids would belong to nobody. The theme is disabled", Log.Messages.Single().Text);
+        }
+    }
+}

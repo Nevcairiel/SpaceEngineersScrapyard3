@@ -22,7 +22,7 @@ namespace Scrapyard.Engine.Content.Definitions
         /// <summary>Where the theme may appear. Null: anywhere.</summary>
         public ConditionSet Conditions;
 
-        /// <summary>The tag of the faction that owns the cluster's grids. Null: nobody.</summary>
+        /// <summary>The tag of the faction that owns the cluster's grids. Never null in a loaded theme.</summary>
         public string Owner;
 
         /// <summary>The loot rule set for structures that name none. Null: none.</summary>

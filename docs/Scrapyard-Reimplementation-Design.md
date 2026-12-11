@@ -181,7 +181,7 @@ The rebuild replaces MES with a purpose-built spawning engine. The reasons:
 
    *References and numbers*
    - every referenced prefab, container type, pool, structure, profile, loot rule set,
-     processing rule set, datapad set and block definition exists (a missing faction is handled separately, §6.3)
+     processing rule set, datapad set and block definition exists (a missing faction is checked later, §6.3)
    - numbers are in range (min ≤ max, chances between 0 and 1, counts, weights and distances
      not negative, at least one entry with a weight above 0 in every pool)
    - unknown element and attribute names (see *Schema rule*, §4.2)
@@ -1320,14 +1320,25 @@ Processing rules are defined in content and applied to the cloned builders befor
 
 ### 6.3 Faction
 
-- The content mod ships the faction as a vanilla faction definition, as today.
-- At session start, the engine checks that every theme's `Owner` faction exists.
-- If it's missing, as can happen when the mod is added to an existing save, the engine
-  creates it as an NPC faction, using the tag from the theme and the name from the faction
-  definition (the tag again if there is none),
-  then sets it hostile to players to match today. If that fails, the theme is disabled with an
-  error, so nothing spawns as unowned grids. The builder should confirm in game how a newly
-  created faction's relations behave.
+- The content mod ships the faction as a vanilla faction definition (`Data/Factions.sbc`)
+  with `IsDefault` true. The game creates every such faction on each load of a world, on the
+  server, if no faction has its tag yet. That also covers a mod added to an existing save.
+  One case is left: a world with `MaxFactionsCount` set that already has that many factions
+  players can join. The game then creates no further faction, and the theme is disabled.
+- The engine never creates a faction. The game's call for it cuts a tag to 4 characters
+  (`SCRAP` would become `SCRA`), and with the definition there is nothing left for it to do.
+- Before the first tick (the game creates the factions after the mods' data is loaded), the
+  engine checks every theme's `Owner`. A theme whose faction does not exist, or has no
+  founder, is disabled with an error, so nothing spawns as unowned grids. It is taken out as
+  a theme with any other error is (§4): a mod that extended it gets a warning, and the
+  structures and named pools stay. Tags are compared without regard to case, as the game does.
+- The grids belong to the faction's founder, the NPC identity the game creates from the
+  definition's `Founder` name.
+- For an always hostile faction the definition has
+  `<StaticReputation>true</StaticReputation>` and `<StartingReputation>-1500</StartingReputation>`,
+  and `<Type>None</Type>` as the game's own such factions have. A definition with neither
+  `<Type>` nor `StaticReputation`, as the old Scrapyard one, leaves new players neutral to
+  the faction until the world is saved and loaded again.
 
 ## 7. After spawning
 
@@ -1612,7 +1623,7 @@ into the new content. No translation logic for old content lives in the engine.
 | Variant sets (Rail Ballast 1A–D) | A pool of four structures |
 | Loot group and loot profiles | One loot rule set, using the same container types |
 | Cluster Core, Remote Controls, `DeleteThisBlock` blocks | Gone. `StripLegacyHelpers` removes them at spawn, after the Remote Control has been read for the piece frame. |
-| `SCRAP` faction definition | Unchanged |
+| `SCRAP` faction definition | Gets `<Type>None</Type>`, `StaticReputation` and `StartingReputation` (§6.3) |
 
 Known issues in today's content to decide on during that conversion:
 - eleven prefabs take their orientation from a different block than today, because the engine
