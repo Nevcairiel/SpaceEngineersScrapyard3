@@ -10,6 +10,11 @@ namespace Scrapyard.Tests
     /// <summary>
     /// Runs the in-game tests when a world with the testing mod is loaded, on the server
     /// only, and writes the result file to the mod's local storage.
+    /// <para>
+    /// Which of the run's two sessions this is, the result file says: one that a first
+    /// session finished ends with a NEXT line. <c>Run-Tests.ps1</c> deletes the file before
+    /// a run, so a first session finds none.
+    /// </para>
     /// </summary>
     [MySessionComponentDescriptor(MyUpdateOrder.BeforeSimulation)]
     public class GameTestSession : MySessionComponentBase
@@ -33,7 +38,7 @@ namespace Scrapyard.Tests
 
             if (_runner == null)
             {
-                _runner = new GameTestRunner(GameTestList.All());
+                _runner = CreateRunner();
                 _runId = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
                 // Written before the first test runs, so a file left by an earlier run can't
                 // be mistaken for this one.
@@ -52,6 +57,31 @@ namespace Scrapyard.Tests
                 _finished = true;
                 MyLog.Default.WriteLineAndConsole(
                     "Scrapyard tests: passed=" + _runner.Passed + " failed=" + _runner.Failed);
+            }
+        }
+
+        private static GameTestRunner CreateRunner()
+        {
+            string earlier = GameTestRunner.Earlier(ReadReport());
+            if (earlier != null)
+                return new GameTestRunner(GameTestList.Second(), earlier, true);
+            return new GameTestRunner(GameTestList.First(), null, GameTestList.Second().Count == 0);
+        }
+
+        // The report an earlier session left; null when there is none or it can't be read.
+        private static string ReadReport()
+        {
+            try
+            {
+                if (!MyAPIGateway.Utilities.FileExistsInLocalStorage(ResultFileName, typeof(GameTestSession)))
+                    return null;
+                using (TextReader reader = MyAPIGateway.Utilities.ReadFileInLocalStorage(ResultFileName, typeof(GameTestSession)))
+                    return reader.ReadToEnd();
+            }
+            catch (Exception e)
+            {
+                MyLog.Default.WriteLineAndConsole("Scrapyard tests: could not read " + ResultFileName + ": " + e);
+                return null;
             }
         }
 

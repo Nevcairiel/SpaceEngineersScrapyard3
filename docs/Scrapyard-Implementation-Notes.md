@@ -1677,7 +1677,8 @@ Checks worth automating once a harness exists:
 - **The server loads the world it ran last, not `LoadWorld`,** unless
   `<IgnoreLastSession>true</IgnoreLastSession>` is set in `SpaceEngineers-Dedicated.cfg` (the
   last world is recorded in `Instance\Saves\LastSession.sbl`). `Run-Tests.ps1` sets it, and
-  fails the run when the game log's "Loading session:" line names another world. Until phase 3
+  fails the run when a "Loading session:" line of the game log names another world, or when
+  there are fewer such lines than starts of the server. Until phase 3
   task 1 the script missed this, and the runs used a stale world copy with the same content.
 - The server's logs are `Logs\Keen-<date>.log` (game) and `Logs\Torch-<date>.log`, both appended
   across runs on the same day; read only the part written by the current run.
@@ -1692,10 +1693,29 @@ Checks worth automating once a harness exists:
   `-TimeoutSeconds` (default 300), `-SkipUnitTests`, `-SkipServer`.
 - Exit code 0: all passed. 1: a unit test or in-game test failed. 2: the run itself failed.
   The last output line is `RESULT: passed`, `RESULT: failed` or `RESULT: run failed: <why>`.
+- **The in-game tests run over two sessions of the server** (since phase 7 task 2), so that
+  cases can check what a save keeps. `GameTestList.First()` is the first session's list; its
+  last case saves the world with `MyAPIGateway.Session.Save()`, and no other case saves. The
+  session's result then ends with `NEXT passed=<n> failed=<n>` in place of `DONE`. The script
+  ends the server, checks that the world's `Sandbox.sbc` was written during the run, and
+  starts the server again on the same world folder, without a fresh copy. The testing mod
+  finds the result file ending with `NEXT`, runs `GameTestList.Second()` and writes one result
+  with both sessions' lines and a `DONE` line with the counts of both. A first session with
+  failed cases is still followed by the second. The timeout is for both together.
+  Run: the second session took 15 s after 123 s for the first.
+- A case of the first session leaves something for a case of the second with
+  `SessionNotes.Set(name, value)`, read with `SessionNotes.Get(name)`: the file
+  `ScrapyardTestNotes.txt` next to the result file. It is outside the world on purpose: what
+  the world kept is what the cases check, so it can't carry the expectation. The pair
+  `session-handover-save` and `session-handover-load` proves the second session is on the
+  saved world: a random number noted, set as a world variable, and found again.
+- Starting the dev server by hand on a result file that ends with `NEXT` (a run that stopped
+  between its sessions) runs the second session's cases only. Delete the result file to get
+  the first session's.
 - What it changes on the dev server, all inside `Instance`: links in `Mods`, the world
   `Saves\SYTest` (replaced by a fresh copy of `tests\worlds\SYTest` on every run, with autosave
-  set to 0), the `LoadWorld` entry in `SpaceEngineers-Dedicated.cfg`, and the old result file,
-  which it deletes before starting.
+  set to 0), the `LoadWorld` entry in `SpaceEngineers-Dedicated.cfg`, and the old result file
+  and notes file, which it deletes before starting.
 - It refuses to run while a `Torch.Server.exe` from that folder is running, and ends only the
   process it started.
 - A mod that fails to compile shows in the game log as `MOD_ERROR: <mod name>`, followed by

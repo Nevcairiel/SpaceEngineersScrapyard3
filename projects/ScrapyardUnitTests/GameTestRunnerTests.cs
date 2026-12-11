@@ -236,6 +236,77 @@ namespace Scrapyard.UnitTests
         }
 
         [Fact]
+        public void ARunThatIsNotTheLastEndsWithNext()
+        {
+            var runner = new GameTestRunner(new IGameTest[]
+            {
+                new FakeTest("a", 10, GameTestStatus.Passed),
+                new FakeTest("b", 10, GameTestStatus.Failed) { FailMessage = "no" },
+                new FakeTest("c", 10, GameTestStatus.Passed),
+            }, null, false);
+            for (int i = 0; i < 3; i++)
+                runner.Tick();
+            Assert.True(runner.IsDone);
+            Assert.Equal("RUN r1\nPASS a\nFAIL b: no\nPASS c\nNEXT passed=2 failed=1\n", runner.Report("r1"));
+        }
+
+        [Fact]
+        public void ARunThatIsNotTheLastHasNoLastLineWhileItRuns()
+        {
+            var runner = new GameTestRunner(new IGameTest[]
+            {
+                new FakeTest("a", 10, GameTestStatus.Passed),
+                new FakeTest("b", 10, GameTestStatus.Passed),
+            }, null, false);
+            runner.Tick();
+            Assert.Equal("RUN r1\nPASS a\n", runner.Report("r1"));
+        }
+
+        [Fact]
+        public void OnlyResultLinesAreTakenFromWhatIsGivenAsEarlier()
+        {
+            var runner = new GameTestRunner(new IGameTest[0], "RUN r1\nPASS a\n\nNEXT passed=9 failed=9\nDONE passed=9 failed=9\n", true);
+            Assert.Equal("RUN r2\nPASS a\nDONE passed=1 failed=0\n", runner.Report("r2"));
+        }
+
+        [Fact]
+        public void EarlierLinesComeFirstAndAreCounted()
+        {
+            var runner = new GameTestRunner(new IGameTest[] { new FakeTest("c", 10, GameTestStatus.Passed) }, "PASS a\nFAIL b: no\n", true);
+            Assert.Equal("RUN r2\nPASS a\nFAIL b: no\n", runner.Report("r2"));
+            runner.Tick();
+            Assert.Equal("RUN r2\nPASS a\nFAIL b: no\nPASS c\nDONE passed=2 failed=1\n", runner.Report("r2"));
+            Assert.Equal(1, runner.Passed);
+            Assert.Equal(0, runner.Failed);
+        }
+
+        [Fact]
+        public void AnEmptyLastRunWithEarlierLinesIsDoneAtOnce()
+        {
+            var runner = new GameTestRunner(new IGameTest[0], "PASS a\n", true);
+            Assert.Equal("RUN r2\nPASS a\nDONE passed=1 failed=0\n", runner.Report("r2"));
+        }
+
+        [Fact]
+        public void EarlierLinesAreTakenFromAWholeReport()
+        {
+            // What a first session left in the result file.
+            string earlier = GameTestRunner.Earlier("RUN r1\r\nPASS a\nFAIL b: no\nNEXT passed=1 failed=1\n");
+            Assert.Equal("PASS a\nFAIL b: no\n", earlier);
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData("RUN r1\nPASS a\n")]
+        [InlineData("RUN r1\nPASS a\nDONE passed=1 failed=0\n")]
+        [InlineData("NEXT passed=1 failed=0\nPASS a\n")]
+        public void AReportThatDoesNotEndWithNextIsNoFirstSession(string report)
+        {
+            Assert.Null(GameTestRunner.Earlier(report));
+        }
+
+        [Fact]
         public void TickAfterTheEndDoesNothing()
         {
             var a = new FakeTest("a", 10, GameTestStatus.Passed);

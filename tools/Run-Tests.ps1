@@ -9,7 +9,9 @@
        earlier run left of prefab measures and cluster plans that differed and of what the
        spawned clusters did, and the game's prefab caches (*.sbcB5) in the mods.
     3. Starts the server with the test host plugin, waits for the testing mod's result file,
-       ends the server and reads the result and the game log.
+       ends the server and reads the result and the game log. The in-game tests run over
+       two sessions: the first ends with a save of the world, then the server is ended and
+       started again on what was saved, for the cases that check what a save keeps.
 
     The script ends only the server process it started, and changes nothing outside the
     dev server's instance folder.
@@ -26,7 +28,7 @@
     D:\Modding\SpaceEngineers\SY-Torch-DevServer.
 
 .PARAMETER TimeoutSeconds
-    How long to wait for the in-game tests to finish. Default 300.
+    How long to wait for the in-game tests to finish, both sessions together. Default 300.
 
 .PARAMETER SkipUnitTests
     Build, but don't run the unit tests.
@@ -55,6 +57,8 @@ $pluginFolder = Join-Path $repoRoot 'plugins\ScrapyardTestHost\bin\x64\Debug\net
 $worldSource = Join-Path $repoRoot 'tests\worlds\SYTest'
 $worldName = 'SYTest'
 $resultFileName = 'ScrapyardTestResults.txt'
+# What cases of the first session note for cases of the second.
+$notesFileName = 'ScrapyardTestNotes.txt'
 # Written by the case example-prefabs-measured when the measures are not the recorded ones.
 $measuresFileName = 'PrefabMeasures.Actual.txt'
 # Written by the case example-clusters-planned when the plans are not the recorded ones.
@@ -175,6 +179,9 @@ if ($config -match '<IgnoreLastSession>[^<]*</IgnoreLastSession>') {
 # An old result must never be read as this run's.
 $resultFile = Join-Path $instance (Join-Path 'Storage' (Join-Path $storageFolder $resultFileName))
 if (Test-Path -LiteralPath $resultFile) { Remove-Item -LiteralPath $resultFile -Force }
+# Nor an old note as one of this run's first session.
+$notesFile = Join-Path (Split-Path -Parent $resultFile) $notesFileName
+if (Test-Path -LiteralPath $notesFile) { Remove-Item -LiteralPath $notesFile -Force }
 $measuresFile = Join-Path (Split-Path -Parent $resultFile) $measuresFileName
 if (Test-Path -LiteralPath $measuresFile) { Remove-Item -LiteralPath $measuresFile -Force }
 $plansFile = Join-Path (Split-Path -Parent $resultFile) $plansFileName
@@ -212,37 +219,74 @@ Write-Step 'In-game tests'
 
 $arguments = "-autostart -nogui -noupdate -testplugin `"$pluginFolder`""
 $windowStyle = if ($ShowServer) { 'Normal' } else { 'Hidden' }
-$server = Start-Process -FilePath $serverExe -ArgumentList $arguments -WorkingDirectory $ServerPath -PassThru -WindowStyle $windowStyle
-Write-Host "started the server (process $($server.Id)), waiting up to $TimeoutSeconds s"
-
 $stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
-$done = $false
-$exitedEarly = $false
-$modFailed = $false
-try {
-    while ($stopwatch.Elapsed.TotalSeconds -lt $TimeoutSeconds) {
-        Start-Sleep -Seconds 1
-        if ((Test-Path -LiteralPath $resultFile) -and ((Read-FileFrom $resultFile 0) -match '(?m)^DONE ')) {
-            $done = $true
-            break
+$script:server = $null
+$script:sessions = 0
+
+function Start-Server {
+    $script:server = Start-Process -FilePath $serverExe -ArgumentList $arguments -WorkingDirectory $ServerPath -PassThru -WindowStyle $windowStyle
+    $script:sessions++
+    Write-Host ("started the server (process {0}), waiting up to {1:n0} s" -f $script:server.Id, ($TimeoutSeconds - $stopwatch.Elapsed.TotalSeconds))
+}
+
+# The result file's first line, which names the session that wrote it.
+function Get-RunLine([string] $text) {
+    return [regex]::Match($text, '^RUN [^\r\n]*').Value
+}
+
+# Waits until the result file has a line that starts with one of the given words, and ends
+# the server. Returns that word, or why there is none: 'exited', 'mod failed', 'timeout',
+# or 'first again' when a session other than $notOf wrote a NEXT line that was not waited for.
+function Wait-Server([string[]] $words, [string] $notOf = '') {
+    $pattern = '(?m)^(' + ($words -join '|') + ') '
+    try {
+        while ($stopwatch.Elapsed.TotalSeconds -lt $TimeoutSeconds) {
+            Start-Sleep -Seconds 1
+            if (Test-Path -LiteralPath $resultFile) {
+                $text = Read-FileFrom $resultFile 0
+                $found = [regex]::Match($text, $pattern)
+                if ($found.Success) { return $found.Groups[1].Value }
+                if ($notOf -and ($text -match '(?m)^NEXT ') -and ((Get-RunLine $text) -ne $notOf)) { return 'first again' }
+            }
+            if ($script:server.HasExited) { return 'exited' }
+            # No point in waiting for tests of a mod that didn't compile.
+            if ((Get-RunLog) -match $modErrorPattern) { return 'mod failed' }
         }
-        if ($server.HasExited) {
-            $exitedEarly = $true
-            break
+        return 'timeout'
+    } finally {
+        # End the process this script started, and only that one.
+        if (-not $script:server.HasExited) {
+            Stop-Process -Id $script:server.Id -Force
+            $script:server.WaitForExit(30000) | Out-Null
         }
-        # No point in waiting for tests of a mod that didn't compile.
-        if ((Get-RunLog) -match $modErrorPattern) {
-            $modFailed = $true
-            break
-        }
-    }
-} finally {
-    # End the process this script started, and only that one.
-    if (-not $server.HasExited) {
-        Stop-Process -Id $server.Id -Force
-        $server.WaitForExit(30000) | Out-Null
     }
 }
+
+# The first session ends with NEXT when a second is to follow, with DONE when not.
+$runStart = [DateTime]::UtcNow
+# What a save writes: the world's settings and variables, and its entities.
+$worldFiles = @((Join-Path $world 'Sandbox.sbc'), (Join-Path $world 'SANDBOX_0_0_0_.sbs'))
+$notSaved = $false
+Start-Server
+$outcome = Wait-Server 'DONE', 'NEXT'
+if ($outcome -eq 'NEXT') {
+    Write-Host ("the first session ended after {0:n0} s" -f $stopwatch.Elapsed.TotalSeconds)
+    # The second session is to load what the first saved. A world file as old as the copy
+    # would let it run on the fresh world and prove nothing.
+    $stale = @($worldFiles | Where-Object { (Get-Item -LiteralPath $_).LastWriteTimeUtc -le $runStart })
+    if ($stale.Count -gt 0) {
+        $notSaved = $true
+    } else {
+        $firstRun = Get-RunLine (Read-FileFrom $resultFile 0)
+        # The same world folder again, as the first session left it. The result file still
+        # ends with NEXT until the second session rewrites it, so only DONE ends the wait.
+        Start-Server
+        $outcome = Wait-Server 'DONE' $firstRun
+    }
+}
+$done = $outcome -eq 'DONE'
+$exitedEarly = $outcome -eq 'exited'
+$modFailed = $outcome -eq 'mod failed'
 Write-Host ("the server ran for {0:n0} s" -f $stopwatch.Elapsed.TotalSeconds)
 
 $result = ''
@@ -280,15 +324,23 @@ if ($modFailed -or $firstError -ge 0) {
     Exit-RunFailed 'a Scrapyard mod did not compile or load; see the game log lines above'
 }
 
-# A result from any other world proves nothing about this run.
-$loaded = [regex]::Match(($logLines -join "`n"), 'Loading session: ([^\r\n]+)')
-if ($loaded.Success -and ($loaded.Groups[1].Value.Trim() -ne $world)) {
-    Exit-RunFailed "the server loaded '$($loaded.Groups[1].Value.Trim())', not the test world '$world'"
+# A result from any other world proves nothing about this run. Every start of the server
+# has its own line.
+$loaded = [regex]::Matches(($logLines -join "`n"), 'Loading session: ([^\r\n]+)')
+foreach ($line in $loaded) {
+    if ($line.Groups[1].Value.Trim() -ne $world) {
+        Exit-RunFailed "the server loaded '$($line.Groups[1].Value.Trim())', not the test world '$world'"
+    }
 }
-if ($done -and -not $loaded.Success) { Exit-RunFailed 'the game log does not say which world the server loaded' }
+if ($done -and ($loaded.Count -lt $script:sessions)) {
+    Exit-RunFailed "the game log says which world the server loaded for $($loaded.Count) of its $($script:sessions) starts"
+}
+
+if ($notSaved) { Exit-RunFailed "the first session did not save the world: no newer than the start of the run: $($stale -join ', ')" }
+if ($outcome -eq 'first again') { Exit-RunFailed 'the second session ran the cases of the first: it did not find the first session''s result' }
 
 if (-not $done) {
-    if ($exitedEarly) { Exit-RunFailed "the server exited before the tests finished (exit code $($server.ExitCode)); see $logFolder" }
+    if ($exitedEarly) { Exit-RunFailed "the server exited before the tests finished (exit code $($script:server.ExitCode)); see $logFolder" }
     Exit-RunFailed "timed out after $TimeoutSeconds s without a finished result"
 }
 
