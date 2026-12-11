@@ -194,7 +194,7 @@ namespace Scrapyard.Game
                 ClusterTable table = ClusterTracker.Load(text, InWorld, claimed, line => MyLog.Default.WriteLineAndConsole(line), out _unread);
                 Tracking = new ClusterTracker(table, isPlayer);
                 Spawns = new SpawnRunner(new PieceFactory(Prefabs, _placeholders, Tracking), Tracking);
-                Commands = new CommandServer(Content, new GameFactions(), Spawns, MyAPIGateway.Session.IsUserAdmin);
+                Commands = new CommandServer(Content, new GameFactions(), Spawns, Tracking, MyAPIGateway.Session.IsUserAdmin);
             }
             catch (Exception e)
             {

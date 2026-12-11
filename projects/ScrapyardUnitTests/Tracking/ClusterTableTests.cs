@@ -278,6 +278,32 @@ namespace Scrapyard.UnitTests.Tracking
         }
 
         [Fact]
+        public void AGridCountsWhenOwnableAndNotClaimedOrInAClusterOfUnownableGridsOnly()
+        {
+            ClusterRecord mixed = Open();
+            Add(mixed, 10, true);
+            Add(mixed, 11, true);
+            Add(mixed, 12, false);
+            _table.SetClaimed(11, true);
+            ClusterRecord fences = Open();
+            Add(fences, 20, false);
+
+            TrackedGrid grid;
+            _table.Find(10, out grid);
+            Assert.True(_table.Counts(mixed, grid));
+            _table.Find(11, out grid);
+            Assert.False(_table.Counts(mixed, grid));
+            _table.Find(12, out grid);
+            Assert.False(_table.Counts(mixed, grid));
+            _table.Find(20, out grid);
+            Assert.True(_table.Counts(fences, grid));
+
+            // A claim on a grid of a cluster of unownable grids only does not take it out.
+            _table.SetClaimed(20, true);
+            Assert.True(_table.Counts(fences, grid));
+        }
+
+        [Fact]
         public void AnOwnableGridThatCameAndWentWhilePlacingEndsTheClusterWhenPlaced()
         {
             ClusterRecord record = Open();

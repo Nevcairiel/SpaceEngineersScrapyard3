@@ -267,15 +267,18 @@ namespace Scrapyard.Engine.Tracking
         /// <summary>Whether a grid of the cluster counts.</summary>
         public bool Counts(ClusterRecord record)
         {
-            if (record.OnlyUnownable)
-                return record.Grids.Count > 0;
-
             foreach (TrackedGrid grid in record.Grids)
             {
-                if (grid.Ownable && !grid.Claimed)
+                if (Counts(record, grid))
                     return true;
             }
             return false;
+        }
+
+        /// <summary>Whether this grid of the cluster counts.</summary>
+        public bool Counts(ClusterRecord record, TrackedGrid grid)
+        {
+            return record.OnlyUnownable || grid.Ownable && !grid.Claimed;
         }
 
         /// <summary>

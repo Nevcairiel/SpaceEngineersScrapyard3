@@ -8,8 +8,10 @@ using Scrapyard.Engine.Content;
 using Scrapyard.Engine.Content.Definitions;
 using Scrapyard.Engine.Planning;
 using Scrapyard.Engine.Spawning;
+using Scrapyard.Engine.Tracking;
 using Scrapyard.Game.Planning;
 using Scrapyard.Game.Spawning;
+using Scrapyard.Game.Tracking;
 using VRage.Game.ModAPI;
 using VRage.ModAPI;
 using VRage.Utils;
@@ -29,23 +31,31 @@ namespace Scrapyard.Game.Commands
         /// <summary>A place this far over a planet's highest ground is not on it, in metres.</summary>
         private const double MostOverPlanet = 1000;
 
+        /// <summary>The two forms of a place, as the help names them.</summary>
+        private const string PlaceForms = "at <x> <y> <z> or at <GPS entry>";
+
+        private const string HereHasNone = "here has no place for you: give at <x> <y> <z> or at <GPS entry>, or no place for the cluster's own site";
+
         private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
 
         private readonly ContentRegistry _content;
         private readonly IFactions _factions;
         private readonly SpawnRunner _spawns;
+        private readonly ClusterTracker _tracker;
         private readonly Func<ulong, bool> _isAdmin;
         private readonly Random _seeds = new Random();
 
         // Who was told once that they are no admin: neither the log nor the network is filled by asking again.
         private readonly HashSet<ulong> _refused = new HashSet<ulong>();
 
+        /// <param name="tracker">Whose table /sy clusters lists and /sy repeat looks in: the one that hears of what <paramref name="spawns"/> spawns.</param>
         /// <param name="isAdmin">Whether the user with this Steam id may give commands.</param>
-        public CommandServer(ContentRegistry content, IFactions factions, SpawnRunner spawns, Func<ulong, bool> isAdmin)
+        public CommandServer(ContentRegistry content, IFactions factions, SpawnRunner spawns, ClusterTracker tracker, Func<ulong, bool> isAdmin)
         {
             _content = content;
             _factions = factions;
             _spawns = spawns;
+            _tracker = tracker;
             _isAdmin = isAdmin;
         }
 
@@ -100,7 +110,12 @@ namespace Scrapyard.Game.Commands
 
             try
             {
-                error = Spawn(command, sender, reply);
+                if (command.Kind == CommandKind.Clusters)
+                    error = Clusters(command, sender, reply);
+                else if (command.Kind == CommandKind.Repeat)
+                    error = Repeat(command, sender, reply);
+                else
+                    error = Spawn(command, sender, reply);
             }
             catch (Exception e)
             {
@@ -112,8 +127,64 @@ namespace Scrapyard.Game.Commands
                 reply(error);
         }
 
-        // Returns what is in the way, or null when the cluster is on its way.
-        private string Spawn(AdminCommand command, ulong sender, Action<string> reply)
+        // The live clusters near the one who typed. The server itself or a test gets every
+        // one; a player with no place in the world, dead or controlling nothing, the first
+        // few, since each line is a message of the chat.
+        private string Clusters(AdminCommand command, ulong sender, Action<string> reply)
+        {
+            List<string> lines;
+            Vector3D place, facing;
+            string error;
+            if (sender == 0)
+            {
+                lines = ClusterList.Lines(_tracker.Table, null, Vector3D.Zero, command.Within ?? ClusterList.DefaultWithin);
+            }
+            else if (!PlaceOf(sender, false, out place, out facing, out error))
+            {
+                lines = ClusterList.Unplaced(_tracker.Table, command.Within != null);
+            }
+            else
+            {
+                MyPlanet planet = MyGamePruningStructure.GetClosestPlanet(place);
+                Vector3D up = planet == null ? Vector3D.Zero : Vector3D.Normalize(place - planet.PositionComp.GetPosition());
+                lines = ClusterList.Lines(_tracker.Table, place, up, command.Within ?? ClusterList.DefaultWithin);
+            }
+
+            foreach (string line in lines)
+                reply(line);
+            return null;
+        }
+
+        // Plans a live cluster's theme or structure again with its seed, as /sy theme or
+        // /sy structure would with both given. At its own site, with the cluster still
+        // there, the new one comes into the old: that is what was asked for. With here it
+        // has no place, and comes ahead of the one who typed as a theme without one does.
+        private string Repeat(AdminCommand command, ulong sender, Action<string> reply)
+        {
+            long id = command.Cluster.Value;
+            ClusterRecord record = _tracker.Table.Cluster(id);
+            if (record == null)
+                return "no live cluster has the id " + id.ToString(Invariant) + ". /sy clusters lists them; a cluster that has ended can only be repeated from the seed and place in the server's log";
+
+            // Only a damaged or edited save gives such a record: the table's text takes a
+            // cluster line with both keys empty.
+            if (record.Theme == null && record.Structure == null)
+                return "the record of cluster " + id.ToString(Invariant) + " names no theme and no structure, so it can't be repeated";
+
+            // The record's keys are full keys, which the lookup takes as they are, or says
+            // why the content no longer has them.
+            var again = new AdminCommand
+            {
+                Kind = record.Theme != null ? CommandKind.Theme : CommandKind.Structure,
+                Id = record.Theme ?? record.Structure,
+                Seed = record.Seed,
+                At = command.Here ? (Vector3D?)null : command.At ?? record.Site,
+            };
+            return Spawn(again, sender, reply, command.Here);
+        }
+
+        // Returns what is in the way, or null when the cluster is on its way. repeatHere: see PlaceOf.
+        private string Spawn(AdminCommand command, ulong sender, Action<string> reply, bool repeatHere = false)
         {
             string error;
             ThemeDef theme = null;
@@ -152,7 +223,7 @@ namespace Scrapyard.Game.Commands
             Vector3D site, facing = Vector3D.Zero;
             if (command.At != null)
                 site = command.At.Value;
-            else if (!PlaceOf(sender, out site, out facing, out error))
+            else if (!PlaceOf(sender, repeatHere, out site, out facing, out error))
                 return error;
 
             MyPlanet planet = MyGamePruningStructure.GetClosestPlanet(site);
@@ -230,8 +301,10 @@ namespace Scrapyard.Game.Commands
         }
 
         // Where the one who typed is and which way they face: what they control (their
-        // character, or the cockpit they sit in). Not their spectator camera.
-        private static bool PlaceOf(ulong sender, out Vector3D place, out Vector3D facing, out string error)
+        // character, or the cockpit they sit in). Not their spectator camera. repeatHere: the
+        // place is for /sy repeat <id> here, which needs none, since without one it is at the
+        // cluster's own site; the error says so in place of asking for one.
+        private static bool PlaceOf(ulong sender, bool repeatHere, out Vector3D place, out Vector3D facing, out string error)
         {
             place = Vector3D.Zero;
             facing = Vector3D.Zero;
@@ -242,7 +315,7 @@ namespace Scrapyard.Game.Commands
 
             if (players.Count == 0)
             {
-                error = "you have no place in the world, so the command needs one: at <x> <y> <z>";
+                error = "you have no place in the world, so " + (repeatHere ? HereHasNone : "the command needs one: " + PlaceForms);
                 return false;
             }
 
@@ -250,7 +323,7 @@ namespace Scrapyard.Game.Commands
             place = players[0].GetPosition();
             if (place == Vector3D.Zero)
             {
-                error = "you control nothing in the world, so the command needs a place: at <x> <y> <z>";
+                error = "you control nothing in the world, so " + (repeatHere ? HereHasNone : "the command needs a place: " + PlaceForms);
                 return false;
             }
 

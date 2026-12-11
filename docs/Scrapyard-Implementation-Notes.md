@@ -1302,7 +1302,9 @@ of the three.
 ## Admin commands (design §9)
 
 Built in phase 6, task 8: `/sy help`, `/sy theme <id> [seed <n>] [at <x> <y> <z>]` and
-`/sy structure <id> [seed <n>] [at <x> <y> <z>]`.
+`/sy structure <id> [seed <n>] [at <x> <y> <z>]`. Built in phase 7, task 8: `/sy clusters
+[within <metres>]` and `/sy repeat <cluster id> [at <x> <y> <z>]`, and for the three
+commands that take a place, `at <GPS entry>` and `here` (below).
 
 - **Path of a command.** `CommandClient` exists wherever a player can type (not on a dedicated
   server). It hears every typed line through `MyAPIGateway.Utilities.MessageEntered`, takes
@@ -1370,6 +1372,157 @@ Built in phase 6, task 8: `/sy help`, `/sy theme <id> [seed <n>] [at <x> <y> <z>
   the chat hook and the sender's position and facing; a dedicated server with an admin
   and a player who is none has not been tried at all. The test world is offline, where everyone is an admin, so
   the case gives the server its own check.
+- **`/sy clusters [within <metres>]`** (phase 7). The live records of the session's table
+  whose centre (`ClusterRecord.Centre`, the ground at the site) lies within the distance of
+  the admin (default 10000 m, `ClusterList.DefaultWithin`), nearest first, at most 10, one
+  line each, then the totals:
+  `cluster 3: Farm (ScrapyardExample), seed 110, 16 grids, 12 counting, 523 m NE` with
+  `, being placed` at the end while its job runs, and `4 live, 1 ended within 10000 m`. A
+  structure spawned alone is named by its structure. `grids` is how many grids the record
+  has; `counting` how many of them count by the table's rule (`ClusterTable.Counts(record,
+  grid)`: ownable and not claimed, or any grid in a cluster of unownable grids only), so a
+  claim shows as one fewer. The distance is the straight line, in whole metres; `n live`
+  counts every live record within the distance, also those past the tenth; `m ended` the
+  ended entries within it. The server itself or a test (sender 0) gets every live record in
+  the order it was opened, without distance and bearing, and `n live, m ended` of the whole
+  table. A player with no place in the world (dead, or controlling nothing) gets the first
+  10 records in the order they were opened, without distances, `n live, m ended` of the
+  whole table, and one more line: `you have no place in the world, so the clusters are
+  listed as they were opened, without distances`, followed by `, the first 10; 2 more are
+  not listed` when there are more, and by `. within needs a place and was not applied`
+  when `within` was given. Each line is one message of the chat, hence the limit. `within`
+  must be a number above 0 in metres; anything else after `clusters` is refused. The lines are made
+  in the engine (`ClusterList`, unit-tested) over a copy of `ClusterTable.Live`.
+- **The bearing** is one of N, NE, E, SE, S, SW, W, NW: the direction from the admin to the
+  cluster's centre along the ground at the admin's place (the offset with its part along
+  the admin's up taken out), clockwise from north. Up is away from the centre of the planet
+  `MyGamePruningStructure.GetClosestPlanet` gives for the admin's place. North is towards
+  the planet's pole at world +Y: the game does not turn planets (from the world to a
+  planet's own frame is the shift `MyVoxelCoordSystems.WorldPositionToLocalPosition(
+  PositionLeftBottomCorner, …)` alone), and its latitude for material rules is the Y of
+  the direction from the centre (`MyPlanetMaterialProvider`: `ps.Latitude =
+  ps.Gravity.Y`, with `Gravity` the local position over its length). Read, not run: the
+  game shows no compass, so nothing in it says which pole is north; +Y is the pole the
+  latitude counts towards. East is the right of one who faces north as the game has a
+  right (`Forward × Up`), and it is the way the game's longitude rises: the same function
+  (`MyPlanetMaterialProvider.ComputeSurfaceProperties`) takes `(-Gravity.X, -Gravity.Z)`
+  normalised and gives its second part as the longitude, or 2 minus it where `Gravity.X`
+  is below 0. Around the axis it is 0 at +X, 1 at -Z, 2 at -X and 3 at +Z, where it jumps
+  back to -1. At +X the code's east is -Z, where the longitude rises towards 1; read, not
+  run. The engine's own map frame (`MapFrame`) has no north: its forward is
+  `CalculatePerpendicularVector(up)`, which is of no use to a player. No bearing is given
+  at a pole (where the sine of the angle between up and the axis is below 1e-6, a number
+  without a unit: about 6 cm from the pole of a planet of 60 km), with no planet, for a
+  centre less than 1 m away along the ground, or for a place or an up that is not a number
+  (NaN or infinite); the line then has the distance alone.
+- **`/sy repeat <cluster id> [at <x> <y> <z>]`** (phase 7) plans the record's theme, or its
+  structure when it has no theme, with the record's seed, at the record's `Site` (as it was
+  given to the planner) or at the place given, and goes on as `/sy theme` and `/sy
+  structure` do: the same owner, the same planet check, the same replies
+  (`(NPC-SY) KCLang Truck #03 (ScrapyardExample), seed 5, at <x> <y> <z>`, then `planned …`
+  and `spawned …`). The record's keys are full keys (`Mod/Id`), which the lookup takes as
+  they are: a theme or structure the content no longer has gets the lookup's own error
+  (`there is no structure 'ScrapyardExample/(NPC-SY) KCLang Truck #03'. There are …`). An id
+  no live record has: `no live cluster has the id <n>. /sy clusters lists them; a cluster
+  that has ended can only be repeated from the seed and place in the server's log`. The id
+  must be a whole number from 1 up; a seed can't be given (`'seed' is not understood: at
+  <x> <y> <z>, at <GPS entry> or here`). A record that names neither theme nor structure, which only a damaged or
+  edited save gives (`TableText` reads a cluster line with both key fields empty), gets
+  `the record of cluster <n> names no theme and no structure, so it can't be repeated`. At
+  the record's own site with the cluster still standing, the new cluster comes into the
+  old: that is what was asked for. Run in `commands-spawn`: the truck
+  spawned alone with seed 5 is listed as cluster 1 with `1 live, 0 ended`, and its repeat
+  about 180 m away has a new record with the same structure and seed and the new site. Both
+  trucks are measured in the update after their job ended, at the same age: a loose piece
+  settles afterwards (measured against the settled first truck, the wheelbarrow on its
+  roof was 0.42 m and 62.6 degrees off on the map). The truck stands on the map of its own
+  site where the first stands on its own, 0.0649 to 0.0653 m and under 0.001 degrees off
+  over four runs (allowed 0.2 m and 0.1 degrees); the 6.5 cm is the grid's origin, which is
+  above the ground, over ground that slopes another way at the other site. Every other
+  grid is held against its truck, as on a map a grid high on the truck moves with that
+  slope: the wheelbarrow was 0.0001 to 0.0056 m and under 0.001 degrees off (allowed
+  0.05 m and 0.1 degrees). A repeat without `at` is planned at the first's site exactly and
+  spawned into it. A record without keys gets its line. The case works on a table, a
+  tracker and a runner of its own, made again before the truck, since the Farms before it
+  leave ended entries; `/sy help` and `/sy clusters` also go through the session's own
+  server, which spawns nothing.
+- **Run by hand, 2026-12-11** (phase 7, task 8, step 5): Hendrik ran the plan's list in
+  single-player with a client and reported it a success in every step: a claim and its
+  end, a cut, a paste, a repeat, save and load, Save As, a new world after another in the
+  same process, and the first world again. He reported no further detail. Typing
+  coordinates for a repeat was found a nuisance, which is where `here` and the GPS entry
+  below come from.
+- **Places that need no typing** (phase 7, task 8, step 7). `/sy theme`, `/sy structure` and
+  `/sy repeat` take `here` or `at <place>`, where a place is `<x> <y> <z>` or a GPS entry as
+  the game copies it, pasted as it is: `/sy repeat 3 at GPS:My old base:-45123.5:14700.25:
+  -2160.125:#FF75C9F1:`. The help says `[here | at <place>]` on each of the three lines and
+  `A place is <x> <y> <z>, or a GPS entry as the game copies it, pasted as it is` on its
+  last.
+  - **The GPS entry as the game writes and reads it** (read, Sandbox.Game.dll). The GPS
+    screen's copy button calls `MyGps.ToClipboard`, which writes `MyGps.ConvertToString`:
+    `GPS:<name>:<x>:<y>:<z>:<colour>:`, each coordinate `double.ToString(CultureInfo.
+    InvariantCulture)` and the colour `ColorDefinitionRGBA.Hex`, `#AARRGGBB` (the default
+    `#FF75C9F1`). Its paste button (`MyTerminalGpsController.OnButtonPressedNewFromClipboard`)
+    and every chat line from another player (`MyGpsCollection.ParseChat`) go to
+    `MyGpsCollection.ScanText`, which takes the matches of `GPS:([^:]{0,32}):([\d\.-]*):
+    ([\d\.-]*):([\d\.-]*):(#[A-Fa-f0-9]{6}(?:[A-Fa-f0-9]{2})?):` in the text and, when
+    there is none, those of the same without the colour; it parses each coordinate with
+    `double.Parse(…, CultureInfo.InvariantCulture)`, rounds it to two decimals and skips a
+    match whose numbers don't parse. `ParseOneGPSExtended`, which the GPS screen does not
+    use, takes the same with `(.*)` after it and keeps what follows the colour as more
+    data. So the game reads an entry as `GPS:` in capitals, a name of
+    up to 32 characters without a colon, and three coordinates of digits, points and minus
+    signs, each ended by a colon; what follows the z's colon it does not need.
+    `MyGps.PositionToPasteAbleGpsFormat` writes `GPS:<name>:<x>:<y>:<z>:` with one decimal,
+    for logs. On .NET Framework `ToString` writes 15 significant digits, and a coordinate
+    whose size is below 1e-4 (but not 0) or from 1e15 with an exponent (`9.9E-05`, run in
+    Windows PowerShell), which the game's pattern does not read back.
+  - **As built.** The engine reads that and nothing looser: after `at`, a word that starts
+    with `GPS:` is an entry. In one way it is stricter: the entry must begin the word after
+    `at`, where the game's pattern is not anchored and finds an entry anywhere in a text
+    (`GPS:a:1:2:3:` inside `GPS:GPS:a:1:2:3:`, which the engine refuses). The chat line is
+    split into words at white space, so an entry's name with spaces would fall apart: after
+    an unquoted `at`, a word that starts with `GPS:` and has a colon within 32 characters
+    of it runs to that colon, spaces, tabs and all, and from there to the next white space
+    as any word does. An entry in quotes is read too. The coordinates must be digits, points
+    and minus signs and parse as the game parses them (`NumberStyles.Float |
+    AllowThousands`, invariant); a number too large for a double is refused, as `TryParse`
+    on .NET Framework gives false for it (run in Windows PowerShell). They are not rounded:
+    the site is the entry's point as written. What follows the z's colon up to the next
+    white space (the colour, or more) is part of the entry's word and not read, as the game
+    does not read it: text glued to an entry without a space goes with it, so
+    `…:#FF75C9F1:seed 5` takes no seed and `…:3:here` is no `here`. Errors, each followed
+    by `. /sy help shows how`: `at needs a GPS entry as the game copies it,
+    GPS:<name>:<x>:<y>:<z>:, or three numbers.` and then `Its name, after GPS:, runs past
+    32 characters or has no colon after it` (the word is not quoted: past 32 characters it
+    ends at the name's first space), `'GPS:My Base:1:2:3' ends before the colon after its
+    z`, or `Its y, 'two', is no number`. Three numbers that are none: `at needs three
+    numbers after it, x, y and z, or a GPS entry as the game copies it:
+    GPS:<name>:<x>:<y>:<z>:`; so does `gps:` in small letters, which the game does not read
+    either. Elsewhere than after `at`, `GPS:` starts a word like any other.
+  - **`here`** is a few metres ahead of the one who typed, placed as `/sy theme` and `/sy
+    structure` place a cluster with no place given (`SpawnPlace.Ahead`, above). For those two
+    it is what they do anyway; for `/sy repeat <id> here` it is the reason for the word,
+    since a repeat without a place is at the record's own site, as before. Without a place
+    of the sender's, after the record, the content and the faction were found: a theme or
+    a structure, with `here` or without a place, gets `you have no place in the world, so
+    the command needs one: at <x> <y> <z> or at <GPS entry>` (the server itself, sender 0,
+    or a player not in the world) or `you control nothing in the world, so the command
+    needs a place: at <x> <y> <z> or at <GPS entry>`; one text serves both, as the command
+    needs a place in either. A repeat with `here` needs no place, so it gets the same first
+    half and then `so here has no place for you: give at <x> <y> <z> or at <GPS entry>, or
+    no place for the cluster's own site`. `here` and `at` together: `here and
+    at are both given: the place is one or the other`; `here` twice: `here is given twice`;
+    an id `here` must be quoted, as `seed` and `at` must. Anything else in the place of an
+    option: `'<word>' is not understood: seed <number>, at <x> <y> <z>, at <GPS entry> or
+    here` (without the seed for a repeat).
+  - **Run in `commands-spawn`:** a repeat of the truck at `GPS:Repeat site <n>:<x>:<y>:<z>:
+    #FF75C9F1:`, the coordinates written as `MyGps.ConvertToString` writes them, spawns the
+    truck again with a new record whose site is the entry's point; `/sy theme Farm here`,
+    `/sy structure "(NPC-SY) KCLang Truck #03" seed 5 here` and `/sy repeat <id> here` from
+    sender 0 each get their no-place line and bring no grid. `here` with a place, the line
+    for one who controls nothing, and a GPS
+    entry pasted into the game's chat, are run by no test: the case has no player.
 
 ## Planet physics and dynamic grids (design §6.1, §10)
 

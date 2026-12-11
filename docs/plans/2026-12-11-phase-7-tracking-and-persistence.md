@@ -784,8 +784,9 @@ work*). What it means for the tasks below, which were brought to it:
 - Syntax and replies:
   - `/sy clusters [within <metres>]`: the live records whose centre is within the distance
     of the admin (default 10000), nearest first, at most 10, one line each:
-    `cluster <id>: <theme or structure id> (<mod>), seed <n>, <grids> grids, <distance> m
-    <bearing as N, NE, …>`, with `, being placed` where it applies; then one line
+    `cluster <id>: <theme or structure id> (<mod>), seed <n>, <grids> grids, <c> counting,
+    <distance> m <bearing as N, NE, …>`, with `, being placed` where it applies (`<c>` is
+    how many of its grids count: the hand-run reads a claim and its end from it); then one line
     `<n> live, <m> ended within <distance> m`. From the server itself or a test, which has
     no place: every live record, without distance and bearing, and the totals.
   - `/sy repeat <cluster id> [at <x> <y> <z>]`: plans the record's theme (or structure)
@@ -823,6 +824,19 @@ work*). What it means for the tasks below, which were brought to it:
   load the first world again (its list is as it was saved). What is found goes into the
   notes.
 - [ ] **Step 6: Run the suite.** Expected: `RESULT: passed`. Stop for review; commit.
+- [ ] **Step 7: Places that need no typing** (from the hand-run, 2026-12-11: it passed in
+  every step, and typing coordinates for a repeat was a nuisance).
+  - `at` takes a GPS entry as the game copies it to the clipboard
+    (`GPS:<name>:<x>:<y>:<z>:` and what the game puts after it), in place of the three
+    numbers, in all three commands that take a place. The name may hold spaces. What the
+    game itself reads as such an entry is the measure (read it in the decompiled game).
+  - `here` in place of `at …`: a few metres ahead of the one who typed, as `/sy theme`
+    and `/sy structure` place a cluster when no place is given. `/sy repeat <id> here` is
+    what it is for; the other two take the word as well, where it says what they do anyway.
+    `here` and `at` together is an error. From the server itself, which has no place,
+    `here` gets the reply the other two commands give without a place.
+  - Unit tests for the parsing first; an in-game step in `commands-spawn` for a repeat
+    given a GPS entry; the help lines and the notes follow.
 
 ### Task 9: Documents
 

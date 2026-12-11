@@ -161,7 +161,7 @@ namespace Scrapyard.UnitTests.Commands
         public void AnUnknownWord()
         {
             Assert.Contains("'spawn'", Error("/sy spawn Farm"));
-            Assert.Contains("'here'", Error("/sy theme Farm here"));
+            Assert.Contains("'there'", Error("/sy theme Farm there"));
             Assert.Contains("'now'", Error("/sy help now"));
         }
 
@@ -188,14 +188,381 @@ namespace Scrapyard.UnitTests.Commands
         public void EveryErrorPointsToTheHelp()
         {
             Assert.EndsWith("/sy help shows how", Error("/sy theme"));
+            Assert.EndsWith("/sy help shows how", Error("/sy repeat"));
+            Assert.EndsWith("/sy help shows how", Error("/sy clusters within x"));
         }
 
         [Fact]
-        public void TheHelpNamesBothCommands()
+        public void TheHelpNamesEveryCommand()
         {
             Assert.Contains("/sy theme <id>", AdminCommands.Help);
             Assert.Contains("/sy structure <id>", AdminCommands.Help);
-            Assert.Equal(3, AdminCommands.Help.Split('\n').Length);
+            Assert.Contains("/sy clusters [within <metres>]", AdminCommands.Help);
+            Assert.Contains("/sy repeat <cluster id> [here | at <place>]", AdminCommands.Help);
+            Assert.Equal(5, AdminCommands.Help.Split('\n').Length);
+        }
+
+        [Fact]
+        public void TheHelpSaysBothFormsOfAPlace()
+        {
+            Assert.Contains("/sy theme <id> [seed <number>] [here | at <place>]", AdminCommands.Help);
+            Assert.Contains("/sy structure <id> [seed <number>] [here | at <place>]", AdminCommands.Help);
+            Assert.Contains("A place is <x> <y> <z>, or a GPS entry as the game copies it", AdminCommands.Help);
+        }
+
+        [Fact]
+        public void TheClustersNearby()
+        {
+            AdminCommand command = Parsed("/sy clusters");
+
+            Assert.Equal(CommandKind.Clusters, command.Kind);
+            Assert.Null(command.Within);
+            Assert.Null(command.Id);
+            Assert.Null(command.Cluster);
+        }
+
+        [Fact]
+        public void TheClustersWithinADistance()
+        {
+            AdminCommand command = Parsed("/sy CLUSTERS Within 500");
+
+            Assert.Equal(CommandKind.Clusters, command.Kind);
+            Assert.Equal(500, command.Within);
+            Assert.Equal(2.5, Parsed("/sy clusters within 2.5").Within);
+        }
+
+        [Fact]
+        public void ARepeatByItsId()
+        {
+            AdminCommand command = Parsed("/sy repeat 12");
+
+            Assert.Equal(CommandKind.Repeat, command.Kind);
+            Assert.Equal(12L, command.Cluster);
+            Assert.Null(command.At);
+            Assert.Null(command.Seed);
+            Assert.Null(command.Id);
+        }
+
+        [Fact]
+        public void ARepeatAtAPlace()
+        {
+            AdminCommand command = Parsed("/sy repeat 12 at 1 2 3");
+
+            Assert.Equal(CommandKind.Repeat, command.Kind);
+            Assert.Equal(12L, command.Cluster);
+            Assert.Equal(new Vector3D(1, 2, 3), command.At);
+        }
+
+        [Fact]
+        public void ARepeatWithoutAnId()
+        {
+            Assert.Contains("repeat needs the id of a cluster after it", Error("/sy repeat"));
+            Assert.Contains("repeat needs the id of a cluster after it", Error("/sy repeat at 1 2 3"));
+        }
+
+        [Theory]
+        [InlineData("/sy repeat x", "'x'")]
+        [InlineData("/sy repeat -1", "'-1'")]
+        [InlineData("/sy repeat 0", "'0'")]
+        [InlineData("/sy repeat 1.5", "'1.5'")]
+        [InlineData("/sy repeat 99999999999999999999", "'99999999999999999999'")]
+        public void ARepeatWithAnIdThatIsNone(string text, string named)
+        {
+            string error = Error(text);
+
+            Assert.Contains("repeat needs the id of a cluster after it: a whole number from 1 up, as /sy clusters lists them", error);
+            Assert.Contains("not " + named, error);
+        }
+
+        [Fact]
+        public void ARepeatTakesNoSeed()
+        {
+            // The seed is the record's: a repeat with another seed would be another cluster.
+            Assert.Contains("'seed' is not understood: at <x> <y> <z>", Error("/sy repeat 12 seed 4"));
+        }
+
+        [Fact]
+        public void ARepeatWithAPlaceThatIsNone()
+        {
+            Assert.Contains("three numbers", Error("/sy repeat 12 at 1 2"));
+            Assert.Contains("twice", Error("/sy repeat 12 at 1 2 3 at 1 2 3"));
+        }
+
+        [Theory]
+        [InlineData("/sy clusters within -5", "'-5'")]
+        [InlineData("/sy clusters within x", "'x'")]
+        [InlineData("/sy clusters within 0", "'0'")]
+        [InlineData("/sy clusters within NaN", "'NaN'")]
+        [InlineData("/sy clusters within 1e999", "'1e999'")]
+        public void AClustersWithinThatIsNoDistance(string text, string named)
+        {
+            string error = Error(text);
+
+            Assert.Contains("within needs a distance in metres after it, a number above 0", error);
+            Assert.Contains("not " + named, error);
+        }
+
+        [Fact]
+        public void AClustersWithinWithoutANumber()
+        {
+            Assert.Contains("within needs a distance in metres after it", Error("/sy clusters within"));
+        }
+
+        [Fact]
+        public void AClustersWithSomethingElse()
+        {
+            Assert.Contains("'at' is not understood: within <metres>", Error("/sy clusters at 1 2 3"));
+            Assert.Contains("twice", Error("/sy clusters within 5 within 6"));
+        }
+
+        [Fact]
+        public void AnUnknownWordNamesEveryCommand()
+        {
+            Assert.Contains("theme, structure, clusters, repeat or help", Error("/sy spawn Farm"));
+        }
+
+        // Entries as the game copies them to the clipboard (MyGps.ConvertToString), with the
+        // colour as #AARRGGBB after the coordinates, and as older versions wrote them, without.
+        [Theory]
+        [InlineData("/sy theme Farm", "")]
+        [InlineData("/sy theme Farm", "#FF75C9F1:")]
+        [InlineData("/sy structure \"(NPC-SY) Hangar #01\"", "")]
+        [InlineData("/sy structure \"(NPC-SY) Hangar #01\"", "#FF75C9F1:")]
+        [InlineData("/sy repeat 12", "")]
+        [InlineData("/sy repeat 12", "#FF75C9F1:")]
+        public void AGpsEntryAfterAt(string command, string after)
+        {
+            AdminCommand parsed = Parsed(command + " at GPS:My old base 2:-45123.5:14700.25:-2160.125:" + after);
+
+            Assert.Equal(new Vector3D(-45123.5, 14700.25, -2160.125), parsed.At);
+            Assert.False(parsed.Here);
+        }
+
+        [Fact]
+        public void AGpsEntryLeavesTheRestAsItWas()
+        {
+            Assert.Equal("Farm", Parsed("/sy theme Farm at GPS:My Base:1:2:3:#FF75C9F1:").Id);
+            Assert.Equal("(NPC-SY) Hangar #01", Parsed("/sy structure \"(NPC-SY) Hangar #01\" at GPS:My Base:1:2:3:").Id);
+            Assert.Equal(12L, Parsed("/sy repeat 12 at GPS:My Base:1:2:3:").Cluster);
+            Assert.Equal(CommandKind.Repeat, Parsed("/sy repeat 12 at GPS:My Base:1:2:3:").Kind);
+        }
+
+        [Fact]
+        public void AGpsEntryAndASeed()
+        {
+            AdminCommand after = Parsed("/sy theme Farm at GPS:My Base:1:2:3:#FF75C9F1: seed 4");
+            AdminCommand before = Parsed("/sy structure Truck seed 4 at GPS:My Base:1:2:3:");
+
+            Assert.Equal(4, after.Seed);
+            Assert.Equal(new Vector3D(1, 2, 3), after.At);
+            Assert.Equal(4, before.Seed);
+            Assert.Equal(new Vector3D(1, 2, 3), before.At);
+        }
+
+        [Fact]
+        public void AGpsEntryKeepsEveryDigit()
+        {
+            // The game rounds what it reads to two decimals; the engine takes the place as written.
+            AdminCommand command = Parsed("/sy repeat 3 at GPS:Spot:-45123.456789012345:14700.000000000002:-2160.9999999999995:");
+
+            Assert.Equal(new Vector3D(-45123.456789012345, 14700.000000000002, -2160.9999999999995), command.At);
+        }
+
+        // What the game reads as an entry: a name of up to 32 characters without a colon, and
+        // three numbers of digits, points and minus signs, each ended by a colon. What comes
+        // after the z's colon is not read.
+        [Theory]
+        [InlineData("GPS::1:2:3:")]
+        [InlineData("GPS:12345678901234567890123456789012:1:2:3:")]
+        [InlineData("GPS:a name with  two  spaces:1:2:3:")]
+        [InlineData("GPS:at seed here:1:2:3:")]
+        [InlineData("GPS:Joe's \"spot\":1:2:3:")]
+        [InlineData("GPS:Base:1:2:3:#FF75C9F1:more:")]
+        [InlineData("GPS:Base:1.0:02:3.:")]
+        public void AGpsEntryAsTheGameReadsIt(string entry)
+        {
+            Assert.Equal(new Vector3D(1, 2, 3), Parsed("/sy repeat 12 at " + entry).At);
+        }
+
+        [Fact]
+        public void AGpsEntryWithSignsAndDecimals()
+        {
+            Assert.Equal(new Vector3D(-0.5, 0.25, -7), Parsed("/sy theme Farm at GPS:Base:-.5:.25:-7:#FF75C9F1:").At);
+        }
+
+        [Fact]
+        public void AGpsEntryInQuotes()
+        {
+            Assert.Equal(new Vector3D(1, 2, 3), Parsed("/sy repeat 12 at \"GPS:My Base:1:2:3:#FF75C9F1:\"").At);
+        }
+
+        [Theory]
+        [InlineData("GPS:My Base:1:2", "'GPS:My Base:1:2' ends before the colon after its y")]
+        [InlineData("GPS:My Base:1:2:", "'GPS:My Base:1:2:' ends before the colon after its z")]
+        [InlineData("GPS:My Base:1:2:3", "'GPS:My Base:1:2:3' ends before the colon after its z")]
+        [InlineData("GPS:My Base:1:", "'GPS:My Base:1:' ends before the colon after its y")]
+        [InlineData("GPS:My Base:1", "'GPS:My Base:1' ends before the colon after its x")]
+        [InlineData("GPS:My Base:", "'GPS:My Base:' ends before the colon after its x")]
+        [InlineData("GPS:My Base", "Its name, after GPS:, runs past 32 characters or has no colon after it")]
+        [InlineData("GPS:", "Its name, after GPS:, runs past 32 characters or has no colon after it")]
+        [InlineData("GPS:123456789012345678901234567890123:1:2:3:", "Its name, after GPS:, runs past 32 characters or has no colon after it")]
+        [InlineData("GPS:1234567890123456 8901234567890123:1:2:3:", "Its name, after GPS:, runs past 32 characters or has no colon after it")]
+        [InlineData("GPS:Base:1:two:3:", "Its y, 'two', is no number")]
+        [InlineData("GPS:Base:x:2:3:", "Its x, 'x', is no number")]
+        [InlineData("GPS:Base:1:2:z:", "Its z, 'z', is no number")]
+        [InlineData("GPS:Base:1::3:", "Its y, '', is no number")]
+        [InlineData("GPS:Base:1,5:2:3:", "Its x, '1,5', is no number")]
+        [InlineData("GPS:Base:1e3:2:3:", "Its x, '1e3', is no number")]
+        [InlineData("GPS:Base:+1:2:3:", "Its x, '+1', is no number")]
+        [InlineData("GPS:Base:1.2.3:2:3:", "Its x, '1.2.3', is no number")]
+        [InlineData("GPS:Base:1-:2:3:", "Its x, '1-', is no number")]
+        public void AGpsEntryThatIsNone(string entry, string says)
+        {
+            string error = Error("/sy repeat 12 at " + entry);
+
+            Assert.Contains("at needs a GPS entry as the game copies it, GPS:<name>:<x>:<y>:<z>:, or three numbers. " + says, error);
+            Assert.EndsWith("/sy help shows how", error);
+        }
+
+        [Fact]
+        public void AGpsEntryWithANumberTooLargeForADouble()
+        {
+            string large = "1" + new string('0', 400);
+
+            Assert.Contains("Its x, '" + large + "', is no number", Error("/sy repeat 12 at GPS:Base:" + large + ":2:3:"));
+        }
+
+        // The splitter keeps a name's spaces together up to 32 characters, as the game reads
+        // a name, and ends the entry at white space after its colon.
+        [Fact]
+        public void AGpsNameOf32CharactersWithASpace()
+        {
+            Assert.Equal(new Vector3D(1, 2, 3), Parsed("/sy repeat 12 at GPS:1234567890123456 890123456789012:1:2:3:").At);
+        }
+
+        [Fact]
+        public void AGpsNameOf33CharactersWithASpace()
+        {
+            Assert.Contains("Its name, after GPS:, runs past 32 characters or has no colon after it", Error("/sy repeat 12 at GPS:1234567890123456 8901234567890123:1:2:3:"));
+        }
+
+        [Fact]
+        public void AGpsEntryEndsAtWhiteSpace()
+        {
+            Assert.Contains("here and at are both given", Error("/sy repeat 12 at GPS:My Base:1:2:3: here"));
+            Assert.Equal(4, Parsed("/sy theme Farm at GPS:My Base:1:2:3:#FF75C9F1:\nseed 4").Seed);
+            Assert.Equal(new Vector3D(1, 2, 3), Parsed("/sy repeat 12 at GPS:My Base:1:2:3:#FF75C9F1: ").At);
+        }
+
+        [Fact]
+        public void AGpsNameWithATabOrAHash()
+        {
+            Assert.Equal(new Vector3D(1, 2, 3), Parsed("/sy repeat 12 at GPS:My\tBase:1:2:3:").At);
+            Assert.Equal(new Vector3D(1, 2, 3), Parsed("/sy repeat 12 at GPS:Base #2 west:1:2:3:#FF75C9F1:").At);
+        }
+
+        [Fact]
+        public void AQuotedAtJoinsNoGpsEntry()
+        {
+            // "at" in quotes is an id, not the word of the syntax: what follows is split as always.
+            Assert.Contains("'GPS:My' is not understood", Error("/sy theme \"at\" GPS:My Base:1:2:3:"));
+        }
+
+        [Fact]
+        public void AGpsEntryCutOffInEveryCommand()
+        {
+            Assert.Contains("ends before the colon after its z", Error("/sy theme Farm at GPS:My Base:1:2:3"));
+            Assert.Contains("ends before the colon after its z", Error("/sy structure Truck at GPS:My Base:1:2:3 seed 4"));
+            Assert.Contains("ends before the colon after its z", Error("/sy repeat 12 at GPS:My Base:1:2:3"));
+        }
+
+        [Fact]
+        public void AGpsEntryIsWrittenAsTheGameWritesIt()
+        {
+            // The game reads "GPS:" in capitals only: anything else is taken for the three numbers.
+            string error = Error("/sy theme Farm at gps:Base:1:2:3:");
+
+            Assert.Contains("at needs three numbers after it, x, y and z, or a GPS entry as the game copies it: GPS:<name>:<x>:<y>:<z>:", error);
+        }
+
+        [Fact]
+        public void AGpsEntryOnlyAfterAt()
+        {
+            // Elsewhere an entry is words like any other.
+            Assert.Contains("'GPS:My' is not understood", Error("/sy theme Farm GPS:My Base:1:2:3:"));
+        }
+
+        [Fact]
+        public void TwoGpsEntries()
+        {
+            Assert.Contains("at is given twice", Error("/sy repeat 12 at GPS:A b:1:2:3: at GPS:C d:4:5:6:"));
+        }
+
+        [Theory]
+        [InlineData("/sy theme Farm here", CommandKind.Theme)]
+        [InlineData("/sy structure \"(NPC-SY) Hangar #01\" here", CommandKind.Structure)]
+        [InlineData("/sy repeat 12 HERE", CommandKind.Repeat)]
+        public void Here(string text, CommandKind kind)
+        {
+            AdminCommand command = Parsed(text);
+
+            Assert.Equal(kind, command.Kind);
+            Assert.True(command.Here);
+            Assert.Null(command.At);
+        }
+
+        [Fact]
+        public void HereKeepsTheRestAsItWas()
+        {
+            Assert.Equal(12L, Parsed("/sy repeat 12 here").Cluster);
+            Assert.Equal(3, Parsed("/sy theme Farm here seed 3").Seed);
+            Assert.Equal(3, Parsed("/sy structure Truck seed 3 here").Seed);
+            Assert.Equal("Truck", Parsed("/sy structure Truck seed 3 here").Id);
+        }
+
+        [Fact]
+        public void NotHereWhereItIsNotSaid()
+        {
+            Assert.False(Parsed("/sy theme Farm").Here);
+            Assert.False(Parsed("/sy theme Farm seed 1 at 1 2 3").Here);
+            Assert.False(Parsed("/sy repeat 12").Here);
+            Assert.False(Parsed("/sy repeat 12 at 1 2 3").Here);
+            Assert.False(Parsed("/sy clusters").Here);
+        }
+
+        [Theory]
+        [InlineData("/sy theme Farm here at 1 2 3")]
+        [InlineData("/sy theme Farm at 1 2 3 here")]
+        [InlineData("/sy structure Truck at GPS:My Base:1:2:3: here")]
+        [InlineData("/sy repeat 12 here at GPS:My Base:1:2:3:#FF75C9F1:")]
+        [InlineData("/sy repeat 12 at 1 2 3 here")]
+        public void HereAndAt(string text)
+        {
+            Assert.Contains("here and at are both given: the place is one or the other", Error(text));
+        }
+
+        [Fact]
+        public void HereTwice()
+        {
+            Assert.Contains("here is given twice", Error("/sy theme Farm here here"));
+            Assert.Contains("here is given twice", Error("/sy repeat 12 here here"));
+        }
+
+        [Fact]
+        public void HereWhereTheIdShouldBe()
+        {
+            // As with the other words, an id "here" has to be quoted.
+            Assert.Contains("theme needs the id of a theme after it", Error("/sy theme here"));
+            Assert.Contains("repeat needs the id of a cluster after it", Error("/sy repeat here"));
+            Assert.Equal("here", Parsed("/sy theme \"here\" here").Id);
+        }
+
+        [Fact]
+        public void AnUnknownWordSaysEveryFormOfAPlace()
+        {
+            Assert.Contains("'there' is not understood: seed <number>, at <x> <y> <z>, at <GPS entry> or here", Error("/sy theme Farm there"));
+            Assert.Contains("'seed' is not understood: at <x> <y> <z>, at <GPS entry> or here", Error("/sy repeat 12 seed 4"));
+            Assert.Contains("'here' is not understood: within <metres>", Error("/sy clusters here"));
         }
     }
 }
