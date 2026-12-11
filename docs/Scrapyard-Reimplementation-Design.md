@@ -85,7 +85,7 @@ The rebuild replaces MES with a purpose-built spawning engine. The reasons:
   commands. They also need the content mods, for the prefab
   models and definitions.
 - **The engine and the content are separate Workshop items.**
-  - *Engine mod:* code, plus the engine's own small `.sbc` files (the mod storage registration).
+  - *Engine mod:* code, plus the engine's own small `.sbc` file (its placeholder prefabs, §6.1).
     It contains no Scrapyard content.
   - *Content mods* (Scrapyard is the first): vanilla prefab definitions, vanilla container type
     definitions, the faction definition and the engine's content files (§4).
@@ -953,22 +953,22 @@ For each evaluated player:
      evaluated again until `RetryDelay` has passed (about a minute).
 2. **Per-area limit** (modelled on MES `MaxShipsPerArea` / `AreaSize`). Count Scrapyard
    clusters whose centre is within `AreaRadius` of the player:
-   - **Live clusters**, from the marker index (§8). A cluster counts once, however many grids it
+   - **Live clusters**, from the cluster table (§8). A cluster counts once, however many grids it
      has. It counts if at least one of its grids still counts.
    - A grid stops counting once **any** of its blocks is owned by a player, whether that's most
      of the grid or a single block. This is re-checked whenever the grid's block ownership
-     changes. The check is live while the cluster is alive: if the player-owned blocks are ground off
-     again, the grid counts again. Once the cluster has ended (§5.4) that is final; it doesn't
-     come back.
+     changes, in the engine's next tick. The check is live while the cluster is alive: if the
+     player-owned blocks are ground off again, the grid counts again. Once the cluster has
+     ended (§5.4) that is final; it doesn't come back.
    - **Grids with no ownable blocks** (fences, ballast, road pieces) are ignored in a cluster
      that also has grids with ownable blocks. They can never be claimed, so they would
      otherwise keep a fully claimed cluster counting.
    - **A cluster made only of such grids** (a rail line, a run of fence) counts as one cluster
      for as long as any of its grids is still tracked, however many pieces it has. It can't be
      claimed away: it ends only when its grids are removed or have split (§8). It keeps its
-     signal like any other cluster (§8a). Which kind a cluster is, is decided once, when it
-     spawns: a farm whose buildings are later removed doesn't start counting again because
-     its fences are left.
+     signal like any other cluster (§8a). Which kind a cluster is, is decided once, as it
+     spawns, by the grids that came: a farm whose buildings are later removed doesn't start
+     counting again because its fences are left.
    - Grids that are deleted or merged into another grid drop out on their own, and grids that
      split stop being tracked for good (§8). A grid towed away while still NPC-owned keeps its
      cluster counting, at the cluster's original centre.
@@ -1048,8 +1048,9 @@ or nothing) and the time is recorded. It isn't rolled again until that record ex
 for the session and takes each job's seed from it. The seed is logged with the job and stored
 in the cluster record (§8), and so is the site as it was given, in full precision. The same
 theme, site and seed give the same cluster on the same terrain, so a reported bad spawn can
-be repeated with the spawn-theme command (§9), which takes all three or the id of a
-recorded cluster. A job's
+be repeated with the spawn-theme command (§9), which takes all three, or with the repeat
+command, which takes them from the record of a live cluster. A cluster that has ended keeps
+no seed (§5.4); its seed and site are in the log. A job's
 generators are never shared with another job or thread. The engine uses .NET's own generator
 and has no random number code of its own.
 
@@ -1199,11 +1200,11 @@ the ground at the site (§4.2 *Limits*); each piece then stands on the terrain o
 4. The result is the list of placed pieces in the order they were placed, the anchor first.
    Each has its structure, its slot, how it was placed, its parent, its world matrix, and
    its pivot's spot, heading and footprint on the map. With it come the seed and the two
-   seeds drawn from it, the site as given, the up there, and the cluster's centre (the
-   ground point at the site) and radius, all of which the cluster record (§8) stores, and
-   the upper bound the content was rolled with. The radius is the distance from
-   the site to the farthest footprint corner of any piece, not the upper bound used while
-   searching.
+   seeds drawn from it, the site as given, the up there, the cluster's centre (the ground
+   point at the site) and radius, and the upper bound the content was rolled with. The
+   cluster record (§8) stores the seed, the site, the centre and the radius. The radius is
+   the distance from the site to the farthest footprint corner of any piece, not the upper
+   bound used while searching.
 5. **What was left out is reported.** The plan lists every rolled piece that found no place,
    with the reason at the last spot tried ("slope 14.2° over MaxSlope 8°", "it overlaps
    Scrapyard/(NPC-SY) Hangar #01"), and a rejected job says why the site failed. That is for the debug log (§5.2
@@ -1228,17 +1229,21 @@ end a cluster whose other pieces are still to come. After a reload it is looked 
 load steps (§8) are done.
 
 **Ending is final.** An ended cluster never becomes live again, whatever happens to the grids
-it leaves behind. Those grids stop being tracked: they are taken out of the index and their
-markers are cleared, as for a split (§8). At session load, a marked grid whose cluster has no
-live record is treated the same way.
+it leaves behind. Those grids stop being tracked: the cluster's record goes, and with it the
+entries of its grids (§8), so nothing finds them again, after a restart either. The entry keeps no seed
+and no theme, so an ended cluster can't be repeated by its id (§9).
 - It stops a new cluster being placed on the footprint of one that was just removed.
 - It counts toward the per-area limit (§5.1), so a cleaned-up or claimed area doesn't refill
-  instantly.
-- Entries expire `EndedClusterMemory` after the cluster **ended** (default about 1 hour; the
-  builder tunes it). Timing it from the spawn would let a long-lived cluster vanish with nothing
-  left behind.
-- Time is counted as the world's accumulated play time, not the wall clock, so a server that was
-  switched off overnight doesn't expire everything.
+  instantly. The count goes by the entry's centre.
+- Entries expire `EndedClusterMemory` after the cluster **ended** (216000 ticks for now, an
+  hour at full simulation speed; the builder tunes it). Timing it from the spawn would let a
+  long-lived cluster vanish with nothing left behind.
+- Time is the engine's own clock: a count of its updates, one per tick, saved with the table
+  (§8) and continued after a load. A server that was switched off overnight, or that pauses
+  while empty, doesn't expire anything meanwhile. The clock follows simulation speed: at half
+  speed the memory lasts twice as long. Neither the wall clock nor the game's clocks are
+  used: the game's play time starts again at 0 in every session, and its world time is set
+  back by the admin's time-of-day slider. The game's own spawners count updates too.
 
 This is the anti-farming rule: leaving and coming back doesn't reroll an area until the memory
 has expired, and staying put doesn't produce spawns at all.
@@ -1277,22 +1282,21 @@ For each planned piece:
 4. **Static grids** keep the prefab's own flags (or `ForceStatic`, §4.2), set in a way that lets a
    part a player cuts off fall down while the rest stays put. Static grids must touch the ground,
    which the ground height rule ensures (§4.2).
-5. **Write the marker into each grid** (§8) before it's created, so it carries the marker from the
-   moment it exists. (Phase 7. Phase 6 writes none; the builder has an empty last step for
-   it.)
-6. **Spawn** the copies through a placeholder, at the planned world matrix and for the
+5. **Spawn** the copies through a placeholder, at the planned world matrix and for the
    cluster faction's founder (§6.3). The plan (§5.3) already contains the height, including
    `GroundOffset` where it applies. The game gives all of the piece's grids new ids
    together, sets `Owner` and `BuiltBy` on every block and shares it with the faction, and
    adds the whole piece to the world in one tick.
-7. **Check** what came. Fewer grids than the piece has means the game failed on one: the
-   others are removed again and the piece has failed. Grids that lost blocks are checked
-   for parts that no longer hang together (§6.2). A loose piece on the terrain is held
-   until it has ground (below). Then the post-spawn steps run (§7).
+6. **Check** what came. Fewer grids than the piece has means the game failed on one: the
+   others are removed again and the piece has failed. Otherwise the cluster's record learns
+   of the piece's grids by their entity ids, in the tick they come (§7, §8). Grids that lost
+   blocks are checked for parts that no longer hang together (§6.2). A loose piece on the
+   terrain is held until it has ground (below). Then the post-spawn steps run (§7).
 
-Steps 1 to 5 are pure data work and run in the background. Step 6 is the game's own background work. Only taking a
-placeholder, the adding and step 7 run on the game thread. There is no spawn protection
-(§7): grids are created with block damage on.
+Nothing is written into a grid: the engine knows its grids by the cluster table alone (§8).
+Steps 1 to 4 are pure data work and run in the background. Step 5 is the game's own
+background work. Only taking a placeholder, the adding and step 6 run on the game thread.
+There is no spawn protection (§7): grids are created with block damage on.
 
 **Order.** The anchor comes first and alone: nothing else is started before it is in the
 world, so a failed anchor leaves nothing behind. Every other piece is started once the piece
@@ -1357,9 +1361,10 @@ Processing rules are defined in content and applied to the cloned builders befor
   physics. A new grid keeps the blocks' owners and the static flag; a part of a static grid
   that touches no ground then turns dynamic and falls (§9, "unsupported stations"), and so
   does the rest of the grid if it touches none. The parts settle with block damage on (§7).
-  A part is a grid the engine did not ask for: it is not held for ground (§6.1), and the
-  marker of phase 7 has to reach it some other way than through the builder. None of the
-  example prefabs falls apart, so this path has run in no test yet. The Remote Controls
+  A part is a grid the engine did not ask for: it is not held for ground (§6.1). It comes
+  in the tick the piece arrived, and the game says which grid it came off; the engine adds
+  it to the piece in the cluster's record (§8). None of the example prefabs falls apart; a
+  test prefab of the testing mod does, and the in-game test spawns it. The Remote Controls
   also define which way is up for many prefabs (§4.2), so the engine reads the piece frame before
   it removes them. The current prefabs then keep their orientation, except the eleven in §11.
 - **Room for later:** damage or partial build states, colour or skin variation, removing a random
@@ -1390,8 +1395,8 @@ Processing rules are defined in content and applied to the cloned builders befor
 ## 7. After spawning
 
 Once a piece's grids are in the scene:
-1. **Tracking.** The grids already carry their marker (§6.1, step 5). They are added to the
-   live index (§8).
+1. **Tracking.** In the tick a piece's grids come, they are added to their cluster's record
+   by their entity ids (§8). The anchor's grids open the record.
 2. **Loot.**
    - Clear the inventories of the blocks the loot rules target.
    - Loot is rolled per structure, once all its grids are in the scene. For each rule, pick N
@@ -1422,62 +1427,136 @@ Once a piece's grids are in the scene:
    Whether it comes back is decided with the old mod's full content, in the conversion
    (roadmap). A split while settling ends that grid's tracking like any other split (§8).
 
-## 8. Grid marker
+## 8. Cluster records
 
 Removal is external (§2). The external cleanup is adapted to this design, not the other way
 round, so it places no constraints here. Spawned grids are NPC-owned (§6.3).
 
-**The marker exists for the engine's own bookkeeping.** It lets the engine count clusters per
-area (§5.1). Every spawned grid carries mod storage:
-- The engine mod registers its storage in its own `.sbc`, so it's saved with the world.
-- It is written into the grid builder before creation (§6.1, step 5).
-- Value: a compact string, for example
-  `scrapyard|v1|cluster=<id>|piece=<n>|theme=<themeId>|structure=<structureId>|spawned=<play time>|loot=pending`.
-  `piece` numbers the pieces of the cluster, so the grids of one spawned structure can be told
-  from those of another copy of the same structure. Loot counts apply per piece.
-  Times use the world's accumulated play time, like the ended-cluster memory (§5.4).
-- All grids of one cluster share a cluster id, so the engine counts clusters, not grids. A future
-  in-engine cleanup can also treat a cluster as a unit.
+**The engine keeps a table of its clusters** for its own bookkeeping. It lets the engine count
+clusters per area (§5.1), keep new clusters off the ground of ended ones (§5.4) and repeat a
+cluster (§9). A cluster's record lists its grids by their entity ids, as the game's own
+spawners keep theirs. Nothing is written into a grid.
 
-**Cluster table.** Things that must survive a restart but don't belong to any one grid go in a
-small per-cluster record in world storage: centre, footprint radius, theme, spawn time, the
-seed it was rolled from and the site as it was given to the planner, which together repeat
-it (§5.2),
-whether it is made only of grids without ownable blocks (§5.1) and whether its signal is
-still active. The marker on the grids is the liveness check. A cluster
-record whose grids are all gone (or no longer counted, §5.1) has ended: it turns into an
-ended-cluster entry (§5.4). After a restart, signals and footprint clearance are restored
-exactly.
+**A record** holds:
+- the cluster's id, which is never given twice in a world. All grids of one cluster share
+  it, so the engine counts clusters, not grids, and a future in-engine cleanup can treat a
+  cluster as a unit;
+- its theme, or none for a structure spawned alone (§9), and the anchor's structure;
+- the seed it was rolled from and the site as it was given to the planner, which together
+  repeat it (§5.2);
+- its centre and footprint radius;
+- the tick its anchor arrived, on the engine's clock (§5.4);
+- whether it is made only of grids without ownable blocks (§5.1);
+- an entry for each of its grids in the world: the grid's entity id; its piece, the piece's
+  number in the plan, so the grids of one spawned structure can be told from those of
+  another copy of the same structure; the grid's index in its prefab; the piece's structure;
+  and whether the grid has a block that can have an owner. Whether a player owns one of its
+  blocks is not saved: the world says it again at load.
+
+Later the record also says, per piece, whether its loot has been filled (§7; loot counts
+apply per piece), and whether the cluster's signal is still active (§8a).
+
+An ended cluster leaves an entry of its centre, its radius and the tick it ended (§5.4).
+
+**How a record follows its grids.**
+- The cluster's id is given when its spawn job is made. The record is opened in the tick the
+  anchor's grids arrive, from the plan. From that moment the cluster is live, and "a cluster
+  spawned" (§5.1) is true. A job whose anchor fails leaves no record. A job that is cancelled
+  before a step of it has seen the anchor in the world closes the anchor's grids, and its
+  record goes without an ended entry: the cluster was never there.
+- While its job runs, the cluster is being placed and is not looked at for its end (§5.4).
+  Once the job has ended, however it ended, the cluster ends as soon as no grid of it counts
+  (§5.1).
+- The grids of every piece are added in the tick they come (§7).
+- A grid that is removed drops out of its record. A grid merged into another is removed by
+  the game and drops out the same way; the grid it merged into keeps its entry and is asked
+  for its owners again.
+- When a grid's owners change, the grid is asked in the engine's next tick whether a player
+  owns a block of it. A new grid is asked once in the tick it came: the game brings a
+  piece's grids before the engine's update of that tick. A part of the engine's own split,
+  which comes later in that frame, is asked in the next tick.
+- A copy of a spawned grid that a player or an admin pastes is a new entity with a new id. It
+  is not in any record.
+- A record whose grids are all gone, or no longer count (§5.1), has ended: it turns into an
+  ended-cluster entry (§5.4).
+
+**Splits end tracking.** A grid that splits has clearly been hit hard by a player. When a
+tracked grid splits, the original grid is taken out of its record, and the new grid is never
+added. Neither counts toward the per-area limit (§5.1) any more. If that leaves a cluster
+with no grid that counts, it has ended like any other (§5.4), and its signal is removed for
+everyone (§8a). There is no spawn protection (§7), so a piece that breaks while it settles
+right after spawning ends its tracking the same way.
+
+Parts that come loose because processing removed the blocks that held them (§6.2) are the
+exception: that split is the engine's own doing. A split of a grid that spawned with fewer
+blocks than its prefab has, within two ticks of its arrival, adds the new part to the same
+piece, with no index in the prefab. The part and what is left of the original are then each
+asked anew whether they have a block that can have an owner, by whether any block of theirs
+has an owner: the spawn gives every such block one, and the measure of the prefab describes
+the grid before its parts came loose. Any later split of it, and any split of another grid,
+ends its tracking as above.
+
+**Saved with the world.** The table (its records, the ended-cluster entries, the engine's clock
+and the next id) is one text in a world variable, `Scrapyard.Table`. It is set only when the
+world itself saves, never in between. Later, each player's travel point (§5.1) and deferred
+sites are to be saved with the world in the same way; the variable holds neither now. After
+a crash or a reload, the engine's data
+then always matches the world it was saved with, and signals and footprint clearance are
+restored exactly.
+- The game saves the variables in the world's own save file, so the table is in every save
+  of the world and in its backups, and goes with it when the world is saved under another
+  name.
+- Not a file in world storage: such a file is written when the engine writes it, not when the
+  world saves, and it lies in a folder named after the session, outside the world's folder,
+  in no backup and not taken along by Save As.
+- The text is lines of fields, one for the clock, one for each record, grid and ended entry,
+  with numbers in the invariant culture. It starts with its version. The engine reads its
+  own version only; a version that adds a field reads the older ones.
+- If writing the table fails in a save, the error is logged and the save goes on. That save
+  holds the table of the save before it.
+- The game keeps the world variables for the whole process and hands them to the next world
+  that has none of its own, such as a new world in single-player. The engine takes its
+  variables out when the session ends, after the last save.
+
+**At load.** Before the first tick, once the saved grids are in the world, the table is read
+and brought to the world: the grids of each record that are not in the world are dropped
+(a cleanup removed them while the engine was not loaded, or the mod was out of the world for
+a while), the others are asked whether a player owns a block of them, and then every cluster
+is looked at for its end. One with nothing left that counts has ended at the load's tick. No
+cluster is being placed after a load: a job doesn't outlive its session. Then the engine
+listens to every grid that is left.
+
+**A table that can't be read** (damaged, cut off, or from a newer engine) is logged as an
+error with the text's length and its first 200 characters, and the engine starts with no
+clusters. The session that could not read it keeps the text in the world, under
+`Scrapyard.Table.Unread`, in each of its saves, so the save after the error does not lose it.
+Nothing takes it out of the world again. A `Scrapyard.Table` that is not text at all is
+logged as an error with its type, and the engine starts with no clusters; it is not kept,
+and the next save writes the table over it. A world the engine was never saved in starts
+with an empty table and no message.
 
 **A save in the middle of a spawn.** A cluster appears over a few ticks and its loot fills over a
 few more, so the world can be saved in between. The rule is to keep what exists and finish what
 can be finished:
-- The cluster record is created when the cluster's first piece, the anchor, is added to the
-  world. From that moment the cluster is live, and "a cluster spawned" (§5.1) is true.
+- The record exists from the tick the anchor arrived (above), so a save holds every cluster
+  that has a grid in the world.
 - Pieces that weren't in the world yet when it was saved are not spawned after a reload. The
   cluster stays as it was saved, even if a `Required` piece is missing. The window is a few
-  ticks, and a half-built ruin is acceptable here.
-- Loot is finished. The marker carries a `loot=pending` field, changed to `loot=done` when a
-  structure has been filled. At session load, structures still pending are filled then.
-  Datapad entries may repeat within such a cluster.
+  ticks, and a half-built ruin is acceptable here. After the load the cluster is no longer
+  being placed, and is looked at for its end like any other.
+- Loot is finished. Once the record says which pieces still wait for their loot (above,
+  "Later"), those are filled at session load. The record holds no such field now. Datapad entries may repeat within such a cluster.
 
-**Saved with the world.** The cluster table, the ended-cluster memory, each player's travel
-point (§5.1) and (later) deferred sites are written only when the world itself saves, never in between. After a crash or a reload, the
-engine's data then always matches the world it was saved with.
+**Why there is no marker on the grids.** A marker in a grid's mod storage would be copied
+with the grid, so a pasted copy would count as the engine's. A part that splits off gets no
+mod storage, and storage is saved only for keys a definition file registers. A record that
+lists entity ids needs none of this, and the game's own spawners work the same way. What a
+marker would give, that something outside the engine can tell a Scrapyard grid by the grid
+itself, is left to the owner faction (§13).
 
-**Live index.** To count cheaply, the engine keeps an in-memory index of its marked grids. It is
-built by scanning entities at session load, then kept up to date as grids appear, disappear or
-change ownership. There's no scan per evaluation.
-
-**Splits end tracking.** A grid that splits has clearly been hit hard by a player. When a
-tracked grid splits, the original grid is removed from the index and its marker is cleared, so it
-isn't picked up again after a restart. The new piece is never marked.
-Neither piece counts toward the per-area limit (§5.1) any more. If that leaves a cluster with no
-tracked grids, it has ended like any other (§5.4), and its signal is removed for everyone (§8a).
-There is no spawn protection (§7), so a piece that breaks while it settles right after
-spawning ends its tracking the same way. Parts that come loose because processing removed
-the blocks that held them (§6.2) are the exception: that split is the engine's own doing.
-How the parts get their marker is phase 7's to settle.
+**Finding a grid's cluster** takes one lookup by its entity id. The engine never scans the
+world's entities, at load or at any evaluation: at load it asks the world for each saved
+grid by its id.
 
 ## 8a. Signals (HUD markers)
 
@@ -1567,30 +1646,56 @@ server, for each that is wrong:
 secure message handler). All start with `/sy`; `/sy help` lists them. A line that starts
 with `/sy` is taken out of the chat, so other players don't see it. Whoever is no admin is
 told so once and then ignored. Replies go to the one who typed, and to nobody else.
-- **`/sy theme <id> [seed <n>] [at <x> <y> <z>]`** spawns a given theme a few metres ahead
-  of the admin, clear of its anchor, or at a position given with the command. An
+- **`/sy theme <id> [seed <n>] [here | at <place>]`** spawns a given theme a few metres ahead
+  of the admin, clear of its anchor, or at a place given with the command. An
   optional seed repeats an earlier spawn (§5.2): theme, seed and the exact site, as the log
-  and the cluster record hold them. Naming a recorded cluster instead ("repeat cluster N")
-  takes all three from its record; that comes with the cluster records (phase 7).
-- **`/sy structure <id> [seed <n>] [at <x> <y> <z>]`** spawns a single structure (to test
+  and the cluster record hold them.
+- **`/sy structure <id> [seed <n>] [here | at <place>]`** spawns a single structure (to test
   offsets), with the pieces its own slots bring. With no theme around it, it takes `Owner`
   and `Loot` (phase 9) from the defaults of its own mod; without an `Owner` there the
-  command is refused. An option draws its piece frame, footprint box and bottom, so an author sees
+  command is refused. Its cluster is recorded like any other (§8), with the structure in
+  place of a theme. An option draws its piece frame, footprint box and bottom, so an author sees
   what the engine measured (phase 11).
 - For both:
   - `<id>` is `Mod/Id`, or the id alone when only one mod has it. Case counts, and an id
     with spaces is written in double quotes. An id nothing has is answered with the list of
     what there is, or, for a theme or structure that was taken out at load, with the error
     that took it out.
-  - Without `seed` one is drawn. Without `at` the place is ahead of what the admin controls
-    (their character or the seat they sit in), the way it faces, 10 m beyond the anchor's
-    reach; other pieces of a theme may still come to lie around the admin. The place must
-    be on a planet.
+  - Without `seed` one is drawn. Without a place, or with `here`, the place is ahead of what
+    the admin controls (their character or the seat they sit in), the way it faces, 10 m
+    beyond the anchor's reach; other pieces of a theme may still come to lie around the
+    admin. One who has no place in the world (the server itself, a dead player, one who
+    controls nothing) is told to give one.
   - The first reply names what was asked in full: `Farm (ScrapyardExample), seed 110, at
     <x> <y> <z>`, the position with all its digits. The same id with that seed and that
     position after `at` gives the same cluster again. Then comes `not placed: <why>`, or,
     when the job has ended, two lines together: `planned 16 pieces, 2 left out` and
     `spawned 16 pieces` or `spawned 15 of 16 pieces: <the first failure>`.
+- **`/sy clusters [within <m>]`** lists the live clusters whose centre is within the distance
+  of the admin (10000 m when none is given), nearest first, at most 10, one line each: its
+  id, its theme or structure, its seed, how many grids its record has and how many of them
+  count (§5.1), the distance in whole metres and the bearing as one of eight points of the
+  compass, and `being placed` while its job runs. A last line gives how many live clusters
+  and how many ended-cluster entries (§5.4) lie within the distance. North is towards the
+  planet's pole at world +Y, where the game's latitude counts to. The server itself, which
+  has no place, gets every live cluster without distance and bearing; a player with no place
+  in the world gets the first 10 in the order they were opened, and is told why. This is
+  how an admin learns a cluster's id, and sees a claim, a split or an end take effect.
+- **`/sy repeat <cluster id> [here | at <place>]`** plans and spawns a live cluster's theme,
+  or its structure when it has none, again with its seed: at the site its record holds, as
+  it was given to the planner, ahead of the admin with `here`, or at the place given. The
+  replies are those of `/sy theme`. At its own site with the cluster still standing, the new
+  cluster comes into the old: that is what was asked for. An id no live cluster has is
+  answered with a line that says so and points to `/sy clusters`: an ended cluster keeps no
+  seed (§5.4), and can only be repeated from the seed and site in the log. A theme or
+  structure the content no longer has gets the lookup's own error.
+- **A place** is three numbers, `<x> <y> <z>`, or a GPS entry as the game copies it, pasted
+  as it is: `GPS:<name>:<x>:<y>:<z>:` and the colour the game writes after it. The engine reads
+  such an entry as the game does: a name of up to 32 characters without a colon, which may
+  hold spaces, and three coordinates of digits, points and minus signs. What follows the
+  last coordinate is not read. The coordinates are used as written, not rounded. `here` and
+  `at` together are refused. The place must be on a planet: within 1000 m over its highest
+  ground.
 - **measure:** print the position and rotation of one piece relative to another, ready to
   paste as a pinned `Offset`, `Forward` and `Up` in the game's format, plus the `Yaw` for a
   piece pinned to the ground. Authors place a car in a garage in creative mode and copy the
@@ -1603,10 +1708,13 @@ told so once and then ignored. Replies go to the one who typed, and to nobody el
     every grid mechanically joined to it (rotors, pistons, hinges, wheels). Connectors and
     locked landing gear don't join pieces, so a car parked with its gear locked to the floor
     is its own piece.
-  - *Each piece's frame* (§4.2). A piece the engine spawned names its structure in its marker,
-    and the definition's frame is used, overrides included. A piece that was pasted or built
-    by hand is measured as it stands, by the same rules the loader uses, and the output says
-    so; an optional argument names a structure whose overrides to apply. A pasted prefab
+  - *Each piece's frame* (§4.2). A piece the engine spawned and still tracks is found in the
+    cluster table by its grids' entity ids (§8): the entry names its structure and each
+    grid's index in the prefab, so the prefab's reference grid is known, and the definition's
+    frame is used, overrides included. A piece that was pasted or built by hand, or one the
+    engine no longer tracks (§8), is measured as it stands, by the same rules the loader
+    uses, and the output says so; an optional argument names a structure whose overrides to
+    apply. A pasted prefab
     still has the helper blocks that processing removes, which can shift its box a little, so
     spawning both pieces with the spawn-structure command is the normal way.
   - *Feedback.* A selected piece's footprint box and frame axes are drawn, parent and child in
@@ -1620,7 +1728,6 @@ told so once and then ignored. Replies go to the one who typed, and to nobody el
 - list loaded content and validation errors. A short summary of errors is also sent to an
   admin in chat when they join (§4.2).
 - reload content without restarting the session, if the builder provides it (§12)
-- show the live Scrapyard grid and cluster count near the admin
 - toggle debug logging
 
 **Logging.**
@@ -1729,8 +1836,8 @@ Known issues in today's content to decide on during that conversion:
 - Water-mod support (avoid placing under water). Optional for the first version.
 - Clearing trees and bushes under a spawned piece, as the game's own planetary spawner does, if
   mods can do it. Otherwise a structure may spawn with a tree through it.
-- Admin command syntax, for the commands not built yet. The spawn commands set the pattern
-  (§9).
+- Admin command syntax, for the commands not built yet. The commands built so far set the
+  pattern (§9).
 - Whether content can be reloaded without restarting the session.
 
 ## 13. Extension points (for future features)
@@ -1742,8 +1849,12 @@ Known issues in today's content to decide on during that conversion:
   so a new one changes neither slots nor profiles.
 - **Prefab processors:** strip now; damage, colour and decay later (§6.2).
 - **Post-spawn steps:** tracking, loot and signals now; events, beacons or encounters later.
-- **Cleanup:** the marker (§8) is designed so an in-engine cleanup can replace the plugin later,
-  without changing content.
+- **Cleanup:** an external cleanup can't tell a Scrapyard grid by anything on the grid
+  (§8). It goes by the owner faction the content gives its themes (§6.3). The engine's
+  variable `Scrapyard.Table` (§8) names the grids of every live cluster by entity id, in the
+  engine's own text format, but it is only as new as the last save of the world. A live
+  answer needs the public API below. The table treats a cluster as a unit, so an in-engine
+  cleanup can replace the plugin later, without changing content.
 - **Content schema versioning:** a `SchemaVersion` attribute on the manifest from day one, so
   content can be migrated later.
 - **Spawn sources:** the ambient director (§5.1) is one source of spawn requests. Deferred sites
@@ -1787,7 +1898,7 @@ core needs no test interface. Two rules follow:
   small interfaces: terrain height and gravity at a point, time, prefab data. Random numbers
   are .NET's own generator, started from a seed (§5.2).
 - *Game adapters:* thin code behind those interfaces, plus what can only be done in the game:
-  measuring real prefabs, spawning, markers, inventories, saving, messages to clients.
+  measuring real prefabs, spawning, tracking grids, inventories, saving, messages to clients.
 
 **Three layers of tests.**
 1. *Outside the game.* A normal test project compiles the pure logic from the same source
@@ -1799,12 +1910,16 @@ core needs no test interface. Two rules follow:
    does without starting the game.
 2. *In the game, by the testing mod.* Scripted scenarios for what needs the real game:
    measuring real prefabs, terrain sampling, spawning a structure and a theme, heights on a
-   slope, markers, loot, save and reload. Results are written to a file in the mod's storage,
-   so a run can be checked without watching the game.
+   slope, tracking, loot, save and reload. Results are written to a file in the mod's storage,
+   so a run can be checked without watching the game. Save and reload are tested over two
+   sessions of the server: the first session's last test saves the world, and the second
+   session is started on that save and checks what came back.
 3. *Driving the game.* Starting a test world and collecting the results automatically: a
    dedicated server run first, since nearly everything is server-side; a small client plugin
    with its own local interface later, for signals and debug drawing. The game's own editor
-   link (local port 13000) only carries messages for Keen's editors and is not used.
+   link (local port 13000) only carries messages for Keen's editors and is not used. A run
+   also fails on any error line the engine wrote into the game's log, since a handler the game
+   calls logs its errors instead of throwing.
 
 ## 14. Planned feature: datapad leads and deferred sites
 
@@ -1863,7 +1978,7 @@ and the cleanup plugin never has to deal with it.
      at that distance is an accepted artefact, even inside sync range.
    - If the spot is now blocked (a player built there), the engine places the cluster within a
      small tolerance radius around it. If that fails too, the site expires.
-   - Grids get the normal marker, plus the deferred site id.
+   - The cluster is recorded like any other (§8), and its record holds the deferred site id.
 4. **Expired.** Never-visited sites expire silently after their time limit. There's nothing to
    clean up, because no grids exist.
 

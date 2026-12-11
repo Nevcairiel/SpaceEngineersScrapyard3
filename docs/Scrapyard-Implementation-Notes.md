@@ -337,12 +337,24 @@ trading stations in `MyStationCellGenerator` use the same option).
     `OnBlockOwnershipChanged`, `OnClose` and `OnGridSplit` of each grid.
   A mod has no saved session component of its own; a world variable is in the same
   checkpoint (*Persistence*).
-- Ownership changes: `IMyCubeGrid.OnBlockOwnershipChanged`. Classify from `BigOwners` and
-  `SmallOwners`; an identity is a player if it belongs to a player (MES:
-  `FactionHelper.IsIdentityPlayer`). Owner 0 is nobody.
+- **As built (phase 7).** `ClusterTracker` hears of a piece's grids from `PieceHandle` in
+  the spawn's callback, before `DetectDisconnectsAfterFrame` is asked for, and listens to
+  each tracked grid's `OnMarkForClose` (the grid leaves its record), `OnGridSplit` and
+  `OnBlockOwnershipChanged`, until the table lets the grid go. It listens to no
+  `OnGridMerge` and no `OnEntityAdd`. The ownership handler only notes the entity id under
+  a lock; the tracker's update, before the runner's in the session's update, asks each noted
+  grid that is still tracked and not marked for close for its `SmallOwners`, and an owner
+  is a player when `MyAPIGateway.Players.TryGetSteamId(owner) != 0`. Each handler catches
+  and logs `Scrapyard: error: …`.
+- Ownership changes: `IMyCubeGrid.OnBlockOwnershipChanged`. Read: a grid's owners are in
+  `BigOwners` and `SmallOwners`; an identity is a player if it belongs to a player (MES:
+  `FactionHelper.IsIdentityPlayer`). Owner 0 is nobody. Built: the tracker asks
+  `SmallOwners` only (any block a player owns is a claim, design §5.1).
   - Read (`MyCubeGridOwnershipManager`): the event is raised at the end of a recalculation
-    of the owners, at most once per grid and update, without saying what changed and also
-    when nothing did. `SmallOwners` is every distinct non-zero owner of any block with an
+    of the owners, without saying what changed and also when nothing did. The scheduled
+    recalculation runs at most once per grid and update, but reading the owners while one
+    is pending recalculates at once and raises the event as well (below), so a grid can
+    raise it twice in one frame, as the run saw. `SmallOwners` is every distinct non-zero owner of any block with an
     owner, working or not; `BigOwners` those with the most working blocks. Both are null
     before the grid has its ownership manager.
   - Run: a spawned truck raised it once in the frame it arrived, and each change of one
@@ -401,7 +413,7 @@ trading stations in `MyStationCellGenerator` use the same option).
   `PlayerMinority`, counts grids sharing a `UniqueSpawnIdentifier` once, and keeps grids in its
   list rather than removing them (its `OwnershipMajorityChange` handler is never invoked).
 - Splits: `IMyCubeGrid.OnGridSplit`. `MyCubeGrid.CreateSplit` builds the new grid without the
-  original's component container, so the new piece never has the marker. The disconnect
+  original's component container, so the new piece has no mod storage. The disconnect
   path (`CreateSplits`, also behind `DetectDisconnectsAfterFrame`) raises
   `OnGridSplit(original, new)` for each new grid as well: that is where the engine learns
   of the parts it made come loose itself (design §6.2).
@@ -753,11 +765,13 @@ of the three.
 - Mechanical links attach in the first update after the base grid is in the scene, and the
   top block must be known by id then; otherwise the server clears `TopBlockId` and the link
   is lost for good. `SpawnPrefab` adds all grids of a prefab in one step, so they attach.
-- Marker before creation (phase 7): put a `ComponentContainer` holding a
-  `MyObjectBuilder_ModStorageComponent` on each grid builder, with component `TypeId`
-  `"MyModStorageComponentBase"`. LiteNPCSpawner does exactly this
-  (`Utilities.SetModStorageValue`). The live index's entity-added
-  handler then sees the marker immediately. The place for it is `PieceBuilder.Finish`.
+- A marker before creation (read for phase 7, not built: the engine marks no grid, *Mod
+  storage*): a `ComponentContainer` holding a `MyObjectBuilder_ModStorageComponent` on each
+  grid builder, with component `TypeId` `"MyModStorageComponentBase"`. LiteNPCSpawner does
+  exactly this (`Utilities.SetModStorageValue`). `PieceBuilder.Finish`, the empty step left
+  for it in phase 6, was removed in phase 7: nothing is written into a builder. `PieceHandle`
+  tells the tracker of the grids in the spawn's callback instead (*Grid ownership and
+  tracking*).
 - Budget by block count per tick (the blocks of a piece's grids as they spawn), recorded at
   load.
 - **What the reference mods do with a prefab, and what sharing one can do** (read, not
@@ -852,9 +866,9 @@ of the three.
     `Immune`, the display name or the component container, so no mod storage either. With
     `StationVoxelSupport` off, the original static grid and each new one are then tested
     as above. The check runs whatever `DestructibleBlocks` says. On a dynamic grid a part
-    with over 40 % of its blocks inside voxels is deleted. The search runs in the grid's
-    parallel update and the split after a later simulation step, so the parts come some
-    frames after the grid.
+    with over 40 % of its blocks inside voxels is deleted. (These notes said the
+    parts come some frames after the grid. Run in phase 7: with the check asked for in the
+    spawn's callback, the part came in the same frame, *Grid ownership and tracking*.)
   - `IsUnsupportedStation = true` skips that check and keeps every piece static.
   - Pieces of more than 1024 blocks that still overlap terrain keep their current state without
     a per-block check.
@@ -911,8 +925,9 @@ of the three.
   initialised on the game's pool thread: `OnEntityCreate` and the `Init` of a mod's game
   logic for the grid and its blocks run there, off the game thread. `MyEntities.Add`, and
   with it the entity-added event, runs on the game thread, for all grids of the prefab in
-  one step and before the engine's callback. A live index that listens to entity-added
-  therefore sees a grid before the handle knows it has come.
+  one step and before the engine's callback. A handler of entity-added therefore sees a
+  grid before the handle knows it has come. The tracker listens to no such event:
+  `PieceHandle` tells it of the grids in the callback (*Grid ownership and tracking*).
 - **What `PieceBuilder.Reset` leaves as the file has it:** `Handbrake`, `DampenersEnabled`,
   `IsPowered` (the grid's power switch), `Editable` (false stops players building on it),
   `playedTime`, `DisplayName`, `OxygenRooms`, `Skeleton`, `TargetingTargets`, and every
@@ -982,7 +997,8 @@ of the three.
   - **The hangar loses nothing:** with its `DeleteThisBlock` blocks and Remote Control
     removed it is one static grid of 535 blocks, also 120 ticks later. No example prefab
     falls apart when its blocks are removed, so what `DetectDisconnectsAfterFrame` does
-    after a spawn is still not seen in a game.
+    after a spawn was not seen in phase 6. (Seen in phase 7 with the test prefab
+    `Scrapyard Test Split`: *Grid ownership and tracking*, splits.)
   - **A dynamic piece on ground it is not made for is broken by it.** The case first
     put the harvester on a spot the planner would have refused. Within 60 ticks it had
     lost 30 blocks, one of its six grids was gone and another had split off. On a spot
@@ -996,7 +1012,9 @@ of the three.
     begun arrives; then a dedicated server saves; only then are the mods unloaded. What a
     job had brought into the world by then is in the save, as it is in any autosave made
     while a job runs. A cluster of which only a part is in a save has to be dealt with
-    at load; the grid marker of phase 7 is what it can be known by.
+    at load. Since phase 7 its record is opened in the callback that brings the anchor,
+    so what a job had brought into the world by the save is in the saved record
+    (*Persistence*, the cases `half-cluster-saved-first` and `-second`).
   - **Fewer grids than the piece has:** a harvester built with one grid emptied but left
     in the builders gave `the game created 5 of its 6 grids`; the five were closed.
   - **A callback that never comes ends the game.** `SpawnPrefab`'s completion adds the
@@ -1150,7 +1168,8 @@ of the three.
   link and the core's `Data\Prefabs` by another (`tools\Link-Mods.ps1`;
   `ScrapyardPlaceholders.sbc` with "Scrapyard Placeholder 01" to "30" lies there). Any other
   definition file of the core is not in the test world unless it lies in that folder or
-  gets a link of its own. The file for the storage GUID is the first such file.
+  gets a link of its own. A file for a storage GUID would have been the first such file;
+  there is none, since the engine uses no mod storage.
 
 ## Background work (design §10)
 
@@ -1303,7 +1322,7 @@ of the three.
 
 Built in phase 6, task 8: `/sy help`, `/sy theme <id> [seed <n>] [at <x> <y> <z>]` and
 `/sy structure <id> [seed <n>] [at <x> <y> <z>]`. Built in phase 7, task 8: `/sy clusters
-[within <metres>]` and `/sy repeat <cluster id> [at <x> <y> <z>]`, and for the three
+[within <metres>]` and `/sy repeat <cluster id> [here | at <place>]`, and for the three
 commands that take a place, `at <GPS entry>` and `here` (below).
 
 - **Path of a command.** `CommandClient` exists wherever a player can type (not on a dedicated
@@ -1415,7 +1434,7 @@ commands that take a place, `at <GPS entry>` and `here` (below).
   without a unit: about 6 cm from the pole of a planet of 60 km), with no planet, for a
   centre less than 1 m away along the ground, or for a place or an up that is not a number
   (NaN or infinite); the line then has the distance alone.
-- **`/sy repeat <cluster id> [at <x> <y> <z>]`** (phase 7) plans the record's theme, or its
+- **`/sy repeat <cluster id> [here | at <place>]`** (phase 7) plans the record's theme, or its
   structure when it has no theme, with the record's seed, at the record's `Site` (as it was
   given to the planner) or at the place given, and goes on as `/sy theme` and `/sy
   structure` do: the same owner, the same planet check, the same replies
@@ -1522,7 +1541,9 @@ commands that take a place, `at <GPS entry>` and `here` (below).
     `/sy structure "(NPC-SY) KCLang Truck #03" seed 5 here` and `/sy repeat <id> here` from
     sender 0 each get their no-place line and bring no grid. `here` with a place, the line
     for one who controls nothing, and a GPS
-    entry pasted into the game's chat, are run by no test: the case has no player.
+    entry pasted into the game's chat, are run by no test: the case has no player. Hendrik
+    was asked on 2026-12-11 to try `here` and a pasted GPS entry by hand; no result is
+    recorded.
 
 ## Planet physics and dynamic grids (design §6.1, §10)
 
@@ -1699,8 +1720,10 @@ commands that take a place, `at <GPS entry>` and `here` (below).
     `UnloadDataComponents()`. "Save and exit" starts the async save and unloads from its
     callback, which comes when the write has started, not when it ended: the unload's wait
     covers it.
-  - Not tested: the dedicated server runs one world per process, so the case can't be
-    built there. Not run in single-player either.
+  - Not run by a test: the dedicated server runs one world per process, so the case can't
+    be built there. Run by hand in single-player on 2026-12-11 (*Admin commands*, "Run by
+    hand"): a new world after another in the same process, and the first world again, were
+    both reported a success.
 - **A known limit, read and not run:** a grid saved in the frame it arrived, before that
   frame's disconnect check, is saved unsplit. That needs a save called from a
   before-simulation update (a mod's, as the cases do); the game's autosave is started in
@@ -1788,7 +1811,9 @@ of a cluster and for two jobs at once.
 **Tracking data on a component is lost on split and has to be re-read at load.** Both mods keep
 their data on the main grid only and rebuild their list by scanning all entities at session
 start. MES picks the main grid as the largest by volume in the mechanical group; LiteNPCSpawner
-by controller. We mark every grid, which avoids the "main grid was deleted" case.
+by controller. The engine marks no grid: every grid of a cluster has its own entry in the
+cluster table, by entity id, so no "main grid" can be deleted from under the record
+(*Grid ownership and tracking*, design §8).
 
 **Loot.**
 - A cargo container's `ContainerType` from the prefab is only used when something calls
@@ -1907,8 +1932,11 @@ Checks worth automating once a harness exists:
   calls it in several places (`Sync/ChatManager.cs`, `Sync/ChatMessage.cs`). It must run on the
   admin's client. On a dedicated server the server computes the result and sends the text to
   that client, as MES does with its `ClipboardPayload`.
-- The marker needs the grid's index within its prefab, so the measure command can find the
-  prefab's reference grid among a spawned piece's live grids.
+- A spawned piece's grids are found through the cluster table (`ClusterTable.Find` by
+  entity id). Each grid's entry holds its piece, its structure and its index within its
+  prefab (`TrackedGrid.Grid`; -1 for a part that came loose), so the measure command can
+  find the prefab's reference grid among a piece's live grids. A grid the table does not
+  know (pasted, split, or of a cluster that has ended) is measured as it stands.
 - The server has no camera of a client: the view's position and direction (also in
   spectator) must come with the command, as MES sends `Session.Camera.WorldMatrix`.
   `CommandWire` carries a ticket and text only so far.
@@ -2038,7 +2066,9 @@ Checks worth automating once a harness exists:
   with both sessions' lines and a `DONE` line with the counts of both. A first session with
   failed cases is still followed by the second. The timeout is for both together.
   Run: the second session took 15 s after 123 s for the first. Since phase 7 task 7:
-  123 s and 21 s, both counted from the start of the server.
+  123 s and 21 s, both counted from the start of the server. Run on 2026-12-11 (phase 7
+  task 9, two runs): the first session ended after 135 s and 140 s, the whole server part
+  after 159 s and 165 s, as `Run-Tests.ps1` reports them from the first start.
 - **The order of the session components in an update** (read, `MySession.ComponentComparer`):
   by `Priority`, and with the same priority by the full name of the type, ordinal. So the
   core's `Scrapyard.Game.ScrapyardSession` runs before `Scrapyard.Tests.GameTestSession`:
