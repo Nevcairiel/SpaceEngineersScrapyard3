@@ -12,16 +12,18 @@ clusters and measure where the grids are.
 pieces are started, how many blocks per tick, and what happens when a piece fails. It sees
 the game through `IPieceFactory`. The game's own spawner creates the grids
 (`IMyPrefabManager.SpawnPrefab`): it clones, remaps, owns, places and initialises them on a
-pool thread and adds a prefab's grids in one tick. It takes a prefab name, so what a
-structure changes in its prefab is put into the prefab definition for as long as that
-structure is being spawned. The game side has four parts: `PrefabLoader` (the one owner of
-loading and unloading, with use counts), `PieceBuilder` (copies and edits the grid builders
-on a worker), `PrefabEdits` (which structure's edited builders sit in a definition, and
-puts the originals back) and `PieceHandle` (one `SpawnPrefab` call and its result).
+pool thread and adds a prefab's grids in one tick. It takes a prefab name, so the edited
+clones of a piece are put into one of the core mod's placeholder prefabs
+(`MyPrefabDefinition.InitLazy`, as MES does) and spawned under its name. A content
+prefab's own definition is only read. The game side has four parts: `PrefabLoader` (the
+one owner of loading and unloading, with use counts), `PieceBuilder` (copies and edits the
+grid builders on a worker), `PlaceholderPool` (which placeholder is free) and `PieceHandle`
+(one piece from its prefab to its grids in the world).
 `SpawnRunner` in the session steps plan jobs and spawn jobs each tick. Commands are parsed in
 the engine and carried from client to server by a secure message.
 
 **Tech Stack:** C# 6; `MyAPIGateway.Parallel.Start`; `MyObjectBuilder_CubeGrid.Clone()`;
+`MyPrefabDefinition.InitLazy`;
 `MyAPIGateway.PrefabManager.SpawnPrefab` with `SpawningOptions.UseOnlyWorldMatrix |
 SetAuthorship`; `MyCubeGrid.DetectDisconnectsAfterFrame`;
 `MyAPIGateway.Session.Factions.TryGetFactionByTag`; `MyAPIGateway.Utilities.MessageEntered`,
@@ -40,9 +42,9 @@ grids*, *Spawn protection*, *Faction*, *Planet physics*, *Background work*. Road
 - No own wrappers for what .NET or the game provides.
 - Files are written with LF line endings and follow `.editorconfig`.
 - The game's state is touched on the game thread only. Our worker does pure data work:
-  loading a prefab file, cloning and editing builders. A prefab definition's builders are
-  exchanged on the game thread.
-- A prefab definition holds its own builders again as soon as no spawn of it is running.
+  loading a prefab file, cloning and editing builders.
+- A content prefab's definition is never changed: its builders are read and cloned. Only
+  the core's own placeholder prefabs are written to.
 - The engine never depends on its own mod name or folder (the testing mod compiles the same
   source).
 - Each task stops for Hendrik's review. Commit only after approval, on `master`, without
@@ -66,6 +68,15 @@ grids*, *Spawn protection*, *Faction*, *Planet physics*, *Background work*. Road
   over a tick per piece and 200 to 540 ms at the first use of a prefab. `SpawnPrefab` and
   `MyEntities.CreateAsync` leave the game thread only the adding. `CreateAsync` by the code
   never calls back in an offline world and no reference mod uses it.
+- **Placeholder prefabs, as MES has them** (2026-12-11, after comparing the loader with
+  MES and LiteNPCSpawner). The plan first put a structure's edited builders into the
+  content prefab's own definition and the originals back afterwards, which is
+  LiteNPCSpawner's way. Then anyone else who spawns that prefab meanwhile gets the edited
+  one, a mistake in the bookkeeping leaves a prefab changed for the session, and two
+  structures on one prefab have to wait for each other. With placeholders the original is
+  only read. Task 4's first step tries it; if `InitLazy` is too slow on the game thread
+  and can't run on a worker, or the game spawns something else from a placeholder than
+  from the original, the question comes back to Hendrik.
 - **No spawn protection in this phase.** A grid created with `DestructibleBlocks = false`
   never takes collision damage again. Created destructible and switched off after the add,
   it is protected and can break again later, but not in every case at once (notes, *Spawn
@@ -96,9 +107,10 @@ grids*, *Spawn protection*, *Faction*, *Planet physics*, *Background work*. Road
   ticks is measured in task 7 (the wheelbarrow on the truck).
 - **Nothing starts before the anchor is in the world,** so a failed anchor leaves nothing
   behind.
-- **One structure's edit per prefab at a time.** Two structures that use the same prefab
-  with different processing are spawned one after the other; the second waits. Someone
-  else who spawns that prefab meanwhile (another mod, the game) gets the edited one.
+- **At most 30 pieces are being created at once,** one per placeholder (MES has 30 too).
+  A piece that finds none free waits for one; the wait counts towards its timeout.
+- **The testing mod gets the core's placeholder file by a link,** as it gets the core's
+  scripts: the core mod is not loaded in the test world.
 
 ## What is already known
 
@@ -108,8 +120,15 @@ Read in the decompiled game and the reference mods (session scratchpad, `phase6-
 
 - **`SpawnPrefab` in detail** (`MyPrefabManager.CreateGridsFromPrefab`, on a pool thread):
   - It reads `definition.CubeGrids` there, several times, and clones each element. The
-    edited builders must be in the array from the call until the callback. The array
-    itself can't be replaced by a mod, only its elements.
+    edited builders must be in the definition from the call until the callback.
+  - `MyPrefabDefinition.InitLazy(MyObjectBuilder_PrefabDefinition)` is public and MES
+    ships with it. It takes the builder's `CubeGrids` as the definition's array, computes
+    the bounding box from every grid's blocks, sets `CreatePhysics = true` and the mirror
+    planes null on each grid, and sets `Initialized`. It also takes `Icons`, `DisplayName`,
+    `Description`, `EnvironmentType` and `TooltipImage` from the builder. With neither
+    `CubeGrid` nor `CubeGrids` in the builder it changes none of the grids.
+  - `MyPrefabDefinition.Unload()` drops the array of that one definition. A placeholder
+    that is read while unloaded loads its own file again.
   - With `UseOnlyWorldMatrix`, each grid's matrix becomes `grid * inverse(reference) *
     world`, where the reference is the first grid with the most blocks **in the array as it
     is then**. The bounding sphere is not used. So `world` is the matrix the reference grid
@@ -235,8 +254,8 @@ mods/ScrapyardCore/Data/Scripts/Scrapyard/
   Game/Prefabs/PrefabLoader.cs     use counts per prefab file; GameData reads through it
   Game/Spawning/
     PieceBuilder.cs       clone, remove blocks, sanitise
-    PrefabEdits.cs        edited builders in a prefab definition, with use counts; originals back
-    PieceHandle.cs        one SpawnPrefab call, its result, disconnect check
+    PlaceholderPool.cs    the core's placeholder prefabs: which is free, builders in and out
+    PieceHandle.cs        one piece: its builders, a placeholder, SpawnPrefab, the result
     PieceFactory.cs       IPieceFactory over them
     SpawnRunner.cs        plan jobs and spawn jobs, stepped each tick
     GameFactions.cs       IFactions
@@ -244,8 +263,9 @@ mods/ScrapyardCore/Data/Scripts/Scrapyard/
     CommandClient.cs      MessageEntered, sends the text, shows the reply
     CommandServer.cs      admin check, parse, run, reply
   Game/ScrapyardSession.cs         becomes an updating component; owns runner and commands
+mods/ScrapyardCore/Data/Prefabs/ScrapyardPlaceholders.sbc   30 prefabs without grids
 mods/ScrapyardExample/Data/Factions.sbc
-mods/ScrapyardTests/.../Tests/Cases/   OwnerFactionTest, PrefabLoaderTest, PrefabEditsTest,
+mods/ScrapyardTests/.../Tests/Cases/   OwnerFactionTest, PrefabLoaderTest, PlaceholdersTest,
                                        PiecesStandTest, ClustersStandTest, CommandsTest
 projects/ScrapyardUnitTests/Spawning/  SpawnJobTests, OwnerCheckTests, FakePieceFactory
 projects/ScrapyardUnitTests/Commands/  AdminCommandTests, ContentLookupTests
@@ -262,11 +282,12 @@ named.
 2. **Grid creation fails or never calls back:** the game created fewer grids than the
    piece has, or no callback came within `PieceTimeoutTicks`. The piece fails, what was
    created of it is closed, and the job goes on. (Tasks 5, 6)
-3. **The session ends while a job runs:** every prefab definition has its own builders
-   again, and grids that arrive afterwards are closed. (Tasks 4, 6)
-4. **One prefab used twice at once:** by the same structure (two fence panels of a line,
-   two jobs) the edit stays until the last spawn is done; by two structures with different
-   processing the second waits for the first. (Tasks 3, 4)
+3. **The session ends while a job runs:** grids that arrive afterwards are closed, and no
+   callback is given to the engine any more. (Task 6)
+4. **One prefab used twice at once:** two fence panels of a line, two jobs, or two
+   structures with different processing each get their own clones in their own
+   placeholder, and the prefab's file stays loaded until the last of them has cloned.
+   With every placeholder busy a piece waits. (Tasks 3, 4, 6)
 5. **A command that can't be done:** a sender who is no admin, an unknown or ambiguous id,
    a player with no body, a spot off any planet, a theme disabled for its faction. Each
    gets a reply that says why, and nothing is spawned. (Task 8)
@@ -366,100 +387,117 @@ for them.
   `_filesLoadedHere` goes. `prefabs-readable` and `example-prefabs-measured` still pass.
 - [x] **Step 5: Run the suite.** Expected: `RESULT: passed`. Stop for review; commit.
 
-### Task 4: A structure's edit in its prefab
+### Task 4: A piece's builders and the placeholders
 
 **Files:**
-- Create: `Game/Spawning/PieceBuilder.cs`, `Game/Spawning/PrefabEdits.cs`,
-  `Tests/Cases/PrefabEditsTest.cs`
-- Modify: `Game/ScrapyardSession.cs` (owns `PrefabEdits`), `Tests/GameTestList.cs`
+- Create: `Game/Spawning/PieceBuilder.cs`, `Game/Spawning/PlaceholderPool.cs`,
+  `mods/ScrapyardCore/Data/Prefabs/ScrapyardPlaceholders.sbc`,
+  `Tests/Cases/PlaceholdersTest.cs`
+- Modify: `tools/Link-Mods.ps1` (links `mods\ScrapyardCore\Data\Prefabs` into the testing
+  mod as `Data\Prefabs\Core`), `.gitignore` if the link needs it, `Tests/GameTestList.cs`
 
 **Interfaces:**
 - Consumes: `PrefabLoader.Acquire/Release`; `StructureDef.Piece` (`PieceMeasure`, its
   `Grids[i].ToPiece`, `Static`, `Blocks`, `BlocksInFile`, `Removed`).
 - Produces:
   ```csharp
-  public sealed class EditedPrefab
+  public sealed class BuiltPiece
   {
-      public MyObjectBuilder_CubeGrid[] Grids;   // one per grid of the prefab, in its order
-      public bool[] LostBlocks;                  // per grid: processing removed a block
-      public int Expected;                       // grids that have a block left
-      public int Reference;                      // the first grid with the most blocks left
+      public MyObjectBuilder_CubeGrid[] Grids;   // clones, one per grid of the prefab that has a block left, in its order
+      public bool[] LostBlocks;                  // per grid of Grids: processing removed a block
+      public int Reference;                      // index in Grids of the first grid with the most blocks
+      public MatrixD ReferenceToPiece;           // that grid's ToPiece
       public string Failure;                     // null when built
   }
   public static class PieceBuilder
   {
-      // Pure data work, safe on a worker. grids is the array from PrefabLoader.Acquire.
-      // The same for every spawn of the structure: no position, no owner, no ids.
-      public static EditedPrefab Edit(StructureDef structure, MyObjectBuilder_CubeGrid[] grids);
+      // Pure data work, safe on a worker. grids is the array from PrefabLoader.Acquire and
+      // is not changed. The same for every spawn of the structure: no position, no owner,
+      // no ids.
+      public static BuiltPiece Build(StructureDef structure, MyObjectBuilder_CubeGrid[] grids);
   }
-  public sealed class PrefabEdits
+  public sealed class PlaceholderPool
   {
-      public PrefabEdits(PrefabLoader loader);
-      // Game thread. Calls ready on the game thread, now or in a later tick, once the prefab
-      // definition holds this structure's edited builders. With edit.Failure set nothing
-      // was changed and no Release is due; else every call is paired with one Release.
-      public void Acquire(StructureDef structure, Action<EditedPrefab> ready);
-      public void Release(StructureDef structure);   // game thread
-      public void Unload();                          // puts every original back; ready is not called afterwards
+      public const int Count = 30;
+      public static string NameOf(int index);    // "Scrapyard Placeholder 01" to "… 30"
+      // Finds the placeholder prefabs. Missing is how many the game doesn't have.
+      public PlaceholderPool();
+      public int Missing { get; }
+      public int Free { get; }
+      // Game thread. Puts the builders into a free placeholder and returns its name, or
+      // null when none is free. Every name returned is given back with Return.
+      public string Take(MyObjectBuilder_CubeGrid[] grids);
+      public void Return(string name);           // game thread; the placeholder drops the builders
   }
   ```
-- What `Edit` does to each cloned grid, in this order:
+- What `Build` does, in this order:
   1. Fails when the number of grids or a grid's block count is not the measured one: `the
      prefab '<name>' is not as it was measured at load (grid <i> has <n> blocks, <m> were
      measured). Restart the session`.
-  2. Removes the blocks at `Removed`, highest index first; `ConveyorLines = null` where a
-     block went. A grid left empty stays in its place in the array (step 1 below decides
-     what happens to it).
+  2. Clones each grid. Removes the blocks at `Removed`, highest index first;
+     `ConveyorLines = null` where a block went. A grid left without a block is left out
+     of `Grids` (the planner already treats it as not spawned). If step 1 below shows that
+     the game needs it in the array, it stays and this point is rewritten.
   3. `IsStatic` from `GridMeasure.Static`; `IsUnsupportedStation = false`.
   4. `LinearVelocity` and `AngularVelocity` zero, `Name = null`, `IsNpcSpawnedGrid = false`,
      `IsRespawnGrid = false`, `LocalCoordSys = 0`, `Immune = false`, `CreatePhysics = true`,
      `DestructibleBlocks = true`; a cockpit's `Pilot` null; a landing gear `IsLocked =
      false` with no `AttachedEntityId`.
   5. The place where phase 7 writes the marker: a private `Finish(grid)` that is empty.
-- `PrefabEdits`, per prefab name: nothing, or one structure's edit with a count and the
-  original builders. `Acquire` for the structure whose edit is in place counts up and calls
-  `ready` at once. For a prefab with nothing in place it starts a worker
-  (`Parallel.Start`): `PrefabLoader.Acquire`, then `PieceBuilder.Edit`; the completion
-  writes the edited builders into the elements of `definition.CubeGrids`, keeps the
-  originals, and calls `ready` for everyone who asked meanwhile for the same structure.
-  `Acquire` for another structure of that prefab waits until the count is back at zero.
-  `Release` at zero writes the originals back and releases the loader. Waiting calls keep
-  the order they came in.
+- `PlaceholderPool.Take` builds a `MyObjectBuilder_PrefabDefinition` with the grids and
+  calls `InitLazy` on the placeholder's definition; `Return` calls its `Unload()`. The
+  session logs one error when `Missing` is above 0 (`<n> of the 30 placeholder prefabs are
+  missing; the core mod's Data/Prefabs folder is incomplete`) and then spawns nothing.
 
-- [ ] **Step 1: Try the exchange first** (a throw-away case, the answers go into the notes
-  and can change this task; stop for Hendrik if one does):
-  - the fence with one block removed from the definition's builder and `SpawnPrefab` with
-    `UseOnlyWorldMatrix | SetAuthorship`: the grid has one block less, stands at the given
-    matrix (0.01 m, 0.001 on the axes), and its ownable blocks have the owner;
-  - the original written back in the callback and spawned again: all blocks are there;
-  - the harvester with its builders edited (6 grids, mechanical links): one group after 10
-    ticks, each grid at `ToPiece * world`, the reference grid as computed;
-  - a prefab with one grid emptied: how many grids come back, whether an entity of the
-    empty grid can be found afterwards (`MyAPIGateway.Entities.GetEntities`, the game log),
-    and whether the rest is placed right when the empty grid is the first of the array.
-    If the empty grid leaks or breaks the placing, `Edit` fails such a structure with
-    `grid <i> of the prefab '<name>' would be left without blocks; a prefab can't lose a
-    whole grid` and the question whether content needs that goes to Hendrik.
-- [ ] **Step 2: In-game case `prefab-edits-held`,** no grid is created. With the truck, the
+- [ ] **Step 1: Try the placeholder route first** (a throw-away case; the answers go into
+  the notes and can change this task and task 6; stop for Hendrik if one does):
+  - the placeholder file reaches the test world through the link: all 30 definitions are
+    found, and a placeholder that was never filled gives no grids;
+  - `InitLazy` with clones of the truck, the hangar and the rail bridge: its time on the
+    game thread; the same call on a worker (`Parallel.Start`), then a spawn, to see whether
+    it may run there; which builder fields besides `CubeGrids` it needs (MES sets the
+    display name, icons and subtype);
+  - the fence with one block removed, spawned from a placeholder with `UseOnlyWorldMatrix |
+    SetAuthorship`: the grid has one block less, stands at the given matrix (0.01 m, 0.001
+    on the axes), and its ownable blocks have the owner. The fence's own definition still
+    has every block, and a spawn of it by name gives them all;
+  - the same fence from a placeholder and from its own prefab, compared: grid name,
+    display name, static flag and whatever else `IMyCubeGrid` shows, to find anything the
+    placeholder leaves on a grid;
+  - the harvester (6 grids, mechanical links) from a placeholder: one group after 10 ticks,
+    each grid at `ToPiece * world`, the reference grid as computed;
+  - two placeholders filled at once from the hangar's prefab with different blocks removed,
+    both spawned in the same tick: each grid has its own block count;
+  - a placeholder returned and taken again for another prefab: the second spawn has nothing
+    of the first;
+  - `PrefabLoader.Acquire` on a worker for the truck, the hangar and the rail bridge when
+    their file is not loaded (the game's binary copy of the file exists by then): the
+    time. With placeholders an original is held only while it is cloned, so every piece
+    would read its file again. The number decides, with Hendrik, whether the loader keeps
+    what was spawned loaded for the session, as MES does, and unloads only what was read
+    for measuring;
+  - a prefab with one grid emptied, once left in the array and once left out: how many
+    grids come back, whether an entity of the empty grid can be found afterwards
+    (`MyAPIGateway.Entities.GetEntities`, the game log), and whether the rest is placed
+    right when the empty grid was the first of the array.
+- [ ] **Step 2: In-game case `placeholders-hold`,** no grid is created. With the truck, the
   hangar, the fence, the rail bridge and the harvester:
-  - `Edit`: block counts per grid are `PieceMeasure`'s; no block named `DeleteThisBlock`
+  - `Build`: block counts per grid are `PieceMeasure`'s; no block named `DeleteThisBlock`
     and no Remote Control is left; `ConveyorLines` is null exactly on the grids that lost
-    a block; `IsStatic` as measured; `Expected` and `Reference` as counted by the case;
-    the input array's builders are unchanged (block counts as before);
+    a block; `IsStatic` as measured; `Reference` and `ReferenceToPiece` as counted by the
+    case; the input array still has every block and its grids are other objects than the
+    built ones;
   - with a `PieceMeasure` whose first grid's `BlocksInFile` is one too many, `Failure` is
-    the text above (Review Focus 1), and `PrefabEdits.Acquire` hands that failure on and
-    leaves the definition alone;
-  - after `Acquire`, `GetPrefabDefinition(name).CubeGrids[i]` is the edit's builder for
-    every grid; acquired twice and released once it still is; released again, every
-    element is the original object and the definition is unloaded if the loader loaded it;
-  - a second structure on the hangar's prefab with another `Removed` list (a copy of the
-    structure made by the case): its `ready` comes only in the tick after the first
-    structure's last `Release`, and then the definition holds the second edit (Review
-    Focus 4);
-  - `Unload()` while one edit is in place and one `Acquire` is still on its worker: the
-    originals are back, and no `ready` is called in the next 60 ticks (Review Focus 3).
+    the text above (Review Focus 1);
+  - `Take` returns a name whose definition is `Initialized` and holds exactly the given
+    builders; 30 takes give 30 different names and the next gives null; after `Return` the
+    definition is not `Initialized`, `Free` is one more, and the next `Take` returns a
+    name again;
+  - after all of it the five content prefabs' definitions hold what they held before (the
+    same array object where they were loaded).
 - [ ] **Step 3: Run it.** Expected: FAIL, `PieceBuilder` not defined.
-- [ ] **Step 4: Implement `PieceBuilder.Edit` and `PrefabEdits`.**
+- [ ] **Step 4: Implement `PieceBuilder.Build` and `PlaceholderPool`,** the placeholder
+  file and the link.
 - [ ] **Step 5: Run the suite.** Expected: `RESULT: passed`. Stop for review; commit.
 
 ### Task 5: The spawn job
@@ -543,12 +581,13 @@ for them.
   `Tests/GameTestList.cs`
 
 **Interfaces:**
-- Consumes: `SpawnJob`, `IPieceFactory`, `PrefabEdits`, `EditedPrefab`.
+- Consumes: `SpawnJob`, `IPieceFactory`, `PrefabLoader`, `PieceBuilder`, `BuiltPiece`,
+  `PlaceholderPool`.
 - Produces:
   ```csharp
   public sealed class SpawnRunner
   {
-      public SpawnRunner(PrefabEdits edits);
+      public SpawnRunner(PrefabLoader loader, PlaceholderPool placeholders);
       // Spawns a finished plan. done is called once, on the game thread, when the job ends.
       public SpawnJob Spawn(ClusterPlan plan, long owner, Action<SpawnJob> done);
       public void Update();     // once per tick
@@ -557,19 +596,28 @@ for them.
   ```
   and on the session `public static SpawnRunner Spawns { get; }`, null on a client and
   outside a session.
-- **`PieceHandle`:** `Start` calls `PrefabEdits.Acquire(structure, ready)`. In `ready` a
-  failed edit fails the handle. Else it calls
-  `MyAPIGateway.PrefabManager.SpawnPrefab(list, prefab, position, forward, up, zero, zero,
-  null, SpawningOptions.UseOnlyWorldMatrix | SpawningOptions.SetAuthorship, owner, false,
-  callback)`, where position, forward and up are those of `Grids[edit.Reference].ToPiece *
-  piece.World`. In the callback it releases the edit. Then: discarded meanwhile, it closes
-  every grid of the list; with fewer grids than `edit.Expected` it closes them and fails
-  with `the game created <n> of its <m> grids`; else it is `InWorld` and calls
-  `DetectDisconnectsAfterFrame()` on each grid that lost blocks. `Discard` on a handle
-  that is `InWorld` closes its grids.
-- **`SpawnRunner.Update`** steps every spawn job with `SpawnSettings.BlocksPerTick`, shared
-  between the jobs of a tick in the order they were given. `Unload` cancels the jobs and
-  calls `PrefabEdits.Unload()`.
+- **`PieceHandle`,** in three stages:
+  1. *Building,* on a worker (`Parallel.Start`): `PrefabLoader.Acquire(prefab)`,
+     `PieceBuilder.Build`, `PrefabLoader.Release`. A prefab that is gone or unreadable and
+     a failed build fail the handle with their message, in the completion on the game
+     thread.
+  2. *Waiting for a placeholder,* on the game thread: `PlaceholderPool.Take(built.Grids)`.
+     With none free the handle is asked again in each `SpawnRunner.Update`, in the order
+     the handles came.
+  3. *Spawning:* `MyAPIGateway.PrefabManager.SpawnPrefab(list, placeholder, position,
+     forward, up, zero, zero, null, SpawningOptions.UseOnlyWorldMatrix |
+     SpawningOptions.SetAuthorship, owner, false, callback)`, where position, forward and
+     up are those of `built.ReferenceToPiece * piece.World`. The callback returns the
+     placeholder. Then: discarded meanwhile, it closes every grid of the list; with fewer
+     grids than `built.Grids.Length` it closes them and fails with `the game created <n>
+     of its <m> grids`; else it is `InWorld` and calls `DetectDisconnectsAfterFrame()` on
+     each grid that lost blocks.
+  `Discard` in stage 1 or 2 ends the handle without a spawn; on a handle that is
+  `InWorld` it closes its grids.
+- **`SpawnRunner.Update`** first lets waiting handles take a placeholder, then steps every
+  spawn job with `SpawnSettings.BlocksPerTick`, shared between the jobs of a tick in the
+  order they were given. `Unload` cancels the jobs; a spawn callback that comes afterwards
+  closes its grids and returns its placeholder.
 
 - [ ] **Step 1: In-game case `pieces-stand`.** It plans single structures as anchors at a
   site of the test planet that the recorded plans use, spawns each alone through
@@ -586,14 +634,16 @@ for them.
   - *Hangar:* static; after 120 ticks the parts its `DeleteThisBlock` blocks held are
     grids of their own or gone, and the hangar's main grid is still static (the roadmap's
     open point on a static piece buried 0.5 m).
-  - *Twice:* the truck spawned two times one after the other: no entity id occurs twice
-    in the world, and after the second job the prefab definition's builders are the
-    originals (the block count of the file).
+  - *Twice:* the truck spawned two times at once, by two jobs: no entity id occurs twice
+    in the world, both have 509 blocks, and afterwards the truck's own definition has the
+    block count of the file and every placeholder is free.
+  - *More than 30:* 35 fences started in one tick (one job each): all stand, and at no
+    time were more than 30 placeholders taken.
   - *Failure (Review Focus 2):* a structure whose measure was changed as in task 4 gives a
     job with that piece `Failed`, a message, and no grid of it in the world.
   - *Unload (Review Focus 3):* `SpawnRunner.Unload()` in the tick after `Spawn` leaves no
-    grid of the job in the world 60 ticks later, `done` is never called, and the prefab
-    definition holds its originals.
+    grid of the job in the world 60 ticks later, `done` is never called, and every
+    placeholder is free.
 - [ ] **Step 2: Run it.** Expected: FAIL, `SpawnRunner` not defined.
 - [ ] **Step 3: Implement** the three classes and the session's update.
 - [ ] **Step 4: Run the suite.** Expected: `RESULT: passed`. What the case measured
@@ -748,12 +798,16 @@ for them.
 - Modify: `docs/Scrapyard-Reimplementation-Design.md`, `docs/Scrapyard-Implementation-Notes.md`,
   `docs/plans/2026-12-09-roadmap.md`
 
-- [ ] **Step 1: Design as built.** §6.1: the game's spawner and the edit in the prefab
-  definition, parents before children, the piece timeout, what is reset in a builder;
+- [ ] **Step 1: Design as built.** §6.1: the game's spawner and the placeholder prefabs
+  (the sentence that the engine needs none goes), parents before children, the piece timeout, what is reset in a builder;
   §6.2: the disconnect check and what happens to the parts; §7: no spawn protection, and
   why; §9: the command syntax and replies, the
   two further world settings that get a warning; §12: the points now settled.
-- [ ] **Step 2: Notes.** One section per finding of tasks 1, 6 and 7 with its numbers;
+- [ ] **Step 2: Notes.** One section per finding of tasks 1, 4, 6 and 7 with its numbers;
+  what the reference mods do with prefabs and what sharing a prefab with another spawner
+  can do (MES loads at spawn and never unloads; LiteNPCSpawner edits in place and unloads
+  after every spawn); what `DefaultRelation` is read for (faction to faction, when a
+  faction is created later);
   corrections to what the notes said before (*Creating grids* still names
   `CreateFromObjectBuilderParallel` as the route; volumetric
   test is "content over 0"; a sleeping dynamic grid keeps its sector; `MessageEntered`
