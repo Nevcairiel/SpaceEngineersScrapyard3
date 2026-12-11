@@ -505,6 +505,7 @@ for them.
       public IList<PieceOutcome> Outcomes { get; }   // one per plan piece
       public IList<string> Failures { get; }         // "<structure key>: <why>", in plan order
       public SpawnState Step(int blockBudget);       // once per tick
+      public int StartedBlocks { get; }              // what the last step took from the budget
       public void Cancel();                          // discards every piece that is still Working
   }
   public static class SpawnSettings
@@ -522,6 +523,13 @@ for them.
   and, if it has a parent, the parent is `Added`. A piece that can't be started yet is
   passed over, not waited for. A piece's blocks are `Structure.Piece.Blocks`.
 - **The anchor** is the plan's first piece and is started alone.
+- **A budget of 0 or less** starts nothing; the step still looks at its started pieces.
+  `SpawnRunner` takes `StartedBlocks` off the tick's budget after each job. A later job
+  can still start one large piece with a single block of budget left, so a tick can go
+  over `BlocksPerTick` by the largest piece.
+- **`Cancel`** on a running job: a started piece is discarded and `Failed` with `the job
+  was cancelled` (or its own words if it has failed meanwhile), a waiting piece is
+  `Skipped`, the job is `Failed`. On a finished job it does nothing.
 - **A piece `Working` for more than `PieceTimeoutTicks` steps** is discarded and fails with
   `it was not created in time`.
 - **The anchor fails:** the job is `Failed`; nothing else was started. Any other failure
@@ -530,7 +538,7 @@ for them.
   ms, 2000 blocks in 18 grids 5 to 11 ms); task 7 looks at the tick lengths of a whole
   cluster and corrects it.
 
-- [ ] **Step 1: Unit tests** with `FakePieceFactory` (handles come into the world after a
+- [x] **Step 1: Unit tests** with `FakePieceFactory` (handles come into the world after a
   set number of steps, or fail, or never answer; it records the step of each `Start` and
   `Discard`):
   - `TheAnchorIsStartedAloneAndFirst`
@@ -545,9 +553,9 @@ for them.
   - `APieceThatNeverAnswersIsDiscardedAndFailsAfterTheTimeout`
   - `CancelDiscardsWhatIsWorkingAndStartsNothingMore`
   - `AJobWithOnePieceIsDoneInTheStepItIsIn`
-- [ ] **Step 2: Run them.** Expected: FAIL, `SpawnJob` not defined.
-- [ ] **Step 3: Implement `SpawnJob`.** No iterator is needed; one state per piece.
-- [ ] **Step 4: Run** `dotnet test Scrapyard.sln`. Expected: all pass, `EngineIsPureTests`
+- [x] **Step 2: Run them.** Expected: FAIL, `SpawnJob` not defined.
+- [x] **Step 3: Implement `SpawnJob`.** No iterator is needed; one state per piece.
+- [x] **Step 4: Run** `dotnet test Scrapyard.sln`. Expected: all pass, `EngineIsPureTests`
   included. Stop for review; commit.
 
 ### Task 6: Pieces in the world

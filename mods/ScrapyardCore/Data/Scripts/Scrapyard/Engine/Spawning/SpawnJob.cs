@@ -1,0 +1,192 @@
+using System.Collections.Generic;
+using Scrapyard.Engine.Planning;
+
+namespace Scrapyard.Engine.Spawning
+{
+    public enum SpawnState
+    {
+        Running,
+        Done,
+        Failed,
+    }
+
+    public enum PieceOutcome
+    {
+        /// <summary>Not started yet.</summary>
+        Waiting,
+        /// <summary>Started and not yet in the world.</summary>
+        Started,
+        /// <summary>In the world.</summary>
+        Added,
+        /// <summary>Started and not created; <see cref="SpawnJob.Failures"/> says why.</summary>
+        Failed,
+        /// <summary>Never started: what it hangs on is not in the world, or the job was cancelled.</summary>
+        Skipped,
+    }
+
+    /// <summary>
+    /// Brings a plan's pieces into the world over as many ticks as it takes: the anchor
+    /// first and alone, then the others in the plan's order, each once its parent stands,
+    /// and no more blocks in a tick than the budget. A piece that fails is left out with
+    /// what hangs on it. The job fails when its anchor fails or when it is cancelled.
+    /// </summary>
+    public sealed class SpawnJob
+    {
+        private readonly ClusterPlan _plan;
+        private readonly long _owner;
+        private readonly IPieceFactory _factory;
+        private readonly IPieceHandle[] _handles;
+        private readonly PieceOutcome[] _outcomes;
+        /// <summary>The steps a started piece was found still working.</summary>
+        private readonly int[] _worked;
+        private readonly string[] _why;
+        private readonly List<string> _failures = new List<string>();
+
+        public SpawnJob(ClusterPlan plan, long owner, IPieceFactory factory)
+        {
+            _plan = plan;
+            _owner = owner;
+            _factory = factory;
+            int count = plan.Pieces.Count;
+            _handles = new IPieceHandle[count];
+            _outcomes = new PieceOutcome[count];
+            _worked = new int[count];
+            _why = new string[count];
+            State = count == 0 ? SpawnState.Done : SpawnState.Running;
+        }
+
+        public SpawnState State { get; private set; }
+
+        /// <summary>One for each of the plan's pieces.</summary>
+        public IList<PieceOutcome> Outcomes
+        {
+            get { return _outcomes; }
+        }
+
+        /// <summary>"A/Shed: why" for each failed piece, by its structure's key, in the plan's order. A job cancelled with nothing working has none.</summary>
+        public IList<string> Failures
+        {
+            get { return _failures; }
+        }
+
+        /// <summary>The blocks of the pieces the last step started: what it took from the tick's budget.</summary>
+        public int StartedBlocks { get; private set; }
+
+        /// <summary>
+        /// One tick's work: looks at every started piece, then starts waiting ones while the
+        /// blocks started in this step are under the budget. So the first piece of a step is
+        /// started whatever its size, and with no budget none is.
+        /// </summary>
+        public SpawnState Step(int blockBudget)
+        {
+            StartedBlocks = 0;
+            if (State != SpawnState.Running)
+                return State;
+
+            for (int i = 0; i < _outcomes.Length; i++)
+            {
+                if (_outcomes[i] == PieceOutcome.Started)
+                    Look(i);
+            }
+
+            if (_outcomes[0] == PieceOutcome.Failed)
+                return State = SpawnState.Failed;
+
+            bool open = false;
+            for (int i = 0; i < _outcomes.Length; i++)
+            {
+                if (_outcomes[i] == PieceOutcome.Waiting && StartedBlocks < blockBudget && CanStart(i))
+                {
+                    _handles[i] = _factory.Start(_plan.Pieces[i], _owner);
+                    _outcomes[i] = PieceOutcome.Started;
+                    StartedBlocks += _plan.Pieces[i].Structure.Piece.Blocks;
+                }
+
+                open |= _outcomes[i] == PieceOutcome.Waiting || _outcomes[i] == PieceOutcome.Started;
+            }
+
+            return State = open ? SpawnState.Running : SpawnState.Done;
+        }
+
+        /// <summary>
+        /// Ends a running job: every piece the job has not yet seen in the world is discarded
+        /// and fails, also one that arrived since the last step. Nothing more is started, and
+        /// the job is Failed. What a step has seen in the world stays there.
+        /// </summary>
+        public void Cancel()
+        {
+            if (State != SpawnState.Running)
+                return;
+
+            for (int i = 0; i < _outcomes.Length; i++)
+            {
+                if (_outcomes[i] == PieceOutcome.Started)
+                {
+                    IPieceHandle handle = _handles[i];
+                    string why = handle.Progress == PieceProgress.Failed ? handle.Failure : "the job was cancelled";
+                    handle.Discard();
+                    Fail(i, why);
+                }
+                else if (_outcomes[i] == PieceOutcome.Waiting)
+                    _outcomes[i] = PieceOutcome.Skipped;
+            }
+
+            State = SpawnState.Failed;
+        }
+
+        private void Look(int index)
+        {
+            IPieceHandle handle = _handles[index];
+            switch (handle.Progress)
+            {
+                case PieceProgress.InWorld:
+                    _outcomes[index] = PieceOutcome.Added;
+                    break;
+                case PieceProgress.Failed:
+                    Fail(index, handle.Failure);
+                    break;
+                default:
+                    if (++_worked[index] > SpawnSettings.PieceTimeoutTicks)
+                    {
+                        handle.Discard();
+                        Fail(index, "it was not created in time");
+                    }
+
+                    break;
+            }
+        }
+
+        /// <summary>The anchor at once; any other piece when the anchor and its parent are in the world.</summary>
+        private bool CanStart(int index)
+        {
+            if (index == 0)
+                return true;
+
+            int parent = _plan.Pieces[index].Parent;
+            return _outcomes[0] == PieceOutcome.Added && (parent < 0 || _outcomes[parent] == PieceOutcome.Added);
+        }
+
+        private void Fail(int index, string why)
+        {
+            _outcomes[index] = PieceOutcome.Failed;
+            _why[index] = why ?? "it failed";
+            _failures.Clear();
+            for (int i = 0; i < _why.Length; i++)
+            {
+                if (_outcomes[i] == PieceOutcome.Failed)
+                    _failures.Add(_plan.Pieces[i].Structure.Key + ": " + _why[i]);
+            }
+
+            // A parent is always earlier in the plan than what hangs on it, so one pass
+            // reaches everything that hangs on this piece through others. A failed anchor
+            // takes every piece with it, whatever its parent says.
+            for (int i = index + 1; i < _outcomes.Length; i++)
+            {
+                int parent = _plan.Pieces[i].Parent;
+                bool lost = index == 0 || (parent >= 0 && (_outcomes[parent] == PieceOutcome.Failed || _outcomes[parent] == PieceOutcome.Skipped));
+                if (lost && _outcomes[i] == PieceOutcome.Waiting)
+                    _outcomes[i] = PieceOutcome.Skipped;
+            }
+        }
+    }
+}
