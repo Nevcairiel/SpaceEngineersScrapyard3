@@ -4,6 +4,7 @@ using Scrapyard.Engine.Planning;
 using Scrapyard.Engine.Spawning;
 using Scrapyard.Game.Prefabs;
 using Scrapyard.Game.Tracking;
+using VRage.Utils;
 
 namespace Scrapyard.Game.Spawning
 {
@@ -18,6 +19,10 @@ namespace Scrapyard.Game.Spawning
         // was discarded while the game spawned it stays until its grids have come.
         private readonly List<PieceHandle> _open = new List<PieceHandle>();
 
+        // The log the last update was given. The pieces write through it also in the game's
+        // completions, which come between updates.
+        private Action<string> _log = line => MyLog.Default.WriteLineAndConsole(line);
+
         /// <summary>The tracker is told of every piece's grids when they arrive.</summary>
         public PieceFactory(PrefabLoader loader, PlaceholderPool placeholders, ClusterTracker tracker)
         {
@@ -30,7 +35,7 @@ namespace Scrapyard.Game.Spawning
         {
             // Taken in only once it has begun: one whose start throws is never the job's, and
             // the exception goes on to the job's step.
-            var handle = new PieceHandle(_loader, _placeholders, piece, owner, tag, _tracker);
+            var handle = new PieceHandle(_loader, _placeholders, piece, owner, tag, _tracker, Log);
             handle.Begin();
             _open.Add(handle);
             return handle;
@@ -40,10 +45,14 @@ namespace Scrapyard.Game.Spawning
         /// Once per tick: lets the pieces whose builders are made take a placeholder, the
         /// earliest started first, and holds those that are held. A piece whose update
         /// throws is logged through <paramref name="log"/>, ends as failed and is let go;
-        /// the others are updated all the same.
+        /// the others are updated all the same. The pieces write the errors of the game's
+        /// completions through the log of the last update too. A line the log can't take
+        /// is lost; the pieces are updated and let go all the same.
         /// </summary>
         public void Update(Action<string> log)
         {
+            _log = log;
+
             bool free = true;
             for (int i = 0; i < _open.Count;)
             {
@@ -59,23 +68,40 @@ namespace Scrapyard.Game.Spawning
                 catch (Exception e)
                 {
                     // Met first again in every tick, it would keep every job from its step.
-                    log("Scrapyard: error: updating a piece of " + handle.Structure + " failed: " + e);
+                    // It is let go first, and logged after.
+                    Exception again = null;
                     try
                     {
                         handle.Broke("failed unexpectedly: " + e.GetType().Name + ": " + e.Message);
                     }
-                    catch (Exception again)
+                    catch (Exception letGo)
                     {
-                        log("Scrapyard: error: letting go of a piece of " + handle.Structure + " failed: " + again);
+                        again = letGo;
                     }
 
                     open = false;
+                    Log("Scrapyard: error: updating a piece of " + handle.Structure + " failed: " + e);
+                    if (again != null)
+                        Log("Scrapyard: error: letting go of a piece of " + handle.Structure + " failed: " + again);
                 }
 
                 if (open)
                     i++;
                 else
                     _open.RemoveAt(i);
+            }
+        }
+
+        // What is logged is told after what it is about has been done, so a log that throws
+        // can only lose its line.
+        private void Log(string line)
+        {
+            try
+            {
+                _log(line);
+            }
+            catch (Exception)
+            {
             }
         }
     }

@@ -25,14 +25,18 @@ namespace Scrapyard.Tests.Cases
     /// world is saved in the first update in which the table has the cluster's record, while
     /// the truck is not yet in the world. This is the last case of the first session and
     /// makes its one save; it saves when it fails too, so that the second session runs.
+    /// Right before the save it takes a cluster id that nothing gets, and notes it: only a
+    /// saved next id is above it after the load, since no record of the save has it.
     /// </summary>
     public sealed class HalfClusterSavedFirstTest : IGameTest
     {
-        // The notes for the second half, and the clock of the save for table-saved.
+        // The notes for the second half, and the clock of the save and the last id taken
+        // before it for table-saved.
         public const string IdNote = "half-cluster.id";
         public const string AnchorNote = "half-cluster.anchor";
         public const string SiteNote = "half-cluster.site";
         public const string SavedNowNote = "saved-now";
+        public const string LastIdNote = "saved-last-id";
 
         private const string Fence = "(NPC-SY) Fence #01";
         private const string Truck = "(NPC-SY) KCLang Truck #03";
@@ -86,7 +90,7 @@ namespace Scrapyard.Tests.Cases
 
                 // So that table-saved still checks what it can.
                 if (ScrapyardSession.Tracking != null)
-                    SessionNotes.Set(SavedNowNote, ScrapyardSession.Tracking.Table.Now.ToString(CultureInfo.InvariantCulture));
+                    BeforeSave(ScrapyardSession.Tracking.Table);
                 if (!MyAPIGateway.Session.Save())
                     context.Message = (context.Message == null ? "" : context.Message + "; and ") + "Session.Save() returned false";
             }
@@ -186,13 +190,21 @@ namespace Scrapyard.Tests.Cases
             SessionNotes.Set(IdNote, job.Cluster.ToString(CultureInfo.InvariantCulture));
             SessionNotes.Set(AnchorNote, record.Grids[0].EntityId.ToString(CultureInfo.InvariantCulture));
             SessionNotes.Set(SiteNote, TableSavedFirstTest.Text(plan.Site));
-            SessionNotes.Set(SavedNowNote, table.Now.ToString(CultureInfo.InvariantCulture));
+            BeforeSave(table);
 
             // Saved in this update, before the job's next step: the record is being placed,
             // and the truck is on its way.
             _saved = true;
             if (!MyAPIGateway.Session.Save())
                 yield return "Session.Save() returned false";
+        }
+
+        // Notes the clock of the save, and takes an id that no record gets and notes it: the
+        // last id taken before the save, above every record's in it.
+        private static void BeforeSave(ClusterTable table)
+        {
+            SessionNotes.Set(SavedNowNote, table.Now.ToString(CultureInfo.InvariantCulture));
+            SessionNotes.Set(LastIdNote, table.TakeId().ToString(CultureInfo.InvariantCulture));
         }
 
         // Null when the structure spawns one grid, static, with no block that can have an owner; else what it is.

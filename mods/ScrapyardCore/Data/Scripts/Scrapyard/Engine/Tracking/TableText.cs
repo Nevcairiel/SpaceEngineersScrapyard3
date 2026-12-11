@@ -219,7 +219,9 @@ namespace Scrapyard.Engine.Tracking
                 return "the centre is not three numbers";
             if (!Number(fields[4], out entry.Radius))
                 return "'" + Shown(fields[4]) + "' is not a radius";
-            // An entry of a tick that is yet to come, or far in the past, would never be forgotten.
+            // An entry of a tick that is yet to come would be kept past the memory, for ever
+            // when it is far ahead; a negative tick far enough below 0 makes its age in Tick
+            // overflow, and is kept for ever too. The engine writes neither.
             if (!Long(fields[5], out entry.Ended) || entry.Ended < 0 || entry.Ended > now)
                 return "'" + Shown(fields[5]) + "' is not a tick up to now";
 

@@ -271,17 +271,25 @@ $runStart = [DateTime]::UtcNow
 # What a save writes: the world's settings and variables, and its entities.
 $worldFiles = @((Join-Path $world 'Sandbox.sbc'), (Join-Path $world 'SANDBOX_0_0_0_.sbs'))
 $notSaved = $false
+# The cases the first session counted in its NEXT line; -1 when it wrote none.
+$firstCases = -1
 Start-Server
 $outcome = Wait-Server 'DONE', 'NEXT'
 if ($outcome -eq 'NEXT') {
     Write-Host ("the first session ended after {0:n0} s" -f $stopwatch.Elapsed.TotalSeconds)
-    # The second session is to load what the first saved. A world file as old as the copy
-    # would let it run on the fresh world and prove nothing.
-    $stale = @($worldFiles | Where-Object { (Get-Item -LiteralPath $_).LastWriteTimeUtc -le $runStart })
+    # The second session is to load what the first saved. A world file as old as the copy,
+    # or none at all, would let it run on the fresh world and prove nothing.
+    $stale = @($worldFiles | ForEach-Object {
+        if (-not (Test-Path -LiteralPath $_)) { "$_ (missing)" }
+        elseif ((Get-Item -LiteralPath $_).LastWriteTimeUtc -le $runStart) { $_ }
+    })
     if ($stale.Count -gt 0) {
         $notSaved = $true
     } else {
-        $firstRun = Get-RunLine (Read-FileFrom $resultFile 0)
+        $firstText = Read-FileFrom $resultFile 0
+        $firstRun = Get-RunLine $firstText
+        $next = [regex]::Match($firstText, '(?m)^NEXT passed=(\d+) failed=(\d+)')
+        if ($next.Success) { $firstCases = [int]$next.Groups[1].Value + [int]$next.Groups[2].Value }
         # The same world folder again, as the first session left it. The result file still
         # ends with NEXT until the second session rewrites it, so only DONE ends the wait.
         Start-Server
@@ -340,7 +348,7 @@ if ($done -and ($loaded.Count -lt $script:sessions)) {
     Exit-RunFailed "the game log says which world the server loaded for $($loaded.Count) of its $($script:sessions) starts"
 }
 
-if ($notSaved) { Exit-RunFailed "the first session did not save the world: no newer than the start of the run: $($stale -join ', ')" }
+if ($notSaved) { Exit-RunFailed "the first session did not save the world: missing, or no newer than the start of the run: $($stale -join ', ')" }
 if ($outcome -eq 'first again') { Exit-RunFailed 'the second session ran the cases of the first: it did not find the first session''s result' }
 
 if (-not $done) {
@@ -351,6 +359,12 @@ if (-not $done) {
 $match = [regex]::Match($result, '(?m)^DONE passed=(\d+) failed=(\d+)')
 if (-not $match.Success) { Exit-RunFailed 'the result file has no readable DONE line' }
 $inGameFailed = [int]$match.Groups[2].Value -gt 0
+
+# A session that ran no case proves nothing, though nothing in it failed.
+$cases = [int]$match.Groups[1].Value + [int]$match.Groups[2].Value
+if ($cases -eq 0) { Exit-RunFailed 'the result counts no in-game case: none ran' }
+if ($firstCases -eq 0) { Exit-RunFailed 'the first session ran no in-game case' }
+if ($firstCases -gt 0 -and $cases -le $firstCases) { Exit-RunFailed 'the second session ran no in-game case' }
 
 # The engine catches what the game calls into it and logs it as an error instead of
 # throwing; no case can read the log, so an error there fails the run even when every

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Scrapyard.Engine.Commands;
 using Scrapyard.Engine.Content.Definitions;
@@ -10,14 +11,14 @@ namespace Scrapyard.UnitTests.Commands
 {
     public class ClusterListTests
     {
-        // An admin on the equator, on the side of the planet that faces +X: north is +Y,
-        // east is -Z (the right of one who faces north, Forward x Up).
+        // An admin on the equator, on the side of the planet that faces +X: north is -Y, as
+        // HUD Compass has it, and east is +Z (the right of one who faces north, Forward x Up).
         private static readonly Vector3D Admin = new Vector3D(60000, 0, 0);
         private static readonly Vector3D Up = new Vector3D(1, 0, 0);
 
         private readonly ClusterTable _table = new ClusterTable();
 
-        private ClusterRecord Open(Vector3D centre, bool theme = true, int seed = 42)
+        private ClusterRecord Open(Vector3D centre, bool theme = true, int seed = 42, long? id = null)
         {
             var plan = new ClusterPlan
             {
@@ -28,7 +29,7 @@ namespace Scrapyard.UnitTests.Commands
                 Radius = 60,
             };
             plan.Pieces.Add(new PlannedPiece { Structure = new StructureDef { Mod = "ScrapyardExample", Id = "(NPC-SY) KCLang Truck #03" } });
-            return _table.Open(_table.TakeId(), plan);
+            return _table.Open(id ?? _table.TakeId(), plan);
         }
 
         private void Add(ClusterRecord record, long entityId, bool ownable)
@@ -39,7 +40,7 @@ namespace Scrapyard.UnitTests.Commands
         [Fact]
         public void ALineNamesTheClusterAndWhereItIs()
         {
-            ClusterRecord record = Open(Admin + new Vector3D(0, 100, 0), seed: -7);
+            ClusterRecord record = Open(Admin + new Vector3D(0, -100, 0), seed: -7);
             Add(record, 10, true);
             Add(record, 11, false);
             _table.Placed(record.Id);
@@ -52,7 +53,7 @@ namespace Scrapyard.UnitTests.Commands
         [Fact]
         public void AStructureSpawnedAloneIsNamedByItsStructure()
         {
-            ClusterRecord record = Open(Admin + new Vector3D(0, 0, -250.4), theme: false, seed: 5);
+            ClusterRecord record = Open(Admin + new Vector3D(0, 0, 250.4), theme: false, seed: 5);
             Add(record, 10, true);
 
             Assert.Equal("cluster 1: (NPC-SY) KCLang Truck #03 (ScrapyardExample), seed 5, 1 grids, 1 counting, 250 m E, being placed",
@@ -90,12 +91,12 @@ namespace Scrapyard.UnitTests.Commands
         [Fact]
         public void NearestFirstAndTenAtMost()
         {
-            End(Admin + new Vector3D(0, 500, 0));
-            End(Admin + new Vector3D(0, 20000, 0));
+            End(Admin + new Vector3D(0, -500, 0));
+            End(Admin + new Vector3D(0, -20000, 0));
 
             // Opened from the farthest to the nearest, the last two out of reach: ids 3 to 15.
             for (int i = 13; i >= 1; i--)
-                Add(Open(Admin + new Vector3D(0, i * 1000.0, 0)), i, true);
+                Add(Open(Admin + new Vector3D(0, -i * 1000.0, 0)), i, true);
 
             List<string> lines = ClusterList.Lines(_table, Admin, Up, 11000);
 
@@ -104,26 +105,47 @@ namespace Scrapyard.UnitTests.Commands
                 Assert.EndsWith(", " + (i + 1) * 1000 + " m N, being placed", lines[i]);
             Assert.StartsWith("cluster 15: ", lines[0]);
             Assert.StartsWith("cluster 6: ", lines[9]);
-            Assert.Equal("11 live, 1 ended within 11000 m", lines[10]);
+            Assert.Equal("11 live, 1 ended within 11000 m; the nearest 10 are listed, 1 more is not", lines[10]);
+        }
+
+        [Fact]
+        public void AllNearAreListedWhenTheyAreTenAtMost()
+        {
+            for (int i = 1; i <= 10; i++)
+                Open(Admin + new Vector3D(0, -i * 100.0, 0));
+
+            Assert.Equal("10 live, 0 ended within 10000 m", ClusterList.Lines(_table, Admin, Up, 10000)[10]);
+        }
+
+        [Fact]
+        public void MoreNearThanListedAreCountedInTheTotals()
+        {
+            for (int i = 1; i <= 12; i++)
+                Open(Admin + new Vector3D(0, -i * 100.0, 0));
+
+            Assert.Equal("12 live, 0 ended within 10000 m; the nearest 10 are listed, 2 more are not", ClusterList.Lines(_table, Admin, Up, 10000)[10]);
         }
 
         [Fact]
         public void TheSameDistanceInTheOrderOfTheIds()
         {
-            Open(Admin + new Vector3D(0, 100, 0));
-            Open(Admin + new Vector3D(0, -100, 0));
+            // Opened out of the order of their ids, all 100 m away: the list puts them in it.
+            Open(Admin + new Vector3D(0, 100, 0), id: 9);
+            Open(Admin + new Vector3D(0, -100, 0), id: 5);
+            Open(Admin + new Vector3D(0, 0, 100), id: 7);
 
             List<string> lines = ClusterList.Lines(_table, Admin, Up, 10000);
 
-            Assert.StartsWith("cluster 1: ", lines[0]);
-            Assert.StartsWith("cluster 2: ", lines[1]);
+            Assert.StartsWith("cluster 5: ", lines[0]);
+            Assert.StartsWith("cluster 7: ", lines[1]);
+            Assert.StartsWith("cluster 9: ", lines[2]);
         }
 
         [Fact]
         public void TheDistanceIsTheStraightLine()
         {
             // 300 m up and 400 m north: 500 m away, and north.
-            Open(Admin + new Vector3D(300, 400, 0));
+            Open(Admin + new Vector3D(300, -400, 0));
 
             Assert.Contains(", 500 m N,", ClusterList.Lines(_table, Admin, Up, 10000)[0]);
         }
@@ -137,6 +159,42 @@ namespace Scrapyard.UnitTests.Commands
         }
 
         [Fact]
+        public void TheDistanceIsWrittenAsGivenAndShortAtTheExtremes()
+        {
+            Assert.Equal(new[] { "0 live, 0 ended within 2.25 m" }, ClusterList.Lines(_table, Admin, Up, 2.25));
+            Assert.Equal(new[] { "0 live, 0 ended within 123456.789 m" }, ClusterList.Lines(_table, Admin, Up, 123456.789));
+            Assert.Equal(new[] { "0 live, 0 ended within 0.0001 m" }, ClusterList.Lines(_table, Admin, Up, 0.0001));
+            Assert.Equal(new[] { "0 live, 0 ended within 1E-30 m" }, ClusterList.Lines(_table, Admin, Up, 1e-30));
+            Assert.Equal(new[] { "0 live, 0 ended within 1E+308 m" }, ClusterList.Lines(_table, Admin, Up, 1e308));
+        }
+
+        [Fact]
+        public void ARecordWhoseCentreIsNoNumberIsCountedAndNamedApart()
+        {
+            // Only a damaged save gives such a centre: its distance is no number, so it is not
+            // within any distance, and the list says so rather than leave it out unsaid.
+            Open(Admin + new Vector3D(0, -100, 0));
+            Open(new Vector3D(double.NaN, 0, 0));
+            Open(new Vector3D(0, double.PositiveInfinity, 0));
+
+            List<string> lines = ClusterList.Lines(_table, Admin, Up, 10000);
+
+            Assert.Equal(3, lines.Count);
+            Assert.StartsWith("cluster 1: ", lines[0]);
+            Assert.Equal("1 live, 0 ended within 10000 m", lines[1]);
+            Assert.Equal("2 live clusters have a centre that is not a finite number and are not listed: 2, 3", lines[2]);
+        }
+
+        [Fact]
+        public void OneRecordWhoseCentreIsNoNumber()
+        {
+            Open(new Vector3D(double.NaN, 0, 0));
+
+            Assert.Equal(new[] { "0 live, 0 ended within 10000 m", "1 live cluster has a centre that is not a finite number and is not listed: 1" },
+                ClusterList.Lines(_table, Admin, Up, 10000));
+        }
+
+        [Fact]
         public void NothingNearby()
         {
             Assert.Equal(new[] { "0 live, 0 ended within 10000 m" }, ClusterList.Lines(_table, Admin, Up, 10000));
@@ -147,7 +205,7 @@ namespace Scrapyard.UnitTests.Commands
         {
             End(new Vector3D(1e9, 0, 0));
             for (int i = 0; i < 12; i++)
-                Open(Admin + new Vector3D(0, (12 - i) * 100000.0, 0), seed: i);
+                Open(Admin + new Vector3D(0, -(12 - i) * 100000.0, 0), seed: i);
 
             List<string> lines = ClusterList.Lines(_table, null, Vector3D.Zero, 10000);
 
@@ -159,33 +217,151 @@ namespace Scrapyard.UnitTests.Commands
 
         [Theory]
         [InlineData(0, 100, 0, "N")]
-        [InlineData(0, 100, -100, "NE")]
-        [InlineData(0, 0, -100, "E")]
-        [InlineData(0, -100, -100, "SE")]
+        [InlineData(0, 100, 100, "NE")]
+        [InlineData(0, 0, 100, "E")]
+        [InlineData(0, -100, 100, "SE")]
         [InlineData(0, -100, 0, "S")]
-        [InlineData(0, -100, 100, "SW")]
-        [InlineData(0, 0, 100, "W")]
-        [InlineData(0, 100, 100, "NW")]
+        [InlineData(0, -100, -100, "SW")]
+        [InlineData(0, 0, -100, "W")]
+        [InlineData(0, 100, -100, "NW")]
         // What is above or below is left out: the bearing is along the ground.
-        [InlineData(5000, 100, 1, "N")]
+        [InlineData(5000, 100, -1, "N")]
         // Up to half way to the next point, the nearer one.
-        [InlineData(0, 100, -41, "N")]
-        [InlineData(0, 100, -42, "NE")]
-        public void TheEightPoints(double up, double north, double west, string name)
+        [InlineData(0, 100, 41, "N")]
+        [InlineData(0, 100, 42, "NE")]
+        public void TheEightPoints(double up, double north, double east, string name)
         {
-            Assert.Equal(name, ClusterList.Bearing(new Vector3D(up, north, west), Up));
+            // Here north is -Y and east +Z.
+            Assert.Equal(name, ClusterList.Bearing(new Vector3D(up, -north, east), Up));
         }
 
         [Fact]
-        public void ElsewhereOnThePlanetNorthIsTowardsThePoleAtPlusY()
+        public void ElsewhereOnThePlanetNorthIsTowardsThePoleAtMinusY()
         {
-            // At 45 degrees north on the side that faces -Z: north is up the slope towards +Y, east is -X.
+            // At 45 degrees on the side that faces -Z, between the equator and the pole at +Y:
+            // north is down the slope away from +Y, east is +X.
             Vector3D up = Vector3D.Normalize(new Vector3D(0, 1, -1));
-            Vector3D north = Vector3D.Normalize(new Vector3D(0, 1, 1));
+            Vector3D north = Vector3D.Normalize(new Vector3D(0, -1, -1));
 
             Assert.Equal("N", ClusterList.Bearing(north * 100, up));
-            Assert.Equal("E", ClusterList.Bearing(new Vector3D(-100, 0, 0), up));
+            Assert.Equal("E", ClusterList.Bearing(new Vector3D(100, 0, 0), up));
             Assert.Equal("S", ClusterList.Bearing(-north * 100, up));
+        }
+
+        [Fact]
+        public void WhatTheListCalledSouthEastHudCompassPutToTheNorthWest()
+        {
+            // Hendrik's hand test of 2026-12-11: a cluster that /sy clusters put to the SE stood
+            // to the NW by the mod HUD Compass. With north at +Y, as the list had it, this
+            // offset was SE; the compass puts it to the NW, and so does the list now.
+            var offset = new Vector3D(0, -100, -100);
+
+            Assert.Equal("NW", HudCompass(Admin, Vector3D.Zero, 60000, offset));
+            Assert.Equal("NW", ClusterList.Bearing(offset, Up));
+        }
+
+        [Fact]
+        public void TheBearingIsThePointHudCompassShowsAheadOfOneWhoLooksThatWay()
+        {
+            // Three places on a planet at the world's origin and one away from it, and
+            // directions along the ground from each: the world's axes and some between them.
+            var places = new[]
+            {
+                new { Centre = Vector3D.Zero, Player = new Vector3D(60000, 0, 0) },
+                new { Centre = Vector3D.Zero, Player = Vector3D.Normalize(new Vector3D(0.3, 0.5, -0.8)) * 60000 },
+                new { Centre = Vector3D.Zero, Player = Vector3D.Normalize(new Vector3D(-0.6, -0.7, 0.2)) * 60000 },
+                new { Centre = new Vector3D(1e6, -2e5, 3e5), Player = new Vector3D(1e6, -2e5, 3e5) + Vector3D.Normalize(new Vector3D(-0.2, 0.4, 0.9)) * 30000 },
+            };
+            var directions = new List<Vector3D>();
+            for (int x = -1; x <= 1; x++)
+                for (int y = -2; y <= 2; y++)
+                    for (int z = -1; z <= 1; z++)
+                        directions.Add(new Vector3D(x, y * 0.5, z));
+
+            int compared = 0;
+            foreach (var place in places)
+            {
+                Vector3D up = Vector3D.Normalize(place.Player - place.Centre);
+                foreach (Vector3D direction in directions)
+                {
+                    Vector3D level = direction - up * Vector3D.Dot(direction, up);
+                    if (level.Length() < 0.1)
+                        continue;
+                    Vector3D offset = Vector3D.Normalize(level) * 500;
+                    float fromMiddle;
+                    string shown = HudCompass(place.Player, place.Centre, 60000, offset, out fromMiddle);
+
+                    // Near the edge between two points the compass's floats may tip either way.
+                    if (fromMiddle > 0.1f)
+                        continue;
+                    Assert.Equal(shown, ClusterList.Bearing(offset, up));
+                    compared++;
+                }
+            }
+
+            Assert.True(compared > 100, compared + " directions compared");
+        }
+
+        private static string HudCompass(Vector3D player, Vector3D centre, double radius, Vector3D look)
+        {
+            float fromMiddle;
+            return HudCompass(player, centre, radius, look, out fromMiddle);
+        }
+
+        // The point that the mod HUD Compass (Steam workshop 1469072169, Client.Draw) shows in
+        // the middle of its strip for one at the player's place who looks along the offset:
+        // its own arithmetic, step for step, in its floats, for the eight points of the strip.
+        // fromMiddle: how far that point stands from the middle, in the strip's units, in which
+        // two neighbouring points are 0.25 apart.
+        private static string HudCompass(Vector3D player, Vector3D centre, double radius, Vector3D look, out float fromMiddle)
+        {
+            Vector3D relativePlayerPos = player - centre;
+            Vector3 relativePlayerPosNormal = relativePlayerPos / relativePlayerPos.Length();
+            Vector3D relativeNorth = centre + new Vector3D(0f, radius, 0f);
+            Vector3D side1 = relativeNorth - player;
+            Vector3D side2 = centre - player;
+            Vector3D cross = Vector3D.Cross(side1, side2);
+            Vector3D playerRelativeNorth = Vector3D.Cross(cross, side2);
+            Vector3 playerRelativeNorthNormal = playerRelativeNorth / playerRelativeNorth.Length();
+
+            var baseSouth = new Vector3(0f, 1f, 0f);
+            Matrix offset;
+            Matrix.CreateRotationFromTwoVectors(ref relativePlayerPosNormal, ref baseSouth, out offset);
+            Vector3 forward = Vector3.Transform((Vector3)look, offset);
+            Vector3 north = Vector3.Transform(playerRelativeNorthNormal, offset);
+
+            float playerAzimuth, playerElevation, northAzimuth, northElevation;
+            Vector3.GetAzimuthAndElevation(forward, out playerAzimuth, out playerElevation);
+            Vector3.GetAzimuthAndElevation(north, out northAzimuth, out northElevation);
+            float pi = (float)Math.PI;
+            float compass = (playerAzimuth + pi) - (northAzimuth + pi);
+            if (compass < 0)
+                compass = pi * 2 + compass;
+            else if (compass > pi * 2)
+                compass = compass - pi * 2;
+            compass = (compass - pi) / pi;
+
+            // The mod's characters and their offsets; a character is drawn at the compass plus
+            // its offset, wrapped into -1 to 1, and 0 is the middle.
+            string[] characters = { "S", "SE", "E", "NE", "N", "NW", "W", "SW" };
+            float[] offsets = { 0f, -0.25f, -0.5f, -0.75f, -1f, 0.75f, 0.5f, 0.25f };
+            string shown = null;
+            fromMiddle = float.MaxValue;
+            for (int i = 0; i < characters.Length; i++)
+            {
+                float at = compass + offsets[i];
+                if (at < -1)
+                    at = 2 + at;
+                else if (at > 1)
+                    at = at - 2;
+                if (Math.Abs(at) < fromMiddle)
+                {
+                    fromMiddle = Math.Abs(at);
+                    shown = characters[i];
+                }
+            }
+
+            return shown;
         }
 
         [Fact]
@@ -210,7 +386,7 @@ namespace Scrapyard.UnitTests.Commands
         {
             End(new Vector3D(1e9, 0, 0));
             for (int i = 0; i < 12; i++)
-                Open(Admin + new Vector3D(0, (12 - i) * 100000.0, 0), seed: i);
+                Open(Admin + new Vector3D(0, -(12 - i) * 100000.0, 0), seed: i);
 
             List<string> lines = ClusterList.Unplaced(_table, false);
 
@@ -262,6 +438,13 @@ namespace Scrapyard.UnitTests.Commands
         {
             Assert.Equal(10000, ClusterList.DefaultWithin);
             Assert.Equal(10, ClusterList.MostListed);
+        }
+
+        [Fact]
+        public void TheHelpNamesTheDefaultDistance()
+        {
+            // The help is a constant, which can't be made from another constant's number.
+            Assert.Contains("within " + ClusterList.DefaultWithin.ToString(System.Globalization.CultureInfo.InvariantCulture) + " m of you", AdminCommands.Help);
         }
     }
 }

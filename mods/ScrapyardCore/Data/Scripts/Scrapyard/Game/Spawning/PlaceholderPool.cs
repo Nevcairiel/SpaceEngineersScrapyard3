@@ -91,8 +91,11 @@ namespace Scrapyard.Game.Spawning
                 if (!_taken[i] || NameOf(i) != name)
                     continue;
 
-                _placeholders[i].Unload();
+                // Free first: should the unload throw, a placeholder the game still holds as
+                // filled is not free all the same (IsFree asks), and one it emptied is.
+                // MyPrefabDefinition.Unload only clears fields (read), so it does not throw.
                 _taken[i] = false;
+                _placeholders[i].Unload();
                 return;
             }
         }

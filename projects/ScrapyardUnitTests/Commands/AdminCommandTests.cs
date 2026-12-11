@@ -294,6 +294,7 @@ namespace Scrapyard.UnitTests.Commands
         [InlineData("/sy clusters within 0", "'0'")]
         [InlineData("/sy clusters within NaN", "'NaN'")]
         [InlineData("/sy clusters within 1e999", "'1e999'")]
+        [InlineData("/sy clusters within Infinity", "'Infinity'")]
         public void AClustersWithinThatIsNoDistance(string text, string named)
         {
             string error = Error(text);

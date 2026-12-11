@@ -44,7 +44,8 @@ namespace Scrapyard.Tests
         /// The cases of the second session, on the world the first one saved. The cluster
         /// saved half placed is looked at before table-saved: it is checked as the load left
         /// it, and its ticks put the clock well past the load before table-saved asks when
-        /// the record without a world ended.
+        /// the record without a world ended. Nothing takes a cluster id before table-saved
+        /// checks the next id as the load left it; the spawn in this session comes last.
         /// </summary>
         public static IList<IGameTest> Second()
         {
@@ -53,6 +54,7 @@ namespace Scrapyard.Tests
                 new SessionHandoverLoadTest(),
                 new HalfClusterSavedSecondTest(),
                 new TableSavedSecondTest(),
+                new SecondSessionSpawnTest(),
             };
         }
     }

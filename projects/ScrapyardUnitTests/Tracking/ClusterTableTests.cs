@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Scrapyard.Engine.Content.Definitions;
 using Scrapyard.Engine.Planning;
@@ -544,6 +545,94 @@ namespace Scrapyard.UnitTests.Tracking
             Assert.Empty(_table.Live);
             Assert.Equal(2, _table.Ended.Count);
             Assert.Equal(2, _ended.Count);
+        }
+
+        [Fact]
+        public void AGridDroppedHandlerThatThrowsLeavesTheTableItsChangeFinished()
+        {
+            ClusterRecord record = Open();
+            Add(record, 10, true);
+            _table.Placed(record.Id);
+            var thrown = new InvalidOperationException("the handler throws");
+            _onDropped = id => { throw thrown; };
+
+            Assert.Same(thrown, Assert.Throws<InvalidOperationException>(() => _table.Remove(10)));
+
+            // The end was looked for all the same: the record has ended, not been left live with no grid.
+            Assert.False(IsLive(record));
+            Assert.Single(_table.Ended);
+            Assert.Equal(new[] { record }, _ended);
+        }
+
+        [Fact]
+        public void EveryGridOfAnEndIsReportedAndTheEndRaisedWhenAHandlerThrows()
+        {
+            // The cluster ends with its last ownable grid, and its two unownable grids are dropped with it.
+            ClusterRecord record = Open();
+            Add(record, 10, true);
+            Add(record, 11, false);
+            Add(record, 12, false);
+            _table.Placed(record.Id);
+            var first = new InvalidOperationException("first");
+            _onDropped = id =>
+            {
+                if (id == 11)
+                    throw first;
+                if (id == 12)
+                    throw new InvalidOperationException("second");
+            };
+
+            Assert.Same(first, Assert.Throws<InvalidOperationException>(() => _table.Remove(10)));
+
+            Assert.Equal(new long[] { 10, 11, 12 }, _dropped);
+            Assert.Equal(new[] { record }, _ended);
+            Assert.False(IsTracked(11));
+            Assert.False(IsTracked(12));
+        }
+
+        [Fact]
+        public void ADiscardReportsEveryGridWhenAHandlerThrows()
+        {
+            ClusterRecord record = Open();
+            Add(record, 10, true);
+            Add(record, 11, true);
+            _onDropped = id =>
+            {
+                if (id == 10)
+                    throw new InvalidOperationException("the handler throws");
+            };
+
+            Assert.Throws<InvalidOperationException>(() => _table.Discard(record.Id));
+
+            Assert.Equal(new long[] { 10, 11 }, _dropped);
+            Assert.False(IsLive(record));
+            Assert.False(IsTracked(11));
+            Assert.Empty(_table.Ended);
+        }
+
+        [Fact]
+        public void AClusterEndedHandlerThatThrowsKeepsNoOtherEndOfALoadFromHappening()
+        {
+            ClusterRecord first = Open();
+            Add(first, 10, true);
+            _table.Placed(first.Id);
+            ClusterRecord second = Open();
+            Add(second, 20, true);
+            _table.Placed(second.Id);
+            var thrown = new InvalidOperationException("the handler throws");
+            _table.ClusterEnded = record =>
+            {
+                _ended.Add(record);
+                if (record == first)
+                    throw thrown;
+            };
+
+            Assert.Same(thrown, Assert.Throws<InvalidOperationException>(() => _table.Loaded(id => false, id => false)));
+
+            Assert.Empty(_table.Live);
+            Assert.Equal(2, _table.Ended.Count);
+            Assert.Equal(new[] { first, second }, _ended);
+            Assert.Equal(new long[] { 10, 20 }, _dropped);
         }
 
         [Fact]

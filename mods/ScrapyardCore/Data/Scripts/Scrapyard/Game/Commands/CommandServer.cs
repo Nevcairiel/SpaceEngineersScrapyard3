@@ -31,7 +31,10 @@ namespace Scrapyard.Game.Commands
         /// <summary>A place this far over a planet's highest ground is not on it, in metres.</summary>
         private const double MostOverPlanet = 1000;
 
-        /// <summary>The two forms of a place, as the help names them.</summary>
+        /// <summary>
+        /// The two forms of a place given with at, as the errors name them to one who has no
+        /// place of their own; the third form, here, is that place.
+        /// </summary>
         private const string PlaceForms = "at <x> <y> <z> or at <GPS entry>";
 
         private const string HereHasNone = "here has no place for you: give at <x> <y> <z> or at <GPS entry>, or no place for the cluster's own site";
@@ -170,6 +173,14 @@ namespace Scrapyard.Game.Commands
             // cluster line with both keys empty.
             if (record.Theme == null && record.Structure == null)
                 return "the record of cluster " + id.ToString(Invariant) + " names no theme and no structure, so it can't be repeated";
+
+            // The same: the table's text reads NaN and infinities, so that it reads back
+            // whatever it wrote. Such a site is no place to plan at, and the repeat does not
+            // use the centre; but a record with either is damaged, so it is refused also
+            // with here or at, rather than repeated from what is left of it. The admin learns
+            // that the record is damaged and can give the theme or structure and the seed.
+            if (!record.Site.IsValid() || !record.Centre.IsValid())
+                return "the record of cluster " + id.ToString(Invariant) + " has a site or a centre that is not a finite number, so it can't be repeated";
 
             // The record's keys are full keys, which the lookup takes as they are, or says
             // why the content no longer has them.

@@ -63,7 +63,8 @@ namespace Scrapyard.Game.Spawning
         /// <paramref name="log"/> gets every line the runner writes, each whole and with the
         /// "Scrapyard: " prefix; the other constructors give the game log, and so does null.
         /// A case gives one of its own, to see the errors it provokes without them failing
-        /// the run. The factory's update writes through it too.
+        /// the run. The factory's update writes through it too. A line the log throws for
+        /// is lost, and the runner goes on as if it had been written.
         /// </summary>
         public SpawnRunner(PieceFactory factory, IPieceFactory starts, ClusterTracker tracker, Action<string> log)
         {
@@ -83,8 +84,11 @@ namespace Scrapyard.Game.Spawning
         public SpawnJob Spawn(ClusterPlan plan, long owner, Action<SpawnJob> done)
         {
             long cluster = _tracker.Table.TakeId();
-            _tracker.Expect(cluster, plan);
+
+            // The job before the tracker hears of it: a plan that can't make one leaves no
+            // cluster expected for ever.
             var job = new SpawnJob(plan, owner, _starts, cluster);
+            _tracker.Expect(cluster, plan);
             _runs.Add(new Run { Job = job, Plan = plan, Done = done });
             return job;
         }
@@ -107,7 +111,7 @@ namespace Scrapyard.Game.Spawning
             CultureInfo invariant = CultureInfo.InvariantCulture;
             string what = (rolled.Theme != null ? "the theme '" + rolled.Theme.Key + "'" : "the structure '" + rolled.Anchor.Pieces[0].Structure.Key + "'")
                 + " with seed " + rolled.Seed.ToString(invariant) + " at " + site.X.ToString("G17", invariant) + " " + site.Y.ToString("G17", invariant) + " " + site.Z.ToString("G17", invariant);
-            _log("Scrapyard: planning " + what);
+            Log("Scrapyard: planning " + what);
             _plans.Add(new Planning { Job = new PlanJob(rolled, terrain, site), What = what, Owner = owner, Done = done });
         }
 
@@ -133,9 +137,9 @@ namespace Scrapyard.Game.Spawning
                 {
                     // The terrain is the game's. Whatever threw, the plan has ended as not
                     // planned, and the plans after it go on.
-                    _log("Scrapyard: error: planning " + planning.What + " failed: " + e);
                     planning.Failure = "planning failed unexpectedly: " + e.GetType().Name + ": " + e.Message;
                     state = PlanState.Rejected;
+                    Log("Scrapyard: error: planning " + planning.What + " failed: " + e);
                 }
 
                 budget -= Math.Max(planning.Job.Samples - before, 1);
@@ -155,27 +159,50 @@ namespace Scrapyard.Game.Spawning
                 if (unloads != _unloads)
                     return;
 
-                Action<ClusterPlan, SpawnJob, string> done = planning.Done;
-                if (planning.Failure == null && planning.Job.State == PlanState.Planned)
+                End(planning);
+            }
+        }
+
+        // A plan has ended: its job is made, or its callback told why not. Its callback is
+        // called once, here or when its job ends, also when making the job throws; nothing
+        // here throws, so the plans after it are ended all the same.
+        private void End(Planning planning)
+        {
+            Action<ClusterPlan, SpawnJob, string> done = planning.Done;
+            string reason;
+            Exception error = null;
+            if (planning.Failure == null && planning.Job.State == PlanState.Planned)
+            {
+                ClusterPlan plan = planning.Job.Plan;
+                try
                 {
-                    ClusterPlan plan = planning.Job.Plan;
+                    // From here on the job calls back when it ends.
                     Spawn(plan, planning.Owner, done == null ? (Action<SpawnJob>)null : job => done(plan, job, null));
+                    return;
                 }
-                else
+                catch (Exception e)
                 {
-                    string reason = planning.Failure ?? planning.Job.Rejection;
-                    _log("Scrapyard: not planned: " + reason);
-                    if (done != null)
-                        Call(() => done(null, null, reason), planning.What);
+                    error = e;
+                    reason = "starting the job of the plan failed unexpectedly: " + e.GetType().Name + ": " + e.Message;
                 }
             }
+            else
+            {
+                reason = planning.Failure ?? planning.Job.Rejection;
+            }
+
+            if (done != null)
+                Call(() => done(null, null, reason), planning.What);
+            if (error != null)
+                Log("Scrapyard: error: ending the plan of " + planning.What + " failed: " + error);
+            Log("Scrapyard: not planned: " + reason);
         }
 
         /// <summary>Once per tick.</summary>
         public void Update()
         {
             StepPlans();
-            _factory.Update(_log);
+            _factory.Update(Log);
 
             // The jobs share the tick's blocks, the earliest given first.
             int budget = SpawnSettings.BlocksPerTick;
@@ -191,17 +218,20 @@ namespace Scrapyard.Game.Spawning
                 {
                     // A piece's start is the game's. The job is cancelled and leaves as any
                     // ended job does; what a step has seen in the world stays, and tracked.
-                    _log("Scrapyard: error: a step of " + Name(run) + " failed: " + e);
+                    Exception again = null;
                     try
                     {
                         run.Job.Cancel("a step failed unexpectedly: " + e.GetType().Name + ": " + e.Message);
                     }
                     catch (Exception cancel)
                     {
-                        _log("Scrapyard: error: cancelling " + Name(run) + " failed: " + cancel);
+                        again = cancel;
                     }
 
                     state = SpawnState.Failed;
+                    Log("Scrapyard: error: a step of " + Name(run) + " failed: " + e);
+                    if (again != null)
+                        Log("Scrapyard: error: cancelling " + Name(run) + " failed: " + again);
                 }
 
                 budget -= run.Job.StartedBlocks;
@@ -217,7 +247,7 @@ namespace Scrapyard.Game.Spawning
 
                 // Whoever asked for the cluster, a piece that is missing from it is in the log.
                 foreach (string failure in run.Job.Failures)
-                    _log("Scrapyard: " + Name(run) + ": not spawned: " + failure);
+                    Log("Scrapyard: " + Name(run) + ": not spawned: " + failure);
             }
 
             // Afterwards, so that a callback may give the runner another plan.
@@ -244,7 +274,19 @@ namespace Scrapyard.Game.Spawning
             }
             catch (Exception e)
             {
-                _log("Scrapyard: error: the callback of " + what + " failed: " + e);
+                Log("Scrapyard: error: the callback of " + what + " failed: " + e);
+            }
+        }
+
+        // Every line goes through here: a log that throws loses the line and nothing else.
+        private void Log(string line)
+        {
+            try
+            {
+                _log(line);
+            }
+            catch (Exception)
+            {
             }
         }
 
@@ -268,12 +310,16 @@ namespace Scrapyard.Game.Spawning
         /// <summary>
         /// Cancels every job. No job's end is reported afterwards, and grids the game still
         /// delivers for a cancelled job are closed as they come. The tracker hears of the
-        /// jobs' end; the session unloads its tracker first, so that it hears nothing.
+        /// jobs' end; the session unloads its tracker first, so that it hears nothing. A job
+        /// whose cancel throws is logged, and the others are cancelled all the same.
         /// </summary>
         /// <remarks>
-        /// When a session ends, the game first waits for every spawn it has begun and saves
-        /// the world, and unloads the mods after that: what a job had brought into the world
-        /// by then is in the save, as it is in any save made while a job runs.
+        /// When a session ends, the game first waits for every task it has begun, the spawns
+        /// and their completions among them, and unloads the mods after that (read,
+        /// MySession.Unload). It saves in between only on a dedicated server set to save at
+        /// a restart: that save has what the jobs had brought into the world by then. The
+        /// save of single-player's save and exit was taken before the unload began, so what
+        /// arrived while the game waited is not in it.
         /// </remarks>
         public void Unload()
         {
@@ -281,8 +327,23 @@ namespace Scrapyard.Game.Spawning
             _plans.Clear();
             foreach (Run run in _runs)
             {
-                run.Job.Cancel();
-                Left(run.Job);
+                try
+                {
+                    run.Job.Cancel();
+                }
+                catch (Exception e)
+                {
+                    Log("Scrapyard: error: cancelling " + Name(run) + " at the unload failed: " + e);
+                }
+
+                try
+                {
+                    Left(run.Job);
+                }
+                catch (Exception e)
+                {
+                    Log("Scrapyard: error: ending " + Name(run) + " at the unload failed: " + e);
+                }
             }
 
             _runs.Clear();

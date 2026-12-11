@@ -40,6 +40,7 @@ namespace Scrapyard.Game.Spawning
         private readonly long _owner;
         private readonly PieceTag _tag;
         private readonly ClusterTracker _tracker;
+        private readonly Action<string> _log;
         private readonly List<IMyCubeGrid> _grids = new List<IMyCubeGrid>();
         private Stage _stage = Stage.Building;
         private BuiltPiece _built;
@@ -59,7 +60,8 @@ namespace Scrapyard.Game.Spawning
         // How far over and under the piece's bottom the ground is looked for, in metres.
         private const double GroundReach = 10;
 
-        public PieceHandle(PrefabLoader loader, PlaceholderPool placeholders, PlannedPiece piece, long owner, PieceTag tag, ClusterTracker tracker)
+        /// <param name="log">Gets the errors of the game's completions and of closing the piece's grids, each line whole.</param>
+        public PieceHandle(PrefabLoader loader, PlaceholderPool placeholders, PlannedPiece piece, long owner, PieceTag tag, ClusterTracker tracker, Action<string> log)
         {
             _loader = loader;
             _placeholders = placeholders;
@@ -67,6 +69,7 @@ namespace Scrapyard.Game.Spawning
             _owner = owner;
             _tag = tag;
             _tracker = tracker;
+            _log = log;
         }
 
         public PieceProgress Progress
@@ -216,23 +219,31 @@ namespace Scrapyard.Game.Spawning
             }
         }
 
+        // The completion of Build, on the game thread. What the game calls must not throw.
         private void Built()
         {
-            if (_stage != Stage.Building)
+            try
             {
-                // Discarded meanwhile.
-                _built = null;
-                return;
-            }
+                if (_stage != Stage.Building)
+                {
+                    // Discarded meanwhile.
+                    _built = null;
+                    return;
+                }
 
-            if (_built == null)
-                Fail(_failure ?? "making its grids failed");
-            else if (_built.Failure != null)
-                Fail(_built.Failure);
-            else if (_built.Grids.Length == 0)
-                Fail("no grid of the prefab '" + _piece.Structure.Prefab + "' has a block left");
-            else
-                _stage = Stage.Waiting;
+                if (_built == null)
+                    Fail(_failure ?? "making its grids failed");
+                else if (_built.Failure != null)
+                    Fail(_built.Failure);
+                else if (_built.Grids.Length == 0)
+                    Fail("no grid of the prefab '" + _piece.Structure.Prefab + "' has a block left");
+                else
+                    _stage = Stage.Waiting;
+            }
+            catch (Exception e)
+            {
+                Broken("the completion of the building of a piece of " + Structure, e);
+            }
         }
 
         /// <summary>
@@ -267,8 +278,25 @@ namespace Scrapyard.Game.Spawning
             return true;
         }
 
-        // The game's callback, on the game thread, in the tick the grids were added to the world.
+        // The game's callback, on the game thread, in the tick the grids were added to the
+        // world. An exception out of it ends the server, so it throws nothing.
         private void Arrived()
+        {
+            try
+            {
+                Arrive();
+            }
+            catch (Exception e)
+            {
+                // The placeholder is given back once, first thing in Arrive, and nothing
+                // before that throws: what throws later finds it given back already, and a
+                // throw in the giving back leaves it free all the same (PlaceholderPool.Return
+                // frees it before anything else). Broke gives back only a waiting piece's.
+                Broken("the arrival of a piece of " + Structure, e);
+            }
+        }
+
+        private void Arrive()
         {
             if (_stage != Stage.Spawning)
             {
@@ -359,13 +387,15 @@ namespace Scrapyard.Game.Spawning
         }
 
         /// <summary>
-        /// Its update threw: it fails with <paramref name="why"/>, so that its job sees it
-        /// failed in its next step, and lets go of what it holds. It fails first, so that a
-        /// second exception in letting go leaves it failed all the same.
+        /// Its update, or one of the game's completions it handles (the building of its
+        /// grids, their arrival), threw: it fails with <paramref name="why"/>, so that its
+        /// job sees it failed in its next step, and lets go of what it holds. It fails
+        /// first, so that a second exception in letting go leaves it failed all the same.
         /// </summary>
         /// <remarks>
-        /// The update touches a waiting piece and one in the world, never one the game is
-        /// spawning. A waiting piece may have taken its placeholder before the throw. A piece
+        /// A waiting piece may have taken its placeholder before the throw, and gives it
+        /// back here. The update does not touch a piece the game is spawning; when its
+        /// arrival throws, the arrival has given the placeholder back already. A piece
         /// in the world has its grids closed; when its job had already seen it there, the
         /// job keeps it as added, and the tracker hears of the close.
         /// </remarks>
@@ -379,6 +409,38 @@ namespace Scrapyard.Game.Spawning
             Close();
         }
 
+        // A completion of the game's threw: the piece breaks as for an update that threw, so
+        // that its job sees it failed and the grids it brought are closed, and then it is
+        // logged: a log that throws changes nothing of that.
+        private void Broken(string what, Exception e)
+        {
+            Exception again = null;
+            try
+            {
+                Broke("failed unexpectedly: " + e.GetType().Name + ": " + e.Message);
+            }
+            catch (Exception letGo)
+            {
+                again = letGo;
+            }
+
+            Log("Scrapyard: error: " + what + " failed: " + e);
+            if (again != null)
+                Log("Scrapyard: error: letting go of a piece of " + Structure + " failed: " + again);
+        }
+
+        // The game's completions must throw nothing, so a line the log can't take is lost.
+        private void Log(string line)
+        {
+            try
+            {
+                _log(line);
+            }
+            catch (Exception)
+            {
+            }
+        }
+
         private void Fail(string why)
         {
             _stage = Stage.Failed;
@@ -390,11 +452,22 @@ namespace Scrapyard.Game.Spawning
         // them later. That is enough as long as a discard comes in the update the grids
         // arrived in: the game looks for loose parts in that frame's after-simulation, after
         // the runner's step, and a step that has seen the piece in the world never discards
-        // it. A cancel after that frame and before such a step would leave the parts.
+        // it. A cancel after that frame and before such a step would leave the parts. A grid
+        // whose close throws is logged and keeps none of the others open.
         private void Close()
         {
             foreach (IMyCubeGrid grid in _grids)
-                grid.Close();
+            {
+                try
+                {
+                    grid.Close();
+                }
+                catch (Exception e)
+                {
+                    Log("Scrapyard: error: closing a grid of a piece of " + Structure + " failed: " + e);
+                }
+            }
+
             _grids.Clear();
         }
     }

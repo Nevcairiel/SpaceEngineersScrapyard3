@@ -69,7 +69,10 @@ namespace Scrapyard.Game
         /// <summary>Runs the admins' chat commands. Null on a client, outside a session and before BeforeStart.</summary>
         public static CommandServer Commands { get; private set; }
 
-        // The session is the server's: the engine's variables are its own.
+        /// <summary>What an admin's command gets on a server where the engine could not start.</summary>
+        public const string NotRunning = "the Scrapyard engine is not running in this session; the server's log says why";
+
+        // The session is the server's.
         private bool _server;
 
         // Made in LoadData, given to the runner in BeforeStart.
@@ -135,6 +138,8 @@ namespace Scrapyard.Game
             {
                 if (Commands != null)
                     Commands.Receive(data, sender, (ticket, line) => Reply(sender, ticket, line));
+                else if (_server)
+                    NotStarted(data, sender);
                 else if (fromServer && _client != null)
                     _client.Received(data);
             }
@@ -142,6 +147,20 @@ namespace Scrapyard.Game
             {
                 MyLog.Default.WriteLineAndConsole(LogPrefix + "error: a command failed: " + e);
             }
+        }
+
+        // A command on a server whose engine could not start in BeforeStart: an admin is told
+        // so in one line, with the ticket of the command, so that it is shown as its answer.
+        // Whoever is no admin gets nothing, as nothing of their message is read.
+        private void NotStarted(byte[] data, ulong sender)
+        {
+            if (!MyAPIGateway.Session.IsUserAdmin(sender))
+                return;
+
+            string ticket, text;
+            if (!CommandWire.TryUnpack(data, out ticket, out text))
+                ticket = null;
+            Reply(sender, ticket, NotRunning);
         }
 
         // May be called ticks after the command, and after the one who gave it has left.
@@ -282,21 +301,22 @@ namespace Scrapyard.Game
             // The game keeps the world variables in one dictionary for the whole process, and
             // a new world, or a save without variables, starts with the one of the world
             // before (read, MyScriptManager.Init). Taken out here, the next world does not
-            // get this world's table. Every save of this world has been written by now: the
-            // session's unload waits for the game's tasks, and so for a save still being
-            // written, and makes its own save, before the components unload (read,
-            // MySession.Unload).
-            if (_server)
+            // get this world's table. On every machine: a client that joined a server got the
+            // server's dictionary with the world (read, MyMultiplayerServerBase.OnWorldRequest,
+            // MySession.GetCheckpoint), and a world it makes next would start with it. On a
+            // client the removal changes its own dictionary and sends nothing (read,
+            // MyAPIUtilities.RemoveVariable). Every save of this world has been written by
+            // now: the session's unload waits for the game's tasks, and so for a save still
+            // being written, and on a dedicated server set to save at a restart makes that
+            // save, before the components unload (read, MySession.Unload).
+            try
             {
-                try
-                {
-                    MyAPIGateway.Utilities.RemoveVariable(ClusterTracker.Variable);
-                    MyAPIGateway.Utilities.RemoveVariable(ClusterTracker.UnreadVariable);
-                }
-                catch (Exception e)
-                {
-                    MyLog.Default.WriteLineAndConsole(LogPrefix + "error: the cluster table could not be taken out of the world's variables: " + e);
-                }
+                MyAPIGateway.Utilities.RemoveVariable(ClusterTracker.Variable);
+                MyAPIGateway.Utilities.RemoveVariable(ClusterTracker.UnreadVariable);
+            }
+            catch (Exception e)
+            {
+                MyLog.Default.WriteLineAndConsole(LogPrefix + "error: the cluster table could not be taken out of the world's variables: " + e);
             }
 
             _server = false;

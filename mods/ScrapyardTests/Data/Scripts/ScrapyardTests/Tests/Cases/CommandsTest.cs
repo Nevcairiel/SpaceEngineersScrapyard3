@@ -641,6 +641,24 @@ namespace Scrapyard.Tests.Cases
                 yield break;
             }
 
+            // A record whose site and centre are no numbers, as only a damaged save gives one
+            // (the table's text reads NaN): refused with a line of its own, not planned at.
+            var nowherePlan = new ClusterPlan { Site = new Vector3D(double.NaN, 0, 0), Centre = new Vector3D(0, double.PositiveInfinity, 0) };
+            nowherePlan.Pieces.Add(new PlannedPiece { Structure = ScrapyardSession.Content.Structures[TruckKey] });
+            ClusterRecord nowhere = _table.Open(_table.TakeId(), nowherePlan);
+            string noSite = "the record of cluster " + nowhere.Id + " has a site or a centre that is not a finite number, so it can't be repeated";
+            _replies.Clear();
+            server.Run("/sy repeat " + nowhere.Id, 0, _replies.Add);
+            for (int i = 0; i < QuietTicks; i++)
+                yield return null;
+            _table.Discard(nowhere.Id);
+            MyLog.Default.WriteLineAndConsole(LogPrefix + "/sy repeat " + nowhere.Id + " of a record whose site is no number answered " + Replies());
+            if (_replies.Count != 1 || _replies[0] != noSite || Mine().Count != before.Count)
+            {
+                yield return "a repeat of a record whose site is no number gave " + Replies() + " and " + (Mine().Count - before.Count) + " grids; expected '" + noSite + "'";
+                yield break;
+            }
+
             // Here from the server itself, which has no place: a line that says the repeat
             // needs none.
             string here = "/sy repeat " + first.Id + " here";

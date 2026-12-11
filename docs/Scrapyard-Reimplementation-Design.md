@@ -1676,8 +1676,13 @@ told so once and then ignored. Replies go to the one who typed, and to nobody el
   id, its theme or structure, its seed, how many grids its record has and how many of them
   count (§5.1), the distance in whole metres and the bearing as one of eight points of the
   compass, and `being placed` while its job runs. A last line gives how many live clusters
-  and how many ended-cluster entries (§5.4) lie within the distance. North is towards the
-  planet's pole at world +Y, where the game's latitude counts to. The server itself, which
+  and how many ended-cluster entries (§5.4) lie within the distance, the distance as it
+  was given, and how many more lie near than are listed. A live cluster whose centre is
+  not a finite number (only a hand-edited save can give one) lies in no distance: it is
+  not in that total, and is named by its id in a line of its own that says so. North is towards the planet's pole at world -Y, east to the
+  right of one who faces north: that is where the mod HUD Compass puts its N and its E.
+  The game names neither pole north; the choice follows the compass players use (notes,
+  *Admin commands*). The server itself, which
   has no place, gets every live cluster without distance and bearing; a player with no place
   in the world gets the first 10 in the order they were opened, and is told why. This is
   how an admin learns a cluster's id, and sees a claim, a split or an end take effect.
@@ -1687,8 +1692,10 @@ told so once and then ignored. Replies go to the one who typed, and to nobody el
   replies are those of `/sy theme`. At its own site with the cluster still standing, the new
   cluster comes into the old: that is what was asked for. An id no live cluster has is
   answered with a line that says so and points to `/sy clusters`: an ended cluster keeps no
-  seed (§5.4), and can only be repeated from the seed and site in the log. A theme or
-  structure the content no longer has gets the lookup's own error.
+  seed (§5.4), and can only be repeated from the seed and site in the log. A record whose
+  site or centre is not a finite number is refused with a line that says so, wherever it
+  is to be placed. A theme or structure the content no longer has gets the lookup's own
+  error.
 - **A place** is three numbers, `<x> <y> <z>`, or a GPS entry as the game copies it, pasted
   as it is: `GPS:<name>:<x>:<y>:<z>:` and the colour the game writes after it. The engine reads
   such an entry as the game does: a name of up to 32 characters without a colon, which may

@@ -17,11 +17,17 @@ namespace Scrapyard.Engine.Commands
         public const int MostListed = 10;
 
         /// <summary>
-        /// The axis of every planet, towards its north pole. The game does not turn planets:
-        /// from the world to a planet's own frame is a shift alone, and its latitude is the Y
-        /// of a direction from its centre (read, MyPlanet, MyPlanetMaterialProvider).
+        /// The axis of every planet, towards the pole the list calls north. The game does not
+        /// turn planets: from the world to a planet's own frame is a shift alone (read,
+        /// MyPlanet), so every planet's axis is the world's Y. The game names neither pole.
+        /// North is the pole at -Y by choice, because the mod HUD Compass (Steam workshop
+        /// 1469072169) puts its N there, and players read their bearings off it: its code
+        /// names +Y north in a comment, but its two cross products give a ground direction
+        /// away from +Y, which it shows as N, with E to the right of one who faces it (read,
+        /// its Client.Draw; seen by Hendrik on 2026-12-11, when the list said SE for a cluster
+        /// the compass put to the NW).
         /// </summary>
-        public static readonly Vector3D North = new Vector3D(0, 1, 0);
+        public static readonly Vector3D North = new Vector3D(0, -1, 0);
 
         /// <summary>Closer than this along the ground, a cluster lies in no direction, in metres.</summary>
         private const double NoDirection = 1;
@@ -37,12 +43,20 @@ namespace Scrapyard.Engine.Commands
 
         private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
 
+        // The shortest text that reads back as the same double: a distance as it was typed,
+        // 10000 or 2.25, and with an exponent only below 0.0001 or from 1e15 on, so that
+        // within 1e-30 or 1e308 is echoed short, as 1E-30 or 1E+308, not as 0 or 309 digits.
+        private const string AsGiven = "R";
+
         /// <summary>
         /// One line for each live cluster and one with the totals. From a place: the clusters
         /// whose centre is within the distance, nearest first, at most <see cref="MostListed"/>,
-        /// each with its distance and bearing, and the totals within the distance. For the
-        /// server itself or a test: every live cluster in the order it was opened, and the
-        /// totals of the table. A player without a place gets <see cref="Unplaced"/>.
+        /// each with its distance and bearing, and the totals within the distance, which say
+        /// how many more there are when not all are listed; then, when live clusters have a
+        /// centre that is not a finite number, which only a damaged save gives, one line that
+        /// counts them and names their ids. For the server itself or a test: every live
+        /// cluster in the order it was opened, and the totals of the table. A player without a
+        /// place gets <see cref="Unplaced"/>.
         /// </summary>
         /// <param name="from">Where the one who asked is; null for the server itself or a test.</param>
         /// <param name="up">Away from the planet at <paramref name="from"/>, of length 1; zero where there is no planet.</param>
@@ -61,9 +75,13 @@ namespace Scrapyard.Engine.Commands
 
             Vector3D place = from.Value;
             var near = new List<ClusterRecord>();
+            var nowhere = new List<string>();
             foreach (ClusterRecord record in live)
             {
-                if (Vector3D.Distance(record.Centre, place) <= within)
+                // Its distance is no number, so it would be in no distance and left out unsaid.
+                if (!record.Centre.IsValid())
+                    nowhere.Add(record.Id.ToString(Invariant));
+                else if (Vector3D.Distance(record.Centre, place) <= within)
                     near.Add(record);
             }
 
@@ -87,7 +105,17 @@ namespace Scrapyard.Engine.Commands
                     ended++;
             }
 
-            lines.Add(near.Count.ToString(Invariant) + " live, " + ended.ToString(Invariant) + " ended within " + within.ToString(Invariant) + " m");
+            int left = near.Count - MostListed;
+            lines.Add(near.Count.ToString(Invariant) + " live, " + ended.ToString(Invariant) + " ended within " + within.ToString(AsGiven, Invariant) + " m"
+                + (left > 0 ? "; the nearest " + MostListed.ToString(Invariant) + " are listed, " + left.ToString(Invariant) + (left == 1 ? " more is not" : " more are not") : ""));
+
+            if (nowhere.Count > 0)
+            {
+                lines.Add(nowhere.Count == 1
+                    ? "1 live cluster has a centre that is not a finite number and is not listed: " + nowhere[0]
+                    : nowhere.Count.ToString(Invariant) + " live clusters have a centre that is not a finite number and are not listed: " + string.Join(", ", nowhere));
+            }
+
             return lines;
         }
 
@@ -138,8 +166,9 @@ namespace Scrapyard.Engine.Commands
 
         /// <summary>
         /// The point of the compass, of eight, that an offset points to along the ground:
-        /// clockwise from north, which is towards the planet's north pole (<see cref="North"/>).
-        /// East is the right of one who faces north, as the game has a right (Forward x Up).
+        /// clockwise from north, which is towards the pole at -Y (<see cref="North"/>), as HUD
+        /// Compass has it. East is the right of one who faces north, as the game has a right
+        /// (Forward x Up) and as HUD Compass puts its E.
         /// Null where there is no direction: at a pole, without a planet, for an offset that
         /// is straight up or down, or for anything that is not a number.
         /// </summary>

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Scrapyard.Engine.Planning;
 
@@ -130,29 +131,55 @@ namespace Scrapyard.Engine.Spawning
         /// As <see cref="Cancel()"/>, for a reason: the pieces it discards fail with
         /// <paramref name="why"/>, and it is added once more to <see cref="Failures"/> as a
         /// line about the job, after those of the pieces. Null: as <see cref="Cancel()"/>.
+        /// <para>
+        /// A handle that throws, as it is asked or discarded, keeps no other piece from being
+        /// discarded: its piece fails with "; discarding it failed unexpectedly: …" after its
+        /// reason, the job is cancelled as a whole, and then the first exception leaves.
+        /// </para>
         /// </summary>
         public void Cancel(string why)
         {
             if (State != SpawnState.Running)
                 return;
 
-            for (int i = 0; i < _outcomes.Length; i++)
+            try
             {
-                if (_outcomes[i] == PieceOutcome.Started)
+                Calls.Each(_outcomes.Length, i =>
                 {
-                    IPieceHandle handle = _handles[i];
-                    string failure = handle.Progress == PieceProgress.Failed ? handle.Failure : why ?? "the job was cancelled";
-                    handle.Discard();
-                    Fail(i, failure);
-                }
-                else if (_outcomes[i] == PieceOutcome.Waiting)
-                    _outcomes[i] = PieceOutcome.Skipped;
+                    if (_outcomes[i] == PieceOutcome.Started)
+                        Discard(i, why ?? "the job was cancelled");
+                    else if (_outcomes[i] == PieceOutcome.Waiting)
+                        _outcomes[i] = PieceOutcome.Skipped;
+                });
+            }
+            finally
+            {
+                // Nothing fails after this, so the line is not lost to a later rebuild of the list.
+                if (why != null)
+                    _failures.Add(why);
+                State = SpawnState.Failed;
+            }
+        }
+
+        // A started piece fails, with the words of its handle when it has failed meanwhile.
+        // When the handle throws, it fails all the same, and its failure says so.
+        private void Discard(int index, string why)
+        {
+            string failure = why;
+            try
+            {
+                IPieceHandle handle = _handles[index];
+                if (handle.Progress == PieceProgress.Failed)
+                    failure = handle.Failure;
+                handle.Discard();
+            }
+            catch (Exception e)
+            {
+                Fail(index, failure + "; discarding it failed unexpectedly: " + e.GetType().Name + ": " + e.Message);
+                throw;
             }
 
-            // Nothing fails after this, so the line is not lost to a later rebuild of the list.
-            if (why != null)
-                _failures.Add(why);
-            State = SpawnState.Failed;
+            Fail(index, failure);
         }
 
         private void Look(int index)

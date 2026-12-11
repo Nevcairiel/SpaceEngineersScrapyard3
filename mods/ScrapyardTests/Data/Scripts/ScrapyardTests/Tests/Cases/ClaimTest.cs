@@ -21,7 +21,9 @@ namespace Scrapyard.Tests.Cases
     /// A player takes a block of a spawned truck: the truck no longer counts, and a cluster
     /// with nothing else that counts has ended. The test world's one player identity takes
     /// the block, as a player who is not connected; the case's tracker asks whether an
-    /// identity is a player as the session's does. Every grid it made is removed again.
+    /// identity is a player as the session's does. Last the same through the session's own
+    /// runner and tracker, so that the session's question is the one asked. Every grid it
+    /// made is removed again.
     /// </summary>
     public sealed class ClaimTest : IGameTest
     {
@@ -54,7 +56,7 @@ namespace Scrapyard.Tests.Cases
 
         public int TimeoutTicks
         {
-            get { return 2 * MostTicksPerSpawn + 500; }
+            get { return 3 * MostTicksPerSpawn + 500; }
         }
 
         public GameTestStatus Update(GameTestContext context)
@@ -105,6 +107,11 @@ namespace Scrapyard.Tests.Cases
             yield return null;
 
             foreach (string step in TwoTrucksPart())
+                yield return step;
+            Sweep();
+            yield return null;
+
+            foreach (string step in SessionPart())
                 yield return step;
             Sweep();
             yield return null;
@@ -247,6 +254,63 @@ namespace Scrapyard.Tests.Cases
             TrackedGrid found;
             if (_table.Cluster(record.Id) != null || _table.Live.Count != 0 || _table.Ended.Count != ended + 1 || _table.Find(second.EntityId, out found) != null)
                 yield return "a block given back after the cluster had ended changed the table: " + _table.Live.Count + " live, " + _table.Ended.Count + " ended";
+        }
+
+        // The truck alone through the session's runner, claimed: the session's tracker asks
+        // its own question of the new owner, and its table ends the cluster. Its ended entry
+        // stays in the session's table, so the part looks by the cluster's id.
+        private IEnumerable<string> SessionPart()
+        {
+            if (ScrapyardSession.Spawns == null || ScrapyardSession.Tracking == null)
+            {
+                yield return "the session has no runner or tracker";
+                yield break;
+            }
+
+            ClusterTable table = ScrapyardSession.Tracking.Table;
+            var plan = new ClusterPlan { Site = _frame.Origin, Centre = _frame.Origin, Up = _frame.Up, Radius = 10 };
+            plan.Pieces.Add(Piece(-1));
+            bool done = false;
+            SpawnJob job = ScrapyardSession.Spawns.Spawn(plan, _founder, ended => done = true);
+            int start = _tick;
+            while (!done)
+            {
+                if (_tick - start > MostTicksPerSpawn)
+                {
+                    job.Cancel();
+                    yield return "the session's job of the truck has not ended after " + MostTicksPerSpawn + " ticks";
+                    yield break;
+                }
+
+                yield return null;
+            }
+
+            // The update after the job's end, in which the session's tracker has asked the grid.
+            yield return null;
+            ClusterRecord record = table.Cluster(job.Cluster);
+            if (job.State != SpawnState.Done || record == null || record.Grids.Count != 1 || !table.Counts(record))
+            {
+                yield return "the session's job of the truck is " + job.State + " (" + string.Join("; ", job.Failures) + "), its record "
+                    + (record == null ? "is not there" : "has " + record.Grids.Count + " grids and " + (table.Counts(record) ? "counts" : "does not count"));
+                yield break;
+            }
+
+            TrackedGrid truck = record.Grids[0];
+            MyCubeBlock block = OwnedBlock(truck.EntityId, _founder);
+            if (block == null)
+            {
+                yield return "the session's truck has no block that the founder of SCRAP owns";
+                yield break;
+            }
+
+            block.ChangeOwner(_player, MyOwnershipShareModeEnum.None);
+            yield return null;
+            yield return null;
+            if (!truck.Claimed || table.Cluster(job.Cluster) != null || !TableSavedFirstTest.EndedAt(table, record.Centre))
+            {
+                yield return "two updates after a player took a block of the session's truck, it is " + (truck.Claimed ? "" : "not ") + "claimed and its cluster "
+                    + (table.Cluster(job.Cluster) != null ? "is live" : "has no ended entry at its centre") + ": the session's tracker did not take the owner for a player";
+            }
         }
 
         // --- helpers ------------------------------------------------------------------------

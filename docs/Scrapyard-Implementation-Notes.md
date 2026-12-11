@@ -1235,7 +1235,15 @@ of the three.
     with `a step failed unexpectedly: <type>: <message>`, which the pieces it discards fail
     with and which is added once to its `Failures`; it leaves like any ended job, with a
     `not spawned` line for each failure. What a step had seen in the world stays tracked.
-  - `cancelling <job>`: that cancel threw too; the job leaves the runner all the same.
+  - `cancelling <job>`: that cancel threw too; the job leaves the runner all the same. A
+    piece whose discard throws within a cancel fails all the same, with `; discarding it
+    failed unexpectedly: <type>: <message>` after its reason, and the pieces after it are
+    still discarded or skipped (phase 7 review, `Calls.Each`).
+  - `ending the plan of <plan>`: making the job of a planned plan threw. Its callback is
+    called once, with neither plan nor job and `starting the job of the plan failed
+    unexpectedly: <type>: <message>` (phase 7 review).
+  - `cancelling <job> at the unload` and `ending <job> at the unload`: the runner's unload
+    goes on with the next job.
   - `the callback of <job>` or `the callback of <plan>`: a callback threw; the others are
     still called.
   - `updating a piece of <structure key>` (the factory): a piece's update threw (its
@@ -1243,11 +1251,30 @@ of the three.
     gives back a placeholder it took, has its grids closed and is let go; the other pieces
     are updated in the same tick. `letting go of a piece of <structure key>`: that threw
     too.
+  - `the completion of the building of a piece of <structure key>` and `the arrival of a
+    piece of <structure key>` (phase 7 review): the game's callback for a piece's grids
+    threw in the piece. The piece fails the same way, `failed unexpectedly: <type>:
+    <message>`, and its grids are closed (`closing a grid of a piece of <structure key>`
+    for one that throws; the others are still closed). The arrival gives the placeholder
+    back first thing, before anything that can throw, so it is given back once; and
+    `PlaceholderPool.Return` frees a placeholder before it empties it, so one whose
+    emptying threw would not stay taken for the session (the emptying,
+    `MyPrefabDefinition.Unload`, only clears fields: read). These go through the factory's
+    log, which is the runner's log from its first update on and the game log before.
   The tracker writes into the game log: `asking a grid for its owners failed` for one grid
   of its update, which goes on with the next and forgets the set either way. The session
   catches the tracker's and the runner's update each for itself (`the tracker's update
   failed`, `the spawns' update failed`) and logs the same exception again only when it
   changes or after 3600 updates, then as `failed <n> times since: <exception>`.
+  The client's chat handler catches what its handling of a line throws and logs `taking a
+  line of the chat` into the game log of that machine (phase 7 review).
+  `ClusterTable` raises its events (`GridDropped`, `ClusterEnded`) from inside a change; a
+  handler that throws no longer leaves the change half done: the table finishes it, calls
+  every other handler due, and then the first exception leaves the table's method (phase
+  7 review, `Calls.Each` in the engine). The runner, the factory and a piece write every
+  line after the state it reports has changed, and through a guard: a log that throws
+  loses its line and changes nothing else (phase 7 review; `clusters-tracked` runs two
+  plans to their end with a log that throws for every line).
 - Engine log file: `MyAPIGateway.Utilities.WriteFileInWorldStorage(name, typeof(...))`. It
   opens the file with `FileMode.Create`: **what was in it is gone**, every time. A log can't
   be appended to across sessions; either a file per session or reading the old text first
@@ -1343,6 +1370,12 @@ commands that take a place, `at <GPS entry>` and `here` (below).
   message is read. In an offline world every player is the owner. Whoever is no admin
   gets one line and one line in the server's log, once in a session; after that their
   messages are dropped without a word.
+- **When the engine is not running** (its start failed, which the server's log says), the
+  server still has its message handler: an admin's command gets the one line `the Scrapyard
+  engine is not running in this session; the server's log says why`
+  (`ScrapyardSession.NotRunning`), sent back with the message's ticket. Anyone else gets
+  nothing. Before the phase 7 review such a command was not answered at all. Run by no
+  test: the cases run on a server whose engine started.
 - **The handler is registered in the first update,** not in `LoadData`: the game takes
   message handlers only on its update thread.
 - **Ids.** `Mod/Id`, or the bare id when one mod has it; case counts. An id nothing has
@@ -1402,7 +1435,18 @@ commands that take a place, `at <GPS entry>` and `here` (below).
   grid)`: ownable and not claimed, or any grid in a cluster of unownable grids only), so a
   claim shows as one fewer. The distance is the straight line, in whole metres; `n live`
   counts every live record within the distance, also those past the tenth; `m ended` the
-  ended entries within it. The server itself or a test (sender 0) gets every live record in
+  ended entries within it. When more lie within it than are listed, the totals line goes on
+  `; the nearest 10 are listed, 1 more is not` or `…, 2 more are not` (phase 7 review). The
+  distance in that line is the one asked for, in the shortest form that reads back as the
+  same number (format `R`): as typed, `10000` or `2.25`, and with an exponent only below
+  0.0001 or from 1e15 on (`within 1e-30` gives `within 1E-30 m`, `within 1e308` `within
+  1E+308 m`; run in Windows PowerShell, .NET Framework). `within` takes any finite number
+  above 0. Records at the same distance are listed in the order of their ids. A live
+  record whose centre is not a finite number, which only a hand-edited save gives, is in
+  no distance, so it is not in `n live` within it, and is not listed; it is named in a
+  line of its own after the totals, which says why it is not among them:
+  `1 live cluster has a centre that is not a finite number and is not listed: 4`, or `2
+  live clusters have a centre that is not a finite number and are not listed: 4, 7`. The server itself or a test (sender 0) gets every live record in
   the order it was opened, without distance and bearing, and `n live, m ended` of the whole
   table. A player with no place in the world (dead, or controlling nothing) gets the first
   10 records in the order they were opened, without distances, `n live, m ended` of the
@@ -1415,25 +1459,44 @@ commands that take a place, `at <GPS entry>` and `here` (below).
 - **The bearing** is one of N, NE, E, SE, S, SW, W, NW: the direction from the admin to the
   cluster's centre along the ground at the admin's place (the offset with its part along
   the admin's up taken out), clockwise from north. Up is away from the centre of the planet
-  `MyGamePruningStructure.GetClosestPlanet` gives for the admin's place. North is towards
-  the planet's pole at world +Y: the game does not turn planets (from the world to a
-  planet's own frame is the shift `MyVoxelCoordSystems.WorldPositionToLocalPosition(
-  PositionLeftBottomCorner, …)` alone), and its latitude for material rules is the Y of
-  the direction from the centre (`MyPlanetMaterialProvider`: `ps.Latitude =
-  ps.Gravity.Y`, with `Gravity` the local position over its length). Read, not run: the
-  game shows no compass, so nothing in it says which pole is north; +Y is the pole the
-  latitude counts towards. East is the right of one who faces north as the game has a
-  right (`Forward × Up`), and it is the way the game's longitude rises: the same function
-  (`MyPlanetMaterialProvider.ComputeSurfaceProperties`) takes `(-Gravity.X, -Gravity.Z)`
-  normalised and gives its second part as the longitude, or 2 minus it where `Gravity.X`
-  is below 0. Around the axis it is 0 at +X, 1 at -Z, 2 at -X and 3 at +Z, where it jumps
-  back to -1. At +X the code's east is -Z, where the longitude rises towards 1; read, not
-  run. The engine's own map frame (`MapFrame`) has no north: its forward is
-  `CalculatePerpendicularVector(up)`, which is of no use to a player. No bearing is given
-  at a pole (where the sine of the angle between up and the axis is below 1e-6, a number
-  without a unit: about 6 cm from the pole of a planet of 60 km), with no planet, for a
-  centre less than 1 m away along the ground, or for a place or an up that is not a number
-  (NaN or infinite); the line then has the distance alone.
+  `MyGamePruningStructure.GetClosestPlanet` gives for the admin's place. The game does not
+  turn planets (from the world to a planet's own frame is the shift `MyVoxelCoordSystems.
+  WorldPositionToLocalPosition(PositionLeftBottomCorner, …)` alone), so every planet's axis
+  is the world's Y. The game shows no compass and names neither pole north.
+  - **North is the pole at world -Y, by choice** (phase 7 review): that is where the mod
+    HUD Compass (Steam workshop 1469072169), which players read their bearings off, puts
+    its N. Read in its `Data/Scripts/Zkillerproxy/Compass/Client.cs`, `Client.Draw`: a
+    comment calls `PlanetCenter + (0, AverageRadius, 0)`, the +Y pole, north, but the
+    direction it shows as N is `PlayerRelativeNorth = (a × d) × d` with `a` the player to
+    that pole and `d` the player to the centre, which is `d (a·d) - a |d|²`: along the
+    ground, away from the +Y pole. It turns the player's forward and that direction by
+    `CreateRotationFromTwoVectors(up, (0, 1, 0))`, takes `Vector3.GetAzimuthAndElevation`
+    of both (azimuth from -Z, growing towards -X), and draws the letters at `Compass =
+    (forward - north)/π - 1` plus each letter's offset, N at -1 and E at -0.5: N in the
+    middle when the player faces that direction, E in the middle a quarter turn to the
+    right of it. So the mod's E is the right of one who faces its N (`Forward × Up`), as
+    the list's east is. Read, and replayed in a unit test
+    (`TheBearingIsThePointHudCompassShowsAheadOfOneWhoLooksThatWay`, which does the mod's
+    arithmetic for four places on two planets and 45 directions along the ground from each,
+    and finds the list's point is the letter nearest the middle wherever that letter is
+    not near the edge to the next one; over 100 directions are compared). Seen by Hendrik on 2026-12-11 with the list as first built, when
+    north was +Y: the list said SE for a cluster the compass showed to the NW; a unit test
+    holds that case (`WhatTheListCalledSouthEastHudCompassPutToTheNorthWest`). The bearing
+    with north at -Y is not yet seen in the game.
+  - What the game itself has: its latitude for material rules is the Y of the direction
+    from the centre (`MyPlanetMaterialProvider`: `ps.Latitude = ps.Gravity.Y`, with
+    `Gravity` the local position over its length), so it counts towards +Y, the list's
+    south. Its longitude (the same `ComputeSurfaceProperties` takes `(-Gravity.X,
+    -Gravity.Z)` normalised and gives its second part, or 2 minus it where `Gravity.X` is
+    below 0) is 0 at +X, 1 at -Z, 2 at -X and 3 at +Z, where it jumps back to -1. At +X the
+    list's east is +Z, so the longitude falls towards the list's east. Read, not run; the
+    game shows neither to a player.
+  - The engine's own map frame (`MapFrame`) has no north: its forward is
+    `CalculatePerpendicularVector(up)`, which is of no use to a player. No bearing is given
+    at a pole (where the sine of the angle between up and the axis is below 1e-6, a number
+    without a unit: about 6 cm from the pole of a planet of 60 km), with no planet, for a
+    centre less than 1 m away along the ground, or for a place or an up that is not a number
+    (NaN or infinite); the line then has the distance alone.
 - **`/sy repeat <cluster id> [here | at <place>]`** (phase 7) plans the record's theme, or its
   structure when it has no theme, with the record's seed, at the record's `Site` (as it was
   given to the planner) or at the place given, and goes on as `/sy theme` and `/sy
@@ -1447,7 +1510,12 @@ commands that take a place, `at <GPS entry>` and `here` (below).
   must be a whole number from 1 up; a seed can't be given (`'seed' is not understood: at
   <x> <y> <z>, at <GPS entry> or here`). A record that names neither theme nor structure, which only a damaged or
   edited save gives (`TableText` reads a cluster line with both key fields empty), gets
-  `the record of cluster <n> names no theme and no structure, so it can't be repeated`. At
+  `the record of cluster <n> names no theme and no structure, so it can't be repeated`. A
+  record whose site or centre is not a finite number (only a hand-edited save gives one)
+  gets `the record of cluster <n> has a site or a centre that is not a finite number, so it
+  can't be repeated`, with `here` or `at` too: the planner is never given such a site, and
+  the list could not say where the cluster was (phase 7 review; a step of
+  `commands-spawn`). At
   the record's own site with the cluster still standing, the new cluster comes into the
   old: that is what was asked for. Run in `commands-spawn`: the truck
   spawned alone with seed 5 is listed as cluster 1 with `1 live, 0 ended`, and its repeat
@@ -1471,6 +1539,10 @@ commands that take a place, `at <GPS entry>` and `here` (below).
   same process, and the first world again. He reported no further detail. Typing
   coordinates for a repeat was found a nuisance, which is where `here` and the GPS entry
   below come from.
+- **Run by hand, 2026-12-11, later** (after task 8): Hendrik tried `/sy repeat` with `here`
+  and with a GPS entry pasted into the game's chat box, and reported that both work. He
+  found the bearing of `/sy clusters` the opposite of what HUD Compass showed; that is
+  what moved north to -Y (above). The corrected bearing he has not yet seen.
 - **Places that need no typing** (phase 7, task 8, step 7). `/sy theme`, `/sy structure` and
   `/sy repeat` take `here` or `at <place>`, where a place is `<x> <y> <z>` or a GPS entry as
   the game copies it, pasted as it is: `/sy repeat 3 at GPS:My old base:-45123.5:14700.25:
@@ -1542,8 +1614,7 @@ commands that take a place, `at <GPS entry>` and `here` (below).
     sender 0 each get their no-place line and bring no grid. `here` with a place, the line
     for one who controls nothing, and a GPS
     entry pasted into the game's chat, are run by no test: the case has no player. Hendrik
-    was asked on 2026-12-11 to try `here` and a pasted GPS entry by hand; no result is
-    recorded.
+    tried `here` and a pasted GPS entry by hand on 2026-12-11; both work (above).
 
 ## Planet physics and dynamic grids (design §6.1, §10)
 
@@ -1698,7 +1769,8 @@ commands that take a place, `at <GPS entry>` and `here` (below).
   (searched in a full decompile of both: only `MyScriptManager.Init` and `GetObjectBuilder`
   touch `MyAPIUtilities.Static.Variables`). `MyScriptManager.UnloadData` leaves it as it is.
   - So the session takes `Scrapyard.Table` and `Scrapyard.Table.Unread` out of the
-    dictionary first thing in its `UnloadData()`, on the server only, with
+    dictionary first thing in its `UnloadData()`, on every machine (phase 7 review; it was
+    the server only before), with
     `IMyUtilities.RemoveVariable(name)` (in `VRage.Game.ModAPI`, a namespace the
     whitelist allows for mods through `typeof(VRage.Game.ModAPI.IMyCubeBlock)` in
     `MySpaceGameDefaultIlChecker`; the build's analyzer takes it).
@@ -1724,6 +1796,41 @@ commands that take a place, `at <GPS entry>` and `here` (below).
     be built there. Run by hand in single-player on 2026-12-11 (*Admin commands*, "Run by
     hand"): a new world after another in the same process, and the first world again, were
     both reported a success.
+  - **A client has the table too** (read, phase 7 review). A joining client gets the world
+    from the server's `MySession.OnWorldRequest`, which makes it with
+    `GetWorld(isClientRequest)`; its checkpoint comes from `GetCheckpoint`, whose
+    `ScriptManagerData` is `MyScriptManager.GetObjectBuilder()`, the live dictionary. The
+    client's `LoadMultiplayer` → `PrepareBaseSession(checkpoint)` →
+    `MyScriptManager.Init(builder)` makes the server's dictionary its own. So every
+    joining client holds the whole table as of the server's last save, with every
+    cluster's site, seed, theme or structure and grid ids, and any mod on the client can
+    read it with `GetVariable`. Nothing of it is secret by design, but it is there to read.
+    And a client that leaves for a world of its own in the same process (a new
+    single-player world, say) would start it with the server's table, as the server's
+    next world would: the client's session therefore takes both variables out at its
+    unload as well. `IMyUtilities.RemoveVariable` is `Variables.Remove(name)`, on the local
+    dictionary alone, nothing sent (read), so a client's removal touches no other machine.
+    Not run: no test has a client.
+  - **A save and a world request write the dictionary on a worker** (read, phase 7 review,
+    not run). `SaveData()` sets the variable on the update thread (`SetVariable` is
+    `Variables.Remove` then `Add`). The async save's snapshot holds the live dictionary
+    and writes it in `MySessionSnapshot.SaveParallel`, a `Parallel.Start` task; the
+    world for a joining client is serialised in a `Parallel.Start` task of
+    `OnWorldRequest` before `SendWorld`. If the engine's `SaveData()` of a later save runs
+    while one of those still serialises the dictionary, the serialiser walks a dictionary
+    that changes under it, and may throw (an enumeration of a changed `Dictionary` throws
+    `InvalidOperationException`) or write a mix. What the game does then: the save's
+    `MySessionSnapshot.Save` catches every exception around `SaveSector` and
+    `SaveCheckpoint`, logs `There was an error while saving snapshot.` with it, and fails
+    the save (the `.new` files are deleted, the old save stays). An exception in the world
+    request's task is caught by the task scheduler (`WorkItem.DoWork`), written to the
+    game's log and kept, not thrown (`Parallel.THROW_WORKER_EXCEPTIONS` is false): the
+    client is sent no world. Two saves overlap only if a save is started while one still
+    writes; a world request can overlap any save. The window is the time it takes to
+    serialise the checkpoint. No change was made: no clean one was found. The game
+    serialises the dictionary itself, not a copy the engine could make, and a mod has no
+    way to ask whether a save or a world request is still being written; the only way to
+    write the variable is to change that dictionary.
 - **A known limit, read and not run:** a grid saved in the frame it arrived, before that
   frame's disconnect check, is saved unsplit. That needs a save called from a
   before-simulation update (a mod's, as the cases do); the game's autosave is started in
@@ -2044,13 +2151,17 @@ Checks worth automating once a harness exists:
   The last output line is `RESULT: passed`, `RESULT: failed` or `RESULT: run failed: <why>`.
 - **An error the engine logged fails the run** (since phase 7 task 5). What the game calls
   into the engine (the tracker's event handlers, a spawn's completion) catches everything
-  and logs `Scrapyard: error: ...` instead of throwing, and no case can read the game log.
+  and logs `Scrapyard: error: ...` instead of throwing: the tracker into the game log, a
+  spawn's completion through the piece factory's log, which is its runner's (since the
+  phase 7 review; before, it threw into the game). No case can read the game log.
   So the script looks through the run's part of the log, both sessions, for that text: each
   such line is printed (cut after 300 characters) and the run ends with `RESULT: failed`,
   exit code 1, even when every case passed. No case logs such a line on purpose: a case that
   provokes errors gives its `SpawnRunner` a log of its own (the constructor's fourth
   argument, `Action<string> log`, since phase 7 task 6), which gets every line the runner
-  writes, whole and with the `Scrapyard: ` prefix, and asserts on that. The session's runner
+  writes, whole and with the `Scrapyard: ` prefix, and asserts on that. `clusters-tracked`
+  checks each part's errors at the part's end, and at the case's end fails on an error
+  line of its log that no part looked at (logged between parts, or after the last). The session's runner
   writes into the game log, as the runners of the other constructors do.
 - **The in-game tests run over two sessions of the server** (since phase 7 task 2), so that
   cases can check what a save keeps. `GameTestList.First()` is the first session's list; its
@@ -2068,7 +2179,15 @@ Checks worth automating once a harness exists:
   Run: the second session took 15 s after 123 s for the first. Since phase 7 task 7:
   123 s and 21 s, both counted from the start of the server. Run on 2026-12-11 (phase 7
   task 9, two runs): the first session ended after 135 s and 140 s, the whole server part
-  after 159 s and 165 s, as `Run-Tests.ps1` reports them from the first start.
+  after 159 s and 165 s, as `Run-Tests.ps1` reports them from the first start. After the
+  phase 7 review (20 cases in the first session, 4 in the second): 143 s and 171 s, and
+  134 s and 162 s after its second round.
+- **What the script takes as a failed run** (since the phase 7 review): `Sandbox.sbc` and
+  `SANDBOX_0_0_0_.sbs` missing after the first session, or no newer than the start of the
+  run, give `RESULT: run failed: …` (exit code 2), the missing one named. A result that
+  counts no case (`DONE passed=0 failed=0`), a first session that ran none, or a second
+  session that ran none (the `DONE` counts no more than the `NEXT` did) is a run failed
+  too, not a pass.
 - **The order of the session components in an update** (read, `MySession.ComponentComparer`):
   by `Priority`, and with the same priority by the full name of the type, ordinal. So the
   core's `Scrapyard.Game.ScrapyardSession` runs before `Scrapyard.Tests.GameTestSession`:

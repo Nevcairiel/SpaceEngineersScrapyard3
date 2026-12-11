@@ -1,6 +1,7 @@
 using System;
 using Sandbox.ModAPI;
 using Scrapyard.Engine.Commands;
+using VRage.Utils;
 
 namespace Scrapyard.Game.Commands
 {
@@ -30,19 +31,28 @@ namespace Scrapyard.Game.Commands
             MyAPIGateway.Utilities.MessageEntered -= Entered;
         }
 
-        // Every line anyone types here. Whether the one who typed may give commands is the server's to say.
+        // Every line anyone types here. Whether the one who typed may give commands is the
+        // server's to say. The game calls it for every line of the chat, so it throws
+        // nothing: what fails is logged, and a line not yet taken out is left to the chat.
         private void Entered(string text, ref bool sendToOthers)
         {
-            AdminCommand command;
-            string error;
-            if (!AdminCommands.TryParse(text, out command, out error) && error == null)
-                return;
+            try
+            {
+                AdminCommand command;
+                string error;
+                if (!AdminCommands.TryParse(text, out command, out error) && error == null)
+                    return;
 
-            // Not into the chat. The game then does not show the line to the one who typed it either.
-            sendToOthers = false;
-            MyAPIGateway.Utilities.ShowMessage(Author, "> " + text.Trim());
-            _asked = true;
-            MyAPIGateway.Multiplayer.SendMessageToServer(CommandServer.Channel, CommandWire.Pack(_ticket, text));
+                // Not into the chat. The game then does not show the line to the one who typed it either.
+                sendToOthers = false;
+                MyAPIGateway.Utilities.ShowMessage(Author, "> " + text.Trim());
+                _asked = true;
+                MyAPIGateway.Multiplayer.SendMessageToServer(CommandServer.Channel, CommandWire.Pack(_ticket, text));
+            }
+            catch (Exception e)
+            {
+                MyLog.Default.WriteLineAndConsole("Scrapyard: error: taking a line of the chat failed: " + e);
+            }
         }
 
         /// <summary>A line of the server's answer, on the machine that is the server itself.</summary>

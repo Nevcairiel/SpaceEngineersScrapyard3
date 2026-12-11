@@ -426,16 +426,16 @@ namespace Scrapyard.Tests.Cases
             string farmGrids = SessionNotes.Get(TableSavedFirstTest.FarmGridsNote), truckId = SessionNotes.Get(TableSavedFirstTest.TruckIdNote);
             string truckCentre = SessionNotes.Get(TableSavedFirstTest.TruckCentreNote), madeId = SessionNotes.Get(TableSavedFirstTest.MadeIdNote);
             string madeCentre = SessionNotes.Get(TableSavedFirstTest.MadeCentreNote), noted = SessionNotes.Get(TableSavedFirstTest.NowNote);
-            string saved = SessionNotes.Get(HalfClusterSavedFirstTest.SavedNowNote);
+            string saved = SessionNotes.Get(HalfClusterSavedFirstTest.SavedNowNote), lastId = SessionNotes.Get(HalfClusterSavedFirstTest.LastIdNote);
             if (farmId == null || farmText == null || farmGrids == null || truckId == null || truckCentre == null || madeId == null || madeCentre == null || noted == null)
             {
                 yield return "the first session did not note all the table-saved case needs";
                 yield break;
             }
 
-            if (saved == null)
+            if (saved == null || lastId == null)
             {
-                yield return "the first session did not note the clock of its save";
+                yield return "the first session did not note the clock of its save and the last id taken before it";
                 yield break;
             }
 
@@ -450,7 +450,13 @@ namespace Scrapyard.Tests.Cases
 
             ClusterTable table = ScrapyardSession.Tracking.Table;
             long farm = long.Parse(farmId, Invariant), truck = long.Parse(truckId, Invariant), made = long.Parse(madeId, Invariant);
-            long notedNow = long.Parse(noted, Invariant), savedNow = long.Parse(saved, Invariant);
+            long notedNow = long.Parse(noted, Invariant), savedNow = long.Parse(saved, Invariant), lastTaken = long.Parse(lastId, Invariant);
+
+            // --- the next id was saved. Nothing has taken an id in this session yet, and the
+            // last one taken before the save belongs to no record, so a table that rebuilt its
+            // next id from its records would give one at or below it. ---
+            if (table.NextId != lastTaken + 1)
+                yield return "the table's next id after the load is " + table.NextId + ", expected " + (lastTaken + 1) + ", one above the last id taken before the save, which no record has";
 
             // --- the Farm is there as it was, and every grid of it is listened to ---
             ClusterRecord record = table.Cluster(farm);
@@ -508,26 +514,27 @@ namespace Scrapyard.Tests.Cases
             }
 
             if (madeEnded < 0)
-                yield return "no ended entry lies at the centre of the record whose grid is in no world";
-            long ended = table.Ended[madeEnded].Ended;
-            if (ended < notedNow || ended > savedNow)
             {
-                yield return "the record whose grid is in no world ended at tick " + ended + ", expected the load's: from the tick noted, " + notedNow
-                    + ", to the tick of the save, " + savedNow + "; the clock is at " + table.Now;
+                yield return "no ended entry lies at the centre of the record whose grid is in no world";
                 yield break;
             }
 
-            // --- the clock goes on from the save, and no id is given twice ---
+            // At the load the clock is the save's, which was noted as the save was made.
+            long ended = table.Ended[madeEnded].Ended;
+            if (ended != savedNow)
+            {
+                yield return "the record whose grid is in no world ended at tick " + ended + ", expected the load's, which is the save's: " + savedNow
+                    + " (noted with the record " + notedNow + "); the clock is at " + table.Now;
+                yield break;
+            }
+
+            // --- the clock goes on from the save (the next id is checked above) ---
             long now = table.Now;
             if (now < savedNow)
                 yield return "the clock is at " + now + " after the load, the save was at " + savedNow;
             yield return null;
             if (table.Now <= now)
                 yield return "the clock did not count on: " + now + ", then " + table.Now;
-
-            long id = table.TakeId();
-            if (id <= Math.Max(farm, Math.Max(truck, made)))
-                yield return "TakeId gave " + id + " after the load, which is not above the ids noted: " + farm + ", " + truck + ", " + made;
 
             // --- Review Focus 3: a text that can't be read ---
             foreach (string step in Unreadable(farmText, farm))

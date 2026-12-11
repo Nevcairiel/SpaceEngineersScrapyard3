@@ -18,7 +18,17 @@ namespace Scrapyard.Engine.Tracking
     /// </para>
     /// <para>
     /// The two callbacks are called with the table in its final state for what they report,
-    /// so a handler may call back into the table.
+    /// so a handler may call back into the table. A handler that throws does not leave the
+    /// table half changed: every grid is still reported, the end still looked for and
+    /// raised, and the first exception leaves the method that made the change afterwards.
+    /// </para>
+    /// <para>
+    /// Two things the table does not guard against, as nothing of the engine does them:
+    /// <see cref="Open"/> with the id of a cluster that has ended or was discarded makes a
+    /// new live record under that id (the tracker opens a record only for the job it was
+    /// told of, whose id was taken here); and once <see cref="NextId"/> has reached
+    /// <c>long.MaxValue</c>, which only a hand-edited save can bring about,
+    /// <see cref="TakeId"/> gives that id every time.
     /// </para>
     /// </summary>
     public sealed class ClusterTable
@@ -113,7 +123,10 @@ namespace Scrapyard.Engine.Tracking
         /// <summary>Called with a cluster that has ended, after its ended entry was made.</summary>
         public Action<ClusterRecord> ClusterEnded;
 
-        /// <summary>An id for a new cluster. Never the same twice in a world.</summary>
+        /// <summary>
+        /// An id for a new cluster. Never the same twice in a world, but for the limit: at
+        /// <c>long.MaxValue</c> it is given again each time.
+        /// </summary>
         public long TakeId()
         {
             // The limit is out of any world's reach; a damaged save can start there.
@@ -136,7 +149,8 @@ namespace Scrapyard.Engine.Tracking
         /// <summary>
         /// The record of a cluster whose anchor has arrived. It is being placed until
         /// <see cref="Placed"/> is called, and does not end before that. For an id that a live
-        /// cluster has, that cluster's record is returned as it is.
+        /// cluster has, that cluster's record is returned as it is. The table keeps no list of
+        /// the ids that have ended or were discarded: such an id gets a new live record.
         /// </summary>
         public ClusterRecord Open(long id, ClusterPlan plan)
         {
@@ -205,7 +219,7 @@ namespace Scrapyard.Engine.Tracking
             if (!_clusters.TryGetValue(cluster, out record) || !record.Placing)
                 return;
 
-            Close(record);
+            Close(record, false);
         }
 
         /// <summary>The grid is gone from the world.</summary>
@@ -289,9 +303,17 @@ namespace Scrapyard.Engine.Tracking
         {
             double limit = radius * radius;
             int count = 0;
+
+            // Every live cluster: one that is not being placed counts, since every change
+            // that can make it stop counting looks at it at once and ends it (Look). Three
+            // can meet one that no longer counts: a GridDropped handler, called before that
+            // look; a table read from a save before Loaded; and any handler called during
+            // Loaded, which looks at the records one after the other (with three saved
+            // records whose grids are gone, ClusterEnded for the first sees 3). The session
+            // never meets the third: ClusterTracker.Load runs Loaded before a handler is set.
             foreach (ClusterRecord record in _live)
             {
-                if ((record.Placing || Counts(record)) && Vector3D.DistanceSquared(record.Centre, point) <= limit)
+                if (Vector3D.DistanceSquared(record.Centre, point) <= limit)
                     count++;
             }
             foreach (EndedCluster ended in _ended)
@@ -331,10 +353,13 @@ namespace Scrapyard.Engine.Tracking
                 }
             }
 
-            foreach (long entityId in gone)
-                Dropped(entityId);
-            foreach (ClusterRecord record in records)
-                Look(record);
+            Calls.Each(gone.Count + records.Length, i =>
+            {
+                if (i < gone.Count)
+                    Dropped(gone[i]);
+                else
+                    Look(records[i - gone.Count]);
+            });
         }
 
         private void Drop(long entityId)
@@ -345,8 +370,13 @@ namespace Scrapyard.Engine.Tracking
 
             entry.Record.Grids.Remove(entry.Grid);
             _grids.Remove(entityId);
-            Dropped(entityId);
-            Look(entry.Record);
+            Calls.Each(2, i =>
+            {
+                if (i == 0)
+                    Dropped(entityId);
+                else
+                    Look(entry.Record);
+            });
         }
 
         // Ends the cluster when nothing holds it any more.
@@ -361,13 +391,12 @@ namespace Scrapyard.Engine.Tracking
                 return;
 
             _ended.Add(new EndedCluster { Centre = record.Centre, Radius = record.Radius, Ended = Now });
-            Close(record);
-            if (ClusterEnded != null)
-                ClusterEnded(record);
+            Close(record, true);
         }
 
-        // Takes the record and what is left of its grids out of the table.
-        private void Close(ClusterRecord record)
+        // Takes the record and what is left of its grids out of the table, then reports each
+        // grid and, for a cluster that has ended, its end.
+        private void Close(ClusterRecord record, bool ended)
         {
             _live.Remove(record);
             _clusters.Remove(record.Id);
@@ -375,8 +404,13 @@ namespace Scrapyard.Engine.Tracking
             record.Grids.Clear();
             foreach (TrackedGrid grid in grids)
                 _grids.Remove(grid.EntityId);
-            foreach (TrackedGrid grid in grids)
-                Dropped(grid.EntityId);
+            Calls.Each(grids.Length + 1, i =>
+            {
+                if (i < grids.Length)
+                    Dropped(grids[i].EntityId);
+                else if (ended && ClusterEnded != null)
+                    ClusterEnded(record);
+            });
         }
 
         private void Dropped(long entityId)

@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using Scrapyard.Engine.Content.Definitions;
 using Scrapyard.Engine.Planning;
@@ -434,6 +435,38 @@ namespace Scrapyard.UnitTests.Spawning
             Assert.Equal(new[] { "Truck@2" }, _factory.Discarded);
             Assert.Equal(new[] { Added, Failed, Skipped }, _job.Outcomes);
             Assert.Equal(new[] { "A/Truck: a step failed unexpectedly: InvalidOperationException: no", "a step failed unexpectedly: InvalidOperationException: no" }, _job.Failures);
+        }
+
+        [Fact]
+        public void CancelGoesOnPastAPieceWhoseDiscardThrows()
+        {
+            _factory.After("Truck", 5);
+            _factory.After("Fence", 5);
+            _factory.DiscardThrows("Truck");
+            _factory.DiscardThrows("Fence");
+            Piece("Hangar");
+            Piece("Truck");
+            Piece("Wheelbarrow", parent: 1);
+            Piece("Fence");
+
+            Steps(2);
+            InvalidOperationException thrown = Assert.Throws<InvalidOperationException>(() => _job.Cancel("why"));
+
+            // The first exception leaves once the job is cancelled as a whole; each piece
+            // whose discard threw says so.
+            Assert.Equal("discarding Truck throws", thrown.Message);
+            Assert.Equal(SpawnState.Failed, _job.State);
+            Assert.Equal(new[] { "Truck@2", "Fence@2" }, _factory.Discarded);
+            Assert.Equal(new[] { Added, Failed, Skipped, Failed }, _job.Outcomes);
+            Assert.Equal(new[]
+            {
+                "A/Truck: why; discarding it failed unexpectedly: InvalidOperationException: discarding Truck throws",
+                "A/Fence: why; discarding it failed unexpectedly: InvalidOperationException: discarding Fence throws",
+                "why",
+            }, _job.Failures);
+
+            Steps(10);
+            Assert.Equal(3, _factory.Started.Count);
         }
 
         [Fact]

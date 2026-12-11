@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Scrapyard.Engine.Planning;
 using Scrapyard.Engine.Spawning;
@@ -18,6 +19,7 @@ namespace Scrapyard.UnitTests.Spawning
             public string Fails;
             public bool Failing;
             public bool Discarded;
+            public bool DiscardThrows;
 
             public PieceProgress Progress
             {
@@ -38,11 +40,14 @@ namespace Scrapyard.UnitTests.Spawning
             {
                 Discarded = true;
                 Factory.Discarded.Add(Id + "@" + Factory.Step);
+                if (DiscardThrows)
+                    throw new InvalidOperationException("discarding " + Id + " throws");
             }
         }
 
         private readonly Dictionary<string, int> _after = new Dictionary<string, int>();
         private readonly Dictionary<string, string> _fails = new Dictionary<string, string>();
+        private readonly HashSet<string> _discardThrows = new HashSet<string>();
 
         /// <summary>The step the job is in, counted by the test from 1.</summary>
         public int Step;
@@ -75,6 +80,12 @@ namespace Scrapyard.UnitTests.Spawning
             _fails[id] = null;
         }
 
+        /// <summary>Discarding the piece of this structure throws, after it was noted as discarded.</summary>
+        public void DiscardThrows(string id)
+        {
+            _discardThrows.Add(id);
+        }
+
         public void NeverAnswers(string id)
         {
             _after[id] = int.MaxValue / 2;
@@ -89,7 +100,7 @@ namespace Scrapyard.UnitTests.Spawning
             Started.Add(id + "@" + Step);
             Owners.Add(owner);
             Tags.Add(tag);
-            return new Handle { Factory = this, Id = id, Answers = Step + (_after.TryGetValue(id, out after) ? after : 1), Fails = fails, Failing = failing };
+            return new Handle { Factory = this, Id = id, Answers = Step + (_after.TryGetValue(id, out after) ? after : 1), Fails = fails, Failing = failing, DiscardThrows = _discardThrows.Contains(id) };
         }
     }
 }
