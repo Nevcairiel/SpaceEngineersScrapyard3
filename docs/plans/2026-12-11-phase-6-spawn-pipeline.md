@@ -3,22 +3,27 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** A planned cluster stands in the world: every piece of a `ClusterPlan` is created
-from its prefab, processed, owned by the theme's faction, placed at the planned matrix and
-protected while it settles. An admin spawns a theme or a single structure with a chat
+from its prefab, processed, owned by the theme's faction and placed at the planned matrix.
+An admin spawns a theme or a single structure with a chat
 command. It is proven by in-game cases on the dedicated server that spawn the example
 clusters and measure where the grids are.
 
 **Architecture:** One pure engine class, `SpawnJob`, decides the order and the pace: which
-pieces go into the world together, how many blocks are started per tick, and what happens
-when a piece fails. It sees the game through `IPieceFactory`. The game side has three parts:
-`PrefabLoader` (the one owner of prefab definitions, with use counts), `PieceBuilder` (copies
-and edits the grid builders on a worker) and `PieceHandle` (creates the grids and adds a
-piece's grids in one tick). `SpawnRunner` in the session steps plan jobs and spawn jobs each
-tick. Commands are parsed in the engine and carried from client to server by a secure message.
+pieces are started, how many blocks per tick, and what happens when a piece fails. It sees
+the game through `IPieceFactory`. The game's own spawner creates the grids
+(`IMyPrefabManager.SpawnPrefab`): it clones, remaps, owns, places and initialises them on a
+pool thread and adds a prefab's grids in one tick. It takes a prefab name, so what a
+structure changes in its prefab is put into the prefab definition for as long as that
+structure is being spawned. The game side has four parts: `PrefabLoader` (the one owner of
+loading and unloading, with use counts), `PieceBuilder` (copies and edits the grid builders
+on a worker), `PrefabEdits` (which structure's edited builders sit in a definition, and
+puts the originals back) and `PieceHandle` (one `SpawnPrefab` call and its result).
+`SpawnRunner` in the session steps plan jobs and spawn jobs each tick. Commands are parsed in
+the engine and carried from client to server by a secure message.
 
 **Tech Stack:** C# 6; `MyAPIGateway.Parallel.Start`; `MyObjectBuilder_CubeGrid.Clone()`;
-`MyAPIGateway.Entities.RemapObjectBuilderCollection`, `CreateFromObjectBuilderParallel`,
-`AddEntity`; `MyCubeGrid.DetectDisconnectsAfterFrame`, `MyCubeGrid.DestructibleBlocks`;
+`MyAPIGateway.PrefabManager.SpawnPrefab` with `SpawningOptions.UseOnlyWorldMatrix |
+SetAuthorship`; `MyCubeGrid.DetectDisconnectsAfterFrame`;
 `MyAPIGateway.Session.Factions.TryGetFactionByTag`; `MyAPIGateway.Utilities.MessageEntered`,
 `MyAPIGateway.Multiplayer.RegisterSecureMessageHandler`; xUnit on net48.
 
@@ -34,10 +39,10 @@ grids*, *Spawn protection*, *Faction*, *Planet physics*, *Background work*. Road
   `Scrapyard.Engine…` (checked by `EngineIsPureTests`). Game calls live in `Scrapyard/Game`.
 - No own wrappers for what .NET or the game provides.
 - Files are written with LF line endings and follow `.editorconfig`.
-- The game's state is touched on the game thread only. A worker does pure data work: cloning
-  and editing builders, remapping ids.
-- A piece's grids are added to the world in one tick, and never before every grid of the
-  piece is created.
+- The game's state is touched on the game thread only. Our worker does pure data work:
+  loading a prefab file, cloning and editing builders. A prefab definition's builders are
+  exchanged on the game thread.
+- A prefab definition holds its own builders again as soon as no spawn of it is running.
 - The engine never depends on its own mod name or folder (the testing mod compiles the same
   source).
 - Each task stops for Hendrik's review. Commit only after approval, on `master`, without
@@ -49,25 +54,33 @@ grids*, *Spawn protection*, *Faction*, *Planet physics*, *Background work*. Road
 ## Decisions taken with Hendrik
 
 - **The grid marker is phase 7's.** Phase 6 writes none. `PieceBuilder` has one place where
-  a builder is finished before creation; phase 7 adds the marker there. Until then spawn
-  protection ends from a list in memory, and a server stopped inside that window leaves the
-  grids indestructible. This concerns test worlds only.
+  a builder is finished before creation; phase 7 adds the marker there.
 - **The engine never creates a faction.** `CreateNPCFaction` cuts a tag to 4 characters
   ("SCRAP" becomes "SCRA"), and the game creates every `IsDefault` faction definition of a
   mod on each load, also in an existing save. A content mod ships its faction as a
   definition. A theme whose `Owner` tag does not exist is disabled with an error. Design
   §6.3 is rewritten in task 2.
 
+- **`SpawnPrefab` creates the grids** (after task 1's numbers).
+  `CreateFromObjectBuilderParallel` holds the game thread for the whole init, 7 to 40 ms
+  over a tick per piece and 200 to 540 ms at the first use of a prefab. `SpawnPrefab` and
+  `MyEntities.CreateAsync` leave the game thread only the adding. `CreateAsync` by the code
+  never calls back in an offline world and no reference mod uses it.
+- **No spawn protection in this phase.** A grid created with `DestructibleBlocks = false`
+  never takes collision damage again. Created destructible and switched off after the add,
+  it is protected and can break again later, but not in every case at once (notes, *Spawn
+  protection*). Pieces spawn destructible. Task 7 counts blocks before and after settling;
+  if pieces break, protection comes back to Hendrik as its own task with those numbers.
+
 ## Scope calls made in this plan (for review)
 
-- **Not in this phase:** the marker, the cluster table, "repeat cluster N" and restoring
-  protection at load (phase 7); the terrain re-check before a spawn (phase 8, where a plan
+- **Not in this phase:** the marker, the cluster table and "repeat cluster N" (phase 7); the terrain re-check before a spawn (phase 8, where a plan
   can wait before it is spawned; a command spawns at once); loot (phase 9); the option of
   spawn-structure that draws the frame, the world settings file and the engine's own log
   file (phase 11). Until the log file exists, a job's theme, seed and site go to the game
   log and into the reply to the admin.
-- **Settings are constants for now** (`SpawnSettings`): block budget per tick, protection
-  time, sample budget per tick (500, design §10). Phase 11 makes them world settings.
+- **Settings are constants for now** (`SpawnSettings`): block budget per tick, sample
+  budget per tick (500, design §10), piece timeout. Phase 11 makes them world settings.
 - **Command syntax** (design §12 leaves it to the builder), task 8:
   `/sy theme <id> [seed <n>] [at <x> <y> <z>]`, `/sy structure <id> [seed <n>] [at <x> <y> <z>]`,
   `/sy help`. An id with spaces is written in double quotes. An id without its mod
@@ -75,16 +88,39 @@ grids*, *Spawn protection*, *Faction*, *Planet physics*, *Background work*. Road
 - **Spawn-structure plans the structure as an anchor** with its own slots and no theme, so
   pinned children appear and offsets can be tested. `Owner` comes from its mod's
   `<Defaults>`.
-- **Pieces that go in together.** The design's unit of work is one piece. A piece pinned on
-  a piece without a static grid (the wheelbarrow on the truck) must appear in the same tick
-  as its parent, or it falls before the parent is there, or the parent has already settled
-  away from under it. Such pieces form one batch (task 5).
+- **A pinned piece is started when its parent is in the world.** The game adds a piece's
+  grids in the tick its pool task completes, so the engine can't make two pieces appear in
+  the same tick. Parent first is the order that never drops a child onto nothing. The
+  child is placed at its planned matrix a few ticks after the parent (2 for a single grid,
+  3 more at the first use of a prefab). What a parent without a static grid moves in those
+  ticks is measured in task 7 (the wheelbarrow on the truck).
+- **Nothing starts before the anchor is in the world,** so a failed anchor leaves nothing
+  behind.
+- **One structure's edit per prefab at a time.** Two structures that use the same prefab
+  with different processing are spawned one after the other; the second waits. Someone
+  else who spawns that prefab meanwhile (another mod, the game) gets the edited one.
 
 ## What is already known
 
 Read in the decompiled game and the reference mods (session scratchpad, `phase6-api-a` and
-`phase6-api-b`). Nothing in this section was tried in the game yet; task 1 tries what can
-change the design.
+`phase6-api-b`). Task 1 tried what could change the design; its numbers are in the notes
+(*Creating grids*, *Spawn protection*) and its two decisions above.
+
+- **`SpawnPrefab` in detail** (`MyPrefabManager.CreateGridsFromPrefab`, on a pool thread):
+  - It reads `definition.CubeGrids` there, several times, and clones each element. The
+    edited builders must be in the array from the call until the callback. The array
+    itself can't be replaced by a mod, only its elements.
+  - With `UseOnlyWorldMatrix`, each grid's matrix becomes `grid * inverse(reference) *
+    world`, where the reference is the first grid with the most blocks **in the array as it
+    is then**. The bounding sphere is not used. So `world` is the matrix the reference grid
+    shall have: its `ToPiece` times the piece's planned matrix.
+  - With an owner id and `SetAuthorship`, every block gets `Owner`, `BuiltBy` and
+    `ShareMode = Faction`. Ids are remapped over all grids together.
+  - A grid whose entity has no block is created and not added; what becomes of it is not
+    traced (task 4 tries it).
+  - The completion runs on the game thread also when the worker threw: it adds what was
+    created and calls the callback. A failure shows as fewer grids than expected.
+  - The callback runs after every grid was added and placed, in the same tick.
 
 - **Creating.** `CreateFromObjectBuilderParallel(builder, addToScene, callback)` constructs
   the entity on the calling thread, runs `Init` on a worker, and calls the callback on the
@@ -109,8 +145,8 @@ change the design.
     way only when two structures share a prefab with different processing, when someone
     else spawns the prefab meanwhile (the game itself for `P24_Alien1`), or when the
     definition is unloaded. LiteNPCSpawner edits in place and unloads in the callback, so
-    the file is read again on the next spawn. Not traced: when the worker reads the
-    definition's array, and who waits on `MyPrefabManager.PendingGrids`.
+    the file is read again on the next spawn. Not traced: who waits on
+    `MyPrefabManager.PendingGrids`.
   - `MyEntities.CreateAsync(builder, addToScene, handler)` queues our builder on the
     game's one entity creation thread, which has its own id table; the game thread does
     not wait for it. Its namespace is on the whitelist. Results are taken in
@@ -155,8 +191,8 @@ change the design.
   detaches when its constraint is pulled too far.
   - **A trap:** `MyGridPhysics` reads the flag once, in its constructor, and installs
     Havok's break handlers only when destruction is enabled. A grid created with
-    `DestructibleBlocks = false` and switched to true later may never take collision
-    damage again. Task 1 tries this.
+    `DestructibleBlocks = false` and switched to true later never takes collision damage
+    again (task 1).
 - **Terrain collision.** The planet creates its physics sectors around dynamic entities
   every 10 frames, with no player needed, and meshes cells when Havok asks. A new dynamic
   grid can be without ground for at most 10 frames (about 0.14 m of fall). A sector is kept
@@ -188,9 +224,9 @@ change the design.
 ```
 mods/ScrapyardCore/Data/Scripts/Scrapyard/
   Engine/Spawning/
-    SpawnSettings.cs      constants: BlocksPerTick, ProtectionTicks, SamplesPerTick, PieceTimeoutTicks
+    SpawnSettings.cs      constants: BlocksPerTick, SamplesPerTick, PieceTimeoutTicks
     IPieceFactory.cs      IPieceFactory, IPieceHandle, PieceProgress
-    SpawnJob.cs           batches, budget, failure rules
+    SpawnJob.cs           order, budget, failure rules
     OwnerCheck.cs         IFactions; disables themes whose Owner faction is missing
   Engine/Commands/
     AdminCommand.cs       the parsed command and AdminCommands.TryParse
@@ -198,10 +234,10 @@ mods/ScrapyardCore/Data/Scripts/Scrapyard/
   Engine/Planning/ClusterRoll.cs   + RollStructure
   Game/Prefabs/PrefabLoader.cs     use counts per prefab file; GameData reads through it
   Game/Spawning/
-    PieceBuilder.cs       clone, remove blocks, sanitise, own, place, remap
-    PieceHandle.cs        background build, create, add, disconnect check
-    PieceFactory.cs       IPieceFactory over the two
-    SpawnProtection.cs    switches destruction back on
+    PieceBuilder.cs       clone, remove blocks, sanitise
+    PrefabEdits.cs        edited builders in a prefab definition, with use counts; originals back
+    PieceHandle.cs        one SpawnPrefab call, its result, disconnect check
+    PieceFactory.cs       IPieceFactory over them
     SpawnRunner.cs        plan jobs and spawn jobs, stepped each tick
     GameFactions.cs       IFactions
   Game/Commands/
@@ -209,7 +245,7 @@ mods/ScrapyardCore/Data/Scripts/Scrapyard/
     CommandServer.cs      admin check, parse, run, reply
   Game/ScrapyardSession.cs         becomes an updating component; owns runner and commands
 mods/ScrapyardExample/Data/Factions.sbc
-mods/ScrapyardTests/.../Tests/Cases/   OwnerFactionTest, PrefabLoaderTest, PieceBuildersTest,
+mods/ScrapyardTests/.../Tests/Cases/   OwnerFactionTest, PrefabLoaderTest, PrefabEditsTest,
                                        PiecesStandTest, ClustersStandTest, CommandsTest
 projects/ScrapyardUnitTests/Spawning/  SpawnJobTests, OwnerCheckTests, FakePieceFactory
 projects/ScrapyardUnitTests/Commands/  AdminCommandTests, ContentLookupTests
@@ -223,12 +259,14 @@ named.
 1. **A prefab file changed since it was measured** (a mod update between load and spawn):
    a grid's block count is no longer `BlocksInFile`. The piece is left out with a message;
    no block is removed by a stale index. (Task 4)
-2. **Grid creation fails or never calls back:** the piece fails after
-   `PieceTimeoutTicks`, what was created of it is closed, and the job goes on. (Tasks 5, 6)
-3. **The session ends while a job runs:** nothing touches the game after unload, and grids
-   created but not yet added are closed. (Task 6)
-4. **One prefab used twice at once** (two fence panels of a line, two jobs): the loader
-   frees the file only when the last user is done. (Task 3)
+2. **Grid creation fails or never calls back:** the game created fewer grids than the
+   piece has, or no callback came within `PieceTimeoutTicks`. The piece fails, what was
+   created of it is closed, and the job goes on. (Tasks 5, 6)
+3. **The session ends while a job runs:** every prefab definition has its own builders
+   again, and grids that arrive afterwards are closed. (Tasks 4, 6)
+4. **One prefab used twice at once:** by the same structure (two fence panels of a line,
+   two jobs) the edit stays until the last spawn is done; by two structures with different
+   processing the second waits for the first. (Tasks 3, 4)
 5. **A command that can't be done:** a sender who is no admin, an unknown or ambiguous id,
    a player with no body, a spot off any planet, a theme disabled for its faction. Each
    gets a reply that says why, and nothing is spawned. (Task 8)
@@ -244,52 +282,10 @@ task ends with a stop: two of the answers can change later tasks.
 - Create (and delete at the end): `mods/ScrapyardTests/.../Tests/Cases/SpawnSpikeTest.cs`
 - Modify: `docs/Scrapyard-Implementation-Notes.md` (*Creating grids*, *Spawn protection*)
 
-- [ ] **Step 1: Whitelist.** A file in the testing mod that calls each of these compiles
-  without an analyzer warning: `MyObjectBuilder_CubeGrid.Clone()`,
-  `MyAPIGateway.Entities.RemapObjectBuilderCollection`, `CreateFromObjectBuilderParallel`,
-  `AddEntity`, `((MyCubeGrid)grid).DetectDisconnectsAfterFrame()`,
-  `((MyCubeGrid)grid).DestructibleBlocks`, `MyPlanet.PrefetchShapeOnRay`,
-  `MyAPIGateway.Parallel.Start(Action, Action)`, `MyObjectBuilder_LandingGear.IsLocked`,
-  `MyObjectBuilder_Cockpit.Pilot`, `MyAPIGateway.Session.Factions.TryGetFactionByTag`,
-  `MyGamePruningStructure.GetClosestPlanet(Vector3D)`,
-  `MyAPIGateway.GridGroups.GetGroup(grid, GridLinkTypeEnum.Mechanical)`. Run:
-  `dotnet build Scrapyard.sln`. Expected: 0 warnings. A call that does not pass is written
-  down with what replaces it.
-- [ ] **Step 2: Cost of creating, three ways.** The hangar (535 blocks in one grid), the
-  truck (509), the rail bridge (2052 in 18 grids) and a fence (4), each 200 m above the
-  ground, static, alone in its tick, three times each. The case writes per run:
-  - the milliseconds of `Clone()` and of the remap;
-  - **own builders:** `CreateFromObjectBuilderParallel` for every grid of the piece; the
-    length of the tick it was started in and of the two ticks after it, against the mean
-    of the 60 ticks before; and the ticks until the last callback;
-  - **the game's spawner:** the same prefab by `MyAPIGateway.PrefabManager.SpawnPrefab`
-    with its callback; the same tick lengths, and the ticks until the callback.
-  - **the game's creation thread:** `MyEntities.CreateAsync(builder, false, handler)` for
-    every grid of the piece, if it compiles; the same tick lengths, and the ticks until the
-    last handler. If no handler comes within 600 ticks, that is the finding.
-  For each way the tick in which the grids are added is measured too: that cost is the
-  same whoever created them.
-  Tick length is taken with `Stopwatch` between two calls of the case's update. Result: a
-  table in the notes, the cost per block of each way, and a value for
-  `SpawnSettings.BlocksPerTick` that keeps a tick's spawn work near 5 ms.
-- [ ] **Step 3: Protection.** Three dumpsters, each dropped from 30 m onto the ground:
-  (a) created destructible; (b) created with `DestructibleBlocks = false`; (c) created with
-  false, set to true after 60 ticks while still held static in the air, then released
-  (`ConvertToDynamic`, or created dynamic at height after the switch if that does not
-  compile). After 600 ticks the case writes each one's block count and whether it split.
-  Expected by the code: (a) loses blocks, (b) loses none. (c) decides whether collision
-  damage comes back after protection.
-- [ ] **Step 4: Write the findings into the notes, delete the spike case, run the suite.**
-  Expected: `RESULT: passed`.
-- [ ] **Step 5: Stop for Hendrik,** with two questions.
-  - *Which call creates the grids.* If the hangar costs a few milliseconds with
-    `CreateFromObjectBuilderParallel`, the plan stands. If it costs tens, tasks 4 to 6 are
-    rewritten for `SpawnPrefab` or `CreateAsync` before they start (see *The three ways to
-    create* above). Hendrik leans towards `SpawnPrefab`; the numbers decide.
-  - *Protection.* If (c) takes no damage, protection by
-  `DestructibleBlocks` leaves every spawned grid immune to collisions for good, and the
-  choice is his: spawn destructible and accept settling damage, or keep the flag and accept
-  the immunity, or another way found in the spike. Tasks 4 and 6 follow that choice.
+**Done.** All calls pass the whitelist. The numbers and the drop tests are in the notes.
+The two decisions are under *Decisions taken with Hendrik*: `SpawnPrefab` creates the
+grids, and there is no spawn protection in this phase. Tasks 4 to 6 below were rewritten
+for them.
 
 ### Task 2: The owner faction
 
@@ -370,64 +366,101 @@ task ends with a stop: two of the answers can change later tasks.
   `_filesLoadedHere` goes. `prefabs-readable` and `example-prefabs-measured` still pass.
 - [ ] **Step 5: Run the suite.** Expected: `RESULT: passed`. Stop for review; commit.
 
-### Task 4: A piece's builders
+### Task 4: A structure's edit in its prefab
 
 **Files:**
-- Create: `Game/Spawning/PieceBuilder.cs`, `Tests/Cases/PieceBuildersTest.cs`
-- Modify: `Tests/GameTestList.cs`
+- Create: `Game/Spawning/PieceBuilder.cs`, `Game/Spawning/PrefabEdits.cs`,
+  `Tests/Cases/PrefabEditsTest.cs`
+- Modify: `Game/ScrapyardSession.cs` (owns `PrefabEdits`), `Tests/GameTestList.cs`
 
 **Interfaces:**
 - Consumes: `PrefabLoader.Acquire/Release`; `StructureDef.Piece` (`PieceMeasure`, its
   `Grids[i].ToPiece`, `Static`, `Blocks`, `BlocksInFile`, `Removed`).
 - Produces:
   ```csharp
-  public sealed class BuiltPiece
+  public sealed class EditedPrefab
   {
-      public List<MyObjectBuilder_CubeGrid> Grids;   // only grids that have a block left
-      public List<bool> LostBlocks;                  // per grid: processing removed a block
-      public string Failure;                         // null when built
+      public MyObjectBuilder_CubeGrid[] Grids;   // one per grid of the prefab, in its order
+      public bool[] LostBlocks;                  // per grid: processing removed a block
+      public int Expected;                       // grids that have a block left
+      public int Reference;                      // the first grid with the most blocks left
+      public string Failure;                     // null when built
   }
   public static class PieceBuilder
   {
       // Pure data work, safe on a worker. grids is the array from PrefabLoader.Acquire.
-      public static BuiltPiece Build(StructureDef structure, MyObjectBuilder_CubeGrid[] grids, MatrixD world, long owner);
+      // The same for every spawn of the structure: no position, no owner, no ids.
+      public static EditedPrefab Edit(StructureDef structure, MyObjectBuilder_CubeGrid[] grids);
+  }
+  public sealed class PrefabEdits
+  {
+      public PrefabEdits(PrefabLoader loader);
+      // Game thread. Calls ready on the game thread, now or in a later tick, once the prefab
+      // definition holds this structure's edited builders. With edit.Failure set nothing
+      // was changed and no Release is due; else every call is paired with one Release.
+      public void Acquire(StructureDef structure, Action<EditedPrefab> ready);
+      public void Release(StructureDef structure);   // game thread
+      public void Unload();                          // puts every original back; ready is not called afterwards
   }
   ```
-- What `Build` does to each cloned grid, in this order:
-  1. Fails the piece when the number of grids or a grid's block count is not the measured
-     one: `the prefab '<name>' is not as it was measured at load (grid <i> has <n> blocks,
-     <m> were measured). Restart the session`.
-  2. Removes the blocks at `Removed`, highest index first; a grid left empty is dropped;
-     `ConveyorLines = null` where a block went.
+- What `Edit` does to each cloned grid, in this order:
+  1. Fails when the number of grids or a grid's block count is not the measured one: `the
+     prefab '<name>' is not as it was measured at load (grid <i> has <n> blocks, <m> were
+     measured). Restart the session`.
+  2. Removes the blocks at `Removed`, highest index first; `ConveyorLines = null` where a
+     block went. A grid left empty stays in its place in the array (step 1 below decides
+     what happens to it).
   3. `IsStatic` from `GridMeasure.Static`; `IsUnsupportedStation = false`.
   4. `LinearVelocity` and `AngularVelocity` zero, `Name = null`, `IsNpcSpawnedGrid = false`,
-     `IsRespawnGrid = false`, `LocalCoordSys = 0`, `Immune = false`, `CreatePhysics = true`;
-     a cockpit's `Pilot` null; a landing gear `IsLocked = false` with no `AttachedEntityId`.
-  5. `DestructibleBlocks` as task 1 decided.
-  6. Every block: `Owner = owner`, `BuiltBy = owner`, `ShareMode = Faction`.
-  7. `PositionAndOrientation = new MyPositionAndOrientation(ToPiece * world)`.
-  8. One `RemapObjectBuilderCollection` over all of the piece's grids.
-  9. The place where phase 7 writes the marker: a private `Finish(grid)` that is empty.
-- `ShareMode = Faction` is the game's own choice for a spawned prefab and the design's
-  "sensible value".
+     `IsRespawnGrid = false`, `LocalCoordSys = 0`, `Immune = false`, `CreatePhysics = true`,
+     `DestructibleBlocks = true`; a cockpit's `Pilot` null; a landing gear `IsLocked =
+     false` with no `AttachedEntityId`.
+  5. The place where phase 7 writes the marker: a private `Finish(grid)` that is empty.
+- `PrefabEdits`, per prefab name: nothing, or one structure's edit with a count and the
+  original builders. `Acquire` for the structure whose edit is in place counts up and calls
+  `ready` at once. For a prefab with nothing in place it starts a worker
+  (`Parallel.Start`): `PrefabLoader.Acquire`, then `PieceBuilder.Edit`; the completion
+  writes the edited builders into the elements of `definition.CubeGrids`, keeps the
+  originals, and calls `ready` for everyone who asked meanwhile for the same structure.
+  `Acquire` for another structure of that prefab waits until the count is back at zero.
+  `Release` at zero writes the originals back and releases the loader. Waiting calls keep
+  the order they came in.
 
-- [ ] **Step 1: In-game case `piece-builders-prepared`,** no grid is created. For the
-  truck, the hangar, the fence, the rail bridge and the harvester, built at a world matrix
-  on the test planet with the founder of `SCRAP`:
-  - grids and block counts are `PieceMeasure`'s (`Blocks` per grid; empty grids absent);
-  - no block named `DeleteThisBlock` and no Remote Control is left; `ConveyorLines` is null
-    exactly on the grids that lost a block;
-  - each grid's matrix is `ToPiece * world` to 1e-6 (position) and 1e-6 (axes);
-  - every block has the owner as `Owner` and `BuiltBy` and `ShareMode` Faction;
-  - every entity id differs from the prefab's, no id occurs twice, and every `TopBlockId`
-    of the rail bridge and the harvester names a block that is in the built grids;
-  - built twice, the two results share no entity id;
-  - the prefab definition's own builders are unchanged (block counts as before);
+- [ ] **Step 1: Try the exchange first** (a throw-away case, the answers go into the notes
+  and can change this task; stop for Hendrik if one does):
+  - the fence with one block removed from the definition's builder and `SpawnPrefab` with
+    `UseOnlyWorldMatrix | SetAuthorship`: the grid has one block less, stands at the given
+    matrix (0.01 m, 0.001 on the axes), and its ownable blocks have the owner;
+  - the original written back in the callback and spawned again: all blocks are there;
+  - the harvester with its builders edited (6 grids, mechanical links): one group after 10
+    ticks, each grid at `ToPiece * world`, the reference grid as computed;
+  - a prefab with one grid emptied: how many grids come back, whether an entity of the
+    empty grid can be found afterwards (`MyAPIGateway.Entities.GetEntities`, the game log),
+    and whether the rest is placed right when the empty grid is the first of the array.
+    If the empty grid leaks or breaks the placing, `Edit` fails such a structure with
+    `grid <i> of the prefab '<name>' would be left without blocks; a prefab can't lose a
+    whole grid` and the question whether content needs that goes to Hendrik.
+- [ ] **Step 2: In-game case `prefab-edits-held`,** no grid is created. With the truck, the
+  hangar, the fence, the rail bridge and the harvester:
+  - `Edit`: block counts per grid are `PieceMeasure`'s; no block named `DeleteThisBlock`
+    and no Remote Control is left; `ConveyorLines` is null exactly on the grids that lost
+    a block; `IsStatic` as measured; `Expected` and `Reference` as counted by the case;
+    the input array's builders are unchanged (block counts as before);
   - with a `PieceMeasure` whose first grid's `BlocksInFile` is one too many, `Failure` is
-    the text above and `Grids` is empty (Review Focus 1).
-- [ ] **Step 2: Run it.** Expected: FAIL, `PieceBuilder` not defined.
-- [ ] **Step 3: Implement `PieceBuilder.Build`.**
-- [ ] **Step 4: Run the suite.** Expected: `RESULT: passed`. Stop for review; commit.
+    the text above (Review Focus 1), and `PrefabEdits.Acquire` hands that failure on and
+    leaves the definition alone;
+  - after `Acquire`, `GetPrefabDefinition(name).CubeGrids[i]` is the edit's builder for
+    every grid; acquired twice and released once it still is; released again, every
+    element is the original object and the definition is unloaded if the loader loaded it;
+  - a second structure on the hangar's prefab with another `Removed` list (a copy of the
+    structure made by the case): its `ready` comes only in the tick after the first
+    structure's last `Release`, and then the definition holds the second edit (Review
+    Focus 4);
+  - `Unload()` while one edit is in place and one `Acquire` is still on its worker: the
+    originals are back, and no `ready` is called in the next 60 ticks (Review Focus 3).
+- [ ] **Step 3: Run it.** Expected: FAIL, `PieceBuilder` not defined.
+- [ ] **Step 4: Implement `PieceBuilder.Edit` and `PrefabEdits`.**
+- [ ] **Step 5: Run the suite.** Expected: `RESULT: passed`. Stop for review; commit.
 
 ### Task 5: The spawn job
 
@@ -438,13 +471,12 @@ task ends with a stop: two of the answers can change later tasks.
 **Interfaces:**
 - Produces:
   ```csharp
-  public enum PieceProgress { Working, Ready, Failed }
+  public enum PieceProgress { Working, InWorld, Failed }
   public interface IPieceHandle
   {
       PieceProgress Progress { get; }
       string Failure { get; }     // when Failed
-      void AddToWorld();          // when Ready; all grids of the piece, now
-      void Discard();             // closes what was created; safe in any state
+      void Discard();             // closes the piece's grids, now or when they arrive; safe in any state
   }
   public interface IPieceFactory { IPieceHandle Start(PlannedPiece piece, long owner); }
 
@@ -457,67 +489,66 @@ task ends with a stop: two of the answers can change later tasks.
       public IList<PieceOutcome> Outcomes { get; }   // one per plan piece
       public IList<string> Failures { get; }         // "<structure key>: <why>", in plan order
       public SpawnState Step(int blockBudget);       // once per tick
-      public void Cancel();                          // discards everything not yet added
+      public void Cancel();                          // discards every piece that is still Working
   }
   public static class SpawnSettings
   {
-      public const int BlocksPerTick = ...;       // from task 1
-      public const int ProtectionTicks = 600;
+      public const int BlocksPerTick = 1000;
       public const int SamplesPerTick = 500;
       public const int PieceTimeoutTicks = 600;
   }
   ```
-- **Batches.** A batch is one piece that stands on the terrain. If that piece has no
-  static grid, every plain pinned piece that hangs on it, directly or through other pinned
-  pieces, belongs to its batch. A plain pinned piece on a piece with a static grid is a
-  batch of its own. Batches keep the plan's order.
-- **A step:** first, in order, every leading batch whose pieces are all `Ready` or `Failed`
-  is resolved: failed pieces are discarded and, with them, every plain pinned piece that
-  hangs on one (`Skipped`); the rest is added, parents before children. Then further
-  batches are started while the blocks started in this step are under the budget; the
-  first batch of a step is started whatever its size. A batch's blocks are the sum of
-  `Structure.Piece.Blocks`.
-- **A piece `Working` for more than `PieceTimeoutTicks` steps** fails with `it was not
-  created in time`.
-- **The anchor fails:** the job is `Failed`, everything is discarded, nothing was added.
-  Any other failure leaves the job running; it ends `Done`.
+- **A step:** first every started piece is looked at: `InWorld` becomes `Added`; `Failed`
+  is recorded with its message, and every piece that hangs on it (`PlannedPiece.Parent`),
+  directly or through others, is `Skipped`. Then waiting pieces are started in the plan's
+  order while the blocks started in this step are under the budget; the first piece of a
+  step is started whatever its size. A piece can be started when the anchor is `Added`
+  and, if it has a parent, the parent is `Added`. A piece that can't be started yet is
+  passed over, not waited for. A piece's blocks are `Structure.Piece.Blocks`.
+- **The anchor** is the plan's first piece and is started alone.
+- **A piece `Working` for more than `PieceTimeoutTicks` steps** is discarded and fails with
+  `it was not created in time`.
+- **The anchor fails:** the job is `Failed`; nothing else was started. Any other failure
+  leaves the job running. The job is `Done` when no piece is `Waiting` or `Started`.
+- `BlocksPerTick` is a first value from task 1 (adding 500 blocks in one grid cost 1 to 2
+  ms, 2000 blocks in 18 grids 5 to 11 ms); task 7 looks at the tick lengths of a whole
+  cluster and corrects it.
 
-- [ ] **Step 1: Unit tests** with `FakePieceFactory` (handles become ready after a set
-  number of steps, or fail, or never answer; it records the order of `AddToWorld` and
-  `Discard` and the step each happened in):
-  - `PiecesAreAddedInThePlansOrder`
-  - `ATruckAndItsWheelbarrowAreAddedInOneStep` (dynamic parent, pinned child)
-  - `APieceInAHangarIsABatchOfItsOwn` (static parent, pinned child may come a step later)
-  - `ABatchIsNotAddedBeforeAllOfItIsReady`
-  - `NoLaterBatchIsAddedBeforeAnEarlierOne`
+- [ ] **Step 1: Unit tests** with `FakePieceFactory` (handles come into the world after a
+  set number of steps, or fail, or never answer; it records the step of each `Start` and
+  `Discard`):
+  - `TheAnchorIsStartedAloneAndFirst`
+  - `PiecesAreStartedInThePlansOrderOnceTheAnchorIsIn`
+  - `APinnedPieceIsStartedOnlyWhenItsParentIsIn` (the wheelbarrow on the truck)
+  - `APieceBehindAWaitingChildIsNotHeldUp`
   - `TheBudgetLimitsWhatAStepStarts` (three pieces of 400 blocks, budget 500: two steps start them)
-  - `OneBatchOverTheBudgetIsStartedAlone`
+  - `OnePieceOverTheBudgetIsStartedAlone`
   - `AFailedPieceIsLeftOutAndTheJobGoesOn`
-  - `WhatIsPinnedOnAFailedPieceIsSkippedAndDiscarded`
-  - `AFailedAnchorFailsTheJobAndNothingIsAdded`
-  - `APieceThatNeverAnswersFailsAfterTheTimeout`
-  - `CancelDiscardsWhatWasStartedAndAddsNothingMore`
-  - `AJobWithOnePieceIsDoneInTheStepItIsAdded`
+  - `WhatIsPinnedOnAFailedPieceIsSkippedAndNeverStarted` (also through a second pinned piece)
+  - `AFailedAnchorFailsTheJobAndNothingElseWasStarted`
+  - `APieceThatNeverAnswersIsDiscardedAndFailsAfterTheTimeout`
+  - `CancelDiscardsWhatIsWorkingAndStartsNothingMore`
+  - `AJobWithOnePieceIsDoneInTheStepItIsIn`
 - [ ] **Step 2: Run them.** Expected: FAIL, `SpawnJob` not defined.
-- [ ] **Step 3: Implement `SpawnJob`.** No iterator is needed; state per batch.
+- [ ] **Step 3: Implement `SpawnJob`.** No iterator is needed; one state per piece.
 - [ ] **Step 4: Run** `dotnet test Scrapyard.sln`. Expected: all pass, `EngineIsPureTests`
   included. Stop for review; commit.
 
 ### Task 6: Pieces in the world
 
 **Files:**
-- Create: `Game/Spawning/PieceHandle.cs`, `PieceFactory.cs`, `SpawnProtection.cs`,
-  `SpawnRunner.cs`, `Tests/Cases/PiecesStandTest.cs`
+- Create: `Game/Spawning/PieceHandle.cs`, `PieceFactory.cs`, `SpawnRunner.cs`,
+  `Tests/Cases/PiecesStandTest.cs`
 - Modify: `Game/ScrapyardSession.cs` (`MyUpdateOrder.BeforeSimulation`, owns the runner),
   `Tests/GameTestList.cs`
 
 **Interfaces:**
-- Consumes: `SpawnJob`, `IPieceFactory`, `PieceBuilder.Build`, `PrefabLoader`.
+- Consumes: `SpawnJob`, `IPieceFactory`, `PrefabEdits`, `EditedPrefab`.
 - Produces:
   ```csharp
   public sealed class SpawnRunner
   {
-      public SpawnRunner(PrefabLoader loader);
+      public SpawnRunner(PrefabEdits edits);
       // Spawns a finished plan. done is called once, on the game thread, when the job ends.
       public SpawnJob Spawn(ClusterPlan plan, long owner, Action<SpawnJob> done);
       public void Update();     // once per tick
@@ -526,45 +557,45 @@ task ends with a stop: two of the answers can change later tasks.
   ```
   and on the session `public static SpawnRunner Spawns { get; }`, null on a client and
   outside a session.
-- **`PieceHandle`:** `Start` starts `Parallel.Start(build, built)`. The worker acquires the
-  prefab from the loader, so a file that is not loaded is read off the game thread (design
-  §6.1), and builds. In `built` (game thread) a failed build fails the handle;
-  else each grid goes to `CreateFromObjectBuilderParallel(grid, false, callback)`. When
-  every callback has come the handle is `Ready`. `AddToWorld` calls `AddEntity(grid, true)`
-  for every grid, then `DetectDisconnectsAfterFrame()` on each grid that lost blocks, and
-  hands the grids to `SpawnProtection`. The prefab is released when the handle is added,
-  failed or discarded. `Discard` closes created grids; a handle discarded while its worker
-  runs closes them when they arrive.
-- **`SpawnProtection`:** `Add(IMyCubeGrid, int endTick)`, `Update(int tick)` sets
-  `DestructibleBlocks = true` on grids that are due and still exist (as task 1 decided).
-  A grid that splits off during the disconnect check is destructible from the start; that
-  is accepted and noted.
+- **`PieceHandle`:** `Start` calls `PrefabEdits.Acquire(structure, ready)`. In `ready` a
+  failed edit fails the handle. Else it calls
+  `MyAPIGateway.PrefabManager.SpawnPrefab(list, prefab, position, forward, up, zero, zero,
+  null, SpawningOptions.UseOnlyWorldMatrix | SpawningOptions.SetAuthorship, owner, false,
+  callback)`, where position, forward and up are those of `Grids[edit.Reference].ToPiece *
+  piece.World`. In the callback it releases the edit. Then: discarded meanwhile, it closes
+  every grid of the list; with fewer grids than `edit.Expected` it closes them and fails
+  with `the game created <n> of its <m> grids`; else it is `InWorld` and calls
+  `DetectDisconnectsAfterFrame()` on each grid that lost blocks. `Discard` on a handle
+  that is `InWorld` closes its grids.
 - **`SpawnRunner.Update`** steps every spawn job with `SpawnSettings.BlocksPerTick`, shared
-  between the jobs of a tick in the order they were given.
+  between the jobs of a tick in the order they were given. `Unload` cancels the jobs and
+  calls `PrefabEdits.Unload()`.
 
 - [ ] **Step 1: In-game case `pieces-stand`.** It plans single structures as anchors at a
   site of the test planet that the recorded plans use, spawns each alone through
   `ScrapyardSession.Spawns`, and removes it again. Checked in the tick the job is done:
   - *Fence:* one static grid at the planned matrix (position within 0.01 m, axes within
-    0.001), owned by nobody (no ownable block), `DestructibleBlocks` as decided.
+    0.001), owned by nobody (no ownable block), destructible.
   - *Truck:* one dynamic grid at the planned matrix; `BigOwners` holds the founder of
-    `SCRAP`; 509 blocks.
-  - *Harvester:* 6 grids, all in one mechanical group after 10 ticks; none lost its
-    `TopBlockId`.
+    `SCRAP`; every block's `BuiltBy` is the founder; 509 blocks; no block named
+    `DeleteThisBlock` and no Remote Control.
+  - *Harvester:* 6 grids, each at `ToPiece * world`, all in one mechanical group after 10
+    ticks.
   - *Rail bridge:* 18 grids added in the same tick (their count goes from 0 to 18 between
     two ticks); the base static.
   - *Hangar:* static; after 120 ticks the parts its `DeleteThisBlock` blocks held are
     grids of their own or gone, and the hangar's main grid is still static (the roadmap's
     open point on a static piece buried 0.5 m).
-  - *Protection:* after `ProtectionTicks` every spawned grid that still exists has
-    destruction on.
-  - *Failure (Review Focus 2):* a factory whose builder is made to fail (a structure whose
-    measure was changed as in task 4) gives a job with that piece `Failed`, a message, and
-    no grid of it in the world.
+  - *Twice:* the truck spawned two times one after the other: no entity id occurs twice
+    in the world, and after the second job the prefab definition's builders are the
+    originals (the block count of the file).
+  - *Failure (Review Focus 2):* a structure whose measure was changed as in task 4 gives a
+    job with that piece `Failed`, a message, and no grid of it in the world.
   - *Unload (Review Focus 3):* `SpawnRunner.Unload()` in the tick after `Spawn` leaves no
-    grid of the job in the world 60 ticks later, and `done` is never called.
+    grid of the job in the world 60 ticks later, `done` is never called, and the prefab
+    definition holds its originals.
 - [ ] **Step 2: Run it.** Expected: FAIL, `SpawnRunner` not defined.
-- [ ] **Step 3: Implement** the four classes and the session's update.
+- [ ] **Step 3: Implement** the three classes and the session's update.
 - [ ] **Step 4: Run the suite.** Expected: `RESULT: passed`. What the case measured
   (ticks from `Spawn` to done per structure, what the hangar's loose parts did) goes into
   the notes. Stop for review; commit.
@@ -603,9 +634,13 @@ task ends with a stop: two of the answers can change later tasks.
     less than 1 m and turned less than 10°, and no corner of its box is more than 0.5 m
     under the terrain;
   - a pinned piece on a dynamic parent (the wheelbarrow on a scattered truck) is still
-    within 1 m of its place **in the parent's frame**;
+    within 1 m of its place **in the parent's frame**; the case also writes how far the
+    parent had moved when the child was added;
   - no grid of the cluster has lost a block since it was added, split parts counted
-    together.
+    together. This is the measurement the protection decision waits for: the case writes
+    the blocks of every piece when added and after the 900 ticks;
+  - the longest tick while a cluster was spawned, against the mean of the 60 ticks before
+    (for `BlocksPerTick`).
   The limits are first guesses. The case is run, the measured numbers are looked at with
   Hendrik, and the limits are set from them: a number over its limit is either a fault to
   fix or a fact to accept and write down.
@@ -615,10 +650,13 @@ task ends with a stop: two of the answers can change later tasks.
   the notes with its numbers):
   - what a dynamic piece does that is laid on the ground with no clearance (roadmap), and
     whether it sinks in its first 10 frames. If it does: `PrefetchShapeOnRay` before the
-    batch is added, or dynamic batches a few ticks after static ones (design §6.1);
+    piece is started, or dynamic pieces a few ticks after static ones (design §6.1);
   - whether the truck and wheelbarrow in the hangar come to rest, pinned 0.5 m over the
     floor (`y=3`), and whether the example should say 2.5;
-  - whether wheels and rotor parts stay on (`CheckSafetyDetach` ignores protection).
+  - whether wheels and rotor parts stay on;
+  - whether any piece lost blocks while settling. If one did, the numbers go to Hendrik
+    with the question of spawn protection (notes, *Spawn protection*);
+  - whether `BlocksPerTick` holds.
 - [ ] **Step 5: Record `Expected/ClusterStands.txt`** only if the numbers repeat between
   two runs to the digits written; else the case asserts the limits alone and the file is
   not kept. Run the suite twice. Expected: `RESULT: passed` both times. Stop for review;
@@ -710,16 +748,19 @@ task ends with a stop: two of the answers can change later tasks.
 - Modify: `docs/Scrapyard-Reimplementation-Design.md`, `docs/Scrapyard-Implementation-Notes.md`,
   `docs/plans/2026-12-09-roadmap.md`
 
-- [ ] **Step 1: Design as built.** §6.1: creation costs its tick, batches, the piece
-  timeout, what is reset in a builder; §6.2: the disconnect check and what happens to the
-  parts; §7: spawn protection as task 1 found it; §9: the command syntax and replies, the
+- [ ] **Step 1: Design as built.** §6.1: the game's spawner and the edit in the prefab
+  definition, parents before children, the piece timeout, what is reset in a builder;
+  §6.2: the disconnect check and what happens to the parts; §7: no spawn protection, and
+  why; §9: the command syntax and replies, the
   two further world settings that get a warning; §12: the points now settled.
 - [ ] **Step 2: Notes.** One section per finding of tasks 1, 6 and 7 with its numbers;
-  corrections to what the notes said before (creation gives the tick no relief; volumetric
+  corrections to what the notes said before (*Creating grids* still names
+  `CreateFromObjectBuilderParallel` as the route; volumetric
   test is "content over 0"; a sleeping dynamic grid keeps its sector; `MessageEntered`
   and `fromServer`; `WriteFileInWorldStorage` truncates).
-- [ ] **Step 3: Roadmap.** Phase 6 done. Phase 7 gets: the marker in `PieceBuilder.Finish`,
-  protection restored at load, split parts and their protection, "repeat cluster N".
+- [ ] **Step 3: Roadmap.** Phase 6 done. Phase 7 gets: the marker in `PieceBuilder.Finish`
+  (or in the spawn callback), "repeat cluster N". Spawn protection: open, with task 7's
+  numbers.
   Phase 8: the terrain re-check before a spawn that waited. Phase 11: `SpawnSettings` as
   world settings, the engine's log file (it can't be appended to across sessions), the
   draw option of spawn-structure. Phase 12: a faction definition needs `<Type>None</Type>`; whether freeing a prefab gives

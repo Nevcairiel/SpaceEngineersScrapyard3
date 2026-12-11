@@ -360,6 +360,49 @@ trading stations in `MyStationCellGenerator` use the same option).
 - Neither reference mod has a timed version. **Test** that it stops settling damage (wheels,
   rotor parts), and restore the flag at load for tracked grids that still have it off.
 
+- **Measured (phase 6 spike):** dumpsters (90 blocks) dropped from 300 m, hitting the ground
+  at about 77 m/s. The first three the same in nine runs, the others in two to five.
+
+  | Created | Then | Blocks left of 90 |
+  |---|---|---|
+  | destructible | nothing | 16 |
+  | `DestructibleBlocks = false` in the builder | nothing | 90 |
+  | false in the builder | set to true while falling | 90 |
+  | destructible | set to false right after the add | 90 |
+  | destructible | false after the add, true while falling | 7 |
+  | destructible | false after the add, landed unharmed, true, lifted 3 m and thrown up at 77 m/s | 19 to 46 |
+  | destructible | false after the add, true while falling, moved up 300 m by `SetPosition` in the fall | 6 |
+  | destructible | false after the add, landed unharmed, true, velocities zeroed and moved up 300 m by `SetPosition` | 90 (fell at 76.7 m/s) |
+  | the same grid | moved up 300 m a second time | 90 |
+  | the same grid | thrown up at 77 m/s instead | 9 |
+  | destructible, never switched off | set down from 3 m, velocities zeroed and moved up 300 m by `SetPosition` | 5 |
+
+  - **A grid created with the flag off in its builder never takes collision damage again,**
+    whatever the flag says later. `MyGridPhysics` installs its break handlers only in its
+    constructor, and only when `BlocksDestructionEnabled` is true at that moment;
+    `MarkBreakable` on activation has the same condition. The grid gets a new
+    `MyGridPhysics` only from `RebuildGrid`, which is private and runs at init and on splits.
+    By the code the immunity ends at the next world load, when the grid is built again from
+    its saved flag. MES and LiteNPCSpawner both set the builder field
+    (`GeneralManipulations`, `Manipulations`), so their "indestructible" grids are in this
+    state.
+  - **Protection that can end:** create the grid destructible and set
+    `((MyCubeGrid)grid).DestructibleBlocks = false` in the same tick it is added. The
+    handlers are in place, and the deformation and damage code reads the flag each time
+    (`PerformDeformation`, `ApplyDeformation`, `MySlimBlock.DoDamage`), so the grid is
+    protected while the flag is off and breaks again once it is on.
+  - Not explained: a grid that landed hard while protected, was switched on and then moved
+    up 300 m by `SetPosition` took no damage in its next fall, twice in a row. Thrown up by
+    velocity it broke, a grid with the same history that was thrown first broke, and a
+    never protected grid moved the same way broke. So damage does come back, but not in
+    every case at once. A reading of the code that fits, not shown: `MarkBreakable` on
+    `Activate` is skipped while the flag is off, so a protected grid that the game moves to
+    another physics cluster comes out unmarked and stays so until its next activation with
+    the flag on.
+  - Weapon and grinder damage were not tested in either state.
+  - Grids split off a protected grid start with the flag on (`CreateGridForSplit` does not
+    copy it).
+
 ## Terrain sampling (design §5.2)
 
 - `MyPlanet.GetClosestSurfacePointGlobal(ref Vector3D)` calls
@@ -616,6 +659,49 @@ trading stations in `MyStationCellGenerator` use the same option).
   - `IsUnsupportedStation = true` skips that check and keeps every piece static.
   - Pieces of more than 1024 blocks that still overlap terrain keep their current state without
     a per-block check.
+
+- **Measured (phase 6 spike, Torch dev server, dedicated, three runs with the three routes in
+  every order, three creations per prefab and route).** A tick is 16.67 ms; the server sleeps
+  up to that length, so only an overrun shows, and an overlong tick is followed by a short
+  one. Prefabs: truck (512 blocks, 1 grid), hangar (537 blocks, 1 grid), rail bridge (2062
+  blocks, 18 grids).
+
+  | Route | Truck | Hangar | Rail bridge | Ready after |
+  |---|---|---|---|---|
+  | `CreateFromObjectBuilderParallel` | 27 to 32 ms | 23 to 28 ms | 45 to 56 ms | 1 tick |
+  | `SpawnPrefab` | 17 to 21 ms | 18 to 23 ms | 22 to 29 ms | 2 ticks; 7 for the bridge |
+  | `MyEntities.CreateAsync` | 17 to 20 ms | no overrun | 17 to 34 ms | 3 ticks; 7 to 16 for the bridge |
+
+  (longest tick of each creation, the first use of a prefab left out)
+  - `CreateFromObjectBuilderParallel` blocks the game thread for the whole init: the tick
+    that starts it is 7 to 15 ms too long for a 500-block grid and 30 to 40 ms for the
+    bridge, every time. The game waits for all outstanding init work inside the same tick
+    (`MyEntities.DrainOutstandingEntityInitWork`), so "parallel" only means that several
+    grids are built side by side.
+  - The first creation of a prefab's block types costs far more, once: 200 to 540 ms. With
+    `CreateFromObjectBuilderParallel` that lands in one game tick (541 ms for the truck, 313
+    for the hangar). With the other two it stays on their worker: the grids are ready three
+    ticks later than usual and no tick is long.
+  - `SpawnPrefab` and `CreateAsync` leave the game thread only the adding. For 18 grids that
+    is 5 to 11 ms (`AddEntity` calls timed directly), for one grid 1 to 2 ms. `SpawnPrefab`
+    adds all grids in the tick of its callback (22 to 29 ms for the bridge); with
+    `CreateAsync` the handlers arrive over several ticks and the mod adds when the last one
+    is in.
+  - Cloning the builders takes 0.7 to 1.6 ms for 500 blocks and 2.4 to 9.4 ms for the bridge;
+    the id remap at most 0.2 ms. `SpawnPrefab` does both on its worker; for the other two
+    routes they belong on ours.
+  - `MyEntities.CreateAsync` passes the whitelist and its handlers arrive on a dedicated
+    server. The game hands the results out only `if (MyMultiplayer.Static != null)`
+    (`MyEntities.UpdateAfterSimulation`), and an offline world never starts a lobby
+    (`MySession.StartServerRequest` runs only when online), so by the code the handler never
+    comes there. Not tried in a game client.
+  - `SpawnPrefab` read each prefab's file on its worker in these runs (the first use), without
+    trouble.
+  - All calls the phase needs pass the whitelist analyzer: `MyEntities.CreateAsync`,
+    `MyCubeGrid.DetectDisconnectsAfterFrame`, `MyCubeGrid.DestructibleBlocks`,
+    `MyGamePruningStructure.GetClosestPlanet`, `MyPlanet.PrefetchShapeOnRay`,
+    `Parallel.Start(Action, Action)`, `IMyFactionCollection.TryGetFactionByTag`.
+  - Not measured: `SpawnPrefab` with edited builders put into the definition.
 
 ## Faction (design §6.3)
 
