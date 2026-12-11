@@ -737,6 +737,61 @@ trading stations in `MyStationCellGenerator` use the same option).
   - First use in a session is slower for either route: the callback came 3 ticks after the
     call for the fence, 20 for the hangar, 31 for the truck, 35 for the harvester and 38
     for the bridge; in the second wave it came after 0 to 2 ticks.
+- **Pieces through the spawn runner (phase 6, task 6, in-game case `pieces-stand`,
+  dedicated server, several runs).** One structure as the anchor of a plan of its own, from
+  `SpawnRunner.Spawn` to the job's end:
+  - Ticks until the job ended, over the runs: fence 2 to 6, truck 6 to 10, harvester 8
+    to 15, rail bridge 10 to 21, hangar 5 to 10; two trucks at once 3 to 5 each (the
+    prefab had been used).
+    That is one tick to start, the build on the worker, one tick to take a placeholder,
+    the game's spawn, and the step that sees the grids.
+  - Every grid stood at `ToPiece * world` within 0.01 m in the tick the job ended, with
+    the block count and the static flag of its measure. The bridge's 18 grids came in
+    one tick. The truck's blocks were all built by the faction's founder, who is among
+    the grid's big owners; the fence has no owner.
+  - 35 fences started in one tick with 5 placeholders free all stood, the last 8 ticks
+    after `Spawn`; never more than 5 placeholders were taken.
+  - **Landing gears take hold again.** The bridge has four magnetic plates, saved
+    unlocked with auto-lock on, as the game's export leaves every gear
+    (`MyGridClipboard.RemovePilots` unlocks them when a grid is copied). One is named
+    `DeleteThisBlock` and removed. Of the other three, two were locked to another grid
+    of the bridge 60 ticks after the spawn and one held nothing.
+  - **The hangar loses nothing:** with its `DeleteThisBlock` blocks and Remote Control
+    removed it is one static grid of 535 blocks, also 120 ticks later. No example prefab
+    falls apart when its blocks are removed, so what `DetectDisconnectsAfterFrame` does
+    after a spawn is still not seen in a game.
+  - **A dynamic piece on ground it is not made for is broken by it.** The case first
+    put the harvester on a spot the planner would have refused. Within 60 ticks it had
+    lost 30 blocks, one of its six grids was gone and another had split off. On a spot
+    the planner takes it stays whole, but its grids moved 1.5 to 2.2 m in the first two
+    seconds while it settled on its wheels. There is no spawn protection in this phase.
+  - **Unload:** a runner unloaded in a running session while the piece was built on the
+    worker, while the game was spawning it, or in the tick its grids had come but the job
+    had not seen them left no grid in the world and every placeholder free.
+  - **A session that ends is another matter** (`MySession.Unload`, read, not run): the
+    game first waits for every background task and runs its callbacks, so a spawn it has
+    begun arrives; then a dedicated server saves; only then are the mods unloaded. What a
+    job had brought into the world by then is in the save, as it is in any autosave made
+    while a job runs. A cluster of which only a part is in a save has to be dealt with
+    at load; the grid marker of phase 7 is what it can be known by.
+  - **Fewer grids than the piece has:** a harvester built with one grid emptied but left
+    in the builders gave `the game created 5 of its 6 grids`; the five were closed.
+  - **A callback that never comes ends the game.** `SpawnPrefab`'s completion adds the
+    grids and then calls a chain: it fills the result list, sets each grid's position,
+    raises `MyVisualScriptLogicProvider.PrefabSpawnedDetailed`, sets the properties, and
+    calls the caller last. `Parallel.RunCallbacks` has no handler around it. Tried once: a
+    handler of that event that throws took the dedicated server down (`FATAL Initializer`
+    in the Torch log, the exception out of `MySession.Update`). So a faulty handler in
+    any mod ends the server at the next prefab anyone spawns, and there is no state in
+    which the grids are in the world, the game runs on and the engine was not told.
+    When the game's worker throws instead, the game logs `Could not spawn prefab` and
+    still calls back, with the grids it has.
+  - **What is left:** a spawn whose worker never ends. The job fails the piece after
+    `PieceTimeoutTicks` and the handle logs that it gave up, but its placeholder stays
+    taken: unloading it under the worker would make the game read the placeholders' file
+    again and take every other piece's builders away. The timeout also counts the ticks
+    a piece waits for a free placeholder.
+  - A job's failed pieces go to the game log when the job ends, one line each.
 
 ## Faction (design §6.3)
 

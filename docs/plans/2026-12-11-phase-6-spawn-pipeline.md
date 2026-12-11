@@ -589,7 +589,8 @@ for them.
      thread.
   2. *Waiting for a placeholder,* on the game thread: `PlaceholderPool.Take(built.Grids)`.
      With none free the handle is asked again in each `SpawnRunner.Update`, in the order
-     the handles came.
+     the handles came (`PieceFactory.Update` keeps that list). With no placeholder prefab
+     at all a piece fails at once.
   3. *Spawning:* `MyAPIGateway.PrefabManager.SpawnPrefab(list, placeholder, position,
      forward, up, zero, zero, null, SpawningOptions.UseOnlyWorldMatrix |
      SpawningOptions.SetAuthorship, owner, false, callback)`, where position, forward and
@@ -605,8 +606,9 @@ for them.
   order they were given. `Unload` cancels the jobs; a spawn callback that comes afterwards
   closes its grids and returns its placeholder.
 
-- [ ] **Step 1: In-game case `pieces-stand`.** It plans single structures as anchors at a
-  site of the test planet that the recorded plans use, spawns each alone through
+- [x] **Step 1: In-game case `pieces-stand`.** It plans single structures as anchors near a
+  site of the test planet that the recorded plans use, each on the next spot where
+  `PieceStand.At` reports no failure, spawns each alone through
   `ScrapyardSession.Spawns`, and removes it again. Checked in the tick the job is done:
   - *Fence:* one static grid at the planned matrix (position within 0.01 m, axes within
     0.001), owned by nobody (no ownable block), destructible.
@@ -616,23 +618,26 @@ for them.
   - *Harvester:* 6 grids, each at `ToPiece * world`, all in one mechanical group after 10
     ticks.
   - *Rail bridge:* 18 grids added in the same tick (their count goes from 0 to 18 between
-    two ticks); the base static.
+    two ticks); the base static. 60 ticks on, at least one of its three landing gears
+    holds another grid of the bridge.
   - *Hangar:* static; after 120 ticks the parts its `DeleteThisBlock` blocks held are
     grids of their own or gone, and the hangar's main grid is still static (the roadmap's
     open point on a static piece buried 0.5 m).
   - *Twice:* the truck spawned two times at once, by two jobs: no entity id occurs twice
     in the world, both have 509 blocks, and afterwards the truck's own definition has the
     block count of the file and every placeholder is free.
-  - *More than 30:* 35 fences started in one tick (one job each): all stand, and at no
-    time were more than 30 placeholders taken.
+  - *More than there are placeholders:* 35 fences started in one tick (one job each)
+    while the case holds 25 of the 30 placeholders: all stand, and at no time were more
+    than 5 taken.
   - *Failure (Review Focus 2):* a structure whose measure was changed as in task 4 gives a
     job with that piece `Failed`, a message, and no grid of it in the world.
-  - *Unload (Review Focus 3):* `SpawnRunner.Unload()` in the tick after `Spawn` leaves no
-    grid of the job in the world 60 ticks later, `done` is never called, and every
-    placeholder is free.
-- [ ] **Step 2: Run it.** Expected: FAIL, `SpawnRunner` not defined.
-- [ ] **Step 3: Implement** the three classes and the session's update.
-- [ ] **Step 4: Run the suite.** Expected: `RESULT: passed`. What the case measured
+  - *Unload (Review Focus 3):* a runner of the case's own, unloaded one to six updates
+    after `Spawn`: no grid of a running job is in the world 60 ticks later, `done` is not
+    called after the unload, and every placeholder is free. At least one of the six
+    unloads must come while the game is spawning the piece.
+- [x] **Step 2: Run it.** Expected: FAIL, `SpawnRunner` not defined.
+- [x] **Step 3: Implement** the three classes and the session's update.
+- [x] **Step 4: Run the suite.** Expected: `RESULT: passed`. What the case measured
   (ticks from `Spawn` to done per structure, what the hangar's loose parts did) goes into
   the notes. Stop for review; commit.
 

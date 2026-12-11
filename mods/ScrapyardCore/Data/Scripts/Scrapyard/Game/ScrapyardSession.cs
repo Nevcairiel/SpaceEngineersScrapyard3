@@ -12,7 +12,7 @@ using VRage.Utils;
 namespace Scrapyard.Game
 {
     /// <summary>The core mod's entry point in a game session.</summary>
-    [MySessionComponentDescriptor(MyUpdateOrder.NoUpdate)]
+    [MySessionComponentDescriptor(MyUpdateOrder.BeforeSimulation)]
     public class ScrapyardSession : MySessionComponentBase
     {
         private const string LogPrefix = "Scrapyard: ";
@@ -22,6 +22,9 @@ namespace Scrapyard.Game
 
         /// <summary>Loads and unloads prefab files for everyone in the engine. Null on a client and outside a session.</summary>
         public static PrefabLoader Prefabs { get; private set; }
+
+        /// <summary>Brings planned clusters into the world. Null on a client and outside a session.</summary>
+        public static SpawnRunner Spawns { get; private set; }
 
         public override void LoadData()
         {
@@ -39,6 +42,16 @@ namespace Scrapyard.Game
                 MyLog.Default.WriteLineAndConsole(LogPrefix + message);
             MyLog.Default.WriteLineAndConsole(Content.Summary);
             MyLog.Default.WriteLineAndConsole(LogPrefix + "content loaded in " + seconds.ToString("0.0", CultureInfo.InvariantCulture) + " s, " + Content.PrefabsRead + " prefabs read");
+
+            var placeholders = new PlaceholderPool();
+            if (placeholders.Missing > 0)
+            {
+                MyLog.Default.WriteLineAndConsole(LogPrefix + "error: " + placeholders.Missing + " of the engine's " + PlaceholderPool.Count
+                    + " placeholder prefabs are missing (Data/Prefabs/ScrapyardPlaceholders.sbc of the core mod). "
+                    + (placeholders.Missing == PlaceholderPool.Count ? "Nothing can be spawned" : "Fewer pieces can be spawned at once"));
+            }
+
+            Spawns = new SpawnRunner(Prefabs, placeholders);
         }
 
         public override void BeforeStart()
@@ -59,8 +72,17 @@ namespace Scrapyard.Game
             MyLog.Default.WriteLineAndConsole(Content.Summary);
         }
 
+        public override void UpdateBeforeSimulation()
+        {
+            if (Spawns != null)
+                Spawns.Update();
+        }
+
         protected override void UnloadData()
         {
+            if (Spawns != null)
+                Spawns.Unload();
+            Spawns = null;
             Content = null;
             Prefabs = null;
         }

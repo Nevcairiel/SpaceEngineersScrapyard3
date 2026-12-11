@@ -1,0 +1,256 @@
+using System;
+using System.Collections.Generic;
+using Sandbox.Game.Entities;
+using Sandbox.ModAPI;
+using Scrapyard.Engine.Planning;
+using Scrapyard.Engine.Prefabs;
+using Scrapyard.Engine.Spawning;
+using Scrapyard.Game.Prefabs;
+using VRage.Game;
+using VRage.Game.ModAPI;
+using VRage.Utils;
+using VRageMath;
+
+namespace Scrapyard.Game.Spawning
+{
+    /// <summary>
+    /// One piece from its prefab to its grids in the world, in three stages: its builders
+    /// are made on a worker, it waits for a free placeholder, and the game spawns it from
+    /// that. Everything but the building is on the game thread.
+    /// </summary>
+    public sealed class PieceHandle : IPieceHandle
+    {
+        private enum Stage
+        {
+            Building,
+            Waiting,
+            Spawning,
+            InWorld,
+            Failed,
+            /// <summary>Discarded: nothing more comes of it.</summary>
+            Ended,
+        }
+
+        private readonly PrefabLoader _loader;
+        private readonly PlaceholderPool _placeholders;
+        private readonly PlannedPiece _piece;
+        private readonly long _owner;
+        private readonly List<IMyCubeGrid> _grids = new List<IMyCubeGrid>();
+        private Stage _stage = Stage.Building;
+        private BuiltPiece _built;
+        private string _placeholder;
+        private string _failure;
+        private bool _discarded;
+
+        public PieceHandle(PrefabLoader loader, PlaceholderPool placeholders, PlannedPiece piece, long owner)
+        {
+            _loader = loader;
+            _placeholders = placeholders;
+            _piece = piece;
+            _owner = owner;
+        }
+
+        public PieceProgress Progress
+        {
+            get { return _stage == Stage.InWorld ? PieceProgress.InWorld : _stage == Stage.Failed ? PieceProgress.Failed : PieceProgress.Working; }
+        }
+
+        public string Failure
+        {
+            get { return _stage == Stage.Failed ? _failure : null; }
+        }
+
+        /// <summary>Its builders are made and it has no placeholder yet.</summary>
+        public bool IsWaiting
+        {
+            get { return _stage == Stage.Waiting; }
+        }
+
+        /// <summary>It is being built or waits: the factory still has to look at it.</summary>
+        public bool IsBeforeSpawn
+        {
+            get { return _stage == Stage.Building || _stage == Stage.Waiting; }
+        }
+
+        /// <summary>Starts the first stage.</summary>
+        public void Begin()
+        {
+            // With no placeholder at all the piece would wait for nothing.
+            if (_placeholders.Missing == PlaceholderPool.Count)
+            {
+                Fail("the engine's placeholder prefabs are missing, so nothing can be spawned");
+                return;
+            }
+
+            // The completion runs on the game thread. A session that ends waits for it first.
+            MyAPIGateway.Parallel.Start(Build, Built);
+        }
+
+        // On a worker. Leaves _built or _failure for the completion.
+        private void Build()
+        {
+            string prefab = _piece.Structure.Prefab;
+            try
+            {
+                MyObjectBuilder_CubeGrid[] grids = _loader.Acquire(prefab);
+                if (grids == null)
+                {
+                    _failure = "the game has no prefab '" + prefab + "', or it has no grids";
+                    return;
+                }
+
+                try
+                {
+                    _built = PieceBuilder.Build(_piece.Structure, grids);
+                }
+                finally
+                {
+                    _loader.Release(prefab);
+                }
+            }
+            catch (PrefabUnreadable e)
+            {
+                _failure = "the file of the prefab '" + prefab + "' could not be read: " + e.Message;
+            }
+            catch (Exception e)
+            {
+                _failure = "making its grids from the prefab '" + prefab + "' failed unexpectedly: " + e;
+            }
+        }
+
+        private void Built()
+        {
+            if (_stage != Stage.Building)
+            {
+                // Discarded meanwhile.
+                _built = null;
+                return;
+            }
+
+            if (_built == null)
+                Fail(_failure ?? "making its grids failed");
+            else if (_built.Failure != null)
+                Fail(_built.Failure);
+            else if (_built.Grids.Length == 0)
+                Fail("no grid of the prefab '" + _piece.Structure.Prefab + "' has a block left");
+            else
+                _stage = Stage.Waiting;
+        }
+
+        /// <summary>
+        /// For a waiting handle: takes a placeholder and makes the game spawn the piece
+        /// from it. False: no placeholder is free, and it is to be asked again.
+        /// </summary>
+        public bool TrySpawn()
+        {
+            _placeholder = _placeholders.Take(_built.Grids);
+            if (_placeholder == null)
+                return false;
+
+            // The game places the reference grid and the others by it.
+            MatrixD world = _built.ReferenceToPiece * _piece.World;
+            _stage = Stage.Spawning;
+            try
+            {
+                MyAPIGateway.PrefabManager.SpawnPrefab(_grids, _placeholder, world.Translation, (Vector3)world.Forward, (Vector3)world.Up,
+                    Vector3.Zero, Vector3.Zero, null, SpawningOptions.UseOnlyWorldMatrix | SpawningOptions.SetAuthorship, _owner, false, Arrived);
+            }
+            catch (Exception e)
+            {
+                // The stage says whether the callback has come all the same. Should it come
+                // later, it closes what it brings.
+                if (_stage == Stage.Spawning)
+                {
+                    _placeholders.Return(_placeholder);
+                    Fail("the game could not spawn it: " + e.GetType().Name + ": " + e.Message);
+                }
+            }
+
+            return true;
+        }
+
+        // The game's callback, on the game thread, in the tick the grids were added to the world.
+        private void Arrived()
+        {
+            if (_stage != Stage.Spawning)
+            {
+                Close();
+                return;
+            }
+
+            _placeholders.Return(_placeholder);
+            int expected = _built.Grids.Length;
+            if (_discarded)
+            {
+                Close();
+                _stage = Stage.Ended;
+            }
+            else if (_grids.Count < expected)
+            {
+                int created = _grids.Count;
+                Close();
+                Fail("the game created " + created + " of its " + expected + " grids");
+            }
+            else
+            {
+                // Removed blocks may have held parts of a grid together: the game looks for
+                // such parts and makes them grids of their own.
+                for (int i = 0; i < expected; i++)
+                {
+                    if (_built.LostBlocks[i])
+                        ((MyCubeGrid)_grids[i]).DetectDisconnectsAfterFrame();
+                }
+
+                _stage = Stage.InWorld;
+            }
+
+            _built = null;
+        }
+
+        public void Discard()
+        {
+            _discarded = true;
+            switch (_stage)
+            {
+                case Stage.Building:
+                case Stage.Waiting:
+                    _stage = Stage.Ended;
+                    _built = null;
+                    break;
+                case Stage.InWorld:
+                    Close();
+                    _stage = Stage.Ended;
+                    break;
+                case Stage.Spawning:
+                    GiveUpOnSpawn();
+                    break;
+            }
+        }
+
+        // Discarded while the game spawns it: the job was cancelled, or the callback did not
+        // come in time. The placeholder is not taken back here: the game's worker may still
+        // read it, and unloading it under the worker makes the game read the placeholders'
+        // file again, which takes the builders of every other piece away. The callback
+        // returns it. A callback that never comes is not known to happen in a game that
+        // goes on: when anything the game calls before it throws, the game ends.
+        private void GiveUpOnSpawn()
+        {
+            MyLog.Default.WriteLineAndConsole("Scrapyard: gave up on the spawn of '" + _piece.Structure.Prefab + "' from '" + _placeholder
+                + "'. The placeholder stays taken until the game has created the grids; they are closed when they come");
+        }
+
+        private void Fail(string why)
+        {
+            _stage = Stage.Failed;
+            _failure = why;
+            _built = null;
+        }
+
+        private void Close()
+        {
+            foreach (IMyCubeGrid grid in _grids)
+                grid.Close();
+            _grids.Clear();
+        }
+    }
+}
