@@ -157,14 +157,16 @@ spawn runner*, *Planet physics and dynamic grids*. Roadmap:
 ## What is already known
 
 Read in the decompiled game on 2026-12-11 (the decompiled types are in this session's
-scratchpad, `phase8-api`). **None of it has run.** Task 1 tries what the plan stands on
-and writes all of it into the notes, marked as read or as run.
+scratchpad, `phase8-api`). **None of it had run when the plan was written.** Task 1 ran
+what the plan stands on and wrote all of it into the notes, marked as read or as run; what
+it found is under Task 1, and the one point it found wrong is struck below.
 
 - **Whitelist.** `MySafeZone`, `MySessionComponentSafeZones`, `MyGamePruningStructure`,
   `MyEntityQueryType`, `MyGravityProviderComponent` (all `Sandbox.Game.Entities`) are
   allowed. `MyGravityProviderSystem`, `MySession`, `MyPlanetEnvironmentComponent` and
-  `MyPlanetSurfacePlacement` are not. C# 6 can't call a method with an `in` parameter
-  (`GetWorldGravityNormalized`) or read a `ref` property (`WorldMatrixRef`).
+  `MyPlanetSurfacePlacement` are not. ~~C# 6 can't call a method with an `in` parameter
+  (`GetWorldGravityNormalized`) or read a `ref` property (`WorldMatrixRef`).~~ Wrong: both
+  compiled and ran in task 1.
 - **Players.** `GetPlayers(list, filter)` appends the connected players, bots among them
   (`IsBot`), and does not clear the list. `GetPosition()` is the controlled entity's
   place: the character, the seat's block, a remote-controlled block wherever it is, and
@@ -260,44 +262,59 @@ named.
 
 ### Task 1: Spike: the game's side of the director
 
-A throw-away in-game case, removed again at the end of the task. Everything it finds goes
-into the notes (*Safe zones*, *Background work*, a new section *Director*), marked as run;
-what the research read and the spike did not run is added marked as read.
+**Done (2026-12-11).** A throw-away case ran on the dev server in four runs of the suite, with
+a small part in the second session; its code is removed. Every finding is in the notes,
+marked as run or read (*Director*, the new section; *Safe zones*; *Background work*;
+*Planet physics and dynamic grids*). What it means for the tasks below, which were brought
+to it:
 
-**Files:**
-- Create and remove: `Tests/Cases/DirectorSpikeTest.cs` (listed in `GameTestList.First()`
-  while the task runs)
-- Modify: `docs/Scrapyard-Implementation-Notes.md`, this plan
+- **The held parent (task 2) stands.** The example's truck held 120 ticks stood as well as
+  one let go at once (0.012 to 0.040 m against 0.035 to 0.043 m). Held while its
+  wheelbarrow came 92 ticks late, the truck moved 0.03 m when let go and the wheelbarrow
+  lay where it lies without a delay: 0.364 m and 10.79° off its authored place in 10 of
+  12, 43° in 2, never fallen over. Without delay and hold it fell over once in 12 and lay
+  at 27° or 43° in 3. The 0.364 m and 10.79° are the wheelbarrow settling onto its legs,
+  so task 2's case was given limits that hold this, and the job without the delay is
+  logged beside it, not asserted against.
+- **One site breaks the truck, held or not: the ground.** At one of six sites the truck
+  lost 28 to 62 of its 509 blocks as the planet's collision came, with only the engine's
+  own ground hold as well as with the long one. Nothing else was within 50 m, and the
+  truck was not planned into the ground (its lowest faces 0.045 m over the meshed ground,
+  the box 0.005 m over the physics shape). The slope there is 14.3° against the `Loose`
+  profile's 15°, and the wheelless truck's flat armour underside rests on two diagonal
+  corners; it rocks and slides, and its underside blocks break, the first time at that
+  pose but not the second. Not caused by the hold; a lower `MaxSlope` for the truck is
+  the content's (Hendrik's) matter. Task 2's case keeps to ground where the truck stands.
+- **A mod can make and remove safe zones** (`MyObjectBuilder_SafeZone` through
+  `CreateFromObjectBuilderAndAdd`, or `MySessionComponentSafeZones.CrateSafeZone`;
+  `Close()`), so task 7's case tests `SafeZonesCheck` on real zones. `Contains(point)` and
+  the plan's sphere test were right for spheres and turned boxes; `GetSafeZonesInAABB` is a
+  coarse superset by 5 km cells; a disabled zone still answers `Contains`.
+- **Gravity, not the box (task 7).** On EarthLike the planet's box (half side 131072 m)
+  reaches past its gravity (`GravityLimit` 103093 m): `GetClosestPlanet` gave the planet
+  100 m outside its gravity. `IsPositionInRange` was right on both sides of the limit.
+- **The grid query (task 7).** `GetAllTopMostEntitiesInSphere` with 300 m and 2000 m took
+  0.0007 ms a query on the test planet, appends to the list, and still returns grids closed
+  in the same tick, marked for close; they are gone in the next.
+- **The planet's entity id is kept over a save** (run) and over Save As (read): the travel
+  record's planet id (task 3) holds.
+- **Players (tasks 7, 9).** `GetPlayers` gave no entry on the test server and did not
+  throw. Read: `IMyPlayerCollection.TryGetIdentityId(ulong steamId)` gives 0 for a Steam id
+  nobody has and the identity of a player who is not connected; `DisplayName` is the
+  platform account's name.
+- **Correction to *What is already known*:** C# 6 in the game can call a method with an `in`
+  parameter (`GetWorldGravityNormalized`) and read a `ref` property (`WorldMatrixRef`); both
+  compiled and ran. Nothing in the plan used either.
+- The left-out site checks were called once: `GetMaterialAt`, `GetVoxelContentInBoundingBox_Fast`
+  and `GetIntersectionWithLine` compile and answer (notes, *Director*).
 
-- [ ] **Step 1: It compiles in the mod.** One call of each member the plan names under
-  *What is already known*, built with the analyzer and loaded by the game: no `MDK01`, no
-  `MOD_ERROR`.
-- [ ] **Step 2: Planets and gravity.** Every planet of the test world found once with
-  `MyAPIGateway.Entities.GetEntities`; `OnEntityAdd` and `OnEntityRemove` named in the
-  notes as the way to follow them (read; not run unless a planet can be added in the case).
-  For the test planet: `IsPositionInRange` at the surface, at 2 km, at `GravityLimit` − 100
-  m and + 100 m; `GetClosestPlanet` at the same points; `GravityLimit`, the planet's box
-  half side.
-- [ ] **Step 3: Players on an empty server.** `GetPlayers` into a list: how many entries,
-  and for each `IdentityId`, `SteamUserId`, `IsBot`, `Character == null`. It must not throw.
-- [ ] **Step 4: Grids near a point.** A truck spawned through the case's own runner; then
-  `GetAllTopMostEntitiesInSphere` around it with 300 m and 2000 m: what types come back,
-  that the truck's grids are among them, the distance of each grid's `WorldAABB` to the
-  centre, and the time of 100 queries of each size (`Stopwatch`). The same in the tick the
-  grids were closed (still returned, `MarkedForClose`?).
-- [ ] **Step 5: Safe zones.** Whether a mod can make one (`MySessionComponentSafeZones`
-  has static methods to add and remove zones; read which, try them): a sphere zone of 100
-  m and a box zone, enabled and disabled. For each: it is in `SafeZones` and in
-  `GetSafeZonesInAABB`, `Contains(point)` inside and outside, and the sphere test of the
-  plan for a sphere that touches, misses, and misses a box zone's corner but meets its
-  bounding sphere. The zones are removed again. If a mod can't make a zone, the notes say
-  so and task 7's case leaves safe zones to the hand-run.
-- [ ] **Step 6: A long hold.** A truck (loose, with wheels) spawned and put back each tick
-  with zero velocities for 120 ticks, as `PieceHandle.Hold` does, then let go: where its
-  grids are 120 ticks later against where they came (the notes have 1.5 to 2.2 m for a
-  harvester let go at once). This is what task 2 stands on.
-- [ ] **Step 7: The notes, and this plan brought to the findings.** The spike's case is
-  removed. Run the suite: `RESULT: passed`. Stop for review; commit.
+- [x] **Step 1: It compiles in the mod.**
+- [x] **Step 2: Planets and gravity.**
+- [x] **Step 3: Players on an empty server.**
+- [x] **Step 4: Grids near a point.**
+- [x] **Step 5: Safe zones.**
+- [x] **Step 6: A long hold,** and the held parent with its child.
+- [x] **Step 7: The notes, and this plan brought to the findings.**
 
 ### Task 2: A loose parent is held until its pinned pieces are in
 
@@ -319,9 +336,12 @@ what the research read and the spike did not run is added marked as read.
   }
   ```
 - `SpawnJob.Step`, after it has looked at the started pieces and started new ones, sets
-  `KeepHeld` on the handle of every piece that is `Added`: true while any piece that hangs
-  on it through `PieceKind.Pinned` links, directly or through other pinned pieces, is
-  `Waiting` or `Started`; false otherwise. `Cancel` sets it false on every handle it does
+  `KeepHeld` on the handle of every piece that is `Started` or `Added`: true while any
+  piece that hangs on it through `PieceKind.Pinned` links, directly or through other pinned
+  pieces, is `Waiting` or `Started`; false otherwise. It is set from the step that starts
+  the piece, not from the one that sees it in the world: the factory's update comes before
+  the job's step, and a piece that found its ground in the tick it arrived would be let go
+  for a tick before the job could say that it is to stay. `Cancel` sets it false on every handle it does
   not discard. A handle that throws in the setter fails nothing: the step goes on and the
   exception leaves it afterwards (`Calls.Each`).
 - `PieceHandle`: a piece without a static grid records its grids' matrices when it
@@ -342,14 +362,33 @@ what the research read and the spike did not run is added marked as read.
   own and a wrapped factory that keeps the wheelbarrow's start back for 90 ticks (the
   pattern of `TrackingTest.Starts`): the example's truck with the wheelbarrow pinned on it
   (`CommandsTest` has the structure's key). It asserts that the truck's grids stand within
-  0.05 m of where they came in every tick until the wheelbarrow is in the world; that 300
-  ticks after the job ended the wheelbarrow is within 0.3 m and 15° of its authored place
-  on the truck, measured in the truck's frame; and that the same job without the delay
-  gives the same within those limits. Limits are corrected to what three runs measure, and
-  the measured numbers go into the notes.
-- [ ] **Step 5: Run the suite.** `RESULT: passed`. The handoff's point about the
+  0.05 m of where they came in every tick until the wheelbarrow is in the world; and that
+  300 ticks after the job ended the wheelbarrow stands within 0.45 m and 15° of its
+  authored place on the truck, measured in the truck's frame (task 1: it settles onto its
+  legs, 0.364 m and 10.79° off, at most sites; at one site it lay at 43°, held or not, so
+  the case's site is one where it stands). The same job without the delay is run and its
+  numbers logged beside, not asserted against: in task 1 it fell over once in 12 and lay at
+  27° or 43° in 3. Limits are corrected to what three runs measure, and the measured
+  numbers go into the notes.
+- [ ] **Step 5: Measured, then decided with Hendrik: a loose piece held clear of the
+  ground.** Task 1 found a site of 14.3° where the truck, planned 0.005 m over the
+  collision shape, loses blocks of its underside in the ticks the planet's collision
+  arrives, held or not, and loses none when it falls 0.04 to 0.15 m onto collision that is
+  already there (notes, *Director*). A throw-away case, removed again: at that site (the
+  notes have its place and how the spike came to it) and at two sites where the truck
+  stands, the truck is spawned lifted along its up by 0 m, 0.05 m and 0.1 m, held there
+  as `PieceHandle.Hold` holds until the ground is found, then let go. Six runs each. For
+  each: blocks lost, the most speed and turn rate in the 80 ticks after it was let go, and
+  where it rests against its planned place 300 ticks later; the same for a dumpster at the
+  good sites, as the piece that rested within 0.04 m so far. The numbers go into the notes
+  and to Hendrik, with a recommendation, and nothing more is built in this step. If he
+  decides for it, the lift becomes a constant of `PieceHandle` for every piece it holds
+  for the ground, applied when the piece is spawned, and a piece pinned on such a piece is
+  lifted with it; the plan is amended before that is built.
+- [ ] **Step 6: Run the suite.** `RESULT: passed`. The handoff's point about the
   wheelbarrow that falls over on the Farm's truck is looked at again in this case and the
-  notes say what was seen. Stop for review; commit.
+  notes say what was seen (task 1: on the truck alone it fell over once in 12 without the
+  hold, never with it). Stop for review; commit.
 
 ### Task 3: Settings, the world's interfaces, travel records
 
@@ -427,8 +466,8 @@ what the research read and the spike did not run is added marked as read.
       public static List<PlayerTravel> Read(string text, out string error);
   }
   ```
-- The text, in `TableText`'s manner (line feeds only, `|`, invariant culture, `R` round
-  trip for doubles):
+- The text, in `TableText`'s manner (line feeds only, `|`, invariant culture, numbers
+  written by the same rules as the table's):
   ```
   scrapyard-travel|1
   player|IdentityId|HasPoint|x|y|z|Planet|FirstUsed|Open
@@ -508,8 +547,8 @@ what the research read and the spike did not run is added marked as read.
 
   public static class CandidateRing
   {
-      /// <summary>Two draws for the direction, one for the distance (above, "The ring"). The point lies at the player's own height over the planet; the planner takes it to the ground.</summary>
-      public static Vector3D Centre(Vector3D player, Vector3D planetCentre, Vector3D heading, double nearest, double farthest, Random random);
+      /// <summary>Two draws for the direction, one for the distance (above, "The ring"). The point lies at the planet's average radius from its centre, whatever the player's height; the planner takes it to the ground. The distances are along the surface at that radius, from the point under the player.</summary>
+      public static Vector3D Centre(Vector3D player, Vector3D planetCentre, double planetRadius, Vector3D heading, double nearest, double farthest, Random random);
   }
 
   public static class PlanExtent
@@ -765,8 +804,10 @@ what the research read and the spike did not run is added marked as read.
   ```
 - `GameDirectorWorld.Players`: `GetPlayers`, without bots; `Id` is `IdentityId` and `Name`
   `DisplayName`; `Alive` is `Character != null
-  && !Character.IsDead`; the position is the character's; the planet is the first of the
-  kept planets whose gravity component has the position in range; `InSafeZone` by
+  && !Character.IsDead`; the position is the character's; the planet is, of the
+  kept planets whose gravity component has the position in range, the one whose ground is
+  nearest (distance to its centre less its average radius: a moon inside its planet's
+  gravity is the moon); `InSafeZone` by
   `GetSafeZonesInAABB` and `Enabled && Contains`. `Planet(id)` keeps one `PlanetGround`
   with one `PlanetTerrain` per planet; a planet `PlanetTerrain` refuses is not kept, and is
   logged once.
@@ -793,9 +834,11 @@ what the research read and the spike did not run is added marked as read.
     first cluster's circle by the clearance.
   - *The real checks.* `GridsCheck.Refuse` for a candidate at the first cluster's centre
     names a grid; 5 km away it is null; after the cluster's grids are closed it is null at
-    the centre from the next tick on. `SafeZonesCheck` with the zones of task 1's spike,
-    if a mod can make them: a sphere and a box zone, enabled and disabled, touched and
-    missed.
+    the centre from that tick on (task 1: the query still returns them in that tick, marked
+    for close). `SafeZonesCheck` on zones the case makes as task 1 did
+    (`MyObjectBuilder_SafeZone` through `CreateFromObjectBuilderAndAdd`, removed with
+    `Close()`): a sphere and a turned box zone, enabled and disabled, touched, missed, and
+    missed at the box's corner inside its bounding sphere.
   - *The real world.* `new GameDirectorWorld().Players` gives no player on the test server
     and does not throw; `Planet` gives the test planet with its generator, and null for an
     id that is no planet.
@@ -864,8 +907,9 @@ what the research read and the spike did not run is added marked as read.
   `dead`, `in a safe zone`, `offline`, and `last: <outcome>`); one for the themes tried in
   this session (`Farm 3 of 7, Works 0 of 2`: spawned of attempts). Seconds are ticks over
   60. A player is named as the game shows them, and by identity id when they are not
-  connected. The one who typed is found by `MyAPIGateway.Players.TryGetIdentityId` of
-  their Steam id (to be read in the game's code in this task).
+  connected. The one who typed is found by `MyAPIGateway.Players.TryGetIdentityId(ulong
+  steamId)` of their Steam id (read in task 1: 0 for a Steam id nobody has; it knows a
+  player who is not connected).
 - `/sy director on` and `off` set `Enabled` and answer with the first status line. Anything
   else after `director` is an error that names the three forms. `/sy help` gets a line.
 
@@ -905,8 +949,7 @@ what the research read and the spike did not run is added marked as read.
   the ring's rule, the checks as a list and how a later one is added, the two generators
   of a seed, what a switched-off director does, the travel text and its variable.
 - [ ] **Step 2: The notes:** stale sentences out (the travel record "in the table's
-  text", `GetTopMostEntitiesInBox` as the grid query), the site checks that were left out
-  with what was read about each.
+  text"). The grid query and the site checks that were left out were done in task 1.
 - [ ] **Step 3: The roadmap:** phase 8 done; each open point marked "Phase 8" struck with
   what became of it, or moved with its reason; *Found in phase 8*.
 - [ ] **Step 4: The handoff** for phase 9, in the form of phase 7's, replacing it.

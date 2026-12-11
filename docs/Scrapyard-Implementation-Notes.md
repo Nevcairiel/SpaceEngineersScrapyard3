@@ -1206,7 +1206,9 @@ of the three.
     (*Grid ownership and tracking*). The engine does the same (*Persistence*).
   - Run: a session component updated before simulation was updated once per frame of
     `GameplayFrameCounter` (150 in 150).
-- Nearby grid query per candidate: `MyAPIGateway.Entities.GetTopMostEntitiesInBox`.
+- Nearby grid query per candidate: `MyGamePruningStructure.GetAllTopMostEntitiesInSphere`,
+  run in phase 8, task 1 (*Director*). (Until then this line named
+  `MyAPIGateway.Entities.GetTopMostEntitiesInBox`, which was never tried.)
 
 ## Datapad leads (design §14)
 
@@ -1286,6 +1288,219 @@ of the three.
 
 - Safe zones are `MySafeZone` entities, usable from mods. MES finds them by type on entity add
   (`EntityWatcher`) and keeps its own list.
+- **A mod can make and remove a safe zone** (run, phase 8 task 1, dedicated server). Both
+  ways passed the build's analyzer and the game's compiler and made a `MySafeZone`:
+  - `MySessionComponentSafeZones.CrateSafeZone(matrix, MySafeZoneShape, MySafeZoneAccess,
+    players, factions, radius, enable)` (the game's spelling), public and static. It sets
+    no `Size`, so a box made with it is the smallest box, 10 m (read: `InitInternal` clamps
+    `Size` to 10 to 1000 m and `Radius` to 10 to 500 m); its sphere read back `Size` 100.
+  - A `MyObjectBuilder_SafeZone` (`Sandbox.Common.ObjectBuilders`) with `Enabled`,
+    `Shape`, `Radius`, `Size`, `PersistentFlags = InScene` and `PositionAndOrientation`,
+    through `MyAPIGateway.Entities.RemapObjectBuilder` and
+    `CreateFromObjectBuilderAndAdd`, as MES does. `MySafeZoneShape` and `MySafeZoneAccess`
+    passed the analyzer and the game; MES's comment that the enums are not whitelisted is
+    out of date.
+  - Removed by `Close()`, or by `MySessionComponentSafeZones.DeleteSafeZone_Implementation(entityId)`,
+    which only closes the entity by id. The zone left `SafeZones` in the call (its
+    `Closing()` calls `RemoveSafeZone`), and was closed in the next tick.
+  - Not tried, read: `RequestCreateSafeZone` and `RequestDeleteSafeZone` ask
+    `MySession.Static.IsUserAdmin` and raise a network event; `AddSafeZone` and
+    `RemoveSafeZone` only change the component's lookup, not the entity, and are not for a
+    mod to call. `CreateSafeZone_ImplementationPlayer` needs a safe zone block.
+- **Lookups** (run): `MySessionComponentSafeZones.SafeZones` held every zone, enabled or not
+  (0 before, 5 after making five). `GetSafeZonesInAABB(box, buffer)` appends what is
+  stored in the cells the box touches: each zone is stored with a box of its position ± 501
+  m (`MySafeZone.MAX_RADIUS` 500 + 1) in cells of 5 km. A box of 2 m at a zone's centre
+  gave that zone and the others of the same cell (3 or 5 of five zones 600 to 2400 m
+  apart); boxes 4, 8 and 20 km away along the zone's up gave none. So it is a coarse
+  superset, and each zone it gives is to be tested.
+- **Tests on a zone** (run, with zones of radius 100 m and boxes of 200 × 100 × 300 m, both
+  turned, enabled and disabled; the same answers for each):
+  - `Contains(Vector3D)` was right for spheres and boxes, 1 m inside and 1 m outside along
+    the zone's right, and ignores `Enabled`: a disabled zone contains the point too. A
+    disabled zone protects nothing (read, `IsActionAllowed` asks `Enabled`), so the engine
+    asks `Enabled && Contains`.
+  - `PositionComp.LocalAABB` is `±Radius` for a sphere, whatever `Size` holds (`Size` reads
+    back as given), and `±Size / 2` for a box.
+  - A sphere of 2 m against a zone, by `new BoundingSphereD(centre, Radius).Intersects` for
+    a sphere zone and `new MyOrientedBoundingBoxD(zone.PositionComp.LocalAABB,
+    zone.WorldMatrix).Intersects(ref sphere)` for a box: true 1 m into it, false 1 m off,
+    and false 3 m off a box's corner where it lies inside the box's bounding sphere. The
+    zone's `PositionComp.WorldVolume` (that bounding sphere) said true in all of them: too
+    coarse.
+  - `Contains(BoundingSphereD, ContainmentType.Intersects)` gave the same answers here, but
+    by the code it is false for a sphere wholly inside the zone (that is `Contains`), so it
+    is not a test of "touches". `Contains(BoundingBoxD)` is inverted (read: it returns
+    `!Intersects`) and is not to be used.
+
+## Director (design §5.1, §5.2)
+
+What the director needs of the game. Read in the decompiled game on 2026-12-11 for the phase 8
+plan; run in phase 8, task 1, by a throw-away in-game case on the dedicated test server
+(EarthLike, no player), over four runs of the suite. Each fact says whether it was run or
+read.
+
+- **Whitelist and compiler** (run). These passed the build's analyzer and the game's
+  compiler and were called in the game: `MySafeZone`, `MySessionComponentSafeZones`
+  (`SafeZones`, `GetSafeZonesInAABB`, `CrateSafeZone`, `DeleteSafeZone_Implementation`),
+  `MySafeZoneShape`, `MySafeZoneAccess`, `MyObjectBuilder_SafeZone`,
+  `MyGamePruningStructure` (`GetClosestPlanet`, `GetAllTopMostEntitiesInSphere`),
+  `MyEntityQueryType`, `MyGravityProviderComponent` (`GravityLimit`, `IsPositionInRange`),
+  `MyOrientedBoundingBoxD`, `System.Diagnostics.Stopwatch`. The analyzer refused (`MDK01`)
+  `MyGravityProviderSystem`, `MySession` and `MyPlanetEnvironmentComponent`;
+  `MyPlanetSurfacePlacement` is not allowed by the whitelist's code (read, not built).
+  - **Correction:** the plan read that C# 6 can't call a method with an `in` parameter
+    (`GetWorldGravityNormalized`) or read a `ref` property (`WorldMatrixRef`). Both compiled
+    with `LangVersion` 6 in the build and in the game, and ran:
+    `GetWorldGravityNormalized(point)` gave the unit vector towards the planet's centre,
+    `PositionComp.WorldMatrixRef` the planet's matrix.
+- **Planets** (run). `MyAPIGateway.Entities.GetEntities` found the one planet among 16
+  entities. EarthLike: `AverageRadius` 60000 m, `MinimumRadius` 59400, `MaximumRadius`
+  67200; gravity component `MySphericalNaturalGravityComponent`, `GravityLimit` 103093 m;
+  `PositionComp.WorldAABB` a cube of half side 131072 m (2^17) around the centre.
+  - `IsPositionInRange` along +X, -Y and the diagonal: true at the surface (61095 to
+    61997 m from the centre), at 2 km over it and at `GravityLimit` − 100 m; false at
+    `GravityLimit` + 100 m. It is a distance compare with `GravityLimit` (read).
+  - `GetClosestPlanet` gave the planet at all twelve points, also at `GravityLimit` + 100
+    m: the planet's box reaches beyond its gravity here. It says nothing of gravity in
+    either direction (on Pertam the box is smaller than the gravity sphere, read), so the
+    director asks each planet's gravity component.
+  - To follow planets that come and go (read, not run: no planet can be added in a case):
+    a planet enters the world through `MyEntities.Add`, which raises `OnEntityAdd` after
+    `OnAddedToScene` (so its gravity component is there), both for a world's planets and
+    for `MyWorldGenerator.AddPlanet`; `Close()` marks it, and at the end of the update
+    `MyEntities.Remove` raises `OnEntityRemove`. A mod hooks both through
+    `MyAPIGateway.Entities.OnEntityAdd` and `OnEntityRemove`.
+- **A planet's entity id over a save** (run, and read). The test planet had the id
+  3868533696819502467 in the first session and the same after the save and reload in the
+  second, in each of four runs. Read: a planet made when a world is made gets a new id
+  (`MyWorldGenerator.CreatePlanet` sets `EntityId` 0, and `MyEntity.Init` then calls
+  `MyEntityIdentifier.AllocateId`; a planet from a prefab takes the prefab's id). At load
+  `MyEntities.Load` creates every entity from its saved builder with id allocation
+  suspended and keeps the saved `EntityId`; nothing remaps ids on load. Save As
+  (`MySession.Save(customSaveName)`) only changes the folder written to. So the id is
+  stable over save, load and Save As. Not read: a new world started from the same
+  scenario.
+- **Players** (run). On the test server `GetPlayers` gave 0 entries and did not throw, so
+  no `IdentityId`, `SteamUserId`, `IsBot` or `Character` could be seen. The world has 26
+  identities: NPC ones (the economy's CEOs, the pirates and others, Steam id 0) and one
+  player's, whose `TryGetSteamId` gave its Steam id though the player is not connected.
+  - Read: `GetPlayers(list, filter)` appends the connected players, bots among them, and
+    does not clear the list. `IsBot` is `!IsRealPlayer`. `GetPosition()` is the
+    controlled entity's place: the character, the seat's block, a remote-controlled block
+    wherever it is, and zero when nothing is controlled, which is so from 5 s after a death
+    until the respawn. `Character` is the same object on foot and seated, the body for a
+    while after a death, then null.
+  - Read: `IMyPlayerCollection.TryGetIdentityId(ulong steamId)` (the mod's interface has
+    this one parameter; the game's own `MyPlayerCollection` adds `int serialId = 0`) looks
+    the Steam id up in the players' table and gives 0 for a Steam id nobody has. That
+    table is saved with the world and keeps players who are not connected; an entry goes
+    only when its identity is removed. So it gives the identity of a player who is not
+    connected too (as `TryGetSteamId` does the other way, run above).
+  - Read: `IMyPlayer.DisplayName` is set from the player's builder when the player is made
+    (`MyPlayer.Init`), with the platform's icon trimmed off; a joining player's builder
+    takes the identity's `DisplayPlatformName`, the name of the platform account (Steam).
+    It is not the character's name and not unique.
+- **Grids near a point** (run). Around a spawned truck (2 grids, the truck and its
+  wheelbarrow) `MyGamePruningStructure.GetAllTopMostEntitiesInSphere(ref sphere, list,
+  MyEntityQueryType.Both)` with 300 m and with 2000 m gave the same 8 entities: 2
+  `MyCubeGrid` (both of the truck's), 1 `MyPlanet`, 2 `MyVoxelPhysics`, 3
+  `MyForageableEntity`. The start's five grids were further. The grids' `WorldAABB` lay 0
+  and 3.6 m from the truck's pivot. 100 queries took 0.07 ms for either size, in each run.
+  A second query into the same list doubled it (8 then 16): it appends. Closed in a tick
+  and asked in the same tick, both grids were returned with `MarkedForClose` true; in the
+  next tick neither was. So a check skips `MarkedForClose` grids itself.
+  - Read: it tests the sphere against each entity's stored box, allocates nothing, returns
+    voxel maps, characters, floating objects, safe zones and grids, also a grid without
+    physics, and none of it depends on a player being near.
+- **Safe zones:** see *Safe zones*. A mod can make and remove them, so the director's case
+  can test its check on real zones.
+- **A long hold** (run). The hold of task 2 keeps a loose parent where it came while its
+  pinned pieces are on the way. Tried with the example's truck (one grid of 509 blocks,
+  loose), planned by `PlanJob` at sites 2 km apart, the same sites in every run, spawned
+  through a runner of the case's own; the case set each grid back to the matrix it came
+  with and the velocities to zero each tick, as `PieceHandle.Hold` does.
+  - The truck alone, held 120 ticks then let go, measured 240 ticks after it came: at 5 of
+    6 sites it stood 0.012 to 0.040 m from its place and turned 0.03 to 0.99°. Let go at
+    once at fresh sites (three per run, four runs): 0.035 to 0.043 m and at most 0.07°.
+    While held it sank 0.004 to 0.025 m in a tick before it was put back.
+  - **At one of the six sites the truck broke whether held or not.** Let go at once there
+    (only the engine's own hold until it has ground), it was thrown 0.05 to 0.46 m a tick
+    from tick 7 to 71 after it came and lost 62 of 509 blocks (447 left, 0.80 m from its
+    place). Held 120 ticks from its arrival, it lost 28 and 39 blocks in ticks 7 to 13 (two
+    runs), the ticks the planet's collision came, then stood still; let go, it moved 0.30
+    to 1.8 m. Spawned again at the same site while the collision was already there, it
+    lost nothing, held or not (moved 0.40 and 0.51 m). Not the long hold.
+  - **Why, looked into with a second throw-away case** (two runs; the spike's sites planned
+    again in the same order, the bad one and a good one each given the truck twice, let
+    go at once). The bad site is the third the spike planned, at place index 11 (angle
+    2.585 rad of the spike's sweep; truck pivot -50877 -12313 31657); the good one 8.5 km
+    from it.
+    - **Nothing stood there.** Within 50 m before the spawn: the planet alone. The spike
+      and this case ran first in the session, so no other case had made anything. Of the
+      other cases' fixed places the nearest is 29 km away (the world's start grids 105
+      km); `loose-pieces-rest` walks the same curve from angle 0 in steps of 0.035 rad and
+      could come near, but runs later and sweeps. The spike's own earlier parts were 17
+      and 29 km away and swept.
+      In the tick the first block went: the truck, the planet and two `MyVoxelPhysics`
+      entities, the planet's collision sectors (1024 m), one of which had just come.
+    - **It was not planned into the ground.** The planner saw a slope of 14.3° (the
+      truck's profile `Loose` allows 15°), ground from -0.001 to 0.094 m around its pivot
+      (no `MaxHeightVariation` limit is set for `Loose`; the default is 3 m), and set the
+      box's bottom on the highest point. Under the box on a 1 m grid (55 points) the meshed
+      ground (`GetIntersectionWithLine`) lay at most 0.011 m over the height map, the
+      map's slope reached 16.6°, no point was 30° or steeper (no surface detail), and the
+      box's bottom was nowhere inside the mesh. Each block's lowest face was 0.045 m or
+      more over the mesh. The physics shape itself, by rays once it was there
+      (`MyAPIGateway.Physics.CastRay`), lay -0.007 to 0.037 m from the mesh, and the box's
+      bottom at least 0.005 m over it, touching only at two diagonal corners: (±2 m, +5 m)
+      and (+1 to +2 m, -5 m) of the box were under 2 cm.
+    - **What broke:** only the truck's lowest layer of armour, the blocks of its flat
+      underside (the truck has suspensions but no wheels, so it lies on armour): first at
+      its rear end, then its front end, then two suspensions. In the first run the truck
+      sank 0.012 m in 6 ticks, then in tick 7, when the collision came, was struck to 4.4
+      m/s and 1.5 rad/s and lost 3, 20, 1, 1 and 23 blocks in ticks 7 to 15 (459 left). In
+      the second run it lost blocks in ticks 8 to 49 while it slid 2.4 m down the slope,
+      at up to 10 m/s and 3.7 rad/s for single ticks (496 left).
+    - Spawned again at once at the same place (the same pose to the millimetre, the
+      collision there, 16 pieces of debris of the first truck within 50 m, some touching
+      its box) it lost nothing, though it fell 0.04 to 0.15 m and rocked up to 0.9 m. At
+      the good site (slope 12.0°, the same height variation, 0.009 m clear of the mesh) the
+      truck sank 0.011 m and stood still both times.
+    - **So: the ground, not something in the way, and not a piece planned into the
+      ground.** A flat armour underside resting on two diagonal corners of a slope at the
+      truck's limit rocks and slides when the collision comes, and the contact impulses
+      break its lowest blocks. Whether that happens is up to physics: the same pose broke
+      the first time and not the second, in every run. The planner's checks (slope 14.3°
+      under 15°, variation 0.095 m under 3 m) let it pass because they hold. Found here,
+      not followed up: a `MaxSlope` for the wheelless truck lower than the profile's 15°
+      is a matter for the content (Hendrik), and phase 8 does not change it.
+- **The held parent with its child** (run, four runs of three sites each). The truck with
+  the wheelbarrow pinned on it, through a factory that started the wheelbarrow 90 ticks
+  late while the case held the truck, until the tick the wheelbarrow was in the world
+  (92 ticks), then let go; against the same plan with no delay and no hold (the
+  wheelbarrow came 2 ticks after the truck). Measured 300 ticks after the wheelbarrow came,
+  in the truck's frame against its authored place:
+  - Held: the truck moved 0.028 to 0.036 m in the tick it was let go (at most 0.14 m/s),
+    0.034 to 0.056 m in all; no block lost. The wheelbarrow lay 0.364 m from its authored
+    place and turned 10.79° in 10 of 12, and 0.15 m and 43.3° in 2 (the same site, two
+    runs). None fell over.
+  - Not held: the wheelbarrow at 10.79° and 0.364 m in 8 of 12; 26.9°, 43.3° twice, and once
+    fallen over (177°, 4.15 m off) at the site where the held one lay at 43°.
+  - So holding the truck made nothing worse: the child was not thrown off and the truck did
+    not jump when let go. The 10.79° is the wheelbarrow settling onto its legs from its
+    authored place, as on the ground (*Planet physics and dynamic grids*).
+- **The site checks left out** (design §5.2; Hendrik, 2026-12-11).
+  - Run, called once at the test site: `MyVoxelBase.GetMaterialAt(ref Vector3D)` gave
+    `Ice_03` 1 m under the surface. `GetVoxelContentInBoundingBox_Fast(localBox,
+    worldMatrix)` (box in the matrix's frame) gave (447.6, 0.448) for a cube of 8 m around
+    that point: content summed and its share of full. `GetIntersectionWithLine(ref LineD,
+    out Vector3D?)` met the planet 0.009 m from the surface `PlanetTerrain` samples.
+  - Read: dug ground shows by those two, coarsely by the second; the storage's own record
+    of a modified range is not reachable. Trees and boulders exist only in environment
+    sectors, which are not there 2.5 km from every player, and the game's call that makes
+    and clears them is not on the whitelist (`MyPlanetEnvironmentComponent`, refused
+    above). The water mod answers on mod message 50271 (`WaterAPI` in the MES reference).
 
 ## Marker sync (design §8a)
 
@@ -1668,6 +1883,10 @@ commands that take a place, `at <GPS entry>` and `here` (below).
   tested. A pinned piece is not held: it lies on its parent's grid, which has collision.
   Not covered: a loose piece pinned beside its parent instead of on it, and parts that the
   game splits off a held piece a frame after it came.
+- A truck held this way for 120 ticks, and one held while its wheelbarrow came 90 ticks
+  late, stood as well as one let go at once; at one site, a slope of 14.3° where its flat
+  underside rested on two corners, the truck broke as the planet's collision came, held
+  or not (phase 8 task 1, *Director*).
 - The reference mods have nothing for this. MES and LiteNPCSpawner make planetary
   installations static (`ForceStaticGrid`). The old Scrapyard content spawned its loose
   pieces 1 to 3 m over the ground (the `<Y>` of the spawn group's prefab, `MinAltitude` 0
