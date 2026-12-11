@@ -67,7 +67,11 @@ namespace Scrapyard.Engine.Spawning
             get { return _outcomes; }
         }
 
-        /// <summary>"A/Shed: why" for each failed piece, by its structure's key, in the plan's order. A job cancelled with nothing working has none.</summary>
+        /// <summary>
+        /// "A/Shed: why" for each failed piece, by its structure's key, in the plan's order;
+        /// then the reason of a job cancelled with one. A job cancelled without a reason and
+        /// with nothing working has none.
+        /// </summary>
         public IList<string> Failures
         {
             get { return _failures; }
@@ -119,6 +123,16 @@ namespace Scrapyard.Engine.Spawning
         /// </summary>
         public void Cancel()
         {
+            Cancel(null);
+        }
+
+        /// <summary>
+        /// As <see cref="Cancel()"/>, for a reason: the pieces it discards fail with
+        /// <paramref name="why"/>, and it is added once more to <see cref="Failures"/> as a
+        /// line about the job, after those of the pieces. Null: as <see cref="Cancel()"/>.
+        /// </summary>
+        public void Cancel(string why)
+        {
             if (State != SpawnState.Running)
                 return;
 
@@ -127,14 +141,17 @@ namespace Scrapyard.Engine.Spawning
                 if (_outcomes[i] == PieceOutcome.Started)
                 {
                     IPieceHandle handle = _handles[i];
-                    string why = handle.Progress == PieceProgress.Failed ? handle.Failure : "the job was cancelled";
+                    string failure = handle.Progress == PieceProgress.Failed ? handle.Failure : why ?? "the job was cancelled";
                     handle.Discard();
-                    Fail(i, why);
+                    Fail(i, failure);
                 }
                 else if (_outcomes[i] == PieceOutcome.Waiting)
                     _outcomes[i] = PieceOutcome.Skipped;
             }
 
+            // Nothing fails after this, so the line is not lost to a later rebuild of the list.
+            if (why != null)
+                _failures.Add(why);
             State = SpawnState.Failed;
         }
 

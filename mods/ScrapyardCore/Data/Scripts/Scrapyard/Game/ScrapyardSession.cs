@@ -22,6 +22,37 @@ namespace Scrapyard.Game
     {
         private const string LogPrefix = "Scrapyard: ";
 
+        // An exception caught in every update is logged again after this many updates.
+        private const long RelogUpdates = 3600;
+
+        // What an update's guard has logged: an exception that comes in every update is
+        // logged when it changes, or once in RelogUpdates, with how often it came meanwhile.
+        private sealed class Guard
+        {
+            private readonly string _what;
+            private string _last;
+            private long _loggedAt;
+            private int _caught;
+
+            public Guard(string what)
+            {
+                _what = what;
+            }
+
+            public void Caught(Exception e, long update)
+            {
+                _caught++;
+                string text = e.GetType().Name + ": " + e.Message;
+                if (text == _last && update - _loggedAt < RelogUpdates)
+                    return;
+
+                MyLog.Default.WriteLineAndConsole(LogPrefix + "error: " + _what + " failed" + (_caught > 1 ? " " + _caught + " times since: " : ": ") + e);
+                _last = text;
+                _loggedAt = update;
+                _caught = 0;
+            }
+        }
+
         /// <summary>The content of all loaded mods. Null on a client and outside a session.</summary>
         public static ContentRegistry Content { get; private set; }
 
@@ -43,6 +74,10 @@ namespace Scrapyard.Game
 
         // Set at unload. Should the game keep the handler all the same, it must do nothing in the next session.
         private bool _unloaded;
+
+        private long _updates;
+        private readonly Guard _trackerGuard = new Guard("the tracker's update");
+        private readonly Guard _spawnsGuard = new Guard("the spawns' update");
 
         public override void LoadData()
         {
@@ -139,11 +174,29 @@ namespace Scrapyard.Game
                 _listening = true;
             }
 
-            // The tracker first: the runner's jobs see the table of this tick.
-            if (Tracking != null)
-                Tracking.Update();
-            if (Spawns != null)
-                Spawns.Update();
+            // The tracker first: the runner's jobs see the table of this tick. An exception
+            // out of the session's update ends the server, so each is caught for itself, and
+            // one that throws does not keep the other from its update.
+            _updates++;
+            try
+            {
+                if (Tracking != null)
+                    Tracking.Update();
+            }
+            catch (Exception e)
+            {
+                _trackerGuard.Caught(e, _updates);
+            }
+
+            try
+            {
+                if (Spawns != null)
+                    Spawns.Update();
+            }
+            catch (Exception e)
+            {
+                _spawnsGuard.Caught(e, _updates);
+            }
         }
 
         protected override void UnloadData()

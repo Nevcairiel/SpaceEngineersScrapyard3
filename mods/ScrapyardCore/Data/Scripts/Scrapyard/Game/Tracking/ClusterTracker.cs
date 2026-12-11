@@ -140,17 +140,31 @@ namespace Scrapyard.Game.Tracking
             }
 
             _asking = asking;
-            foreach (long entityId in asking)
+            try
             {
-                // Closed or let go since the event: there is nothing to ask.
-                Watched watched;
-                if (!_watched.TryGetValue(entityId, out watched) || watched.Grid.MarkedForClose)
-                    continue;
+                foreach (long entityId in asking)
+                {
+                    // Each for itself: a grid that throws is not asked again for ever, and
+                    // keeps none of the others from being asked.
+                    try
+                    {
+                        // Closed or let go since the event: there is nothing to ask.
+                        Watched watched;
+                        if (!_watched.TryGetValue(entityId, out watched) || watched.Grid.MarkedForClose)
+                            continue;
 
-                Table.SetClaimed(entityId, Claimed(watched.Grid));
+                        Table.SetClaimed(entityId, Claimed(watched.Grid));
+                    }
+                    catch (Exception e)
+                    {
+                        MyLog.Default.WriteLineAndConsole(LogPrefix + "error: asking a grid for its owners failed: " + e);
+                    }
+                }
             }
-
-            asking.Clear();
+            finally
+            {
+                asking.Clear();
+            }
         }
 
         /// <summary>No event of the game changes the table afterwards.</summary>

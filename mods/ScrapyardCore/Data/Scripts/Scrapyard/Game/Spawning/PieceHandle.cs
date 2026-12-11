@@ -79,6 +79,12 @@ namespace Scrapyard.Game.Spawning
             get { return _stage == Stage.Failed ? _failure : null; }
         }
 
+        /// <summary>The key of the piece's structure, for the log.</summary>
+        public string Structure
+        {
+            get { return _piece.Structure.Key; }
+        }
+
         /// <summary>Its builders are made and it has no placeholder yet.</summary>
         public bool IsWaiting
         {
@@ -350,6 +356,27 @@ namespace Scrapyard.Game.Spawning
         {
             MyLog.Default.WriteLineAndConsole("Scrapyard: gave up on the spawn of '" + _piece.Structure.Prefab + "' from '" + _placeholder
                 + "'. The placeholder stays taken until the game has created the grids; they are closed when they come");
+        }
+
+        /// <summary>
+        /// Its update threw: it fails with <paramref name="why"/>, so that its job sees it
+        /// failed in its next step, and lets go of what it holds. It fails first, so that a
+        /// second exception in letting go leaves it failed all the same.
+        /// </summary>
+        /// <remarks>
+        /// The update touches a waiting piece and one in the world, never one the game is
+        /// spawning. A waiting piece may have taken its placeholder before the throw. A piece
+        /// in the world has its grids closed; when its job had already seen it there, the
+        /// job keeps it as added, and the tracker hears of the close.
+        /// </remarks>
+        public void Broke(string why)
+        {
+            Stage stage = _stage;
+            Fail(why);
+            _held = null;
+            if (stage == Stage.Waiting && _placeholder != null)
+                _placeholders.Return(_placeholder);
+            Close();
         }
 
         private void Fail(string why)

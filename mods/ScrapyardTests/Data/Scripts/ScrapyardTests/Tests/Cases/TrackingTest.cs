@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using Sandbox.Definitions;
 using Sandbox.Game.Entities;
 using Sandbox.ModAPI;
@@ -24,8 +25,11 @@ namespace Scrapyard.Tests.Cases
     /// and looks at the record the table keeps of it: what it names, which grids it has,
     /// and how it ends when they are closed. Then the events at the wrong time: jobs
     /// cancelled before and as their anchor arrives, an ownership change on a grid that
-    /// closes in the same tick, and grids closed after the tracker was unloaded. Every grid
-    /// it made is removed again.
+    /// closes in the same tick, and grids closed after the tracker was unloaded. And what the
+    /// runner does when something it calls throws: a job's callback, a plan's terrain and
+    /// callback, a job's start of a piece, a piece's update. The runner writes into a log of
+    /// the case, where the errors it was made to log are looked for. Every grid it made is
+    /// removed again.
     /// </summary>
     public sealed class TrackingTest : IGameTest
     {
@@ -38,6 +42,14 @@ namespace Scrapyard.Tests.Cases
 
         // An identity that nothing has: a new owner that is no player.
         private const long Nobody = 123456789;
+
+        // What the case makes throw, each its own text so that its error line can be told.
+        private const string DoneThrows = "the case's callback throws";
+        private const string TerrainThrows = "the case's terrain throws from its third call";
+        private const string TerrainDoneThrows = "the callback of the plan whose terrain throws throws too";
+        private const string StartThrows = "the case's factory throws for the third piece";
+        private const string Invalid = "System.InvalidOperationException: ";
+        private const string ErrorPrefix = "Scrapyard: error: ";
 
         // The first site of the recorded plans, as example-clusters-stand plans the Farm.
         private static readonly Vector3D Direction = new Vector3D(-0.752, 0.245, -0.036);
@@ -54,7 +66,11 @@ namespace Scrapyard.Tests.Cases
         private ClusterTable _table;
         private ClusterTracker _tracker;
         private SpawnRunner _runner;
+        private Starts _starts;
         private readonly List<SpawnJob> _jobs = new List<SpawnJob>();
+
+        // Every line the case's runner wrote.
+        private readonly List<string> _log = new List<string>();
 
         // Called in each update after the runner's, for what is to be seen between its steps.
         private Action _afterRunner;
@@ -66,7 +82,7 @@ namespace Scrapyard.Tests.Cases
 
         public int TimeoutTicks
         {
-            get { return MostTicksForFarm + 3 * MostTicksPerSpawn + 1000; }
+            get { return MostTicksForFarm + 7 * MostTicksPerSpawn + 1000; }
         }
 
         public GameTestStatus Update(GameTestContext context)
@@ -114,7 +130,11 @@ namespace Scrapyard.Tests.Cases
                 yield break;
             }
 
-            var parts = new Func<IEnumerable<string>>[] { FarmPart, CancelledWhileSpawningPart, CancelledOnArrivalPart, UnloadedPart };
+            // The part that unloads the tracker comes last.
+            var parts = new Func<IEnumerable<string>>[]
+            {
+                FarmPart, CancelledWhileSpawningPart, CancelledOnArrivalPart, ThrowingDonePart, ThrowingTerrainPart, ThrowingStartPart, ThrowingHandlePart, UnloadedPart,
+            };
             foreach (Func<IEnumerable<string>> part in parts)
             {
                 foreach (string step in part())
@@ -154,7 +174,9 @@ namespace Scrapyard.Tests.Cases
             // Of the case's own, so that what it counts is its own.
             _table = new ClusterTable();
             _tracker = new ClusterTracker(_table, id => MyAPIGateway.Players.TryGetSteamId(id) != 0);
-            _runner = new SpawnRunner(new PieceFactory(ScrapyardSession.Prefabs, new PlaceholderPool(), _tracker), _tracker);
+            var factory = new PieceFactory(ScrapyardSession.Prefabs, new PlaceholderPool(), _tracker);
+            _starts = new Starts(factory);
+            _runner = new SpawnRunner(factory, _starts, _tracker, line => _log.Add(line));
             return null;
         }
 
@@ -399,6 +421,292 @@ namespace Scrapyard.Tests.Cases
             yield return NothingOf(job, ended, "a job cancelled in the update its anchor arrived");
         }
 
+        // A callback that throws. Two jobs end in the same update, the throwing one first: its
+        // error is logged, the other's callback is called all the same, and the throwing
+        // one's cluster is live. Their anchors are held back until both are in the world, so
+        // that both jobs see them in the same step.
+        private IEnumerable<string> ThrowingDonePart()
+        {
+            int from = _log.Count;
+            int threwAt = -1, calledAt = -1;
+            SpawnJob throwing = SpawnTruck(() =>
+            {
+                threwAt = _tick;
+                throw new InvalidOperationException(DoneThrows);
+            });
+            SpawnJob other = SpawnTruck(() => calledAt = _tick);
+            _starts.Held.Add(throwing.Cluster);
+            _starts.Held.Add(other.Cluster);
+
+            // Here the tracker has had its update and the runner not yet.
+            int start = _tick;
+            while (_table.Cluster(throwing.Cluster) == null || _table.Cluster(other.Cluster) == null)
+            {
+                if (_tick - start > MostTicksPerSpawn)
+                {
+                    yield return "the two trucks were not both in the world after " + MostTicksPerSpawn + " ticks: " + throwing.State + ", " + other.State;
+                    yield break;
+                }
+
+                yield return null;
+            }
+
+            _starts.Held.Clear();
+            yield return null;
+
+            if (threwAt < 0 || calledAt != threwAt)
+            {
+                yield return "of two jobs whose anchors were let go in the same update, the throwing one's callback was " + (threwAt < 0 ? "not called" : "called in tick " + threwAt)
+                    + " and the other's " + (calledAt < 0 ? "not at all" : "in tick " + calledAt);
+                yield break;
+            }
+
+            ClusterRecord record = _table.Cluster(throwing.Cluster);
+            if (throwing.State != SpawnState.Done || record == null || record.Placing)
+                yield return "the job whose callback threw is " + throwing.State + " and its record " + (record == null ? "is not live" : "is still being placed");
+
+            yield return Errors(from, "a callback that throws", "the callback of " + Named(throwing), Invalid + DoneThrows);
+        }
+
+        // A plan whose terrain throws: its callback is called once, with neither plan nor job
+        // and the reason, and throws too; the plan given after it is planned and spawned.
+        private IEnumerable<string> ThrowingTerrainPart()
+        {
+            int from = _log.Count;
+            StructureDef truck = Structure(Truck);
+            Vector3D site = _frame.ToWorld(TruckPiece(-1).Spot);
+
+            int failedCalls = 0;
+            bool failedGotMore = false;
+            string reason = null;
+            _runner.PlanAndSpawn(ClusterRoll.RollStructure(ScrapyardSession.Content, truck, _terrain.Info, 1), new FailingTerrain(_terrain), site, _founder, (plan, job, why) =>
+            {
+                failedCalls++;
+                failedGotMore |= plan != null || job != null;
+                reason = why;
+                throw new InvalidOperationException(TerrainDoneThrows);
+            });
+
+            bool afterDone = false;
+            ClusterPlan afterPlan = null;
+            SpawnJob afterJob = null;
+            string afterWhy = null;
+            _runner.PlanAndSpawn(ClusterRoll.RollStructure(ScrapyardSession.Content, truck, _terrain.Info, 1), _terrain, site, _founder, (plan, job, why) =>
+            {
+                afterDone = true;
+                afterPlan = plan;
+                afterJob = job;
+                afterWhy = why;
+            });
+
+            int start = _tick;
+            while (!afterDone)
+            {
+                if (_tick - start > MostTicksPerSpawn)
+                {
+                    yield return "the plan given after the one whose terrain throws has not ended after " + MostTicksPerSpawn + " ticks; the throwing one's callback was called " + failedCalls + " times";
+                    yield break;
+                }
+
+                yield return null;
+            }
+
+            for (int i = 0; i < 10; i++)
+                yield return null;
+
+            const string expected = "planning failed unexpectedly: InvalidOperationException:";
+            if (failedCalls != 1 || failedGotMore || reason == null || !reason.StartsWith(expected, StringComparison.Ordinal))
+            {
+                yield return "the callback of the plan whose terrain throws was called " + failedCalls + " times" + (failedGotMore ? ", with a plan or a job" : "")
+                    + ", with the reason '" + reason + "', expected once with one that starts '" + expected + "'";
+                yield break;
+            }
+
+            if (afterPlan == null || afterJob == null || afterJob.State != SpawnState.Done)
+                yield return "the plan given after the one whose terrain throws was " + (afterPlan == null ? "not planned: " + afterWhy : "planned and its job is " + afterJob.State);
+
+            // As the runner names a plan: its structure, its seed and its site.
+            CultureInfo invariant = CultureInfo.InvariantCulture;
+            string planned = "the structure '" + truck.Key + "' with seed 1 at " + site.X.ToString("G17", invariant) + " " + site.Y.ToString("G17", invariant) + " " + site.Z.ToString("G17", invariant);
+            yield return Errors(from, "a terrain that throws and its callback", "planning " + planned, Invalid + TerrainThrows, "the callback of " + planned, Invalid + TerrainDoneThrows);
+        }
+
+        // A spawn job whose start of a piece throws, in the step that started the piece
+        // before it: the job is cancelled with the reason and leaves the runner as any ended
+        // job does. The piece started with it is discarded and never comes; the anchor stands
+        // and is tracked, and its record is placed.
+        private IEnumerable<string> ThrowingStartPart()
+        {
+            int from = _log.Count;
+            StructureDef truck = Structure(Truck);
+            if (truck.Piece.Blocks >= SpawnSettings.BlocksPerTick)
+            {
+                yield return "the truck has " + truck.Piece.Blocks + " blocks, so a step can't start two of it under the budget of " + SpawnSettings.BlocksPerTick;
+                yield break;
+            }
+
+            var plan = new ClusterPlan { Site = _frame.Origin, Centre = _frame.Origin, Up = _frame.Up, Radius = 10 };
+            plan.Pieces.Add(TruckPiece(-1));
+            plan.Pieces.Add(TruckPiece(0));
+            plan.Pieces.Add(TruckPiece(0));
+
+            int calls = 0;
+            SpawnJob given = null;
+            SpawnJob job = _runner.Spawn(plan, _founder, ended =>
+            {
+                calls++;
+                given = ended;
+            });
+            _jobs.Add(job);
+            _starts.ThrowFor = job.Cluster;
+
+            int start = _tick;
+            while (calls == 0)
+            {
+                if (_tick - start > MostTicksPerSpawn)
+                {
+                    yield return "a job whose third piece's start throws has not ended after " + MostTicksPerSpawn + " ticks: " + job.State;
+                    yield break;
+                }
+
+                yield return null;
+            }
+
+            _starts.ThrowFor = -1;
+            string why = "a step failed unexpectedly: InvalidOperationException: " + StartThrows;
+            if (calls != 1 || given != job || job.State != SpawnState.Failed)
+            {
+                yield return "a job whose third piece's start throws is " + job.State + ", and its callback was called " + calls + " times" + (given == job ? "" : " with another job");
+                yield break;
+            }
+
+            if (job.Outcomes[0] != PieceOutcome.Added || job.Outcomes[1] != PieceOutcome.Failed || job.Outcomes[2] != PieceOutcome.Skipped)
+            {
+                yield return "after a job whose third piece's start threw, its outcomes are " + string.Join(", ", job.Outcomes) + ", expected Added, Failed, Skipped";
+                yield break;
+            }
+
+            if (job.Failures.Count != 2 || job.Failures[0] != truck.Key + ": " + why || job.Failures[1] != why)
+            {
+                yield return "the failures of a job whose third piece's start threw are '" + string.Join("; ", job.Failures) + "', expected the second piece's and the job's, with '" + why + "'";
+                yield break;
+            }
+
+            // The second piece was being built when it was discarded: nothing of it comes.
+            ClusterRecord record = _table.Cluster(job.Cluster);
+            for (int i = 0; i < 60; i++)
+            {
+                if (record == null || _table.Cluster(job.Cluster) != record || record.Placing || record.Grids.Count == 0)
+                {
+                    yield return "after a job whose third piece's start threw, the record " + (record == null || _table.Cluster(job.Cluster) != record ? "is not live" : record.Placing ? "is still being placed" : "has no grid");
+                    yield break;
+                }
+
+                foreach (TrackedGrid grid in record.Grids)
+                {
+                    var entity = MyAPIGateway.Entities.GetEntityById(grid.EntityId) as IMyCubeGrid;
+                    if (grid.Piece != 0 || entity == null || entity.MarkedForClose)
+                    {
+                        yield return "the record's grid " + grid.EntityId + " of piece " + grid.Piece + " is " + (grid.Piece != 0 ? "not the anchor's" : "not in the world");
+                        yield break;
+                    }
+                }
+
+                int mine = Mine().Count;
+                if (mine != record.Grids.Count)
+                {
+                    yield return mine + " grids of the case are in the world, the anchor's record has " + record.Grids.Count + ": the discarded piece came";
+                    yield break;
+                }
+
+                yield return null;
+            }
+
+            if (!_log.Exists(line => line.EndsWith(": not spawned: " + why, StringComparison.Ordinal)))
+            {
+                yield return "the runner logged no 'not spawned' line with '" + why + "'";
+                yield break;
+            }
+
+            yield return Errors(from, "a start of a piece that throws", "a step of " + Named(job), Invalid + StartThrows);
+        }
+
+        // A piece whose update throws: here a held truck whose structure lost its measure
+        // after it came, which the hold reads. The piece fails, its grids are closed, its
+        // job sees it failed and reports it, and the other pieces are updated as before.
+        private IEnumerable<string> ThrowingHandlePart()
+        {
+            int from = _log.Count;
+            int ended = _table.Ended.Count;
+            StructureDef truck = Structure(Truck);
+            if (truck.Piece.HasStatic)
+            {
+                yield return "the truck has a static grid, so the factory never holds it";
+                yield break;
+            }
+
+            PlannedPiece piece = TruckPiece(-1);
+            var plan = new ClusterPlan { Site = _frame.Origin, Centre = piece.World.Translation, Up = _frame.Up, Radius = 10 };
+            plan.Pieces.Add(piece);
+            int calls = 0;
+            SpawnJob job = _runner.Spawn(plan, _founder, done => calls++);
+            _jobs.Add(job);
+
+            // Here the tracker has had its update and the runner not yet, so the factory's
+            // first hold of the piece comes after the change.
+            bool changed = false;
+            int start = _tick;
+            while (calls == 0)
+            {
+                if (_tick - start > MostTicksPerSpawn)
+                {
+                    yield return "a job whose piece's update throws has not ended after " + MostTicksPerSpawn + " ticks: " + job.State;
+                    yield break;
+                }
+
+                if (!changed && _table.Cluster(job.Cluster) != null)
+                {
+                    if (job.Outcomes[0] != PieceOutcome.Started)
+                    {
+                        yield return "when the truck's record was opened, its outcome was already " + job.Outcomes[0];
+                        yield break;
+                    }
+
+                    piece.Structure = new StructureDef { Mod = truck.Mod, Id = truck.Id, File = truck.File, Prefab = truck.Prefab };
+                    changed = true;
+                }
+
+                yield return null;
+            }
+
+            if (!changed)
+            {
+                yield return "the truck's record was never seen open: " + job.State + ", " + string.Join("; ", job.Failures);
+                yield break;
+            }
+
+            const string failed = "failed unexpectedly: NullReferenceException: ";
+            if (calls != 1 || job.State != SpawnState.Failed || job.Failures.Count != 1 || !job.Failures[0].StartsWith(truck.Key + ": " + failed, StringComparison.Ordinal))
+            {
+                yield return "a job whose piece's update threw is " + job.State + " with the failures '" + string.Join("; ", job.Failures) + "', its callback called " + calls
+                    + " times; expected Failed, once, with '" + truck.Key + ": " + failed + "...'";
+                yield break;
+            }
+
+            for (int i = 0; i < 10; i++)
+                yield return null;
+
+            if (_table.Cluster(job.Cluster) != null || _table.Ended.Count != ended)
+                yield return "the job whose anchor's update threw left " + (_table.Cluster(job.Cluster) != null ? "a record" : "an ended entry");
+            int left = Mine().Count;
+            if (left > 0)
+                yield return "the piece whose update threw left " + left + " grids in the world";
+            if (!_log.Exists(line => line.Contains(": not spawned: " + truck.Key + ": " + failed)))
+                yield return "the runner logged no 'not spawned' line for the piece whose update threw";
+
+            yield return Errors(from, "a piece's update that throws", "updating a piece of " + truck.Key, "System.NullReferenceException: ");
+        }
+
         // Review Focus 4: the session ends with a live record. The tracker is unloaded first,
         // and the grids closed afterwards change nothing in the table.
         private IEnumerable<string> UnloadedPart()
@@ -545,25 +853,68 @@ namespace Scrapyard.Tests.Cases
         // The truck alone as a cluster of its own, at the next spot it can stand on.
         private SpawnJob SpawnTruck(Action done)
         {
-            StructureDef truck = Structure(Truck);
-            Vector2D spot = Vector2D.Zero;
-            Standing standing = default(Standing);
-            for (int tries = 0; ; tries++)
-            {
-                if (tries > 200)
-                    throw new InvalidOperationException("no spot near the site takes the truck");
-                spot = new Vector2D(200 * (_spots % 10) - 900, 200 * (_spots / 10) - 900);
-                _spots++;
-                standing = PieceStand.At(_terrain, _frame, truck, spot, 0, false);
-                if (standing.Failure == null)
-                    break;
-            }
-
-            var plan = new ClusterPlan { Site = _frame.Origin, Centre = standing.World.Translation, Up = _frame.Up, Radius = 10 };
-            plan.Pieces.Add(new PlannedPiece { Structure = truck, Kind = PieceKind.Anchor, World = standing.World, Spot = spot, Footprint = standing.Footprint, Bottom = standing.Bottom });
+            PlannedPiece piece = TruckPiece(-1);
+            var plan = new ClusterPlan { Site = _frame.Origin, Centre = piece.World.Translation, Up = _frame.Up, Radius = 10 };
+            plan.Pieces.Add(piece);
             SpawnJob job = _runner.Spawn(plan, _founder, ended => done());
             _jobs.Add(job);
             return job;
+        }
+
+        // A truck at the next spot it can stand on; it hangs on the anchor, or is the anchor.
+        private PlannedPiece TruckPiece(int parent)
+        {
+            StructureDef truck = Structure(Truck);
+            for (int tries = 0; tries <= 200; tries++)
+            {
+                var spot = new Vector2D(200 * (_spots % 10) - 900, 200 * (_spots / 10) - 900);
+                _spots++;
+                Standing standing = PieceStand.At(_terrain, _frame, truck, spot, 0, false);
+                if (standing.Failure == null)
+                {
+                    return new PlannedPiece
+                    {
+                        Structure = truck,
+                        Kind = parent < 0 ? PieceKind.Anchor : PieceKind.Scatter,
+                        Parent = parent,
+                        World = standing.World,
+                        Spot = spot,
+                        Footprint = standing.Footprint,
+                        Bottom = standing.Bottom,
+                    };
+                }
+            }
+
+            throw new InvalidOperationException("no spot near the site takes the truck");
+        }
+
+        // As the runner names a job: its cluster, its structure and its seed.
+        private static string Named(SpawnJob job)
+        {
+            return "cluster " + job.Cluster + ", the structure '" + Structure(Truck).Key + "' with seed 0";
+        }
+
+        // The runner logged these errors since the line given, and no other: for each a pair
+        // of what the line starts with after the prefix, and what follows its " failed: ".
+        private string Errors(int from, string what, params string[] expected)
+        {
+            var errors = new List<string>();
+            for (int i = from; i < _log.Count; i++)
+            {
+                if (_log[i].StartsWith(ErrorPrefix, StringComparison.Ordinal))
+                    errors.Add(_log[i]);
+            }
+
+            var wanted = new List<string>();
+            bool found = errors.Count == expected.Length / 2;
+            for (int i = 0; i + 1 < expected.Length; i += 2)
+            {
+                string head = ErrorPrefix + expected[i], tail = " failed: " + expected[i + 1];
+                wanted.Add(head + " ..." + tail);
+                found &= errors.Exists(line => line.StartsWith(head, StringComparison.Ordinal) && line.Contains(tail));
+            }
+
+            return found ? null : "after " + what + ", the runner logged " + errors.Count + " errors: " + string.Join(" / ", errors) + "; expected " + string.Join(" / ", wanted);
         }
 
         private static StructureDef Structure(string prefab)
@@ -623,6 +974,100 @@ namespace Scrapyard.Tests.Cases
             foreach (IMyCubeGrid grid in mine)
                 grid.Close();
             return mine.Count;
+        }
+
+        // What the case's jobs start their pieces through: the session's kind of factory, but
+        // it throws for the third piece of one cluster, and holds back the arrival of the
+        // pieces of others while it is told to.
+        private sealed class Starts : IPieceFactory
+        {
+            private readonly IPieceFactory _real;
+
+            public Starts(IPieceFactory real)
+            {
+                _real = real;
+            }
+
+            /// <summary>The cluster whose third piece's start throws; -1: none.</summary>
+            public long ThrowFor = -1;
+
+            /// <summary>The clusters whose pieces are shown as still working while they are in the world.</summary>
+            public readonly HashSet<long> Held = new HashSet<long>();
+
+            public IPieceHandle Start(PlannedPiece piece, long owner, PieceTag tag)
+            {
+                if (tag.Cluster == ThrowFor && tag.Piece == 2)
+                    throw new InvalidOperationException(StartThrows);
+                return new HeldHandle(this, tag.Cluster, _real.Start(piece, owner, tag));
+            }
+        }
+
+        private sealed class HeldHandle : IPieceHandle
+        {
+            private readonly Starts _starts;
+            private readonly long _cluster;
+            private readonly IPieceHandle _real;
+
+            public HeldHandle(Starts starts, long cluster, IPieceHandle real)
+            {
+                _starts = starts;
+                _cluster = cluster;
+                _real = real;
+            }
+
+            public PieceProgress Progress
+            {
+                get
+                {
+                    PieceProgress progress = _real.Progress;
+                    return progress == PieceProgress.InWorld && _starts.Held.Contains(_cluster) ? PieceProgress.Working : progress;
+                }
+            }
+
+            public string Failure
+            {
+                get { return _real.Failure; }
+            }
+
+            public void Discard()
+            {
+                _real.Discard();
+            }
+        }
+
+        // The planet, until its third call, and an exception from then on.
+        private sealed class FailingTerrain : ITerrain
+        {
+            private readonly ITerrain _real;
+            private int _calls;
+
+            public FailingTerrain(ITerrain real)
+            {
+                _real = real;
+            }
+
+            public double SampleStep
+            {
+                get { return _real.SampleStep; }
+            }
+
+            public Vector3D UpAt(Vector3D point)
+            {
+                Call();
+                return _real.UpAt(point);
+            }
+
+            public Vector3D SurfaceAt(Vector3D point)
+            {
+                Call();
+                return _real.SurfaceAt(point);
+            }
+
+            private void Call()
+            {
+                if (++_calls >= 3)
+                    throw new InvalidOperationException(TerrainThrows);
+            }
         }
     }
 }

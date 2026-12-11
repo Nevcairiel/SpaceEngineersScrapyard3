@@ -420,6 +420,82 @@ namespace Scrapyard.UnitTests.Spawning
         }
 
         [Fact]
+        public void CancelWithAReasonGivesItToTheDiscardedPiecesAndOnceToTheJob()
+        {
+            _factory.After("Truck", 5);
+            Piece("Hangar");
+            Piece("Truck");
+            Piece("Wheelbarrow", parent: 1);
+
+            Steps(2);
+            _job.Cancel("a step failed unexpectedly: InvalidOperationException: no");
+
+            Assert.Equal(SpawnState.Failed, _job.State);
+            Assert.Equal(new[] { "Truck@2" }, _factory.Discarded);
+            Assert.Equal(new[] { Added, Failed, Skipped }, _job.Outcomes);
+            Assert.Equal(new[] { "A/Truck: a step failed unexpectedly: InvalidOperationException: no", "a step failed unexpectedly: InvalidOperationException: no" }, _job.Failures);
+        }
+
+        [Fact]
+        public void CancelWithAReasonAndNothingStartedHasOnlyTheJobsLine()
+        {
+            Piece("Hangar");
+            Piece("Shed");
+
+            // With no budget in the second step the anchor is seen and the shed not started.
+            Step();
+            Step(0);
+            _job.Cancel("why");
+
+            Assert.Empty(_factory.Discarded);
+            Assert.Equal(new[] { Added, Skipped }, _job.Outcomes);
+            Assert.Equal(new[] { "why" }, _job.Failures);
+        }
+
+        [Fact]
+        public void CancelWithAReasonKeepsTheWordsOfAPieceThatHasFailedMeanwhile()
+        {
+            _factory.Fails("Shed", "no");
+            _factory.After("Shed", 0);
+            Piece("Hangar");
+            Piece("Shed");
+
+            Steps(2);
+            _job.Cancel("why");
+
+            Assert.Equal(new[] { "A/Shed: no", "why" }, _job.Failures);
+        }
+
+        [Fact]
+        public void ASecondCancelChangesNothing()
+        {
+            _factory.After("Truck", 5);
+            Piece("Hangar");
+            Piece("Truck");
+            Steps(2);
+
+            _job.Cancel("why");
+            _job.Cancel("again");
+            _job.Cancel();
+
+            Assert.Equal(new[] { "A/Truck: why", "why" }, _job.Failures);
+            Assert.Single(_factory.Discarded);
+            Assert.Equal(new[] { Added, Failed }, _job.Outcomes);
+        }
+
+        [Fact]
+        public void CancelWithAReasonLeavesAFinishedJobAsItIs()
+        {
+            Piece("Hangar");
+            Steps(2);
+
+            _job.Cancel("why");
+
+            Assert.Equal(SpawnState.Done, _job.State);
+            Assert.Empty(_job.Failures);
+        }
+
+        [Fact]
         public void APlanWithoutPiecesIsDone()
         {
             Assert.Equal(SpawnState.Done, Step());

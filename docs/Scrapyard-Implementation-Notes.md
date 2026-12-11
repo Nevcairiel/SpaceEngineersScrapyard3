@@ -70,6 +70,9 @@ draws.
   `yield`. So an own enumerator is never disposed before it has ended, which also means no
   `foreach` over an own iterator that is left early (`foreach` disposes). A `yield` is only
   written in a method, not in a property.
+  An exception thrown inside an own iterator and caught by its caller is fine: the
+  planner's work, made to throw from its terrain (phase 7 task 6), left nothing in the game
+  log, and the plans after it ran (run). The thrown enumerator is dropped, not disposed.
 - Server check: `MyAPIGateway.Multiplayer.IsServer` (true in single-player and on a local host).
 
 ## Content discovery and loading (design §3, §4.1)
@@ -1200,6 +1203,32 @@ of the three.
 
 - Game log: `MyLog.Default.WriteLineAndConsole(...)` (namespace `VRage.Utils`). Mods can use it:
   MES calls it. It also reaches the dedicated server console.
+- The spawn runner writes its lines through the `log` it was given (phase 7 task 6): the
+  session's runner into the game log (also when the log given is null), a case's runner
+  into a list of the case. The piece factory's update writes through the same log. A job
+  is named `cluster <id>, the theme '<key>' with seed <n>` (`the structure '<key>'` for one
+  without a theme, `without pieces,` for a plan without pieces); a plan as `the theme
+  '<key>' with seed <n> at <x> <y> <z>`. The errors, each `Scrapyard: error: <what> failed:
+  <exception>`:
+  - `planning <plan>`: the plan job threw. Its plan ends as not planned, its callback gets
+    `planning failed unexpectedly: <type>: <message>`, the plans after it go on.
+  - `a step of <job>`: the spawn job's step threw (a piece's start). The job is cancelled
+    with `a step failed unexpectedly: <type>: <message>`, which the pieces it discards fail
+    with and which is added once to its `Failures`; it leaves like any ended job, with a
+    `not spawned` line for each failure. What a step had seen in the world stays tracked.
+  - `cancelling <job>`: that cancel threw too; the job leaves the runner all the same.
+  - `the callback of <job>` or `the callback of <plan>`: a callback threw; the others are
+    still called.
+  - `updating a piece of <structure key>` (the factory): a piece's update threw (its
+    placeholder, its hold). The piece fails with `failed unexpectedly: <type>: <message>`,
+    gives back a placeholder it took, has its grids closed and is let go; the other pieces
+    are updated in the same tick. `letting go of a piece of <structure key>`: that threw
+    too.
+  The tracker writes into the game log: `asking a grid for its owners failed` for one grid
+  of its update, which goes on with the next and forgets the set either way. The session
+  catches the tracker's and the runner's update each for itself (`the tracker's update
+  failed`, `the spawns' update failed`) and logs the same exception again only when it
+  changes or after 3600 updates, then as `failed <n> times since: <exception>`.
 - Engine log file: `MyAPIGateway.Utilities.WriteFileInWorldStorage(name, typeof(...))`. It
   opens the file with `FileMode.Create`: **what was in it is gone**, every time. A log can't
   be appended to across sessions; either a file per session or reading the old text first
@@ -1765,7 +1794,11 @@ Checks worth automating once a harness exists:
   and logs `Scrapyard: error: ...` instead of throwing, and no case can read the game log.
   So the script looks through the run's part of the log, both sessions, for that text: each
   such line is printed (cut after 300 characters) and the run ends with `RESULT: failed`,
-  exit code 1, even when every case passed. No case logs such a line on purpose.
+  exit code 1, even when every case passed. No case logs such a line on purpose: a case that
+  provokes errors gives its `SpawnRunner` a log of its own (the constructor's fourth
+  argument, `Action<string> log`, since phase 7 task 6), which gets every line the runner
+  writes, whole and with the `Scrapyard: ` prefix, and asserts on that. The session's runner
+  writes into the game log, as the runners of the other constructors do.
 - **The in-game tests run over two sessions of the server** (since phase 7 task 2), so that
   cases can check what a save keeps. `GameTestList.First()` is the first session's list; its
   last case saves the world with `MyAPIGateway.Session.Save()`, and no other case saves. The

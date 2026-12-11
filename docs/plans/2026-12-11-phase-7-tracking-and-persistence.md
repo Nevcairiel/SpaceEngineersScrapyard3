@@ -652,10 +652,18 @@ work*). What it means for the tasks below, which were brought to it:
   ```csharp
   // SpawnRunner: the planet's overload calls this one with a PlanetTerrain.
   public void PlanAndSpawn(RolledCluster rolled, ITerrain terrain, Vector3D site, long owner, Action<ClusterPlan, SpawnJob, string> done);
+  // SpawnRunner(PieceFactory factory, IPieceFactory starts, ClusterTracker tracker, Action<string> log)
+  //   log: where the runner writes its lines, each whole, with the "Scrapyard: " prefix.
+  //   The two constructors of task 5 give the game log.
   ```
+- Since task 5 the run fails on any `Scrapyard: error:` line in the game log, and a case
+  can't read that log. So the runner writes every line of its own through the `log` it was
+  given: the session's runner into the game log, a case's runner into a list of the case,
+  where the case asserts the error line it provoked. The game log stays free of error
+  lines in a passing run.
 
 - [ ] **Step 1: In-game steps in `clusters-tracked`,** with the case's own runner:
-  - a `done` that throws: the game log has one `Scrapyard: error:` line with the
+  - a `done` that throws: the runner's log has one `Scrapyard: error:` line with the
     exception, a second job that ended in the same update had its `done` called, and the
     throwing job's cluster is live in the table;
   - a `PlanAndSpawn` over an `ITerrain` of the case that throws from its third call: `done`
@@ -664,8 +672,10 @@ work*). What it means for the tasks below, which were brought to it:
   - a spawn job whose `starts` factory (the three-argument constructor of task 5) throws
     for the second piece: the job is `Failed`, its `done` was called with it, the anchor is
     in the world and tracked, and the record is no longer `Placing`.
-- [ ] **Step 2: Run the suite.** Expected: the three steps fail, and the update's exception
-  is in the game log.
+  Each of the three steps asserts its one error line in the runner's log, of the form of
+  step 3, and that the runner logged no other error.
+- [ ] **Step 2: Run the suite.** Expected: `clusters-tracked` fails at the first of the
+  three steps with the exception the step provoked.
 - [ ] **Step 3: Implement** the three guards in `SpawnRunner`, each with a log line of the
   form `Scrapyard: error: <what> failed: <exception>`. A spawn job whose step threw is
   cancelled, and leaves the runner like any ended job: the tracker's `Ended`, its failures
