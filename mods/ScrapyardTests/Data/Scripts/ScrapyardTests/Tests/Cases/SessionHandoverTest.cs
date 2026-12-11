@@ -6,8 +6,9 @@ namespace Scrapyard.Tests.Cases
 {
     /// <summary>
     /// The first half of the proof that the run's second session is on the world the first
-    /// one saved: notes a number outside the world, sets it as a variable of the world, and
-    /// saves the world. It is the last case of the first session, and makes its one save.
+    /// one saved: notes a number outside the world and sets it as a variable of the world.
+    /// It does not save: the last case of the session, half-cluster-saved, makes the one save,
+    /// so this case comes before it.
     /// </summary>
     public sealed class SessionHandoverSaveTest : IGameTest
     {
@@ -29,15 +30,6 @@ namespace Scrapyard.Tests.Cases
             string number = new Random().Next().ToString(CultureInfo.InvariantCulture);
             SessionNotes.Set(NoteName, number);
             MyAPIGateway.Utilities.SetVariable(VariableName, number);
-
-            // Saves before it returns (run, phase 7 task 1), so the run may end the server
-            // as soon as this session's result is written.
-            if (!MyAPIGateway.Session.Save())
-            {
-                context.Message = "Session.Save() returned false";
-                return GameTestStatus.Failed;
-            }
-
             return GameTestStatus.Passed;
         }
     }

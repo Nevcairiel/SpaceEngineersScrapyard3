@@ -34,16 +34,25 @@ namespace Scrapyard.Tests
                 new TrackingTest(),
                 new ClaimTest(),
                 new SplitTest(),
+                new TableSavedFirstTest(),
                 new SessionHandoverSaveTest(),
+                new HalfClusterSavedFirstTest(),
             };
         }
 
-        /// <summary>The cases of the second session, on the world the first one saved.</summary>
+        /// <summary>
+        /// The cases of the second session, on the world the first one saved. The cluster
+        /// saved half placed is looked at before table-saved: it is checked as the load left
+        /// it, and its ticks put the clock well past the load before table-saved asks when
+        /// the record without a world ended.
+        /// </summary>
         public static IList<IGameTest> Second()
         {
             return new List<IGameTest>
             {
                 new SessionHandoverLoadTest(),
+                new HalfClusterSavedSecondTest(),
+                new TableSavedSecondTest(),
             };
         }
     }

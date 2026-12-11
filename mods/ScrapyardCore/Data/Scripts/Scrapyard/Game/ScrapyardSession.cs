@@ -12,6 +12,7 @@ using Scrapyard.Game.Spawning;
 using Scrapyard.Game.Tracking;
 using VRage.Game;
 using VRage.Game.Components;
+using VRage.Game.ModAPI;
 using VRage.Utils;
 
 namespace Scrapyard.Game
@@ -59,14 +60,23 @@ namespace Scrapyard.Game
         /// <summary>Loads and unloads prefab files for everyone in the engine. Null on a client and outside a session.</summary>
         public static PrefabLoader Prefabs { get; private set; }
 
-        /// <summary>Knows the clusters in the world and their grids. Null on a client and outside a session.</summary>
+        /// <summary>Knows the clusters in the world and their grids. Null on a client, outside a session and before BeforeStart.</summary>
         public static ClusterTracker Tracking { get; private set; }
 
-        /// <summary>Brings planned clusters into the world. Null on a client and outside a session.</summary>
+        /// <summary>Brings planned clusters into the world. Null on a client, outside a session and before BeforeStart.</summary>
         public static SpawnRunner Spawns { get; private set; }
 
-        /// <summary>Runs the admins' chat commands. Null on a client and outside a session.</summary>
+        /// <summary>Runs the admins' chat commands. Null on a client, outside a session and before BeforeStart.</summary>
         public static CommandServer Commands { get; private set; }
+
+        // The session is the server's: the engine's variables are its own.
+        private bool _server;
+
+        // Made in LoadData, given to the runner in BeforeStart.
+        private PlaceholderPool _placeholders;
+
+        // The saved table's text when it could not be read at load: each save of this session keeps it.
+        private string _unread;
 
         // Where a player types; null on a dedicated server.
         private CommandClient _client;
@@ -90,6 +100,7 @@ namespace Scrapyard.Game
             if (!MyAPIGateway.Session.IsServer)
                 return;
 
+            _server = true;
             DateTime start = DateTime.UtcNow;
             Prefabs = new PrefabLoader();
             Content = ContentLoader.Load(new GameContentFiles(), new GameData(Prefabs));
@@ -99,17 +110,13 @@ namespace Scrapyard.Game
             MyLog.Default.WriteLineAndConsole(Content.Summary);
             MyLog.Default.WriteLineAndConsole(LogPrefix + "content loaded in " + seconds.ToString("0.0", CultureInfo.InvariantCulture) + " s, " + Content.PrefabsRead + " prefabs read");
 
-            var placeholders = new PlaceholderPool();
-            if (placeholders.Missing > 0)
+            _placeholders = new PlaceholderPool();
+            if (_placeholders.Missing > 0)
             {
-                MyLog.Default.WriteLineAndConsole(LogPrefix + "error: " + placeholders.Missing + " of the engine's " + PlaceholderPool.Count
+                MyLog.Default.WriteLineAndConsole(LogPrefix + "error: " + _placeholders.Missing + " of the engine's " + PlaceholderPool.Count
                     + " placeholder prefabs are missing (Data/Prefabs/ScrapyardPlaceholders.sbc of the core mod). "
-                    + (placeholders.Missing == PlaceholderPool.Count ? "Nothing can be spawned" : "Fewer pieces can be spawned at once"));
+                    + (_placeholders.Missing == PlaceholderPool.Count ? "Nothing can be spawned" : "Fewer pieces can be spawned at once"));
             }
-
-            Tracking = new ClusterTracker(new ClusterTable(), id => MyAPIGateway.Players.TryGetSteamId(id) != 0);
-            Spawns = new SpawnRunner(new PieceFactory(Prefabs, placeholders, Tracking), Tracking);
-            Commands = new CommandServer(Content, new GameFactions(), Spawns, MyAPIGateway.Session.IsUserAdmin);
 
             MyObjectBuilder_SessionSettings settings = MyAPIGateway.Session.SessionSettings;
             foreach (string warning in GameSetup.Warnings(settings.TrashRemovalEnabled, settings.StationVoxelSupport, settings.ResetOwnership, settings.EnableSelectivePhysicsUpdates))
@@ -155,14 +162,85 @@ namespace Scrapyard.Game
             // Not in LoadData: the game creates the factions that mods define after it.
             int before = Content.Log.Messages.Count;
             OwnerCheck.Apply(Content, new GameFactions());
-            if (Content.Log.Messages.Count == before)
+            if (Content.Log.Messages.Count != before)
+            {
+                for (int i = before; i < Content.Log.Messages.Count; i++)
+                    MyLog.Default.WriteLineAndConsole(LogPrefix + Content.Log.Messages[i]);
+
+                // The summary written at load no longer holds.
+                MyLog.Default.WriteLineAndConsole(Content.Summary);
+            }
+
+            // Not in LoadData either: the saved grids are in the world from here on, and the
+            // table is matched to them (run, phase 7 task 1). Nothing uses the runner or the
+            // commands before the first update.
+            try
+            {
+                // As an object: GetVariable<string> says nothing of a value of another type.
+                object saved;
+                if (!MyAPIGateway.Utilities.GetVariable(ClusterTracker.Variable, out saved))
+                    saved = null;
+                string text = saved as string;
+                if (saved != null && text == null)
+                {
+                    MyLog.Default.WriteLineAndConsole(LogPrefix + "error: the saved cluster table " + ClusterTracker.Variable + " is no text but a " + saved.GetType().Name
+                        + ". The engine starts with no clusters");
+                }
+
+                Func<long, bool> isPlayer = id => MyAPIGateway.Players.TryGetSteamId(id) != 0;
+
+                // Asked only of a grid that InWorld found.
+                Func<long, bool> claimed = id => ClusterTracker.Claimed((IMyCubeGrid)MyAPIGateway.Entities.GetEntityById(id), isPlayer);
+                ClusterTable table = ClusterTracker.Load(text, InWorld, claimed, line => MyLog.Default.WriteLineAndConsole(line), out _unread);
+                Tracking = new ClusterTracker(table, isPlayer);
+                Spawns = new SpawnRunner(new PieceFactory(Prefabs, _placeholders, Tracking), Tracking);
+                Commands = new CommandServer(Content, new GameFactions(), Spawns, MyAPIGateway.Session.IsUserAdmin);
+            }
+            catch (Exception e)
+            {
+                // Without a tracker nothing is saved over the world's table, which stays as it was.
+                MyLog.Default.WriteLineAndConsole(LogPrefix + "error: the engine could not start; it spawns and tracks nothing in this session: " + e);
+                if (Tracking != null)
+                    Tracking.Unload();
+                if (Spawns != null)
+                    Spawns.Unload();
+                Tracking = null;
+                Spawns = null;
+                Commands = null;
+                _unread = null;
+            }
+        }
+
+        // A saved grid is in the loaded world: a grid, and not on its way out.
+        private static bool InWorld(long entityId)
+        {
+            var grid = MyAPIGateway.Entities.GetEntityById(entityId) as IMyCubeGrid;
+            return grid != null && !grid.MarkedForClose;
+        }
+
+        /// <summary>
+        /// Stores the cluster table in the world, and the text that could not be read at load
+        /// if there was one. Every save calls it, on the update thread, after the game has
+        /// taken the world's state; a variable set here is in that save. Nothing else of the
+        /// engine is set in the world, and nothing at another time.
+        /// </summary>
+        public override void SaveData()
+        {
+            if (Tracking == null)
                 return;
 
-            for (int i = before; i < Content.Log.Messages.Count; i++)
-                MyLog.Default.WriteLineAndConsole(LogPrefix + Content.Log.Messages[i]);
-
-            // The summary written at load no longer holds.
-            MyLog.Default.WriteLineAndConsole(Content.Summary);
+            // An exception out of here would fail the whole save. That save keeps the table
+            // of the one before it.
+            try
+            {
+                MyAPIGateway.Utilities.SetVariable(ClusterTracker.Variable, Tracking.Text());
+                if (_unread != null)
+                    MyAPIGateway.Utilities.SetVariable(ClusterTracker.UnreadVariable, _unread);
+            }
+            catch (Exception e)
+            {
+                MyLog.Default.WriteLineAndConsole(LogPrefix + "error: saving the cluster table failed; this save holds the table of the one before it: " + e);
+            }
         }
 
         public override void UpdateBeforeSimulation()
@@ -201,6 +279,27 @@ namespace Scrapyard.Game
 
         protected override void UnloadData()
         {
+            // The game keeps the world variables in one dictionary for the whole process, and
+            // a new world, or a save without variables, starts with the one of the world
+            // before (read, MyScriptManager.Init). Taken out here, the next world does not
+            // get this world's table. Every save of this world has been written by now: the
+            // session's unload waits for the game's tasks, and so for a save still being
+            // written, and makes its own save, before the components unload (read,
+            // MySession.Unload).
+            if (_server)
+            {
+                try
+                {
+                    MyAPIGateway.Utilities.RemoveVariable(ClusterTracker.Variable);
+                    MyAPIGateway.Utilities.RemoveVariable(ClusterTracker.UnreadVariable);
+                }
+                catch (Exception e)
+                {
+                    MyLog.Default.WriteLineAndConsole(LogPrefix + "error: the cluster table could not be taken out of the world's variables: " + e);
+                }
+            }
+
+            _server = false;
             _unloaded = true;
             if (_client != null)
                 _client.Unload();
@@ -232,6 +331,8 @@ namespace Scrapyard.Game
             Spawns = null;
             Content = null;
             Prefabs = null;
+            _placeholders = null;
+            _unread = null;
 
             // Last, and guarded: off the update thread the game throws, and the rest above must not be left undone for it.
             try

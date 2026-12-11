@@ -816,7 +816,12 @@ work*). What it means for the tasks below, which were brought to it:
   again (it counts again); a player cuts a spawned grid in two (the original is no longer
   tracked); an admin copies and pastes a spawned grid (the copy is not in the record);
   the world is saved and loaded again (the list is the same); in single-player, Save As to
-  a new name and load that (the list is the same). What is found goes into the notes.
+  a new name and load that (the list is the same); in single-player, with clusters in the
+  world, exit to the menu and start a new world with the mod (the list is empty and its
+  first cluster has the id 1: the game keeps the mods' variables from one world to the
+  next within a process, and the engine takes its own out when it unloads, task 7); then
+  load the first world again (its list is as it was saved). What is found goes into the
+  notes.
 - [ ] **Step 6: Run the suite.** Expected: `RESULT: passed`. Stop for review; commit.
 
 ### Task 9: Documents

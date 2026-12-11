@@ -1493,6 +1493,78 @@ Built in phase 6, task 8: `/sy help`, `/sy theme <id> [seed <n>] [at <x> <y> <z>
 - Load order (design §8, as phase 7 builds it): drop the grids of each record that are not
   in the world, ask the others for their owners, then look at every cluster for its end.
   Loot that is still pending is phase 9's. (There is no spawn protection to restore.)
+- **As built (phase 7 task 7).** `LoadData()` loads the prefabs, the content and the
+  placeholders. `BeforeStart()` reads the variable `Scrapyard.Table`, makes the table with
+  `ClusterTracker.Load` (in-world: `GetEntityById` gives a cube grid not marked for close;
+  claimed: an entry of its `SmallOwners` is a player), then the tracker, which listens to
+  every grid the table still has, then the runner and the commands. `SaveData()` sets the
+  variable to the table's text, and `Scrapyard.Table.Unread` to a text that could not be
+  read at load, if there was one; nothing else and at no other time.
+  - Run (the cases `table-saved` and `half-cluster-saved`, two sessions of the dev server):
+    the table set in `SaveData()` inside `MyAPIGateway.Session.Save()` was in that save's
+    `Sandbox.sbc` and came back in the next session: the Farm's record line for line, its
+    grids under their saved ids, each listened to from `BeforeStart()` on (the case closes
+    them one at a time, and each left the record inside its `Close()`, the last ending the
+    cluster); the clock went on from the save; a record whose grid was in no world had
+    ended at the load, with the save's tick.
+  - `ClusterTracker.Load`: a text that can't be read, and a world whose `inWorld` throws
+    (the text was read, the grids could not be asked for), each give an empty table, an
+    error worded for its case, and the text kept as `Scrapyard.Table.Unread`. A `claimed`
+    that throws for a grid counts it as not claimed, with an error, and the table is kept:
+    the tracker asks every grid for its owners again in its first update. A
+    `Scrapyard.Table` that is not a string is logged as an error with its type, and the
+    engine starts with no clusters (nothing is kept: there is no text).
+- **The variables outlive their world in the process** (read, phase 7 task 7 review).
+  `MyAPIUtilities.Static` is one object per process (static constructor), and
+  `MyScriptManager.Init(builder)` replaces its `Variables` only when the builder is not
+  null. A new world (`MySession.PrepareBaseSession(mods, scenario)`) calls `Init(null)`,
+  and so does a checkpoint without `ScriptManagerData`: such a world starts with the
+  dictionary of the world before it in the same process (single-player, or a game that
+  hosts). Nothing else in `Sandbox.Game` or `SpaceEngineers.Game` writes the dictionary
+  (searched in a full decompile of both: only `MyScriptManager.Init` and `GetObjectBuilder`
+  touch `MyAPIUtilities.Static.Variables`). `MyScriptManager.UnloadData` leaves it as it is.
+  - So the session takes `Scrapyard.Table` and `Scrapyard.Table.Unread` out of the
+    dictionary first thing in its `UnloadData()`, on the server only, with
+    `IMyUtilities.RemoveVariable(name)` (in `VRage.Game.ModAPI`, a namespace the
+    whitelist allows for mods through `typeof(VRage.Game.ModAPI.IMyCubeBlock)` in
+    `MySpaceGameDefaultIlChecker`; the build's analyzer takes it).
+  - Why no save loses it (read). The checkpoint of a save holds the live dictionary, and
+    an async save writes it on a worker, so the entry must not go before every save has
+    been written. Every end of a session goes through `MySession.Unload()`: the
+    dedicated server's stop and Torch's (`TorchBase.Stop` → `VRageGame.DoStop`, which
+    waits up to 10 s for the tasks and calls `MySandboxGame.Exit`, whose
+    `UnloadData_UpdateThread` calls `MySession.Static.Unload()`; Torch's restart waits for
+    its own save first), single-player's exit with and without a save
+    (`MySessionLoader.Unload`/`UnloadAndExitToMenu`). `MySession.Unload()` first loops
+    until `Parallel.Scheduler.WaitForTasksToFinish` reports no task left and the invoke
+    queue is empty, which takes in an async save or autosave still writing
+    (`MyAsyncSaving.Start` and `TorchAsyncSaving.SaveInternal` both write through
+    `MySessionSnapshot.SaveParallel`, a `Parallel.Start` task, and a Torch save that is
+    still queued as an invoke runs in that loop); then `MySessionSnapshot.WaitForSaving()`;
+    then, on a dedicated server with `RestartSave`, its own `Save()`, which writes before it
+    returns (`MySession.Save(string)` calls `snapshot.Save` in the call); only then
+    `UnloadDataComponents()`. "Save and exit" starts the async save and unloads from its
+    callback, which comes when the write has started, not when it ended: the unload's wait
+    covers it.
+  - Not tested: the dedicated server runs one world per process, so the case can't be
+    built there. Not run in single-player either.
+- **A known limit, read and not run:** a grid saved in the frame it arrived, before that
+  frame's disconnect check, is saved unsplit. That needs a save called from a
+  before-simulation update (a mod's, as the cases do); the game's autosave is started in
+  `MySession.Update` after `UpdateComponents()`, which runs the components' before- and
+  after-simulation updates (read), outside that window. After the load the tracker watches it as a
+  grid past its own-split window, so a part that comes loose then ends the tracking of
+  the original. Not checked: whether the game looks for disconnects on a loaded grid at
+  all, and where in the frame Torch's save runs.
+  - Run: a cluster saved in the update its anchor arrived, while the truck hanging on it
+    was `Started` (3 ticks after the spawn, in both runs), came back with the anchor alone,
+    and the site held only the anchor: the save did not have the truck. Nothing came to the
+    record in the 300 ticks after the load.
+  - Read (`MyAPIUtilities`): `GetVariable<T>` gives false when the name is not there and
+    also when its value is not a `T`; `SetVariable` replaces the value.
+  - Read (`MySession.Unload`): a dedicated server with `RestartSave` saves before the
+    components' `UnloadData`, so the session's `SaveData()` has its tracker then.
+    `SaveDataComponents` calls `SaveData()` of every session component, mods' included.
 
 ## Gotchas from the reference mods' spawning code
 
@@ -1801,20 +1873,37 @@ Checks worth automating once a harness exists:
   writes into the game log, as the runners of the other constructors do.
 - **The in-game tests run over two sessions of the server** (since phase 7 task 2), so that
   cases can check what a save keeps. `GameTestList.First()` is the first session's list; its
-  last case saves the world with `MyAPIGateway.Session.Save()`, and no other case saves. The
+  last case saves the world with `MyAPIGateway.Session.Save()`, and no other case saves.
+  Since phase 7 task 7 that case is `half-cluster-saved-first`, which saves in the update
+  its cluster is half placed (and saves when it fails too, so that the second session
+  runs); what is to be in the save is prepared by the cases before it
+  (`table-saved-first`, `session-handover-save`). The
   session's result then ends with `NEXT passed=<n> failed=<n>` in place of `DONE`. The script
   ends the server, checks that the world's `Sandbox.sbc` was written during the run, and
   starts the server again on the same world folder, without a fresh copy. The testing mod
   finds the result file ending with `NEXT`, runs `GameTestList.Second()` and writes one result
   with both sessions' lines and a `DONE` line with the counts of both. A first session with
   failed cases is still followed by the second. The timeout is for both together.
-  Run: the second session took 15 s after 123 s for the first.
+  Run: the second session took 15 s after 123 s for the first. Since phase 7 task 7:
+  123 s and 21 s, both counted from the start of the server.
+- **The order of the session components in an update** (read, `MySession.ComponentComparer`):
+  by `Priority`, and with the same priority by the full name of the type, ordinal. So the
+  core's `Scrapyard.Game.ScrapyardSession` runs before `Scrapyard.Tests.GameTestSession`:
+  a case's update sees the tracker's and the runner's update of the same tick done, and the
+  game's spawn callbacks of that tick come before both. Run: `half-cluster-saved` saw the
+  record in the update its anchor arrived, with the truck `Started` by the runner's step.
+- The cases of the second session that look at what was saved use the session's own
+  table, tracker and runner, as the session saves those. Because of `commands-spawn` and
+  the cases before, that table is not empty: they assert by cluster id, never by a count.
+  `half-cluster-saved-second` comes before `table-saved-second`: it checks its record as
+  the load left it, and the closes of `table-saved-second` come last.
 - A case of the first session leaves something for a case of the second with
   `SessionNotes.Set(name, value)`, read with `SessionNotes.Get(name)`: the file
   `ScrapyardTestNotes.txt` next to the result file. It is outside the world on purpose: what
   the world kept is what the cases check, so it can't carry the expectation. The pair
   `session-handover-save` and `session-handover-load` proves the second session is on the
-  saved world: a random number noted, set as a world variable, and found again.
+  saved world: a random number noted, set as a world variable, and found again. Since
+  phase 7 task 7 the first of the pair only notes and sets; the last case saves.
 - Starting the dev server by hand on a result file that ends with `NEXT` (a run that stopped
   between its sessions) runs the second session's cases only. Delete the result file to get
   the first session's.
