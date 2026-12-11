@@ -21,6 +21,8 @@ namespace Scrapyard.Tests
                 new PlaceholdersTest(),
                 new PiecesStandTest(),
                 new ClusterPlansTest(),
+                new ClustersStandTest(),
+                new LoosePiecesRestTest(),
             };
         }
     }

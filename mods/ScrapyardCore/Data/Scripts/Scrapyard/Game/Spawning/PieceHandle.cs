@@ -16,7 +16,9 @@ namespace Scrapyard.Game.Spawning
     /// <summary>
     /// One piece from its prefab to its grids in the world, in three stages: its builders
     /// are made on a worker, it waits for a free placeholder, and the game spawns it from
-    /// that. Everything but the building is on the game thread.
+    /// that. A piece that lies loose on the terrain is then held in its place until the
+    /// planet has a collision shape under it. Everything but the building is on the game
+    /// thread.
     /// </summary>
     public sealed class PieceHandle : IPieceHandle
     {
@@ -42,6 +44,18 @@ namespace Scrapyard.Game.Spawning
         private string _failure;
         private bool _discarded;
 
+        // While a loose piece is held: where each of its grids came into the world.
+        private MatrixD[] _held;
+        private int _heldTicks;
+        private List<IHitInfo> _hits;
+
+        // The planet looks for dynamic grids every 10 ticks; measured, the ground was there
+        // after 2 to 13. A piece still without it after this many is let go all the same.
+        private const int MostHoldTicks = 60;
+
+        // How far over and under the piece's bottom the ground is looked for, in metres.
+        private const double GroundReach = 10;
+
         public PieceHandle(PrefabLoader loader, PlaceholderPool placeholders, PlannedPiece piece, long owner)
         {
             _loader = loader;
@@ -66,10 +80,82 @@ namespace Scrapyard.Game.Spawning
             get { return _stage == Stage.Waiting; }
         }
 
-        /// <summary>It is being built or waits: the factory still has to look at it.</summary>
-        public bool IsBeforeSpawn
+        /// <summary>It is not yet in the world, or held there: the factory still has to look at it.</summary>
+        public bool IsOpen
         {
-            get { return _stage == Stage.Building || _stage == Stage.Waiting; }
+            get { return _stage == Stage.Building || _stage == Stage.Waiting || _stage == Stage.Spawning || _held != null; }
+        }
+
+        /// <summary>
+        /// Once per tick; does something only for a piece in the world that lies loose on
+        /// the terrain. The planet makes its collision shape only around dynamic grids and
+        /// looks for them every 10 ticks, so such a piece has no ground under it at first:
+        /// it would fall into the terrain and be thrown out when the shape comes. Until
+        /// rays under it meet the planet, each of its grids is put back where it came, at
+        /// rest.
+        /// </summary>
+        public void Hold()
+        {
+            if (_held == null)
+                return;
+
+            // Its grids were closed by someone else: there is nothing to hold.
+            if (!_grids.Exists(grid => !grid.MarkedForClose))
+            {
+                _held = null;
+                return;
+            }
+
+            _heldTicks++;
+            if (GroundIsThere())
+            {
+                _held = null;
+                return;
+            }
+
+            if (_heldTicks > MostHoldTicks)
+            {
+                MyLog.Default.WriteLineAndConsole("Scrapyard: let go of '" + _piece.Structure.Prefab + "' after " + MostHoldTicks
+                    + " ticks, though no ground was found under all of it. It may sink into the ground");
+                _held = null;
+                return;
+            }
+
+            for (int i = 0; i < _held.Length && i < _grids.Count; i++)
+            {
+                IMyCubeGrid grid = _grids[i];
+                if (grid.MarkedForClose)
+                    continue;
+
+                MatrixD world = _held[i];
+                grid.PositionComp.SetWorldMatrix(ref world);
+                if (grid.Physics != null)
+                {
+                    grid.Physics.LinearVelocity = Vector3.Zero;
+                    grid.Physics.AngularVelocity = Vector3.Zero;
+                }
+            }
+        }
+
+        // Under the pivot and under the four corners of the piece's box, at the height of the
+        // box's bottom. Any voxel entity counts; other grids in a ray's way don't hide it.
+        private bool GroundIsThere()
+        {
+            BoundingBox box = _piece.Structure.Piece.Box;
+            MatrixD world = _piece.World;
+            if (_hits == null)
+                _hits = new List<IHitInfo>();
+            for (int i = 0; i < 5; i++)
+            {
+                Vector3D local = i == 4 ? new Vector3D(0, box.Min.Y, 0) : new Vector3D((i & 1) == 0 ? box.Min.X : box.Max.X, box.Min.Y, (i & 2) == 0 ? box.Min.Z : box.Max.Z);
+                Vector3D point = Vector3D.Transform(local, world);
+                _hits.Clear();
+                MyAPIGateway.Physics.CastRay(point + world.Up * GroundReach, point - world.Up * GroundReach, _hits);
+                if (!_hits.Exists(hit => hit.HitEntity is MyVoxelBase))
+                    return false;
+            }
+
+            return true;
         }
 
         /// <summary>Starts the first stage.</summary>
@@ -202,6 +288,14 @@ namespace Scrapyard.Game.Spawning
                 }
 
                 _stage = Stage.InWorld;
+
+                // A pinned piece lies on its parent, not on the terrain.
+                if (!_piece.Structure.Piece.HasStatic && _piece.Kind != PieceKind.Pinned)
+                {
+                    _held = new MatrixD[_grids.Count];
+                    for (int i = 0; i < _grids.Count; i++)
+                        _held[i] = _grids[i].WorldMatrix;
+                }
             }
 
             _built = null;
@@ -220,6 +314,7 @@ namespace Scrapyard.Game.Spawning
                 case Stage.InWorld:
                     Close();
                     _stage = Stage.Ended;
+                    _held = null;
                     break;
                 case Stage.Spawning:
                     GiveUpOnSpawn();

@@ -1302,6 +1302,13 @@ collision for the terrain yet, so a dynamic piece added at ground level could si
 builder tests this on a dedicated server at 5–10 km. If it happens, dynamic pieces are added a
 few ticks after the cluster's static pieces, or the terrain collision is requested first.
 
+*Outcome (phase 6):* it happens. The planet builds collision only around dynamic grids, so
+adding the static pieces first does not bring it. Requesting it (`PrefetchShapeOnRay`) does
+nothing before the planet has made its first collision of the session and was not tried
+beyond reading the code. Instead a loose piece on the terrain is held in its place, at rest,
+from the tick it comes until the ground under it is there (2 to 13 ticks; see the notes,
+*Planet physics and dynamic grids*), which needs no such request.
+
 ### 6.2 Prefab processing
 
 Processing rules are defined in content and applied to the cloned builders before creation:

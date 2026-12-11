@@ -1,13 +1,17 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using Sandbox.Game.Entities;
 using Scrapyard.Engine.Planning;
 using Scrapyard.Engine.Spawning;
+using Scrapyard.Game.Planning;
 using Scrapyard.Game.Prefabs;
 using VRage.Utils;
+using VRageMath;
 
 namespace Scrapyard.Game.Spawning
 {
-    /// <summary>Steps the session's spawn jobs each tick, within one tick's budget for all of them. Game thread only.</summary>
+    /// <summary>Steps the session's plan jobs and spawn jobs each tick, within one tick's budget for all of each kind. Game thread only.</summary>
     public sealed class SpawnRunner
     {
         private struct Run
@@ -17,7 +21,15 @@ namespace Scrapyard.Game.Spawning
             public Action<SpawnJob> Done;
         }
 
+        private struct Planning
+        {
+            public PlanJob Job;
+            public long Owner;
+            public Action<ClusterPlan, SpawnJob, string> Done;
+        }
+
         private readonly PieceFactory _factory;
+        private readonly List<Planning> _plans = new List<Planning>();
         private readonly List<Run> _runs = new List<Run>();
         private readonly List<Run> _ended = new List<Run>();
         private int _unloads;
@@ -39,9 +51,72 @@ namespace Scrapyard.Game.Spawning
             return job;
         }
 
+        /// <summary>
+        /// Plans the cluster at the site and spawns what was planned.
+        /// <paramref name="done"/> is called once, on the game thread: with the plan and
+        /// its job when the job has ended, or with neither and the reason when the
+        /// cluster can't be there. Never after <see cref="Unload"/>.
+        /// </summary>
+        public void PlanAndSpawn(RolledCluster rolled, MyPlanet planet, Vector3D site, long owner, Action<ClusterPlan, SpawnJob, string> done)
+        {
+            // With these three the same cluster can be planned again.
+            CultureInfo invariant = CultureInfo.InvariantCulture;
+            MyLog.Default.WriteLineAndConsole("Scrapyard: planning "
+                + (rolled.Theme != null ? "the theme '" + rolled.Theme.Key + "'" : "the structure '" + rolled.Anchor.Pieces[0].Structure.Key + "'")
+                + " with seed " + rolled.Seed.ToString(invariant) + " at " + site.X.ToString("R", invariant) + " " + site.Y.ToString("R", invariant) + " " + site.Z.ToString("R", invariant));
+            _plans.Add(new Planning { Job = new PlanJob(rolled, new PlanetTerrain(planet), site), Owner = owner, Done = done });
+        }
+
+        // The plan jobs share the tick's terrain samples, the earliest given first. A job
+        // that is stepped tries one spot at least, so with nothing left none is stepped.
+        private void StepPlans()
+        {
+            if (_plans.Count == 0)
+                return;
+
+            int budget = SpawnSettings.SamplesPerTick;
+            var ended = new List<Planning>();
+            for (int i = 0; i < _plans.Count && budget > 0;)
+            {
+                Planning planning = _plans[i];
+                int before = planning.Job.Samples;
+                PlanState state = planning.Job.Step(budget);
+                budget -= Math.Max(planning.Job.Samples - before, 1);
+                if (state == PlanState.Running)
+                {
+                    i++;
+                    continue;
+                }
+
+                _plans.RemoveAt(i);
+                ended.Add(planning);
+            }
+
+            int unloads = _unloads;
+            foreach (Planning planning in ended)
+            {
+                if (unloads != _unloads)
+                    return;
+
+                Action<ClusterPlan, SpawnJob, string> done = planning.Done;
+                if (planning.Job.State == PlanState.Planned)
+                {
+                    ClusterPlan plan = planning.Job.Plan;
+                    Spawn(plan, planning.Owner, done == null ? (Action<SpawnJob>)null : job => done(plan, job, null));
+                }
+                else
+                {
+                    MyLog.Default.WriteLineAndConsole("Scrapyard: not planned: " + planning.Job.Rejection);
+                    if (done != null)
+                        done(null, null, planning.Job.Rejection);
+                }
+            }
+        }
+
         /// <summary>Once per tick.</summary>
         public void Update()
         {
+            StepPlans();
             _factory.Update();
 
             // The jobs share the tick's blocks, the earliest given first.
@@ -97,6 +172,7 @@ namespace Scrapyard.Game.Spawning
         public void Unload()
         {
             _unloads++;
+            _plans.Clear();
             foreach (Run run in _runs)
                 run.Job.Cancel();
             _runs.Clear();

@@ -11,9 +11,14 @@
         <Up x="0" y="1" z="0" />
       </Pinned>
     </Slot>
-    <!-- A dumpster outside the side wall, standing on the terrain there -->
+    <!--
+      A dumpster beside the left wall, standing on the terrain there. The hangar reaches 20 m
+      to each side of its pivot; at 22 m the dumpster is clear of all of it. Nearer, it would
+      stand under the hangar's side, which is too low for it where the hangar is sunk into
+      the ground. The fence is on the other side
+    -->
     <Slot Ref="Dumpsters" Chance="0.5">
-      <Pinned OnGround="true" Yaw="90"><Offset x="14" z="-3" /></Pinned>
+      <Pinned OnGround="true" Yaw="90"><Offset x="-22" z="-3" /></Pinned>
     </Slot>
     <!-- A truck parked inside, left of the wheelbarrow. It faces the way the hangar does -->
     <Slot Ref="(NPC-SY) KCLang Truck #03">

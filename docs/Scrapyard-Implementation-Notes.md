@@ -792,6 +792,55 @@ trading stations in `MyStationCellGenerator` use the same option).
     again and take every other piece's builders away. The timeout also counts the ticks
     a piece waits for a free placeholder.
   - A job's failed pieces go to the game log when the job ends, one line each.
+- **Clusters through the spawn runner (phase 6, task 7, in-game case
+  `example-clusters-stand`, dedicated server with no player, several runs).** Jobs 1, 5 and
+  9 of the recorded plans (a Farm of 17 pieces, a Works with two harvesters, a Paddock of
+  10), each planned and spawned by `SpawnRunner.PlanAndSpawn` and left alone for 900
+  ticks. The case writes a line for every piece to `ClusterStands.Actual.txt` in the
+  testing mod's storage. The numbers of the loose pieces differ a little from run to run,
+  so there is no recorded text to compare with; the case holds them against limits.
+  - **Ticks:** 16.7 ms each with nothing going on. The longest tick while a cluster was
+    planned and spawned was 18 to 30 ms. The first grid came 4 to 8 ticks after
+    `PlanAndSpawn`, the job ended after 9 to 18. `BlocksPerTick` 1000 and `SamplesPerTick`
+    500 stay as they are.
+  - **Static pieces** (hangar, outpost, fences, trough, crush) had not moved: 0.00 m,
+    0.0°, still static.
+  - **Loose pieces on the terrain,** with the hold (see *Planet physics and dynamic
+    grids*): dumpsters within 0.04 m and 0.1°; the scattered wheelbarrow 0.07 m and 10.9°;
+    the harvesters 0.75 to 0.81 m down and 8 to 9°, six grids in one mechanical group,
+    1030 blocks. Wheels and rotor parts stay on.
+  - **Pinned in the hangar** 0.5 m over the floor (`y=3`): the truck drops the 0.50 m and
+    rests level, the wheelbarrow drops 0.61 m and lies at 10.8°. Whether the example
+    should place them lower is open.
+  - **The wheelbarrow on the truck** came 2 ticks after the truck, which had moved 0.01 m
+    by then. It ended 0.12 m from its place on the Farm's truck and 0.36 m on the Paddock's,
+    the same in every run. On the Paddock's it lies at 10.8°, on the Farm's at 43°: there
+    it has fallen over on the truck's roof.
+  - **A piece inside its parent's blocks is broken by them.** The example pinned a
+    dumpster to the ground 14 m to the right of the hangar's pivot. The hangar's box
+    reaches 20 m to each side, and over that spot it has blocks 2.5 m above its base. The
+    hangar stands 0.5 to 0.9 m deep in the ground, so the 2 m dumpster had 2.0 m of room
+    in one cluster and 1.5 m in another. There, in three runs of eight, held or not, it
+    ended with 29 to 43 of its 87 blocks, five or six parts split off, up to 3.9 m away;
+    in the others it stood. Followed tick by tick, it was at 0.7 m/s in the first tick
+    after the hold let go and lost its first blocks five ticks later. The planner lets a
+    piece pinned to the ground overlap its parent's footprint, as its author asks; it does
+    not know the parent's blocks. The example's slot is now 22 m to the left, clear of the
+    hangar's box. Its parts thrown about also dug into the terrain: where it had broken,
+    the ground was up to 1.8 m lower afterwards.
+  - **Blocks:** with that slot moved, no piece lost a block in any run. There is no spawn
+    protection.
+  - **The limits the case asserts:** a piece with a static grid 0.01 m and 0.1°; a loose
+    piece 1 m and 15°, one of several grids 2 m; a piece on a loose parent 1 m from its place on it; a piece of one
+    grid on the terrain no box corner more than 0.5 m under the ground (a piece of
+    several grids is left out: its box is around all of them as saved, and it moves in
+    itself as it settles); no blocks lost, no grid gone or split off.
+  - The case `loose-pieces-rest` spawns ten dumpsters, each on ground of its own, and
+    fails when one is more than 0.05 m under its place at any time in 180 ticks, has
+    moved over 1 m, turned over 15° or lost a block, or when fewer than five came with no
+    collision under them. With the hold taken out both cases
+    failed in the one run tried: a dumpster sank 0.11 m, another lay 1.9 m away on its
+    side.
 
 ## Faction (design §6.3)
 
@@ -896,16 +945,52 @@ trading stations in `MyStationCellGenerator` use the same option).
 ## Planet physics and dynamic grids (design §6.1, §10)
 
 - The planet builds terrain collision around dynamic entities only every 10 frames
-  (`MyPlanet.UpdateAfterSimulation10` → `UpdateFloraAndPhysics` → `UpdatePlanetPhysics`). A
-  dynamic grid added at ground level far from players may have no terrain collision for its first
-  frames and sink in.
+  (`MyPlanet.UpdateAfterSimulation10` → `UpdateFloraAndPhysics` → `UpdatePlanetPhysics`), in
+  sectors of 1024 m. Static grids don't make it build one. A dynamic grid added at ground
+  level where no dynamic grid has been has no ground under it for up to 10 frames.
 - A physics sector is kept while any non-static physics entity is in it, or a powered static grid
   (`MyPlanet.UpdateAfterSimulation100`). Each spawned vehicle or dumpster therefore keeps a
-  roughly 1 km sector of planet physics alive on the server.
-- `MyPlanet.PrefetchShapeOnRay` is public and might request the collision early; whitelist and
-  effect unchecked.
-- **Test** on a dedicated server: dynamic pieces spawned at 5–10 km from any player. Whether
-  sleeping grids still hold their sector is unverified.
+  roughly 1 km sector of planet physics alive on the server. By the code a sleeping grid
+  holds its sector too: both tests ask whether the body is fixed, not whether it is active.
+- `MyPlanet.PrefetchShapeOnRay` is public but returns false at once while the planet has made
+  no sector in this session (`m_physicsShapes == null`), so it can't be what makes the first
+  one. After the first it creates the sector for the ray the way the 10-tick update does.
+  Not tried in a game, and whether a mod may call it is not checked: a prefetch when a piece
+  is started could make the hold below end at once, and is not needed with it.
+- **Measured (phase 6, task 7, dedicated server with no player, two runs, the same places in
+  both).** One piece at a time, each on ground two kilometres from the last, planned by
+  `PieceStand` so that its bottom is on the highest ground under it, each at another point
+  of the planet's ten ticks, watched for 180 ticks:
+
+  | Piece | Attempts | Over 0.05 m down after 10 ticks | Moved over 1 m | Worst |
+  |---|---|---|---|---|
+  | dumpster, as the game adds it | 50 | 17 | 6 (1.1 to 7.0 m, 4 of them turned over) | 7.0 m, 158° |
+  | dumpster, held (below) | 50 | 0 | 0 | 0.38 m, 2.2° |
+  | wheelbarrow, as added | 16 | 9 | 0 | 0.08 m, 11.0° |
+  | wheelbarrow, held | 24 | 0 | 0 | 0.08 m, 11.1° |
+  | harvester, as added | 12 | 12 | 4 | 1.05 m, 9.3° |
+  | harvester, held | 20 | 12 | 1 | 1.40 m, 10.0° |
+
+  A piece that was not held fell up to 0.16 m into the terrain and was pushed out when the
+  collision came; a dumpster is thrown by that, a wheelbarrow is not. No piece lost a
+  block in these series. The wheelbarrow lies at 11° held
+  or not: it comes to rest on its legs. The harvester goes 0.7 to 1.4 m down and leans 6 to
+  10° held or not: it settles into its wheels, which the hold does not change.
+- **The hold (`PieceHandle.Hold`, called by the factory each tick).** A piece with no static
+  grid that is not pinned to a parent is held from the tick its grids come: every tick each
+  grid is set back to the matrix it came with and its velocities are set to zero, until
+  rays from 10 m over to 10 m under the bottom of its box, at the pivot and at the four
+  corners, all meet a voxel entity (`MyAPIGateway.Physics.CastRay`). Held pieces were let go after 2 to
+  13 ticks. After 60 ticks a piece is let go all the same, with a line in the game log;
+  that was never reached with a grid in the world, and what the piece does then is not
+  tested. A pinned piece is not held: it lies on its parent's grid, which has collision.
+  Not covered: a loose piece pinned beside its parent instead of on it, and parts that the
+  game splits off a held piece a frame after it came.
+- The reference mods have nothing for this. MES and LiteNPCSpawner make planetary
+  installations static (`ForceStaticGrid`). The old Scrapyard content spawned its loose
+  pieces 1 to 3 m over the ground (the `<Y>` of the spawn group's prefab, `MinAltitude` 0
+  to `MaxAltitude` 1 on the spawner) and let them drop; a fall of 2 m takes about 38 ticks,
+  more than the planet needs. Not tried here: the piece would not lie where it was planned.
 
 ## Persistence (design §5.4, §8)
 
@@ -1094,7 +1179,7 @@ Checks worth automating once a harness exists:
   spawn did (checks the conversion, not the engine).
 - Spawn protection prevents settling damage and splits on slopes (see *Spawn protection*).
 - Dynamic pieces spawned 5–10 km from any player don't sink into the terrain (see *Planet
-  physics*).
+  physics*). Done in phase 6: they do, and are held until the ground is there.
 - Every multi-grid piece in the sample content spawns intact: all rotor and wheel connections
   attached, nothing falling off.
 

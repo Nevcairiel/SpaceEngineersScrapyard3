@@ -6,8 +6,8 @@
     1. Builds the solution and runs the unit tests.
     2. Prepares the dev server: links the mods into its instance, replaces its test world
        with a fresh copy of tests\worlds\SYTest, deletes the old result file, the texts an
-       earlier run left of prefab measures and cluster plans that differed, and the game's
-       prefab caches (*.sbcB5) in the mods.
+       earlier run left of prefab measures and cluster plans that differed and of what the
+       spawned clusters did, and the game's prefab caches (*.sbcB5) in the mods.
     3. Starts the server with the test host plugin, waits for the testing mod's result file,
        ends the server and reads the result and the game log.
 
@@ -59,6 +59,8 @@ $resultFileName = 'ScrapyardTestResults.txt'
 $measuresFileName = 'PrefabMeasures.Actual.txt'
 # Written by the case example-clusters-planned when the plans are not the recorded ones.
 $plansFileName = 'ClusterPlans.Actual.txt'
+# Written by the case example-clusters-stand in every run: what each piece of the spawned clusters did.
+$standsFileName = 'ClusterStands.Actual.txt'
 # The game names a mod's storage folder after its script assembly: <mod>_<script folder>.
 $storageFolder = 'ScrapyardTests_ScrapyardTests'
 $modName = 'ScrapyardTests'
@@ -177,6 +179,8 @@ $measuresFile = Join-Path (Split-Path -Parent $resultFile) $measuresFileName
 if (Test-Path -LiteralPath $measuresFile) { Remove-Item -LiteralPath $measuresFile -Force }
 $plansFile = Join-Path (Split-Path -Parent $resultFile) $plansFileName
 if (Test-Path -LiteralPath $plansFile) { Remove-Item -LiteralPath $plansFile -Force }
+$standsFile = Join-Path (Split-Path -Parent $resultFile) $standsFileName
+if (Test-Path -LiteralPath $standsFile) { Remove-Item -LiteralPath $standsFile -Force }
 
 # The game log is appended to across runs; remember where this run starts.
 $logLengths = @{}
@@ -256,6 +260,11 @@ if (Test-Path -LiteralPath $measuresFile) {
 if (Test-Path -LiteralPath $plansFile) {
     Write-Host ''
     Write-Host "the cluster plans are not as in mods\ScrapyardTests\Expected\ClusterPlans.txt, or a job failed (the case's message above says which); what was planned is in $plansFile"
+}
+
+if (Test-Path -LiteralPath $standsFile) {
+    Write-Host ''
+    Write-Host "what the pieces of the spawned clusters did is in $standsFile"
 }
 
 $logLines = @((Get-RunLog) -split "`n")

@@ -644,9 +644,12 @@ for them.
 ### Task 7: Clusters in the world
 
 **Files:**
-- Create: `Tests/Cases/ClustersStandTest.cs`, `mods/ScrapyardTests/Expected/ClusterStands.txt`
-- Modify: `Game/Spawning/SpawnRunner.cs`, `Tests/GameTestList.cs`, `tools/Run-Tests.ps1`
-  (collects `ClusterStands.Actual.txt` as it does the plans), the notes
+- Create: `Tests/Cases/ClustersStandTest.cs`, `Tests/Cases/LoosePiecesRestTest.cs`
+- Modify: `mods/ScrapyardExample/Scrapyard/Structures.xml` (the hangar's dumpster slot),
+  `mods/ScrapyardTests/Expected/ClusterPlans.txt`
+- Modify: `Game/Spawning/SpawnRunner.cs`, `Game/Spawning/PieceHandle.cs` and
+  `PieceFactory.cs` (the hold), `Tests/GameTestList.cs`, `tools/Run-Tests.ps1`
+  (says where `ClusterStands.Actual.txt` is), the notes, the design's §6.1
 
 **Interfaces:**
 - Produces:
@@ -660,7 +663,7 @@ for them.
   the game log when it starts: theme or structure, seed, and the site with every digit
   (`"R"`).
 
-- [ ] **Step 1: In-game case `example-clusters-stand`.** Jobs 1, 5 and 9 of
+- [x] **Step 1: In-game case `example-clusters-stand`.** Jobs 1, 5 and 9 of
   `Expected/ClusterPlans.txt` (a Farm with the hangar, its truck, both wheelbarrows and
   the fence along its wall; a Works with scattered trucks; a Paddock), each planned and
   spawned by `PlanAndSpawn`, left alone for 900 ticks, measured, removed. The server has no player, so this is also the
@@ -685,9 +688,9 @@ for them.
   The limits are first guesses. The case is run, the measured numbers are looked at with
   Hendrik, and the limits are set from them: a number over its limit is either a fault to
   fix or a fact to accept and write down.
-- [ ] **Step 2: Run it.** Expected: FAIL, `PlanAndSpawn` not defined.
-- [ ] **Step 3: Implement `PlanAndSpawn`.**
-- [ ] **Step 4: Run, read the numbers, decide the open points with them** (each goes into
+- [x] **Step 2: Run it.** Expected: FAIL, `PlanAndSpawn` not defined.
+- [x] **Step 3: Implement `PlanAndSpawn`.**
+- [x] **Step 4: Run, read the numbers, decide the open points with them** (each goes into
   the notes with its numbers):
   - what a dynamic piece does that is laid on the ground with no clearance (roadmap), and
     whether it sinks in its first 10 frames. If it does: `PrefetchShapeOnRay` before the
@@ -698,10 +701,33 @@ for them.
   - whether any piece lost blocks while settling. If one did, the numbers go to Hendrik
     with the question of spawn protection (notes, *Spawn protection*);
   - whether `BlocksPerTick` holds.
-- [ ] **Step 5: Record `Expected/ClusterStands.txt`** only if the numbers repeat between
+- [x] **Step 5: Record `Expected/ClusterStands.txt`** only if the numbers repeat between
   two runs to the digits written; else the case asserts the limits alone and the file is
   not kept. Run the suite twice. Expected: `RESULT: passed` both times. Stop for review;
   commit.
+
+**What came of it** (numbers in the notes, *Planet physics and dynamic grids* and *Clusters
+through the spawn runner*):
+- Loose pieces do sink in their first ticks, and a dumpster is thrown out by the ground when
+  the collision comes. Static pieces first don't help: they don't make the planet build
+  collision. `PrefetchShapeOnRay` does nothing before the planet's first collision of the
+  session; after that it should work by the code, and was not tried.
+  Decided with Hendrik: a loose piece on the terrain is held in its place until rays under
+  it meet the planet (`PieceHandle.Hold`). The case `loose-pieces-rest` (ten dumpsters on
+  ground of their own) is its test.
+- Limits as set from the numbers: 15° for a loose piece instead of 10° (the wheelbarrow
+  rests at 11°); 2 m for a loose piece of several grids (a harvester settles 0.8 m here and
+  went 1.4 m down elsewhere); the box corner under the ground only for pieces of one grid.
+  The tick lengths are written, not asserted.
+- `Expected/ClusterStands.txt` is not kept: the loose pieces' numbers differ between runs.
+- The one piece that lost blocks did so because the example had put it into its parent's
+  blocks: the dumpster pinned to the ground 14 m beside the hangar's pivot stood under a
+  part of the hangar. The slot is now at -22 m, outside the hangar's box, and
+  `Expected/ClusterPlans.txt` is recorded again (that dumpster's spot in four jobs, nothing
+  else). No other piece lost a block, so the question of spawn protection was not raised
+  by this task. `BlocksPerTick` holds.
+- Open, for Hendrik: whether the example's hangar should pin its truck and wheelbarrow lower
+  than 0.5 m over the floor; the wheelbarrow on the Farm's truck falls over (43°).
 
 ### Task 8: The two spawn commands
 

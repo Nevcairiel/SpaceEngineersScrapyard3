@@ -5,13 +5,14 @@ using Scrapyard.Game.Prefabs;
 
 namespace Scrapyard.Game.Spawning
 {
-    /// <summary>Creates pieces in the game, and gives the placeholders to those that wait for one. Game thread only.</summary>
+    /// <summary>Creates pieces in the game, gives the placeholders to those that wait for one, and holds the loose ones until they have ground. Game thread only.</summary>
     public sealed class PieceFactory : IPieceFactory
     {
         private readonly PrefabLoader _loader;
         private readonly PlaceholderPool _placeholders;
 
-        // Those not yet handed to the game, in the order they were started.
+        // Those not yet in the world or held there, in the order they were started. One that
+        // was discarded while the game spawned it stays until its grids have come.
         private readonly List<PieceHandle> _open = new List<PieceHandle>();
 
         public PieceFactory(PrefabLoader loader, PlaceholderPool placeholders)
@@ -28,7 +29,7 @@ namespace Scrapyard.Game.Spawning
             return handle;
         }
 
-        /// <summary>Once per tick: lets the pieces whose builders are made take a placeholder, the earliest started first.</summary>
+        /// <summary>Once per tick: lets the pieces whose builders are made take a placeholder, the earliest started first, and holds those that are held.</summary>
         public void Update()
         {
             bool free = true;
@@ -37,8 +38,9 @@ namespace Scrapyard.Game.Spawning
                 PieceHandle handle = _open[i];
                 if (free && handle.IsWaiting)
                     free = handle.TrySpawn();
+                handle.Hold();
 
-                if (handle.IsBeforeSpawn)
+                if (handle.IsOpen)
                     i++;
                 else
                     _open.RemoveAt(i);

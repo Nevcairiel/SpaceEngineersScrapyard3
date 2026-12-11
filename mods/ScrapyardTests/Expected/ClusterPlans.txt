@@ -2,7 +2,7 @@ Job 1: ScrapyardExample/Farm, seed 110, towards (-0.752, 0.245, -0.036)
   planned: radius 91.7 m of 154.5 m at most
   0: ScrapyardExample/(NPC-SY) Hangar #01, Anchor, at (0.0, 0.0), bottom -0.5, heading 127.7
   1: ScrapyardExample/(NPC-SY) Wheelbarrow, Pinned of 0, at (-4.0, -3.1), heading 217.7
-  2: ScrapyardExample/(NPC-SY) Dumpster #01, PinnedToGround of 0, at (-6.2, 12.9), bottom 0.0, heading 217.7
+  2: ScrapyardExample/(NPC-SY) Dumpster #01, PinnedToGround of 0, at (15.8, -15.6), bottom 0.0, heading 217.7
   3: ScrapyardExample/(NPC-SY) KCLang Truck #03, Pinned of 0, at (-1.5, -6.2), heading 127.7
   4: ScrapyardExample/(NPC-SY) Wheelbarrow, Pinned of 3, at (1.1, -4.2), heading 127.7
   5: ScrapyardExample/(NPC-SY) Fence #02, LineFirst of 0, line 5, at (-5.2, 26.3), bottom -0.5, heading 217.7
@@ -68,7 +68,7 @@ Job 9: ScrapyardExampleAddOn/Paddock, seed 11, towards (-0.934, 0.541, -0.384)
   planned: radius 63.9 m of 75.1 m at most
   0: ScrapyardExample/(NPC-SY) Hangar #01, Anchor, at (0.0, 0.0), bottom -0.9, heading 158.3
   1: ScrapyardExample/(NPC-SY) Wheelbarrow, Pinned of 0, at (-1.8, -4.6), heading 248.3
-  2: ScrapyardExample/(NPC-SY) Dumpster #01, PinnedToGround of 0, at (-11.9, 8.0), bottom 0.0, heading 248.3
+  2: ScrapyardExample/(NPC-SY) Dumpster #01, PinnedToGround of 0, at (21.6, -5.3), bottom 0.0, heading 248.3
   3: ScrapyardExample/(NPC-SY) KCLang Truck #03, Pinned of 0, at (1.9, -6.1), heading 158.3
   4: ScrapyardExample/(NPC-SY) Wheelbarrow, Pinned of 3, at (3.1, -3.1), heading 158.3
   5: ScrapyardExample/(NPC-SY) Fence #01, LineFirst of 0, line 5, at (-17.9, 20.0), bottom -0.6, heading 248.3
@@ -80,7 +80,7 @@ Job 10: ScrapyardExampleAddOn/Paddock, seed 20, towards (-0.033, -0.129, 0.443)
   planned: radius 47.6 m of 66.0 m at most
   0: ScrapyardExample/(NPC-SY) Hangar #01, Anchor, at (0.0, 0.0), bottom -1.1, heading 81.8
   1: ScrapyardExample/(NPC-SY) Wheelbarrow, Pinned of 0, at (-4.9, 0.7), heading 171.8
-  2: ScrapyardExample/(NPC-SY) Dumpster #01, PinnedToGround of 0, at (5.0, 13.4), bottom 0.0, heading 171.8
+  2: ScrapyardExample/(NPC-SY) Dumpster #01, PinnedToGround of 0, at (-0.2, -22.2), bottom 0.0, heading 171.8
   3: ScrapyardExample/(NPC-SY) KCLang Truck #03, Pinned of 0, at (-5.5, -3.2), heading 81.8
   4: ScrapyardExample/(NPC-SY) Wheelbarrow, Pinned of 3, at (-2.3, -3.7), heading 81.8
   5: ScrapyardExample/(NPC-SY) Fence #01, LineFirst of 0, line 5, at (15.3, 22.0), bottom -0.6, heading 171.8
@@ -92,7 +92,7 @@ Job 11: ScrapyardExampleAddOn/Paddock, seed 110, towards (-0.752, 0.245, -0.036)
   planned: radius 39.7 m of 66.0 m at most
   0: ScrapyardExample/(NPC-SY) Hangar #01, Anchor, at (0.0, 0.0), bottom -0.5, heading 127.7
   1: ScrapyardExample/(NPC-SY) Wheelbarrow, Pinned of 0, at (-4.0, -3.1), heading 217.7
-  2: ScrapyardExample/(NPC-SY) Dumpster #01, PinnedToGround of 0, at (-6.2, 12.9), bottom 0.0, heading 217.7
+  2: ScrapyardExample/(NPC-SY) Dumpster #01, PinnedToGround of 0, at (15.8, -15.6), bottom 0.0, heading 217.7
   3: ScrapyardExample/(NPC-SY) KCLang Truck #03, Pinned of 0, at (-1.5, -6.2), heading 127.7
   4: ScrapyardExample/(NPC-SY) Wheelbarrow, Pinned of 3, at (1.1, -4.2), heading 127.7
   5: ScrapyardExample/(NPC-SY) Fence #02, LineFirst of 0, line 5, at (-5.2, 26.3), bottom -0.5, heading 217.7
