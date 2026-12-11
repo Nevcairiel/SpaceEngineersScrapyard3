@@ -3,6 +3,7 @@ using Sandbox.Common.ObjectBuilders;
 using Sandbox.Definitions;
 using Sandbox.Game.Entities;
 using Scrapyard.Engine.Prefabs;
+using Scrapyard.Game;
 using Scrapyard.Game.Prefabs;
 using VRage.Game;
 
@@ -108,7 +109,7 @@ namespace Scrapyard.Tests.Cases
 
         private static string CheckGameData()
         {
-            var game = new GameData();
+            var game = new GameData(ScrapyardSession.Prefabs);
 
             if (game.ReadPrefab("no such prefab") != null)
                 return "GameData read a prefab that doesn't exist";

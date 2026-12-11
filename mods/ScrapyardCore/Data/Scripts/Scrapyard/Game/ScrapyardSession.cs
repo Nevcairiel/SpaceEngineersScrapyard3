@@ -20,6 +20,9 @@ namespace Scrapyard.Game
         /// <summary>The content of all loaded mods. Null on a client and outside a session.</summary>
         public static ContentRegistry Content { get; private set; }
 
+        /// <summary>Loads and unloads prefab files for everyone in the engine. Null on a client and outside a session.</summary>
+        public static PrefabLoader Prefabs { get; private set; }
+
         public override void LoadData()
         {
             MyLog.Default.WriteLineAndConsole(LogPrefix + "core loaded");
@@ -29,7 +32,8 @@ namespace Scrapyard.Game
                 return;
 
             DateTime start = DateTime.UtcNow;
-            Content = ContentLoader.Load(new GameContentFiles(), new GameData());
+            Prefabs = new PrefabLoader();
+            Content = ContentLoader.Load(new GameContentFiles(), new GameData(Prefabs));
             double seconds = (DateTime.UtcNow - start).TotalSeconds;
             foreach (ContentMessage message in Content.Log.Messages)
                 MyLog.Default.WriteLineAndConsole(LogPrefix + message);
@@ -58,6 +62,7 @@ namespace Scrapyard.Game
         protected override void UnloadData()
         {
             Content = null;
+            Prefabs = null;
         }
     }
 }

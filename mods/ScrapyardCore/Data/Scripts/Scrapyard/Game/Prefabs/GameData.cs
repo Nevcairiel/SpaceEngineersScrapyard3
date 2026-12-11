@@ -14,29 +14,36 @@ namespace Scrapyard.Game.Prefabs
     {
         private const string TypePrefix = "MyObjectBuilder_";
 
-        // Prefab files that were not loaded before this object read a prefab of theirs.
-        private readonly HashSet<string> _filesLoadedHere = new HashSet<string>();
+        private readonly PrefabLoader _loader;
+
+        // The prefabs this object read and has not freed.
+        private readonly HashSet<string> _held = new HashSet<string>();
 
         // The game's blocks as "Type", "/Subtype" and "Type/Subtype"; filled when first asked.
         private HashSet<string> _blockTypes;
 
+        /// <summary>Prefabs are loaded and unloaded through the given loader, the session's.</summary>
+        public GameData(PrefabLoader loader)
+        {
+            _loader = loader;
+        }
+
         public PrefabData ReadPrefab(string name)
         {
-            MyPrefabDefinition prefab = name == null ? null : MyDefinitionManager.Static.GetPrefabDefinition(name);
-            if (prefab == null)
+            if (name == null || MyDefinitionManager.Static.GetPrefabDefinition(name) == null)
                 return null;
+
+            var data = new PrefabData { Name = name };
+            MyObjectBuilder_CubeGrid[] grids = _loader.Acquire(name);
+            if (grids == null)
+                return data;
+
+            // One use for each prefab, however often it is read, until it is freed.
+            if (!_held.Add(name))
+                _loader.Release(name);
 
             try
             {
-                // Reading one prefab of a file loads every prefab of that file.
-                if (!prefab.Initialized && prefab.PrefabPath != null)
-                    _filesLoadedHere.Add(prefab.PrefabPath);
-
-                var data = new PrefabData { Name = name };
-                MyObjectBuilder_CubeGrid[] grids = prefab.CubeGrids;
-                if (grids == null)
-                    return data;
-
                 foreach (MyObjectBuilder_CubeGrid grid in grids)
                     data.Grids.Add(Grid(grid));
                 return data;
@@ -49,19 +56,8 @@ namespace Scrapyard.Game.Prefabs
 
         public void FreePrefab(string name)
         {
-            MyPrefabDefinition prefab = name == null ? null : MyDefinitionManager.Static.GetPrefabDefinition(name);
-            if (prefab == null || prefab.PrefabPath == null || !_filesLoadedHere.Remove(prefab.PrefabPath))
-                return;
-
-            // By file, as the game loads. When two mods ship a prefab of one name, the game
-            // fills the one definition from whichever file is read; that one is not found here
-            // and stays loaded.
-
-            foreach (MyPrefabDefinition other in MyDefinitionManager.Static.GetPrefabDefinitions().Values)
-            {
-                if (other.Initialized && other.PrefabPath == prefab.PrefabPath)
-                    other.Unload();
-            }
+            if (name != null && _held.Remove(name))
+                _loader.Release(name);
         }
 
         public bool HasContainerType(string name)

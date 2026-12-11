@@ -28,7 +28,7 @@ namespace Scrapyard.Tests.Cases
 
         public GameTestStatus Update(GameTestContext context)
         {
-            context.Message = Check(ContentLoader.Load(new GameContentFiles(), new GameData()), "a fresh load")
+            context.Message = Check(ContentLoader.Load(new GameContentFiles(), new GameData(ScrapyardSession.Prefabs)), "a fresh load")
                 ?? Check(ScrapyardSession.Content, "the session's content");
             return context.Message == null ? GameTestStatus.Passed : GameTestStatus.Failed;
         }

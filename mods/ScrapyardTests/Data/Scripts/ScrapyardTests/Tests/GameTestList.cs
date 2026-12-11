@@ -17,6 +17,7 @@ namespace Scrapyard.Tests
                 new OwnerFactionTest(),
                 new PrefabDataTest(),
                 new PrefabMeasuresTest(),
+                new PrefabLoaderTest(),
                 new ClusterPlansTest(),
             };
         }

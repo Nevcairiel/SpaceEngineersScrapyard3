@@ -52,7 +52,7 @@ namespace Scrapyard.Tests.Cases
                     return "the session's content has no theme '" + theme + "'. " + session.Summary;
             }
 
-            ContentRegistry fresh = ContentLoader.Load(new GameContentFiles(), new GameData());
+            ContentRegistry fresh = ContentLoader.Load(new GameContentFiles(), new GameData(ScrapyardSession.Prefabs));
             fresh.Themes[Themes[1]].Owner = "NOPE";
             OwnerCheck.Apply(fresh, factions);
             if (fresh.Themes.ContainsKey(Themes[1]))

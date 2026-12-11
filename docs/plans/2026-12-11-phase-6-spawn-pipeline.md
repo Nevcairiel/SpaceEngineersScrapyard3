@@ -353,18 +353,18 @@ for them.
 - Counts are kept per prefab **file**, since the game loads and unloads by file. A file the
   loader did not load itself is never unloaded (as `GameData` does today).
 
-- [ ] **Step 1: In-game case `prefab-loader-counts`:** acquire the fence twice, release
+- [x] **Step 1: In-game case `prefab-loader-counts`:** acquire the fence twice, release
   once: the definition is still `Initialized`; release again: it is not. Acquire on a
   worker (`Parallel.Start`) while the game thread acquires and releases the same prefab
   100 times: no exception, the array is never null, and at the end it is unloaded. A
   prefab that was loaded before the loader touched it stays loaded after acquire and
   release. An unknown name gives null and needs no release.
-- [ ] **Step 2: Run it.** Expected: FAIL, `PrefabLoader` not defined.
-- [ ] **Step 3: Implement** with one lock around load, count and unload; the array
+- [x] **Step 2: Run it.** Expected: FAIL, `PrefabLoader` not defined.
+- [x] **Step 3: Implement** with one lock around load, count and unload; the array
   reference is taken into a local inside the lock (notes, *Prefab loader races*).
-- [ ] **Step 4: `GameData.ReadPrefab` and `FreePrefab` go through it;** its own
+- [x] **Step 4: `GameData.ReadPrefab` and `FreePrefab` go through it;** its own
   `_filesLoadedHere` goes. `prefabs-readable` and `example-prefabs-measured` still pass.
-- [ ] **Step 5: Run the suite.** Expected: `RESULT: passed`. Stop for review; commit.
+- [x] **Step 5: Run the suite.** Expected: `RESULT: passed`. Stop for review; commit.
 
 ### Task 4: A structure's edit in its prefab
 
