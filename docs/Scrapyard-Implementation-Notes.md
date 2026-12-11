@@ -187,6 +187,9 @@ draws.
   loader's business alone; the merger and the resolver take every mod as having its own.
 - `ContentRegistry.Disabled` is computed: what the mods rejected while building and
   resolving (a skipped extension included), plus what the validator took out (`TakenOut`).
+  Since phase 6 `TakenOut` also counts the themes `OwnerCheck` takes out in `BeforeStart`
+  (`ContentRegistry.RemoveTheme`): the registry changes once more after `LoadData`, and the
+  summary line is logged a second time when it does.
 - `UnknownNameScan.LeftOutOnTheirOwn` is the one list of the parts that an unknown name
   costs without costing the definition; the builder's checks and the message endings
   (`Cost`) both go by it.
@@ -323,7 +326,10 @@ trading stations in `MyStationCellGenerator` use the same option).
   `PlayerMinority`, counts grids sharing a `UniqueSpawnIdentifier` once, and keeps grids in its
   list rather than removing them (its `OwnershipMajorityChange` handler is never invoked).
 - Splits: `IMyCubeGrid.OnGridSplit`. `MyCubeGrid.CreateSplit` builds the new grid without the
-  original's component container, so the new piece never has the marker.
+  original's component container, so the new piece never has the marker. The disconnect
+  path (`CreateSplits`, also behind `DetectDisconnectsAfterFrame`) raises
+  `OnGridSplit(original, new)` for each new grid as well: that is where the engine can mark
+  the parts it made come loose itself (design §6.2).
 - Grids with no ownable blocks: a grid can only get an owner through blocks that have an
   ownership component (functional blocks). Armour-only grids always have empty `BigOwners`.
   "Ownable" is decided from the block definitions at load, per grid of each prefab (*Piece
@@ -407,6 +413,9 @@ the old mod's content is open (roadmap).
     another physics cluster comes out unmarked and stays so until its next activation with
     the flag on.
   - Weapon and grinder damage were not tested in either state.
+  - Protection does not keep wheels and rotors on: `CheckSafetyDetach` does not ask the
+    flag, so a rotor, piston or wheel still comes off when its constraint is pulled too
+    far. A landing gear's break force is fixed.
   - Grids split off a protected grid start with the flag on (`CreateGridForSplit` does not
     copy it).
 
@@ -531,6 +540,9 @@ the old mod's content is open (roadmap).
     seed; then per slot: one whose conditions fail draws nothing; else one `NextDouble` for
     `Chance` (always, also at chance 1, also the anchor); if that fails nothing more; else
     the count, then per piece its pool pick and straight after it that piece's own slots.
+  - A structure rolled alone (`ClusterRoll.RollStructure`, phase 6) draws the two seeds
+    and then the structure's own slots; nothing is drawn for the structure itself. The same
+    seed therefore gives its slots other rolls than they get under a theme's anchor.
   - A pool pick draws one `NextDouble` per pool it passes through, also when only one entry
     is left, and none for a pool with nothing to draw from. The entries count in list order
     with "nothing" last, weights summed as doubles; a draw that falls past the end through
@@ -714,7 +726,10 @@ of the three.
     from the old one and keeps the blocks' owners; it does not get `DestructibleBlocks`,
     `Immune`, the display name or the component container, so no mod storage either. With
     `StationVoxelSupport` off, the original static grid and each new one are then tested
-    as above. The check runs whatever `DestructibleBlocks` says.
+    as above. The check runs whatever `DestructibleBlocks` says. On a dynamic grid a part
+    with over 40 % of its blocks inside voxels is deleted. The search runs in the grid's
+    parallel update and the split after a later simulation step, so the parts come some
+    frames after the grid.
   - `IsUnsupportedStation = true` skips that check and keeps every piece static.
   - Pieces of more than 1024 blocks that still overlap terrain keep their current state without
     a per-block check.
@@ -760,6 +775,30 @@ of the three.
     `MyCubeGrid.DetectDisconnectsAfterFrame`, `MyCubeGrid.DestructibleBlocks`,
     `MyGamePruningStructure.GetClosestPlanet`, `MyPlanet.PrefetchShapeOnRay`,
     `Parallel.Start(Action, Action)`, `IMyFactionCollection.TryGetFactionByTag`.
+  - About the two routes not taken: `CreateFromObjectBuilderParallel` never calls back when
+    the grid's `Init` throws (the game logs `ERROR Entity init`), and an entity whose id is
+    in use is dropped. `CreateAsync` constructs the entity on the game's creation thread,
+    so `OnEntityCreate` is raised off the game thread; a mod can't run the synchronous
+    create on a worker of its own, because `VRage.MyEntityIdentifier` is not whitelisted.
+    The `SpawnPrefab` overload without an owner id passes the angular velocity as the
+    linear one too.
+- **What a mod sees of a grid that `SpawnPrefab` makes.** The grid is constructed and
+  initialised on the game's pool thread: `OnEntityCreate` and the `Init` of a mod's game
+  logic for the grid and its blocks run there, off the game thread. `MyEntities.Add`, and
+  with it the entity-added event, runs on the game thread, for all grids of the prefab in
+  one step and before the engine's callback. A live index that listens to entity-added
+  therefore sees a grid before the handle knows it has come.
+- **What `PieceBuilder.Reset` leaves as the file has it:** `Handbrake`, `DampenersEnabled`,
+  `IsPowered` (the grid's power switch), `Editable` (false stops players building on it),
+  `playedTime`, `DisplayName`, `OxygenRooms`, `Skeleton`, `TargetingTargets`, and every
+  block's own state: scripts, timers, warheads, overrides (*Gotchas*, "Things the old
+  pipeline neutralised"; not decided, phase 12). `InitLazy` itself sets `CreatePhysics` and
+  clears the mirror planes. `Clone()` is a ProtoBuf round trip: only `[ProtoMember]` fields
+  come through. A gear left `IsLocked` with no attached id would lock to whatever it finds,
+  and one with a stale id never relocks and asks every 100 frames; `Reset` unlocks both.
+- **Owner 0.** The game sets owners only when the owner id is not 0. `SpawnRunner` passes
+  on whatever it is given: with 0 every block keeps the owner the prefab's file has. The
+  callers of phase 6 never pass 0 (`OwnerCheck`, `CommandServer`); a later caller must not.
 - **Placeholder prefabs (phase 6, task 4 spike, dedicated server, one run).** The engine
   puts a piece's edited clones into a prefab of its own with
   `MyPrefabDefinition.InitLazy(new MyObjectBuilder_PrefabDefinition { CubeGrids = clones })`
@@ -959,11 +998,37 @@ of the three.
 - Register the storage GUID with a `ModStorageComponent` entity component definition
   (`RegisteredStorageGuids`) in the engine's own `.sbc`, as MES does. Without it, storage isn't
   saved with the world.
+- The test world does not load the core mod. The testing mod gets the core's scripts by one
+  link and the core's `Data\Prefabs` by another (`tools\Link-Mods.ps1`;
+  `ScrapyardPlaceholders.sbc` with "Scrapyard Placeholder 01" to "30" lies there). Any other
+  definition file of the core is not in the test world unless it lies in that folder or
+  gets a link of its own. The file for the storage GUID is the first such file.
 
 ## Background work (design §10)
 
 - `MyAPIGateway.Parallel` only for pure data work (copying and processing builders). Never game
   state, voxel queries or `GenerateContent`.
+- `Parallel.Start(action, completion)`: the completion runs on the thread that **started**
+  the task, when that thread next runs its callbacks. So tasks are started from the update
+  thread. The update thread runs them at the start of `MySession.Update`, before the
+  session components.
+- An exception in the action is logged by the game and nothing else: the completion still
+  runs and is not told. The action catches for itself and leaves a flag (`PieceHandle`).
+- At session unload the game waits for `Start` tasks and runs their completions before the
+  mods' `UnloadData`. `StartBackground` work is not waited for and can outlive the session.
+- **Order in a frame:** `Parallel.RunCallbacks`, every BeforeSimulation component, the
+  simulation, every AfterSimulation component. Within a phase components run by priority;
+  `MySector`, which updates the entities, has 800 and a mod's component 1000 by default, so
+  the engine's update comes after the entities' of the same phase. Grids from `SpawnPrefab`
+  arrive in the callbacks, before the engine's update of that frame.
+- **When nothing runs.** A dedicated server with `PauseGameWhenEmpty` (default off;
+  `MyAPIGateway.Utilities.ConfigDedicated.PauseGameWhenEmpty`) and no client skips the
+  whole session update: no component, no callback, no clock. In paused single-player the
+  components are not updated but callbacks still run. A multiplayer server can't be paused.
+- **Clocks.** `IMySession.GameplayFrameCounter` and `ElapsedPlayTime` start at 0 in every
+  session and are not saved. The clock that is saved with the world is
+  `MySession.ElapsedGameTime`, which a mod reads as `IMySession.GameDateTime` (2081-01-01
+  plus that time); it advances on simulated frames only.
 - Nearby grid query per candidate: `MyAPIGateway.Entities.GetTopMostEntitiesInBox`.
 
 ## Datapad leads (design §14)
@@ -1001,6 +1066,22 @@ of the three.
   server and arrives with `fromServer` true. A message a client must be able to trust
   needs something only the server and that client know (the commands use a ticket, see
   *Admin commands*), or content that does no harm when forged.
+- More about messages, by the game's code:
+  - On a machine that is the server, `SendMessageToServer` calls the handler inside the
+    call, with `fromServer` true and the local player's Steam id (0 on a dedicated server).
+    A server's handler tells by the sender id, never by `fromServer`.
+  - `SendMessageTo` on the server to its own id reaches the local handler, also at once.
+    The engine never does that: its handler would take the line for a command
+    (`ScrapyardSession.Reply`).
+  - Unreliable messages over 1024 bytes are refused. For reliable ones no limit was found;
+    the writer splits at 1,000,000 bytes.
+  - The game's list of handlers is static and outlives a session. A handler that could not
+    be taken out is called in the next session of the same process; the session object
+    therefore ignores messages once it is unloaded.
+- What the engine has so far: one message id (21337, `CommandServer.Channel`) for
+  everything; on a server every message on it is a command (`CommandServer.Receive`);
+  `CommandWire` drops what is over 2000 bytes and has no field for a kind of message.
+  Signals need their own id or a kind.
 - Batch changes per client and send at most once per second.
 - Chunk the full set to a fixed maximum message size. A signal is roughly 40–60 bytes (id,
   position, colour, ranges) plus its label. Content is loaded on the server only (design
@@ -1011,6 +1092,16 @@ of the three.
 
 - Turn off vanilla trash removal in worlds that use the engine. It can delete the NPC-owned grids
   the engine spawns.
+  - What it removes, by the settings' defaults (`TrashFlags` 7706, `BlockCountThreshold` 20,
+    `PlayerDistanceThreshold` 500; a flag that is set allows removal): not static grids,
+    not powered ones, not grids of 20 blocks or more, not grids within 500 m of a player.
+    So with the defaults it is the small loose pieces far from players: wheelbarrows,
+    barrels. The rest of the trash logic was not read.
+  - It skips a grid with `IsNpcSpawnedGrid` whose claim timer is not running. The engine
+    sets that flag false (with it the game removes the NPC's blocks after
+    `NPCGridClaimTimeLimit`, 120 minutes by default), so its grids are not skipped.
+  - The test world has trash removal on (`tests\worlds\SYTest\Sandbox_config.sbc`): every
+    run logs the engine's warning, and the cases pass with it.
 - Keep "Unsupported stations" off (`MyObjectBuilder_SessionSettings.StationVoxelSupport`,
   default false). When blocks are destroyed, the disconnect path asks `ShouldBeStatic` only
   when it is false; with it on, cut-off pieces of a static grid stay static. A split asked
@@ -1076,6 +1167,19 @@ Built in phase 6, task 8: `/sy help`, `/sy theme <id> [seed <n>] [at <x> <y> <z>
   game's code blocks lose their owner while the save is read, and `MySession.LoadWorld`
   then switches the setting off, so nothing spawned afterwards is touched. What the
   engine spawned before that load is.
+- **Smaller things.** A line of chat for one player: `MyVisualScriptLogicProvider.
+  SendChatMessage(..., playerId)` goes to every client and is filtered there, and its
+  `playerId` is an identity id; `ShowNotification` goes to one. The engine sends its own
+  message and shows it with `MyAPIGateway.Utilities.ShowMessage` on the client. Built-in
+  chat commands are handled before `MessageEntered` is raised. A player for a Steam id:
+  `IMyPlayerCollection.TryGetIdentityId`, or `GetPlayers` with a filter.
+- **Limits as built.** "Ahead" is measured from the block the admin controls, not from the
+  grid it is part of: from the cockpit of a large ship the anchor can come inside that
+  ship. An id that contains a double quote can't be typed. The refusal for a non-admin
+  comes without a ticket; a client shows it only as the first answer to a command it sent.
+  The ticket is two draws of one `Random`, so 32 bits at most, not the 64 its length
+  suggests. A message the server can't unpack (over 2000 bytes, no line break) is logged
+  and gets no reply; a reply over 2000 bytes is dropped by the client.
 - **In-game case `commands-spawn`** runs the commands as sender 0 with `at`. Not covered by
   any test: the chat hook, the message to the server and back, the sender's own position
   and the game's admin check. Hendrik tried the commands in single-player, which goes through
@@ -1088,7 +1192,12 @@ Built in phase 6, task 8: `/sy help`, `/sy theme <id> [seed <n>] [at <x> <y> <z>
 - The planet builds terrain collision around dynamic entities only every 10 frames
   (`MyPlanet.UpdateAfterSimulation10` → `UpdateFloraAndPhysics` → `UpdatePlanetPhysics`), in
   sectors of 1024 m. Static grids don't make it build one. A dynamic grid added at ground
-  level where no dynamic grid has been has no ground under it for up to 10 frames.
+  level where no dynamic grid has been has no ground under it for up to 10 frames. (The
+  hold below measured 2 to 13 ticks until rays met ground: the sector, and then the mesh of
+  the cells under the piece. The three ticks over ten are not explained.)
+- Sectors are made around clusters of dynamic entities, each box grown by 32 m, and
+  around what the local player controls. The second is why the sinking does not show in a
+  single-player try-out near the player.
 - A physics sector is kept while any non-static physics entity is in it, or a powered static grid
   (`MyPlanet.UpdateAfterSimulation100`). Each spawned vehicle or dumpster therefore keeps a
   roughly 1 km sector of planet physics alive on the server. By the code a sleeping grid
@@ -1096,8 +1205,11 @@ Built in phase 6, task 8: `/sy help`, `/sy theme <id> [seed <n>] [at <x> <y> <z>
 - `MyPlanet.PrefetchShapeOnRay` is public but returns false at once while the planet has made
   no sector in this session (`m_physicsShapes == null`), so it can't be what makes the first
   one. After the first it creates the sector for the ray the way the 10-tick update does.
-  Not tried in a game, and whether a mod may call it is not checked: a prefetch when a piece
-  is started could make the hold below end at once, and is not needed with it.
+  It refuses a ray longer than `PrefetchShapeRayLengthLimit` (15000 m), creates the sector
+  on the game thread, and a sector with no dynamic entity in it is removed again within 100
+  frames. A call to it compiles in the mod (*Creating grids*, phase 6 spike); it was not
+  tried in a game. A prefetch when a piece is started could make the hold below end at
+  once, and is not needed with it.
 - **Measured (phase 6, task 7, dedicated server with no player, two runs, the same places in
   both).** One piece at a time, each on ground two kilometres from the last, planned by
   `PieceStand` so that its bottom is on the highest ground under it, each at another point
@@ -1141,7 +1253,18 @@ Built in phase 6, task 8: `/sy help`, `/sy theme <id> [seed <n>] [at <x> <y> <z>
   §5.1) and deferred sites only from the session
   component's `SaveData()`, so they can't get ahead of the saved world. (Exact file timing
   unverified.)
-- Play time for timestamps: use the session's elapsed play time, not UTC.
+- Play time for timestamps: not UTC, and **not `IMySession.ElapsedPlayTime`**, which
+  starts at 0 in every session. The world's own saved clock is `IMySession.GameDateTime`
+  (*Background work*, "Clocks").
+- World storage files (`ReadFileInWorldStorage` and its kin; `FileExistsInWorldStorage`,
+  `DeleteFileInWorldStorage` and binary variants exist):
+  - The path is `<save>\Storage\<name of the mod's script assembly>\<file>`. The testing
+    mod and the core are different assemblies (`ScrapyardTests_ScrapyardTests`,
+    `ScrapyardCore_Scrapyard`), so they read different folders of one world.
+  - The name is a plain file name; one with a path separator gives `FileNotFoundException`.
+    Reading a file that is not there throws: ask `FileExistsInWorldStorage` first.
+  - While a writer is open, reading the same file fails as well as a second writer.
+  - The whitelist has `TextWriter`, not `StreamWriter`: there is no `AutoFlush`.
 - Load order (design §8): fill structures whose marker says `loot=pending`, then clear the
   markers of grids whose cluster has no live record. (There is no spawn protection to
   restore.)
@@ -1222,9 +1345,10 @@ by controller. We mark every grid, which avoids the "main grid was deleted" case
 **Loot.**
 - A cargo container's `ContainerType` from the prefab is only used when something calls
   `SpawnRandomCargo()` on it. `SpawnPrefab` does that when given
-  `SpawningOptions.SpawnRandomCargo`; creating grids from builders does not. So with our own
-  creation path nothing is filled unless we do it, and prefab-authored container types are
-  ignored unless we honour them.
+  `SpawningOptions.SpawnRandomCargo`; creating grids from builders does not. The engine
+  spawns through `SpawnPrefab` but does not pass that option (`PieceHandle`), so nothing is
+  filled unless the engine does it, and prefab-authored container types are ignored unless
+  it honours them.
 - Both mods fill non-cargo inventories by tagging the block in mod storage before spawn and
   calling `MyInventory.GenerateContent(containerTypeDef)` after. `GenerateContent` needs the
   cast to `MyInventory`.
@@ -1281,8 +1405,8 @@ and the old content (`SYCoreOld/Data/Behaviours/Triggers.sbc`).
   bound); 11 grids are in separate parts in the file already.
 - Decided with Hendrik (2026-12-09): the parts come loose right at spawn. The blocks are removed
   from the builders, and after creation the engine makes the game split the grid:
-  `MyCubeGrid.DetectDisconnectsAfterFrame` is public, but whether a mod may call it is not
-  checked yet; otherwise one block is kept and razed on the live grid. Until then the measures
+  `MyCubeGrid.DetectDisconnectsAfterFrame` (it compiles in the mod and `PieceHandle` calls
+  it since phase 6; no test has a prefab that falls apart). Until then the measures
   taken at load (grids, parents, static flags, lowest points) describe the grids before the split.
 - The old rules matched the live block's name, which falls back to the block type's display
   name when the file has no custom name. The new `Name` matches the file's custom name only;
@@ -1309,7 +1433,9 @@ Checks worth automating once a harness exists:
 - Joined small grids (attached by rotor and so on to a larger structure) never end up below
   ground at the structure's planned height. The game reacts badly to dynamic grids inside
   terrain.
-- Small grids spawn cleanly above ground. Test whether the engine can place small-grid pieces
+- Answered in phase 6 (*Planet physics and dynamic grids*): small grids are laid with their
+  bottom on the highest ground under them and held until the ground has collision; the rule
+  stays automatic. The question as it was asked: Small grids spawn cleanly above ground. Test whether the engine can place small-grid pieces
   (standalone, and joined to a larger structure) at or just above the terrain reliably, without
   elaborate measures (extra terrain sampling, settling tricks). If it can't, the fallback is an
   authored offset that spawns them a little higher, accepting that they drop and land with a
@@ -1324,7 +1450,8 @@ Checks worth automating once a harness exists:
 - Dynamic pieces spawned 5–10 km from any player don't sink into the terrain (see *Planet
   physics*). Done in phase 6: they do, and are held until the ground is there.
 - Every multi-grid piece in the sample content spawns intact: all rotor and wheel connections
-  attached, nothing falling off.
+  attached, nothing falling off. Done in phase 6 for the example content (`pieces-stand`,
+  `example-clusters-stand`: the harvester's six grids and the bridge's 18 stay one group).
 
 ## Measure command (design §9)
 
@@ -1334,6 +1461,9 @@ Checks worth automating once a harness exists:
   that client, as MES does with its `ClipboardPayload`.
 - The marker needs the grid's index within its prefab, so the measure command can find the
   prefab's reference grid among a spawned piece's live grids.
+- The server has no camera of a client: the view's position and direction (also in
+  spectator) must come with the command, as MES sends `Session.Camera.WorldMatrix`.
+  `CommandWire` carries a ticket and text only so far.
 - Grid selection: a ray from the camera, then the mechanical group of the hit grid (not the
   logical or physical group, which would include connectors and landing gear).
 
@@ -1409,7 +1539,8 @@ Checks worth automating once a harness exists:
   downloads and loads (checked with mod 3830005764).
 - **Start:** `Torch.Server.exe -autostart -nogui -noupdate -testplugin <folder>`. The folder is
   the plugin's build output, `plugins\ScrapyardTestHost\bin\x64\Debug\net48`. From start to a
-  finished test run takes about 12 seconds with the small test world. The run starts it with
+  finished test run took about 12 seconds with the first cases (2 to 3 minutes with those of
+  phase 6, see *Running the tests*). The run starts it with
   a hidden console window, so that it doesn't take the input focus (`-ShowServer` shows it).
 - **Result file on the server:**
   `<instance>\Storage\ScrapyardTests_ScrapyardTests\ScrapyardTestResults.txt`.
@@ -1427,7 +1558,9 @@ Checks worth automating once a harness exists:
 ### Running the tests
 
 - `tools\Run-Tests.ps1` builds, runs the unit tests, then runs the in-game tests on the Torch
-  dev server. A whole run takes about half a minute. Options: `-ServerPath` (default: the
+  dev server. A whole run takes 2 to 3 minutes since phase 6: `example-clusters-stand`
+  alone watches three clusters for 900 ticks each. The default timeout of 300 seconds is
+  near; the runs of phase 6 gave 590. Options: `-ServerPath` (default: the
   environment variable `SCRAPYARD_TORCH`, else `D:\Modding\SpaceEngineers\SY-Torch-DevServer`),
   `-TimeoutSeconds` (default 300), `-SkipUnitTests`, `-SkipServer`.
 - Exit code 0: all passed. 1: a unit test or in-game test failed. 2: the run itself failed.

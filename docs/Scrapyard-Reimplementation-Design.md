@@ -1574,8 +1574,8 @@ told so once and then ignored. Replies go to the one who typed, and to nobody el
   takes all three from its record; that comes with the cluster records (phase 7).
 - **`/sy structure <id> [seed <n>] [at <x> <y> <z>]`** spawns a single structure (to test
   offsets), with the pieces its own slots bring. With no theme around it, it takes `Owner`
-  and `Loot` from the defaults of its own mod; without an `Owner` there the command is
-  refused. An option draws its piece frame, footprint box and bottom, so an author sees
+  and `Loot` (phase 9) from the defaults of its own mod; without an `Owner` there the
+  command is refused. An option draws its piece frame, footprint box and bottom, so an author sees
   what the engine measured (phase 11).
 - For both:
   - `<id>` is `Mod/Id`, or the id alone when only one mod has it. Case counts, and an id
@@ -1646,7 +1646,8 @@ told so once and then ignored. Replies go to the one who typed, and to nobody el
 | Loot filling | a number of containers per tick (§7) |
 | Signal discovery | every player, every few seconds, against the cluster table (§8a) |
 
-The engine runs nothing per grid per tick after spawning; there's no AI and there are no
+The engine runs nothing per grid per tick after spawning, but for the first ticks of a loose
+piece that waits for its ground (§6.1); there's no AI and there are no
 triggers. The grids themselves still cost the game what any grid costs. In particular, every
 dynamic grid keeps the planet's physics active around it for as long as it exists, so the number
 of dynamic pieces left in the world matters more than the number of static ones. Everything heavy is spread over ticks. Background work is

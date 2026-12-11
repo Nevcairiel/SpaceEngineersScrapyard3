@@ -72,6 +72,8 @@ namespace Scrapyard.Game.Commands
             string ticket, text;
             if (CommandWire.TryUnpack(data, out ticket, out text))
                 Run(text, sender, line => reply(ticket, line));
+            else
+                MyLog.Default.WriteLineAndConsole("Scrapyard: a message from " + sender + " is no command as the engine's client sends it (" + (data == null ? 0 : data.Length) + " bytes); dropped");
         }
 
         /// <summary>
@@ -96,7 +98,16 @@ namespace Scrapyard.Game.Commands
                 return;
             }
 
-            error = Spawn(command, sender, reply);
+            try
+            {
+                error = Spawn(command, sender, reply);
+            }
+            catch (Exception e)
+            {
+                MyLog.Default.WriteLineAndConsole("Scrapyard: error: a command failed: " + e);
+                error = "that failed with an error, which is in the server's log: " + e.Message;
+            }
+
             if (error != null)
                 reply(error);
         }

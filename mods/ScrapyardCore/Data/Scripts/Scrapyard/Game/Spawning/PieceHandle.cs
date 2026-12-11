@@ -200,7 +200,8 @@ namespace Scrapyard.Game.Spawning
             }
             catch (Exception e)
             {
-                _failure = "making its grids from the prefab '" + prefab + "' failed unexpectedly: " + e;
+                MyLog.Default.WriteLineAndConsole("Scrapyard: error: making the grids of the prefab '" + prefab + "' failed: " + e);
+                _failure = "making its grids from the prefab '" + prefab + "' failed unexpectedly: " + e.GetType().Name + ": " + e.Message;
             }
         }
 

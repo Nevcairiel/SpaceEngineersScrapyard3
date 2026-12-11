@@ -115,6 +115,17 @@ namespace Scrapyard.UnitTests.Commands
         }
 
         [Fact]
+        public void AModsOwnErrorComesBeforeOneAboutAnExtensionOfIt()
+        {
+            // An error in B's extension of A/Works is logged under the full key and B.
+            var log = new ContentLog();
+            log.Error("B", "Themes.xml", Kinds.Theme, "A/Works", "its slot names nothing");
+            log.Error("A", "Themes.xml", Kinds.Theme, "Works", "its Owner faction 'NOPE' does not exist");
+
+            Assert.Equal("'Works' of mod 'A' is written but not used: its Owner faction 'NOPE' does not exist", ContentLookup.WhyUnused(log, "A/Works", Kinds.Theme));
+        }
+
+        [Fact]
         public void TheLookupSaysWhyOnlyWhenNothingHasTheId()
         {
             var log = new ContentLog();

@@ -36,6 +36,9 @@ namespace Scrapyard.Game
         private CommandClient _client;
         private bool _listening;
 
+        // Set at unload. Should the game keep the handler all the same, it must do nothing in the next session.
+        private bool _unloaded;
+
         public override void LoadData()
         {
             MyLog.Default.WriteLineAndConsole(LogPrefix + "core loaded");
@@ -77,6 +80,9 @@ namespace Scrapyard.Game
         // shown without being sent.
         private void Received(ushort channel, byte[] data, ulong sender, bool fromServer)
         {
+            if (_unloaded)
+                return;
+
             try
             {
                 if (Commands != null)
@@ -95,7 +101,8 @@ namespace Scrapyard.Game
         {
             if (_client != null && to == MyAPIGateway.Multiplayer.MyId)
                 _client.Show(line);
-            else if (to != 0)
+            // Never to this machine itself: the game would hand the line to the handler above as a command.
+            else if (to != 0 && to != MyAPIGateway.Multiplayer.MyId)
                 MyAPIGateway.Multiplayer.SendMessageTo(CommandServer.Channel, CommandWire.Pack(ticket ?? CommandClient.NoTicket, line), to);
         }
 
@@ -132,12 +139,21 @@ namespace Scrapyard.Game
 
         protected override void UnloadData()
         {
+            _unloaded = true;
             if (_client != null)
                 _client.Unload();
             _client = null;
             Commands = null;
-            if (Spawns != null)
-                Spawns.Unload();
+            try
+            {
+                if (Spawns != null)
+                    Spawns.Unload();
+            }
+            catch (Exception e)
+            {
+                MyLog.Default.WriteLineAndConsole(LogPrefix + "error: the spawns could not be unloaded: " + e);
+            }
+
             Spawns = null;
             Content = null;
             Prefabs = null;

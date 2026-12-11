@@ -81,12 +81,17 @@ namespace Scrapyard.Engine.Commands
         /// <param name="kind">The kind as the log names it, see <see cref="Kinds"/>.</param>
         public static string WhyUnused(ContentLog log, string typed, string kind)
         {
-            foreach (ContentMessage message in log.Messages)
+            // A mod's own definition first: an error about another mod's extension of it
+            // is logged under the full key and that other mod.
+            for (int pass = 0; pass < 2; pass++)
             {
-                if (message.Severity != ContentSeverity.Error || message.Kind != kind || message.Id == null)
-                    continue;
-                if (message.Id == typed || ContentIds.Key(message.Mod, message.Id) == typed)
-                    return "'" + message.Id + "' of mod '" + message.Mod + "' is written but not used: " + message.Text;
+                foreach (ContentMessage message in log.Messages)
+                {
+                    if (message.Severity != ContentSeverity.Error || message.Kind != kind || message.Id == null)
+                        continue;
+                    if (pass == 0 ? ContentIds.Key(message.Mod, message.Id) == typed : message.Id == typed)
+                        return "'" + message.Id + "' of mod '" + message.Mod + "' is written but not used: " + message.Text;
+                }
             }
 
             return null;

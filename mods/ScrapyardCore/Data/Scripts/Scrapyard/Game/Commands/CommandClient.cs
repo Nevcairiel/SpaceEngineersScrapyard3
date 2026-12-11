@@ -17,6 +17,9 @@ namespace Scrapyard.Game.Commands
         // Sent with every command of this session; the server's answers carry it.
         private readonly string _ticket = CommandWire.NewTicket(new Random());
 
+        // A command was sent and nothing has come back for it yet.
+        private bool _asked;
+
         public CommandClient()
         {
             MyAPIGateway.Utilities.MessageEntered += Entered;
@@ -38,6 +41,7 @@ namespace Scrapyard.Game.Commands
             // Not into the chat. The game then does not show the line to the one who typed it either.
             sendToOthers = false;
             MyAPIGateway.Utilities.ShowMessage(Author, "> " + text.Trim());
+            _asked = true;
             MyAPIGateway.Multiplayer.SendMessageToServer(CommandServer.Channel, CommandWire.Pack(_ticket, text));
         }
 
@@ -50,15 +54,19 @@ namespace Scrapyard.Game.Commands
         /// <summary>
         /// A message the game says is from the server. Shown when it carries this client's
         /// ticket: the server passes on what other clients broadcast, too. The one line
-        /// that comes without a ticket is the refusal, word for word.
+        /// that comes without a ticket is the refusal, word for word, and only as the
+        /// first answer to a command sent from here.
         /// </summary>
         public void Received(byte[] data)
         {
             string ticket, text;
             if (!CommandWire.TryUnpack(data, out ticket, out text))
                 return;
-            if (ticket == _ticket || ticket == NoTicket && text == CommandServer.AdminsOnly)
+            if (ticket == _ticket || _asked && ticket == NoTicket && text == CommandServer.AdminsOnly)
+            {
+                _asked = false;
                 Show(text);
+            }
         }
 
         /// <summary>What a line without a ticket is sent under.</summary>
