@@ -486,6 +486,13 @@ work*). What it means for the tasks below, which were brought to it:
   `OnlyUnownable` as it stands then. A reload has no job for it (design §8).
 - A line with more fields than this version knows, or a line of an unknown kind, is an
   error: the engine reads its own version only.
+- From task 3's review. The table has no way in for saved state yet; this task adds
+  `ClusterTable(long now, long nextId, IList<ClusterRecord> records, IList<EndedCluster> ended)`.
+  It fills the indexes as `Open` and `Add` do, without their stamps (`Spawned`, `Placing`),
+  takes a `nextId` no lower than one above the highest record id, and keeps the ended
+  entries in the order of `Ended`, since `Tick` stops at the first young one. A cluster id
+  on two `cluster` lines or an entity id on two `grid` lines is an error of the text, found
+  by `Read` before the table is made.
 
 - [ ] **Step 1: Unit tests** in `TableTextTests`:
   - a table with two clusters (one without a theme, one with `|`, `%` and a line break in a
@@ -574,6 +581,10 @@ work*). What it means for the tasks below, which were brought to it:
   the part and the original get their `Ownable` anew, by whether the grid has a block with
   an owner (`SmallOwners` not empty: the spawn gave every ownable block one). Both lists
   are current inside the handler (task 1). Otherwise the original is untracked.
+  The part is added first, with its `Ownable` set, and the original's `SetOwnable` comes
+  after: the table looks for the cluster's end in each call, and a placed cluster whose
+  ownable blocks all went to the part would end between the two the other way round
+  (task 3's review).
 - A merge needs no handler: the survivor raises the ownership event and the merged grid
   closes (task 1).
 - `Update` also calls the table's `Tick`.
@@ -696,6 +707,15 @@ work*). What it means for the tasks below, which were brought to it:
 - `Load` on a text `TableText` can't read logs `Scrapyard: error: the saved cluster table
   can't be read (<error>); <length> characters, starting '<first 200>'. The engine starts
   with no clusters; the old text is kept in the world as Scrapyard.Table.Unread`.
+- From task 3's review:
+  - `Load` runs the table's `Loaded` with no handler set, as the tracker does not exist
+    yet. Nothing hears of the clusters that end at load; whatever phase 10 hangs on a
+    cluster's end has to know that.
+  - `inWorld` and `claimed` are game calls. If one throws inside `Loaded`, `Load` catches
+    it and gives what an unreadable text gives: an empty table, the error logged, the text
+    kept as unread.
+  - `Live` is the table's own list. The tracker goes over a copy where a cluster may end
+    meanwhile (subscribing at load, `/sy clusters`).
 - The cases here need the session's own table, since that is what the session saves. They
   assert by cluster id and never by a count.
 

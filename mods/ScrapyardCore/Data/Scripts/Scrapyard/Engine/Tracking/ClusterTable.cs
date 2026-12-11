@@ -1,0 +1,337 @@
+using System;
+using System.Collections.Generic;
+using Scrapyard.Engine.Content.Definitions;
+using Scrapyard.Engine.Planning;
+using VRageMath;
+
+namespace Scrapyard.Engine.Tracking
+{
+    /// <summary>
+    /// The clusters in the world: which grids belong to which, which clusters still count,
+    /// and where clusters have ended of late. It also holds the engine's clock, a count of
+    /// updates that is saved with the table.
+    /// <para>
+    /// A grid counts when it has a block that can have an owner and no player owns one. A
+    /// cluster counts while a grid of it counts, and ends, for good, when none does and it
+    /// is no longer being placed. In a cluster that never had an ownable grid every grid
+    /// counts (design §5.1).
+    /// </para>
+    /// <para>
+    /// The two callbacks are called with the table in its final state for what they report,
+    /// so a handler may call back into the table.
+    /// </para>
+    /// </summary>
+    public sealed class ClusterTable
+    {
+        private struct Entry
+        {
+            public ClusterRecord Record;
+            public TrackedGrid Grid;
+        }
+
+        private readonly List<ClusterRecord> _live = new List<ClusterRecord>();
+        private readonly List<EndedCluster> _ended = new List<EndedCluster>();
+        private readonly Dictionary<long, ClusterRecord> _clusters = new Dictionary<long, ClusterRecord>();
+        private readonly Dictionary<long, Entry> _grids = new Dictionary<long, Entry>();
+
+        public ClusterTable()
+        {
+            NextId = 1;
+        }
+
+        /// <summary>The engine's time: how many updates the table has counted in this world.</summary>
+        public long Now { get; private set; }
+
+        /// <summary>The id the next cluster gets.</summary>
+        public long NextId { get; private set; }
+
+        /// <summary>
+        /// The clusters that have not ended, in the order they were opened. The table's own
+        /// list: go over a copy where a cluster may end meanwhile.
+        /// </summary>
+        public IList<ClusterRecord> Live
+        {
+            get { return _live; }
+        }
+
+        /// <summary>The clusters that ended within the memory, oldest first.</summary>
+        public IList<EndedCluster> Ended
+        {
+            get { return _ended; }
+        }
+
+        /// <summary>Called with the entity id of a grid that is no longer tracked, for any reason.</summary>
+        public Action<long> GridDropped;
+
+        /// <summary>Called with a cluster that has ended, after its ended entry was made.</summary>
+        public Action<ClusterRecord> ClusterEnded;
+
+        /// <summary>An id for a new cluster. Never the same twice in a world.</summary>
+        public long TakeId()
+        {
+            return NextId++;
+        }
+
+        /// <summary>One update has passed. Forgets the ended clusters that are older than the memory.</summary>
+        public void Tick()
+        {
+            Now++;
+            // Oldest first, as the clock only goes forward.
+            int old = 0;
+            while (old < _ended.Count && Now - _ended[old].Ended > TrackingSettings.EndedClusterMemoryTicks)
+                old++;
+            if (old > 0)
+                _ended.RemoveRange(0, old);
+        }
+
+        /// <summary>
+        /// The record of a cluster whose anchor has arrived. It is being placed until
+        /// <see cref="Placed"/> is called, and does not end before that. For an id that a live
+        /// cluster has, that cluster's record is returned as it is.
+        /// </summary>
+        public ClusterRecord Open(long id, ClusterPlan plan)
+        {
+            ClusterRecord record;
+            if (_clusters.TryGetValue(id, out record))
+                return record;
+
+            // An id that was not taken from here is not given out later either.
+            if (id >= NextId)
+                NextId = id + 1;
+
+            StructureDef anchor = plan.Pieces.Count > 0 ? plan.Pieces[0].Structure : null;
+            record = new ClusterRecord
+            {
+                Id = id,
+                Theme = plan.Theme != null ? plan.Theme.Key : null,
+                Structure = anchor != null ? anchor.Key : null,
+                Seed = plan.Seed,
+                Site = plan.Site,
+                Centre = plan.Centre,
+                Radius = plan.Radius,
+                Spawned = Now,
+                Placing = true,
+                OnlyUnownable = true,
+            };
+            _live.Add(record);
+            _clusters[id] = record;
+            return record;
+        }
+
+        /// <summary>
+        /// A grid of a cluster is in the world. Nothing happens when the cluster is not a
+        /// live one, or when the grid is tracked already.
+        /// </summary>
+        public void Add(long cluster, TrackedGrid grid)
+        {
+            ClusterRecord record;
+            if (!_clusters.TryGetValue(cluster, out record) || _grids.ContainsKey(grid.EntityId))
+                return;
+
+            record.Grids.Add(grid);
+            _grids[grid.EntityId] = new Entry { Record = record, Grid = grid };
+            if (grid.Ownable)
+                record.OnlyUnownable = false;
+            // The first ownable grid of a placed cluster can come claimed.
+            Look(record);
+        }
+
+        /// <summary>The cluster's job has ended: from now on it ends when no grid of it counts.</summary>
+        public void Placed(long cluster)
+        {
+            ClusterRecord record;
+            if (!_clusters.TryGetValue(cluster, out record))
+                return;
+
+            record.Placing = false;
+            Look(record);
+        }
+
+        /// <summary>
+        /// Throws a cluster away that is being placed, as if it had never been: no ended
+        /// entry is made. Nothing happens to a cluster that was placed.
+        /// </summary>
+        public void Discard(long cluster)
+        {
+            ClusterRecord record;
+            if (!_clusters.TryGetValue(cluster, out record) || !record.Placing)
+                return;
+
+            Close(record);
+        }
+
+        /// <summary>The grid is gone from the world.</summary>
+        public void Remove(long entityId)
+        {
+            Drop(entityId);
+        }
+
+        /// <summary>The grid is no longer the cluster's: it broke apart.</summary>
+        public void Untrack(long entityId)
+        {
+            Drop(entityId);
+        }
+
+        public void SetClaimed(long entityId, bool claimed)
+        {
+            Entry entry;
+            if (!_grids.TryGetValue(entityId, out entry))
+                return;
+
+            entry.Grid.Claimed = claimed;
+            Look(entry.Record);
+        }
+
+        /// <summary>Whether the grid has a block that can have an owner, when that has changed.</summary>
+        public void SetOwnable(long entityId, bool ownable)
+        {
+            Entry entry;
+            if (!_grids.TryGetValue(entityId, out entry))
+                return;
+
+            entry.Grid.Ownable = ownable;
+            if (ownable)
+                entry.Record.OnlyUnownable = false;
+            Look(entry.Record);
+        }
+
+        /// <summary>The cluster a grid belongs to, and its entry there. Null: the grid is not tracked.</summary>
+        public ClusterRecord Find(long entityId, out TrackedGrid grid)
+        {
+            Entry entry;
+            if (!_grids.TryGetValue(entityId, out entry))
+            {
+                grid = null;
+                return null;
+            }
+
+            grid = entry.Grid;
+            return entry.Record;
+        }
+
+        /// <summary>The live cluster with this id. Null: there is none.</summary>
+        public ClusterRecord Cluster(long id)
+        {
+            ClusterRecord record;
+            return _clusters.TryGetValue(id, out record) ? record : null;
+        }
+
+        /// <summary>Whether a grid of the cluster counts.</summary>
+        public bool Counts(ClusterRecord record)
+        {
+            if (record.OnlyUnownable)
+                return record.Grids.Count > 0;
+
+            foreach (TrackedGrid grid in record.Grids)
+            {
+                if (grid.Ownable && !grid.Claimed)
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// How many clusters have their centre within a distance of a point: those that
+        /// count, those that are being placed, and those that ended within the memory.
+        /// </summary>
+        public int CountNear(Vector3D point, double radius)
+        {
+            double limit = radius * radius;
+            int count = 0;
+            foreach (ClusterRecord record in _live)
+            {
+                if ((record.Placing || Counts(record)) && Vector3D.DistanceSquared(record.Centre, point) <= limit)
+                    count++;
+            }
+            foreach (EndedCluster ended in _ended)
+            {
+                if (Vector3D.DistanceSquared(ended.Centre, point) <= limit)
+                    count++;
+            }
+            return count;
+        }
+
+        /// <summary>
+        /// Brings a table that was read from a save to the world that was loaded: drops the
+        /// grids that are not there, sets which of the others are claimed, then looks at
+        /// every cluster for its end. No cluster is being placed afterwards: a job does not
+        /// outlive its session.
+        /// </summary>
+        public void Loaded(Func<long, bool> inWorld, Func<long, bool> claimed)
+        {
+            // The whole table first, then the callbacks: a handler may change the table.
+            ClusterRecord[] records = _live.ToArray();
+            var gone = new List<long>();
+            foreach (ClusterRecord record in records)
+            {
+                record.Placing = false;
+                for (int i = record.Grids.Count - 1; i >= 0; i--)
+                {
+                    TrackedGrid grid = record.Grids[i];
+                    if (inWorld(grid.EntityId))
+                    {
+                        grid.Claimed = claimed(grid.EntityId);
+                        continue;
+                    }
+
+                    record.Grids.RemoveAt(i);
+                    _grids.Remove(grid.EntityId);
+                    gone.Add(grid.EntityId);
+                }
+            }
+
+            foreach (long entityId in gone)
+                Dropped(entityId);
+            foreach (ClusterRecord record in records)
+                Look(record);
+        }
+
+        private void Drop(long entityId)
+        {
+            Entry entry;
+            if (!_grids.TryGetValue(entityId, out entry))
+                return;
+
+            entry.Record.Grids.Remove(entry.Grid);
+            _grids.Remove(entityId);
+            Dropped(entityId);
+            Look(entry.Record);
+        }
+
+        // Ends the cluster when nothing holds it any more.
+        private void Look(ClusterRecord record)
+        {
+            // A handler of GridDropped may have ended it between a change and this look.
+            ClusterRecord live;
+            if (!_clusters.TryGetValue(record.Id, out live) || live != record)
+                return;
+
+            if (record.Placing || Counts(record))
+                return;
+
+            _ended.Add(new EndedCluster { Centre = record.Centre, Radius = record.Radius, Ended = Now });
+            Close(record);
+            if (ClusterEnded != null)
+                ClusterEnded(record);
+        }
+
+        // Takes the record and what is left of its grids out of the table.
+        private void Close(ClusterRecord record)
+        {
+            _live.Remove(record);
+            _clusters.Remove(record.Id);
+            TrackedGrid[] grids = record.Grids.ToArray();
+            record.Grids.Clear();
+            foreach (TrackedGrid grid in grids)
+                _grids.Remove(grid.EntityId);
+            foreach (TrackedGrid grid in grids)
+                Dropped(grid.EntityId);
+        }
+
+        private void Dropped(long entityId)
+        {
+            if (GridDropped != null)
+                GridDropped(entityId);
+        }
+    }
+}
