@@ -31,6 +31,9 @@ namespace Scrapyard.Tests
                 new ClustersStandTest(),
                 new LoosePiecesRestTest(),
                 new CommandsTest(),
+                new TrackingTest(),
+                new ClaimTest(),
+                new SplitTest(),
                 new SessionHandoverSaveTest(),
             };
         }

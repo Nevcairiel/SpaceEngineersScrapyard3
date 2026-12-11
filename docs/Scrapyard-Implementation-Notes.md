@@ -355,6 +355,45 @@ trading stations in `MyStationCellGenerator` use the same option).
     world, who was not connected. Read: the game fills that table at load for players who
     are not connected; an entry is lost when a player gets a new identity, so blocks of a
     former identity count as nobody's.
+- **Owners are worked out late, and the getter does it at once** (read,
+  `MyCubeGridOwnershipManager`). A block's change of owner only marks the grid's owners for
+  a recalculation, scheduled for the grid's next after-simulation update; the event is
+  raised there, in the frame of the change but after the mods' before-simulation update.
+  Reading `SmallOwners` or `BigOwners` while a recalculation is pending recalculates on the
+  spot and raises `OnBlockOwnershipChanged` from inside the getter. A handler that only
+  notes the grid takes no harm from that.
+  - Read: the getter's recalculation does not take back the one that was scheduled. That
+    one runs all the same and raises the event a second time: the "twice for the first
+    change" the spike saw.
+  - Read: inside the game's parallel update (`MyEntities.IsAsyncUpdateInProgress`) the
+    recalculation raises the event but leaves the refresh of `SmallOwners` for later
+    (`MyEntities.InvokeLater(UpdatePlayerGrids)`). A handler called there on a worker reads
+    the old list; the tracker reads it in its own update instead.
+  - Read: a grid closed before its after-simulation update never gets the scheduled
+    recalculation, so an owner changed and the grid closed in one update raise no event
+    unless something reads the owners in between.
+  - Run (phase 7 task 5): a block's owner changed in a case's update to the world's player
+    identity was seen as a claim in the tracker's next update, one frame later; given back
+    to the founder, the claim was gone one update later again. An owner changed, the owners
+    read (which raised the event, so the tracker noted the grid) and the grid closed in the
+    same update gave no error in the tracker's next update: the close took the grid out of
+    the record, and the noted grid was no longer asked.
+  - Run, with probes in the tracker (phase 7 task 5): a grid noted for its next update
+    and no longer watched by then is common, not only in that case. The session's tracker
+    met one or two in each `/sy` spawn of `commands-spawn` (a grid noted when it arrived and
+    closed by the case before the next update, as far as the order shows), the case's own
+    in `clusters-tracked` when a job was cancelled in the update its anchor arrived. Without
+    the tracker's check for it, the first ended the server with a `NullReferenceException`
+    in the session's update.
+- **Taking a handler off again.** The game wraps a mod's handler of an `IMyEntity` or
+  `IMyCubeGrid` event in a new delegate of its own type with `Delegate.CreateDelegate(type,
+  target, method)` (read, `MyEntity.GetDelegate`, `MyCubeGrid`), and does the same on
+  removal. Delegates with the same target and method are equal, so `-=` with the same
+  method group of the same object takes the handler off; a lambda made anew would not.
+  This is read only: a mod can't see whether a handler is still on. What the run showed
+  (phase 7 task 5) is that a tracker unloaded with a live record keeps the record
+  unchanged when its grid is closed afterwards; its handlers return once it is unloaded,
+  so that holds whether or not they were taken off.
 - MES reference: `NpcManager.GetAreaNpcCount` skips grids flagged `PlayerMajority` or
   `PlayerMinority`, counts grids sharing a `UniqueSpawnIdentifier` once, and keeps grids in its
   list rather than removing them (its `OwnershipMajorityChange` handler is never invoked).
@@ -374,6 +413,21 @@ trading stations in `MyStationCellGenerator` use the same option).
     the same frame, one `OnGridSplit` per part, each after its `OnEntityAdd`.
   - Read: the largest part with a physics block keeps the entity. There is no sign that a
     disconnect check ran and found nothing.
+  - Run (phase 7 task 5, `split-parts`, through the tracker): the piece's record had the
+    original and the part `B` within `OwnSplitFrames` updates of the arrival, the original
+    without an owner and `B` with one. Razing the joint between `A1` and `A2` afterwards
+    split off `A2`, and `A1` kept the entity (the case checks that the entity has a block
+    of `A1` and none of `A2`); razing two blocks across `A1` of the grid no longer tracked
+    split it once more, and the table did not change. No `Scrapyard: error:` line was
+    logged: since this task `Run-Tests.ps1` fails a run with such a line.
+- **A part that came loose of a piece is not closed with the piece** (read,
+  `PieceHandle`). A discarded piece closes the grids the game created for it, not the parts
+  that split off them later. The game looks for such parts in the after-simulation of the
+  frame the piece arrived in, after the runner's step of that frame, and a job never
+  discards a piece a step has seen in the world. So a cancel has to come in the update in
+  which the piece arrived, as `SpawnJob.Cancel` does in the session's order (callbacks,
+  tracker, runner in one frame); one after that frame's after-simulation and before the
+  next step would leave the parts in the world, untracked.
 - Merges: `IMyCubeGrid.OnGridMerge(survivor, merged)`, raised on both.
   - Run (`MergeGrid_MergeBlock`): the merged grid raised `OnMarkForClose`, both raised
     `OnGridMerge`, the survivor raised `OnBlockOwnershipChanged` with the merged grid's
@@ -389,6 +443,15 @@ trading stations in `MyStationCellGenerator` use the same option).
   ownership component (functional blocks). Armour-only grids always have empty `BigOwners`.
   "Ownable" is decided from the block definitions at load, per grid of each prefab (*Piece
   frame*: a Computer component).
+  - The part of an own split, and what is left of its original, get "ownable" by another
+    rule: whether `SmallOwners` is not empty (phase 7 task 5). That stands on the spawn
+    giving every block that can have an owner one. Read (`MyCubeBlock.InitOwnership`): a
+    block also has an owner without a Computer component when its definition has an
+    ownership detector or the block an ownership component, so such a block makes a part
+    ownable whose grid, unsplit, was measured as not. Read (`CreateGridsFromPrefab`): with
+    owner 0 the spawn sets no owner, and the blocks keep the prefab file's owners only
+    where the world has that identity, which it usually has not; with `ResetOwnership` on
+    every owner is 0. In both cases the halves of an own split count as unownable.
 - Travel rule (design §5.1): MES `SpawnRequest` keeps `player.InstallationDistanceCoordCheck`
   and requires `Distance(planet.GetPositionAtAverageRadius(now),
   planet.GetPositionAtAverageRadius(last)) >= PlayerDistanceSpawnTrigger` (default 6000), then
@@ -680,6 +743,10 @@ of the three.
     several times on that thread, so the placeholder must stay filled from the call to the
     callback.
   - It does not look for disconnected parts and tests no static grid for support.
+  - The list it fills is in the order of the builders (read, `CreateGridsFromPrefab`): each
+    grid is added as it is created, and one that came out with no block is left out. So
+    with as many grids in the list as builders, the list's index is the builder's, and
+    `BuiltPiece.PrefabIndex` turns it into the prefab's (phase 7).
 - Mechanical links attach in the first update after the base grid is in the scene, and the
   top block must be known by id then; otherwise the server clears `TopBlockId` and the link
   is lost for good. `SpawnPrefab` adds all grids of a prefab in one step, so they attach.
@@ -1693,6 +1760,12 @@ Checks worth automating once a harness exists:
   `-TimeoutSeconds` (default 300), `-SkipUnitTests`, `-SkipServer`.
 - Exit code 0: all passed. 1: a unit test or in-game test failed. 2: the run itself failed.
   The last output line is `RESULT: passed`, `RESULT: failed` or `RESULT: run failed: <why>`.
+- **An error the engine logged fails the run** (since phase 7 task 5). What the game calls
+  into the engine (the tracker's event handlers, a spawn's completion) catches everything
+  and logs `Scrapyard: error: ...` instead of throwing, and no case can read the game log.
+  So the script looks through the run's part of the log, both sessions, for that text: each
+  such line is printed (cut after 300 characters) and the run ends with `RESULT: failed`,
+  exit code 1, even when every case passed. No case logs such a line on purpose.
 - **The in-game tests run over two sessions of the server** (since phase 7 task 2), so that
   cases can check what a save keeps. `GameTestList.First()` is the first session's list; its
   last case saves the world with `MyAPIGateway.Session.Save()`, and no other case saves. The

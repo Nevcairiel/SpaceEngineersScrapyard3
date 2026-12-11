@@ -55,6 +55,9 @@ namespace Scrapyard.UnitTests.Spawning
 
         public readonly List<long> Owners = new List<long>();
 
+        /// <summary>The tag of each Start, in the order they came.</summary>
+        public readonly List<PieceTag> Tags = new List<PieceTag>();
+
         /// <summary>The piece of this structure answers this many steps after its start instead of in the next.</summary>
         public void After(string id, int steps)
         {
@@ -77,7 +80,7 @@ namespace Scrapyard.UnitTests.Spawning
             _after[id] = int.MaxValue / 2;
         }
 
-        public IPieceHandle Start(PlannedPiece piece, long owner)
+        public IPieceHandle Start(PlannedPiece piece, long owner, PieceTag tag)
         {
             string id = piece.Structure.Id;
             int after;
@@ -85,6 +88,7 @@ namespace Scrapyard.UnitTests.Spawning
             bool failing = _fails.TryGetValue(id, out fails);
             Started.Add(id + "@" + Step);
             Owners.Add(owner);
+            Tags.Add(tag);
             return new Handle { Factory = this, Id = id, Answers = Step + (_after.TryGetValue(id, out after) ? after : 1), Fails = fails, Failing = failing };
         }
     }

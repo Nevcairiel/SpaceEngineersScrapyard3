@@ -21,10 +21,19 @@ namespace Scrapyard.Engine.Spawning
         void Discard();
     }
 
+    /// <summary>Which piece of which cluster a started piece is, so that its grids can be told when they arrive.</summary>
+    public struct PieceTag
+    {
+        public long Cluster;
+
+        /// <summary>The piece's index in its plan.</summary>
+        public int Piece;
+    }
+
     /// <summary>Creates a planned piece's grids. The engine sees the game's spawning through it.</summary>
     public interface IPieceFactory
     {
         /// <summary>Starts creating the piece at its planned place, owned by this identity. It never fails here: a failure is the handle's.</summary>
-        IPieceHandle Start(PlannedPiece piece, long owner);
+        IPieceHandle Start(PlannedPiece piece, long owner, PieceTag tag);
     }
 }

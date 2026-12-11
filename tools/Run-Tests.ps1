@@ -12,12 +12,16 @@
        ends the server and reads the result and the game log. The in-game tests run over
        two sessions: the first ends with a save of the world, then the server is ended and
        started again on what was saved, for the cases that check what a save keeps.
+       A line with "Scrapyard: error:" in the run's part of the game log, from either
+       session, counts as a failed test: the engine logs what it catches instead of
+       throwing, and no case can read the log. The lines are printed.
 
     The script ends only the server process it started, and changes nothing outside the
     dev server's instance folder.
 
     Exit code 0: everything passed.
-              1: at least one unit test or in-game test failed.
+              1: at least one unit test or in-game test failed, or the game log has a
+                 "Scrapyard: error:" line.
               2: the run itself failed (build error, server already running, the mod did
                  not compile, no result, timeout).
     The last line of output is "RESULT: passed", "RESULT: failed" or
@@ -348,8 +352,22 @@ $match = [regex]::Match($result, '(?m)^DONE passed=(\d+) failed=(\d+)')
 if (-not $match.Success) { Exit-RunFailed 'the result file has no readable DONE line' }
 $inGameFailed = [int]$match.Groups[2].Value -gt 0
 
+# The engine catches what the game calls into it and logs it as an error instead of
+# throwing; no case can read the log, so an error there fails the run even when every
+# case passed. Both sessions' lines are in this run's part of the log.
+$engineErrors = @($logLines | Where-Object { $_ -match 'Scrapyard: error:' })
+if ($engineErrors.Count -gt 0) {
+    Write-Host ''
+    Write-Host "the game log has $($engineErrors.Count) lines with 'Scrapyard: error:':"
+    foreach ($line in $engineErrors) {
+        $text = $line.TrimEnd()
+        if ($text.Length -gt 300) { $text = $text.Substring(0, 300) + ' ...' }
+        Write-Host $text
+    }
+}
+
 Write-Host ''
-if ($unitTestsFailed -or $inGameFailed) {
+if ($unitTestsFailed -or $inGameFailed -or $engineErrors.Count -gt 0) {
     Write-Host 'RESULT: failed' -ForegroundColor Red
     exit 1
 }

@@ -4,10 +4,12 @@ using Sandbox.ModAPI;
 using Scrapyard.Engine.Commands;
 using Scrapyard.Engine.Content;
 using Scrapyard.Engine.Spawning;
+using Scrapyard.Engine.Tracking;
 using Scrapyard.Game.Commands;
 using Scrapyard.Game.Content;
 using Scrapyard.Game.Prefabs;
 using Scrapyard.Game.Spawning;
+using Scrapyard.Game.Tracking;
 using VRage.Game;
 using VRage.Game.Components;
 using VRage.Utils;
@@ -25,6 +27,9 @@ namespace Scrapyard.Game
 
         /// <summary>Loads and unloads prefab files for everyone in the engine. Null on a client and outside a session.</summary>
         public static PrefabLoader Prefabs { get; private set; }
+
+        /// <summary>Knows the clusters in the world and their grids. Null on a client and outside a session.</summary>
+        public static ClusterTracker Tracking { get; private set; }
 
         /// <summary>Brings planned clusters into the world. Null on a client and outside a session.</summary>
         public static SpawnRunner Spawns { get; private set; }
@@ -67,7 +72,8 @@ namespace Scrapyard.Game
                     + (placeholders.Missing == PlaceholderPool.Count ? "Nothing can be spawned" : "Fewer pieces can be spawned at once"));
             }
 
-            Spawns = new SpawnRunner(Prefabs, placeholders);
+            Tracking = new ClusterTracker(new ClusterTable(), id => MyAPIGateway.Players.TryGetSteamId(id) != 0);
+            Spawns = new SpawnRunner(new PieceFactory(Prefabs, placeholders, Tracking), Tracking);
             Commands = new CommandServer(Content, new GameFactions(), Spawns, MyAPIGateway.Session.IsUserAdmin);
 
             MyObjectBuilder_SessionSettings settings = MyAPIGateway.Session.SessionSettings;
@@ -133,6 +139,9 @@ namespace Scrapyard.Game
                 _listening = true;
             }
 
+            // The tracker first: the runner's jobs see the table of this tick.
+            if (Tracking != null)
+                Tracking.Update();
             if (Spawns != null)
                 Spawns.Update();
         }
@@ -144,6 +153,19 @@ namespace Scrapyard.Game
                 _client.Unload();
             _client = null;
             Commands = null;
+
+            // Before the runner, so that the grids its cancelled jobs close change no table.
+            try
+            {
+                if (Tracking != null)
+                    Tracking.Unload();
+            }
+            catch (Exception e)
+            {
+                MyLog.Default.WriteLineAndConsole(LogPrefix + "error: the tracker could not be unloaded: " + e);
+            }
+
+            Tracking = null;
             try
             {
                 if (Spawns != null)

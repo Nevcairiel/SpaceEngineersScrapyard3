@@ -42,9 +42,10 @@ namespace Scrapyard.Engine.Spawning
         private readonly string[] _why;
         private readonly List<string> _failures = new List<string>();
 
-        public SpawnJob(ClusterPlan plan, long owner, IPieceFactory factory)
+        public SpawnJob(ClusterPlan plan, long owner, IPieceFactory factory, long cluster)
         {
             _plan = plan;
+            Cluster = cluster;
             _owner = owner;
             _factory = factory;
             int count = plan.Pieces.Count;
@@ -56,6 +57,9 @@ namespace Scrapyard.Engine.Spawning
         }
 
         public SpawnState State { get; private set; }
+
+        /// <summary>The id of the cluster the job brings into the world. Its pieces are started with it.</summary>
+        public long Cluster { get; private set; }
 
         /// <summary>One for each of the plan's pieces.</summary>
         public IList<PieceOutcome> Outcomes
@@ -97,7 +101,7 @@ namespace Scrapyard.Engine.Spawning
             {
                 if (_outcomes[i] == PieceOutcome.Waiting && StartedBlocks < blockBudget && CanStart(i))
                 {
-                    _handles[i] = _factory.Start(_plan.Pieces[i], _owner);
+                    _handles[i] = _factory.Start(_plan.Pieces[i], _owner, new PieceTag { Cluster = Cluster, Piece = i });
                     _outcomes[i] = PieceOutcome.Started;
                     StartedBlocks += _plan.Pieces[i].Structure.Piece.Blocks;
                 }

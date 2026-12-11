@@ -6,6 +6,7 @@ using Scrapyard.Engine.Planning;
 using Scrapyard.Engine.Prefabs;
 using Scrapyard.Engine.Spawning;
 using Scrapyard.Game.Prefabs;
+using Scrapyard.Game.Tracking;
 using VRage.Game;
 using VRage.Game.ModAPI;
 using VRage.Utils;
@@ -37,6 +38,8 @@ namespace Scrapyard.Game.Spawning
         private readonly PlaceholderPool _placeholders;
         private readonly PlannedPiece _piece;
         private readonly long _owner;
+        private readonly PieceTag _tag;
+        private readonly ClusterTracker _tracker;
         private readonly List<IMyCubeGrid> _grids = new List<IMyCubeGrid>();
         private Stage _stage = Stage.Building;
         private BuiltPiece _built;
@@ -56,12 +59,14 @@ namespace Scrapyard.Game.Spawning
         // How far over and under the piece's bottom the ground is looked for, in metres.
         private const double GroundReach = 10;
 
-        public PieceHandle(PrefabLoader loader, PlaceholderPool placeholders, PlannedPiece piece, long owner)
+        public PieceHandle(PrefabLoader loader, PlaceholderPool placeholders, PlannedPiece piece, long owner, PieceTag tag, ClusterTracker tracker)
         {
             _loader = loader;
             _placeholders = placeholders;
             _piece = piece;
             _owner = owner;
+            _tag = tag;
+            _tracker = tracker;
         }
 
         public PieceProgress Progress
@@ -280,6 +285,19 @@ namespace Scrapyard.Game.Spawning
             }
             else
             {
+                // Before the game looks for parts that came loose, so that the tracker knows
+                // the grids they come from. By the prefab's grid index.
+                int count = _piece.Structure.Piece.Grids.Count;
+                var grids = new IMyCubeGrid[count];
+                var ownSplits = new bool[count];
+                for (int i = 0; i < expected; i++)
+                {
+                    grids[_built.PrefabIndex[i]] = _grids[i];
+                    ownSplits[_built.PrefabIndex[i]] = _built.LostBlocks[i];
+                }
+
+                _tracker.Arrived(_tag, _piece, grids, ownSplits);
+
                 // Removed blocks may have held parts of a grid together: the game looks for
                 // such parts and makes them grids of their own.
                 for (int i = 0; i < expected; i++)
@@ -341,6 +359,11 @@ namespace Scrapyard.Game.Spawning
             _built = null;
         }
 
+        // Closes the grids the game created for the piece, not parts that came loose of
+        // them later. That is enough as long as a discard comes in the update the grids
+        // arrived in: the game looks for loose parts in that frame's after-simulation, after
+        // the runner's step, and a step that has seen the piece in the world never discards
+        // it. A cancel after that frame and before such a step would leave the parts.
         private void Close()
         {
             foreach (IMyCubeGrid grid in _grids)

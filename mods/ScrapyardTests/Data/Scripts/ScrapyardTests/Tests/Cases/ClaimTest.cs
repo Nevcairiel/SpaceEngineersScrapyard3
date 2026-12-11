@@ -1,0 +1,362 @@
+using System;
+using System.Collections.Generic;
+using Sandbox.Game.Entities;
+using Sandbox.ModAPI;
+using Scrapyard.Engine.Content.Definitions;
+using Scrapyard.Engine.Planning;
+using Scrapyard.Engine.Spawning;
+using Scrapyard.Engine.Tracking;
+using Scrapyard.Game;
+using Scrapyard.Game.Planning;
+using Scrapyard.Game.Spawning;
+using Scrapyard.Game.Tracking;
+using VRage.Game;
+using VRage.Game.ModAPI;
+using VRage.ModAPI;
+using VRageMath;
+
+namespace Scrapyard.Tests.Cases
+{
+    /// <summary>
+    /// A player takes a block of a spawned truck: the truck no longer counts, and a cluster
+    /// with nothing else that counts has ended. The test world's one player identity takes
+    /// the block, as a player who is not connected; the case's tracker asks whether an
+    /// identity is a player as the session's does. Every grid it made is removed again.
+    /// </summary>
+    public sealed class ClaimTest : IGameTest
+    {
+        private const string Truck = "(NPC-SY) KCLang Truck #03";
+        private const int MostTicksPerSpawn = 900;
+
+        // A site of its own, away from the other cases' places.
+        private static readonly Vector3D Direction = new Vector3D(0.251, -0.073, 0.857);
+
+        private readonly HashSet<long> _before = new HashSet<long>();
+        private IEnumerator<string> _run;
+        private MyPlanet _planet;
+        private PlanetTerrain _terrain;
+        private MapFrame _frame;
+        private StructureDef _truck;
+        private long _founder;
+        private long _player;
+        private int _tick;
+        private int _spots;
+
+        private ClusterTable _table;
+        private ClusterTracker _tracker;
+        private SpawnRunner _runner;
+        private readonly List<SpawnJob> _jobs = new List<SpawnJob>();
+
+        public string Name
+        {
+            get { return "cluster-claimed"; }
+        }
+
+        public int TimeoutTicks
+        {
+            get { return 2 * MostTicksPerSpawn + 500; }
+        }
+
+        public GameTestStatus Update(GameTestContext context)
+        {
+            _tick = context.Tick;
+            try
+            {
+                if (_tracker != null)
+                    _tracker.Update();
+                if (_run == null)
+                    _run = Run().GetEnumerator();
+                bool more = _run.MoveNext();
+                if (_runner != null)
+                    _runner.Update();
+
+                if (!more)
+                {
+                    context.Message = CleanUp() > 0 ? "grids were left in the world at the end" : null;
+                    return context.Message == null ? GameTestStatus.Passed : GameTestStatus.Failed;
+                }
+
+                if (_run.Current == null)
+                    return GameTestStatus.Running;
+                context.Message = _run.Current;
+            }
+            catch (Exception e)
+            {
+                context.Message = e.ToString();
+            }
+
+            CleanUp();
+            return GameTestStatus.Failed;
+        }
+
+        // Each step gives null to be called again in the next tick, or what is wrong.
+        private IEnumerable<string> Run()
+        {
+            string wrong = Setup();
+            if (wrong != null)
+            {
+                yield return wrong;
+                yield break;
+            }
+
+            foreach (string step in AlonePart())
+                yield return step;
+            Sweep();
+            yield return null;
+
+            foreach (string step in TwoTrucksPart())
+                yield return step;
+            Sweep();
+            yield return null;
+        }
+
+        private string Setup()
+        {
+            var entities = new HashSet<IMyEntity>();
+            MyAPIGateway.Entities.GetEntities(entities);
+            foreach (IMyEntity entity in entities)
+            {
+                if (entity is MyPlanet)
+                    _planet = (MyPlanet)entity;
+                if (entity is IMyCubeGrid)
+                    _before.Add(entity.EntityId);
+            }
+
+            if (_planet == null)
+                return "no planet in the test world";
+            if (ScrapyardSession.Prefabs == null || ScrapyardSession.Content == null)
+                return "the session has no content";
+
+            long? founder = new GameFactions().FounderOf("SCRAP");
+            if (founder == null || founder == 0)
+                return "the world has no faction SCRAP with a founder";
+            _founder = founder.Value;
+
+            var identities = new List<IMyIdentity>();
+            MyAPIGateway.Players.GetAllIdentites(identities);
+            IMyIdentity player = identities.Find(identity => MyAPIGateway.Players.TryGetSteamId(identity.IdentityId) != 0);
+            if (player == null)
+                return "the test world has no identity with a Steam id";
+            _player = player.IdentityId;
+
+            foreach (StructureDef structure in ScrapyardSession.Content.Structures.Values)
+            {
+                if (structure.Prefab == Truck)
+                    _truck = structure;
+            }
+
+            if (_truck == null)
+                return "no structure uses the prefab '" + Truck + "'";
+
+            _terrain = new PlanetTerrain(_planet);
+            _frame = new MapFrame(_terrain, _planet.WorldMatrix.Translation + Vector3D.Normalize(Direction) * _planet.AverageRadius);
+            _table = new ClusterTable();
+            _tracker = new ClusterTracker(_table, id => MyAPIGateway.Players.TryGetSteamId(id) != 0);
+            _runner = new SpawnRunner(new PieceFactory(ScrapyardSession.Prefabs, new PlaceholderPool(), _tracker), _tracker);
+            return null;
+        }
+
+        // --- the parts ----------------------------------------------------------------------
+
+        // The truck alone: claimed, it has ended.
+        private IEnumerable<string> AlonePart()
+        {
+            var plan = new ClusterPlan { Site = _frame.Origin, Centre = _frame.Origin, Up = _frame.Up, Radius = 10 };
+            plan.Pieces.Add(Piece(-1));
+            ClusterRecord record = null;
+            foreach (string step in Spawned(plan, "the truck alone", spawned => record = spawned))
+                yield return step;
+            if (record == null)
+                yield break;
+
+            TrackedGrid truck = record.Grids[0];
+            if (!_table.Counts(record))
+            {
+                yield return "the truck alone does not count before it was claimed";
+                yield break;
+            }
+
+            MyCubeBlock block = OwnedBlock(truck.EntityId, _founder);
+            if (block == null)
+            {
+                yield return "the truck has no block that the founder of SCRAP owns";
+                yield break;
+            }
+
+            int ended = _table.Ended.Count;
+            block.ChangeOwner(_player, MyOwnershipShareModeEnum.None);
+            yield return null;
+
+            if (!truck.Claimed)
+                yield return "after the next update, the truck a player took a block of is not claimed";
+            if (_table.Cluster(record.Id) != null || _table.Ended.Count != ended + 1)
+                yield return "after the next update, the cluster of the claimed truck has not ended";
+        }
+
+        // Two trucks in one cluster: one claimed, the other still counts; both claimed, it
+        // has ended for good.
+        private IEnumerable<string> TwoTrucksPart()
+        {
+            var plan = new ClusterPlan { Site = _frame.Origin, Centre = _frame.Origin, Up = _frame.Up, Radius = 10 };
+            plan.Pieces.Add(Piece(-1));
+            plan.Pieces.Add(Piece(0));
+            ClusterRecord record = null;
+            foreach (string step in Spawned(plan, "two trucks", spawned => record = spawned))
+                yield return step;
+            if (record == null)
+                yield break;
+
+            if (record.Grids.Count != 2)
+            {
+                yield return "the record of two trucks has " + record.Grids.Count + " grids";
+                yield break;
+            }
+
+            TrackedGrid first = record.Grids.Find(grid => grid.Piece == 0);
+            TrackedGrid second = record.Grids.Find(grid => grid.Piece == 1);
+            MyCubeBlock firstBlock = first == null ? null : OwnedBlock(first.EntityId, _founder);
+            MyCubeBlock secondBlock = second == null ? null : OwnedBlock(second.EntityId, _founder);
+            if (firstBlock == null || secondBlock == null)
+            {
+                yield return "the two trucks are not pieces 0 and 1 with a block that the founder of SCRAP owns";
+                yield break;
+            }
+
+            int ended = _table.Ended.Count;
+            firstBlock.ChangeOwner(_player, MyOwnershipShareModeEnum.None);
+            yield return null;
+            if (!first.Claimed || second.Claimed)
+                yield return "with one block of the first truck taken, the first is " + (first.Claimed ? "" : "not ") + "claimed and the second " + (second.Claimed ? "" : "not ");
+            if (_table.Cluster(record.Id) != record || !_table.Counts(record))
+                yield return "with one of two trucks claimed, the cluster " + (_table.Cluster(record.Id) == null ? "has ended" : "does not count");
+
+            firstBlock.ChangeOwner(_founder, MyOwnershipShareModeEnum.Faction);
+            yield return null;
+            if (first.Claimed)
+                yield return "with the block given back to the founder, the first truck is still claimed";
+
+            firstBlock.ChangeOwner(_player, MyOwnershipShareModeEnum.None);
+            secondBlock.ChangeOwner(_player, MyOwnershipShareModeEnum.None);
+            yield return null;
+            if (_table.Cluster(record.Id) != null || _table.Ended.Count != ended + 1)
+                yield return "with both trucks claimed, the cluster has not ended";
+
+            secondBlock.ChangeOwner(_founder, MyOwnershipShareModeEnum.Faction);
+            yield return null;
+            yield return null;
+            TrackedGrid found;
+            if (_table.Cluster(record.Id) != null || _table.Live.Count != 0 || _table.Ended.Count != ended + 1 || _table.Find(second.EntityId, out found) != null)
+                yield return "a block given back after the cluster had ended changed the table: " + _table.Live.Count + " live, " + _table.Ended.Count + " ended";
+        }
+
+        // --- helpers ------------------------------------------------------------------------
+
+        // Spawns the plan and gives its record once its job is done, or says what is wrong.
+        private IEnumerable<string> Spawned(ClusterPlan plan, string what, Action<ClusterRecord> record)
+        {
+            bool done = false;
+            SpawnJob job = _runner.Spawn(plan, _founder, ended => done = true);
+            _jobs.Add(job);
+            int start = _tick;
+            while (!done)
+            {
+                if (_tick - start > MostTicksPerSpawn)
+                {
+                    yield return "the job of " + what + " has not ended after " + MostTicksPerSpawn + " ticks";
+                    yield break;
+                }
+
+                yield return null;
+            }
+
+            // The update after the job's end, in which the tracker has asked the grids.
+            yield return null;
+            ClusterRecord spawned = _table.Cluster(job.Cluster);
+            if (job.State != SpawnState.Done || spawned == null)
+            {
+                yield return "the job of " + what + " is " + job.State + " (" + string.Join("; ", job.Failures) + "), its record " + (spawned == null ? "is not there" : "is");
+                yield break;
+            }
+
+            record(spawned);
+        }
+
+        // A truck at the next spot it can stand on; it hangs on the anchor, or is the anchor.
+        private PlannedPiece Piece(int parent)
+        {
+            for (int tries = 0; tries < 200; tries++)
+            {
+                var spot = new Vector2D(40 * (_spots % 5) - 80, 40 * (_spots / 5) - 80);
+                _spots++;
+                Standing standing = PieceStand.At(_terrain, _frame, _truck, spot, 0, false);
+                if (standing.Failure == null)
+                {
+                    return new PlannedPiece
+                    {
+                        Structure = _truck,
+                        Kind = parent < 0 ? PieceKind.Anchor : PieceKind.Scatter,
+                        Parent = parent,
+                        World = standing.World,
+                        Spot = spot,
+                        Footprint = standing.Footprint,
+                        Bottom = standing.Bottom,
+                    };
+                }
+            }
+
+            throw new InvalidOperationException("no spot near the site takes the truck");
+        }
+
+        // A block of the grid that this identity owns.
+        private static MyCubeBlock OwnedBlock(long entityId, long owner)
+        {
+            var grid = MyAPIGateway.Entities.GetEntityById(entityId) as IMyCubeGrid;
+            if (grid == null)
+                return null;
+
+            var blocks = new List<IMySlimBlock>();
+            grid.GetBlocks(blocks);
+            foreach (IMySlimBlock block in blocks)
+            {
+                if (block.FatBlock != null && block.FatBlock.OwnerId == owner)
+                    return (MyCubeBlock)block.FatBlock;
+            }
+
+            return null;
+        }
+
+        private List<IMyCubeGrid> Mine()
+        {
+            var mine = new List<IMyCubeGrid>();
+            var entities = new HashSet<IMyEntity>();
+            MyAPIGateway.Entities.GetEntities(entities, entity => entity is IMyCubeGrid);
+            foreach (IMyEntity entity in entities)
+            {
+                if (!_before.Contains(entity.EntityId) && !entity.MarkedForClose)
+                    mine.Add((IMyCubeGrid)entity);
+            }
+
+            return mine;
+        }
+
+        // Ends what may still run, so that nothing arrives after the sweep. Returns how many grids were left.
+        private int CleanUp()
+        {
+            foreach (SpawnJob job in _jobs)
+                job.Cancel();
+            if (_tracker != null)
+                _tracker.Unload();
+            if (_runner != null)
+                _runner.Unload();
+            return Sweep();
+        }
+
+        private int Sweep()
+        {
+            List<IMyCubeGrid> mine = Mine();
+            foreach (IMyCubeGrid grid in mine)
+                grid.Close();
+            return mine.Count;
+        }
+    }
+}

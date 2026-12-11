@@ -8,9 +8,11 @@ using Scrapyard.Engine.Content.Definitions;
 using Scrapyard.Engine.Planning;
 using Scrapyard.Engine.Prefabs;
 using Scrapyard.Engine.Spawning;
+using Scrapyard.Engine.Tracking;
 using Scrapyard.Game;
 using Scrapyard.Game.Planning;
 using Scrapyard.Game.Spawning;
+using Scrapyard.Game.Tracking;
 using VRage.Game;
 using VRage.Game.ModAPI;
 using VRage.ModAPI;
@@ -77,6 +79,7 @@ namespace Scrapyard.Tests.Cases
         // What has to be undone when the case ends, however it ends.
         private readonly List<Shot> _shots = new List<Shot>();
         private readonly List<SpawnRunner> _runners = new List<SpawnRunner>();
+        private readonly List<ClusterTracker> _trackers = new List<ClusterTracker>();
         private readonly List<string> _heldNames = new List<string>();
         private PlaceholderPool _held;
         private IEnumerator<string> _run;
@@ -515,7 +518,10 @@ namespace Scrapyard.Tests.Cases
             int duringSpawn = 0;
             for (int updates = 0; updates <= 6; updates++)
             {
-                var runner = new SpawnRunner(ScrapyardSession.Prefabs, new PlaceholderPool());
+                // A table and tracker of its own, unloaded first as the session's is.
+                var tracker = new ClusterTracker(new ClusterTable(), id => false);
+                var runner = new SpawnRunner(new PieceFactory(ScrapyardSession.Prefabs, new PlaceholderPool(), tracker), tracker);
+                _trackers.Add(tracker);
                 _runners.Add(runner);
                 Shot shot = Spawn(runner, truck, NextSpot(truck));
 
@@ -523,6 +529,7 @@ namespace Scrapyard.Tests.Cases
                 int updated = 0;
                 while (updates == 0 ? PlaceholdersTaken() == 0 && updated < 60 : updated < updates)
                 {
+                    tracker.Update();
                     runner.Update();
                     updated++;
                     yield return null;
@@ -533,6 +540,7 @@ namespace Scrapyard.Tests.Cases
                 bool spawning = !doneBefore && thereBefore == 0 && PlaceholdersTaken() == 1;
                 if (spawning)
                     duringSpawn++;
+                tracker.Unload();
                 runner.Unload();
                 for (int i = 0; i < 60; i++)
                 {
@@ -763,6 +771,8 @@ namespace Scrapyard.Tests.Cases
         {
             foreach (Shot shot in _shots)
                 shot.Job.Cancel();
+            foreach (ClusterTracker tracker in _trackers)
+                tracker.Unload();
             foreach (SpawnRunner runner in _runners)
                 runner.Unload();
             ReturnHeld();

@@ -5,7 +5,7 @@ using Sandbox.Game.Entities;
 using Scrapyard.Engine.Planning;
 using Scrapyard.Engine.Spawning;
 using Scrapyard.Game.Planning;
-using Scrapyard.Game.Prefabs;
+using Scrapyard.Game.Tracking;
 using VRage.Utils;
 using VRageMath;
 
@@ -29,24 +29,40 @@ namespace Scrapyard.Game.Spawning
         }
 
         private readonly PieceFactory _factory;
+        private readonly IPieceFactory _starts;
+        private readonly ClusterTracker _tracker;
         private readonly List<Planning> _plans = new List<Planning>();
         private readonly List<Run> _runs = new List<Run>();
         private readonly List<Run> _ended = new List<Run>();
         private int _unloads;
 
-        public SpawnRunner(PrefabLoader loader, PlaceholderPool placeholders)
+        /// <summary>The tracker hears of every cluster the runner spawns. It is updated by whoever owns it, before the runner.</summary>
+        public SpawnRunner(PieceFactory factory, ClusterTracker tracker)
+            : this(factory, factory, tracker)
         {
-            _factory = new PieceFactory(loader, placeholders);
         }
 
         /// <summary>
-        /// Spawns a finished plan, its grids owned by this identity. <paramref name="done"/>
-        /// is called once, on the game thread, in the update in which the job ends; never
-        /// after <see cref="Unload"/>. It may be null.
+        /// <paramref name="factory"/> is updated each tick; the jobs start their pieces
+        /// through <paramref name="starts"/>, which may be one that wraps it.
+        /// </summary>
+        public SpawnRunner(PieceFactory factory, IPieceFactory starts, ClusterTracker tracker)
+        {
+            _factory = factory;
+            _starts = starts;
+            _tracker = tracker;
+        }
+
+        /// <summary>
+        /// Spawns a finished plan, its grids owned by this identity, as a cluster with an id
+        /// of its own. <paramref name="done"/> is called once, on the game thread, in the
+        /// update in which the job ends; never after <see cref="Unload"/>. It may be null.
         /// </summary>
         public SpawnJob Spawn(ClusterPlan plan, long owner, Action<SpawnJob> done)
         {
-            var job = new SpawnJob(plan, owner, _factory);
+            long cluster = _tracker.Table.TakeId();
+            _tracker.Expect(cluster, plan);
+            var job = new SpawnJob(plan, owner, _starts, cluster);
             _runs.Add(new Run { Job = job, Plan = plan, Done = done });
             return job;
         }
@@ -134,6 +150,7 @@ namespace Scrapyard.Game.Spawning
 
                 _runs.RemoveAt(i);
                 _ended.Add(run);
+                Left(run.Job);
 
                 // Whoever asked for the cluster, a piece that is missing from it is in the log.
                 foreach (string failure in run.Job.Failures)
@@ -155,6 +172,13 @@ namespace Scrapyard.Game.Spawning
             }
         }
 
+        // A job has left the runner. Its cluster is placed, or thrown away when no step saw
+        // its anchor in the world: a cancel closes an anchor that arrived since the last step.
+        private void Left(SpawnJob job)
+        {
+            _tracker.Ended(job.Cluster, job.Outcomes.Count > 0 && job.Outcomes[0] == PieceOutcome.Added);
+        }
+
         private static string Name(ClusterPlan plan)
         {
             return "the cluster '" + (plan.Theme != null ? plan.Theme.Key : plan.Pieces[0].Structure.Key) + "' with seed " + plan.Seed;
@@ -162,7 +186,8 @@ namespace Scrapyard.Game.Spawning
 
         /// <summary>
         /// Cancels every job. No job's end is reported afterwards, and grids the game still
-        /// delivers for a cancelled job are closed as they come.
+        /// delivers for a cancelled job are closed as they come. The tracker hears of the
+        /// jobs' end; the session unloads its tracker first, so that it hears nothing.
         /// </summary>
         /// <remarks>
         /// When a session ends, the game first waits for every spawn it has begun and saves
@@ -174,7 +199,11 @@ namespace Scrapyard.Game.Spawning
             _unloads++;
             _plans.Clear();
             foreach (Run run in _runs)
+            {
                 run.Job.Cancel();
+                Left(run.Job);
+            }
+
             _runs.Clear();
             _ended.Clear();
         }

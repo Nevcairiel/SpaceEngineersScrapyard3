@@ -32,9 +32,20 @@ namespace Scrapyard.UnitTests.Spawning
         private SpawnState Step(int budget = 1000)
         {
             if (_job == null)
-                _job = new SpawnJob(_plan, 77, _factory);
+                _job = new SpawnJob(_plan, 77, _factory, 7);
             _factory.Step++;
             return _job.Step(budget);
+        }
+
+        private SpawnState StepsUntilEnded()
+        {
+            for (int i = 0; i < 100; i++)
+            {
+                if (Step() != SpawnState.Running)
+                    break;
+            }
+
+            return _job.State;
         }
 
         private void Steps(int count, int budget = 1000)
@@ -56,6 +67,23 @@ namespace Scrapyard.UnitTests.Spawning
             Assert.Equal(new[] { Started, Waiting, Waiting }, _job.Outcomes);
             Assert.Equal(10, _job.StartedBlocks);
             Assert.Equal(new[] { 77L }, _factory.Owners);
+        }
+
+        [Fact]
+        public void EveryPieceIsStartedWithTheJobsClusterAndItsIndexInThePlan()
+        {
+            _factory.After("Truck", 3);
+            Piece("Hangar");
+            Piece("Truck");
+            Piece("Wheelbarrow", parent: 1);
+            Piece("Fence");
+
+            Assert.Equal(SpawnState.Done, StepsUntilEnded());
+
+            Assert.Equal(7, _job.Cluster);
+            Assert.Equal(new[] { "Hangar@1", "Truck@2", "Fence@2", "Wheelbarrow@5" }, _factory.Started);
+            Assert.Equal(new[] { 7L, 7L, 7L, 7L }, _factory.Tags.Select(tag => tag.Cluster));
+            Assert.Equal(new[] { 0, 1, 3, 2 }, _factory.Tags.Select(tag => tag.Piece));
         }
 
         [Fact]
@@ -366,7 +394,7 @@ namespace Scrapyard.UnitTests.Spawning
         {
             Piece("Hangar");
             Piece("Shed");
-            _job = new SpawnJob(_plan, 77, _factory);
+            _job = new SpawnJob(_plan, 77, _factory, 7);
 
             _job.Cancel();
 

@@ -18,6 +18,9 @@ namespace Scrapyard.Game.Spawning
         /// <summary>For each of <see cref="Grids"/>: it spawns with fewer blocks than its prefab has, removed by processing or not known to the game.</summary>
         public bool[] LostBlocks;
 
+        /// <summary>For each of <see cref="Grids"/>: its index in the prefab.</summary>
+        public int[] PrefabIndex;
+
         /// <summary>The grid the game places the others by: the first of <see cref="Grids"/> with the most blocks.</summary>
         public int Reference;
 
@@ -51,6 +54,7 @@ namespace Scrapyard.Game.Spawning
 
             var built = new List<MyObjectBuilder_CubeGrid>();
             var lost = new List<bool>();
+            var index = new List<int>();
             var piece = new BuiltPiece();
             int most = 0;
             for (int g = 0; g < grids.Length; g++)
@@ -72,7 +76,6 @@ namespace Scrapyard.Game.Spawning
                     copy.ConveyorLines = null;
 
                 Reset(copy, grid);
-                Finish(copy);
 
                 if (copy.CubeBlocks.Count > most)
                 {
@@ -83,10 +86,12 @@ namespace Scrapyard.Game.Spawning
 
                 built.Add(copy);
                 lost.Add(holes);
+                index.Add(g);
             }
 
             piece.Grids = built.ToArray();
             piece.LostBlocks = lost.ToArray();
+            piece.PrefabIndex = index.ToArray();
             return piece;
         }
 
@@ -136,11 +141,6 @@ namespace Scrapyard.Game.Spawning
                     gear.OtherPivot = null;
                 }
             }
-        }
-
-        // The last change to a grid before it is spawned. Phase 7 writes the grid marker here.
-        private static void Finish(MyObjectBuilder_CubeGrid grid)
-        {
         }
     }
 }
