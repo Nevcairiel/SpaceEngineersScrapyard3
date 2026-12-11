@@ -190,6 +190,16 @@ named.
   **`here` and GPS entries** as places in all three spawning commands: added after the
   hand-run, where typing coordinates for a repeat was found a nuisance.
 - **A table text cut exactly at a line end is not detected.** Hendrik agreed to leave it.
+- **The table stays a world variable, though every joining client receives it** (section 5).
+  Hendrik decided on 2026-12-11 to leave it: a file in world storage would be on the server
+  alone, but is not written with the save, is in no backup and is not taken along by a
+  Save As; whether the variable could be there only while a save is written was not looked
+  into. What a client is meant to see, it gets on demand, as a command's reply.
+- **An owner faction founded by a player is not the engine's concern.** Its grids count as
+  claimed, so such a cluster ends as it is placed. Found in the phase's review; Hendrik: of
+  no relevance, nothing is done about it.
+- **North is the HUD Compass mod's,** world -Y, since the game names neither pole and that
+  mod is the one in use (notes, *Admin commands*).
 - **In-game cases over two server sessions,** handing over through a file outside the world.
   Scope call, accepted.
 - From phase 6 and still binding: the game's `SpawnPrefab` creates the grids from 30
@@ -321,6 +331,14 @@ another in the same process, and the first world again. He reported no further d
   findings back to fix; the main model does not take its work over. An independent reader
   reviews each task from the code. Hendrik approves each step; a task is committed on
   `master` only after that, without attribution lines. Pushes only when he asks.
+- **A commit message has the usual git form:** a short summary line (about 50 characters,
+  at most 72, no full stop), a blank line, then the explanation in the body, wrapped at 72
+  characters. It is in Hendrik's global instructions since the phase 7 review; the commits
+  before it have one long line.
+- **A phase ends with a review of the whole phase,** after its last task: in phase 7 three
+  independent readers (the engine code, the game-side code, the tests against the plan),
+  their findings fixed by the Opus agent, the fixes read by a fourth, one commit
+  (`Phase 7 review`).
 - A phase gets a plan in `docs/plans/`, written when the phase before it is done. A phase
   that depends on game behaviour nobody has seen starts with a spike task, and the plan is
   rewritten after it; phase 7's spike confirmed the route without a grid marker. Where the
