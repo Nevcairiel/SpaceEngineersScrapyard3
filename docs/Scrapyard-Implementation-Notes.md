@@ -319,17 +319,72 @@ trading stations in `MyStationCellGenerator` use the same option).
 
 ## Grid ownership and tracking (design §5.1, §8)
 
+- **How the game tracks what it spawned** (read, 2026-12-11). None of its spawners marks a
+  grid. Each keeps records in its session component's saved data, with the grids' entity
+  ids, and counts its time in updates:
+  - `MyPlanetaryEncountersGenerator` (planetary installations): per installation the spawn
+    group, position, `AssociatedGrids` (entity ids, filled in the `SpawnPrefab` callback) and
+    `AbsenceTickCounter`, raised every update and saved. It drops an id in `OnEntityRemove`
+    and ends the installation when the list is empty; a grid a player starts the claim timer
+    on is taken out of the list.
+  - `MyNeutralShipSpawner` (cargo ships): `EntityIds` and frames until removal.
+  - `MyGlobalEncountersGenerator`: minutes left per encounter; its grids also carry a
+    component naming the encounter.
+  - `MyNPCGridClaimSessionComponent`: entity id to frames elapsed; it subscribes to
+    `OnBlockOwnershipChanged`, `OnClose` and `OnGridSplit` of each grid.
+  A mod has no saved session component of its own; a world variable is in the same
+  checkpoint (*Persistence*).
 - Ownership changes: `IMyCubeGrid.OnBlockOwnershipChanged`. Classify from `BigOwners` and
   `SmallOwners`; an identity is a player if it belongs to a player (MES:
   `FactionHelper.IsIdentityPlayer`). Owner 0 is nobody.
+  - Read (`MyCubeGridOwnershipManager`): the event is raised at the end of a recalculation
+    of the owners, at most once per grid and update, without saying what changed and also
+    when nothing did. `SmallOwners` is every distinct non-zero owner of any block with an
+    owner, working or not; `BigOwners` those with the most working blocks. Both are null
+    before the grid has its ownership manager.
+  - Run: a spawned truck raised it once in the frame it arrived, and each change of one
+    block's owner raised it in the same frame (twice for the first change), always on the
+    update thread, with `SmallOwners` current in the handler. By the code it can also be
+    raised from the game's parallel update; that was not seen, and a handler should still
+    only note the grid.
+  - Run: `MyCubeBlock.ChangeOwner(identity, share)` from a mod works, also for an identity
+    id nothing has; `SmallOwners` had the new owner at once.
+  - **Is an identity a player:** `MyAPIGateway.Players.TryGetSteamId(id) != 0`. Run: 0 for
+    every NPC identity of the test world (faction founders, the pirates, the engine's
+    faction founder) and for a made-up id; the Steam id for the one player identity of the
+    world, who was not connected. Read: the game fills that table at load for players who
+    are not connected; an entry is lost when a player gets a new identity, so blocks of a
+    former identity count as nobody's.
 - MES reference: `NpcManager.GetAreaNpcCount` skips grids flagged `PlayerMajority` or
   `PlayerMinority`, counts grids sharing a `UniqueSpawnIdentifier` once, and keeps grids in its
   list rather than removing them (its `OwnershipMajorityChange` handler is never invoked).
 - Splits: `IMyCubeGrid.OnGridSplit`. `MyCubeGrid.CreateSplit` builds the new grid without the
   original's component container, so the new piece never has the marker. The disconnect
   path (`CreateSplits`, also behind `DetectDisconnectsAfterFrame`) raises
-  `OnGridSplit(original, new)` for each new grid as well: that is where the engine can mark
-  the parts it made come loose itself (design §6.2).
+  `OnGridSplit(original, new)` for each new grid as well: that is where the engine learns
+  of the parts it made come loose itself (design §6.2).
+  - Run (the test prefab `Scrapyard Test Split`, a static grid whose part `B` hangs on a
+    block named `DeleteThisBlock`): the piece arrived with 19 blocks in one grid, and **in
+    the same frame**, after the engine's `DetectDisconnectsAfterFrame`, the game added a
+    new grid of 3 blocks (`OnEntityAdd`, blocks in place) and then raised `OnGridSplit` on
+    the original, on the update thread. Inside the handler `SmallOwners` of both was
+    current: the part had the owner, the original, left with armour only, had none. The
+    part was static like the original and stayed where it was (both lie in the ground).
+  - Run: razing a block that held two parts (`IMyCubeGrid.RazeBlock`) split the grid in
+    the same frame, one `OnGridSplit` per part, each after its `OnEntityAdd`.
+  - Read: the largest part with a physics block keeps the entity. There is no sign that a
+    disconnect check ran and found nothing.
+- Merges: `IMyCubeGrid.OnGridMerge(survivor, merged)`, raised on both.
+  - Run (`MergeGrid_MergeBlock`): the merged grid raised `OnMarkForClose`, both raised
+    `OnGridMerge`, the survivor raised `OnBlockOwnershipChanged` with the merged grid's
+    owner in `SmallOwners`, and the merged grid was closed, all in one frame. So a tracker
+    that listens to the ownership event and to the close needs no merge event.
+  - Read: two static grids of one size merge without merge blocks when a block is built
+    that touches both (`DetectMerge`); the one with more blocks survives.
+- Removal. Run: `Close()` raised `OnMarkForClose` inside the call, with the entity still
+  found by `GetEntityById`; `OnClose` came in the same frame, after the entities' update,
+  and the entity was no longer found then. Read: at session unload every entity raises
+  both, after the mods' `UnloadData`, so a tracker stops listening there.
 - Grids with no ownable blocks: a grid can only get an owner through blocks that have an
   ownership component (functional blocks). Armour-only grids always have empty `BigOwners`.
   "Ownable" is decided from the block definitions at load, per grid of each prefab (*Piece
@@ -995,9 +1050,32 @@ of the three.
 
 ## Mod storage (design §8)
 
+- **The engine uses no mod storage** (decided in phase 7): a cluster's record lists its
+  grids by entity id, as the game's own spawners do (*Grid ownership and tracking*). What
+  follows is what was read for the case that it had been needed. None of it has run.
 - Register the storage GUID with a `ModStorageComponent` entity component definition
   (`RegisteredStorageGuids`) in the engine's own `.sbc`, as MES does. Without it, storage isn't
   saved with the world.
+  - Read (`MyModStorageComponent.Serialize`): loading takes every key of a builder's
+    storage; saving writes only the registered ones and logs a warning for each other key,
+    per entity and save. The definition is found in any folder under a mod's `Data`
+    (`MyDefinitionManager.GetDefinitionBuilders` searches all of them); its `SubtypeId` must
+    be one no other mod uses.
+- Read: in a builder it is `MyObjectBuilder_EntityBase.ComponentContainer`, a
+  `ComponentData` whose `Component` is a `MyObjectBuilder_ModStorageComponent` with
+  `Storage`, a `SerializableDictionary<Guid, string>`. The `TypeId` string only has to be
+  there; the game writes `MyModStorageComponent`. `SpawnPrefab` keeps the container through
+  its clone, the id remap and the init, and no spawning option strips it. All these types
+  are on the whitelist (`SpaceEngineers.Game.MySpaceGameDefaultIlChecker`).
+- Read: on a live grid `Storage` is null until there is one. **Assigning a new
+  `MyModStorageComponent` to a grid that got its storage from a builder adds a second,
+  empty component that hides the first** (the setter and the builder use different keys);
+  create one only when `Storage` is null. Writes have no event and no dirty flag; all of it
+  is in the next save.
+- Read: a copy of a grid carries its storage. `MyGridClipboard.CopyGridInternal` takes
+  `GetObjectBuilder(copy: true)`, components included, and a paste strips nothing. A split
+  part gets none (`CreateGridForSplit` builds a fresh builder), and a merged grid's is lost
+  with the grid.
 - The test world does not load the core mod. The testing mod gets the core's scripts by one
   link and the core's `Data\Prefabs` by another (`tools\Link-Mods.ps1`;
   `ScrapyardPlaceholders.sbc` with "Scrapyard Placeholder 01" to "30" lies there). Any other
@@ -1029,6 +1107,16 @@ of the three.
   session and are not saved. The clock that is saved with the world is
   `MySession.ElapsedGameTime`, which a mod reads as `IMySession.GameDateTime` (2081-01-01
   plus that time); it advances on simulated frames only.
+  - Read: all of them advance a fixed 16 ms per update, not 16.67, whatever the real time
+    was. `GameDateTime` has a setter open to every mod, and the admin menu's time-of-day
+    slider sets the clock to "its value when the slider was first used in this session,
+    plus the slider's minutes" (`MyTimeOfDayHelper.UpdateTimeOfDayServer`): moved again
+    later, it sets the clock back. The sun reads this clock. MES times everything it saves
+    by it and takes the jumps.
+  - The game's own spawners use none of these for what they save: each counts updates
+    (*Grid ownership and tracking*). The engine does the same (*Persistence*).
+  - Run: a session component updated before simulation was updated once per frame of
+    `GameplayFrameCounter` (150 in 150).
 - Nearby grid query per candidate: `MyAPIGateway.Entities.GetTopMostEntitiesInBox`.
 
 ## Datapad leads (design §14)
@@ -1247,29 +1335,68 @@ Built in phase 6, task 8: `/sy help`, `/sy theme <id> [seed <n>] [at <x> <y> <z>
 
 ## Persistence (design §5.4, §8)
 
-- `MyAPIGateway.Utilities.WriteFileInWorldStorage` writes immediately, not with the world
-  save, and empties the file when it opens it (*Logging*).
-  Write the cluster table, the ended-cluster memory, the per-player travel records (design
-  §5.1) and deferred sites only from the session
-  component's `SaveData()`, so they can't get ahead of the saved world. (Exact file timing
-  unverified.)
-- Play time for timestamps: not UTC, and **not `IMySession.ElapsedPlayTime`**, which
-  starts at 0 in every session. The world's own saved clock is `IMySession.GameDateTime`
-  (*Background work*, "Clocks").
+- **What the engine saves goes into a world variable**
+  (`MyAPIGateway.Utilities.SetVariable`), set in the session component's `SaveData()`: the
+  cluster table with the ended-cluster memory and the engine's clock, later the per-player
+  travel records (design §5.1) and deferred sites. Not into a file in world storage (below).
+  - Read: `MyAPIUtilities.Variables` is one `Dictionary<string, object>` for all mods, so a
+    key needs the engine's prefix. It is saved as
+    `MyObjectBuilder_Checkpoint.ScriptManagerData` in the world's `Sandbox.sbc` and loaded
+    before a mod's `LoadData`. The checkpoint holds the live dictionary, not a copy.
+  - Run (phase 7 spike, Torch dev server): a string of 100000 characters set in `SaveData()`
+    was in that save's `Sandbox.sbc` and came back from `GetVariable` in the next start of
+    the server. `<`, `&`, `|`, quotes, `%`, `]]>`, a tab, `é` and `\n` came back as they
+    were. **A carriage return did not:** every `\r\n` came back as `\n` (the XML reader's
+    doing). So saved text has no `\r` in it, and a key that could hold one is escaped.
+  - Run: the game's backup of a save (`<world>\Backup\<date time>\`) holds `Sandbox.sbc`,
+    `Sandbox_config.sbc`, the sector file and the voxel files, so the variable is backed up
+    with the world it belongs to.
+- **`SaveData()`.** Read: `MySession.Save(out snapshot, …)` takes the checkpoint and the
+  entities' builders first and calls the components' `SaveData()` after that, once, on the
+  update thread. Every save goes through it: `MySession.Save(string)`, the async autosave
+  and Save As (`MyAsyncSaving.Start`), the save at unload, and Torch's
+  (`TorchAsyncSaving.SaveInternal`). An exception out of a component's `SaveData()` fails
+  the save and skips the components after it. A joining client's world copy and the cloud
+  checkpoint are made without it.
+  - So a change to a **grid** made in `SaveData()` (its mod storage, say) misses that save,
+    and a **variable** set there is in it.
+  - Run: `MyAPIGateway.Session.Save()` from a mod on the dedicated server returned true
+    after 406 ms and had saved by then: `SaveData()` was called once, inside the call, on
+    the update thread, and the files on disk were the new ones.
+- **The engine's clock is its own count of updates,** saved with the table (decided in
+  phase 7). Not `IMySession.ElapsedPlayTime`, which starts at 0 in every session (run:
+  10.5 s at the save, 10.1 s at the same point of the next session), and not
+  `IMySession.GameDateTime`, the world's saved clock (run: it went on from the saved value
+  in the next session), because that one can be set (*Background work*, "Clocks").
 - World storage files (`ReadFileInWorldStorage` and its kin; `FileExistsInWorldStorage`,
   `DeleteFileInWorldStorage` and binary variants exist):
-  - The path is `<save>\Storage\<name of the mod's script assembly>\<file>`. The testing
-    mod and the core are different assemblies (`ScrapyardTests_ScrapyardTests`,
-    `ScrapyardCore_Scrapyard`), so they read different folders of one world.
+  - `WriteFileInWorldStorage` writes at once, not with the world save, and empties the file
+    when it opens it (*Logging*).
+  - **The folder is named after the session, not after the world's folder.** Read: the path
+    is `MySession.WorldSavePath\Storage\<name of the mod's script assembly>\<file>`, and
+    after a load `WorldSavePath` is `<SavesPath>\<SessionName with ':' as '-'>`. Run: the
+    dev server's world lies in `Saves\SYTest` and is named "SY Test"; the file landed in
+    `Saves\SY Test\Storage\ScrapyardTests_ScrapyardTests\`, a folder that is no world, and
+    was found there again by the next session. Such a file is in no backup of the world
+    (the backup copies the world folder's top-level files) and, by the code, is not taken
+    along by an in-game Save As. (An earlier version of these notes gave the path as
+    `<save>\Storage\…`.)
+  - The testing mod and the core are different assemblies (`ScrapyardTests_ScrapyardTests`,
+    `ScrapyardCore_Scrapyard`), so they read different folders.
   - The name is a plain file name; one with a path separator gives `FileNotFoundException`.
     Reading a file that is not there throws: ask `FileExistsInWorldStorage` first.
   - While a writer is open, reading the same file fails as well as a second writer.
   - The whitelist has `TextWriter`, not `StreamWriter`: there is no `AutoFlush`.
-- Load order (design §8): fill structures whose marker says `loot=pending`, then clear the
-  markers of grids whose cluster has no live record. (There is no spawn protection to
-  restore.)
-- Changing the `loot=` field means rewriting the grid's mod storage on the live grid; confirm
-  it is saved like the value written into the builder.
+- **When a loaded world's grids are there.** Run: in a mod's `LoadData()` no saved grid
+  exists yet (`GetEntityById` gave null for both grids the session before had left); in
+  `BeforeStart()` both were there, under the entity ids they had when they were saved, with
+  their owners. So the saved table is read in `LoadData()` at the earliest and matched
+  against the world in `BeforeStart()`.
+  - Read: a handler added to `MyAPIGateway.Entities.OnEntityAdd` in `LoadData()` is called
+    for every saved entity as it is loaded.
+- Load order (design §8, as phase 7 builds it): drop the grids of each record that are not
+  in the world, ask the others for their owners, then look at every cluster for its end.
+  Loot that is still pending is phase 9's. (There is no spawn protection to restore.)
 
 ## Gotchas from the reference mods' spawning code
 

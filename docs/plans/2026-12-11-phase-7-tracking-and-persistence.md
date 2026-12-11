@@ -168,11 +168,10 @@ plan stands on and writes all of it into the notes, marked as read or as run.
   `ModStorageComponent` definition are saved; the definition file may lie in any folder
   under `Data`; a copy or paste of a grid carries the storage along.
 
-## If the variable fails
+## If the variable had failed
 
-Task 1 ends with a stop either way. If a value set in `SaveData()` is not in that save's
-`Sandbox.sbc`, or does not survive what an admin does with a world, the plan is rewritten
-before task 2:
+It did not (task 1), so none of this is built. It stays here as the record of the other
+route: had a value set in `SaveData()` not been in that save's `Sandbox.sbc`,
 
 - Each grid carries `scrapyard|v1|cluster=<id>|piece=<n>|grid=<index in prefab>|structure=<key>`
   in mod storage, written in `PieceBuilder.Finish` for the grids the engine asks for and in
@@ -244,60 +243,33 @@ named.
 
 ### Task 1: Spike: the variable, the events, the disconnect
 
-Throw-away in-game cases and one hand-run on the dev server; the code is removed again, the
-findings go into the notes. The task ends with a stop: the first answer decides the route.
+**Done (2026-12-11).** A throw-away case ran on the dev server in two starts of the server;
+its code is removed, the test prefab `Scrapyard Test Split` stays
+(`mods/ScrapyardTests/Data/Prefabs/ScrapyardTestSplit.sbc`). Every finding is in the notes,
+marked as run (*Persistence*, *Grid ownership and tracking*, *Mod storage*, *Background
+work*). What it means for the tasks below, which were brought to it:
 
-**Files:**
-- Create (and delete at the end): `mods/ScrapyardTests/.../Tests/Cases/TrackingSpikeTest.cs`
-- Create (kept): `mods/ScrapyardTests/Data/Prefabs/ScrapyardTestSplit.sbc`, one small
-  static grid of three armour parts in a row. `A1` is the largest and `A2` hangs on it by
-  one armour block, the joint, at a grid position the case knows (a comment in the
-  prefab's file says which). `B` hangs on `A2` only by a
-  functional block named `DeleteThisBlock` and holds one further functional block. So
-  processing lets `B` come loose with the only ownable block, and razing the joint later
-  cuts `A2` off `A1`. The testing mod gets no content file: a case builds the structure for
-  it by hand, with a rule that removes `DeleteThisBlock`, and measures it through
-  `GameData`, as `PiecesStandTest` builds its own.
-- Modify: `docs/Scrapyard-Implementation-Notes.md` (*Persistence*, *Mod storage*, *Grid
-  ownership and tracking*, *Background work*, *Creating grids*), with the research of *What
-  is already known* marked as read and each item below marked as run
-
-- [ ] **Step 1: The variable.** A case sets a string of 100000 characters under
-  `Scrapyard.Spike` from `SaveData()` of a session component of its own and calls
-  `MyAPIGateway.Session.Save()`. To find out: that the call is allowed and saves at once on
-  the dedicated server; that the string is in that save's `Sandbox.sbc` and comes back from
-  `GetVariable` in a second start of the server, unchanged in length and content (line
-  breaks, `<`, `&`, `|`); that Torch's own save (`!save`) calls `SaveData()` too; what the
-  game's backup folder holds after two saves. The second start is done by hand here (the
-  run script learns it in task 2): start the dev server on the saved world and read the
-  case's line in the result file. In that second start also: every grid the first session
-  left exists in `BeforeStart()`, `GetEntityById` finds it, and its entity id is the one it
-  had.
-- [ ] **Step 2: Where a world storage file lands** on the dev server (`SYTest` or
-  `SY Test`), for the correction of the notes.
-- [ ] **Step 3: The events on a spawned piece.** Spawn the example's truck and the split
-  prefab through `SpawnRunner`. Log with the frame number: the game's `OnEntityAdd` per
-  grid, the handle's `Arrived`, `OnBlockOwnershipChanged` (and the managed thread id against
-  the update thread's), `OnGridSplit` after `DetectDisconnectsAfterFrame`, and for the part:
-  its entity id, owners, static flag, whether it falls, and whether its `SmallOwners` is
-  current inside the `OnGridSplit` handler. Then close one grid and log `OnMarkForClose`,
-  `OnClose` and whether `GetEntityById` still finds it in each.
-- [ ] **Step 4: Owners.** On the truck, `SmallOwners` after the spawn (the faction's
-  founder only), `TryGetSteamId` of the founder (0). Change one block's owner from the mod
-  (`ChangeOwner` on the block, as MES does) to an identity no one has, and to the identity
-  of a player who is not connected if the test world has one: whether the call works for
-  each, and what `SmallOwners` and the event say. Build a block of another owner onto the
-  truck so that two static grids merge, or merge two spawned grids by the game's call:
-  whether the survivor raises `OnBlockOwnershipChanged`, or `OnGridMerge` must be listened
-  to as well.
-- [ ] **Step 5: The clock and the pause.** Count the session's updates against
-  `GameplayFrameCounter` over 600 ticks.
-- [ ] **Step 6: By hand on the dev server, with Hendrik** (a client is needed): a player
-  takes over one block of a spawned grid and grinds it off again (`SmallOwners` and the
-  event each time); a player cuts a spawned grid in two; an admin copies and pastes a
-  spawned grid (new entity id); a Save As in single-player keeps the variable.
-- [ ] **Step 7: Write the findings into the notes,** delete the spike case, and bring this
-  plan to what was found. Run the suite. Expected: `RESULT: passed`. Stop for review; commit.
+- **The variable holds: the table without a marker is the route.** A string of 100000
+  characters set in `SaveData()` was in that save's `Sandbox.sbc` and its backup, and came
+  back in the next start. Only carriage returns were lost (`\r\n` came back as `\n`), so
+  `TableText` writes none and escapes one in a key (task 4).
+- `MyAPIGateway.Session.Save()` from a mod saves at once, `SaveData()` inside the call
+  (task 2 needs no wait).
+- The saved grids are not there in `LoadData()` and are there in `BeforeStart()`, under
+  their old entity ids (task 7).
+- A split of the engine's own making comes in the frame the piece arrives, after the
+  part's `OnEntityAdd`, and `SmallOwners` of both grids is current inside `OnGridSplit`
+  (task 5 sets `Ownable` in the handler).
+- A merge raises `OnBlockOwnershipChanged` on the survivor and closes the other grid:
+  the tracker needs no `OnGridMerge` (task 5).
+- `MyCubeBlock.ChangeOwner` works from a mod, also for an identity nothing has. The test
+  world has one player identity, not connected, and `TryGetSteamId` knows it (task 5's
+  claim case uses it).
+- A file in world storage lands in `Saves\<session name>\`, not in the world's folder.
+- **Not tried, moved to the end of task 8:** what needs a client (a player takes a block
+  and grinds it off, a player cuts a grid, an admin pastes a copy, Save As in
+  single-player). With `/sy clusters` these are quick to check by hand, and nothing before
+  task 8 stands on them. Torch's own save and the empty-server pause were read, not run.
 
 ### Task 2: In-game cases over two sessions
 
@@ -332,9 +304,8 @@ findings go into the notes. The task ends with a stop: the first answer decides 
 - The first session saves the world once, in the last case of `First()`, and nowhere else.
   That case is `half-cluster-saved` from task 7 on; until then `session-handover` below.
   A case that needs something in the save prepares it before that case runs.
-- The world is saved by `MyAPIGateway.Session.Save()` (task 1 says whether it saves at
-  once; if it does not, the saving case waits for what the spike found to be the sign that
-  the save is on disk, before it passes).
+- The world is saved by `MyAPIGateway.Session.Save()`, which has saved when it returns
+  (task 1). The saving case fails if it returns false.
 
 - [ ] **Step 1: Unit tests** in `GameTestRunnerTests`: with `last` false a finished run
   reports `NEXT passed=2 failed=1` and no `DONE`; with `earlier` given its lines come first
@@ -499,7 +470,9 @@ findings go into the notes. The task ends with a stop: the first answer decides 
   ```
 - The format: lines ended by `\n`, fields set apart by `|`, numbers in the invariant
   culture, doubles with `G17`. A key (theme, structure) is written with `%7C` for `|`,
-  `%0A` for a line break and `%25` for `%`; an absent theme is an empty field.
+  `%0A` and `%0D` for a line feed and a carriage return, and `%25` for `%`; an absent
+  theme is an empty field. The text never holds a carriage return: the game's save turns
+  `\r\n` into `\n` (task 1).
   ```
   scrapyard-table|1
   now|<Now>|<NextId>
@@ -599,11 +572,10 @@ findings go into the notes. The task ends with a stop: the first answer decides 
 - A split: when the original is tracked, has `ownSplits` set and arrived no more than
   `OwnSplitFrames` updates ago, the part is added to its record with `Grid` -1, and both
   the part and the original get their `Ownable` anew, by whether the grid has a block with
-  an owner (`SmallOwners` not empty: the spawn gave every ownable block one). If task 1
-  finds `SmallOwners` not current inside the handler, both are asked in the next `Update`,
-  and the cluster is not looked at for its end before. Otherwise the original is untracked.
-- If task 1 finds that a merge into a tracked grid raises no ownership event, the tracker
-  also subscribes to `OnGridMerge` and notes the survivor for the next `Update`.
+  an owner (`SmallOwners` not empty: the spawn gave every ownable block one). Both lists
+  are current inside the handler (task 1). Otherwise the original is untracked.
+- A merge needs no handler: the survivor raises the ownership event and the merged grid
+  closes (task 1).
 - `Update` also calls the table's `Tick`.
 - The cases of this task work on a table, a tracker and a runner of their own, over the
   session's loader and placeholders, so their counts are theirs alone.
@@ -629,9 +601,9 @@ findings go into the notes. The task ends with a stop: the first answer decides 
   one: the record has ended in the tick after, the table has one ended entry at the
   cluster's centre, and `CountNear` at the centre is 1.
 - [ ] **Step 5: In-game case `cluster-claimed`** (`ClaimTest`): the case's tracker has an
-  `isPlayer` that knows one made-up identity (or a real one, if task 1 found the test world
-  to have a player). Spawn the example's truck alone. Change one block's owner to that
-  identity, as task 1 found it can be done. After the next update the grid is `Claimed`
+  `isPlayer` of the session's kind (`TryGetSteamId`), and the case takes the test world's
+  one player identity: the first of `GetAllIdentites` whose Steam id is not 0. Spawn the example's truck alone. Change one block's owner to that
+  identity with `MyCubeBlock.ChangeOwner`. After the next update the grid is `Claimed`
   and the cluster has ended. Then a hand-built plan of two trucks, anchor and one more
   piece: one truck claimed, the cluster lives and counts; the block set back to the
   founder, the truck counts again; both claimed, the cluster has ended, and setting a block
@@ -808,7 +780,14 @@ findings go into the notes. The task ends with a stop: the first answer decides 
   seed and structure and the other site, and whose grids stand as the first's do relative
   to their sites (the heading is the seed's); `/sy repeat 999999` gives the "no live
   cluster" line.
-- [ ] **Step 5: Run the suite.** Expected: `RESULT: passed`. Stop for review; commit.
+- [ ] **Step 5: By hand, with Hendrik** (a client is needed; moved here from task 1). On
+  the dev server or in single-player, with `/sy clusters` to see each outcome: a player
+  takes over one block of a spawned grid (it no longer counts) and grinds the block off
+  again (it counts again); a player cuts a spawned grid in two (the original is no longer
+  tracked); an admin copies and pastes a spawned grid (the copy is not in the record);
+  the world is saved and loaded again (the list is the same); in single-player, Save As to
+  a new name and load that (the list is the same). What is found goes into the notes.
+- [ ] **Step 6: Run the suite.** Expected: `RESULT: passed`. Stop for review; commit.
 
 ### Task 9: Documents
 
