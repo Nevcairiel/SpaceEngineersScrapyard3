@@ -324,8 +324,7 @@ namespace Scrapyard.Game.Spawning
 
         // Discarded while the game spawns it: the job was cancelled, or the callback did not
         // come in time. The placeholder is not taken back here: the game's worker may still
-        // read it, and unloading it under the worker makes the game read the placeholders'
-        // file again, which takes the builders of every other piece away. The callback
+        // read it, and would find it empty or filled with another piece. The callback
         // returns it. A callback that never comes is not known to happen in a game that
         // goes on: when anything the game calls before it throws, the game ends.
         private void GiveUpOnSpawn()

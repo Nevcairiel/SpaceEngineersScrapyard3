@@ -1251,32 +1251,63 @@ has expired, and staying put doesn't produce spawns at all.
 hold more than one grid; the rail bridges hold up to 18. All of a piece's grids are added to the
 world together, so rotor, piston and wheel subgrids don't fall or jolt before they attach.
 
-For each planned piece, in order (the anchor first):
+**The game's own prefab spawner creates the grids** (`SpawnPrefab`). It copies the builders,
+gives them new ids, sets the owner, places and creates the grids on a background thread of
+its own and adds all of them to the world in one tick, which leaves the game thread nothing
+but the adding. Of the two other ways a mod has, one holds the game thread for the whole
+creation and the other, by the game's code, never answers in an offline world (notes,
+*Creating grids*). The game's spawner takes a prefab by name, so the engine ships **30 empty
+placeholder prefabs** of its own, as MES does: a piece's edited copies are put into a free
+placeholder, the game spawns that, and the placeholder is emptied again. The builders of a
+content prefab's own definition are never edited, so two structures can share a prefab with
+different processing, and whoever else spawns that prefab gets it as its file has it. At most 30 pieces are
+being created at once; a piece that finds no placeholder free waits for one.
 
-1. **Copy** the prefab's grids. Multi-grid prefabs keep their relative positions.
-2. **Process** them (§6.2).
-3. **Set ownership.** Set `Owner` and `BuiltBy` on every block to the cluster faction's founder
-   or NPC identity, and give `ShareMode` a sensible value. If the faction is missing, see §6.3.
-4. **Write the marker into each grid** (§8) before it's created, so it carries the marker from the
-   moment it exists.
-5. **Static grids** keep the prefab's own flags (or `ForceStatic`, §4.2), set in a way that lets a
+For each planned piece:
+
+1. **Copy** the prefab's grids. Multi-grid prefabs keep their relative positions. A grid
+   that processing leaves without a block is left out.
+2. **Process** the copies (§6.2).
+3. **Reset** what a prefab's file carries over from the world it was saved in: velocities,
+   a jump countdown, the entity name (it must be the only one in a world), the flags for
+   respawn ships and for grids the game spawned for an NPC (that one starts the game's timer
+   that removes the NPC's blocks), immunity and switched-off block damage, pilots in seats,
+   and landing gear locked to something that isn't there. Gear with auto-lock takes hold
+   again by itself.
+4. **Static grids** keep the prefab's own flags (or `ForceStatic`, §4.2), set in a way that lets a
    part a player cuts off fall down while the rest stays put. Static grids must touch the ground,
    which the ground height rule ensures (§4.2).
-6. **Spawn protection:** every grid is created with block damage switched off (§7).
-7. **Transform** each grid from the piece frame (§4.2) to the planned world matrix. The plan
-   (§5.3) already contains the height, including `GroundOffset` where it applies.
-8. **Give the grids new ids**, all of the piece's grids together.
-9. **Create** the grids in the background, then add the whole piece to the world in one tick.
-   Then run the post-spawn steps (§7).
+5. **Write the marker into each grid** (§8) before it's created, so it carries the marker from the
+   moment it exists. (Phase 7. Phase 6 writes none; the builder has an empty last step for
+   it.)
+6. **Spawn** the copies through a placeholder, at the planned world matrix and for the
+   cluster faction's founder (§6.3). The plan (§5.3) already contains the height, including
+   `GroundOffset` where it applies. The game gives all of the piece's grids new ids
+   together, sets `Owner` and `BuiltBy` on every block and shares it with the faction, and
+   adds the whole piece to the world in one tick.
+7. **Check** what came. Fewer grids than the piece has means the game failed on one: the
+   others are removed again and the piece has failed. Grids that lost blocks are checked
+   for parts that no longer hang together (§6.2). A loose piece on the terrain is held
+   until it has ground (below). Then the post-spawn steps run (§7).
 
-Steps 1–8 are pure data work and may run in the background. Step 9 uses the game's own
-background creation. Only adding to the world and the post-spawn steps run on the game thread. The engine spawns from its own modified copies, so it
-needs no placeholder prefabs as MES does.
+Steps 1 to 5 are pure data work and run in the background. Step 6 is the game's own background work. Only taking a
+placeholder, the adding and step 7 run on the game thread. There is no spawn protection
+(§7): grids are created with block damage on.
 
-**Budget:** spawning is budgeted by block count per tick, not by pieces, so a huge piece such as
-an 18-grid rail bridge gets a tick to itself while small pieces share one. A piece's grids are
-always added together. Spreading the independent grids of one piece over several ticks is an
-optional experiment, probably not worth the effort. A cluster appears over a few ticks.
+**Order.** The anchor comes first and alone: nothing else is started before it is in the
+world, so a failed anchor leaves nothing behind. Every other piece is started once the piece
+it hangs on is in the world, so a pinned piece is never dropped onto nothing. It appears a
+few ticks after its parent, at its planned place.
+
+**Failures.** A piece that fails is left out, and with it every piece that hangs on it. The
+cluster keeps the rest. A piece that is not in the world 600 ticks after it was started has
+failed too; the wait for a placeholder counts. Each failed piece is logged with its reason.
+
+**Budget:** spawning is budgeted by block count per tick, not by pieces: pieces are started
+while the blocks started in the tick are under the budget (1000 for now). Small pieces
+share a tick, and nothing is started in a tick after a huge piece such as an 18-grid rail
+bridge. The budget counts what is started; the game adds a piece's grids some ticks later,
+always together. A cluster appears over a few ticks.
 
 **Prefab loading.** The game reads a prefab's file the first time it's used.
 - At session load, behind the loading screen, the engine reads every referenced prefab once:
@@ -1289,11 +1320,13 @@ optional experiment, probably not worth the effort. A cluster appears over a few
   loose (§6.2); only the block that gives the orientation is read before processing removes
   it. Then it frees the prefab again, so the
   prefabs don't sit in memory for the whole session.
-- When a cluster spawns, each distinct prefab it uses is read again in the background, off the
-  game thread, once per job.
-- **One loader owns prefabs.** Reading and freeing go through a single loader that counts who is
-  using each prefab. A prefab is freed only when no job is using it, so two fences from the same
-  prefab, or two jobs at once, can't free it under each other.
+- When a piece spawns, its prefab is read again in the background, off the game thread, for
+  as long as its copy takes, and freed after it. Reading it again is cheap (about a
+  millisecond; the game keeps a binary copy of each file).
+- **One loader owns prefabs.** Reading and freeing go through a single loader that counts
+  who is using each prefab file. A file is freed only when nobody is using it, so two fences
+  from the same prefab, or two jobs at once, can't free it under each other. The loader
+  frees only what it made the game load.
 - **Builder test:** check whether freeing a prefab actually releases its memory. If it doesn't,
   the freeing is wasted effort and is dropped.
 
@@ -1318,8 +1351,15 @@ Processing rules are defined in content and applied to the cloned builders befor
   and all Remote Controls. The `DeleteThisBlock` blocks hold parts of a grid together that the
   old mod let come loose when a player came near. The engine lets them come loose at spawn: a
   grid created from builders is not checked for parts that don't hang together, so after
-  creating a grid that lost blocks the engine makes the game do that check. The parts settle
-  under spawn protection (§7). The Remote Controls
+  creating a grid that lost blocks the engine makes the game do that check
+  (`DetectDisconnectsAfterFrame`), which the game does after its next simulation step. The largest part stays the
+  grid. Every other part becomes a grid of its own, or is deleted when it can have no
+  physics. A new grid keeps the blocks' owners and the static flag; a part of a static grid
+  that touches no ground then turns dynamic and falls (§9, "unsupported stations"), and so
+  does the rest of the grid if it touches none. The parts settle with block damage on (§7).
+  A part is a grid the engine did not ask for: it is not held for ground (§6.1), and the
+  marker of phase 7 has to reach it some other way than through the builder. None of the
+  example prefabs falls apart, so this path has run in no test yet. The Remote Controls
   also define which way is up for many prefabs (§4.2), so the engine reads the piece frame before
   it removes them. The current prefabs then keep their orientation, except the eleven in §11.
 - **Room for later:** damage or partial build states, colour or skin variation, removing a random
@@ -1350,7 +1390,7 @@ Processing rules are defined in content and applied to the cloned builders befor
 ## 7. After spawning
 
 Once a piece's grids are in the scene:
-1. **Tracking.** The grids already carry their marker (§6.1, step 4). They are added to the
+1. **Tracking.** The grids already carry their marker (§6.1, step 5). They are added to the
    live index (§8).
 2. **Loot.**
    - Clear the inventories of the blocks the loot rules target.
@@ -1363,13 +1403,24 @@ Once a piece's grids are in the scene:
      used are tracked per cluster, so one cluster doesn't hold the same story twice.
 3. **Static grids** are already static from the builder. Dynamic grids may settle, slide or roll
    on uneven ground, as they do today. That's accepted: on a bad slope it adds to immersion.
-4. **Spawn protection ends.** Grids spawn with block damage off (§6.1), so a vehicle settling on
-   a slope can't break apart and lose its tracking (§8) with no player near. After
-   `SpawnProtectionSeconds` (default a few seconds, tuned in game) the engine switches damage back
-   on. At session load it also switches damage back on for every grid carrying its marker that
-   still has it off, in case the server stopped inside that window (§8). *Builder test:* confirm this prevents
-   settling damage, including wheels and rotor parts tearing off. If it doesn't hold, such splits
-   are accepted as happenstance.
+4. **No spawn protection.** The design first had grids spawn with block damage off for a few
+   seconds, so that a vehicle settling on a slope can't break apart and lose its tracking
+   (§8) with no player near. It is not built, for two reasons found in phase 6 (notes, *Spawn
+   protection*):
+   - The game offers no clean way. A grid created with block damage off never takes
+     collision damage again in that session, whatever is set later. Created with damage on
+     and switched off right after the add, it is protected and breaks again once switched
+     back, but in one tested case not at once.
+   - It was not needed. Three clusters of the example content, 13 loose pieces among them
+     (7 on the terrain, 6 pinned in a building or on a truck), were left to settle where the
+     planner put them, and no piece lost a block, wheel or
+     rotor part. What does break a piece is content: a piece on ground its footprint and
+     slope limits would have refused, or one pinned to the ground inside its parent's
+     blocks. Protection would hide that from an author and leave the piece standing in
+     something it breaks on later.
+
+   Whether it comes back is decided with the old mod's full content, in the conversion
+   (roadmap). A split while settling ends that grid's tracking like any other split (§8).
 
 ## 8. Grid marker
 
@@ -1379,7 +1430,7 @@ round, so it places no constraints here. Spawned grids are NPC-owned (§6.3).
 **The marker exists for the engine's own bookkeeping.** It lets the engine count clusters per
 area (§5.1). Every spawned grid carries mod storage:
 - The engine mod registers its storage in its own `.sbc`, so it's saved with the world.
-- It is written into the grid builder before creation (§6.1, step 4).
+- It is written into the grid builder before creation (§6.1, step 5).
 - Value: a compact string, for example
   `scrapyard|v1|cluster=<id>|piece=<n>|theme=<themeId>|structure=<structureId>|spawned=<play time>|loot=pending`.
   `piece` numbers the pieces of the cluster, so the grids of one spawned structure can be told
@@ -1409,8 +1460,6 @@ can be finished:
 - Loot is finished. The marker carries a `loot=pending` field, changed to `loot=done` when a
   structure has been filled. At session load, structures still pending are filled then.
   Datapad entries may repeat within such a cluster.
-- Spawn protection is restored first. At load the engine switches damage back on for **every**
-  grid that carries its marker, before it clears any marker, so no grid is left indestructible.
 
 **Saved with the world.** The cluster table, the ended-cluster memory, each player's travel
 point (§5.1) and (later) deferred sites are written only when the world itself saves, never in between. After a crash or a reload, the
@@ -1425,7 +1474,10 @@ tracked grid splits, the original grid is removed from the index and its marker 
 isn't picked up again after a restart. The new piece is never marked.
 Neither piece counts toward the per-area limit (§5.1) any more. If that leaves a cluster with no
 tracked grids, it has ended like any other (§5.4), and its signal is removed for everyone (§8a).
-Spawn protection (§7) keeps a piece from splitting while it settles right after spawning.
+There is no spawn protection (§7), so a piece that breaks while it settles right after
+spawning ends its tracking the same way. Parts that come loose because processing removed
+the blocks that held them (§6.2) are the exception: that split is the engine's own doing.
+How the parts get their marker is phase 7's to settle.
 
 ## 8a. Signals (HUD markers)
 
@@ -1487,11 +1539,17 @@ when set, replaces the default that follows `MinSpawnDistance` (§5.2).
 
 ## 9. Configuration and admin
 
-**Game setup.** Two world settings matter, and the engine logs a warning at load if either is
-wrong:
+**Game setup.** Four world settings matter, and the engine logs a warning at load, on the
+server, for each that is wrong:
 - **Vanilla trash removal must be off.** It may delete the NPC-owned grids the engine spawns.
 - **"Unsupported stations" must be off.** With it on, a part cut off a static building stays
   hanging in the air instead of falling (§6.1).
+- **"Reset ownership"** takes the owner from every grid in the save while the world loads,
+  also from what the engine spawned earlier. The game switches it off again after that one
+  load, so the warning only says what has happened.
+- **Selective physics updates** should be off. With it on, a dedicated server does not
+  simulate grids far from every player, so loose pieces spawned out there don't settle until
+  someone comes near.
 
 **World settings**
 - An XML file in world storage (`ReadFileInWorldStorage`), read on load. It holds **only the
@@ -1506,15 +1564,33 @@ wrong:
 - Content mods can suggest defaults (§4.2). The world file always wins.
 
 **Admin chat commands** (server-side, admin-only; clients send them to the server with a
-secure message handler):
-- spawn a given theme a few metres ahead of the admin, clear of its anchor, or at a position
-  given with the command. An
+secure message handler). All start with `/sy`; `/sy help` lists them. A line that starts
+with `/sy` is taken out of the chat, so other players don't see it. Whoever is no admin is
+told so once and then ignored. Replies go to the one who typed, and to nobody else.
+- **`/sy theme <id> [seed <n>] [at <x> <y> <z>]`** spawns a given theme a few metres ahead
+  of the admin, clear of its anchor, or at a position given with the command. An
   optional seed repeats an earlier spawn (§5.2): theme, seed and the exact site, as the log
   and the cluster record hold them. Naming a recorded cluster instead ("repeat cluster N")
-  takes all three from its record.
-- spawn a single structure (to test offsets). With no theme around it, it takes `Owner` and
-  `Loot` from the defaults of its own mod. An option draws its piece frame, footprint box and
-  bottom, so an author sees what the engine measured.
+  takes all three from its record; that comes with the cluster records (phase 7).
+- **`/sy structure <id> [seed <n>] [at <x> <y> <z>]`** spawns a single structure (to test
+  offsets), with the pieces its own slots bring. With no theme around it, it takes `Owner`
+  and `Loot` from the defaults of its own mod; without an `Owner` there the command is
+  refused. An option draws its piece frame, footprint box and bottom, so an author sees
+  what the engine measured (phase 11).
+- For both:
+  - `<id>` is `Mod/Id`, or the id alone when only one mod has it. Case counts, and an id
+    with spaces is written in double quotes. An id nothing has is answered with the list of
+    what there is, or, for a theme or structure that was taken out at load, with the error
+    that took it out.
+  - Without `seed` one is drawn. Without `at` the place is ahead of what the admin controls
+    (their character or the seat they sit in), the way it faces, 10 m beyond the anchor's
+    reach; other pieces of a theme may still come to lie around the admin. The place must
+    be on a planet.
+  - The first reply names what was asked in full: `Farm (ScrapyardExample), seed 110, at
+    <x> <y> <z>`, the position with all its digits. The same id with that seed and that
+    position after `at` gives the same cluster again. Then comes `not placed: <why>`, or,
+    when the job has ended, two lines together: `planned 16 pieces, 2 left out` and
+    `spawned 16 pieces` or `spawned 15 of 16 pieces: <the first failure>`.
 - **measure:** print the position and rotation of one piece relative to another, ready to
   paste as a pinned `Offset`, `Forward` and `Up` in the game's format, plus the `Yaw` for a
   piece pinned to the ground. Authors place a car in a garage in creative mode and copy the
@@ -1561,7 +1637,7 @@ secure message handler):
 | Item | Budget (default, configurable) |
 |---|---|
 | Director run | about 1 per second, a few players per run |
-| Terrain samples | a number per tick per placement job (proposed: 500, see below) |
+| Terrain samples | a number per tick, shared by all placement jobs (500 for now, see below) |
 | Placement jobs in flight | 1–2 server-wide |
 | Grid creation | a block count per tick; a piece's grids always together |
 | Grid queries | one box query for nearby grids per candidate |
@@ -1649,11 +1725,11 @@ Known issues in today's content to decide on during that conversion:
 ## 12. Left to the builder
 
 - Default values for all distances, densities, timings and budgets, tuned in game.
-- Which game call creates the grids, if one proves more reliable in testing (§6.1).
 - Water-mod support (avoid placing under water). Optional for the first version.
 - Clearing trees and bushes under a spawned piece, as the game's own planetary spawner does, if
   mods can do it. Otherwise a structure may spawn with a tree through it.
-- Admin command syntax.
+- Admin command syntax, for the commands not built yet. The spawn commands set the pattern
+  (§9).
 - Whether content can be reloaded without restarting the session.
 
 ## 13. Extension points (for future features)

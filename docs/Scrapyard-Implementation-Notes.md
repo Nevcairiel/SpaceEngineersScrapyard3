@@ -351,14 +351,21 @@ trading stations in `MyStationCellGenerator` use the same option).
 
 ## Spawn protection (design §6.1, §7)
 
+**Not built.** Phase 6 spawns every grid with block damage on (`PieceBuilder.Reset` sets
+`DestructibleBlocks = true` and `Immune = false`, whatever the prefab's file says). The
+reasons are the measurements below and those of *Clusters through the spawn runner*: no
+piece of the example content lost a block while settling. Whether protection is needed for
+the old mod's content is open (roadmap).
+
 - Builder field `MyObjectBuilder_CubeGrid.DestructibleBlocks = false` at creation; later set
   `((MyCubeGrid)grid).DestructibleBlocks = true`. The property is a synced value
   (`Sync<bool, BothWays>`), so clients follow. MES casts to `MyCubeGrid` the same way
   (`GridSystem.SetGridDestructible`); LiteNPCSpawner sets the builder field.
 - `MyCubeGrid.BlocksDestructionEnabled` is `Settings.DestructibleBlocks && DestructibleBlocks &&
   !Immune`.
-- Neither reference mod has a timed version. **Test** that it stops settling damage (wheels,
-  rotor parts), and restore the flag at load for tracked grids that still have it off.
+- Neither reference mod has a timed version. If one is built after all: by the table below
+  it has to be the second way (created destructible, switched off after the add), and the
+  flag has to be restored at load for tracked grids that still have it off.
 
 - **Measured (phase 6 spike):** dumpsters (90 blocks) dropped from 300 m, hitting the ground
   at about 77 m/s. The first three the same in nine runs, the others in two to five.
@@ -576,37 +583,79 @@ trading stations in `MyStationCellGenerator` use the same option).
 
 ## Creating grids (design §6.1)
 
-- Vanilla adds all of a prefab's grids in one main-thread step (`MyPrefabManager.CreateGridsData`).
-- Copy: `MyDefinitionManager.Static.GetPrefabDefinition(...).CubeGrids`, then `Clone()` each.
-- Marker before creation: put a `ComponentContainer` holding a
+**The route as built (phase 6):** `MyAPIGateway.PrefabManager.SpawnPrefab` from a
+placeholder prefab of the engine's own. These notes named
+`CreateFromObjectBuilderParallel` with `RemapObjectBuilderCollection` and `AddEntity` as
+the route before; the spike's numbers below decided against it, and the engine calls none
+of the three.
+
+- Copy: `PrefabLoader.Acquire` gives the content prefab's own `CubeGrids`; `PieceBuilder`
+  clones each (`Clone()`), removes blocks and resets fields on the clone, on a worker
+  (`MyAPIGateway.Parallel.Start`). The definition's own builders are never changed.
+- Placeholder: `MyPrefabDefinition.InitLazy(new MyObjectBuilder_PrefabDefinition { CubeGrids =
+  clones })` on one of 30 empty prefabs the core mod ships (`PlaceholderPool`), on the game
+  thread; `Unload()` on it once the game has called back.
+- Spawn: `SpawnPrefab(list, placeholderName, position, forward, up, ...,
+  SpawningOptions.UseOnlyWorldMatrix | SetAuthorship, ownerId, callback)`.
+  - With `UseOnlyWorldMatrix` each grid's matrix becomes `grid * inverse(reference) *
+    world`, where the reference is the first grid with the most blocks in the array as it is
+    then. The bounding sphere is not used. So `world` is the matrix that grid shall have:
+    its `ToPiece` times the piece's planned matrix.
+  - With an owner id and `SetAuthorship` every block gets `Owner`, `BuiltBy` and `ShareMode
+    = Faction`. A block keeps `Owner` only if it has a Computer component and the identity
+    exists; `BuiltBy` counts the block against that identity's limits.
+  - Ids are remapped by the game over all grids together (grid and block entity ids,
+    `TopBlockId`, `RotorEntityId`, connector ids, toolbars). Not remapped: a landing gear's
+    `AttachedEntityId` and a cockpit's `Pilot`, which `PieceBuilder.Reset` clears; and the
+    entity `Name` is kept when no live entity has it, so it is set null.
+  - It clones the builders and creates the grids on a pool thread and adds all of them in
+    one game-thread completion, which then calls back. It reads `definition.CubeGrids`
+    several times on that thread, so the placeholder must stay filled from the call to the
+    callback.
+  - It does not look for disconnected parts and tests no static grid for support.
+- Mechanical links attach in the first update after the base grid is in the scene, and the
+  top block must be known by id then; otherwise the server clears `TopBlockId` and the link
+  is lost for good. `SpawnPrefab` adds all grids of a prefab in one step, so they attach.
+- Marker before creation (phase 7): put a `ComponentContainer` holding a
   `MyObjectBuilder_ModStorageComponent` on each grid builder, with component `TypeId`
   `"MyModStorageComponentBase"`. LiteNPCSpawner does exactly this
   (`Utilities.SetModStorageValue`). The live index's entity-added
-  handler then sees the marker immediately.
-- Budget by block count per tick (sum of `CubeBlocks.Count` over the piece's grids), recorded at
+  handler then sees the marker immediately. The place for it is `PieceBuilder.Finish`.
+- Budget by block count per tick (the blocks of a piece's grids as they spawn), recorded at
   load.
-- Ids: `MyAPIGateway.Entities.RemapObjectBuilderCollection`, over all of the piece's grids
-  together.
-- Create: `MyAPIGateway.Entities.CreateFromObjectBuilderParallel(builder, addToScene: false,
-  callback)`. When every grid of the piece is done, add them all with
-  `MyAPIGateway.Entities.AddEntity` in one game-thread tick.
-- `IMyPrefabManager.SpawnPrefab` reads the prefab definition itself, which is why MES keeps
-  placeholder prefab definitions.
-  - LiteNPCSpawner instead edits the definition's `CubeGrids` in place, calls `SpawnPrefab`, and
-    calls `MyPrefabDefinition.Unload()` in the callback so the next use re-reads the file. That
-    works but races when the same prefab is spawned twice at once, and re-parses the prefab on
-    every spawn.
-  - `SpawnPrefab` clones the builders and remaps ids on a background thread, then adds all grids
-    in one main-thread callback, the same pattern the design uses.
-  - Both routes end in `MyEntities.Add`, so client replication is the same.
-- `IMyEntities.CreateFromObjectBuilderParallel(builder, addToScene, callback)` and
-  `IMyEntities.AddEntity(entity, insertIntoScene)` exist. Creation runs on a worker; the callback
-  runs on the game thread. `RemapObjectBuilderCollection` is safe off the game thread (vanilla
-  calls it from its prefab worker).
+- **What the reference mods do with a prefab, and what sharing one can do** (read, not
+  run). It matters only where the engine and another spawner use the same prefab.
+  - MES reads `CubeGrids` when it spawns (`PrefabContainer.InitializePrefabForSpawn`, on
+    the game thread, which loads the file if it is not loaded), clones into one of its 30
+    placeholders and never unloads the original: every prefab it has spawned stays in
+    memory for the session. It changes nothing the engine reads. The engine freeing a
+    prefab costs MES another read at its next spawn. MES asks `CubeGrids` three times in a
+    row; an unload by the engine's worker between two of them would give it null (below).
+  - LiteNPCSpawner edits the definition's `CubeGrids` in place, calls `SpawnPrefab` by the
+    prefab's own name, and calls `MyPrefabDefinition.Unload()` in the callback so that the
+    next use reads the file again. That races when the same prefab is spawned twice at
+    once, and reads the prefab on every spawn. The engine, reading such a prefab between
+    the edit and the callback, would clone the edited builders: with another block count
+    `PieceBuilder` refuses the piece ("not as it was measured at load"); with the same count
+    it spawns LiteNPCSpawner's changes to the blocks (the grid's own flags are reset). A
+    clone made on the worker while LiteNPCSpawner edits on the game thread can throw, and
+    the piece fails. Its `Unload()` while the engine holds the prefab takes the array from
+    the definition, not from the engine, which keeps its own reference. But a second piece
+    of the engine that asks for the prefab while the first still holds it finds it not
+    loaded and fails (`PrefabUnreadable`); once nobody holds it the file is read again.
+  - The other way round: the engine edits no builders but its own copies. It does unload,
+    on its worker, the prefabs of a file it made the game load, when its last use of the
+    file ends. Someone who took such a prefab up meanwhile and is spawning it (the game's
+    spawner reads `CubeGrids` several times on its thread) then gets the file read again:
+    LiteNPCSpawner's edits would be gone from that spawn, and in the getter's race below
+    the reader gets null. The window is the 1 to 4 ms of a clone. And reading a prefab
+    whose file holds others reloads those too (below): a prefab someone else had loaded
+    and edited gets new builders.
 - Prefab loader races: the `CubeGrids` getter is "if not initialised, reload; return the field",
-  so an `Unload()` on another thread in between returns null. `ReloadPrefabsFromFile` and
-  `Unload` work per **file**, so a file holding several prefabs reloads all of them. Go through
-  one serialized loader with a use count per prefab; take the array reference into a local
+  so an `Unload()` on another thread in between returns null. `ReloadPrefabsFromFile` works
+  per **file**: it runs `InitLazy` on every prefab the file holds, loaded or not.
+  `Unload()` drops the array of the one definition. Go through
+  one serialized loader with a use count; take the array reference into a local
   before cloning.
 - Prefab loading: `MyPrefabDefinition.CubeGrids` loads lazily; the first access parses the prefab
   file on the calling thread (`MyDefinitionManager.Static.ReloadPrefabsFromFile`).
@@ -632,9 +681,9 @@ trading stations in `MyStationCellGenerator` use the same option).
     not on the whitelist), and from outside the server's memory moved by 2 MB at the read and
     not at all at the unload: 17 prefabs fit into what the process had already reserved.
     It needs a run with the full prefab set.
-  - **Test:** confirm that reading a prefab on a background thread is safe. The game's own
-    `SpawnPrefab` does it (`CreateGridsFromPrefab` runs inside `Parallel.Start`), which suggests
-    it is.
+  - Reading a prefab on a background thread: the game's own `SpawnPrefab` does it
+    (`CreateGridsFromPrefab` runs inside `Parallel.Start`), and the engine has done it in
+    every spawn since phase 6 without trouble (*Placeholder prefabs*, below).
 - Static grids: keep each grid's `IsStatic` from the prefab, and leave `IsUnsupportedStation`
   false.
   - All 208 current planetary prefabs: at most one static grid each, never a small grid;
@@ -653,9 +702,19 @@ trading stations in `MyStationCellGenerator` use the same option).
     at spawn. `MyCubeGrid.CreateSplit` (behind `IMyCubeGrid.Split` and `SplitByPlane`) asks
     it for every static grid; the disconnect path asks it only when `StationVoxelSupport`
     is off. A piece touching terrain stays static, one that doesn't becomes dynamic.
-  - Its test counts voxel content over 10 % in the block boxes grown by 0.12 m, which by
-    the density formula reaches some way above the surface. It asks the voxel storage
-    (`GetVoxelContentInBoundingBox_Fast`), not the height map.
+  - Its test is any voxel content at all in the block boxes grown by 0.12 m
+    (`GetVoxelContentInBoundingBox_Fast(...).Item2 > 0`; these notes said "over 10 %"
+    before), which by the density formula reaches some way above the surface. It asks the
+    voxel storage, not the height map. Before that it returns false when the grid's box
+    is in no voxel at all, and true for `IsUnsupportedStation`.
+  - After the disconnect check (`DetectDisconnectsAfterFrame`, which `PieceHandle` calls
+    for a grid that spawned with fewer blocks than its prefab has) the largest part stays
+    the grid; each other part becomes a new grid if it can have physics, else its blocks
+    are deleted. A new grid gets `IsStatic`, `IsUnsupportedStation` and `IsNpcSpawnedGrid`
+    from the old one and keeps the blocks' owners; it does not get `DestructibleBlocks`,
+    `Immune`, the display name or the component container, so no mod storage either. With
+    `StationVoxelSupport` off, the original static grid and each new one are then tested
+    as above. The check runs whatever `DestructibleBlocks` says.
   - `IsUnsupportedStation = true` skips that check and keeps every piece static.
   - Pieces of more than 1024 blocks that still overlap terrain keep their current state without
     a per-block check.
@@ -788,8 +847,10 @@ trading stations in `MyStationCellGenerator` use the same option).
     still calls back, with the grids it has.
   - **What is left:** a spawn whose worker never ends. The job fails the piece after
     `PieceTimeoutTicks` and the handle logs that it gave up, but its placeholder stays
-    taken: unloading it under the worker would make the game read the placeholders' file
-    again and take every other piece's builders away. The timeout also counts the ticks
+    taken: the worker may still read it. (These notes said an unload would take every
+    other piece's builders away. By `InitLazy` it does not: reading the placeholders' file
+    again changes no definition, since the file has no grids. The worker would find its
+    own placeholder empty.) The timeout also counts the ticks
     a piece waits for a free placeholder.
   - A job's failed pieces go to the game log when the job ends, one line each.
 - **Clusters through the spawn runner (phase 6, task 7, in-game case
@@ -858,6 +919,11 @@ trading stations in `MyStationCellGenerator` use the same option).
   neutral limit, so every player is an enemy. Without `<Type>` the type is `Custom`, new
   identities get the default reputation 0, and `CompatDefaultFactions` takes the type from
   the definition again on the next load, which gives `None`: that is the old definition's "neutral until saved and loaded".
+- `DefaultRelation` of a definition is read for faction to faction only, and only when a
+  faction is created while the world runs (`SetDefaultFactionStates`, from
+  `FactionCreationFinished`): the new faction gets that relation to every faction with a
+  definition. The default factions made at load don't go through it. It says nothing about
+  players, whose standing comes from the reputation values above.
 - Order at session start: the mods' `LoadData`, then the default factions, then
   `BeforeStart`. The check of the themes' owners therefore runs in `BeforeStart`.
 - Shown in game (case `owner-faction-found`): `SCRAP` from the example mod's `Factions.sbc`
@@ -914,7 +980,12 @@ trading stations in `MyStationCellGenerator` use the same option).
 
 - Game log: `MyLog.Default.WriteLineAndConsole(...)` (namespace `VRage.Utils`). Mods can use it:
   MES calls it. It also reaches the dedicated server console.
-- Engine log file: `MyAPIGateway.Utilities.WriteFileInWorldStorage(name, typeof(...))`.
+- Engine log file: `MyAPIGateway.Utilities.WriteFileInWorldStorage(name, typeof(...))`. It
+  opens the file with `FileMode.Create`: **what was in it is gone**, every time. A log can't
+  be appended to across sessions; either a file per session or reading the old text first
+  and writing it back. The writer can stay open for the session; it buffers, so it is
+  flushed after a line or a batch and disposed in `UnloadData`. While it is open the file
+  can't be opened a second time for writing (phase 11).
 
 ## Safe zones (design §5.2)
 
@@ -923,8 +994,13 @@ trading stations in `MyStationCellGenerator` use the same option).
 
 ## Marker sync (design §8a)
 
-- `MyAPIGateway.Multiplayer.RegisterSecureMessageHandler` on both sides; check `fromServer` /
-  the sender's Steam id.
+- `MyAPIGateway.Multiplayer.RegisterSecureMessageHandler` on both sides, called on the
+  update thread (the first update, not `LoadData`). On the server the sender's Steam id
+  tells who sent. On a client **`fromServer` does not tell that the server wrote the
+  message:** what another client sends with `SendMessageToOthers` is passed on by the
+  server and arrives with `fromServer` true. A message a client must be able to trust
+  needs something only the server and that client know (the commands use a ticket, see
+  *Admin commands*), or content that does no harm when forged.
 - Batch changes per client and send at most once per second.
 - Chunk the full set to a fixed maximum message size. A signal is roughly 40–60 bytes (id,
   position, colour, ranges) plus its label. Content is loaded on the server only (design
@@ -939,7 +1015,13 @@ trading stations in `MyStationCellGenerator` use the same option).
   default false). When blocks are destroyed, the disconnect path asks `ShouldBeStatic` only
   when it is false; with it on, cut-off pieces of a static grid stay static. A split asked
   for by code (`CreateSplit`) asks it either way (*Creating grids*).
-- Log a warning at load for either setting (`MyAPIGateway.Session.SessionSettings`).
+- Log a warning at load for either setting (`MyAPIGateway.Session.SessionSettings`). Built
+  in phase 6 with two more, `ResetOwnership` and `EnableSelectivePhysicsUpdates` (*Admin
+  commands*, under "World settings").
+- `EnableSelectivePhysicsUpdates` (default false): by the code a dedicated server then
+  skips, in each physics step, every physics cluster that has no character in it and no
+  entity replicated to a client (`MyWorldObserver.IsClusterActive`). Grids there stand
+  still until a client comes into range. Read, not tried.
 - Reference: `ViewDistance` defaults to 15000; `SyncDistance` to 3000.
 
 ## Admin commands (design §9)
@@ -1053,15 +1135,16 @@ Built in phase 6, task 8: `/sy help`, `/sy theme <id> [seed <n>] [at <x> <y> <z>
 
 ## Persistence (design §5.4, §8)
 
-- `MyAPIGateway.Utilities.WriteFileInWorldStorage` writes immediately, not with the world save.
+- `MyAPIGateway.Utilities.WriteFileInWorldStorage` writes immediately, not with the world
+  save, and empties the file when it opens it (*Logging*).
   Write the cluster table, the ended-cluster memory, the per-player travel records (design
   §5.1) and deferred sites only from the session
   component's `SaveData()`, so they can't get ahead of the saved world. (Exact file timing
   unverified.)
 - Play time for timestamps: use the session's elapsed play time, not UTC.
-- Load order (design §8): first switch block damage back on for every grid carrying the
-  engine's marker, then fill structures whose marker says `loot=pending`, then clear the
-  markers of grids whose cluster has no live record.
+- Load order (design §8): fill structures whose marker says `loot=pending`, then clear the
+  markers of grids whose cluster has no live record. (There is no spawn protection to
+  restore.)
 - Changing the `loot=` field means rewriting the grid's mod storage on the live grid; confirm
   it is saved like the value written into the builder.
 
@@ -1236,7 +1319,8 @@ Checks worth automating once a harness exists:
 - Freeing prefabs after load actually releases memory (see *Creating grids*).
 - Converted content: a converted prefab stands at the same height and orientation as the old MES
   spawn did (checks the conversion, not the engine).
-- Spawn protection prevents settling damage and splits on slopes (see *Spawn protection*).
+- ~~Spawn protection prevents settling damage and splits on slopes.~~ Not built; the case
+  `example-clusters-stand` fails when a piece loses a block while it settles.
 - Dynamic pieces spawned 5–10 km from any player don't sink into the terrain (see *Planet
   physics*). Done in phase 6: they do, and are held until the ground is there.
 - Every multi-grid piece in the sample content spawns intact: all rotor and wheel connections

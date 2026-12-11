@@ -842,12 +842,12 @@ through the spawn runner*):
 - Modify: `docs/Scrapyard-Reimplementation-Design.md`, `docs/Scrapyard-Implementation-Notes.md`,
   `docs/plans/2026-12-09-roadmap.md`
 
-- [ ] **Step 1: Design as built.** §6.1: the game's spawner and the placeholder prefabs
+- [x] **Step 1: Design as built.** §6.1: the game's spawner and the placeholder prefabs
   (the sentence that the engine needs none goes), parents before children, the piece timeout, what is reset in a builder;
   §6.2: the disconnect check and what happens to the parts; §7: no spawn protection, and
   why; §9: the command syntax and replies, the
   two further world settings that get a warning; §12: the points now settled.
-- [ ] **Step 2: Notes.** One section per finding of tasks 1, 4, 6 and 7 with its numbers;
+- [x] **Step 2: Notes.** One section per finding of tasks 1, 4, 6 and 7 with its numbers;
   what the reference mods do with prefabs and what sharing a prefab with another spawner
   can do (MES loads at spawn and never unloads; LiteNPCSpawner edits in place and unloads
   after every spawn); what `DefaultRelation` is read for (faction to faction, when a
@@ -856,11 +856,17 @@ through the spawn runner*):
   `CreateFromObjectBuilderParallel` as the route; volumetric
   test is "content over 0"; a sleeping dynamic grid keeps its sector; `MessageEntered`
   and `fromServer`; `WriteFileInWorldStorage` truncates).
-- [ ] **Step 3: Roadmap.** Phase 6 done. Phase 7 gets: the marker in `PieceBuilder.Finish`
+- [x] **Step 3: Roadmap.** Phase 6 done. Phase 7 gets: the marker in `PieceBuilder.Finish`
   (or in the spawn callback), "repeat cluster N". Spawn protection: open, with task 7's
   numbers.
   Phase 8: the terrain re-check before a spawn that waited. Phase 11: `SpawnSettings` as
   world settings, the engine's log file (it can't be appended to across sessions), the
   draw option of spawn-structure. Phase 12: a faction definition needs `<Type>None</Type>`; whether freeing a prefab gives
   memory back, with the full prefab set.
-- [ ] **Step 4: Run the suite.** Expected: `RESULT: passed`. Stop for review; commit.
+- [x] **Step 4: Run the suite.** Expected: `RESULT: passed`. Stop for review; commit.
+
+**As done, where it differs:** tasks 1, 4, 6, 7 and 8 had written their findings into the
+notes as they went, so step 2 added only what was missing and the corrections. The design's
+§8 lost its two mentions of spawn protection with §7. The roadmap's phase 6 points from
+phases 4 and 5 are closed or moved, and it has a list *Found in phase 6*. Spawn protection
+and the freeing of prefabs are put to phase 12, where the old content is.
