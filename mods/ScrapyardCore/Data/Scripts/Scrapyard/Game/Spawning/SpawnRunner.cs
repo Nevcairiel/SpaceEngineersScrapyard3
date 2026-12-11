@@ -63,7 +63,7 @@ namespace Scrapyard.Game.Spawning
             CultureInfo invariant = CultureInfo.InvariantCulture;
             MyLog.Default.WriteLineAndConsole("Scrapyard: planning "
                 + (rolled.Theme != null ? "the theme '" + rolled.Theme.Key + "'" : "the structure '" + rolled.Anchor.Pieces[0].Structure.Key + "'")
-                + " with seed " + rolled.Seed.ToString(invariant) + " at " + site.X.ToString("R", invariant) + " " + site.Y.ToString("R", invariant) + " " + site.Z.ToString("R", invariant));
+                + " with seed " + rolled.Seed.ToString(invariant) + " at " + site.X.ToString("G17", invariant) + " " + site.Y.ToString("G17", invariant) + " " + site.Z.ToString("G17", invariant));
             _plans.Add(new Planning { Job = new PlanJob(rolled, new PlanetTerrain(planet), site), Owner = owner, Done = done });
         }
 
@@ -157,7 +157,7 @@ namespace Scrapyard.Game.Spawning
 
         private static string Name(ClusterPlan plan)
         {
-            return plan.Theme == null ? "a cluster without a theme" : "the cluster '" + plan.Theme.Key + "' with seed " + plan.Seed;
+            return "the cluster '" + (plan.Theme != null ? plan.Theme.Key : plan.Pieces[0].Structure.Key) + "' with seed " + plan.Seed;
         }
 
         /// <summary>

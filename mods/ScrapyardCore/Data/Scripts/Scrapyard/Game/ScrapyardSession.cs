@@ -1,11 +1,14 @@
 using System;
 using System.Globalization;
 using Sandbox.ModAPI;
+using Scrapyard.Engine.Commands;
 using Scrapyard.Engine.Content;
 using Scrapyard.Engine.Spawning;
+using Scrapyard.Game.Commands;
 using Scrapyard.Game.Content;
 using Scrapyard.Game.Prefabs;
 using Scrapyard.Game.Spawning;
+using VRage.Game;
 using VRage.Game.Components;
 using VRage.Utils;
 
@@ -26,9 +29,19 @@ namespace Scrapyard.Game
         /// <summary>Brings planned clusters into the world. Null on a client and outside a session.</summary>
         public static SpawnRunner Spawns { get; private set; }
 
+        /// <summary>Runs the admins' chat commands. Null on a client and outside a session.</summary>
+        public static CommandServer Commands { get; private set; }
+
+        // Where a player types; null on a dedicated server.
+        private CommandClient _client;
+        private bool _listening;
+
         public override void LoadData()
         {
             MyLog.Default.WriteLineAndConsole(LogPrefix + "core loaded");
+
+            if (!MyAPIGateway.Utilities.IsDedicated)
+                _client = new CommandClient();
 
             // Only the server decides what is spawned, so only it needs the content.
             if (!MyAPIGateway.Session.IsServer)
@@ -52,6 +65,38 @@ namespace Scrapyard.Game
             }
 
             Spawns = new SpawnRunner(Prefabs, placeholders);
+            Commands = new CommandServer(Content, new GameFactions(), Spawns, MyAPIGateway.Session.IsUserAdmin);
+
+            MyObjectBuilder_SessionSettings settings = MyAPIGateway.Session.SessionSettings;
+            foreach (string warning in GameSetup.Warnings(settings.TrashRemovalEnabled, settings.StationVoxelSupport, settings.ResetOwnership, settings.EnableSelectivePhysicsUpdates))
+                MyLog.Default.WriteLineAndConsole(LogPrefix + "warning: " + warning);
+        }
+
+        // A command from a client on the server, or a line of the server's answer on a
+        // client. A machine that is both gets only commands this way: its own answers are
+        // shown without being sent.
+        private void Received(ushort channel, byte[] data, ulong sender, bool fromServer)
+        {
+            try
+            {
+                if (Commands != null)
+                    Commands.Receive(data, sender, (ticket, line) => Reply(sender, ticket, line));
+                else if (fromServer && _client != null)
+                    _client.Received(data);
+            }
+            catch (Exception e)
+            {
+                MyLog.Default.WriteLineAndConsole(LogPrefix + "error: a command failed: " + e);
+            }
+        }
+
+        // May be called ticks after the command, and after the one who gave it has left.
+        private void Reply(ulong to, string ticket, string line)
+        {
+            if (_client != null && to == MyAPIGateway.Multiplayer.MyId)
+                _client.Show(line);
+            else if (to != 0)
+                MyAPIGateway.Multiplayer.SendMessageTo(CommandServer.Channel, CommandWire.Pack(ticket ?? CommandClient.NoTicket, line), to);
         }
 
         public override void BeforeStart()
@@ -74,17 +119,41 @@ namespace Scrapyard.Game
 
         public override void UpdateBeforeSimulation()
         {
+            // The game takes message handlers only on its update thread. An update is on it for certain.
+            if (!_listening)
+            {
+                MyAPIGateway.Multiplayer.RegisterSecureMessageHandler(CommandServer.Channel, Received);
+                _listening = true;
+            }
+
             if (Spawns != null)
                 Spawns.Update();
         }
 
         protected override void UnloadData()
         {
+            if (_client != null)
+                _client.Unload();
+            _client = null;
+            Commands = null;
             if (Spawns != null)
                 Spawns.Unload();
             Spawns = null;
             Content = null;
             Prefabs = null;
+
+            // Last, and guarded: off the update thread the game throws, and the rest above must not be left undone for it.
+            try
+            {
+                if (_listening)
+                    MyAPIGateway.Multiplayer.UnregisterSecureMessageHandler(CommandServer.Channel, Received);
+            }
+            catch (Exception e)
+            {
+                MyLog.Default.WriteLineAndConsole(LogPrefix + "error: the message handler could not be taken out: " + e);
+            }
+
+            _listening = false;
         }
     }
 }

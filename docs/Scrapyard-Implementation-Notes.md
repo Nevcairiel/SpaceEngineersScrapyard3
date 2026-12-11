@@ -942,6 +942,65 @@ trading stations in `MyStationCellGenerator` use the same option).
 - Log a warning at load for either setting (`MyAPIGateway.Session.SessionSettings`).
 - Reference: `ViewDistance` defaults to 15000; `SyncDistance` to 3000.
 
+## Admin commands (design §9)
+
+Built in phase 6, task 8: `/sy help`, `/sy theme <id> [seed <n>] [at <x> <y> <z>]` and
+`/sy structure <id> [seed <n>] [at <x> <y> <z>]`.
+
+- **Path of a command.** `CommandClient` exists wherever a player can type (not on a dedicated
+  server). It hears every typed line through `MyAPIGateway.Utilities.MessageEntered`, takes
+  those that start with `/sy` as a word of their own out of the chat (`sendToOthers = false`),
+  shows the line to the one who typed it (the game no longer does) and sends it with
+  `SendMessageToServer` on message id 21337. The server's handler gives it to
+  `CommandServer.Receive` with the sender's Steam id. Replies go back line by line on the
+  same id with `SendMessageTo`. On a machine that is both (single-player, a hosted game)
+  the reply is shown without being sent.
+- **A message is a ticket, a line break and the text, as UTF-8** (`CommandWire`). The
+  ticket is a random number the client makes up for its session; the server sends it back
+  with every line, and the client shows only lines that carry it. `fromServer` is not
+  enough: by the game's code a client's `SendMessageToOthers` is passed on by the server,
+  and the other clients' handlers get it with `fromServer` true. So without the ticket a
+  changed client could make every other client show any text as the engine's.
+- **Who may:** `IMySession.IsUserAdmin(sender)`, asked on the server before anything of the
+  message is read. In an offline world every player is the owner. Whoever is no admin
+  gets one line and one line in the server's log, once in a session; after that their
+  messages are dropped without a word.
+- **The handler is registered in the first update,** not in `LoadData`: the game takes
+  message handlers only on its update thread.
+- **Ids.** `Mod/Id`, or the bare id when one mod has it; case counts. An id nothing has
+  gets the content log's error for it when one was written and is not used (a theme whose
+  faction is missing), else the list of what there is.
+- **A structure alone** (`ClusterRoll.RollStructure`) is the anchor of a cluster without a
+  theme, with what its own slots bring. Its grids belong to the faction its mod's
+  `Defaults` name as `Owner`; without one the command is refused.
+- **Where.** `at`, or ahead of the sender (`SpawnPlace.Ahead`): from
+  `IMyPlayer.GetPosition()`, the way the controlled entity faces along the ground, as far
+  as the anchor's box reaches from its pivot plus 10 m, so that the anchor stays 10 m away
+  whichever way the planner turns it. A theme's other pieces may still come to lie around
+  the sender. The sender is what they control (their character, or the cockpit they sit
+  in), not their spectator camera, and nothing for a dead player. Decided by Hendrik in
+  the try-out: at first the anchor came exactly where he stood, which is no use for
+  looking at it. The place must be within
+  1000 m over the highest ground of the planet `MyGamePruningStructure.GetClosestPlanet`
+  gives. The site is used as given.
+- **Replies.** `Farm (ScrapyardExample), seed 110, at <x> <y> <z>` at once, with 17
+  digits (`"G17"`; `"R"` does not always give a number back as it was on .NET Framework,
+  about one coordinate in 180,000), then `not placed: <why>`, or `planned 16 pieces, 2 left out` and `spawned 16
+  pieces` (or `spawned 15 of 16 pieces: <first failure>`) when the job has ended. The
+  last two come together: the runner calls back once.
+- **World settings** (`GameSetup.Warnings`, logged as `Scrapyard: warning: …` at load on the
+  server): trash removal on, unsupported stations on, `ResetOwnership` on,
+  `EnableSelectivePhysicsUpdates` on. `ResetOwnership` works for one load only: by the
+  game's code blocks lose their owner while the save is read, and `MySession.LoadWorld`
+  then switches the setting off, so nothing spawned afterwards is touched. What the
+  engine spawned before that load is.
+- **In-game case `commands-spawn`** runs the commands as sender 0 with `at`. Not covered by
+  any test: the chat hook, the message to the server and back, the sender's own position
+  and the game's admin check. Hendrik tried the commands in single-player, which goes through
+  the chat hook and the sender's position and facing; a dedicated server with an admin
+  and a player who is none has not been tried at all. The test world is offline, where everyone is an admin, so
+  the case gives the server its own check.
+
 ## Planet physics and dynamic grids (design §6.1, §10)
 
 - The planet builds terrain collision around dynamic entities only every 10 frames

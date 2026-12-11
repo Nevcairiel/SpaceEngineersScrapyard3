@@ -1507,7 +1507,8 @@ wrong:
 
 **Admin chat commands** (server-side, admin-only; clients send them to the server with a
 secure message handler):
-- spawn a given theme at the admin's position, or at a position given with the command. An
+- spawn a given theme a few metres ahead of the admin, clear of its anchor, or at a position
+  given with the command. An
   optional seed repeats an earlier spawn (§5.2): theme, seed and the exact site, as the log
   and the cluster record hold them. Naming a recorded cluster instead ("repeat cluster N")
   takes all three from its record.

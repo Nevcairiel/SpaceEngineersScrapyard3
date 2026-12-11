@@ -23,6 +23,7 @@ namespace Scrapyard.Tests
                 new ClusterPlansTest(),
                 new ClustersStandTest(),
                 new LoosePiecesRestTest(),
+                new CommandsTest(),
             };
         }
     }

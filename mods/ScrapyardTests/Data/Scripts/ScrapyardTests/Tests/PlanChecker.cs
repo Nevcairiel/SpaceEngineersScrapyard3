@@ -124,7 +124,7 @@ namespace Scrapyard.Tests
 
                 // Its slot is one of the piece it would have stood by, or the theme's, or the anchor's own line.
                 bool owned = plan.Pieces[dropped.Parent].Structure.Slots.Contains(dropped.Slot);
-                if (dropped.Parent == 0)
+                if (dropped.Parent == 0 && plan.Theme != null)
                     owned |= plan.Theme.Slots.Contains(dropped.Slot) || plan.Theme.Anchor == dropped.Slot;
                 if (!owned)
                     return "a dropped " + dropped.Structure.Id + " has Parent " + dropped.Parent + ", which does not own its slot";

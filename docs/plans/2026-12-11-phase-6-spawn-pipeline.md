@@ -782,7 +782,7 @@ through the spawn runner*):
   (`TrashRemovalEnabled`), `StationVoxelSupport` on, `ResetOwnership` on,
   `EnableSelectivePhysicsUpdates` on.
 
-- [ ] **Step 1: Unit tests.** `AdminCommandTests`: `/sy theme Farm`;
+- [x] **Step 1: Unit tests.** `AdminCommandTests`: `/sy theme Farm`;
   `/sy theme "ScrapyardExample/Farm" seed 110 at 1.5 -2 3e3`; `/sy structure "(NPC-SY) Hangar #01"`;
   `/SY Help`; `hello` and `/system x` are not the engine's; errors for a missing id, a
   seed that is no integer, `at` with two numbers, an unknown word, an unclosed quote, a
@@ -790,9 +790,9 @@ through the spawn runner*):
   in two mods names both; unknown id says so; case must match. `ClusterRollTests`: a
   structure rolled alone has its own slots and no theme slots, and the same seed gives the
   same roll.
-- [ ] **Step 2: Run them.** Expected: FAIL, types not defined.
-- [ ] **Step 3: Implement the engine side.**
-- [ ] **Step 4: In-game case `commands-spawn`,** through `CommandServer.Run` with sender 0
+- [x] **Step 2: Run them.** Expected: FAIL, types not defined.
+- [x] **Step 3: Implement the engine side.**
+- [x] **Step 4: In-game case `commands-spawn`,** through `CommandServer.Run` with sender 0
   and `at` a recorded site: `/sy theme Farm seed 110 at …` replies the three lines and the
   cluster's grids are in the world; the same line again gives the same plan (same piece
   count, same first-piece matrix); `/sy structure "(NPC-SY) KCLang Truck #03" at …` gives
@@ -801,13 +801,40 @@ through the spawn runner*):
   by `OwnerCheck`, and a sender without a player and without `at` each give one reply that
   says why, and no grid appears. A sender that is no admin is refused before parsing (the
   handler's check, called directly).
-- [ ] **Step 5: Implement the game side** and the warnings.
-- [ ] **Step 6: Run the suite.** Expected: `RESULT: passed`.
-- [ ] **Step 7: Hendrik tries it in a local creative world** with the example mods:
+- [x] **Step 5: Implement the game side** and the warnings.
+- [x] **Step 6: Run the suite.** Expected: `RESULT: passed`.
+- [x] **Step 7: Hendrik tries it in a local creative world** with the example mods:
   `/sy help`; `/sy theme Farm` a few times on flat and on sloping ground;
   `/sy structure "(NPC-SY) Hangar #01"`; one spawn repeated with its seed and `at`. What he
   sees that the cases do not measure (how it looks, how it settles, trees) is written
   down. Stop for review; commit.
+
+**As built, where it differs from the above:**
+- `CommandServer` takes a fourth argument, `Func<ulong, bool> isAdmin`, and has
+  `Receive(byte[] data, ulong sender, Action<string> reply)` for a message from a client:
+  the admin check is there, before anything is read. The test world is offline, where the
+  game calls everyone an admin, so the case could not test a refusal otherwise.
+- `ContentLookup.Key` takes the content log as well and says why a definition that was
+  written is not used (`WhyUnused`); that is how a theme taken out by `OwnerCheck` is
+  explained.
+- The world-setting warnings are `GameSetup.Warnings` in the engine layer, with unit tests.
+- The last reply is `spawned 15 of 16 pieces: <first failure>` when not all came. The
+  `planned` and `spawned` lines come together at the job's end.
+- The client shows the typed line itself (`> /sy …`), since the game drops it.
+- A message carries a ticket (`CommandWire`): the client shows only replies with its own.
+  `fromServer` is also true for what another client broadcast and the server passed on.
+- Only an admin may: there is no exception for "the server itself". A message the server
+  sends itself comes with the local player's id (single-player, host), who is the owner.
+- A sender who is no admin is told once; `Receive`'s reply takes the ticket and the line.
+- Numbers in replies and in the log are written with `"G17"`, not `"R"`.
+- Hendrik's try-out in single-player: the commands work from the chat. His one finding was
+  the anchor spawned around him (next point); after the change he found it good. Nothing
+  else was reported, so how clusters look and settle is not written down here.
+- Without `at` the site is ahead of the sender, clear of the anchor by 10 m
+  (`SpawnPlace.Ahead`), not the sender's own position: Hendrik's try-out showed that an
+  anchor spawned around the admin is no use.
+- With `ResetOwnership` the game strips owners during the load only and then turns the
+  setting off (the finding in *Game API findings* above says less); the warning says so.
 
 ### Task 9: Documents
 

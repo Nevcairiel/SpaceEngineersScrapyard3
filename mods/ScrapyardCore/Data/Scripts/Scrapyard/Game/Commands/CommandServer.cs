@@ -1,0 +1,254 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using Sandbox.Game.Entities;
+using Sandbox.ModAPI;
+using Scrapyard.Engine.Commands;
+using Scrapyard.Engine.Content;
+using Scrapyard.Engine.Content.Definitions;
+using Scrapyard.Engine.Planning;
+using Scrapyard.Engine.Spawning;
+using Scrapyard.Game.Planning;
+using Scrapyard.Game.Spawning;
+using VRage.Game.ModAPI;
+using VRage.ModAPI;
+using VRage.Utils;
+using VRageMath;
+
+namespace Scrapyard.Game.Commands
+{
+    /// <summary>Runs the engine's chat commands on the server. Game thread only.</summary>
+    public sealed class CommandServer
+    {
+        /// <summary>The one message id of the engine, for commands to the server and for their replies.</summary>
+        public const ushort Channel = 21337;
+
+        /// <summary>What someone gets who is no admin.</summary>
+        public const string AdminsOnly = "Scrapyard commands are for the admins of this server";
+
+        /// <summary>A place this far over a planet's highest ground is not on it, in metres.</summary>
+        private const double MostOverPlanet = 1000;
+
+        private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
+
+        private readonly ContentRegistry _content;
+        private readonly IFactions _factions;
+        private readonly SpawnRunner _spawns;
+        private readonly Func<ulong, bool> _isAdmin;
+        private readonly Random _seeds = new Random();
+
+        // Who was told once that they are no admin: neither the log nor the network is filled by asking again.
+        private readonly HashSet<ulong> _refused = new HashSet<ulong>();
+
+        /// <param name="isAdmin">Whether the user with this Steam id may give commands.</param>
+        public CommandServer(ContentRegistry content, IFactions factions, SpawnRunner spawns, Func<ulong, bool> isAdmin)
+        {
+            _content = content;
+            _factions = factions;
+            _spawns = spawns;
+            _isAdmin = isAdmin;
+        }
+
+        /// <summary>
+        /// A message from a client (see <see cref="CommandWire"/>). Whoever is no admin is
+        /// told so, once in a session, and nothing of the message is read.
+        /// <paramref name="reply"/> gets the message's ticket and a line of answer, for
+        /// every line, some of them ticks later.
+        /// </summary>
+        public void Receive(byte[] data, ulong sender, Action<string, string> reply)
+        {
+            if (!_isAdmin(sender))
+            {
+                if (!_refused.Add(sender))
+                    return;
+
+                MyLog.Default.WriteLineAndConsole("Scrapyard: refused a command from " + sender + ", who is no admin. Further ones are refused without a word");
+
+                // No ticket was read: the line goes out with none, and the client shows this one line as it is.
+                reply(null, AdminsOnly);
+                return;
+            }
+
+            string ticket, text;
+            if (CommandWire.TryUnpack(data, out ticket, out text))
+                Run(text, sender, line => reply(ticket, line));
+        }
+
+        /// <summary>
+        /// Runs a typed line without asking who may. <paramref name="sender"/> 0: the server
+        /// itself or a test, which has no place of its own.
+        /// </summary>
+        public void Run(string text, ulong sender, Action<string> reply)
+        {
+            AdminCommand command;
+            string error;
+            if (!AdminCommands.TryParse(text, out command, out error))
+            {
+                reply(error ?? "that is no Scrapyard command. /sy help shows them");
+                return;
+            }
+
+            MyLog.Default.WriteLineAndConsole("Scrapyard: command from " + sender + ": " + text.Trim());
+            if (command.Kind == CommandKind.Help)
+            {
+                foreach (string line in AdminCommands.Help.Split('\n'))
+                    reply(line);
+                return;
+            }
+
+            error = Spawn(command, sender, reply);
+            if (error != null)
+                reply(error);
+        }
+
+        // Returns what is in the way, or null when the cluster is on its way.
+        private string Spawn(AdminCommand command, ulong sender, Action<string> reply)
+        {
+            string error;
+            ThemeDef theme = null;
+            StructureDef structure = null;
+            string owner;
+            if (command.Kind == CommandKind.Theme)
+            {
+                string key = ContentLookup.Key(_content.Themes, command.Id, "theme", out error, _content.Log, Kinds.Theme);
+                if (key == null)
+                    return error;
+
+                theme = _content.Themes[key];
+                owner = theme.Owner;
+            }
+            else
+            {
+                string key = ContentLookup.Key(_content.Structures, command.Id, "structure", out error, _content.Log, Kinds.Structure);
+                if (key == null)
+                    return error;
+
+                // With no theme around it, a structure belongs to the faction its mod states for all its themes.
+                structure = _content.Structures[key];
+                ModContent mod;
+                owner = _content.Known.TryGetValue(structure.Mod, out mod) && mod != null ? mod.Defaults.Owner : null;
+                if (owner == null)
+                    return "mod '" + structure.Mod + "' states no Owner in its Defaults, so a structure of it spawned alone would have no faction";
+            }
+
+            long? founder = _factions.FounderOf(owner);
+            if (founder == null)
+                return "the faction '" + owner + "' that would own it does not exist in this world";
+            if (founder == 0)
+                return "the faction '" + owner + "' that would own it has no founder, so its grids would belong to nobody";
+
+            // With no place given: ahead of the one who typed, once the anchor is known.
+            Vector3D site, facing = Vector3D.Zero;
+            if (command.At != null)
+                site = command.At.Value;
+            else if (!PlaceOf(sender, out site, out facing, out error))
+                return error;
+
+            MyPlanet planet = MyGamePruningStructure.GetClosestPlanet(site);
+            double over = planet == null ? 0 : Vector3D.Distance(site, planet.PositionComp.GetPosition()) - planet.MaximumRadius;
+            if (planet == null || over > MostOverPlanet)
+            {
+                return "the place is on no planet" + (planet == null ? "" : ": it is " + (over / 1000).ToString("0.#", Invariant) + " km over the highest ground of the nearest")
+                    + ". Clusters stand on planets";
+            }
+
+            int seed = command.Seed ?? _seeds.Next();
+            var terrain = new PlanetTerrain(planet);
+            RolledCluster rolled = theme != null
+                ? ClusterRoll.Roll(_content, theme, terrain.Info, seed)
+                : ClusterRoll.RollStructure(_content, structure, terrain.Info, seed);
+            if (rolled == null)
+                return "the theme '" + theme.Key + "' is not for this planet (" + terrain.Info.Generator + "), or its anchor has nothing to give here";
+
+            if (command.At == null)
+            {
+                Vector3D up = Vector3D.Normalize(site - planet.PositionComp.GetPosition());
+                site = SpawnPlace.Ahead(site, facing, up, rolled.Anchor.Pieces[0].Structure.Piece.Box);
+            }
+
+            Definition what = theme ?? (Definition)structure;
+            // 17 digits: with fewer a number does not always come back as it was.
+            reply(what.Id + " (" + what.Mod + "), seed " + seed.ToString(Invariant) + ", at " + site.X.ToString("G17", Invariant) + " " + site.Y.ToString("G17", Invariant) + " "
+                + site.Z.ToString("G17", Invariant));
+            try
+            {
+                _spawns.PlanAndSpawn(rolled, planet, site, founder.Value, (plan, job, rejection) => Ended(plan, job, rejection, reply));
+            }
+            catch (Exception e)
+            {
+                MyLog.Default.WriteLineAndConsole("Scrapyard: error: a command could not be started: " + e);
+                return "that failed with an error, which is in the server's log: " + e.Message;
+            }
+
+            return null;
+        }
+
+        // The runner's callback. Whatever goes wrong in a reply must not reach the runner.
+        private static void Ended(ClusterPlan plan, SpawnJob job, string rejection, Action<string> reply)
+        {
+            try
+            {
+                if (plan == null)
+                {
+                    reply("not placed: " + rejection);
+                    return;
+                }
+
+                reply("planned " + Pieces(plan.Pieces.Count) + (plan.Dropped.Count > 0 ? ", " + plan.Dropped.Count + " left out" : ""));
+
+                int added = 0;
+                foreach (PieceOutcome outcome in job.Outcomes)
+                {
+                    if (outcome == PieceOutcome.Added)
+                        added++;
+                }
+
+                reply(added == plan.Pieces.Count
+                    ? "spawned " + Pieces(added)
+                    : "spawned " + added + " of " + Pieces(plan.Pieces.Count) + (job.Failures.Count > 0 ? ": " + job.Failures[0] : ""));
+            }
+            catch (Exception e)
+            {
+                MyLog.Default.WriteLineAndConsole("Scrapyard: error: a command's reply failed: " + e);
+            }
+        }
+
+        private static string Pieces(int count)
+        {
+            return count + (count == 1 ? " piece" : " pieces");
+        }
+
+        // Where the one who typed is and which way they face: what they control (their
+        // character, or the cockpit they sit in). Not their spectator camera.
+        private static bool PlaceOf(ulong sender, out Vector3D place, out Vector3D facing, out string error)
+        {
+            place = Vector3D.Zero;
+            facing = Vector3D.Zero;
+            error = null;
+            var players = new List<IMyPlayer>();
+            if (sender != 0)
+                MyAPIGateway.Players.GetPlayers(players, player => player.SteamUserId == sender && !player.IsBot);
+
+            if (players.Count == 0)
+            {
+                error = "you have no place in the world, so the command needs one: at <x> <y> <z>";
+                return false;
+            }
+
+            // The game gives zero for a player who controls nothing.
+            place = players[0].GetPosition();
+            if (place == Vector3D.Zero)
+            {
+                error = "you control nothing in the world, so the command needs a place: at <x> <y> <z>";
+                return false;
+            }
+
+            IMyPlayer typed = players[0];
+            IMyEntity body = typed.Controller != null && typed.Controller.ControlledEntity != null ? typed.Controller.ControlledEntity.Entity : null;
+            body = body ?? typed.Character;
+            if (body != null)
+                facing = body.WorldMatrix.Forward;
+            return true;
+        }
+    }
+}

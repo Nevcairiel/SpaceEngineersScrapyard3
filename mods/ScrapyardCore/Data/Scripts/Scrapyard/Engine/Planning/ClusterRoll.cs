@@ -4,13 +4,14 @@ using Scrapyard.Engine.Content.Definitions;
 
 namespace Scrapyard.Engine.Planning
 {
-    /// <summary>Rolls what a cluster of a theme consists of.</summary>
+    /// <summary>Rolls what a cluster of a theme consists of, or a cluster of one structure.</summary>
     /// <remarks>
     /// The order of draws is fixed, since a recorded seed must keep its meaning: the plan
     /// seed, the loot seed, then slot by slot. A slot whose conditions fail draws nothing.
     /// Any other draws one number for its chance, also at a chance of 1; if it is used, its
     /// count, and then piece by piece the pool pick and straight after it that piece's own
-    /// slots.
+    /// slots. A structure rolled alone draws the two seeds and then its own slots, one after
+    /// the other: nothing is drawn for the structure itself.
     /// </remarks>
     public static class ClusterRoll
     {
@@ -43,6 +44,40 @@ namespace Scrapyard.Engine.Planning
             return rolled;
         }
 
+        /// <summary>
+        /// A cluster of one structure as its anchor, with what the structure's own slots
+        /// bring, and no theme. The plan seed and the loot seed are the ones
+        /// <see cref="Roll"/> draws from the same seed.
+        /// </summary>
+        public static RolledCluster RollStructure(ContentRegistry registry, StructureDef structure, PlanetInfo planet, int seed)
+        {
+            var random = new Random(Seeds.Mix(seed));
+            var rolled = new RolledCluster { Seed = seed };
+            rolled.PlanSeed = random.Next();
+            rolled.LootSeed = random.Next();
+
+            // The slot a theme would name it in as its anchor: no placement, no conditions.
+            var slot = new SlotDef { Mod = structure.Mod, File = structure.File, Ref = structure.Key };
+            rolled.Anchor = new RolledSlot { Slot = slot };
+            rolled.Anchor.Pieces.Add(Piece(registry, structure, planet, random));
+            rolled.RadiusBound = Planning.RadiusBound.Of(rolled);
+            return rolled;
+        }
+
+        // A piece of the structure, with its own slots rolled one after the other.
+        private static RolledPiece Piece(ContentRegistry registry, StructureDef structure, PlanetInfo planet, Random random)
+        {
+            var piece = new RolledPiece { Structure = structure };
+            foreach (SlotDef own in structure.Slots)
+            {
+                RolledSlot used = RollSlot(registry, own, planet, random, false);
+                if (used != null)
+                    piece.Slots.Add(used);
+            }
+
+            return piece;
+        }
+
         // Null: the slot is not used.
         private static RolledSlot RollSlot(ContentRegistry registry, SlotDef slot, PlanetInfo planet, Random random, bool anchor)
         {
@@ -68,15 +103,7 @@ namespace Scrapyard.Engine.Planning
                     continue;
                 }
 
-                var piece = new RolledPiece { Structure = structure };
-                foreach (SlotDef own in structure.Slots)
-                {
-                    RolledSlot used = RollSlot(registry, own, planet, random, false);
-                    if (used != null)
-                        piece.Slots.Add(used);
-                }
-
-                rolled.Pieces.Add(piece);
+                rolled.Pieces.Add(Piece(registry, structure, planet, random));
             }
 
             return rolled.Pieces.Count > 0 ? rolled : null;

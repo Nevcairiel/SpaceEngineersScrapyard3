@@ -379,6 +379,74 @@ slot T/Barn
             Assert.Equal(3, SlotOf(Roll(theme, 1, PlanContent.Moon), "MoonFence").Pieces.Count);
         }
 
+        // --- a structure alone --------------------------------------------------------------------
+
+        [Fact]
+        public void AStructureAloneIsTheAnchorWithItsOwnSlots()
+        {
+            Farm();
+            StructureDef house = _content.Registry.Structures[PlanContent.Key("House")];
+            int yards = 0;
+            for (int seed = 1; seed <= 40; seed++)
+            {
+                RolledCluster rolled = ClusterRoll.RollStructure(_content.Registry, house, PlanContent.EarthLike, seed);
+
+                Assert.Null(rolled.Theme);
+                Assert.Equal(seed, rolled.Seed);
+                Assert.Empty(rolled.Slots);
+                Assert.Same(house, rolled.Anchor.Pieces.Single().Structure);
+                Assert.Equal(house.Key, rolled.Anchor.Slot.Ref);
+                Assert.Null(rolled.Anchor.Slot.Placement);
+                Assert.True(rolled.RadiusBound > 5);
+
+                // Its yard of crates comes half of the time, as in a theme.
+                List<RolledSlot> own = rolled.Anchor.Pieces[0].Slots;
+                if (own.Count > 0)
+                {
+                    Assert.Same(house.Slots[0], own.Single().Slot);
+                    Assert.InRange(own[0].Pieces.Count, 1, 2);
+                    yards++;
+                }
+            }
+
+            Assert.InRange(yards, 10, 30);
+        }
+
+        [Fact]
+        public void AStructureAloneRollsTheSameFromTheSameSeed()
+        {
+            StructureDef house = _content.Registry.Structures[PlanContent.Key("House")];
+            string first = null;
+            bool differs = false;
+            for (int seed = 1; seed <= 20; seed++)
+            {
+                RolledCluster a = ClusterRoll.RollStructure(_content.Registry, house, PlanContent.EarthLike, seed);
+                RolledCluster b = ClusterRoll.RollStructure(_content.Registry, house, PlanContent.EarthLike, seed);
+
+                Assert.Equal(PlanContent.Print(a), PlanContent.Print(b));
+                Assert.Equal(a.PlanSeed, b.PlanSeed);
+                Assert.Equal(a.LootSeed, b.LootSeed);
+                first = first ?? PlanContent.Print(a);
+                differs |= first != PlanContent.Print(a);
+            }
+
+            Assert.True(differs);
+        }
+
+        [Fact]
+        public void AStructureAloneHasTheSeedsItsThemeWouldGiveIt()
+        {
+            // The plan and loot seeds are the first two draws, whatever is rolled after them.
+            ThemeDef farm = Farm();
+            StructureDef barn = _content.Registry.Structures[PlanContent.Key("Barn")];
+
+            RolledCluster alone = ClusterRoll.RollStructure(_content.Registry, barn, PlanContent.EarthLike, 7);
+            RolledCluster themed = Roll(farm, 7);
+
+            Assert.Equal(themed.PlanSeed, alone.PlanSeed);
+            Assert.Equal(themed.LootSeed, alone.LootSeed);
+        }
+
         // --- the example content --------------------------------------------------------------
 
         [Fact]
