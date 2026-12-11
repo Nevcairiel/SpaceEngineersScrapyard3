@@ -39,6 +39,53 @@ namespace Scrapyard.Engine.Tracking
             NextId = 1;
         }
 
+        /// <summary>
+        /// A table from saved state. Only <see cref="TableText"/> calls this. The records
+        /// are taken as they are, with their grids, but no cluster is being placed, and one
+        /// with an ownable grid is not of unownable grids only. The next id is at least one
+        /// above every record's. Throws for a cluster id or an entity id that comes twice.
+        /// </summary>
+        public ClusterTable(long now, long nextId, IList<ClusterRecord> records, IList<EndedCluster> ended)
+        {
+            Now = now;
+            NextId = Math.Max(nextId, 1);
+            foreach (ClusterRecord record in records)
+            {
+                if (_clusters.ContainsKey(record.Id))
+                    throw new ArgumentException("cluster " + record.Id + " comes twice", "records");
+                foreach (TrackedGrid grid in record.Grids)
+                {
+                    if (_grids.ContainsKey(grid.EntityId))
+                        throw new ArgumentException("grid " + grid.EntityId + " comes twice", "records");
+                    _grids[grid.EntityId] = new Entry { Record = record, Grid = grid };
+                    if (grid.Ownable)
+                        record.OnlyUnownable = false;
+                }
+
+                record.Placing = false;
+                _live.Add(record);
+                _clusters[record.Id] = record;
+                KeepAbove(record.Id);
+            }
+
+            // Oldest first, as Tick expects. What the engine wrote is in that order already.
+            _ended.AddRange(ended);
+            for (int i = 1; i < _ended.Count; i++)
+            {
+                if (_ended[i - 1].Ended <= _ended[i].Ended)
+                    continue;
+                _ended.Sort((a, b) => a.Ended.CompareTo(b.Ended));
+                break;
+            }
+        }
+
+        // An id in use is not given out later.
+        private void KeepAbove(long id)
+        {
+            if (id >= NextId && id < long.MaxValue)
+                NextId = id + 1;
+        }
+
         /// <summary>The engine's time: how many updates the table has counted in this world.</summary>
         public long Now { get; private set; }
 
@@ -69,13 +116,15 @@ namespace Scrapyard.Engine.Tracking
         /// <summary>An id for a new cluster. Never the same twice in a world.</summary>
         public long TakeId()
         {
-            return NextId++;
+            // The limit is out of any world's reach; a damaged save can start there.
+            return NextId < long.MaxValue ? NextId++ : NextId;
         }
 
         /// <summary>One update has passed. Forgets the ended clusters that are older than the memory.</summary>
         public void Tick()
         {
-            Now++;
+            if (Now < long.MaxValue)
+                Now++;
             // Oldest first, as the clock only goes forward.
             int old = 0;
             while (old < _ended.Count && Now - _ended[old].Ended > TrackingSettings.EndedClusterMemoryTicks)
@@ -96,8 +145,7 @@ namespace Scrapyard.Engine.Tracking
                 return record;
 
             // An id that was not taken from here is not given out later either.
-            if (id >= NextId)
-                NextId = id + 1;
+            KeepAbove(id);
 
             StructureDef anchor = plan.Pieces.Count > 0 ? plan.Pieces[0].Structure : null;
             record = new ClusterRecord
