@@ -404,7 +404,7 @@ for them.
   public sealed class BuiltPiece
   {
       public MyObjectBuilder_CubeGrid[] Grids;   // clones, one per grid of the prefab that has a block left, in its order
-      public bool[] LostBlocks;                  // per grid of Grids: processing removed a block
+      public bool[] LostBlocks;                  // per grid of Grids: fewer blocks spawn than the prefab has (removed, or not known to the game)
       public int Reference;                      // index in Grids of the first grid with the most blocks
       public MatrixD ReferenceToPiece;           // that grid's ToPiece
       public string Failure;                     // null when built
@@ -433,15 +433,16 @@ for them.
 - What `Build` does, in this order:
   1. Fails when the number of grids or a grid's block count is not the measured one: `the
      prefab '<name>' is not as it was measured at load (grid <i> has <n> blocks, <m> were
-     measured). Restart the session`.
+     measured). Restart the session`. Grids are counted from 1, as in the load messages.
   2. Clones each grid. Removes the blocks at `Removed`, highest index first;
      `ConveyorLines = null` where a block went. A grid left without a block is left out
-     of `Grids` (the planner already treats it as not spawned). If step 1 below shows that
-     the game needs it in the array, it stays and this point is rewritten.
+     of `Grids` (the planner already treats it as not spawned; step 1 showed the game
+     places the others right without it).
   3. `IsStatic` from `GridMeasure.Static`; `IsUnsupportedStation = false`.
   4. `LinearVelocity` and `AngularVelocity` zero, `Name = null`, `IsNpcSpawnedGrid = false`,
      `IsRespawnGrid = false`, `LocalCoordSys = 0`, `Immune = false`, `CreatePhysics = true`,
-     `DestructibleBlocks = true`; a cockpit's `Pilot` null; a landing gear `IsLocked =
+     `DestructibleBlocks = true`, `JumpDriveDirection` and `JumpRemainingTime` null; a
+     cockpit's `Pilot` null; a landing gear `IsLocked =
      false` with no `AttachedEntityId`.
   5. The place where phase 7 writes the marker: a private `Finish(grid)` that is empty.
 - `PlaceholderPool.Take` builds a `MyObjectBuilder_PrefabDefinition` with the grids and
@@ -449,38 +450,15 @@ for them.
   session logs one error when `Missing` is above 0 (`<n> of the 30 placeholder prefabs are
   missing; the core mod's Data/Prefabs folder is incomplete`) and then spawns nothing.
 
-- [ ] **Step 1: Try the placeholder route first** (a throw-away case; the answers go into
-  the notes and can change this task and task 6; stop for Hendrik if one does):
-  - the placeholder file reaches the test world through the link: all 30 definitions are
-    found, and a placeholder that was never filled gives no grids;
-  - `InitLazy` with clones of the truck, the hangar and the rail bridge: its time on the
-    game thread; the same call on a worker (`Parallel.Start`), then a spawn, to see whether
-    it may run there; which builder fields besides `CubeGrids` it needs (MES sets the
-    display name, icons and subtype);
-  - the fence with one block removed, spawned from a placeholder with `UseOnlyWorldMatrix |
-    SetAuthorship`: the grid has one block less, stands at the given matrix (0.01 m, 0.001
-    on the axes), and its ownable blocks have the owner. The fence's own definition still
-    has every block, and a spawn of it by name gives them all;
-  - the same fence from a placeholder and from its own prefab, compared: grid name,
-    display name, static flag and whatever else `IMyCubeGrid` shows, to find anything the
-    placeholder leaves on a grid;
-  - the harvester (6 grids, mechanical links) from a placeholder: one group after 10 ticks,
-    each grid at `ToPiece * world`, the reference grid as computed;
-  - two placeholders filled at once from the hangar's prefab with different blocks removed,
-    both spawned in the same tick: each grid has its own block count;
-  - a placeholder returned and taken again for another prefab: the second spawn has nothing
-    of the first;
-  - `PrefabLoader.Acquire` on a worker for the truck, the hangar and the rail bridge when
-    their file is not loaded (the game's binary copy of the file exists by then): the
-    time. With placeholders an original is held only while it is cloned, so every piece
-    would read its file again. The number decides, with Hendrik, whether the loader keeps
-    what was spawned loaded for the session, as MES does, and unloads only what was read
-    for measuring;
-  - a prefab with one grid emptied, once left in the array and once left out: how many
-    grids come back, whether an entity of the empty grid can be found afterwards
-    (`MyAPIGateway.Entities.GetEntities`, the game log), and whether the rest is placed
-    right when the empty grid was the first of the array.
-- [ ] **Step 2: In-game case `placeholders-hold`,** no grid is created. With the truck, the
+- [x] **Step 1: Try the placeholder route first.** Done; the numbers are in the notes
+  (*Placeholder prefabs*). The route holds: the link works, `InitLazy` costs under 0.2 ms
+  on the game thread and needs only `CubeGrids`, a placeholder spawn is the same as a
+  spawn by the prefab's own name, two placeholders from one prefab don't mix, a
+  placeholder can be used again, and a grid without blocks is left out of the array (the
+  others are then placed exactly). Nothing in this task or task 6 changes. Reading a
+  prefab's file again on a worker took 0.5 to 1.8 ms, so the loader as built (unload with
+  the last release) costs nothing noticeable per piece.
+- [x] **Step 2: In-game case `placeholders-hold`,** no grid is created. With the truck, the
   hangar, the fence, the rail bridge and the harvester:
   - `Build`: block counts per grid are `PieceMeasure`'s; no block named `DeleteThisBlock`
     and no Remote Control is left; `ConveyorLines` is null exactly on the grids that lost
@@ -495,10 +473,10 @@ for them.
     name again;
   - after all of it the five content prefabs' definitions hold what they held before (the
     same array object where they were loaded).
-- [ ] **Step 3: Run it.** Expected: FAIL, `PieceBuilder` not defined.
-- [ ] **Step 4: Implement `PieceBuilder.Build` and `PlaceholderPool`,** the placeholder
+- [x] **Step 3: Run it.** Expected: FAIL, `PieceBuilder` not defined.
+- [x] **Step 4: Implement `PieceBuilder.Build` and `PlaceholderPool`,** the placeholder
   file and the link.
-- [ ] **Step 5: Run the suite.** Expected: `RESULT: passed`. Stop for review; commit.
+- [x] **Step 5: Run the suite.** Expected: `RESULT: passed`. Stop for review; commit.
 
 ### Task 5: The spawn job
 

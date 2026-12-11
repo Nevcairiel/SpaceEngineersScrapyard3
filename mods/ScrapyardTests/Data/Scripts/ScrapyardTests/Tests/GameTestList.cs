@@ -18,6 +18,7 @@ namespace Scrapyard.Tests
                 new PrefabDataTest(),
                 new PrefabMeasuresTest(),
                 new PrefabLoaderTest(),
+                new PlaceholdersTest(),
                 new ClusterPlansTest(),
             };
         }

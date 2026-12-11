@@ -1,0 +1,126 @@
+<?xml version="1.0"?>
+<!-- The engine's placeholders. A piece's edited grids are put into a free one and spawned under its name, so a content prefab is never changed. They have no grids of their own. -->
+<Definitions xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <Prefabs>
+    <Prefab xsi:type="MyObjectBuilder_PrefabDefinition">
+      <Id Type="MyObjectBuilder_PrefabDefinition" Subtype="Scrapyard Placeholder 01" />
+      <EnvironmentType>None</EnvironmentType>
+    </Prefab>
+    <Prefab xsi:type="MyObjectBuilder_PrefabDefinition">
+      <Id Type="MyObjectBuilder_PrefabDefinition" Subtype="Scrapyard Placeholder 02" />
+      <EnvironmentType>None</EnvironmentType>
+    </Prefab>
+    <Prefab xsi:type="MyObjectBuilder_PrefabDefinition">
+      <Id Type="MyObjectBuilder_PrefabDefinition" Subtype="Scrapyard Placeholder 03" />
+      <EnvironmentType>None</EnvironmentType>
+    </Prefab>
+    <Prefab xsi:type="MyObjectBuilder_PrefabDefinition">
+      <Id Type="MyObjectBuilder_PrefabDefinition" Subtype="Scrapyard Placeholder 04" />
+      <EnvironmentType>None</EnvironmentType>
+    </Prefab>
+    <Prefab xsi:type="MyObjectBuilder_PrefabDefinition">
+      <Id Type="MyObjectBuilder_PrefabDefinition" Subtype="Scrapyard Placeholder 05" />
+      <EnvironmentType>None</EnvironmentType>
+    </Prefab>
+    <Prefab xsi:type="MyObjectBuilder_PrefabDefinition">
+      <Id Type="MyObjectBuilder_PrefabDefinition" Subtype="Scrapyard Placeholder 06" />
+      <EnvironmentType>None</EnvironmentType>
+    </Prefab>
+    <Prefab xsi:type="MyObjectBuilder_PrefabDefinition">
+      <Id Type="MyObjectBuilder_PrefabDefinition" Subtype="Scrapyard Placeholder 07" />
+      <EnvironmentType>None</EnvironmentType>
+    </Prefab>
+    <Prefab xsi:type="MyObjectBuilder_PrefabDefinition">
+      <Id Type="MyObjectBuilder_PrefabDefinition" Subtype="Scrapyard Placeholder 08" />
+      <EnvironmentType>None</EnvironmentType>
+    </Prefab>
+    <Prefab xsi:type="MyObjectBuilder_PrefabDefinition">
+      <Id Type="MyObjectBuilder_PrefabDefinition" Subtype="Scrapyard Placeholder 09" />
+      <EnvironmentType>None</EnvironmentType>
+    </Prefab>
+    <Prefab xsi:type="MyObjectBuilder_PrefabDefinition">
+      <Id Type="MyObjectBuilder_PrefabDefinition" Subtype="Scrapyard Placeholder 10" />
+      <EnvironmentType>None</EnvironmentType>
+    </Prefab>
+    <Prefab xsi:type="MyObjectBuilder_PrefabDefinition">
+      <Id Type="MyObjectBuilder_PrefabDefinition" Subtype="Scrapyard Placeholder 11" />
+      <EnvironmentType>None</EnvironmentType>
+    </Prefab>
+    <Prefab xsi:type="MyObjectBuilder_PrefabDefinition">
+      <Id Type="MyObjectBuilder_PrefabDefinition" Subtype="Scrapyard Placeholder 12" />
+      <EnvironmentType>None</EnvironmentType>
+    </Prefab>
+    <Prefab xsi:type="MyObjectBuilder_PrefabDefinition">
+      <Id Type="MyObjectBuilder_PrefabDefinition" Subtype="Scrapyard Placeholder 13" />
+      <EnvironmentType>None</EnvironmentType>
+    </Prefab>
+    <Prefab xsi:type="MyObjectBuilder_PrefabDefinition">
+      <Id Type="MyObjectBuilder_PrefabDefinition" Subtype="Scrapyard Placeholder 14" />
+      <EnvironmentType>None</EnvironmentType>
+    </Prefab>
+    <Prefab xsi:type="MyObjectBuilder_PrefabDefinition">
+      <Id Type="MyObjectBuilder_PrefabDefinition" Subtype="Scrapyard Placeholder 15" />
+      <EnvironmentType>None</EnvironmentType>
+    </Prefab>
+    <Prefab xsi:type="MyObjectBuilder_PrefabDefinition">
+      <Id Type="MyObjectBuilder_PrefabDefinition" Subtype="Scrapyard Placeholder 16" />
+      <EnvironmentType>None</EnvironmentType>
+    </Prefab>
+    <Prefab xsi:type="MyObjectBuilder_PrefabDefinition">
+      <Id Type="MyObjectBuilder_PrefabDefinition" Subtype="Scrapyard Placeholder 17" />
+      <EnvironmentType>None</EnvironmentType>
+    </Prefab>
+    <Prefab xsi:type="MyObjectBuilder_PrefabDefinition">
+      <Id Type="MyObjectBuilder_PrefabDefinition" Subtype="Scrapyard Placeholder 18" />
+      <EnvironmentType>None</EnvironmentType>
+    </Prefab>
+    <Prefab xsi:type="MyObjectBuilder_PrefabDefinition">
+      <Id Type="MyObjectBuilder_PrefabDefinition" Subtype="Scrapyard Placeholder 19" />
+      <EnvironmentType>None</EnvironmentType>
+    </Prefab>
+    <Prefab xsi:type="MyObjectBuilder_PrefabDefinition">
+      <Id Type="MyObjectBuilder_PrefabDefinition" Subtype="Scrapyard Placeholder 20" />
+      <EnvironmentType>None</EnvironmentType>
+    </Prefab>
+    <Prefab xsi:type="MyObjectBuilder_PrefabDefinition">
+      <Id Type="MyObjectBuilder_PrefabDefinition" Subtype="Scrapyard Placeholder 21" />
+      <EnvironmentType>None</EnvironmentType>
+    </Prefab>
+    <Prefab xsi:type="MyObjectBuilder_PrefabDefinition">
+      <Id Type="MyObjectBuilder_PrefabDefinition" Subtype="Scrapyard Placeholder 22" />
+      <EnvironmentType>None</EnvironmentType>
+    </Prefab>
+    <Prefab xsi:type="MyObjectBuilder_PrefabDefinition">
+      <Id Type="MyObjectBuilder_PrefabDefinition" Subtype="Scrapyard Placeholder 23" />
+      <EnvironmentType>None</EnvironmentType>
+    </Prefab>
+    <Prefab xsi:type="MyObjectBuilder_PrefabDefinition">
+      <Id Type="MyObjectBuilder_PrefabDefinition" Subtype="Scrapyard Placeholder 24" />
+      <EnvironmentType>None</EnvironmentType>
+    </Prefab>
+    <Prefab xsi:type="MyObjectBuilder_PrefabDefinition">
+      <Id Type="MyObjectBuilder_PrefabDefinition" Subtype="Scrapyard Placeholder 25" />
+      <EnvironmentType>None</EnvironmentType>
+    </Prefab>
+    <Prefab xsi:type="MyObjectBuilder_PrefabDefinition">
+      <Id Type="MyObjectBuilder_PrefabDefinition" Subtype="Scrapyard Placeholder 26" />
+      <EnvironmentType>None</EnvironmentType>
+    </Prefab>
+    <Prefab xsi:type="MyObjectBuilder_PrefabDefinition">
+      <Id Type="MyObjectBuilder_PrefabDefinition" Subtype="Scrapyard Placeholder 27" />
+      <EnvironmentType>None</EnvironmentType>
+    </Prefab>
+    <Prefab xsi:type="MyObjectBuilder_PrefabDefinition">
+      <Id Type="MyObjectBuilder_PrefabDefinition" Subtype="Scrapyard Placeholder 28" />
+      <EnvironmentType>None</EnvironmentType>
+    </Prefab>
+    <Prefab xsi:type="MyObjectBuilder_PrefabDefinition">
+      <Id Type="MyObjectBuilder_PrefabDefinition" Subtype="Scrapyard Placeholder 29" />
+      <EnvironmentType>None</EnvironmentType>
+    </Prefab>
+    <Prefab xsi:type="MyObjectBuilder_PrefabDefinition">
+      <Id Type="MyObjectBuilder_PrefabDefinition" Subtype="Scrapyard Placeholder 30" />
+      <EnvironmentType>None</EnvironmentType>
+    </Prefab>
+  </Prefabs>
+</Definitions>

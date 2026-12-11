@@ -14,3 +14,6 @@ obj/
 
 # link to the core's scripts, created by tools/Link-Mods.ps1
 /mods/ScrapyardTests/Data/Scripts/ScrapyardTests/Core
+
+# link to the core's prefabs, created by tools/Link-Mods.ps1
+/mods/ScrapyardTests/Data/Prefabs/Core

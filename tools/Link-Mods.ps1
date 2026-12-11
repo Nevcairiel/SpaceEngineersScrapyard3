@@ -11,6 +11,9 @@
     and, inside the testing mod, a link to the core's scripts, so the game compiles the
     core and the in-game tests into one assembly:
       mods\ScrapyardTests\Data\Scripts\ScrapyardTests\Core -> mods\ScrapyardCore\Data\Scripts\Scrapyard
+    and a link to the core's prefabs (the engine's placeholders), because the core mod itself
+    is not loaded next to the testing mod:
+      mods\ScrapyardTests\Data\Prefabs\Core -> mods\ScrapyardCore\Data\Prefabs
 
     A real folder or file in the way is never touched. Removing a link never deletes what
     it points to.
@@ -48,6 +51,8 @@ $links = @(
     @{ Link = Join-Path $GameModsPath 'ScrapyardTests';   Target = Join-Path $modsRoot 'ScrapyardTests' }
     @{ Link = Join-Path $modsRoot 'ScrapyardTests\Data\Scripts\ScrapyardTests\Core'
        Target = Join-Path $modsRoot 'ScrapyardCore\Data\Scripts\Scrapyard' }
+    @{ Link = Join-Path $modsRoot 'ScrapyardTests\Data\Prefabs\Core'
+       Target = Join-Path $modsRoot 'ScrapyardCore\Data\Prefabs' }
 )
 
 function Get-NormalPath([string] $path) {

@@ -701,7 +701,42 @@ trading stations in `MyStationCellGenerator` use the same option).
     `MyCubeGrid.DetectDisconnectsAfterFrame`, `MyCubeGrid.DestructibleBlocks`,
     `MyGamePruningStructure.GetClosestPlanet`, `MyPlanet.PrefetchShapeOnRay`,
     `Parallel.Start(Action, Action)`, `IMyFactionCollection.TryGetFactionByTag`.
-  - Not measured: `SpawnPrefab` with edited builders put into the definition.
+- **Placeholder prefabs (phase 6, task 4 spike, dedicated server, one run).** The engine
+  puts a piece's edited clones into a prefab of its own with
+  `MyPrefabDefinition.InitLazy(new MyObjectBuilder_PrefabDefinition { CubeGrids = clones })`
+  and spawns under that name, as MES does. A content prefab's definition is only read.
+  - A prefab without grids in a mod's file is a definition the game accepts; its
+    `CubeGrids` is null and it never becomes `Initialized`. 30 of them in one file.
+  - The game's definition loader follows a directory junction inside a mod's `Data`
+    folder, as the script loader does: the testing mod gets the core's file that way.
+  - `InitLazy` needs nothing in the builder but `CubeGrids`. It keeps the given array
+    (the same object). On the game thread: 0.04 ms for the truck or the hangar (512 and
+    537 blocks), 0.17 ms for the rail bridge (18 grids, 2062 blocks). Called on a worker it
+    worked as well, and the spawn from it was right; there is no need to.
+  - `Unload()` on the placeholder takes no measurable time and leaves it not `Initialized`.
+  - Spawned from a placeholder and by its own name, a prefab gives the same grids: block
+    count, static flag, entity name, custom name, display name, owner and builder of the
+    blocks, and position (0.0000 m and 0.00000 on the axes against the expected matrix,
+    for the fence, the truck and each of the harvester's 6 grids, which were one
+    mechanical group afterwards). Nothing of the placeholder shows on a grid.
+  - Two placeholders filled from the hangar with one and three blocks removed and spawned
+    in the same tick gave 536 and 534 blocks. The hangar's own definition kept its 537.
+  - A placeholder unloaded and filled with another prefab spawned only the new one.
+  - A grid with no blocks: left in the array, the game hands back one grid less (5 of the
+    harvester's 6) and no further grid was found in the world. Left out of the array, the
+    other five stand exactly at `ToPiece * world`, with the reference grid computed over
+    the grids that are there. So an emptied grid is left out. What becomes of the entity
+    the game creates for an empty grid in the array was not found out.
+  - **An entity name from the prefab is kept:** the fence's grid has `<Name>` in its file,
+    and every spawn of it had that same entity name. The builder's `Name` is set null.
+  - **Reading a prefab again is cheap.** `PrefabLoader.Acquire` on a worker for a file
+    that is not loaded, with the game's binary copy present: 0.5 to 0.7 ms for the truck,
+    0.5 to 1.2 ms for the hangar, 1.6 to 1.8 ms for the rail bridge (959 KB of XML).
+    Cloning took 0.6 to 0.9 ms for the truck and 2.4 to 3.7 ms for the bridge. The first
+    read of a file in a fresh install, from XML, is the slow one (*Prefab loading*).
+  - First use in a session is slower for either route: the callback came 3 ticks after the
+    call for the fence, 20 for the hangar, 31 for the truck, 35 for the harvester and 38
+    for the bridge; in the second wave it came after 0 to 2 ticks.
 
 ## Faction (design §6.3)
 
