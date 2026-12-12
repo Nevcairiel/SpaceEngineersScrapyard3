@@ -19,6 +19,9 @@ namespace Scrapyard.Engine.Spawning
 
         /// <summary>Closes the piece's grids, now or when they arrive. Safe in any state.</summary>
         void Discard();
+
+        /// <summary>While true, a piece in the world that is not static is kept where it came, at rest. Safe in any state.</summary>
+        bool KeepHeld { get; set; }
     }
 
     /// <summary>Which piece of which cluster a started piece is, so that its grids can be told when they arrive.</summary>

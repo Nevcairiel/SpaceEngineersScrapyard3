@@ -30,6 +30,7 @@ namespace Scrapyard.Tests
                 new ClusterPlansTest(),
                 new ClustersStandTest(),
                 new LoosePiecesRestTest(),
+                new HeldParentTest(),
                 new CommandsTest(),
                 new TrackingTest(),
                 new ClaimTest(),

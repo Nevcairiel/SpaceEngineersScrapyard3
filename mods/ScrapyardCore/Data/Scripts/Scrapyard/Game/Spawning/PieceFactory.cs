@@ -8,7 +8,7 @@ using VRage.Utils;
 
 namespace Scrapyard.Game.Spawning
 {
-    /// <summary>Creates pieces in the game, gives the placeholders to those that wait for one, and holds the loose ones until they have ground. Game thread only.</summary>
+    /// <summary>Creates pieces in the game, gives the placeholders to those that wait for one, and holds the loose ones until they have ground or as their jobs say. Game thread only.</summary>
     public sealed class PieceFactory : IPieceFactory
     {
         private readonly PrefabLoader _loader;
@@ -35,7 +35,7 @@ namespace Scrapyard.Game.Spawning
         {
             // Taken in only once it has begun: one whose start throws is never the job's, and
             // the exception goes on to the job's step.
-            var handle = new PieceHandle(_loader, _placeholders, piece, owner, tag, _tracker, Log);
+            var handle = new PieceHandle(_loader, _placeholders, piece, owner, tag, _tracker, Log, Reopen);
             handle.Begin();
             _open.Add(handle);
             return handle;
@@ -90,6 +90,13 @@ namespace Scrapyard.Game.Spawning
                 else
                     _open.RemoveAt(i);
             }
+        }
+
+        // A piece let go and then told to stay: the jobs' steps tell it, never in an update.
+        private void Reopen(PieceHandle handle)
+        {
+            if (!_open.Contains(handle))
+                _open.Add(handle);
         }
 
         // What is logged is told after what it is about has been done, so a log that throws

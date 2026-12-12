@@ -30,6 +30,11 @@ namespace Scrapyard.Engine.Spawning
     /// first and alone, then the others in the plan's order, each once its parent stands,
     /// and no more blocks in a tick than the budget. A piece that fails is left out with
     /// what hangs on it. The job fails when its anchor fails or when it is cancelled.
+    /// <para>
+    /// A piece is kept held where it came while a piece pinned on it, directly or through
+    /// other pinned pieces, is still to come: its weight would otherwise land on a parent
+    /// that may already have moved.
+    /// </para>
     /// </summary>
     public sealed class SpawnJob
     {
@@ -85,6 +90,14 @@ namespace Scrapyard.Engine.Spawning
         /// One tick's work: looks at every started piece, then starts waiting ones while the
         /// blocks started in this step are under the budget. So the first piece of a step is
         /// started whatever its size, and with no budget none is.
+        /// <para>
+        /// Then it sets <see cref="IPieceHandle.KeepHeld"/> on every piece that is Started or
+        /// Added: true while a piece pinned on it, directly or through other pinned pieces,
+        /// is Waiting or Started. It is set from the step that starts the piece, as the
+        /// factory may see it arrive and find its ground before the next step. A handle that
+        /// throws there keeps no other from being told; the step's work is done, and then the
+        /// first exception leaves.
+        /// </para>
         /// </summary>
         public SpawnState Step(int blockBudget)
         {
@@ -114,13 +127,16 @@ namespace Scrapyard.Engine.Spawning
                 open |= _outcomes[i] == PieceOutcome.Waiting || _outcomes[i] == PieceOutcome.Started;
             }
 
-            return State = open ? SpawnState.Running : SpawnState.Done;
+            State = open ? SpawnState.Running : SpawnState.Done;
+            TellHeld();
+            return State;
         }
 
         /// <summary>
         /// Ends a running job: every piece the job has not yet seen in the world is discarded
         /// and fails, also one that arrived since the last step. Nothing more is started, and
-        /// the job is Failed. What a step has seen in the world stays there.
+        /// the job is Failed. What a step has seen in the world stays there, and is let go
+        /// (<see cref="IPieceHandle.KeepHeld"/> false).
         /// </summary>
         public void Cancel()
         {
@@ -150,6 +166,8 @@ namespace Scrapyard.Engine.Spawning
                         Discard(i, why ?? "the job was cancelled");
                     else if (_outcomes[i] == PieceOutcome.Waiting)
                         _outcomes[i] = PieceOutcome.Skipped;
+                    else if (_outcomes[i] == PieceOutcome.Added)
+                        _handles[i].KeepHeld = false;
                 });
             }
             finally
@@ -202,6 +220,27 @@ namespace Scrapyard.Engine.Spawning
 
                     break;
             }
+        }
+
+        /// <summary>Tells every Started or Added piece whether a pinned piece is still to come on it.</summary>
+        private void TellHeld()
+        {
+            // A parent is always earlier in the plan than what hangs on it, so a pass from the
+            // end has seen everything pinned on a piece, through others, before the piece.
+            bool[] held = new bool[_outcomes.Length];
+            for (int i = _outcomes.Length - 1; i > 0; i--)
+            {
+                PlannedPiece piece = _plan.Pieces[i];
+                bool coming = _outcomes[i] == PieceOutcome.Waiting || _outcomes[i] == PieceOutcome.Started;
+                if (piece.Kind == PieceKind.Pinned && piece.Parent >= 0 && (coming || held[i]))
+                    held[piece.Parent] = true;
+            }
+
+            Calls.Each(_outcomes.Length, i =>
+            {
+                if (_outcomes[i] == PieceOutcome.Started || _outcomes[i] == PieceOutcome.Added)
+                    _handles[i].KeepHeld = held[i];
+            });
         }
 
         /// <summary>The anchor at once; any other piece when the anchor and its parent are in the world.</summary>

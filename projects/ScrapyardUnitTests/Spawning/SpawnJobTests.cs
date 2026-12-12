@@ -21,12 +21,13 @@ namespace Scrapyard.UnitTests.Spawning
         /// Adds a piece to the plan. Without a parent it hangs on the anchor, as every piece of
         /// a real plan does at the least. Several pieces of one structure get the same answer from the factory.
         /// </summary>
-        private void Piece(string id, int blocks = 10, int parent = 0)
+        private void Piece(string id, int blocks = 10, int parent = 0, PieceKind kind = PieceKind.Anchor)
         {
             _plan.Pieces.Add(new PlannedPiece
             {
                 Structure = new StructureDef { Mod = "A", Id = id, Piece = new PieceMeasure { Blocks = blocks } },
                 Parent = _plan.Pieces.Count == 0 ? -1 : parent,
+                Kind = kind,
             });
         }
 
@@ -546,6 +547,150 @@ namespace Scrapyard.UnitTests.Spawning
             Assert.Equal(SpawnState.Done, _job.State);
             Assert.Equal(new[] { Added }, _job.Outcomes);
             Assert.Empty(_factory.Discarded);
+        }
+
+        // KeepHeld, as the fake records it: "step+" held, "step-" let go, one for each time it was set.
+
+        [Fact]
+        public void AParentIsKeptHeldFromItsStartUntilItsPinnedChildIsIn()
+        {
+            _factory.After("Wheelbarrow", 3);
+            Piece("Truck");
+            Piece("Wheelbarrow", kind: PieceKind.Pinned);
+
+            Assert.Equal(SpawnState.Done, StepsUntilEnded());
+
+            Assert.Equal("1+ 2+ 3+ 4+ 5-", _factory.Held("Truck"));
+            Assert.Equal("2- 3- 4- 5-", _factory.Held("Wheelbarrow"));
+        }
+
+        [Fact]
+        public void AChildThatFailsLetsItsParentGoInThatStep()
+        {
+            _factory.After("Wheelbarrow", 3);
+            _factory.Fails("Wheelbarrow", "no");
+            Piece("Truck");
+            Piece("Wheelbarrow", kind: PieceKind.Pinned);
+
+            Assert.Equal(SpawnState.Done, StepsUntilEnded());
+
+            Assert.Equal(new[] { Added, Failed }, _job.Outcomes);
+            Assert.Equal("1+ 2+ 3+ 4+ 5-", _factory.Held("Truck"));
+            Assert.Equal("2- 3- 4-", _factory.Held("Wheelbarrow"));
+        }
+
+        [Fact]
+        public void AChildThatTimesOutLetsItsParentGoInThatStep()
+        {
+            _factory.NeverAnswers("Wheelbarrow");
+            Piece("Truck");
+            Piece("Wheelbarrow", kind: PieceKind.Pinned);
+
+            // Started in step 2, discarded in the step after its timeout ran out.
+            int last = 3 + SpawnSettings.PieceTimeoutTicks;
+            Steps(last - 1);
+            Assert.Equal(SpawnState.Done, Step());
+
+            Assert.Equal(new[] { "Wheelbarrow@" + last }, _factory.Discarded);
+            Assert.Equal("1+ " + string.Join(" ", Enumerable.Range(2, last - 2).Select(step => step + "+")) + " " + last + "-", _factory.Held("Truck"));
+        }
+
+        [Fact]
+        public void AGrandchildPinnedOnThePinnedChildKeepsBothHeld()
+        {
+            _factory.After("Crate", 2);
+            Piece("Truck");
+            Piece("Wheelbarrow", kind: PieceKind.Pinned);
+            Piece("Crate", parent: 1, kind: PieceKind.Pinned);
+
+            Assert.Equal(SpawnState.Done, StepsUntilEnded());
+
+            Assert.Equal("1+ 2+ 3+ 4+ 5-", _factory.Held("Truck"));
+            Assert.Equal("2+ 3+ 4+ 5-", _factory.Held("Wheelbarrow"));
+            Assert.Equal("3- 4- 5-", _factory.Held("Crate"));
+        }
+
+        [Fact]
+        public void AScatteredOrGroundPinnedChildHoldsNothing()
+        {
+            _factory.After("Shed", 3);
+            _factory.After("Barrel", 3);
+            Piece("Truck");
+            Piece("Shed", kind: PieceKind.Scatter);
+            Piece("Barrel", kind: PieceKind.PinnedToGround);
+
+            Assert.Equal(SpawnState.Done, StepsUntilEnded());
+
+            Assert.Equal("1- 2- 3- 4- 5-", _factory.Held("Truck"));
+        }
+
+        [Fact]
+        public void APinnedPieceOnAGroundPinnedOneHoldsOnlyThatOne()
+        {
+            _factory.After("Crate", 2);
+            Piece("Truck");
+            Piece("Barrel", kind: PieceKind.PinnedToGround);
+            Piece("Crate", parent: 1, kind: PieceKind.Pinned);
+
+            Assert.Equal(SpawnState.Done, StepsUntilEnded());
+
+            Assert.Equal("1- 2- 3- 4- 5-", _factory.Held("Truck"));
+            Assert.Equal("2+ 3+ 4+ 5-", _factory.Held("Barrel"));
+        }
+
+        [Fact]
+        public void CancelLetsEveryAddedPieceGo()
+        {
+            _factory.NeverAnswers("Crate");
+            Piece("Truck");
+            Piece("Wheelbarrow", kind: PieceKind.Pinned);
+            Piece("Crate", parent: 1, kind: PieceKind.Pinned);
+
+            Steps(3);
+            _job.Cancel("why");
+
+            // The crate is discarded, so nothing more is said to it.
+            Assert.Equal("1+ 2+ 3+ 3-", _factory.Held("Truck"));
+            Assert.Equal("2+ 3+ 3-", _factory.Held("Wheelbarrow"));
+            Assert.Equal("3-", _factory.Held("Crate"));
+        }
+
+        [Fact]
+        public void AJobWithoutPinnedPiecesNeverKeepsAPieceHeld()
+        {
+            _factory.After("Truck", 3);
+            Piece("Hangar");
+            Piece("Truck", kind: PieceKind.Scatter);
+            Piece("Wheelbarrow", parent: 1, kind: PieceKind.PinnedToGround);
+            Piece("Fence", kind: PieceKind.LineFirst);
+
+            Assert.Equal(SpawnState.Done, StepsUntilEnded());
+
+            foreach (string id in new[] { "Hangar", "Truck", "Wheelbarrow", "Fence" })
+                Assert.DoesNotContain("+", _factory.Held(id));
+            Assert.NotEqual("", _factory.Held("Hangar"));
+        }
+
+        [Fact]
+        public void AHandleThatThrowsAsItIsToldKeepsNoOtherFromBeingTold()
+        {
+            _factory.After("Wheelbarrow", 3);
+            _factory.KeepHeldThrows("Truck");
+            Piece("Truck");
+            Piece("Wheelbarrow", kind: PieceKind.Pinned);
+            Piece("Crate", kind: PieceKind.Pinned);
+
+            Assert.Throws<InvalidOperationException>(() => Step());
+            Assert.Equal(new[] { "Truck@1" }, _factory.Started);
+            InvalidOperationException thrown = Assert.Throws<InvalidOperationException>(() => Step());
+
+            // The step has done its work: the truck is seen, the others are started and told.
+            Assert.Equal("KeepHeld of Truck throws", thrown.Message);
+            Assert.Equal(new[] { Added, Started, Started }, _job.Outcomes);
+            Assert.Equal(SpawnState.Running, _job.State);
+            Assert.Equal("1+ 2+", _factory.Held("Truck"));
+            Assert.Equal("2-", _factory.Held("Wheelbarrow"));
+            Assert.Equal("2-", _factory.Held("Crate"));
         }
 
         [Fact]

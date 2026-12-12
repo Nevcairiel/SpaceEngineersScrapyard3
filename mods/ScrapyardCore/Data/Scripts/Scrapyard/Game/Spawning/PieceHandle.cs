@@ -18,8 +18,9 @@ namespace Scrapyard.Game.Spawning
     /// One piece from its prefab to its grids in the world, in three stages: its builders
     /// are made on a worker, it waits for a free placeholder, and the game spawns it from
     /// that. A piece that lies loose on the terrain is then held in its place until the
-    /// planet has a collision shape under it. Everything but the building is on the game
-    /// thread.
+    /// planet has a collision shape under it, and any piece without a static grid while
+    /// its job says so (<see cref="KeepHeld"/>). Everything but the building is on the
+    /// game thread.
     /// </summary>
     public sealed class PieceHandle : IPieceHandle
     {
@@ -41,6 +42,7 @@ namespace Scrapyard.Game.Spawning
         private readonly PieceTag _tag;
         private readonly ClusterTracker _tracker;
         private readonly Action<string> _log;
+        private readonly Action<PieceHandle> _reopen;
         private readonly List<IMyCubeGrid> _grids = new List<IMyCubeGrid>();
         private Stage _stage = Stage.Building;
         private BuiltPiece _built;
@@ -48,9 +50,14 @@ namespace Scrapyard.Game.Spawning
         private string _failure;
         private bool _discarded;
 
-        // While a loose piece is held: where each of its grids came into the world.
-        private MatrixD[] _held;
+        // For a piece in the world without a static grid: where each of its grids came into
+        // it. Kept while it may be held, so that it is always put back there, not where it
+        // has moved to since.
+        private MatrixD[] _arrived;
+        // A loose piece on the terrain whose ground is still looked for, and for how long.
+        private bool _groundWait;
         private int _heldTicks;
+        private bool _keepHeld;
         private List<IHitInfo> _hits;
 
         // The planet looks for dynamic grids every 10 ticks; measured, the ground was there
@@ -61,7 +68,9 @@ namespace Scrapyard.Game.Spawning
         private const double GroundReach = 10;
 
         /// <param name="log">Gets the errors of the game's completions and of closing the piece's grids, each line whole.</param>
-        public PieceHandle(PrefabLoader loader, PlaceholderPool placeholders, PlannedPiece piece, long owner, PieceTag tag, ClusterTracker tracker, Action<string> log)
+        /// <param name="reopen">Called when a piece the factory no longer looks at is to be held again.</param>
+        public PieceHandle(PrefabLoader loader, PlaceholderPool placeholders, PlannedPiece piece, long owner, PieceTag tag, ClusterTracker tracker, Action<string> log,
+            Action<PieceHandle> reopen)
         {
             _loader = loader;
             _placeholders = placeholders;
@@ -70,6 +79,7 @@ namespace Scrapyard.Game.Spawning
             _tag = tag;
             _tracker = tracker;
             _log = log;
+            _reopen = reopen;
         }
 
         public PieceProgress Progress
@@ -97,7 +107,29 @@ namespace Scrapyard.Game.Spawning
         /// <summary>It is not yet in the world, or held there: the factory still has to look at it.</summary>
         public bool IsOpen
         {
-            get { return _stage == Stage.Building || _stage == Stage.Waiting || _stage == Stage.Spawning || _held != null; }
+            get { return _stage == Stage.Building || _stage == Stage.Waiting || _stage == Stage.Spawning || Holding; }
+        }
+
+        /// <summary>
+        /// Remembered in any stage; it holds once the piece is in the world. A piece told to
+        /// stay after it was let go goes back to where it came. A piece with a static grid
+        /// is never held.
+        /// </summary>
+        public bool KeepHeld
+        {
+            get { return _keepHeld; }
+            set
+            {
+                bool was = Holding;
+                _keepHeld = value;
+                if (!was && Holding)
+                    _reopen(this);
+            }
+        }
+
+        private bool Holding
+        {
+            get { return _stage == Stage.InWorld && _arrived != null && (_groundWait || _keepHeld); }
         }
 
         /// <summary>
@@ -106,42 +138,46 @@ namespace Scrapyard.Game.Spawning
         /// looks for them every 10 ticks, so such a piece has no ground under it at first:
         /// it would fall into the terrain and be thrown out when the shape comes. Until
         /// rays under it meet the planet, each of its grids is put back where it came, at
-        /// rest.
+        /// rest. The same is done for any piece without a static grid while
+        /// <see cref="KeepHeld"/> is true, a pinned one too.
         /// </summary>
         public void Hold()
         {
-            if (_held == null)
+            if (!Holding)
                 return;
 
             // Its grids were closed by someone else: there is nothing to hold.
             if (!_grids.Exists(grid => !grid.MarkedForClose))
             {
-                _held = null;
+                _arrived = null;
                 return;
             }
 
-            _heldTicks++;
-            if (GroundIsThere())
+            if (_groundWait)
             {
-                _held = null;
-                return;
+                _heldTicks++;
+                if (GroundIsThere())
+                {
+                    _groundWait = false;
+                }
+                else if (_heldTicks > MostHoldTicks)
+                {
+                    MyLog.Default.WriteLineAndConsole("Scrapyard: let go of '" + _piece.Structure.Prefab + "' after " + MostHoldTicks
+                        + " ticks, though no ground was found under all of it. It may sink into the ground");
+                    _groundWait = false;
+                }
             }
 
-            if (_heldTicks > MostHoldTicks)
-            {
-                MyLog.Default.WriteLineAndConsole("Scrapyard: let go of '" + _piece.Structure.Prefab + "' after " + MostHoldTicks
-                    + " ticks, though no ground was found under all of it. It may sink into the ground");
-                _held = null;
+            if (!_groundWait && !_keepHeld)
                 return;
-            }
 
-            for (int i = 0; i < _held.Length && i < _grids.Count; i++)
+            for (int i = 0; i < _arrived.Length && i < _grids.Count; i++)
             {
                 IMyCubeGrid grid = _grids[i];
                 if (grid.MarkedForClose)
                     continue;
 
-                MatrixD world = _held[i];
+                MatrixD world = _arrived[i];
                 grid.PositionComp.SetWorldMatrix(ref world);
                 if (grid.Physics != null)
                 {
@@ -342,12 +378,14 @@ namespace Scrapyard.Game.Spawning
 
                 _stage = Stage.InWorld;
 
-                // A pinned piece lies on its parent, not on the terrain.
-                if (!_piece.Structure.Piece.HasStatic && _piece.Kind != PieceKind.Pinned)
+                // A pinned piece lies on its parent, not on the terrain: it waits for no
+                // ground, and is held only while its job says so.
+                if (!_piece.Structure.Piece.HasStatic)
                 {
-                    _held = new MatrixD[_grids.Count];
+                    _arrived = new MatrixD[_grids.Count];
                     for (int i = 0; i < _grids.Count; i++)
-                        _held[i] = _grids[i].WorldMatrix;
+                        _arrived[i] = _grids[i].WorldMatrix;
+                    _groundWait = _piece.Kind != PieceKind.Pinned;
                 }
             }
 
@@ -367,7 +405,7 @@ namespace Scrapyard.Game.Spawning
                 case Stage.InWorld:
                     Close();
                     _stage = Stage.Ended;
-                    _held = null;
+                    _arrived = null;
                     break;
                 case Stage.Spawning:
                     GiveUpOnSpawn();
@@ -403,7 +441,7 @@ namespace Scrapyard.Game.Spawning
         {
             Stage stage = _stage;
             Fail(why);
-            _held = null;
+            _arrived = null;
             if (stage == Stage.Waiting && _placeholder != null)
                 _placeholders.Return(_placeholder);
             Close();

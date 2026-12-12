@@ -166,7 +166,9 @@ it found is under Task 1, and the one point it found wrong is struck below.
   allowed. `MyGravityProviderSystem`, `MySession`, `MyPlanetEnvironmentComponent` and
   `MyPlanetSurfacePlacement` are not. ~~C# 6 can't call a method with an `in` parameter
   (`GetWorldGravityNormalized`) or read a `ref` property (`WorldMatrixRef`).~~ Wrong: both
-  compiled and ran in task 1.
+  compiled and ran in task 1. The mod's own code is C# 6 all the same (*Global
+  Constraints*): the version limits what a mod writes, not which of the game's members it
+  calls.
 - **Players.** `GetPlayers(list, filter)` appends the connected players, bots among them
   (`IsBot`), and does not clear the list. `GetPosition()` is the controlled entity's
   place: the character, the seat's block, a remote-controlled block wherever it is, and
@@ -302,9 +304,11 @@ to it:
   throw. Read: `IMyPlayerCollection.TryGetIdentityId(ulong steamId)` gives 0 for a Steam id
   nobody has and the identity of a player who is not connected; `DisplayName` is the
   platform account's name.
-- **Correction to *What is already known*:** C# 6 in the game can call a method with an `in`
-  parameter (`GetWorldGravityNormalized`) and read a `ref` property (`WorldMatrixRef`); both
-  compiled and ran. Nothing in the plan used either.
+- **Correction to *What is already known*:** a mod can call a method of the game with an
+  `in` parameter (`GetWorldGravityNormalized`) and read a `ref` property
+  (`WorldMatrixRef`); both compiled and ran. The game's compiler is still fixed to C# 6
+  (read again): that limits the syntax a mod writes, not the members it calls (notes,
+  *Director*). Nothing in the plan used either member.
 - The left-out site checks were called once: `GetMaterialAt`, `GetVoxelContentInBoundingBox_Fast`
   and `GetIntersectionWithLine` compile and answer (notes, *Director*).
 
@@ -320,7 +324,8 @@ to it:
 
 **Files:**
 - Modify: `Engine/Spawning/IPieceFactory.cs`, `Engine/Spawning/SpawnJob.cs`,
-  `Game/Spawning/PieceHandle.cs`,
+  `Game/Spawning/PieceHandle.cs`, `Game/Spawning/PieceFactory.cs` (takes a piece up again
+  that it had let go and that is told to stay),
   `projects/ScrapyardUnitTests/Spawning/SpawnJobTests.cs` and `FakePieceFactory.cs`,
   `Tests/GameTestList.cs`, the notes (*Pieces through the spawn runner*)
 - Create: `Tests/Cases/HeldParentTest.cs`
@@ -352,7 +357,7 @@ to it:
 
 - [ ] **Step 1: Unit tests** in `SpawnJobTests` with `FakePieceFactory` (whose handles
   record every value `KeepHeld` was set to): a parent with a pinned child is kept held from
-  the step that sees it added until the step that sees the child added; a child that fails,
+  the step that starts it until the step that sees the child added; a child that fails,
   and one that times out, lets the parent go in that step; a grandchild pinned on the child
   keeps both held; a scattered or ground-pinned child holds nothing; a cancel lets every
   added piece go; a job without pinned pieces never sets it true.
@@ -370,21 +375,18 @@ to it:
   numbers logged beside, not asserted against: in task 1 it fell over once in 12 and lay at
   27° or 43° in 3. Limits are corrected to what three runs measure, and the measured
   numbers go into the notes.
-- [ ] **Step 5: Measured, then decided with Hendrik: a loose piece held clear of the
-  ground.** Task 1 found a site of 14.3° where the truck, planned 0.005 m over the
-  collision shape, loses blocks of its underside in the ticks the planet's collision
-  arrives, held or not, and loses none when it falls 0.04 to 0.15 m onto collision that is
-  already there (notes, *Director*). A throw-away case, removed again: at that site (the
-  notes have its place and how the spike came to it) and at two sites where the truck
-  stands, the truck is spawned lifted along its up by 0 m, 0.05 m and 0.1 m, held there
-  as `PieceHandle.Hold` holds until the ground is found, then let go. Six runs each. For
-  each: blocks lost, the most speed and turn rate in the 80 ticks after it was let go, and
-  where it rests against its planned place 300 ticks later; the same for a dumpster at the
-  good sites, as the piece that rested within 0.04 m so far. The numbers go into the notes
-  and to Hendrik, with a recommendation, and nothing more is built in this step. If he
-  decides for it, the lift becomes a constant of `PieceHandle` for every piece it holds
-  for the ground, applied when the piece is spawned, and a piece pinned on such a piece is
-  lifted with it; the plan is amended before that is built.
+- [x] **Step 5: Measured: a loose piece held clear of the ground does not help.** Task 1
+  found a site of 14.3° where the truck loses blocks of its underside in the ticks the
+  planet's collision arrives. A throw-away case, removed again, spawned the truck lifted
+  along its up by 0 m, 0.05 m and 0.1 m, held until the ground was found, then let go, in
+  9 runs of the server (notes, *Planet physics and dynamic grids*, with the table). The
+  first truck at that site in a session broke in 9 of 9 runs, at every lift (2 to 65
+  blocks); every later truck there, 18 of 18, lost none, at every lift. At the sites where
+  it stands, the lift only made it land faster (0.33 m/s without, about 0.7 m/s from 0.1
+  m). So the gap under the piece is not the cause: something happens once per session at
+  that place, when the planet first makes its collision there. **No lift is built.** What
+  that is, and whether `MyPlanet.PrefetchShapeOnRay` before the spawn avoids it, was
+  looked into next (the commit after this task's).
 - [ ] **Step 6: Run the suite.** `RESULT: passed`. The handoff's point about the
   wheelbarrow that falls over on the Farm's truck is looked at again in this case and the
   notes say what was seen (task 1: on the truck alone it fell over once in 12 without the
@@ -951,7 +953,8 @@ to it:
 - [ ] **Step 2: The notes:** stale sentences out (the travel record "in the table's
   text"). The grid query and the site checks that were left out were done in task 1.
 - [ ] **Step 3: The roadmap:** phase 8 done; each open point marked "Phase 8" struck with
-  what became of it, or moved with its reason; *Found in phase 8*.
+  what became of it, or moved with its reason; *Found in phase 8*, with the truck that
+  breaks once per session at the 14.3° site (task 2, step 5) under spawn protection.
 - [ ] **Step 4: The handoff** for phase 9, in the form of phase 7's, replacing it.
 - [ ] **Step 5:** Stop for review; commit. Then the review of the whole phase (handoff,
   section 7): independent readers of the engine code, the game-side code and the tests

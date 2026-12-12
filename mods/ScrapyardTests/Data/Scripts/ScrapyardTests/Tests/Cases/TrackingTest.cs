@@ -1288,6 +1288,12 @@ namespace Scrapyard.Tests.Cases
                 get { return _real.Failure; }
             }
 
+            public bool KeepHeld
+            {
+                get { return _real.KeepHeld; }
+                set { _real.KeepHeld = value; }
+            }
+
             public void Discard()
             {
                 _real.Discard();

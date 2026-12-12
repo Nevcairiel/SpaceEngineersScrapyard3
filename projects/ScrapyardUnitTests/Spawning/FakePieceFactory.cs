@@ -20,6 +20,20 @@ namespace Scrapyard.UnitTests.Spawning
             public bool Failing;
             public bool Discarded;
             public bool DiscardThrows;
+            public bool KeepHeldThrows;
+            private bool _keepHeld;
+
+            public bool KeepHeld
+            {
+                get { return _keepHeld; }
+                set
+                {
+                    _keepHeld = value;
+                    Factory.Note(Id, Factory.Step + (value ? "+" : "-"));
+                    if (KeepHeldThrows)
+                        throw new InvalidOperationException("KeepHeld of " + Id + " throws");
+                }
+            }
 
             public PieceProgress Progress
             {
@@ -48,6 +62,8 @@ namespace Scrapyard.UnitTests.Spawning
         private readonly Dictionary<string, int> _after = new Dictionary<string, int>();
         private readonly Dictionary<string, string> _fails = new Dictionary<string, string>();
         private readonly HashSet<string> _discardThrows = new HashSet<string>();
+        private readonly HashSet<string> _keepHeldThrows = new HashSet<string>();
+        private readonly Dictionary<string, List<string>> _held = new Dictionary<string, List<string>>();
 
         /// <summary>The step the job is in, counted by the test from 1.</summary>
         public int Step;
@@ -86,6 +102,30 @@ namespace Scrapyard.UnitTests.Spawning
             _discardThrows.Add(id);
         }
 
+        /// <summary>Setting KeepHeld on the piece of this structure throws, after it was noted.</summary>
+        public void KeepHeldThrows(string id)
+        {
+            _keepHeldThrows.Add(id);
+        }
+
+        /// <summary>
+        /// Every value KeepHeld was set to on the pieces of this structure, in the order they
+        /// came: "3+" held in step 3, "5-" let go in step 5, apart by spaces. Empty: never set.
+        /// </summary>
+        public string Held(string id)
+        {
+            List<string> held;
+            return _held.TryGetValue(id, out held) ? string.Join(" ", held) : "";
+        }
+
+        private void Note(string id, string value)
+        {
+            List<string> held;
+            if (!_held.TryGetValue(id, out held))
+                _held[id] = held = new List<string>();
+            held.Add(value);
+        }
+
         public void NeverAnswers(string id)
         {
             _after[id] = int.MaxValue / 2;
@@ -100,7 +140,7 @@ namespace Scrapyard.UnitTests.Spawning
             Started.Add(id + "@" + Step);
             Owners.Add(owner);
             Tags.Add(tag);
-            return new Handle { Factory = this, Id = id, Answers = Step + (_after.TryGetValue(id, out after) ? after : 1), Fails = fails, Failing = failing, DiscardThrows = _discardThrows.Contains(id) };
+            return new Handle { Factory = this, Id = id, Answers = Step + (_after.TryGetValue(id, out after) ? after : 1), Fails = fails, Failing = failing, DiscardThrows = _discardThrows.Contains(id), KeepHeldThrows = _keepHeldThrows.Contains(id) };
         }
     }
 }

@@ -1035,6 +1035,24 @@ of the three.
     own placeholder empty.) The timeout also counts the ticks
     a piece waits for a free placeholder.
   - A job's failed pieces go to the game log when the job ends, one line each.
+  - **A loose parent is held until its pinned pieces are in** (phase 8 task 2, in-game case
+    `held-parent`, run, three runs). The job keeps a piece held while a piece pinned on it
+    is still to come (`IPieceHandle.KeepHeld`, *Planet physics and dynamic grids*). The
+    example's truck with the wheelbarrow pinned on it, seed 5, through a factory that
+    starts the wheelbarrow 90 ticks late, at angle 2.305 of the spike's curve: the
+    wheelbarrow came 93 ticks after the truck; until then the truck was 0.004 m off its
+    place at most before each put back; 300 ticks after the job ended the truck was 0.067
+    m off it and the wheelbarrow 0.372 m from its authored place on the truck, turned
+    10.79° (it settles onto its legs), no block lost: the same in all three runs. The case
+    asserts 0.05 m, and 0.45 m and 15°. The same plan without the delay at angle 2.655,
+    only logged: the wheelbarrow came 3 ticks after the truck and lay at 43.3°, 25.4°, and
+    once fell off the truck (88.7°, 5.5 m off).
+  - **The wheelbarrow on the Farm's truck** (`example-clusters-stand`, the handoff's
+    point) is held for now too, for the 2 ticks it takes the wheelbarrow to come: the truck
+    had moved 0.00 m when it came (0.01 m before). The wheelbarrow still lies at 43.3° on
+    the Farm's truck, 0.12 m from its place, in every run: holding the parent does not
+    change it. On the truck alone, held, it stood in every run here and in task 1 (where
+    one site of three gave 43° held or not).
 - **Clusters through the spawn runner (phase 6, task 7, in-game case
   `example-clusters-stand`, dedicated server with no player, several runs).** Jobs 1, 5 and
   9 of the recorded plans (a Farm of 17 pieces, a Works with two harvesters, a Paddock of
@@ -1354,6 +1372,16 @@ read.
     with `LangVersion` 6 in the build and in the game, and ran:
     `GetWorldGravityNormalized(point)` gave the unit vector towards the planet's centre,
     `PositionComp.WorldMatrixRef` the planet's matrix.
+  - **What the language version limits.** The game's compiler is still fixed to C# 6
+    (read again, `MyScriptCompiler`: `new CSharpParseOptions(LanguageVersion.CSharp6, …)`),
+    and it is a newer compiler held to that version (`Microsoft.CodeAnalysis.CSharp.dll`
+    2.9, which knows the language up to 7.3). The version decides what a mod may **write**:
+    no `in` or `ref readonly` of its own, no `out var`, tuples, pattern matching, local
+    functions. It does not decide what a mod may **call**: a member of the game written
+    with a newer feature is used as it is, as long as the call needs no newer syntax. An
+    argument for an `in` parameter is passed without a word, and a `ref` property is read
+    like any other. This is taken from the two members that ran and from how the compiler
+    is set up; no other such member was tried.
 - **Planets** (run). `MyAPIGateway.Entities.GetEntities` found the one planet among 16
   entities. EarthLike: `AverageRadius` 60000 m, `MinimumRadius` 59400, `MaximumRadius`
   67200; gravity component `MySphericalNaturalGravityComponent`, `GravityLimit` 103093 m;
@@ -1880,13 +1908,63 @@ commands that take a place, `at <GPS entry>` and `here` (below).
   corners, all meet a voxel entity (`MyAPIGateway.Physics.CastRay`). Held pieces were let go after 2 to
   13 ticks. After 60 ticks a piece is let go all the same, with a line in the game log;
   that was never reached with a grid in the world, and what the piece does then is not
-  tested. A pinned piece is not held: it lies on its parent's grid, which has collision.
+  tested. A pinned piece does not wait for ground: it lies on its parent's grid, which has
+  collision.
   Not covered: a loose piece pinned beside its parent instead of on it, and parts that the
   game splits off a held piece a frame after it came.
+- **Held for a child (phase 8 task 2, as built).** Every piece without a static grid, a
+  plain pinned one too, keeps the matrices its grids came with. `Hold()` puts them back
+  while its ground is still looked for (as above, only pieces that are not pinned, at most
+  60 ticks, the line in the log once when that wait ends) **or** while its job says
+  `KeepHeld`. `SpawnJob.Step` sets `KeepHeld` on every Started or Added piece, from the
+  step that starts it: true while a piece pinned on it, directly or through other pinned
+  pieces, is still Waiting or Started; a scattered or ground-pinned child holds nothing.
+  `Cancel` sets it false on every piece it does not discard. It is set from the start, not
+  from the step that sees the piece in the world: the factory's update comes first in a
+  tick, and a piece that found its ground in the tick it came would be let go for a tick
+  before the job could keep it. A piece told to stay after it was let go goes back to
+  where it came, not to where it has moved since; the factory takes it up again
+  (`PieceFactory.Reopen`). A job with no pinned piece never sets it true, so the hold for
+  the ground is as before (`loose-pieces-rest` measured as before: 0.01 m lowest, 0.04 to
+  0.05 m moved, 10 of 10 without collision).
 - A truck held this way for 120 ticks, and one held while its wheelbarrow came 90 ticks
   late, stood as well as one let go at once; at one site, a slope of 14.3° where its flat
   underside rested on two corners, the truck broke as the planet's collision came, held
   or not (phase 8 task 1, *Director*).
+- **A loose piece held clear of the ground** (phase 8 task 2 step 5, a throw-away case,
+  run, nine server runs, measured only; nothing was built). The truck alone (the anchor of
+  the seed-5 plan) at the 14.3° site of task 1 (angle 2.585 of the spike's curve, pivot
+  -50877 -12313 31657) and at two sites where it stands (2.655, 12.0°; 2.305), spawned
+  lifted along its up by 0, 0.05 and 0.1 m, held there by `PieceHandle.Hold` until its
+  rays met the ground (1 to 11 ticks), then let go; the dumpster at the two good sites,
+  60 m or more off the truck's spot. Each spawn waited until 150 ticks after the last
+  sweep and until a ray at its pivot met no collision. The lift that came first at each
+  site was rotated over the runs, and in three of the nine runs the bad site came after
+  the good ones. Speed and turn rate are the most in the 80 ticks after it was let go;
+  the rest is 300 ticks later, against the unlifted planned place.
+
+  | Piece, site | Lift | Spawns | Blocks lost | Most speed, turn rate | At rest |
+  |---|---|---|---|---|---|
+  | truck, 14.3°, first at the site in its session | 0 m | 3 | 65, 28, 49 | 4.4 to 6.9 m/s, 1.1 to 2.6 rad/s | 0.28 to 0.97 m off, 2.5 to 5.2° |
+  | | 0.05 m | 3 | 24, 8, 56 | 1.3 to 4.4 m/s, 0.8 to 3.0 rad/s | 0.13 to 2.54 m, 2.8 to 15.6° |
+  | | 0.1 m | 3 | 64, 2, 18 | 1.2 to 4.3 m/s, 1.0 to 1.5 rad/s | 0.14 to 0.33 m, 1.3 to 4.6° |
+  | truck, 14.3°, later in the session | 0 m | 6 | none | 0.47 to 2.1 m/s, 0.22 to 0.67 rad/s | 0.10 to 0.54 m, 2.1 to 7.9° |
+  | | 0.05 m | 6 | none | 0.54 to 2.3 m/s, 0.21 to 0.49 rad/s | 0.10 to 0.39 m, 2.3 to 9.7° |
+  | | 0.1 m | 6 | none | 1.1 to 2.6 m/s, 0.32 to 0.75 rad/s | 0.12 to 0.55 m, 2.1 to 9.1° |
+  | truck, the two good sites | 0 m | 18 | none | 0.33 m/s, up to 0.15 rad/s | 0.007 to 0.026 m, up to 1.07° |
+  | | 0.05 m | 18 | none | 0.49 to 0.74 m/s, up to 0.21 rad/s | 0.012 to 0.027 m, up to 1.04° |
+  | | 0.1 m | 18 | none | 0.49 to 0.75 m/s, up to 0.18 rad/s | 0.010 to 0.029 m, up to 1.04° |
+  | dumpster, the two good sites | 0 m | 12 | none | 0.33 m/s, up to 0.07 rad/s | 0.032 to 0.038 m, up to 0.68° |
+  | | 0.05 m | 12 | none | 0.33 m/s, up to 0.19 rad/s | 0.035 to 0.043 m, up to 0.72° |
+  | | 0.1 m | 12 | none | 0.33 to 0.66 m/s, up to 0.41 rad/s | 0.037 to 0.043 m, up to 0.74° |
+
+  - **The lift does not keep the truck whole.** At the 14.3° site the first truck of a
+    session broke in 9 of 9 runs, whatever its lift, and whether it was the session's
+    first truck or came after six at the good sites; every later one there, with the
+    collision gone again by the ray at its pivot, lost nothing (18 of 18), at any lift.
+  - At the good sites the lift only makes the landing faster (the truck 0.33 m/s let go
+    at 0 m, 0.49 at 0.05 m, 0.69 at 0.1 m) and changes nothing of where it rests. The
+    dumpster rests 0.03 to 0.04 m off at every lift.
 - The reference mods have nothing for this. MES and LiteNPCSpawner make planetary
   installations static (`ForceStaticGrid`). The old Scrapyard content spawned its loose
   pieces 1 to 3 m over the ground (the `<Y>` of the spawn group's prefab, `MinAltitude` 0
