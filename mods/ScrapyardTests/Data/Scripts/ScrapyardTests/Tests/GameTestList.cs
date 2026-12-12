@@ -35,6 +35,7 @@ namespace Scrapyard.Tests
                 new TrackingTest(),
                 new ClaimTest(),
                 new SplitTest(),
+                new SplitThreeTest(),
                 new TableSavedFirstTest(),
                 new SessionHandoverSaveTest(),
                 new HalfClusterSavedFirstTest(),

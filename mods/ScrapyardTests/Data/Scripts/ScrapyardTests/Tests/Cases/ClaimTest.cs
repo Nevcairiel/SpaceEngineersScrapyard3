@@ -13,6 +13,7 @@ using Scrapyard.Game.Tracking;
 using VRage.Game;
 using VRage.Game.ModAPI;
 using VRage.ModAPI;
+using VRage.Utils;
 using VRageMath;
 
 namespace Scrapyard.Tests.Cases
@@ -21,12 +22,14 @@ namespace Scrapyard.Tests.Cases
     /// A player takes a block of a spawned truck: the truck no longer counts, and a cluster
     /// with nothing else that counts has ended. The test world's one player identity takes
     /// the block, as a player who is not connected; the case's tracker asks whether an
-    /// identity is a player as the session's does. Last the same through the session's own
+    /// identity is a player as the session's does. A claim that moves from one truck of a
+    /// cluster to the other in one step leaves it live. Last the same through the session's own
     /// runner and tracker, so that the session's question is the one asked. Every grid it
     /// made is removed again.
     /// </summary>
     public sealed class ClaimTest : IGameTest
     {
+        private const string LogPrefix = "ScrapyardTests: cluster-claimed: ";
         private const string Truck = "(NPC-SY) KCLang Truck #03";
         private const int MostTicksPerSpawn = 900;
 
@@ -48,6 +51,7 @@ namespace Scrapyard.Tests.Cases
         private ClusterTracker _tracker;
         private SpawnRunner _runner;
         private readonly List<SpawnJob> _jobs = new List<SpawnJob>();
+        private readonly List<Action> _unsubscribe = new List<Action>();
 
         public string Name
         {
@@ -56,7 +60,7 @@ namespace Scrapyard.Tests.Cases
 
         public int TimeoutTicks
         {
-            get { return 3 * MostTicksPerSpawn + 500; }
+            get { return 4 * MostTicksPerSpawn + 500; }
         }
 
         public GameTestStatus Update(GameTestContext context)
@@ -107,6 +111,11 @@ namespace Scrapyard.Tests.Cases
             yield return null;
 
             foreach (string step in TwoTrucksPart())
+                yield return step;
+            Sweep();
+            yield return null;
+
+            foreach (string step in SwapPart())
                 yield return step;
             Sweep();
             yield return null;
@@ -254,6 +263,102 @@ namespace Scrapyard.Tests.Cases
             TrackedGrid found;
             if (_table.Cluster(record.Id) != null || _table.Live.Count != 0 || _table.Ended.Count != ended + 1 || _table.Find(second.EntityId, out found) != null)
                 yield return "a block given back after the cluster had ended changed the table: " + _table.Live.Count + " live, " + _table.Ended.Count + " ended";
+        }
+
+        // Two trucks, one the player's: in one step it is given back and the other taken. The
+        // tracker asks both in the next update; asked one at a time in the order taken, given
+        // back, the cluster would end on the old claim. Twice, the second time the other way
+        // round, so that the events come in that order in one of the two, whatever order the
+        // game raises them in.
+        private IEnumerable<string> SwapPart()
+        {
+            var plan = new ClusterPlan { Site = _frame.Origin, Centre = _frame.Origin, Up = _frame.Up, Radius = 10 };
+            plan.Pieces.Add(Piece(-1));
+            plan.Pieces.Add(Piece(0));
+            ClusterRecord record = null;
+            foreach (string step in Spawned(plan, "two trucks to swap", spawned => record = spawned))
+                yield return step;
+            if (record == null)
+                yield break;
+
+            TrackedGrid first = record.Grids.Find(grid => grid.Piece == 0);
+            TrackedGrid second = record.Grids.Find(grid => grid.Piece == 1);
+            MyCubeBlock firstBlock = first == null ? null : OwnedBlock(first.EntityId, _founder);
+            MyCubeBlock secondBlock = second == null ? null : OwnedBlock(second.EntityId, _founder);
+            if (record.Grids.Count != 2 || firstBlock == null || secondBlock == null)
+            {
+                yield return "the two trucks to swap are not pieces 0 and 1 with a block that the founder of SCRAP owns";
+                yield break;
+            }
+
+            // The order the game raises the events in, which is the order the tracker notes
+            // the grids in: its handlers were added first. Raised on a worker at times.
+            var told = new List<long>();
+            Action<IMyCubeGrid> note = grid =>
+            {
+                lock (told)
+                    told.Add(grid.EntityId);
+            };
+            foreach (MyCubeBlock block in new[] { firstBlock, secondBlock })
+            {
+                IMyCubeGrid grid = block.CubeGrid;
+                grid.OnBlockOwnershipChanged += note;
+                _unsubscribe.Add(() => grid.OnBlockOwnershipChanged -= note);
+            }
+
+            secondBlock.ChangeOwner(_player, MyOwnershipShareModeEnum.None);
+            yield return null;
+            if (first.Claimed || !second.Claimed || _table.Cluster(record.Id) != record || !_table.Counts(record))
+            {
+                yield return "with the second truck taken, the first is " + (first.Claimed ? "" : "not ") + "claimed, the second " + (second.Claimed ? "" : "not ")
+                    + "and the cluster " + (_table.Cluster(record.Id) == null ? "has ended" : _table.Counts(record) ? "counts" : "does not count");
+                yield break;
+            }
+
+            bool takenFirst = false;
+            MyCubeBlock[] taken = { firstBlock, secondBlock };
+            TrackedGrid[] takenGrid = { first, second };
+            for (int round = 0; round < 2; round++)
+            {
+                lock (told)
+                    told.Clear();
+
+                // The first round gives back before it takes, the second takes before it
+                // gives back.
+                MyCubeBlock take = taken[round];
+                MyCubeBlock giveBack = taken[1 - round];
+                if (round == 0)
+                {
+                    giveBack.ChangeOwner(_founder, MyOwnershipShareModeEnum.Faction);
+                    take.ChangeOwner(_player, MyOwnershipShareModeEnum.None);
+                }
+                else
+                {
+                    take.ChangeOwner(_player, MyOwnershipShareModeEnum.None);
+                    giveBack.ChangeOwner(_founder, MyOwnershipShareModeEnum.Faction);
+                }
+
+                yield return null;
+                List<long> order;
+                lock (told)
+                    order = new List<long>(told);
+                int takenAt = order.IndexOf(take.CubeGrid.EntityId);
+                int givenBackAt = order.IndexOf(giveBack.CubeGrid.EntityId);
+                MyLog.Default.WriteLineAndConsole(LogPrefix + "swap round " + (round + 1) + ": the game told of the truck taken " + (takenAt < 0 ? "never" : "at " + takenAt)
+                    + " and of the truck given back " + (givenBackAt < 0 ? "never" : "at " + givenBackAt));
+                if (takenAt >= 0 && givenBackAt >= 0 && takenAt < givenBackAt)
+                    takenFirst = true;
+
+                TrackedGrid nowTaken = takenGrid[round];
+                TrackedGrid nowGivenBack = takenGrid[1 - round];
+                if (_table.Cluster(record.Id) != record || !_table.Counts(record))
+                    yield return "round " + (round + 1) + " of the swap: with one truck given back and the other taken in one step, the cluster " + (_table.Cluster(record.Id) == null ? "has ended" : "does not count");
+                else if (!nowTaken.Claimed || nowGivenBack.Claimed)
+                    yield return "round " + (round + 1) + " of the swap: the truck taken is " + (nowTaken.Claimed ? "" : "not ") + "claimed and the truck given back " + (nowGivenBack.Claimed ? "still" : "not");
+            }
+
+            if (!takenFirst)
+                yield return "in neither round of the swap did the game tell of the truck taken before the truck given back, so the part did not hit the order that matters";
         }
 
         // The truck alone through the session's runner, claimed: the session's tracker asks
@@ -408,6 +513,9 @@ namespace Scrapyard.Tests.Cases
         {
             foreach (SpawnJob job in _jobs)
                 job.Cancel();
+            foreach (Action unsubscribe in _unsubscribe)
+                unsubscribe();
+            _unsubscribe.Clear();
             if (_tracker != null)
                 _tracker.Unload();
             if (_runner != null)
