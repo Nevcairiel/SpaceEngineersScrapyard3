@@ -632,6 +632,7 @@ to it:
       public long Id { get; }
       public long Player { get; }
       public int Seed { get; }
+      public PlanetGround Planet { get; }     // as given; the director moves the travel point on it
       public PlacementState State { get; }
       /// <summary>When Failed: why, in one line.</summary>
       public string Failure { get; }

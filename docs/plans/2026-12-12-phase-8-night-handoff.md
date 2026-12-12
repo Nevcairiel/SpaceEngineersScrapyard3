@@ -18,8 +18,8 @@ file is the truth, not anyone's memory of it.
 | 2 A loose parent is held until its pinned pieces are in | done, committed (`f530c32`) |
 | 3 Settings, the world's interfaces, travel records | done, committed in the night; see section 2 for what its review did not cover |
 | 4 A site: the theme, the ring, the checks | done, committed on 2026-12-12; its review changed task 5 in the plan (a candidate is taken to the ground before it is checked) |
-| 5 The placement job | **next**, not started |
-| 6 The director | not started |
+| 5 The placement job | done, committed on 2026-12-12; reviewed by Astra in three passes (section 6) |
+| 6 The director | **next**, not started |
 | 7 The director in the game | not started |
 | 8 Saved with the world | not started |
 | 9 The command, and the run by hand | not started |
@@ -81,6 +81,27 @@ those tasks yet. **Whoever briefs a task reads its point here first.**
     step on every way out: an outcome, a job that throws, `Unload`.
   - `TravelText.Write` refuses nothing, `Read` refuses an identity id twice. Two records
     of one id written would lose every record at the next load.
+  - From the review of task 5, on the placement job as built:
+    - A job that spawns ends in the spawn's callback, not in a step, and `Step` returns 0
+      for it. The director's loop looks at every job in every update, whatever is left of
+      the budget, and takes out the ended ones; only the stepping stops when nothing is
+      left.
+    - `Step` can return more than it was given: one spot of a plan goes over, and a step
+      that took no sample returns 1. What is left of the budget can go below 0, and what
+      the director hands the runner can be more than `SamplesPerTick`.
+    - `Unload`: `Cancel` does nothing to a job that spawns, and a late callback would
+      still end it, release its reservation and write its line. So that "no callback of a
+      spawn changes anything afterwards" holds, the director gives `Spawn` a callback of
+      its own that it can switch off, or the job gets a way to be dropped.
+    - The planet of a job is `PlacementJob.Planet`.
+- Task 7:
+  - `CandidatesPerTick` limits the candidates refused by a check or by the ground point.
+    A candidate that passes the checks and is rejected by the planner costs about 50
+    samples, so with 500 samples a tick about ten can go through every check, the grid
+    and safe-zone queries among them, in one tick. The case's timing note measures it.
+  - The repeat of a director's cluster by `/sy theme … at <site>` takes
+    `GetClosestPlanet(site)`; the director's world takes the planet whose ground is
+    nearest. For a moon inside a planet's gravity the two could differ. Not checked.
 - Tasks 6 and 8, **a question for Hendrik, not asked yet:** records are never dropped.
   Every identity ever seen keeps a line of 60 to 100 characters in `Scrapyard.Travel`. To
   prune later, the text needs a last-seen field or the world a way to say that an identity
@@ -92,6 +113,10 @@ those tasks yet. **Whoever briefs a task reads its point here first.**
   phase 11, `DirectorSettings` into the settings file and the checks `Warnings()` lacks
   (an interval of 0, a chance outside 0 to 1, a nearest distance over the farthest, a
   trigger not above 0, negative counts; the text of a warning should name the values).
+  And two limits of the placement job as built, which only a collaborator written against
+  it reaches (task 5's last review): a check's `Name` that cancels the job while the "no
+  site" text is built does not keep the later names from being read; an exception whose
+  `ToString()` gives null leaves the error line without its text.
 
 ## 4. Decisions on the way, and who took them
 
@@ -134,6 +159,13 @@ lies at 43.3°.
   review; a reader who had not written the plan, given the files and not the conclusion,
   found the heading and the `FarEnough` cases. From task 4 on: the main model's read, then
   an independent reader, then Hendrik.
+- **The independent reader is Astra** (`gpt-6.3-astra` on Codex, started as a delegated
+  review task), by Hendrik's word of 2026-12-12, until he says otherwise. On task 5 a
+  Claude reader had found no blocking defect; Astra then reproduced six against the built
+  engine, and found more in each round of fixes until its third pass. So the fixes of a
+  round are read by it again, not only the first build. It gets the files, the plan and
+  the decisions, never the earlier conclusions; for a re-check it is asked to keep what
+  the real callers can reach apart from what only a hostile collaborator can.
 - A question of Hendrik's is not an approval. "Can we commit now?" was one, and was taken
   for the other once.
 - Changes that are not the task's go in commits of their own (the slope, the notes on the
@@ -144,6 +176,6 @@ lies at 43.3°.
 
 ## 7. Next
 
-1. Brief an Opus agent for task 4 from the plan, with section 3's point on the ring.
-2. Review it, have it reviewed independently, bring it to Hendrik.
-3. Tasks 5 and 6 the same way; task 7 is the first that runs in the game.
+1. Brief an Opus agent for task 6 from the plan, with section 3's points on the director.
+2. Review it, have Astra review it, bring it to Hendrik.
+3. Task 7 the same way; it is the first that runs in the game.
