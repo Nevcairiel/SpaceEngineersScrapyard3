@@ -1973,6 +1973,60 @@ commands that take a place, `at <GPS entry>` and `here` (below).
     entry pasted into the game's chat, are run by no test: the case has no player. Hendrik
     tried `here` and a pasted GPS entry by hand on 2026-12-11; both work (above).
 
+- **`/sy director`, `/sy director on`, `/sy director off`** (phase 8 task 9). The status
+  only reads (`DirectorStatus.Lines`): asking makes no record, draws no number and logs
+  nothing but the command's own audit line. The switch answers with the header alone.
+  Without a director (it failed to start) all three answer `the director is not running
+  in this session`. Off holds until the server restarts, as nothing of the director is
+  saved; help says so.
+  - **The lines.** `the director is on, 1 in flight` or `the director is off, 0 in
+    flight`. A job: `job 1 for P7, seed 534011718, queued`; with a theme `job 1 for P7,
+    Camp (T), seed 534011718, 4 of 24 candidates tried`, `…, spawning`, `…, spawned,
+    finishing`, `…, failed, finishing` (the last two for a job its callback has ended and
+    the director has not taken out yet). A player: the name, then facts side by side,
+    `P7: in a safe zone, 300 of 6000 m from the travel point, first attempt free, attempt
+    open, waiting for a placement slot, retry not before 1 s, cooldown 2 s, last: another
+    placement is in flight`. Metres are rounded down, seconds up; the retry is a lower
+    bound, as the attempt comes at the player's next evaluation after it. A connected
+    player without a record: `P7: new to the director, first attempt free`. One who is
+    not connected: `50, offline: no travel point, first attempt free`. At most eight
+    players: the one who typed, the other connected ones by identity id, then records of
+    players who are not connected; then `and <n> more`. `no players`. Themes:
+    `themes, landed of picked: Camp (T) 1 of 1, …` in ordinal order, at most 20 lines,
+    then `and <n> more themes`; `no themes tried in this session`.
+  - **The wire.** A message is 2000 bytes with the 16-character ticket and its separator,
+    and a client drops a longer one without a word. So every status line is at most 1900
+    bytes of UTF-8, cut at a character (never inside a surrogate pair) with `…`, theme
+    lines broken between two themes; control characters, U+2028 and U+2029 become a
+    space. A wrong word after `director` is echoed cut to 40 characters for the same
+    reason. **The other commands' errors echo the word whole** and pass the limit with a
+    pasted word of about 1900 characters (`/sy <word>` 2011 bytes, `/sy repeat <word>`
+    2040, among nine shapes); open with Hendrik as a commit of its own.
+  - **Read in the game:** `MyAPIGateway.Players.TryGetIdentityId(steamId)` looks the id up
+    with serial 0 in a table that also holds players who are not connected, and gives 0
+    when it finds none (the server itself). The chat field takes 4096 characters. The
+    game's rich label breaks a line at LF and CRLF, not at U+2028 or U+2029. Network
+    messages and chat are processed before the session's update, so a command does not
+    meet the director in the middle of a run; the status reads players and planets
+    through the same `GameDirectorWorld` and its lists.
+  - **The session** makes the director before the command server, each in its own guard:
+    a director that fails leaves the commands, a command server that fails unloads the
+    director again.
+  - **Run:** `DirectorStatusTests` and `AdminCommandTests` (the lines written out; 88
+    mutations over two review rounds, the surviving ones given tests or shown equivalent);
+    `commands-spawn` in the game, where the session's own server answers `the director is
+    on, 0 in flight`, `no players`, `no themes tried in this session`, and a counting
+    world shows that the status reads the players once, the switch not at all, and asks
+    for a planet once for a player with a travel point. **Shown by no test:** a real
+    player's Steam id, name and chat, a relog, a client's command reaching a server.
+  - **Run by hand** by Hendrik in single player on 2026-12-13: status, off and on and
+    three director spawns (each a Farm, spawned within about a second of the pick) were
+    fine. The director then refused with `the area is full (12 of 10)`: two live clusters
+    and ten ended ones from earlier sessions of that world, still within the memory of
+    ended clusters. That count is of clusters, live and ended, whoever placed them, the
+    commands' among them. He set the memory from an hour to ten minutes (*Grid ownership
+    and tracking*). The world had trash removal on, which the mod warns about at load.
+
 ## Planet physics and dynamic grids (design §6.1, §10)
 
 - The planet builds terrain collision around dynamic entities only every 10 frames

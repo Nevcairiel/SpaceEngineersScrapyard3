@@ -1182,35 +1182,155 @@ to it:
 - `/sy director on` and `off` set `Enabled` and answer with the first status line. Anything
   else after `director` is an error that names the three forms. `/sy help` gets a line.
 
-- [ ] **Step 1: Unit tests:** the parsing (the three forms, a fourth word, wrong words);
-  the status lines for a director made as in `DirectorTests`, in each of the states named
-  above, with nine players (eight listed, one line saying one more), and with none.
-- [ ] **Step 2: Run them.** Expected: FAIL.
-- [ ] **Step 3: Implement.** A step in `commands-spawn`: the case's own command server with
-  a director of its own answers `/sy director`, `off` and `on`, and one without a director
-  says so.
-- [ ] **Step 4: Run the suite.** `RESULT: passed`.
-- [ ] **Step 5: By hand, with Hendrik,** in single-player on a planet, `/sy director`
-  after each step:
-  1. A new world: within a minute of standing on the planet the first attempt is made
-     (a cluster follows when a theme is eligible and a site is found; else the status
-     shows the attempt open and the retry); the status shows the job, then the moved point. `/sy clusters` names it, 2.5 to 10 km
-     away, and its bearing agrees with the HUD compass (the handoff's open point 6).
-  2. Travel 6 km: the distance in the status grows; at 6 km, and once the cooldown of the
-     cluster before is over (2 minutes from its landing), a roll; clusters come ahead more
-     often than behind.
-  3. `/sy director off`, travel 6 km: nothing. `on`: at the next evaluation the roll that
-     was due (a cluster or "nothing this time").
-  4. Save, load: `/sy clusters` names the clusters from before the load; the status shows
-     the player as new (no travel point, first attempt free), and the first attempt is
-     made again, unless the area around the player already has its three clusters.
-     Then, without a reload: log out and in again; the status shows the record as it was.
-  5. Into a safe zone and out; dead and respawned; into orbit and back to another planet.
-  6. A cluster seen arriving from 2.5 km, if sync distance allows: nothing pops into view
-     near the player.
+- **Amended 2026-12-12, after Astra's review of this task's plan.** Where it and the text
+  above differ, this holds.
+  - **The session makes the director before the command server.** Now `Commands` is made
+    first and `StartDirector` after it, so the server would hold no director for the
+    whole session, and a case with a command server of its own would not see it. New
+    order: tracker, runner, the director in its own guard as now (a director that fails
+    to start leaves the other commands), then the command server with the director and
+    its world, or with none. The unload order stays.
+  - **The signature** gets the one who asked:
+    `Lines(Director director, ClusterTable table, IList<PlayerState> places,
+    Func<long, PlanetGround> planet, long requester = 0)`. The game's side finds the
+    requester (`TryGetIdentityId` of the sender's Steam id; 0 for none or unknown) and
+    reads the world's players once into a list of its own. The switch's answer is the
+    header line alone, made without asking for players or planets.
+  - **Reading the status changes nothing:** no record made, no draw, no log line of the
+    director, no call of `Update`, `Travel.Note` or a job's step. (The command's own audit
+    line in the log is the command server's, as for every command.)
+  - **The header:** `the director is on, <n> in flight` or `off`; n is `Jobs.Count`, the
+    slots that are held. A session without a director answers all three forms with
+    `the director is not running in this session`.
+  - **A job's line,** in the director's order, by the placement's state first, since the
+    runner's callback can end a spawn a tick before the director takes the job out:
+    `job 3 for <who>, seed 123, queued` (no theme picked yet);
+    `job 3 for <who>, <theme>, seed 123, 7 of 24 candidates tried`; `…, spawning`;
+    `…, spawned, finishing`; `…, failed, finishing`. The theme as the other commands
+    name one (`Farm (ScrapyardExample)`). `<who>` is the player's name, or the identity
+    id when they are not connected, also when the player's own line is left out.
+  - **A player's line** is put together from facts that hold side by side, not one of a
+    chain. Who: the name, or `<identity id>, offline` for a record whose identity the
+    world does not list. Then, where they hold:
+    - no record yet: `new to the director, first attempt free` (no record is made);
+    - where they are: `dead`, `not on a planet`, `in a safe zone`;
+    - the way: `4210 of 6000 m from the travel point` (the trigger from the live
+      settings; rounded down, so 5999.6 m is not shown as 6000); `no travel point`;
+      `travel point on another planet`; `distance not known` when the planet is not
+      there or the point cannot be measured from. It is how far the player is from the
+      point now, along the surface, not the way they went: it falls when they turn back.
+      Never a number from a dead player's position;
+    - `first attempt free`; `attempt open`; `job 3 in flight`;
+      `waiting for a placement slot`;
+    - `retry not before 42 s`, `cooldown 87 s`: ticks left over 60, rounded up, left out
+      once over. They are the earliest time, not when a job comes: the next evaluation
+      after it decides (measured: a 60 s retry gave 75 s between two jobs);
+    - `last: <Outcome>`, left out when there is none. It is of this session and may be
+      older than what the line says before it.
+    The heading and the last job's number are not shown.
+  - **Which players, at most eight:** the one who asked first, then the other connected
+    players by identity id, then records of identities not connected by identity id;
+    each identity once (the first the world lists, as the director's run takes it); one
+    line `and <n> more` for those left out. With none: `no players`.
+  - **The themes:** `<theme> <landed> of <picked>` per theme, by key in ordinal order.
+    Picked is the theme's finished attempts plus the jobs in the list that have picked
+    it, landed its `Spawned`: the director counts a landing when the anchor is in and the
+    attempt when the job is taken out, so the two counters alone can read `1 of 0`. A
+    theme a running job has picked is listed although the director has no entry for it
+    yet. With none: `no themes tried in this session`.
+  - **The size of a message.** The wire carries 2000 bytes with the ticket; a longer
+    message is dropped by the client without a word, and a local host never notices.
+    Every line is at most 1900 bytes of UTF-8: the themes go over as many lines as they
+    need, broken between two themes; any other line that is longer is cut at a character
+    (no half of a pair) and ends in `…`. Line breaks and other control characters in a
+    name are replaced by a space. At most 20 theme lines, then `and <n> more themes`.
+  - **The switch,** as the director is built: off cancels a job that is queued or
+    planning (its attempt stays open, no retry delay), lets a spawn that has begun go on
+    and land, ends every wait for the slot, and keeps the travel points, the retry and
+    cooldown ticks, which run on with the clock. On evaluates nobody at once: each player
+    comes at their next evaluation, with the area, the slot, the cooldown, the retry and
+    the distance as they then are. Setting the value it has does nothing. `/sy help`
+    says that off holds until the server restarts.
+  - **Tests, beyond those of the steps.** Unit tests compare with lines written out in
+    the test, not with what the formatter gives elsewhere: every fact of a player's line
+    alone and the ones that can stand together (free and open; open below the trigger;
+    a wait before an attempt is open; an old outcome beside a running job; one tick left
+    of a retry and of a cooldown, and none); each state of a job, the one the runner
+    ended among them; the owner of a job who is not among the eight; the requester ninth
+    in the world, unknown, and not connected; two identities of one name; an identity
+    listed twice; the themes before the landing, after it, after the job is out, and for
+    a job that found no theme; lines at the byte limit with a character of two units at
+    the cut; a name with a line break; and that a status changes nothing (the records,
+    the jobs, the themes, the draws and the log before and after, and a director that
+    was asked goes on as one that was not). The help tests that count five lines, and
+    the list of commands in the "unknown command" text, are brought along (one unit
+    test, three places in `commands-spawn`). In the game: `/sy director` through the
+    session's own command server says the director is on; the case's own server with a
+    director of its own answers the three forms, the director's `Enabled` checked after
+    each, twice in a row too; one without a director; a sender who is no admin sending
+    `off` changes nothing; an answer goes through `CommandWire` with a ticket and back.
+  - **Not shown by any of it:** a real player's chat, identity and name; a relog; a
+    client's command reaching a server. Single player has no relog (leaving the world
+    ends the session). A run on a server is postponed (Hendrik, 2026-12-12: it needs
+    the mod uploaded first); the three stay open in the handoff.
+
+- [x] **Step 1: Unit tests:** the parsing (the three forms in any case, a fourth word,
+  wrong words); the status lines as the amendment lists them.
+- [x] **Step 2: Run them.** Expected: FAIL.
+- [x] **Step 3: Implement.** The session's order; `DirectorStatus`; the command; the steps
+  in `commands-spawn`.
+- [x] **Step 4: Run the suite.** `RESULT: passed`.
+- [x] **Step 5: By hand, with Hendrik,** in single-player on a planet with the example
+  content, `/sy director` after each step. A cluster is never required: an attempt can
+  fail for the ground (29 of 100 did in the measurement) and then shows as open with a
+  retry.
+  1. A new world, standing on the planet: within half a minute the status shows the
+     first attempt's result, a landed cluster with the moved travel point and a
+     cooldown, or an open attempt with a retry. The job itself is in the list for a
+     third of a second and need not be seen. `/sy clusters` names a landed cluster, and
+     its bearing agrees with the HUD compass (the handoff's open point 6).
+  2. Travel beyond 6 km and stay there: the distance in the status grows; once the
+     cooldown is over, at the next evaluation, a cluster, "nothing this time" (the point
+     moves) or a failed attempt. Whether clusters come ahead is looked at, not counted.
+  3. With no job, no open attempt and no cooldown or retry running: `/sy director off`,
+     travel beyond 6 km: the travel point stays, nothing comes. `on`: at the next
+     evaluation one of the three results of step 2.
+  4. Save, leave, load: the director is on again (also when it was off); `/sy clusters
+     within 50000` names the clusters from before; the status shows the player as new or
+     already their new first attempt's result. (With ten clusters within 15 km there
+     would be no attempt; not to be expected here.)
+  5. Into a safe zone and out; in a seat; dead and respawned; into orbit and back, to
+     another planet if creative travel allows.
+  6. Sync distance allowing: a cluster seen arriving, as an observation of what it looks
+     like from afar.
   What Hendrik reports goes into the notes as run by hand; defaults he wants changed are
-  changed in `DirectorSettings`.
-- [ ] **Step 6:** Stop for review; commit.
+  changed in `DirectorSettings`, with `DirectorSettingsTests`, the documents and the
+  suites. The retry delay is decided here at the latest.
+- [x] **Step 6:** Stop for review; commit.
+
+**As built** (committed 2026-12-13 as `708e280`; reviewed by Astra twice, the second
+verdict "commit as is"):
+
+- As the amendment says, with these choices where it left room: a player without a record
+  gets where they are first and then `new to the director, first attempt free`; every
+  theme line starts with `themes, landed of picked: `; a player with a travel point who is
+  dead, off a planet or offline gets no fact about the way; a requester who is not
+  connected and has no record gets no line; an empty name is shown as the identity id.
+- Beyond the amendment, from the review: a wrong word after `director` is echoed cut to
+  40 characters (`AdminCommand.Echo`), since the whole word took the answer past the
+  wire's 2000 bytes and a remote client drops such a message without a word; within a
+  metre of a planet's centre the distance is `distance not known`; U+2028 and U+2029 are
+  replaced like control characters.
+- **Known and left:** the other commands' errors echo the typed word whole and have the
+  same defect (reproduced for nine shapes; a commit of its own, asked of Hendrik); a
+  trigger with fractions (6000.004) can read `6000 of 6000 m` just before it is reached
+  (for the settings phase); an unclosed quote keeps the tokenizer's own error.
+- **Run by hand** by Hendrik on 2026-12-13 in single player: the status, off and on, and
+  the director's spawns were fine. One finding, not the command's: an area with ten
+  ended clusters from earlier sessions refused for the hour of the ended memory (`the
+  area is full (12 of 10)`). He set the memory to ten minutes (a commit of its own).
+  The world had trash removal on. The retry delay was not changed.
+- Checks: 2322 unit tests, 29 in-game cases, 0 warnings.
 
 ### Task 10: The documents
 
@@ -1229,10 +1349,11 @@ to it:
   noted; the area is counted around the ground below the player; a landing for a player
   who is gone, dead or elsewhere takes the last place known on the job's planet; a busy
   slot is no cause of a retry delay but of the wait; the last check is at the hand-over to
-  the runner, some ticks before the first grid; a player who stops keeps the heading for
-  `HeadingLifeTicks`.
+  the runner, some ticks before the first grid; a heading lasts `HeadingLifeTicks` from
+  the note that last set it, and a gap that long between two notes starts the way anew.
 - [ ] **Step 2: The notes:** stale sentences out (anything that still has the travel
-  record saved). The grid query and the site checks that were left out were done in task 1.
+  record saved). The site checks that were left out (water, dug ground, vegetation) were
+  looked into in task 1 and not built; the notes say which. The grid query and the site checks that were left out were done in task 1.
 - [ ] **Step 3: The roadmap:** phase 8 done; each open point marked "Phase 8" struck with
   what became of it, or moved with its reason; *Found in phase 8*, with the truck that
   breaks on the 14.3° site and digs the ground there (task 2, step 5) under spawn

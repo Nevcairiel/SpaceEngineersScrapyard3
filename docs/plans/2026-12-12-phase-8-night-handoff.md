@@ -22,16 +22,15 @@ file is the truth, not anyone's memory of it.
 | 6 The director | done, committed on 2026-12-12; four independent review rounds; what it has beyond the first plan is in section 2a |
 | 7 The director in the game | done, committed on 2026-12-12; its plan reviewed by Astra before it was built, the result by a Fable reader twice; section 2c |
 | 8 Saved with the world | done, committed on 2026-12-12, as its opposite: nothing of the director is saved (Hendrik); section 2d |
-| 9 The command, and the run by hand | **next**, not started |
-| 10 The documents, the handoff, the phase review | not started |
+| 9 The command, and the run by hand | done, committed on 2026-12-13 (`708e280`); its plan and its result reviewed by Astra; run by hand by Hendrik; section 2e |
+| 10 The documents, the handoff, the phase review | **next**, not started |
 
 Beside the tasks, on `master`: `f92d9ec` (the example content's `Loose` profile from 15° to
 12°, with the recorded plans re-recorded) and `f74517e` (notes on the truck that breaks).
 Nothing is pushed.
 
-Checks as last run, with task 8 as committed: `dotnet test Scrapyard.sln`, 2213 passed, 0
-failed, none skipped (58 fewer than before: the tests of what was removed), and
-`dotnet build Scrapyard.sln --no-incremental` with 0 warnings.
+Checks as last run, with task 9 as committed: `dotnet test Scrapyard.sln`, 2322 passed, 0
+failed, none skipped, and `dotnet build Scrapyard.sln --no-incremental` with 0 warnings.
 The suite in the game (`powershell -File tools\Run-Tests.ps1 -TimeoutSeconds 590`): 29 of
 29, `RESULT: passed`, in 389 s of the 590. The script now also wants exactly one
 `Scrapyard: director: started, on, <n> planets` line in each session and fails on any
@@ -214,6 +213,34 @@ respawn.
   test fails when `TakeOut` does not apply a due landing, nor when it leaves the flight
   in the list.
 
+## 2e. What task 9 left
+
+`/sy director` says what the director is doing, `/sy director on` and `off` switch it
+(`Engine/Directing/DirectorStatus.cs`, which only reads; `AdminCommand`; `CommandServer`,
+which gets the director and its world from the session). The plan's task 9 has the
+amendment after Astra's review of its plan and an "As built" block; the notes' *Admin
+commands* has the lines.
+
+- **Independent reviews are Astra's again** (Hendrik, 2026-12-13, "until told
+  otherwise"). A Fable reader had begun on task 9 and was stopped.
+- **Run by hand** by Hendrik on 2026-12-13, single player: fine. His one finding was the
+  memory of ended clusters: ten ended clusters from earlier sessions kept an area full
+  for an hour. He set it to ten minutes (`TrackingSettings.EndedClusterMemoryTicks`
+  36000, a commit of its own).
+- **Still shown by nothing:** a real player's chat, identity and name on a server
+  (`TryGetIdentityId` with a real Steam id), a relog, a client's command reaching a
+  server and its answer coming back. A run on a server waits until the mod is uploaded
+  (Hendrik, 2026-12-12).
+- **Open for Hendrik:** the other commands' error answers echo the typed word whole; with
+  a pasted word of about 1900 characters the answer passes the wire's 2000 bytes and a
+  remote admin gets none (nine shapes reproduced, task 9's report). The director's own
+  error is cut (`AdminCommand.Echo`, 40 characters); applying it to the others is a
+  commit of its own, recommended, asked and not answered.
+- **Not decided:** the retry delay stays 60 s; the run by hand gave no reason to change
+  it.
+- **For the settings phase:** a trigger with fractions can read `6000 of 6000 m` just
+  before it is reached.
+
 ## 3. What the later tasks have to mind
 
 From the review of task 3; none of it is built, and none of it is in the plan's text of
@@ -355,9 +382,6 @@ lies at 43.3°.
 
 ## 7. Next
 
-1. Ask Hendrik whether Astra is to review task 9's plan before it is built (he asked
-   for that at tasks 6, 7 and 8), then brief an Opus agent for task 9 from the plan,
-   with section 3's and 2d's points on it.
-2. Review it, have it reviewed independently, bring it to Hendrik. Its run by hand is
-   with Hendrik, and the retry delay is decided there at the latest.
-3. Task 10: the documents, the phase 9 handoff, the review of the whole phase.
+1. Task 10: the documents, the phase 9 handoff, the review of the whole phase. Ask
+   Hendrik first whether Astra is to review its plan.
+2. Hendrik's answer on the other commands' long-word answers (section 2e).
