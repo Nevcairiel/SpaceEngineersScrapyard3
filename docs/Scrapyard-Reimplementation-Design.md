@@ -1109,7 +1109,9 @@ The placement job runs over several ticks with a budget of terrain samples per t
      EarthLike by up to 0.12 m at 33° and by up to 4.9 m from 36° on, measured. Up to 30°
      the ground a grid meets there was within 2.3 cm of what the checks saw. The built-in
      `MaxSlope` of 25° keeps pieces off such ground on most planets.
-   - **Not under water**, if a water mod is present. That's a builder option; see §12.
+   - **Water**, if the water mod is present (§12). By default a site is not under water. A
+     theme can also or instead allow the water surface or the sea floor, within its water
+     depths and water coverage.
    - **Full plan** (§5.3). Only a candidate that passed everything above is planned in detail.
 5. The first candidate that passes becomes the site. If none pass within
    `MaxCandidatesPerJob`, the job ends with no spawn. That's normal. The player's travel
@@ -1840,7 +1842,34 @@ Known issues in today's content to decide on during that conversion:
 ## 12. Left to the builder
 
 - Default values for all distances, densities, timings and budgets, tuned in game.
-- Water-mod support (avoid placing under water). Optional for the first version.
+- Water-mod support. Optional for the first version. It offers what MES offers for its
+  planetary installations. When the water mod is loaded, a theme says where it may stand,
+  any combination of three; with more than one, a site that fits any of them passes:
+  - **On land**, the default and the only one a theme has unless it asks for more: the
+    site is not under water.
+  - **On the water surface**: the pieces are placed at the water's height instead of the
+    ground's. The ground's material and slope don't matter there.
+  - **Under water**: the site is on the sea floor. The usual ground checks apply there.
+  - **Water depth**, a smallest and a largest (default: from 0, no largest), for the surface
+    and the sea floor alike. The depth is checked at every point the ground checks sample
+    over the footprint, not at the centre alone.
+  - **Water coverage**, a smallest and a largest share of water in the area around (0 to
+    1, default: no limit). MES samples it at 12 distances 1 km apart in several directions
+    around the player. A theme that can only stand on or in water also needs some water
+    near: MES asks for a share of at least 0.1.
+  - **Static or not:** MES makes every land and sea-floor installation static and leaves a
+    surface one dynamic, so that it floats; in this engine a piece is static or dynamic by
+    its prefab or `ForceStatic` (§4.2, §6.1), so what a floating piece needs is decided
+    when it is built.
+  - The names in the content files are decided when it is built. In MES they are
+    `InstallationSpawnsOnDryLand` (default on), `InstallationSpawnsOnWaterSurface`,
+    `InstallationSpawnsUnderwater`, `MinWaterDepth`, `MaxWaterDepth`, `MinWaterCoverage`
+    and `MaxWaterCoverage` (`Spawning/Profiles/SpawnConditionsProfile.cs`, used in
+    `Spawning/PathPlacements.cs` and `Spawning/SpawnConditions.cs` of the MES reference;
+    `CanSpawnUnderwater` and `MustSpawnUnderwater` there are for ships and creatures). The
+    water mod's API is reached by mod message 50271; MES has a copy of its client
+    (`API/WaterApi.cs`), with `HasWater`, `IsUnderwater`, `GetDepth`,
+    `GetClosestSurfacePoint` and `SphereIntersectsWater`.
 - Clearing trees and bushes under a spawned piece, as the game's own planetary spawner does, if
   mods can do it. Otherwise a structure may spawn with a tree through it.
 - Admin command syntax, for the commands not built yet. The commands built so far set the
