@@ -882,7 +882,7 @@ to it:
   public sealed class SafeZonesCheck : ISiteCheck { }
 
   // SpawnRunner
-  public void Update(int samplesTaken = 0);   // the tick's samples that are already spent
+  public void Update(int workDone = 0);   // the tick's work that is already done (what Director.Update returned)
 
   // ScrapyardSession
   public static Director Director { get; private set; }   // null as Spawns is
@@ -902,6 +902,136 @@ to it:
   update: the tracker, then the director with `SpawnSettings.SamplesPerTick`, then the
   runner with what the director took, each in its own guard. At unload the director and
   its world go before the runner.
+
+- **Amended 2026-12-12, after task 6 and the review of the whole:**
+  - The tick has one budget of work, `SpawnSettings.SamplesPerTick`: samples, and one for
+    a spot of a plan that took none. The director is given all of it and returns what it
+    did, its own ground samples for the area among it; the runner gets what is left, which
+    can be 0 or below, and still looks at its jobs.
+  - The session's director is made with `new DirectorSettings()` as they are, `Enabled`
+    as its default says. The case's directors set `SpawnCooldownTicks = 0` where a part
+    wants a second cluster for the same player.
+  - **A case for the runner's block budget,** `runner-block-budget` (Hendrik: a case in the
+    game, no interface between the runner and the tracker for a unit test): a runner of
+    the case's own with a fake `IPieceFactory` as `TrackingTest` has one and pieces of
+    known block counts. The blocks started in a tick stay within `BlocksPerTick` by the
+    runner's rule, one piece over as the code allows, also across two jobs in one tick.
+    It fails when the runner's deduction is replaced by a reset to the full budget.
+  - **Measured for Hendrik and logged by the case:** how long a spawn lasts, from the
+    job's spawning line to its end, per theme of the example content, warm and at first
+    use, and a whole job from its start; how many candidates a job needs on the test
+    planet and how often it ends with no site; the time of an update with a job. He
+    decides from them whether `MaxSpawnsInFlight` stays 1 and whether a failed attempt
+    waits less than a minute; the task changes neither.
+  - With two slots two jobs can stand closer than `MinGridClearance` (handoff 2b). Not
+    fixed here; the case uses one slot.
+
+- **Amended 2026-12-12, after Astra's review of this task's plan.** Where it and the text
+  above differ, this holds.
+  - **Safe zones, the lookup.** `GetSafeZonesInAABB` is no superset: the game indexes a
+    zone at its centre ± 501 m, and a box zone of 1000 m a side, turned, reaches 866 m
+    (reproduced: such a zone holding a point was not returned). The box asked with is the
+    point's or the candidate sphere's, **made larger by 400 m** on every side; the zones
+    it gives are then tested themselves. The notes' sentence on the superset is corrected.
+  - **Safe zones, "touches".** The game's `Intersects` of two spheres and of an oriented
+    box with a sphere are strict, miss exact contact, and the box's misses a sphere of
+    radius 0 inside it. The check is its own: an enabled zone refuses a candidate when the
+    distance from the candidate's centre to the zone (a sphere: to its centre less its
+    radius; a box: to the nearest point of the oriented box, 0 inside) is **at most** the
+    candidate's radius. A player is in a zone by the game's `Contains(point)`.
+  - **Grids.** One `GetAllTopMostEntitiesInSphere` with `Both` and the radius
+    `candidate.Radius + clearance`, into a list of the check's own that is cleared before
+    every call. Of what it gives only cube grids count, whoever owns them; not those
+    marked for close and not those without physics (projections and previews; a real grid
+    made without physics is exempt too, accepted). A grid refuses when the nearest point
+    of its `WorldAABB` to the candidate's centre is **at most** radius plus clearance
+    away; never its pivot. The box is the whole grid's, so a long grid keeps more ground
+    free than it covers: accepted, it is cheap and the same every time.
+  - **Players.** An entry for every connected player that is no bot (`IsBot`; the
+    server's own identity is not filtered). Without a character, or with one that is dead
+    or closing: `Alive` false, `Planet` 0, and nothing asked that needs a position. Else
+    the **character's** position, also seated and while remote-controlling a grid
+    elsewhere (never `GetPosition()`, never the body's physics, which a seat switches
+    off). The world's own list is cleared for each call.
+  - **Which planet.** In range of a planet's gravity component (the range's edge counts).
+    Of several, the smallest distance to the centre less the average radius, and of equal
+    ones the smaller entity id. It is an approximation, the ground differs from the
+    average radius by more than a kilometre: accepted, and said so in the class comment.
+    A planet the terrain refuses is not kept and does not count; another in range does.
+    A planet that is closing is taken out at once.
+  - **A planet that goes while a job runs:** nothing is done about it (Hendrik,
+    2026-12-12: planets come and go at an admin's setup of a world, not in play). The
+    review reproduced that such a job goes on with the planet object it has; a job lasts
+    3 to 21 ticks. A check in the director before each step was built and taken out
+    again. The world still drops a planet that is closing, so no new job begins on it.
+  - **The planets, kept.** The world listens first and then reads the planets there are,
+    adds a planet once, removes by the same object, and logs one line per planet it
+    refuses (no generator, no gravity component, the terrain's refusal). Each handler has
+    its own guard. If the constructor fails, it stops listening before it throws.
+  - **The session.** The director is made in a guard of its own, after the tracker, the
+    runner and the commands: when it or its world fails, they stay, `Director` is null and
+    one error line says so. It is made and updated only where the session already makes
+    the tracker (the server, a local host and single player among it; never a client of a
+    multiplayer game). It is not made when the saved table could not be read. A line at
+    its start: `Scrapyard: director: started, <on|off>, <n> planets`. When the director's
+    update throws out of its guard, the runner is given no budget for plans in that tick
+    and still looks at its jobs. Unload: the director, its world, then the tracker and the
+    runner as now, each in its guard, also after a start that failed halfway.
+  - **The frame,** for the notes and the class comments: the game's completions, then the
+    tracker, the director, the runner. An anchor that arrived opens its record in the
+    completion; the runner sees it in the same update, the director in the next. A job
+    made in an evaluation is stepped first in the next update. The director counts ticks
+    by the table's clock only, so a pause and a low simulation speed stretch every
+    interval.
+  - **On from this task** (Hendrik, 2026-12-12: `master` is not used on a real world
+    yet): the session's director is enabled as `DirectorSettings` has it, though nothing
+    is saved before task 8 and there is no switch before task 9. Until then a restart
+    forgets all travel, and every player's first evaluation gives a cluster without a
+    roll.
+  - **Between the last check and the grids,** some ticks pass (measured in phase 6: the
+    first grid 4 to 8 ticks after the plan; more when the tick's blocks are used up).
+    The checks hold at the hand-over to the runner; a ship that flies in after it is not
+    seen. **Accepted** (Hendrik, 2026-12-12): no second check before the anchor. The task
+    measures the window; design §5.2 step 6 is brought to it in task 10.
+  - **Step 2 as it will be:** `Run-Tests.ps1` stops at a build that fails, so the first
+    run fails at the build, not with `MOD_ERROR`.
+  - **The case, made stricter.** A fixed seed for each director, every job and outcome
+    recorded, and the part passes only on the job it means (a first attempt that failed
+    and a retry that passed is a failure of the part). *A first cluster:* the distance
+    from the player to the circle at least `MinSpawnDistance` less nothing, to the centre
+    at most `MaxSpawnDistance`; the plan handed over and the spawn's outcomes, each
+    piece that was added with its grids in the world and in the record; the replay from
+    the logged theme, seed and site compares pieces, parents, transforms and dropped
+    pieces. *Travel:* job starts watched through the whole wait, not the list at its end;
+    just under 6000 m no job, beyond it one; a candidate known to conflict refused through
+    the director's own checks. *The real checks:* empty ground first, then the fixtures;
+    just inside and just outside the clearance; a long grid whose pivot is far and whose
+    box is near; a grid without physics; characters or floating objects in the same
+    query; the closing tick and the next; the zones with exact contact, a candidate
+    wholly inside, and the turned box across a 5 km cell's edge that the unpadded lookup
+    misses. *The real world:* the list given is appended to and a sentinel in it stays;
+    the same `PlanetGround` twice; `Unload`, after which adding a planet changes nothing;
+    the session's own director is there and wrote its line. *The budget:* a terrain that
+    counts on its own and a plan long enough to need several ticks; its progress equals a
+    reference `PlanJob` stepped with exactly what was left, for a rest above 0, of 0 and
+    below 0; a spawn already running goes on in all three; the session's hand-over is
+    what is exercised, or the case says that it is not. *The block budget:* an anchor of
+    1000 blocks or more and a second anchor that is ready and must wait a tick; two jobs
+    with ready pieces of 700, 400 and 100 blocks where the last waits; starts per tick
+    recorded in the fake factory. Both cases come before the cases that prepare a save,
+    and each cleans up its grids, zones and jobs at a deadline of its own before the
+    runner's timeout, which cleans up nothing.
+  - **What no case on an empty server can show,** said in the notes and left for the run
+    by hand of task 9: `Players` with a real player (on foot, seated, remote-controlling
+    far away, dead, respawned, at the gravity's edge, in a safe zone, as host, as a client
+    who joins).
+  - **The measurements, apart from the cases' pass or fail** and bounded in time: with the
+    settings as shipped (24 candidates), a stated number of jobs at stated places of the
+    test planet, each with theme, seed, outcome and reason; per job the ticks from its
+    start to its first step, the hand-over, the anchor's start, the first grid, the job's
+    end and the slot free; a queue of made-up players on one slot, to see how many jobs a
+    minute the run interval lets through; the director's and the runner's time per update
+    apart, typical and slowest. What is measured after other cases spawned is called warm.
 
 - [ ] **Step 1: The in-game case `director-spawns`,** on a table, tracker, runner and
   director of its own, with a world that wraps the real `GameDirectorWorld`: its planets
@@ -927,8 +1057,9 @@ to it:
   - *The real world.* `new GameDirectorWorld().Players` gives no player on the test server
     and does not throw; `Planet` gives the test planet with its generator, and null for an
     id that is no planet.
-  - *The budget.* A tick in which the case's director planned gave the runner the samples
-    it took: the runner's own plan, started in that tick, took none over the rest.
+  - *The budget.* A tick in which the case's director planned gave the runner the work
+    it did: the runner's own plan, started in that tick, did none over the rest. It fails
+    when the runner is given 0.
 - [ ] **Step 2: Run it.** Expected: FAIL, the game's classes do not exist (the mod does
   not compile: `MOD_ERROR` in the log).
 - [ ] **Step 3: Implement** the three classes, the runner's argument and the session.

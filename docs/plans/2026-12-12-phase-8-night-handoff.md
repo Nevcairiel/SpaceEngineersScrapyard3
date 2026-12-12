@@ -20,8 +20,8 @@ file is the truth, not anyone's memory of it.
 | 4 A site: the theme, the ring, the checks | done, committed on 2026-12-12; its review changed task 5 in the plan (a candidate is taken to the ground before it is checked) |
 | 5 The placement job | done, committed on 2026-12-12; reviewed by Astra in three passes |
 | 6 The director | done, committed on 2026-12-12; four independent review rounds; what it has beyond the first plan is in section 2a |
-| 7 The director in the game | **next**, not started |
-| 8 Saved with the world | not started |
+| 7 The director in the game | done, committed on 2026-12-12; its plan reviewed by Astra before it was built, the result by a Fable reader twice; section 2c |
+| 8 Saved with the world | **next**, not started |
 | 9 The command, and the run by hand | not started |
 | 10 The documents, the handoff, the phase review | not started |
 
@@ -29,12 +29,12 @@ Beside the tasks, on `master`: `f92d9ec` (the example content's `Loose` profile 
 12°, with the recorded plans re-recorded) and `f74517e` (notes on the truck that breaks).
 Nothing is pushed.
 
-Checks as last run, after the fixes of section 2b: `dotnet test Scrapyard.sln`, 2271
-passed, 0 failed, none skipped, and `dotnet build Scrapyard.sln --no-incremental` with 0
-warnings. The suite in the game (`powershell -File tools\Run-Tests.ps1 -TimeoutSeconds
-590`): 26 of 26, `RESULT: passed`, with the case `split-three-parts` new and
-`cluster-claimed` longer. Tasks 3 to 6 are engine code that nothing in the mod uses yet;
-the suite ran for the fixes to the tracker and the runner, which the game does use.
+Checks as last run, with task 7 as committed: `dotnet test Scrapyard.sln`, 2271 passed, 0
+failed, none skipped, and `dotnet build Scrapyard.sln --no-incremental` with 0 warnings.
+The suite in the game (`powershell -File tools\Run-Tests.ps1 -TimeoutSeconds 590`): 29 of
+29, `RESULT: passed`, in 395 s of the 590. The script now also wants exactly one
+`Scrapyard: director: started, on, <n> planets` line in each session and fails on any
+other line of the session's director, a warning among them.
 
 ## 2. What task 3 left
 
@@ -135,11 +135,12 @@ Found and left, **to mind later**:
   components (`MySession.Unload`, read in the decompiled game); Astra's save and reload
   gave a player who had not moved the cluster and a second job.
 - **The runner's block budget has no unit test:** a spawn needs the real tracker, which
-  cannot be built outside the game. Either the runner takes the tracker's three calls as
-  an interface, or a case in the game with a fake `IPieceFactory`. The roadmap has the
-  gap already.
-- **Open for Hendrik, asked and not answered:** whether a scatter distance that large is
-  refused when content is loaded.
+  cannot be built outside the game. **Task 7 builds a case in the game for it** (Hendrik,
+  2026-12-12), with a fake `IPieceFactory` as `TrackingTest` has one: pieces of known
+  block counts, and how many are started in a tick. No interface between the runner and
+  the tracker for a unit test's sake.
+- **For phase 11 (Hendrik, 2026-12-12):** a scatter distance that large gets a warning
+  when content is loaded, with the other checks of the settings.
 - Small: a piece times out at its 601st look, the design says 600 ticks; the admin's list
   shows a cluster about to end as live for one tick.
 - Reached only by a collaborator that calls back in or is broken, left: `Unload` or a
@@ -148,6 +149,32 @@ Found and left, **to mind later**:
   table clock at `long.MaxValue`; an end handler that holds the ends during a release.
 - Read in the game, not seen to happen: `MyPrefabManager` pushes callbacks onto one
   `Stack<Action>` from the game thread and from its worker.
+
+## 2c. What task 7 left
+
+The director runs in the game: `Game/Directing` (`GameDirectorWorld`, `GridsCheck`,
+`SafeZonesCheck`), the session (`ScrapyardSession.Director`, `UpdateEngine`), the runner's
+`Update(workDone)`. The plan's task 7 has two blocks of amendments that say it as built;
+the notes' *Director* and *Safe zones* have what was read and run, and the measurements.
+
+- **It is on** (Hendrik: `master` is not used on a real world yet), with no switch before
+  task 9 and nothing saved before task 8.
+- **Decided by Hendrik on the way:** no second check before the anchor (the first grid
+  comes 2 to 5 ticks after the hand-over); a job whose planet goes while it runs is not
+  stopped (the check was built and taken out; the world still follows planets that are
+  added and removed); `MaxSpawnsInFlight` stays 1 (a job held the slot 3 to 28 ticks of a
+  run interval of 60).
+- **Open for Hendrik, asked and not answered:** whether a failed attempt waits less than
+  a minute. Measured: 29 of 100 jobs with 24 candidates found no site, all for the ground.
+- **Not explained:** single updates of the runner of 9 to 12 ms, also with nothing to do.
+  Offered to Hendrik as a follow-up: time the same stretch around an empty body as a
+  control, to see whether the pauses are the game's.
+- **No test holds:** `Players` with a real player (the run by hand, task 9); the session
+  not made on a client and not made after a table that could not be read; the
+  constructor's guard for one planet that throws; the tie of two planets by entity id.
+- `PlayersCheck` asks the world's `Players` once per candidate, and the game's world works
+  out planet and safe zone for every player each time. Cheap in the measurements (made-up
+  players); if it shows with many real players, one reading per update is the change.
 
 ## 3. What the later tasks have to mind
 
@@ -180,6 +207,7 @@ those tasks yet. **Whoever briefs a task reads its point here first.**
       its own that it can switch off, or the job gets a way to be dropped.
     - The planet of a job is `PlacementJob.Planet`.
 - Task 7:
+  - The case in the game for the runner's block budget (section 2b).
   - **To measure and bring to Hendrik:** how long a spawn lasts in the game, and with it
     `MaxSpawnsInFlight` 1 or 2 (he asked; one slot serves about 600 clusters an hour at
     300 ticks a spawn, which was an assumption; the budgets per tick are shared, so a
@@ -303,9 +331,11 @@ lies at 43.3°.
 
 ## 7. Next
 
-1. Brief an Opus agent for task 7 from the plan, with section 3's points on it and
-   section 2a for what the director is. It is the first that runs in the game: the suite
-   in the game is run for it.
-2. Review it, have it reviewed independently, bring it to Hendrik with the two
-   measurements of section 3.
-3. Task 8 the same way; ask Hendrik about dropping records when it is briefed.
+1. Brief an Opus agent for task 8 from the plan, with section 3's points on it (the
+   window of a save, which Astra confirmed in the game's code, section 2b; a text that is
+   wrong must not be written over a good save). Ask Hendrik about dropping records when
+   it is briefed. Astra reviews a plan or a result when Hendrik asks for it; he did for
+   task 7's plan.
+2. Review it, have it reviewed independently, bring it to Hendrik.
+3. Task 9 the same way; its run by hand is with Hendrik, and the retry delay is decided
+   there at the latest.

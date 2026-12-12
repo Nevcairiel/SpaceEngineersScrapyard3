@@ -1342,8 +1342,17 @@ of the three.
   stored in the cells the box touches: each zone is stored with a box of its position ± 501
   m (`MySafeZone.MAX_RADIUS` 500 + 1) in cells of 5 km. A box of 2 m at a zone's centre
   gave that zone and the others of the same cell (3 or 5 of five zones 600 to 2400 m
-  apart); boxes 4, 8 and 20 km away along the zone's up gave none. So it is a coarse
-  superset, and each zone it gives is to be tested.
+  apart); boxes 4, 8 and 20 km away along the zone's up gave none. Each zone it gives is to
+  be tested.
+  - **Correction (phase 8 task 7): it is no superset.** Read (`AddSafeZone`,
+    `InitInternal`, `MyStaticObjectsCluster`): the stored box is the centre ± 501 m
+    whatever the zone's shape, and a box zone may be 1000 m a side, so turned it reaches
+    866 m along a world axis. A cube of 1000 m at (4400, 2000, 2000), turned 45° about Z,
+    holds (5050, 2000, 2000), and a box at that point gave no zone (tried against the
+    game's maths library, and the like of it run in `director-spawns`: a turned box across
+    a cell's edge). The engine asks with a box made 400 m larger on every side; tried
+    against the game's index with about 400,000 candidates at the largest box, a padding
+    of 0 missed 5253, of 300 missed 22, of 366 and of 400 none.
 - **Tests on a zone** (run, with zones of radius 100 m and boxes of 200 × 100 × 300 m, both
   turned, enabled and disabled; the same answers for each):
   - `Contains(Vector3D)` was right for spheres and boxes, 1 m inside and 1 m outside along
@@ -1358,6 +1367,13 @@ of the three.
     and false 3 m off a box's corner where it lies inside the box's bounding sphere. The
     zone's `PositionComp.WorldVolume` (that bounding sphere) said true in all of them: too
     coarse.
+  - Read and tried (phase 8 task 7): both `Intersects` above compare strictly, so a sphere
+    that just touches is not met, and the box's is false for a sphere of radius 0 inside
+    it. `SafeZonesCheck` measures the distance itself and refuses at or under the
+    candidate's radius: to a sphere zone its centre's distance less its radius, to a box
+    zone the distance to the nearest point of the turned box, 0 inside (against an
+    independent calculation for 200,000 random zones and points the worst difference was
+    4.5e-11 m).
   - `Contains(BoundingSphereD, ContainmentType.Intersects)` gave the same answers here, but
     by the code it is false for a sphere wholly inside the zone (that is `Contains`), so it
     is not a test of "touches". `Contains(BoundingBoxD)` is inverted (read: it returns
@@ -1532,6 +1548,87 @@ read.
   - So holding the truck made nothing worse: the child was not thrown off and the truck did
     not jump when let go. The 10.79° is the wheelbarrow settling onto its legs from its
     authored place, as on the ground (*Planet physics and dynamic grids*).
+- **The director in the game** (phase 8 task 7; run in `director-spawns` on the dedicated
+  test server unless it says read).
+  - **A frame:** the game's completions (a prefab that arrived opens its cluster's record
+    there), then the session's update: the tracker, the director, the runner. The runner
+    sees an anchor that arrived in the same update, the director in the next. A job made
+    in an evaluation is stepped first in the next update. The tick has one budget of work
+    (`SpawnSettings.SamplesPerTick`): the director is given all of it, the runner what is
+    left, which can be 0 or below; the runner looks at its jobs all the same. When the
+    director's update throws, the runner's plans get nothing in that tick.
+  - **Between the last check and the grids:** the first grid came 2 to 5 ticks after the
+    plan was handed to the runner. The checks hold at the hand-over (Hendrik, 2026-12-12:
+    accepted, no second check).
+  - **Players** (read: `MyPlayerCollection.GetPlayers`, `MyPlayer`, `MyCockpit.AttachPilot`,
+    `MyRemoteControl`): `GetPlayers` walks a dictionary and allocates one enumerator a
+    call; `Character` is the identity's character, the same seated and on foot; a seated
+    character has its physics off, so nothing is asked of its physics. The world takes
+    the character's `PositionComp` position, never `GetPosition()`. **Not shown by any
+    case:** the test server has no player. On foot, seated, remote-controlling far away,
+    dead, respawned, at the gravity's edge, in a safe zone, as host and as a client who
+    joins are for the run by hand (task 9).
+  - **Which planet:** in range of the gravity component (read: `IsPositionInRange` is
+    `<=`, the edge counts); of several the smallest distance to the centre less the
+    average radius, of equal ones the smaller entity id. An approximation: the ground of
+    EarthLike is 1095 to 1997 m over its average radius (*Terrain sampling*).
+    `/sy theme … at` takes `GetClosestPlanet`, the nearest centre among the voxel boxes
+    that hold the point: for a moon in its planet's gravity the two can differ.
+  - **Planets kept:** the world listens to entity add and remove and then reads the
+    planets there are (read: both events are raised on the update thread, from
+    `MyEntities.Add` and the removal; the mod's wrapper removes a handler by target and
+    method). A planet added later was kept; one that was closed was gone in the call and
+    in the next tick; an unloaded world keeps what it had. A job that is
+    running when its planet goes is not stopped (Hendrik, 2026-12-12; a job lasts 3 to
+    21 ticks, and planets go at an admin's setup, not in play); what the game answers on
+    a deleted planet's ground was not tried (read: `MyPlanet.BeforeDelete` clears the
+    provider, and the surface query then gives the centre).
+  - **Grids near a candidate:** in the tick a grid is closed the query still gives it,
+    marked for close; the check leaves it out from that tick on. The check takes the
+    nearest point of a grid's `WorldAABB` (read: `BoundingBoxD.Distance` is 0 inside), not
+    its pivot, and no grid without physics.
+  - **A moon for a case** (`director-spawns`): `SpawnPlanet` puts the planet's centre
+    28.4 km from the position it is given, so the case spawns one far off first to
+    measure that. With a moon inside the test planet's gravity (which reaches 103,093 m),
+    a point 1500 m over the moon and 30 km over the planet's ground is in both gravities,
+    and the world gives the moon.
+  - **Changes of owner, told twice** (`cluster-claimed`; read `MyCubeGrid.SmallOwners`,
+    `RecalculateOwnersThreadSafe`, `ChangeBlockOwnership`): reading `SmallOwners` after a
+    `ChangeOwner` recalculates and raises `OnBlockOwnershipChanged` on the spot; the
+    recalculation the game had scheduled still runs in its after-simulation and raises it
+    again, grid by grid in the order of a `HashSet<MyEntity>`, which is not the order of
+    the calls and was not the same in every run (14 of 15 runs one way).
+  - **Measured, with the settings as shipped, on EarthLike, warm unless it says so**
+    (`director-measured`, 2026-12-12, example content, an empty server):
+    - A spawn, from the hand-over to its end: Farm 8 ticks at first use and 5 after,
+      Paddock 12 and 8, Works 15 (34 in one run). A whole job, from its start to the slot
+      free: 7 to 21 ticks when it spawned, 3 when it found no site.
+    - 100 places spread over the planet, placing only: 71 found a site, 29 none, every
+      one of the 29 for the ground at all 24 candidates. A job that found a site needed 1
+      to 24 candidates, the median 6, the mean 7.7.
+    - A queue of 8 made-up players on one slot, run twice in the session: a job starts
+      only at a run, every 60 ticks, and held the slot 3 to 28 ticks, 17 to 20% of the run
+      interval in the mean.
+    - **The director's update, game thread.** The first of a session that evaluated took
+      15 ms and the first that stepped a job 46 to 81 ms; in the second pass of the same
+      session the same two took 0.02 and 0.6 ms, so it is the first use of the code (roll,
+      planner, checks), once per session. Warm, an update that stepped a job took 0.5 ms
+      typically and 0.9 ms at the slowest of 18; one that only evaluated 0.015 ms; one
+      that did neither nothing to speak of. Of 8 ms for 19 job steps (7399 samples, 115
+      candidates checked) the terrain took 2.6 ms, the grid queries 0.18 ms for 115, the
+      safe zones 0.12 ms, the hand-over to the runner 0.007 ms for 5, and the rest (the
+      planner between its samples, the engine's own checks, the roll) 5.1 ms. The case's
+      players are made up: what the real `Players` costs is not in it.
+    - **The runner's update, game thread:** 0.02 to 0.05 ms typically with a spawn in
+      flight, nothing to speak of with none. **Not explained:** single updates of 9 to 12
+      ms, in both passes, also with no spawn in flight and nothing started or arrived. The
+      case times from outside and can't tell the runner's own work from a pause of the
+      thread; `System.GC` is refused by the analyzer (`MDK01`), so a collection can't be
+      counted.
+  - **The runner's blocks** (`runner-block-budget`): a piece is started while the blocks
+    started before it in the tick are under 1000, so one piece goes over, also across two
+    jobs; with the deduction taken out the case fails.
+
 - **The site checks left out** (design §5.2; Hendrik, 2026-12-11).
   - Run, called once at the test site: `MyVoxelBase.GetMaterialAt(ref Vector3D)` gave
     `Ice_03` 1 m under the surface. `GetVoxelContentInBoundingBox_Fast(localBox,
