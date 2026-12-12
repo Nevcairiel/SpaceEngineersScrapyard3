@@ -112,7 +112,7 @@ namespace Scrapyard.UnitTests.Content
             Assert.Equal(-0.5f, hangar.GroundOffset);
             Assert.False(hangar.GroundOffsetIsOwn);
             Assert.Equal(4, hangar.Slots.Count);
-            Assert.Equal(15f, registry.Structures["ScrapyardExample/(NPC-SY) Wheelbarrow"].MaxSlope);
+            Assert.Equal(12f, registry.Structures["ScrapyardExample/(NPC-SY) Wheelbarrow"].MaxSlope);
 
             ThemeDef works = registry.Themes["ScrapyardExample/Works"];
             StructureDef outpost = registry.Structures[works.Anchor.Ref];

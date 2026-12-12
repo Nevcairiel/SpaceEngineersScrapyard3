@@ -22,6 +22,6 @@
   </ProcessingRules>
 
   <StructureProfile Id="Building" MaxSlope="8" MaxHeightVariation="2" GroundOffset="-0.5" />
-  <StructureProfile Id="Loose" MaxSlope="15" />
+  <StructureProfile Id="Loose" MaxSlope="12" />
   <SlotProfile Id="NearAnchor"><Scatter Distance="5-10" /></SlotProfile>
 </ScrapyardManifest>

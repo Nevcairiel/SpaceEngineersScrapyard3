@@ -28,16 +28,16 @@ Job 2: ScrapyardExample/Farm, seed 15, towards (0.959, 0.679, 0.087)
   6: ScrapyardExample/(NPC-SY) Wheelbarrow, Scatter of 0, at (2.4, 8.8), bottom 0.0, heading 152.3
   left out: ScrapyardExample/(NPC-SY) Fence #01 of 0: slope 11.0° over MaxSlope 8°
 Job 3: ScrapyardExample/Farm, seed 24, towards (0.005, 0.962, -0.649)
-  planned: radius 33.7 m of 129.6 m at most
+  planned: radius 39.4 m of 129.6 m at most
   0: ScrapyardExample/(NPC-SY) Silo #01, Anchor, at (0.0, 0.0), bottom -1.3, heading 149.3
   1: ScrapyardExample/(NPC-SY) Wheelbarrow, Scatter of 0, at (-4.7, -9.4), bottom 0.0, heading 332.3
   2: ScrapyardExample/(NPC-SY) Dumpster #01, Scatter of 0, at (28.4, -13.3), bottom 0.0, heading 22.1
-  3: ScrapyardExample/(NPC-SY) Wheelbarrow, Scatter of 0, at (-13.2, -17.7), bottom 0.0, heading 243.6
-  left out: ScrapyardExample/(NPC-SY) Fence #01 of 0: height variation 2.9 m over MaxHeightVariation 2 m
-  left out: ScrapyardExample/(NPC-SY) Fence #01 of 0: its line was not started
-  left out: ScrapyardExample/(NPC-SY) Fence #01 of 0: its line was not started
-  left out: ScrapyardExample/(NPC-SY) Fence #01 of 0: its line was not started
-  left out: ScrapyardExample/(NPC-SY) Fence #02 of 0: its line was not started
+  3: ScrapyardExample/(NPC-SY) Wheelbarrow, Scatter of 0, at (10.1, -26.3), bottom 0.0, heading 304.5
+  4: ScrapyardExample/(NPC-SY) Fence #01, LineFirst of 0, line 4, at (14.6, -33.7), bottom -0.9, heading 203.5
+  left out: ScrapyardExample/(NPC-SY) Fence #01 of 0: slope 8.0° over MaxSlope 8°
+  left out: ScrapyardExample/(NPC-SY) Fence #01 of 0: height variation 2.1 m over MaxHeightVariation 2 m
+  left out: ScrapyardExample/(NPC-SY) Fence #01 of 0: height variation 3.2 m over MaxHeightVariation 2 m
+  left out: ScrapyardExample/(NPC-SY) Fence #02 of 0: height variation 4.8 m over MaxHeightVariation 2 m
 Job 4: ScrapyardExample/Farm, seed 13, towards (-0.656, 0.577, -0.601)
   rejected: the anchor ScrapyardExample/(NPC-SY) Water Tower #01 can't stand here: slope 24.3° over MaxSlope 8°
 Job 5: ScrapyardExample/Works, seed 2, towards (0.251, -0.073, 0.857)
