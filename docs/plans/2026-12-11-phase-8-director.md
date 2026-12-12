@@ -83,6 +83,7 @@ spawn runner*, *Planet physics and dynamic grids*. Roadmap:
   | `TravelDistanceTrigger` | 6000 m | MES's default |
   | `SpawnChancePerTrigger` | 0.6 | |
   | `RetryDelayTicks` | 3600 | a minute |
+  | `SpawnCooldownTicks` | 7200 | two minutes after a cluster of theirs landed, a player gets no new attempt (Hendrik, 2026-12-12); 0 or below: none |
   | `AreaRadius` | 15000 m | MES: 10 per 15 km |
   | `MaxClustersPerArea` | 10 | |
   | `MaxSpawnsInFlight` | 1 | |
@@ -93,6 +94,14 @@ spawn runner*, *Planet physics and dynamic grids*. Roadmap:
   | `MaxCandidatesPerJob` | 24 | |
   | `CandidatesPerTick` | 4 | checked without being planned |
   | `TravelSeen` | 50 m | moved level, over any number of evaluations, to have a direction |
+  | `HeadingLifeTicks` | 7200 | two minutes; a direction that was not set anew in that time is none. A note that comes this long after the last one starts the way anew, so `Warnings()` warns of a life above 0 that is not over the gap between two evaluations (`EvaluationIntervalTicks` rounded up to a run) |
+
+- **A direction of travel does not outlive the travel** (Hendrik, 2026-12-12, built with
+  task 6). A heading that was not set anew for `HeadingLifeTicks` is dropped, while the
+  place the next one is measured from stays, so that slow travel still adds up; a player
+  who stopped then gets candidates spread evenly (design §5.2). A change of planet clears
+  the heading and starts the way anew: measured from the old planet it meant nothing.
+  Neither is saved.
 
 - **A player's record is kept by identity id** (Hendrik, 2026-12-11), the id the game
   gives the player in this world, not by Steam id. Read in the game: it stays the same over
@@ -254,21 +263,24 @@ named.
 
 1. **The player of a running job is gone:** disconnected, dead, off the planet. The job
    goes on; its outcome is written to the record by identity id; when a cluster spawned the
-   travel point moves to where the player was seen last. Nothing throws. (Task 6)
+   travel point moves to where the player was seen last on the job's planet. Nothing
+   throws. (Task 6)
 2. **A record whose planet is no longer in the world,** or that was saved on another planet
    than the player stands on: far enough, the chance applies, and nothing asks the missing
    planet for anything. (Tasks 3, 6)
 3. **Two players side by side pass their travel check in the same run.** The second finds
-   the first one's job in flight: with one job allowed their attempt fails for now and
-   stays open; with two allowed both count in the area and their sites can't overlap.
-   (Task 6)
+   the first one's job in flight: with one job allowed the second waits for their next
+   evaluation, without a retry delay and without having rolled (Hendrik, 2026-12-12; an
+   attempt is opened by the roll, which comes after the slot); with two allowed both count
+   in the area and their sites can't overlap. (Task 6)
 4. **Something of the game throws inside a job:** a site check, the terrain, the spawn. The
    job fails as an attempt with the error logged once, its reservation is released, the
    player waits the retry delay, the other jobs and players go on. (Tasks 5, 6)
 5. **Nothing can be placed for a long time:** no theme for the planet, an owner faction
    that is gone, ground where no candidate fits, an area that is full. Each costs one
    attempt per retry delay, never one per evaluation or per tick, and the travel point and
-   the open attempt stay. (Tasks 5, 6)
+   the open attempt stay. A placement slot that is busy is not among them: it costs the
+   waiting player one evaluation, which starts no job and writes no line. (Tasks 5, 6)
 
 ---
 
@@ -737,11 +749,11 @@ to it:
       /// <summary>Once per tick, after the table's tick. Returns the terrain samples its jobs took.</summary>
       public int Update(int sampleBudget);
 
-      /// <summary>The saved records become the director's. Before the first update.</summary>
+      /// <summary>The saved records become the director's. Before the first update, or later while no job is in flight.</summary>
       public void Load(IList<PlayerTravel> saved);
-      /// <summary>The records as TravelText writes them.</summary>
+      /// <summary>The records as TravelText writes them, with every cluster whose anchor has arrived already counted for its player.</summary>
       public string Text();
-      /// <summary>Drops every job; no callback of a spawn changes anything afterwards.</summary>
+      /// <summary>Drops every job and ends the waits; no callback of a spawn changes anything afterwards, and the jobs write nothing more.</summary>
       public void Unload();
   }
   ```
@@ -749,35 +761,77 @@ to it:
   budget (none is stepped with nothing left); a job that has ended is taken out and its
   outcome applied. Then, when `Enabled` and `table.Now` is a multiple of
   `RunIntervalTicks`: the players are read from the world, each noted (a record is made for
-  a new identity id), and up to `PlayersPerRun` of those whose `EvaluateAt` has come are
-  evaluated, the one that waited longest first; each gets `EvaluateAt = Now +
-  EvaluationIntervalTicks`.
+  a new identity id), and up to `PlayersPerRun` are evaluated: first those who wait for the
+  slot while one is free (below), then those whose `EvaluateAt` has come, the one that
+  waited longest first; each gets `EvaluateAt = Now + EvaluationIntervalTicks`. An `Update`
+  called from within one of the director's own calls does nothing.
 - **An evaluation** (design §5.1), stopping at the first that does not hold:
   1. alive, in a planet's gravity, not in a safe zone, the planet known to the world;
   2. `Travel.Note` with the planet's up at the player;
-  3. no job of theirs in flight, and `Now >= RetryAt`;
+  3. no job of theirs in flight, `Now >= RetryAt` and `Now >= CooldownUntil`;
   4. the attempt is open, or `Travel.FarEnough`;
-  5. the area: `table.CountNear(position, AreaRadius)`, plus every job in flight whose
-     cluster has no live record yet: one that has no reservation counts, one that has
-     counts when its centre is within `AreaRadius`. At or over `MaxClustersPerArea`: a
-     failed attempt, `the area is full (<n> of <max>)`;
-  6. in flight: `Jobs.Count >= MaxSpawnsInFlight`: a failed attempt, `another placement is
-     in flight`;
+  5. the area, counted around the ground under the player (one terrain sample; a player
+     20 km up has no cluster within 15 km of where they fly): `table.CountNear(ground,
+     AreaRadius)`, plus every job in flight whose cluster has no live record yet: one that
+     has a reservation counts when its centre is within `AreaRadius`, one that has none
+     when the ground point of the evaluation that started it is (design §5.1). At or over
+     `MaxClustersPerArea`: a failed attempt, `the area is full (<n> of <max>)`;
+  6. in flight: `Jobs.Count >= MaxSpawnsInFlight`: the evaluation ends with the outcome
+     `another placement is in flight` and **no retry delay**; the player is looked at again
+     at their next evaluation (Hendrik, 2026-12-12: with a delay, players evaluated right
+     after one whose jobs always fail never got the slot). The player now **waits for the
+     slot** (below);
   7. unless the attempt is open: with `FirstUsed` false it opens without a roll; else
      `master.NextDouble() < SpawnChancePerTrigger` opens it, and a roll that fails moves the
      travel point to the player and ends the evaluation with `the chance said no`;
   8. a job: its id from a count of the director's own, its seed `master.Next()`, the
      player's position and heading.
-- **A failed attempt** (steps 5 and 6, and a job that ends Failed) sets `RetryAt = Now +
-  RetryDelayTicks` and `Outcome`; the travel point and `Open` stay. Steps 1 to 4 failing is
-  no attempt and sets no delay. A job cancelled by switching the director off sets none.
-- **A job that spawned** moves the travel point to where its player is now (read from the
-  world; when they are not there, where they were seen last), on that planet, sets
-  `FirstUsed`, clears `Open`, and counts in `Themes`. Every job that picked a theme counts
-  an attempt.
+- **Waiting for the slot** (Hendrik, 2026-12-12: spawns are distributed fairly among all
+  players; with spawns of 300 ticks and 16 players travelling, the slot went to the same
+  five for ever, as only they were due when it came free). A player whose evaluation ends
+  at step 6 waits from that tick (session only, `PlayerTravel.WaitingSince`, 0: not
+  waiting; one who waits already keeps their tick; a wait that begins at tick 0 is kept as
+  1). While a slot is free, asked anew before each evaluation of a run, the connected
+  player who waits longest is due whatever their `EvaluateAt` and is evaluated before all
+  others; of equal waits the one whose last job is the earlier (`LastJob`, its number,
+  session only; none yet before all, and of those the one seen first; by the job's tick
+  the tie stayed, as the jobs of one run begin in one tick). They count in `PlayersPerRun`. Once
+  no slot is free the run goes on with those due by `EvaluateAt`, waiters among them as
+  anybody else (measured in the review: with waiters taken first for a whole run, 40
+  players' notes came 2800 ticks apart; with ties by first seen alone and 3 slots, the ten
+  first seen of 16 got 166 jobs and the last six 139). The wait ends when an evaluation of
+  theirs ends anywhere but at step 6 (a job, a step that does not hold, one that throws or
+  is cut short), when they are not in the world's list in a run, when the director is
+  switched off, and with `Load`.
+- **The cooldown** (Hendrik, 2026-12-12: a player who moves quickly, on a server with a
+  raised speed limit above all, must not get cluster after cluster). When a cluster lands
+  for a player, `CooldownUntil = Now + SpawnCooldownTicks` with a setting above 0 (session only, as `RetryAt`; a
+  restart clears it). Only a landing sets it: no failed attempt, no roll that says no, no
+  busy slot. Travel is noted and counted meanwhile, so a player who is far enough when it
+  ends qualifies at their next evaluation. A player in their cooldown does not wait for the
+  slot. `Load` replaces the records and with them
+  the cooldowns; switching the director off and on keeps them.
+- **A failed attempt** (step 5, and a job that ends Failed) sets `RetryAt = Now +
+  RetryDelayTicks` and `Outcome`; the travel point and `Open` stay. Steps 1 to 4 and step 6
+  failing is no attempt and sets no delay. A job cancelled by switching the director off
+  sets none.
+- **A cluster whose anchor has arrived** has spawned for its player (design §8), though
+  its job runs on until the last piece: from then the travel point is moved, `FirstUsed`
+  set, `Open` cleared and the theme counted, once. The director sees it in the jobs' part
+  of an update and before it writes its text, so a world saved in the middle of a spawn
+  does not give the player the cluster and the attempt again. The travel point moves to
+  where the player is now if they are alive on the job's planet, else to where they were
+  last noted on that planet, at first where the job was started; never to coordinates of
+  another planet. Every job that picked a theme counts an attempt when it ends.
 - Whatever throws in the world's `Players`, in a job's outcome, or in one player's
   evaluation is logged as `Scrapyard: error:` once per update at most, and the rest of the
-  update goes on. `Update` never throws.
+  update goes on. The same error is written again only after 3600 ticks, as the session
+  holds its own back. `Update` never throws.
+- **Found in the review of this task's specification (Astra, 2026-12-12) and left:** the
+  checks with the plan come a few ticks before the first grid (a player at 100 m/s moves
+  under 30 m against 2500 m in that time); the order in which the world lists players who
+  arrive in the same run decides who is first; jobs of admin commands do not count in
+  `MaxSpawnsInFlight`, which is the director's own.
 
 - [ ] **Step 1: Unit tests** with a `FakeWorld` (players moved by the test, one or two ball
   planets), a real `ClusterTable` ticked by the test, and a fake `Spawn` as in task 5,

@@ -18,9 +18,9 @@ file is the truth, not anyone's memory of it.
 | 2 A loose parent is held until its pinned pieces are in | done, committed (`f530c32`) |
 | 3 Settings, the world's interfaces, travel records | done, committed in the night; see section 2 for what its review did not cover |
 | 4 A site: the theme, the ring, the checks | done, committed on 2026-12-12; its review changed task 5 in the plan (a candidate is taken to the ground before it is checked) |
-| 5 The placement job | done, committed on 2026-12-12; reviewed by Astra in three passes (section 6) |
-| 6 The director | **next**, not started |
-| 7 The director in the game | not started |
+| 5 The placement job | done, committed on 2026-12-12; reviewed by Astra in three passes |
+| 6 The director | done, committed on 2026-12-12; four independent review rounds; what it has beyond the first plan is in section 2a |
+| 7 The director in the game | **next**, not started |
 | 8 Saved with the world | not started |
 | 9 The command, and the run by hand | not started |
 | 10 The documents, the handoff, the phase review | not started |
@@ -29,10 +29,12 @@ Beside the tasks, on `master`: `f92d9ec` (the example content's `Loose` profile 
 12°, with the recorded plans re-recorded) and `f74517e` (notes on the truck that breaks).
 Nothing is pushed.
 
-Checks as last run: `dotnet test Scrapyard.sln`, 1877 passed, 0 failed, with task 3 as
-committed. The suite in the game (`powershell -File tools\Run-Tests.ps1 -TimeoutSeconds 590`)
-last ran after task 2 and the slope change: 25 of 25, `RESULT: passed`. Task 3 is engine
-code that nothing in the mod uses yet, so the suite was not run for it.
+Checks as last run: `dotnet test Scrapyard.sln`, 2248 passed, 0 failed, none skipped, and
+`dotnet build Scrapyard.sln --no-incremental` with 0 warnings, with task 6 as committed.
+The suite in the game (`powershell -File tools\Run-Tests.ps1 -TimeoutSeconds 590`) last
+ran after task 2 and the slope change: 25 of 25, `RESULT: passed`. Tasks 3 to 6 are engine
+code that nothing in the mod uses yet, so the suite was not run for them; task 7 is the
+first that needs it.
 
 ## 2. What task 3 left
 
@@ -63,6 +65,39 @@ Changed after the independent review, with Hendrik's agreement:
 independent reader saw the task before them, not after. And Hendrik's word for the commit
 was "write a hand-off for the night before committing and sleeping", given before the
 changes were built; he has not seen them.
+
+## 2a. What task 6 left
+
+`Engine/Directing/Director.cs`, with `DirectorTests`. The plan's task 6 says the rules as
+built; these came on the way and were not in the first plan:
+
+- **Waiting for the slot** (Hendrik: spawns are distributed fairly among all players). A
+  player refused for a busy slot waits; while a slot is free the longest wait goes first,
+  of equal waits the one whose last job is the earlier (`PlayerTravel.WaitingSince`,
+  `LastJob`). Measured by the reviewers: 16 players and one slot went from one player
+  with every job to counts within 1 of each other.
+- **The cooldown** (Hendrik): `SpawnCooldownTicks`, 7200, from the tick a cluster lands
+  for the player (`CooldownUntil`).
+- **A busy slot sets no retry delay** (Hendrik).
+- **The heading** is cleared by a change of planet and ends `HeadingLifeTicks` (7200)
+  after it was last set (Hendrik); a note that comes that long after the last one starts
+  the way anew (the main model, told to Hendrik: a respawn far away gave a heading from
+  the old place). `Warnings()` warns of a life not over the gap between two evaluations.
+- **A landing** is the spawn job's word (`State` Spawned or the anchor `Added`), applied
+  once, also before `Text()`; the table's record alone is none.
+- **The area** is counted around the ground under the player.
+- **Error lines** are held back per kind for 3600 ticks.
+- `PlayerTravel` has session fields that `TravelText` does not write: `NotedPlanet`,
+  `NotedAt`, `HeadingSetAt`, `WaitingSince`, `LastJob`, `CooldownUntil`, beside `RetryAt`
+  and `InFlight`. A restart clears them all.
+
+Known and left, told to Hendrik: a spawn whose callback never comes holds its slot for
+ever; the jobs' own error lines are not held back; `Load` with a job in flight is outside
+its contract and can give a second job; `MinPlayerDistance` and `MinGridClearance` are
+read when the director is made, the other settings live; players due in one tick are
+evaluated in the order first seen, so the later seen wait a little longer under light load
+(not in the counts of jobs); only four of the twelve kinds of error line can be provoked
+with the real collaborators, the others have no test.
 
 ## 3. What the later tasks have to mind
 
@@ -95,6 +130,14 @@ those tasks yet. **Whoever briefs a task reads its point here first.**
       its own that it can switch off, or the job gets a way to be dropped.
     - The planet of a job is `PlacementJob.Planet`.
 - Task 7:
+  - **To measure and bring to Hendrik:** how long a spawn lasts in the game, and with it
+    `MaxSpawnsInFlight` 1 or 2 (he asked; one slot serves about 600 clusters an hour at
+    300 ticks a spawn, which was an assumption; the budgets per tick are shared, so a
+    second slot costs little while a job waits on the game). And how often a job ends with
+    no site on real ground: if often, a shorter delay than `RetryDelayTicks` for that
+    case, or more candidates (he asked why a failed attempt waits a minute).
+  - The session calls `Update` once a tick and nothing of the director from within a
+    callback of it; the guards against calls from within are for what is not the session.
   - `CandidatesPerTick` limits the candidates refused by a check or by the ground point.
     A candidate that passes the checks and is rejected by the planner costs about 50
     samples, so with 500 samples a tick about ten can go through every check, the grid
@@ -107,10 +150,34 @@ those tasks yet. **Whoever briefs a task reads its point here first.**
   prune later, the text needs a last-seen field or the world a way to say that an identity
   is gone. Ask when task 8 is briefed; adding a field after the format is out raises
   `Version`.
+- Task 8: the session fields of section 2a are not saved, so a restart ends every
+  cooldown and wait. Hendrik knows it of the cooldown; saving it would change the text's
+  format.
+- Task 8, from Astra's review of task 6's specification:
+  - The plan's case calls `Load` on the session's director after many updates. The
+    contract now allows that while no job is in flight; the case must see to it.
+  - `Text()` never throws, but a text that is wrong (null, or empty after a failure) must
+    not be written over a good save: the session checks what it got before it sets the
+    variable, and keeps the save's text otherwise (design §8).
 - Task 9, the status: "travelled 4210 of 6000 m" has to handle a record without a point or
-  on another planet itself; `AlongSurface` gives a number for anything.
+  on another planet itself; `AlongSurface` gives a number for anything. From the same
+  review: a job before its first step has no theme and no candidate (show it as queued);
+  `DirectorStatus.Lines` gets no id of who typed, so "the one who typed first" needs a
+  rule (first in `places`, say) and so does who is left out of the eight; a connected
+  player without a record is shown without one being made; `Outcome` is of this session
+  ("last" says so); a retry shown as "in 42 s" comes at the first evaluation after it, up
+  to 15 s later; the themes' line can pass the 2000 bytes of a message (`CommandWire`) and
+  has to be split. New since: the status can say that a player waits for the slot or is
+  in their cooldown, and until when.
+- **Decided (Hendrik, 2026-12-12):** jobs of admin commands do not count in
+  `MaxSpawnsInFlight`; they are rare, and so it is the least code.
+- **For phase 11 (Hendrik, 2026-12-12: it stays until then):** how much the director writes
+  into the game log (a theme line and a failed line for every attempt, 96 an hour for one
+  player whose attempts all fail; design §9 wants it quieter, the settings and the
+  engine's own log are phase 11).
 - Task 10, the roadmap's *Found in phase 8*: it is begun (the truck, below). To add: for
-  phase 11, `DirectorSettings` into the settings file and the checks `Warnings()` lacks
+  phase 11, `DirectorSettings` into the settings file (now 18 values, with
+  `HeadingLifeTicks` and `SpawnCooldownTicks`), how much the director logs, and the checks `Warnings()` lacks
   (an interval of 0, a chance outside 0 to 1, a nearest distance over the farthest, a
   trigger not above 0, negative counts; the text of a warning should name the values).
   And two limits of the placement job as built, which only a collaborator written against
@@ -159,13 +226,15 @@ lies at 43.3°.
   review; a reader who had not written the plan, given the files and not the conclusion,
   found the heading and the `FarEnough` cases. From task 4 on: the main model's read, then
   an independent reader, then Hendrik.
-- **The independent reader is Astra** (`gpt-6.3-astra` on Codex, started as a delegated
-  review task), by Hendrik's word of 2026-12-12, until he says otherwise. On task 5 a
+- **The independent reader is a Fable subagent; Astra (`gpt-6.3-astra` on Codex, started
+  as a delegated review task) only when Hendrik asks for it.** His word of 2026-12-12,
+  during task 6; for task 5 and the plan of task 6 he had asked for Astra. On task 5 a
   Claude reader had found no blocking defect; Astra then reproduced six against the built
-  engine, and found more in each round of fixes until its third pass. So the fixes of a
-  round are read by it again, not only the first build. It gets the files, the plan and
-  the decisions, never the earlier conclusions; for a re-check it is asked to keep what
-  the real callers can reach apart from what only a hostile collaborator can.
+  engine, and found more in each round of fixes until its third pass. What that showed
+  holds for any reader: it reproduces by running and breaks the code on purpose to see
+  whether a test notices; the fixes of a round are read again, not only the first build;
+  it gets the files, the plan and the decisions, never the earlier conclusions; and it
+  keeps what the real callers can reach apart from what only a hostile collaborator can.
 - A question of Hendrik's is not an approval. "Can we commit now?" was one, and was taken
   for the other once.
 - Changes that are not the task's go in commits of their own (the slope, the notes on the
@@ -176,6 +245,9 @@ lies at 43.3°.
 
 ## 7. Next
 
-1. Brief an Opus agent for task 6 from the plan, with section 3's points on the director.
-2. Review it, have Astra review it, bring it to Hendrik.
-3. Task 7 the same way; it is the first that runs in the game.
+1. Brief an Opus agent for task 7 from the plan, with section 3's points on it and
+   section 2a for what the director is. It is the first that runs in the game: the suite
+   in the game is run for it.
+2. Review it, have it reviewed independently, bring it to Hendrik with the two
+   measurements of section 3.
+3. Task 8 the same way; ask Hendrik about dropping records when it is briefed.
