@@ -424,8 +424,10 @@ namespace Scrapyard.UnitTests.Directing
         }
 
         [Fact]
-        public void TheSamplesStepReturnsAreTheTerrainsCalls()
+        public void WhenEverySpotTakesASampleTheWorkAStepReturnsIsTheTerrainsCalls()
         {
+            // The camp's every candidate and spot takes a sample, so the work, which counts
+            // a spot without one as 1, comes to the samples; Samples counts them all along.
             Camp();
             List<Vector3D> learnt = CandidatesOf(5, 3);
             foreach (int budget in new[] { 1, 7, 10000 })
@@ -434,12 +436,13 @@ namespace Scrapyard.UnitTests.Directing
                 _terrain = terrain;
                 PlacementJob job = Job();
 
-                // A step that took no sample, as one whose spot of the plan took none, says 1.
+                // A step returns 1 at least for any work it did.
                 for (int i = 0; i < 100000 && !job.Spawning; i++)
                 {
                     int before = terrain.Calls;
-                    int samples = job.Step(budget);
-                    Assert.Equal(Math.Max(terrain.Calls - before, 1), samples);
+                    int work = job.Step(budget);
+                    Assert.Equal(Math.Max(terrain.Calls - before, 1), work);
+                    Assert.Equal(terrain.Calls, job.Samples);
                 }
 
                 Assert.True(job.Spawning);
