@@ -420,11 +420,9 @@ namespace Scrapyard.Engine.Directing
 
         // --- the jobs -------------------------------------------------------------------------
 
-        // The passes over the jobs go by index, as the spawn runner goes over its own: the next
-        // job is the one after this one, or the one now in its place when this one was taken
-        // out. A job taken out from within, by something a pass called, has no flight left, and
-        // TryLand and TakeOut do nothing for it; one taken out before the place of the pass may
-        // leave a job to the next pass.
+        // The passes over the jobs go by index, without a copy: one may come from within
+        // another. A job taken out from within, by something a pass called, has no flight
+        // left, and TryLand and TakeOut do nothing for it.
         private long StepJobs(int sampleBudget)
         {
             long taken = 0;
@@ -447,8 +445,7 @@ namespace Scrapyard.Engine.Directing
                 TryLand(job);
                 if (job.State != PlacementState.Running)
                     TakeOut(job);
-                if (i < _jobs.Count && _jobs[i] == job)
-                    i++;
+                i = After(job);
             }
 
             return taken;
@@ -457,8 +454,25 @@ namespace Scrapyard.Engine.Directing
         // The landings that are due, of every job in flight.
         private void LandAll()
         {
-            for (int i = 0; i < _jobs.Count; i++)
-                TryLand(_jobs[i]);
+            for (int i = 0; i < _jobs.Count;)
+            {
+                PlacementJob job = _jobs[i];
+                TryLand(job);
+                i = After(job);
+            }
+        }
+
+        // Where a pass goes on after a job: at the first job made after it. The list is in the
+        // order the jobs were made, by their ids, and a pass only takes jobs out of it, so this
+        // leaves none out whatever was taken out from within, before the job, the job itself
+        // or after it. A place counted from the job's own would skip one for each job before
+        // it taken out meanwhile.
+        private int After(PlacementJob job)
+        {
+            int next = 0;
+            while (next < _jobs.Count && _jobs[next].Id <= job.Id)
+                next++;
+            return next;
         }
 
         private void SwitchOff()
@@ -493,8 +507,7 @@ namespace Scrapyard.Engine.Directing
                         TakeOut(job);
                     else if (flight != null)
                         flight.Cancelled = false;
-                    if (i < _jobs.Count && _jobs[i] == job)
-                        i++;
+                    i = After(job);
                 }
             }
             catch (Exception e)

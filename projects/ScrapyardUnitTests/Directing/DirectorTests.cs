@@ -1892,6 +1892,93 @@ namespace Scrapyard.UnitTests.Directing
             Assert.Equal(0, Errors());
         }
 
+        /// <summary>Three players' jobs, all spawning: the first's and the second's player and the third's, in that order.</summary>
+        private PlacementJob[] ThreeSpawning()
+        {
+            _settings.MaxSpawnsInFlight = 3;
+            TwoHuts();
+            Put(Player(1, OnA(0)));
+            Put(Player(2, OnA(-30000)));
+            Put(Player(3, OnA(30000)));
+            To(61);
+            PlacementJob[] jobs = { JobOf(1), JobOf(2), JobOf(3) };
+            Assert.Equal(jobs, D.Jobs);
+            Assert.All(jobs, job => Assert.True(job.Spawning));
+            return jobs;
+        }
+
+        // The job's spawn is cancelled and calls back: the job has ended.
+        private void EndBeforeTheAnchor(PlacementJob job)
+        {
+            job.Job.Cancel();
+            SpawnOf(job).Done(job.Job);
+            Assert.Equal(PlacementState.Failed, job.State);
+        }
+
+        [Fact]
+        public void ATextHoldsALandingThatCameFromWithinItsLandingsAfterAJobBeforeItWasTakenOut()
+        {
+            PlacementJob[] jobs = ThreeSpawning();
+            EndBeforeTheAnchor(jobs[0]);
+            AnchorIn(jobs[1]);
+
+            // The second's landing asks for its player: then the director is switched off,
+            // which takes the first out, and the third's anchor comes.
+            bool once = false;
+            _world.OnPlayers = () =>
+            {
+                if (once)
+                    return;
+                once = true;
+                D.Enabled = false;
+                AnchorIn(jobs[2]);
+            };
+
+            string text = D.Text();
+
+            string error;
+            List<PlayerTravel> saved = TravelText.Read(text, out error);
+            Assert.Equal(new[] { jobs[1], jobs[2] }, D.Jobs);
+            Assert.False(saved.Single(record => record.Id == 2).Open);
+            Assert.False(saved.Single(record => record.Id == 3).Open);
+            Assert.Equal(0, Errors());
+        }
+
+        [Theory]
+        [InlineData("update")]
+        [InlineData("switching off")]
+        public void APassLandsAJobThatCameFromWithinAfterTheJobsBeforeItWereTakenOut(string pass)
+        {
+            PlacementJob[] jobs = ThreeSpawning();
+            AnchorIn(jobs[1]);
+
+            // The second's landing asks for its player: then the first and the second end and
+            // are taken out by a switch-off from within, and the third's anchor comes.
+            bool once = false;
+            _world.OnPlayers = () =>
+            {
+                if (once)
+                    return;
+                once = true;
+                EndBeforeTheAnchor(jobs[0]);
+                EndSpawn(jobs[1]);
+                D.Enabled = true;
+                D.Enabled = false;
+                AnchorIn(jobs[2]);
+            };
+
+            if (pass == "update")
+                Tick();
+            else
+                D.Enabled = false;
+
+            Assert.Equal(new[] { jobs[2] }, D.Jobs);
+            Assert.False(Rec(2).Open);
+            Assert.False(Rec(3).Open);
+            Assert.True(Rec(3).FirstUsed);
+            Assert.Equal(0, Errors());
+        }
+
         [Fact]
         public void ATableRecordWhoseSpawnFailsIsNoLandingAndTheAttemptStaysOpen()
         {
@@ -3698,18 +3785,22 @@ namespace Scrapyard.UnitTests.Directing
             TickUntil(() => first.Spawning && second.Spawning, 100);
             EndSpawn(first);
             EndSpawn(second);
+            // What the update from within returned, asserted outside: the director catches what
+            // throws in an evaluation, an assertion's failure too.
             int nested = 0;
+            int returned = -1;
             _terrainA.OnSurface = point =>
             {
                 if (point != OnA(60000) || nested > 0)
                     return;
                 nested++;
-                Assert.Equal(0, D.Update(10000));
+                returned = D.Update(10000);
             };
 
             To(120);
 
             Assert.Equal(1, nested);
+            Assert.Equal(0, returned);
             Assert.Equal(1, D.Jobs.Count(j => j.Player == 9));
             Assert.True(D.Jobs.Count <= 2);
         }
@@ -3726,18 +3817,21 @@ namespace Scrapyard.UnitTests.Directing
             To(60);
             Assert.Equal(60, Rec(2).WaitingSince);
             EndSpawn(ToSpawning(1));
+            // Asserted outside, as above.
             int nested = 0;
+            int returned = -1;
             master.OnDouble = () =>
             {
                 if (nested > 0)
                     return;
                 nested++;
-                Assert.Equal(0, D.Update(10000));
+                returned = D.Update(10000);
             };
 
             To(120);
 
             Assert.Equal(1, nested);
+            Assert.Equal(0, returned);
             Assert.Equal(2, D.Jobs.Single().Player);
         }
 
@@ -3798,7 +3892,10 @@ namespace Scrapyard.UnitTests.Directing
             Spawned late = SpawnOf(second);
             late.Done(late.Job);
             Assert.Equal(PlacementState.Failed, second.State);
+            // The anchor's arrival is asserted outside: the director catches what throws in a
+            // landing, an assertion's failure too.
             bool called = false;
+            PieceOutcome arrived = PieceOutcome.Waiting;
             _world.OnPlayers = () =>
             {
                 if (called)
@@ -3811,12 +3908,14 @@ namespace Scrapyard.UnitTests.Directing
                     late.Job.Step(1000);
                 }
 
-                Assert.Equal(PieceOutcome.Added, late.Job.Outcomes[0]);
+                arrived = late.Job.Outcomes[0];
             };
 
             D.Text();
 
             Assert.True(called);
+            Assert.Equal(PieceOutcome.Added, arrived);
+            Assert.Equal(0, Errors());
             Assert.True(Rec(1).FirstUsed);
             Assert.False(Rec(2).FirstUsed);
             Assert.Equal(second.Failure, Rec(2).Outcome);
