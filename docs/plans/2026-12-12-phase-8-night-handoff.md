@@ -88,12 +88,18 @@ built; these came on the way and were not in the first plan:
 - **The area** is counted around the ground under the player.
 - **Error lines** are held back per kind for 3600 ticks.
 - `PlayerTravel` has session fields that `TravelText` does not write: `NotedPlanet`,
-  `NotedAt`, `HeadingSetAt`, `WaitingSince`, `LastJob`, `CooldownUntil`, beside `RetryAt`
-  and `InFlight`. A restart clears them all.
+  `NotedAt`, `HeadingSetAt`, `WaitingSince`, `LastJob`, `CooldownUntil`, beside `RetryAt`.
+  A restart clears them all, and so does `Load`.
+- **A cleanup after the task** (a review of the whole director, 2026-12-12): `InFlight`
+  and `Last` are gone from `PlayerTravel`. Whether a player has a job is asked of the
+  director's job list by their id; the travel point of a landing comes from the place the
+  job keeps. Section 3's older points that name the two fields are from before.
 
 Known and left, told to Hendrik: a spawn whose callback never comes holds its slot for
 ever; the jobs' own error lines are not held back; `Load` with a job in flight is outside
-its contract and can give a second job; `MinPlayerDistance` and `MinGridClearance` are
+its contract (it gives no second job any more, but the job's player may have no record);
+a respawn within the heading's life gives a heading from the place of death, and a
+respawn far away counts as travelled (Hendrik: both stay); `MinPlayerDistance` and `MinGridClearance` are
 read when the director is made, the other settings live; players due in one tick are
 evaluated in the order first seen, so the later seen wait a little longer under light load
 (not in the counts of jobs); only four of the twelve kinds of error line can be provoked
@@ -153,6 +159,14 @@ those tasks yet. **Whoever briefs a task reads its point here first.**
 - Task 8: the session fields of section 2a are not saved, so a restart ends every
   cooldown and wait. Hendrik knows it of the cooldown; saving it would change the text's
   format.
+- Task 8, **a window to settle** (the whole-director review, 2026-12-12): the tracker
+  opens the table's record when the anchor arrives, inside the game's completion; the
+  spawn job's outcome becomes `Added` only at the runner's next update, and `Text()` lands
+  by the spawn job's word alone. A save between the two has the cluster in the table text
+  and the attempt still open in the travel text, so a reload gives the player the cluster
+  and the attempt again. Check in the decompiled game whether a save can fall into that
+  frame; if it can, the save path lands also by the table's record (the record is dropped
+  afterwards only when the spawn job is cancelled before its next step).
 - Task 8, from Astra's review of task 6's specification:
   - The plan's case calls `Load` on the session's director after many updates. The
     contract now allows that while no job is in flight; the case must see to it.
