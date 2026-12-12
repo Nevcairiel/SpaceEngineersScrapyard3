@@ -1243,8 +1243,8 @@ and no theme, so an ended cluster can't be repeated by its id (§9).
 - It stops a new cluster being placed on the footprint of one that was just removed.
 - It counts toward the per-area limit (§5.1), so a cleaned-up or claimed area doesn't refill
   instantly. The count goes by the entry's centre.
-- Entries expire `EndedClusterMemory` after the cluster **ended** (216000 ticks for now, an
-  hour at full simulation speed; the builder tunes it). Timing it from the spawn would let a
+- Entries expire `EndedClusterMemory` after the cluster **ended** (36000 ticks for now, ten
+  minutes at full simulation speed; the builder tunes it). Timing it from the spawn would let a
   long-lived cluster vanish with nothing left behind.
 - Time is the engine's own clock: a count of its updates, one per tick, saved with the table
   (§8) and continued after a load. A server that was switched off overnight, or that pauses

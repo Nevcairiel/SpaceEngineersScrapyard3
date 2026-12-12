@@ -503,6 +503,14 @@ trading stations in `MyStationCellGenerator` use the same option).
       planet counts as passed (design §5.1).
   - Key the per-player record by identity id, as LiteNPC does (`IMyPlayer.IdentityId`).
 
+- **The memory of ended clusters is ten minutes** (`TrackingSettings.EndedClusterMemoryTicks`
+  36000; an hour, 216000, until 2026-12-13). Hendrik changed it after the run by hand of
+  phase 8 task 9: a world with ten ended clusters around one spot kept the director out of
+  that area (`the area is full (12 of 10)`) for the hour, which was far too long. An ended
+  entry still keeps a new cluster off the old footprint and counts toward the area's limit
+  for those ten minutes of the engine's clock. No test reaches the memory in a story: the
+  table's tests use the constant by name.
+
 ## Spawn protection (design §6.1, §7)
 
 **Not built.** Phase 6 spawns every grid with block damage on (`PieceBuilder.Reset` sets
