@@ -6,6 +6,7 @@ using Sandbox.ModAPI;
 using Scrapyard.Engine.Commands;
 using Scrapyard.Engine.Content;
 using Scrapyard.Engine.Content.Definitions;
+using Scrapyard.Engine.Directing;
 using Scrapyard.Engine.Planning;
 using Scrapyard.Engine.Spawning;
 using Scrapyard.Engine.Tracking;
@@ -37,6 +38,9 @@ namespace Scrapyard.Game.Commands
         /// </summary>
         private const string PlaceForms = "at <x> <y> <z> or at <GPS entry>";
 
+        /// <summary>What /sy director gets in a session without a director.</summary>
+        public const string NoDirector = "the director is not running in this session";
+
         private const string HereHasNone = "here has no place for you: give at <x> <y> <z> or at <GPS entry>, or no place for the cluster's own site";
 
         private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
@@ -46,6 +50,8 @@ namespace Scrapyard.Game.Commands
         private readonly SpawnRunner _spawns;
         private readonly ClusterTracker _tracker;
         private readonly Func<ulong, bool> _isAdmin;
+        private readonly Director _director;
+        private readonly IDirectorWorld _world;
         private readonly Random _seeds = new Random();
 
         // Who was told once that they are no admin: neither the log nor the network is filled by asking again.
@@ -53,13 +59,18 @@ namespace Scrapyard.Game.Commands
 
         /// <param name="tracker">Whose table /sy clusters lists and /sy repeat looks in: the one that hears of what <paramref name="spawns"/> spawns.</param>
         /// <param name="isAdmin">Whether the user with this Steam id may give commands.</param>
-        public CommandServer(ContentRegistry content, IFactions factions, SpawnRunner spawns, ClusterTracker tracker, Func<ulong, bool> isAdmin)
+        /// <param name="director">What /sy director tells of and switches; its clock is the tracker's table. Null: the session has none.</param>
+        /// <param name="world">The director's players and planets, for its status. Null: none are known.</param>
+        public CommandServer(ContentRegistry content, IFactions factions, SpawnRunner spawns, ClusterTracker tracker, Func<ulong, bool> isAdmin,
+            Director director = null, IDirectorWorld world = null)
         {
             _content = content;
             _factions = factions;
             _spawns = spawns;
             _tracker = tracker;
             _isAdmin = isAdmin;
+            _director = director;
+            _world = world;
         }
 
         /// <summary>
@@ -117,6 +128,8 @@ namespace Scrapyard.Game.Commands
                     error = Clusters(command, sender, reply);
                 else if (command.Kind == CommandKind.Repeat)
                     error = Repeat(command, sender, reply);
+                else if (command.Kind == CommandKind.Director)
+                    error = DirectorCommand(command, sender, reply);
                 else
                     error = Spawn(command, sender, reply);
             }
@@ -154,6 +167,36 @@ namespace Scrapyard.Game.Commands
             }
 
             foreach (string line in lines)
+                reply(line);
+            return null;
+        }
+
+        // The director's status, or its switch, whose answer is the status's first line alone.
+        // The status only reads: of the director, the world's players, read once here, and
+        // its planets.
+        private string DirectorCommand(AdminCommand command, ulong sender, Action<string> reply)
+        {
+            if (_director == null)
+                return NoDirector;
+
+            if (command.Switch != null)
+            {
+                _director.Enabled = command.Switch.Value;
+                reply(DirectorStatus.Header(_director));
+                return null;
+            }
+
+            var places = new List<PlayerState>();
+            Func<long, PlanetGround> planet = id => null;
+            if (_world != null)
+            {
+                _world.Players(places);
+                planet = _world.Planet;
+            }
+
+            // 0 for the server itself, and for a Steam id the game knows no identity of.
+            long requester = sender == 0 ? 0 : MyAPIGateway.Players.TryGetIdentityId(sender);
+            foreach (string line in DirectorStatus.Lines(_director, _tracker.Table, places, planet, requester))
                 reply(line);
             return null;
         }

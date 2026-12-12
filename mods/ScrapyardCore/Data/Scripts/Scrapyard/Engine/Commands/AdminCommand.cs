@@ -11,6 +11,7 @@ namespace Scrapyard.Engine.Commands
         Structure,
         Clusters,
         Repeat,
+        Director,
     }
 
     /// <summary>A line an admin typed for the engine, taken apart.</summary>
@@ -41,6 +42,9 @@ namespace Scrapyard.Engine.Commands
 
         /// <summary>How far from the one who typed it to list clusters, in metres. Null: the default.</summary>
         public double? Within;
+
+        /// <summary>For the director: null for its status, true to switch it on, false to switch it off.</summary>
+        public bool? Switch;
     }
 
     /// <summary>Reads the engine's chat commands.</summary>
@@ -53,10 +57,14 @@ namespace Scrapyard.Engine.Commands
             + "/sy structure <id> [seed <number>] [here | at <place>]: the same for one structure with what its own slots bring\n"
             + "/sy clusters [within <metres>]: lists the clusters within 10000 m of you, or the distance given, nearest first, with their ids\n"
             + "/sy repeat <cluster id> [here | at <place>]: plans and spawns a cluster again, with its theme or structure and its seed, at its own site, a few metres ahead of you or at the place given\n"
+            + "/sy director [on | off]: says what the director, which places clusters around travelling players, is doing; or switches it on or off. Nothing of it is saved: off holds until the server restarts\n"
             + "An id with spaces goes in quotes; Mod/Id tells apart what two mods both have. A place is <x> <y> <z>, or a GPS entry as the game copies it, pasted as it is. "
             + "A spawn's reply names its seed and place: with both it comes the same again";
 
         private const string SeeHelp = ". /sy help shows how";
+
+        /// <summary>The most UTF-16 units of a typed word an error repeats: at most 120 bytes of UTF-8.</summary>
+        private const int MostEchoed = 40;
 
         /// <summary>How the game starts a GPS entry, in capitals only, as it reads one.</summary>
         private const string GpsStart = "GPS:";
@@ -188,9 +196,14 @@ namespace Scrapyard.Engine.Commands
                 command.Kind = CommandKind.Repeat;
                 return Repeat(words, command, out error);
             }
+            else if (words[0].Is("director"))
+            {
+                command.Kind = CommandKind.Director;
+                return Director(words, command, out error);
+            }
             else
             {
-                error = "'" + words[0].Text + "' is not understood: theme, structure, clusters, repeat or help";
+                error = "'" + words[0].Text + "' is not understood: theme, structure, clusters, repeat, director or help";
                 return command;
             }
 
@@ -297,6 +310,36 @@ namespace Scrapyard.Engine.Commands
             }
 
             return command;
+        }
+
+        // "director", "director on" or "director off", and nothing after.
+        private static AdminCommand Director(List<Word> words, AdminCommand command, out string error)
+        {
+            error = null;
+            if (words.Count > 1 && words[1].Is("on"))
+                command.Switch = true;
+            else if (words.Count > 1 && words[1].Is("off"))
+                command.Switch = false;
+
+            int understood = command.Switch == null ? 1 : 2;
+            if (words.Count > understood)
+                error = "'" + Echo(words[understood].Text) + "' is not understood: /sy director, /sy director on or /sy director off";
+            return command;
+        }
+
+        // A word as an error repeats it: at most MostEchoed units, cut before a surrogate pair
+        // rather than within it, and then an ellipsis. A message up to the wire's limit can
+        // hold a word that long; repeated whole with the error around it and the ticket, the
+        // answer would be longer than the client takes, and it would drop it without a word.
+        private static string Echo(string word)
+        {
+            if (word.Length <= MostEchoed)
+                return word;
+
+            int end = MostEchoed;
+            if (char.IsHighSurrogate(word[end - 1]))
+                end--;
+            return word.Substring(0, end) + "\u2026";
         }
 
         // The place after at: a GPS entry in one word, or three numbers. used: how many words

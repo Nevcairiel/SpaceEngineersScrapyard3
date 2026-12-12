@@ -68,7 +68,7 @@ namespace Scrapyard.UnitTests.Directing
         }
 
         /// <summary>A generator that counts what is drawn from it.</summary>
-        private sealed class CountingRandom : Random
+        internal sealed class CountingRandom : Random
         {
             public int Draws;
 

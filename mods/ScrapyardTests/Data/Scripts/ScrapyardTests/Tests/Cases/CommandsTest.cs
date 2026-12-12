@@ -7,12 +7,14 @@ using Sandbox.ModAPI;
 using Scrapyard.Engine.Commands;
 using Scrapyard.Engine.Content;
 using Scrapyard.Engine.Content.Definitions;
+using Scrapyard.Engine.Directing;
 using Scrapyard.Engine.Planning;
 using Scrapyard.Engine.Spawning;
 using Scrapyard.Engine.Tracking;
 using Scrapyard.Game;
 using Scrapyard.Game.Commands;
 using Scrapyard.Game.Content;
+using Scrapyard.Game.Directing;
 using Scrapyard.Game.Planning;
 using Scrapyard.Game.Prefabs;
 using Scrapyard.Game.Spawning;
@@ -32,7 +34,10 @@ namespace Scrapyard.Tests.Cases
     /// as a GPS entry, and a command that can't be run, among them one with here from the
     /// server, which has no place, gives one line that says why and brings no grid. The
     /// command server works over a table, a tracker and a runner of the case's own, so that
-    /// what the list counts is the case's alone.
+    /// what the list counts is the case's alone. /sy director tells of the session's director
+    /// through the session's server, and of a director of the case's own, never updated, which
+    /// it switches; a server without a director says so, and one who is no admin switches
+    /// nothing.
     /// </summary>
     public sealed class CommandsTest : IGameTest
     {
@@ -72,6 +77,11 @@ namespace Scrapyard.Tests.Cases
         private ClusterTracker _tracker;
         private SpawnRunner _runner;
 
+        // A director of the case's own over its table and runner, with its world. Never
+        // updated: it plans nothing.
+        private Director _director;
+        private GameDirectorWorld _world;
+
         public string Name
         {
             get { return "commands-spawn"; }
@@ -80,12 +90,12 @@ namespace Scrapyard.Tests.Cases
         // The most the case can wait for: every command that spawns waits up to MostTicks
         // for its answer (three Farms, the truck, its repeat at a place and its repeat at a
         // GPS entry at up to MostSites sites each, and the repeat at the truck's own site);
-        // every one that is refused waits QuietTicks (eleven refusals, three who are no
+        // every one that is refused waits QuietTicks (eleven refusals, four who are no
         // admin, four repeats); each sweep 5 ticks (four), and the setup and the steps in
         // between a few ticks more.
         public int TimeoutTicks
         {
-            get { return (3 + 3 * MostSites + 1) * MostTicks + 18 * QuietTicks + 4 * 5 + 100; }
+            get { return (3 + 3 * MostSites + 1) * MostTicks + 19 * QuietTicks + 4 * 5 + 100; }
         }
 
         public GameTestStatus Update(GameTestContext context)
@@ -118,6 +128,7 @@ namespace Scrapyard.Tests.Cases
         // those it had. Their runner writes into the game log, as the session's does.
         private CommandServer Own()
         {
+            UnloadDirector();
             if (_tracker != null)
                 _tracker.Unload();
             if (_runner != null)
@@ -128,9 +139,65 @@ namespace Scrapyard.Tests.Cases
             return new CommandServer(ScrapyardSession.Content, new GameFactions(), _runner, _tracker, id => true);
         }
 
+        // A director and its world of the case's own, over the case's table and runner, in
+        // place of those it had. Its lines go to the game log with the case's prefix: the run
+        // fails on a line of the session's director that is not its start.
+        private Director OwnDirector(CountingWorld counting = null, DirectorSettings settings = null)
+        {
+            UnloadDirector();
+            Action<string> log = line => MyLog.Default.WriteLineAndConsole(LogPrefix + "own director: " + line);
+            _world = new GameDirectorWorld(log);
+            IDirectorWorld world = _world;
+            if (counting != null)
+            {
+                counting.Inner = _world;
+                world = counting;
+            }
+
+            _director = new Director(ScrapyardSession.Content, _table, world, new GameFactions(), null, _runner.Spawn, settings ?? new DirectorSettings(), new Random(), log);
+            return _director;
+        }
+
+        /// <summary>
+        /// The game's world as the director sees it, with players of the case's own after the
+        /// game's, counting how often the players are read and which planets are asked for.
+        /// </summary>
+        private sealed class CountingWorld : IDirectorWorld
+        {
+            public IDirectorWorld Inner;
+            public readonly List<PlayerState> Extra = new List<PlayerState>();
+            public readonly List<long> PlanetsAsked = new List<long>();
+            public int PlayersRead;
+
+            public void Players(List<PlayerState> into)
+            {
+                PlayersRead++;
+                Inner.Players(into);
+                into.AddRange(Extra);
+            }
+
+            public PlanetGround Planet(long id)
+            {
+                PlanetsAsked.Add(id);
+                return Inner.Planet(id);
+            }
+        }
+
+        // The case's director and its world, before its runner and tracker, as the session has it.
+        private void UnloadDirector()
+        {
+            if (_director != null)
+                _director.Unload();
+            if (_world != null)
+                _world.Unload();
+            _director = null;
+            _world = null;
+        }
+
         // Ends what may still run, so that nothing arrives after the sweep.
         private void CleanUp()
         {
+            UnloadDirector();
             if (_tracker != null)
                 _tracker.Unload();
             if (_runner != null)
@@ -167,9 +234,22 @@ namespace Scrapyard.Tests.Cases
             // table is fed by other cases: the totals' numbers are theirs.
             _replies.Clear();
             ScrapyardSession.Commands.Run("/sy help", 0, _replies.Add);
-            if (_replies.Count != 5 || !_replies[0].StartsWith("/sy theme <id>", StringComparison.Ordinal) || !_replies[3].StartsWith("/sy repeat ", StringComparison.Ordinal))
+            if (_replies.Count != 6 || !_replies[0].StartsWith("/sy theme <id>", StringComparison.Ordinal) || !_replies[3].StartsWith("/sy repeat ", StringComparison.Ordinal)
+                || !_replies[4].StartsWith("/sy director [on | off]: ", StringComparison.Ordinal))
             {
                 yield return "the session's server gave for help " + Replies();
+                yield break;
+            }
+
+            // The session's server has the session's director, which is on: the run starts
+            // it on, and no case switches it.
+            _replies.Clear();
+            ScrapyardSession.Commands.Run("/sy director", 0, _replies.Add);
+            MyLog.Default.WriteLineAndConsole(LogPrefix + "/sy director of the session answered " + Replies());
+            // The test server has no player and its director so no job and no theme.
+            if (_replies.Count != 3 || _replies[0] != "the director is on, 0 in flight" || _replies[1] != "no players" || _replies[2] != "no themes tried in this session")
+            {
+                yield return "the session's server gave for /sy director " + Replies() + "; expected ['the director is on, 0 in flight', 'no players', 'no themes tried in this session']";
                 yield break;
             }
 
@@ -197,10 +277,18 @@ namespace Scrapyard.Tests.Cases
             // --- help ---
             _replies.Clear();
             server.Run("/sy help", 0, _replies.Add);
-            if (_replies.Count != 5 || !_replies[0].StartsWith("/sy theme <id>", StringComparison.Ordinal) || !_replies[2].StartsWith("/sy clusters ", StringComparison.Ordinal)
-                || !_replies[3].StartsWith("/sy repeat ", StringComparison.Ordinal))
+            if (_replies.Count != 6 || !_replies[0].StartsWith("/sy theme <id>", StringComparison.Ordinal) || !_replies[2].StartsWith("/sy clusters ", StringComparison.Ordinal)
+                || !_replies[3].StartsWith("/sy repeat ", StringComparison.Ordinal) || !_replies[4].StartsWith("/sy director [on | off]: ", StringComparison.Ordinal))
             {
                 yield return "help gave " + Replies();
+                yield break;
+            }
+
+            // --- the director ---
+            string wrongDirector = DirectorForms(server);
+            if (wrongDirector != null)
+            {
+                yield return wrongDirector;
                 yield break;
             }
 
@@ -414,18 +502,19 @@ namespace Scrapyard.Tests.Cases
             }
 
             // --- who is no admin is refused before anything is read, and told so once ---
-            var guarded = new CommandServer(content, new GameFactions(), _runner, _tracker, id => id == 7);
+            Director guardedDirector = OwnDirector();
+            var guarded = new CommandServer(content, new GameFactions(), _runner, _tracker, id => id == 7, guardedDirector, _world);
             Action<string, string> ticketed = (ticket, line) => _replies.Add((ticket ?? "none") + "|" + line);
             _replies.Clear();
-            foreach (string line in new[] { "/sy theme Farm seed 110" + at, "/sy help", "no command at all" })
+            foreach (string line in new[] { "/sy theme Farm seed 110" + at, "/sy help", "no command at all", "/sy director off" })
             {
                 guarded.Receive(CommandWire.Pack("t8", line), 8, ticketed);
                 for (int i = 0; i < QuietTicks; i++)
                     yield return null;
 
-                if (_replies.Count != 1 || _replies[0] != "none|" + CommandServer.AdminsOnly || Mine().Count > 0)
+                if (_replies.Count != 1 || _replies[0] != "none|" + CommandServer.AdminsOnly || Mine().Count > 0 || !guardedDirector.Enabled)
                 {
-                    yield return "'" + line + "' from someone who is no admin gave " + Replies() + " and " + Mine().Count + " grids";
+                    yield return "'" + line + "' from someone who is no admin gave " + Replies() + " and " + Mine().Count + " grids, and left the director " + (guardedDirector.Enabled ? "on" : "off");
                     yield break;
                 }
             }
@@ -441,11 +530,30 @@ namespace Scrapyard.Tests.Cases
             // The same message from an admin is run, and every line of the answer has its ticket.
             _replies.Clear();
             guarded.Receive(CommandWire.Pack("t7", "/sy help"), 7, ticketed);
-            if (_replies.Count != 5 || !_replies.TrueForAll(reply => reply.StartsWith("t7|/sy ", StringComparison.Ordinal) || reply.StartsWith("t7|An id", StringComparison.Ordinal)))
+            if (_replies.Count != 6 || !_replies.TrueForAll(reply => reply.StartsWith("t7|/sy ", StringComparison.Ordinal) || reply.StartsWith("t7|An id", StringComparison.Ordinal)))
             {
                 yield return "help from an admin through Receive gave " + Replies();
                 yield break;
             }
+
+            // The director's status from an admin, through the wire as the session sends it:
+            // every line with its ticket, and each comes back as it went.
+            var wired = new List<string>();
+            guarded.Receive(CommandWire.Pack("t7", "/sy director"), 7, (ticket, line) =>
+            {
+                string back, text;
+                byte[] data = CommandWire.Pack(ticket, line);
+                wired.Add(data.Length <= CommandWire.MostBytes && CommandWire.TryUnpack(data, out back, out text) ? back + "|" + text : "not unpacked: " + line);
+            });
+            MyLog.Default.WriteLineAndConsole(LogPrefix + "/sy director through the wire answered ['" + string.Join("', '", wired) + "']");
+            if (wired.Count < 3 || wired[0] != "t7|the director is on, 0 in flight" || !wired.TrueForAll(reply => reply.StartsWith("t7|", StringComparison.Ordinal))
+                || wired[wired.Count - 1] != "t7|no themes tried in this session")
+            {
+                yield return "/sy director from an admin through the wire gave ['" + string.Join("', '", wired) + "']";
+                yield break;
+            }
+
+            UnloadDirector();
 
             // What is no message of the engine's gets no answer.
             _replies.Clear();
@@ -454,6 +562,116 @@ namespace Scrapyard.Tests.Cases
             guarded.Receive(null, 7, ticketed);
             if (_replies.Count != 0)
                 yield return "data that is no message gave " + Replies();
+        }
+
+        // The three forms of /sy director on the case's server with a director of its own, each
+        // twice, the director's switch looked at after each; and a server without one. Null
+        // when all is well.
+        private string DirectorForms(CommandServer without)
+        {
+            // Runs every tick, so that the one update below makes a record.
+            var counting = new CountingWorld();
+            Director director = OwnDirector(counting, new DirectorSettings { RunIntervalTicks = 1 });
+            var server = new CommandServer(ScrapyardSession.Content, new GameFactions(), _runner, _tracker, id => true, director, counting);
+
+            // The world's players: none on a dedicated server with nobody connected.
+            var players = new List<PlayerState>();
+            _world.Players(players);
+            const string On = "the director is on, 0 in flight", Off = "the director is off";
+            // The line, the first line of its answer, the director's state after it, and whether
+            // it is the status, which has more lines, or a switch, whose answer is that line alone.
+            var steps = new[]
+            {
+                new[] { "/sy director", On, "on", "status" },
+                new[] { "/sy director off", Off, "off", "switch" },
+                new[] { "/sy director off", Off, "off", "switch" },
+                new[] { "/sy DIRECTOR", Off, "off", "status" },
+                new[] { "/sy director on", On, "on", "switch" },
+                new[] { "/sy director On", On, "on", "switch" },
+                new[] { "/sy director", On, "on", "status" },
+            };
+
+            foreach (string[] step in steps)
+            {
+                _replies.Clear();
+                int read = counting.PlayersRead;
+                server.Run(step[0], 0, _replies.Add);
+                MyLog.Default.WriteLineAndConsole(LogPrefix + "'" + step[0] + "' answered " + Replies());
+                string state = director.Enabled ? "on" : "off";
+                bool status = step[3] == "status";
+
+                // The status reads the players once, the switch not at all.
+                read = counting.PlayersRead - read;
+                if (read != (status ? 1 : 0))
+                    return "'" + step[0] + "' read the world's players " + read + " times; expected " + (status ? 1 : 0);
+
+                bool right = state == step[2] && _replies.Count > 0 && _replies[0] == step[1];
+                if (right && status && players.Count == 0)
+                    right = _replies.Count == 3 && _replies[1] == "no players" && _replies[2] == "no themes tried in this session";
+                else if (right && status)
+                    right = _replies.Count >= 3 && _replies[_replies.Count - 1] == "no themes tried in this session";
+                else if (right)
+                    right = _replies.Count == 1;
+                if (!right)
+                {
+                    return "'" + step[0] + "' on a server with a director gave " + Replies() + " and left it " + state + "; expected '" + step[1] + "'" + (status ? " and the rest of the status" : " alone")
+                        + " and the director " + step[2] + " (" + players.Count + " players in the world)";
+                }
+            }
+
+            if (director.Jobs.Count != 0 || director.Players.Count != 0 || counting.PlanetsAsked.Count != 0)
+            {
+                return "the case's director, not updated, has " + director.Jobs.Count + " jobs and " + director.Players.Count + " records after its status, and "
+                    + counting.PlanetsAsked.Count + " planets were asked for";
+            }
+
+            // A player of the case's own on the planet, with a travel point where they stand:
+            // the status asks the world for their planet, once, and measures from it. The
+            // record comes from one update with the player listed dead, so that nothing of
+            // theirs is evaluated; the director is not updated again.
+            Vector3D ground = _planet.PositionComp.GetPosition() + Vector3D.Normalize(new Vector3D(0.3, 0.9, 0.2)) * _planet.AverageRadius;
+            counting.Extra.Add(new PlayerState { Id = 1, Name = "Probe" });
+            director.Update(0);
+            if (director.Players.Count != 1 || director.Players[0].Id != 1 || director.Jobs.Count != 0)
+                return "one update of the case's director with a dead player gave " + director.Players.Count + " records and " + director.Jobs.Count + " jobs; expected 1 record of identity 1";
+
+            PlayerTravel record = director.Players[0];
+            record.HasPoint = true;
+            record.Point = ground;
+            record.Planet = _planet.EntityId;
+            record.FirstUsed = true;
+            counting.Extra[0] = new PlayerState { Id = 1, Name = "Probe", Alive = true, Position = ground, Planet = _planet.EntityId };
+            counting.PlanetsAsked.Clear();
+            int before = counting.PlayersRead;
+            _replies.Clear();
+            server.Run("/sy director", 0, _replies.Add);
+            MyLog.Default.WriteLineAndConsole(LogPrefix + "'/sy director' with a player of the case's own answered " + Replies());
+            const string Probe = "Probe: 0 of 6000 m from the travel point";
+            bool probeRight = players.Count == 0
+                ? _replies.Count == 3 && _replies[0] == "the director is on, 0 in flight" && _replies[1] == Probe && _replies[2] == "no themes tried in this session"
+                : _replies.Contains(Probe);
+            if (!probeRight || counting.PlayersRead - before != 1 || counting.PlanetsAsked.Count != 1 || counting.PlanetsAsked[0] != _planet.EntityId)
+            {
+                return "'/sy director' with a player of the case's own on the planet gave " + Replies() + ", read the players " + (counting.PlayersRead - before) + " times and asked for the planets ["
+                    + string.Join(", ", counting.PlanetsAsked) + "]; expected '" + Probe + "', one read and the planet " + _planet.EntityId;
+            }
+
+            foreach (string line in new[] { "/sy director", "/sy director on", "/sy director off" })
+            {
+                _replies.Clear();
+                without.Run(line, 0, _replies.Add);
+                if (_replies.Count != 1 || _replies[0] != "the director is not running in this session")
+                    return "'" + line + "' on a server without a director gave " + Replies() + "; expected 'the director is not running in this session'";
+            }
+
+            _replies.Clear();
+            server.Run("/sy director now", 0, _replies.Add);
+            const string Forms = "'now' is not understood: /sy director, /sy director on or /sy director off. /sy help shows how";
+            if (_replies.Count != 1 || _replies[0] != Forms || !director.Enabled)
+                return "'/sy director now' gave " + Replies() + "; expected '" + Forms + "'";
+
+            UnloadDirector();
+            return null;
         }
 
         // The truck that stands at the angle given is the one cluster of the case's table: the

@@ -156,8 +156,9 @@ namespace Scrapyard.Engine.Commands
                 + (where == null ? "" : ", " + where) + (record.Placing ? ", being placed" : "");
         }
 
-        // "Farm (ScrapyardExample)" for a key; a key without a mod, which no record of the engine's has, as it is.
-        private static string Named(string key)
+        // "Farm (ScrapyardExample)" for a key; a key without a mod, which no record of the
+        // engine's has, as it is. The director's status names its themes so too.
+        internal static string Named(string key)
         {
             if (key == null || key.IndexOf(ContentIds.Separator) < 0)
                 return key ?? "?";

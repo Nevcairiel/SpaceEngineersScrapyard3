@@ -1,3 +1,4 @@
+using System.Linq;
 using Scrapyard.Engine.Commands;
 using VRageMath;
 using Xunit;
@@ -199,7 +200,16 @@ namespace Scrapyard.UnitTests.Commands
             Assert.Contains("/sy structure <id>", AdminCommands.Help);
             Assert.Contains("/sy clusters [within <metres>]", AdminCommands.Help);
             Assert.Contains("/sy repeat <cluster id> [here | at <place>]", AdminCommands.Help);
-            Assert.Equal(5, AdminCommands.Help.Split('\n').Length);
+            Assert.Contains("/sy director [on | off]", AdminCommands.Help);
+            Assert.Equal(6, AdminCommands.Help.Split('\n').Length);
+        }
+
+        [Fact]
+        public void TheHelpSaysThatOffHoldsUntilTheServerRestarts()
+        {
+            string line = AdminCommands.Help.Split('\n').Single(l => l.StartsWith("/sy director [on | off]: ", System.StringComparison.Ordinal));
+
+            Assert.Contains("off holds until the server restarts", line);
         }
 
         [Fact]
@@ -319,7 +329,82 @@ namespace Scrapyard.UnitTests.Commands
         [Fact]
         public void AnUnknownWordNamesEveryCommand()
         {
-            Assert.Contains("theme, structure, clusters, repeat or help", Error("/sy spawn Farm"));
+            Assert.Equal("'spawn' is not understood: theme, structure, clusters, repeat, director or help. /sy help shows how", Error("/sy spawn Farm"));
+        }
+
+        [Theory]
+        [InlineData("/sy director")]
+        [InlineData("/SY DIRECTOR")]
+        [InlineData("  /sy   Director  ")]
+        public void TheDirectorsStatus(string text)
+        {
+            AdminCommand command = Parsed(text);
+
+            Assert.Equal(CommandKind.Director, command.Kind);
+            Assert.Null(command.Switch);
+            Assert.Null(command.Id);
+        }
+
+        [Theory]
+        [InlineData("/sy director on", true)]
+        [InlineData("/sy director ON", true)]
+        [InlineData("/Sy DIRECTOR On", true)]
+        [InlineData("/sy director off", false)]
+        [InlineData("/sy director OFF", false)]
+        [InlineData("/sy Director oFF", false)]
+        public void TheDirectorSwitched(string text, bool on)
+        {
+            AdminCommand command = Parsed(text);
+
+            Assert.Equal(CommandKind.Director, command.Kind);
+            Assert.Equal(on, command.Switch);
+        }
+
+        [Theory]
+        [InlineData("/sy director on now", "now")]
+        [InlineData("/sy director off off", "off")]
+        [InlineData("/sy director maybe", "maybe")]
+        [InlineData("/sy director status", "status")]
+        [InlineData("/sy director \"on\"", "on")]
+        [InlineData("/sy director \"off\"", "off")]
+        [InlineData("/sy director 1", "1")]
+        [InlineData("/sy director \"\"", "")]
+        public void TheDirectorWithAnythingElse(string text, string word)
+        {
+            Assert.Equal("'" + word + "' is not understood: /sy director, /sy director on or /sy director off. /sy help shows how", Error(text));
+        }
+
+        // A word as long as a message can hold is repeated in part: the answer, with the
+        // ticket, must stay within what a client takes, 2000 bytes, and keep the three forms.
+        [Theory]
+        [InlineData("/sy director ", "")]
+        [InlineData("/sy director on ", "")]
+        [InlineData("/sy director off ", "")]
+        [InlineData("/sy director ", "a")]
+        public void TheDirectorWithAVeryLongWord(string start, string before)
+        {
+            string word = before + new string('x', 1900);
+
+            Assert.Equal("'" + (before + new string('x', 40)).Substring(0, 40) + "\u2026' is not understood: /sy director, /sy director on or /sy director off. /sy help shows how", Error(start + word));
+        }
+
+        [Fact]
+        public void AWordOfFortyUnitsIsRepeatedWholeAndOneOfFortyOneIsCut()
+        {
+            Assert.Equal("'" + new string('x', 40) + "' is not understood: /sy director, /sy director on or /sy director off. /sy help shows how", Error("/sy director " + new string('x', 40)));
+            Assert.Equal("'" + new string('x', 40) + "\u2026' is not understood: /sy director, /sy director on or /sy director off. /sy help shows how", Error("/sy director " + new string('x', 41)));
+        }
+
+        [Fact]
+        public void ALongWordIsNotCutWithinACharacterOfTwoUnits()
+        {
+            // The emoji is units 40 and 41: the first 39 units are kept.
+            string word = new string('x', 39) + "\U0001F600" + new string('x', 1900);
+
+            Assert.Equal("'" + new string('x', 39) + "\u2026' is not understood: /sy director, /sy director on or /sy director off. /sy help shows how", Error("/sy director " + word));
+            Assert.Equal("'" + new string('x', 38) + "\U0001F600\u2026' is not understood: /sy director, /sy director on or /sy director off. /sy help shows how",
+                Error("/sy director " + new string('x', 38) + "\U0001F600" + new string('x', 1900)));
+            Assert.Equal("'" + new string('x', 40) + "' is not understood: /sy director, /sy director on or /sy director off. /sy help shows how", Error("/sy director " + new string('x', 40)));
         }
 
         // Entries as the game copies them to the clipboard (MyGps.ConvertToString), with the

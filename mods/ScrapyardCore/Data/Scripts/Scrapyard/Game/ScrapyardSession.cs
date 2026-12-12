@@ -243,12 +243,18 @@ namespace Scrapyard.Game
                 ClusterTable table = ClusterTracker.Load(text, InWorld, claimed, line => MyLog.Default.WriteLineAndConsole(line), out _unread);
                 Tracking = new ClusterTracker(table, isPlayer);
                 Spawns = new SpawnRunner(new PieceFactory(Prefabs, _placeholders, Tracking), Tracking);
-                Commands = new CommandServer(Content, new GameFactions(), Spawns, Tracking, MyAPIGateway.Session.IsUserAdmin);
+
+                // The director before the command server, which answers for it; in a guard of
+                // its own, so that one that cannot start leaves the commands without it.
+                StartDirector(tableRead && _unread == null);
+                Commands = new CommandServer(Content, new GameFactions(), Spawns, Tracking, MyAPIGateway.Session.IsUserAdmin, Director, _world);
             }
             catch (Exception e)
             {
                 // Without a tracker nothing is saved over the world's table, which stays as it was.
+                // The director goes first, as at unload: nothing hands the runner a plan after it.
                 MyLog.Default.WriteLineAndConsole(LogPrefix + "error: the engine could not start; it spawns and tracks nothing in this session: " + e);
+                UnloadDirector();
                 if (Tracking != null)
                     Tracking.Unload();
                 if (Spawns != null)
@@ -258,13 +264,11 @@ namespace Scrapyard.Game
                 Commands = null;
                 _unread = null;
             }
-
-            StartDirector(tableRead && _unread == null);
         }
 
-        // After the tracker, the runner and the commands, in a guard of its own: a director
-        // that cannot start leaves them running. Not on a table that could not be read: what
-        // it places would be checked against clusters it does not know.
+        // After the tracker and the runner, before the commands, in a guard of its own: a
+        // director that cannot start leaves them running. Not on a table that could not be
+        // read: what it places would be checked against clusters it does not know.
         private void StartDirector(bool tableRead)
         {
             if (Tracking == null || Spawns == null)
