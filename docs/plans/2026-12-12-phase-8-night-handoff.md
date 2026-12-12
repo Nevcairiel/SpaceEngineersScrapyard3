@@ -29,12 +29,12 @@ Beside the tasks, on `master`: `f92d9ec` (the example content's `Loose` profile 
 12°, with the recorded plans re-recorded) and `f74517e` (notes on the truck that breaks).
 Nothing is pushed.
 
-Checks as last run: `dotnet test Scrapyard.sln`, 2248 passed, 0 failed, none skipped, and
-`dotnet build Scrapyard.sln --no-incremental` with 0 warnings, with task 6 as committed.
-The suite in the game (`powershell -File tools\Run-Tests.ps1 -TimeoutSeconds 590`) last
-ran after task 2 and the slope change: 25 of 25, `RESULT: passed`. Tasks 3 to 6 are engine
-code that nothing in the mod uses yet, so the suite was not run for them; task 7 is the
-first that needs it.
+Checks as last run, after the fixes of section 2b: `dotnet test Scrapyard.sln`, 2271
+passed, 0 failed, none skipped, and `dotnet build Scrapyard.sln --no-incremental` with 0
+warnings. The suite in the game (`powershell -File tools\Run-Tests.ps1 -TimeoutSeconds
+590`): 26 of 26, `RESULT: passed`, with the case `split-three-parts` new and
+`cluster-claimed` longer. Tasks 3 to 6 are engine code that nothing in the mod uses yet;
+the suite ran for the fixes to the tracker and the runner, which the game does use.
 
 ## 2. What task 3 left
 
@@ -104,6 +104,50 @@ read when the director is made, the other settings live; players due in one tick
 evaluated in the order first seen, so the later seen wait a little longer under light load
 (not in the counts of jobs); only four of the twelve kinds of error line can be provoked
 with the real collaborators, the others have no test.
+
+## 2b. Astra's review of the director and the spawning side
+
+Hendrik asked for it after task 6 (2026-12-12). Fixed, each in a commit of its own, read
+by a Fable reader and run in the game:
+
+- **The tracker ended a cluster in the middle of a batch of events** (`79bf4d8`): a grid
+  the game split into three at once, and two changes of owner before one update, each
+  ended the cluster by the order of the events, and the grids stayed untracked for good.
+  `ClusterTable.HoldEnds`/`ReleaseEnds`; the tracker holds over a split of its own making
+  until its next update and over its asking pass. A cluster that has really ended ends
+  one tick later than before. Held in the game by `split-three-parts` and by the swap in
+  `cluster-claimed`; each fails with its hold taken out. No test can see the release in
+  `Unload`.
+- **A scatter distance from about 1e14 m hung the planner** (`f9486a7`).
+- **Work without a terrain sample was not charged between candidates and jobs**
+  (`4dc53f0`): the work is now one number from `PlanJob.Cost` to the runner's tick.
+- **A pass over the director's jobs could skip one** (`abda76a`), from the cleanup.
+
+Found and left, **to mind later**:
+
+- **Two placement jobs at once can stand closer than the clearance.** A reservation
+  refuses overlap only; a live record refuses overlap and `MinGridClearance`. With two
+  slots both jobs can pass their checks before either cluster exists (reproduced: 130 m
+  apart against 300 m). One slot cannot. **Fix it before `MaxSpawnsInFlight` goes above
+  1** (task 7 measures for that decision).
+- **The window of a save in section 3, task 8, is real:** at a dedicated server's restart
+  the game delivers the prefab callbacks and saves without another update of the
+  components (`MySession.Unload`, read in the decompiled game); Astra's save and reload
+  gave a player who had not moved the cluster and a second job.
+- **The runner's block budget has no unit test:** a spawn needs the real tracker, which
+  cannot be built outside the game. Either the runner takes the tracker's three calls as
+  an interface, or a case in the game with a fake `IPieceFactory`. The roadmap has the
+  gap already.
+- **Open for Hendrik, asked and not answered:** whether a scatter distance that large is
+  refused when content is loaded.
+- Small: a piece times out at its 601st look, the design says 600 ticks; the admin's list
+  shows a cluster about to end as live for one tick.
+- Reached only by a collaborator that calls back in or is broken, left: `Unload` or a
+  switch-off from within the master generator's draw; `Load` given the director's own
+  list; a handle whose `Progress` throws while its job is cancelled is not discarded; a
+  table clock at `long.MaxValue`; an end handler that holds the ends during a release.
+- Read in the game, not seen to happen: `MyPrefabManager` pushes callbacks onto one
+  `Stack<Action>` from the game thread and from its worker.
 
 ## 3. What the later tasks have to mind
 

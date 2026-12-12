@@ -435,6 +435,18 @@ trading stations in `MyStationCellGenerator` use the same option).
     of `A1` and none of `A2`); razing two blocks across `A1` of the grid no longer tracked
     split it once more, and the table did not change. No `Scrapyard: error:` line was
     logged: since this task `Run-Tests.ps1` fails a run with such a line.
+  - Run (2026-12-12, `split-three-parts`; read in `MyCubeGrid.CreateSplits` and
+    `MyDisconnectHelper`): a grid that comes apart into several parts has every part made
+    before `OnGridSplit` is raised for the first, once per part. The parts are told of in
+    the order their first block has in the grid's blocks, which for a grid fresh from a
+    prefab is the order of the blocks in the prefab file; it was the same in four runs. So
+    between two of these events the table has a state the world never had: the tracker
+    holds the ends of clusters back until its next update (`ClusterTable.HoldEnds`). Read:
+    under `SimplifiedSimulation` a part of fewer than 10 blocks without a fat block is not
+    made at all; the test world has it off.
+  - Run (the same day, `cluster-claimed`): with the owners of two grids changed in one
+    step, `OnBlockOwnershipChanged` came in a fixed order of the grids, not in the order of
+    the `ChangeOwner` calls, the same in three runs.
 - **A part that came loose of a piece is not closed with the piece** (read,
   `PieceHandle`). A discarded piece closes the grids the game created for it, not the parts
   that split off them later. The game looks for such parts in the after-simulation of the
