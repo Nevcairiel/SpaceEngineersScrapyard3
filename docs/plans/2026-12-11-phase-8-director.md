@@ -2,6 +2,16 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+> **Changed on 2026-12-12 (Hendrik), after tasks 1 to 7 were built: nothing of the director
+> is saved.** The per-player travel records live in memory for the session; after a restart
+> every player is new. Every place below that speaks of `Scrapyard.Travel`, `TravelText`,
+> `Director.Load`, `Director.Text()`, saved fields of a record, the window of a save or a
+> round trip of the records is history: the goal and the architecture, the *Spec* line's
+> "travel point saved", the decisions under *Global Constraints* ("The travel records are a
+> text of their own", "Saved per player"), the file lists, and in tasks 3 and 6 the text's
+> format, the saved and the session fields, `Load` and `Text`. Task 8 says what was done
+> instead; tasks 9 and 10 below are brought to it. The cluster table is saved as before.
+
 **Goal:** Clusters appear around a travelling player without a command. The engine looks at
 each player every few seconds, decides whether they have travelled far enough on a planet,
 picks a theme and a site 2.5 to 10 km around them, checks the site against players, grids,
@@ -1084,15 +1094,58 @@ to it:
 - `SaveData`: the variable is set to `Director.Text()`, in the `try` of its own, after the
   table's. `UnloadData`: taken out with the other two.
 
-- [ ] **Step 1: The cases.** `travel-saved-first`, before the case that saves: it puts
-  three records into the session's director through `Load` (one with a point and an open
-  attempt, one with the first attempt used, one without a point; identity ids no player has),
-  and notes their text with `SessionNotes`. `travel-saved-second`: the session's
-  director's `Text()` is the noted text, and `RetryAt` of each is 0. A unit test already
-  holds the round trip; this holds the session's wiring over a real save.
-- [ ] **Step 2: Run the suite.** Expected: FAIL in the second session.
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run the suite.** `RESULT: passed`. Stop for review; commit.
+- **Changed 2026-12-12 (Hendrik): nothing of the director is saved.** This holds over
+  everything above in this task and over every place in this plan that speaks of
+  `Scrapyard.Travel`, of saved travel records or of a record's saved fields.
+  - **The decision.** The records live in memory for the session. After a restart every
+    player is new to the director: no travel point, so the first evaluation on a planet
+    opens an attempt, and the first attempt skips the chance. One cluster per player and
+    restart is wanted ("it makes the world feel more alive"). Within a session a record
+    stays over a relog and a respawn, as before.
+  - **What had been built and is not committed.** The task as amended after Astra's
+    review of its plan (the travel text in a world variable with a last-seen tick, the
+    session's save with a read-back, the window of a save written as landed in the text
+    only, two in-game cases) was built, reviewed twice by an independent reader and
+    passed (2297 unit tests, 31 in-game cases). It was taken out of the working tree
+    with this decision. What it settled goes with it: the window of a save (after a
+    reload the player is new anyway), the dropping of old records (a session's records
+    end with it), the text that joining clients would have received.
+  - **What the task is now: take out what only saving needed.**
+    - `TravelText` and its unit tests.
+    - `Director.Text()` and `Director.Load`, with their unit tests. A unit test that used
+      `Load` to set records up gets its records another honest way (the developer says
+      how many there are and how before changing them, if it is more than a handful).
+    - The word "saved" in `PlayerTravel`'s and the director's comments; the fields stay
+      (`HasPoint`, `Point`, `Planet`, `FirstUsed`, `Open`), they are used in the session.
+    - Nothing is added: no variable, no last-seen tick, nothing in the session's
+      `SaveData`, `StartDirector` or `UnloadData`, no in-game case.
+  - **Tests.** A unit test that says the decision in its name, if none does yet: a
+    director made anew over a table that has clusters gives a player on a planet an
+    attempt at their first evaluation, without the chance being drawn. The suites as
+    they are: `dotnet test`, the build with 0 warnings, the in-game suite (29 cases).
+  - **For task 9:** the status has no `Text()` to keep away from; "first attempt used"
+    is of this session.
+  - **The documents** (the main model): design §5.1 and §8 where they have the travel
+    records saved, the notes' *Persistence* ("later the per-player travel records"), the
+    handoff.
+
+- [x] **Step 1: The unit test of the decision,** if it is not there. Run it.
+- [x] **Step 2: Remove** what the block names. Build, 0 warnings.
+- [x] **Step 3: Run** the unit suite and the suite in the game. Stop for review; commit.
+
+- **As built.** Also gone, because only `Load` or `Text()` needed them: `LandAll`,
+  `StartAnew`, the load counter (`Still(loads)`; its four call sites ask `Going`), the
+  error kinds for loading and for the text's landings, and the branches for a job whose
+  player has no record (no record is ever removed). 37 places in the director's unit
+  tests used `Load`, `Text()` or `TravelText`: 15 went, 6 lost that part, 16 that used
+  `Load` only to set records up get them through the test helpers `Meet` and `Known`.
+  After Astra's review of the result: `Record` no longer answers null, the chance's
+  rejection no longer sets `HasPoint` (a roll never meets a record without a point), and
+  three tests hold a record over a player's absence, an open attempt over another planet,
+  and the area limit over a table that was written, read and made live again.
+  2213 unit tests (2271 before), 29 cases in the game. The independent reader ran 400
+  seeded runs of the engine before and after: identical; two tests that had been deleted
+  with `Load` and `Text()` held behaviours of the update and came back in another form.
 
 ### Task 9: The command, and the run by hand
 
@@ -1139,13 +1192,19 @@ to it:
 - [ ] **Step 4: Run the suite.** `RESULT: passed`.
 - [ ] **Step 5: By hand, with Hendrik,** in single-player on a planet, `/sy director`
   after each step:
-  1. A new world: within a minute of standing on the planet the first cluster is planned;
-     the status shows the job, then the moved point. `/sy clusters` names it, 2.5 to 10 km
+  1. A new world: within a minute of standing on the planet the first attempt is made
+     (a cluster follows when a theme is eligible and a site is found; else the status
+     shows the attempt open and the retry); the status shows the job, then the moved point. `/sy clusters` names it, 2.5 to 10 km
      away, and its bearing agrees with the HUD compass (the handoff's open point 6).
-  2. Travel 6 km: the distance in the status grows; at 6 km a roll; clusters come ahead
-     more often than behind.
-  3. `/sy director off`, travel 6 km: nothing. `on`: an attempt at the next evaluation.
-  4. Save, load: the status shows the same travelled distance and attempt state.
+  2. Travel 6 km: the distance in the status grows; at 6 km, and once the cooldown of the
+     cluster before is over (2 minutes from its landing), a roll; clusters come ahead more
+     often than behind.
+  3. `/sy director off`, travel 6 km: nothing. `on`: at the next evaluation the roll that
+     was due (a cluster or "nothing this time").
+  4. Save, load: `/sy clusters` names the clusters from before the load; the status shows
+     the player as new (no travel point, first attempt free), and the first attempt is
+     made again, unless the area around the player already has its three clusters.
+     Then, without a reload: log out and in again; the status shows the record as it was.
   5. Into a safe zone and out; dead and respawned; into orbit and back to another planet.
   6. A cluster seen arriving from 2.5 km, if sync distance allows: nothing pops into view
      near the player.
@@ -1157,15 +1216,23 @@ to it:
 
 **Files:**
 - Modify: `docs/Scrapyard-Reimplementation-Design.md` (§5.1, §5.2, §4.3, §6.1 for the
-  held parent, §8 for the travel text, §9 for the command, §10, §12, §13),
+  held parent, §9 for the command, §10, §12, §13; §8 and §5.1's records were brought to
+  "not saved" with task 8),
   `docs/Scrapyard-Implementation-Notes.md`, `docs/plans/2026-12-09-roadmap.md`
 - Create: `docs/plans/2026-12-11-phase-8-handoff.md` (dated the day it is written)
 
 - [ ] **Step 1: The design as built:** the settings with their defaults, the record's key,
   the ring's rule, the checks as a list and how a later one is added, the two generators
-  of a seed, what a switched-off director does, the travel text and its variable.
-- [ ] **Step 2: The notes:** stale sentences out (the travel record "in the table's
-  text"). The grid query and the site checks that were left out were done in task 1.
+  of a seed, what a switched-off director does, that the records last for the session and
+  are apart from the cluster table. From the review of task 8, in §5.1 and §5.2: the retry
+  delay and the cooldown keep an attempt back, the player is still looked at and their way
+  noted; the area is counted around the ground below the player; a landing for a player
+  who is gone, dead or elsewhere takes the last place known on the job's planet; a busy
+  slot is no cause of a retry delay but of the wait; the last check is at the hand-over to
+  the runner, some ticks before the first grid; a player who stops keeps the heading for
+  `HeadingLifeTicks`.
+- [ ] **Step 2: The notes:** stale sentences out (anything that still has the travel
+  record saved). The grid query and the site checks that were left out were done in task 1.
 - [ ] **Step 3: The roadmap:** phase 8 done; each open point marked "Phase 8" struck with
   what became of it, or moved with its reason; *Found in phase 8*, with the truck that
   breaks on the 14.3° site and digs the ground there (task 2, step 5) under spawn

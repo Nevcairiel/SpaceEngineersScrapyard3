@@ -21,25 +21,28 @@ file is the truth, not anyone's memory of it.
 | 5 The placement job | done, committed on 2026-12-12; reviewed by Astra in three passes |
 | 6 The director | done, committed on 2026-12-12; four independent review rounds; what it has beyond the first plan is in section 2a |
 | 7 The director in the game | done, committed on 2026-12-12; its plan reviewed by Astra before it was built, the result by a Fable reader twice; section 2c |
-| 8 Saved with the world | **next**, not started |
-| 9 The command, and the run by hand | not started |
+| 8 Saved with the world | done, committed on 2026-12-12, as its opposite: nothing of the director is saved (Hendrik); section 2d |
+| 9 The command, and the run by hand | **next**, not started |
 | 10 The documents, the handoff, the phase review | not started |
 
 Beside the tasks, on `master`: `f92d9ec` (the example content's `Loose` profile from 15° to
 12°, with the recorded plans re-recorded) and `f74517e` (notes on the truck that breaks).
 Nothing is pushed.
 
-Checks as last run, with task 7 as committed: `dotnet test Scrapyard.sln`, 2271 passed, 0
-failed, none skipped, and `dotnet build Scrapyard.sln --no-incremental` with 0 warnings.
+Checks as last run, with task 8 as committed: `dotnet test Scrapyard.sln`, 2213 passed, 0
+failed, none skipped (58 fewer than before: the tests of what was removed), and
+`dotnet build Scrapyard.sln --no-incremental` with 0 warnings.
 The suite in the game (`powershell -File tools\Run-Tests.ps1 -TimeoutSeconds 590`): 29 of
-29, `RESULT: passed`, in 395 s of the 590. The script now also wants exactly one
+29, `RESULT: passed`, in 389 s of the 590. The script now also wants exactly one
 `Scrapyard: director: started, on, <n> planets` line in each session and fails on any
 other line of the session's director, a warning among them.
 
 ## 2. What task 3 left
 
-All under `Engine/Directing`, pure, with unit tests under
-`projects/ScrapyardUnitTests/Directing`. Nothing in the running mod uses it yet.
+As it stood after task 3 (since then the director runs in the game, the settings are 18,
+`Warnings()` has a second check, and `TravelText` is gone with task 8, section 2d). All
+under `Engine/Directing`, pure, with unit tests under
+`projects/ScrapyardUnitTests/Directing`.
 
 - `DirectorSettings`: the 16 values of the plan's table as defaults in code. No file is
   read; the settings file is phase 11. `Warnings()` checks `AreaRadius < MaxSpawnDistance`
@@ -48,8 +51,8 @@ All under `Engine/Directing`, pure, with unit tests under
   planets. Players are known by **identity id** (Hendrik's decision), with the name for
   the status. The game's side is task 7; tasks 4 to 6 use fakes.
 - `PlayerTravel`, `Travel`: the record of a player; `AlongSurface`, `FarEnough`, `Note`.
-- `TravelText`: the records as text and back (`scrapyard-travel|1`). Writing it into the
-  world variable `Scrapyard.Travel` is task 8.
+- `TravelText`: the records as text and back. Removed in task 8: nothing of the director
+  is saved.
 
 Changed after the independent review, with Hendrik's agreement:
 
@@ -84,25 +87,22 @@ built; these came on the way and were not in the first plan:
   the way anew (the main model, told to Hendrik: a respawn far away gave a heading from
   the old place). `Warnings()` warns of a life not over the gap between two evaluations.
 - **A landing** is the spawn job's word (`State` Spawned or the anchor `Added`), applied
-  once, also before `Text()`; the table's record alone is none.
+  once; the table's record alone is none.
 - **The area** is counted around the ground under the player.
 - **Error lines** are held back per kind for 3600 ticks.
-- `PlayerTravel` has session fields that `TravelText` does not write: `NotedPlanet`,
-  `NotedAt`, `HeadingSetAt`, `WaitingSince`, `LastJob`, `CooldownUntil`, beside `RetryAt`.
-  A restart clears them all, and so does `Load`.
+- Every field of `PlayerTravel` is of the session (task 8); a restart makes every record
+  anew.
 - **A cleanup after the task** (a review of the whole director, 2026-12-12): `InFlight`
   and `Last` are gone from `PlayerTravel`. Whether a player has a job is asked of the
   director's job list by their id; the travel point of a landing comes from the place the
   job keeps. Section 3's older points that name the two fields are from before.
 
 Known and left, told to Hendrik: a spawn whose callback never comes holds its slot for
-ever; the jobs' own error lines are not held back; `Load` with a job in flight is outside
-its contract (it gives no second job any more, but the job's player may have no record);
-a respawn within the heading's life gives a heading from the place of death, and a
+ever; the jobs' own error lines are not held back; a respawn within the heading's life gives a heading from the place of death, and a
 respawn far away counts as travelled (Hendrik: both stay); `MinPlayerDistance` and `MinGridClearance` are
 read when the director is made, the other settings live; players due in one tick are
 evaluated in the order first seen, so the later seen wait a little longer under light load
-(not in the counts of jobs); only four of the twelve kinds of error line can be provoked
+(not in the counts of jobs); only four of the kinds of error line (ten since task 8) can be provoked
 with the real collaborators, the others have no test.
 
 ## 2b. Astra's review of the director and the spawning side
@@ -130,7 +130,8 @@ Found and left, **to mind later**:
   slots both jobs can pass their checks before either cluster exists (reproduced: 130 m
   apart against 300 m). One slot cannot. **Fix it before `MaxSpawnsInFlight` goes above
   1** (task 7 measures for that decision).
-- **The window of a save in section 3, task 8, is real:** at a dedicated server's restart
+- No longer open, nothing of the director is saved (section 2d). **The window of a save
+  in section 3, task 8, is real:** at a dedicated server's restart
   the game delivers the prefab callbacks and saves without another update of the
   components (`MySession.Unload`, read in the decompiled game); Astra's save and reload
   gave a player who had not moved the cluster and a second job.
@@ -144,8 +145,9 @@ Found and left, **to mind later**:
 - Small: a piece times out at its 601st look, the design says 600 ticks; the admin's list
   shows a cluster about to end as live for one tick.
 - Reached only by a collaborator that calls back in or is broken, left: `Unload` or a
-  switch-off from within the master generator's draw; `Load` given the director's own
-  list; a handle whose `Progress` throws while its job is cancelled is not discarded; a
+  switch-off from within the master generator's draw (Astra again at task 8: such a
+  draw can still open an attempt, move the travel point, or leave a job after an unload;
+  `System.Random` calls nothing back); a handle whose `Progress` throws while its job is cancelled is not discarded; a
   table clock at `long.MaxValue`; an end handler that holds the ends during a release.
 - Read in the game, not seen to happen: `MyPrefabManager` pushes callbacks onto one
   `Stack<Action>` from the game thread and from its worker.
@@ -158,7 +160,7 @@ The director runs in the game: `Game/Directing` (`GameDirectorWorld`, `GridsChec
 the notes' *Director* and *Safe zones* have what was read and run, and the measurements.
 
 - **It is on** (Hendrik: `master` is not used on a real world yet), with no switch before
-  task 9 and nothing saved before task 8.
+  task 9. Nothing of it is saved (section 2d).
 - **Decided by Hendrik on the way:** no second check before the anchor (the first grid
   comes 2 to 5 ticks after the hand-over); a job whose planet goes while it runs is not
   stopped (the check was built and taken out; the world still follows planets that are
@@ -176,6 +178,42 @@ the notes' *Director* and *Safe zones* have what was read and run, and the measu
   out planet and safe zone for every player each time. Cheap in the measurements (made-up
   players); if it shows with many real players, one reading per update is the change.
 
+## 2d. What task 8 left
+
+**Nothing of the director is saved** (Hendrik, 2026-12-12). The per-player records are in
+memory for the session; after a restart every player is new: no travel point, no cooldown
+or retry delay, no open attempt, and a first attempt without the chance roll. One cluster
+per player and restart is wanted. Within a session a record stays over a relog and a
+respawn.
+
+- **How it came.** The task was first built as planned and amended after Astra's review
+  of its plan: the records in `Scrapyard.Travel` with a last-seen tick, the session's save
+  with a read-back, the window of a save written as landed in the text only. It passed
+  two rounds of an independent reader (2297 unit tests, 31 in-game cases). Then Hendrik
+  asked whether the records could hang on the identity or the character (read: no
+  storage on an identity or a player; a character's storage goes with a respawn), asked
+  what the records are used for, and decided that nothing needs to outlive the session.
+  The build was taken out of the tree uncommitted. What it found is in the notes,
+  *Persistence*, should records ever be saved again.
+- **What the task became:** a removal. `TravelText`, `Director.Text()` and `Load`, and
+  what only they needed (`LandAll`, `StartAnew`, the load counter, two error kinds, the
+  branches for a job whose player has no record) are gone. The director in an update is
+  as before: 400 seeded runs of the old and the new engine were identical.
+- **Gone with it:** the window of a save (section 2b, section 3), the question of
+  dropping old records, the text that clients would have received.
+- **For task 9:** "first attempt used" and every other field of the status are of this
+  session. The run by hand shows a reload: the player is new and gets a first attempt,
+  unless the area around them is full or the slot busy (the plan's task 9, step 5, is
+  brought to it).
+- **Reviewed** by a Fable reader in three rounds and, at Hendrik's word, by Astra, whose
+  mutations showed that no test held a record over a player's absence, an open attempt
+  over a change of planet, or the area limit over a restored table; three tests hold
+  them now. A state only a load could make (first attempt used, no point) is no longer
+  served.
+- **Gaps in the unit tests that were there before and stay** (the reader's mutations): no
+  test fails when `TakeOut` does not apply a due landing, nor when it leaves the flight
+  in the list.
+
 ## 3. What the later tasks have to mind
 
 From the review of task 3; none of it is built, and none of it is in the plan's text of
@@ -186,13 +224,10 @@ those tasks yet. **Whoever briefs a task reads its point here first.**
 - Task 6, the director:
   - `Note` wants a unit `up`. A longer or zero vector gives a wrong heading without a sign.
   - A player who is not alive has a position that means nothing (zero in the respawn
-    screen). Their travel point is taken from `Last`, never from `PlayerState.Position`.
+    screen). Their travel point is taken from the place the job keeps (`Last` then),
+    never from `PlayerState.Position`.
   - `RunIntervalTicks` of 0 would divide by zero where the run is "every so many ticks".
     Guard it there; the warnings for an edited settings file are phase 11.
-  - `InFlight` on the record repeats what the director's job list knows. Both are kept in
-    step on every way out: an outcome, a job that throws, `Unload`.
-  - `TravelText.Write` refuses nothing, `Read` refuses an identity id twice. Two records
-    of one id written would lose every record at the next load.
   - From the review of task 5, on the placement job as built:
     - A job that spawns ends in the spawn's callback, not in a step, and `Step` returns 0
       for it. The director's loop looks at every job in every update, whatever is left of
@@ -223,15 +258,10 @@ those tasks yet. **Whoever briefs a task reads its point here first.**
   - The repeat of a director's cluster by `/sy theme … at <site>` takes
     `GetClosestPlanet(site)`; the director's world takes the planet whose ground is
     nearest. For a moon inside a planet's gravity the two could differ. Not checked.
-- Tasks 6 and 8, **a question for Hendrik, not asked yet:** records are never dropped.
-  Every identity ever seen keeps a line of 60 to 100 characters in `Scrapyard.Travel`. To
-  prune later, the text needs a last-seen field or the world a way to say that an identity
-  is gone. Ask when task 8 is briefed; adding a field after the format is out raises
-  `Version`.
-- Task 8: the session fields of section 2a are not saved, so a restart ends every
-  cooldown and wait. Hendrik knows it of the cooldown; saving it would change the text's
-  format.
-- Task 8, **a window to settle** (the whole-director review, 2026-12-12): the tracker
+- Records are of the session (section 2d): a restart ends every cooldown and wait and
+  makes every player new. Within a session records are never dropped; one identity is a
+  few hundred bytes.
+- Task 8, no longer open (nothing is saved, section 2d): **a window to settle** (the whole-director review, 2026-12-12): the tracker
   opens the table's record when the anchor arrives, inside the game's completion; the
   spawn job's outcome becomes `Added` only at the runner's next update, and `Text()` lands
   by the spawn job's word alone. A save between the two has the cluster in the table text
@@ -239,7 +269,7 @@ those tasks yet. **Whoever briefs a task reads its point here first.**
   and the attempt again. Check in the decompiled game whether a save can fall into that
   frame; if it can, the save path lands also by the table's record (the record is dropped
   afterwards only when the spawn job is cancelled before its next step).
-- Task 8, from Astra's review of task 6's specification:
+- Task 8, no longer open, from Astra's review of task 6's specification:
   - The plan's case calls `Load` on the session's director after many updates. The
     contract now allows that while no job is in flight; the case must see to it.
   - `Text()` never throws, but a text that is wrong (null, or empty after a failure) must
@@ -286,12 +316,6 @@ Hendrik:
   profile says. It is in the roadmap under phase 12, with the open point on spawn
   protection. Whether to do it earlier as a spike of its own was offered and not answered.
 
-Left as they are, by the main model, told to Hendrik and not objected to:
-
-- `TravelText` has its own copies of the small number and field helpers that are private
-  in `TableText`.
-- `Read` takes a few forms `Write` never makes (`+42`, `042`, `1e5`), as `TableText` does.
-
 ## 5. The truck on the steep site
 
 The first truck set down on the 14.3° site of the test world is struck in the tick the
@@ -331,11 +355,9 @@ lies at 43.3°.
 
 ## 7. Next
 
-1. Brief an Opus agent for task 8 from the plan, with section 3's points on it (the
-   window of a save, which Astra confirmed in the game's code, section 2b; a text that is
-   wrong must not be written over a good save). Ask Hendrik about dropping records when
-   it is briefed. Astra reviews a plan or a result when Hendrik asks for it; he did for
-   task 7's plan.
-2. Review it, have it reviewed independently, bring it to Hendrik.
-3. Task 9 the same way; its run by hand is with Hendrik, and the retry delay is decided
-   there at the latest.
+1. Ask Hendrik whether Astra is to review task 9's plan before it is built (he asked
+   for that at tasks 6, 7 and 8), then brief an Opus agent for task 9 from the plan,
+   with section 3's and 2d's points on it.
+2. Review it, have it reviewed independently, bring it to Hendrik. Its run by hand is
+   with Hendrik, and the retry delay is decided there at the latest.
+3. Task 10: the documents, the phase 9 handoff, the review of the whole phase.

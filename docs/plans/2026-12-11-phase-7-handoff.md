@@ -274,8 +274,9 @@ answer early.
    clearance from ended clusters by footprint (design §5.2) is phase 8's, on the same
    entries. A placement in flight has no record before its anchor arrives, so the director
    counts its queued jobs and reserved sites itself.
-2. **Each player's travel record saved with the world** (design §5.1, §8): in the table's
-   text, which then raises `TableText.Version` and reads version 1, or beside it.
+2. ~~**Each player's travel record saved with the world** (design §5.1, §8): in the table's
+   text, which then raises `TableText.Version` and reads version 1, or beside it.~~
+   Decided in phase 8 (Hendrik, 2026-12-12): not saved; the records are of the session.
 3. **A piece pinned on a loose parent that comes late** lands where the parent no longer
    is. Three ways are in the roadmap (*Found in phase 6*); Hendrik decides.
 4. **The terrain re-check before spawn** for a plan that waited, and the checks of a site the

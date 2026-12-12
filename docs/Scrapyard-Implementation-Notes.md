@@ -484,9 +484,10 @@ trading stations in `MyStationCellGenerator` use the same option).
   planet.GetPositionAtAverageRadius(last)) >= PlayerDistanceSpawnTrigger` (default 6000), then
   sets the point to the current position. Its other planetary defaults: `SpawnTimerTrigger` 60 s,
   spawn distance 3000–6000 m.
-  - "Along the surface" in the design means this: project both positions to the planet's
-    average radius and take the straight-line distance. Both reference mods do it; no arc
-    length is needed.
+  - "Along the surface": both reference mods project both positions to the planet's
+    average radius and take the straight-line distance. The engine takes the arc instead
+    (`Travel.AlongSurface`: the angle between the two as seen from the centre, times the
+    radius), which is the same for any distance that matters here and needs no height.
   - Where the engine differs from the reference mods, on purpose:
     - MES starts the point at the player's position (no free first pass), moves it before the
       spawn is attempted (a failed spawn costs the distance), and resets it to the current
@@ -496,8 +497,10 @@ trading stations in `MyStationCellGenerator` use the same option).
       deleted when the player leaves, so every relog or restart gives another free pass. A
       stored point on another planet makes its check fail with `WrongEnvironment` and, since
       the point only moves on success, appears to block that player until they relog.
-    - The engine: free first pass once per player per world, point saved with the world, moved
-      on a spawn or a "nothing" roll, and another planet counts as passed (design §5.1).
+    - The engine: free first pass once per player per session, the record in memory and
+      kept while the session lasts (a relog gives no free pass, a restart does; decided in
+      phase 8, *Persistence*), the point moved on a spawn or a "nothing" roll, and another
+      planet counts as passed (design §5.1).
   - Key the per-player record by identity id, as LiteNPC does (`IMyPlayer.IdentityId`).
 
 ## Spawn protection (design §6.1, §7)
@@ -2173,8 +2176,9 @@ commands that take a place, `at <GPS entry>` and `here` (below).
 
 - **What the engine saves goes into a world variable**
   (`MyAPIGateway.Utilities.SetVariable`), set in the session component's `SaveData()`: the
-  cluster table with the ended-cluster memory and the engine's clock, later the per-player
-  travel records (design §5.1) and deferred sites. Not into a file in world storage (below).
+  cluster table with the ended-cluster memory and the engine's clock, later deferred sites.
+  Not into a file in world storage (below). The director's per-player records are not
+  saved (decided in phase 8, below).
   - Read: `MyAPIUtilities.Variables` is one `Dictionary<string, object>` for all mods, so a
     key needs the engine's prefix. It is saved as
     `MyObjectBuilder_Checkpoint.ScriptManagerData` in the world's `Sandbox.sbc` and loaded
@@ -2254,6 +2258,23 @@ commands that take a place, `at <GPS entry>` and `here` (below).
     the tracker asks every grid for its owners again in its first update. A
     `Scrapyard.Table` that is not a string is logged as an error with its type, and the
     engine starts with no clusters (nothing is kept: there is no text).
+- **The director's per-player records are not saved** (Hendrik, 2026-12-12, phase 8 task 8).
+  They are in memory for the session; after a restart every player is new and gets a
+  first attempt, which is wanted. Saving them had been built and reviewed first, and was
+  taken out before it was committed. What was found on the way, should records ever be
+  saved again:
+  - Read: nothing of the game carries a mod's data for an identity or a player.
+    `IMyIdentity` has the id, name, model, colour, whether dead and an event for a changed
+    character; `IMyPlayer` and `MyObjectBuilder_Identity` have no storage either. A
+    character can have mod storage, but a respawn makes a new character.
+  - Read: the game delivers the prefab callbacks and can save with no update of the
+    components between, at a dedicated server's restart and paused in single player. Run
+    (a case of the removed build): the anchor arrived at tick 9, and a step at tick 10
+    still found the spawn job `Started` while the table had the cluster's record. A text
+    saved from the spawn job's word then disagrees with the table saved beside it.
+  - A text cut off after a whole line reads without an error; a read-back has to compare
+    what was read with what was written.
+  - A variable goes to every joining client with the world (below).
 - **The variables outlive their world in the process** (read, phase 7 task 7 review).
   `MyAPIUtilities.Static` is one object per process (static constructor), and
   `MyScriptManager.Init(builder)` replaces its `Variables` only when the builder is not

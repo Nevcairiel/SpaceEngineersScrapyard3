@@ -989,7 +989,7 @@ For each evaluated player:
    world; loot filling afterwards doesn't count.
 4. **Chance roll.** Roll `SpawnChancePerTrigger`, so clusters don't appear like clockwork. It is
    rolled once per trigger distance travelled, not once per evaluation. A player's first
-   attempt in a world skips the roll (see below).
+   attempt in a session skips the roll (see below).
 5. **Queue a placement job** for this player's position and direction of travel (§5.2).
 
 **When the travel point moves.** It moves to the player's current position only when the
@@ -998,16 +998,22 @@ attempt had a real outcome:
 - **The chance roll said "nothing this time".** That is a decision, not a failure.
 
 **Where the travel point starts.**
-- **A player's first check in a world passes at once.** A player with no travel point yet is
+- **A player's first check in a session passes at once.** A player with no travel point yet is
   treated as having travelled far enough the first time they are otherwise eligible, which in
   practice is when they first stand on a planet. That attempt also skips the chance roll, so a
   new player gets a first cluster to head for as soon as a site can be found.
 - **Arriving on another planet counts as passed.** Distance along the surface means nothing
   between two planets, so a travel point on a different planet than the player is treated as
   far enough away. The chance roll applies as usual.
-- **The travel point is saved per player with the world** (§8), including whether the first
-  attempt has been used. Relogging, respawning or a server restart changes nothing: the player
-  continues from the saved point. Without this, every relog would be a free attempt.
+- **The travel point is kept per player for the session, and not saved** (decided in
+  phase 8), like whether the first attempt has been used. Relogging and respawning change
+  nothing while the identity stays the same (a world with permanent death gives a new one
+  at a respawn): the player continues from the kept point, so a relog is no free attempt. After a
+  restart of the server, or a reload of the world, every player is new again: cooldowns,
+  retry delays and open attempts are gone, and each player gets a first attempt without the
+  chance roll, which becomes a cluster when the area has room, a theme is eligible and a
+  site is found. A cluster for each player at a restart is wanted, it makes the world feel
+  more alive.
 
 **No eligible theme** (no theme's conditions hold on this planet) is a failed attempt like the
 others below.
@@ -1017,8 +1023,8 @@ eligible wherever they go, also back inside the trigger distance or on to anothe
 attempt is carried along and the chance isn't rolled again. Once a player has passed the travel check
 and the chance roll, that attempt is theirs until a cluster spawns: retries don't roll the
 chance again. The free first attempt works the same way and is used up only when a cluster
-actually spawns. The per-player record (§8) holds the travel point, whether the first attempt
-has been used, and whether an attempt is open.
+actually spawns. The per-player record holds the travel point, whether the first attempt
+has been used, and whether an attempt is open; it is in memory only.
 
 In every other case the point stays where it is, and the player is tried again after
 `RetryDelay`: the per-area limit was reached, another placement was in flight, no site was found
@@ -1500,8 +1506,8 @@ ends its tracking as above.
 
 **Saved with the world.** The table (its records, the ended-cluster entries, the engine's clock
 and the next id) is one text in a world variable, `Scrapyard.Table`. It is set only when the
-world itself saves, never in between. Later, each player's travel point (§5.1) and deferred
-sites are to be saved with the world in the same way; the variable holds neither now. After
+world itself saves, never in between. Later, deferred sites are to be saved with the world
+in the same way. The director's per-player records (§5.1) are not saved. After
 a crash or a reload, the engine's data
 then always matches the world it was saved with, and signals and footprint clearance are
 restored exactly.
@@ -2073,8 +2079,9 @@ salvage at once and a place to go next.
   range (§13).
 - A datapad entry can be turned into an item outside loot filling, so it can be handed to a
   player as well as put into a container (§14).
-- The world's save has per-player records next to the cluster records (§8). The first version
-  already uses them for the travel point (§5.1).
+- The world's save can take per-player records next to the cluster records (§8), as a text
+  of their own in a variable of their own. The first version saves none: the director's
+  records (§5.1) are of the session.
 
 **Open for later design**
 - What counts as "landed": a respawn pod touching down, the player leaving the seat, or the
