@@ -119,12 +119,12 @@ namespace Scrapyard.Game.Spawning
         // taking off what its step counted against them (PlanJob.Cost): a spot that took
         // no sample costs 1 too. A job that is stepped tries one spot at least, so with
         // nothing left none is stepped.
-        private void StepPlans()
+        private void StepPlans(int workDone)
         {
             if (_plans.Count == 0)
                 return;
 
-            int budget = SpawnSettings.SamplesPerTick;
+            int budget = SpawnSettings.SamplesPerTick - workDone;
             var ended = new List<Planning>();
             for (int i = 0; i < _plans.Count && budget > 0;)
             {
@@ -200,10 +200,15 @@ namespace Scrapyard.Game.Spawning
             Log("Scrapyard: not planned: " + reason);
         }
 
-        /// <summary>Once per tick.</summary>
-        public void Update()
+        /// <summary>
+        /// Once per tick. <paramref name="workDone"/> is the work of the tick's samples done
+        /// before, by the director: the plans get what is left of
+        /// <see cref="SpawnSettings.SamplesPerTick"/>, and none is stepped when nothing is
+        /// left. The jobs are stepped all the same.
+        /// </summary>
+        public void Update(int workDone = 0)
         {
-            StepPlans();
+            StepPlans(workDone);
             _factory.Update(Log);
 
             // The jobs share the tick's blocks, the earliest given first.

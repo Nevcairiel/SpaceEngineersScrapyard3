@@ -1,12 +1,15 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using Sandbox.ModAPI;
 using Scrapyard.Engine.Commands;
 using Scrapyard.Engine.Content;
+using Scrapyard.Engine.Directing;
 using Scrapyard.Engine.Spawning;
 using Scrapyard.Engine.Tracking;
 using Scrapyard.Game.Commands;
 using Scrapyard.Game.Content;
+using Scrapyard.Game.Directing;
 using Scrapyard.Game.Prefabs;
 using Scrapyard.Game.Spawning;
 using Scrapyard.Game.Tracking;
@@ -69,6 +72,12 @@ namespace Scrapyard.Game
         /// <summary>Runs the admins' chat commands. Null on a client, outside a session and before BeforeStart.</summary>
         public static CommandServer Commands { get; private set; }
 
+        /// <summary>
+        /// Places clusters near the players. Null as <see cref="Spawns"/> is, and also when the
+        /// saved table could not be read or the director could not start.
+        /// </summary>
+        public static Director Director { get; private set; }
+
         /// <summary>What an admin's command gets on a server where the engine could not start.</summary>
         public const string NotRunning = "the Scrapyard engine is not running in this session; the server's log says why";
 
@@ -81,6 +90,9 @@ namespace Scrapyard.Game
         // The saved table's text when it could not be read at load: each save of this session keeps it.
         private string _unread;
 
+        // The director's players and planets; given back at unload.
+        private GameDirectorWorld _world;
+
         // Where a player types; null on a dedicated server.
         private CommandClient _client;
         private bool _listening;
@@ -91,6 +103,22 @@ namespace Scrapyard.Game
         private long _updates;
         private readonly Guard _trackerGuard = new Guard("the tracker's update");
         private readonly Guard _spawnsGuard = new Guard("the spawns' update");
+        private readonly Guard _directorGuard = new Guard("the director's update");
+
+        // Made once, not in every update.
+        private readonly Action<Exception> _trackerCaught;
+        private readonly Action<Exception> _directorCaught;
+        private readonly Action<Exception> _spawnsCaught;
+
+        // The director's update, while there is a director.
+        private Func<int, int> _directorUpdate;
+
+        public ScrapyardSession()
+        {
+            _trackerCaught = e => _trackerGuard.Caught(e, _updates);
+            _directorCaught = e => _directorGuard.Caught(e, _updates);
+            _spawnsCaught = e => _spawnsGuard.Caught(e, _updates);
+        }
 
         public override void LoadData()
         {
@@ -193,6 +221,7 @@ namespace Scrapyard.Game
             // Not in LoadData either: the saved grids are in the world from here on, and the
             // table is matched to them (run, phase 7 task 1). Nothing uses the runner or the
             // commands before the first update.
+            bool tableRead = false;
             try
             {
                 // As an object: GetVariable<string> says nothing of a value of another type.
@@ -200,7 +229,8 @@ namespace Scrapyard.Game
                 if (!MyAPIGateway.Utilities.GetVariable(ClusterTracker.Variable, out saved))
                     saved = null;
                 string text = saved as string;
-                if (saved != null && text == null)
+                tableRead = saved == null || text != null;
+                if (!tableRead)
                 {
                     MyLog.Default.WriteLineAndConsole(LogPrefix + "error: the saved cluster table " + ClusterTracker.Variable + " is no text but a " + saved.GetType().Name
                         + ". The engine starts with no clusters");
@@ -228,6 +258,70 @@ namespace Scrapyard.Game
                 Commands = null;
                 _unread = null;
             }
+
+            StartDirector(tableRead && _unread == null);
+        }
+
+        // After the tracker, the runner and the commands, in a guard of its own: a director
+        // that cannot start leaves them running. Not on a table that could not be read: what
+        // it places would be checked against clusters it does not know.
+        private void StartDirector(bool tableRead)
+        {
+            if (Tracking == null || Spawns == null)
+                return;
+
+            if (!tableRead)
+            {
+                MyLog.Default.WriteLineAndConsole(LogPrefix + "director: not started, as the saved cluster table could not be read");
+                return;
+            }
+
+            try
+            {
+                Action<string> log = line => MyLog.Default.WriteLineAndConsole(line);
+                var settings = new DirectorSettings();
+                foreach (string warning in settings.Warnings())
+                    MyLog.Default.WriteLineAndConsole(LogPrefix + "warning: director: " + warning);
+
+                _world = new GameDirectorWorld(log);
+                var checks = new List<ISiteCheck> { new GridsCheck(settings.MinGridClearance), new SafeZonesCheck() };
+                Director = new Director(Content, Tracking.Table, _world, new GameFactions(), checks, Spawns.Spawn, settings, new Random(), log);
+                _directorUpdate = Director.Update;
+                MyLog.Default.WriteLineAndConsole(LogPrefix + "director: started, " + (Director.Enabled ? "on" : "off") + ", " + _world.PlanetCount + " planets");
+            }
+            catch (Exception e)
+            {
+                MyLog.Default.WriteLineAndConsole(LogPrefix + "error: the director could not start; the engine runs without it in this session: " + e);
+                UnloadDirector();
+            }
+        }
+
+        // Each in its guard, so that the one that fails leaves the other given back.
+        private void UnloadDirector()
+        {
+            try
+            {
+                if (Director != null)
+                    Director.Unload();
+            }
+            catch (Exception e)
+            {
+                MyLog.Default.WriteLineAndConsole(LogPrefix + "error: the director could not be unloaded: " + e);
+            }
+
+            Director = null;
+            _directorUpdate = null;
+            try
+            {
+                if (_world != null)
+                    _world.Unload();
+            }
+            catch (Exception e)
+            {
+                MyLog.Default.WriteLineAndConsole(LogPrefix + "error: the director's world could not be unloaded: " + e);
+            }
+
+            _world = null;
         }
 
         // A saved grid is in the loaded world: a grid, and not on its way out.
@@ -271,28 +365,55 @@ namespace Scrapyard.Game
                 _listening = true;
             }
 
-            // The tracker first: the runner's jobs see the table of this tick. An exception
-            // out of the session's update ends the server, so each is caught for itself, and
-            // one that throws does not keep the other from its update.
             _updates++;
+            UpdateEngine(Tracking, _directorUpdate, Spawns, _trackerCaught, _directorCaught, _spawnsCaught);
+        }
+
+        /// <summary>
+        /// One tick of the engine, as the session runs it (the in-game cases run it too): the
+        /// tracker first, so that the director and the runner's jobs see the table of this
+        /// tick; the director next, given the tick's whole budget of work,
+        /// <see cref="SpawnSettings.SamplesPerTick"/>, and returning the work it did; the
+        /// runner last, whose plans get what the director left. A part that is null is
+        /// skipped. An exception out of the session's update ends the server, so each part is
+        /// caught for itself and handed to its own <c>caught</c>, and one that throws does
+        /// not keep the others from their update.
+        /// </summary>
+        public static void UpdateEngine(ClusterTracker tracker, Func<int, int> director, SpawnRunner runner,
+            Action<Exception> trackerCaught, Action<Exception> directorCaught, Action<Exception> runnerCaught)
+        {
             try
             {
-                if (Tracking != null)
-                    Tracking.Update();
+                if (tracker != null)
+                    tracker.Update();
             }
             catch (Exception e)
             {
-                _trackerGuard.Caught(e, _updates);
+                trackerCaught(e);
+            }
+
+            int workDone = 0;
+            try
+            {
+                if (director != null)
+                    workDone = director(SpawnSettings.SamplesPerTick);
+            }
+            catch (Exception e)
+            {
+                // How much it did before it threw is not known: the plans get nothing in
+                // this tick, and the jobs are stepped.
+                workDone = SpawnSettings.SamplesPerTick;
+                directorCaught(e);
             }
 
             try
             {
-                if (Spawns != null)
-                    Spawns.Update();
+                if (runner != null)
+                    runner.Update(workDone);
             }
             catch (Exception e)
             {
-                _spawnsGuard.Caught(e, _updates);
+                runnerCaught(e);
             }
         }
 
@@ -325,6 +446,9 @@ namespace Scrapyard.Game
                 _client.Unload();
             _client = null;
             Commands = null;
+
+            // The director and its world first: nothing hands the runner a plan after this.
+            UnloadDirector();
 
             // Before the runner, so that the grids its cancelled jobs close change no table.
             try

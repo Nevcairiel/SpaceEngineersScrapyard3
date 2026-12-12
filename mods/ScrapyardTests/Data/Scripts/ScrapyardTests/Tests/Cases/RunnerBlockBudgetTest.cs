@@ -1,0 +1,303 @@
+using System;
+using System.Collections.Generic;
+using Sandbox.ModAPI;
+using Scrapyard.Engine.Content.Definitions;
+using Scrapyard.Engine.Planning;
+using Scrapyard.Engine.Prefabs;
+using Scrapyard.Engine.Spawning;
+using Scrapyard.Engine.Tracking;
+using Scrapyard.Game;
+using Scrapyard.Game.Spawning;
+using Scrapyard.Game.Tracking;
+using VRage.Utils;
+using VRageMath;
+
+namespace Scrapyard.Tests.Cases
+{
+    /// <summary>
+    /// The runner's block budget: in one tick it starts pieces, over all its jobs, only while
+    /// the blocks started before them in that tick are under
+    /// <see cref="SpawnSettings.BlocksPerTick"/>, so the tick ends at most one piece over.
+    /// A runner of the case's own starts its pieces through a factory of the case's that
+    /// spawns nothing and records what it was asked to start in which tick; the pieces are of
+    /// structures made up with known block counts. Such a case runs in the game because a
+    /// runner needs the game's tracker.
+    /// </summary>
+    public sealed class RunnerBlockBudgetTest : IGameTest
+    {
+        private const string LogPrefix = "ScrapyardTests: runner-block-budget: ";
+
+        // The case ends itself, cleaned up, after this many ticks; the harness's timeout
+        // above it cleans up nothing.
+        private const int Deadline = 300;
+
+        private IEnumerator<string> _run;
+        private int _tick;
+        private ClusterTable _table;
+        private ClusterTracker _tracker;
+        private SpawnRunner _runner;
+        private Starts _starts;
+        private readonly List<SpawnJob> _jobs = new List<SpawnJob>();
+        private readonly List<string> _log = new List<string>();
+
+        public string Name
+        {
+            get { return "runner-block-budget"; }
+        }
+
+        public int TimeoutTicks
+        {
+            get { return Deadline + 100; }
+        }
+
+        public GameTestStatus Update(GameTestContext context)
+        {
+            _tick = context.Tick;
+            try
+            {
+                if (_tick >= Deadline)
+                {
+                    context.Message = "the case did not end within its own deadline of " + Deadline + " ticks";
+                }
+                else
+                {
+                    if (_tracker != null)
+                        _tracker.Update();
+                    if (_run == null)
+                        _run = Run().GetEnumerator();
+                    if (_starts != null)
+                        _starts.Tick = _tick;
+                    bool more = _run.MoveNext();
+                    if (_runner != null)
+                        _runner.Update();
+
+                    if (!more)
+                    {
+                        CleanUp();
+                        return GameTestStatus.Passed;
+                    }
+
+                    if (_run.Current == null)
+                        return GameTestStatus.Running;
+                    context.Message = _run.Current;
+                }
+            }
+            catch (Exception e)
+            {
+                context.Message = e.ToString();
+            }
+
+            CleanUp();
+            return GameTestStatus.Failed;
+        }
+
+        // Each step gives null to be called again in the next tick, or what is wrong. A job
+        // spawned in a step is first stepped by the runner's update in the same tick.
+        private IEnumerable<string> Run()
+        {
+            if (ScrapyardSession.Prefabs == null)
+            {
+                yield return "the session has no prefab loader";
+                yield break;
+            }
+
+            _table = new ClusterTable();
+            _tracker = new ClusterTracker(_table, id => false);
+            _starts = new Starts();
+            _runner = new SpawnRunner(new PieceFactory(ScrapyardSession.Prefabs, new PlaceholderPool(), _tracker), _starts, _tracker, line => _log.Add(line));
+            int budget = SpawnSettings.BlocksPerTick;
+
+            // An anchor of the whole budget, and a second job's anchor that is ready in the
+            // same tick and must wait for the next.
+            int first = _tick;
+            Spawn(Piece("Anchor" + budget, budget), null);
+            Spawn(Piece("Anchor100", 100), null);
+            yield return null;
+            yield return null;
+            string wrong = Expect("an anchor of " + budget + " blocks and another of 100", first, new[] { new[] { budget }, new[] { 100 } });
+            if (wrong != null)
+            {
+                yield return wrong;
+                yield break;
+            }
+
+            // An anchor over the budget is started all the same: the first piece of a tick
+            // whatever its size.
+            first = _tick + 1;
+            yield return null;
+            Spawn(Piece("Anchor1500", 1500), null);
+            yield return null;
+            wrong = Expect("an anchor of 1500 blocks", first, new[] { new[] { 1500 } });
+            if (wrong != null)
+            {
+                yield return wrong;
+                yield break;
+            }
+
+            // Two jobs whose anchors come in the first tick; in the second their pieces of
+            // 700, 400 and 100 blocks are ready, and the 100 waits: the 400 took the tick
+            // over the budget.
+            first = _tick + 1;
+            yield return null;
+            Spawn(Piece("Anchor10", 10), Piece("Piece700", 700));
+            Spawn(Piece("Anchor10", 10), Piece("Piece400", 400), Piece("Piece100", 100));
+            for (int i = 0; i < 3; i++)
+                yield return null;
+            wrong = Expect("two jobs with pieces of 700, 400 and 100 blocks", first, new[] { new[] { 10, 10 }, new[] { 700, 400 }, new[] { 100 } });
+            if (wrong != null)
+            {
+                yield return wrong;
+                yield break;
+            }
+
+            // The rule, over every tick the case ran: a piece was started only while the
+            // blocks started before it in its tick were under the budget.
+            var started = new Dictionary<int, int>();
+            foreach (Start start in _starts.All)
+            {
+                int before;
+                started.TryGetValue(start.Tick, out before);
+                if (before >= budget)
+                    yield return "in tick " + start.Tick + " a piece of " + start.Blocks + " blocks was started after " + before + " blocks, at or over the budget of " + budget;
+                started[start.Tick] = before + start.Blocks;
+            }
+
+            // Every job ended with its pieces in, and the runner wrote no line of an error.
+            yield return null;
+            foreach (SpawnJob job in _jobs)
+            {
+                if (job.State != SpawnState.Done)
+                    yield return "a job of the case is " + job.State + ": " + string.Join("; ", job.Failures);
+            }
+
+            foreach (string line in _log)
+            {
+                if (line.StartsWith("Scrapyard: error:", StringComparison.Ordinal))
+                    yield return "the runner wrote: " + line;
+            }
+
+            MyLog.Default.WriteLineAndConsole(LogPrefix + "blocks started per tick: " + Ticks());
+        }
+
+        // The starts from the tick given on, tick by tick, are these block counts, in this order.
+        private string Expect(string what, int from, int[][] ticks)
+        {
+            var expected = new List<string>();
+            var found = new List<string>();
+            for (int i = 0; i < ticks.Length; i++)
+            {
+                expected.Add("tick " + (from + i) + ": " + string.Join(" ", ticks[i]));
+                var blocks = new List<int>();
+                foreach (Start start in _starts.All)
+                {
+                    if (start.Tick == from + i)
+                        blocks.Add(start.Blocks);
+                }
+
+                found.Add("tick " + (from + i) + ": " + string.Join(" ", blocks));
+            }
+
+            foreach (Start start in _starts.All)
+            {
+                if (start.Tick >= from + ticks.Length)
+                    found.Add("tick " + start.Tick + ": " + start.Blocks);
+            }
+
+            string a = string.Join(", ", expected);
+            string b = string.Join(", ", found);
+            return a == b ? null : what + ": the starts were " + b + "; expected " + a + " (budget " + SpawnSettings.BlocksPerTick + " a tick)";
+        }
+
+        private string Ticks()
+        {
+            var ticks = new List<string>();
+            int tick = -1;
+            var blocks = new List<int>();
+            foreach (Start start in _starts.All)
+            {
+                if (start.Tick != tick && blocks.Count > 0)
+                {
+                    ticks.Add(tick + ": " + string.Join("+", blocks));
+                    blocks.Clear();
+                }
+
+                tick = start.Tick;
+                blocks.Add(start.Blocks);
+            }
+
+            if (blocks.Count > 0)
+                ticks.Add(tick + ": " + string.Join("+", blocks));
+            return string.Join(", ", ticks);
+        }
+
+        // A cluster of the anchor and pieces that hang on it, spawned through the case's runner.
+        private void Spawn(StructureDef anchor, params StructureDef[] others)
+        {
+            var plan = new ClusterPlan { Site = Vector3D.Zero, Centre = Vector3D.Zero, Up = Vector3D.Up, Radius = 10 };
+            plan.Pieces.Add(new PlannedPiece { Structure = anchor, Kind = PieceKind.Anchor, World = MatrixD.Identity });
+            if (others != null)
+            {
+                foreach (StructureDef structure in others)
+                {
+                    if (structure != null)
+                        plan.Pieces.Add(new PlannedPiece { Structure = structure, Kind = PieceKind.Scatter, Parent = -1, World = MatrixD.Identity });
+                }
+            }
+
+            _jobs.Add(_runner.Spawn(plan, 0, null));
+        }
+
+        private static StructureDef Piece(string id, int blocks)
+        {
+            return new StructureDef { Mod = "ScrapyardTests", Id = id, Piece = new PieceMeasure { Blocks = blocks } };
+        }
+
+        private void CleanUp()
+        {
+            if (_tracker != null)
+                _tracker.Unload();
+            if (_runner != null)
+                _runner.Unload();
+            _tracker = null;
+            _runner = null;
+        }
+
+        private struct Start
+        {
+            public int Tick;
+            public int Blocks;
+        }
+
+        // Spawns nothing: each piece it is asked to start is in the world at the next look.
+        private sealed class Starts : IPieceFactory
+        {
+            public int Tick;
+            public readonly List<Start> All = new List<Start>();
+
+            public IPieceHandle Start(PlannedPiece piece, long owner, PieceTag tag)
+            {
+                All.Add(new Start { Tick = Tick, Blocks = piece.Structure.Piece.Blocks });
+                return new Handle();
+            }
+        }
+
+        private sealed class Handle : IPieceHandle
+        {
+            public PieceProgress Progress
+            {
+                get { return PieceProgress.InWorld; }
+            }
+
+            public string Failure
+            {
+                get { return null; }
+            }
+
+            public bool KeepHeld { get; set; }
+
+            public void Discard()
+            {
+            }
+        }
+    }
+}

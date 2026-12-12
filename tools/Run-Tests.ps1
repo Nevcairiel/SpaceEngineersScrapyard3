@@ -14,14 +14,16 @@
        started again on what was saved, for the cases that check what a save keeps.
        A line with "Scrapyard: error:" in the run's part of the game log, from either
        session, counts as a failed test: the engine logs what it catches instead of
-       throwing, and no case can read the log. The lines are printed.
+       throwing, and no case can read the log. The lines are printed. So does a session
+       whose own director did not write its start line once, or wrote anything else.
 
     The script ends only the server process it started, and changes nothing outside the
     dev server's instance folder.
 
     Exit code 0: everything passed.
               1: at least one unit test or in-game test failed, or the game log has a
-                 "Scrapyard: error:" line.
+                 "Scrapyard: error:" line, or the session's director's lines are not as
+                 expected.
               2: the run itself failed (build error, server already running, the mod did
                  not compile, no result, timeout).
     The last line of output is "RESULT: passed", "RESULT: failed" or
@@ -380,8 +382,32 @@ if ($engineErrors.Count -gt 0) {
     }
 }
 
+# The session's own director runs in the test world with no player: each session's part of
+# the log, from its "Loading session:" line on, has its start line once and nothing else
+# of it, not even a warning of its settings (the shipped ones give none). The cases'
+# directors write their lines through the case, after its own prefix, so a line of the
+# session's has the game's "Keen:" right before it.
+$directorProblems = @()
+$sessionStarts = @(for ($i = 0; $i -lt $logLines.Count; $i++) { if ($logLines[$i] -match 'Loading session: ') { $i } })
+if ($sessionStarts.Count -ne $script:sessions) { $directorProblems += "the log has $($sessionStarts.Count) sessions for $($script:sessions) starts of the server" }
+for ($s = 0; $s -lt $sessionStarts.Count; $s++) {
+    $last = if ($s + 1 -lt $sessionStarts.Count) { $sessionStarts[$s + 1] - 1 } else { $logLines.Count - 1 }
+    $own = @($logLines[$sessionStarts[$s]..$last] | Where-Object { $_ -match 'Keen:\s+Scrapyard: (warning: )?director: ' })
+    $starts = @($own | Where-Object { $_ -match 'Keen:\s+Scrapyard: director: started, on, [1-9]\d* planets\s*$' })
+    if ($starts.Count -ne 1 -or $own.Count -ne 1) {
+        $directorProblems += "session $($s + 1): $($own.Count) lines of the session's director, $($starts.Count) of them its start line:"
+        $directorProblems += @($own | ForEach-Object { '  ' + $_.TrimEnd() })
+    }
+}
+$directorWrong = $directorProblems.Count -gt 0
+if ($directorWrong) {
+    Write-Host ''
+    Write-Host "the session's director: one start line a session and nothing else is expected:"
+    foreach ($line in $directorProblems) { Write-Host $line }
+}
+
 Write-Host ''
-if ($unitTestsFailed -or $inGameFailed -or $engineErrors.Count -gt 0) {
+if ($unitTestsFailed -or $inGameFailed -or $engineErrors.Count -gt 0 -or $directorWrong) {
     Write-Host 'RESULT: failed' -ForegroundColor Red
     exit 1
 }
