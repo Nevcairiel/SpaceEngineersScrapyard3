@@ -24,7 +24,7 @@ namespace Scrapyard.UnitTests.Directing
         private const long Player = 7;
 
         /// <summary>A site check whose answer the test gives; it notes every candidate it is asked about.</summary>
-        private sealed class FakeCheck : ISiteCheck
+        internal sealed class FakeCheck : ISiteCheck
         {
             private readonly Func<SiteCandidate, string> _refuse;
 
@@ -60,7 +60,7 @@ namespace Scrapyard.UnitTests.Directing
             }
         }
 
-        private sealed class FakeFactions : IFactions
+        internal sealed class FakeFactions : IFactions
         {
             public readonly Dictionary<string, long> Founders = new Dictionary<string, long>();
             public Exception Throws;

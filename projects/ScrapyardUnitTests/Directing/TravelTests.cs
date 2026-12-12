@@ -28,6 +28,14 @@ namespace Scrapyard.UnitTests.Directing
             return new PlayerState { Id = 7, Name = "Someone", Alive = true, Position = position, Planet = planet };
         }
 
+        private const long Life = 7200;
+
+        // A note on planet 1 at tick 0 with the default life: as notes were before headings expired.
+        private static void Note(PlayerTravel record, Vector3D position, Vector3D up, double seen)
+        {
+            Travel.Note(record, 1, position, up, 0, seen, Life);
+        }
+
         private static PlayerTravel Pointed(long planet, Vector3D point)
         {
             return new PlayerTravel { Id = 7, HasPoint = true, Point = point, Planet = planet };
@@ -157,7 +165,7 @@ namespace Scrapyard.UnitTests.Directing
             var record = new PlayerTravel { Id = 7 };
             Vector3D position = Along(0, 0);
 
-            Travel.Note(record, position, new Vector3D(1, 0, 0), 50);
+            Note(record, position, new Vector3D(1, 0, 0), 50);
 
             Assert.True(record.Seen);
             Assert.Equal(position, record.Last);
@@ -170,12 +178,12 @@ namespace Scrapyard.UnitTests.Directing
         {
             var up = new Vector3D(0, 1, 0);
             var record = new PlayerTravel { Id = 7 };
-            Travel.Note(record, Vector3D.Zero, up, 50);
-            Travel.Note(record, new Vector3D(60, 0, 0), up, 50);
+            Note(record, Vector3D.Zero, up, 50);
+            Note(record, new Vector3D(60, 0, 0), up, 50);
             Assert.Equal(new Vector3D(1, 0, 0), record.Heading);
             Assert.Equal(new Vector3D(60, 0, 0), record.From);
 
-            Travel.Note(record, new Vector3D(60, 0, 70), up, 50);
+            Note(record, new Vector3D(60, 0, 70), up, 50);
 
             Assert.Equal(new Vector3D(0, 0, 1), record.Heading);
             Assert.Equal(new Vector3D(60, 0, 70), record.From);
@@ -186,13 +194,13 @@ namespace Scrapyard.UnitTests.Directing
         {
             var up = new Vector3D(0, 1, 0);
             var record = new PlayerTravel { Id = 7 };
-            Travel.Note(record, Vector3D.Zero, up, 50);
-            Travel.Note(record, new Vector3D(30, 0, 0), up, 50);
+            Note(record, Vector3D.Zero, up, 50);
+            Note(record, new Vector3D(30, 0, 0), up, 50);
             Assert.Equal(Vector3D.Zero, record.Heading);
             Assert.Equal(Vector3D.Zero, record.From);
             Assert.Equal(new Vector3D(30, 0, 0), record.Last);
 
-            Travel.Note(record, new Vector3D(60, 0, 0), up, 50);
+            Note(record, new Vector3D(60, 0, 0), up, 50);
 
             Assert.Equal(new Vector3D(1, 0, 0), record.Heading);
             Assert.Equal(new Vector3D(60, 0, 0), record.From);
@@ -203,10 +211,10 @@ namespace Scrapyard.UnitTests.Directing
         {
             var up = new Vector3D(0, 1, 0);
             var record = new PlayerTravel { Id = 7 };
-            Travel.Note(record, Vector3D.Zero, up, 50);
-            Travel.Note(record, new Vector3D(30, 0, 0), up, 50);
+            Note(record, Vector3D.Zero, up, 50);
+            Note(record, new Vector3D(30, 0, 0), up, 50);
 
-            Travel.Note(record, Vector3D.Zero, up, 50);
+            Note(record, Vector3D.Zero, up, 50);
 
             Assert.Equal(Vector3D.Zero, record.Heading);
             Assert.Equal(Vector3D.Zero, record.From);
@@ -217,9 +225,9 @@ namespace Scrapyard.UnitTests.Directing
         {
             var up = new Vector3D(0, 1, 0);
             var record = new PlayerTravel { Id = 7 };
-            Travel.Note(record, Vector3D.Zero, up, 50);
+            Note(record, Vector3D.Zero, up, 50);
 
-            Travel.Note(record, new Vector3D(0, 0, -50), up, 50);
+            Note(record, new Vector3D(0, 0, -50), up, 50);
 
             Assert.Equal(new Vector3D(0, 0, -1), record.Heading);
         }
@@ -228,11 +236,11 @@ namespace Scrapyard.UnitTests.Directing
         public void AKeptHeadingIsMadeLevelAtTheNewUp()
         {
             var record = new PlayerTravel { Id = 7 };
-            Travel.Note(record, Vector3D.Zero, new Vector3D(0, 1, 0), 50);
-            Travel.Note(record, new Vector3D(60, 0, 0), new Vector3D(0, 1, 0), 50);
+            Note(record, Vector3D.Zero, new Vector3D(0, 1, 0), 50);
+            Note(record, new Vector3D(60, 0, 0), new Vector3D(0, 1, 0), 50);
 
             Vector3D up = Vector3D.Normalize(new Vector3D(1, 1, 0));
-            Travel.Note(record, new Vector3D(70, 0, 0), up, 50);
+            Note(record, new Vector3D(70, 0, 0), up, 50);
 
             Vector3D expected = Vector3D.Normalize(new Vector3D(1, -1, 0));
             Assert.InRange((record.Heading - expected).Length(), 0, 1e-12);
@@ -244,10 +252,10 @@ namespace Scrapyard.UnitTests.Directing
         public void AKeptHeadingAlongTheNewUpBecomesZero()
         {
             var record = new PlayerTravel { Id = 7 };
-            Travel.Note(record, Vector3D.Zero, new Vector3D(0, 1, 0), 50);
-            Travel.Note(record, new Vector3D(60, 0, 0), new Vector3D(0, 1, 0), 50);
+            Note(record, Vector3D.Zero, new Vector3D(0, 1, 0), 50);
+            Note(record, new Vector3D(60, 0, 0), new Vector3D(0, 1, 0), 50);
 
-            Travel.Note(record, new Vector3D(70, 0, 0), new Vector3D(1, 0, 0), 50);
+            Note(record, new Vector3D(70, 0, 0), new Vector3D(1, 0, 0), 50);
 
             Assert.Equal(Vector3D.Zero, record.Heading);
         }
@@ -257,10 +265,10 @@ namespace Scrapyard.UnitTests.Directing
         {
             var up = new Vector3D(0, 1, 0);
             var record = new PlayerTravel { Id = 7 };
-            Travel.Note(record, Vector3D.Zero, up, 50);
-            Travel.Note(record, new Vector3D(60, 0, 0), up, 50);
+            Note(record, Vector3D.Zero, up, 50);
+            Note(record, new Vector3D(60, 0, 0), up, 50);
 
-            Travel.Note(record, new Vector3D(60, 0, 1e200), up, 50);
+            Note(record, new Vector3D(60, 0, 1e200), up, 50);
 
             Assert.Equal(new Vector3D(1, 0, 0), record.Heading);
             Assert.Equal(new Vector3D(60, 0, 0), record.From);
@@ -272,14 +280,14 @@ namespace Scrapyard.UnitTests.Directing
         {
             var up = new Vector3D(0, 1, 0);
             var record = new PlayerTravel { Id = 7 };
-            Travel.Note(record, Vector3D.Zero, up, 50);
-            Travel.Note(record, new Vector3D(60, 0, 0), up, 50);
+            Note(record, Vector3D.Zero, up, 50);
+            Note(record, new Vector3D(60, 0, 0), up, 50);
 
-            Travel.Note(record, new Vector3D(double.NaN, 0, double.PositiveInfinity), up, 50);
+            Note(record, new Vector3D(double.NaN, 0, double.PositiveInfinity), up, 50);
             Assert.Equal(new Vector3D(1, 0, 0), record.Heading);
             Assert.Equal(new Vector3D(60, 0, 0), record.From);
 
-            Travel.Note(record, new Vector3D(60, 0, 60), up, 50);
+            Note(record, new Vector3D(60, 0, 60), up, 50);
             Assert.Equal(new Vector3D(0, 0, 1), record.Heading);
         }
 
@@ -288,19 +296,19 @@ namespace Scrapyard.UnitTests.Directing
         {
             var up = new Vector3D(0, 1, 0);
             var record = new PlayerTravel { Id = 7 };
-            Travel.Note(record, new Vector3D(double.NaN, 0, 0), up, 50);
+            Note(record, new Vector3D(double.NaN, 0, 0), up, 50);
             Assert.Equal(Vector3D.Zero, record.Heading);
 
-            Travel.Note(record, Vector3D.Zero, up, 50);
+            Note(record, Vector3D.Zero, up, 50);
             Assert.Equal(Vector3D.Zero, record.From);
             Assert.Equal(Vector3D.Zero, record.Heading);
 
-            Travel.Note(record, new Vector3D(60, 0, 0), up, 50);
+            Note(record, new Vector3D(60, 0, 0), up, 50);
             Assert.Equal(new Vector3D(1, 0, 0), record.Heading);
 
             // A start set by hand to infinity is replaced as well, and the heading kept.
             record.From = new Vector3D(double.PositiveInfinity, 0, 0);
-            Travel.Note(record, new Vector3D(100, 0, 0), up, 50);
+            Note(record, new Vector3D(100, 0, 0), up, 50);
             Assert.Equal(new Vector3D(100, 0, 0), record.From);
             Assert.Equal(new Vector3D(1, 0, 0), record.Heading);
         }
@@ -312,11 +320,11 @@ namespace Scrapyard.UnitTests.Directing
             Vector3D level = Vector3D.Normalize(new Vector3D(1, -1, 0));
             var record = new PlayerTravel { Id = 7 };
             Vector3D start = new Vector3D(10, 20, 30);
-            Travel.Note(record, start, up, 50);
+            Note(record, start, up, 50);
 
             // Sixty metres level and a climb of twenty.
             Vector3D end = start + level * 60 + up * 20;
-            Travel.Note(record, end, up, 50);
+            Note(record, end, up, 50);
 
             Assert.InRange(record.Heading.Length(), 1 - 1e-12, 1 + 1e-12);
             Assert.InRange(record.Heading.Dot(up), -1e-12, 1e-12);
@@ -329,11 +337,11 @@ namespace Scrapyard.UnitTests.Directing
         {
             var up = new Vector3D(0, 1, 0);
             var record = new PlayerTravel { Id = 7 };
-            Travel.Note(record, Vector3D.Zero, up, 50);
-            Travel.Note(record, new Vector3D(60, 0, 0), up, 50);
+            Note(record, Vector3D.Zero, up, 50);
+            Note(record, new Vector3D(60, 0, 0), up, 50);
             Assert.Equal(new Vector3D(1, 0, 0), record.Heading);
 
-            Travel.Note(record, new Vector3D(60, 0, 40), up, 50);
+            Note(record, new Vector3D(60, 0, 40), up, 50);
 
             Assert.Equal(new Vector3D(1, 0, 0), record.Heading);
             Assert.Equal(new Vector3D(60, 0, 40), record.Last);
@@ -345,9 +353,9 @@ namespace Scrapyard.UnitTests.Directing
             // Sixty metres in all, forty-five of them level.
             var up = new Vector3D(0, 1, 0);
             var record = new PlayerTravel { Id = 7 };
-            Travel.Note(record, Vector3D.Zero, up, 50);
+            Note(record, Vector3D.Zero, up, 50);
 
-            Travel.Note(record, new Vector3D(0, Math.Sqrt(60 * 60 - 45 * 45), 45), up, 50);
+            Note(record, new Vector3D(0, Math.Sqrt(60 * 60 - 45 * 45), 45), up, 50);
 
             Assert.Equal(Vector3D.Zero, record.Heading);
         }
@@ -357,12 +365,228 @@ namespace Scrapyard.UnitTests.Directing
         {
             var up = new Vector3D(0, 1, 0);
             var record = new PlayerTravel { Id = 7 };
-            Travel.Note(record, Vector3D.Zero, up, 50);
+            Note(record, Vector3D.Zero, up, 50);
 
-            Travel.Note(record, new Vector3D(0, 500, 0), up, 50);
+            Note(record, new Vector3D(0, 500, 0), up, 50);
 
             Assert.Equal(Vector3D.Zero, record.Heading);
             Assert.Equal(new Vector3D(0, 500, 0), record.Last);
+        }
+
+        // --- the heading's life and the planet of the notes --------------------------------
+
+        private static readonly Vector3D Level = new Vector3D(0, 1, 0);
+
+        [Fact]
+        public void TheFirstNoteRemembersItsPlanet()
+        {
+            var record = new PlayerTravel { Id = 7 };
+
+            Travel.Note(record, 3, Vector3D.Zero, Level, 100, 50, Life);
+
+            Assert.Equal(3, record.NotedPlanet);
+            Assert.Equal(Vector3D.Zero, record.From);
+            Assert.Equal(Vector3D.Zero, record.Heading);
+        }
+
+        [Fact]
+        public void AHeadingIsThereOneTickBeforeItsLifeEndsAndGoneAtItWithTheStartUnchanged()
+        {
+            var record = new PlayerTravel { Id = 7 };
+            Travel.Note(record, 1, Vector3D.Zero, Level, 0, 50, Life);
+            Travel.Note(record, 1, new Vector3D(60, 0, 0), Level, 100, 50, Life);
+            Assert.Equal(new Vector3D(1, 0, 0), record.Heading);
+            Assert.Equal(100, record.HeadingSetAt);
+
+            Travel.Note(record, 1, new Vector3D(70, 0, 0), Level, 100 + Life - 1, 50, Life);
+            Assert.Equal(new Vector3D(1, 0, 0), record.Heading);
+
+            Travel.Note(record, 1, new Vector3D(80, 0, 0), Level, 100 + Life, 50, Life);
+            Assert.Equal(Vector3D.Zero, record.Heading);
+            Assert.Equal(new Vector3D(60, 0, 0), record.From);
+            Assert.Equal(new Vector3D(80, 0, 0), record.Last);
+        }
+
+        [Fact]
+        public void AWalkerAtSixtyMetresANoteKeepsAHeadingThroughout()
+        {
+            var record = new PlayerTravel { Id = 7 };
+            for (int i = 0; i < 30; i++)
+            {
+                Travel.Note(record, 1, new Vector3D(60 * i, 0, 0), Level, 900 * i, 50, Life);
+                if (i > 0)
+                    Assert.Equal(new Vector3D(1, 0, 0), record.Heading);
+            }
+        }
+
+        [Fact]
+        public void ASlowWalkerGetsAHeadingEverySecondNoteAndKeepsItInBetween()
+        {
+            var record = new PlayerTravel { Id = 7 };
+            for (int i = 0; i < 30; i++)
+            {
+                Travel.Note(record, 1, new Vector3D(30 * i, 0, 0), Level, 900 * i, 50, Life);
+                if (i > 1)
+                    Assert.Equal(new Vector3D(1, 0, 0), record.Heading);
+                if (i > 0 && i % 2 == 0)
+                    Assert.Equal(900 * i, record.HeadingSetAt);
+            }
+
+            Assert.Equal(900 * 28, record.HeadingSetAt);
+        }
+
+        [Fact]
+        public void ANoteJustUnderTheLifeAfterThePreviousOneGoesOnFromTheStart()
+        {
+            var record = new PlayerTravel { Id = 7 };
+            Travel.Note(record, 1, Vector3D.Zero, Level, 0, 50, Life);
+            Travel.Note(record, 1, new Vector3D(100, 0, 0), Level, 100, 50, Life);
+            Assert.Equal(new Vector3D(1, 0, 0), record.Heading);
+
+            // Twenty kilometres north, one tick before the gap is the life.
+            var far = new Vector3D(100, 0, 20000);
+            Travel.Note(record, 1, far, Level, 100 + Life - 1, 50, Life);
+
+            Assert.Equal(new Vector3D(0, 0, 1), record.Heading);
+            Assert.Equal(far, record.From);
+            Assert.Equal(100 + Life - 1, record.HeadingSetAt);
+            Assert.Equal(100 + Life - 1, record.NotedAt);
+        }
+
+        [Fact]
+        public void ANoteTheLifeAfterThePreviousOneStartsTheWayAnew()
+        {
+            var record = new PlayerTravel { Id = 7 };
+            Travel.Note(record, 1, Vector3D.Zero, Level, 0, 50, Life);
+            Travel.Note(record, 1, new Vector3D(100, 0, 0), Level, 100, 50, Life);
+            Assert.Equal(100, record.NotedAt);
+
+            // As after a long death: twenty kilometres north, the life after the last note.
+            var far = new Vector3D(100, 0, 20000);
+            Travel.Note(record, 1, far, Level, 100 + Life, 50, Life);
+
+            Assert.Equal(Vector3D.Zero, record.Heading);
+            Assert.Equal(far, record.From);
+            Assert.Equal(far, record.Last);
+            Assert.Equal(1, record.NotedPlanet);
+            Assert.Equal(100 + Life, record.NotedAt);
+
+            // The way goes on from there.
+            Travel.Note(record, 1, far + new Vector3D(60, 0, 0), Level, 1000 + Life, 50, Life);
+            Assert.Equal(new Vector3D(1, 0, 0), record.Heading);
+        }
+
+        [Fact]
+        public void ASlowWalkerNotedRegularlyIsNotStartedAnew()
+        {
+            // Thirty metres every 900 ticks, for longer than the life: the way adds up across it.
+            var record = new PlayerTravel { Id = 7 };
+            for (int i = 0; i < 30; i++)
+            {
+                Travel.Note(record, 1, new Vector3D(30 * i, 0, 0), Level, 900 * i, 50, Life);
+                Assert.Equal(900 * i, record.NotedAt);
+                Assert.Equal(new Vector3D(i % 2 == 0 ? 30 * i : 30 * (i - 1), 0, 0), record.From);
+            }
+        }
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(-5)]
+        public void WithALifeOfZeroOrBelowNoGapStartsTheWayAnew(long life)
+        {
+            var record = new PlayerTravel { Id = 7 };
+            Travel.Note(record, 1, Vector3D.Zero, Level, 0, 50, life);
+            Travel.Note(record, 1, new Vector3D(0, 0, 60), Level, 1000000, 50, life);
+
+            Assert.Equal(new Vector3D(0, 0, 1), record.Heading);
+            Assert.Equal(new Vector3D(0, 0, 60), record.From);
+        }
+
+        [Fact]
+        public void AStartThatIsNoNumberWithAnExpiredHeadingClearsIt()
+        {
+            var record = new PlayerTravel { Id = 7 };
+            Travel.Note(record, 1, Vector3D.Zero, Level, 0, 50, Life);
+            Travel.Note(record, 1, new Vector3D(60, 0, 0), Level, 100, 50, Life);
+            Travel.Note(record, 1, new Vector3D(70, 0, 0), Level, 100 + Life - 1, 50, Life);
+            Assert.Equal(new Vector3D(1, 0, 0), record.Heading);
+            record.From = new Vector3D(double.NaN, 0, 0);
+
+            Travel.Note(record, 1, new Vector3D(80, 0, 0), Level, 100 + Life, 50, Life);
+
+            Assert.Equal(Vector3D.Zero, record.Heading);
+            Assert.Equal(new Vector3D(80, 0, 0), record.From);
+        }
+
+        [Fact]
+        public void AfterAnExpirySlowTravelThatHadBegunStillAddsUp()
+        {
+            var record = new PlayerTravel { Id = 7 };
+            Travel.Note(record, 1, Vector3D.Zero, Level, 0, 50, Life);
+            Travel.Note(record, 1, new Vector3D(0, 0, 60), Level, 100, 50, Life);
+
+            // Standing there, noted every 900 ticks.
+            for (int i = 1; i < 8; i++)
+                Travel.Note(record, 1, new Vector3D(0, 0, 60), Level, 100 + 900 * i, 50, Life);
+            Assert.Equal(new Vector3D(0, 0, 1), record.Heading);
+
+            // Thirty metres east at the expiry: no heading, the start stays.
+            Travel.Note(record, 1, new Vector3D(30, 0, 60), Level, 100 + Life, 50, Life);
+            Assert.Equal(Vector3D.Zero, record.Heading);
+            Assert.Equal(new Vector3D(0, 0, 60), record.From);
+
+            // Twenty more: fifty from the kept start.
+            Travel.Note(record, 1, new Vector3D(50, 0, 60), Level, 200 + Life, 50, Life);
+            Assert.Equal(new Vector3D(1, 0, 0), record.Heading);
+            Assert.Equal(200 + Life, record.HeadingSetAt);
+        }
+
+        [Fact]
+        public void ANoteOnAnotherPlanetClearsTheHeadingAndStartsTheWayThere()
+        {
+            var record = new PlayerTravel { Id = 7 };
+            Travel.Note(record, 1, Vector3D.Zero, Level, 0, 50, Life);
+            Travel.Note(record, 1, new Vector3D(60, 0, 0), Level, 100, 50, Life);
+
+            var there = new Vector3D(1000000, 0, 0);
+            Travel.Note(record, 2, there, Level, 200, 50, Life);
+            Assert.Equal(Vector3D.Zero, record.Heading);
+            Assert.Equal(there, record.From);
+            Assert.Equal(2, record.NotedPlanet);
+
+            // Measured on the new planet only.
+            Travel.Note(record, 2, there + new Vector3D(0, 0, 30), Level, 300, 50, Life);
+            Assert.Equal(Vector3D.Zero, record.Heading);
+            Travel.Note(record, 2, there + new Vector3D(0, 0, 60), Level, 400, 50, Life);
+            Assert.Equal(new Vector3D(0, 0, 1), record.Heading);
+
+            // Back on the first planet is a change again.
+            Travel.Note(record, 1, new Vector3D(60, 0, 0), Level, 500, 50, Life);
+            Assert.Equal(Vector3D.Zero, record.Heading);
+            Assert.Equal(new Vector3D(60, 0, 0), record.From);
+            Assert.Equal(1, record.NotedPlanet);
+        }
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(-5)]
+        public void ALifeOfZeroOrBelowKeepsAHeadingOnlyInTheNoteThatSetsIt(long life)
+        {
+            var record = new PlayerTravel { Id = 7 };
+            Travel.Note(record, 1, Vector3D.Zero, Level, 0, 50, life);
+            Travel.Note(record, 1, new Vector3D(60, 0, 0), Level, 100, 50, life);
+            Assert.Equal(new Vector3D(1, 0, 0), record.Heading);
+
+            // Even in the same tick.
+            Travel.Note(record, 1, new Vector3D(70, 0, 0), Level, 100, 50, life);
+            Assert.Equal(Vector3D.Zero, record.Heading);
+
+            Travel.Note(record, 1, new Vector3D(120, 0, 0), Level, 200, 50, life);
+            Assert.Equal(new Vector3D(1, 0, 0), record.Heading);
+
+            // Even when the clock is behind the tick that set it.
+            Travel.Note(record, 1, new Vector3D(130, 0, 0), Level, 150, 50, life);
+            Assert.Equal(Vector3D.Zero, record.Heading);
         }
     }
 }

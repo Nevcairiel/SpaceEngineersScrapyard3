@@ -48,9 +48,36 @@ namespace Scrapyard.Engine.Directing
 
         /// <summary>
         /// The direction of travel: a unit vector, level where the player was last noted, or
-        /// zero when none was seen yet.
+        /// zero when none was seen yet, since the last change of planet, or within its life.
         /// </summary>
         public Vector3D Heading;
+
+        /// <summary>The entity id of the planet the player was on at the last note. Not saved.</summary>
+        public long NotedPlanet;
+
+        /// <summary>The director's tick at which <see cref="Heading"/> was last set from a way. Not saved.</summary>
+        public long HeadingSetAt;
+
+        /// <summary>The director's tick at which the player was last noted. Not saved.</summary>
+        public long NotedAt;
+
+        /// <summary>
+        /// The director's tick from which the player waits for a free placement slot: their
+        /// evaluation found every slot busy. 0: not waiting. Not saved.
+        /// </summary>
+        public long WaitingSince;
+
+        /// <summary>
+        /// The director's tick before which no attempt is made for the player after a cluster of
+        /// theirs landed. Not saved.
+        /// </summary>
+        public long CooldownUntil;
+
+        /// <summary>
+        /// The number of the last placement job made for the player; numbers rise with each job
+        /// and begin at 1. 0: none yet. Not saved.
+        /// </summary>
+        public long LastJob;
 
         /// <summary>A placement job of theirs runs.</summary>
         public bool InFlight;
@@ -100,27 +127,41 @@ namespace Scrapyard.Engine.Directing
         }
 
         /// <summary>
-        /// Notes where the player is, as <see cref="PlayerTravel.Last"/>. The first note sets
-        /// <see cref="PlayerTravel.From"/> there and gives no heading. Later, the level part of
-        /// the way from <see cref="PlayerTravel.From"/>, the part across <paramref name="up"/>
-        /// (a unit vector), becomes the heading once it is at least <paramref name="seen"/>
-        /// metres, and From moves to the position. Until then From stays, so slow travel adds
-        /// up, and the kept heading is made level at <paramref name="up"/>: zero when less than
-        /// 1e-6 of it is left, unchanged when that can't be worked out (an up that is no
-        /// number).
+        /// Notes where the player is, as <see cref="PlayerTravel.Last"/>, on the planet
+        /// <paramref name="planet"/> at the tick <paramref name="now"/>. The first note, and a
+        /// note on another planet than the last one, sets <see cref="PlayerTravel.From"/> there,
+        /// clears the heading and remembers the planet. Later, the level part of the way from
+        /// <see cref="PlayerTravel.From"/>, the part across <paramref name="up"/> (a unit
+        /// vector), becomes the heading once it is at least <paramref name="seen"/> metres; From
+        /// moves to the position and the tick is remembered. Until then From stays, so slow
+        /// travel adds up. A heading set <paramref name="headingLife"/> ticks ago or longer
+        /// becomes zero then (for a life of 0 or below, at every note that does not set one),
+        /// and From still stays; a younger one is made level at <paramref name="up"/>: zero
+        /// when less than 1e-6 of it is left, unchanged when that can't be worked out (an up
+        /// that is no number).
+        /// <para>
+        /// A note that comes <paramref name="headingLife"/> ticks or more after the previous one,
+        /// for a life above 0, is like a first note on its planet: whatever the player did in
+        /// between, such as dying and coming back far away, is no way travelled.
+        /// </para>
         /// <para>
         /// A way whose length is not a finite number sets no heading and leaves From where it
         /// is; a From that is not a finite number is replaced by the position, as at the first
-        /// note, so that it is never stuck there.
+        /// note but with the heading kept or expired as above, so that it is never stuck there.
         /// </para>
         /// </summary>
-        public static void Note(PlayerTravel record, Vector3D position, Vector3D up, double seen)
+        public static void Note(PlayerTravel record, long planet, Vector3D position, Vector3D up, long now, double seen, long headingLife)
         {
-            if (!record.Seen || !record.From.IsValid())
+            if (!record.Seen || record.NotedPlanet != planet || headingLife > 0 && now - record.NotedAt >= headingLife)
             {
                 record.From = position;
-                if (record.Seen)
-                    KeepLevel(record, up);
+                record.Heading = Vector3D.Zero;
+                record.NotedPlanet = planet;
+            }
+            else if (!record.From.IsValid())
+            {
+                record.From = position;
+                KeepOrExpire(record, up, now, headingLife);
             }
             else
             {
@@ -131,15 +172,29 @@ namespace Scrapyard.Engine.Directing
                 {
                     record.Heading = level / length;
                     record.From = position;
+                    record.HeadingSetAt = now;
                 }
                 else
                 {
-                    KeepLevel(record, up);
+                    KeepOrExpire(record, up, now, headingLife);
                 }
             }
 
             record.Last = position;
+            record.NotedAt = now;
             record.Seen = true;
+        }
+
+        // A heading past its life becomes zero; a younger one is made level at up.
+        private static void KeepOrExpire(PlayerTravel record, Vector3D up, long now, long headingLife)
+        {
+            if (record.Heading != Vector3D.Zero && (headingLife <= 0 || now - record.HeadingSetAt >= headingLife))
+            {
+                record.Heading = Vector3D.Zero;
+                return;
+            }
+
+            KeepLevel(record, up);
         }
 
         // The kept heading, made level at up.

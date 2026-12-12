@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace Scrapyard.Engine.Directing
@@ -28,6 +29,12 @@ namespace Scrapyard.Engine.Directing
 
         /// <summary>Ticks a player waits after an attempt that failed before the next: a minute.</summary>
         public int RetryDelayTicks = 3600;
+
+        /// <summary>
+        /// Ticks after a cluster of theirs landed in which a player gets no new attempt: two
+        /// minutes. Their travel is noted and counted meanwhile. 0 or below: none.
+        /// </summary>
+        public int SpawnCooldownTicks = 7200;
 
         /// <summary>Metres around a player within which clusters are counted for the area's limit.</summary>
         public double AreaRadius = 15000;
@@ -62,12 +69,29 @@ namespace Scrapyard.Engine.Directing
         /// </summary>
         public double TravelSeen = 50;
 
+        /// <summary>
+        /// Ticks a direction of travel is kept after it was last set: two minutes. A player who
+        /// has not gone <see cref="TravelSeen"/> metres level in that time has none, and the
+        /// candidates around them are spread evenly. 0 or below: a direction is kept only in the
+        /// evaluation that set it. Above 0 it must be more than the ticks between two evaluations
+        /// of a player, <see cref="EvaluationIntervalTicks"/> rounded up to a multiple of
+        /// <see cref="RunIntervalTicks"/>: notes come that far apart, and a note the life or more
+        /// after the one before starts the way anew, so a shorter life sets no direction at all.
+        /// </summary>
+        public int HeadingLifeTicks = 7200;
+
         /// <summary>What is wrong with the values, one line each. Empty: nothing.</summary>
         public List<string> Warnings()
         {
             var warnings = new List<string>();
             if (AreaRadius < MaxSpawnDistance)
                 warnings.Add("the director's AreaRadius is below its MaxSpawnDistance. A cluster placed at the far side of the ring is then not counted in the area of the player it was placed for; make AreaRadius at least MaxSpawnDistance");
+            // Evaluations come at run ticks: the gap between two of a player is the interval
+            // rounded up to a multiple of the run interval, and one run for an interval of 0.
+            long run = Math.Max(RunIntervalTicks, 1);
+            long gap = EvaluationIntervalTicks <= 0 ? run : (EvaluationIntervalTicks + run - 1) / run * run;
+            if (HeadingLifeTicks > 0 && HeadingLifeTicks <= gap)
+                warnings.Add("the director's HeadingLifeTicks is above 0 but not above the ticks between two evaluations of a player, its EvaluationIntervalTicks rounded up to a multiple of its RunIntervalTicks. A note that long after the last one starts the way anew, so no direction of travel is ever set; make HeadingLifeTicks more than that, or 0 or below");
             return warnings;
         }
     }
