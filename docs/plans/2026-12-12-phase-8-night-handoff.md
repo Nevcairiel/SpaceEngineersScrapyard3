@@ -17,8 +17,8 @@ file is the truth, not anyone's memory of it.
 | 1 Spike: the game's side of the director | done, committed (`3b7c7c7`) |
 | 2 A loose parent is held until its pinned pieces are in | done, committed (`f530c32`) |
 | 3 Settings, the world's interfaces, travel records | done, committed in the night; see section 2 for what its review did not cover |
-| 4 A site: the theme, the ring, the checks | **next**, not started |
-| 5 The placement job | not started |
+| 4 A site: the theme, the ring, the checks | done, committed on 2026-12-12; its review changed task 5 in the plan (a candidate is taken to the ground before it is checked) |
+| 5 The placement job | **next**, not started |
 | 6 The director | not started |
 | 7 The director in the game | not started |
 | 8 Saved with the world | not started |

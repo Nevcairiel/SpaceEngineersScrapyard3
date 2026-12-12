@@ -119,7 +119,17 @@ spawn runner*, *Planet physics and dynamic grids*. Roadmap:
   1)` for two draws: any direction can come, ahead is the most likely, straight behind the
   least. With no direction of travel the two draws are made all the same and the turn starts
   from a fixed level direction. Its distance is drawn evenly by area between
-  `MinSpawnDistance` plus the radius bound and `MaxSpawnDistance`.
+  `MinSpawnDistance` plus the radius bound and `MaxSpawnDistance`. As built (task 4): with
+  no direction of travel the turn is `π·(2u − 1)`, so the candidates are spread evenly
+  (design §5.2), and the area is the ball's, not a flat disc's.
+- **A candidate is taken to the ground before it is checked** (found in the review of task
+  4). The ring gives a point at the planet's average radius, and the ground is often far
+  from it: on EarthLike the average is 60000 m and the ground was measured at 61095 to
+  61997 m. The checks measure straight through space to centres that lie on the ground, so
+  a candidate left at the average radius would pass a cluster or a player right above it,
+  be planned, and fail the whole job at the re-check. The placement job therefore asks the
+  terrain once for each candidate, and the checks, the reservation and the planner get the
+  point on the ground (task 5).
 - **Clearances at a candidate use the rolled radius bound; before the spawn they are asked
   again with the plan.** There the radius is the plan's extent: the farthest corner of any
   piece's box from the centre, in the world, so a piece that overhangs its narrowed
@@ -557,7 +567,7 @@ to it:
 
   public static class CandidateRing
   {
-      /// <summary>Two draws for the direction, one for the distance (above, "The ring"). The point lies at the planet's average radius from its centre, whatever the player's height; the planner takes it to the ground. The distances are along the surface at that radius, from the point under the player.</summary>
+      /// <summary>Two draws for the direction, one for the distance (above, "The ring"). The point lies at the planet's average radius from its centre, whatever the player's height; the placement job takes it to the ground before anything measures to it. The distances are along the surface at that radius, from the point under the player.</summary>
       public static Vector3D Centre(Vector3D player, Vector3D planetCentre, double planetRadius, Vector3D heading, double nearest, double farthest, Random random);
   }
 
@@ -642,12 +652,19 @@ to it:
      again. No theme: Failed, `no theme for this planet (<generator>)`. Then the owner:
      `Factions.FounderOf(theme.Owner)` null or 0: Failed, with `CommandServer`'s words for
      both cases. A bound too large for the ring (`MinSpawnDistance + RadiusBound >
-     MaxSpawnDistance`): Failed, naming both numbers.
+     MaxSpawnDistance`): Failed, naming both numbers. Before any of it: a planet whose
+     radius is not above 0 or no finite number, or a `from` that is no finite number:
+     Failed, saying which (`CandidateRing` gives a meaningless point for them, and the
+     checks pass a point that is no number).
   2. *Candidates.* `CandidateRing.Centre` from the same generator, with `nearest` =
-     `MinSpawnDistance + RadiusBound`. The checks in order, the first that refuses ends the
-     candidate. At most `CandidatesPerTick` candidates are refused by checks in one step. A
-     candidate that passes is reserved (`RadiusBound`) and planned: a `PlanJob(rolled,
-     planet.Terrain, centre)`, stepped with what is left of the step's budget, over steps.
+     `MinSpawnDistance + RadiusBound`. The point is taken to the ground with one
+     `planet.Terrain.SurfaceAt`, which is one sample of the step's budget and of what `Step`
+     returns; a ground point that is no finite number ends the candidate as refused by the
+     ground. The checks in order, with the point on the ground as `Centre`; the first that
+     refuses ends the candidate. At most `CandidatesPerTick` candidates are refused in one
+     step. A candidate that passes is reserved (the point on the ground, `RadiusBound`) and
+     planned: a `PlanJob(rolled, planet.Terrain, centre)` with that point as its site,
+     stepped with what is left of the step's budget, over steps.
   3. *A plan that is rejected* releases the reservation and goes on with the next
      candidate. After `MaxCandidatesPerJob` candidates: Failed, `no site in 24 candidates:
      players 2, grids 5, safezones 0, clusters 1, the ground 16`, the names being the
@@ -672,7 +689,10 @@ to it:
   over `FakePieceFactory` and keeps the callback: a job on flat ground spawns at its first
   candidate, in the ring, and the plan given to `Spawn` is the one `PlanJob` makes for
   that theme, seed and site (the repeat); the same seed gives the same theme and site
-  twice; a check that refuses the first three candidates gives the fourth; a terrain that
+  twice; on a ball whose ground lies 1500 m over its average radius the checks are asked
+  with the point on the ground, a check that refuses within 400 m of a point on that ground
+  refuses the candidate over it, and the site given to the planner is on the ground; a
+  planet with a radius of 0, and a `from` that is no number, fail the job at once; a check that refuses the first three candidates gives the fourth; a terrain that
   is too steep everywhere fails after 24 candidates with the counts in its reason; a
   budget of 1 sample a step gives the same site as 10000; a check that refuses only when
   `Plan` is set fails the job before the spawn; the reservation is there while it plans and
