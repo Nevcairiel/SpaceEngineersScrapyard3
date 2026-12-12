@@ -384,9 +384,14 @@ to it:
   blocks); every later truck there, 18 of 18, lost none, at every lift. At the sites where
   it stands, the lift only made it land faster (0.33 m/s without, about 0.7 m/s from 0.1
   m). So the gap under the piece is not the cause: something happens once per session at
-  that place, when the planet first makes its collision there. **No lift is built.** What
-  that is, and whether `MyPlanet.PrefetchShapeOnRay` before the spawn avoids it, was
-  looked into next (the commit after this task's).
+  that place, when the planet first makes its collision there. **No lift is built.** An
+  investigation after it (notes, the same section) found what that is: the first truck's
+  break cuts the planet's voxels under it (the game's grid-destruction cutouts, world
+  setting `EnableVoxelDestruction`), the cut stays in the planet's storage, and later
+  trucks lie in it. Why the first is struck as the collision comes is not established.
+  Nothing a mod can call avoided it, `MyPlanet.PrefetchShapeOnRay` before the spawn
+  included (4 of 4 broke), nor a piece set down there first, a longer hold or lowering it
+  slowly; so nothing is built for it in phase 8.
 - [ ] **Step 6: Run the suite.** `RESULT: passed`. The handoff's point about the
   wheelbarrow that falls over on the Farm's truck is looked at again in this case and the
   notes say what was seen (task 1: on the truck alone it fell over once in 12 without the
@@ -954,7 +959,8 @@ to it:
   text"). The grid query and the site checks that were left out were done in task 1.
 - [ ] **Step 3: The roadmap:** phase 8 done; each open point marked "Phase 8" struck with
   what became of it, or moved with its reason; *Found in phase 8*, with the truck that
-  breaks once per session at the 14.3° site (task 2, step 5) under spawn protection.
+  breaks on the 14.3° site and digs the ground there (task 2, step 5) under spawn
+  protection.
 - [ ] **Step 4: The handoff** for phase 9, in the form of phase 7's, replacing it.
 - [ ] **Step 5:** Stop for review; commit. Then the review of the whole phase (handoff,
   section 7): independent readers of the engine code, the game-side code and the tests

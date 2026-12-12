@@ -1473,7 +1473,7 @@ read.
       In the tick the first block went: the truck, the planet and two `MyVoxelPhysics`
       entities, the planet's collision sectors (1024 m), one of which had just come.
     - **It was not planned into the ground.** The planner saw a slope of 14.3° (the
-      truck's profile `Loose` allows 15°), ground from -0.001 to 0.094 m around its pivot
+      truck's profile `Loose` allowed 15° then, and 12° since), ground from -0.001 to 0.094 m around its pivot
       (no `MaxHeightVariation` limit is set for `Loose`; the default is 3 m), and set the
       box's bottom on the highest point. Under the box on a 1 m grid (55 points) the meshed
       ground (`GetIntersectionWithLine`) lay at most 0.011 m over the height map, the
@@ -1498,8 +1498,10 @@ read.
     - **So: the ground, not something in the way, and not a piece planned into the
       ground.** A flat armour underside resting on two diagonal corners of a slope at the
       truck's limit rocks and slides when the collision comes, and the contact impulses
-      break its lowest blocks. Whether that happens is up to physics: the same pose broke
-      the first time and not the second, in every run. The planner's checks (slope 14.3°
+      break its lowest blocks. The same pose broke the first time and not the second, in
+      every run, because the first truck cuts the ground and the second lies in the cut,
+      not because of the collision being there (*Planet physics and dynamic grids*, why
+      only the first truck there breaks; phase 8 task 2). The planner's checks (slope 14.3°
       under 15°, variation 0.095 m under 3 m) let it pass because they hold. Found here,
       not followed up: a `MaxSlope` for the wheelless truck lower than the profile's 15°
       is a matter for the content (Hendrik), and phase 8 does not change it.
@@ -1962,9 +1964,96 @@ commands that take a place, `at <GPS entry>` and `here` (below).
     session broke in 9 of 9 runs, whatever its lift, and whether it was the session's
     first truck or came after six at the good sites; every later one there, with the
     collision gone again by the ray at its pivot, lost nothing (18 of 18), at any lift.
+    What the later ones have that the first had not is the first one's crater (below).
   - At the good sites the lift only makes the landing faster (the truck 0.33 m/s let go
     at 0 m, 0.49 at 0.05 m, 0.69 at 0.1 m) and changes nothing of where it rests. The
     dumpster rests 0.03 to 0.04 m off at every lift.
+- **Why only the first truck there breaks** (phase 8 task 2, an investigation after step
+  5: read in the decompiled game, then run with a throw-away case, 25 server sessions, the
+  suite cut to that case; the truck at the 14.3° site as the first spawn there in each
+  session, then a second one there once the planet had removed its sectors).
+  - **Run: the first truck digs the ground, and the later ones lie in the hole.** The
+    planet's stored content in a box of 14 m around the pivot (`IMyStorage.ReadRange` at
+    LOD 0 into a `MyStorageData`, summed) fell from 433504 to 433170 in the tick after the
+    collision came and to 430605 in the tick the first blocks went (tick 16 after the
+    truck came), and stayed so for the session; the stored surface under the box
+    (`MyVoxelBase.GetIntersectionWithLine`, 0.5 m grid) went from 0.007 to 0.104 m under
+    the box's bottom to as deep as 0.92 m. The second truck, spawned after the sectors had
+    gone and come back (same entity ids), met the dug shape from its first tick and lost
+    nothing in every session. Nothing else is kept: no cache of shapes and no sector
+    outlives its last dynamic entity. **So "first in a session" is "first on the
+    undamaged ground"**; the test world is copied fresh for every run. In a real world the
+    crater is in the planet's storage and so in the next save.
+  - Read, where the crater comes from: `MyGridPhysics.BreakAtPoint` (a Havok break-off
+    point whose separating velocity times the smaller mass is over 21000) calls
+    `PerformDeformation`, which on a grid of more than 10 blocks queues `GRID_DESTRUCTION`
+    explosions (`EnqueueExplosion`); `UpdateExplosions` calls `MyCubeGrid.PerformCutouts`,
+    which cuts spheres out of the voxels (`MyVoxelGenerator.CutOutSphereFast`) when the
+    world's `EnableVoxelDestruction` is on (the default, and on in the test world).
+    `MyGridPhysics.BreakLogicHandler` returns `DoNotBreakOff` against any voxel entity when
+    it is off: with it off no grid breaks on the ground at all.
+  - Run, the variants (each as the first truck at that site in its session; the same build
+    with the trace; the runs of a and of d gave the same numbers to the millimetre, those
+    of b, c and e did not):
+
+    | Variant | Sessions | Blocks lost | First block lost, tick after arrival | Most speed, turn rate | At rest after 300 ticks |
+    |---|---|---|---|---|---|
+    | a: as the engine does (held until the rays find ground, let go) | 5 | 19 to 20 | 16 | 1.88 m/s, 1.51 rad/s | 0.29 m off, 5.2 to 5.3° |
+    | b: `PrefetchShapeOnRay` on 18 lines through the footprint, every tick from 60 ticks before the start until it came | 4 | 21 to 68 | 4 to 8 | 1.8 to 12.8 m/s, 1.5 to 4.9 rad/s | 0.11 to 6.9 m off, 0.3 to 18.8° |
+    | c: a dumpster set down on the truck's place first (it stood, lost nothing, dug nothing), swept, then the truck | 4 | 13 to 90 | 2 | 2.1 to 5.9 m/s, 1.4 to 3.6 rad/s | 0.44 to 1.12 m off, 1.5 to 26° |
+    | d: as a, then held 30 ticks longer where it came after the rays found ground | 4 | 23 | 14, while held | 3.87 m/s, 1.51 rad/s | 0.30 m off, 9.8° |
+    | e: spawned 0.1 m over its place and held there (the lowering of the case did not start, a fault in it) | 4 | 3 to 18 | 14 to 18, while held in the air | 4.7 to 18.9 m/s, 2.5 to 6.4 rad/s | held 0.1 m up to the end |
+    | e: spawned 0.1 m over its place, lowered 2 mm a tick once the rays found ground, let go when it no longer came down as set | 4 | 3 to 40 | 18 to 19 | 1.6 to 5.7 m/s, 0.9 to 2.5 rad/s | 0.32 to 0.62 m off, 1.4 to 11.2° |
+    | the second truck of each session, as a | 24 | none, except once 15 (b2, after its first had broken up there) | | 0.33 to 2.45 m/s, 0.10 to 0.87 rad/s (b2: 3.5 m/s, 3.1 rad/s) | 0.05 to 0.60 m off (b2: 0.93) |
+
+  - **Run, what the trace shows (variant a).** For 11 ticks after it came there was no
+    voxel entity within 50 m and none of the five rays of `PieceHandle.GroundIsThere` met
+    anything; in tick 12 two `MyVoxelPhysics` sectors were there at once, every ray met
+    ground 0.004 to 0.094 m under the box's bottom, and the held truck had 1.88 m/s and
+    1.51 rad/s. The planet's physics under the whole box (189 rays on a 0.5 m grid) lay
+    0.001 to 0.104 m under its bottom in every tick: nothing of the shape is inside the
+    box, and nothing of the truck is under it (rays from below meet its armour at the
+    bottom, not lower). The shape did not change while the storage did not: what the rays
+    met changed only when the content was cut. Held 0.1 m higher, the
+    truck was struck in the same tick (3.2 m/s, 2.5 rad/s) and broke while held in the
+    air. With the collision made before it came (b), it broke while settling, at 0.2 to 0.8
+    m/s.
+  - Read, how the planet makes its collision: `MyPlanet.UpdateAfterSimulation10` →
+    `UpdatePlanetPhysics` asks `MyGamePruningStructure.GetAproximateDynamicClustersForSize`
+    for clusters of dynamic entities, grows each by 32 m and makes a `MyVoxelPhysics` for
+    every 1024 m sector it touches (`CreateVoxelMap`, `IsStaticForCluster = false`,
+    `MyEntities.Add`). `UpdateAfterSimulation100` removes a sector with no non-static
+    physics entity (or powered static grid) in its box grown by half its size. The body
+    (`MyVoxelPhysicsBody`) is one `HkUniformGridShape` of 8 m cells at LOD 0 only
+    (`UseLod1VoxelPhysics` false): no coarse shape is later replaced by a finer one. A
+    missing cell is made when Havok asks for it (`RequestShapeBlocking`, on workers, the
+    simulation waiting), or ahead by `MyPrecalcJobPhysicsPrefetch` for the predicted
+    boxes of nearby grids (`UpdateAfterSimulation10`); both mesh the storage the same way
+    (`CreateMesh`, `CreateShape` with `MyPerGameSettings.PhysicsConvexRadius`, 0.05 m).
+    A cell is made again only when the storage changes under it (`InvalidateRange`).
+    The planet's shape provider computes an unchanged place the same way every time; its
+    coefficient cache only saves work.
+  - Read and run, `MyPlanet.PrefetchShapeOnRay(ref LineD, bool prefetchOnlyNew = false)`:
+    does nothing and returns false while the planet has made no sector in the session
+    (`m_physicsShapes` null) or for a ray longer than `PrefetchShapeRayLengthLimit`;
+    otherwise makes every missing sector along the ray (`CreateVoxelMap`, an entity, so
+    game thread) and starts the prefetch job for each cell the ray meets. It makes the
+    same shape the planet makes for a grid. It compiles in a mod and runs: 18 lines gave
+    true, the sector was there and the rays met ground in the same tick. A sector made so
+    and left without a dynamic entity is removed by the next 100-frame check.
+  - **Not established: why the truck is struck as the collision comes.** No part of the
+    shape is inside its box; the mesh is within the 0.05 m convex radius of the bottom at
+    35 of 189 points on the undamaged ground and at 13 on the dug one, but a truck held
+    0.1 m higher was struck all the same, and one set down onto collision that was
+    already there broke at 0.2 to 0.8 m/s. The good sites (12.0° and 2.305) never broke
+    at any lift. What differs is the ground under a flat armour underside on a slope at
+    the profile's limit, before it is dug.
+  - **Nothing a mod can call before or during the spawn avoided it:** not making the
+    collision first, not a piece set down there first, not a longer hold, not a lift, not
+    lowering it slowly. The ways left are the content's (a `MaxSlope` for the wheelless
+    truck under 14.3°; the good sites were 12.0°) or a planner's rule for loose pieces with
+    a flat underside on steep ground; and the world's `EnableVoxelDestruction`, which is
+    the player's.
 - The reference mods have nothing for this. MES and LiteNPCSpawner make planetary
   installations static (`ForceStaticGrid`). The old Scrapyard content spawned its loose
   pieces 1 to 3 m over the ground (the `<Y>` of the spawn group's prefab, `MinAltitude` 0
