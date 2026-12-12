@@ -1,0 +1,637 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+using Scrapyard.Engine.Content;
+using Scrapyard.Engine.Content.Definitions;
+using Scrapyard.Engine.Planning;
+using Scrapyard.Engine.Spawning;
+using VRageMath;
+
+namespace Scrapyard.Engine.Directing
+{
+    public enum PlacementState
+    {
+        Running,
+        Spawned,
+        Failed,
+    }
+
+    /// <summary>What a placement job needs that is the same for every job of a director. The job reads it when it needs it and changes nothing of it but the reservations.</summary>
+    public sealed class PlacementParts
+    {
+        public ContentRegistry Content;
+        public DirectorSettings Settings;
+
+        /// <summary>
+        /// Asked in this order. The list must not change while a job runs: a job keeps its
+        /// counts of refusals by the index of the check.
+        /// </summary>
+        public IList<ISiteCheck> Checks;
+
+        public Reservations Reservations;
+        public IFactions Factions;
+
+        /// <summary>
+        /// The spawn runner's Spawn: starts the plan's spawn job with its grids owned by the
+        /// identity given; the callback comes once, when the spawn job has ended.
+        /// </summary>
+        public Func<ClusterPlan, long, Action<SpawnJob>, SpawnJob> Spawn;
+
+        /// <summary>Gets every line whole, with the "Scrapyard: " prefix. Null: the lines are lost.</summary>
+        public Action<string> Log;
+    }
+
+    /// <summary>
+    /// One attempt to place a cluster for a player: the theme, the candidate sites, the plan,
+    /// the check of the plan, and the spawn, over as many steps as it takes.
+    /// <para>
+    /// The theme and every candidate are drawn from one generator of the job's own, started
+    /// from the seed, in a fixed order; the content is rolled from the seed itself. Nothing is
+    /// decided from the budget, so the same seed, planet, start, heading, content and answers
+    /// of the checks give the same theme, candidates and site however the work is stepped.
+    /// </para>
+    /// <para>
+    /// <see cref="Step"/>, <see cref="Cancel"/> and the callback given to the spawn never
+    /// throw: whatever throws in them fails a job that is running, with one error line in the
+    /// log. What throws after the job has ended, as a spawn that threw after it had called
+    /// back, is logged as one error line, and the outcome stands.
+    /// </para>
+    /// <para>
+    /// The job may be cancelled from within anything it calls: a check, the terrain, the
+    /// factions, the log, the spawn. After every such call it looks whether it still runs, and
+    /// a job that has ended reserves, plans and spawns nothing more.
+    /// </para>
+    /// </summary>
+    public sealed class PlacementJob
+    {
+        private enum Stage
+        {
+            New,
+            Candidates,
+            Spawning,
+            Ended,
+        }
+
+        private readonly Vector3D _from;
+        private readonly Vector3D _heading;
+        private readonly PlanetGround _planet;
+        private readonly PlacementParts _parts;
+        private readonly Random _random;
+
+        private Stage _stage;
+        private RolledCluster _rolled;
+        private long _founder;
+
+        // The candidate being planned, its plan job dropped, never disposed, when it ends.
+        private PlanJob _planJob;
+
+        // The candidates refused by each check, in the order of the checks, and by the ground.
+        private int[] _refused = new int[0];
+        private int _ground;
+
+        // The samples the step under way has taken.
+        private int _samples;
+
+        // A step is under way: a step from within it does nothing.
+        private bool _stepping;
+
+        // An exception is being handled: nothing from within it (its text, the log) can step,
+        // cancel or end the job, which Unexpected ends itself.
+        private bool _handling;
+
+        /// <param name="id">The job's id; its reservation and the site checks know it by this.</param>
+        /// <param name="player">The identity id of the player it is for.</param>
+        /// <param name="from">Where the player is: the ring is around the point under them.</param>
+        /// <param name="heading">The player's direction of travel. Only its part that is level at the player counts; with too little of that left, or one that is no finite number, there is none (see <see cref="CandidateRing.Centre"/>).</param>
+        public PlacementJob(long id, long player, int seed, Vector3D from, Vector3D heading, PlanetGround planet, PlacementParts parts)
+        {
+            Id = id;
+            Player = player;
+            Seed = seed;
+            _from = from;
+            _heading = heading;
+            _planet = planet;
+            _parts = parts;
+            _random = new Random(Seeds.Mix(~seed));
+        }
+
+        public long Id { get; private set; }
+
+        /// <summary>The planet it was given.</summary>
+        public PlanetGround Planet
+        {
+            get { return _planet; }
+        }
+
+        /// <summary>The identity id of the player it is for.</summary>
+        public long Player { get; private set; }
+
+        public int Seed { get; private set; }
+
+        public PlacementState State { get; private set; }
+
+        /// <summary>When Failed: why, in one line. Null otherwise.</summary>
+        public string Failure { get; private set; }
+
+        /// <summary>The theme picked, whose content was rolled. Null until then, and for a job that found none.</summary>
+        public ThemeDef Theme { get; private set; }
+
+        /// <summary>The candidate sites drawn so far, refused, rejected or planned.</summary>
+        public int Candidates { get; private set; }
+
+        /// <summary>Its spawn job runs: no step does anything, and it can't be cancelled.</summary>
+        public bool Spawning
+        {
+            get { return _stage == Stage.Spawning && State == PlacementState.Running; }
+        }
+
+        /// <summary>The spawn job. Null until the spawn has given it.</summary>
+        public SpawnJob Job { get; private set; }
+
+        /// <summary>
+        /// One tick's work. The first step picks the theme, rolls the content and finds the
+        /// owner; every step then draws candidates and plans one. A step ends when the job has
+        /// ended or spawns, when <see cref="DirectorSettings.CandidatesPerTick"/> candidates
+        /// were refused in it, when its plan job is still running, or when the budget is
+        /// spent; but it does one thing at least, a candidate or a plan's spot, whatever the
+        /// budget; a budget below 0 is 0. The plan job is stepped one spot at a time, and the
+        /// step stops after the spot in which the job was cancelled. Returns the terrain
+        /// samples it took: one for each candidate's ground point and what the spots of its
+        /// plan job took; at least 1 for a step that did any work, and 0 for a job that spawns
+        /// or has ended, which a step does nothing to, and for a step called from within a
+        /// step or while the job handles an exception. When the plan job throws, the samples of the spot it threw in are not
+        /// counted: the plan job publishes a spot's samples only when the spot is done.
+        /// </summary>
+        public int Step(int sampleBudget)
+        {
+            if (State != PlacementState.Running || _stage == Stage.Spawning || _stepping || _handling)
+                return 0;
+
+            _samples = 0;
+            _stepping = true;
+            try
+            {
+                if (_stage == Stage.New)
+                {
+                    _stage = Stage.Candidates;
+                    Begin();
+                }
+
+                if (State == PlacementState.Running)
+                    Work(Math.Max(sampleBudget, 0));
+            }
+            catch (Exception e)
+            {
+                Unexpected(e);
+            }
+            finally
+            {
+                _stepping = false;
+            }
+
+            return Math.Max(_samples, 1);
+        }
+
+        /// <summary>
+        /// Ends a job that has not begun to spawn as Failed with this reason, its reservation
+        /// released and its plan job dropped; a reason of null is "it was cancelled". Nothing
+        /// happens to one that spawns or has ended.
+        /// </summary>
+        public void Cancel(string why)
+        {
+            if (State != PlacementState.Running || _stage == Stage.Spawning || _handling)
+                return;
+
+            End(PlacementState.Failed, why ?? "it was cancelled");
+        }
+
+        // The guards, the theme with its content, the owner and the bound against the ring.
+        // The job has ended when one of them fails.
+        private void Begin()
+        {
+            if (_planet == null)
+            {
+                End(PlacementState.Failed, "there is no planet");
+                return;
+            }
+
+            if (!_planet.Centre.IsValid())
+            {
+                End(PlacementState.Failed, "the planet's centre is no finite number");
+                return;
+            }
+
+            double radius = _planet.Radius;
+            if (double.IsNaN(radius) || double.IsInfinity(radius))
+            {
+                End(PlacementState.Failed, "the planet's radius is no finite number");
+                return;
+            }
+
+            if (radius <= 0)
+            {
+                End(PlacementState.Failed, "the planet's radius of " + Number(radius) + " m is not above 0");
+                return;
+            }
+
+            if (!_from.IsValid())
+            {
+                End(PlacementState.Failed, "the player's position is no finite number");
+                return;
+            }
+
+            // A theme whose content can't be rolled on the planet is passed over for another.
+            var without = new List<string>();
+            while (_rolled == null)
+            {
+                ThemeDef theme = ThemePick.From(_parts.Content, _planet.Info, _random, without);
+                if (Over)
+                    return;
+                if (theme == null)
+                {
+                    End(PlacementState.Failed, "no theme for this planet (" + _planet.Info.Generator + ")");
+                    return;
+                }
+
+                _rolled = ClusterRoll.Roll(_parts.Content, theme, _planet.Info, Seed);
+                if (Over)
+                    return;
+                if (_rolled == null)
+                    without.Add(theme.Key);
+                else
+                    Theme = theme;
+            }
+
+            Log("Scrapyard: " + Who() + ": the theme '" + Theme.Key + "' with seed " + Seed.ToString(CultureInfo.InvariantCulture));
+            if (Over)
+                return;
+
+            long? founder = _parts.Factions.FounderOf(Theme.Owner);
+            if (Over)
+                return;
+            if (founder == null)
+            {
+                End(PlacementState.Failed, "the faction '" + Theme.Owner + "' that would own it does not exist in this world");
+                return;
+            }
+
+            if (founder == 0)
+            {
+                End(PlacementState.Failed, "the faction '" + Theme.Owner + "' that would own it has no founder, so its grids would belong to nobody");
+                return;
+            }
+
+            _founder = founder.Value;
+
+            DirectorSettings settings = _parts.Settings;
+            double nearest = settings.MinSpawnDistance + _rolled.RadiusBound;
+            if (nearest > settings.MaxSpawnDistance)
+            {
+                End(PlacementState.Failed, "the cluster's radius bound of " + Number(_rolled.RadiusBound) + " m and the MinSpawnDistance of " + Number(settings.MinSpawnDistance)
+                    + " m make " + Number(nearest) + " m, more than the MaxSpawnDistance of " + Number(settings.MaxSpawnDistance) + " m");
+                return;
+            }
+
+            _refused = new int[_parts.Checks.Count];
+        }
+
+        // Candidates and their plans, until the step's end.
+        private void Work(int budget)
+        {
+            DirectorSettings settings = _parts.Settings;
+            int spent = 0;
+            int refused = 0;
+            bool worked = false;
+            while (!Over)
+            {
+                if (_planJob == null)
+                {
+                    if (Candidates >= settings.MaxCandidatesPerJob)
+                    {
+                        End(PlacementState.Failed, NoSite());
+                        return;
+                    }
+
+                    if (worked && (refused >= settings.CandidatesPerTick || spent >= budget))
+                        return;
+
+                    worked = true;
+                    spent++;
+                    if (!Candidate())
+                    {
+                        refused++;
+                        continue;
+                    }
+                }
+
+                // One spot at a time, at least one: each spot's samples are counted as it ends,
+                // and a job cancelled within a spot goes no further. The spots end where one
+                // PlanJob.Step with the rest of the budget would end them: a spot costs its
+                // samples and 1 at least, as PlanJob counts it, and the call that only ends the
+                // plan, after its last spot, is no spot and costs nothing of the plan's part.
+                // What the plan took is then taken from the step's budget as samples.
+                worked = true;
+                PlanJob planJob = _planJob;
+                int planBudget = budget - spent;
+                int planSpent = 0;
+                int planSamples = 0;
+                PlanState state;
+                while (true)
+                {
+                    int before = planJob.Samples;
+                    state = planJob.Step(1);
+                    int grew = planJob.Samples - before;
+                    planSamples += grew;
+                    _samples += grew;
+                    if (Over || state != PlanState.Running)
+                        break;
+                    planSpent += Math.Max(grew, 1);
+                    if (planSpent >= planBudget)
+                        break;
+                }
+
+                spent += planSamples;
+
+                if (Over || state == PlanState.Running)
+                    return;
+
+                if (state == PlanState.Rejected)
+                {
+                    _planJob = null;
+                    _parts.Reservations.Release(Id);
+                    _ground++;
+                    continue;
+                }
+
+                ClusterPlan plan = planJob.Plan;
+                _planJob = null;
+                Planned(plan);
+                return;
+            }
+        }
+
+        // Draws a candidate, takes it to the ground and asks the checks. One that passes is
+        // reserved and gets its plan job. False: it was refused.
+        private bool Candidate()
+        {
+            DirectorSettings settings = _parts.Settings;
+            Candidates++;
+            Vector3D point = CandidateRing.Centre(_from, _planet.Centre, _planet.Radius, _heading, settings.MinSpawnDistance + _rolled.RadiusBound,
+                settings.MaxSpawnDistance, _random);
+
+            // A point that means nothing is not given to the terrain.
+            if (!point.IsValid())
+            {
+                _ground++;
+                return false;
+            }
+
+            _samples++;
+            Vector3D ground = _planet.Terrain.SurfaceAt(point);
+            if (Over)
+                return false;
+            if (!ground.IsValid())
+            {
+                _ground++;
+                return false;
+            }
+
+            if (Ask(ground, _rolled.RadiusBound, null) != null || Over)
+                return false;
+
+            _parts.Reservations.Reserve(Id, ground, _rolled.RadiusBound);
+            _planJob = new PlanJob(_rolled, _planet.Terrain, ground);
+            return true;
+        }
+
+        // Asks every check in order. Null: none refused, or the job has ended meanwhile. Else
+        // the first that refused is counted, and its name and reason are given back as
+        // "name: why".
+        private string Ask(Vector3D centre, double radius, ClusterPlan plan)
+        {
+            var candidate = new SiteCandidate
+            {
+                Job = Id,
+                Player = Player,
+                Planet = _planet,
+                Theme = Theme,
+                Centre = centre,
+                Radius = radius,
+                Plan = plan,
+            };
+
+            IList<ISiteCheck> checks = _parts.Checks;
+            for (int i = 0; i < checks.Count; i++)
+            {
+                ISiteCheck check = checks[i];
+                string why = check.Refuse(candidate);
+                if (Over)
+                    return null;
+                if (why == null)
+                    continue;
+
+                if (plan == null)
+                {
+                    if (i >= _refused.Length)
+                        Array.Resize(ref _refused, checks.Count);
+                    _refused[i]++;
+                }
+
+                return check.Name + ": " + why;
+            }
+
+            return null;
+        }
+
+        // A finished plan: the reservation is moved to it, the checks are asked again, and it
+        // is spawned.
+        private void Planned(ClusterPlan plan)
+        {
+            double extent = PlanExtent.Of(plan);
+            _parts.Reservations.Reserve(Id, plan.Centre, extent);
+
+            string refusal = Ask(plan.Centre, extent, plan);
+            if (Over)
+                return;
+            if (refusal != null)
+            {
+                End(PlacementState.Failed, "the site was no longer free before the spawn: " + refusal);
+                return;
+            }
+
+            // Spawning from here on: a cancel, or a step, from within the line or the spawn does
+            // nothing, and the callback may come before Spawn has returned.
+            _stage = Stage.Spawning;
+            CultureInfo invariant = CultureInfo.InvariantCulture;
+            Log("Scrapyard: " + Who() + ": spawning the theme '" + Theme.Key + "' with seed " + Seed.ToString(invariant) + " at " + plan.Site.X.ToString("G17", invariant) + " "
+                + plan.Site.Y.ToString("G17", invariant) + " " + plan.Site.Z.ToString("G17", invariant));
+
+            SpawnJob job = _parts.Spawn(plan, _founder, Done);
+            if (State != PlacementState.Running)
+                return;
+
+            if (job == null)
+            {
+                End(PlacementState.Failed, "the spawn was not started: no spawn job was given");
+                return;
+            }
+
+            Job = job;
+        }
+
+        // The spawn job has ended. A call that comes again, or after the job has ended,
+        // changes nothing.
+        private void Done(SpawnJob job)
+        {
+            try
+            {
+                if (State != PlacementState.Running || _stage != Stage.Spawning || _handling)
+                    return;
+
+                if (job != null)
+                    Job = job;
+
+                SpawnJob ended = Job;
+                if (ended != null && ended.Outcomes.Count > 0 && ended.Outcomes[0] == PieceOutcome.Added)
+                    End(PlacementState.Spawned, null);
+                else if (ended != null && ended.Failures.Count > 0)
+                    End(PlacementState.Failed, ended.Failures[0]);
+                else
+                    End(PlacementState.Failed, "the cluster's anchor did not come into the world");
+            }
+            catch (Exception e)
+            {
+                Unexpected(e);
+            }
+        }
+
+        // "no site in 24 candidates: players 2, grids 5, the ground 16"
+        private string NoSite()
+        {
+            CultureInfo invariant = CultureInfo.InvariantCulture;
+            var text = new StringBuilder("no site in ").Append(Candidates.ToString(invariant)).Append(" candidates: ");
+            IList<ISiteCheck> checks = _parts.Checks;
+            for (int i = 0; i < checks.Count; i++)
+                text.Append(checks[i].Name).Append(' ').Append((i < _refused.Length ? _refused[i] : 0).ToString(invariant)).Append(", ");
+            return text.Append("the ground ").Append(_ground.ToString(invariant)).ToString();
+        }
+
+        // Whatever threw fails a running job, with one error line. After the end it is one
+        // error line, and the outcome stands. Never throws, also for an exception whose text
+        // throws.
+        private void Unexpected(Exception e)
+        {
+            // Deaf meanwhile: the exception's text and the log can't change the outcome.
+            _handling = true;
+            try
+            {
+                string type = e.GetType().Name;
+                string message;
+                try
+                {
+                    message = type + ": " + e.Message;
+                }
+                catch (Exception)
+                {
+                    message = type;
+                }
+
+                // Ended before the line is written: whatever the log does finds a job that has ended.
+                if (State == PlacementState.Running)
+                {
+                    End(PlacementState.Failed, "failed unexpectedly: " + message);
+                    Log("Scrapyard: error: " + Who() + " failed unexpectedly: " + TextOf(e));
+                }
+                else
+                {
+                    Log("Scrapyard: error: " + Who() + ": something threw after the job had ended as " + State + ", and that outcome stands: " + TextOf(e));
+                }
+            }
+            finally
+            {
+                _handling = false;
+            }
+        }
+
+        // An exception's whole text, for an error line. Never throws.
+        private static string TextOf(Exception e)
+        {
+            try
+            {
+                return e.ToString();
+            }
+            catch (Exception)
+            {
+                return e.GetType().Name + " (its text could not be read)";
+            }
+        }
+
+        // The job has ended, also from within something it called.
+        private bool Over
+        {
+            get { return State != PlacementState.Running; }
+        }
+
+        // The job's end, once: the outcome is set before anything is called out, then the
+        // reservation is released and one line written. An end of a job that has ended does
+        // nothing. Never throws.
+        private void End(PlacementState state, string failure)
+        {
+            if (State != PlacementState.Running)
+                return;
+
+            State = state;
+            Failure = state == PlacementState.Failed ? OneLine(failure) : null;
+            _stage = Stage.Ended;
+            _planJob = null;
+
+            try
+            {
+                _parts.Reservations.Release(Id);
+            }
+            catch (Exception e)
+            {
+                Log("Scrapyard: error: " + Who() + ": releasing its reservation failed: " + TextOf(e));
+            }
+
+            if (state == PlacementState.Spawned)
+                Log("Scrapyard: " + Who() + ": spawned as cluster " + (Job != null ? Job.Cluster.ToString(CultureInfo.InvariantCulture) : "?"));
+            else
+                Log("Scrapyard: " + Who() + ": failed: " + Failure);
+        }
+
+        // A reason as one line: its line breaks become spaces.
+        private static string OneLine(string text)
+        {
+            if (text == null)
+                return null;
+            return text.Replace("\r\n", " ").Replace('\r', ' ').Replace('\n', ' ');
+        }
+
+        // "director: job 3 for player 7"
+        private string Who()
+        {
+            return "director: job " + Id.ToString(CultureInfo.InvariantCulture) + " for player " + Player.ToString(CultureInfo.InvariantCulture);
+        }
+
+        private static string Number(double value)
+        {
+            return value.ToString("0.##", CultureInfo.InvariantCulture);
+        }
+
+        // A log that is missing or throws loses the line and nothing else.
+        private void Log(string line)
+        {
+            try
+            {
+                Action<string> log = _parts.Log;
+                if (log != null)
+                    log(line);
+            }
+            catch (Exception)
+            {
+            }
+        }
+    }
+}
