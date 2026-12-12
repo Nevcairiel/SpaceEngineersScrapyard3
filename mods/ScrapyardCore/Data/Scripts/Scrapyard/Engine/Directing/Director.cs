@@ -33,10 +33,9 @@ namespace Scrapyard.Engine.Directing
     /// A job has landed when its cluster's anchor is in the world, as the spawn job says: it
     /// has the anchor added, as every job that has spawned has. The table's record of the
     /// cluster alone is no landing: it can be opened and then dropped when the spawn ends
-    /// before the anchor came. The landing consumes the attempt (design §8): it is applied to
-    /// the player's record once, at the first jobs' part of an update, <see cref="Text"/> or
-    /// switching off that sees it, or when the job is taken out; the job stays in flight until
-    /// it ends. So a world saved while the other pieces still come holds the attempt as used.
+    /// before the anchor came. The landing consumes the attempt: it is applied to the player's
+    /// record once, at the first jobs' part of an update or switching off that sees it, or
+    /// when the job is taken out; the job stays in flight until it ends.
     /// </para>
     /// <para>
     /// A failed attempt, a full area or a job that ended Failed, makes the player wait
@@ -53,7 +52,7 @@ namespace Scrapyard.Engine.Directing
     /// evaluation tick, those who wait among them as anybody else; all count in
     /// <see cref="DirectorSettings.PlayersPerRun"/>. A wait ends at an evaluation of theirs
     /// that ends anywhere but at a busy slot (one that throws included), when the world does
-    /// not list them in a run, when the director is switched off, and at <see cref="Load"/>.
+    /// not list them in a run, and when the director is switched off.
     /// </para>
     /// <para>
     /// When a cluster of theirs lands, a player gets no new attempt for
@@ -66,22 +65,26 @@ namespace Scrapyard.Engine.Directing
     /// on that planet, or else the last place on it the director knows of them.
     /// </para>
     /// <para>
-    /// <see cref="Update"/>, <see cref="Enabled"/>, <see cref="Load"/>, <see cref="Text"/> and
-    /// <see cref="Unload"/> never throw. What throws in the world, in one player's evaluation
-    /// or in applying one job's landing or outcome is logged, and the rest goes on. Error lines
-    /// are held back by the kind of place they come from (reading the players, evaluating a
-    /// player, stepping a job, and so on), whatever ids they name: a line of a kind is written
-    /// when none of that kind was written in the last <see cref="ErrorRepeatTicks"/> ticks, and
-    /// at most one line in a call, counted from the outermost when one of these is called from
-    /// within another (from the log, say); it says how many of its kind were held back before
-    /// it. A log that is missing or throws loses its line and nothing else.
+    /// The records live in memory, as long as the director: after a restart every player is
+    /// new to it. A record is never removed, so every job's player has one.
+    /// </para>
+    /// <para>
+    /// <see cref="Update"/>, <see cref="Enabled"/> and <see cref="Unload"/> never throw. What
+    /// throws in the world, in one player's evaluation or in applying one job's landing or
+    /// outcome is logged, and the rest goes on. Error lines are held back by the kind of place
+    /// they come from (reading the players, evaluating a player, stepping a job, and so on),
+    /// whatever ids they name: a line of a kind is written when none of that kind was written
+    /// in the last <see cref="ErrorRepeatTicks"/> ticks, and at most one line in a call,
+    /// counted from the outermost when one of these is called from within another (from the
+    /// log, say); it says how many of its kind were held back before it. A log that is missing
+    /// or throws loses its line and nothing else.
     /// </para>
     /// <para>
     /// A call from within the director's own work, from the log, the world, the terrain, the
     /// master generator or a spawn, is taken as it comes: a job taken out meanwhile is not
-    /// taken out again; after a switch off, a <see cref="Load"/> or an <see cref="Unload"/>
-    /// from within, the evaluation under way ends at once, opening, delaying or drawing nothing
-    /// more, no further player is evaluated and no job is made in that update; and after
+    /// taken out again; after a switch off or an <see cref="Unload"/> from within, the
+    /// evaluation under way ends at once, opening, delaying or drawing nothing more, no
+    /// further player is evaluated and no job is made in that update; and after
     /// <see cref="Unload"/> a spawn asked for starts nothing. An <see cref="Update"/> from
     /// within one of the director's own calls does nothing; one from a spawn's callback that
     /// the spawn runner delivers outside of them is a call like any other.
@@ -131,8 +134,6 @@ namespace Scrapyard.Engine.Directing
             JobsPart,
             Run,
             SwitchingOff,
-            Loading,
-            TextLandings,
             Count,
         }
 
@@ -164,8 +165,6 @@ namespace Scrapyard.Engine.Directing
         // The ground samples of the areas in the update under way.
         private long _areaSamples;
 
-        // Loads so far: an evaluation during which it changed has a record that was replaced.
-        private int _loads;
         private bool _enabled = true;
         private bool _unloaded;
 
@@ -329,82 +328,9 @@ namespace Scrapyard.Engine.Directing
         }
 
         /// <summary>
-        /// The saved records become the director's, in their order, replacing those it had.
-        /// Before the first update, or later while no job is in flight. With a job in flight it
-        /// goes on: its landing and outcome go to the record that stands for its player then,
-        /// and to none when there is none, and the player gets no other job while it runs. Of
-        /// two records with one identity id the first is kept; null records are left out, and a
-        /// null list is none. What is not saved starts anew, in a record used before too: no
-        /// evaluation, retry, cooldown or slot is waited for, the player was not noted, no job
-        /// was made and no attempt has ended. An evaluation under way when it is called from
-        /// within ends without a job. Does nothing after <see cref="Unload"/>.
-        /// </summary>
-        public void Load(IList<PlayerTravel> saved)
-        {
-            if (_unloaded)
-                return;
-
-            Enter();
-            try
-            {
-                _loads++;
-                _players.Clear();
-                _byId.Clear();
-                if (saved == null)
-                    return;
-
-                foreach (PlayerTravel record in saved)
-                {
-                    if (record == null || _byId.ContainsKey(record.Id))
-                        continue;
-
-                    StartAnew(record);
-                    _byId[record.Id] = _players.Count;
-                    _players.Add(record);
-                }
-            }
-            catch (Exception e)
-            {
-                Error(Kind.Loading, "loading the travel records failed", e);
-            }
-            finally
-            {
-                Leave();
-            }
-        }
-
-        /// <summary>
-        /// The records as <see cref="TravelText.Write"/> writes them; never an identity id
-        /// twice. The landings that are due are applied first, so that a save holds every
-        /// attempt whose anchor is in the world as used; when that throws, the records are
-        /// written as they are, with one error line. After <see cref="Unload"/> only the
-        /// records are written.
-        /// </summary>
-        public string Text()
-        {
-            // After Unload there is no job, and nothing to land.
-            Enter();
-            try
-            {
-                LandAll();
-            }
-            catch (Exception e)
-            {
-                Error(Kind.TextLandings, "applying the landings before the text failed", e);
-            }
-            finally
-            {
-                Leave();
-            }
-
-            return TravelText.Write(_players);
-        }
-
-        /// <summary>
         /// Drops every job without cancelling it and writes no line, nor does any job afterwards;
-        /// every wait for a slot ends; no callback of a spawn reaches a job afterwards, no landing is applied, and nothing but <see cref="Text"/>,
-        /// which writes the records as they are, does anything. The runner cancels its own
-        /// spawn jobs at its unload.
+        /// every wait for a slot ends; no callback of a spawn reaches a job afterwards and no
+        /// landing is applied. The runner cancels its own spawn jobs at its unload.
         /// </summary>
         public void Unload()
         {
@@ -449,17 +375,6 @@ namespace Scrapyard.Engine.Directing
             }
 
             return taken;
-        }
-
-        // The landings that are due, of every job in flight.
-        private void LandAll()
-        {
-            for (int i = 0; i < _jobs.Count;)
-            {
-                PlacementJob job = _jobs[i];
-                TryLand(job);
-                i = After(job);
-            }
         }
 
         // Where a pass goes on after a job: at the first job made after it. The list is in the
@@ -546,18 +461,14 @@ namespace Scrapyard.Engine.Directing
 
         // The attempt is consumed: the first attempt is used, the attempt closed, the cooldown
         // begins, and the travel point moves to where the player is on the job's planet, or else
-        // to the last place on it the director knows of them. The theme counts the spawn; a
-        // player without a record changes nothing else. A job that landed has its theme and
-        // its spawn job.
+        // to the last place on it the director knows of them. The theme counts the spawn. A job
+        // that landed has its theme and its spawn job.
         private void Land(Flight flight)
         {
             PlacementJob job = flight.Job;
             Count(job.Theme.Key).Spawned++;
 
             PlayerTravel record = Record(job.Player);
-            if (record == null)
-                return;
-
             record.FirstUsed = true;
             record.Open = false;
             int cooldown = _settings.SpawnCooldownTicks;
@@ -606,7 +517,7 @@ namespace Scrapyard.Engine.Directing
                     Count(job.Theme.Key).Attempts++;
 
                 // A landed attempt is used, however the job ended.
-                if (record == null || landed)
+                if (landed)
                     return;
 
                 if (!cancelled)
@@ -703,11 +614,10 @@ namespace Scrapyard.Engine.Directing
                 }
 
                 int most = Math.Min(_due.Count, Math.Max(_settings.PlayersPerRun, 0));
-                int loads = _loads;
                 for (int i = 0; i < most; i++)
                 {
-                    // Switched off, loaded or unloaded meanwhile, from within.
-                    if (!Still(loads))
+                    // Switched off or unloaded meanwhile, from within.
+                    if (!Going)
                         return;
 
                     // Whose turn it is depends on whether a slot is free now.
@@ -719,7 +629,7 @@ namespace Scrapyard.Engine.Directing
                     bool waits = false;
                     try
                     {
-                        waits = Evaluate(record, _due[i].State, loads);
+                        waits = Evaluate(record, _due[i].State);
                     }
                     catch (Exception e)
                     {
@@ -787,14 +697,14 @@ namespace Scrapyard.Engine.Directing
 
         // One player's evaluation (design §5.1), up to the first step that does not hold. True:
         // it ended at a busy slot. After each call out it ends when the director was switched
-        // off, loaded or unloaded meanwhile.
-        private bool Evaluate(PlayerTravel record, PlayerState state, int loads)
+        // off or unloaded meanwhile.
+        private bool Evaluate(PlayerTravel record, PlayerState state)
         {
             // 1. Alive, in a planet's gravity, not in a safe zone, on a planet the world knows.
             if (!state.Alive || state.Planet == 0 || state.InSafeZone)
                 return false;
             PlanetGround planet = _world.Planet(state.Planet);
-            if (planet == null || !Still(loads))
+            if (planet == null || !Going)
                 return false;
 
             // 2. Noted, with the planet's up at the player. A place where there is no up is
@@ -819,7 +729,7 @@ namespace Scrapyard.Engine.Directing
             // where they would be on foot. Its sample is counted in what the update returns.
             _areaSamples++;
             Vector3D ground = planet.Terrain.SurfaceAt(state.Position);
-            if (!Still(loads))
+            if (!Going)
                 return false;
             Vector3D areaPoint = ground.IsValid() ? ground : state.Position;
             int clusters = Area(areaPoint);
@@ -841,9 +751,9 @@ namespace Scrapyard.Engine.Directing
             // 7. The chance, unless the attempt is open or it is the player's first.
             if (!record.Open)
             {
+                // A used first attempt came with a landing, which gave the record its point.
                 if (record.FirstUsed && !(_master.NextDouble() < _settings.SpawnChancePerTrigger))
                 {
-                    record.HasPoint = true;
                     record.Point = state.Position;
                     record.Planet = state.Planet;
                     record.Outcome = "the chance said no";
@@ -854,8 +764,8 @@ namespace Scrapyard.Engine.Directing
             }
 
             // 8. The job, stepped from the next update on; none when the director was switched
-            // off, loaded or unloaded meanwhile, from within.
-            if (!Still(loads))
+            // off or unloaded meanwhile, from within.
+            if (!Going)
                 return false;
             var job = new PlacementJob(_nextJob++, state.Id, _master.Next(), state.Position, record.Heading, planet, _parts);
             record.LastJob = job.Id;
@@ -936,31 +846,13 @@ namespace Scrapyard.Engine.Directing
             return index;
         }
 
-        // What is not saved starts anew, as in a record just read.
-        private static void StartAnew(PlayerTravel record)
-        {
-            record.EvaluateAt = 0;
-            record.RetryAt = 0;
-            record.Seen = false;
-            record.From = Vector3D.Zero;
-            record.Heading = Vector3D.Zero;
-            record.NotedPlanet = 0;
-            record.HeadingSetAt = 0;
-            record.NotedAt = 0;
-            record.WaitingSince = 0;
-            record.CooldownUntil = 0;
-            record.LastJob = 0;
-            record.Outcome = null;
-        }
-
+        // A record is never removed, so a job's player has one.
         private PlayerTravel Record(long id)
         {
-            int index;
-            return _byId.TryGetValue(id, out index) ? _players[index] : null;
+            return _players[_byId[id]];
         }
 
-        // A job of the player's is in flight: found by their id, whatever record stands for
-        // them.
+        // A job of the player's is in flight, found by their id.
         private bool HasJob(long player)
         {
             foreach (PlacementJob job in _jobs)
@@ -983,12 +875,6 @@ namespace Scrapyard.Engine.Directing
         private bool Going
         {
             get { return _enabled && !_unloaded; }
-        }
-
-        // Going, and not loaded since the loads were counted.
-        private bool Still(int loads)
-        {
-            return Going && _loads == loads;
         }
 
         // --- lines -----------------------------------------------------------------------------

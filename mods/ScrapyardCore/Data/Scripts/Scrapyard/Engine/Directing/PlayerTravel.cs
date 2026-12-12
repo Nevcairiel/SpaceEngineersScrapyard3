@@ -4,29 +4,27 @@ using VRageMath;
 namespace Scrapyard.Engine.Directing
 {
     /// <summary>
-    /// What the director keeps of one player. The travel point, the planet, whether the first
-    /// attempt is used and whether an attempt is open are saved with the world (each marked
-    /// Saved); every other field but the id is of this session: it is not saved, and
-    /// <see cref="Director.Load"/> starts it anew.
+    /// What the director keeps of one player, in memory for as long as the director lives:
+    /// after a restart every player is new to the director.
     /// </summary>
     public sealed class PlayerTravel
     {
         /// <summary>The identity id the game gives the player in this world.</summary>
         public long Id;
 
-        /// <summary>The player has a travel point. Saved.</summary>
+        /// <summary>The player has a travel point.</summary>
         public bool HasPoint;
 
-        /// <summary>Where the travel distance is measured from. Saved.</summary>
+        /// <summary>Where the travel distance is measured from.</summary>
         public Vector3D Point;
 
-        /// <summary>The entity id of the planet the travel point is on. Saved.</summary>
+        /// <summary>The entity id of the planet the travel point is on.</summary>
         public long Planet;
 
-        /// <summary>The player's first attempt in this world, which skips the chance, is used. Saved.</summary>
+        /// <summary>The player's first attempt, which skips the chance, is used.</summary>
         public bool FirstUsed;
 
-        /// <summary>An attempt was opened and has had no outcome yet. Saved.</summary>
+        /// <summary>An attempt was opened and has had no outcome yet.</summary>
         public bool Open;
 
         /// <summary>
@@ -38,7 +36,7 @@ namespace Scrapyard.Engine.Directing
         /// <summary>The director's tick before which no attempt is made for the player after one that failed.</summary>
         public long RetryAt;
 
-        /// <summary>The player was noted, at an evaluation, since the record was made or loaded.</summary>
+        /// <summary>The player was noted, at an evaluation, since the record was made.</summary>
         public bool Seen;
 
         /// <summary>

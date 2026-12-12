@@ -291,6 +291,62 @@ namespace Scrapyard.UnitTests.Directing
             return D.Players.SingleOrDefault(r => r.Id == id);
         }
 
+        /// <summary>
+        /// Records for these players, made as the director makes them, in this order: at tick 0
+        /// they are listed in one run, not alive, so each gets a record and none is noted, given
+        /// a job or drawn for. Then they leave the world again, and the evaluation tick the run
+        /// set is put back to 0. A test sets what else it needs on the records afterwards.
+        /// </summary>
+        private void Meet(params long[] ids)
+        {
+            Assert.Equal(0, _table.Now);
+            foreach (long id in ids)
+                Put(Player(id, Vector3D.Zero, alive: false));
+            D.Update(10000);
+            foreach (long id in ids)
+            {
+                Remove(id);
+                Rec(id).EvaluateAt = 0;
+            }
+        }
+
+        /// <summary>
+        /// Every field of every record, as text: by reflection over the fields of
+        /// <see cref="PlayerTravel"/>, so that a field added later is in it.
+        /// </summary>
+        private string RecordsText()
+        {
+            var text = new System.Text.StringBuilder();
+            foreach (PlayerTravel record in D.Players)
+            {
+                foreach (System.Reflection.FieldInfo field in typeof(PlayerTravel).GetFields())
+                {
+                    object value = field.GetValue(record);
+                    if (value is Vector3D)
+                    {
+                        var v = (Vector3D)value;
+                        value = v.X.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + " " + v.Y.ToString("R", System.Globalization.CultureInfo.InvariantCulture)
+                            + " " + v.Z.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+                    }
+
+                    text.Append(field.Name).Append('=').Append(value).Append(' ');
+                }
+
+                text.Append('\n');
+            }
+
+            return text.ToString();
+        }
+
+        /// <summary>The record has a travel point there, on that planet, and its first attempt used.</summary>
+        private static void Known(PlayerTravel record, Vector3D point, long planet)
+        {
+            record.HasPoint = true;
+            record.Point = point;
+            record.Planet = planet;
+            record.FirstUsed = true;
+        }
+
         /// <summary>A job of the player's is in flight.</summary>
         private bool HasJob(long id)
         {
@@ -405,24 +461,37 @@ namespace Scrapyard.UnitTests.Directing
             Assert.Equal(PieceOutcome.Started, spawned.Job.Outcomes[1]);
         }
 
-        /// <summary>The director's text, loaded into a new director over the same table and world.</summary>
-        private string SaveAndLoad()
-        {
-            string text = D.Text();
-            string error;
-            List<PlayerTravel> read = TravelText.Read(text, out error);
-            Assert.Null(error);
-            _director = null;
-            D.Load(read);
-            return text;
-        }
-
         private int Errors()
         {
             return _log.Count(line => line.StartsWith("Scrapyard: error:", StringComparison.Ordinal));
         }
 
         // --- the first attempt and travel --------------------------------------------------
+
+        [Fact]
+        public void ADirectorMadeAnewOverATableWithClustersGivesAPlayerAnAttemptAtTheFirstEvaluationWithoutTheChance()
+        {
+            // As after a restart: the table comes back with its clusters, one of them in the
+            // player's area, and the director knows no one. The chance would say no to any roll.
+            _settings.SpawnChancePerTrigger = 0;
+            var master = new CountingRandom(5);
+            _master = master;
+            OpenRecord(OnA(5000));
+            OpenRecord(OnA(40000));
+            Put(Player(7, OnA(0)));
+
+            To(60);
+
+            Assert.Equal(2, _table.Live.Count);
+            PlacementJob job = D.Jobs.Single();
+            Assert.Equal(7, job.Player);
+            Assert.True(Rec(7).Open);
+            Assert.False(Rec(7).FirstUsed);
+
+            // The job's seed is the only draw: no roll.
+            Assert.Equal(1, master.Draws);
+            Assert.Equal(new Random(5).Next(), job.Seed);
+        }
 
         [Fact]
         public void ANewPlayerOnAPlanetGetsAJobAtTheirFirstEvaluationWithoutARoll()
@@ -982,11 +1051,8 @@ namespace Scrapyard.UnitTests.Directing
             var master = new CountingRandom(11);
             _master = master;
             var fresh = new Random(11);
-            D.Load(new List<PlayerTravel>
-            {
-                new PlayerTravel { Id = 1 },
-                new PlayerTravel { Id = 2, FirstUsed = true },
-            });
+            Meet(1, 2);
+            Known(Rec(2), OnA(-40000), 1);
             Put(Player(1, OnA(0)));
             Put(Player(2, OnA(-30000)));
 
@@ -1141,13 +1207,7 @@ namespace Scrapyard.UnitTests.Directing
         public void TheOneWhoWaitedLongestIsEvaluatedFirstAndTiesGoByFirstSeen()
         {
             _settings.PlayersPerRun = 2;
-            D.Load(new List<PlayerTravel>
-            {
-                new PlayerTravel { Id = 1 },
-                new PlayerTravel { Id = 2 },
-                new PlayerTravel { Id = 3 },
-                new PlayerTravel { Id = 4 },
-            });
+            Meet(1, 2, 3, 4);
             Rec(1).EvaluateAt = 50;
             Rec(2).EvaluateAt = 10;
             Rec(3).EvaluateAt = 30;
@@ -1444,26 +1504,6 @@ namespace Scrapyard.UnitTests.Directing
             Assert.Equal(0, Errors());
         }
 
-        [Fact]
-        public void AJobWhoseRecordIsGoneStillCountsForItsTheme()
-        {
-            Put(Player(7, OnA(0)));
-            To(60);
-            PlacementJob job = ToSpawning(7);
-            D.Load(new List<PlayerTravel>());
-            Remove(7);
-            EndSpawn(job);
-
-            Tick();
-
-            // The theme counts the attempt and its spawn all the same.
-            Assert.Empty(D.Jobs);
-            Assert.Empty(D.Players);
-            Assert.Equal(1, D.Themes[Camp].Attempts);
-            Assert.Equal(1, D.Themes[Camp].Spawned);
-            Assert.Equal(0, Errors());
-        }
-
         // --- a record on a planet that is gone (Review Focus 2) -----------------------------
 
         [Theory]
@@ -1474,10 +1514,8 @@ namespace Scrapyard.UnitTests.Directing
             _settings.SpawnChancePerTrigger = chance;
             var master = new CountingRandom(9);
             _master = master;
-            D.Load(new List<PlayerTravel>
-            {
-                new PlayerTravel { Id = 7, HasPoint = true, Point = OnA(10), Planet = 99, FirstUsed = true },
-            });
+            Meet(7);
+            Known(Rec(7), OnA(10), 99);
             Put(Player(7, OnA(0)));
 
             To(60);
@@ -1500,79 +1538,6 @@ namespace Scrapyard.UnitTests.Directing
             }
 
             Assert.Equal(0, Errors());
-        }
-
-        // --- saved and loaded ---------------------------------------------------------------
-
-        [Fact]
-        public void TextAndLoadBringOpenAndFirstUsedBackAndLeaveRetryAt0()
-        {
-            _settings.MaxSpawnsInFlight = 2;
-            _gameChecks.Add(new PlacementJobTests.FakeCheck("grids", c => c.Player == 2 ? "a grid" : null));
-            FirstCluster(1, OnA(0));
-            Put(Player(2, OnA(-30000)));
-            TickUntil(() => Rec(2) != null && Rec(2).RetryAt > 0, 2000);
-            Assert.StartsWith("no site in 24 candidates", Rec(2).Outcome);
-
-            string text = D.Text();
-            string error;
-            List<PlayerTravel> read = TravelText.Read(text, out error);
-            Assert.Null(error);
-
-            _gameChecks.Clear();
-            _settings.SpawnChancePerTrigger = 0;
-            _director = null;
-            D.Load(read);
-
-            Assert.Equal(new long[] { 1, 2 }, D.Players.Select(r => r.Id));
-            PlayerTravel first = Rec(1), second = Rec(2);
-            Assert.True(first.HasPoint);
-            Assert.Equal(OnA(0), first.Point);
-            Assert.Equal(1, first.Planet);
-            Assert.True(first.FirstUsed);
-            Assert.False(first.Open);
-            Assert.False(second.HasPoint);
-            Assert.False(second.FirstUsed);
-            Assert.True(second.Open);
-            foreach (PlayerTravel record in D.Players)
-            {
-                Assert.Equal(0, record.RetryAt);
-                Assert.Equal(0, record.EvaluateAt);
-            }
-
-            Assert.Equal(text, D.Text());
-
-            // The open attempt is tried at the first evaluation, where the player is.
-            long next = (_table.Now / 60 + 1) * 60;
-            To(next);
-            Assert.Equal(2, D.Jobs.Single().Player);
-            Assert.Equal(0, Errors());
-        }
-
-        [Fact]
-        public void LoadKeepsTheFirstOfTwoRecordsWithOneIdAndTextStaysReadable()
-        {
-            var a = new PlayerTravel { Id = 7, HasPoint = true, Point = new Vector3D(1, 2, 3), Planet = 1 };
-            var b = new PlayerTravel { Id = 7, FirstUsed = true };
-            var c = new PlayerTravel { Id = 8, Open = true, EvaluateAt = 500, RetryAt = 900 };
-
-            D.Load(new List<PlayerTravel> { a, null, b, c });
-
-            Assert.Equal(new[] { a, c }, D.Players);
-            Assert.Equal(0, c.EvaluateAt);
-            Assert.Equal(0, c.RetryAt);
-
-            string error;
-            List<PlayerTravel> read = TravelText.Read(D.Text(), out error);
-            Assert.Null(error);
-            Assert.Equal(new long[] { 7, 8 }, read.Select(r => r.Id));
-            Assert.True(read[0].HasPoint);
-            Assert.False(read[0].FirstUsed);
-
-            D.Load(null);
-            Assert.Empty(D.Players);
-            Assert.Empty(TravelText.Read(D.Text(), out error));
-            Assert.Null(error);
         }
 
         // --- what throws ----------------------------------------------------------------------
@@ -1677,9 +1642,9 @@ namespace Scrapyard.UnitTests.Directing
             To(120);
             PlacementJob waiting = JobOf(2);
             Assert.NotNull(waiting);
-            string text = D.Text();
             int lines = _log.Count;
 
+            string records = RecordsText();
             D.Unload();
 
             Assert.Empty(D.Jobs);
@@ -1703,7 +1668,7 @@ namespace Scrapyard.UnitTests.Directing
             Assert.False(Rec(1).FirstUsed);
             Assert.True(Rec(1).Open);
             Assert.Equal(lines, _log.Count);
-            Assert.Equal(text, D.Text());
+            Assert.Equal(records, RecordsText());
         }
 
         // --- the jobs part of an update -------------------------------------------------------
@@ -1807,49 +1772,6 @@ namespace Scrapyard.UnitTests.Directing
 
         // --- the landing: the anchor's arrival consumes the attempt -------------------------
 
-        [Theory]
-        [InlineData("before the anchor")]
-        [InlineData("the anchor in, a piece to come")]
-        [InlineData("after the callback")]
-        public void ASavedTextHoldsTheAttemptAsUsedOnceTheAnchorIsIn(string when)
-        {
-            _settings.SpawnChancePerTrigger = 1;
-            TwoHuts();
-            Put(Player(7, OnA(0)));
-            To(60);
-            PlacementJob job = ToSpawning(7);
-            if (when != "before the anchor")
-                AnchorIn(job);
-            if (when == "after the callback")
-                EndSpawn(job);
-
-            // No update between the spawn's news and the save.
-            SaveAndLoad();
-
-            PlayerTravel record = Rec(7);
-            if (when == "before the anchor")
-            {
-                Assert.True(record.Open);
-                Assert.False(record.FirstUsed);
-                To((_table.Now / 60 + 1) * 60);
-                Assert.NotNull(JobOf(7));
-                return;
-            }
-
-            Assert.False(record.Open);
-            Assert.True(record.FirstUsed);
-            Assert.True(record.HasPoint);
-            Assert.Equal(OnA(0), record.Point);
-            Assert.Equal(1, record.Planet);
-
-            To(_table.Now + 2000);
-            Assert.Empty(D.Jobs);
-            Put(Player(7, OnA(6500)));
-            To(_table.Now + 900);
-            Assert.NotNull(JobOf(7));
-            Assert.Equal(0, Errors());
-        }
-
         [Fact]
         public void ALandingIsAppliedOnceAndTheJobStaysInFlightUntilItEnds()
         {
@@ -1872,10 +1794,9 @@ namespace Scrapyard.UnitTests.Directing
             Assert.Equal(1, D.Themes[Camp].Spawned);
             Assert.Equal(0, D.Themes[Camp].Attempts);
 
-            // Later updates and texts apply it no more.
+            // Later updates apply it no more.
             Put(Player(7, OnA(200)));
             To(_table.Now + 100);
-            D.Text();
             Assert.Equal(OnA(100), record.Point);
             Assert.Equal(1, D.Themes[Camp].Spawned);
             Assert.True(HasJob(record.Id));
@@ -1913,35 +1834,6 @@ namespace Scrapyard.UnitTests.Directing
             job.Job.Cancel();
             SpawnOf(job).Done(job.Job);
             Assert.Equal(PlacementState.Failed, job.State);
-        }
-
-        [Fact]
-        public void ATextHoldsALandingThatCameFromWithinItsLandingsAfterAJobBeforeItWasTakenOut()
-        {
-            PlacementJob[] jobs = ThreeSpawning();
-            EndBeforeTheAnchor(jobs[0]);
-            AnchorIn(jobs[1]);
-
-            // The second's landing asks for its player: then the director is switched off,
-            // which takes the first out, and the third's anchor comes.
-            bool once = false;
-            _world.OnPlayers = () =>
-            {
-                if (once)
-                    return;
-                once = true;
-                D.Enabled = false;
-                AnchorIn(jobs[2]);
-            };
-
-            string text = D.Text();
-
-            string error;
-            List<PlayerTravel> saved = TravelText.Read(text, out error);
-            Assert.Equal(new[] { jobs[1], jobs[2] }, D.Jobs);
-            Assert.False(saved.Single(record => record.Id == 2).Open);
-            Assert.False(saved.Single(record => record.Id == 3).Open);
-            Assert.Equal(0, Errors());
         }
 
         [Theory]
@@ -2051,28 +1943,6 @@ namespace Scrapyard.UnitTests.Directing
             Assert.True(Rec(7).FirstUsed);
             Assert.False(Rec(7).Open);
             Assert.True(HasJob(7));
-        }
-
-        [Fact]
-        public void TextAppliesTheLandingAtTheKeptPlaceWhenTheWorldThrows()
-        {
-            TwoHuts();
-            Put(Player(7, OnA(0)));
-            To(60);
-            PlacementJob job = ToSpawning(7);
-            Put(Player(7, OnA(300)));
-            To(960);
-            AnchorIn(job);
-            _world.PlayersThrow = new InvalidOperationException("the world throws at the save");
-
-            string text = D.Text();
-
-            string error;
-            PlayerTravel saved = TravelText.Read(text, out error).Single();
-            Assert.True(saved.FirstUsed);
-            Assert.False(saved.Open);
-            Assert.Equal(OnA(300), saved.Point);
-            Assert.Equal(1, Errors());
         }
 
         // --- the travel point of a landing lies on the job's planet ----------------------------
@@ -2443,6 +2313,10 @@ namespace Scrapyard.UnitTests.Directing
             Assert.Null(Rec(1).Outcome);
             Assert.Equal(0, master.Draws);
             Assert.Equal(0, Errors());
+
+            // The run ended there: player 2 was not looked at.
+            Assert.Equal(0, Rec(2).EvaluateAt);
+            Assert.Equal(new long[] { 1 }, _world.PlanetsAsked);
         }
 
         [Fact]
@@ -2465,7 +2339,8 @@ namespace Scrapyard.UnitTests.Directing
             var master = new CountingRandom(3);
             _master = master;
             master.OnDouble = () => D.Enabled = false;
-            D.Load(new List<PlayerTravel> { new PlayerTravel { Id = 1, FirstUsed = true } });
+            Meet(1);
+            Known(Rec(1), OnA(10000), 1);
             Put(Player(1, OnA(0)));
 
             To(60);
@@ -2474,33 +2349,6 @@ namespace Scrapyard.UnitTests.Directing
             Assert.Empty(D.Jobs);
             Assert.False(HasJob(1));
             Assert.Empty(_spawns);
-        }
-
-        [Fact]
-        public void LoadingFromWithinAnEvaluationMakesNoJobWithTheRecordItReplaced()
-        {
-            _settings.MaxSpawnsInFlight = 3;
-            Put(Player(1, OnA(0)));
-            Put(Player(2, OnA(-30000)));
-            bool loaded = false;
-            _terrainA.OnSurface = point =>
-            {
-                if (loaded || point != OnA(0))
-                    return;
-                loaded = true;
-                D.Load(new List<PlayerTravel> { new PlayerTravel { Id = 1 }, new PlayerTravel { Id = 2 } });
-            };
-
-            To(60);
-            Assert.Empty(D.Jobs);
-            Assert.False(HasJob(1));
-            Assert.False(Rec(2).Seen);
-
-            // The loaded records are evaluated at the next run: one job each.
-            To(120);
-            Assert.Equal(1, D.Jobs.Count(j => j.Player == 1));
-            Assert.Equal(1, D.Jobs.Count(j => j.Player == 2));
-            Assert.Equal(0, Errors());
         }
 
         [Fact]
@@ -2594,11 +2442,8 @@ namespace Scrapyard.UnitTests.Directing
             }
         }
 
-        [Theory]
-        [InlineData("text")]
-        [InlineData("load")]
-        [InlineData("off and on")]
-        public void ACallFromWithinAnUpdateKeepsItToOneErrorLine(string call)
+        [Fact]
+        public void ACallFromWithinAnUpdateKeepsItToOneErrorLine()
         {
             Put(Player(1, OnA(0)));
             To(60);
@@ -2610,19 +2455,8 @@ namespace Scrapyard.UnitTests.Directing
             {
                 if (!line.StartsWith("Scrapyard: error:", StringComparison.Ordinal))
                     return;
-                if (call == "text")
-                {
-                    D.Text();
-                }
-                else if (call == "load")
-                {
-                    D.Load(D.Players.ToList());
-                }
-                else
-                {
-                    D.Enabled = false;
-                    D.Enabled = true;
-                }
+                D.Enabled = false;
+                D.Enabled = true;
             };
 
             // The landing can't find the player, then the run can't read the players.
@@ -2731,119 +2565,141 @@ namespace Scrapyard.UnitTests.Directing
         // --- the records -------------------------------------------------------------------------
 
         [Fact]
-        public void ARollThatSaysNoGivesARecordWithoutAPointOne()
+        public void APlayerWhoLeavesAndComesBackKeepsTheirPointFirstAttemptHeadingAndCooldown()
         {
-            _settings.SpawnChancePerTrigger = 0;
-            D.Load(new List<PlayerTravel> { new PlayerTravel { Id = 7, FirstUsed = true } });
-            Put(Player(7, OnA(0)));
-
-            To(60);
-
-            PlayerTravel record = Rec(7);
-            Assert.Equal("the chance said no", record.Outcome);
-            Assert.True(record.HasPoint);
-            Assert.Equal(OnA(0), record.Point);
-            Assert.Equal(1, record.Planet);
-            Assert.Empty(D.Jobs);
-        }
-
-        [Theory]
-        [InlineData("loaded")]
-        [InlineData("left out")]
-        public void APlayerWhoseRecordALoadReplacedGetsNoSecondJobWhileTheirJobRuns(string how)
-        {
-            // The record that stands for player 7 after the load is another object: one loaded,
-            // or one the next run makes. Their job is found by their id.
-            _settings.MaxSpawnsInFlight = 2;
-            Put(Player(7, OnA(0)));
-            To(60);
-            PlacementJob job = ToSpawning(7);
-            var eight = new PlayerTravel { Id = 8 };
-            var loaded = new List<PlayerTravel> { eight };
-            if (how == "loaded")
-                loaded.Insert(0, new PlayerTravel { Id = 7 });
-
-            D.Load(loaded);
-            Put(Player(7, OnA(30000)));
-            To(120);
-
-            PlayerTravel record = Rec(7);
-            Assert.True(record.Seen);
-            Assert.Null(record.Outcome);
-            Assert.Same(job, D.Jobs.Single());
-
-            EndSpawn(job);
-            Tick();
-            Assert.Empty(D.Jobs);
-            Assert.True(record.FirstUsed);
-        }
-
-        [Fact]
-        public void LoadDoesNothingAfterUnload()
-        {
-            var seven = new PlayerTravel { Id = 7 };
-            D.Load(new List<PlayerTravel> { seven });
-
-            D.Unload();
-            D.Load(new List<PlayerTravel> { new PlayerTravel { Id = 9 } });
-
-            Assert.Equal(new[] { seven }, D.Players);
-        }
-
-        [Fact]
-        public void LoadStartsWhatIsNotSavedAnewAlsoInARecordUsedBefore()
-        {
+            _settings.SpawnChancePerTrigger = 1;
             PlayerTravel record = FirstCluster(7, OnA(0));
             Put(Player(7, OnA(300)));
             TickUntil(() => record.Heading != Vector3D.Zero, 2000);
-            record.RetryAt = 5000;
-            record.WaitingSince = 60;
-            Assert.True(record.Seen);
-            Assert.True(record.HeadingSetAt > 0);
-            Assert.True(record.CooldownUntil > 0);
-            Assert.Equal(1, record.LastJob);
-            Assert.StartsWith("spawned the theme", record.Outcome);
+            Vector3D point = record.Point, heading = record.Heading;
+            long until = record.CooldownUntil, noted = record.NotedAt;
+            Assert.True(until > _table.Now + 3000);
 
-            D.Load(D.Players.ToList());
-
+            // Gone for 30 runs, as at a relog.
+            Remove(7);
+            To(_table.Now + 1800);
             Assert.Same(record, Rec(7));
-            Assert.Equal(0, record.EvaluateAt);
-            Assert.Equal(0, record.RetryAt);
-            Assert.False(record.Seen);
-            Assert.Equal(Vector3D.Zero, record.From);
-            Assert.Equal(Vector3D.Zero, record.Heading);
-            Assert.Equal(0, record.NotedPlanet);
-            Assert.Equal(0, record.HeadingSetAt);
-            Assert.Equal(0, record.NotedAt);
-            Assert.Equal(0, record.WaitingSince);
-            Assert.Equal(0, record.CooldownUntil);
-            Assert.Equal(0, record.LastJob);
-            Assert.Null(record.Outcome);
-
-            // What is saved stays.
             Assert.True(record.HasPoint);
-            Assert.Equal(OnA(0), record.Point);
+            Assert.Equal(point, record.Point);
+            Assert.True(record.FirstUsed);
+            Assert.Equal(until, record.CooldownUntil);
+
+            // Back where they left, within the heading's life.
+            Put(Player(7, OnA(300)));
+            TickUntil(() => record.NotedAt > noted, 2000);
+            Assert.True(record.NotedAt - noted < _settings.HeadingLifeTicks);
+            Assert.Equal(point, record.Point);
             Assert.Equal(1, record.Planet);
             Assert.True(record.FirstUsed);
-            Assert.False(record.Open);
+            Assert.Equal(until, record.CooldownUntil);
+            Assert.InRange((record.Heading - heading).Length(), 0, 1e-9);
+            Assert.Null(JobOf(7));
+        }
+
+        [Fact]
+        public void AnOpenAttemptThatFailedStaysOpenOverALeaveAndAnotherPlanetAndComesWhenItsRetryIsDue()
+        {
+            _settings.SpawnChancePerTrigger = 1;
+            _settings.SpawnCooldownTicks = 0;
+            var master = new CountingRandom(3);
+            _master = master;
+            bool refusing = false;
+            _gameChecks.Add(new PlacementJobTests.FakeCheck("grids", c => refusing ? "a grid" : null));
+            PlayerTravel record = FirstCluster(7, OnA(0));
+
+            // An attempt earned by travel, whose job finds no site.
+            refusing = true;
+            Put(Player(7, OnA(7000)));
+            TickUntil(() => JobOf(7) != null, 2000);
+            TickUntil(() => JobOf(7) == null, 2000);
+            Assert.True(record.Open);
+            long retry = record.RetryAt;
+            Assert.True(retry > _table.Now);
+            int draws = master.Draws;
+            refusing = false;
+            _settings.SpawnChancePerTrigger = 0;
+
+            // Gone for a while, then back on planet B.
+            Remove(7);
+            To(_table.Now + 600);
+            Put(Player(7, OnB(0), planet: 2));
+            TickUntil(() => record.NotedPlanet == 2, 2000);
+            Assert.True(_table.Now < retry);
+            Assert.True(record.Open);
+            Assert.Equal(retry, record.RetryAt);
+            Assert.Null(JobOf(7));
+            Assert.Equal(draws, master.Draws);
+
+            // At the first evaluation from the retry tick on, without a roll: the seed is the only draw.
+            TickUntil(() => JobOf(7) != null, 5000);
+            Assert.True(_table.Now >= retry);
+            Assert.Same(_b, JobOf(7).Planet);
+            Assert.Equal(draws + 1, master.Draws);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ADirectorMadeAnewOverARestoredTableGivesAFreshPlayerAnAttemptOnlyWithRoomInTheArea(bool full)
+        {
+            _settings.SpawnChancePerTrigger = 0;
+            _settings.MaxClustersPerArea = 2;
+
+            // Two clusters with an ownable grid each, placed, as a session saves them: in the
+            // player's area, or far from it.
+            var before = new ClusterTable();
+            Vector3D centre = full ? OnA(3000) : OnA(40000);
+            for (int i = 0; i < 2; i++)
+            {
+                long id = before.TakeId();
+                before.Open(id, PlanAt(centre + East * (100 * i)));
+                before.Add(id, new TrackedGrid { EntityId = 100 + i, Piece = 0, Grid = 0, Structure = "A/Barn", Ownable = true });
+                before.Placed(id);
+            }
+            for (int i = 0; i < 100; i++)
+                before.Tick();
+
+            // Read and matched to the world, as the tracker's load does it.
+            string error;
+            ClusterTable restored = TableText.Read(TableText.Write(before), out error);
+            Assert.Null(error);
+            restored.Loaded(id => true, id => false);
+            Assert.Equal(2, restored.Live.Count);
+            Assert.All(restored.Live, r => Assert.False(r.Placing));
+
+            var master = new CountingRandom(5);
+            var director = new Director(_content.Registry, restored, _world, _factions, _gameChecks, Spawn, _settings, master, line => _log.Add(line));
+            Put(Player(7, OnA(0)));
+            for (int i = 0; i < 60 && director.Players.Count == 0; i++)
+            {
+                restored.Tick();
+                director.Update(10000);
+            }
+
+            PlayerTravel record = director.Players.Single();
+            if (full)
+            {
+                Assert.Empty(director.Jobs);
+                Assert.Equal("the area is full (2 of 2)", record.Outcome);
+                Assert.Equal(0, master.Draws);
+            }
+            else
+            {
+                Assert.Equal(7, director.Jobs.Single().Player);
+                Assert.True(record.Open);
+                Assert.Equal(1, master.Draws);
+            }
+
+            Assert.False(record.FirstUsed);
         }
 
         // --- a log that is missing or throws ------------------------------------------------------
 
-        /// <summary>A list of saved records that can't be read.</summary>
-        private sealed class UnreadableList : List<PlayerTravel>, IEnumerable<PlayerTravel>
-        {
-            IEnumerator<PlayerTravel> IEnumerable<PlayerTravel>.GetEnumerator()
-            {
-                throw new InvalidOperationException("the saved records can't be read");
-            }
-        }
-
         /// <summary>
         /// An hour of ordinary work with a director made once with the log given: player 1
-        /// walks across planet A and gets clusters, player 2's jobs on planet B fail; the saved
-        /// records can't be read, a planet throws at 960, the players at 1860 and at the tick
-        /// after each spawn's callback. Returns the records, the jobs and the themes, as text.
+        /// walks across planet A and gets clusters, player 2's jobs on planet B fail; a planet
+        /// throws at 960, the players at 1860 and at the tick after each spawn's callback.
+        /// Returns the records, the jobs and the themes, as text.
         /// </summary>
         private static string AnHour(string logKind, bool noGameChecks, List<string> lines)
         {
@@ -2854,7 +2710,6 @@ namespace Scrapyard.UnitTests.Directing
             t._b.Info = PlanContent.Moon;
             t._settings.MaxSpawnsInFlight = 2;
             t._settings.SpawnChancePerTrigger = 0.5;
-            t.D.Load(new UnreadableList());
             t.Put(Player(1, OnA(0)));
             t.Put(Player(2, OnB(0), planet: 2));
 
@@ -2901,7 +2756,6 @@ namespace Scrapyard.UnitTests.Directing
             Assert.Contains(lines, line => line.Contains(": failed: no theme"));
             foreach (string what in new[]
             {
-                "loading the travel records failed",
                 "evaluating player ",
                 "reading the players failed",
                 "finding player 1 for the landing of job ",
@@ -2932,6 +2786,34 @@ namespace Scrapyard.UnitTests.Directing
             Assert.False(Rec(7).FirstUsed);
             Assert.True(Rec(7).Open);
             Assert.DoesNotContain(D.Themes, t => t.Value.Spawned > 0);
+        }
+
+        [Fact]
+        public void ALandingThatCallsBackInIsAppliedOnce()
+        {
+            TwoHuts();
+            Put(Player(7, OnA(0)));
+            To(60);
+            PlacementJob job = ToSpawning(7);
+            AnchorIn(job);
+
+            // The landing asks the world for the player, and the world switches the director
+            // off, whose switch-off looks at the landings that are due.
+            bool called = false;
+            _world.OnPlayers = () =>
+            {
+                if (called)
+                    return;
+                called = true;
+                D.Enabled = false;
+            };
+
+            Tick();
+
+            Assert.True(called);
+            Assert.False(D.Enabled);
+            Assert.True(Rec(7).FirstUsed);
+            Assert.Equal(1, D.Themes[Camp].Spawned);
         }
 
         [Fact]
@@ -2982,11 +2864,8 @@ namespace Scrapyard.UnitTests.Directing
             Assert.True((asked - FirstCandidate(job, ground, Vector3D.Zero, CentreA, RadiusA)).Length() > 1);
         }
 
-        [Theory]
-        [InlineData("text")]
-        [InlineData("load")]
-        [InlineData("switch off")]
-        public void AnOutermostCallAfterAnUpdateWritesItsOwnErrorLine(string call)
+        [Fact]
+        public void AnOutermostCallAfterAnUpdateWritesItsOwnErrorLine()
         {
             TwoHuts();
             Put(Player(1, OnA(0)));
@@ -3001,38 +2880,9 @@ namespace Scrapyard.UnitTests.Directing
 
             // A call of its own, with an error of another kind.
             AnchorIn(job);
-            if (call == "text")
-                D.Text();
-            else if (call == "load")
-                D.Load(new UnreadableList());
-            else
-                D.Enabled = false;
+            D.Enabled = false;
 
             Assert.Equal(2, Errors());
-        }
-
-        [Fact]
-        public void ALandingThatCallsBackInIsAppliedOnce()
-        {
-            TwoHuts();
-            Put(Player(7, OnA(0)));
-            To(60);
-            PlacementJob job = ToSpawning(7);
-            AnchorIn(job);
-            bool called = false;
-            _world.OnPlayers = () =>
-            {
-                if (called)
-                    return;
-                called = true;
-                D.Text();
-            };
-
-            Tick();
-
-            Assert.True(called);
-            Assert.True(Rec(7).FirstUsed);
-            Assert.Equal(1, D.Themes[Camp].Spawned);
         }
 
         // --- waiting for the slot -------------------------------------------------------------------
@@ -3086,7 +2936,7 @@ namespace Scrapyard.UnitTests.Directing
             // Seen in the order 1, 3, 2. Player 2 waits from 120, player 3 from 180 but is due
             // by their evaluation tick first.
             _settings.PlayersPerRun = 1;
-            D.Load(new List<PlayerTravel> { new PlayerTravel { Id = 1 }, new PlayerTravel { Id = 3 }, new PlayerTravel { Id = 2 } });
+            Meet(1, 3, 2);
             Put(Player(1, OnA(0)));
             Put(Player(2, OnA(-30000)));
             To(120);
@@ -3116,7 +2966,7 @@ namespace Scrapyard.UnitTests.Directing
         [Fact]
         public void OfThoseWhoWaitEquallyLongTheOneSeenFirstGetsTheFreeSlot()
         {
-            D.Load(new List<PlayerTravel> { new PlayerTravel { Id = 1 }, new PlayerTravel { Id = 3 }, new PlayerTravel { Id = 2 } });
+            Meet(1, 3, 2);
             Put(Player(1, OnA(0)));
             Put(Player(2, OnA(-30000)));
             Put(Player(3, OnA(30000)));
@@ -3226,7 +3076,8 @@ namespace Scrapyard.UnitTests.Directing
             if (how == "the chance says no")
             {
                 _settings.SpawnChancePerTrigger = 0;
-                D.Load(new List<PlayerTravel> { new PlayerTravel { Id = 1 }, new PlayerTravel { Id = 2, FirstUsed = true } });
+                Meet(1, 2);
+                Known(Rec(2), OnA(-40000), 1);
             }
 
             Put(Player(1, OnA(0)));
@@ -3270,11 +3121,8 @@ namespace Scrapyard.UnitTests.Directing
         public void AWaitEndsAtAnyStepThatDoesNotHold(string how)
         {
             // Player 2 has used their first attempt and is far enough from their point at 60.
-            D.Load(new List<PlayerTravel>
-            {
-                new PlayerTravel { Id = 1 },
-                new PlayerTravel { Id = 2, FirstUsed = true, HasPoint = true, Point = OnA(-30000), Planet = 1 },
-            });
+            Meet(1, 2);
+            Known(Rec(2), OnA(-30000), 1);
             Put(Player(1, OnA(0)));
             Put(Player(2, OnA(-23000)));
             To(60);
@@ -3353,22 +3201,6 @@ namespace Scrapyard.UnitTests.Directing
             }
 
             Assert.Equal(0, Rec(2).WaitingSince);
-        }
-
-        [Fact]
-        public void LoadEndsTheWait()
-        {
-            Put(Player(1, OnA(0)));
-            Put(Player(2, OnA(-30000)));
-            To(60);
-            ToSpawning(1);
-            PlayerTravel second = Rec(2);
-            Assert.Equal(60, second.WaitingSince);
-
-            D.Load(D.Players.ToList());
-
-            Assert.Same(second, Rec(2));
-            Assert.Equal(0, second.WaitingSince);
         }
 
         [Fact]
@@ -3465,8 +3297,8 @@ namespace Scrapyard.UnitTests.Directing
         [InlineData(60, true)]
         public void ACooldownEndsAtItsTick(long until, bool job)
         {
-            var record = new PlayerTravel { Id = 7 };
-            D.Load(new List<PlayerTravel> { record });
+            Meet(7);
+            PlayerTravel record = Rec(7);
             record.CooldownUntil = until;
             Put(Player(7, OnA(0)));
 
@@ -3480,7 +3312,7 @@ namespace Scrapyard.UnitTests.Directing
         [Fact]
         public void APlayerInTheirCooldownDoesNotWaitForTheSlot()
         {
-            D.Load(new List<PlayerTravel> { new PlayerTravel { Id = 1 }, new PlayerTravel { Id = 2 } });
+            Meet(1, 2);
             Rec(2).CooldownUntil = 10000;
             Put(Player(1, OnA(0)));
             Put(Player(2, OnA(-30000)));
@@ -3547,7 +3379,8 @@ namespace Scrapyard.UnitTests.Directing
                     break;
                 case "the chance says no":
                     _settings.SpawnChancePerTrigger = 0;
-                    D.Load(new List<PlayerTravel> { new PlayerTravel { Id = 7, FirstUsed = true } });
+                    Meet(7);
+                    Known(Rec(7), OnA(10000), 1);
                     Put(Player(7, OnA(0)));
                     To(60);
                     Assert.Equal("the chance said no", Rec(7).Outcome);
@@ -3589,29 +3422,19 @@ namespace Scrapyard.UnitTests.Directing
             Assert.Equal(first, _table.Now);
         }
 
-        [Theory]
-        [InlineData("load")]
-        [InlineData("switch off and on")]
-        public void LoadEndsTheCooldownAndForgetsTheLastJobSwitchingOffAndOnKeepsThem(string how)
+        [Fact]
+        public void SwitchingOffAndOnKeepsTheCooldownAndTheLastJob()
         {
             PlayerTravel record = FirstCluster(7, OnA(0));
             long until = record.CooldownUntil;
             Assert.True(until > 0);
             Assert.Equal(1, record.LastJob);
 
-            if (how == "load")
-            {
-                D.Load(D.Players.ToList());
-                Assert.Equal(0, record.CooldownUntil);
-                Assert.Equal(0, record.LastJob);
-            }
-            else
-            {
-                D.Enabled = false;
-                D.Enabled = true;
-                Assert.Equal(until, record.CooldownUntil);
-                Assert.Equal(1, record.LastJob);
-            }
+            D.Enabled = false;
+            D.Enabled = true;
+
+            Assert.Equal(until, record.CooldownUntil);
+            Assert.Equal(1, record.LastJob);
         }
 
         [Fact]
@@ -3636,8 +3459,8 @@ namespace Scrapyard.UnitTests.Directing
         public void InTheCooldownTheEvaluationEndsBeforeTheArea()
         {
             _settings.MaxClustersPerArea = 0;
-            var record = new PlayerTravel { Id = 7 };
-            D.Load(new List<PlayerTravel> { record });
+            Meet(7);
+            PlayerTravel record = Rec(7);
             record.CooldownUntil = 10000;
             Put(Player(7, OnA(0)));
 
@@ -3752,7 +3575,7 @@ namespace Scrapyard.UnitTests.Directing
             // Players 3 and 2, seen in that order, wait from 60; player 2's last job was job 5.
             // Jobs of one run begin at one tick, so it is their number that says which came
             // first; none yet goes before all.
-            D.Load(new List<PlayerTravel> { new PlayerTravel { Id = 1 }, new PlayerTravel { Id = 3 }, new PlayerTravel { Id = 2 } });
+            Meet(1, 3, 2);
             Put(Player(1, OnA(0)));
             Put(Player(2, OnA(-30000)));
             Put(Player(3, OnA(30000)));
@@ -3811,7 +3634,8 @@ namespace Scrapyard.UnitTests.Directing
             _settings.SpawnChancePerTrigger = 1;
             var master = new CountingRandom(3);
             _master = master;
-            D.Load(new List<PlayerTravel> { new PlayerTravel { Id = 1 }, new PlayerTravel { Id = 2, FirstUsed = true } });
+            Meet(1, 2);
+            Known(Rec(2), OnA(-40000), 1);
             Put(Player(1, OnA(0)));
             Put(Player(2, OnA(-30000)));
             To(60);
@@ -3833,93 +3657,6 @@ namespace Scrapyard.UnitTests.Directing
             Assert.Equal(1, nested);
             Assert.Equal(0, returned);
             Assert.Equal(2, D.Jobs.Single().Player);
-        }
-
-        // --- loads from within ---------------------------------------------------------------------
-
-        [Theory]
-        [InlineData("the planet")]
-        [InlineData("the terrain")]
-        [InlineData("the terrain, null")]
-        public void ALoadFromWithinAnEvaluationEndsItWithNothingMoreDone(string where)
-        {
-            var master = new CountingRandom(3);
-            _master = master;
-            var old = new PlayerTravel { Id = 1 };
-            D.Load(new List<PlayerTravel> { old });
-            Put(Player(1, OnA(0)));
-            bool loaded = false;
-            Action load = () =>
-            {
-                if (loaded)
-                    return;
-                loaded = true;
-                D.Load(where.EndsWith("null") ? null : new List<PlayerTravel> { new PlayerTravel { Id = 1 } });
-            };
-            if (where == "the planet")
-                _world.OnPlanet = load;
-            else
-                _terrainA.OnSurface = point => load();
-
-            To(60);
-
-            Assert.True(loaded);
-            Assert.Equal(where != "the planet", old.Seen);
-            Assert.False(old.Open);
-            Assert.Equal(0, old.RetryAt);
-            Assert.Equal(0, old.WaitingSince);
-            Assert.Null(old.Outcome);
-            Assert.Equal(0, master.Draws);
-            Assert.Empty(D.Jobs);
-        }
-
-        // --- a flight is gone with its job ------------------------------------------------------------
-
-        [Fact]
-        public void AJobTakenOutDuringTheTextsLandingsIsNotLandedAfterwards()
-        {
-            // Job 1's anchor is in, its landing due. Job 2's callback came before its anchor, so
-            // it ended Failed. While job 1's landing asks the world, the director is switched
-            // off, which takes job 2 out; then job 2's anchor arrives after all.
-            _settings.MaxSpawnsInFlight = 2;
-            TwoHuts();
-            Put(Player(1, OnA(0)));
-            Put(Player(2, OnA(-30000)));
-            To(60);
-            PlacementJob first = JobOf(1), second = JobOf(2);
-            TickUntil(() => first.Spawning && second.Spawning, 100);
-            AnchorIn(first);
-            Spawned late = SpawnOf(second);
-            late.Done(late.Job);
-            Assert.Equal(PlacementState.Failed, second.State);
-            // The anchor's arrival is asserted outside: the director catches what throws in a
-            // landing, an assertion's failure too.
-            bool called = false;
-            PieceOutcome arrived = PieceOutcome.Waiting;
-            _world.OnPlayers = () =>
-            {
-                if (called)
-                    return;
-                called = true;
-                D.Enabled = false;
-                for (int i = 0; i < 2; i++)
-                {
-                    _factory.Step++;
-                    late.Job.Step(1000);
-                }
-
-                arrived = late.Job.Outcomes[0];
-            };
-
-            D.Text();
-
-            Assert.True(called);
-            Assert.Equal(PieceOutcome.Added, arrived);
-            Assert.Equal(0, Errors());
-            Assert.True(Rec(1).FirstUsed);
-            Assert.False(Rec(2).FirstUsed);
-            Assert.Equal(second.Failure, Rec(2).Outcome);
-            Assert.Equal(1, D.Themes[Camp].Spawned);
         }
 
         // --- nothing can be placed for a long time (Review Focus 5) -------------------------
@@ -3947,10 +3684,9 @@ namespace Scrapyard.UnitTests.Directing
                     break;
             }
 
-            D.Load(new List<PlayerTravel>
-            {
-                new PlayerTravel { Id = 7, HasPoint = true, Point = OnA(0), Planet = 1, FirstUsed = true, Open = true },
-            });
+            Meet(7);
+            Known(Rec(7), OnA(0), 1);
+            Rec(7).Open = true;
             Put(Player(7, OnA(0)));
 
             var jobs = new HashSet<long>();
