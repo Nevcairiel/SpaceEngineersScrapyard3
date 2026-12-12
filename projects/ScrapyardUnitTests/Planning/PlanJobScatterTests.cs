@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Scrapyard.Engine;
 using Scrapyard.Engine.Content.Definitions;
 using Scrapyard.Engine.Planning;
@@ -177,6 +178,24 @@ namespace Scrapyard.UnitTests.Planning
                 ClusterPlan plan = Plan(theme, seed);
                 Assert.InRange(Gap(plan.Pieces[1], plan.Pieces[0]), 0, RadiusBound.ScatterSlack);
             }
+        }
+
+        [Fact]
+        public async Task ADistanceTooFarForTheSearchsStepStillEndsThePlan()
+        {
+            // At 10^15 m two doubles lie 0.125 m apart: the search for the spot can't narrow
+            // to its end, and must stop where the middle is one of its ends. On a thread of
+            // its own, so that a search that never ends fails the test, not the whole run.
+            ThemeDef theme = Theme("House", PlanContent.Slot("Crate", PlanContent.Scatter(1e15, 1e15)));
+
+            Task<PlanJob> run = Task.Run(() => Run(theme, 1));
+
+            Assert.Same(run, await Task.WhenAny(run, Task.Delay(TimeSpan.FromSeconds(10))));
+            PlanJob job = await run;
+            Assert.Equal(PlanState.Planned, job.State);
+            // The search stops a step short of the gap, and the crate is dropped for that.
+            Assert.Single(job.Plan.Pieces);
+            Assert.Equal("no spot 1000000000000000 m from its parent on the way drawn", Assert.Single(job.Plan.Dropped).Reason);
         }
 
         [Fact]

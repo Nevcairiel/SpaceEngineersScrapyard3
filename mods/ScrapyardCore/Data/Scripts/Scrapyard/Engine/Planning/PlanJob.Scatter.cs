@@ -56,7 +56,12 @@ namespace Scrapyard.Engine.Planning
                 double far = 2 * (around.Half.X + around.Half.Y) + gap + own.Reach(Vector2D.Zero);
                 while (far - near > SearchEnd)
                 {
+                    // Far enough out, two doubles lie further apart than SearchEnd (0.125 m
+                    // at 10^15 m), and the middle comes out as one of the two ends: the
+                    // search is as narrow as it can be.
                     double between = (near + far) / 2;
+                    if (between <= near || between >= far)
+                        break;
                     if (MapRect.Gap(around, own.Moved(start + ray * between)) > gap)
                         far = between;
                     else
