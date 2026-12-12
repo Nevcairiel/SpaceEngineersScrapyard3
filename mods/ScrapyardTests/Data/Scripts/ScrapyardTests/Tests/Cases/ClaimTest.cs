@@ -323,29 +323,39 @@ namespace Scrapyard.Tests.Cases
                 lock (told)
                     told.Clear();
 
-                // The first round gives back before it takes, the second takes before it
-                // gives back.
+                // The first round tells of the truck given back first, the second of the truck
+                // taken first. Left to itself the game tells in its after-simulation dispatch,
+                // which walks a set of entities: in the set's order, not in the order of the
+                // changes (read, MyCubeGridOwnershipManager schedules its recalculation
+                // OnceAfterSimulation). Asked for its owners on the update thread, a grid whose
+                // owners are to be recalculated recalculates them on the spot and tells of it
+                // then (read, MyCubeGrid.SmallOwners, RecalculateOwnersThreadSafe,
+                // RecalculateOwnersInternal): so the case asks in the order it means.
                 MyCubeBlock take = taken[round];
                 MyCubeBlock giveBack = taken[1 - round];
-                if (round == 0)
-                {
-                    giveBack.ChangeOwner(_founder, MyOwnershipShareModeEnum.Faction);
-                    take.ChangeOwner(_player, MyOwnershipShareModeEnum.None);
-                }
-                else
-                {
-                    take.ChangeOwner(_player, MyOwnershipShareModeEnum.None);
-                    giveBack.ChangeOwner(_founder, MyOwnershipShareModeEnum.Faction);
-                }
+                take.ChangeOwner(_player, MyOwnershipShareModeEnum.None);
+                giveBack.ChangeOwner(_founder, MyOwnershipShareModeEnum.Faction);
+                MyCubeGrid toldFirst = round == 0 ? giveBack.CubeGrid : take.CubeGrid;
+                MyCubeGrid toldSecond = round == 0 ? take.CubeGrid : giveBack.CubeGrid;
+                // Read for what reading does; the owners themselves are not needed.
+                if (toldFirst.SmallOwners == null || toldSecond.SmallOwners == null)
+                    yield return "round " + (round + 1) + " of the swap: a truck has no owners to ask for";
+                List<long> atOnce;
+                lock (told)
+                    atOnce = new List<long>(told);
 
                 yield return null;
                 List<long> order;
                 lock (told)
                     order = new List<long>(told);
+                MyLog.Default.WriteLineAndConsole(LogPrefix + "swap round " + (round + 1) + ": asked for the owners of the truck " + (round == 0 ? "given back" : "taken")
+                    + " first, the game told of the grids " + Grids(order, take.CubeGrid.EntityId, giveBack.CubeGrid.EntityId) + ", " + atOnce.Count + " of them at once");
+                if (atOnce.Count < 2 || atOnce[0] != toldFirst.EntityId || atOnce[1] != toldSecond.EntityId)
+                    yield return "round " + (round + 1) + " of the swap: asked for the owners in turn, the game did not tell of the two grids at once in that order: "
+                        + Grids(atOnce, take.CubeGrid.EntityId, giveBack.CubeGrid.EntityId);
+
                 int takenAt = order.IndexOf(take.CubeGrid.EntityId);
                 int givenBackAt = order.IndexOf(giveBack.CubeGrid.EntityId);
-                MyLog.Default.WriteLineAndConsole(LogPrefix + "swap round " + (round + 1) + ": the game told of the truck taken " + (takenAt < 0 ? "never" : "at " + takenAt)
-                    + " and of the truck given back " + (givenBackAt < 0 ? "never" : "at " + givenBackAt));
                 if (takenAt >= 0 && givenBackAt >= 0 && takenAt < givenBackAt)
                     takenFirst = true;
 
@@ -359,6 +369,15 @@ namespace Scrapyard.Tests.Cases
 
             if (!takenFirst)
                 yield return "in neither round of the swap did the game tell of the truck taken before the truck given back, so the part did not hit the order that matters";
+        }
+
+        // "taken, given back, taken" of the grids told of, in order.
+        private static string Grids(List<long> order, long taken, long givenBack)
+        {
+            var names = new List<string>();
+            foreach (long id in order)
+                names.Add(id == taken ? "taken" : id == givenBack ? "given back" : id.ToString());
+            return names.Count == 0 ? "none" : string.Join(", ", names);
         }
 
         // The truck alone through the session's runner, claimed: the session's tracker asks
