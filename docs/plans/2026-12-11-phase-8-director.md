@@ -92,7 +92,7 @@ spawn runner*, *Planet physics and dynamic grids*. Roadmap:
   | `MinGridClearance` | 300 m | to the circle, any grid's box |
   | `MaxCandidatesPerJob` | 24 | |
   | `CandidatesPerTick` | 4 | checked without being planned |
-  | `TravelSeen` | 50 m | moved between two evaluations to have a direction |
+  | `TravelSeen` | 50 m | moved level, over any number of evaluations, to have a direction |
 
 - **A player's record is kept by identity id** (Hendrik, 2026-12-11), the id the game
   gives the player in this world, not by Steam id. Read in the game: it stays the same over
@@ -451,7 +451,8 @@ to it:
       // Of this session.
       public long EvaluateAt; public long RetryAt;
       public bool Seen; public Vector3D Last;      // where they were at the last evaluation
-      public Vector3D Heading;                     // level unit vector, or zero
+      public Vector3D From;                        // where the way of the next heading starts
+      public Vector3D Heading;                     // unit vector, level where they are now, or zero
       public bool InFlight;                        // a job of theirs runs
       public string Outcome;                       // how the last attempt ended, for the status
   }
@@ -459,9 +460,9 @@ to it:
   public static class Travel
   {
       public static double AlongSurface(Vector3D a, Vector3D b, Vector3D centre, double radius);
-      /// <summary>No point yet, a point on another planet, or the trigger distance along the surface.</summary>
+      /// <summary>No point yet, a point on another planet, or the trigger distance along the surface. A point within a metre of the planet's centre, or a radius not above 0, is far enough too: neither can be measured from.</summary>
       public static bool FarEnough(PlayerTravel record, PlayerState state, PlanetGround planet, double trigger);
-      /// <summary>Notes where the player is; the heading is the level part of the way since the last note when that is at least <paramref name="seen"/> metres, else it stays.</summary>
+      /// <summary>Notes where the player is. The heading becomes the level part of the way from <c>From</c> once that is at least <paramref name="seen"/> metres, and <c>From</c> moves there; until then the kept heading is made level at the new place (zero when nothing level is left) and <c>From</c> stays, so that slow travel adds up.</summary>
       public static void Note(PlayerTravel record, Vector3D position, Vector3D up, double seen);
   }
 
@@ -485,7 +486,9 @@ to it:
   1e-6. `FarEnough`: no point; another planet; 5999 m and 6001 m at a trigger of 6000; a
   point on a planet id the state does not have. `Note`: the first note gives no heading;
   40 m keeps the old one; 60 m sets it level and of length 1; a climb straight up sets
-  none. `TravelText`: what is written is read back bit for bit, for extreme values (`NaN`,
+  none; a later way replaces the heading; two notes of 30 m the same way set one (slow
+  travel adds up), 30 m out and 30 m back set none; a kept heading is made level at the
+  note's `up` (a note under 50 m with another `up`), and is zero when it pointed along it. `TravelText`: what is written is read back bit for bit, for extreme values (`NaN`,
   `long.MinValue`, a point without `HasPoint`); an empty list; every damaged form
   `TableTextTests` has for the table (cut off, a field too many, a number in another
   culture, a newer version, an identity id twice) gives null and names the line.
