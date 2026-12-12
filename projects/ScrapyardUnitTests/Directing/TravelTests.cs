@@ -168,7 +168,6 @@ namespace Scrapyard.UnitTests.Directing
             Note(record, position, new Vector3D(1, 0, 0), 50);
 
             Assert.True(record.Seen);
-            Assert.Equal(position, record.Last);
             Assert.Equal(position, record.From);
             Assert.Equal(Vector3D.Zero, record.Heading);
         }
@@ -198,7 +197,6 @@ namespace Scrapyard.UnitTests.Directing
             Note(record, new Vector3D(30, 0, 0), up, 50);
             Assert.Equal(Vector3D.Zero, record.Heading);
             Assert.Equal(Vector3D.Zero, record.From);
-            Assert.Equal(new Vector3D(30, 0, 0), record.Last);
 
             Note(record, new Vector3D(60, 0, 0), up, 50);
 
@@ -272,7 +270,6 @@ namespace Scrapyard.UnitTests.Directing
 
             Assert.Equal(new Vector3D(1, 0, 0), record.Heading);
             Assert.Equal(new Vector3D(60, 0, 0), record.From);
-            Assert.Equal(new Vector3D(60, 0, 1e200), record.Last);
         }
 
         [Fact]
@@ -329,7 +326,7 @@ namespace Scrapyard.UnitTests.Directing
             Assert.InRange(record.Heading.Length(), 1 - 1e-12, 1 + 1e-12);
             Assert.InRange(record.Heading.Dot(up), -1e-12, 1e-12);
             Assert.InRange((record.Heading - level).Length(), 0, 1e-12);
-            Assert.Equal(end, record.Last);
+            Assert.Equal(end, record.From);
         }
 
         [Fact]
@@ -344,7 +341,7 @@ namespace Scrapyard.UnitTests.Directing
             Note(record, new Vector3D(60, 0, 40), up, 50);
 
             Assert.Equal(new Vector3D(1, 0, 0), record.Heading);
-            Assert.Equal(new Vector3D(60, 0, 40), record.Last);
+            Assert.Equal(new Vector3D(60, 0, 0), record.From);
         }
 
         [Fact]
@@ -370,7 +367,7 @@ namespace Scrapyard.UnitTests.Directing
             Note(record, new Vector3D(0, 500, 0), up, 50);
 
             Assert.Equal(Vector3D.Zero, record.Heading);
-            Assert.Equal(new Vector3D(0, 500, 0), record.Last);
+            Assert.Equal(Vector3D.Zero, record.From);
         }
 
         // --- the heading's life and the planet of the notes --------------------------------
@@ -404,7 +401,6 @@ namespace Scrapyard.UnitTests.Directing
             Travel.Note(record, 1, new Vector3D(80, 0, 0), Level, 100 + Life, 50, Life);
             Assert.Equal(Vector3D.Zero, record.Heading);
             Assert.Equal(new Vector3D(60, 0, 0), record.From);
-            Assert.Equal(new Vector3D(80, 0, 0), record.Last);
         }
 
         [Fact]
@@ -467,7 +463,6 @@ namespace Scrapyard.UnitTests.Directing
 
             Assert.Equal(Vector3D.Zero, record.Heading);
             Assert.Equal(far, record.From);
-            Assert.Equal(far, record.Last);
             Assert.Equal(1, record.NotedPlanet);
             Assert.Equal(100 + Life, record.NotedAt);
 

@@ -31,12 +31,12 @@ namespace Scrapyard.Engine.Directing
     /// </para>
     /// <para>
     /// A job has landed when its cluster's anchor is in the world, as the spawn job says: it
-    /// has the anchor added, or the job has spawned. The table's record of the cluster alone
-    /// is no landing: it can be opened and then dropped when the spawn ends before the anchor
-    /// came. The landing consumes the attempt (design §8): it is applied to the player's
-    /// record once, at the first jobs' part of an update, <see cref="Text"/> or switching off
-    /// that sees it, or when the job is taken out; the job stays in flight until it ends. So a world saved
-    /// while the other pieces still come holds the attempt as used.
+    /// has the anchor added, as every job that has spawned has. The table's record of the
+    /// cluster alone is no landing: it can be opened and then dropped when the spawn ends
+    /// before the anchor came. The landing consumes the attempt (design §8): it is applied to
+    /// the player's record once, at the first jobs' part of an update, <see cref="Text"/> or
+    /// switching off that sees it, or when the job is taken out; the job stays in flight until
+    /// it ends. So a world saved while the other pieces still come holds the attempt as used.
     /// </para>
     /// <para>
     /// A failed attempt, a full area or a job that ended Failed, makes the player wait
@@ -113,6 +113,9 @@ namespace Scrapyard.Engine.Directing
 
             // Its landing was applied to the record.
             public bool Landed;
+
+            // The director cancelled it itself: its end brings no retry delay.
+            public bool Cancelled;
         }
 
         // The places an error line comes from. Lines are held back by kind, whatever ids they name.
@@ -150,14 +153,7 @@ namespace Scrapyard.Engine.Directing
         private readonly Dictionary<PlacementJob, Flight> _flights = new Dictionary<PlacementJob, Flight>();
         private readonly Dictionary<string, ThemeCount> _themes = new Dictionary<string, ThemeCount>();
 
-        // The jobs the director cancelled itself, until they are taken out.
-        private readonly HashSet<PlacementJob> _cancelled = new HashSet<PlacementJob>();
-
-        // Kept between calls so that a run allocates nothing once they have grown. Each pass
-        // over the jobs has a list of its own: one may come from within another.
-        private readonly List<PlacementJob> _pass = new List<PlacementJob>();
-        private readonly List<PlacementJob> _offPass = new List<PlacementJob>();
-        private readonly List<PlacementJob> _landPass = new List<PlacementJob>();
+        // Kept between calls so that a run allocates nothing once they have grown.
         private readonly List<PlayerState> _states = new List<PlayerState>();
         private readonly List<PlayerState> _found = new List<PlayerState>();
         private readonly HashSet<long> _seen = new HashSet<long>();
@@ -285,10 +281,10 @@ namespace Scrapyard.Engine.Directing
         /// is applied; then a job that has ended is taken out and its outcome applied. Then,
         /// when on and the table's tick is a multiple of
         /// <see cref="DirectorSettings.RunIntervalTicks"/> (every tick for an interval below
-        /// 1), a run: the players are read, noted and some of them evaluated. Returns the
-        /// samples the steps took, which can be more than the budget; 0 after
-        /// <see cref="Unload"/>. Called from within one of the director's own calls it does
-        /// nothing and returns 0.
+        /// 1), a run: the players are read, each new one gets a record, and some of them are
+        /// evaluated, which notes their travel. Returns the samples the steps took, which can be
+        /// more than the budget; 0 after <see cref="Unload"/>. Called from within one of the
+        /// director's own calls it does nothing and returns 0.
         /// </summary>
         public int Update(int sampleBudget)
         {
@@ -330,12 +326,13 @@ namespace Scrapyard.Engine.Directing
         /// <summary>
         /// The saved records become the director's, in their order, replacing those it had.
         /// Before the first update, or later while no job is in flight. With a job in flight it
-        /// goes on: its landing and outcome go to the loaded record of its player, which is
-        /// loaded in flight, and to none when there is no such record. Of two records with one
-        /// identity id the first is kept; null records are left out, and a null list is none. What is not saved starts anew:
-        /// no evaluation, retry, cooldown or slot is waited for, no job was made, and none is in
-        /// flight but for a job of theirs that runs. An evaluation under way when it is called from within ends
-        /// without a job. Does nothing after <see cref="Unload"/>.
+        /// goes on: its landing and outcome go to the record that stands for its player then,
+        /// and to none when there is none, and the player gets no other job while it runs. Of
+        /// two records with one identity id the first is kept; null records are left out, and a
+        /// null list is none. What is not saved starts anew, in a record used before too: no
+        /// evaluation, retry, cooldown or slot is waited for, the player was not noted, no job
+        /// was made and no attempt has ended. An evaluation under way when it is called from
+        /// within ends without a job. Does nothing after <see cref="Unload"/>.
         /// </summary>
         public void Load(IList<PlayerTravel> saved)
         {
@@ -356,12 +353,7 @@ namespace Scrapyard.Engine.Directing
                     if (record == null || _byId.ContainsKey(record.Id))
                         continue;
 
-                    record.EvaluateAt = 0;
-                    record.RetryAt = 0;
-                    record.WaitingSince = 0;
-                    record.CooldownUntil = 0;
-                    record.LastJob = 0;
-                    record.InFlight = HasJob(record.Id);
+                    StartAnew(record);
                     _byId[record.Id] = _players.Count;
                     _players.Add(record);
                 }
@@ -385,21 +377,19 @@ namespace Scrapyard.Engine.Directing
         /// </summary>
         public string Text()
         {
-            if (!_unloaded)
+            // After Unload there is no job, and nothing to land.
+            Enter();
+            try
             {
-                Enter();
-                try
-                {
-                    LandAll();
-                }
-                catch (Exception e)
-                {
-                    Error(Kind.TextLandings, "applying the landings before the text failed", e);
-                }
-                finally
-                {
-                    Leave();
-                }
+                LandAll();
+            }
+            catch (Exception e)
+            {
+                Error(Kind.TextLandings, "applying the landings before the text failed", e);
+            }
+            finally
+            {
+                Leave();
             }
 
             return TravelText.Write(_players);
@@ -419,54 +409,41 @@ namespace Scrapyard.Engine.Directing
             _unloaded = true;
             _jobs.Clear();
             _flights.Clear();
-            _cancelled.Clear();
             foreach (PlayerTravel record in _players)
-            {
-                record.InFlight = false;
                 record.WaitingSince = 0;
-            }
         }
 
         // --- the jobs -------------------------------------------------------------------------
 
+        // The passes over the jobs go by index, as the spawn runner goes over its own: the next
+        // job is the one after this one, or the one now in its place when this one was taken
+        // out. A job taken out from within, by something a pass called, has no flight left, and
+        // TryLand and TakeOut do nothing for it; one taken out before the place of the pass may
+        // leave a job to the next pass.
         private long StepJobs(int sampleBudget)
         {
             long taken = 0;
-            _pass.Clear();
-            _pass.AddRange(_jobs);
-            try
+            for (int i = 0; i < _jobs.Count;)
             {
-                foreach (PlacementJob job in _pass)
+                PlacementJob job = _jobs[i];
+                long left = sampleBudget - taken;
+                if (job.State == PlacementState.Running && !job.Spawning && left > 0)
                 {
-                    // Taken out meanwhile, by something the steps called.
-                    if (!_jobs.Contains(job))
-                        continue;
-
-                    long left = sampleBudget - taken;
-                    if (job.State == PlacementState.Running && !job.Spawning && left > 0)
+                    try
                     {
-                        try
-                        {
-                            taken += job.Step((int)left);
-                        }
-                        catch (Exception e)
-                        {
-                            Error(Kind.Stepping, "stepping job " + Whole(job.Id) + " failed", e);
-                        }
-
-                        // Taken out by something the step called.
-                        if (!_jobs.Contains(job))
-                            continue;
+                        taken += job.Step((int)left);
                     }
-
-                    TryLand(job);
-                    if (job.State != PlacementState.Running)
-                        TakeOut(job);
+                    catch (Exception e)
+                    {
+                        Error(Kind.Stepping, "stepping job " + Whole(job.Id) + " failed", e);
+                    }
                 }
-            }
-            finally
-            {
-                _pass.Clear();
+
+                TryLand(job);
+                if (job.State != PlacementState.Running)
+                    TakeOut(job);
+                if (i < _jobs.Count && _jobs[i] == job)
+                    i++;
             }
 
             return taken;
@@ -475,18 +452,8 @@ namespace Scrapyard.Engine.Directing
         // The landings that are due, of every job in flight.
         private void LandAll()
         {
-            _landPass.Clear();
-            _landPass.AddRange(_jobs);
-            try
-            {
-                // A job taken out meanwhile has no flight left, and TryLand does nothing for it.
-                foreach (PlacementJob job in _landPass)
-                    TryLand(job);
-            }
-            finally
-            {
-                _landPass.Clear();
-            }
+            for (int i = 0; i < _jobs.Count; i++)
+                TryLand(_jobs[i]);
         }
 
         private void SwitchOff()
@@ -494,19 +461,18 @@ namespace Scrapyard.Engine.Directing
             foreach (PlayerTravel record in _players)
                 record.WaitingSince = 0;
 
-            _offPass.Clear();
-            _offPass.AddRange(_jobs);
             try
             {
-                foreach (PlacementJob job in _offPass)
+                for (int i = 0; i < _jobs.Count;)
                 {
-                    if (!_jobs.Contains(job))
-                        continue;
-
+                    PlacementJob job = _jobs[i];
+                    Flight flight;
+                    _flights.TryGetValue(job, out flight);
                     TryLand(job);
                     if (job.State == PlacementState.Running && !job.Spawning)
                     {
-                        _cancelled.Add(job);
+                        if (flight != null)
+                            flight.Cancelled = true;
                         try
                         {
                             job.Cancel(SwitchedOff);
@@ -517,28 +483,24 @@ namespace Scrapyard.Engine.Directing
                         }
                     }
 
+                    // One the cancel did not end is not the director's cancel.
                     if (job.State != PlacementState.Running)
                         TakeOut(job);
-                    else
-                        _cancelled.Remove(job);
+                    else if (flight != null)
+                        flight.Cancelled = false;
+                    if (i < _jobs.Count && _jobs[i] == job)
+                        i++;
                 }
             }
             catch (Exception e)
             {
                 Error(Kind.SwitchingOff, "switching off failed", e);
             }
-            finally
-            {
-                _offPass.Clear();
-            }
         }
 
-        // Whether the job's cluster has its anchor in the world.
+        // Whether the job's cluster has its anchor in the world. A job that spawned has it.
         private bool HasLanded(PlacementJob job)
         {
-            if (job.State == PlacementState.Spawned)
-                return true;
-
             SpawnJob spawnJob = job.Job;
             if (spawnJob == null)
                 return false;
@@ -567,12 +529,12 @@ namespace Scrapyard.Engine.Directing
         // The attempt is consumed: the first attempt is used, the attempt closed, the cooldown
         // begins, and the travel point moves to where the player is on the job's planet, or else
         // to the last place on it the director knows of them. The theme counts the spawn; a
-        // player without a record changes nothing else.
+        // player without a record changes nothing else. A job that landed has its theme and
+        // its spawn job.
         private void Land(Flight flight)
         {
             PlacementJob job = flight.Job;
-            if (job.Theme != null)
-                Count(job.Theme.Key).Spawned++;
+            Count(job.Theme.Key).Spawned++;
 
             PlayerTravel record = Record(job.Player);
             if (record == null)
@@ -583,33 +545,28 @@ namespace Scrapyard.Engine.Directing
             int cooldown = _settings.SpawnCooldownTicks;
             if (cooldown > 0)
                 record.CooldownUntil = _table.Now + cooldown;
-            record.Outcome = "spawned the theme '" + (job.Theme != null ? job.Theme.Key : "?") + "'"
-                + (job.Job != null ? " as cluster " + Whole(job.Job.Cluster) : "");
+            record.Outcome = "spawned the theme '" + job.Theme.Key + "' as cluster " + Whole(job.Job.Cluster);
 
             Vector3D point = flight.Kept;
-            if (job.Planet != null)
+            try
             {
-                try
-                {
-                    Vector3D here;
-                    if (Where(job.Player, job.Planet.Id, out here))
-                        point = here;
-                }
-                catch (Exception e)
-                {
-                    Error(Kind.Finding, "finding player " + Whole(job.Player) + " for the landing of job " + Whole(job.Id) + " failed", e);
-                }
-
-                record.Planet = job.Planet.Id;
+                Vector3D here;
+                if (Where(job.Player, job.Planet.Id, out here))
+                    point = here;
+            }
+            catch (Exception e)
+            {
+                Error(Kind.Finding, "finding player " + Whole(job.Player) + " for the landing of job " + Whole(job.Id) + " failed", e);
             }
 
+            record.Planet = job.Planet.Id;
             record.Point = point;
             record.HasPoint = true;
         }
 
         // Takes a job that has ended out of the list, after its landing when it has landed,
-        // and applies its outcome to its player's record. The job is out and the record not
-        // in flight whatever throws on the way. A job that is out already changes nothing.
+        // and applies its outcome to its player's record. The job is out whatever throws on the
+        // way. A job that is out already changes nothing.
         private void TakeOut(PlacementJob job)
         {
             if (!_jobs.Contains(job))
@@ -618,14 +575,13 @@ namespace Scrapyard.Engine.Directing
             TryLand(job);
 
             _jobs.Remove(job);
-            bool cancelled = _cancelled.Remove(job);
             Flight flight;
-            bool landed = _flights.TryGetValue(job, out flight) && flight.Landed;
+            bool known = _flights.TryGetValue(job, out flight);
+            bool landed = known && flight.Landed;
+            bool cancelled = known && flight.Cancelled;
             _flights.Remove(job);
 
             PlayerTravel record = Record(job.Player);
-            if (record != null)
-                record.InFlight = false;
             try
             {
                 if (job.Theme != null)
@@ -635,15 +591,9 @@ namespace Scrapyard.Engine.Directing
                 if (record == null || landed)
                     return;
 
-                if (cancelled)
-                {
-                    record.Outcome = job.Failure;
-                }
-                else
-                {
+                if (!cancelled)
                     record.RetryAt = _table.Now + _settings.RetryDelayTicks;
-                    record.Outcome = job.Failure;
-                }
+                record.Outcome = job.Failure;
             }
             catch (Exception e)
             {
@@ -840,7 +790,7 @@ namespace Scrapyard.Engine.Directing
             KeepPlace(state);
 
             // 3. No job of theirs in flight, and no retry or cooldown to wait for.
-            if (record.InFlight || now < record.RetryAt || now < record.CooldownUntil)
+            if (HasJob(record.Id) || now < record.RetryAt || now < record.CooldownUntil)
                 return false;
 
             // 4. An open attempt, or travel far enough.
@@ -884,14 +834,11 @@ namespace Scrapyard.Engine.Directing
                 record.Open = true;
             }
 
-            // 8. The job, stepped from the next update on; none when the director was switched off
-            // or unloaded meanwhile, from within.
+            // 8. The job, stepped from the next update on; none when the director was switched
+            // off, loaded or unloaded meanwhile, from within.
             if (!Still(loads))
                 return false;
-            var job = new PlacementJob(_nextJob, state.Id, _master.Next(), state.Position, record.Heading, planet, _parts);
-            if (_nextJob < long.MaxValue)
-                _nextJob++;
-            record.InFlight = true;
+            var job = new PlacementJob(_nextJob++, state.Id, _master.Next(), state.Position, record.Heading, planet, _parts);
             record.LastJob = job.Id;
             _jobs.Add(job);
             _flights[job] = new Flight { Job = job, AreaPoint = areaPoint, Kept = state.Position };
@@ -904,7 +851,7 @@ namespace Scrapyard.Engine.Directing
             foreach (PlacementJob job in _jobs)
             {
                 Flight flight;
-                if (job.Player == state.Id && job.Planet != null && job.Planet.Id == state.Planet && _flights.TryGetValue(job, out flight))
+                if (job.Player == state.Id && job.Planet.Id == state.Planet && _flights.TryGetValue(job, out flight))
                     flight.Kept = state.Position;
             }
         }
@@ -970,12 +917,31 @@ namespace Scrapyard.Engine.Directing
             return index;
         }
 
+        // What is not saved starts anew, as in a record just read.
+        private static void StartAnew(PlayerTravel record)
+        {
+            record.EvaluateAt = 0;
+            record.RetryAt = 0;
+            record.Seen = false;
+            record.From = Vector3D.Zero;
+            record.Heading = Vector3D.Zero;
+            record.NotedPlanet = 0;
+            record.HeadingSetAt = 0;
+            record.NotedAt = 0;
+            record.WaitingSince = 0;
+            record.CooldownUntil = 0;
+            record.LastJob = 0;
+            record.Outcome = null;
+        }
+
         private PlayerTravel Record(long id)
         {
             int index;
             return _byId.TryGetValue(id, out index) ? _players[index] : null;
         }
 
+        // A job of the player's is in flight: found by their id, whatever record stands for
+        // them.
         private bool HasJob(long player)
         {
             foreach (PlacementJob job in _jobs)

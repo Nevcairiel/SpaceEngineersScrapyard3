@@ -5,8 +5,9 @@ namespace Scrapyard.Engine.Directing
 {
     /// <summary>
     /// What the director keeps of one player. The travel point, the planet, whether the first
-    /// attempt is used and whether an attempt is open are saved with the world; the rest is of
-    /// this session and starts anew at a load.
+    /// attempt is used and whether an attempt is open are saved with the world (each marked
+    /// Saved); every other field but the id is of this session: it is not saved, and
+    /// <see cref="Director.Load"/> starts it anew.
     /// </summary>
     public sealed class PlayerTravel
     {
@@ -28,17 +29,17 @@ namespace Scrapyard.Engine.Directing
         /// <summary>An attempt was opened and has had no outcome yet. Saved.</summary>
         public bool Open;
 
-        /// <summary>The director's tick at which the player is evaluated next.</summary>
+        /// <summary>
+        /// The director's tick from which the player is due for an evaluation. One who waits for
+        /// a slot is due earlier, at a run that finds a slot free.
+        /// </summary>
         public long EvaluateAt;
 
         /// <summary>The director's tick before which no attempt is made for the player after one that failed.</summary>
         public long RetryAt;
 
-        /// <summary>The player was noted at an evaluation, and <see cref="Last"/> is where.</summary>
+        /// <summary>The player was noted, at an evaluation, since the record was made or loaded.</summary>
         public bool Seen;
-
-        /// <summary>Where the player was at the last evaluation.</summary>
-        public Vector3D Last;
 
         /// <summary>
         /// Where the way that gives the next heading starts: where the heading was last set, or
@@ -52,35 +53,32 @@ namespace Scrapyard.Engine.Directing
         /// </summary>
         public Vector3D Heading;
 
-        /// <summary>The entity id of the planet the player was on at the last note. Not saved.</summary>
+        /// <summary>The entity id of the planet the player was on at the last note.</summary>
         public long NotedPlanet;
 
-        /// <summary>The director's tick at which <see cref="Heading"/> was last set from a way. Not saved.</summary>
+        /// <summary>The director's tick at which <see cref="Heading"/> was last set from a way.</summary>
         public long HeadingSetAt;
 
-        /// <summary>The director's tick at which the player was last noted. Not saved.</summary>
+        /// <summary>The director's tick at which the player was last noted.</summary>
         public long NotedAt;
 
         /// <summary>
         /// The director's tick from which the player waits for a free placement slot: their
-        /// evaluation found every slot busy. 0: not waiting. Not saved.
+        /// evaluation found every slot busy. 0: not waiting.
         /// </summary>
         public long WaitingSince;
 
         /// <summary>
         /// The director's tick before which no attempt is made for the player after a cluster of
-        /// theirs landed. Not saved.
+        /// theirs landed.
         /// </summary>
         public long CooldownUntil;
 
         /// <summary>
         /// The number of the last placement job made for the player; numbers rise with each job
-        /// and begin at 1. 0: none yet. Not saved.
+        /// and begin at 1. 0: none yet.
         /// </summary>
         public long LastJob;
-
-        /// <summary>A placement job of theirs runs.</summary>
-        public bool InFlight;
 
         /// <summary>How the last attempt ended, in words for the status. Null: none ended yet.</summary>
         public string Outcome;
@@ -127,7 +125,7 @@ namespace Scrapyard.Engine.Directing
         }
 
         /// <summary>
-        /// Notes where the player is, as <see cref="PlayerTravel.Last"/>, on the planet
+        /// Notes the player at <paramref name="position"/> on the planet
         /// <paramref name="planet"/> at the tick <paramref name="now"/>. The first note, and a
         /// note on another planet than the last one, sets <see cref="PlayerTravel.From"/> there,
         /// clears the heading and remembers the planet. Later, the level part of the way from
@@ -180,7 +178,6 @@ namespace Scrapyard.Engine.Directing
                 }
             }
 
-            record.Last = position;
             record.NotedAt = now;
             record.Seen = true;
         }

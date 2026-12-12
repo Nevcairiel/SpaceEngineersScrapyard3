@@ -92,8 +92,8 @@ namespace Scrapyard.UnitTests.Directing
         {
             var record = new PlayerTravel
             {
-                Id = 1, EvaluateAt = 500, RetryAt = 900, Seen = true, Last = new Vector3D(1, 2, 3),
-                Heading = new Vector3D(1, 0, 0), InFlight = true, Outcome = "spawned",
+                Id = 1, EvaluateAt = 500, RetryAt = 900, Seen = true, From = new Vector3D(1, 2, 3),
+                Heading = new Vector3D(1, 0, 0), LastJob = 4, Outcome = "spawned",
             };
 
             PlayerTravel read = Assert.Single(Read(TravelText.Write(new[] { record })));
@@ -101,9 +101,9 @@ namespace Scrapyard.UnitTests.Directing
             Assert.Equal(0, read.EvaluateAt);
             Assert.Equal(0, read.RetryAt);
             Assert.False(read.Seen);
-            Assert.Equal(Vector3D.Zero, read.Last);
+            Assert.Equal(Vector3D.Zero, read.From);
             Assert.Equal(Vector3D.Zero, read.Heading);
-            Assert.False(read.InFlight);
+            Assert.Equal(0, read.LastJob);
             Assert.Null(read.Outcome);
         }
 

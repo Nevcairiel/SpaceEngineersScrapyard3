@@ -291,6 +291,12 @@ namespace Scrapyard.UnitTests.Directing
             return D.Players.SingleOrDefault(r => r.Id == id);
         }
 
+        /// <summary>A job of the player's is in flight.</summary>
+        private bool HasJob(long id)
+        {
+            return D.Jobs.Any(j => j.Player == id);
+        }
+
         private PlacementJob JobOf(long id)
         {
             return D.Jobs.SingleOrDefault(j => j.Player == id);
@@ -444,10 +450,11 @@ namespace Scrapyard.UnitTests.Directing
 
             PlayerTravel record = Rec(7);
             Assert.True(record.Open);
-            Assert.True(record.InFlight);
+            Assert.True(HasJob(record.Id));
             Assert.False(record.FirstUsed);
             Assert.Equal(60 + 900, record.EvaluateAt);
-            Assert.Equal(OnA(0), record.Last);
+            Assert.Equal(OnA(0), record.From);
+            Assert.Equal(60, record.NotedAt);
 
             Tick();
             Assert.NotNull(job.Theme);
@@ -530,7 +537,7 @@ namespace Scrapyard.UnitTests.Directing
 
             Assert.Equal(7, D.Jobs.Single().Player);
             Assert.True(record.Open);
-            Assert.True(record.InFlight);
+            Assert.True(HasJob(record.Id));
         }
 
         [Fact]
@@ -554,7 +561,7 @@ namespace Scrapyard.UnitTests.Directing
             Assert.Contains("it broke", record.Outcome);
             Assert.Equal(job.Failure, record.Outcome);
             Assert.True(record.Open);
-            Assert.False(record.InFlight);
+            Assert.False(HasJob(record.Id));
             Assert.Equal(OnA(0), record.Point);
 
             // Back at the travel point, which counts for nothing while the attempt is open.
@@ -607,12 +614,12 @@ namespace Scrapyard.UnitTests.Directing
 
             PlayerTravel record = Rec(7);
             Assert.Equal(OnA(1234), record.Point);
-            Assert.Equal(OnA(0), record.Last);
+            Assert.Equal(60, record.NotedAt);
             Assert.True(record.HasPoint);
             Assert.Equal(1, record.Planet);
             Assert.True(record.FirstUsed);
             Assert.False(record.Open);
-            Assert.False(record.InFlight);
+            Assert.False(HasJob(record.Id));
             Assert.Equal("spawned the theme 'T/Camp' as cluster " + job.Job.Cluster, record.Outcome);
             Assert.Equal(1, D.Themes[Camp].Attempts);
             Assert.Equal(1, D.Themes[Camp].Spawned);
@@ -749,7 +756,7 @@ namespace Scrapyard.UnitTests.Directing
             Assert.Equal(new long[] { 1, 3 }, D.Jobs.Select(j => j.Player));
             Assert.Equal("the area is full (1 of 1)", Rec(2).Outcome);
             Assert.Equal(60 + 3600, Rec(2).RetryAt);
-            Assert.False(Rec(2).InFlight);
+            Assert.False(HasJob(2));
             Assert.Null(Rec(3).Outcome);
             Assert.Equal(0, Errors());
         }
@@ -921,7 +928,7 @@ namespace Scrapyard.UnitTests.Directing
             PlayerTravel second = Rec(2);
             Assert.Equal("another placement is in flight", second.Outcome);
             Assert.Equal(0, second.RetryAt);
-            Assert.False(second.InFlight);
+            Assert.False(HasJob(second.Id));
             Assert.False(second.Open);
             Assert.False(second.FirstUsed);
             Assert.Equal(0, Errors());
@@ -1176,7 +1183,7 @@ namespace Scrapyard.UnitTests.Directing
             To(60);
 
             Assert.Single(D.Players);
-            Assert.Equal(OnA(0), Rec(7).Last);
+            Assert.Equal(OnA(0), Rec(7).From);
             Assert.Single(D.Jobs);
             Assert.Equal(0, Errors());
         }
@@ -1281,7 +1288,7 @@ namespace Scrapyard.UnitTests.Directing
             Assert.Equal(new[] { spawning }, D.Jobs);
             Assert.Equal(PlacementState.Failed, planning.State);
             PlayerTravel second = Rec(2);
-            Assert.False(second.InFlight);
+            Assert.False(HasJob(second.Id));
             Assert.Equal(0, second.RetryAt);
             Assert.True(second.Open);
             Assert.Equal(planning.Failure, second.Outcome);
@@ -1333,7 +1340,7 @@ namespace Scrapyard.UnitTests.Directing
             Assert.Equal(PlacementState.Spawned, job.State);
             D.Enabled = false;
             Assert.Same(job, JobOf(1));
-            Assert.True(Rec(1).InFlight);
+            Assert.True(HasJob(1));
             Assert.False(Rec(1).FirstUsed);
 
             Tick();
@@ -1359,7 +1366,7 @@ namespace Scrapyard.UnitTests.Directing
 
             Assert.Empty(D.Jobs);
             PlayerTravel record = Rec(7);
-            Assert.False(record.InFlight);
+            Assert.False(HasJob(record.Id));
             Assert.Equal(1, D.Themes[Camp].Attempts);
             if (spawns)
             {
@@ -1392,7 +1399,7 @@ namespace Scrapyard.UnitTests.Directing
             Put(Player(7, OnA(300)));
             To(960);
             Assert.Same(job, JobOf(7));
-            Assert.Equal(OnA(300), Rec(7).Last);
+            Assert.Equal(960, Rec(7).NotedAt);
 
             Put(Player(7, OnA(600)));
             Remove(7);
@@ -1406,7 +1413,7 @@ namespace Scrapyard.UnitTests.Directing
             Assert.Equal(1, record.Planet);
             Assert.True(record.FirstUsed);
             Assert.False(record.Open);
-            Assert.False(record.InFlight);
+            Assert.False(HasJob(record.Id));
             Assert.Equal(0, Errors());
         }
 
@@ -1423,11 +1430,11 @@ namespace Scrapyard.UnitTests.Directing
 
             Put(Player(7, OnA(300)));
             To(1860);
-            Assert.Equal(OnA(300), Rec(7).Last);
+            Assert.Equal(1860, Rec(7).NotedAt);
 
             Put(Player(7, Vector3D.Zero, alive: false));
             To(2760);
-            Assert.Equal(OnA(300), Rec(7).Last);
+            Assert.Equal(1860, Rec(7).NotedAt);
 
             EndSpawn(job);
             Tick();
@@ -1531,7 +1538,6 @@ namespace Scrapyard.UnitTests.Directing
             {
                 Assert.Equal(0, record.RetryAt);
                 Assert.Equal(0, record.EvaluateAt);
-                Assert.False(record.InFlight);
             }
 
             Assert.Equal(text, D.Text());
@@ -1548,14 +1554,13 @@ namespace Scrapyard.UnitTests.Directing
         {
             var a = new PlayerTravel { Id = 7, HasPoint = true, Point = new Vector3D(1, 2, 3), Planet = 1 };
             var b = new PlayerTravel { Id = 7, FirstUsed = true };
-            var c = new PlayerTravel { Id = 8, Open = true, EvaluateAt = 500, RetryAt = 900, InFlight = true };
+            var c = new PlayerTravel { Id = 8, Open = true, EvaluateAt = 500, RetryAt = 900 };
 
             D.Load(new List<PlayerTravel> { a, null, b, c });
 
             Assert.Equal(new[] { a, c }, D.Players);
             Assert.Equal(0, c.EvaluateAt);
             Assert.Equal(0, c.RetryAt);
-            Assert.False(c.InFlight);
 
             string error;
             List<PlayerTravel> read = TravelText.Read(D.Text(), out error);
@@ -1587,7 +1592,7 @@ namespace Scrapyard.UnitTests.Directing
 
             Assert.Empty(D.Jobs);
             PlayerTravel record = Rec(1);
-            Assert.False(record.InFlight);
+            Assert.False(HasJob(record.Id));
             Assert.True(record.FirstUsed);
             Assert.False(record.Open);
             Assert.Equal(OnA(0), record.Point);
@@ -1602,7 +1607,7 @@ namespace Scrapyard.UnitTests.Directing
         }
 
         [Fact]
-        public void AnOutcomeWhoseApplicationThrowsStillTakesTheJobOut()
+        public void APlayerWhoCannotBeFoundAtTheLandingHasTheAttemptConsumedAndTheJobTakenOut()
         {
             // About what follows a landing, not the cooldown it begins.
             _settings.SpawnCooldownTicks = 0;
@@ -1612,22 +1617,22 @@ namespace Scrapyard.UnitTests.Directing
             PlacementJob job = ToSpawning(1);
             EndSpawn(job);
 
-            // Asked only by the outcome: no run comes in this tick.
+            // Asked only by the landing: no run comes in this tick.
             Assert.NotEqual(0, (_table.Now + 1) % 60);
-            _world.PlayersThrow = new InvalidOperationException("the world throws at the outcome");
+            _world.PlayersThrow = new InvalidOperationException("the world throws at the landing");
             Tick();
 
             // The attempt is consumed all the same, at the place kept for the job.
             Assert.Empty(D.Jobs);
             PlayerTravel record = Rec(1);
-            Assert.False(record.InFlight);
+            Assert.False(HasJob(record.Id));
             Assert.True(record.FirstUsed);
             Assert.False(record.Open);
             Assert.Equal(OnA(0), record.Point);
             Assert.Equal(0, record.RetryAt);
             Assert.Equal(1, Errors());
             Assert.Single(_log, line => line.StartsWith("Scrapyard: error: director: finding player 1 for the landing of job 1 failed: ", StringComparison.Ordinal)
-                && line.Contains("the world throws at the outcome"));
+                && line.Contains("the world throws at the landing"));
 
             _world.PlayersThrow = null;
             Put(Player(1, OnA(6500)));
@@ -1678,8 +1683,8 @@ namespace Scrapyard.UnitTests.Directing
             D.Unload();
 
             Assert.Empty(D.Jobs);
-            Assert.False(Rec(1).InFlight);
-            Assert.False(Rec(2).InFlight);
+            Assert.False(HasJob(1));
+            Assert.False(HasJob(2));
             Assert.Equal(lines, _log.Count);
 
             EndSpawn(spawning);
@@ -1720,7 +1725,7 @@ namespace Scrapyard.UnitTests.Directing
 
             Assert.Equal(new[] { waiting }, D.Jobs);
             Assert.True(Rec(1).FirstUsed);
-            Assert.False(Rec(1).InFlight);
+            Assert.False(HasJob(1));
             Assert.Null(waiting.Theme);
             Assert.Equal(calls, _terrainA.Calls);
 
@@ -1819,7 +1824,7 @@ namespace Scrapyard.UnitTests.Directing
 
             PlayerTravel record = Rec(7);
             Assert.Same(job, JobOf(7));
-            Assert.True(record.InFlight);
+            Assert.True(HasJob(record.Id));
             Assert.True(record.FirstUsed);
             Assert.False(record.Open);
             Assert.Equal(OnA(100), record.Point);
@@ -1833,13 +1838,13 @@ namespace Scrapyard.UnitTests.Directing
             D.Text();
             Assert.Equal(OnA(100), record.Point);
             Assert.Equal(1, D.Themes[Camp].Spawned);
-            Assert.True(record.InFlight);
+            Assert.True(HasJob(record.Id));
 
             EndSpawn(job);
             Tick();
 
             Assert.Empty(D.Jobs);
-            Assert.False(record.InFlight);
+            Assert.False(HasJob(record.Id));
             Assert.Equal(OnA(100), record.Point);
             Assert.Equal(0, record.RetryAt);
             Assert.Equal(1, D.Themes[Camp].Spawned);
@@ -1862,14 +1867,14 @@ namespace Scrapyard.UnitTests.Directing
             PlayerTravel record = Rec(7);
             Assert.False(record.FirstUsed);
             Assert.True(record.Open);
-            Assert.True(record.InFlight);
+            Assert.True(HasJob(record.Id));
 
             EndSpawn(job);
             Assert.Equal(PlacementState.Failed, job.State);
             Tick();
 
             Assert.Empty(D.Jobs);
-            Assert.False(record.InFlight);
+            Assert.False(HasJob(record.Id));
             Assert.False(record.FirstUsed);
             Assert.True(record.Open);
             Assert.False(record.HasPoint);
@@ -1899,7 +1904,7 @@ namespace Scrapyard.UnitTests.Directing
             Tick();
             Assert.True(Rec(7).FirstUsed);
             Assert.False(Rec(7).Open);
-            Assert.True(Rec(7).InFlight);
+            Assert.True(HasJob(7));
             Assert.Equal(1, D.Themes[Camp].Spawned);
             Assert.Equal(0, Errors());
         }
@@ -1918,7 +1923,7 @@ namespace Scrapyard.UnitTests.Directing
             Assert.Same(job, JobOf(7));
             Assert.True(Rec(7).FirstUsed);
             Assert.False(Rec(7).Open);
-            Assert.True(Rec(7).InFlight);
+            Assert.True(HasJob(7));
         }
 
         [Fact]
@@ -1982,12 +1987,12 @@ namespace Scrapyard.UnitTests.Directing
 
             PlayerTravel record = Rec(7);
             if (where == "on another planet")
-                Assert.Equal(OnB(0), record.Last);
+                Assert.Equal(OnB(0), record.From);
             Assert.Equal(OnA(300), record.Point);
             Assert.Equal(1, record.Planet);
             Assert.True(record.HasPoint);
             Assert.True(record.FirstUsed);
-            Assert.False(record.InFlight);
+            Assert.False(HasJob(record.Id));
             Assert.Equal(0, Errors());
         }
 
@@ -2233,7 +2238,7 @@ namespace Scrapyard.UnitTests.Directing
             Assert.Empty(D.Jobs);
             Assert.Equal(PlacementState.Failed, job.State);
             PlayerTravel record = Rec(7);
-            Assert.False(record.InFlight);
+            Assert.False(HasJob(record.Id));
             Assert.True(record.Open);
             Assert.Equal(0, record.RetryAt);
             Assert.Equal("the director was switched off", record.Outcome);
@@ -2300,7 +2305,7 @@ namespace Scrapyard.UnitTests.Directing
             To(60);
 
             Assert.Empty(D.Jobs);
-            Assert.False(Rec(1).InFlight);
+            Assert.False(HasJob(1));
             Assert.True(Rec(1).Seen);
             Assert.False(Rec(2).Seen);
             Assert.Empty(_spawns);
@@ -2340,7 +2345,7 @@ namespace Scrapyard.UnitTests.Directing
 
             Assert.Equal(1, master.Draws);
             Assert.Empty(D.Jobs);
-            Assert.False(Rec(1).InFlight);
+            Assert.False(HasJob(1));
             Assert.Empty(_spawns);
         }
 
@@ -2361,7 +2366,7 @@ namespace Scrapyard.UnitTests.Directing
 
             To(60);
             Assert.Empty(D.Jobs);
-            Assert.False(Rec(1).InFlight);
+            Assert.False(HasJob(1));
             Assert.False(Rec(2).Seen);
 
             // The loaded records are evaluated at the next run: one job each.
@@ -2411,6 +2416,55 @@ namespace Scrapyard.UnitTests.Directing
             Assert.Equal(PlacementState.Failed, first.State);
             Assert.Equal(PlacementState.Running, second.State);
             Assert.Empty(D.Jobs);
+        }
+
+        [Fact]
+        public void AJobThatEndsInItsStepLeavesTheNextJobItsStepInTheSameUpdate()
+        {
+            _settings.MaxSpawnsInFlight = 2;
+            _settings.MaxCandidatesPerJob = 1;
+            _gameChecks.Add(new PlacementJobTests.FakeCheck("grids", c => c.Player == 1 ? "a grid" : null));
+            Put(Player(1, OnA(0)));
+            Put(Player(2, OnA(-30000)));
+            To(60);
+            PlacementJob first = JobOf(1), second = JobOf(2);
+
+            Tick();
+
+            Assert.Equal(PlacementState.Failed, first.State);
+            Assert.Same(second, D.Jobs.Single());
+            Assert.NotNull(second.Theme);
+        }
+
+        [Fact]
+        public void SwitchingOffFromWithinASwitchOffCancelsEveryJobWithoutAnError()
+        {
+            _settings.MaxSpawnsInFlight = 3;
+            Put(Player(1, OnA(0)));
+            Put(Player(2, OnA(-30000)));
+            Put(Player(3, OnA(30000)));
+            To(60);
+            List<PlacementJob> jobs = D.Jobs.ToList();
+            Assert.Equal(3, jobs.Count);
+            _onLine = line =>
+            {
+                if (!line.Contains("job 1 for player 1: failed: "))
+                    return;
+                D.Enabled = true;
+                D.Enabled = false;
+            };
+
+            D.Enabled = false;
+
+            Assert.Equal(0, Errors());
+            Assert.Empty(D.Jobs);
+            Assert.All(jobs, job => Assert.Equal(PlacementState.Failed, job.State));
+            foreach (long id in new long[] { 1, 2, 3 })
+            {
+                Assert.Equal("the director was switched off", Rec(id).Outcome);
+                Assert.Equal(0, Rec(id).RetryAt);
+                Assert.True(Rec(id).Open);
+            }
         }
 
         [Theory]
@@ -2566,23 +2620,85 @@ namespace Scrapyard.UnitTests.Directing
             Assert.Empty(D.Jobs);
         }
 
-        [Fact]
-        public void LoadSetsInFlightByTheJobsAndDoesNothingAfterUnload()
+        [Theory]
+        [InlineData("loaded")]
+        [InlineData("left out")]
+        public void APlayerWhoseRecordALoadReplacedGetsNoSecondJobWhileTheirJobRuns(string how)
         {
+            // The record that stands for player 7 after the load is another object: one loaded,
+            // or one the next run makes. Their job is found by their id.
+            _settings.MaxSpawnsInFlight = 2;
             Put(Player(7, OnA(0)));
             To(60);
-            ToSpawning(7);
+            PlacementJob job = ToSpawning(7);
+            var eight = new PlayerTravel { Id = 8 };
+            var loaded = new List<PlayerTravel> { eight };
+            if (how == "loaded")
+                loaded.Insert(0, new PlayerTravel { Id = 7 });
+
+            D.Load(loaded);
+            Put(Player(7, OnA(30000)));
+            To(120);
+
+            PlayerTravel record = Rec(7);
+            Assert.True(record.Seen);
+            Assert.Null(record.Outcome);
+            Assert.Same(job, D.Jobs.Single());
+
+            EndSpawn(job);
+            Tick();
+            Assert.Empty(D.Jobs);
+            Assert.True(record.FirstUsed);
+        }
+
+        [Fact]
+        public void LoadDoesNothingAfterUnload()
+        {
             var seven = new PlayerTravel { Id = 7 };
-            var eight = new PlayerTravel { Id = 8, InFlight = true };
-
-            D.Load(new List<PlayerTravel> { seven, eight });
-
-            Assert.True(seven.InFlight);
-            Assert.False(eight.InFlight);
+            D.Load(new List<PlayerTravel> { seven });
 
             D.Unload();
             D.Load(new List<PlayerTravel> { new PlayerTravel { Id = 9 } });
-            Assert.Equal(new[] { seven, eight }, D.Players);
+
+            Assert.Equal(new[] { seven }, D.Players);
+        }
+
+        [Fact]
+        public void LoadStartsWhatIsNotSavedAnewAlsoInARecordUsedBefore()
+        {
+            PlayerTravel record = FirstCluster(7, OnA(0));
+            Put(Player(7, OnA(300)));
+            TickUntil(() => record.Heading != Vector3D.Zero, 2000);
+            record.RetryAt = 5000;
+            record.WaitingSince = 60;
+            Assert.True(record.Seen);
+            Assert.True(record.HeadingSetAt > 0);
+            Assert.True(record.CooldownUntil > 0);
+            Assert.Equal(1, record.LastJob);
+            Assert.StartsWith("spawned the theme", record.Outcome);
+
+            D.Load(D.Players.ToList());
+
+            Assert.Same(record, Rec(7));
+            Assert.Equal(0, record.EvaluateAt);
+            Assert.Equal(0, record.RetryAt);
+            Assert.False(record.Seen);
+            Assert.Equal(Vector3D.Zero, record.From);
+            Assert.Equal(Vector3D.Zero, record.Heading);
+            Assert.Equal(0, record.NotedPlanet);
+            Assert.Equal(0, record.HeadingSetAt);
+            Assert.Equal(0, record.NotedAt);
+            Assert.Equal(0, record.WaitingSince);
+            Assert.Equal(0, record.CooldownUntil);
+            Assert.Equal(0, record.LastJob);
+            Assert.Null(record.Outcome);
+
+            // What is saved stays.
+            Assert.True(record.HasPoint);
+            Assert.Equal(OnA(0), record.Point);
+            Assert.Equal(1, record.Planet);
+            Assert.True(record.FirstUsed);
+            Assert.False(record.Open);
         }
 
         // --- a log that is missing or throws ------------------------------------------------------
@@ -2637,7 +2753,7 @@ namespace Scrapyard.UnitTests.Directing
             foreach (PlayerTravel r in t.D.Players)
             {
                 text.Append(r.Id).Append(' ').Append(r.HasPoint).Append(' ').Append(r.Point).Append(' ').Append(r.Planet).Append(' ').Append(r.FirstUsed)
-                    .Append(' ').Append(r.Open).Append(' ').Append(r.EvaluateAt).Append(' ').Append(r.RetryAt).Append(' ').Append(r.InFlight).Append(' ')
+                    .Append(' ').Append(r.Open).Append(' ').Append(r.EvaluateAt).Append(' ').Append(r.RetryAt).Append(' ')
                     .Append(r.Heading).Append(' ').Append(r.Outcome).Append('\n');
             }
             foreach (PlacementJob job in t.D.Jobs)
@@ -3337,7 +3453,7 @@ namespace Scrapyard.UnitTests.Directing
             Put(Player(7, OnA(7000)));
 
             To(960);
-            Assert.Equal(OnA(7000), record.Last);
+            Assert.Equal(960, record.NotedAt);
             Assert.Null(JobOf(7));
             Assert.Equal(0, record.WaitingSince);
 
@@ -3616,7 +3732,6 @@ namespace Scrapyard.UnitTests.Directing
             Assert.True(loaded);
             Assert.Equal(where != "the planet", old.Seen);
             Assert.False(old.Open);
-            Assert.False(old.InFlight);
             Assert.Equal(0, old.RetryAt);
             Assert.Equal(0, old.WaitingSince);
             Assert.Null(old.Outcome);
