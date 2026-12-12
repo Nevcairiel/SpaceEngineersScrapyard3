@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Scrapyard.Engine.Content.Definitions;
 using Scrapyard.Engine.Planning;
 using Scrapyard.Engine.Tracking;
@@ -690,6 +691,189 @@ namespace Scrapyard.UnitTests.Tracking
             Assert.True(IsLive(record));
             Assert.True(_table.Counts(record));
             Assert.Equal(new long[] { 10 }, _dropped);
+        }
+
+        // What the tracker does for each part of an own split: the part is added, and the
+        // original asked anew whether it is ownable.
+        private void OwnSplitPart(long original, long part, bool partOwnable, bool originalOwnable)
+        {
+            _table.HoldEnds();
+            _table.Add(_table.Find(original, out _).Id, new TrackedGrid { EntityId = part, Piece = 0, Grid = -1, Structure = "A/Barn", Ownable = partOwnable });
+            _table.SetOwnable(original, originalOwnable);
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void AnOwnSplitIntoThreeGridsGivesTheSameRecordInEitherOrder(bool ownablePartFirst)
+        {
+            // The game parts the grid first and then tells of each part: whatever part it
+            // tells of first, the original has lost its ownable blocks already.
+            ClusterRecord record = Open();
+            Add(record, 10, true);
+            _table.Placed(record.Id);
+
+            if (ownablePartFirst)
+            {
+                OwnSplitPart(10, 12, true, false);
+                OwnSplitPart(10, 11, false, false);
+            }
+            else
+            {
+                OwnSplitPart(10, 11, false, false);
+                OwnSplitPart(10, 12, true, false);
+            }
+
+            _table.ReleaseEnds();
+
+            Assert.True(IsLive(record));
+            Assert.True(_table.Counts(record));
+            Assert.Empty(_table.Ended);
+            Assert.Empty(_dropped);
+            Assert.Equal(new long[] { 10, 11, 12 }, record.Grids.Select(grid => grid.EntityId).OrderBy(id => id));
+            Assert.Equal(new long[] { 12 }, record.Grids.Where(grid => grid.Ownable).Select(grid => grid.EntityId));
+        }
+
+        [Fact]
+        public void AnOwnSplitIntoTwoGridsIsAsItWas()
+        {
+            ClusterRecord record = Open();
+            Add(record, 10, true);
+            _table.Placed(record.Id);
+
+            OwnSplitPart(10, 11, true, false);
+            _table.ReleaseEnds();
+
+            Assert.True(IsLive(record));
+            Assert.Equal(2, record.Grids.Count);
+            TrackedGrid original;
+            _table.Find(10, out original);
+            Assert.False(original.Ownable);
+            Assert.True(_table.Counts(record));
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void TwoClaimsBeforeOneUpdateGiveTheSameRecordInEitherOrder(bool firstGridFirst)
+        {
+            // The second grid is the player's, the first the cluster's. Then the second
+            // goes back to the cluster's owner and the first to a player: at every moment
+            // one grid counts.
+            ClusterRecord record = Open();
+            Add(record, 10, true);
+            Add(record, 11, true);
+            _table.SetClaimed(11, true);
+            _table.Placed(record.Id);
+
+            _table.HoldEnds();
+            if (firstGridFirst)
+            {
+                _table.SetClaimed(10, true);
+                _table.SetClaimed(11, false);
+            }
+            else
+            {
+                _table.SetClaimed(11, false);
+                _table.SetClaimed(10, true);
+            }
+
+            _table.ReleaseEnds();
+
+            Assert.True(IsLive(record));
+            Assert.True(_table.Counts(record));
+            Assert.Empty(_table.Ended);
+            Assert.Empty(_dropped);
+        }
+
+        [Fact]
+        public void AHeldClusterThatNoLongerCountsEndsWhenReleased()
+        {
+            ClusterRecord record = Open();
+            Add(record, 10, true);
+            _table.Placed(record.Id);
+            Ticks(4);
+
+            OwnSplitPart(10, 11, false, false);
+            OwnSplitPart(10, 12, false, false);
+
+            // Nothing of it counts, yet it lives until the ends are released.
+            Assert.True(IsLive(record));
+            Assert.False(_table.Counts(record));
+            Assert.Empty(_ended);
+
+            Ticks(1);
+            _table.ReleaseEnds();
+
+            Assert.False(IsLive(record));
+            Assert.Equal(new[] { record }, _ended);
+            Assert.Equal(5, Assert.Single(_table.Ended).Ended);
+            Assert.Equal(new long[] { 10, 11, 12 }, _dropped.OrderBy(id => id));
+        }
+
+        [Fact]
+        public void EveryHeldClusterIsLookedAtWhenAHandlerThrows()
+        {
+            ClusterRecord first = Open();
+            Add(first, 10, true);
+            _table.Placed(first.Id);
+            ClusterRecord second = Open();
+            Add(second, 20, true);
+            _table.Placed(second.Id);
+            var thrown = new InvalidOperationException("the handler throws");
+            _table.ClusterEnded = record =>
+            {
+                _ended.Add(record);
+                if (record == first)
+                    throw thrown;
+            };
+
+            _table.HoldEnds();
+            _table.SetClaimed(10, true);
+            _table.SetClaimed(20, true);
+            Assert.Same(thrown, Assert.Throws<InvalidOperationException>(() => _table.ReleaseEnds()));
+
+            Assert.Empty(_table.Live);
+            Assert.Equal(new[] { first, second }, _ended);
+
+            // The hold is over: the next change looks at once.
+            ClusterRecord third = Open();
+            Add(third, 30, true);
+            _table.Placed(third.Id);
+            _table.SetClaimed(30, true);
+            Assert.False(IsLive(third));
+        }
+
+        [Fact]
+        public void AClusterChangedTwiceInAHoldEndsOnce()
+        {
+            ClusterRecord record = Open();
+            Add(record, 10, true);
+            Add(record, 11, true);
+            _table.Placed(record.Id);
+
+            _table.HoldEnds();
+            _table.SetClaimed(10, true);
+            _table.HoldEnds();
+            _table.Remove(11);
+            _table.ReleaseEnds();
+
+            Assert.False(IsLive(record));
+            Assert.Single(_table.Ended);
+            Assert.Single(_ended);
+        }
+
+        [Fact]
+        public void ReleasingWithoutAHoldChangesNothing()
+        {
+            ClusterRecord record = Open();
+            Add(record, 10, true);
+            _table.Placed(record.Id);
+
+            _table.ReleaseEnds();
+
+            Assert.True(IsLive(record));
+            Assert.Empty(_ended);
         }
 
         [Fact]

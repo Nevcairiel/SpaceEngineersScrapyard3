@@ -17,6 +17,12 @@ namespace Scrapyard.Engine.Tracking
     /// counts (design §5.1).
     /// </para>
     /// <para>
+    /// A change looks at its cluster for its end at once, unless the ends are held
+    /// (<see cref="HoldEnds"/>): then each cluster it may have ended is looked at once
+    /// when they are released. The tracker holds them while it takes facts that come in a
+    /// batch, which in another order would end a cluster on half of them.
+    /// </para>
+    /// <para>
     /// The two callbacks are called with the table in its final state for what they report,
     /// so a handler may call back into the table. A handler that throws does not leave the
     /// table half changed: every grid is still reported, the end still looked for and
@@ -43,6 +49,11 @@ namespace Scrapyard.Engine.Tracking
         private readonly List<EndedCluster> _ended = new List<EndedCluster>();
         private readonly Dictionary<long, ClusterRecord> _clusters = new Dictionary<long, ClusterRecord>();
         private readonly Dictionary<long, Entry> _grids = new Dictionary<long, Entry>();
+
+        // While the ends are held: the clusters a change left without a grid that counts,
+        // in the order of the changes.
+        private readonly List<ClusterRecord> _held = new List<ClusterRecord>();
+        private bool _holding;
 
         public ClusterTable()
         {
@@ -257,6 +268,33 @@ namespace Scrapyard.Engine.Tracking
             Look(entry.Record);
         }
 
+        /// <summary>
+        /// From now until <see cref="ReleaseEnds"/>, no change ends a cluster: the table
+        /// takes each change as it comes and notes the cluster that no longer counts.
+        /// Holding them again before the release changes nothing.
+        /// </summary>
+        public void HoldEnds()
+        {
+            _holding = true;
+        }
+
+        /// <summary>
+        /// Looks at each cluster noted since <see cref="HoldEnds"/>, once, for its end, with
+        /// every change taken: a cluster ends only on the state the changes left together.
+        /// Nothing happens when the ends are not held.
+        /// </summary>
+        public void ReleaseEnds()
+        {
+            if (!_holding)
+                return;
+
+            // Over first: a handler of an end changes the table as at any other time.
+            _holding = false;
+            ClusterRecord[] held = _held.ToArray();
+            _held.Clear();
+            Calls.Each(held.Length, i => Look(held[i]));
+        }
+
         /// <summary>The cluster a grid belongs to, and its entry there. Null: the grid is not tracked.</summary>
         public ClusterRecord Find(long entityId, out TrackedGrid grid)
         {
@@ -305,12 +343,14 @@ namespace Scrapyard.Engine.Tracking
             int count = 0;
 
             // Every live cluster: one that is not being placed counts, since every change
-            // that can make it stop counting looks at it at once and ends it (Look). Three
-            // can meet one that no longer counts: a GridDropped handler, called before that
-            // look; a table read from a save before Loaded; and any handler called during
-            // Loaded, which looks at the records one after the other (with three saved
-            // records whose grids are gone, ClusterEnded for the first sees 3). The session
-            // never meets the third: ClusterTracker.Load runs Loaded before a handler is set.
+            // that can make it stop counting looks at it and ends it (Look). Four can meet
+            // one that no longer counts: a GridDropped handler, called before that look;
+            // anything while the ends are held (HoldEnds), until they are released; a table
+            // read from a save before Loaded; and any handler called during Loaded, which
+            // looks at the records one after the other (with three saved records whose
+            // grids are gone, ClusterEnded for the first sees 3). The session never meets
+            // the last: ClusterTracker.Load runs Loaded before a handler is set. Such a
+            // cluster is counted once all the same, live here or by its ended entry later.
             foreach (ClusterRecord record in _live)
             {
                 if (Vector3D.DistanceSquared(record.Centre, point) <= limit)
@@ -389,6 +429,14 @@ namespace Scrapyard.Engine.Tracking
 
             if (record.Placing || Counts(record))
                 return;
+
+            // A later change of the batch may make it count again: the release decides.
+            if (_holding)
+            {
+                if (!_held.Contains(record))
+                    _held.Add(record);
+                return;
+            }
 
             _ended.Add(new EndedCluster { Centre = record.Centre, Radius = record.Radius, Ended = Now });
             Close(record, true);

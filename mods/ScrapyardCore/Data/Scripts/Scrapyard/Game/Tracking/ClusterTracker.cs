@@ -266,6 +266,12 @@ namespace Scrapyard.Game.Tracking
             }
 
             _asking = asking;
+
+            // The answers are one batch, as are the parts of an own split since the last
+            // update, whose ends are held already: each cluster ends on all of them, not
+            // on the first. Grids A and B of a cluster, B the player's, then B given back
+            // and A taken: in the order A, B the cluster would end on B's old claim.
+            Table.HoldEnds();
             try
             {
                 foreach (long entityId in asking)
@@ -290,6 +296,7 @@ namespace Scrapyard.Game.Tracking
             finally
             {
                 asking.Clear();
+                ReleaseEnds();
             }
         }
 
@@ -301,6 +308,22 @@ namespace Scrapyard.Game.Tracking
                 Unsubscribe(watched.Grid);
             _watched.Clear();
             _expected.Clear();
+
+            // The ends an own split held since the last update are not left held.
+            ReleaseEnds();
+        }
+
+        // An end's handler that throws loses its own call, not the update.
+        private void ReleaseEnds()
+        {
+            try
+            {
+                Table.ReleaseEnds();
+            }
+            catch (Exception e)
+            {
+                MyLog.Default.WriteLineAndConsole(LogPrefix + "error: ending the clusters left without a grid that counts failed: " + e);
+            }
         }
 
         // Listens to a grid the table has just taken. One it did not take is left alone.
@@ -374,8 +397,12 @@ namespace Scrapyard.Game.Tracking
                     return;
                 }
 
-                // The part first: a placed cluster whose ownable blocks all went to the part
-                // would end between the two the other way round.
+                // The game has made every part before it tells of the first (read,
+                // MyCubeGrid.CreateSplits), so the original has lost the blocks of all of
+                // them already: with the ownable blocks in the part told of last, the
+                // cluster would end on the parts before it. The ends wait for the next
+                // update, which has every part and asks the parts' owners anyway.
+                Table.HoldEnds();
                 var loose = new TrackedGrid
                 {
                     EntityId = part.EntityId,
