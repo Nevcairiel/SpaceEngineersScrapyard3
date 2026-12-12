@@ -434,6 +434,35 @@ namespace Scrapyard.UnitTests.Planning
             Assert.Equal("the required slot T/Needy could not be placed: the required slot T/Box could not be placed: it overlaps T/Box", job.Rejection);
         }
 
+        // --- what a spot costs -----------------------------------------------------------------
+
+        [Fact]
+        public void ASpotThatTakesNoSampleCostsOneAndTheCostIsWhatAStepCounts()
+        {
+            // A plainly pinned piece takes no sample, and the cars after the first are pinned
+            // into it: twenty spots without a sample after the hangar's.
+            Hangar(Enumerable.Range(0, 20).Select(i => Pin("Car", At(2, 0, -3))).ToArray());
+            ThemeDef theme = Theme("Hangar");
+
+            var job = new PlanJob(Roll(theme, 1), Terrain, Site);
+            var costs = new List<int>();
+            while (job.State == PlanState.Running)
+            {
+                int before = job.Cost;
+                job.Step(5);
+                costs.Add(job.Cost - before);
+            }
+
+            Assert.Equal(PlanState.Planned, job.State);
+            Assert.Equal(19, job.Plan.Dropped.Count);
+            Assert.Equal(job.Samples + 20, job.Cost);
+
+            // The hangar's spot alone, then five spots a step, then the rest and the end.
+            Assert.True(costs[0] > 5);
+            Assert.Equal(job.Cost - 20, costs[0]);
+            Assert.Equal(new[] { 5, 5, 5, 5, 0 }, costs.Skip(1));
+        }
+
         // --- pinned to ground ----------------------------------------------------------------------
 
         [Fact]

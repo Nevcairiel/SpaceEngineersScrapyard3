@@ -1765,6 +1765,46 @@ namespace Scrapyard.UnitTests.Directing
             Assert.Equal(Math.Max(_terrainA.Calls - callsA, 1) + Math.Max(_terrainB.Calls - callsB, 1), taken);
         }
 
+        [Fact]
+        public void TheGroundSampleOfEachAreaIsInWhatTheUpdateReturns()
+        {
+            for (int id = 1; id <= 4; id++)
+                Put(Player(id, OnA(0)));
+            To(59);
+            int calls = _terrainA.Calls;
+
+            // The run at 60 counts the area of each of the four; no job is stepped yet.
+            int taken = Tick(0);
+
+            Assert.Equal(4, _terrainA.Calls - calls);
+            Assert.Equal(4, taken);
+        }
+
+        [Fact]
+        public void TheUpdateReturnsTheWorkOfItsJobsStepsWithTheirSpotsWithoutASample()
+        {
+            // The camp is the junk: every plan rejected after 199 spots that take no sample.
+            _camp.Weight = 0;
+            ThemeDef junk = PlacementJobTests.Junk(_content);
+            junk.Weight = 1;
+            Put(Player(1, OnA(0)));
+            To(60);
+            PlacementJob job = JobOf(1);
+            Assert.NotNull(job);
+            int calls = _terrainA.Calls;
+
+            int taken = Tick(500);
+
+            // The job's step stops once its work has reached the budget, after the candidate
+            // or spot that reached it, of which the hut's is the dearest, at 17 on this
+            // ground. The update returns what the step counted, far more than the samples
+            // it took.
+            Assert.Equal(junk, job.Theme);
+            Assert.InRange(taken, 500, 500 + 17 - 1);
+            Assert.True(taken > _terrainA.Calls - calls + 2 * 199);
+            Assert.Equal(3, job.Candidates);
+        }
+
         // --- the landing: the anchor's arrival consumes the attempt -------------------------
 
         [Theory]

@@ -1551,20 +1551,25 @@ namespace Scrapyard.UnitTests.Directing
             _terrain = new TrickTerrain(new SphereTerrain(Centre, Radius)) { ThrowsAt = 209 };
             PlacementJob job = Job();
 
-            int samples = job.Step(500);
+            int work = job.Step(500);
 
             Assert.Equal(PlacementState.Failed, job.State);
             Assert.Equal(1, Errors());
 
             // The same plan, outside the job, a spot at a time: the plan's call 208 is the one
             // that throws (the job's call 1 was the ground point), so the spots that ended
-            // within its first 207 calls are counted.
+            // within its first 207 calls are counted, as samples and as work.
             var plan = new PlanJob(ClusterRoll.Roll(_content.Registry, village, PlanContent.EarthLike, 5), new SphereTerrain(Centre, Radius), check.Asked[0].Centre);
-            int finished = 0;
+            int finished = 0, finishedCost = 0;
             while (plan.Step(1) == PlanState.Running && plan.Samples <= 207)
+            {
                 finished = plan.Samples;
+                finishedCost = plan.Cost;
+            }
+
             Assert.True(finished > 100);
-            Assert.Equal(1 + finished, samples);
+            Assert.Equal(1 + finished, job.Samples);
+            Assert.Equal(1 + finishedCost, work);
         }
 
         [Fact]
@@ -1882,8 +1887,8 @@ namespace Scrapyard.UnitTests.Directing
 
         /// <summary>
         /// What the job's steps should give, worked out here from PlanJob stepped in one call
-        /// with the rest of the budget, for a job without checks: per step, the samples it
-        /// returns and the candidates drawn by its end. Stops when the plan is made or the
+        /// with the rest of the budget, for a job without checks: per step, the work it
+        /// returns, as PlanJob counts it, and the candidates drawn by its end. Stops when the plan is made or the
         /// candidates are used up.
         /// </summary>
         private List<string> Reference(ThemeDef theme, int seed, int budget, ITerrain terrain)
@@ -1896,7 +1901,7 @@ namespace Scrapyard.UnitTests.Directing
             PlanJob plan = null;
             while (true)
             {
-                int spent = 0, refused = 0, samples = 0;
+                int spent = 0, refused = 0;
                 bool worked = false, ended = false;
                 while (true)
                 {
@@ -1915,15 +1920,13 @@ namespace Scrapyard.UnitTests.Directing
                         spent++;
                         candidates++;
                         Vector3D point = CandidateRing.Centre(From, Centre, Radius, Heading, _settings.MinSpawnDistance + rolled.RadiusBound, _settings.MaxSpawnDistance, random);
-                        samples++;
                         plan = new PlanJob(rolled, terrain, terrain.SurfaceAt(point));
                     }
 
                     worked = true;
-                    int before = plan.Samples;
+                    int before = plan.Cost;
                     PlanState state = plan.Step(budget - spent);
-                    spent += plan.Samples - before;
-                    samples += plan.Samples - before;
+                    spent += plan.Cost - before;
                     if (state == PlanState.Running)
                         break;
                     if (state == PlanState.Planned)
@@ -1935,7 +1938,7 @@ namespace Scrapyard.UnitTests.Directing
                     plan = null;
                 }
 
-                steps.Add(Math.Max(samples, 1) + " " + candidates);
+                steps.Add(Math.Max(spent, 1) + " " + candidates);
                 if (ended)
                     return steps;
             }
@@ -1951,6 +1954,50 @@ namespace Scrapyard.UnitTests.Directing
             }
 
             return steps;
+        }
+
+        /// <summary>
+        /// A hut with 200 carts pinned on its roof, the last required: every cart after the
+        /// first overlaps it, so every plan is rejected after 199 spots that take no sample.
+        /// </summary>
+        internal static ThemeDef Junk(PlanContent content, string id = "Junk", int carts = 200)
+        {
+            content.Structure("Cart", PlanBuilder.Box(2, 2, 2));
+            var slots = new SlotDef[carts];
+            for (int i = 0; i < slots.Length; i++)
+                slots[i] = PlanContent.Slot("Cart", PlanContent.Pinned(0, 4, 0), required: i == slots.Length - 1);
+            ThemeDef theme = content.Theme(id, PlanContent.Slot("Hut"), slots);
+            theme.Owner = "SPRT";
+            return theme;
+        }
+
+        // The most one spot of the junk's plan costs: the hut's, the first.
+        private int JunkSpotAtMost(ThemeDef junk)
+        {
+            var plan = new PlanJob(ClusterRoll.Roll(_content.Registry, junk, PlanContent.EarthLike, 5), new SphereTerrain(Centre, Radius), Centre + Up * Radius);
+            plan.Step(1);
+            Assert.True(plan.Cost > 1);
+            return plan.Cost;
+        }
+
+        [Fact]
+        public void SpotsWithoutASampleAreWorkAndEndTheStepNearItsBudget()
+        {
+            ThemeDef junk = Junk(_content);
+            PlacementJob job = Job();
+
+            int work = job.Step(500);
+
+            // The step ends once its work has reached the budget, after the candidate or spot
+            // that reached it: a candidate costs 1, and no spot more than the hut's.
+            Assert.InRange(work, 500, 500 + JunkSpotAtMost(junk) - 1);
+            Assert.Equal(3, job.Candidates);
+
+            // The work is what a PlanJob stepped with the rest of the budget counts, and more
+            // than the samples, which are the terrain's calls.
+            Assert.Equal(Reference(junk, 5, 500, new SphereTerrain(Centre, Radius))[0], work + " " + job.Candidates);
+            Assert.Equal(_terrain.Calls, job.Samples);
+            Assert.True(work > job.Samples + 2 * 199);
         }
 
         [Fact]

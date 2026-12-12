@@ -161,6 +161,9 @@ namespace Scrapyard.Engine.Directing
 
         private long _nextJob = 1;
 
+        // The ground samples of the areas in the update under way.
+        private long _areaSamples;
+
         // Loads so far: an evaluation during which it changed has a record that was replaced.
         private int _loads;
         private bool _enabled = true;
@@ -282,9 +285,10 @@ namespace Scrapyard.Engine.Directing
         /// when on and the table's tick is a multiple of
         /// <see cref="DirectorSettings.RunIntervalTicks"/> (every tick for an interval below
         /// 1), a run: the players are read, each new one gets a record, and some of them are
-        /// evaluated, which notes their travel. Returns the samples the steps took, which can be
-        /// more than the budget; 0 after <see cref="Unload"/>. Called from within one of the
-        /// director's own calls it does nothing and returns 0.
+        /// evaluated, which notes their travel. Returns the work the update did, which can be
+        /// more than the budget: what the jobs' steps returned (<see cref="PlacementJob.Step"/>),
+        /// and 1 for the ground sample of each area counted. 0 after <see cref="Unload"/>.
+        /// Called from within one of the director's own calls it does nothing and returns 0.
         /// </summary>
         public int Update(int sampleBudget)
         {
@@ -293,6 +297,7 @@ namespace Scrapyard.Engine.Directing
 
             Enter();
             long taken = 0;
+            _areaSamples = 0;
             try
             {
                 try
@@ -320,7 +325,7 @@ namespace Scrapyard.Engine.Directing
                 Leave();
             }
 
-            return (int)Math.Min(taken, int.MaxValue);
+            return (int)Math.Min(taken + _areaSamples, int.MaxValue);
         }
 
         /// <summary>
@@ -798,7 +803,8 @@ namespace Scrapyard.Engine.Directing
                 return false;
 
             // 5. The area, around the ground under the player: one who flies high is counted
-            // where they would be on foot.
+            // where they would be on foot. Its sample is counted in what the update returns.
+            _areaSamples++;
             Vector3D ground = planet.Terrain.SurfaceAt(state.Position);
             if (!Still(loads))
                 return false;

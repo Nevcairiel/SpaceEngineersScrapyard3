@@ -68,9 +68,16 @@ namespace Scrapyard.Engine.Planning
         public int Samples { get; private set; }
 
         /// <summary>
+        /// What every spot tried so far has cost, as <see cref="Step"/> counts it against its
+        /// budget: its samples, and 1 for a spot that took none. The work a caller counts
+        /// against a tick's budget; <see cref="Samples"/> or more.
+        /// </summary>
+        public int Cost { get; private set; }
+
+        /// <summary>
         /// Goes on until the spots tried in this call have cost the budget: a spot costs its
-        /// samples, and 1 if it took none. While there is a spot left to try, at least one is
-        /// tried, and the last one may go over.
+        /// samples, and 1 if it took none (<see cref="Cost"/>). While there is a spot left to
+        /// try, at least one is tried, and the last one may go over.
         /// </summary>
         public PlanState Step(int sampleBudget)
         {
@@ -291,6 +298,7 @@ namespace Scrapyard.Engine.Planning
         {
             int cost = Math.Max(_cost, 1);
             Samples += _cost;
+            Cost += cost;
             _cost = 0;
             return cost;
         }

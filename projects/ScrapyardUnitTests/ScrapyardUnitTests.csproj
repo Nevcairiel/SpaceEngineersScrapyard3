@@ -15,6 +15,12 @@
       <HintPath>$(SpaceEngineersBin)\VRage.Math.dll</HintPath>
       <Private>true</Private>
     </Reference>
+    <!-- Only to compile: an overload of the spawn runner's names the game's planet. It is
+         not copied, and a test that calls only the other overload loads nothing of it. -->
+    <Reference Include="Sandbox.Game">
+      <HintPath>$(SpaceEngineersBin)\Sandbox.Game.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />

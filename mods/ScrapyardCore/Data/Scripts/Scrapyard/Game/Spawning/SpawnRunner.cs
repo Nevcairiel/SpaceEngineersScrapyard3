@@ -115,8 +115,10 @@ namespace Scrapyard.Game.Spawning
             _plans.Add(new Planning { Job = new PlanJob(rolled, terrain, site), What = what, Owner = owner, Done = done });
         }
 
-        // The plan jobs share the tick's terrain samples, the earliest given first. A job
-        // that is stepped tries one spot at least, so with nothing left none is stepped.
+        // The plan jobs share the tick's terrain samples, the earliest given first, each
+        // taking off what its step counted against them (PlanJob.Cost): a spot that took
+        // no sample costs 1 too. A job that is stepped tries one spot at least, so with
+        // nothing left none is stepped.
         private void StepPlans()
         {
             if (_plans.Count == 0)
@@ -127,7 +129,7 @@ namespace Scrapyard.Game.Spawning
             for (int i = 0; i < _plans.Count && budget > 0;)
             {
                 Planning planning = _plans[i];
-                int before = planning.Job.Samples;
+                int before = planning.Job.Cost;
                 PlanState state;
                 try
                 {
@@ -142,7 +144,7 @@ namespace Scrapyard.Game.Spawning
                     Log("Scrapyard: error: planning " + planning.What + " failed: " + e);
                 }
 
-                budget -= Math.Max(planning.Job.Samples - before, 1);
+                budget -= Math.Max(planning.Job.Cost - before, 1);
                 if (state == PlanState.Running)
                 {
                     i++;

@@ -90,8 +90,8 @@ namespace Scrapyard.Engine.Directing
         private int[] _refused = new int[0];
         private int _ground;
 
-        // The samples the step under way has taken.
-        private int _samples;
+        // The work of the step under way, as Step returns it.
+        private int _work;
 
         // A step is under way: a step from within it does nothing.
         private bool _stepping;
@@ -140,6 +140,13 @@ namespace Scrapyard.Engine.Directing
         /// <summary>The candidate sites drawn so far, refused, rejected or planned.</summary>
         public int Candidates { get; private set; }
 
+        /// <summary>
+        /// Every terrain sample taken so far: the candidates' ground points and the spots of
+        /// their plans that ended. What <see cref="Step"/> returns is the work, which counts
+        /// what took no sample too.
+        /// </summary>
+        public int Samples { get; private set; }
+
         /// <summary>Its spawn job runs: no step does anything, and it can't be cancelled.</summary>
         public bool Spawning
         {
@@ -156,19 +163,20 @@ namespace Scrapyard.Engine.Directing
         /// were refused in it, when its plan job is still running, or when the budget is
         /// spent; but it does one thing at least, a candidate or a plan's spot, whatever the
         /// budget; a budget below 0 is 0. The plan job is stepped one spot at a time, and the
-        /// step stops after the spot in which the job was cancelled. Returns the terrain
-        /// samples it took: one for each candidate's ground point and what the spots of its
-        /// plan job took; at least 1 for a step that did any work, and 0 for a job that spawns
-        /// or has ended, which a step does nothing to, and for a step called from within a
-        /// step or while the job handles an exception. When the plan job throws, the samples of the spot it threw in are not
-        /// counted: the plan job publishes a spot's samples only when the spot is done.
+        /// step stops after the spot in which the job was cancelled. Returns the work it did,
+        /// as it counted it against the budget: 1 for each candidate drawn, its ground point,
+        /// and the <see cref="PlanJob.Cost"/> of its plan job's spots, which counts a spot
+        /// that took no sample as 1; at least 1 for a step that did any work, and 0 for a job
+        /// that spawns or has ended, which a step does nothing to, and for a step called from
+        /// within a step or while the job handles an exception. When the plan job throws, the
+        /// spot it threw in is not counted: the plan job counts a spot only when it is done.
         /// </summary>
         public int Step(int sampleBudget)
         {
             if (State != PlacementState.Running || _stage == Stage.Spawning || _stepping || _handling)
                 return 0;
 
-            _samples = 0;
+            _work = 0;
             _stepping = true;
             try
             {
@@ -190,7 +198,7 @@ namespace Scrapyard.Engine.Directing
                 _stepping = false;
             }
 
-            return Math.Max(_samples, 1);
+            return Math.Max(_work, 1);
         }
 
         /// <summary>
@@ -300,7 +308,6 @@ namespace Scrapyard.Engine.Directing
         private void Work(int budget)
         {
             DirectorSettings settings = _parts.Settings;
-            int spent = 0;
             int refused = 0;
             bool worked = false;
             while (!Over)
@@ -313,11 +320,12 @@ namespace Scrapyard.Engine.Directing
                         return;
                     }
 
-                    if (worked && (refused >= settings.CandidatesPerTick || spent >= budget))
+                    if (worked && (refused >= settings.CandidatesPerTick || _work >= budget))
                         return;
 
+                    // A candidate costs 1, its ground point or a point that means nothing.
                     worked = true;
-                    spent++;
+                    _work++;
                     if (!Candidate())
                     {
                         refused++;
@@ -325,33 +333,26 @@ namespace Scrapyard.Engine.Directing
                     }
                 }
 
-                // One spot at a time, at least one: each spot's samples are counted as it ends,
-                // and a job cancelled within a spot goes no further. The spots end where one
-                // PlanJob.Step with the rest of the budget would end them: a spot costs its
-                // samples and 1 at least, as PlanJob counts it, and the call that only ends the
-                // plan, after its last spot, is no spot and costs nothing of the plan's part.
-                // What the plan took is then taken from the step's budget as samples.
+                // One spot at a time, at least one: each spot's work is counted as it ends, and
+                // a job cancelled within a spot goes no further. The spots end where one
+                // PlanJob.Step with the rest of the budget would end them, and cost what it
+                // counts: a spot its samples and 1 at least. The call that only ends the plan,
+                // after its last spot, is no spot and costs nothing. The next candidate goes
+                // by the same count: spots without a sample are work too, and a step that
+                // rejected plan after plan of them would otherwise go on far past its budget.
                 worked = true;
                 PlanJob planJob = _planJob;
-                int planBudget = budget - spent;
-                int planSpent = 0;
-                int planSamples = 0;
                 PlanState state;
                 while (true)
                 {
-                    int before = planJob.Samples;
+                    int samples = planJob.Samples;
+                    int cost = planJob.Cost;
                     state = planJob.Step(1);
-                    int grew = planJob.Samples - before;
-                    planSamples += grew;
-                    _samples += grew;
-                    if (Over || state != PlanState.Running)
-                        break;
-                    planSpent += Math.Max(grew, 1);
-                    if (planSpent >= planBudget)
+                    Samples += planJob.Samples - samples;
+                    _work += planJob.Cost - cost;
+                    if (Over || state != PlanState.Running || _work >= budget)
                         break;
                 }
-
-                spent += planSamples;
 
                 if (Over || state == PlanState.Running)
                     return;
@@ -387,7 +388,7 @@ namespace Scrapyard.Engine.Directing
                 return false;
             }
 
-            _samples++;
+            Samples++;
             Vector3D ground = _planet.Terrain.SurfaceAt(point);
             if (Over)
                 return false;
