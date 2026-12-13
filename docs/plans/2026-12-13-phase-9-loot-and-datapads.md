@@ -2,8 +2,8 @@
 
 > **Written 2026-12-13.** Task 1, the spike, is done; its findings are below and in the
 > notes (*Loot*). Tasks 2 to 7 were written out after it and after Hendrik's answers, and
-> rewritten after Astra's review of the plan (19 findings). Tasks 2 and 3 are done. No
-> question is open. Task 4's text was rewritten after Astra's review of it.
+> rewritten after Astra's review of the plan (19 findings). Tasks 2 to 4 are done. No
+> question is open.
 
 **Goal:** The containers of a spawned cluster hold what the loot rule sets say, not what the
 prefab file had in them, and datapads with story texts lie in some of them. Nothing of loot is saved: a cluster that was saved before its
@@ -443,6 +443,19 @@ and nothing of it is changed):
 - The existing theme tests pass unchanged, and one test holds the shared draw by itself.
 
 ### Task 4: The queue (engine)
+
+**Done (2026-12-13),** reviewed by Astra twice, 2609 unit tests (114 of them the
+queue's). Built as written below. Beyond it: an `Update` called from inside the queue's
+own update does nothing; after an `Unload` nothing is called, counted or logged, also
+when the unload came from inside a world or log call; the suffix "ended before its loot
+was done" is written whenever the record goes with anything still due, pieces not yet
+begun among them; an exception while a piece is begun (validated content gives none)
+costs that piece and that update, with the line `Scrapyard: error: loot: the update
+failed: …`; an error line has the exception's whole text in one line. The error lines'
+middle parts: "finding its loot rule set: …", "listing its blocks: …", "emptying it:
+…", "filling it from '<type>': …", "adding the datapad '<title>': …". Left: a table
+clock saturated at `long.MaxValue` stalls the wait, and a cluster id reused before the
+queue saw the old record go gets the old cluster's loot (roadmap, *Found in phase 9*).
 
 Rewritten after Astra's review of this task's text (2026-12-13, twelve findings): the
 world's answers, the budget at every step, how the table is read, and what the line

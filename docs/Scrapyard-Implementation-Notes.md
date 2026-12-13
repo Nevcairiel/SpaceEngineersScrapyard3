@@ -1188,6 +1188,16 @@ of the three.
   just below and would give three; the explicit cast to `float` is what forces it, read
   in the IL and run on x86 and x64). A later rule's share is of the blocks no earlier
   rule filled. A block gets at most one datapad.
+- **The queue** (phase 9 task 4): `Engine/Loot/LootQueue`, with `ILootWorld` as the
+  game's side. A cluster is begun three ticks after its job ended (`OwnSplitFrames`
+  plus one). A tick's units are spent on beginning a piece (rule set, listing, roll, in
+  one go), on every block looked at, and on taking out a cluster whose record is gone;
+  so the units bound blocks and pieces, not time. A record is gone exactly when
+  `ClusterTable.Cluster(id)` is null; a held end is no end yet. The table is asked
+  before every call to the world, because a close or a split inside a world call
+  changes the table at once; for the same reason a piece's grids are copied out of the
+  record first. A fill that fails may leave a block partly filled (read:
+  `GenerateContent` adds item by item); it is counted as left and not tried again.
 - **A draw by weight** that is not a pool's is `Engine/Weights.Draw`: the theme pick and
   the datapad stories use it. `PoolPick` keeps its own, for its share of "nothing".
 - **Datapad limits** are checked in `DefinitionBuilder.AddDatapadSet` on the cleaned text,
