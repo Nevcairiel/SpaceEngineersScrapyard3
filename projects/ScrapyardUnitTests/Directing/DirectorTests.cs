@@ -1619,12 +1619,12 @@ namespace Scrapyard.UnitTests.Directing
             Assert.Equal(1, Errors());
             Assert.Contains(_log, line => line.StartsWith("Scrapyard: error: director: ", StringComparison.Ordinal) && line.Contains("the planet throws"));
 
-            // The same kind again within the hour: held back.
+            // The same kind again within the minute (ErrorRepeatTicks, 3600 ticks): held back.
             To(960);
             Assert.Equal(1, Errors());
             Assert.Empty(D.Jobs);
 
-            // The line an hour on counts player 2's at 60, which the cap dropped, and the
+            // The line a minute on counts player 2's at 60, which the cap dropped, and the
             // three pairs held back at 960, 1860 and 2760.
             To(3660);
             Assert.Equal(2, Errors());
@@ -2095,7 +2095,7 @@ namespace Scrapyard.UnitTests.Directing
         }
 
         [Fact]
-        public void AWorldThatThrowsInEveryRunWritesALineAnHour()
+        public void AWorldThatThrowsInEveryRunWritesALineAMinute()
         {
             _world.PlayersThrow = new InvalidOperationException("the world throws");
 
@@ -2108,7 +2108,7 @@ namespace Scrapyard.UnitTests.Directing
         }
 
         [Fact]
-        public void TwoPlayersWhoseEvaluationsThrowInEveryRunWriteALineAnHour()
+        public void TwoPlayersWhoseEvaluationsThrowInEveryRunWriteALineAMinute()
         {
             _settings.EvaluationIntervalTicks = 60;
             _world.PlanetThrows = new InvalidOperationException("the planet throws");
@@ -2122,7 +2122,7 @@ namespace Scrapyard.UnitTests.Directing
         }
 
         [Fact]
-        public void TwoKindsInAlternateRunsAreEachWrittenOnceAnHour()
+        public void TwoKindsInAlternateRunsAreEachWrittenOnceAMinute()
         {
             _settings.EvaluationIntervalTicks = 60;
             Put(Player(1, OnA(0)));
@@ -2168,7 +2168,7 @@ namespace Scrapyard.UnitTests.Directing
         }
 
         [Fact]
-        public void TheSameErrorIsWrittenAgainAnHourAfterItsLastLine()
+        public void TheSameErrorIsWrittenAgainAMinuteAfterItsLastLine()
         {
             _world.PlayersThrow = new InvalidOperationException("the world throws");
             To(60);
@@ -2696,12 +2696,12 @@ namespace Scrapyard.UnitTests.Directing
         // --- a log that is missing or throws ------------------------------------------------------
 
         /// <summary>
-        /// An hour of ordinary work with a director made once with the log given: player 1
+        /// A minute (3600 ticks) of ordinary work with a director made once with the log given: player 1
         /// walks across planet A and gets clusters, player 2's jobs on planet B fail; a planet
         /// throws at 960, the players at 1860 and at the tick after each spawn's callback.
         /// Returns the records, the jobs and the themes, as text.
         /// </summary>
-        private static string AnHour(string logKind, bool noGameChecks, List<string> lines)
+        private static string AMinute(string logKind, bool noGameChecks, List<string> lines)
         {
             var t = new DirectorTests();
             t._logKind = logKind;
@@ -2746,12 +2746,12 @@ namespace Scrapyard.UnitTests.Directing
         }
 
         [Fact]
-        public void AnHourWithALogThatIsMissingOrThrowsKeepsTheSameRecords()
+        public void AMinuteWithALogThatIsMissingOrThrowsKeepsTheSameRecords()
         {
             var lines = new List<string>();
-            string working = AnHour("working", false, lines);
+            string working = AMinute("working", false, lines);
 
-            // It was an hour with spawns, failures and every error the collaborators can provoke.
+            // It was a minute with spawns, failures and every error the collaborators can provoke.
             Assert.Contains(lines, line => line.Contains(": spawned as cluster "));
             Assert.Contains(lines, line => line.Contains(": failed: no theme"));
             foreach (string what in new[]
@@ -2762,9 +2762,9 @@ namespace Scrapyard.UnitTests.Directing
             })
                 Assert.Contains(lines, line => line.StartsWith("Scrapyard: error: director: " + what, StringComparison.Ordinal));
 
-            Assert.Equal(working, AnHour("none", false, new List<string>()));
-            Assert.Equal(working, AnHour("throwing", false, new List<string>()));
-            Assert.Equal(working, AnHour("working", true, new List<string>()));
+            Assert.Equal(working, AMinute("none", false, new List<string>()));
+            Assert.Equal(working, AMinute("throwing", false, new List<string>()));
+            Assert.Equal(working, AMinute("working", true, new List<string>()));
         }
 
         // --- rules held since the re-read ---------------------------------------------------------
