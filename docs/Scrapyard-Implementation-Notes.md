@@ -1179,6 +1179,17 @@ of the three.
 - **The fills-nothing warning** counts a structure as spawned alone only when its mod's
   defaults name an `Owner` (`/sy structure` refuses it otherwise), and its walk through
   slots, for themes too, passes over a slot with `Chance` 0 or a `Count` of 0.
+- **The roll** (phase 9 task 3): `Engine/Loot/LootRoll.Of`, for all blocks of one piece
+  at once. Its order of draws is in its class comment and held by tests with a scripted
+  generator (`RandomScript`, which checks method and bound of every call: on .NET
+  Framework `Random.Next(int)` does not go through `NextDouble()`, both go through the
+  protected `Sample()`). A `Count` always costs one draw, a `Fraction` none; a fraction
+  is multiplied in single precision (0.7 of five is 3.5 and gives four; in double it is
+  just below and would give three; the explicit cast to `float` is what forces it, read
+  in the IL and run on x86 and x64). A later rule's share is of the blocks no earlier
+  rule filled. A block gets at most one datapad.
+- **A draw by weight** that is not a pool's is `Engine/Weights.Draw`: the theme pick and
+  the datapad stories use it. `PoolPick` keeps its own, for its share of "nothing".
 - **Datapad limits** are checked in `DefinitionBuilder.AddDatapadSet` on the cleaned text,
   against `DatapadText.MaxBodyLength` (1000) and `MaxTitleLength` (250), in UTF-16 units as
   the game counts (`MyObjectBuilder_Datapad.DATA_CHAR_LIMIT`, `NAME_CHAR_LIMIT`, read). An

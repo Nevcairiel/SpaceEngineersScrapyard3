@@ -2,8 +2,8 @@
 
 > **Written 2026-12-13.** Task 1, the spike, is done; its findings are below and in the
 > notes (*Loot*). Tasks 2 to 7 were written out after it and after Hendrik's answers, and
-> rewritten after Astra's review of the plan (19 findings). Task 2 is done. No question
-> is open.
+> rewritten after Astra's review of the plan (19 findings). Tasks 2 and 3 are done. No
+> question is open.
 
 **Goal:** The containers of a spawned cluster hold what the loot rule sets say, not what the
 prefab file had in them, and datapads with story texts lie in some of them. Nothing of loot is saved: a cluster that was saved before its
@@ -317,6 +317,17 @@ and one that straddles nothing (a lone BMP text gives no warning); an entry left
 does not take the set with it.
 
 ### Task 3: The roll (engine)
+
+**Done (2026-12-13),** reviewed by Astra, 2495 unit tests. As built, for task 4:
+`LootBlock(type, subtype, grid, min, block)` with readonly fields; `PieceLoot.Blocks`, a
+`List<BlockLoot>` in listed order, each with `Block`, `Action` (`LootAction.Untouched`,
+`Emptied`, `Filled`), `Container` and `Datapad` (the loaded `DatapadEntry`, not a copy:
+read only); `LootRoll.Of(ruleSet, blocks, datapadSets, used, random)` with `datapadSets`
+an `IDictionary<string, DatapadSet>` and `used` a `Dictionary<string, HashSet<int>>`. A
+null rule set is the caller's to pass over. A set's key enters `used` only when one of
+its stories is used. The shared draw is `Scrapyard.Engine.Weights.Draw(IList<double>,
+Random)`. The scripted generator for tests is `RandomScript` in the unit tests' `Loot`
+folder (`Double(answer)`, `Below(max, answer)`, `AssertUsedUp()`).
 
 Rewritten after Astra's review of this task's text (2026-12-13, nine findings): the order
 of draws is now fixed to the single call, so that two developers would write the same.
