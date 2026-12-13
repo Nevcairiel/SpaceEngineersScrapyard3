@@ -41,6 +41,10 @@ namespace Scrapyard.Engine.Content
                 return mods;
             }
 
+            // The loot rule sets named on the content as written: by structures, themes,
+            // structure profiles (also unused ones) and mods' defaults, qualified.
+            private readonly HashSet<string> _namedLoot = new HashSet<string>();
+
             private void Later(Where at, string text)
             {
                 _unreferenced.Add(new KeyValuePair<Where, string>(at, text));
@@ -49,7 +53,7 @@ namespace Scrapyard.Engine.Content
             public void WarnUnreferenced()
             {
                 var pieces = new HashSet<string>();
-                var loot = new HashSet<string>();
+                HashSet<string> loot = _namedLoot;
                 var datapads = new HashSet<string>();
 
                 foreach (PoolDef pool in _registry.Pools.Values)
@@ -183,9 +187,10 @@ namespace Scrapyard.Engine.Content
             }
 
             // What is written so that it can never do anything: a 0 where a weight, a count or
-            // a chance is expected, datapads from a set without entries, a slot of a theme
-            // whose conditions rule out the theme's. Looked at in what is left at the end,
-            // so that nothing is said about what an error has taken out.
+            // a chance is expected, datapads from a set without entries or with weights of 0
+            // only, a loot rule set without rules, a slot of a theme whose conditions rule
+            // out the theme's. Looked at in what is left at the end, so that nothing is said
+            // about what an error has taken out.
             public void WarnWhatNeverDoesAnything()
             {
                 foreach (ThemeDef theme in _registry.Themes.Values)
@@ -210,6 +215,16 @@ namespace Scrapyard.Engine.Content
                     }
                 }
 
+                // Only entries that were kept: one left out for an error has that error.
+                foreach (DatapadSet set in _registry.DatapadSets.Values)
+                {
+                    foreach (DatapadEntry entry in set.Entries)
+                    {
+                        if (entry.Weight <= 0)
+                            _log.Warning(set.At, "datapad " + entry.Number + " '" + entry.Title + "': its Weight is 0, so it is never picked");
+                    }
+                }
+
                 foreach (LootRuleSet set in _registry.LootRuleSets.Values)
                 {
                     foreach (LootRule rule in set.Rules)
@@ -228,9 +243,23 @@ namespace Scrapyard.Engine.Content
                             _log.Warning(set.At, which + "<Datapads>: its Count is 0, so the rule drops no datapads");
                         if (drop.Chance <= 0)
                             _log.Warning(set.At, which + "<Datapads>: its Chance is 0, so the rule drops no datapads");
-                        if (_registry.DatapadSets.TryGetValue(drop.From, out from) && from.Entries.Count == 0)
-                            _log.Warning(set.At, which + "<Datapads> From=\"" + ContentIds.Shown(drop.From, set.Mod) + "\": the datapad set has no entries, so the rule drops no datapads");
+                        if (!_registry.DatapadSets.TryGetValue(drop.From, out from))
+                            continue;
+                        string fromText = which + "<Datapads> From=\"" + ContentIds.Shown(drop.From, set.Mod) + "\": ";
+                        if (from.Entries.Count == 0)
+                            _log.Warning(set.At, fromText + "the datapad set has no entries, so the rule drops no datapads");
+                        else if (!from.Entries.Exists(entry => entry.Weight > 0))
+                            _log.Warning(set.At, fromText + "every entry of the datapad set has a Weight of 0, so the rule drops no datapads");
                     }
+                }
+
+                // A set something names that has no rule, as written or once errors took its
+                // rules out. A set nothing names has its own warning. Said also to a mod with
+                // errors: the set is left with nothing whatever named it.
+                foreach (LootRuleSet set in _registry.LootRuleSets.Values)
+                {
+                    if (set.Rules.Count == 0 && _namedLoot.Contains(set.Key))
+                        _log.Warning(set.At, "the set has no rule that can be used, so it fills nothing");
                 }
             }
 

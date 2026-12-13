@@ -236,17 +236,22 @@ namespace Scrapyard.Engine.Content
 
             // --- loot and processing against the game ---------------------------------
 
-            // A rule whose container type the game doesn't have would fill nothing: it is left out.
+            // A rule whose container type the game doesn't have, or has without items, would
+            // fill nothing: it is left out.
             public void CheckContainerTypes(IGameData game)
             {
                 foreach (LootRuleSet set in _registry.LootRuleSets.Values)
                 {
                     foreach (LootRule rule in new List<LootRule>(set.Rules))
                     {
-                        if (game.HasContainerType(rule.Container))
+                        ContainerTypeState state = game.ContainerType(rule.Container);
+                        if (state == ContainerTypeState.WithItems)
                             continue;
 
-                        _log.Error(set.At, "rule " + rule.Number + ": Container=\"" + rule.Container + "\": the game has no container type with this name. The rule is left out");
+                        string container = "rule " + rule.Number + ": Container=\"" + rule.Container + "\": ";
+                        _log.Error(set.At, container + (state == ContainerTypeState.Missing
+                            ? "the game has no container type with this name. The rule is left out"
+                            : "the game's container type with this name holds no items, so the rule would fill nothing. The rule is left out"));
                         set.Rules.Remove(rule);
                     }
                 }

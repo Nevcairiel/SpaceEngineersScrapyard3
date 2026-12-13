@@ -48,6 +48,9 @@ namespace Scrapyard.Tests.Cases
             "(NPC-SY)O2H2-LootContainer",
         };
 
+        // The testing mod's container type with an empty <Items />.
+        private const string WithoutItems = "ScrapyardTests-WithoutItems";
+
         public string Name
         {
             get { return "prefabs-readable"; }
@@ -100,6 +103,11 @@ namespace Scrapyard.Tests.Cases
                 if (definitions.GetContainerTypeDefinition(container) == null)
                     return "the game has no container type '" + container + "'";
             }
+
+            MyContainerTypeDefinition bare = definitions.GetContainerTypeDefinition(WithoutItems);
+            if (bare == null || bare.Items == null || bare.Items.Length != 0)
+                return "the testing mod's container type '" + WithoutItems + "' is " + (bare == null ? "not there" : bare.Items == null ? "there with null items" : "there with " + bare.Items.Length + " items")
+                    + ", expected there with an empty list of items";
 
             if (definitions.GetContainerTypeDefinition("no-such-container") != null)
                 return "a container type was returned for a name that none has";
@@ -194,8 +202,11 @@ namespace Scrapyard.Tests.Cases
             if (game.HasBlockType("CargoContaner", null) || game.HasBlockType("CargoContainer", "Nope") || game.HasBlockType(null, "Nope"))
                 return "GameData knows a block type the game doesn't have";
 
-            if (!game.HasContainerType(ContainerTypes[0]) || game.HasContainerType("no-such-container"))
-                return "GameData is wrong about container types";
+            ContainerTypeState with = game.ContainerType(ContainerTypes[0]);
+            ContainerTypeState without = game.ContainerType(WithoutItems);
+            ContainerTypeState missing = game.ContainerType("no-such-container");
+            if (with != ContainerTypeState.WithItems || without != ContainerTypeState.WithoutItems || missing != ContainerTypeState.Missing)
+                return "GameData says " + with + " for '" + ContainerTypes[0] + "', " + without + " for '" + WithoutItems + "' and " + missing + " for a name none has; expected WithItems, WithoutItems and Missing";
 
             return null;
         }

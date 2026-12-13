@@ -336,34 +336,13 @@ namespace Scrapyard.Game.Commands
         {
             try
             {
-                if (plan == null)
-                {
-                    reply("not placed: " + rejection);
-                    return;
-                }
-
-                reply("planned " + Pieces(plan.Pieces.Count) + (plan.Dropped.Count > 0 ? ", " + plan.Dropped.Count + " left out" : ""));
-
-                int added = 0;
-                foreach (PieceOutcome outcome in job.Outcomes)
-                {
-                    if (outcome == PieceOutcome.Added)
-                        added++;
-                }
-
-                reply(added == plan.Pieces.Count
-                    ? "spawned " + Pieces(added)
-                    : "spawned " + added + " of " + Pieces(plan.Pieces.Count) + (job.Failures.Count > 0 ? ": " + job.Failures[0] : ""));
+                foreach (string line in SpawnReply.Lines(plan, job, rejection))
+                    reply(line);
             }
             catch (Exception e)
             {
                 MyLog.Default.WriteLineAndConsole("Scrapyard: error: a command's reply failed: " + e);
             }
-        }
-
-        private static string Pieces(int count)
-        {
-            return count + (count == 1 ? " piece" : " pieces");
         }
 
         // Where the one who typed is and which way they face: what they control (their

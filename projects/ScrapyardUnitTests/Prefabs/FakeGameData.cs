@@ -15,6 +15,7 @@ namespace Scrapyard.UnitTests.Prefabs
         private readonly HashSet<string> _unreadable = new HashSet<string>();
         private readonly HashSet<string> _failing = new HashSet<string>();
         private readonly HashSet<string> _containers = new HashSet<string>();
+        private readonly HashSet<string> _emptyContainers = new HashSet<string>();
         private readonly HashSet<string> _blocks = new HashSet<string>();
 
         /// <summary>
@@ -75,9 +76,17 @@ namespace Scrapyard.UnitTests.Prefabs
             return this;
         }
 
+        /// <summary>A container type that holds items.</summary>
         public FakeGameData WithContainer(string name)
         {
             _containers.Add(name);
+            return this;
+        }
+
+        /// <summary>A container type the game has without items, also with <see cref="AnyPrefab"/> or <see cref="AnyDefinition"/>.</summary>
+        public FakeGameData WithEmptyContainer(string name)
+        {
+            _emptyContainers.Add(name);
             return this;
         }
 
@@ -109,9 +118,11 @@ namespace Scrapyard.UnitTests.Prefabs
             Freed.Add(name);
         }
 
-        public bool HasContainerType(string name)
+        public ContainerTypeState ContainerType(string name)
         {
-            return AnyPrefab || AnyDefinition || _containers.Contains(name);
+            if (_emptyContainers.Contains(name))
+                return ContainerTypeState.WithoutItems;
+            return AnyPrefab || AnyDefinition || _containers.Contains(name) ? ContainerTypeState.WithItems : ContainerTypeState.Missing;
         }
 
         public bool HasBlockType(string type, string subtype)

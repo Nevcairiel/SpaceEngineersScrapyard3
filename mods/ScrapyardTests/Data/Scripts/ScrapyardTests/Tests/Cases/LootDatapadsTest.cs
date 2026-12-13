@@ -29,11 +29,11 @@ namespace Scrapyard.Tests.Cases
 {
     /// <summary>
     /// The datapads <see cref="GameLootWorld"/> adds: their text read back, how equal and
-    /// different ones stack, the game's limits held to the engine's, and three inventories
-    /// that do not take one: full, refusing it, and with every item slot taken. On the
-    /// example's hangar, spawned by a runner and tracker of the case's own, and on blocks
-    /// placed on a grid of the case's own; no queue takes part. Every grid it made is removed
-    /// again.
+    /// different ones stack, the game's limits and the mod's beside them, a story of the
+    /// mod's most bytes, and three inventories that do not take one: full, refusing it, and
+    /// with every item slot taken. On the example's hangar, spawned by a runner and tracker
+    /// of the case's own, and on blocks placed on a grid of the case's own; no queue takes
+    /// part. Every grid it made is removed again.
     /// </summary>
     public sealed class LootDatapadsTest : IGameTest
     {
@@ -45,6 +45,10 @@ namespace Scrapyard.Tests.Cases
         private static readonly Vector3I SlotsAt = new Vector3I(0, 1, 2);
 
         private const string Title = "Tag 41 – Grüße aus Öd";
+
+        // What the game's data keeps of a datapad, in UTF-16 units (MyObjectBuilder_Datapad).
+        private const int GameBodyLimit = 1000;
+        private const int GameTitleLimit = 250;
 
         // The items that fill the item slots, one stack each.
         private static readonly string[] Ores = { "Stone", "Iron", "Nickel", "Cobalt", "Magnesium", "Silicon", "Silver", "Gold", "Platinum", "Uranium", "Ice", "Scrap" };
@@ -161,7 +165,7 @@ namespace Scrapyard.Tests.Cases
             _assembler = LootCase.Place(_placed, typeof(MyObjectBuilder_Assembler), "LargeAssembler", AssemblerAt);
             _slots = LootCase.Place(_placed, typeof(MyObjectBuilder_CargoContainer), "LargeBlockSmallContainer", SlotsAt);
 
-            var parts = new Func<string>[] { ReadBack, Stacks, Limits, Full, Refused, SlotsTaken };
+            var parts = new Func<string>[] { ReadBack, Stacks, Limits, LargestStory, Full, Refused, SlotsTaken };
             foreach (Func<string> part in parts)
             {
                 wrong = part();
@@ -272,28 +276,67 @@ namespace Scrapyard.Tests.Cases
             return null;
         }
 
-        // The game's limits are the engine's, and the game cuts at them.
+        // The game keeps a text of 1000 UTF-16 units and a title of 250, and cuts at them;
+        // the mod's own limits are named beside them and held to them.
         private string Limits()
         {
-            if (MyObjectBuilder_Datapad.DATA_CHAR_LIMIT != DatapadText.MaxBodyLength || MyObjectBuilder_Datapad.NAME_CHAR_LIMIT != DatapadText.MaxTitleLength)
-                return "the game's datapad limits are " + MyObjectBuilder_Datapad.DATA_CHAR_LIMIT + " for the text and " + MyObjectBuilder_Datapad.NAME_CHAR_LIMIT + " for the title, the engine's "
-                    + DatapadText.MaxBodyLength + " and " + DatapadText.MaxTitleLength;
+            if (MyObjectBuilder_Datapad.DATA_CHAR_LIMIT != GameBodyLimit || MyObjectBuilder_Datapad.NAME_CHAR_LIMIT != GameTitleLimit)
+                return "the game's datapad limits are " + MyObjectBuilder_Datapad.DATA_CHAR_LIMIT + " for the text and " + MyObjectBuilder_Datapad.NAME_CHAR_LIMIT + " for the title, expected "
+                    + GameBodyLimit + " and " + GameTitleLimit;
+            if (DatapadText.MaxBodyLength != MyObjectBuilder_Datapad.DATA_CHAR_LIMIT - 1 || DatapadText.MaxTitleLength != MyObjectBuilder_Datapad.NAME_CHAR_LIMIT)
+                return "the mod's datapad limits are " + DatapadText.MaxBodyLength + " for the text and " + DatapadText.MaxTitleLength + " for the title, expected one below the game's "
+                    + MyObjectBuilder_Datapad.DATA_CHAR_LIMIT + " and the game's " + MyObjectBuilder_Datapad.NAME_CHAR_LIMIT;
+            LootCase.Note(Name, "the game keeps a datapad text of " + MyObjectBuilder_Datapad.DATA_CHAR_LIMIT + " UTF-16 units and a title of " + MyObjectBuilder_Datapad.NAME_CHAR_LIMIT
+                + "; a datapad of the mod may have a text of " + DatapadText.MaxBodyLength + ", a title of " + DatapadText.MaxTitleLength + " and " + DatapadText.MaxBytes + " bytes of UTF-8 together");
 
             LootBlock freight2 = Fresh(_freight2);
             if (freight2 == null)
                 return "a fresh listing lacks Freight2";
-            string title = Text('T', DatapadText.MaxTitleLength + 1);
-            string body = Text('B', DatapadText.MaxBodyLength + 1);
+            string title = Text('T', GameTitleLimit + 1);
+            string body = Text('B', GameBodyLimit + 1);
             if (!_world.AddDatapad(freight2, title, body))
                 return "adding the datapad over both limits answered false";
 
             MyInventory inventory = LootCase.Inventory(_freight2);
-            List<MyPhysicalInventoryItem> pads = Datapads(inventory, title.Substring(0, DatapadText.MaxTitleLength));
+            List<MyPhysicalInventoryItem> pads = Datapads(inventory, title.Substring(0, GameTitleLimit));
             if (pads.Count != 1)
-                return "Freight2 holds " + LootCase.Contents(inventory) + ", expected one datapad titled with the first " + DatapadText.MaxTitleLength + " characters of a title of " + title.Length;
+                return "Freight2 holds " + LootCase.Contents(inventory) + ", expected one datapad titled with the first " + GameTitleLimit + " characters of a title of " + title.Length;
             var pad = (MyObjectBuilder_Datapad)pads[0].Content;
-            if (pad.Data != body.Substring(0, DatapadText.MaxBodyLength))
-                return "a text of " + body.Length + " characters came back as " + Compare(body.Substring(0, DatapadText.MaxBodyLength), pad.Data);
+            if (pad.Data != body.Substring(0, GameBodyLimit))
+                return "a text of " + body.Length + " characters came back as " + Compare(body.Substring(0, GameBodyLimit), pad.Data);
+            return null;
+        }
+
+        // A story of exactly the mod's most bytes, with letters of one, two and three bytes,
+        // comes back whole.
+        private string LargestStory()
+        {
+            LootBlock freight2 = Fresh(_freight2);
+            if (freight2 == null)
+                return "a fresh listing lacks Freight2";
+
+            const string Title900 = "Tag 900 – Grüße aus 東京";
+            const string More = "Öl und 界. ";
+            var body = new StringBuilder(Body()).Append("\n\n");
+            while (Encoding.UTF8.GetByteCount(Title900) + Encoding.UTF8.GetByteCount(body.ToString() + More) <= DatapadText.MaxBytes)
+                body.Append(More);
+            while (Encoding.UTF8.GetByteCount(Title900) + Encoding.UTF8.GetByteCount(body.ToString()) < DatapadText.MaxBytes)
+                body.Append('.');
+            string text = body.ToString();
+            int bytes = Encoding.UTF8.GetByteCount(Title900) + Encoding.UTF8.GetByteCount(text);
+            if (bytes != DatapadText.MaxBytes || text.Length > DatapadText.MaxBodyLength || DatapadText.HasSurrogate(text))
+                return "the case's story of " + bytes + " bytes and " + text.Length + " UTF-16 units is not one the content would take at its limit of " + DatapadText.MaxBytes + " bytes";
+            LootCase.Note(Name, "a story of " + bytes + " bytes: a title of " + Title900.Length + " UTF-16 units and a text of " + text.Length);
+
+            if (!_world.AddDatapad(freight2, Title900, text))
+                return "adding the story of " + bytes + " bytes answered false";
+            MyInventory inventory = LootCase.Inventory(_freight2);
+            List<MyPhysicalInventoryItem> pads = Datapads(inventory, Title900);
+            if (pads.Count != 1 || pads[0].Amount != 1)
+                return "Freight2 holds " + LootCase.Contents(inventory) + ", expected one datapad titled '" + Title900 + "'";
+            var pad = (MyObjectBuilder_Datapad)pads[0].Content;
+            if (pad.Data != text)
+                return "the story of " + bytes + " bytes came back as " + Compare(text, pad.Data);
             return null;
         }
 

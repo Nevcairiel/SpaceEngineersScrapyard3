@@ -21,5 +21,8 @@ namespace Scrapyard.Engine.Content.Definitions
         public string Body;
 
         public float Weight = 1;
+
+        /// <summary>Its place in the set as written, from 1, also when entries before it were left out.</summary>
+        public int Number;
     }
 }

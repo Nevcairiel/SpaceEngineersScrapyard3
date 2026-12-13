@@ -7,16 +7,33 @@ namespace Scrapyard.Engine.Content
     public static class DatapadText
     {
         /// <summary>
-        /// The longest body a datapad keeps, in UTF-16 units: the game cuts a longer one
-        /// (MyObjectBuilder_Datapad.DATA_CHAR_LIMIT).
+        /// The longest body a datapad of ours may have, in UTF-16 units. The game's data
+        /// keeps 1000 (MyObjectBuilder_Datapad.DATA_CHAR_LIMIT), but its edit screen writes
+        /// at most DATA_CHAR_LIMIT - 1 as it opens and saves that on OK (read,
+        /// MyGuiDatapadEditScreen.MultilineTextChanged). A line break is one unit.
+        /// <para>
+        /// Today <see cref="MaxBytes"/> is reached first, so no body fails this check alone.
+        /// It is kept on purpose, for the day the byte limit is raised: do not take it out
+        /// as dead.
+        /// </para>
         /// </summary>
-        public const int MaxBodyLength = 1000;
+        public const int MaxBodyLength = 999;
 
         /// <summary>
         /// The longest title a datapad keeps, in UTF-16 units: the game cuts a longer one
-        /// (MyObjectBuilder_Datapad.NAME_CHAR_LIMIT).
+        /// (MyObjectBuilder_Datapad.NAME_CHAR_LIMIT), and its edit screen's text box has the
+        /// same limit.
         /// </summary>
         public const int MaxTitleLength = 250;
+
+        /// <summary>
+        /// The most bytes of UTF-8 a datapad's title and body may have together. The game
+        /// sends a new item to the clients that have its grid in one state packet, never
+        /// divided, and holds back every later change of that inventory while one does not
+        /// fit; with nothing else in the packet about 1000 bytes of the two texts fit (read,
+        /// not seen in a run). This leaves about 100 of room.
+        /// </summary>
+        public const int MaxBytes = 900;
 
         /// <summary>
         /// Removes the file's indentation and the empty lines at the start and end, and keeps
@@ -97,7 +114,10 @@ namespace Scrapyard.Engine.Content
 
         /// <summary>
         /// Whether the text holds any surrogate code unit, paired or alone. A character
-        /// outside the Basic Multilingual Plane, such as an emoji, is a pair of them.
+        /// outside the Basic Multilingual Plane, such as an emoji, is a pair of them. The
+        /// game's network writer encodes a string in chunks of UTF-16 units and breaks a pair
+        /// that falls on a chunk's edge (read, BitStream.WritePrefixLengthString), and the
+        /// XML sector file loses such a character.
         /// </summary>
         public static bool HasSurrogate(string text)
         {

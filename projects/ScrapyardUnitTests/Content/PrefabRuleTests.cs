@@ -33,6 +33,12 @@ namespace Scrapyard.UnitTests.Content
             return "<Structure Prefab=\"Hall\"><Slot Ref=\"" + slotRef + "\"" + slotAttributes + ">" + (pin ?? Pin()) + "</Slot></Structure>";
         }
 
+        // Every message, as "E|W mod Kind 'id': text".
+        private List<string> All()
+        {
+            return Log.Messages.Select(m => (m.Severity == ContentSeverity.Error ? "E " : "W ") + m.Mod + " " + m.Kind + " '" + m.Id + "': " + m.Text).ToList();
+        }
+
         // Every message but the "nothing refers to this" ones, as "E|W mod Kind 'id': text".
         private List<string> Said()
         {
@@ -274,6 +280,114 @@ namespace Scrapyard.UnitTests.Content
             Assert.Equal(new[] { "E A LootRules 'L': rule 1: Container=\"Nope\": the game has no container type with this name. The rule is left out" }, Said());
             Assert.Equal(2, Assert.Single(registry.LootRuleSets["A/L"].Rules).Number);
             Assert.Equal("A/L", registry.Structures["A/Hall"].Loot);
+        }
+
+        private const string SetFillsNothing = "W A LootRules 'L': the set has no rule that can be used, so it fills nothing";
+
+        [Fact]
+        public void AContainerTypeWithoutItemsCostsTheRuleWithoutTheLaterWarnings()
+        {
+            OnlyTheseExist();
+            Game.WithEmptyContainer("Bare");
+
+            // Rule 1 would get warnings for its Count of 0 and its unknown block, were it kept.
+            ContentRegistry registry = Load(Loot + "<LootRules Id=\"L\"><Rule Container=\"Bare\" Count=\"0\"><Block Type=\"Modded\" /></Rule>"
+                + "<Rule Container=\"Box\" Count=\"1\"><Block Type=\"CargoContainer\" /></Rule></LootRules>");
+
+            Assert.Equal(new[] { "E A LootRules 'L': rule 1: Container=\"Bare\": the game's container type with this name holds no items, so the rule would fill nothing. The rule is left out" },
+                Said());
+            Assert.Equal(2, Assert.Single(registry.LootRuleSets["A/L"].Rules).Number);
+        }
+
+        [Fact]
+        public void ANamedSetWrittenWithoutRulesFillsNothing()
+        {
+            OnlyTheseExist();
+
+            ContentRegistry registry = Load(Loot + "<LootRules Id=\"L\" />");
+
+            Assert.Equal(new[] { SetFillsNothing }, Said());
+            Assert.Equal("A/L", registry.Structures["A/Hall"].Loot);
+        }
+
+        [Fact]
+        public void ASetEmptiedByItsLastRulesMissingTypeFillsNothing()
+        {
+            OnlyTheseExist();
+
+            ContentRegistry registry = Load(Loot + "<LootRules Id=\"L\"><Rule Container=\"Nope\" Count=\"1\"><Block Type=\"CargoContainer\" /></Rule></LootRules>");
+
+            // Said also to a mod with errors.
+            Assert.Equal(new[] { "E A LootRules 'L': rule 1: Container=\"Nope\": the game has no container type with this name. The rule is left out", SetFillsNothing }, Said());
+            Assert.Empty(registry.LootRuleSets["A/L"].Rules);
+            Assert.Equal("A/L", registry.Structures["A/Hall"].Loot);
+        }
+
+        [Fact]
+        public void ASetEmptiedByATypeWithoutItemsFillsNothing()
+        {
+            OnlyTheseExist();
+            Game.WithEmptyContainer("Bare");
+
+            Load(Loot + "<LootRules Id=\"L\"><Rule Container=\"Bare\" Count=\"1\"><Block Type=\"CargoContainer\" /></Rule></LootRules>");
+
+            Assert.Equal(new[]
+            {
+                "E A LootRules 'L': rule 1: Container=\"Bare\": the game's container type with this name holds no items, so the rule would fill nothing. The rule is left out",
+                SetFillsNothing,
+            }, Said());
+        }
+
+        [Fact]
+        public void AnEmptySetNamedByAProfileOrTheDefaultsOrAnotherModFillsNothing()
+        {
+            OnlyTheseExist();
+
+            Load("<Defaults Loot=\"L\" /><StructureProfile Id=\"Unused\" Loot=\"M\" /><LootRules Id=\"L\" /><LootRules Id=\"M\" /><LootRules Id=\"N\" />",
+                "<Structure Prefab=\"Hall\" Loot=\"A/N\" />" + Theme);
+
+            Assert.Equal(new[]
+            {
+                SetFillsNothing,
+                "W A LootRules 'M': the set has no rule that can be used, so it fills nothing",
+                "W A LootRules 'N': the set has no rule that can be used, so it fills nothing",
+                "W A StructureProfile 'Unused': nothing names this profile",
+            }, All().OrderBy(line => line, System.StringComparer.Ordinal));
+        }
+
+        [Fact]
+        public void AnEmptySetNamedOnlyByAThemeFillsNothing()
+        {
+            OnlyTheseExist();
+
+            Load("<Structure Prefab=\"Hall\" /><Theme Id=\"T\" Owner=\"SPRT\" Loot=\"L\"><Anchor Ref=\"Hall\" /></Theme><LootRules Id=\"L\" />");
+
+            Assert.Equal(new[] { SetFillsNothing }, All());
+        }
+
+        [Fact]
+        public void OfTwoModsEmptySetsOfOneNameOnlyTheNamedOneFillsNothing()
+        {
+            OnlyTheseExist();
+
+            Load("<LootRules Id=\"L\" />", "<Structure Prefab=\"Hall\" Loot=\"L\" />" + Theme + "<LootRules Id=\"L\" />");
+
+            Assert.Equal(new[]
+            {
+                "W A LootRules 'L': no structure, profile, theme or mod default names this loot rule set",
+                "W B LootRules 'L': the set has no rule that can be used, so it fills nothing",
+            }, All().OrderBy(line => line, System.StringComparer.Ordinal));
+        }
+
+        [Fact]
+        public void AnEmptySetNothingNamesIsOnlyUnreferenced()
+        {
+            OnlyTheseExist();
+
+            Load("<Structure Prefab=\"Hall\" />" + Theme + "<LootRules Id=\"L\" />");
+
+            Assert.Empty(Said());
+            Assert.Equal("no structure, profile, theme or mod default names this loot rule set", Assert.Single(Log.Messages).Text);
         }
 
         [Fact]

@@ -913,6 +913,7 @@ DatapadSet Complete/Notes
         Title: "Note"
         Body: "A note."
         Weight: 1
+        Number: 1
   Id: "Notes"
   Mod: "Complete"
   File: "Scrapyard/More.xml"
@@ -924,10 +925,12 @@ DatapadSet Complete/Stories
         Title: "First"
         Body: "Line one.\n\nLine two."
         Weight: 2.5
+        Number: 1
     - DatapadEntry
         Title: "Second"
         Body: "Short."
         Weight: 1
+        Number: 2
   Id: "Stories"
   Mod: "Complete"
   File: "Scrapyard/Manifest.xml"

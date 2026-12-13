@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Text;
 using Scrapyard.Engine.Content.Definitions;
 using Scrapyard.Engine.Content.Xml;
 
@@ -224,18 +225,51 @@ namespace Scrapyard.Engine.Content
                     ok = false;
                 }
 
-                // The game cuts a longer title or text without a word, and the story loses its end.
-                if (!string.IsNullOrWhiteSpace(entry.Title) && entry.Title.Length > DatapadText.MaxTitleLength)
+                // The game cuts a longer title or text without a word, and the story loses its
+                // end. Each limit has an error of its own (DatapadText), measured on the title as
+                // written, also a blank one: an entry without a title is left out all the same,
+                // and the author learns every other limit it breaks.
+                string title = datapad.Title ?? "";
+                if (title.Length > DatapadText.MaxTitleLength)
                 {
-                    log.Error(at, which + "its Title is " + entry.Title.Length + " UTF-16 units long (most characters are one unit, an emoji two), and the game keeps only the first "
+                    log.Error(at, which + "its Title is " + title.Length + " UTF-16 units long (most characters are one unit, an emoji two), and the game keeps only the first "
                         + DatapadText.MaxTitleLength + ". The datapad is left out");
                     ok = false;
                 }
 
                 if (entry.Body != null && entry.Body.Length > DatapadText.MaxBodyLength)
                 {
-                    log.Error(at, which + "its text is " + entry.Body.Length + " UTF-16 units long once its indentation is removed (most characters are one unit, an emoji two), and the game keeps only the first "
-                        + DatapadText.MaxBodyLength + ". The datapad is left out");
+                    log.Error(at, which + "its text is " + entry.Body.Length + " UTF-16 units long once its indentation is removed (most characters are one unit, a line break too), and a datapad may have at most "
+                        + DatapadText.MaxBodyLength + ": the game keeps " + (DatapadText.MaxBodyLength + 1) + ", but its datapad screen cuts the last one off when a player opens the datapad and saves it. The datapad is left out");
+                    ok = false;
+                }
+
+                if (entry.Body != null)
+                {
+                    int bytes = Encoding.UTF8.GetByteCount(title) + Encoding.UTF8.GetByteCount(entry.Body);
+                    if (bytes > DatapadText.MaxBytes)
+                    {
+                        log.Error(at, which + "its Title and text together are " + bytes + " bytes of UTF-8 once the indentation is removed, and a datapad may have at most " + DatapadText.MaxBytes
+                            + ": the game sends a new datapad to a client at once, in one network packet, and a larger one may never arrive. An ASCII letter is one byte, '\u00E4' two and '\u754C' three. The datapad is left out");
+                        ok = false;
+                    }
+                }
+
+                // The game can break such a character on its way to a client, and the XML
+                // sector file loses it (DatapadText.HasSurrogate). The text as written: cleaning
+                // only takes out spaces, tabs, line ends and doubled braces, and a text it refuses
+                // is checked all the same.
+                if (DatapadText.HasSurrogate(title))
+                {
+                    log.Error(at, which + "its Title holds a character outside the Basic Multilingual Plane, such as an emoji. The game can't send such a character to a client safely, "
+                        + "and a world loaded from its XML sector file loses it. The datapad is left out");
+                    ok = false;
+                }
+
+                if (datapad.Body != null && DatapadText.HasSurrogate(datapad.Body))
+                {
+                    log.Error(at, which + "its text holds a character outside the Basic Multilingual Plane, such as an emoji. The game can't send such a character to a client safely, "
+                        + "and a world loaded from its XML sector file loses it. The datapad is left out");
                     ok = false;
                 }
 
@@ -245,13 +279,8 @@ namespace Scrapyard.Engine.Content
                 if (!ok)
                     continue;
 
-                // The game leaves such a character out of the XML sector file; only the binary
-                // one keeps it, and a world without the binary file is loaded from the XML.
-                if (DatapadText.HasSurrogate(entry.Title))
-                    log.Warning(at, which + "its Title holds a character outside the Basic Multilingual Plane, such as an emoji. A world loaded from its XML sector file loses that character");
-                if (DatapadText.HasSurrogate(entry.Body))
-                    log.Warning(at, which + "its text holds a character outside the Basic Multilingual Plane, such as an emoji. A world loaded from its XML sector file loses that character");
-
+                // A weight of 0 is said in the validator, of the sets that are kept.
+                entry.Number = i + 1;
                 set.Entries.Add(entry);
             }
 

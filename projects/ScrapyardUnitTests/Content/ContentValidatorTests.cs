@@ -376,7 +376,8 @@ namespace Scrapyard.UnitTests.Content
         [Fact]
         public void ALootSetNamedOnlyByDefaultsOrAProfileIsNotReported()
         {
-            Load("<Defaults Loot=\"Basic\" /><StructureProfile Id=\"Vehicle\" Loot=\"CarLoot\" /><LootRules Id=\"Basic\" /><LootRules Id=\"CarLoot\" />");
+            const string Rule = "<Rule Container=\"C\" Count=\"1\"><Block Type=\"CargoContainer\" /></Rule>";
+            Load("<Defaults Loot=\"Basic\" /><StructureProfile Id=\"Vehicle\" Loot=\"CarLoot\" /><LootRules Id=\"Basic\">" + Rule + "</LootRules><LootRules Id=\"CarLoot\">" + Rule + "</LootRules>");
 
             // Only the unused profile is.
             Assert.Equal("Vehicle", TestContent.OnlyWarning(Log).Id);

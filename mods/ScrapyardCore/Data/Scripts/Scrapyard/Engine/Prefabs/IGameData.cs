@@ -14,7 +14,11 @@ namespace Scrapyard.Engine.Prefabs
         /// <summary>Lets the game drop what <see cref="ReadPrefab"/> made it load.</summary>
         void FreePrefab(string name);
 
-        bool HasContainerType(string name);
+        /// <summary>
+        /// Whether the game has a container type of this name, and whether it holds items. A
+        /// definition whose items are null counts as without items.
+        /// </summary>
+        ContainerTypeState ContainerType(string name);
 
         /// <summary>
         /// Whether the game has such a block. The type may be written with or without
@@ -22,6 +26,16 @@ namespace Scrapyard.Engine.Prefabs
         /// block with the subtype.
         /// </summary>
         bool HasBlockType(string type, string subtype);
+    }
+
+    /// <summary>What the game has under a container type's name.</summary>
+    public enum ContainerTypeState
+    {
+        /// <summary>No container type of this name.</summary>
+        Missing,
+        /// <summary>A container type that holds no items, so it fills nothing.</summary>
+        WithoutItems,
+        WithItems,
     }
 
     public sealed class PrefabUnreadable : Exception

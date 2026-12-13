@@ -63,7 +63,7 @@ namespace Scrapyard.UnitTests.Prefabs
         public void TheFakeKnowsOnlyWhatItWasGiven()
         {
             PrefabData shed = new PrefabBuilder("Shed").Grid().Armor(0, 0, 0).Build();
-            FakeGameData game = new FakeGameData().With(shed).WithUnreadable("Broken").WithContainer("Loot").WithBlock("MyObjectBuilder_CargoContainer", "Small");
+            FakeGameData game = new FakeGameData().With(shed).WithUnreadable("Broken").WithContainer("Loot").WithEmptyContainer("Bare").WithBlock("MyObjectBuilder_CargoContainer", "Small");
 
             Assert.Same(shed, game.ReadPrefab("Shed"));
             Assert.Null(game.ReadPrefab("Nope"));
@@ -73,8 +73,9 @@ namespace Scrapyard.UnitTests.Prefabs
             game.FreePrefab("Shed");
             Assert.Equal(new[] { "Shed" }, game.Freed);
 
-            Assert.True(game.HasContainerType("Loot"));
-            Assert.False(game.HasContainerType("Nope"));
+            Assert.Equal(ContainerTypeState.WithItems, game.ContainerType("Loot"));
+            Assert.Equal(ContainerTypeState.WithoutItems, game.ContainerType("Bare"));
+            Assert.Equal(ContainerTypeState.Missing, game.ContainerType("Nope"));
 
             Assert.True(game.HasBlockType("CargoContainer", "Small"));
             Assert.True(game.HasBlockType("MyObjectBuilder_CargoContainer", "Small"));
@@ -97,7 +98,8 @@ namespace Scrapyard.UnitTests.Prefabs
             Assert.False(grid.Static);
             Assert.Equal("LargeBlockArmorBlock", Assert.Single(grid.Blocks).Subtype);
 
-            Assert.True(game.HasContainerType("Anything"));
+            Assert.Equal(ContainerTypeState.WithItems, game.ContainerType("Anything"));
+            Assert.Equal(ContainerTypeState.WithoutItems, game.WithEmptyContainer("Bare").ContainerType("Bare"));
             Assert.True(game.HasBlockType("Anything", "At all"));
         }
 

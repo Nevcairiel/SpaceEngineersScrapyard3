@@ -352,16 +352,26 @@ namespace Scrapyard.Tests.Cases
             {
                 "Farm (ScrapyardExample), seed 110, at " + Text(farm),
                 "planned " + plan.Pieces.Count + " pieces" + (plan.Dropped.Count > 0 ? ", " + plan.Dropped.Count + " left out" : ""),
-                "spawned " + plan.Pieces.Count + " pieces",
+                null,
             };
 
             var firstPlaces = new List<MatrixD>();
             for (int round = 0; round < 2; round++)
             {
                 string line = "/sy theme Farm seed 110" + at;
+                HashSet<long> before = LiveIds();
                 foreach (string step in Command(server, line, 3))
                     yield return step;
 
+                // The id is the record's the command made, in each round its own.
+                ClusterRecord made = MadeSince(before);
+                if (made == null)
+                {
+                    yield return "'" + line + "', round " + round + ": the case's table has " + _table.Live.Count + " live records, and not one new one; the answer was " + Replies();
+                    yield break;
+                }
+
+                expected[2] = Spawned(plan.Pieces.Count, made);
                 for (int i = 0; i < 3; i++)
                 {
                     if (_replies[i] != expected[i])
@@ -456,7 +466,8 @@ namespace Scrapyard.Tests.Cases
                     continue;
 
                 List<IMyCubeGrid> grids = Mine();
-                if (_replies.Count != 3 || _replies[1] != "planned 2 pieces" || _replies[2] != "spawned 2 pieces" || grids.Count != 2)
+                ClusterRecord made = _table.Live.Count == 1 ? _table.Live[0] : null;
+                if (_replies.Count != 3 || _replies[1] != "planned 2 pieces" || made == null || _replies[2] != Spawned(2, made) || grids.Count != 2)
                 {
                     yield return "the truck alone gave " + Replies() + " and " + grids.Count + " grids";
                     yield break;
@@ -873,6 +884,7 @@ namespace Scrapyard.Tests.Cases
             {
                 site = OnPlanet(angle + 0.003 * i);
                 string line = "/sy repeat " + first.Id + " at " + Text(site);
+                HashSet<long> liveBefore = LiveIds();
                 foreach (string step in Command(server, line, 2))
                     yield return step;
 
@@ -885,7 +897,8 @@ namespace Scrapyard.Tests.Cases
                 if (_replies[1].StartsWith("not placed: ", StringComparison.Ordinal))
                     continue;
 
-                if (_replies.Count != 3 || _replies[1] != "planned 2 pieces" || _replies[2] != "spawned 2 pieces" || _table.Live.Count != 2)
+                ClusterRecord made = MadeSince(liveBefore);
+                if (_replies.Count != 3 || _replies[1] != "planned 2 pieces" || made == null || _replies[2] != Spawned(2, made) || _table.Live.Count != 2)
                 {
                     yield return "'" + line + "' gave " + Replies() + " and the table has " + _table.Live.Count + " live records, expected 2";
                     yield break;
@@ -932,6 +945,7 @@ namespace Scrapyard.Tests.Cases
                 string[] coordinates = { written.X.ToString(Invariant), written.Y.ToString(Invariant), written.Z.ToString(Invariant) };
                 point = new Vector3D(double.Parse(coordinates[0], Invariant), double.Parse(coordinates[1], Invariant), double.Parse(coordinates[2], Invariant));
                 string line = "/sy repeat " + first.Id + " at GPS:Repeat site " + i + ":" + string.Join(":", coordinates) + ":#FF75C9F1:";
+                HashSet<long> liveBefore = LiveIds();
                 foreach (string step in Command(server, line, 2))
                     yield return step;
 
@@ -944,7 +958,8 @@ namespace Scrapyard.Tests.Cases
                 if (_replies[1].StartsWith("not placed: ", StringComparison.Ordinal))
                     continue;
 
-                if (_replies.Count != 3 || _replies[1] != "planned 2 pieces" || _replies[2] != "spawned 2 pieces" || _table.Live.Count != 3)
+                ClusterRecord made = MadeSince(liveBefore);
+                if (_replies.Count != 3 || _replies[1] != "planned 2 pieces" || made == null || _replies[2] != Spawned(2, made) || _table.Live.Count != 3)
                 {
                     yield return "'" + line + "' gave " + Replies() + " and the table has " + _table.Live.Count + " live records, expected 3";
                     yield break;
@@ -1048,15 +1063,17 @@ namespace Scrapyard.Tests.Cases
             // Last, since the new truck comes into the first and may throw it about: without
             // a place the repeat is at the record's own site.
             string again = "/sy repeat " + first.Id;
+            HashSet<long> beforeAgain = LiveIds();
             foreach (string step in Command(server, again, 2))
                 yield return step;
 
             ClusterRecord third = _table.Live[_table.Live.Count - 1];
+            ClusterRecord madeAgain = MadeSince(beforeAgain);
             MyLog.Default.WriteLineAndConsole(LogPrefix + "'" + again + "' answered " + Replies());
             if (_replies.Count != 3 || _replies[0] != Truck + " (ScrapyardExample), seed 5, at " + Text(first.Site) || _replies[1] != "planned 2 pieces"
-                || !_replies[2].StartsWith("spawned ", StringComparison.Ordinal))
+                || madeAgain == null || _replies[2] != Spawned(2, madeAgain))
             {
-                yield return "'" + again + "' gave " + Replies() + "; expected it at the first truck's site " + Text(first.Site) + ", planned and spawned";
+                yield return "'" + again + "' gave " + Replies() + "; expected it at the first truck's site " + Text(first.Site) + ", planned and spawned as the cluster it made";
                 yield break;
             }
 
@@ -1210,6 +1227,37 @@ namespace Scrapyard.Tests.Cases
             string[] words = line.Split(' ');
             return words.Length == 4 && int.TryParse(words[0], NumberStyles.None, Invariant, out number) && words[1] == "live,"
                 && int.TryParse(words[2], NumberStyles.None, Invariant, out number) && words[3] == "ended";
+        }
+
+        // The ids of the case's live clusters, to tell the one a command makes.
+        private HashSet<long> LiveIds()
+        {
+            var ids = new HashSet<long>();
+            foreach (ClusterRecord record in _table.Live)
+                ids.Add(record.Id);
+            return ids;
+        }
+
+        // The one live cluster whose id is not among those given; null when there is none or more.
+        private ClusterRecord MadeSince(HashSet<long> before)
+        {
+            ClusterRecord made = null;
+            foreach (ClusterRecord record in _table.Live)
+            {
+                if (before.Contains(record.Id))
+                    continue;
+                if (made != null)
+                    return null;
+                made = record;
+            }
+
+            return made;
+        }
+
+        // The last line of a spawn that added every piece of its plan.
+        private static string Spawned(int pieces, ClusterRecord made)
+        {
+            return "spawned " + pieces + " pieces as cluster " + made.Id.ToString(Invariant);
         }
 
         private string Replies()

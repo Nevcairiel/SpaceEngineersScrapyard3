@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<!--
+  For the in-game cases only: a container type the game has and that holds no items, so
+  that the game data's answer for one can be seen (PrefabDataTest). No loot rule names it.
+-->
+<Definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <ContainerTypes>
+    <ContainerType CountMin="1" CountMax="2">
+      <Id>
+        <TypeId>ContainerTypeDefinition</TypeId>
+        <SubtypeId>ScrapyardTests-WithoutItems</SubtypeId>
+      </Id>
+      <Items />
+    </ContainerType>
+  </ContainerTypes>
+</Definitions>

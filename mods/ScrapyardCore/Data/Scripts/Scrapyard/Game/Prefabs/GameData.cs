@@ -60,9 +60,14 @@ namespace Scrapyard.Game.Prefabs
                 _loader.Release(name);
         }
 
-        public bool HasContainerType(string name)
+        public ContainerTypeState ContainerType(string name)
         {
-            return MyDefinitionManager.Static.GetContainerTypeDefinition(name) != null;
+            // Null items are not expected: the definition's Init reads the length of its
+            // builder's array (read, MyContainerTypeDefinition.Init). An empty <Items /> gives none.
+            MyContainerTypeDefinition definition = MyDefinitionManager.Static.GetContainerTypeDefinition(name);
+            if (definition == null)
+                return ContainerTypeState.Missing;
+            return definition.Items == null || definition.Items.Length == 0 ? ContainerTypeState.WithoutItems : ContainerTypeState.WithItems;
         }
 
         public bool HasBlockType(string type, string subtype)

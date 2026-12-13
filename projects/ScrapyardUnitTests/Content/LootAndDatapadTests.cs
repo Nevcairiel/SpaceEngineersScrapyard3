@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Text;
 using Scrapyard.Engine.Content;
 using Scrapyard.Engine.Content.Definitions;
 using Xunit;
@@ -63,6 +64,120 @@ namespace Scrapyard.UnitTests.Content
                 "rule 1: its Fraction is 0, so it fills nothing",
                 "the slot for 'S': its conditions can't hold together with the theme's, so it is never used",
             }, Warnings.Select(m => m.Text).OrderBy(t => t, System.StringComparer.Ordinal));
+        }
+
+        // --- datapad weights ---------------------------------------------------------
+
+        private const string NeverPicked = ": its Weight is 0, so it is never picked";
+
+        private void LoadDatapads(string entries)
+        {
+            Load(Uses + "<LootRules Id=\"L\">" + Rule + "<Datapads From=\"D\" /></Rule></LootRules><DatapadSet Id=\"D\">" + entries + "</DatapadSet>");
+        }
+
+        [Fact]
+        public void AnEntryWithAWeightOf0IsNeverPicked()
+        {
+            LoadDatapads("<Datapad Title=\"a\" Weight=\"2\">A.</Datapad><Datapad Title=\"b\" Weight=\"0\">B.</Datapad><Datapad Title=\"c\">C.</Datapad>");
+
+            Assert.Empty(Errors);
+            Assert.Equal(new[] { "datapad 2 'b'" + NeverPicked }, Warnings.Select(m => m.Text));
+            Assert.Equal("DatapadSet", Warnings[0].Kind);
+            Assert.Equal("D", Warnings[0].Id);
+        }
+
+        [Fact]
+        public void ASetWhoseEntriesAllWeigh0DropsNoDatapads()
+        {
+            LoadDatapads("<Datapad Title=\"a\" Weight=\"0\">A.</Datapad><Datapad Title=\"b\" Weight=\"0.0\">B.</Datapad>");
+
+            Assert.Empty(Errors);
+            Assert.Equal(new[]
+            {
+                "datapad 1 'a'" + NeverPicked,
+                "datapad 2 'b'" + NeverPicked,
+                "rule 1: <Datapads> From=\"D\": every entry of the datapad set has a Weight of 0, so the rule drops no datapads",
+            }, Warnings.Select(m => m.Text));
+        }
+
+        [Fact]
+        public void ASetWithoutEntriesGetsOnlyItsOwnWarning()
+        {
+            LoadDatapads("");
+
+            Assert.Empty(Errors);
+            Assert.Equal(new[] { "rule 1: <Datapads> From=\"D\": the datapad set has no entries, so the rule drops no datapads" }, Warnings.Select(m => m.Text));
+        }
+
+        [Fact]
+        public void AnEntryLeftOutForAnErrorGetsNoWeightWarning()
+        {
+            LoadDatapads("<Datapad Title=\"a\" Weight=\"0\">Go to {GPS}.</Datapad>");
+
+            Assert.Equal("datapad 1 'a': '{' starts a placeholder such as {GPS}, and this version knows none; write {{ for a brace in the text", Assert.Single(Errors).Text);
+            Assert.Equal(new[] { "rule 1: <Datapads> From=\"D\": the datapad set has no entries, so the rule drops no datapads" }, Warnings.Select(m => m.Text));
+        }
+
+        [Fact]
+        public void AnEntryOverAllThreeSizeLimitsGetsThreeErrorsAndNoWeightWarning()
+        {
+            string title = new string('t', 251);
+            LoadDatapads("<Datapad Title=\"" + title + "\" Weight=\"0\">" + new string('a', 1000) + "</Datapad><Datapad Title=\"c\">C.</Datapad>");
+
+            string which = "datapad 1 '" + title + "': ";
+            Assert.Equal(new[]
+            {
+                which + "its Title is 251 UTF-16 units long (most characters are one unit, an emoji two), and the game keeps only the first 250. The datapad is left out",
+                which + "its text is 1000 UTF-16 units long once its indentation is removed (most characters are one unit, a line break too), and a datapad may have at most 999: "
+                    + "the game keeps 1000, but its datapad screen cuts the last one off when a player opens the datapad and saves it. The datapad is left out",
+                which + "its Title and text together are 1251 bytes of UTF-8 once the indentation is removed, and a datapad may have at most 900: the game sends a new datapad to a client at once, "
+                    + "in one network packet, and a larger one may never arrive. An ASCII letter is one byte, '\u00E4' two and '\u754C' three. The datapad is left out",
+            }, Errors.Select(m => m.Text));
+            Assert.Empty(Warnings);
+        }
+
+        [Fact]
+        public void AnEntryWithACharacterOutsideThePlaneAndAWeightOf0GetsNoWeightWarning()
+        {
+            LoadDatapads("<Datapad Title=\"a\" Weight=\"0\">Grin \U0001F600</Datapad><Datapad Title=\"c\">C.</Datapad>");
+
+            Assert.Equal(new[] { "datapad 1 'a': its text holds a character outside the Basic Multilingual Plane, such as an emoji. The game can't send such a character to a client safely, "
+                + "and a world loaded from its XML sector file loses it. The datapad is left out" }, Errors.Select(m => m.Text));
+            Assert.Empty(Warnings);
+        }
+
+        [Fact]
+        public void ADropWithCountAndChance0FromASetOfWeights0GetsEveryWarning()
+        {
+            Load(Uses + "<LootRules Id=\"L\">" + Rule + "<Datapads From=\"D\" Count=\"0\" Chance=\"0\" /></Rule></LootRules>"
+                + "<DatapadSet Id=\"D\"><Datapad Title=\"a\" Weight=\"0\">A.</Datapad></DatapadSet>");
+
+            Assert.Empty(Errors);
+            Assert.Equal(new[]
+            {
+                "datapad 1 'a'" + NeverPicked,
+                "rule 1: <Datapads>: its Count is 0, so the rule drops no datapads",
+                "rule 1: <Datapads>: its Chance is 0, so the rule drops no datapads",
+                "rule 1: <Datapads> From=\"D\": every entry of the datapad set has a Weight of 0, so the rule drops no datapads",
+            }, Warnings.Select(m => m.Text));
+        }
+
+        [Fact]
+        public void AWeightOf0InASetThrownOutAsADuplicateIsNotSaid()
+        {
+            Load(Uses + "<LootRules Id=\"L\">" + Rule + "</Rule></LootRules>"
+                + "<DatapadSet Id=\"D\"><Datapad Title=\"a\" Weight=\"0\">A.</Datapad></DatapadSet><DatapadSet Id=\"D\"><Datapad Title=\"b\">B.</Datapad></DatapadSet>");
+
+            Assert.NotEmpty(Errors);
+            Assert.DoesNotContain(Log.Messages, m => m.Text.Contains("never picked"));
+        }
+
+        [Fact]
+        public void AnEntryWithoutAWrittenWeightIsPicked()
+        {
+            LoadDatapads("<Datapad Title=\"a\">A.</Datapad>");
+
+            Assert.Empty(Log.Messages);
         }
 
         [Fact]
@@ -285,60 +400,73 @@ namespace Scrapyard.UnitTests.Content
             Assert.Equal("Good", Assert.Single(content.DatapadSets[0].Entries).Title);
         }
 
-        // --- datapads the game would cut ----------------------------------------------
+        // --- datapads too large for the game, or with characters it can't send ---------
+
+        private const string BytesError = " bytes of UTF-8 once the indentation is removed, and a datapad may have at most 900: the game sends a new datapad to a client at once, in one network packet, "
+            + "and a larger one may never arrive. An ASCII letter is one byte, '\u00E4' two and '\u754C' three. The datapad is left out";
+
+        private const string OutsideThePlane = " holds a character outside the Basic Multilingual Plane, such as an emoji. The game can't send such a character to a client safely, "
+            + "and a world loaded from its XML sector file loses it. The datapad is left out";
 
         private DatapadSet Datapads(string datapad)
         {
             return Build("<DatapadSet Id=\"Stories\">" + datapad + "<Datapad Title=\"Good\">Fine.</Datapad></DatapadSet>").DatapadSets.Single();
         }
 
-        [Fact]
-        public void ABodyOfTheGamesLimitStays()
+        private string[] ErrorTexts()
         {
-            DatapadSet set = Datapads("<Datapad Title=\"Long\">" + new string('a', 1000) + "</Datapad>");
-
-            Assert.Empty(_log.Messages);
-            Assert.Equal(new[] { "Long", "Good" }, set.Entries.Select(e => e.Title));
-            Assert.Equal(1000, set.Entries[0].Body.Length);
+            return _log.Messages.Where(m => m.Severity == ContentSeverity.Error).Select(m => m.Text).ToArray();
         }
 
         [Fact]
-        public void ABodyOneOverTheGamesLimitIsLeftOutAndTheSetStays()
+        public void ADatapadMayHave999UnitsOfText250OfTitleAnd900BytesTogether()
         {
-            DatapadSet set = Datapads("<Datapad Title=\"Long\">" + new string('a', 1001) + "</Datapad>");
+            Assert.Equal(999, DatapadText.MaxBodyLength);
+            Assert.Equal(250, DatapadText.MaxTitleLength);
+            Assert.Equal(900, DatapadText.MaxBytes);
+        }
+
+        [Fact]
+        public void ABodyOf999UnitsBreaksTheByteLimitAlone()
+        {
+            DatapadSet set = Datapads("<Datapad Title=\"Long\">" + new string('a', 999) + "</Datapad>");
 
             var message = TestContent.OnlyError(_log);
             Assert.Equal("DatapadSet", message.Kind);
             Assert.Equal("Stories", message.Id);
-            Assert.Equal("datapad 1 'Long': its text is 1001 UTF-16 units long once its indentation is removed (most characters are one unit, an emoji two), and the game keeps only the first 1000. The datapad is left out",
-                message.Text);
+            Assert.Equal("datapad 1 'Long': its Title and text together are 1003" + BytesError, message.Text);
             Assert.Equal("Good", Assert.Single(set.Entries).Title);
         }
 
         [Fact]
-        public void ABodyIsMeasuredAfterCleaning()
+        public void ABodyOf1000UnitsBreaksBothLimitsWithAnErrorForEach()
         {
-            // Ten indented lines of 99 characters: 1085 written, 999 once cleaned.
-            string body = "\n" + string.Join("\n", Enumerable.Repeat("        " + new string('a', 99), 10)) + "\n    ";
-            Assert.True(body.Length > 1000);
+            DatapadSet set = Datapads("<Datapad Title=\"Long\">" + new string('a', 1000) + "</Datapad>");
 
-            DatapadSet set = Datapads("<Datapad Title=\"Indented\">" + body + "</Datapad>");
-
-            Assert.Empty(_log.Messages);
-            Assert.Equal(999, set.Entries[0].Body.Length);
+            Assert.Equal(new[]
+            {
+                "datapad 1 'Long': its text is 1000 UTF-16 units long once its indentation is removed (most characters are one unit, a line break too), and a datapad may have at most 999: "
+                    + "the game keeps 1000, but its datapad screen cuts the last one off when a player opens the datapad and saves it. The datapad is left out",
+                "datapad 1 'Long': its Title and text together are 1004" + BytesError,
+            }, ErrorTexts());
+            Assert.Equal("Good", Assert.Single(set.Entries).Title);
         }
 
         [Fact]
         public void ABodyIsMeasuredInUtf16Units()
         {
-            // 999 characters and one outside the Basic Multilingual Plane, which takes two units.
-            Datapads("<Datapad Title=\"Long\">" + new string('a', 999) + "\U0001D11E</Datapad>");
+            // 998 characters and one outside the Basic Multilingual Plane, which takes two units.
+            Datapads("<Datapad Title=\"Long\">" + new string('a', 998) + "\U0001D11E</Datapad>");
 
-            Assert.Contains("its text is 1001 UTF-16 units long", TestContent.OnlyError(_log).Text);
+            string[] errors = ErrorTexts();
+            Assert.Equal(3, errors.Length);
+            Assert.StartsWith("datapad 1 'Long': its text is 1000 UTF-16 units long", errors[0]);
+            Assert.Contains("are 1006 bytes", errors[1]);
+            Assert.Equal("datapad 1 'Long': its text" + OutsideThePlane, errors[2]);
         }
 
         [Fact]
-        public void ATitleOfTheGamesLimitStays()
+        public void ATitleOfTheLimitStays()
         {
             DatapadSet set = Datapads("<Datapad Title=\"" + new string('t', 250) + "\">Text</Datapad>");
 
@@ -347,7 +475,7 @@ namespace Scrapyard.UnitTests.Content
         }
 
         [Fact]
-        public void ATitleOneOverTheGamesLimitIsLeftOutAndTheSetStays()
+        public void ATitleOneOverTheLimitIsLeftOutAndTheSetStays()
         {
             string title = new string('t', 251);
             DatapadSet set = Datapads("<Datapad Title=\"" + title + "\">Text</Datapad>");
@@ -361,22 +489,154 @@ namespace Scrapyard.UnitTests.Content
         public void ATitleIsMeasuredInUtf16UnitsOverTheLimit()
         {
             // 249 characters and one outside the Basic Multilingual Plane: 250 characters, 251 units.
-            DatapadSet set = Datapads("<Datapad Title=\"" + new string('t', 249) + "\U0001D11E\">Text</Datapad>");
+            string title = new string('t', 249) + "\U0001D11E";
+            DatapadSet set = Datapads("<Datapad Title=\"" + title + "\">Text</Datapad>");
 
-            Assert.Contains("its Title is 251 UTF-16 units long", TestContent.OnlyError(_log).Text);
+            Assert.Equal(new[]
+            {
+                "datapad 1 '" + title + "': its Title is 251 UTF-16 units long (most characters are one unit, an emoji two), and the game keeps only the first 250. The datapad is left out",
+                "datapad 1 '" + title + "': its Title" + OutsideThePlane,
+            }, ErrorTexts());
             Assert.Equal("Good", Assert.Single(set.Entries).Title);
         }
 
         [Fact]
         public void ATitleIsMeasuredInUtf16UnitsAtTheLimit()
         {
-            // 248 characters and one outside the Basic Multilingual Plane: 250 units, which the game keeps.
-            DatapadSet set = Datapads("<Datapad Title=\"" + new string('t', 248) + "\U0001D11E\">Text</Datapad>");
+            // 248 characters and one outside the Basic Multilingual Plane: 250 units, within the
+            // length; the character alone costs the datapad.
+            string title = new string('t', 248) + "\U0001D11E";
+            DatapadSet set = Datapads("<Datapad Title=\"" + title + "\">Text</Datapad>");
 
-            var message = Assert.Single(_log.Messages);
-            Assert.Equal(ContentSeverity.Warning, message.Severity);
-            Assert.Contains("its Title holds a character outside the Basic Multilingual Plane", message.Text);
+            Assert.Equal("datapad 1 '" + title + "': its Title" + OutsideThePlane, TestContent.OnlyError(_log).Text);
+            Assert.Equal("Good", Assert.Single(set.Entries).Title);
+        }
+
+        // Title "T", one byte, and a body of 899 or 900 bytes once cleaned: the letter as
+        // often as given, filled up with ASCII.
+        [Theory]
+        [InlineData("a", 899)]
+        [InlineData("\u00E4", 449)]
+        [InlineData("\u754C", 299)]
+        public void TitleAndBodyHave900BytesAtMost(string letter, int count)
+        {
+            string fill = string.Concat(Enumerable.Repeat(letter, count));
+            string upTo = fill + new string('a', 899 - Encoding.UTF8.GetByteCount(fill));
+            Assert.Equal(899, Encoding.UTF8.GetByteCount(upTo));
+
+            DatapadSet set = Datapads("<Datapad Title=\"T\">" + upTo + "</Datapad>");
+            Assert.Empty(_log.Messages);
+            Assert.Equal(upTo, set.Entries[0].Body);
+
+            // One more byte: an ASCII letter in front.
+            set = Datapads("<Datapad Title=\"T\">a" + upTo + "</Datapad>");
+            Assert.Equal("datapad 1 'T': its Title and text together are 901" + BytesError, TestContent.OnlyError(_log).Text);
+            Assert.Equal("Good", Assert.Single(set.Entries).Title);
+        }
+
+        [Fact]
+        public void TheBytesAreCountedAfterCleaningWithEachLineBreakOneByte()
+        {
+            // Nine lines of 99 letters, each indented by sixteen spaces: 1049 units and bytes as
+            // written, over both the 999 units and the 900 bytes; once cleaned 899, with the
+            // eight line breaks, and 900 with the title.
+            string line = "                " + new string('a', 99);
+            string written = "\n" + string.Join("\n", Enumerable.Repeat(line, 9)) + "\n    ";
+            Assert.Equal(1049, written.Length);
+            Assert.Equal(1049, Encoding.UTF8.GetByteCount(written));
+
+            DatapadSet set = Datapads("<Datapad Title=\"T\">" + written + "</Datapad>");
+            Assert.Empty(_log.Messages);
+            Assert.Equal(899, set.Entries[0].Body.Length);
+
+            // One blank line more, after the first line: one line break, one byte, 901.
+            int first = written.IndexOf('\n', 1);
+            Datapads("<Datapad Title=\"T\">" + written.Insert(first, "\n") + "</Datapad>");
+            Assert.Contains("are 901 bytes", TestContent.OnlyError(_log).Text);
+        }
+
+        [Fact]
+        public void AMultiByteTitleIsCountedInBytes()
+        {
+            // "Gr\u00FC\u00DFe": 5 UTF-16 units, 7 bytes.
+            const string Title = "Gr\u00FC\u00DFe";
+            DatapadSet set = Datapads("<Datapad Title=\"" + Title + "\">" + new string('a', 893) + "</Datapad>");
+            Assert.Empty(_log.Messages);
             Assert.Equal(2, set.Entries.Count);
+
+            Datapads("<Datapad Title=\"" + Title + "\">" + new string('a', 894) + "</Datapad>");
+            Assert.Equal("datapad 1 '" + Title + "': its Title and text together are 901" + BytesError, TestContent.OnlyError(_log).Text);
+        }
+
+        [Fact]
+        public void ABlankTitleIsMeasuredAsWritten()
+        {
+            // 251 spaces: no title, too long, and with a body of 650 one byte too many.
+            string title = new string(' ', 251);
+            DatapadSet set = Datapads("<Datapad Title=\"" + title + "\">" + new string('a', 650) + "</Datapad>");
+
+            string which = "datapad 1 '" + title + "': ";
+            Assert.Equal(new[]
+            {
+                which + "needs a Title: the datapad's name in the inventory",
+                which + "its Title is 251 UTF-16 units long (most characters are one unit, an emoji two), and the game keeps only the first 250. The datapad is left out",
+                which + "its Title and text together are 901" + BytesError,
+            }, _log.Messages.Select(m => m.Text));
+            Assert.All(_log.Messages, m => Assert.Equal(ContentSeverity.Error, m.Severity));
+            Assert.Equal("Good", Assert.Single(set.Entries).Title);
+        }
+
+        [Fact]
+        public void WithoutATitleTheBodysBytesAreStillCounted()
+        {
+            DatapadSet set = Datapads("<Datapad>" + new string('a', 901) + "</Datapad>");
+
+            Assert.Equal(new[]
+            {
+                "datapad 1: needs a Title: the datapad's name in the inventory",
+                "datapad 1: its Title and text together are 901" + BytesError,
+            }, ErrorTexts());
+            Assert.Equal(2, _log.Messages.Count);
+            Assert.Equal("Good", Assert.Single(set.Entries).Title);
+        }
+
+        [Fact]
+        public void ACharacterOutsideThePlaneIsFoundAlsoInATextCleaningRefuses()
+        {
+            DatapadSet set = Datapads("<Datapad Title=\"Lead\">Smile \U0001F600 and go to {GPS}.</Datapad>");
+
+            Assert.Equal(new[]
+            {
+                "datapad 1 'Lead': '{' starts a placeholder such as {GPS}, and this version knows none; write {{ for a brace in the text",
+                "datapad 1 'Lead': its text" + OutsideThePlane,
+            }, ErrorTexts());
+            Assert.Equal(2, _log.Messages.Count);
+            Assert.Equal("Good", Assert.Single(set.Entries).Title);
+        }
+
+        [Fact]
+        public void ADoubledBraceIsCountedAsTheOneItBecomes()
+        {
+            // "{{" is one byte once cleaned: 899 bytes of body, 900 written.
+            DatapadSet set = Datapads("<Datapad Title=\"T\">{{" + new string('a', 898) + "</Datapad>");
+            Assert.Empty(_log.Messages);
+            Assert.Equal("{" + new string('a', 898), set.Entries[0].Body);
+
+            Datapads("<Datapad Title=\"T\">{{" + new string('a', 899) + "</Datapad>");
+            Assert.Contains("are 901 bytes", TestContent.OnlyError(_log).Text);
+        }
+
+        [Fact]
+        public void TitleAndBodyShareTheBytes()
+        {
+            string title = new string('t', 250);
+
+            DatapadSet set = Datapads("<Datapad Title=\"" + title + "\">" + new string('a', 650) + "</Datapad>");
+            Assert.Empty(_log.Messages);
+            Assert.Equal(2, set.Entries.Count);
+
+            Datapads("<Datapad Title=\"" + title + "\">" + new string('a', 651) + "</Datapad>");
+            Assert.Equal("datapad 1 '" + title + "': its Title and text together are 901" + BytesError, TestContent.OnlyError(_log).Text);
         }
 
         [Fact]
@@ -395,34 +655,51 @@ namespace Scrapyard.UnitTests.Content
         }
 
         [Fact]
-        public void ACharacterOutsideTheBasicMultilingualPlaneInTheTitleIsAWarning()
+        public void ACharacterOutsideTheBasicMultilingualPlaneInTheTitleIsAnError()
         {
             DatapadSet set = Datapads("<Datapad Title=\"Clef \U0001D11E\">Text</Datapad>");
 
-            var message = Assert.Single(_log.Messages);
-            Assert.Equal(ContentSeverity.Warning, message.Severity);
-            Assert.Equal("datapad 1 'Clef \U0001D11E': its Title holds a character outside the Basic Multilingual Plane, such as an emoji. A world loaded from its XML sector file loses that character",
-                message.Text);
-            Assert.Equal(2, set.Entries.Count);
+            var message = TestContent.OnlyError(_log);
+            Assert.Equal("DatapadSet", message.Kind);
+            Assert.Equal("Stories", message.Id);
+            Assert.Equal("datapad 1 'Clef \U0001D11E': its Title" + OutsideThePlane, message.Text);
+            Assert.Equal("Good", Assert.Single(set.Entries).Title);
         }
 
         [Fact]
-        public void ACharacterOutsideTheBasicMultilingualPlaneInTheBodyIsAWarning()
+        public void ACharacterOutsideTheBasicMultilingualPlaneInTheBodyIsAnError()
         {
             DatapadSet set = Datapads("<Datapad Title=\"Clef\">A clef: \U0001D11E.</Datapad>");
 
-            var message = Assert.Single(_log.Messages);
-            Assert.Equal(ContentSeverity.Warning, message.Severity);
-            Assert.Equal("datapad 1 'Clef': its text holds a character outside the Basic Multilingual Plane, such as an emoji. A world loaded from its XML sector file loses that character",
-                message.Text);
-            Assert.Equal("A clef: \U0001D11E.", set.Entries[0].Body);
+            Assert.Equal("datapad 1 'Clef': its text" + OutsideThePlane, TestContent.OnlyError(_log).Text);
+            Assert.Equal("Good", Assert.Single(set.Entries).Title);
         }
 
         [Fact]
-        public void TextOfTheBasicMultilingualPlaneOnlyGivesNoWarning()
+        public void ACharacterOutsideTheBasicMultilingualPlaneInBothGivesAnErrorForEach()
         {
-            // Accents, a dash, CJK and symbols: one UTF-16 unit each.
-            DatapadSet set = Datapads("<Datapad Title=\"Gr\u00FC\u00DFe aus \u00C6r\u00F8sk\u00F8bing\">\u00C7a va \u2014 \u6771\u4EAC \u2713 \u00BD \u20AC \uFFFD</Datapad>");
+            DatapadSet set = Datapads("<Datapad Title=\"Smile \U0001F600\">Grin \U0001F600</Datapad>");
+
+            Assert.Equal(new[] { "datapad 1 'Smile \U0001F600': its Title" + OutsideThePlane, "datapad 1 'Smile \U0001F600': its text" + OutsideThePlane }, ErrorTexts());
+            Assert.Equal("Good", Assert.Single(set.Entries).Title);
+        }
+
+        [Fact]
+        public void ALoneSurrogateDoesNotGetPastTheReader()
+        {
+            // XML can't carry one: the file is not read, with an error of its own, so from a
+            // file the datapad's own check (HasSurrogate, above) never sees one.
+            var content = Build("", "<DatapadSet Id=\"Stories\"><Datapad Title=\"Lone\">half \uD834 a pair</Datapad></DatapadSet>");
+
+            Assert.Empty(content.DatapadSets);
+            Assert.StartsWith("not valid XML: ", TestContent.OnlyError(_log).Text);
+        }
+
+        [Fact]
+        public void TextOfTheBasicMultilingualPlaneOnlyGivesNoLine()
+        {
+            // Accents, umlauts, a dash, CJK and symbols: one UTF-16 unit each.
+            DatapadSet set = Datapads("<Datapad Title=\"Gr\u00FC\u00DFe aus \u00C6r\u00F8sk\u00F8bing\">\u00C7a va \u2014 \u00E4\u00F6\u00FC \u6771\u4EAC \u2713 \u00BD \u20AC \uFFFD</Datapad>");
 
             Assert.Empty(_log.Messages);
             Assert.Equal(2, set.Entries.Count);
