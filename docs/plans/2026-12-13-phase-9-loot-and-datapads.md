@@ -4,7 +4,7 @@
 > notes (*Loot*). Tasks 2 to 7 were written out after it and after Hendrik's answers, and
 > rewritten after Astra's review of the plan (19 findings). Tasks 2 to 9 are done. No
 > question is open. Task 6 was cut in two after Astra's review of its text (tasks 6 and 7;
-> the run by hand and the documents are task 10). After Astra's review of the whole phase
+> the run by hand and the documents are task 11). After Astra's review of the whole phase
 > Hendrik decided (2026-12-13) that loot no longer clears an inventory: clearing becomes
 > a processing rule, applied to the prefab before it is spawned (task 8), and loot only
 > adds (task 9). Both are built: what tasks 3 to 7 say of emptied blocks, of `Empty`
@@ -103,7 +103,7 @@ mod's defaults), §10 (containers per tick). Notes:
   `TableText` stays version 1. A cluster or a block whose turn had not come when the
   session ended is skipped for good: it was neither emptied nor filled and keeps what the
   prefab has. A piece half done at the save stays half done. Design §8 says loot is
-  finished at load; it is brought to this in task 10.
+  finished at load; it is brought to this in task 11.
 - **Every block a rule matches is emptied, also those the rule does not pick** (design §7):
   a structure's containers hold the rule set's loot or nothing. A block no rule matches
   keeps what the prefab has. A rule with `Count="0"` therefore still empties what it
@@ -146,7 +146,7 @@ mod's defaults), §10 (containers per tick). Notes:
 - **A set with no unused entry left gives no more datapads in that cluster** (Hendrik,
   2026-12-13): the rest of the rule's count is left out, so a cluster never holds one
   story twice (design §7). Design §4.2's "as long as the set has unused entries left" is
-  brought to this in task 10.
+  brought to this in task 11.
 - **An admin sees that a cluster's loot is still due** in `/sy clusters` (task 6): the
   line gets `[loot due]` before the cluster's name. Nothing else of loot is shown or
   switched by a command.
@@ -160,7 +160,7 @@ mod's defaults), §10 (containers per tick). Notes:
   clusters that were spawned before this phase or before the load; any change to what a
   container type holds, which stays the content mod's `ContainerTypes.sbc`; a client
   watching an inventory change (read only: `Clear()` syncs, see the notes; seen with a
-  client in task 10 at the earliest).
+  client in task 11 at the earliest).
 
 ## Open questions for Hendrik
 
@@ -1170,7 +1170,7 @@ made a rule clear everything). Not run: seven of the eleven fields of their own
     when a spawn asks for random cargo, which the engine's spawns do not); a block's
     construction stockpile; a gun's loaded ammunition, a tank's gas, a battery's
     charge. A cleared reactor or gas generator starts without fuel or ice: the design's
-    text says so (task 10).
+    text says so (task 11).
   - Whether every builder type needed is open to a mod script is found when it is
     written; what is not, is reported, not worked around.
 
@@ -1255,7 +1255,7 @@ is seen today.
   draws an amount; when the inventory already holds at least one of that kind it takes
   what is there off the amount, and may add nothing; it cuts what it adds to the room
   left. So a fill adds **up to** what the type says of each kind, and a container that
-  holds enough of everything gets nothing. This goes into the design (task 10).
+  holds enough of everything gets nothing. This goes into the design (task 11).
 - `Failed` stays for a block that cannot be looked up, an inventory that is not the
   game's own class, and a throw; its texts no longer speak of clearing ("filling it
   failed, some items may have been added"; "reading it back after the fill failed").
@@ -1325,7 +1325,140 @@ oxygen generators keep what their prefabs give (a generator's ice is topped up).
 Nothing else of the example changes. If a case that spawns example structures asserts
 something this changes, say so in the report.
 
-### Task 10: The run by hand and the documents
+### Task 10: What the review of the phase found in the content rules
+
+From Astra's review of the whole phase (2026-12-13, thirteen findings). Finding 4 (a
+player's deposit lost) became tasks 8 and 9. This task takes the small ones Hendrik
+agreed to, and his decision on finding 2: **a datapad that may be too large for the
+game's network packet is an error at content load.** Findings 6 to 8, the diagnostics
+of 9 and the tests of 11 that need a client go to the roadmap (task 11). The text was
+reviewed by Astra (five findings, and the packet's sizes worked out from the game).
+
+**Files:**
+- Modify: `Engine/Content/DatapadText.cs`, `DefinitionBuilder.Sets.cs`,
+  `ContentValidator.Warnings.cs`, `ContentValidator.Prefabs.cs`,
+  `Engine/Prefabs/IGameData.cs`, `Game/Prefabs/GameData.cs`,
+  `Game/Commands/CommandServer.cs` (and a formatter of the reply in
+  `Engine/Commands`, so that it can be unit tested)
+- Test: unit tests of the content rules (`LootAndDatapadTests`, `ContentValidatorTests`
+  and the fixtures that name loot rule sets without rules), `FakeGameData` and what
+  uses it, the reply's formatter; in the game `loot-datapads`, `commands-spawn`
+  (`CommandsTest`), `PrefabDataTest` if the game data's interface changes for it
+
+**Datapad limits**
+
+- Two limits are told apart from here: what the game's data keeps (a body of 1000 and
+  a title of 250 UTF-16 units, `MyObjectBuilder_Datapad`'s constants), and what a
+  datapad of ours may be.
+- **A body is at most 999 UTF-16 units** (`DatapadText.MaxBodyLength`). Read by Astra,
+  to be read again where the code is written: the datapad's edit screen
+  (`MyGuiDatapadEditScreen.RecreateControls` calls `MultilineTextChanged` as it opens)
+  writes at most `DATA_CHAR_LIMIT - 1` units and shows what came back, and OK saves
+  that. A line break is one unit. **The title stays at 250**: its text box has the
+  limit without the subtraction.
+- **Title and body together are at most 900 bytes in UTF-8**
+  (`Encoding.UTF8.GetByteCount` of the title plus that of the cleaned body; a constant
+  of its own in `DatapadText`). Longer is an error and the entry is left out. Why (read
+  by Astra, not seen in a run): a new inventory item goes to the clients that have the
+  grid in one state packet (1200 bytes with Steam, 1170 with EOS), is never divided,
+  and one that does not fit is held back and tried again before anything newer of that
+  inventory. Worked out from the game's writers twice, the second time with the game's own
+  serializer run on made-up items (Astra): a packet with nothing else in it has room
+  for 1039 bytes of the two texts with Steam and 1009 with EOS at the largest header,
+  1001 with EOS when everything that can be added is (best case 1070 and 1040). 900
+  leaves about 100. An item that does not fit is tried again for ever, with no line in
+  any log, and holds back every later change of that inventory for that client. The
+  game itself has the fault: a player can type a datapad of 3747 bytes. A body of 900
+  bytes beside a title of 250 units, each with its own allowance, would be up to 1650
+  bytes and too much. What reading cannot settle is delivery under lasting traffic: a
+  packet is shared, and nothing in the game keeps a whole one free for an item that
+  needs it. To be measured with a real client (roadmap).
+- **All three limits stay as checks of their own** (Hendrik): today the bytes are
+  reached before a body's 999 units, so that check cannot be the only one to fail; it
+  stays for the day the byte limit is raised, and a comment at the constant says so,
+  so that nobody takes it out as dead.
+- The error says the bytes found and the limit, that this is about what the game sends
+  to a client at once, and that an ASCII letter is one byte, `ä` two and `界` three. An
+  entry that breaks several limits gets an error for each.
+- **A character outside the Basic Multilingual Plane** (an emoji; any surrogate code
+  unit, paired or alone: `DatapadText.HasSurrogate`) in a title or a body is an **error**
+  and the entry is left out (Hendrik, 2026-12-13; it was a warning since task 2). Why
+  (read by Astra, not seen in a run): the game's network writer
+  (`BitStream.WritePrefixLengthString`) announces the string's UTF-8 length and then
+  encodes it in chunks of 42 UTF-16 units; a pair that falls on a chunk's edge is
+  written as two replacement characters, two bytes more than announced, and the client
+  misreads what follows in that inventory update. A short datapad can do it. The error
+  says that the game cannot send such a character to a client safely and that the XML
+  sector file loses it too; one error for the title and one for the body. Where the
+  pair sits is not asked: the chunk size is the game's own business.
+- Every story of the example mods and of the tests' content was measured by Astra (the
+  largest is 402 bytes, in `loot-datapads`): none has to change.
+
+**Warnings and errors at load**
+
+- A datapad entry that is accepted and has a weight of 0: a warning, "its Weight is 0,
+  so it is never picked", as a pool's entry gets, with the entry's number and title as
+  written. An entry left out for an error gets none. 0 stays a weight that may be
+  written.
+- A `<Datapads>` drop whose set has entries but none of a weight above 0: a warning
+  that the rule drops no datapads, in the place of the one for a set without entries
+  (never both); the warnings for a count or a chance of 0 stay beside it.
+- A loot rule set that something names and that has no rule at the end of the
+  validation, written so or emptied by errors: one warning that it fills nothing.
+  "Names" is what `WarnUnreferenced` collects (structures, themes, structure profiles
+  also when unused, a mod's defaults; references across mods qualified). The warning is
+  given in `WarnWhatNeverDoesAnything`, also when the set's mod had errors, and not for
+  a set nothing names. The set and what names it stay.
+- A loot rule whose container type the game has but which holds no items: an error,
+  and the rule is left out, in `CheckContainerTypes` beside the missing type, with a
+  text of its own. The game data answers one question with three answers (missing,
+  without items, with items) in the place of `HasContainerType`; a definition whose
+  items are null counts as without items. The rule that is left out gets none of the
+  later warnings. The queue's own guard for such a type at fill time stays.
+- Not done: telling at load whether a block a rule names has an inventory at all.
+
+**The spawn commands' reply.** The last line of a spawn that added at least one piece
+names the cluster, before the first failure: `spawned 17 pieces as cluster 12`,
+`spawned 3 of 17 pieces as cluster 12: <first failure>`. A spawn that added none keeps
+its line as it is today, without an id (no record stands then). One piece stays "1
+piece". The id is the job's, written invariantly. It is the id in the cluster's loot
+line and, while the cluster lives, in `/sy clusters`.
+
+**Unit tests**
+
+- Limits: a body of 999 units of ASCII gets the byte error alone, one of 1000 both
+  errors (with the byte limit at 900 no body of 999 units can pass, so the unit limit
+  is shown by which errors are given); a title of 250 and
+  of 251 units with a short body; 900 and 901 bytes together after cleaning, with
+  ASCII, with two-byte and with three-byte characters, with line breaks and with
+  doubled braces; title and body sharing the bytes. The existing tests that expect a
+  body of 1000 or of 999 units to pass are brought to this.
+- Outside the plane: an emoji in the title, in the body, in both; a lone surrogate; a
+  text of only BMP characters with umlauts and CJK (accepted, no line). The tests that
+  expect the old warnings are brought to the errors.
+- Weights: a set of mixed weights, one all 0, one without entries, one emptied by
+  entries left out, an entry without a written weight; each with the exact warnings
+  and their count.
+- Rule sets: a named set without rules, one emptied by its last rule's missing type,
+  one emptied by a type without items, an unnamed empty set (silent), a set where one
+  rule stays (silent); `ContentValidatorTests` around line 377, whose two empty sets
+  would now warn, gets rules so that it still shows what it showed. `FakeGameData`
+  gets a type without items and keeps what it allows today.
+- The reply: all pieces, some, one, none, a plan without pieces, a cancelled job
+  without a failure text, a long id, a failure with multi-byte text fitted to the wire.
+
+**In-game cases**
+
+- `loot-datapads`: its check of the limits compares the game's constants with the
+  game's limits (1000 and 250) and keeps the cut of an over-long item at those; the
+  mod's limits (999, 250, 900) are named beside them. A new story of exactly 900 bytes
+  goes in and comes back whole. The multilingual story stays; if it or any other
+  story of a case holds a character outside the plane, that character goes and the
+  report says so.
+- `commands-spawn`: the exact replies get the id, taken from the record the command
+  made, in each round on its own.
+
+### Task 11: The run by hand and the documents
 
 Hendrik's run in single player: the containers of a director's cluster, a datapad read
 in the game, a structure spawned alone; if a second client is at hand, an inventory
@@ -1347,5 +1480,10 @@ watched while it is filled. Then the documents as built:
   the measured cost of a whole update.
 - The notes: *Loot* as built; *Persistence* no longer expects loot due at a load.
 - The roadmap: the phase 9 points struck with what became of them; `CountMax` excluded
-  into phase 13's list.
+  into phase 13's list. From the review of the phase: the datapad's byte limit measured
+  with a real client, and a client reading a generated datapad; the cost of a large
+  piece's listing and roll; an exception in a game lookup during validation that empties
+  the registry; content generations under a live reload; diagnostics that say why one
+  container got nothing; a theme's and a director's cluster through the session's loot
+  in a case.
 - The handoff. Then the review of the whole phase.
