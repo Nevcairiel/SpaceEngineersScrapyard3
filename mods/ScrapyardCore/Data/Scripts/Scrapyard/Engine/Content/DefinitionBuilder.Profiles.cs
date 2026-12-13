@@ -125,6 +125,7 @@ namespace Scrapyard.Engine.Content
             var defaults = content.Defaults;
 
             bool ok = !HasUnknownName(content, file, "Defaults[0]");
+            defaults.Signal = ReadSignal(content, xml.Signal, at, "Defaults[0]", log);
             ok &= StructureValues(xml, at, log, out defaults.Structure);
 
             if (xml.Owner != null)

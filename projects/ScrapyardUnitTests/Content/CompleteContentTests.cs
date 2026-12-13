@@ -104,8 +104,9 @@ namespace Scrapyard.UnitTests.Content
         {
             ContentRegistry registry = Load();
 
-            // Signal and Settings are read by a later phase; nothing else is to be said.
-            Assert.All(registry.Log.Messages, m => Assert.True(m.Severity == ContentSeverity.Warning && (m.Text.Contains("<Signal>") || m.Text.Contains("<Settings>")), m.ToString()));
+            ContentMessage warning = Assert.Single(registry.Log.Messages);
+            Assert.Equal(ContentSeverity.Warning, warning.Severity);
+            Assert.Contains("<Settings>", warning.Text);
             Assert.Equal(0, registry.Disabled);
         }
 

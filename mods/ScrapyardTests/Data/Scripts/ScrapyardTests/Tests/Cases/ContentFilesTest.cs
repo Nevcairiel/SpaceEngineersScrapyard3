@@ -71,6 +71,23 @@ namespace Scrapyard.Tests.Cases
             if (loose == null || loose.Id != "X")
                 return "a manifest with unknown names did not load";
 
+            // The signal reader needs the decoded strings, even for an invalid setting.
+            ManifestXml signals = files.FromXml<ManifestXml>("<ScrapyardManifest Id=\"X\">"
+                + "<Defaults><Signal Label=\"Épave\" Enabled=\"false\" Colour=\"#FFC341\" /></Defaults>"
+                + "<Theme Id=\"A\"><Signal Label=\"A&#10;B\" Enabled=\"bad\" /></Theme>"
+                + "<Theme Id=\"B\"><Signal Label=\"A\nB\" /></Theme></ScrapyardManifest>");
+            if (signals == null || signals.Defaults == null || signals.Defaults.Signal == null || signals.Themes.Count != 2)
+                return "signal defaults or themes missing";
+            SignalXml defaults = signals.Defaults.Signal;
+            if (defaults.Label != "Épave" || defaults.Enabled != "false" || defaults.Colour != "#FFC341")
+                return "the signal defaults did not round-trip";
+            SignalXml first = signals.Themes[0].Signal;
+            SignalXml second = signals.Themes[1].Signal;
+            if (first == null || first.Enabled != "bad" || first.Colour != null || first.Label != "A\nB")
+                return "the theme's signal did not preserve an invalid value, an omitted field or an escaped newline";
+            if (second == null || second.Label != "A B")
+                return "a literal newline in a signal label was not normalised to a space";
+
             try
             {
                 files.FromXml<ManifestXml>("<Broken");

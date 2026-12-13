@@ -246,6 +246,7 @@ namespace Scrapyard.Engine.Content
         public string Owner;
         public string Loot;
         public ConditionSet Conditions;
+        public SignalValues Signal;
 
         /// <summary>Null on an extension.</summary>
         public RawSlot Anchor;

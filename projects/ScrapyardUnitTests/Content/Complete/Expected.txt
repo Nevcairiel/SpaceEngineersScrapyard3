@@ -1,7 +1,5 @@
-Scrapyard content: 2 mods, 8 structures, 2 pools, 3 themes, 4 loot rule sets, 2 datapad sets, 2 processing rule sets; 0 errors, 3 warnings, 0 disabled
-WARNING Complete: Scrapyard/Manifest.xml(15): Defaults: <Signal> is not used by this version yet and is ignored
+Scrapyard content: 2 mods, 8 structures, 2 pools, 3 themes, 4 loot rule sets, 2 datapad sets, 2 processing rule sets; 0 errors, 1 warning, 0 disabled
 WARNING Complete: Scrapyard/Manifest.xml(17): Settings: <Settings> is not used by this version yet and is ignored
-WARNING Complete: Scrapyard/Manifest.xml(99): Theme 'Farm': <Signal> is not used by this version yet and is ignored
 
 Structure Complete/Barrow
   Id: "Barrow"
@@ -745,6 +743,10 @@ Theme Complete/Farm
   Owner: "FARM"
   Loot: "Complete/ThemeLoot"
   LootFrom: (null)
+  Signal: SignalDef
+    Enabled: True
+    Label: "Farm wreckage"
+    Colour: 4370671
 
 Theme Complete/Line
   Id: "Line"
@@ -780,6 +782,10 @@ Theme Complete/Line
   Owner: "OWNR"
   Loot: "Complete/DefaultLoot"
   LootFrom: at Complete: Scrapyard/Manifest.xml: Defaults ''
+  Signal: SignalDef
+    Enabled: False
+    Label: "Scrap"
+    Colour: 4370671
 
 Theme Complete/Row
   Id: "Row"
@@ -819,6 +825,10 @@ Theme Complete/Row
   Owner: "OWNR"
   Loot: "Complete/DefaultLoot"
   LootFrom: at Complete: Scrapyard/Manifest.xml: Defaults ''
+  Signal: SignalDef
+    Enabled: True
+    Label: "Scrap"
+    Colour: 4370671
 
 LootRules Complete/DefaultLoot
   Id: "DefaultLoot"

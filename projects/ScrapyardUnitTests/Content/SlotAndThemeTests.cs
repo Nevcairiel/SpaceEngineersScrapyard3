@@ -491,6 +491,7 @@ namespace Scrapyard.UnitTests.Content
         [InlineData("Loot=\"X\"", "", "Loot")]
         [InlineData("", "<Anchor Ref=\"A\" />", "<Anchor>")]
         [InlineData("", "<Conditions />", "<Conditions>")]
+        [InlineData("", "<Signal />", "<Signal>")]
         public void ExtendThemeMayOnlyHoldSlots(string attribute, string element, string name)
         {
             var content = Build("<Theme Id=\"Farm\" Mode=\"Extend\" " + attribute + ">" + element + "<Slot Ref=\"A\"><Scatter Distance=\"5\" /></Slot></Theme>");

@@ -62,7 +62,7 @@ namespace Scrapyard.Engine.Content.Xml
                 { "ScrapyardContent", new KnownElement { Children = content, Repeatable = content } },
                 { "File", new KnownElement { HasText = true } },
                 { "Defaults", new KnownElement { Attributes = new[] { "Owner", "Loot", "Processing", "GroundOffset", "MaxSlope", "MaxHeightVariation", "Spacing" }, Children = new[] { "Conditions", "Signal" } } },
-                { "Signal", new KnownElement { NotYet = true } },
+                { "Signal", new KnownElement { Attributes = new[] { "Enabled", "Label", "Colour" } } },
                 { "Settings", new KnownElement { NotYet = true } },
                 { "StructureProfile", new KnownElement { Attributes = Join(structureValues, "Id") } },
                 { "SlotProfile", new KnownElement { Attributes = Join(slotValues, "Id"), Children = placements } },

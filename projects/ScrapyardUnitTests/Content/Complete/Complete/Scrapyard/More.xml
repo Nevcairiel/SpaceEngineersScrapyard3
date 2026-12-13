@@ -81,6 +81,7 @@
     </Anchor>
   </Theme>
   <Theme Id="Line">
+    <Signal Enabled="false" />
     <Anchor Ref="Fence" Count="2">
       <Line Gap="5" />
     </Anchor>

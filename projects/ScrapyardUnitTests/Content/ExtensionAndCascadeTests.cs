@@ -633,17 +633,24 @@ namespace Scrapyard.UnitTests.Content
             Assert.Equal("A/Silo", registry.Structures.Keys.Single());
         }
 
-        [Theory]
-        [InlineData("<Defaults Owner=\"SCRAP\"><Signal Label=\"Scrapyard\" Colour=\"red\"><Range Visible=\"5000\" /></Signal></Defaults>" + Silo + Farm)]
-        [InlineData(Silo + "<Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"Silo\" /><Signal Enabled=\"false\" /></Theme>")]
-        public void SignalIsAcceptedAndIgnoredUntilItIsBuilt(string xml)
+        [Fact]
+        public void InvalidSignalColourAndRangeLeaveTheDefaultLabelInUse()
         {
-            ContentRegistry registry = Load(xml);
+            ContentRegistry registry = Load("<Defaults Owner=\"SCRAP\"><Signal Label=\"Scrapyard\" Colour=\"red\"><Range Visible=\"5000\" /></Signal></Defaults>" + Silo + Farm);
 
-            ContentMessage warning = Assert.Single(Log.Messages);
-            Assert.Equal(ContentSeverity.Warning, warning.Severity);
-            Assert.Equal("<Signal> is not used by this version yet and is ignored", warning.Text);
-            Assert.True(registry.Themes.ContainsKey("A/Farm"));
+            Assert.Empty(Errors);
+            Assert.Equal(2, Warnings.Count);
+            Assert.Equal("Scrapyard", registry.Themes["A/Farm"].Signal.Label);
+            Assert.Equal(0xFFC341, registry.Themes["A/Farm"].Signal.Colour);
+        }
+
+        [Fact]
+        public void AThemeCanTurnOffItsSignal()
+        {
+            ContentRegistry registry = Load(Silo + "<Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"Silo\" /><Signal Enabled=\"false\" /></Theme>");
+
+            Assert.Empty(Log.Messages);
+            Assert.False(registry.Themes["A/Farm"].Signal.Enabled);
         }
 
         [Fact]

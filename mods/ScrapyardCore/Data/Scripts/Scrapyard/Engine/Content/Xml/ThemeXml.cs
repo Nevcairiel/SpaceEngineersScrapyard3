@@ -17,8 +17,11 @@ namespace Scrapyard.Engine.Content.Xml
         [XmlElement("Signal")] public SignalXml Signal;
     }
 
-    /// <summary>A cluster's signal (design §8a). Not read yet; see KnownElement.NotYet.</summary>
+    /// <summary>Signal values a theme or its mod can supply.</summary>
     public class SignalXml
     {
+        [XmlAttribute] public string Enabled;
+        [XmlAttribute] public string Label;
+        [XmlAttribute] public string Colour;
     }
 }

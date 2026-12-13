@@ -23,8 +23,8 @@ namespace Scrapyard.Engine.Content
         public List<KeyValuePair<string, ContentXml>> Files = new List<KeyValuePair<string, ContentXml>>();
 
         /// <summary>
-        /// Per file, the paths of the elements that hold a name the schema doesn't have (see
-        /// <see cref="UnknownNameScan"/>). What holds such a name is not used.
+        /// Per file, the paths to leave out after the schema scan (see
+        /// <see cref="UnknownNameScan"/>). For Signal only a duplicate marks its path.
         /// </summary>
         public Dictionary<string, HashSet<string>> UnknownNames = new Dictionary<string, HashSet<string>>();
     }

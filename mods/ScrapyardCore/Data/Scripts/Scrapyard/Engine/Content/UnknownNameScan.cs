@@ -43,10 +43,10 @@ namespace Scrapyard.Engine.Content
 
         /// <summary>
         /// The parts of a definition that are left out on their own when something in them
-        /// is wrong: the definition they are written in stays. <see cref="Cost"/> has the
-        /// words for each.
+        /// is wrong: the definition they are written in stays. A duplicate Signal
+        /// inherits all fields. Other mistakes inside Signal leave its path unmarked.
         /// </summary>
-        public static readonly string[] LeftOutOnTheirOwn = { "Entry", "Slot", "Anchor", "Rule", "Datapads", "Datapad" };
+        public static readonly string[] LeftOutOnTheirOwn = { "Entry", "Slot", "Anchor", "Rule", "Datapads", "Datapad", "Signal" };
 
         /// <summary>
         /// What a problem at this path costs, as the end of its message: the smallest part
@@ -131,10 +131,15 @@ namespace Scrapyard.Engine.Content
                     if (textProblem != null)
                     {
                         around.TextReported = true;
-                        if (around.Path != null)
-                            bad.Add(around.Path);
-                        log.Error(mod, file, around.DefName, around.DefId, textProblem + (around.Path != null ? Cost(around.Path) : ""),
-                            LineAt(xml, textBefore ? textFrom + IndexOfText(xml, textFrom) : tag.Index));
+                        int line = LineAt(xml, textBefore ? textFrom + IndexOfText(xml, textFrom) : tag.Index);
+                        if (around.IsSignal)
+                            log.Warning(mod, file, around.DefName, around.DefId, textProblem + ". The text is ignored", line);
+                        else
+                        {
+                            if (around.Path != null)
+                                bad.Add(around.Path);
+                            log.Error(mod, file, around.DefName, around.DefId, textProblem + (around.Path != null ? Cost(around.Path) : ""), line);
+                        }
                     }
                 }
                 textFrom = tag.Index + tag.Length;
@@ -170,14 +175,30 @@ namespace Scrapyard.Engine.Content
                 string parentKind = parent == null || inRoot ? null : parent.DefName;
                 string parentId = parent == null || inRoot ? null : parent.DefId;
 
+                // A signal only reads attributes. Ignore a whole unexpected subtree,
+                // including a child with its own namespace, without losing the attributes.
+                if (parent != null && parent.IsSignal)
+                {
+                    log.Warning(mod, file, parentKind, parentId, "<" + name + "> in <Signal> is ignored", LineAt(xml, tag.Index));
+                    if (!empty)
+                        skipped = 1;
+                    continue;
+                }
+                bool signal = name == "Signal" && parent != null && (parent.Name == "Theme" || parent.Name == "Defaults")
+                    && Array.IndexOf(parent.Element.Children, name) >= 0;
+
                 // The game's reader takes an element with a namespace of its own for something
                 // else and leaves it out, so it has no place among its siblings either.
                 if (parent != null && HasNamespace(tag.Groups["attributes"].Value))
                 {
-                    // Not read, so what it is written in is not what the author wrote.
-                    bad.Add(inRoot ? InRoot : parent.Path);
-                    log.Error(mod, file, parentKind, parentId, "<" + name + "> has an xmlns of its own, so it is not read; take the xmlns away" + (inRoot ? "" : Cost(parent.Path)),
-                        LineAt(xml, tag.Index));
+                    if (signal)
+                        log.Warning(mod, file, parentKind, parentId, "<Signal> has an xmlns of its own and is ignored", LineAt(xml, tag.Index));
+                    else
+                    {
+                        bad.Add(inRoot ? InRoot : parent.Path);
+                        log.Error(mod, file, parentKind, parentId, "<" + name + "> has an xmlns of its own, so it is not read; take the xmlns away" + (inRoot ? "" : Cost(parent.Path)),
+                            LineAt(xml, tag.Index));
+                    }
                     if (!empty)
                         skipped = 1;
                     continue;
@@ -215,8 +236,16 @@ namespace Scrapyard.Engine.Content
                         // The serializer reads one of the two, so neither can be relied on.
                         // The element is still checked below.
                         bad.Add((inRoot ? "" : parent.Path + "/") + name + "[0]");
-                        log.Error(mod, file, parentKind, parentId, "element <" + name + "> appears more than once in <" + parent.Name + ">"
-                            + (inRoot ? ". Neither can be relied on" : Cost(parent.Path + "/" + name + "[0]")), LineAt(xml, tag.Index));
+                        string repeated = "element <" + name + "> appears more than once in <" + parent.Name + ">";
+                        if (signal)
+                        {
+                            if (place == 1)
+                                log.Warning(mod, file, parentKind, parentId, repeated
+                                    + ". All copies are ignored. On a definition the signal fields are inherited", LineAt(xml, tag.Index));
+                        }
+                        else
+                            log.Error(mod, file, parentKind, parentId, repeated
+                                + (inRoot ? ". Neither can be relied on" : Cost(parent.Path + "/" + name + "[0]")), LineAt(xml, tag.Index));
                     }
                 }
 
@@ -258,6 +287,12 @@ namespace Scrapyard.Engine.Content
 
                 foreach (Match attribute in unknown)
                 {
+                    if (signal)
+                    {
+                        log.Warning(mod, file, defName, defId, "<Signal>: unknown attribute '" + attribute.Groups["name"].Value
+                            + "' is ignored", LineAt(xml, attributes.Index + attribute.Index));
+                        continue;
+                    }
                     if (path != null)
                         bad.Add(path);
                     log.Error(mod, file, defName, defId, (isDefinition ? "" : "<" + name + ">: ") + "unknown attribute '" + attribute.Groups["name"].Value + "'"
@@ -265,7 +300,7 @@ namespace Scrapyard.Engine.Content
                 }
 
                 if (!empty)
-                    open.Push(new Open { Name = name, Element = element, Path = path, DefName = defName, DefId = defId });
+                    open.Push(new Open { Name = name, Element = element, Path = path, DefName = defName, DefId = defId, IsSignal = signal });
             }
 
             return bad;
@@ -284,6 +319,7 @@ namespace Scrapyard.Engine.Content
             public string DefName, DefId;
 
             public bool TextReported;
+            public bool IsSignal;
 
             /// <summary>How many pieces of text have come so far, in an element that takes text.</summary>
             public int TextPieces;

@@ -283,6 +283,11 @@ namespace Scrapyard.Engine.Content
                     }
                     def.Conditions = theme.Conditions ?? _mod.Defaults.Conditions;
 
+                    SignalValues defaults = _mod.Defaults.Signal;
+                    def.Signal.Enabled = theme.Signal.Enabled ?? defaults.Enabled ?? def.Signal.Enabled;
+                    def.Signal.Label = theme.Signal.Label ?? defaults.Label ?? def.Signal.Label;
+                    def.Signal.Colour = theme.Signal.Colour ?? defaults.Colour ?? def.Signal.Colour;
+
                     string loot = theme.Loot ?? _mod.Defaults.Structure.Loot;
                     def.Loot = string.IsNullOrEmpty(loot) ? null : ContentIds.Qualify(loot, _mod.Id);
                     def.LootFrom = theme.Loot != null ? (Where?)null : DefaultsOf(_mod.Id);

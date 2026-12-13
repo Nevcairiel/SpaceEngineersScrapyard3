@@ -30,5 +30,17 @@ namespace Scrapyard.Engine.Content.Definitions
 
         /// <summary>Where Loot was taken from, for messages: null when the theme states it itself.</summary>
         public Where? LootFrom;
+
+        /// <summary>The theme's signal, independent of the world's signal switch.</summary>
+        public SignalDef Signal = new SignalDef();
+    }
+
+    public sealed class SignalDef
+    {
+        public bool Enabled = true;
+        public string Label = "Salvage";
+
+        /// <summary>RGB packed as 0xRRGGBB.</summary>
+        public int Colour = 0xFFC341;
     }
 }

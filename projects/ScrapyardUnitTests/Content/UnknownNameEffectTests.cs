@@ -6,8 +6,8 @@ using Xunit;
 namespace Scrapyard.UnitTests.Content
 {
     /// <summary>
-    /// A name the schema doesn't have is a mistake of whatever it is written in: that part
-    /// is left out, exactly as for a wrong value, and never used with a default instead.
+    /// A name the schema doesn't have normally costs the part it is written in.
+    /// SignalContentTests covers the field-by-field fallback inside Signal.
     /// </summary>
     public class UnknownNameEffectTests : PipelineTestBase
     {

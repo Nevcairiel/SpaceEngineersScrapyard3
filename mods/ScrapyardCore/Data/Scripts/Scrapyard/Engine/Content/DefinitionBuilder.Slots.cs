@@ -260,6 +260,7 @@ namespace Scrapyard.Engine.Content
                 if (xml.Loot != null) settings.Add("Loot");
                 if (xml.Anchor != null) settings.Add("<Anchor>");
                 if (xml.Conditions != null) settings.Add("<Conditions>");
+                if (xml.Signal != null) settings.Add("<Signal>");
 
                 // With the Mode unreadable there is one error already, and no telling what is allowed.
                 if (settings.Count > 0 && modeRead)
@@ -293,6 +294,7 @@ namespace Scrapyard.Engine.Content
                         ok = false;
                 }
 
+                theme.Signal = ReadSignal(content, xml.Signal, at, path, log);
                 ok &= Conditions(xml.Conditions, "", at, log, out theme.Conditions);
 
                 if (xml.Anchor == null)

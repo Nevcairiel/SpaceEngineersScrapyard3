@@ -30,10 +30,19 @@ namespace Scrapyard.Engine.Content
         public Placement Placement;
     }
 
+    /// <summary>Each omitted or invalid signal field inherits independently.</summary>
+    public struct SignalValues
+    {
+        public bool? Enabled;
+        public string Label;
+        public int? Colour;
+    }
+
     /// <summary>A mod's Defaults element.</summary>
     public sealed class ModDefaults
     {
         public StructureValues Structure = new StructureValues();
+        public SignalValues Signal;
 
         /// <summary>A faction tag for themes.</summary>
         public string Owner;

@@ -10,7 +10,7 @@ namespace Scrapyard.Engine.Content
     /// Turns one mod's XML classes into its definitions and checks what can be wrong in a
     /// definition on its own. A definition with an error is left out and remembered as
     /// rejected; an entry or slot with an error is left out of its owner. A name the schema
-    /// doesn't have counts as such an error of whatever it is written in.
+    /// doesn't have normally counts as such an error. Signal fields fall back separately.
     /// </summary>
     public static partial class DefinitionBuilder
     {

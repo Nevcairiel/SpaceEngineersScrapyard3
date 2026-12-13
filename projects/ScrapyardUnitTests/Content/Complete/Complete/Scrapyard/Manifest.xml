@@ -12,7 +12,7 @@
       <Atmosphere>Required</Atmosphere>
       <Planets Allowed="EarthLike, Mars" />
     </Conditions>
-    <Signal />
+    <Signal Enabled="true" Label="Scrap" Colour="#42B0EF" />
   </Defaults>
   <Settings />
 
@@ -96,6 +96,6 @@
       <Atmosphere>Any</Atmosphere>
       <Planets Blocked="Triton, Titan" />
     </Conditions>
-    <Signal />
+    <Signal Label="Farm wreckage" />
   </Theme>
 </ScrapyardManifest>
