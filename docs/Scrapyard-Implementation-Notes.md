@@ -2263,8 +2263,8 @@ A bad shared value warns once where it was written.
 - `SignalSettings.Allows` checks the world switch and a non-null theme's
   resolved enable flag. The switch starts off. The defaults are 8000 m
   visible, 2000 m discovery and 3 seconds visible every 15 seconds.
-  The game session does not use this object yet. Saving the decision,
-  synchronising it and drawing markers are later tasks. The admin file
+  The game session does not use this object yet. Checking proximity,
+  synchronising signals and drawing markers are later tasks. The admin file
   belongs to phase 11.
 
 **Read and checked.** The installed game's `MyAPIUtilities.SerializeFromXML`
@@ -2287,6 +2287,39 @@ the glyphs drawn by the game. The inline XML check bypassed file reading.
 After review, the build had zero warnings and errors. All 2744 unit tests
 and 36 Torch cases passed (31 before restart and 5 after). The second
 report began with `RUN 2026-12-13T21:04:56.4755889Z`.
+
+### Phase 10 task 3 — Discovery persistence
+
+`ClusterRecord.Discovered` starts false. Reopening the same live id,
+adding grids and losing part of the cluster preserve the flag. A repeat
+spawn has its own id and starts undiscovered. The record carries no
+decision about whether a signal is enabled. That depends on the current
+world and theme settings.
+
+`TableText` reads and writes `scrapyard-table|2` only. A `cluster` line
+has 15 fields. The last two are `OnlyUnownable` and `Discovered`, each
+exactly `0` or `1`. Unit tests check both orders of the values against
+literal text separately for the reader and writer. They also cover
+malformed flags, the version check with no live records and a discovered
+record that survives load while its placement job ends.
+
+**Development saves.** Version 1 has no migration. In the existing failure
+path, `ClusterTracker.Load` returns the original text as `unread` and an
+empty table with clock 0 and next id 1. The grids stay in the world.
+`ScrapyardSession` skips the director for that session. A successful save
+writes the new table and keeps the original under `Scrapyard.Table.Unread`.
+There is no automatic recovery from that copy.
+
+**Run on 2026-12-13.** The Torch test set the completed Farm's flag to
+true to simulate a visit and left the half-built cluster's flag false.
+After a world save and restart, both live records still had those values.
+The loader also rejected a synthetic v1 table with one version error
+and returned the exact input as `unread`. The run did not test a player
+approach or the write of `Scrapyard.Table.Unread` in a damaged world.
+
+The build had zero warnings and errors. All 2756 unit tests and 36 Torch
+cases passed (31 before restart and 5 after). The second report began
+with `RUN 2026-12-13T21:36:49.2414582Z`.
 
 ## Game setup
 

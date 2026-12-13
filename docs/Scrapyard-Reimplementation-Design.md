@@ -1199,8 +1199,9 @@ kind, and says how many were held back meanwhile.
 Several players close together share the same area count. Each has their own travel point, so
 a group travelling together gets one attempt each, until the area is full. There is no global grid cap; the per-area limit is the only bound.
 
-**Signal discovery runs separately** (§8a): for every player, on its own short interval, whether
-or not the player is eligible for spawns.
+**Signal discovery** (§8a) would run independently of spawn eligibility
+and the director. Task 4 proposes checking every player with a live
+character every 120 simulation ticks.
 
 **Alternative for later: rolling per terrain cell.** The planet surface would be divided into
 cells of a few km. When a cell first comes within a player's spawn ring, it's rolled once (a theme
@@ -1703,14 +1704,16 @@ spawners keep theirs. Nothing is written into a grid.
 - its centre and footprint radius;
 - the tick its anchor arrived, on the engine's clock (§5.4);
 - whether it is made only of grids without ownable blocks (§5.1);
+- whether any player has discovered it (§8a);
 - an entry for each of its grids in the world: the grid's entity id; its piece, the piece's
   number in the plan, so the grids of one spawned structure can be told from those of
   another copy of the same structure; the grid's index in its prefab; the piece's structure;
   and whether the grid has a block that can have an owner. Whether a player owns one of its
   blocks is not saved: the world says it again at load.
 
-Later the record also says whether the cluster's signal is still active (§8a). It says
-nothing of loot: nothing of loot is saved (below).
+`Discovered` starts false on each new record, including a repeat spawn.
+Once true it stays true for the life of the record. The table stores no
+signal settings, per-player discovery history or loot.
 
 An ended cluster leaves an entry of its centre, its radius and the tick it ended (§5.4).
 
@@ -1761,9 +1764,8 @@ ends its tracking as above.
 and the next id) is one text in a world variable, `Scrapyard.Table`. It is set only when the
 world itself saves, never in between. Later, deferred sites are to be saved with the world
 in the same way. The director's per-player records (§5.1) are not saved. After
-a crash or a reload, the engine's data
-then always matches the world it was saved with, and signals and footprint clearance are
-restored exactly.
+a crash or a reload, a readable table restores discovery and footprint
+clearance from the same save as the grids.
 - The game saves the variables in the world's own save file, so the table is in every save
   of the world and in its backups, and goes with it when the world is saved under another
   name.
@@ -1771,8 +1773,10 @@ restored exactly.
   world saves, and it lies in a folder named after the session, outside the world's folder,
   in no backup and not taken along by Save As.
 - The text is lines of fields, one for the clock, one for each record, grid and ended entry,
-  with numbers in the invariant culture. It starts with its version. The engine reads its
-  own version only; a version that adds a field reads the older ones.
+  with numbers in the invariant culture. The engine reads and writes
+  `scrapyard-table|2` only. Each cluster line ends with `OnlyUnownable`
+  and `Discovered`, each written as `0` or `1`. There is no migration
+  from the unreleased version 1 table. The content XML stays at version 1.
 - If writing the table fails in a save, the error is logged and the save goes on. That save
   holds the table of the save before it.
 - The game keeps the world variables for the whole process and hands them to the next world
@@ -1787,11 +1791,14 @@ is looked at for its end. One with nothing left that counts has ended at the loa
 cluster is being placed after a load: a job doesn't outlive its session. Then the engine
 listens to every grid that is left.
 
-**A table that can't be read** (damaged, cut off, or from a newer engine) is logged as an
-error with the text's length and its first 200 characters, and the engine starts with no
-clusters. The session that could not read it keeps the text in the world, under
-`Scrapyard.Table.Unread`, in each of its saves, so the save after the error does not lose it.
-Nothing takes it out of the world again. A `Scrapyard.Table` that is not text at all is
+**A table that can't be read**, including a version 1 development table,
+causes the engine to log an error with the text's length and first 200
+characters. The grids stay in the world but lose tracking. The table
+starts empty with clock 0 and next id 1. The director stays off for that
+session and can start again after a successful save and reload. The save
+writes the current table and keeps the original text in
+`Scrapyard.Table.Unread`. Later loads leave that saved copy in place
+without automatically restoring it. A `Scrapyard.Table` that is not text at all is
 logged as an error with its type, and the engine starts with no clusters; it is not kept,
 and the next save writes the table over it. A world the engine was never saved in starts
 with an empty table and no message.
@@ -1822,27 +1829,34 @@ grid by its id.
 
 ## 8a. Signals (HUD markers)
 
-Phase 10 task 2 implements the theme fields and world defaults. The following
-gameplay is planned for later tasks. The standalone probe tested the display
-and message delivery. The core does not yet create, track or draw signals.
+Phase 10 tasks 2 and 3 implement theme fields, world defaults and storage
+of `Discovered`. The standalone probe tested the display and message
+delivery. The proximity checks, sync and drawing below are proposals
+for review in tasks 4–6.
 
 **Model**
 - A signal has a position, label and colour. It needs no marker grid, beacon
   or timer block. It has no time limit.
-- The server creates one per eligible cluster when it spawns. Both the world
-  and the theme must allow signals. Standalone structures and lead sites stay
+- An undiscovered live cluster can signal when the current world and theme
+  settings allow it. Enabling signals later can reveal existing unvisited
+  clusters. Standalone structures, missing themes and lead sites stay
   silent. A lead already has the datapad's GPS.
-- **Discovery removes it for everyone, as today.** When any player comes within the discovery
-  range (by default 2 km or less from the nearest edge), the server clears
-  the signal's active flag and tells every client to remove it. It stays gone
-  across reconnects and reloads, even for an unclaimed cluster. The check runs
-  for **every** player on its own short interval (a few seconds), against
-  the cluster table. It doesn't depend on the player being eligible for spawns, so a player
-  standing still or sitting in a safe zone discovers clusters too.
+- **Discovery removes the signal for everyone.** When any player comes
+  within discovery range (by default 2 km or less from the nearest edge),
+  the server sets `Discovered` permanently on the record. The signal stays
+  gone across reconnects and reloads, even for an unclaimed cluster.
+- Every 120 simulation ticks (2 seconds at normal speed), the server
+  checks every player with a live character, including stationary,
+  seated and safe-zone players. Checks continue with the director off,
+  with world or theme signals disabled and between marker appearances.
+  The interval is fixed in code.
 - **Exact position.** The signal sits at the cluster centre. It is only shown from far away, so
   it doesn't need to be vague.
 
 **Sync to clients**
+- **World switch off.** The server builds no per-player sets and sends
+  no signal messages, including acknowledgements and empty sets. The
+  game still transfers the saved table in the world checkpoint on join.
 - **Handshake.** When the client's mod is ready (its message handler is registered), it asks the
   server for the full signal set. On a dedicated server, the server can't tell on its own when
   that has happened, so a push alone would miss late joiners and reconnects.
@@ -2059,7 +2073,7 @@ file (phase 11), which is planned as follows.
 | Clusters | per area only (`MaxClustersPerArea` within `AreaRadius`, §5.1); no global cap |
 | Prefab parsing | once at session load, then again in the background per spawn (§6.1) |
 | Loot filling | 25 units per tick over all clusters (`ContainersPerTick`; 0 turns loot off): a unit is a piece begun (its blocks listed and rolled) or a block the roll picked (§7) |
-| Signal discovery | every player, every few seconds, against the cluster table (§8a) |
+| Signal discovery (Task 4 proposal) | every player with a live character, every 120 simulation ticks, against the cluster table (§8a) |
 
 The engine runs nothing per grid per tick after spawning, but for the first ticks of a loose
 piece that waits for its ground (§6.1); there's no AI and there are no
