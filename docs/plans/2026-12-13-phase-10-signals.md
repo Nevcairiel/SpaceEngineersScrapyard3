@@ -3,6 +3,10 @@
 The plans for Tasks 1–4 were approved on 2026-12-13. The experiment has
 run in single player and on the dedicated server. Tasks 5–7 are outlines.
 
+The [handoff after Task 4](2026-12-13-phase-9-handoff.md#resume-with-task-5)
+summarises the local commits, the verified results and
+the open decisions for Task 5.
+
 **Goal.** A player joins a dedicated server, sees a signal at the centre of a
 cluster, approaches it and discovers it for everyone. It stays gone through a
 reconnect and a save and reload. The same display works in single player and on

@@ -1,4 +1,152 @@
-# Handoff after phase 9 (loot and datapads)
+# Scrapyard handoff — Phase 10 through Task 4
+
+## Resume with Task 5
+
+**Checkpoint on 2026-12-13.** Phase 10 Tasks 1–4 are reviewed, approved
+and committed on `master`. The last task ended at `3bf0789`. At that
+point the tree was clean and 19 commits ahead of the local `origin/master`
+at `2011ddf`. No push was requested. Check `git status -sb` and
+`git log -5 --oneline` when resuming.
+
+**Next session, start with the design of server-to-client signal sync.**
+Read [the Task 5 outline](2026-12-13-phase-10-signals.md#later-tasks-in-outline)
+and [the probe findings](../Scrapyard-Implementation-Notes.md#phase-10-task-1--standalone-signal-probe).
+Tasks 5–7 are outlines. Task 5 has no approved plan or implementation yet.
+First estimate how many markers fit in one reliable message and discuss
+the overflow policy with Hendrik. Planning requires no server start or
+Workshop upload.
+
+### What is already working
+
+| Task | Code | Documents | Result |
+| --- | --- | --- | --- |
+| 1 | `bbe964c` | `73d43c8` | Standalone `probe-02` demonstrated HUD drawing and reliable delivery with the stock client. |
+| 2 | `8ed4733` | `a2a0e4a` | Theme fields, validation, inheritance and world defaults. |
+| 3 | `5d43b5b` | `be6e493` | Shared `Discovered` flag on live clusters, persisted in table v2. |
+| 4 | `ff7df49` | `3bf0789` | Server proximity scan and on-demand selection of eligible markers. |
+
+**The core records visits now. It sends and draws no markers yet.**
+The following decisions carry forward from the [Phase 10 plan](2026-12-13-phase-10-signals.md)
+and [design §8a](../Scrapyard-Reimplementation-Design.md#8a-signals-hud-markers).
+
+- World signals default **off**. When off, build no per-player sets and
+  send no signal messages to clients, including acknowledgements, empty
+  sets and refreshes. The game's checkpoint still includes the saved table.
+  Admin file settings belong to phase 11.
+- Themes default **on**. Authors get `Enabled`, `Label` and `Colour` only.
+  Invalid fields inherit independently from the defining mod's defaults,
+  then the built-ins (`true`, `Salvage`, `#FFC341`). Labels allow up to 64 UTF-8
+  bytes. Standalone structures and missing or disabled themes stay silent.
+- Check every 120 simulation ticks from update 1. A connected human's
+  live character within 2 km of the nearest edge, inclusive in 3D,
+  discovers the cluster for everyone. This runs even during placement,
+  with the director off and with signals disabled. A brief pass between
+  samples can be missed. Markers wait for placement to finish.
+- Enabling signals later can reveal surviving unvisited clusters. A
+  partial claim follows normal tracker rules. Discovery or cluster end
+  removes eligibility for everyone. There is no expiry. Planned display
+  is a smaller marker at the centre, visible within 8 km for 3 seconds
+  every 15 seconds, completely hidden otherwise. Refreshes keep the cycle.
+- **No v1 save migration.** `TableText` accepts only `scrapyard-table|2`.
+  A v1 development world keeps its grids but loses tracking. The director
+  stays off for that session. A successful save preserves the old text in
+  `Scrapyard.Table.Unread` and writes a new table. Content XML remains v1.
+
+### Task 5 questions to settle
+
+1. **Size and overflow.** Count the id, centre, maximum encoded label,
+   colour, lengths, header and shared display settings. Compare with
+   4096 bytes as a provisional budget. The dedicated probe delivered one
+   4096-byte reply and two 2048-byte parts on loopback. The protocol
+   maximum and wide-area behaviour remain unmeasured. The director's
+   default limit of 10 clusters within 15 km governs spawn attempts.
+   It cannot bound the full set around a player, especially with admin
+   spawns. The proposed delivery
+   radius is about 16 km. Prefer one message if the set fits. Agree how
+   to handle larger sets without silently losing markers.
+2. **Joining and leaving.** A request arrived before the server saw a
+   live character. On reconnect the client got the reply before it had
+   a camera. Consider acknowledging immediately when enabled, then sending
+   the first set when a character exists. Resolve how retries stop with
+   a silent disabled server. Cover delayed spawn, reconnect, death,
+   respawn, a host's synchronous reply and the last marker disappearing.
+3. **Sender and session.** Leave admin `CommandWire` on 21337. Use a
+   separate channel. Forwarded messages can have `fromServer` set.
+   Decide how every reply, refresh and removal is bound to the current
+   connection. Verify a suitable nonce source in the installed game before
+   relying on it. The probe's time-seeded random value only guarded against
+   stale data. The server alone determines positions and discovery.
+
+**Code to start from.** Core paths below are relative to
+`mods/ScrapyardCore/Data/Scripts/Scrapyard/`.
+
+- `Game/ScrapyardSession.cs` owns the scan and updates it after `UpdateEngine`.
+  `Game/GamePlayers.cs` returns live positions only. Task 5 needs a Steam
+  id per player and a way to handle connected players without characters.
+- `Engine/Signals/SignalScan.cs` finishes discovery for everyone before
+  selection. `Select` fills a caller-owned list of `SignalMarker` values
+  in live order. It has no session caller yet. `Update` skips the player
+  query on an empty table. Delivery must still be able to clear a previous
+  set. See `projects/ScrapyardUnitTests/Signals/SignalScanTests.cs`.
+- `mods/ScrapyardSignalProbe/` is an isolated experiment. Read the
+  [marker sync notes](../Scrapyard-Implementation-Notes.md#marker-sync-design-8a)
+  and Task 1 results before borrowing any behaviour.
+
+### Evidence and player testing
+
+The [Task 4 notes](../Scrapyard-Implementation-Notes.md#phase-10-task-4--server-discovery-and-signal-eligibility)
+record a clean build, 2,789 unit tests and 36 Torch cases (31 + 5),
+`RUN 2026-12-13T21:53:09.7193581Z`. Raw evidence is in
+`D:\Modding\SpaceEngineers\SY-Phase10-Work\Task4-Suite-20261213-224942`.
+Each start logged its first completed scan once. The playerless Farm test supplied
+a position to the production distance check. The discovered Farm and
+undiscovered half cluster survived restart. A real player's approach
+and the live-character branch of the shared director helper remain open.
+
+Hendrik plays on the stock client. Both Torch servers were stopped at
+handoff. Keep the environments separate and never run both servers together.
+
+- **Automated suite.** From the repo run
+  `powershell -File tools/Run-Tests.ps1 -TimeoutSeconds 590` against
+  `SY-Torch-DevServer` only. It replaces `SYTest`. Keep files unchanged
+  during the run. Retain the output including `RESULT: passed`, the actual
+  `ScrapyardTestResults.txt` with its run id and timestamped Keen excerpts
+  for both starts, including the first-scan lines.
+- **Hands-on.** `SY-Torch-Player` uses `SYSignals` at `127.0.0.1:27017`,
+  without `-testplugin`. The [Unlisted probe](https://steamcommunity.com/sharedfiles/filedetails/?id=3855806580)
+  worked in single player and on the dedicated server with a reconnect.
+  Check matching game versions and loaded builds again. Follow the
+  [Workshop procedure](2026-12-13-phase-10-signals.md#workshop-access).
+  Only the probe upload was approved. Confirm staged contents and targets
+  before publishing separate Unlisted core and example items.
+- **Tasks 6–7.** Finish the probe HUD and camera checks, verify Workshop
+  content and admin spawning, then test the real core with a player.
+  Include discovery while hidden, switching signals on after a visit,
+  reconnect and reload. Two-player and remote listen-server checks
+  need a second account and an agreed connection path. Keep unobserved
+  cases explicit.
+
+### Working agreement
+
+[CLAUDE.md](../../CLAUDE.md) and [How we work](2026-12-13-phase-10-signals.md#how-we-work)
+govern Phase 10. **Codex leads, implements, tests, fixes and writes the
+documents. Fable 5.2 reviews independently.** Use a fresh review for
+each plan, result and re-check, and a whole-phase review at closeout.
+Share raw evidence for the result review. Fable does not run Torch.
+Ask Hendrik one decision at a time with a recommendation. Get his
+approval after plan review, commit the plan before implementation, then
+get his approval after result review and commit code and documents
+separately. Push only on request.
+
+---
+
+## Phase 9 reference — loot and datapads
+
+The numbered sections below describe the end of Phase 9. Use the
+checkpoint above for current progress, table compatibility, player
+testing and review roles. In particular, the v1 reader requirement in
+§3 and §6 and the former agent assignments and duplicate runs in §7
+were superseded.
 
 Written 2026-12-13, when phase 9 was done: its ten tasks, two reviews of the whole phase
 and Hendrik's run by hand. For whoever plans and builds phase 10 and the phases after it,
