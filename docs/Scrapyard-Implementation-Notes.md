@@ -2006,10 +2006,37 @@ commands that take a place, `at <GPS entry>` and `here` (below).
     and a client drops a longer one without a word. So every status line is at most 1900
     bytes of UTF-8, cut at a character (never inside a surrogate pair) with `…`, theme
     lines broken between two themes; control characters, U+2028 and U+2029 become a
-    space. A wrong word after `director` is echoed cut to 40 characters for the same
-    reason. **The other commands' errors echo the word whole** and pass the limit with a
-    pasted word of about 1900 characters (`/sy <word>` 2011 bytes, `/sy repeat <word>`
-    2040, among nine shapes); open with Hendrik as a commit of its own.
+    space. The 1900 is the status's own choice of where to break its lines.
+  - **Every answer of every command is fitted to the wire** (`4fabfab`, 2026-12-13).
+    Before it, an error that repeated a pasted word (`/sy <word>` with 1900 characters:
+    2011 bytes with the ticket, `/sy repeat <word>` 2040, nine shapes reproduced) or a
+    lookup beside long content names passed the 2000 bytes, and a remote admin got no
+    answer. Now `CommandServer.Run` wraps the reply, so every line, a late one from a
+    spawn or a plan too, goes through `CommandWire.Fit(line, CommandWire.MostLineBytes)`:
+    the room is `MostBytes` less the ticket (`TicketLength` 16, which `NewTicket` uses)
+    less the line break, 1983 bytes; a longer line is cut at a character and ends in
+    `…`, so it loses its end, for a lookup the tail of the listed keys. The host is
+    shown the same fitted text. The only lines that do not pass there are two short
+    fixed ones (admins only; not running). The parser's errors repeat a wrong word cut
+    to 40 UTF-16 units (`AdminCommands.Echo`), which changes their text only for a word
+    longer than that. **An id of content is repeated whole**, typed or from a record:
+    a cut at 200 units was built and taken out again, as two records of `/sy repeat`
+    whose keys differ only past it got the same error, and the `…`, two bytes more than
+    the character it replaced, could cost a complete answer the end of a listed key.
+    The first try, a fit at 1900, cut answers of 1901 to 1983 bytes that had arrived
+    whole before. Everything else is byte for byte as before: 3330 answers compared
+    with the build before it. Measured in the game with the ticket: `/sy theme` with a
+    1900-character id 2000 bytes (2009 unfitted), `/sy structure` with an id of 200 `€`
+    and ten keys listed 1073. A ticket that is not the engine's own 16 ASCII characters
+    can still pass the limit; the engine's client makes no such ticket. **Shown by no
+    test:** an over-long `spawned … : <failure>` line and an over-long line from a
+    caught error (both go through the same wrapper; making them long means breaking
+    something on purpose).
+  - **The game's compiler and a disposed iterator.** A test case that disposed its own
+    suspended iterator at clean-up unbalanced the profiler and watchdog counters the
+    game injects into script code: every `yield` counts as leaving and entering the
+    method, and the disposal counts one more leaving. A case clears the reference and
+    does not dispose it.
   - **Read in the game:** `MyAPIGateway.Players.TryGetIdentityId(steamId)` looks the id up
     with serial 0 in a table that also holds players who are not connected, and gives 0
     when it finds none (the server itself). The chat field takes 4096 characters. The

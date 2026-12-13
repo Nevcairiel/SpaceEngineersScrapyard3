@@ -1321,8 +1321,9 @@ verdict "commit as is"):
   wire's 2000 bytes and a remote client drops such a message without a word; within a
   metre of a planet's centre the distance is `distance not known`; U+2028 and U+2029 are
   replaced like control characters.
-- **Known and left:** the other commands' errors echo the typed word whole and have the
-  same defect (reproduced for nine shapes; a commit of its own, asked of Hendrik); a
+- **Known and left:** the other commands' errors echoed the typed word whole and had the
+  same defect (reproduced for nine shapes; fixed on 2026-12-13 in a commit of its own,
+  `4fabfab`, which fits every answer of every command to the wire); a
   trigger with fractions (6000.004) can read `6000 of 6000 m` just before it is reached
   (for the settings phase); an unclosed quote keeps the tokenizer's own error.
 - **Run by hand** by Hendrik on 2026-12-13 in single player: the status, off and on, and

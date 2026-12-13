@@ -29,7 +29,7 @@ Beside the tasks, on `master`: `f92d9ec` (the example content's `Loose` profile 
 12°, with the recorded plans re-recorded) and `f74517e` (notes on the truck that breaks).
 Nothing is pushed.
 
-Checks as last run, with task 9 as committed: `dotnet test Scrapyard.sln`, 2322 passed, 0
+Checks as last run, with `4fabfab`: `dotnet test Scrapyard.sln`, 2361 passed, 0
 failed, none skipped, and `dotnet build Scrapyard.sln --no-incremental` with 0 warnings.
 The suite in the game (`powershell -File tools\Run-Tests.ps1 -TimeoutSeconds 590`): 29 of
 29, `RESULT: passed`, in 389 s of the 590. The script now also wants exactly one
@@ -231,11 +231,12 @@ commands* has the lines.
   (`TryGetIdentityId` with a real Steam id), a relog, a client's command reaching a
   server and its answer coming back. A run on a server waits until the mod is uploaded
   (Hendrik, 2026-12-12).
-- **Open for Hendrik:** the other commands' error answers echo the typed word whole; with
-  a pasted word of about 1900 characters the answer passes the wire's 2000 bytes and a
-  remote admin gets none (nine shapes reproduced, task 9's report). The director's own
-  error is cut (`AdminCommand.Echo`, 40 characters); applying it to the others is a
-  commit of its own, recommended, asked and not answered.
+- **Done beside the task** (`4fabfab`, four reviews by Astra): no command answer is
+  dropped by the wire any more. Every line the command server answers with is fitted to
+  the room a message has (`CommandWire.Fit`, 1983 bytes), a wrong word is repeated cut
+  to 40 characters, an id of content whole. The notes' *Admin commands* say what was
+  tried and taken out again. Also `b1c240f`: test names that said "hour" for the
+  director's error repeat of 3600 ticks, a minute, which is the intended value.
 - **Not decided:** the retry delay stays 60 s; the run by hand gave no reason to change
   it.
 - **For the settings phase:** a trigger with fractions can read `6000 of 6000 m` just
@@ -384,4 +385,3 @@ lies at 43.3°.
 
 1. Task 10: the documents, the phase 9 handoff, the review of the whole phase. Ask
    Hendrik first whether Astra is to review its plan.
-2. Hendrik's answer on the other commands' long-word answers (section 2e).
