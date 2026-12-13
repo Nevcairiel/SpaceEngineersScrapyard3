@@ -3,7 +3,8 @@
 > **Written 2026-12-13.** Task 1, the spike, is done; its findings are below and in the
 > notes (*Loot*). Tasks 2 to 7 were written out after it and after Hendrik's answers, and
 > rewritten after Astra's review of the plan (19 findings). Tasks 2 to 5 are done. No
-> question is open.
+> question is open. Task 6 was cut in two after Astra's review of its text (tasks 6 and 7;
+> the run by hand and the documents are task 8).
 
 **Goal:** The containers of a spawned cluster hold what the loot rule sets say, not what the
 prefab file had in them, and datapads with story texts lie in some of them. Nothing of loot is saved: a cluster that was saved before its
@@ -98,7 +99,7 @@ mod's defaults), §10 (containers per tick). Notes:
   `TableText` stays version 1. A cluster or a block whose turn had not come when the
   session ended is skipped for good: it was neither emptied nor filled and keeps what the
   prefab has. A piece half done at the save stays half done. Design §8 says loot is
-  finished at load; it is brought to this in task 7.
+  finished at load; it is brought to this in task 8.
 - **Every block a rule matches is emptied, also those the rule does not pick** (design §7):
   a structure's containers hold the rule set's loot or nothing. A block no rule matches
   keeps what the prefab has. A rule with `Count="0"` therefore still empties what it
@@ -141,9 +142,10 @@ mod's defaults), §10 (containers per tick). Notes:
 - **A set with no unused entry left gives no more datapads in that cluster** (Hendrik,
   2026-12-13): the rest of the rule's count is left out, so a cluster never holds one
   story twice (design §7). Design §4.2's "as long as the set has unused entries left" is
-  brought to this in task 7.
-- **An admin sees that a cluster's loot is still due** in `/sy clusters` (task 6); nothing
-  else of loot is shown or switched by a command.
+  brought to this in task 8.
+- **An admin sees that a cluster's loot is still due** in `/sy clusters` (task 6): the
+  line gets `[loot due]` before the cluster's name. Nothing else of loot is shown or
+  switched by a command.
 - **A structure spawned alone** (`/sy structure`) has no theme to take `Loot` from. The
   defaults of **the anchor's mod** stand where the theme would (Hendrik, 2026-12-13): a
   piece with no `Loot` of its own or its profile's takes the loot of the defaults of the
@@ -154,7 +156,7 @@ mod's defaults), §10 (containers per tick). Notes:
   clusters that were spawned before this phase or before the load; any change to what a
   container type holds, which stays the content mod's `ContainerTypes.sbc`; a client
   watching an inventory change (read only: `Clear()` syncs, see the notes; seen with a
-  client in task 7 at the earliest).
+  client in task 8 at the earliest).
 
 ## Open questions for Hendrik
 
@@ -812,61 +814,190 @@ magazines); the case first finds out which live grid holds each. `ContainerTypes
 
 ### Task 6: The runner, the session, what an admin sees
 
+Rewritten after Astra's review of this task's text (2026-12-13, seventeen findings) and
+cut in two: this task is the wiring, the word in `/sy clusters` and a case through the
+session; task 7 is the interrupted cases and the reload.
+
 **Files:**
 - Modify: `Game/Spawning/SpawnRunner.cs`, `Game/ScrapyardSession.cs`,
   `Engine/Commands/ClusterList.cs`, `Game/Commands/CommandServer.cs`
-- Test: unit tests for the line; in-game cases `loot-filled` (first session) and
-  `loot-not-after-load` (both sessions), named in `tools/InGameCases.txt`
+- Test: unit tests for the line (`projects/ScrapyardUnitTests/Commands`); the in-game
+  case `loot-filled`, in `GameTestList.First()` after `loot-datapads` and under `[first]`
+  in `tools/InGameCases.txt`
 
 **What is built**
 
-- `SpawnRunner` gets the queue as an optional last argument (null: none; the existing
-  callers stay as they are). In `Update`, right after `Left(run.Job)` and before any
-  callback, it calls `queue.Add(run.Job.Cluster, run.Plan, run.Job.Outcomes)` (the plan
-  is the run's; `SpawnJob` has none to give). **Not in `Unload`,** which also calls
-  `Left`. A cancelled job that had its anchor in the world is added like any other.
-- `ScrapyardSession`: made in the order tracker, world (`GameLootWorld` with the
-  tracker's `isPlayer` and the session's log), queue, runner, director, commands;
-  updated in `UpdateEngine` after the runner in a guard of its own (as the others:
-  logged when the error changes or once in 3600 updates), with the existing callers of
-  `UpdateEngine` (the six-argument call in `DirectorTest`) kept working; unloaded with
-  the others, also when the start fails half way, the tracker still first. A static for
-  it like `Spawns`. Nothing is added to `SaveData`.
-- `/sy clusters`: `ClusterList.Lines` and `ClusterList.Unplaced` both get a predicate
-  (cluster id to "loot still due") and hand it to their `Line`; `CommandServer` passes
-  the queue's `IsPending`; one word in the cluster's line, fitted
-  to the wire as every answer.
+- **`SpawnRunner`** has three constructors today: `(factory, tracker)` (production),
+  `(factory, starts, tracker)`, `(factory, starts, tracker, log)`. The two-argument one
+  gets an optional last `LootQueue loot = null`, the four-argument one the same as its
+  fifth; the three-argument one stays as it is. The queue is kept in a readonly field.
+  In `Update`, right after `_ended.Add(run); Left(run.Job);` and before the lines of the
+  job's failures (so before every `Done` callback):
+  `if (_loot != null) _loot.Add(run.Job.Cluster, run.Plan, run.Job.Outcomes);`, for
+  every job that leaves there, whatever its state: `Add` itself passes over a plan
+  without pieces and an anchor that is not `Added`, and takes a cancelled job whose
+  anchor was. A record that ended at `Left` is taken by the queue and costs it one unit.
+  **Not in `Left`, not in `Unload`.**
+- **`ScrapyardSession`**, server only, in `BeforeStart` inside the existing outer `try`,
+  after `Tracking` is made: one `Action<string> log` to `MyLog.Default
+  .WriteLineAndConsole`, a `GameLootWorld(isPlayer, log)` with the `isPlayer` the
+  tracker got, `Loot = new LootQueue(Content, Tracking.Table, world, new LootSettings(),
+  log)`; `Loot` is handed to `Spawns`; then the director and the commands as today.
+  `public static LootQueue Loot { get; private set; }`, with the life of `Spawns`.
+  - `UpdateEngine`: the six-argument form stays and forwards to an eight-argument one
+    with `LootQueue loot, Action<Exception> lootCaught` appended (null, null). After the
+    runner's own try and catch, a queue that is not null is updated in a try and catch
+    of its own. The session passes `Loot` and a delegate made once, with a new
+    `Guard("the loot's update")` as the others have theirs. The director's budget and
+    the runner's share do not change.
+  - Unload, at the session's end and when the outer start fails half way: the director
+    and its world, the tracker, the runner, the queue, in that order (as today, the
+    queue last), **each in a guard of its own** and its static cleared whatever the one
+    before did; the start's failure path has no guards today. A failure of the director's
+    start alone leaves tracker, runner, queue and commands running, as today.
+  - Nothing in `SaveData`, the table or its text changes.
+- **`/sy clusters`.** `ClusterList.Lines` and `ClusterList.Unplaced` get an optional
+  last `Func<long, bool> lootDue = null` and hand it to the private `Line`. For a record
+  whose id it answers true, the line gets `[loot due] ` right after `cluster <id>: `,
+  before the name (a reply is cut from its end when it is too long, and the name has no
+  limit): `cluster 3: [loot due] Farm (ScrapyardExample), seed 110, …`. Else the line is
+  as today. `CommandServer` gets the same optional predicate as its last constructor
+  argument and passes it in all three places `Clusters` builds lines; the session gives
+  `Loot.IsPending`. What an admin sees over a cluster's life: while its job runs,
+  "being placed" and no word; from the job's end until its last block is done, the
+  word; then the plain line. A cluster none of whose pieces has a rule set shows the
+  word for the few ticks until the queue has looked: the word says the queue has not
+  finished with it, not that anything will be put in.
 
-**The cases**
+**Unit tests:** the existing expected lines unchanged. A pending and a not pending id
+together, each in the list with a position, the server's list and `Unplaced`; a theme
+and a structure alone; a null predicate and one that says no; a record being placed;
+order, the limit of ten, bearings, totals and the explaining lines unchanged; a pending
+line with a very long name of multi-byte characters, fitted, still has the word.
 
-- `loot-filled`, through **the session's** runner and queue (the wiring is what it
-  checks). The session's queue reads the session's registry, so the case's rule and
-  datapad sets, under names of their own, are put into the session's registry before
-  the spawn and taken out again when the case ends, also when it fails; nothing that
-  is in the registry already is changed. With that content on the hangar: a rule with a `Count`, one with a
-  `Fraction`, two rules for one block type with two container types that can be told
-  apart (ice only, and a second one), a block no rule matches, a datapad rule. After the
-  cluster's log line: filled blocks hold the expected type's items and nothing the
-  prefab had; emptied are empty; untouched hold what the prefab had; the number filled
-  per rule is the one the rules give (written into the case, not taken from the roll);
-  the datapads read back and none twice; `/sy clusters` said the cluster's loot was due
-  before and does not say it after.
-- A part with a queue of its own and `ContainersPerTick` 1: a one-piece structure whose
-  inventory is on a part of an own split is filled (the testing mod's split prefabs each
-  keep one cargo container); a piece closed before its turn, the others filled; a grid
-  claimed after the roll, its remaining blocks untouched.
-- `loot-not-after-load`: the first session spawns a hangar **into the session's table**
-  (so it is in the save) with matching case-local loot, through a runner without the
-  session's queue, and a queue of its own with a budget of 1 updated until exactly one
-  block is filled; notes each block's items in `SessionNotes` and the record's id. The
-  second session finds the record by id and every block as noted after 120 ticks, and
-  the session's queue with nothing pending. To fit with what is there: it must be in
-  the world at the final save (`HalfClusterSavedFirstTest` makes it) and must not break
-  the next-id assertion of `TableSavedSecondTest`; read both first.
-- The example content: a rule for `CubeBlock/Freight2` and `Freight3` in the example's
-  loot file is Hendrik's to decide; the cases do not need it.
+**The case `loot-filled`,** through the session's own runner, tracker, queue and
+commands (`ScrapyardSession.Spawns`, `.Tracking`, `.Loot`, `.Commands`); the session
+updates them, the case updates nothing. The session's director is on and idle (no
+player); the case does not touch it.
 
-### Task 7: The run by hand and the documents
+- **Content.** The session's queue reads the session's registry. The case builds its
+  `LootRuleSet`s and `DatapadSet` in code (`Mod = "ScrapyardTests"`, ids of its own;
+  `Key` and `At` follow; `LootRule.Number` from 1; `DatapadDrop.From` the set's `Key`),
+  looks for a clash before it adds anything, adds them to `Content.LootRuleSets` and
+  `Content.DatapadSets` with `Add`, remembers what it added and removes exactly that
+  when it ends, by success, failure or exception, and only after its clusters have left
+  the queue. Its structures are `LootCase`'s case-local hangar with `Loot` set to the
+  rule set's key; nothing that is in the registry already is changed. Every wait has a
+  deadline of the case's own that ends before the runner's time limit for a case (a
+  case that the runner times out is not cleaned up by anyone).
+- The hangar has three inventories: `CubeBlock/Freight2`, `CubeBlock/Freight3`, and the
+  turret, which takes neither ice nor a datapad and is the block no rule names. Two
+  spawns, one after the other, at the two sites `LootCase` has:
+  - **First:** two rules that both name `Freight2` and `Freight3`. Rule 1: `Count` 1,
+    the example's ice type. Rule 2: `Fraction` 1, the game's own `GrainPlant` type
+    (read: exactly one kind, grain, fixed amount; **not run yet**: if it does not give
+    what was read, report it and propose the nearest type that can be told from ice
+    with certainty). Each with a datapad drop, chance 1, count 1, from one set of two
+    entries with different titles and bodies. Expected: one Freight block holds ice
+    above 0 and one datapad and nothing else; the other holds the grain and one datapad
+    and nothing else; either way round; the two datapads are the set's two entries,
+    each once, title and body whole; the turret is as it was.
+  - **Second:** one ice rule for both Freight blocks with `Fraction` 0.5, no datapads.
+    Expected: exactly one holds ice alone, the other is empty; the turret as it was.
+- **Timing and the word.** In the job's `Done` callback the case notes whether
+  `Loot.IsPending(id)` is true and the record is there and placed, and checks the notes
+  outside the callback (a hand-over moved behind the callbacks would show). While the
+  cluster is pending it takes the three inventories' `LootCase.Contents` and runs
+  `ScrapyardSession.Commands.Run("/sy clusters", 0, replies.Add)` (as `CommandsTest`
+  does): exactly one line begins with `cluster <id>:`, and it has `[loot due]`. It waits
+  for `IsPending(id)` to be false, checks the inventories, runs the command again: the
+  record's line is there without the word. The session's log is not read (a case cannot
+  see it); the cluster's summary line is asserted in task 7's cases, which have a log
+  of their own.
+- Cleanup: the case's jobs cancelled, its grids swept, its sets out of the registry.
+  It never unloads the session's tracker, runner or queue.
+
+### Task 7: Interrupted loot and the reload
+
+Written after Astra's review of task 6's text (2026-12-13); the fixtures are worked out
+from the code and have not run.
+
+**Files:**
+- Test only: in-game cases `loot-interrupted` (`GameTestList.First()`, after
+  `loot-filled`), `loot-not-after-load-first` (after it, **before** `table-saved-first`)
+  and `loot-not-after-load-second` (`Second()`, after `table-saved-second`, before
+  `second-session-spawns`); all three in `tools/InGameCases.txt`. The suite then has 30
+  cases in the first session and 5 in the second. `LootCase` grows where needed (finding
+  a block on the grid of one piece: two hangars in one cluster have the same `Min`s).
+- No production code. If a case shows a fault in production code, stop and report.
+
+**`loot-interrupted`:** everything of its own: a `ContentRegistry` with the case's sets,
+table, tracker, runner (given the case's queue), `GameLootWorld`, a `LootQueue` with
+`ContainersPerTick` 1 and a log the case reads. Per case tick: tracker, runner, queue,
+in that order.
+
+- **A container on a part of an own split.** The prefab `Scrapyard Test Split` with the
+  site, measure and processing of `SplitTest` (removing `DeleteThisBlock` splits it; the
+  cargo container that is left is on the part that comes off). One ice rule, `Count` 1,
+  for `CargoContainer/LargeBlockSmallContainer`. The placed record has the original and
+  the part (`Grid` -1) under piece 0. The container on the part is empty before and
+  holds ice alone after the queue is through. Line: 1 filled, 0 emptied, 0 left, 0
+  datapads; no error line. The case splits nothing by hand.
+- **A piece closed before its turn.** One plan of two hangars at the two sites (the
+  second a `PieceKind.Scatter` of parent 0; `HalfClusterTest` builds such a plan), an
+  ice rule for both Freight blocks of each, no datapads. Both outcomes `Added`. After
+  the job's end and before piece 1 is begun, piece 1's grid is closed; it leaves the
+  record, piece 0 keeps the cluster. Then: both Freight blocks of piece 0 hold ice
+  alone; the line says 2 filled, 0 emptied, 0 left, 0 datapads, without the "ended
+  before" suffix and without an error (a piece gone before its listing counts nothing).
+- **A grid claimed after the roll.** The same two-hangar plan, new. The case waits
+  until piece 0's `Freight2` holds ice, `Freight3` still holds what the prefab gave, and
+  the queue is pending (budget 1: the piece is rolled, `Freight3` is next). Then, in
+  one case tick: the tracker's update; a founder-owned functional block on piece 0
+  given to the saved player identity (`ChangeOwner`, as `LootWorldTest` does); the
+  table's `Claimed` for that grid still false (asserted); the queue's update. So it is
+  the world's fresh look at the owners that stops it. Then: `Freight2` still holds its
+  ice, `Freight3` is as it was, to the item; piece 1's two Freight blocks are filled;
+  the cluster lives; the line says 3 filled, 0 emptied, 1 left, 0 datapads; the
+  tracker sees the claim in its next update.
+
+**`loot-not-after-load`.** What is there: `table-saved-first` and
+`session-handover-save` prepare, `half-cluster-saved-first` takes the last id and makes
+the one save; `table-saved-second` asserts the next id and its own Farm, not a count.
+
+- **First part.** A runner of the case's own (`PieceFactory` with
+  `ScrapyardSession.Prefabs`, a placeholder pool of its own) on **the session's
+  tracker**, given a queue of the case's own over `ScrapyardSession.Tracking.Table`
+  with a registry of the case's own, a `GameLootWorld`, budget 1. The case steps its
+  runner and its queue only; the session steps its tracker (a second tracker on that
+  table, or a second update of it, would run the clock twice). The session's queue
+  never hears of this cluster (asserted: `ScrapyardSession.Loot.IsPending(id)` false).
+  One hangar; one rule filling both Freight blocks with ice, each with a datapad, from
+  two entries whose bodies have several lines with LF and only characters of the Basic
+  Multilingual Plane (the XML sector file, should the server ever load it, keeps
+  those). During the wait: the three inventories noted. Then the case stops the moment
+  it sees `Freight2` (the lower `Min.X`, so first) with ice and its datapad,
+  `Freight3` and the turret as they were, and its queue still pending; any other first
+  change, or its deadline, fails it. It steps its queue no further, unloads its runner
+  and its queue, and **leaves the hangar and the record**. Into `SessionNotes`, under
+  `loot-not-after-load.*`: the cluster's id, the grid's entity id, each block's `Min`,
+  type, subtype and fat block id, and each inventory's `LootCase.Contents`. It saves
+  nothing and takes no further id. On failure it cancels, unloads its own and sweeps
+  its grids.
+- **Second part.** From the notes: the record by its id, placed and counting, with the
+  noted grid under piece 0; the grid by its entity id; each block at its `Min` with its
+  type and fat block id. On entry and through 120 more ticks: the same record and grid,
+  each inventory's `Contents` equal to its note, `ScrapyardSession.Loot.Pending` 0 and
+  not pending for this id. The notes themselves must say one Freight block filled, the
+  other as the prefab gave it, the turret as it was. Then the noted grid is closed (on
+  success and on failure), and after a tracker update the record is gone. No id taken,
+  no count on the table.
+- What this shows and what it does not: the saved state comes back as saved and nothing
+  of the engine touches it afterwards. That the session does not save its queue is not
+  shown by a case; it is read (`SaveData`, `TableText` unchanged) and said in the
+  review of the phase.
+
+### Task 8: The run by hand and the documents
 
 Hendrik's run in single player: the containers of a director's cluster, a datapad read
 in the game, a structure spawned alone; if a second client is at hand, an inventory
