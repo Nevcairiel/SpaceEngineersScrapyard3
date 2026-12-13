@@ -1127,6 +1127,12 @@ of the three.
     failed in the one run tried: a dumpster sank 0.11 m, another lay 1.9 m away on its
     side.
 
+- **The game's list of prefab callbacks is not guarded** (read by Astra's review of the
+  spawning side in phase 8, 2026-12-12, not read again by us and not seen to go wrong):
+  `MyPrefabManager` pushes the callbacks of finished spawns onto one `Stack<Action>` from
+  the game thread and from its worker. Nothing in the engine can change that; it is noted
+  in case a spawn's callback is ever lost or run twice.
+
 ## Faction (design §6.3)
 
 - Grid owner: LiteNPCSpawner uses the faction's `FounderId`.
@@ -1654,6 +1660,12 @@ read.
     sectors, which are not there 2.5 km from every player, and the game's call that makes
     and clears them is not on the whitelist (`MyPlanetEnvironmentComponent`, refused
     above). The water mod answers on mod message 50271 (`WaterAPI` in the MES reference).
+
+- **How many candidates a tick can take** (by arithmetic, from the review of phase 8 task
+  5, not measured as such): `CandidatesPerTick` limits only the candidates refused by a
+  check or by the ground point. One that passes the checks and is rejected by the planner
+  costs about 50 terrain samples, so with 500 samples a tick about ten candidates can go
+  through every check, the grid and safe-zone queries among them, in one tick.
 
 ## Marker sync (design §8a)
 

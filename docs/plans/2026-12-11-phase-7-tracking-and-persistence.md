@@ -26,7 +26,7 @@ no marker on the grids, unless the spike of task 1 says the variable can't be tr
 (step 1), §8, §9 (repeat cluster N). Notes: `docs/Scrapyard-Implementation-Notes.md`, *Grid
 ownership and tracking*, *Mod storage*, *Persistence*, *Background work*, *Creating grids*.
 Roadmap: `docs/plans/2026-12-09-roadmap.md`, row 7 and the open points marked "Phase 7".
-Handoff: `docs/plans/2026-12-11-phase-6-handoff.md`.
+Handoff: `docs/plans/2026-12-11-phase-6-handoff.md` (deleted since; in the git history).
 
 ## Global Constraints
 

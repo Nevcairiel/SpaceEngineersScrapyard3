@@ -4,8 +4,10 @@ Written 2026-12-13, when the tasks of phase 8 were done and before the review of
 phase. For whoever plans and builds phase 9 and the phases after it, without having been
 there. It says what stands, what to build on, what was decided, where the game bites, and
 what is open. Facts and numbers are not repeated here: they are in the design, the notes and
-the roadmap, and this document says where. It replaces `2026-12-11-phase-7-handoff.md` and
-the handoff written in the middle of the phase (`2026-12-12-phase-8-night-handoff.md`).
+the roadmap, and this document says where. It replaces the handoffs after phase 6 and
+phase 7 and the one written in the middle of phase 8; what of them still holds is here or
+where this document points, and the files were deleted (they are in the git history, last
+at `bc72f0b`).
 
 ## 1. Where things stand
 
@@ -85,14 +87,16 @@ every call into the game.
 **When the engine starts, and the order of things.**
 - `LoadData()`: the prefab loader, the content, the placeholders, the warnings about world
   settings.
-- `BeforeStart()`: `OwnerCheck`, then the engine starts: it reads `Scrapyard.Table`, makes
-  the table with `ClusterTracker.Load`, then the tracker, the runner, **the director, then
-  the command server**, which gets the director and its world. The director has a guard of
+- `BeforeStart()`: `OwnerCheck`, then the engine starts: it reads `Scrapyard.Table` (a
+  value that is not a string is logged as an error), makes the table with
+  `ClusterTracker.Load`, then the tracker, the runner, **the director, then the command
+  server**, which gets the director and its world. The director has a guard of
   its own: one that cannot start is logged and leaves the commands running without it
   (`/sy director` then answers `the director is not running in this session`). It is not
   started on a table that could not be read. If anything else throws, the error is logged,
-  the director is unloaded again, and the engine spawns and tracks nothing in that session.
-  A started director writes `Scrapyard: director: started, on, <n> planets`, once.
+  the director is unloaded again, and the engine spawns and tracks nothing in that session;
+  with no tracker nothing is saved over the world's table. Nothing uses `Spawns` or
+  `Commands` before the first update. A started director writes `Scrapyard: director: started, on, <n> planets`, once.
 - Each update, in a frame (notes, *Background work*): the game's callbacks first; then the
   session's before-simulation update, `UpdateEngine`: the tracker's `Update`, the director's
   with the tick's whole budget of work (`SpawnSettings.SamplesPerTick`), the runner's with
@@ -100,10 +104,12 @@ every call into the game.
   `try`, logged when the error changes or once in 3600 updates. Then the testing mod's
   component, the simulation, the after-simulation.
 - `SaveData()`, at every save: sets `Scrapyard.Table` and, if there was one, the text that
-  could not be read. Nothing else, and nothing of the director.
+  could not be read. Nothing else, and nothing of the director. It catches and logs: that
+  save then has the table of the save before it.
 - `UnloadData()`: the variables are taken out first, on every machine; then the client, the
   command server, the director and its world (nothing hands the runner a plan afterwards),
-  the tracker, the runner, the statics, and last the message handler.
+  the tracker (before the runner, so that the grids the runner's cancelled jobs close
+  change no table), the runner, the statics, and last the message handler.
 
 **From a plan to grids**
 
@@ -123,25 +129,35 @@ shared work of a tick, design §10).
 | `SpawnSettings` | `Engine/Spawning` | Constants for now: `BlocksPerTick` 1000, `SamplesPerTick` 500 (the tick's work for the director's jobs and the runner's plans together), `PieceTimeoutTicks` 600. |
 | `PlanJob` | `Engine/Planning` | As in phase 5, with `Cost` since phase 8: the work its steps did, a spot counted by its terrain samples and as 1 when it took none, counted only when the spot is done. It is the one number the runner and a `PlacementJob` charge against the tick. A scatter distance from about 1e14 m no longer hangs it. |
 
-**Owner and world settings.** Unchanged: `OwnerCheck.Apply(registry, IFactions)` in
-`BeforeStart`, `GameFactions`, `GameSetup.Warnings(...)` logged at load.
+**Owner and world settings.** `OwnerCheck.Apply(registry, IFactions)` takes out every
+theme whose `Owner` faction does not exist or has no founder; the session calls it in
+`BeforeStart`, since the game makes the factions after `LoadData`. `GameFactions` is the
+game's side of `IFactions` (`FounderOf(tag)`). `GameSetup.Warnings(...)` gives the lines for
+the four world settings; the session logs them at load.
 
 **Commands**
 
 - `Engine/Commands`: `AdminCommands.TryParse` (syntax; `here`, `at <x> <y> <z>`, `at <GPS
-  entry>`; `CommandKind.Director` with `AdminCommand.Switch`, a `bool?`), `ClusterList`,
-  `ContentLookup.Key`, `SpawnPlace.Ahead`, `CommandWire`. A parser error repeats a wrong
-  word cut to 40 UTF-16 units (`Echo`); an id of content is repeated whole.
+  entry>`; `CommandKind.Director` with `AdminCommand.Switch`, a `bool?`), `ClusterList`
+  (the lines of `/sy clusters`, over a copy of `Live`; the bearing, north being the pole
+  at world -Y; a record whose centre is not a finite number is left out of the totals and
+  named in a line of its own), `ContentLookup.Key` (an id as typed to a key, with the
+  error to show), `SpawnPlace.Ahead`, `CommandWire`. A parser error repeats a wrong word
+  cut to 40 UTF-16 units (`Echo`); an id of content is repeated whole.
 - `CommandWire`: a message is a ticket, a line break and the text, at most `MostBytes`
   2000, and a client drops a longer one without a word. `TicketLength` 16 is what
   `NewTicket` makes; `MostLineBytes` is the room a line has beside it, 1983. `Fit(line,
   most)` cuts at a character and ends in `…`; it is the only fitting function.
-- `Game/Commands`: `CommandClient` as before. `CommandServer(content, factions, spawns,
-  tracker, isAdmin, director = null, world = null)`; `Receive(data, sender, reply)` asks
-  whether the sender is an admin and unpacks; `Run(text, sender, reply)` runs a line
-  without asking and **fits every line it answers with** to `CommandWire.MostLineBytes`,
-  late lines of a spawn or a plan too; the host is shown the same text. A new command is a
-  new `CommandKind`, its parsing in `AdminCommands`, and a branch in `CommandServer`.
+- `Game/Commands`: `CommandClient` exists wherever a player can type: it hooks
+  `MessageEntered`, takes `/sy` lines out of the chat and sends them to the server with
+  its ticket; what its handling of a line throws is logged, not given to the game.
+  `CommandServer(content, factions, spawns, tracker, isAdmin, director = null, world =
+  null)`; `Receive(data, sender, reply)` asks whether the sender is an admin and unpacks;
+  `Run(text, sender, reply)` runs a line without asking (sender 0 is the server itself or
+  a test; it is what tests call) and **fits every line it answers with** to `CommandWire.MostLineBytes`,
+  late lines of a spawn or a plan too; the host is shown the same text. `/sy repeat` turns
+  a record into a theme or structure command with its seed and site, and refuses a record
+  whose site or centre is not a finite number. A new command is a new `CommandKind`, its parsing in `AdminCommands`, and a branch in `CommandServer`.
 - The lines of every command, and what was tried and taken out, are in the notes, *Admin
   commands*; the commands in design §9.
 
@@ -151,11 +167,14 @@ shared work of a tick, design §10).
   the director's (`DirectorTests` with `FakeWorld`, `CountingRandom`, `Meet`, `Known`,
   `RecordsText`; `DirectorStatusTests`).
 - In-game cases: `mods/ScrapyardTests/Data/Scripts/ScrapyardTests/Tests/Cases`, listed in
-  `GameTestList.First()` and `Second()`. A case is an `IGameTest`; its place in the list is
-  its place in the run; it removes what it made, except what the first session hands to
-  the second. The test world loads the testing mod in place of the core (links,
-  `tools/Link-Mods.ps1`); it is offline and has no player at all in a run, so no player
-  line of the director is ever seen in the game.
+  `GameTestList.First()` and `Second()`. A case is an `IGameTest`: `Name`, `TimeoutTicks`,
+  `Update(GameTestContext)`, called once per tick until it returns `Passed` or `Failed`
+  (with `context.Message` saying why). Its place in the list is its place in the run; it
+  removes what it made, except what the first session hands to the second. The test world
+  loads the testing mod in place of the core; the core's scripts and its `Data/Prefabs`
+  reach it through links (`tools/Link-Mods.ps1`). The world is offline, so every player is
+  an admin, and it has no player at all in a run, so no player line of the director is
+  ever seen in the game.
 - The session's own director runs in the test world, with nobody to place for. **The run
   wants exactly one `Scrapyard: director: started, on, <n> planets` line in each session
   and fails on any other line of the session's director**, a warning among them, and on
@@ -165,8 +184,15 @@ shared work of a tick, design §10).
 - Every case that spawns through `ScrapyardSession.Spawns` leaves an ended entry in the
   session's table for the ended memory. So a case never asserts a count on the session's
   table: it asserts by cluster id, or works on a table of its own.
-- Patterns worth copying, beside phase 7's (`TrackingTest`, `ClaimTest`, `SaveReloadTest`
-  and `HalfClusterTest`, `PiecesStandTest`, `ClustersStandTest`): `DirectorTest` (a
+- Patterns worth copying. From phase 7: `TrackingTest` (its own table, tracker and
+  runner, a runner log of its own to assert the errors it provokes, a wrapped factory;
+  every part fails on an error line in that log it did not provoke); `ClaimTest` (the
+  world's one player identity, `ChangeOwner`; a part through the session's own tracker);
+  `SaveReloadTest` and `HalfClusterTest` (a first-session case that notes with
+  `SessionNotes`, a second-session case that checks the session's own table by id);
+  `PiecesStandTest` (parts that each spawn, wait and check); `ClustersStandTest` (writes
+  what it measured to a file in the mod's storage; limits instead of exact numbers where
+  physics decides). From phase 8: `DirectorTest` (a
   director of the case's own on real ground with made-up players) and
   `DirectorMeasuredTest` (its times and counts); `RunnerBlockBudgetTest` (a fake
   `IPieceFactory` with pieces of known block counts, since the runner needs the real
@@ -190,8 +216,15 @@ be read is kept as `Scrapyard.Table.Unread`; an ended entry keeps no seed; the t
 a world variable though every client receives it; an owner faction founded by a player is
 not the engine's concern; north is the HUD Compass mod's, world -Y; the game's
 `SpawnPrefab` creates the grids from 30 placeholders; no spawn protection (open, phase 12);
-the engine never creates a faction; a command's cluster comes ahead of the admin; replies
-carry a ticket; the engine places by its own rules.
+the engine never creates a faction, and a theme whose faction is missing is disabled
+(§6.3); a loose piece on the terrain is held until it has ground, and parents come before
+children, nothing before the anchor (§6.1); a command's cluster comes ahead of the admin;
+`/sy theme` and `/sy structure` take `seed`, `at` and `here`, `/sy clusters` lists and `/sy
+repeat` repeats (§9); a structure alone is a cluster without a theme, owned by the faction
+its mod's defaults name; replies carry a ticket; an external cleanup goes by the owner
+faction or reads the table as of the last save (§13); the engine places by its own rules
+and does not copy MES or vanilla placement; a clean engine and a one-time conversion of
+the old content.
 
 Taken in phase 8, by Hendrik unless marked:
 
@@ -233,21 +266,47 @@ Taken in phase 8, by Hendrik unless marked:
 
 ## 5. Where the game bites
 
-Each is in the notes at the place named, with what was read or measured. Phase 7's list
-holds as it was and is not repeated in full: the variables are one dictionary for the whole
-process and go to every joining client; a save serialises the live dictionary on a worker;
-`SaveData()` runs after the checkpoint is taken; saved grids exist from `BeforeStart()`; a
-file in world storage is not in the save; `ElapsedPlayTime` and `GameDateTime` are no
-clocks (*Persistence*, *Background work*); `OnBlockOwnershipChanged` says nothing of what
-changed and may come twice or on a worker; a split of the engine's own making comes in the
-frame the piece arrived; a grid noted and closed by the next update is common (*Grid
-ownership and tracking*); an exception out of the session's update or out of anything the
-game calls in `SpawnPrefab`'s completion ends the server (*Pieces through the spawn
-runner*); `DestructibleBlocks = false` at creation is for good (*Spawn protection*); the
-planet has collision only where a dynamic entity has been (*Planet physics and dynamic
-grids*); message handlers are registered only on the update thread and `fromServer` proves
-nothing (*Marker sync*); `PauseGameWhenEmpty` and `EnableSelectivePhysicsUpdates` (*Game
-setup*).
+Each is in the notes at the place named, with what was read or measured. From the phases
+before, in short, all still so:
+
+- *Persistence:* the game's variables are one dictionary for all mods and the whole
+  process (a new world in single-player starts with those of the world before; the engine
+  takes its own out at unload) and go to every joining client with the world; a saved
+  variable loses its carriage returns; a save, and the world sent to a joining client,
+  serialise the live dictionary on a worker, so a `SaveData()` that sets a variable
+  meanwhile can fail that save; `SaveData()` runs after the checkpoint and the entities'
+  builders are taken (a variable set there is in that save, a change to a grid is not) and
+  an exception out of it fails the save; `MyAPIGateway.Session.Save()` from a mod has saved
+  when it returns; in `LoadData()` the saved grids do not exist yet, in `BeforeStart()`
+  they do, under their old entity ids; a file in world storage is written at once, into a
+  folder named after the session, is in no backup and no Save As, is emptied when opened
+  for writing, and reading a missing one throws; a save can hold half a cluster.
+- *Background work:* `ElapsedPlayTime` starts at 0 every session and `GameDateTime` is set
+  back by the time-of-day slider, so the engine counts its own ticks; a completion of
+  `Parallel.Start` runs on the thread that started the task, also when the work threw;
+  with `PauseGameWhenEmpty` nothing of a mod runs on an empty server, and with
+  `EnableSelectivePhysicsUpdates` grids far from players stand still (also *Game setup*).
+- *Grid ownership and tracking:* `OnBlockOwnershipChanged` says nothing of what changed,
+  comes also when nothing did, may come on a worker and twice in a frame, and not at all
+  for a grid closed before its after-simulation update; a split of the engine's own making
+  comes in the frame the piece arrived, and a part has no mod storage; a merge closes the
+  merged grid and raises the ownership event on the survivor; a grid noted for the next
+  update and closed by then is common, and asking it ended the server once;
+  `TryGetSteamId` knows players who are not connected, and an identity a player left
+  counts as nobody's.
+- *Creating grids*, *Pieces through the spawn runner:* `SpawnPrefab` builds grids on a
+  pool thread, where a mod's game logic `Init` runs, and the entity-added event comes on
+  the game thread before the engine's callback; an exception out of the session's update
+  or out of anything the game calls in `SpawnPrefab`'s completion, any mod's handler
+  included, ends the server; the game's binary copy of a prefab file (`.sbcB5`) hides an
+  edited `.sbc`, and the test run deletes them.
+- *Spawn protection*, *Planet physics and dynamic grids:* a grid created with
+  `DestructibleBlocks = false` never takes collision damage again in that session; the
+  planet has collision only where a dynamic entity has been, and near the local player
+  always, so single-player hides the problem.
+- *Marker sync:* message handlers are registered only on the update thread and outlive a
+  session; `fromServer` is true for what another client broadcast; on a server
+  `SendMessageToServer` calls the handler inside the call.
 
 Found in phase 8:
 
@@ -266,7 +325,7 @@ Found in phase 8:
   a suspended iterator unbalances the profiler and watchdog it injects (*Admin commands*).
 - `MyPrefabManager` pushes its callbacks onto one `Stack<Action>` from the game thread and
   from its worker. Read in the game by Astra's review of the spawning side, not seen to go
-  wrong; it is in no section of the notes.
+  wrong (*Creating grids*).
 - The first grid of a director's spawn comes 2 to 5 ticks after the hand-over; a job held
   the slot 3 to 28 ticks; single updates of the runner of 9 to 12 ms came also with
   nothing to do and are not explained (*Director*).

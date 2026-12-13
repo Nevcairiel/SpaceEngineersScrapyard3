@@ -38,7 +38,7 @@ variables; xUnit on net48.
 *Terrain sampling*, *Background work*, *Safe zones*, *Persistence*, *Pieces through the
 spawn runner*, *Planet physics and dynamic grids*. Roadmap:
 `docs/plans/2026-12-09-roadmap.md`, row 8 and the open points marked "Phase 8". Handoff:
-`docs/plans/2026-12-11-phase-7-handoff.md`.
+`docs/plans/2026-12-11-phase-7-handoff.md` (deleted since; in the git history).
 
 ## Global Constraints
 
@@ -1365,6 +1365,6 @@ verdict "commit as is"):
   against this plan, the findings fixed, one commit.
 
 **As done** (2026-12-13): steps 1 to 4, without a review of this task's plan (Hendrik). The
-handoff is `2026-12-13-phase-8-handoff.md`; the handoff of the middle of the phase and
-phase 7's are kept as history. Step 5's review of the whole phase is still to come
+handoff is `2026-12-13-phase-8-handoff.md`; the earlier handoffs (phase 6, phase 7, the
+middle of this phase) were folded into it and deleted. Step 5's review of the whole phase is still to come
 (Hendrik: on 2026-12-14), by Astra.
