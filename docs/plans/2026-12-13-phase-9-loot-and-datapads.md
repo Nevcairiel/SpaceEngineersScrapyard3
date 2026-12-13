@@ -3,7 +3,7 @@
 > **Written 2026-12-13.** Task 1, the spike, is done; its findings are below and in the
 > notes (*Loot*). Tasks 2 to 7 were written out after it and after Hendrik's answers, and
 > rewritten after Astra's review of the plan (19 findings). Tasks 2 and 3 are done. No
-> question is open.
+> question is open. Task 4's text was rewritten after Astra's review of it.
 
 **Goal:** The containers of a spawned cluster hold what the loot rule sets say, not what the
 prefab file had in them, and datapads with story texts lie in some of them. Nothing of loot is saved: a cluster that was saved before its
@@ -200,8 +200,9 @@ means for the tasks below:
 - **Empty first, always.** `GenerateContent` adds only what the inventory lacks of each
   item it drew.
 - **No save can fall between emptying and filling** done in one update, so nothing has to
-  guard against a block saved empty. (A filling that throws after the emptying does leave
-  the block empty; there is no way back, it is logged.)
+  guard against a block saved empty. (A filling that throws after the emptying leaves
+  the block empty or partly filled: the game adds item by item. There is no way back,
+  it is logged.)
 - **What goes into a block is repeatable in part.** Inside `MyRandom.Instance.PushSeed`
   the kinds and amounts are the same each time, their number (one to `CountMax` - 1) is
   not. Only a fill written by the engine would be repeatable in full. Decided: not
@@ -443,80 +444,192 @@ and nothing of it is changed):
 
 ### Task 4: The queue (engine)
 
+Rewritten after Astra's review of this task's text (2026-12-13, twelve findings): the
+world's answers, the budget at every step, how the table is read, and what the line
+counts are now fixed.
+
 **Files:**
-- Create: `Engine/Loot/LootQueue.cs`, `Engine/Loot/ILootWorld.cs`,
-  `Engine/Loot/LootSettings.cs`
+- Create: `Engine/Loot/LootQueue.cs`, `Engine/Loot/ILootWorld.cs` (with `LootOutcome` and
+  `LootResult`), `Engine/Loot/LootSettings.cs`
 - Test: `projects/ScrapyardUnitTests/Loot/LootQueueTests.cs` with a fake `ILootWorld`
+  that records its calls; the tests assert on the record afterwards (an assertion thrown
+  inside a fake's call would be caught by the very guard under test)
+
+**The world**
+
+```csharp
+public enum LootOutcome { Done, NothingGenerated, Gone, Claimed, NoContainerType, Failed }
+
+public struct LootResult
+{
+    public readonly LootOutcome Outcome;
+    public readonly string Error;   // for Failed
+    public LootResult(LootOutcome outcome, string error = null) { ... }
+}
+
+public interface ILootWorld
+{
+    void Blocks(long grid, List<LootBlock> into);
+    LootResult Empty(LootBlock block);
+    LootResult Fill(LootBlock block, string containerType);
+    bool AddDatapad(LootBlock block, string title, string body);
+}
+```
+
+- `Blocks`: the `LootBlock`s of one grid, sorted by `Min`; nothing for a grid that is
+  gone, closing or claimed.
+- `Fill` empties and fills in one call. `AddDatapad` is true only when the item was seen
+  to be there afterwards.
+- What each answer means and where the queue counts it:
+
+| Answer | `Empty` | `Fill` | The inventory |
+|---|---|---|---|
+| `Done` | emptied | filled | empty; holds loot |
+| `NothingGenerated` | not given | emptied | empty |
+| `Gone` | left | left | not touched by this call |
+| `Claimed` | left | left | not touched by this call |
+| `NoContainerType` | not given | left | not touched |
+| `Failed`, or the call throws | left | left | **may have been changed** |
+
+  *Left* means the block did not get what the roll meant for it. After a failed `Fill`
+  the block may be empty or partly filled (the game adds item by item and can throw in
+  between); nothing is tried again, nothing is cleared again, no datapad is added. A
+  block the roll left *untouched* gets no call and is in no count.
 
 **What is built**
 
-- `ILootWorld`, what the queue asks of the game. No call of it throws for a block that
-  is gone; each answers with an outcome.
-  - `Blocks(grid, into)`: appends the `LootBlock`s of one grid (entity id), sorted by
-    `Min`. A grid that is gone, closing or claimed lists nothing. One call per grid, so a
-    call that throws costs that grid only.
-  - `Empty(block)` and `Fill(block, containerType)` answer with an outcome: *done*
-    (emptied; or filled and it holds an item), *nothing generated* (emptied, the game
-    put nothing in), *gone* (grid or block not found as listed, or closing), *claimed*
-    (the grid's owners read afresh), *no container type* (not there or without items;
-    nothing was emptied), *failed* (with the text). `Fill` empties and fills in one call.
-  - `AddDatapad(block, title, body)`: true only when the item was seen to be there
-    afterwards.
-- `LootSettings`: `ContainersPerTick` 25 (task 1: 50 take 0.4 to 0.7 ms), with a doc
-  comment; 0 or below is loot off: `Add` takes nothing and `Update` does nothing.
-- `LootQueue(content, table, world, settings, log)`:
-  - `Add(cluster, plan, outcomes)`: every piece whose outcome is `Added` becomes due, in
-    the order of its index, with the tick it was added at (`table.Now`). Kept of the
-    plan: the theme, the loot seed, each due piece's structure. Nothing is added when
-    the anchor's outcome is not `Added`, when the cluster is already in the queue, when
-    loot is off, or after `Unload`.
-  - `Update()`, once per tick, after the tracker's and the runner's. Clusters first in,
-    first out; one budget of `ContainersPerTick` for the whole call, shared by pieces
-    and clusters (a cluster that ends with budget left lets the next one start in the
-    same call). What costs one unit: listing and rolling a piece; each `Empty` or `Fill`
-    that was tried, whatever it answered. A datapad costs nothing of its own.
-  - The first cluster is not begun before `table.Now - added > OwnSplitFrames`.
-  - A piece's turn: its grids from the table's record (`ClusterRecord.Grids` with that
-    `Piece` and not `Claimed`: by prefab index, parts of an own split after them by
-    entity id), `Blocks` for each, rolled with the cluster's generator and `used`. The
-    roll is made once and kept until the piece's last block is done.
-  - **Before each `Empty` or `Fill`:** the record is still in the table, the block's
-    grid is still in it under this piece and not `Claimed`. If not, the block is passed
-    over (no unit spent, nothing logged per block).
-  - A filled block's datapads are added right after its `Fill` answered *done*, in the
-    same call. After any other answer they are left out.
-  - A piece leaves without loot, silently: its structure has no rule set; the record has
-    no unclaimed grid of the piece; the world lists no block. With one error line: the
-    content no longer has the rule set. A cluster whose record is gone leaves the queue
-    with what is still due dropped.
-  - *No container type*: one error line per cluster and type; the block counts as left.
-    *Failed* and what a world call throws: `Scrapyard: error: loot: …`, that block only.
-  - One line per cluster when it leaves the queue, whatever the reason:
-    `Scrapyard: loot: cluster <id>: <n> filled, <n> emptied, <n> left, <n> datapads` and,
-    when it applies, `, <n> datapads left out` and `, ended before its loot was done`.
-    The four block counts do not overlap: *filled* holds an item; *emptied* is empty
-    (meant so, or nothing generated); *left* was to be touched and was not (gone,
-    claimed, no container type, failed, cluster ended). A cluster with nothing to count
-    (no rule set anywhere) writes no line.
-    *Datapads left out* counts those the roll gave a block and that did
-    not get there; what the roll never gave (the set ran out, too few blocks filled) is
-    not counted.
-  - `Pending` (clusters still in the queue) and `IsPending(cluster)` for the status
-    line and for tests; `Unload()` drops everything; neither `Add`, `Update` nor
-    `Unload` throws, and a log that throws loses the line and nothing else.
-  - A block is emptied and filled within one `Update` call (inside `Fill`), never across
-    two.
+- `LootSettings`: a sealed class with `public int ContainersPerTick = 25` and a doc
+  comment (task 1: 50 take 0.4 to 0.7 ms). 0 or below is loot off.
+- `LootQueue(ContentRegistry content, ClusterTable table, ILootWorld world, LootSettings
+  settings, Action<string> log)`.
+- `Add(long cluster, ClusterPlan plan, IList<PieceOutcome> outcomes)`:
+  - Takes the cluster when the plan has pieces and `outcomes[0]` is `Added` (a cancelled
+    job with its anchor in the world too). Else nothing, also when the id is already in
+    the queue (its tick and its progress stay), when loot is off, and after `Unload`.
+  - Kept: every piece whose outcome is `Added`, as its **index in the plan** and its
+    `StructureDef`, in rising order; `plan.Pieces[0].Structure` as the anchor for the
+    whole cluster, also when the anchor's grids are gone later; `plan.Theme` (null for a
+    structure alone); the tick `table.Now`; one `new Random(Seeds.Mix(plan.LootSeed))`
+    and one `Dictionary<string, HashSet<int>>` of used stories, both handed to every
+    `LootRoll.Of` of the cluster. The queue itself draws nothing.
+- `Update()`, once per tick, after the tracker's and the runner's. One budget of
+  `ContainersPerTick` units for the call, shared by all clusters, first in, first out.
+  Nothing that costs a unit is begun without one. Loot off: nothing happens, what is
+  pending waits.
+  - **The head cluster.** Its record is gone exactly when `table.Cluster(id)` is null
+    (not `Ended`, not `Counts`, not the number of grids; a held end is no end yet). A
+    head whose record is gone is taken out, for **one unit**, also during its wait. A
+    head that waits (`table.Now - added <= TrackingSettings.OwnSplitFrames`, so it is
+    begun at T + 3 at the earliest) or whose record is still `Placing` ends the call:
+    nothing behind it is begun.
+  - **Beginning a piece: one unit,** whatever comes of it. The rule set first:
+    `ValueResolver.LootFor(structure, anchor, theme)`; null: the piece is done. A key
+    that `content.LootRuleSets` does not have (validated content cannot give this): one
+    error line, the piece is done. Then the piece's grids, **copied** out of the record
+    before any world call (`Piece` equal to the plan index, not `Claimed`), sorted by
+    `TrackedGrid.Grid` rising with the parts of an own split (`Grid` -1) after them by
+    entity id; the record's own list is never sorted and no enumerator of it is held
+    across a world or log call. `Blocks` for each grid into a list of its own, appended
+    to the piece's only when the call returned; a call that throws loses that grid's
+    blocks, with one error line, and before each grid's call the table is asked again
+    whether it is still this cluster's, this piece's and unclaimed. Then one
+    `LootRoll.Of` with `content.DatapadSets`. Kept of the roll: the blocks that are to
+    be emptied or filled, in listed order, and where the piece is in them. A grid that
+    turns up later does not make the piece be rolled again.
+  - **A block: one unit,** whatever comes of it. First `table.Find(block.Grid, …)`: it
+    must be this cluster's record, this plan index, not `Claimed`; if not, the block is
+    *left* and no world call is made. Else `Empty` or `Fill`.
+  - **A datapad** costs nothing of its own and belongs to its block's unit: right after
+    a `Fill` that answered `Done`, the table is asked the same again, then `AddDatapad`
+    with the entry's title and body. *Added* when it answered true; *left out* when it
+    answered false or threw, when the table said no, and when the `Fill` did not answer
+    `Done`. The block stays *filled*. The story stays used.
+  - A piece whose last block is done and a cluster whose last piece is done leave in the
+    same call, also when the last unit is spent; the next is begun only with a unit left.
+  - **A cluster whose record is gone while it is in the queue** is taken out: of the
+    piece that was rolled and not finished, every block still to do counts as *left* and
+    every datapad still to add as *left out*, from numbers kept at the roll, without
+    going over the blocks again. Pieces not yet begun count nothing.
+- **The lines.** Numbers in the invariant culture. A null log, or one that throws, loses
+  the line and nothing else.
+  - When a cluster leaves the queue, once, after `Pending` no longer has it:
+    `Scrapyard: loot: cluster <id>: <n> filled, <n> emptied, <n> left, <n> datapads`,
+    then `, <n> datapads left out` when that is above 0, then
+    `, ended before its loot was done` when its record went with work outstanding. No
+    line when no block was ever to be emptied or filled (no rule set, nothing matched,
+    gone before its first roll). `Unload` writes none.
+  - `Scrapyard: error: loot: cluster <id>: no usable container type '<name>'`, once per
+    cluster and name; the name is noted before the log is called. Later fills with it
+    are still tried and counted.
+  - `Scrapyard: error: loot: cluster <id>, piece <index>, grid <id>, block <id>: <what
+    was tried>: <reason>` for `Failed` and for a world call that throws, in one line
+    (line ends in a reason are replaced); without the block for a listing, without grid
+    and block for the missing rule set.
+- `int Pending` (clusters in the queue, waiting or begun) and `bool IsPending(long
+  cluster)`. No memory of clusters that are done.
+- `Unload()` drops everything without a line and switches the queue off for good;
+  again, or `Add` and `Update` afterwards, do nothing. Neither `Add`, `Update` nor
+  `Unload` throws.
+- Stated in the class comment: the budget bounds the number of blocks and pieces per
+  tick, not the time; one piece's listing and roll are done in one go.
 
-**Tests that must exist:** the exact world calls per tick for: two short clusters in one
-tick; a piece of more blocks than the budget; a cluster not begun before the wait is
-over and begun in the tick after; the order of pieces and clusters. A grid claimed in
-the record after the roll, with another grid keeping the cluster alive: its blocks still
-due are not touched. A world that answers *claimed*, *gone*, *nothing generated*, *no
-container type* and *failed*, each with the counts of the line and with the datapad left
-out. A record that is gone between two ticks; a grid untracked between two ticks. The
-same cluster added twice. Loot off. A world that throws in each of its four calls; a log
-that throws. `used` across the pieces of one cluster and not across two clusters. A
-structure spawned alone (no theme). `Add` after `Unload`.
+**Tests that must exist** (each asserts the world's whole ordered call list per tick
+where it is about order or budget)
+
+- `Add`: a plan without pieces, an anchor that failed, an anchor skipped: nothing
+  pending, no call, no line. Outcomes `Added, Failed, Skipped, Added`: pieces 0 and 3
+  are done, under their plan indices. The same id added during the wait and in the
+  middle of a piece: the first tick and the progress stay; one listing, one line.
+- The wait: added at T, nothing listed through T + 2, begun at T + 3; a part of an own
+  split added to the record at T + 2 is in the roll; a second cluster behind a waiting
+  head is not begun; a record still `Placing` waits.
+- Budget 1, a piece of two blocks to do, the first with a datapad: tick one lists and
+  rolls; tick two fills and adds the datapad; tick three does the second block and the
+  cluster is gone from `Pending` and has its line in that same tick.
+- A budget that spans two pieces and two clusters: where exactly the second cluster
+  begins. A piece of more blocks than the budget.
+- One unit each, and which of them says something: no rule set (`LootFor` null, also
+  `Loot=""`), a key the content lacks (error), no grid of the piece left, nothing
+  listed, nothing matched. No summary line for a cluster of only such pieces.
+- Grids in the record in the order 2, 0, with two own-split parts in falling id order:
+  listed 0, 2, then the parts by rising id; the record's list is as it was.
+- The generator goes on from piece to piece: two pieces of five matching blocks each,
+  one rule with `Fraction` 0.2, no datapads, `LootSeed` 1: the filled block is index 2
+  in the first piece and index 1 in the second (a generator made anew for the second
+  gives 2 and 2, the seed not stirred gives 1 and 0; work the numbers out once and
+  write them into the test). The same with other budgets.
+- Which rule set: a theme, the anchor's default and another mod's piece's default with
+  three container names that differ; a piece in the theme, a piece of the other mod
+  alone, a piece with its own `Loot`, a piece with `Loot=""`; the anchor's grid gone
+  before the piece's turn. Asserted on the container names handed to `Fill`.
+- The table between calls: a grid claimed in the record after the roll while another
+  grid keeps the cluster alive (its blocks still to do get no call and count as left);
+  a grid untracked; a claim made **inside** a world call, also between a `Fill` and its
+  datapad (filled stays, the datapad is left out).
+- Every answer of the table above for `Empty` and for `Fill`, each with the whole
+  line, the unit it cost, no second try, and the next block still done.
+- `Blocks` that appends two and throws, then a good grid: only the good grid's blocks
+  are rolled; one error line.
+- A world that throws in `Empty`, `Fill` and `AddDatapad`.
+- The same missing container type over two pieces, another type, and the first again in
+  a second cluster: three error lines; every such block tried and counted.
+- Datapads: true, false, a throw, a `Fill` that did not answer `Done`, a block passed
+  over by the table; *filled* stays; only datapads the roll gave count as left out; a
+  story that did not arrive is not given again in the cluster.
+- A record that goes after one of three rolled blocks, with one datapad still to add
+  and a piece not yet begun: two more *left*, one datapad left out, the suffix once,
+  the later piece never listed. A record gone during the wait: out, no line. Held ends:
+  a record under `HoldEnds` is still there; after the release and its end it is gone.
+- Bounded: three hundred clusters whose records are gone, and a piece of three hundred
+  blocks on a grid claimed after the roll, each take `ContainersPerTick` per tick and
+  come to an end.
+- A null log; a log that throws on an error line and on a summary line: nothing
+  escapes, nothing is tried twice, the next cluster is done.
+- Loot off at 0 and below: `Add` takes nothing; a queue switched off with work pending
+  does nothing and goes on when switched on again.
+- `Unload` in the middle of a piece: no line, `Pending` 0, no further world call from
+  `Update`, `Add` takes nothing, a second `Unload` does nothing.
+- `used` across the pieces of one cluster and not across two clusters.
 
 ### Task 5: The game's side of an inventory
 
@@ -533,7 +646,9 @@ the whitelist first, and goes into the notes.
 - `Blocks`: the grid by its entity id; nothing when it is gone, `MarkedForClose` or
   claimed (`ClusterTracker.Claimed`). Its blocks with `FatBlock != null &&
   FatBlock.HasInventory`, sorted by `Min`; type and subtype from `BlockDefinition.Id`;
-  a block that throws while it is read is logged and left out, the others are listed.
+  a block that throws while it is read is logged and left out, the others are listed
+  (the world takes a log of its own for this, an `Action<string>`, guarded: the queue
+  cannot see a block the world left out).
 - Finding a block again, in `Empty`, `Fill` and `AddDatapad`: the grid by id (not
   closing), `GetCubeBlock(Min)`, its fat block's entity id as listed and not closing,
   `GetInventory(0)` fetched afresh. No inventory reference is kept between calls. Then
@@ -543,7 +658,9 @@ the whitelist first, and goes into the notes.
   `GenerateContent`. When that throws, `DeselectAll()` is called on the definition (its
   selection state is shared and the game resets it only at the end of a clean run; check
   that the call passes the whitelist, and if it does not, stop and say so), and the
-  answer is *failed*: the block is empty then, and the line says so. After a clean run:
+  answer is *failed* with a text that says the inventory had been cleared: the block is
+  empty or partly filled then (the game adds item by item), and it is left so. After a
+  clean run:
   *done* when the inventory holds an item, else *nothing generated*.
 - `AddDatapad`: `CanItemsBeAdded` first; then add, and answer true only when the amount
   of that item in the inventory rose (two equal datapads stack, so compare amounts, not
@@ -593,14 +710,18 @@ queue, and calls the world directly:
   `UpdateEngine` (the six-argument call in `DirectorTest`) kept working; unloaded with
   the others, also when the start fails half way, the tracker still first. A static for
   it like `Spawns`. Nothing is added to `SaveData`.
-- `/sy clusters`: `ClusterList.Line` gets a predicate (cluster id to "loot still due"),
-  `CommandServer` passes the queue's `IsPending`; one word in the cluster's line, fitted
+- `/sy clusters`: `ClusterList.Lines` and `ClusterList.Unplaced` both get a predicate
+  (cluster id to "loot still due") and hand it to their `Line`; `CommandServer` passes
+  the queue's `IsPending`; one word in the cluster's line, fitted
   to the wire as every answer.
 
 **The cases**
 
 - `loot-filled`, through **the session's** runner and queue (the wiring is what it
-  checks), with case-local content on the hangar: a rule with a `Count`, one with a
+  checks). The session's queue reads the session's registry, so the case's rule and
+  datapad sets, under names of their own, are put into the session's registry before
+  the spawn and taken out again when the case ends, also when it fails; nothing that
+  is in the registry already is changed. With that content on the hangar: a rule with a `Count`, one with a
   `Fraction`, two rules for one block type with two container types that can be told
   apart (ice only, and a second one), a block no rule matches, a datapad rule. After the
   cluster's log line: filled blocks hold the expected type's items and nothing the
