@@ -2,7 +2,7 @@
 
 > **Written 2026-12-13.** Task 1, the spike, is done; its findings are below and in the
 > notes (*Loot*). Tasks 2 to 7 were written out after it and after Hendrik's answers, and
-> rewritten after Astra's review of the plan (19 findings). Tasks 2 to 9 are done. No
+> rewritten after Astra's review of the plan (19 findings). Tasks 2 to 10 are done. No
 > question is open. Task 6 was cut in two after Astra's review of its text (tasks 6 and 7;
 > the run by hand and the documents are task 11). After Astra's review of the whole phase
 > Hendrik decided (2026-12-13) that loot no longer clears an inventory: clearing becomes
@@ -1333,6 +1333,25 @@ agreed to, and his decision on finding 2: **a datapad that may be too large for 
 game's network packet is an error at content load.** Findings 6 to 8, the diagnostics
 of 9 and the tests of 11 that need a client go to the roadmap (task 11). The text was
 reviewed by Astra (five findings, and the packet's sizes worked out from the game).
+
+**Done (2026-12-13),** reviewed by Astra (by reading), 2673 unit tests, 36 in-game
+cases. Built as written below, with these differences:
+- The warning for an entry of weight 0 is given in the validator's last pass
+  (`WarnWhatNeverDoesAnything`), for the sets left in the registry, so that a set
+  thrown out whole (a duplicate id) says nothing. `DatapadEntry.Number` carries the
+  entry's place in the set as written.
+- From the review: the title's length, the bytes and the characters outside the plane
+  are measured on the title as written, also a blank one (no title counts as 0
+  bytes), and the body is checked for such characters before cleaning, so that a
+  missing title or a refused placeholder hides no other error.
+- A lone surrogate cannot come from a file: the XML reader refuses the file. A test
+  shows that; `HasSurrogate` is tested directly.
+- The testing mod has a container type of its own without items
+  (`mods/ScrapyardTests/Data/ContainerTypes.sbc`, `ScrapyardTests-WithoutItems`), so
+  that `prefab-data` sees the game data's three answers. The game itself has no such
+  type.
+- The reply is `Engine/Commands/SpawnReply.Lines(plan, job, rejection)`; a spawn that
+  added no piece names no cluster.
 
 **Files:**
 - Modify: `Engine/Content/DatapadText.cs`, `DefinitionBuilder.Sets.cs`,

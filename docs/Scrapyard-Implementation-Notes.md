@@ -1200,10 +1200,12 @@ of the three.
   `GenerateContent` adds item by item); it is counted as left and not tried again.
 - **A draw by weight** that is not a pool's is `Engine/Weights.Draw`: the theme pick and
   the datapad stories use it. `PoolPick` keeps its own, for its share of "nothing".
-- **Datapad limits** are checked in `DefinitionBuilder.AddDatapadSet` on the cleaned text,
-  against `DatapadText.MaxBodyLength` (1000) and `MaxTitleLength` (250), in UTF-16 units as
-  the game counts (`MyObjectBuilder_Datapad.DATA_CHAR_LIMIT`, `NAME_CHAR_LIMIT`, read). An
-  in-game case holds the two numbers to the game's in task 5.
+- **Datapad limits** are checked in `DefinitionBuilder.AddDatapadSet`: the body cleaned,
+  against `DatapadText.MaxBodyLength` (999 since task 10, one below the game's
+  `MyObjectBuilder_Datapad.DATA_CHAR_LIMIT`), the title against `MaxTitleLength` (250,
+  the game's `NAME_CHAR_LIMIT`), both in UTF-16 units as the game counts, and the two
+  together against `MaxBytes` (900, UTF-8). Why each: "What the phase's review found in
+  the content rules" below. `loot-datapads` holds the game's two numbers to the game's.
 
 **The game's side as built** (phase 9 task 5, `Game/Loot/GameLootWorld`; run in the
 cases `loot-world` and `loot-datapads` unless marked read).
@@ -1239,6 +1241,62 @@ cases `loot-world` and `loot-datapads` unless marked read).
   as seen by a connected client.
 - The example's Building profile (slope 8, height variation 2 m) refuses the hangar on
   most of the test world's ground; the cases' own structure allows 20 and 6 m.
+
+**What the phase's review found in the content rules** (phase 9 task 10; "read" is
+the decompiled game, "run" the cases named).
+- **The edit screen cuts a body to 999 units** (read, `MyGuiDatapadEditScreen`).
+  `MultilineTextChanged` writes the box's text with `WritePrefixLengthString(text, 0,
+  Math.Min(text.Length, DATA_CHAR_LIMIT - 1), UTF8)`, reads it back and puts the cut
+  text into the box when the length changed; `RecreateControls` calls it as the screen
+  opens, and OK sends the box's text (`ModifyDatapad`). So a body of 1000 units, which
+  the item keeps, loses its last unit when a player opens the datapad and presses OK.
+  The cut takes no care of a surrogate pair. The title's box is made with
+  `NAME_CHAR_LIMIT`, nothing subtracted. The screen's counter shows UTF-8 bytes
+  (`BytePosition - 1`) against the limit in units.
+- **A datapad has to fit one network packet** (read, and worked out by Astra twice,
+  the second time with the game's serializer run in memory; not seen with a client).
+  An inventory's change goes to the clients that have the grid in a state packet. An
+  item is never divided, and one that does not fit is tried again for ever, which
+  holds back every later change of that inventory for that client. The packet is 1200
+  bytes with Steam and 1170 with EOS; with nothing else in it, title and body together
+  have room for 1039 and 1009 bytes of UTF-8, 1001 with EOS at the worst.
+  `DatapadText.MaxBytes` is 900, which leaves about 100. The game itself allows up to
+  3747 bytes (1000 and 250 units of three bytes each), so a datapad typed by a player
+  can be over the packet; that is the game's, not ours. What is open: delivery of a
+  900-byte datapad to a real client under traffic (roadmap).
+- **A character outside the Basic Multilingual Plane can break the update** (read,
+  `BitStream.WritePrefixLengthString`): the writer encodes a string in chunks of 42
+  UTF-16 units (256 / `GetMaxByteCount(1)`), and a surrogate pair that falls on a
+  chunk's edge writes 2 bytes more than the length it announced. Not seen in a live
+  session. With the XML sector file losing such a character (above, the save), it is
+  an error at content load, in a title and in a body. A lone surrogate does not reach
+  the check: the XML reader refuses the file as not valid XML.
+- **The three size errors are independent** and each leaves out that one entry: body
+  over 999 units (cleaned), title over 250 units, title and cleaned body over 900
+  bytes. Today the byte limit is reached before the body's (999 ASCII letters and a
+  title of one are 1000 bytes); the body's check is kept on purpose, for the day the
+  byte limit is raised (Hendrik, 2026-12-13). Title length, bytes and the plane are
+  measured on the title as written, also a blank one, and the body's plane before
+  cleaning, so that one error does not hide another.
+- **A container type without items** (read, `MyContainerTypeDefinition.Init`, and run
+  in `prefab-data`): `Items = new ContainerTypeItem[builder.Items.Length]`, so a type
+  written without `<Items>` throws while the game loads it and a loaded definition
+  never has null items; an empty `<Items />` loads with a length of 0.
+  `GetContainerTypeDefinition` gives null for a name the game does not have. The game
+  has no type without items; the testing mod brings one
+  (`ScrapyardTests-WithoutItems`). `IGameData.ContainerType` answers `Missing`,
+  `WithoutItems` or `WithItems`, and a rule on either of the first two is an error and
+  left out. `GameLootWorld`'s own guard at the fill stays.
+- **What never does anything, as warnings:** a kept datapad of weight 0; a `<Datapads>`
+  whose set has entries but none of a weight above 0; a loot rule set that something
+  names and that has no rule left, as written or once errors took its rules (said also
+  in a mod with errors; a set nothing names has its own warning). All in the
+  validator's last pass, on what is left in the registry, so that nothing is said of
+  what an error took out, a set thrown out as a duplicate included.
+- **The spawn commands' reply** names the cluster: `spawned 2 pieces as cluster 7`, or
+  `spawned 1 of 2 pieces as cluster 7: <first failure>`; a spawn that added no piece
+  names none, since no record stands then (`Engine/Commands/SpawnReply`; run in
+  `commands-spawn` with the ids taken from the records).
 
 **Filling an inventory that holds something** (phase 9 task 9, `GameLootWorld.Fill`;
 run in `loot-world` unless marked read). From here the loot takes nothing out; what
