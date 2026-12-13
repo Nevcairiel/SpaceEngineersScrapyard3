@@ -1,7 +1,8 @@
 # Phase 10 — Signals
 
 The plans for Tasks 1–3 were approved on 2026-12-13. The experiment has
-run in single player and on the dedicated server. Tasks 4–7 are proposals.
+run in single player and on the dedicated server. Task 4 is proposed for
+review. Tasks 5–7 are outlines.
 
 **Goal.** A player joins a dedicated server, sees a signal at the centre of a
 cluster, approaches it and discovers it for everyone. It stays gone through a
@@ -546,34 +547,170 @@ handoff, roadmap and design §8. The content XML schema stays at version 1.
   Fable's result review and Hendrik's approval before committing code and
   documents separately.
 
+## Task 4 — Server discovery and signal eligibility
+
+**Proposed for approval.** The server records visits even when signals
+are off. A later change of settings can reveal an unvisited cluster, but
+can never bring back a discovered one. Use the existing `Discovered` flag,
+`ClusterTable.Live` and the current theme registry. No second list of live
+clusters, subscriptions to cluster events or changes to the save format.
+
+**Scope.** Run discovery in the core now, including single player and the
+player hosting a game. Provide a pure way to select the eligible signals.
+Task 5 will turn that result into per-player sets and handle delivery.
+Task 6 will connect delivery to the session and draw the markers. This task
+adds no messages, commands, HUD code, configuration file or Workshop build.
+The world switch stays off by default.
+
+### Behaviour
+
+- Check on the first server update and every 120 simulation ticks after
+  that (2 seconds at normal speed). The interval is fixed in code, independent
+  of the director, the saved clock and the marker's 15-second cycle. A visit
+  counts at a sample. Passing through and leaving between samples can be
+  missed. There is no extra scan on save or when a grid arrives.
+- Check every connected human with a live character. A stationary player,
+  a seated player, someone in a safe zone and someone in space all count.
+  Use the character's location even when controlling something elsewhere.
+  Ignore bots, logged-off bodies and absent, dead, closing or closed
+  characters. A spectator camera, a remote grid or a remembered position
+  cannot discover anything.
+- A player discovers a cluster when the straight-line distance to its
+  centre is at most `Radius + DiscoveryRange` (§5.2). Use all three axes
+  and include equality. Default discovery range is 2,000 m. Ignore marker
+  visibility, player movement, planets, terrain and line of sight.
+- **Visit every kind of live cluster.** Include a disabled or missing
+  theme, a standalone structure and a cluster still being placed. All
+  follow one rule, and a theme that returns after a visit stays silent.
+  Discovery is permanent for everyone while that record survives.
+- **Wait until placement ends to offer a marker.** An arriving anchor
+  already counts for a visit, but its job can still discard it. Once
+  placement ends, use the tracker's decision about what remains live.
+  A partial claim can leave another grid counting. A cluster made only
+  of unownable grids still counts. Neither distance from the spawn site
+  nor age can retire the record or its signal. A nearby admin spawn may
+  be discovered before anyone sees a marker. A player approaching a
+  director spawn can also cross the default 500 m margin before the
+  first appearance.
+
+### Implementation
+
+1. **Discovery in `Engine/Signals`.** Give a small `SignalScan` the
+   session's table, `SignalSettings` and a means of filling a reusable
+   list of `Vector3D` positions. Use a simple countdown. On a due update,
+   schedule the next scan before any external call. Skip player collection
+   if the table has no live records. This shortcut applies only to
+   discovery. Delivery must still be able to clear the last marker.
+   Collect positions once, before changing any records, and clear the
+   list even if collection throws. With no positions, do no distance
+   work. Between scans do no enumeration or
+   allocation. No world or theme switch may suppress discovery.
+
+   Walk the live list by index on the update thread. Skip discovered
+   records. For each remaining record compare `Vector3D.DistanceSquared`
+   to the squared sum above. Stop at the first match for that record,
+   set its flag and continue to the next record. Skip invalid coordinates
+   and negative or non-finite radii. A negative or non-finite
+   `DiscoveryRange` disables discovery for that scan. Reject a non-finite
+   sum or squared limit before comparing distances. Do not call out to
+   game code during the walk. No search of grids, identity history or
+   spatial index.
+2. **Eligibility in `Engine/Signals`.** Provide a separate operation that
+   fills a caller-owned list on demand. Clear it first. Return immediately
+   if world signals are off, before looking up themes. Walk the current
+   live records, excluding discovered or still-placing records and invalid
+   geometry. Skip null or empty theme keys and misses in
+   `ContentRegistry.Themes`. Apply `SignalSettings.Allows` to the current
+   definition. Return one value per eligible record in table order with
+   its id, `Centre`, resolved label and packed RGB colour. No references
+   to mutable records or theme definitions in the result.
+
+   Finish discovery for **all** players before selecting anything for
+   that scan. The result is a snapshot for the caller. Rebuild it on
+   request so a record that ended, including at load, cannot linger.
+   Do not build an unused snapshot in the session. Leave the 8 km display
+   cutoff, network radius, empty replies and removal timing to later tasks.
+3. **Game adapter.** Follow `GameDirectorWorld.Players` for the character
+   check and `character.PositionComp.GetPosition()`. Share just that
+   check and position read in a small helper. Extract them verbatim,
+   leaving the director's filtering, player entries and planet and zone
+   checks unchanged. Keep the finite-position filter in the signal
+   adapter. Use the existing
+   `MyAPIGateway.Players.GetPlayers` and `IsBot` pattern with a reusable
+   list cleared in `finally`. Do not call
+   `GameDirectorWorld.Players` from the scan. It also checks planets and
+   safe zones, and the session can run without a director world.
+4. **Session.** In `ScrapyardSession` create one scan with fresh settings
+   on the server after tracking has loaded, independently of
+   `StartDirector`. Keep it on the session instance. Run it immediately
+   after the existing `UpdateEngine` call in `UpdateBeforeSimulation`,
+   so tracking, placement and loot keep their order and budgets.
+   Use the session's own `Guard` pattern for scan errors. On a failed
+   player read, report the error and retry at the next interval with a
+   fresh list. Log `signals: first discovery scan complete` once per
+   server session after the first successful scan that queried the player
+   list, even if it found zero players. Emit it from the session update so a
+   test that calls the adapter directly cannot produce this evidence.
+   A client joining a server never scans. Release the scan
+   in `UnloadEngine` before tracking, including on a failed start. No
+   static state, background work or added API handlers.
+
+### Checks and completion
+
+- **Timing and player input.** Unit test with a counting player source
+  and an isolated table. Check updates 1, 120, 121 and 241, a fresh
+  session, long empty stretches and a later arrival. A source that
+  appends then throws must leave no discovery, stale position or retry
+  on the next tick. Include an invalid position beside a valid one.
+- **Geometry and ordering.** Use a centre different from `Site`, radius
+  100 m and positions just outside, exactly at and just inside 2,100 m,
+  including a vertical approach. Test a non-default discovery range.
+  Negative, NaN and infinite ranges must leave discovery unchanged,
+  even when the radius would make the sum positive. Cover overflow of
+  the sum and square. A non-finite centre or a negative or non-finite
+  radius must exclude the record from both discovery and selection
+  without affecting a valid neighbour.
+  Two players in either order must give the same result, including a
+  distant observer listed before the visitor. One visit can discover
+  several clusters. Leaving, advancing the clock or scanning again must
+  never clear the flag. Keep a distant eligible record through a long
+  interval to rule out expiry.
+- **Switches and persistence.** With two live themed records, visit one
+  with the world switch off. Round-trip through `TableText` and `Loaded`
+  with surviving grids. Enable signals and check that only the unvisited
+  record is offered. Repeat with the theme disabled and with a missing
+  theme restored. Check a standalone record stays silent. Reuse an
+  output list across calls, including a switch off. Check the id,
+  centre, current label and colour, including a change of definition.
+- **Lifecycle.** Use `Open`, `Add`, `Placed` and the real tracker table
+  operations. Cover a visit during placement, a discarded anchor, an
+  unvisited record becoming eligible at placement end, a partial claim,
+  the last counting grid gone, an all-unownable cluster, a repeat spawn
+  and a cluster that ends at load. No marker may survive in the next
+  selection for a record that has gone.
+- **Torch.** Extend `table-saved-first` in `SaveReloadTest.cs`, keeping
+  its order and single world save. Exercise the real player adapter in
+  the unattended world and verify it yields no positions. Replace the
+  direct `farm.Discovered = true` with a call to the production proximity
+  logic for that Farm using a synthetic position at its centre and the
+  default disabled settings. Limit the synthetic visit to that record
+  to avoid changing other cases' clusters. Assert the transition before
+  `FarmTextNote`. Keep the second-session Farm and half-cluster assertions.
+  The scan and this test can share the same per-record discovery method.
+  Retain exactly one first-scan line per start in the Keen excerpts and
+  check for scan errors. This proves the session ran the scan. The
+  playerless run cannot exercise the shared helper with a live character.
+  Record that gap in the notes and verify it in the player test.
+- **Finish.** Run the full suite and retain the evidence under *How we
+  work*. Update design §5.1, §8a and §10, notes and roadmap. Separate
+  checks with supplied positions from observations with real players.
+  Get Fable's result review and Hendrik's approval before the two commits.
+
 ## Later tasks in outline
 
 The following are proposals for review. Resolve open behaviour with Hendrik
 one question at a time.
 
-4. **Server lifecycle.** Check proximity every 120 simulation ticks
-   (2 seconds at normal speed). Keep this interval fixed in code and
-   independent of the marker cycle. No admin setting is planned for it.
-   Check every connected human with a live character, including stationary,
-   seated and safe-zone players, even with the director off. Propose checking
-   every undiscovered live record on the server, including standalone
-   structures and records whose theme is missing. A visit still counts if
-   the theme returns later. Apply the world and theme switches only when
-   selecting markers to send and draw. The marker sits at the
-   centre (§8a).
-   Discovery uses the nearest edge (§5.2). With a 100 m radius and the
-   default discovery range, test just outside, at and just inside 2,100 m
-   from the centre, including an approach from above. Verify discovery
-   during the 12 hidden seconds prevents the next appearance for all
-   players. With signals off, visit one of two live themed clusters and
-   leave discovery range. Save, enable signals and reload. From within
-   visible range of both, only the unvisited cluster should appear. Repeat
-   with just the theme's signal disabled during the visit.
-   Test two players, a long interval with no players, a cluster with only
-   unownable grids, a partial claim,
-   the last counting grid gone, a discarded anchor and a cluster ended at load.
-   Mark discoveries before making any player's set. Verify that advancing
-   the world clock alone never clears a signal.
 5. **Messages.** Keep `CommandWire` and channel 21337 for admin commands.
    With world signals off, send no signal messages to clients, including
    acknowledgements, empty sets and refreshes. Do not build per-player
@@ -586,8 +723,10 @@ one question at a time.
    Propose acknowledging a connection immediately, even before a character
    exists. Retry registration at a bounded rate until acknowledged. Handle
    repeats idempotently and accept a first set that beats the acknowledgement.
-   Use the Task 4 scan to send the first set, including an empty one, when
-   a character is available. Refresh on movement, death and respawn. Test
+   Extend Task 4's position source to pair each position with its player's
+   Steam id. Keep track of connected players without characters for
+   delivery. Use the Task 4 scan to send the first set, including an empty
+   one, when a character is available. Refresh on movement, death and respawn. Test
    a spawn delayed beyond the probe's minute, reconnect and a lost reply.
 
    Send a fresh nonce to the server alone. Bind it to the sender and replace
@@ -625,8 +764,9 @@ one question at a time.
    instance. Verify content discovery, the placeholder prefabs
    and a successful admin `/sy theme Farm seed 1` through the real client.
    Check ordinary player refusal separately if a second account is available.
-   Wire server work after tracking, with its own
-   guard. Keep state per session, tear it down before tracker unload and
+   Use Task 4's server scan for delivery. Refresh the connected players
+   even when the last cluster has gone so a previously sent set can be
+   cleared. Keep state per session, tear it down before tracker unload and
    ignore late callbacks. Use the same client display on a host. Prepare
    request state before sending because the local answer can arrive before
    the send returns. Keep a set that arrives before the camera or character
@@ -656,8 +796,14 @@ one question at a time.
    for two full cycles and verify the visible and hidden durations. Move
    outside visibility and back, discover it, reconnect and reload the save.
    Verify a second undiscovered signal survives. Check cluster end
-   separately. With two players, one approaches while the other watches the
-   marker disappear and checks that it stays gone through the next expected
+   separately. Approach during the 12 hidden seconds and stay inside for
+   a full scan. Check the marker stays gone at the next appearance.
+   Verify that a seated or stationary player and a player in a safe zone
+   can discover a cluster, and that remote control uses the character's
+   position. Check a visit with the director off and a visit with signals
+   off followed by enabling them after a save. With two players, one
+   approaches while the other watches the marker disappear and checks
+   that it stays gone through the next expected
    appearance. Also have a remote player join a player-hosted world.
    Check the host's local display and the remote player's updates together.
    Single player exercised only the local path. Record gaps for the dedicated
