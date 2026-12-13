@@ -41,6 +41,7 @@ namespace Scrapyard.Tests
                 new DirectorTest(),
                 new LootWorldTest(),
                 new LootDatapadsTest(),
+                new LootFilledTest(),
                 new TableSavedFirstTest(),
                 new SessionHandoverSaveTest(),
                 new HalfClusterSavedFirstTest(),

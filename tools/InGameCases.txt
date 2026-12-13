@@ -30,6 +30,7 @@ runner-block-budget
 director-spawns
 loot-world
 loot-datapads
+loot-filled
 table-saved-first
 session-handover-save
 half-cluster-saved-first

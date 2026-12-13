@@ -52,6 +52,7 @@ namespace Scrapyard.Game.Commands
         private readonly Func<ulong, bool> _isAdmin;
         private readonly Director _director;
         private readonly IDirectorWorld _world;
+        private readonly Func<long, bool> _lootDue;
         private readonly Random _seeds = new Random();
 
         // Who was told once that they are no admin: neither the log nor the network is filled by asking again.
@@ -61,8 +62,9 @@ namespace Scrapyard.Game.Commands
         /// <param name="isAdmin">Whether the user with this Steam id may give commands.</param>
         /// <param name="director">What /sy director tells of and switches; its clock is the tracker's table. Null: the session has none.</param>
         /// <param name="world">The director's players and planets, for its status. Null: none are known.</param>
+        /// <param name="lootDue">Whether a cluster's loot is still due, for /sy clusters. Null: the list says nothing of loot.</param>
         public CommandServer(ContentRegistry content, IFactions factions, SpawnRunner spawns, ClusterTracker tracker, Func<ulong, bool> isAdmin,
-            Director director = null, IDirectorWorld world = null)
+            Director director = null, IDirectorWorld world = null, Func<long, bool> lootDue = null)
         {
             _content = content;
             _factions = factions;
@@ -71,6 +73,7 @@ namespace Scrapyard.Game.Commands
             _isAdmin = isAdmin;
             _director = director;
             _world = world;
+            _lootDue = lootDue;
         }
 
         /// <summary>
@@ -162,17 +165,17 @@ namespace Scrapyard.Game.Commands
             string error;
             if (sender == 0)
             {
-                lines = ClusterList.Lines(_tracker.Table, null, Vector3D.Zero, command.Within ?? ClusterList.DefaultWithin);
+                lines = ClusterList.Lines(_tracker.Table, null, Vector3D.Zero, command.Within ?? ClusterList.DefaultWithin, _lootDue);
             }
             else if (!PlaceOf(sender, false, out place, out facing, out error))
             {
-                lines = ClusterList.Unplaced(_tracker.Table, command.Within != null);
+                lines = ClusterList.Unplaced(_tracker.Table, command.Within != null, _lootDue);
             }
             else
             {
                 MyPlanet planet = MyGamePruningStructure.GetClosestPlanet(place);
                 Vector3D up = planet == null ? Vector3D.Zero : Vector3D.Normalize(place - planet.PositionComp.GetPosition());
-                lines = ClusterList.Lines(_tracker.Table, place, up, command.Within ?? ClusterList.DefaultWithin);
+                lines = ClusterList.Lines(_tracker.Table, place, up, command.Within ?? ClusterList.DefaultWithin, _lootDue);
             }
 
             foreach (string line in lines)

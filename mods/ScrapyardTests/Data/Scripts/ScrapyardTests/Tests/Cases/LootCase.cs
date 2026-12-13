@@ -47,7 +47,23 @@ namespace Scrapyard.Tests.Cases
         public static readonly Vector3I Freight3At = new Vector3I(-7, 1, 11);
         public static readonly Vector3I TurretAt = new Vector3I(-3, 1, 9);
 
+        /// <summary>
+        /// What the hangar's prefab gives those three, as <see cref="Contents"/> writes it: fixed
+        /// items and amounts in the prefab file, no container type.
+        /// </summary>
+        public const string Freight2Prefab = "[AmmoMagazine/RapidFireAutomaticRifleGun_Mag_50rd 3; ConsumableItem/Medkit 1]";
+        public const string Freight3Prefab = "[AmmoMagazine/RapidFireAutomaticRifleGun_Mag_50rd 3]";
+        public const string TurretPrefab = "[AmmoMagazine/RapidFireAutomaticRifleGun_Mag_50rd 10]";
+
         public const int MostTicksToSpawn = 900;
+
+        /// <summary>
+        /// The two sites of the loot cases, as directions from the planet's centre, away from
+        /// the other cases' places. Found on the test world, whose ground is rough: a spot
+        /// near each takes the case's hangar.
+        /// </summary>
+        public static readonly Vector3D FirstSite = new Vector3D(-0.611, 0.204, -0.297);
+        public static readonly Vector3D SecondSite = new Vector3D(-0.802, 0.297, 0.204);
 
         // The ground the case's hangar stands on: steeper and rougher than a building of the
         // example's may stand on, still flat enough that its floor is above the ground.

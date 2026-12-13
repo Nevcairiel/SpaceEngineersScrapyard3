@@ -60,7 +60,8 @@ namespace Scrapyard.Engine.Commands
         /// </summary>
         /// <param name="from">Where the one who asked is; null for the server itself or a test.</param>
         /// <param name="up">Away from the planet at <paramref name="from"/>, of length 1; zero where there is no planet.</param>
-        public static List<string> Lines(ClusterTable table, Vector3D? from, Vector3D up, double within)
+        /// <param name="lootDue">Whether a cluster's loot is still due: its line says so. Null: no line does.</param>
+        public static List<string> Lines(ClusterTable table, Vector3D? from, Vector3D up, double within, Func<long, bool> lootDue = null)
         {
             // A copy: the table's own list changes when a cluster ends.
             var live = new List<ClusterRecord>(table.Live);
@@ -68,7 +69,7 @@ namespace Scrapyard.Engine.Commands
             if (from == null)
             {
                 foreach (ClusterRecord record in live)
-                    lines.Add(Line(table, record, null));
+                    lines.Add(Line(table, record, null, lootDue));
                 lines.Add(live.Count.ToString(Invariant) + " live, " + table.Ended.Count.ToString(Invariant) + " ended");
                 return lines;
             }
@@ -95,7 +96,7 @@ namespace Scrapyard.Engine.Commands
             {
                 Vector3D offset = near[i].Centre - place;
                 string bearing = Bearing(offset, up);
-                lines.Add(Line(table, near[i], offset.Length().ToString("0", Invariant) + " m" + (bearing == null ? "" : " " + bearing)));
+                lines.Add(Line(table, near[i], offset.Length().ToString("0", Invariant) + " m" + (bearing == null ? "" : " " + bearing), lootDue));
             }
 
             int ended = 0;
@@ -126,12 +127,13 @@ namespace Scrapyard.Engine.Commands
         /// out, and that a distance given was not applied.
         /// </summary>
         /// <param name="withinGiven">The command gave a distance, which needs a place.</param>
-        public static List<string> Unplaced(ClusterTable table, bool withinGiven)
+        /// <param name="lootDue">As for <see cref="Lines"/>.</param>
+        public static List<string> Unplaced(ClusterTable table, bool withinGiven, Func<long, bool> lootDue = null)
         {
             var live = new List<ClusterRecord>(table.Live);
             var lines = new List<string>();
             for (int i = 0; i < live.Count && i < MostListed; i++)
-                lines.Add(Line(table, live[i], null));
+                lines.Add(Line(table, live[i], null, lootDue));
             lines.Add(live.Count.ToString(Invariant) + " live, " + table.Ended.Count.ToString(Invariant) + " ended");
 
             int left = live.Count - MostListed;
@@ -141,8 +143,10 @@ namespace Scrapyard.Engine.Commands
             return lines;
         }
 
-        // "cluster 3: Farm (ScrapyardExample), seed 110, 16 grids, 12 counting, 523 m NE, being placed"
-        private static string Line(ClusterTable table, ClusterRecord record, string where)
+        // "cluster 3: Farm (ScrapyardExample), seed 110, 16 grids, 12 counting, 523 m NE, being placed".
+        // The word for loot that is due comes before the name: a line too long for the wire
+        // is cut at its end, and the name has no bound.
+        private static string Line(ClusterTable table, ClusterRecord record, string where, Func<long, bool> lootDue)
         {
             int counting = 0;
             foreach (TrackedGrid grid in record.Grids)
@@ -151,7 +155,7 @@ namespace Scrapyard.Engine.Commands
                     counting++;
             }
 
-            return "cluster " + record.Id.ToString(Invariant) + ": " + Named(record.Theme ?? record.Structure) + ", seed " + record.Seed.ToString(Invariant)
+            return "cluster " + record.Id.ToString(Invariant) + ": " + (lootDue != null && lootDue(record.Id) ? "[loot due] " : "") + Named(record.Theme ?? record.Structure) + ", seed " + record.Seed.ToString(Invariant)
                 + ", " + record.Grids.Count.ToString(Invariant) + " grids, " + counting.ToString(Invariant) + " counting"
                 + (where == null ? "" : ", " + where) + (record.Placing ? ", being placed" : "");
         }

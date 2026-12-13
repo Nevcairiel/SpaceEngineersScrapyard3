@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using Sandbox.Game.Entities;
+using Scrapyard.Engine.Loot;
 using Scrapyard.Engine.Planning;
 using Scrapyard.Engine.Spawning;
 using Scrapyard.Game.Planning;
@@ -39,14 +40,16 @@ namespace Scrapyard.Game.Spawning
         private readonly IPieceFactory _starts;
         private readonly ClusterTracker _tracker;
         private readonly Action<string> _log;
+        private readonly LootQueue _loot;
         private readonly List<Planning> _plans = new List<Planning>();
         private readonly List<Run> _runs = new List<Run>();
         private readonly List<Run> _ended = new List<Run>();
         private int _unloads;
 
         /// <summary>The tracker hears of every cluster the runner spawns. It is updated by whoever owns it, before the runner.</summary>
-        public SpawnRunner(PieceFactory factory, ClusterTracker tracker)
-            : this(factory, factory, tracker)
+        /// <param name="loot">Is handed every job that ends in an update; null: none is.</param>
+        public SpawnRunner(PieceFactory factory, ClusterTracker tracker, LootQueue loot = null)
+            : this(factory, factory, tracker, null, loot)
         {
         }
 
@@ -65,8 +68,11 @@ namespace Scrapyard.Game.Spawning
         /// A case gives one of its own, to see the errors it provokes without them failing
         /// the run. The factory's update writes through it too. A line the log throws for
         /// is lost, and the runner goes on as if it had been written.
+        /// <paramref name="loot"/> is handed every job that ends in an update, whatever its
+        /// state, right after the tracker heard of its end and before any callback; not the
+        /// jobs cancelled at <see cref="Unload"/>. Null: none is.
         /// </summary>
-        public SpawnRunner(PieceFactory factory, IPieceFactory starts, ClusterTracker tracker, Action<string> log)
+        public SpawnRunner(PieceFactory factory, IPieceFactory starts, ClusterTracker tracker, Action<string> log, LootQueue loot = null)
         {
             _factory = factory;
             _starts = starts;
@@ -74,6 +80,7 @@ namespace Scrapyard.Game.Spawning
             if (log == null)
                 log = line => MyLog.Default.WriteLineAndConsole(line);
             _log = log;
+            _loot = loot;
         }
 
         /// <summary>
@@ -251,6 +258,11 @@ namespace Scrapyard.Game.Spawning
                 _runs.RemoveAt(i);
                 _ended.Add(run);
                 Left(run.Job);
+
+                // Before the callbacks, so that whoever is called back finds its loot due. The
+                // queue passes over a cluster it does not take, and never throws.
+                if (_loot != null)
+                    _loot.Add(run.Job.Cluster, run.Plan, run.Job.Outcomes);
 
                 // Whoever asked for the cluster, a piece that is missing from it is in the log.
                 foreach (string failure in run.Job.Failures)

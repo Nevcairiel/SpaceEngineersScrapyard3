@@ -433,6 +433,175 @@ namespace Scrapyard.UnitTests.Commands
             Assert.StartsWith("cluster 1: Farm, seed 42,", ClusterList.Lines(_table, null, Vector3D.Zero, 10000)[0]);
         }
 
+        // --- loot that is still due: the word after the id, before the name ---
+
+        // A placed Farm at the offset from the admin, of one counting grid.
+        private ClusterRecord Placed(Vector3D offset, bool theme = true, int seed = 42)
+        {
+            ClusterRecord record = Open(Admin + offset, theme, seed);
+            Add(record, 100 + record.Id, true);
+            _table.Placed(record.Id);
+            return record;
+        }
+
+        [Fact]
+        public void APendingAndANotPendingClusterFromAPlace()
+        {
+            Placed(new Vector3D(0, -100, 0), seed: 1);
+            Placed(new Vector3D(0, 0, 200), seed: 2);
+            var due = new HashSet<long> { 2 };
+
+            List<string> lines = ClusterList.Lines(_table, Admin, Up, 10000, due.Contains);
+
+            Assert.Equal(new[]
+            {
+                "cluster 1: Farm (ScrapyardExample), seed 1, 1 grids, 1 counting, 100 m N",
+                "cluster 2: [loot due] Farm (ScrapyardExample), seed 2, 1 grids, 1 counting, 200 m E",
+                "2 live, 0 ended within 10000 m",
+            }, lines);
+        }
+
+        [Fact]
+        public void APendingAndANotPendingClusterInTheServersList()
+        {
+            Placed(new Vector3D(0, -100, 0), seed: 1);
+            Placed(new Vector3D(0, 0, 200), seed: 2);
+            var due = new HashSet<long> { 1 };
+
+            List<string> lines = ClusterList.Lines(_table, null, Vector3D.Zero, 10000, due.Contains);
+
+            Assert.Equal(new[]
+            {
+                "cluster 1: [loot due] Farm (ScrapyardExample), seed 1, 1 grids, 1 counting",
+                "cluster 2: Farm (ScrapyardExample), seed 2, 1 grids, 1 counting",
+                "2 live, 0 ended",
+            }, lines);
+        }
+
+        [Fact]
+        public void APendingAndANotPendingClusterWithoutAPlace()
+        {
+            Placed(new Vector3D(0, -100, 0), seed: 1);
+            Placed(new Vector3D(0, 0, 200), seed: 2);
+            var due = new HashSet<long> { 2 };
+
+            List<string> lines = ClusterList.Unplaced(_table, false, due.Contains);
+
+            Assert.Equal(new[]
+            {
+                "cluster 1: Farm (ScrapyardExample), seed 1, 1 grids, 1 counting",
+                "cluster 2: [loot due] Farm (ScrapyardExample), seed 2, 1 grids, 1 counting",
+                "2 live, 0 ended",
+                "you have no place in the world, so the clusters are listed as they were opened, without distances",
+            }, lines);
+        }
+
+        [Fact]
+        public void APendingStructureSpawnedAlone()
+        {
+            Placed(new Vector3D(0, 0, 250.4), theme: false, seed: 5);
+
+            Assert.Equal(new[]
+            {
+                "cluster 1: [loot due] (NPC-SY) KCLang Truck #03 (ScrapyardExample), seed 5, 1 grids, 1 counting, 250 m E",
+                "1 live, 0 ended within 10000 m",
+            }, ClusterList.Lines(_table, Admin, Up, 10000, id => true));
+        }
+
+        [Fact]
+        public void NoPredicateOrOneThatSaysNoGivesThePlainLines()
+        {
+            Placed(new Vector3D(0, -100, 0), seed: 1);
+            Open(Admin + new Vector3D(0, 0, 200), seed: 2);
+            var plain = new[]
+            {
+                "cluster 1: Farm (ScrapyardExample), seed 1, 1 grids, 1 counting, 100 m N",
+                "cluster 2: Farm (ScrapyardExample), seed 2, 0 grids, 0 counting, 200 m E, being placed",
+                "2 live, 0 ended within 10000 m",
+            };
+
+            Assert.Equal(plain, ClusterList.Lines(_table, Admin, Up, 10000));
+            Assert.Equal(plain, ClusterList.Lines(_table, Admin, Up, 10000, null));
+            Assert.Equal(plain, ClusterList.Lines(_table, Admin, Up, 10000, id => false));
+            Assert.Equal(new[]
+            {
+                "cluster 1: Farm (ScrapyardExample), seed 1, 1 grids, 1 counting",
+                "cluster 2: Farm (ScrapyardExample), seed 2, 0 grids, 0 counting, being placed",
+                "2 live, 0 ended",
+            }, ClusterList.Lines(_table, null, Vector3D.Zero, 10000, id => false));
+            Assert.Equal(new[]
+            {
+                "cluster 1: Farm (ScrapyardExample), seed 1, 1 grids, 1 counting",
+                "cluster 2: Farm (ScrapyardExample), seed 2, 0 grids, 0 counting, being placed",
+                "2 live, 0 ended",
+                "you have no place in the world, so the clusters are listed as they were opened, without distances",
+            }, ClusterList.Unplaced(_table, false, id => false));
+            Assert.Equal(ClusterList.Unplaced(_table, true), ClusterList.Unplaced(_table, true, null));
+        }
+
+        [Fact]
+        public void ARecordBeingPlacedWithItsWord()
+        {
+            // The session's queue has no cluster whose job runs; the list shows what it is told.
+            Open(Admin + new Vector3D(0, -100, 0), seed: 3);
+
+            Assert.Equal("cluster 1: [loot due] Farm (ScrapyardExample), seed 3, 0 grids, 0 counting, 100 m N, being placed",
+                ClusterList.Lines(_table, Admin, Up, 10000, id => true)[0]);
+        }
+
+        [Fact]
+        public void TheWordChangesNothingElseOfTheList()
+        {
+            End(Admin + new Vector3D(0, -500, 0));
+            End(Admin + new Vector3D(0, -20000, 0));
+            for (int i = 13; i >= 1; i--)
+                Add(Open(Admin + new Vector3D(0, -i * 1000.0, 0)), i, true);
+            Open(new Vector3D(double.NaN, 0, 0));
+
+            // Every other one pending: ids 3 to 15 the near ones, 16 nowhere.
+            Func<long, bool> due = id => id % 2 == 0;
+            List<string> plain = ClusterList.Lines(_table, Admin, Up, 11000);
+            List<string> lines = ClusterList.Lines(_table, Admin, Up, 11000, due);
+
+            Assert.Equal(12, lines.Count);
+            for (int i = 0; i < 10; i++)
+            {
+                long id = 15 - i;
+                string expected = due(id) ? plain[i].Replace("cluster " + id + ": ", "cluster " + id + ": [loot due] ") : plain[i];
+                Assert.Equal(expected, lines[i]);
+                Assert.EndsWith(", " + (i + 1) * 1000 + " m N, being placed", lines[i]);
+            }
+
+            Assert.StartsWith("cluster 14: [loot due] Farm (ScrapyardExample), seed 42, ", lines[1]);
+            Assert.StartsWith("cluster 15: Farm (ScrapyardExample), seed 42, ", lines[0]);
+            Assert.Equal("11 live, 1 ended within 11000 m; the nearest 10 are listed, 1 more is not", lines[10]);
+            Assert.Equal("1 live cluster has a centre that is not a finite number and is not listed: 16", lines[11]);
+
+            List<string> unplaced = ClusterList.Unplaced(_table, true, due);
+            List<string> unplacedPlain = ClusterList.Unplaced(_table, true);
+            Assert.Equal(12, unplaced.Count);
+            Assert.Equal("cluster 3: Farm (ScrapyardExample), seed 42, 1 grids, 1 counting, being placed", unplaced[0]);
+            Assert.Equal("cluster 4: [loot due] Farm (ScrapyardExample), seed 42, 1 grids, 1 counting, being placed", unplaced[1]);
+            Assert.Equal(unplacedPlain.GetRange(10, 2), unplaced.GetRange(10, 2));
+            Assert.Equal("you have no place in the world, so the clusters are listed as they were opened, without distances, the first 10; 4 more are not listed. within needs a place and was not applied", unplaced[11]);
+        }
+
+        [Fact]
+        public void APendingLineWithAVeryLongNameKeepsItsWordWhenFitted()
+        {
+            // 1000 characters of three bytes each: the line is cut to the wire at its end.
+            ClusterRecord record = Placed(new Vector3D(0, -100, 0), seed: 9);
+            record.Theme = "ScrapyardExample/" + new string('\u754c', 1000);
+
+            string line = ClusterList.Lines(_table, null, Vector3D.Zero, 10000, id => true)[0];
+            string fitted = CommandWire.Fit(line, CommandWire.MostLineBytes);
+
+            Assert.NotEqual(line, fitted);
+            Assert.True(System.Text.Encoding.UTF8.GetByteCount(fitted) <= CommandWire.MostLineBytes);
+            Assert.StartsWith("cluster 1: [loot due] " + new string('\u754c', 10), fitted);
+            Assert.EndsWith("\u2026", fitted);
+        }
+
         [Fact]
         public void TheDefaultDistance()
         {

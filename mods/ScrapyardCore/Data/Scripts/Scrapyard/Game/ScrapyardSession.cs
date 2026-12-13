@@ -5,11 +5,13 @@ using Sandbox.ModAPI;
 using Scrapyard.Engine.Commands;
 using Scrapyard.Engine.Content;
 using Scrapyard.Engine.Directing;
+using Scrapyard.Engine.Loot;
 using Scrapyard.Engine.Spawning;
 using Scrapyard.Engine.Tracking;
 using Scrapyard.Game.Commands;
 using Scrapyard.Game.Content;
 using Scrapyard.Game.Directing;
+using Scrapyard.Game.Loot;
 using Scrapyard.Game.Prefabs;
 using Scrapyard.Game.Spawning;
 using Scrapyard.Game.Tracking;
@@ -69,6 +71,9 @@ namespace Scrapyard.Game
         /// <summary>Brings planned clusters into the world. Null on a client, outside a session and before BeforeStart.</summary>
         public static SpawnRunner Spawns { get; private set; }
 
+        /// <summary>Fills the containers of the clusters the runner spawned. Null as <see cref="Spawns"/> is.</summary>
+        public static LootQueue Loot { get; private set; }
+
         /// <summary>Runs the admins' chat commands. Null on a client, outside a session and before BeforeStart.</summary>
         public static CommandServer Commands { get; private set; }
 
@@ -104,11 +109,13 @@ namespace Scrapyard.Game
         private readonly Guard _trackerGuard = new Guard("the tracker's update");
         private readonly Guard _spawnsGuard = new Guard("the spawns' update");
         private readonly Guard _directorGuard = new Guard("the director's update");
+        private readonly Guard _lootGuard = new Guard("the loot's update");
 
         // Made once, not in every update.
         private readonly Action<Exception> _trackerCaught;
         private readonly Action<Exception> _directorCaught;
         private readonly Action<Exception> _spawnsCaught;
+        private readonly Action<Exception> _lootCaught;
 
         // The director's update, while there is a director.
         private Func<int, int> _directorUpdate;
@@ -118,6 +125,7 @@ namespace Scrapyard.Game
             _trackerCaught = e => _trackerGuard.Caught(e, _updates);
             _directorCaught = e => _directorGuard.Caught(e, _updates);
             _spawnsCaught = e => _spawnsGuard.Caught(e, _updates);
+            _lootCaught = e => _lootGuard.Caught(e, _updates);
         }
 
         public override void LoadData()
@@ -242,26 +250,24 @@ namespace Scrapyard.Game
                 Func<long, bool> claimed = id => ClusterTracker.Claimed((IMyCubeGrid)MyAPIGateway.Entities.GetEntityById(id), isPlayer);
                 ClusterTable table = ClusterTracker.Load(text, InWorld, claimed, line => MyLog.Default.WriteLineAndConsole(line), out _unread);
                 Tracking = new ClusterTracker(table, isPlayer);
-                Spawns = new SpawnRunner(new PieceFactory(Prefabs, _placeholders, Tracking), Tracking);
+
+                // The loot of every cluster the runner spawns; nothing of it is saved.
+                Action<string> log = line => MyLog.Default.WriteLineAndConsole(line);
+                Loot = new LootQueue(Content, Tracking.Table, new GameLootWorld(isPlayer, log), new LootSettings(), log);
+                Spawns = new SpawnRunner(new PieceFactory(Prefabs, _placeholders, Tracking), Tracking, Loot);
 
                 // The director before the command server, which answers for it; in a guard of
                 // its own, so that one that cannot start leaves the commands without it.
                 StartDirector(tableRead && _unread == null);
-                Commands = new CommandServer(Content, new GameFactions(), Spawns, Tracking, MyAPIGateway.Session.IsUserAdmin, Director, _world);
+                Commands = new CommandServer(Content, new GameFactions(), Spawns, Tracking, MyAPIGateway.Session.IsUserAdmin, Director, _world, Loot.IsPending);
             }
             catch (Exception e)
             {
                 // Without a tracker nothing is saved over the world's table, which stays as it was.
                 // The director goes first, as at unload: nothing hands the runner a plan after it.
                 MyLog.Default.WriteLineAndConsole(LogPrefix + "error: the engine could not start; it spawns and tracks nothing in this session: " + e);
-                UnloadDirector();
-                if (Tracking != null)
-                    Tracking.Unload();
-                if (Spawns != null)
-                    Spawns.Unload();
-                Tracking = null;
-                Spawns = null;
                 Commands = null;
+                UnloadEngine();
                 _unread = null;
             }
         }
@@ -328,6 +334,51 @@ namespace Scrapyard.Game
             _world = null;
         }
 
+        // At the session's end and when the start fails half way. Each part in a guard of its
+        // own and its static cleared whatever the one before did.
+        private void UnloadEngine()
+        {
+            // The director and its world first: nothing hands the runner a plan after this.
+            UnloadDirector();
+
+            // Before the runner, so that the grids its cancelled jobs close change no table.
+            try
+            {
+                if (Tracking != null)
+                    Tracking.Unload();
+            }
+            catch (Exception e)
+            {
+                MyLog.Default.WriteLineAndConsole(LogPrefix + "error: the tracker could not be unloaded: " + e);
+            }
+
+            Tracking = null;
+            try
+            {
+                if (Spawns != null)
+                    Spawns.Unload();
+            }
+            catch (Exception e)
+            {
+                MyLog.Default.WriteLineAndConsole(LogPrefix + "error: the spawns could not be unloaded: " + e);
+            }
+
+            Spawns = null;
+
+            // Last: the runner hands it no job at its unload. What is still due is dropped.
+            try
+            {
+                if (Loot != null)
+                    Loot.Unload();
+            }
+            catch (Exception e)
+            {
+                MyLog.Default.WriteLineAndConsole(LogPrefix + "error: the loot could not be unloaded: " + e);
+            }
+
+            Loot = null;
+        }
+
         // A saved grid is in the loaded world: a grid, and not on its way out.
         private static bool InWorld(long entityId)
         {
@@ -370,7 +421,7 @@ namespace Scrapyard.Game
             }
 
             _updates++;
-            UpdateEngine(Tracking, _directorUpdate, Spawns, _trackerCaught, _directorCaught, _spawnsCaught);
+            UpdateEngine(Tracking, _directorUpdate, Spawns, _trackerCaught, _directorCaught, _spawnsCaught, Loot, _lootCaught);
         }
 
         /// <summary>
@@ -378,13 +429,20 @@ namespace Scrapyard.Game
         /// tracker first, so that the director and the runner's jobs see the table of this
         /// tick; the director next, given the tick's whole budget of work,
         /// <see cref="SpawnSettings.SamplesPerTick"/>, and returning the work it did; the
-        /// runner last, whose plans get what the director left. A part that is null is
+        /// runner next, whose plans get what the director left. A part that is null is
         /// skipped. An exception out of the session's update ends the server, so each part is
         /// caught for itself and handed to its own <c>caught</c>, and one that throws does
-        /// not keep the others from their update.
+        /// not keep the others from their update. Without a loot queue.
         /// </summary>
         public static void UpdateEngine(ClusterTracker tracker, Func<int, int> director, SpawnRunner runner,
             Action<Exception> trackerCaught, Action<Exception> directorCaught, Action<Exception> runnerCaught)
+        {
+            UpdateEngine(tracker, director, runner, trackerCaught, directorCaught, runnerCaught, null, null);
+        }
+
+        /// <summary>As the six-argument form, and the loot queue last, after the runner, caught for itself.</summary>
+        public static void UpdateEngine(ClusterTracker tracker, Func<int, int> director, SpawnRunner runner,
+            Action<Exception> trackerCaught, Action<Exception> directorCaught, Action<Exception> runnerCaught, LootQueue loot, Action<Exception> lootCaught)
         {
             try
             {
@@ -419,6 +477,16 @@ namespace Scrapyard.Game
             {
                 runnerCaught(e);
             }
+
+            try
+            {
+                if (loot != null)
+                    loot.Update();
+            }
+            catch (Exception e)
+            {
+                lootCaught(e);
+            }
         }
 
         protected override void UnloadData()
@@ -450,33 +518,7 @@ namespace Scrapyard.Game
                 _client.Unload();
             _client = null;
             Commands = null;
-
-            // The director and its world first: nothing hands the runner a plan after this.
-            UnloadDirector();
-
-            // Before the runner, so that the grids its cancelled jobs close change no table.
-            try
-            {
-                if (Tracking != null)
-                    Tracking.Unload();
-            }
-            catch (Exception e)
-            {
-                MyLog.Default.WriteLineAndConsole(LogPrefix + "error: the tracker could not be unloaded: " + e);
-            }
-
-            Tracking = null;
-            try
-            {
-                if (Spawns != null)
-                    Spawns.Unload();
-            }
-            catch (Exception e)
-            {
-                MyLog.Default.WriteLineAndConsole(LogPrefix + "error: the spawns could not be unloaded: " + e);
-            }
-
-            Spawns = null;
+            UnloadEngine();
             Content = null;
             Prefabs = null;
             _placeholders = null;

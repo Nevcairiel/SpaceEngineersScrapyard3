@@ -37,8 +37,9 @@ namespace Scrapyard.Tests.Cases
     /// </summary>
     public sealed class LootDatapadsTest : IGameTest
     {
-        // A site of its own, away from the other cases' places.
-        private static readonly Vector3D Direction = new Vector3D(-0.802, 0.297, 0.204);
+        // The second of the loot cases' two sites, away from the other cases' places;
+        // loot-filled spawns there too, after this case has cleared it.
+        private static readonly Vector3D Direction = LootCase.SecondSite;
 
         private static readonly Vector3I AssemblerAt = new Vector3I(4, 1, 0);
         private static readonly Vector3I SlotsAt = new Vector3I(0, 1, 2);
