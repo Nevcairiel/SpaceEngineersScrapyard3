@@ -1171,6 +1171,97 @@ of the three.
 - `MyInventory.GenerateContent(MyContainerTypeDefinition)`. Game thread only: it changes shared
   definition state.
 
+**What the game does with inventories from a mod** (phase 9 task 1, a throw-away case on
+the dev server, 2026-12-13, two runs; "read" is the decompiled game).
+- **`GenerateContent`** (read; run with 200 fills):
+  - It draws how many kinds of item with `MyUtils.GetRandomInt(CountMin, CountMax)`, the
+    upper end excluded: a container type with `CountMin` 1 and `CountMax` 4 gave 1, 2 or 3
+    stacks (68/69/63 and 66/61/73 of 200), never 4. **An author who wants up to 4 writes
+    5.** For each kind it calls the definition's `SelectNextRandomItem()`, at the end
+    `DeselectAll()`: the shared state is the definition's selection fields, reset at the end
+    of the call, and left half-selected for every later fill if something throws between.
+  - The amount is drawn with `MyRandom.Instance.NextFloat(AmountMin, AmountMax)`, rounded up
+    for items that come whole, **less what the inventory already holds of that item**, cut
+    to what fits, and an item the inventory's constraint refuses is passed over. Run:
+    filling twice without emptying added only kinds that were not there. So an inventory is
+    emptied before it is filled.
+  - **Repeatable in part.** `MyRandom.Instance` is per thread and has `PushSeed(int)`, whose
+    token restores the state when disposed; the count comes from a private generator of
+    `MyUtils` a mod cannot reach. Run: 20 fills inside `PushSeed(1234)` gave three
+    contents, each the start of the next (the same kinds and amounts, one, two or three
+    of them). A fill written by the mod over the definition's public `Items`, `CountMin`,
+    `CountMax`, `Frequency` and amounts, with `AddItems`, came out the same twice.
+  - Two equal blocks filled from one type differ, as expected.
+- **Who fills** (read). The game fills at a spawn only with `SpawningOptions.SpawnRandomCargo`
+  (`MyPrefabManager.SpawnPrefabInternalSetProperties`), which the engine does not set: a
+  cargo container whose builder has a `ContainerType`, and blocks with a random-cargo
+  component. MES and LiteNPCSpawner set `ContainerType` on the builders of cargo
+  containers and spawn with that option; for other blocks they call `GenerateContent` on
+  `GetInventory()` (index 0) after the spawn. Neither empties as part of loot (MES has a
+  separate option that clears every inventory in the builders). The old Scrapyard core
+  has no loot code.
+- **The calls, all run from the mod** (the analyzer and the game's compiler took them):
+  - `MyDefinitionManager.Static.GetContainerTypeDefinition(name)` gives null for a name the
+    game does not have, for null and for "".
+  - A block with an inventory: `slim.FatBlock != null && slim.FatBlock.HasInventory`
+    (armour has no `FatBlock`); `InventoryCount`, `GetInventory(i)`. **`GetInventory(i)`
+    with `i` at `InventoryCount` throws on a block with two inventories** and gives null on
+    one with one.
+  - Its type as the content's `BlockMatch` has it: `slim.BlockDefinition.Id.TypeId.ToString()`
+    without `MyObjectBuilder_`, and `Id.SubtypeName`. Seen: `CargoContainer/SmallBlockSmallContainer`,
+    `CubeBlock/Freight2`, `CubeBlock/DeadBody01`, `OxygenGenerator/` (an empty subtype).
+  - Emptying: `IMyInventory.Clear()` left no item, no volume and no mass, as did
+    `Clear(false)` and `RemoveItemsAt` from the last item; `MyInventory.ClearItems()` left
+    no item but the old volume and mass (43.4 L, 25.8 kg) until the next change.
+  - Filling: `((MyInventory)inventory).GenerateContent(definition)`.
+- **When.** In the update a piece's grids arrived, with its job still running, emptying,
+  filling and a datapad worked, and the blocks held exactly that after the job's end.
+- **Blocks that are not containers** (run):
+  - The example hangar's `CubeBlock/Freight2` (2000 L) and `Freight3` (3000 L) and the
+    `DeadBody01`, `DeadBody02` blocks (400 L) are plain cube blocks, not terminal blocks,
+    with one inventory without a constraint: they empty, fill and take datapads like a
+    container. The Freight blocks come with items from the prefab (rifle magazines, a
+    medkit), as does the hangar's interior turret.
+  - A refinery and an assembler have two inventories, each with a constraint. From a
+    cargo container's type nothing went into the refinery's two or the assembler's input;
+    the assembler's output (index 1) took components. A large oxygen generator (one
+    inventory, ice and bottles) took an ice type.
+- **Datapads** (run, and read where it says):
+  - The item: `MyObjectBuilderSerializer.CreateNewObject<MyObjectBuilder_Datapad>("Datapad")`
+    with `Name` and `Data`, added with `IMyInventory.AddItems(1, builder)`. A title of 21
+    and a body of 378 characters (blank lines, a line of 200 characters, umlauts, typographic
+    quotes, the euro sign, U+1D11E, one `\r\n`, a tab) read back character for character.
+    The item holds a copy of the builder.
+  - **`Data` is cut at 1000 characters and `Name` at 250,** silently, by the builder's
+    setters (read: `DATA_CHAR_LIMIT`, `NAME_CHAR_LIMIT`; run: a body of 1200 came back as
+    its first 1000).
+  - **Two datapads with the same name and text become one item of amount 2** (read:
+    `CanStack` compares both).
+  - **`AddItems` returns nothing, adds nothing when the item does not fit, and does not ask
+    the inventory's constraint** (read). Run: into an inventory the fill had left full, or
+    made full with stone, nothing was added and `CanItemsBeAdded(1, id)` had said false;
+    into a refinery's and an oxygen generator's inventories a datapad *was* added though
+    `CanItemsBeAdded` said false. So: ask `CanItemsBeAdded` first. A datapad is 0.4 L.
+- **Cost** (run, game thread, medians of 7 rounds, warm): emptying and filling 1 container
+  0.04 ms, 10 containers 0.11 to 0.13 ms, 50 containers 0.4 to 0.7 ms (1.2 ms at the most);
+  a datapad 5 to 17 µs. At first use in a session: one container 0.4 ms, a first round of
+  10 up to 2.5 ms, the first datapad 0.7 to 0.8 ms.
+- **The save** (run over two sessions; read):
+  - A filled block with two datapads and a block left as the prefab had it came back with
+    the items and amounts noted. The datapad's text came back whole, the `\r\n` and
+    U+1D11E too.
+  - That holds for the binary sector file only: the game loads `SANDBOX_0_0_0_.sbsB5`
+    when it is there and the XML `.sbs` otherwise (`MyLocalCache.LoadSector`). The XML
+    file of that save had the carriage return raw, which an XML reader makes a line feed,
+    and **did not have U+1D11E at all**. A world loaded from the XML loses both. A body
+    with `\n` only, as the engine writes it, is safe; a character outside the Basic
+    Multilingual Plane is not.
+  - **No save can fall between the emptying and the filling of a block done in one
+    update:** `MySession.Save` takes the checkpoint and the entities' builders in the
+    call, on the update thread; the autosave starts in the session's update after the
+    components'; a joining client's world is taken without the entities and serialised on
+    a worker afterwards.
+
 **Story datapads (design §4.2, §7).**
 - Item: `MyObjectBuilder_Datapad` with `Name` (title), `Data` (text) and
   `SubtypeName = "Datapad"`. MES compiles against it, so the whitelist allows it.
@@ -1186,8 +1277,8 @@ of the three.
     have blank lines between paragraphs. The engine keeps them.
   - MES adds the item to the block's inventory builder before spawning. The engine fills loot
     after spawning (design §7), so it adds the item to the live inventory, after
-    `GenerateContent`. Confirm in game: `IMyInventory.AddItems(1, datapadBuilder)` keeps `Name`
-    and `Data`, and that it still fits when the container type filled the inventory.
+    `GenerateContent`. Run in phase 9 task 1 (above): `AddItems` keeps `Name` and `Data`;
+    into a full inventory it adds nothing and says nothing.
 - Old Scrapyard content doesn't use MES datapads. A few prefabs carry datapad items saved in
   their inventories, and clearing the targeted inventories (design §7) removes those.
 
