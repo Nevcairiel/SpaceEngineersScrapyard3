@@ -287,9 +287,10 @@ trading stations in `MyStationCellGenerator` use the same option).
   off the middle of the blocks. A grid's lowest point is taken from its blocks in the same way.
 - The planner does not use vanilla's slope check from four corners: it fits a plane through
   all samples under the footprint (*Terrain sampling*). Vanilla's oriented free-volume check
-  only needs that box and a world matrix and can be used as it is where clearance from
-  other grids is checked (phase 8). The box is tighter than the one the game works out for
-  a prefab with tilted subgrids.
+  only needs that box and a world matrix. It is not used: as built in phase 8 the
+  clearance from other grids is a distance, from the nearest point of a grid's `WorldAABB`
+  to the cluster's circle (`GridsCheck`, *Director*). The box is tighter than the one the
+  game works out for a prefab with tilted subgrids.
 - `Sandbox.MyCubeGridExtensions.CalculateBoundingBox` is **not** whitelisted. The engine has
   the same maths (`GridBoxes`): per block with a definition, in
   grid-local metres, `min = Min * cell - cell / 2` and `max = min + size as turned * cell`,
@@ -1576,9 +1577,11 @@ read.
     call; `Character` is the identity's character, the same seated and on foot; a seated
     character has its physics off, so nothing is asked of its physics. The world takes
     the character's `PositionComp` position, never `GetPosition()`. **Not shown by any
-    case:** the test server has no player. On foot, seated, remote-controlling far away,
-    dead, respawned, at the gravity's edge, in a safe zone, as host and as a client who
-    joins are for the run by hand (task 9).
+    case:** the test server has no player. The run by hand of task 9 (Hendrik,
+    2026-12-13, single player, so as host; *Admin commands*) had on its list on foot, in
+    a seat, dead and respawned, into orbit and back and a safe zone; he reported it fine
+    and gave no detail for each. Remote-controlling far away, the gravity's edge and a
+    client who joins were not on it and are not seen.
   - **Which planet:** in range of the gravity component (read: `IsPositionInRange` is
     `<=`, the edge counts); of several the smallest distance to the centre less the
     average radius, of equal ones the smaller entity id. An approximation: the ground of
@@ -1987,8 +1990,8 @@ commands that take a place, `at <GPS entry>` and `here` (below).
   Without a director (it failed to start) all three answer `the director is not running
   in this session`. Off holds until the server restarts, as nothing of the director is
   saved; help says so.
-  - **The lines.** `the director is on, 1 in flight` or `the director is off, 0 in
-    flight`. A job: `job 1 for P7, seed 534011718, queued`; with a theme `job 1 for P7,
+  - **The lines.** `the director is on, 1 in flight` or `the director is off`. A
+    job: `job 1 for P7, seed 534011718, queued`; with a theme `job 1 for P7,
     Camp (T), seed 534011718, 4 of 24 candidates tried`, `…, spawning`, `…, spawned,
     finishing`, `…, failed, finishing` (the last two for a job its callback has ended and
     the director has not taken out yet). A player: the name, then facts side by side,

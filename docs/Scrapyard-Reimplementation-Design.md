@@ -796,9 +796,12 @@ validation error; on a theme it is allowed.
 
 The first version's conditions all belong to the first stage. The second stage is meant for
 later conditions: altitude band, distance from a world point, biome or surface material, time
-since world start, player count, and similar, each a new typed condition class. As built, the
-planner only asks whether a set of conditions holds on a planet; the second stage has no hook
-yet. It is checked per candidate site and comes with the director (§5.2).
+since world start, player count, and similar, each a new typed condition class. As built, a
+set of conditions is asked of a planet alone: by the director when it picks a theme (§5.2
+step 1), and by the roll of the content for the theme, its slots and its pool entries. The
+triggering player is not part of the question. The second stage is not built: a site-stage
+condition would be asked per candidate site as a site check (§5.2 step 4), which is given
+the theme and the candidate.
 
 ### 4.4 Example (illustrative)
 
@@ -936,23 +939,84 @@ from 1.
 
 ### 5.1 Director loop (server)
 
-The director runs on a timer, for example once per second, and handles at most a small number of
-players per run. Each player is evaluated about every `EvaluationInterval` (default 10–20 s).
+The director runs on the server, once every `RunIntervalTicks` of the engine's clock (§5.4),
+and evaluates at most `PlayersPerRun` players in a run. A player is evaluated every
+`EvaluationIntervalTicks`. It is on when the session starts; an admin can switch it off and
+on (§9). It is not started in a session whose saved cluster table could not be read (§8):
+what it placed would be checked against clusters it does not know.
 
-For each evaluated player:
+**The settings,** with the defaults as built (`DirectorSettings`). They are values in code
+until the settings file exists (§9); a tick is 1/60 s at full simulation speed.
 
-1. **Eligibility.**
-   - The player is alive and in a character or a grid.
-   - The player is within a planet's gravity.
-   - The player is not in a safe zone.
-   - **The player has travelled far enough.** The player must be at least
-     `TravelDistanceTrigger` away, measured along the surface, from their *travel point*. This is MES's rule (its default is 6 km). A player who stays in
-     one place, or potters around a base, generates no spawns. This is the rule for the first
-     version; the distance is tuned in game. When the travel point moves is set out below.
-   - **No retry is pending.** After an attempt that failed (below), the player isn't
-     evaluated again until `RetryDelay` has passed (about a minute).
-2. **Per-area limit** (modelled on MES `MaxShipsPerArea` / `AreaSize`). Count Scrapyard
-   clusters whose centre is within `AreaRadius` of the player:
+| Setting | Default | What it is |
+|---|---|---|
+| `RunIntervalTicks` | 60 (1 s) | From one run of the director to the next. |
+| `PlayersPerRun` | 4 | Players evaluated in one run at most. |
+| `EvaluationIntervalTicks` | 900 (15 s) | From one evaluation of a player to their next. |
+| `TravelDistanceTrigger` | 6000 m | How far along the surface a player travels from their travel point before an attempt is made. MES's default. |
+| `SpawnChancePerTrigger` | 0.6 | The chance that a player who has travelled far enough gets an attempt. |
+| `RetryDelayTicks` | 3600 (1 min) | How long a player waits after an attempt that failed. |
+| `SpawnCooldownTicks` | 7200 (2 min) | How long a player gets no new attempt after a cluster of theirs landed. 0 or below: none. |
+| `AreaRadius` | 15000 m | The radius around a player within which clusters count for the area's limit. |
+| `MaxClustersPerArea` | 10 | The count at which no new cluster is placed for the player. |
+| `MaxSpawnsInFlight` | 1 | Placement jobs of the director at once, over all players. |
+| `MinSpawnDistance` | 2500 m | From the player to the nearest point of a cluster's circle, at least (§5.2). |
+| `MaxSpawnDistance` | 10000 m | From the player to a cluster's centre, at most (§5.2). |
+| `MinPlayerDistance` | 2500 m | From any player to a cluster's circle, at least. |
+| `MinGridClearance` | 300 m | From any grid to a cluster's circle, at least. |
+| `MaxCandidatesPerJob` | 24 | Candidate sites one job tries before it fails. |
+| `CandidatesPerTick` | 4 | Candidates a job may see refused in one tick without planning them. |
+| `TravelSeen` | 50 m | How far a player moves level for the way they went to become their direction of travel. |
+| `HeadingLifeTicks` | 7200 (2 min) | How long a direction of travel is kept after it was last set. 0 or below: only in the evaluation that set it. |
+
+The area limit and the two distances near 2.5 km are MES's values for planetary
+installations (10 per 15 km). All are first values, to be tuned in game. Two things are
+checked when the director starts, and each logs a warning: `AreaRadius` must be at least
+`MaxSpawnDistance`, or a cluster placed at the far side of the ring isn't counted for the
+player it was placed for; and `HeadingLifeTicks`, when above 0, must be more than the ticks
+between two evaluations of a player, or no direction of travel is ever set.
+`MinPlayerDistance` and `MinGridClearance` are read when the director is made; the other
+values are read where they are used.
+
+**The record of a player.** The director keeps one record for every player it has seen, by
+the **identity id** the game gives the player in this world. It holds:
+- the travel point and the planet it is on;
+- whether the first attempt has been used, and whether an attempt is open;
+- when the next evaluation is due, and the ticks before which no attempt is made: after a
+  failed attempt (the retry delay) and after a landing (the cooldown);
+- the direction of travel, with where and when it was last set;
+- since when the player waits for a placement slot, and the number of their last job;
+- how the last attempt ended, in words for the status (§9).
+
+**The records are of the session.** They are in memory only, apart from the cluster table,
+and nothing of them is saved (§8). Within a session a record is never dropped: relogging and
+respawning change nothing while the identity stays the same (a world with permanent death
+gives a new one at a respawn), so a relog is no free attempt. After a restart of the server,
+or a reload of the world, every player is new again: no travel point, no cooldown, no retry
+delay, no open attempt, and a first attempt without the chance roll. A cluster for each
+player at a restart is wanted, it makes the world feel more alive.
+
+**An evaluation** goes through these steps and ends at the first that doesn't hold.
+
+1. **Eligibility.** The player is alive (in a character, also in a seat), within the
+   gravity of a planet the director knows, and not in a safe zone. Of several planets whose
+   gravity reaches the player, theirs is the one whose average radius they are nearest to.
+2. **The way is noted:** where the player is, and from it the direction of travel (below).
+   This is done for every eligible player, also one who gets no attempt for the reasons of
+   step 3.
+3. **Nothing to wait for.** The player has no placement job in flight, the retry delay after
+   a failed attempt has passed, and so has the cooldown after a landing.
+4. **Travelled far enough, or an attempt is open.** The player is at least
+   `TravelDistanceTrigger` away from their *travel point*, measured along the surface: the
+   angle between the two places as seen from the planet's centre, times its average radius,
+   so height doesn't count. This is MES's rule. A player who stays in one place, or potters
+   around a base, generates no spawns. A player with no travel point yet, or with one on
+   another planet, has travelled far enough. An open attempt (below) needs no travel.
+5. **Per-area limit** (modelled on MES `MaxShipsPerArea` / `AreaSize`). Count the clusters
+   whose centre is within `AreaRadius`, straight through space, of **the ground below the
+   player**, so one who flies high is counted where they would be on foot. If the count is
+   at or above `MaxClustersPerArea`, the attempt has failed for now (below). What counts,
+   whoever placed it, a cluster spawned by an admin's command (§9) like any other:
    - **Live clusters**, from the cluster table (§8). A cluster counts once, however many grids it
      has. It counts if at least one of its grids still counts.
    - A grid stops counting once **any** of its blocks is owned by a player, whether that's most
@@ -974,64 +1038,90 @@ For each evaluated player:
      cluster counting, at the cluster's original centre.
    - **Ended-cluster records** (§5.4), so an area that was just cleaned up or claimed doesn't
      refill at once.
-   - **Placements in flight.** A queued job counts as one cluster around its triggering
-     player until it has picked a site, and at the reserved site from then on (§5.2). Two
-     players close together can't both slip in under the limit.
+   - **The director's placements in flight** that the table doesn't have yet. A job counts
+     as one cluster around the ground below its player, as it was at the evaluation that
+     started it, until it has picked a site, and at the reserved site from then on (§5.2).
+     Two players close together can't both slip in under the limit.
+6. **A free slot.** If `MaxSpawnsInFlight` jobs of the director are in flight already, the
+   player **waits for a slot** (below). A job is in flight from the evaluation that makes it
+   until its spawn has ended, with all its pieces in the world or failed; loot filling
+   afterwards doesn't count. Jobs of admin commands (§9) don't count here: they are rare.
+7. **Chance roll.** Roll `SpawnChancePerTrigger`, so clusters don't appear like clockwork. It is
+   rolled once per trigger distance travelled, not once per evaluation: a roll that says
+   "nothing this time" moves the travel point. A player's first attempt in a session skips
+   the roll, and so does an attempt that is open already.
+8. **A placement job** is made for this player's position and direction of travel (§5.2),
+   with a seed of its own. It is stepped from the next tick on.
 
-   If the count is at or above `MaxClustersPerArea`, stop here.
-   - `AreaRadius` must be at least `MaxSpawnDistance`. Otherwise clusters spawned at the far
-     side of the ring aren't counted for the player who triggered them.
-     The engine checks this at load and logs a warning.
-   - The defaults are to be tuned in game. As a reference, MES uses 10 per 15 km for planetary
-     installations.
-3. **In flight.** If `MaxSpawnsInFlight` clusters are already being placed server-wide, stop here.
-   A placement is in flight from the moment its job is queued until all its pieces are in the
-   world; loot filling afterwards doesn't count.
-4. **Chance roll.** Roll `SpawnChancePerTrigger`, so clusters don't appear like clockwork. It is
-   rolled once per trigger distance travelled, not once per evaluation. A player's first
-   attempt in a session skips the roll (see below).
-5. **Queue a placement job** for this player's position and direction of travel (§5.2).
-
-**When the travel point moves.** It moves to the player's current position only when the
-attempt had a real outcome:
-- **A cluster spawned** for this player.
-- **The chance roll said "nothing this time".** That is a decision, not a failure.
+**When the travel point moves.** Only when the attempt had a real outcome:
+- **A cluster landed** for this player: its anchor is in the world. The point moves to where
+  the player is then, when they are alive on the job's planet, or else to the last place on
+  that planet the director knows of them: a player who has died, left or gone elsewhere
+  meanwhile is not asked for a position that means nothing.
+- **The chance roll said "nothing this time".** That is a decision, not a failure. The
+  point moves to where the player is.
 
 **Where the travel point starts.**
 - **A player's first check in a session passes at once.** A player with no travel point yet is
   treated as having travelled far enough the first time they are otherwise eligible, which in
   practice is when they first stand on a planet. That attempt also skips the chance roll, so a
-  new player gets a first cluster to head for as soon as a site can be found.
+  new player gets a first cluster to head for as soon as the area has room, a theme is
+  eligible and a site can be found.
 - **Arriving on another planet counts as passed.** Distance along the surface means nothing
   between two planets, so a travel point on a different planet than the player is treated as
   far enough away. The chance roll applies as usual.
-- **The travel point is kept per player for the session, and not saved** (decided in
-  phase 8), like whether the first attempt has been used. Relogging and respawning change
-  nothing while the identity stays the same (a world with permanent death gives a new one
-  at a respawn): the player continues from the kept point, so a relog is no free attempt. After a
-  restart of the server, or a reload of the world, every player is new again: cooldowns,
-  retry delays and open attempts are gone, and each player gets a first attempt without the
-  chance roll, which becomes a cluster when the area has room, a theme is eligible and a
-  site is found. A cluster for each player at a restart is wanted, it makes the world feel
-  more alive.
 
-**No eligible theme** (no theme's conditions hold on this planet) is a failed attempt like the
-others below.
+**An attempt stays open until it has an outcome.** Once a player has passed the travel check
+and the chance roll, that attempt is theirs until a cluster lands: it is carried along
+wherever they go, also back inside the trigger distance or on to another planet, and
+retries don't roll the chance again. The free first attempt works the same way and is used
+up only when a cluster actually lands.
 
-**An attempt stays open until it has an outcome.** A player with an open attempt stays
-eligible wherever they go, also back inside the trigger distance or on to another planet. The
-attempt is carried along and the chance isn't rolled again. Once a player has passed the travel check
-and the chance roll, that attempt is theirs until a cluster spawns: retries don't roll the
-chance again. The free first attempt works the same way and is used up only when a cluster
-actually spawns. The per-player record holds the travel point, whether the first attempt
-has been used, and whether an attempt is open; it is in memory only.
+**A failed attempt.** The point stays where it is, the attempt stays open, and no further
+attempt is made for the player until `RetryDelayTicks` have passed. These are failed
+attempts: the per-area limit was reached; no theme's conditions hold on this planet; the
+theme's owner faction doesn't exist; no site was found (§5.2 step 5); the site was no longer
+free at the last check (§5.2 step 6); the cluster's anchor did not come into the world. By
+the next attempt the player has usually moved on, so the candidates are different ground. A
+player in terrain where nothing can be placed therefore costs one placement job per
+`RetryDelayTicks`, not one per evaluation, and doesn't lose the distance they travelled.
+The player is still evaluated meanwhile and their way noted; only the attempt is kept back.
 
-In every other case the point stays where it is, and the player is tried again after
-`RetryDelay`: the per-area limit was reached, another placement was in flight, no site was found
-(§5.2 step 5), or the last-moment re-check dropped the job (§5.2 step 6). By then the player has
-usually moved on, so the candidates are different ground. A player in terrain where nothing can
-be placed therefore costs one placement job per `RetryDelay`, not one per evaluation, and doesn't
-lose the distance they travelled.
+**Waiting for a slot.** A busy slot is no failed attempt and sets no retry delay: the player
+waits, and the slots go to the players in turn. At a run that finds a slot free, the
+connected players who wait come before all others, whatever their evaluation tick: the one
+who has waited longest first, of equal waits the one whose last job is the earlier (one who
+has had none yet first), then the one the director saw first. A wait ends at an evaluation
+of theirs that ends anywhere but at a busy slot, when the player is no longer connected,
+and when the director is switched off. So sixteen players on one slot each get a job in
+turn, and not one of them every job.
+
+**The cooldown.** When a cluster of theirs lands, a player gets no new attempt for
+`SpawnCooldownTicks`. Their way is noted and their travel counted meanwhile, and they don't
+wait for a slot.
+
+**The direction of travel.** At every evaluation that reaches step 2 the player's place is
+noted. The level part of the way from where the direction was last set becomes the new
+direction once it is at least `TravelSeen` metres, so slow travel adds up over several
+evaluations: a player on foot gets a direction too. A direction is kept, made level again
+at the player's place at each note, until `HeadingLifeTicks` after it was last set; a
+player who has not gone `TravelSeen` metres in that time has none, and their candidates are
+spread evenly (§5.2). A change of planet clears it, and so does a gap of
+`HeadingLifeTicks` or more between two notes, which starts the way anew: whatever the
+player did in between, such as dying and coming back far away, is no way travelled.
+
+**Switched off** (§9), the director looks at no player and starts no job. In the moment it
+is switched off, the landings that are due are applied; every job that has not begun to
+spawn is cancelled, with its attempt left open and without a retry delay; a job that
+spawns finishes and lands as usual; every wait for a slot ends. Travel points, retry delays
+and cooldowns stay as they are. Switched on again, it evaluates nobody at once: each player
+comes at their next run. Nothing of this is saved, so after a restart the director is on.
+
+**Errors.** Whatever throws in the game's answers, in one player's evaluation or in one
+job is logged and the rest goes on. The director's own error lines are held back by the
+kind of place they come from (reading the players, evaluating a player, stepping a job, and
+so on): a line of a kind is written again only 3600 ticks (a minute) after the last of that
+kind, and says how many were held back meanwhile.
 
 Several players close together share the same area count. Each has their own travel point, so
 a group travelling together gets one attempt each, until the area is full. There is no global grid cap; the per-area limit is the only bound.
@@ -1046,12 +1136,13 @@ or nothing) and the time is recorded. It isn't rolled again until that record ex
   memory expires, odds mean exactly what the content says, and relogging can't reroll.
 - **Not chosen for the first version:** the chance roll plus the per-area limit matches the
   proven MES behaviour.
-- **What it would replace:** the director loop's steps 2 and 4.
+- **What it would replace:** the director loop's steps 5 and 7.
 
 ### 5.2 Choosing a site
 
 **One seed per job.** Every placement job has a seed. The server keeps one master generator
-for the session and takes each job's seed from it. The seed is logged with the job and stored
+for the session and takes each job's seed from it; the chance rolls (§5.1) are drawn from it
+too, and nothing else. It starts anew in every session. The seed is logged with the job and stored
 in the cluster record (§8), and so is the site as it was given, in full precision. The same
 theme, site and seed give the same cluster on the same terrain, so a reported bad spawn can
 be repeated with the spawn-theme command (§9), which takes all three, or with the repeat
@@ -1068,8 +1159,9 @@ and has no random number code of its own.
   draws and a plan does not depend on how many candidates failed before it. The second, the
   loot seed, is for what is rolled once the cluster is planned: loot and datapads.
 - *The theme pick and the candidate centres* are drawn apart from the content's generator,
-  so that the spawn-theme command, which is given theme and site, repeats the cluster from
-  the seed alone.
+  from a second one of the job's own that is started from the same seed in another way, in
+  a fixed order: one draw for each pick of a theme, three for each candidate. So the spawn-theme
+  command, which is given theme and site, repeats the cluster from the seed alone.
 - *What a seed stands for:* the same plan for the same content (the same mods in the same
   load order), the same planet and the exact same site position. That is the site as it
   was given to the planner, not the ground point under it that becomes the cluster's
@@ -1078,35 +1170,70 @@ and has no random number code of its own.
   plan, the log and the cluster record therefore keep the site as given, to the last bit. A slot an add-on appends to a theme leaves the pieces before it where
   they were; any other change of content may change the whole cluster.
 
-The placement job runs over several ticks with a budget of terrain samples per tick (§10).
+The placement job runs over several ticks, within the tick's budget of work (§10). Nothing
+is decided from the budget: the same seed, planet, player's place, direction of travel,
+content and answers of the checks give the same theme, candidates and site however the
+work is spread over ticks.
 
-1. **Pick a theme.** Do a weighted random pick among themes whose conditions pass for the
-   player's planet (§4.3, first stage).
+1. **Pick a theme.** A weighted random pick among the themes whose conditions hold on the
+   player's planet (§4.3) and whose weight is above 0, gone over in the order of their keys
+   so that the same content gives the same pick. No such theme is a failed attempt (§5.1).
 2. **Roll the content once.** Resolve every pool pick, count and chance for the theme and its
    structures. That fixes what the cluster contains, and gives an upper bound for its radius from the slot distances, the footprints and the
    full length of any line. The rolled content is kept for every candidate of this job;
-   a failed candidate doesn't re-roll it.
-3. **Generate candidate centres** in a ring around the player, from `MinSpawnDistance` to
-   `MaxSpawnDistance`. The defaults are **2.5 km to 10 km**. Bias the candidates toward the
-   player's direction of travel, so clusters show up ahead of them rather than behind.
-4. **Check each candidate, cheapest checks first**, using the radius bound:
-   - **Away from every player.** The cluster must be at least `MinPlayerDistance` from all
-     players, not just the triggering one.
-   - **Clear of other grids.** No grid of any kind (player, NPC, other mods, other Scrapyard
-     clusters) within `MinGridClearance` of the cluster. Grids of the cluster being placed are
-     the only exception.
-   - **Clear of safe zones**, and of the footprint of any ended-cluster record and of any
-     site another placement job has already chosen. A job reserves its site from the moment
-     it picks it until its cluster is in the world, and a reserved site counts toward the
-     per-area limit (§5.1), so two jobs in flight can't pick overlapping ground.
-   - **Site conditions** (§4.3, second stage).
-   - **Anchor terrain.** A cheap first look: sample the surface under the corners and centre
-     of the anchor's footprint box, as the game's own planetary spawner does. Reject if the
-     slope or height variation exceeds the anchor's limits. The full plan samples more points
-     (§4.2 *Ground height*) and applies the limits again. As built this look is the plan's
-     own first step (§5.3): the anchor gets a random heading, the quick look and then the
-     full one, and up to 8 headings are tried before the site is rejected, since a long
-     anchor may fit one way and not the other.
+   a failed candidate doesn't re-roll it. A theme whose content can't be rolled on this
+   planet is passed over and another is picked. The job then finds the founder of the
+   theme's owner faction (§6.3); without one it fails. It fails too when `MinSpawnDistance`
+   and the radius bound together are more than `MaxSpawnDistance`: the cluster has no ring.
+3. **Draw a candidate centre** in a ring around the player, from `MinSpawnDistance` plus
+   the radius bound to `MaxSpawnDistance`, measured along the surface from the point below
+   the player. The defaults are **2.5 km to 10 km**.
+   - *The direction* is the player's direction of travel (§5.1) turned by an angle that is
+     the sum of two even draws: any direction can come, straight ahead is the most likely
+     and straight behind the least, so clusters show up ahead of the player rather than
+     behind. A player with no direction of travel gets every direction with the same
+     chance.
+   - *The distance* is even by area, so the ring is filled evenly and not crowded near the
+     player.
+   - **The candidate is taken to the ground** before anything is checked: the ring is
+     drawn at the planet's average radius, which on a real planet is often a kilometre or
+     two under the ground, and the checks measure straight distances.
+4. **Check the candidate,** as a circle of the radius bound around the ground point. The
+   checks are asked in this order, and the first that refuses ends the candidate:
+   - **`players`: away from every player.** No living player, the triggering one among
+     them, is nearer than `MinPlayerDistance` to the circle, measured straight through
+     space.
+   - **`clusters`: clear of the engine's own.** The circle doesn't overlap the circle of an
+     ended-cluster record (§5.4) or the site another placement job has reserved, and it
+     keeps `MinGridClearance` from the circle of every live cluster, also one still being
+     placed.
+   - **`grids`: clear of other grids.** No grid of any kind (player, NPC, other mods) has
+     its box within `MinGridClearance` of the circle. A grid being removed and one without
+     physics (a projection) don't count. The box is the whole grid's and turned with it, so
+     a long grid keeps more ground free than it covers.
+   - **`safezones`: clear of safe zones.** No enabled safe zone touches the circle.
+
+   A candidate that passed **reserves its site**, and is then **planned in full** (§5.3).
+   The plan's own first step is the cheap look at the anchor's terrain: the anchor gets a
+   random heading, the surface is sampled under the corners and centre of its footprint
+   box, as the game's own planetary spawner does, and then at the full set of points
+   (§4.2 *Ground height*); up to 8 headings are tried before the site is rejected, since a
+   long anchor may fit one way and not the other.
+   - **A reservation** lasts from the moment a candidate passed the checks until its plan
+     is rejected or the job has ended, and counts toward the per-area limit (§5.1), so two
+     jobs in flight can't pick overlapping ground. It refuses overlap only, not the clearance: **two jobs at
+     once could come to stand closer than `MinGridClearance`**, since each passes its
+     checks before the other's cluster exists. With one slot that can't happen; it has to
+     be settled before `MaxSpawnsInFlight` goes above 1.
+   - **A check is one class** (`ISiteCheck`): a name of one word for the log and the
+     status, and one question, whether it refuses a candidate, answered with the reason. A
+     candidate carries the job, the player, the planet, the theme, the centre and the
+     radius, and the plan once there is one. The director asks its own two checks first
+     and then those the game's side gives it, in the order given; a further check is a new
+     class added to that list (§13).
+   - **Not built:** site conditions (§4.3, second stage), of which the first version has
+     none; water (§12); ground that players dug; trees and boulders. Each would be a check
+     of its own.
    - **What the terrain checks see** is the planet's height map only. Player-dug pits and
      tunnels are not seen. That's accepted: dug areas are usually near player grids, which
      the clearance check already avoids. Nor is the surface detail most planets add on
@@ -1115,34 +1242,36 @@ The placement job runs over several ticks with a budget of terrain samples per t
      EarthLike by up to 0.12 m at 33° and by up to 4.9 m from 36° on, measured. Up to 30°
      the ground a grid meets there was within 2.3 cm of what the checks saw. The built-in
      `MaxSlope` of 25° keeps pieces off such ground on most planets.
-   - **Water**, if the water mod is present (§12). By default a site is not under water. A
-     theme can also or instead allow the water surface or the sea floor, within its water
-     depths and water coverage.
-   - **Full plan** (§5.3). Only a candidate that passed everything above is planned in detail.
-5. The first candidate that passes becomes the site. If none pass within
-   `MaxCandidatesPerJob`, the job ends with no spawn. That's normal. The player's travel
-   point doesn't move, and they are tried again after `RetryDelay` (§5.1).
-6. **Re-check just before spawning.** Planning and background work take several ticks. Right
-   before the first piece is added to the world, the engine checks player distance and grid
-   clearance again, and drops the job if either fails. That counts as a failed attempt too (§5.1).
+5. The first candidate that is planned becomes the site. If none is within
+   `MaxCandidatesPerJob` (24), the job ends with no spawn, and its line says how many
+   candidates each check refused and how many the ground did. That's normal: on EarthLike
+   29 of 100 jobs found no site, each time for the ground (§10). The player's travel
+   point doesn't move, and they are tried again after the retry delay (§5.1). In one tick
+   a job goes on to a further candidate only while fewer than `CandidatesPerTick` (4) were
+   refused in it and the tick's budget is not spent.
+6. **The last check, at the hand-over.** With the plan made, the reservation is moved to
+   the plan's own centre and reach (the farthest corner of any piece, at least the plan's
+   radius), and every check is asked once more with them. A refusal fails the attempt
+   (§5.1). Otherwise the plan is handed to the spawn runner (§6). The first grid comes
+   some ticks later, 2 to 5 as measured, and nothing is checked again in between.
 
 **How distances to a cluster are measured.** A cluster is a circle: its centre and radius.
 `MinSpawnDistance`, `MinPlayerDistance`, `MinGridClearance` and the signal discovery range are
 all measured to the nearest point of that circle, not to its centre, so a large cluster is no
 closer to a player than a small one. `MaxSpawnDistance` and the per-area count use the centre.
 The ring is measured along the surface from the point below the player, so a player flying high
-gets the same ring. A player who isn't moving has no direction of travel, and the candidates
-are spread evenly.
+gets the same ring; the checks measure straight through space. A player who isn't moving has
+no direction of travel, and the candidates are spread evenly.
 
 **The three distances near 2.5 km.** `MinSpawnDistance` (how close to the triggering player a
 site may be), `MinPlayerDistance` (how close to any player) and the signal discovery range (§8a)
-default to the same value. `MinPlayerDistance` and the discovery range follow `MinSpawnDistance`
-unless set separately.
+default to the same value. As built `MinPlayerDistance` is a setting of its own (§5.1).
 
 **Odds in rough terrain.** A theme that needs a large flat area fails placement more often than a
-small one, so small themes appear more often in rough terrain than their weights say. The debug
-log records placement attempts and successes per theme, so authors can see this and adjust
-weights or terrain limits.
+small one, so small themes appear more often in rough terrain than their weights say. The
+director counts, for the session, how often each theme was picked and how often it landed;
+the status command shows it (§9), so authors can see this and adjust weights or terrain
+limits.
 
 ### 5.3 Planning a cluster
 
@@ -1310,6 +1439,16 @@ There is no spawn protection (§7): grids are created with block damage on.
 world, so a failed anchor leaves nothing behind. Every other piece is started once the piece
 it hangs on is in the world, so a pinned piece is never dropped onto nothing. It appears a
 few ticks after its parent, at its planned place.
+
+**A loose parent is held until its pinned pieces are in.** A parent that is not static (a
+truck with a wheelbarrow pinned on it) would settle, slide or roll in the ticks before its
+pinned piece comes, and the piece would then arrive where the parent no longer is. So the
+spawn job tells every piece that is started or in the world to stay while a piece pinned
+on it, directly or through other pinned pieces, is still waiting or on its way: each of its
+grids is put back where it came, at rest, every tick. It is let go when the last such piece
+is in the world or has failed, and when the job is cancelled. A static piece is never
+held. Measured with the example's truck, holding made nothing worse: the truck moved 3 to
+6 cm when let go, lost no block and did not throw its wheelbarrow off.
 
 **Failures.** A piece that fails is left out, and with it every piece that hangs on it. The
 cluster keeps the rest. A piece that is not in the world 600 ticks after it was started has
@@ -1638,7 +1777,8 @@ server, for each that is wrong:
   simulate grids far from every player, so loose pieces spawned out there don't settle until
   someone comes near.
 
-**World settings**
+**World settings.** Planned (phase 11), not built: until then every value is the engine's
+default in code, the director's among them (§5.1).
 - An XML file in world storage (`ReadFileInWorldStorage`), read on load. It holds **only the
   values the admin has set**. On first run the engine writes it as a template: every setting
   listed in a comment with its current default, and nothing active. A value takes effect when
@@ -1654,6 +1794,11 @@ server, for each that is wrong:
 secure message handler). All start with `/sy`; `/sy help` lists them. A line that starts
 with `/sy` is taken out of the chat, so other players don't see it. Whoever is no admin is
 told so once and then ignored. Replies go to the one who typed, and to nobody else.
+A reply travels as one message per line, and a client drops a message over 2000 bytes
+without a word. So every line of every answer is fitted to the room a message has beside
+its ticket, 1983 bytes: a longer line is cut at a character and ends in `…`. An error that
+repeats a word the admin typed repeats at most 40 characters of it; the id of a theme or
+structure is repeated whole.
 - **`/sy theme <id> [seed <n>] [here | at <place>]`** spawns a given theme a few metres ahead
   of the admin, clear of its anchor, or at a place given with the command. An
   optional seed repeats an earlier spawn (§5.2): theme, seed and the exact site, as the log
@@ -1704,6 +1849,18 @@ told so once and then ignored. Replies go to the one who typed, and to nobody el
   site or centre is not a finite number is refused with a line that says so, wherever it
   is to be placed. A theme or structure the content no longer has gets the lookup's own
   error.
+- **`/sy director`** says what the director (§5.1) is doing: whether it is on and how many
+  placements are in flight; a line for each job with its player, theme, seed and state
+  (queued, how many candidates tried, spawning); a line for each of up to eight players,
+  the one who typed first, with what holds for them: dead, off a planet or in a safe zone,
+  how far they are from their travel point against the trigger, whether the first attempt
+  is still free or an attempt open, a job in flight, a wait for a slot, the seconds of a
+  retry delay or cooldown left, and how the last attempt ended; and the themes of this
+  session, each with how often it landed of how often it was picked. Asking changes
+  nothing in the director. **`/sy director off`** and **`/sy director on`** switch it
+  (§5.1) and answer with the first line of the status. The switch is not saved: off holds
+  until the server restarts. In a session whose director did not start, all three answer
+  that it is not running.
 - **A place** is three numbers, `<x> <y> <z>`, or a GPS entry as the game copies it, pasted
   as it is: `GPS:<name>:<x>:<y>:<z>:` and the colour the game writes after it. The engine reads
   such an entry as the game does: a name of up to 32 characters without a colon, which may
@@ -1745,7 +1902,11 @@ told so once and then ignored. Replies go to the one who typed, and to nobody el
 - reload content without restarting the session, if the builder provides it (§12)
 - toggle debug logging
 
-**Logging.**
+**Logging.** As built, everything goes to the game's log: the load summary, warnings,
+errors, and for each of the director's jobs a line with its theme and seed, a line with the
+site in full precision when it spawns, and a line with how it ended (the cluster's id, or
+why it failed). How much of that stays in the game's log is settled with the engine's own
+file (phase 11), which is planned as follows.
 - **The engine's own log file** in world storage: content load summary, validation errors, and
   (optionally) placement decisions and rejections with reasons, each job with its theme, its
   seed and its site in full precision, and placement attempts and successes per theme (§5.2). Off by default except errors.
@@ -1758,11 +1919,11 @@ told so once and then ignored. Replies go to the one who typed, and to nobody el
 
 | Item | Budget (default, configurable) |
 |---|---|
-| Director run | about 1 per second, a few players per run |
-| Terrain samples | a number per tick, shared by all placement jobs (500 for now, see below) |
-| Placement jobs in flight | 1–2 server-wide |
-| Grid creation | a block count per tick; a piece's grids always together |
-| Grid queries | one box query for nearby grids per candidate |
+| Director run | every 60 ticks, at most 4 players per run (§5.1) |
+| Work on sites and plans | 500 samples per tick (see below), one budget for the director's jobs and the plans of admin commands: the director is given all of it, the spawn runner's plans what it left |
+| Placement jobs in flight | 1 server-wide (`MaxSpawnsInFlight`); admin commands' jobs are not counted |
+| Grid creation | 1000 blocks started per tick, over all spawn jobs; a piece's grids always together |
+| Grid queries | one sphere query for nearby grids per candidate, and one more with the plan |
 | Clusters | per area only (`MaxClustersPerArea` within `AreaRadius`, §5.1); no global cap |
 | Prefab parsing | once at session load, then again in the background per spawn (§6.1) |
 | Loot filling | a number of containers per tick (§7) |
@@ -1802,6 +1963,28 @@ touches the live game.
   review, with three levels of required slots on ridged test ground, took 94,681 samples,
   against 2,665 at most without nested required slots. At 500 a tick that is 190 ticks, a
   little over three seconds at 60 ticks a second. Its time in the game was not measured.
+
+**What the director costs,** measured on the test server with the settings as shipped and
+the example content on EarthLike, an empty server with made-up players (the notes,
+*Director*, have all of it):
+
+- **How the work is counted.** A candidate costs 1, its ground point; a plan costs its
+  spots, a spot its samples and 1 at least. A job's step does one thing at least, so a
+  tick can go over the budget by one spot; what the director did is taken from what the
+  spawn runner's plans get in that tick. A job in flight is looked at in every tick,
+  whatever is left of the budget.
+- **A job** lasted 7 to 21 ticks from its start to the slot being free when it spawned, and
+  3 when it found no site. A spawn alone, from the hand-over to its end: 5 to 15 ticks,
+  more at the first use of a theme. With a run every 60 ticks a job held the one slot for
+  17 to 20% of the time, which is why `MaxSpawnsInFlight` stays 1.
+- **Finding a site.** Of 100 places spread over the planet 71 found one, after 1 to 24
+  candidates (6 in the median); 29 found none, each time for the ground at all 24.
+- **Game thread.** An update of the director that stepped a job took 0.5 ms typically and
+  0.9 ms at most; one that only evaluated players 0.015 ms. The first of a session took 15
+  ms and 46 to 81 ms once, the first use of the code. Of the job steps' time about a third
+  was the terrain; 115 grid queries took 0.18 ms and 115 safe-zone lookups 0.12 ms. What
+  reading real players costs is not in these figures.
+- **The first grid** came 2 to 5 ticks after the plan was handed to the spawn runner.
 
 **Sync distance.** A high world sync distance is wanted, so players can spot clusters from far
 away. A cluster spawning inside sync range appears over a few ticks, but at 2.5 km or more that
@@ -1847,7 +2030,9 @@ Known issues in today's content to decide on during that conversion:
 
 ## 12. Left to the builder
 
-- Default values for all distances, densities, timings and budgets, tuned in game.
+- Default values for all distances, densities, timings and budgets, tuned in game. The
+  director's are first values (§5.1). Asked and not changed: whether a failed attempt
+  should wait less than the minute of `RetryDelayTicks`.
 - Water-mod support. Optional for the first version. It offers what MES offers for its
   planetary installations. When the water mod is loaded, a theme says where it may stand,
   any combination of three; with more than one, a site that fits any of them passes:
@@ -1877,7 +2062,12 @@ Known issues in today's content to decide on during that conversion:
     (`API/WaterApi.cs`), with `HasWater`, `IsUnderwater`, `GetDepth`,
     `GetClosestSurfacePoint` and `SphereIntersectsWater`.
 - Clearing trees and bushes under a spawned piece, as the game's own planetary spawner does, if
-  mods can do it. Otherwise a structure may spawn with a tree through it.
+  mods can do it. Otherwise a structure may spawn with a tree through it. As read in phase
+  8 they can't: the game's call that makes and clears them is not open to mods, and trees
+  and boulders don't exist 2.5 km from every player, so a site check can't see them
+  either.
+- Site checks for ground that players dug (§5.2). The game can be asked for the material
+  and the filled share of a box of ground; no check uses it.
 - Admin command syntax, for the commands not built yet. The commands built so far set the
   pattern (§9).
 - Whether content can be reloaded without restarting the session.
@@ -1885,7 +2075,12 @@ Known issues in today's content to decide on during that conversion:
 ## 13. Extension points (for future features)
 
 - **Conditions:** typed condition classes in a registry, evaluated with a context in two stages,
-  and usable on themes, pool entries and slots (§4.3).
+  and usable on themes, pool entries and slots (§4.3). As built only the first stage
+  exists, asked of the planet.
+- **Site checks:** one class per reason a cluster can't be at a place (`ISiteCheck`, §5.2):
+  players, clusters, grids and safe zones now; water, dug ground or a site-stage condition
+  later. A new check is added to the director's list and changes nothing else; its name
+  appears in the job's line when no site was found.
 - **Placement modes:** Scatter, Pinned and Line now; later, for example, a line that curves or
   follows a contour, or "on top of a parent surface". Each mode is its own element in a slot,
   so a new one changes neither slots nor profiles.

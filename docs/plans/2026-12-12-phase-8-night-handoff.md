@@ -4,8 +4,11 @@ Written in the night to 2026-12-12, after task 3 of ten. For whoever goes on wit
 tomorrow, in a new session, without this one's memory. It does not replace
 `2026-12-11-phase-7-handoff.md`: that one stays the handoff for the code to build on and
 for how the work is done (its section 7). This one says where the phase stands, what was
-decided on the way, and what is next. It is deleted, or folded into the handoff for phase
-9, when the phase ends (plan, task 10).
+decided on the way, and what is next.
+
+**History since 2026-12-13:** `2026-12-13-phase-8-handoff.md` replaces this document and
+the phase 7 handoff, and has what of both still holds. This one is kept for how the phase
+went.
 
 ## 1. Where things stand
 

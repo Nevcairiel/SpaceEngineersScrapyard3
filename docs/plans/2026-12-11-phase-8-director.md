@@ -1340,9 +1340,9 @@ verdict "commit as is"):
   held parent, §9 for the command, §10, §12, §13; §8 and §5.1's records were brought to
   "not saved" with task 8),
   `docs/Scrapyard-Implementation-Notes.md`, `docs/plans/2026-12-09-roadmap.md`
-- Create: `docs/plans/2026-12-11-phase-8-handoff.md` (dated the day it is written)
+- Create: `docs/plans/2026-12-13-phase-8-handoff.md` (dated the day it was written)
 
-- [ ] **Step 1: The design as built:** the settings with their defaults, the record's key,
+- [x] **Step 1: The design as built:** the settings with their defaults, the record's key,
   the ring's rule, the checks as a list and how a later one is added, the two generators
   of a seed, what a switched-off director does, that the records last for the session and
   are apart from the cluster table. From the review of task 8, in §5.1 and §5.2: the retry
@@ -1352,14 +1352,19 @@ verdict "commit as is"):
   slot is no cause of a retry delay but of the wait; the last check is at the hand-over to
   the runner, some ticks before the first grid; a heading lasts `HeadingLifeTicks` from
   the note that last set it, and a gap that long between two notes starts the way anew.
-- [ ] **Step 2: The notes:** stale sentences out (anything that still has the travel
+- [x] **Step 2: The notes:** stale sentences out (anything that still has the travel
   record saved). The site checks that were left out (water, dug ground, vegetation) were
   looked into in task 1 and not built; the notes say which. The grid query and the site checks that were left out were done in task 1.
-- [ ] **Step 3: The roadmap:** phase 8 done; each open point marked "Phase 8" struck with
+- [x] **Step 3: The roadmap:** phase 8 done; each open point marked "Phase 8" struck with
   what became of it, or moved with its reason; *Found in phase 8*, with the truck that
   breaks on the 14.3° site and digs the ground there (task 2, step 5) under spawn
   protection.
-- [ ] **Step 4: The handoff** for phase 9, in the form of phase 7's, replacing it.
+- [x] **Step 4: The handoff** for phase 9, in the form of phase 7's, replacing it.
 - [ ] **Step 5:** Stop for review; commit. Then the review of the whole phase (handoff,
   section 7): independent readers of the engine code, the game-side code and the tests
   against this plan, the findings fixed, one commit.
+
+**As done** (2026-12-13): steps 1 to 4, without a review of this task's plan (Hendrik). The
+handoff is `2026-12-13-phase-8-handoff.md`; the handoff of the middle of the phase and
+phase 7's are kept as history. Step 5's review of the whole phase is still to come
+(Hendrik: on 2026-12-14), by Astra.
