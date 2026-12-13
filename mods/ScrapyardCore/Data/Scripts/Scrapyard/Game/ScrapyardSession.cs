@@ -6,6 +6,7 @@ using Scrapyard.Engine.Commands;
 using Scrapyard.Engine.Content;
 using Scrapyard.Engine.Directing;
 using Scrapyard.Engine.Loot;
+using Scrapyard.Engine.Signals;
 using Scrapyard.Engine.Spawning;
 using Scrapyard.Engine.Tracking;
 using Scrapyard.Game.Commands;
@@ -98,6 +99,9 @@ namespace Scrapyard.Game
         // The director's players and planets; given back at unload.
         private GameDirectorWorld _world;
 
+        private SignalScan _signals;
+        private bool _scanLogged;
+
         // Where a player types; null on a dedicated server.
         private CommandClient _client;
         private bool _listening;
@@ -110,6 +114,7 @@ namespace Scrapyard.Game
         private readonly Guard _spawnsGuard = new Guard("the spawns' update");
         private readonly Guard _directorGuard = new Guard("the director's update");
         private readonly Guard _lootGuard = new Guard("the loot's update");
+        private readonly Guard _signalGuard = new Guard("the signal discovery scan");
 
         // Made once, not in every update.
         private readonly Action<Exception> _trackerCaught;
@@ -250,6 +255,7 @@ namespace Scrapyard.Game
                 Func<long, bool> claimed = id => ClusterTracker.Claimed((IMyCubeGrid)MyAPIGateway.Entities.GetEntityById(id), isPlayer);
                 ClusterTable table = ClusterTracker.Load(text, InWorld, claimed, line => MyLog.Default.WriteLineAndConsole(line), out _unread);
                 Tracking = new ClusterTracker(table, isPlayer);
+                _signals = new SignalScan(table, new SignalSettings(), new GamePlayers().Positions);
 
                 // The loot of every cluster the runner spawns; nothing of it is saved.
                 Action<string> log = line => MyLog.Default.WriteLineAndConsole(line);
@@ -341,6 +347,9 @@ namespace Scrapyard.Game
             // The director and its world first: nothing hands the runner a plan after this.
             UnloadDirector();
 
+            _signals = null;
+            _scanLogged = false;
+
             // Before the runner, so that the grids its cancelled jobs close change no table.
             try
             {
@@ -422,6 +431,21 @@ namespace Scrapyard.Game
 
             _updates++;
             UpdateEngine(Tracking, _directorUpdate, Spawns, _trackerCaught, _directorCaught, _spawnsCaught, Loot, _lootCaught);
+
+            if (_signals == null)
+                return;
+            try
+            {
+                if (_signals.Update() && !_scanLogged)
+                {
+                    _scanLogged = true;
+                    MyLog.Default.WriteLineAndConsole(LogPrefix + "signals: first discovery scan complete");
+                }
+            }
+            catch (Exception e)
+            {
+                _signalGuard.Caught(e, _updates);
+            }
         }
 
         /// <summary>

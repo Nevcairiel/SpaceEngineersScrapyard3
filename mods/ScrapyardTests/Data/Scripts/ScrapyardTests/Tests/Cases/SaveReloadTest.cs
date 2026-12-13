@@ -6,6 +6,7 @@ using Sandbox.Game.Entities;
 using Sandbox.ModAPI;
 using Scrapyard.Engine.Content.Definitions;
 using Scrapyard.Engine.Planning;
+using Scrapyard.Engine.Signals;
 using Scrapyard.Engine.Spawning;
 using Scrapyard.Engine.Tracking;
 using Scrapyard.Game;
@@ -173,8 +174,21 @@ namespace Scrapyard.Tests.Cases
                 yield return "the new Farm was already discovered";
                 yield break;
             }
-            // Simulate a visit in the playerless test world before recording the expected text.
-            farm.Discovered = true;
+            var positions = new List<Vector3D>();
+            new GamePlayers().Positions(positions);
+            if (positions.Count != 0)
+            {
+                yield return "the unattended world has a live player";
+                yield break;
+            }
+            // Simulate a visit to this Farm alone, with world signals still off.
+            positions.Add(farm.Centre);
+            SignalScan.Discover(farm, positions, new SignalSettings().DiscoveryRange);
+            if (!farm.Discovered)
+            {
+                yield return "a visit at the Farm's centre did not discover it";
+                yield break;
+            }
             var grids = new List<string>();
             foreach (TrackedGrid grid in farm.Grids)
                 grids.Add(grid.EntityId.ToString(Invariant));

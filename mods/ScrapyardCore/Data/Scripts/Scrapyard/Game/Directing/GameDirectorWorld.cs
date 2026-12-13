@@ -117,10 +117,9 @@ namespace Scrapyard.Game.Directing
                         continue;
 
                     var state = new PlayerState { Id = player.IdentityId, Name = player.DisplayName };
-                    IMyCharacter character = player.Character;
-                    if (character != null && !character.IsDead && !character.MarkedForClose && !character.Closed)
+                    Vector3D position;
+                    if (GamePlayers.TryPosition(player, out position))
                     {
-                        Vector3D position = character.PositionComp.GetPosition();
                         state.Alive = true;
                         state.Position = position;
                         state.Planet = PlanetAt(position);
