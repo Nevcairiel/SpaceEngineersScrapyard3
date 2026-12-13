@@ -229,7 +229,15 @@ The rebuild replaces MES with a purpose-built spawning engine. The reasons:
      set stays
    - a block type in a loot rule or a processing rule that the game doesn't have (warning: it
      matches nothing, and may belong to a block mod that isn't loaded; the rule stays)
-   - a loot rule whose block types occur in no structure that can get its rule set (warning)
+   - a loot rule whose block types occur in no structure that can get its rule set (warning).
+     A structure can get a set as its own or its profile's, through a theme that can hold
+     it, or spawned alone (§9) from its mod's defaults, with what its slots can give, when
+     those defaults name an `Owner`. A slot that never places anything (`Chance` 0 or a
+     `Count` of 0) gives nothing here.
+   - a datapad whose text is over 1000 or whose title is over 250 UTF-16 units, which the
+     game would cut (error for that entry, which is left out); a character outside the
+     Basic Multilingual Plane in either (warning: a world loaded from its XML sector file
+     loses it)
    - datapad entries have a title and a body; placeholders are known (§4.2, §14)
 
    *Content that can never appear*
@@ -728,7 +736,9 @@ owns the slot.
   validation error, so stories
   written now stay valid when leads arrive. A literal brace is written doubled (`{{`).
 - Validation: a rule naming a set that doesn't exist is an error; an entry with an empty title
-  or body is an error for that entry, which is left out.
+  or body, or with a title over 250 or a body over 1000 UTF-16 units (the game's limits,
+  measured on the text as the player reads it), is an error for that entry, which is left
+  out. A character outside the Basic Multilingual Plane, such as an emoji, is a warning.
 
 **Shared values: mod defaults and profiles.** Today's content repeats the same values many
 times. All 208 prefabs need the same processing rule, every theme has the same owner and loot,

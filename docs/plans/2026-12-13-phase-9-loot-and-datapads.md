@@ -2,7 +2,8 @@
 
 > **Written 2026-12-13.** Task 1, the spike, is done; its findings are below and in the
 > notes (*Loot*). Tasks 2 to 7 were written out after it and after Hendrik's answers, and
-> rewritten after Astra's review of the plan (19 findings). No question is open.
+> rewritten after Astra's review of the plan (19 findings). Task 2 is done. No question
+> is open.
 
 **Goal:** The containers of a spawned cluster hold what the loot rule sets say, not what the
 prefab file had in them, and datapads with story texts lie in some of them. Nothing of loot is saved: a cluster that was saved before its
@@ -259,6 +260,15 @@ means for the tasks below:
 - [x] **Step 8: The notes, and this plan written out.** Remove the case. Stop for review.
 
 ### Task 2: The content side: loot without a theme, datapad limits
+
+**Done (2026-12-13),** reviewed by Astra, 2437 unit tests. As built:
+`StructureDef.DefaultLoot`, `ValueResolver.LootFor(piece, anchor, theme)`,
+`DatapadText.MaxBodyLength`, `MaxTitleLength` and `HasSurrogate`. Beyond what is written
+below, from the review: the fills-nothing warning counts a structure as spawned alone
+only when its mod's defaults name an `Owner`, and its walk passes over a slot that never
+places anything (`Chance` 0 or `Count` 0), for themes too. The length errors name the
+unit (UTF-16 units). `LootFor` has no caller in production code yet; task 4's queue is
+the first.
 
 **Files:**
 - Modify: `Engine/Content/ValueResolver.cs` and `Engine/Content/Definitions/StructureDef.cs`

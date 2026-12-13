@@ -1170,6 +1170,19 @@ of the three.
 
 - `MyInventory.GenerateContent(MyContainerTypeDefinition)`. Game thread only: it changes shared
   definition state.
+- **Which rule set a piece gets** (phase 9 task 2): `ValueResolver.LootFor(piece, anchor,
+  theme)`. The piece's own or its profile's; else the theme's; with no theme (a structure
+  spawned alone) the anchor's `StructureDef.DefaultLoot`, the loot of the defaults of the
+  anchor's mod, also for a piece a slot brought from another mod. `DefaultLoot` is resolved
+  at load for every structure and is null when the defaults name a set that is not there
+  (the error is said at the defaults, as before). `""` means none at every level.
+- **The fills-nothing warning** counts a structure as spawned alone only when its mod's
+  defaults name an `Owner` (`/sy structure` refuses it otherwise), and its walk through
+  slots, for themes too, passes over a slot with `Chance` 0 or a `Count` of 0.
+- **Datapad limits** are checked in `DefinitionBuilder.AddDatapadSet` on the cleaned text,
+  against `DatapadText.MaxBodyLength` (1000) and `MaxTitleLength` (250), in UTF-16 units as
+  the game counts (`MyObjectBuilder_Datapad.DATA_CHAR_LIMIT`, `NAME_CHAR_LIMIT`, read). An
+  in-game case holds the two numbers to the game's in task 5.
 
 **What the game does with inventories from a mod** (phase 9 task 1, a throw-away case on
 the dev server, 2026-12-13, two runs; "read" is the decompiled game).
