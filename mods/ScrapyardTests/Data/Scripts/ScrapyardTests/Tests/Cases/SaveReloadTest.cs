@@ -168,6 +168,13 @@ namespace Scrapyard.Tests.Cases
                 yield break;
             }
 
+            if (farm.Discovered)
+            {
+                yield return "the new Farm was already discovered";
+                yield break;
+            }
+            // Simulate a visit in the playerless test world before recording the expected text.
+            farm.Discovered = true;
             var grids = new List<string>();
             foreach (TrackedGrid grid in farm.Grids)
                 grids.Add(grid.EntityId.ToString(Invariant));
@@ -466,6 +473,11 @@ namespace Scrapyard.Tests.Cases
                 yield break;
             }
 
+            if (!record.Discovered)
+            {
+                yield return "the Farm lost its discovery state across the restart";
+                yield break;
+            }
             string expected = TableSavedFirstTest.RecordLines(farmText), found = TableSavedFirstTest.RecordLines(TableSavedFirstTest.TextOf(table, record));
             if (found != expected)
             {
@@ -593,7 +605,7 @@ namespace Scrapyard.Tests.Cases
             return count;
         }
 
-        // ClusterTracker.Load with the Farm's text whole, cut in half, null, and with a world that throws.
+        // ClusterTracker.Load with the Farm's text whole, cut in half, an old table, null, and a world that throws.
         private IEnumerable<string> Unreadable(string farmText, long farm)
         {
             var log = new List<string>();
@@ -614,6 +626,16 @@ namespace Scrapyard.Tests.Cases
                 || log[0].IndexOf(cut.Length.ToString(Invariant) + " characters", StringComparison.Ordinal) < 0 || unread != cut)
             {
                 yield return "Load of the Farm's text cut in half gave " + Described(table, log, unread) + ", expected an empty table, one line '" + ErrorLine + "...' with its length, and the cut text as unread";
+                yield break;
+            }
+
+            log.Clear();
+            const string old = "scrapyard-table|1\nnow|100|8\ncluster|3|A/Farm|A/Barn|42|1|2|3|4|5|6|60|90|0\ngrid|10|0|0|A/Barn|1\n";
+            table = ClusterTracker.Load(old, id => true, id => false, log.Add, out unread);
+            if (!Empty(table) || table.NextId != 1 || log.Count != 1 || !log[0].StartsWith(ErrorLine, StringComparison.Ordinal)
+                || log[0].IndexOf("version 1, this engine reads version 2", StringComparison.Ordinal) < 0 || unread != old)
+            {
+                yield return "Load of a version 1 table gave " + Described(table, log, unread) + ", expected a fresh table, one version error and the original text as unread";
                 yield break;
             }
 

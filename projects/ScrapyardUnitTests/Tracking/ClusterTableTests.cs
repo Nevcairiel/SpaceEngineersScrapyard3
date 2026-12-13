@@ -101,6 +101,26 @@ namespace Scrapyard.UnitTests.Tracking
         }
 
         [Fact]
+        public void DiscoveryBelongsToTheLiveRecord()
+        {
+            ClusterPlan plan = Plan(Vector3D.Zero);
+            ClusterRecord record = _table.Open(_table.TakeId(), plan);
+            Assert.False(record.Discovered);
+            record.Discovered = true;
+            Add(record, 10, true);
+            Add(record, 11, true);
+            _table.Placed(record.Id);
+
+            Assert.Same(record, _table.Open(record.Id, plan));
+            Assert.True(record.Discovered);
+            _table.SetClaimed(10, true);
+            Assert.True(_table.Cluster(record.Id).Discovered);
+            _table.Remove(10);
+            Assert.True(_table.Cluster(record.Id).Discovered);
+            Assert.False(_table.Open(_table.TakeId(), plan).Discovered);
+        }
+
+        [Fact]
         public void APlanWithoutAThemeGivesNoTheme()
         {
             ClusterRecord record = _table.Open(1, Plan(Vector3D.Zero, theme: false));

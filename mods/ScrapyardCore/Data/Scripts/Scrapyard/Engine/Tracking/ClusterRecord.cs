@@ -56,6 +56,9 @@ namespace Scrapyard.Engine.Tracking
         /// </summary>
         public bool OnlyUnownable;
 
+        /// <summary>Once any player discovers this cluster, it stays discovered across saves.</summary>
+        public bool Discovered;
+
         public List<TrackedGrid> Grids = new List<TrackedGrid>();
     }
 

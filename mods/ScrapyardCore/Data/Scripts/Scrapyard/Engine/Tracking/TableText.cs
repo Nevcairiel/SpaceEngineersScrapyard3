@@ -12,9 +12,9 @@ namespace Scrapyard.Engine.Tracking
     /// culture. The text never holds a carriage return: the game's save loses them.
     /// </para>
     /// <code>
-    /// scrapyard-table|1
+    /// scrapyard-table|2
     /// now|Now|NextId
-    /// cluster|Id|Theme|Structure|Seed|Site x|y|z|Centre x|y|z|Radius|Spawned|OnlyUnownable
+    /// cluster|Id|Theme|Structure|Seed|Site x|y|z|Centre x|y|z|Radius|Spawned|OnlyUnownable|Discovered
     /// grid|EntityId|Piece|Grid|Structure|Ownable
     /// ended|Centre x|y|z|Radius|Ended
     /// </code>
@@ -30,7 +30,7 @@ namespace Scrapyard.Engine.Tracking
     /// </summary>
     public static class TableText
     {
-        public const int Version = 1;
+        public const int Version = 2;
 
         private const string Header = "scrapyard-table";
 
@@ -50,6 +50,7 @@ namespace Scrapyard.Engine.Tracking
                     .Append('|').Append(Number(record.Radius))
                     .Append('|').Append(Whole(record.Spawned))
                     .Append('|').Append(record.OnlyUnownable ? '1' : '0')
+                    .Append('|').Append(record.Discovered ? '1' : '0')
                     .Append('\n');
                 foreach (TrackedGrid grid in record.Grids)
                 {
@@ -100,9 +101,10 @@ namespace Scrapyard.Engine.Tracking
                 error = At(1, "the text does not start as a cluster table does");
                 return null;
             }
-            if (version > Version)
+            if (version != Version)
             {
-                error = At(1, "the text is from a newer engine (version " + Whole(version) + ", this engine reads version " + Whole(Version) + ")");
+                string source = version < Version ? "an older" : "a newer";
+                error = At(1, "the text is from " + source + " engine (version " + Whole(version) + ", this engine reads version " + Whole(Version) + ")");
                 return null;
             }
 
@@ -151,11 +153,11 @@ namespace Scrapyard.Engine.Tracking
 
         private static string ReadCluster(string[] fields, List<ClusterRecord> records, HashSet<long> ids, long now)
         {
-            if (fields.Length != 14)
-                return "a cluster line has 14 fields, this one has " + Whole(fields.Length);
+            if (fields.Length != 15)
+                return "a cluster line has 15 fields, this one has " + Whole(fields.Length);
 
             var record = new ClusterRecord();
-            int onlyUnownable;
+            int onlyUnownable, discovered;
             if (!Long(fields[1], out record.Id))
                 return "'" + Shown(fields[1]) + "' is not a cluster id";
             if (!Unescape(fields[2], out record.Theme))
@@ -174,10 +176,13 @@ namespace Scrapyard.Engine.Tracking
                 return "'" + Shown(fields[12]) + "' is not a tick up to now";
             if (!Flag(fields[13], out onlyUnownable))
                 return "'" + Shown(fields[13]) + "' is neither 0 nor 1";
+            if (!Flag(fields[14], out discovered))
+                return "Discovered must be 0 or 1, got '" + Shown(fields[14]) + "'";
             if (!ids.Add(record.Id))
                 return "cluster " + Whole(record.Id) + " is in the text twice";
 
             record.OnlyUnownable = onlyUnownable == 1;
+            record.Discovered = discovered == 1;
             records.Add(record);
             return null;
         }

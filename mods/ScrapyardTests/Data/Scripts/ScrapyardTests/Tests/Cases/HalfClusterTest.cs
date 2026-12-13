@@ -179,6 +179,11 @@ namespace Scrapyard.Tests.Cases
                 yield break;
             }
 
+            if (record.Discovered)
+            {
+                yield return "the new half cluster was already discovered";
+                yield break;
+            }
             if (!record.Placing || record.Grids.Count != 1 || record.Grids[0].Piece != 0)
             {
                 yield return "in the first update with the record, it is " + (record.Placing ? "" : "not ") + "being placed and has " + record.Grids.Count
@@ -404,6 +409,8 @@ namespace Scrapyard.Tests.Cases
         // Null when the record is as the load should leave it; else what it is.
         private static string Loaded(ClusterTable table, ClusterRecord record, long anchorId)
         {
+            if (record.Discovered)
+                return "the half cluster became discovered across the restart";
             if (record.Placing)
                 return "the record is being placed";
             if (!record.OnlyUnownable)

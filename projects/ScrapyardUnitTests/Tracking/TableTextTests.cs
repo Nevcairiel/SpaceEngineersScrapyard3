@@ -12,8 +12,8 @@ namespace Scrapyard.UnitTests.Tracking
 {
     public class TableTextTests
     {
-        private const string Head = "scrapyard-table|1\nnow|100|8\n";
-        private const string Cluster = "cluster|3|A/Farm|A/Barn|42|1|2|3|4|5|6|60|90|0\n";
+        private const string Head = "scrapyard-table|2\nnow|100|8\n";
+        private const string Cluster = "cluster|3|A/Farm|A/Barn|42|1|2|3|4|5|6|60|90|0|0\n";
 
         private static ClusterPlan Plan(string theme, string structure, Vector3D site)
         {
@@ -70,7 +70,7 @@ namespace Scrapyard.UnitTests.Tracking
             table.Tick();
 
             long second = table.TakeId();
-            table.Open(second, Plan("Fa|rm%7C\n\r%", "Ba|rn%0A", new Vector3D(-1, -2, -3)));
+            table.Open(second, Plan("Fa|rm%7C\n\r%", "Ba|rn%0A", new Vector3D(-1, -2, -3))).Discovered = true;
             table.Add(second, new TrackedGrid { EntityId = 11, Piece = 0, Grid = 0, Structure = "A/Ba|rn%0A", Ownable = false });
             table.Add(second, new TrackedGrid { EntityId = 12, Piece = 3, Grid = -1, Structure = "A/Fen\nce", Ownable = false });
             table.Add(second, new TrackedGrid { EntityId = 13, Piece = 4, Grid = 2, Structure = "A/Truck", Ownable = true });
@@ -95,6 +95,7 @@ namespace Scrapyard.UnitTests.Tracking
                 Assert.Equal(a.Radius, b.Radius);
                 Assert.Equal(a.Spawned, b.Spawned);
                 Assert.Equal(a.OnlyUnownable, b.OnlyUnownable);
+                Assert.Equal(a.Discovered, b.Discovered);
                 Assert.False(b.Placing);
                 Assert.Same(b, actual.Cluster(b.Id));
                 Assert.Equal(a.Grids.Count, b.Grids.Count);
@@ -139,19 +140,46 @@ namespace Scrapyard.UnitTests.Tracking
         }
 
         [Fact]
+        public void WriterPutsDiscoveryAfterOnlyUnownable()
+        {
+            var records = new List<ClusterRecord>
+            {
+                new ClusterRecord { Id = 1, OnlyUnownable = true, Discovered = false },
+                new ClusterRecord { Id = 2, OnlyUnownable = false, Discovered = true }
+            };
+            var table = new ClusterTable(100, 8, records, new List<EndedCluster>());
+
+            Assert.Equal(Head + "cluster|1|||0|0|0|0|0|0|0|0|0|1|0\n"
+                + "cluster|2|||0|0|0|0|0|0|0|0|0|0|1\n", TableText.Write(table));
+        }
+
+        [Fact]
+        public void ReaderTakesDiscoveryFromTheLastField()
+        {
+            // No ownable grid here: the saved-state constructor would force OnlyUnownable off.
+            ClusterTable table = Read(Head + "cluster|3|A/Farm|A/Barn|42|1|2|3|4|5|6|60|90|1|0\n"
+                + "cluster|4|A/Farm|A/Barn|42|1|2|3|4|5|6|60|90|0|1\n");
+
+            Assert.True(table.Cluster(3).OnlyUnownable);
+            Assert.False(table.Cluster(3).Discovered);
+            Assert.False(table.Cluster(4).OnlyUnownable);
+            Assert.True(table.Cluster(4).Discovered);
+        }
+
+        [Fact]
         public void TheTextHasNoCarriageReturnAndEveryLineEnds()
         {
             string text = TableText.Write(Example());
             Assert.DoesNotContain("\r", text);
             Assert.EndsWith("\n", text);
-            Assert.StartsWith("scrapyard-table|1\nnow|1003|5\n", text);
+            Assert.StartsWith("scrapyard-table|2\nnow|1003|5\n", text);
         }
 
         [Fact]
         public void AnEmptyTableReadsBack()
         {
-            Assert.Equal("scrapyard-table|1\nnow|0|1\n", TableText.Write(new ClusterTable()));
-            ClusterTable read = Read("scrapyard-table|1\nnow|0|1\n");
+            Assert.Equal("scrapyard-table|2\nnow|0|1\n", TableText.Write(new ClusterTable()));
+            ClusterTable read = Read("scrapyard-table|2\nnow|0|1\n");
             Assert.Equal(0, read.Now);
             Assert.Equal(1, read.NextId);
             Assert.Empty(read.Live);
@@ -198,18 +226,23 @@ namespace Scrapyard.UnitTests.Tracking
             ClusterRecord record = table.Open(id, Plan("Farm", "Barn", Vector3D.Zero));
             table.Add(id, new TrackedGrid { EntityId = 10, Structure = "A/Barn", Ownable = false });
             Assert.True(record.Placing);
+            record.Discovered = true;
 
-            ClusterRecord read = Read(TableText.Write(table)).Live[0];
+            ClusterTable loaded = Read(TableText.Write(table));
+            ClusterRecord read = loaded.Cluster(id);
 
             Assert.True(read.OnlyUnownable);
             Assert.False(read.Placing);
             Assert.Single(read.Grids);
+            loaded.Loaded(grid => grid == 10, grid => false);
+            Assert.True(loaded.Cluster(id).Discovered);
+            Assert.False(loaded.Cluster(id).Placing);
         }
 
         [Fact]
         public void TheNextIdIsAboveEveryClusterOfTheText()
         {
-            ClusterTable read = Read("scrapyard-table|1\nnow|100|2\n" + Cluster);
+            ClusterTable read = Read("scrapyard-table|2\nnow|100|2\n" + Cluster);
             Assert.Equal(4, read.NextId);
         }
 
@@ -238,50 +271,76 @@ namespace Scrapyard.UnitTests.Tracking
         [Theory]
         [InlineData(null, 1)]
         [InlineData("", 1)]
-        [InlineData("scrapyard-table|1", 1)]
+        [InlineData("scrapyard-table|2", 1)]
         [InlineData("something else\n", 1)]
         [InlineData("scrapyard-table|x\n", 1)]
         [InlineData("scrapyard-table|0\n", 1)]
-        [InlineData("scrapyard-table|1|1\n", 1)]
-        [InlineData("scrapyard-table|1\n", 2)]
-        [InlineData("scrapyard-table|1\ncluster|3|A/Farm|A/Barn|42|1|2|3|4|5|6|60|90|0\n", 2)]
-        [InlineData("scrapyard-table|1\nnow|100\n", 2)]
-        [InlineData("scrapyard-table|1\nnow|-1|8\n", 2)]
-        [InlineData("scrapyard-table|1\nnow|100|0\n", 2)]
+        [InlineData("scrapyard-table|2|1\n", 1)]
+        [InlineData("scrapyard-table|2\n", 2)]
+        [InlineData("scrapyard-table|2\ncluster|3|A/Farm|A/Barn|42|1|2|3|4|5|6|60|90|0|0\n", 2)]
+        [InlineData("scrapyard-table|2\nnow|100\n", 2)]
+        [InlineData("scrapyard-table|2\nnow|-1|8\n", 2)]
+        [InlineData("scrapyard-table|2\nnow|100|0\n", 2)]
         [InlineData(Head + "now|100|8\n", 3)]
         [InlineData(Head + "grid|10|0|0|A/Barn|1\n", 3)]
-        [InlineData(Head + "cluster|3|A/Farm|A/Barn|42|1|2|3|4|5|6|60|90\n", 3)]
-        [InlineData(Head + "cluster|3|A/Farm|A/Barn|42|1|2|3|4|5|6|60|90|0|7\n", 3)]
-        [InlineData(Head + "cluster|3|A/Farm|A/Barn|42|1,5|2|3|4|5|6|60|90|0\n", 3)]
-        [InlineData(Head + "cluster|3|A/Farm|A/Barn|42|1|2|3|4|5|6|60|90|2\n", 3)]
-        [InlineData(Head + "cluster|3|A/Fa%rm|A/Barn|42|1|2|3|4|5|6|60|90|0\n", 3)]
-        [InlineData(Head + "cluster|3|A/Farm|A/Barn%7|42|1|2|3|4|5|6|60|90|0\n", 3)]
-        [InlineData("scrapyard-table|1\r\nnow|100|8\r\n", 1)]
-        [InlineData(Head + "cluster|99999999999999999999|A/Farm|A/Barn|42|1|2|3|4|5|6|60|90|0\n", 3)]
-        [InlineData(Head + "cluster| 3|A/Farm|A/Barn|42|1|2|3|4|5|6|60|90|0\n", 3)]
-        [InlineData(Head + "cluster|3|A/Farm|A/Barn|42|1|2|3|4|5|6|60|101|0\n", 3)]
-        [InlineData(Head + "cluster|3|A/Farm|A/Barn|42|1|2|3|4|5|6|60|-1|0\n", 3)]
+        [InlineData(Head + "cluster|3|A/Farm|A/Barn|42|1|2|3|4|5|6|60|90|0\n", 3, "15 fields, this one has 14")]
+        [InlineData(Head + "cluster|3|A/Farm|A/Barn|42|1|2|3|4|5|6|60|90|0|0|7\n", 3, "15 fields, this one has 16")]
+        [InlineData(Head + "cluster|3|A/Farm|A/Barn|42|1|2|3|4|5|6|60|90|0|7\n", 3, "Discovered")]
+        [InlineData(Head + "cluster|3|A/Farm|A/Barn|42|1,5|2|3|4|5|6|60|90|0|0\n", 3, "site is not three numbers")]
+        [InlineData(Head + "cluster|3|A/Farm|A/Barn|42|1|2|3|4|5|6|60|90|2|0\n", 3, "neither 0 nor 1")]
+        [InlineData(Head + "cluster|3|A/Fa%rm|A/Barn|42|1|2|3|4|5|6|60|90|0|0\n", 3, "theme's key")]
+        [InlineData(Head + "cluster|3|A/Farm|A/Barn%7|42|1|2|3|4|5|6|60|90|0|0\n", 3, "structure's key")]
+        [InlineData("scrapyard-table|2\r\nnow|100|8\r\n", 1)]
+        [InlineData(Head + "cluster|99999999999999999999|A/Farm|A/Barn|42|1|2|3|4|5|6|60|90|0|0\n", 3, "not a cluster id")]
+        [InlineData(Head + "cluster| 3|A/Farm|A/Barn|42|1|2|3|4|5|6|60|90|0|0\n", 3, "not a cluster id")]
+        [InlineData(Head + "cluster|3|A/Farm|A/Barn|42|1|2|3|4|5|6|60|101|0|0\n", 3, "not a tick up to now")]
+        [InlineData(Head + "cluster|3|A/Farm|A/Barn|42|1|2|3|4|5|6|60|-1|0|0\n", 3, "not a tick up to now")]
         [InlineData(Head + "ended|1|2|3|60|101\n", 3)]
         [InlineData(Head + "ended|1|2|3|60|-9223372036854775808\n", 3)]
         [InlineData(Head + "loot|3\n", 3)]
         [InlineData(Head + "\n", 3)]
-        [InlineData(Head + Cluster + "cluster|3|A/Farm|A/Barn|42|1|2|3|4|5|6|60|90|0\n", 4)]
+        [InlineData(Head + Cluster + "cluster|3|A/Farm|A/Barn|42|1|2|3|4|5|6|60|90|0|0\n", 4, "cluster 3 is in the text twice")]
         [InlineData(Head + Cluster + "grid|10|0|0|A/Barn\n", 4)]
         [InlineData(Head + Cluster + "grid|10|x|0|A/Barn|1\n", 4)]
         [InlineData(Head + Cluster + "grid|10|0|0|A/Barn|1\ngrid|10|1|0|A/Shed|1\n", 5)]
-        [InlineData(Head + Cluster + "grid|10|0|0|A/Barn|1\ncluster|4|A/Farm|A/Barn|42|1|2|3|4|5|6|60|90|0\ngrid|10|0|0|A/Barn|1\n", 6)]
+        [InlineData(Head + Cluster + "grid|10|0|0|A/Barn|1\ncluster|4|A/Farm|A/Barn|42|1|2|3|4|5|6|60|90|0|0\ngrid|10|0|0|A/Barn|1\n", 6, "grid 10 is in the text twice")]
         [InlineData(Head + Cluster + "grid|10|0|0|A/Ba", 4)]
         [InlineData(Head + Cluster + "ended|1|2|3|60\n", 4)]
         [InlineData(Head + Cluster + "ended|1|2|3|60|1e3\n", 4)]
-        public void ATextThatIsNotATableGivesAnErrorWithItsLine(string text, int line)
+        public void ATextThatIsNotATableGivesAnErrorWithItsLine(string text, int line, string reason = null)
         {
-            Assert.StartsWith("line " + line + ": ", Error(text));
+            string error = Error(text);
+            Assert.StartsWith("line " + line + ": ", error);
+            if (reason != null)
+                Assert.Contains(reason, error);
+        }
+
+        [Theory]
+        [InlineData("")]
+        [InlineData(" 1")]
+        [InlineData("0 ")]
+        [InlineData("01")]
+        [InlineData("true")]
+        [InlineData("-1")]
+        public void AnInvalidDiscoveryFlagRejectsTheWholeTable(string flag)
+        {
+            string text = Head + Cluster + "cluster|4|A/Farm|A/Barn|42|1|2|3|4|5|6|60|90|0|" + flag + "\n";
+            Assert.StartsWith("line 4: Discovered must be 0 or 1", Error(text));
+        }
+
+        [Theory]
+        [InlineData("")]
+        [InlineData("cluster|3|A/Farm|A/Barn|42|1|2|3|4|5|6|60|90|0\ngrid|10|0|0|A/Barn|1\n")]
+        public void VersionOneIsRejectedAtTheHeaderEvenWithoutLiveClusters(string records)
+        {
+            Assert.Equal("line 1: the text is from an older engine (version 1, this engine reads version 2)",
+                Error("scrapyard-table|1\nnow|100|8\n" + records));
         }
 
         [Fact]
         public void ATextOfANewerEngineSaysSo()
         {
-            Assert.Equal("line 1: the text is from a newer engine (version 2, this engine reads version 1)", Error("scrapyard-table|2\nnow|0|1\n"));
+            Assert.Equal("line 1: the text is from a newer engine (version 3, this engine reads version 2)", Error("scrapyard-table|3\nnow|0|1\n"));
         }
 
         [Fact]
@@ -323,7 +382,7 @@ namespace Scrapyard.UnitTests.Tracking
             table.Open(long.MaxValue, new ClusterPlan());
             Assert.Equal(1, table.NextId);
 
-            ClusterTable read = Read("scrapyard-table|1\nnow|9223372036854775807|9223372036854775807\n");
+            ClusterTable read = Read("scrapyard-table|2\nnow|9223372036854775807|9223372036854775807\n");
             read.Tick();
             Assert.Equal(long.MaxValue, read.TakeId());
             Assert.Equal(long.MaxValue, read.Now);
@@ -334,7 +393,7 @@ namespace Scrapyard.UnitTests.Tracking
         [Fact]
         public void AClusterWithAnOwnableGridIsNotOfUnownableGridsOnly()
         {
-            ClusterTable read = Read(Head + "cluster|3|A/Farm|A/Barn|42|1|2|3|4|5|6|60|90|1\ngrid|10|0|0|A/Barn|1\n");
+            ClusterTable read = Read(Head + "cluster|3|A/Farm|A/Barn|42|1|2|3|4|5|6|60|90|1|0\ngrid|10|0|0|A/Barn|1\n");
             Assert.False(read.Cluster(3).OnlyUnownable);
 
             read.Loaded(id => true, id => true);
@@ -364,7 +423,12 @@ namespace Scrapyard.UnitTests.Tracking
         [Fact]
         public void AnErrorDoesNotRepeatALongField()
         {
-            string error = Error(Head + "cluster|" + new string('9', 5000) + "|A/Farm|A/Barn|42|1|2|3|4|5|6|60|90|0\n");
+            string error = Error(Head + "cluster|" + new string('9', 5000) + "|A/Farm|A/Barn|42|1|2|3|4|5|6|60|90|0|0\n");
+            Assert.Contains("not a cluster id", error);
+            Assert.True(error.Length < 100, error);
+
+            error = Error(Head + "cluster|3|A/Farm|A/Barn|42|1|2|3|4|5|6|60|90|0|" + new string('9', 5000) + "\n");
+            Assert.StartsWith("line 3: Discovered", error);
             Assert.True(error.Length < 100, error);
         }
 
