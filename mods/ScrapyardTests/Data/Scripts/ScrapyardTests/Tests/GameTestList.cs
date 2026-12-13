@@ -39,6 +39,8 @@ namespace Scrapyard.Tests
                 new SplitThreeTest(),
                 new RunnerBlockBudgetTest(),
                 new DirectorTest(),
+                new LootWorldTest(),
+                new LootDatapadsTest(),
                 new TableSavedFirstTest(),
                 new SessionHandoverSaveTest(),
                 new HalfClusterSavedFirstTest(),

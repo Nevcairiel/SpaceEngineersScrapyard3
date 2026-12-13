@@ -28,6 +28,8 @@ split-parts
 split-three-parts
 runner-block-budget
 director-spawns
+loot-world
+loot-datapads
 table-saved-first
 session-handover-save
 half-cluster-saved-first
