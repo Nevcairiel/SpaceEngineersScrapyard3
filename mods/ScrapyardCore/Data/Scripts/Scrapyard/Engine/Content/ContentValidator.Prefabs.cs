@@ -292,7 +292,9 @@ namespace Scrapyard.Engine.Content
             {
                 HashSet<string> unsure = ModsWithErrors();
 
-                // A structure gets its own set or its profile's; one without takes the loot of the theme it is spawned in.
+                // A structure gets its own set or its profile's; one without takes the loot of
+                // the theme it is spawned in, or, in a cluster spawned without a theme, that of
+                // the Defaults of the anchor's mod.
                 var users = new Dictionary<string, List<StructureDef>>();
                 foreach (StructureDef structure in _registry.Structures.Values)
                 {
@@ -308,6 +310,19 @@ namespace Scrapyard.Engine.Content
                     {
                         if (structure.Loot == null)
                             GetsLoot(users, theme.Loot, structure);
+                    }
+                }
+
+                // A structure can be spawned alone, as the anchor of its own cluster, when its
+                // mod's Defaults name the Owner such a cluster belongs to (/sy structure).
+                foreach (StructureDef anchor in _registry.Structures.Values)
+                {
+                    if (anchor.DefaultLoot == null || !CanSpawnAlone(anchor))
+                        continue;
+                    foreach (StructureDef structure in StructuresWith(anchor))
+                    {
+                        if (structure.Loot == null)
+                            GetsLoot(users, anchor.DefaultLoot, structure);
                     }
                 }
 
@@ -344,21 +359,45 @@ namespace Scrapyard.Engine.Content
             // give, and what the slots of those structures can give.
             private List<StructureDef> StructuresOf(ThemeDef theme)
             {
-                var found = new List<StructureDef>();
                 var open = new Queue<SlotDef>();
                 open.Enqueue(theme.Anchor);
                 foreach (SlotDef slot in theme.Slots)
                     open.Enqueue(slot);
+                return StructuresReached(new List<StructureDef>(), open);
+            }
 
+            // Every structure a cluster with this anchor and no theme can hold: the anchor,
+            // what its slots can give, and what the slots of those structures can give.
+            private List<StructureDef> StructuresWith(StructureDef anchor)
+            {
+                var open = new Queue<SlotDef>(anchor.Slots);
+                return StructuresReached(new List<StructureDef> { anchor }, open);
+            }
+
+            // Without an Owner in its mod's Defaults, /sy structure refuses it.
+            private bool CanSpawnAlone(StructureDef structure)
+            {
+                ModContent mod;
+                return _registry.Known.TryGetValue(structure.Mod, out mod) && mod != null && mod.Defaults.Owner != null;
+            }
+
+            // found, with every structure the open slots can give added, and in turn what the
+            // slots of those structures can give. A slot that never places anything gives nothing.
+            private List<StructureDef> StructuresReached(List<StructureDef> found, Queue<SlotDef> open)
+            {
                 while (open.Count > 0)
                 {
-                    foreach (StructureDef structure in StructuresFrom(open.Dequeue().Ref, true))
+                    SlotDef slot = open.Dequeue();
+                    if (slot.Count.Max < 1 || slot.Chance <= 0)
+                        continue;
+
+                    foreach (StructureDef structure in StructuresFrom(slot.Ref, true))
                     {
                         if (found.Contains(structure))
                             continue;
                         found.Add(structure);
-                        foreach (SlotDef slot in structure.Slots)
-                            open.Enqueue(slot);
+                        foreach (SlotDef next in structure.Slots)
+                            open.Enqueue(next);
                     }
                 }
 

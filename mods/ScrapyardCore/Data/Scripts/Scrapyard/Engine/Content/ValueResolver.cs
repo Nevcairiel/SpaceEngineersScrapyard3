@@ -26,12 +26,15 @@ namespace Scrapyard.Engine.Content
         }
 
         /// <summary>
-        /// The loot rule set for a structure spawned in a theme, or null for none: the
-        /// structure's own or its profile's, else the theme's.
+        /// The loot rule set for a piece of a cluster, or null for none: the piece's own or
+        /// its profile's, else the theme's. A cluster spawned without a theme (theme null)
+        /// takes the loot of the Defaults of its anchor's mod in the theme's place, for every
+        /// piece, also one a slot brought from another mod. anchor: the cluster's anchor,
+        /// which is the piece itself for the anchor; read only when theme is null.
         /// </summary>
-        public static string LootFor(StructureDef structure, ThemeDef theme)
+        public static string LootFor(StructureDef piece, StructureDef anchor, ThemeDef theme)
         {
-            string loot = structure.Loot ?? theme.Loot;
+            string loot = piece.Loot ?? (theme != null ? theme.Loot : anchor.DefaultLoot);
             return string.IsNullOrEmpty(loot) ? null : loot;
         }
 
@@ -256,6 +259,9 @@ namespace Scrapyard.Engine.Content
                 def.LootFrom = own.Loot != null ? null : fromProfile;
                 if (!string.IsNullOrEmpty(def.Loot))
                     def.Loot = ContentIds.Qualify(def.Loot, def.LootFrom?.Mod ?? _mod.Id);
+
+                // Spawned alone, with no theme around it, the defaults stand where the theme would.
+                def.DefaultLoot = string.IsNullOrEmpty(defaults.Loot) ? null : ContentIds.Qualify(defaults.Loot, _mod.Id);
 
                 return Slots(structure.Slots, at, def.Slots, "structure");
             }

@@ -48,6 +48,10 @@ namespace Scrapyard.Engine.Content
                         structure.Loot = "";
                     }
 
+                    // A wrong name in the Defaults is reported where it is written (below).
+                    if (structure.DefaultLoot != null && !_registry.LootRuleSets.ContainsKey(structure.DefaultLoot))
+                        structure.DefaultLoot = null;
+
                     // Without its processing a piece would spawn with blocks the author
                     // meant to take out, so it is not used.
                     SetUse reason = null;

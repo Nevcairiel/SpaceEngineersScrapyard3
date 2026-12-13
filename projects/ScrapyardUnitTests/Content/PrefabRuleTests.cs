@@ -372,6 +372,84 @@ namespace Scrapyard.UnitTests.Content
         }
 
         [Fact]
+        public void AStructureThatGetsTheSetOnlyWhenSpawnedAloneCounts()
+        {
+            WithAPlant();
+
+            // The plant is in no theme; spawned alone it takes the set of its mod's Defaults, which name an Owner.
+            Load("<Defaults Owner=\"SPRT\" Loot=\"L\" /><Structure Prefab=\"Hall\" /><Structure Prefab=\"Plant\" />" + Theme + Reactors);
+            Assert.Empty(Said());
+
+            // With loot of its own it never takes the Defaults' set.
+            Load("<Defaults Owner=\"SPRT\" Loot=\"L\" /><Structure Prefab=\"Hall\" /><Structure Prefab=\"Plant\" Loot=\"\" />" + Theme + Reactors);
+            Assert.Equal(new[] { "W A LootRules 'L': rule 1" + FillsNothing }, Said());
+        }
+
+        [Fact]
+        public void APieceAStructureSpawnedAloneCanGiveCountsForTheAnchorsDefaults()
+        {
+            WithAPlant();
+
+            // Another mod's plant, without Defaults of its own, reached only through the slot of a hall that is in no theme.
+            Load("<Defaults Owner=\"SPRT\" Loot=\"L\" /><Structure Prefab=\"Hall\"><Slot Ref=\"B/Plant\">" + Scatter + "</Slot></Structure>" + Reactors, "<Structure Prefab=\"Plant\" />");
+            Assert.Empty(Said());
+
+            // Without the slot, nothing of mod A can bring it.
+            Load("<Defaults Owner=\"SPRT\" Loot=\"L\" /><Structure Prefab=\"Hall\" />" + Reactors, "<Structure Prefab=\"Plant\" />");
+            Assert.Equal(new[] { "W A LootRules 'L': rule 1" + FillsNothing }, Said());
+
+            // With loot of its own the plant keeps that, in a cluster of mod A's anchor too.
+            Load("<Defaults Owner=\"SPRT\" Loot=\"L\" /><Structure Prefab=\"Hall\"><Slot Ref=\"B/Plant\">" + Scatter + "</Slot></Structure>" + Reactors, "<Structure Prefab=\"Plant\" Loot=\"\" />");
+            Assert.Equal(new[] { "W A LootRules 'L': rule 1" + FillsNothing }, Said());
+        }
+
+        [Fact]
+        public void AStructureOfAModWithoutAnOwnerInItsDefaultsIsNeverSpawnedAlone()
+        {
+            WithAPlant();
+
+            // /sy structure refuses the plant, so only the hall gets the set, through the theme.
+            Load("<Defaults Loot=\"L\" /><Structure Prefab=\"Hall\" /><Structure Prefab=\"Plant\" />" + Theme + Reactors);
+            Assert.Equal(new[] { "W A LootRules 'L': rule 1" + FillsNothing }, Said());
+        }
+
+        [Fact]
+        public void AnAnchorWithLootOfItsOwnStillGivesTheDefaultsToItsPiecesAlsoThroughAnExtension()
+        {
+            WithAPlant();
+
+            // Mod B's plant is reached only through B's extension of A's pool, which only the hall's slot draws from.
+            Load("<Defaults Owner=\"SPRT\" Loot=\"L\" /><Structure Prefab=\"Hall\" Loot=\"\"><Slot Ref=\"Cars\">" + Scatter + "</Slot></Structure>"
+                + "<Structure Prefab=\"Shed\" /><Pool Id=\"Cars\"><Entry Ref=\"Shed\" /></Pool>" + Reactors,
+                "<Structure Prefab=\"Plant\" /><Pool Id=\"A/Cars\" Mode=\"Extend\"><Entry Ref=\"Plant\" /></Pool>");
+            Assert.Empty(Said());
+        }
+
+        [Theory]
+        [InlineData("Chance=\"0\"")]
+        [InlineData("Count=\"0\"")]
+        public void ASlotThatNeverPlacesAnythingGivesNoUserInATheme(string never)
+        {
+            WithAPlant();
+
+            Load("<Structure Prefab=\"Hall\" /><Structure Prefab=\"Plant\" /><Theme Id=\"T\" Owner=\"SPRT\" Loot=\"L\"><Anchor Ref=\"Hall\" /><Slot Ref=\"Plant\" " + never + ">"
+                + Scatter + "</Slot></Theme>" + Reactors);
+            Assert.Contains("W A LootRules 'L': rule 1" + FillsNothing, Said());
+        }
+
+        [Theory]
+        [InlineData("Chance=\"0\"")]
+        [InlineData("Count=\"0\"")]
+        public void ASlotThatNeverPlacesAnythingGivesNoUserAlone(string never)
+        {
+            WithAPlant();
+
+            Load("<Defaults Owner=\"SPRT\" Loot=\"L\" /><Structure Prefab=\"Hall\"><Slot Ref=\"B/Plant\" " + never + ">" + Scatter + "</Slot></Structure>" + Reactors,
+                "<Structure Prefab=\"Plant\" />");
+            Assert.Contains("W A LootRules 'L': rule 1" + FillsNothing, Said());
+        }
+
+        [Fact]
         public void NotForASetNothingGetsNorWhereAnErrorMayHaveTakenOutItsStructure()
         {
             Load("<Structure Prefab=\"Hall\" />" + Theme + Reactors);

@@ -24,6 +24,7 @@ Structure Complete/Barrow
   ProcessingFrom: at Complete: Scrapyard/Manifest.xml: Defaults ''
   LootFrom: (null)
   Loot: (null)
+  DefaultLoot: "Complete/DefaultLoot"
   Piece: PieceMeasure
     Source: Override
     SourceGrid: 0
@@ -75,6 +76,7 @@ Structure Complete/Crate Prefab
   ProcessingFrom: at Complete: Scrapyard/Manifest.xml: Defaults ''
   LootFrom: (null)
   Loot: (null)
+  DefaultLoot: "Complete/DefaultLoot"
   Piece: PieceMeasure
     Source: Override
     SourceGrid: 0
@@ -126,6 +128,7 @@ Structure Complete/Dumpster Prefab
   ProcessingFrom: at Complete: Scrapyard/Manifest.xml: Defaults ''
   LootFrom: (null)
   Loot: (null)
+  DefaultLoot: "Complete/DefaultLoot"
   Piece: PieceMeasure
     Source: MainGrid
     SourceGrid: 0
@@ -175,6 +178,7 @@ Structure Complete/Fence
   ProcessingFrom: (null)
   LootFrom: (null)
   Loot: ""
+  DefaultLoot: "Complete/DefaultLoot"
   Piece: PieceMeasure
     Source: MainGrid
     SourceGrid: 0
@@ -227,6 +231,7 @@ Structure Complete/Hangar
   ProcessingFrom: (null)
   LootFrom: (null)
   Loot: "Complete/OwnLoot"
+  DefaultLoot: "Complete/DefaultLoot"
   Piece: PieceMeasure
     Source: Override
     SourceGrid: 0
@@ -327,6 +332,7 @@ Structure Complete/Silo
   ProcessingFrom: (null)
   LootFrom: (null)
   Loot: "Complete/DefaultLoot"
+  DefaultLoot: "Complete/DefaultLoot"
   Piece: PieceMeasure
     Source: Override
     SourceGrid: 0
@@ -406,6 +412,7 @@ Structure Complete/Tank
   ProcessingFrom: at Complete: Scrapyard/Manifest.xml: StructureProfile 'Building'
   LootFrom: at Complete: Scrapyard/Manifest.xml: StructureProfile 'Building'
   Loot: "Complete/ProfileLoot"
+  DefaultLoot: "Complete/DefaultLoot"
   Piece: PieceMeasure
     Source: Block
     SourceGrid: 1
@@ -463,6 +470,7 @@ Structure CompleteAddOn/Tower
   ProcessingFrom: at Complete: Scrapyard/Manifest.xml: StructureProfile 'Building'
   LootFrom: at Complete: Scrapyard/Manifest.xml: StructureProfile 'Building'
   Loot: "Complete/ProfileLoot"
+  DefaultLoot: (null)
   Piece: PieceMeasure
     Source: MainGrid
     SourceGrid: 0

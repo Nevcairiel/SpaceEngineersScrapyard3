@@ -285,6 +285,149 @@ namespace Scrapyard.UnitTests.Content
             Assert.Equal("Good", Assert.Single(content.DatapadSets[0].Entries).Title);
         }
 
+        // --- datapads the game would cut ----------------------------------------------
+
+        private DatapadSet Datapads(string datapad)
+        {
+            return Build("<DatapadSet Id=\"Stories\">" + datapad + "<Datapad Title=\"Good\">Fine.</Datapad></DatapadSet>").DatapadSets.Single();
+        }
+
+        [Fact]
+        public void ABodyOfTheGamesLimitStays()
+        {
+            DatapadSet set = Datapads("<Datapad Title=\"Long\">" + new string('a', 1000) + "</Datapad>");
+
+            Assert.Empty(_log.Messages);
+            Assert.Equal(new[] { "Long", "Good" }, set.Entries.Select(e => e.Title));
+            Assert.Equal(1000, set.Entries[0].Body.Length);
+        }
+
+        [Fact]
+        public void ABodyOneOverTheGamesLimitIsLeftOutAndTheSetStays()
+        {
+            DatapadSet set = Datapads("<Datapad Title=\"Long\">" + new string('a', 1001) + "</Datapad>");
+
+            var message = TestContent.OnlyError(_log);
+            Assert.Equal("DatapadSet", message.Kind);
+            Assert.Equal("Stories", message.Id);
+            Assert.Equal("datapad 1 'Long': its text is 1001 UTF-16 units long once its indentation is removed (most characters are one unit, an emoji two), and the game keeps only the first 1000. The datapad is left out",
+                message.Text);
+            Assert.Equal("Good", Assert.Single(set.Entries).Title);
+        }
+
+        [Fact]
+        public void ABodyIsMeasuredAfterCleaning()
+        {
+            // Ten indented lines of 99 characters: 1085 written, 999 once cleaned.
+            string body = "\n" + string.Join("\n", Enumerable.Repeat("        " + new string('a', 99), 10)) + "\n    ";
+            Assert.True(body.Length > 1000);
+
+            DatapadSet set = Datapads("<Datapad Title=\"Indented\">" + body + "</Datapad>");
+
+            Assert.Empty(_log.Messages);
+            Assert.Equal(999, set.Entries[0].Body.Length);
+        }
+
+        [Fact]
+        public void ABodyIsMeasuredInUtf16Units()
+        {
+            // 999 characters and one outside the Basic Multilingual Plane, which takes two units.
+            Datapads("<Datapad Title=\"Long\">" + new string('a', 999) + "\U0001D11E</Datapad>");
+
+            Assert.Contains("its text is 1001 UTF-16 units long", TestContent.OnlyError(_log).Text);
+        }
+
+        [Fact]
+        public void ATitleOfTheGamesLimitStays()
+        {
+            DatapadSet set = Datapads("<Datapad Title=\"" + new string('t', 250) + "\">Text</Datapad>");
+
+            Assert.Empty(_log.Messages);
+            Assert.Equal(2, set.Entries.Count);
+        }
+
+        [Fact]
+        public void ATitleOneOverTheGamesLimitIsLeftOutAndTheSetStays()
+        {
+            string title = new string('t', 251);
+            DatapadSet set = Datapads("<Datapad Title=\"" + title + "\">Text</Datapad>");
+
+            Assert.Equal("datapad 1 '" + title + "': its Title is 251 UTF-16 units long (most characters are one unit, an emoji two), and the game keeps only the first 250. The datapad is left out",
+                TestContent.OnlyError(_log).Text);
+            Assert.Equal("Good", Assert.Single(set.Entries).Title);
+        }
+
+        [Fact]
+        public void ATitleIsMeasuredInUtf16UnitsOverTheLimit()
+        {
+            // 249 characters and one outside the Basic Multilingual Plane: 250 characters, 251 units.
+            DatapadSet set = Datapads("<Datapad Title=\"" + new string('t', 249) + "\U0001D11E\">Text</Datapad>");
+
+            Assert.Contains("its Title is 251 UTF-16 units long", TestContent.OnlyError(_log).Text);
+            Assert.Equal("Good", Assert.Single(set.Entries).Title);
+        }
+
+        [Fact]
+        public void ATitleIsMeasuredInUtf16UnitsAtTheLimit()
+        {
+            // 248 characters and one outside the Basic Multilingual Plane: 250 units, which the game keeps.
+            DatapadSet set = Datapads("<Datapad Title=\"" + new string('t', 248) + "\U0001D11E\">Text</Datapad>");
+
+            var message = Assert.Single(_log.Messages);
+            Assert.Equal(ContentSeverity.Warning, message.Severity);
+            Assert.Contains("its Title holds a character outside the Basic Multilingual Plane", message.Text);
+            Assert.Equal(2, set.Entries.Count);
+        }
+
+        [Fact]
+        public void HasSurrogateFindsAnySurrogateUnitAlsoALoneOne()
+        {
+            // Not as theory data: the test runner turns a lone surrogate in it into U+FFFD.
+            Assert.True(DatapadText.HasSurrogate("a\uD834b"));
+            Assert.True(DatapadText.HasSurrogate("a\uDD1Eb"));
+            Assert.True(DatapadText.HasSurrogate("\uD834\uDD1E"));
+        }
+
+        [Fact]
+        public void HasSurrogateIsFalseForTextOfTheBasicMultilingualPlane()
+        {
+            Assert.False(DatapadText.HasSurrogate("Gr\u00FC\u00DFe \u6771\u4EAC \uFFFD"));
+        }
+
+        [Fact]
+        public void ACharacterOutsideTheBasicMultilingualPlaneInTheTitleIsAWarning()
+        {
+            DatapadSet set = Datapads("<Datapad Title=\"Clef \U0001D11E\">Text</Datapad>");
+
+            var message = Assert.Single(_log.Messages);
+            Assert.Equal(ContentSeverity.Warning, message.Severity);
+            Assert.Equal("datapad 1 'Clef \U0001D11E': its Title holds a character outside the Basic Multilingual Plane, such as an emoji. A world loaded from its XML sector file loses that character",
+                message.Text);
+            Assert.Equal(2, set.Entries.Count);
+        }
+
+        [Fact]
+        public void ACharacterOutsideTheBasicMultilingualPlaneInTheBodyIsAWarning()
+        {
+            DatapadSet set = Datapads("<Datapad Title=\"Clef\">A clef: \U0001D11E.</Datapad>");
+
+            var message = Assert.Single(_log.Messages);
+            Assert.Equal(ContentSeverity.Warning, message.Severity);
+            Assert.Equal("datapad 1 'Clef': its text holds a character outside the Basic Multilingual Plane, such as an emoji. A world loaded from its XML sector file loses that character",
+                message.Text);
+            Assert.Equal("A clef: \U0001D11E.", set.Entries[0].Body);
+        }
+
+        [Fact]
+        public void TextOfTheBasicMultilingualPlaneOnlyGivesNoWarning()
+        {
+            // Accents, a dash, CJK and symbols: one UTF-16 unit each.
+            DatapadSet set = Datapads("<Datapad Title=\"Gr\u00FC\u00DFe aus \u00C6r\u00F8sk\u00F8bing\">\u00C7a va \u2014 \u6771\u4EAC \u2713 \u00BD \u20AC \uFFFD</Datapad>");
+
+            Assert.Empty(_log.Messages);
+            Assert.Equal(2, set.Entries.Count);
+        }
+
         [Theory]
         [InlineData("One line.", "One line.")]
         [InlineData("\n\n      First.\n      Second.\n\n", "First.\nSecond.")]

@@ -106,7 +106,7 @@ namespace Scrapyard.UnitTests.Content
             Assert.True(silo.GroundOffsetIsOwn);
             Assert.Equal(8f, silo.MaxSlope);
             Assert.Equal(new[] { "ScrapyardExample/StripLegacyHelpers" }, silo.Processing);
-            Assert.Equal("ScrapyardExample/BasicLoot", ValueResolver.LootFor(silo, farm));
+            Assert.Equal("ScrapyardExample/BasicLoot", ValueResolver.LootFor(silo, silo, farm));
 
             StructureDef hangar = registry.Structures["ScrapyardExample/(NPC-SY) Hangar #01"];
             Assert.Equal(-0.5f, hangar.GroundOffset);

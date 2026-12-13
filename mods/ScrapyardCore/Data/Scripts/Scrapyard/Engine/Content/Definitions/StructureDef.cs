@@ -53,9 +53,17 @@ namespace Scrapyard.Engine.Content.Definitions
 
         /// <summary>
         /// The structure's own loot rule set or its profile's. Null: it takes the loot of the
-        /// theme it is spawned in. Empty: it never has loot. See ValueResolver.LootFor.
+        /// theme it is spawned in, or without a theme that of its anchor's DefaultLoot. Empty:
+        /// it never has loot. See ValueResolver.LootFor.
         /// </summary>
         public string Loot;
+
+        /// <summary>
+        /// The loot rule set of the Defaults of the structure's own mod. Null: none, also when
+        /// the Defaults name a set that isn't there. Read only when the structure is the
+        /// anchor of a cluster spawned without a theme. See ValueResolver.LootFor.
+        /// </summary>
+        public string DefaultLoot;
 
         /// <summary>The shape of the prefab as it will spawn. Set when the content is validated.</summary>
         public PieceMeasure Piece;

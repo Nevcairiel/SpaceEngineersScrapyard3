@@ -224,11 +224,35 @@ namespace Scrapyard.Engine.Content
                     ok = false;
                 }
 
+                // The game cuts a longer title or text without a word, and the story loses its end.
+                if (!string.IsNullOrWhiteSpace(entry.Title) && entry.Title.Length > DatapadText.MaxTitleLength)
+                {
+                    log.Error(at, which + "its Title is " + entry.Title.Length + " UTF-16 units long (most characters are one unit, an emoji two), and the game keeps only the first "
+                        + DatapadText.MaxTitleLength + ". The datapad is left out");
+                    ok = false;
+                }
+
+                if (entry.Body != null && entry.Body.Length > DatapadText.MaxBodyLength)
+                {
+                    log.Error(at, which + "its text is " + entry.Body.Length + " UTF-16 units long once its indentation is removed (most characters are one unit, an emoji two), and the game keeps only the first "
+                        + DatapadText.MaxBodyLength + ". The datapad is left out");
+                    ok = false;
+                }
+
                 if (datapad.Weight != null)
                     ok &= ValueParser.Weight(datapad.Weight, which + "Weight", at, log, out entry.Weight);
 
-                if (ok)
-                    set.Entries.Add(entry);
+                if (!ok)
+                    continue;
+
+                // The game leaves such a character out of the XML sector file; only the binary
+                // one keeps it, and a world without the binary file is loaded from the XML.
+                if (DatapadText.HasSurrogate(entry.Title))
+                    log.Warning(at, which + "its Title holds a character outside the Basic Multilingual Plane, such as an emoji. A world loaded from its XML sector file loses that character");
+                if (DatapadText.HasSurrogate(entry.Body))
+                    log.Warning(at, which + "its text holds a character outside the Basic Multilingual Plane, such as an emoji. A world loaded from its XML sector file loses that character");
+
+                set.Entries.Add(entry);
             }
 
             content.DatapadSets.Add(set);

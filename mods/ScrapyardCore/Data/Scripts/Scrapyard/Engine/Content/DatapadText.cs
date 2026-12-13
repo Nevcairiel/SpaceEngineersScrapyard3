@@ -7,6 +7,18 @@ namespace Scrapyard.Engine.Content
     public static class DatapadText
     {
         /// <summary>
+        /// The longest body a datapad keeps, in UTF-16 units: the game cuts a longer one
+        /// (MyObjectBuilder_Datapad.DATA_CHAR_LIMIT).
+        /// </summary>
+        public const int MaxBodyLength = 1000;
+
+        /// <summary>
+        /// The longest title a datapad keeps, in UTF-16 units: the game cuts a longer one
+        /// (MyObjectBuilder_Datapad.NAME_CHAR_LIMIT).
+        /// </summary>
+        public const int MaxTitleLength = 250;
+
+        /// <summary>
         /// Removes the file's indentation and the empty lines at the start and end, and keeps
         /// the blank lines between paragraphs. Doubled braces become single ones. Returns
         /// false with the reason when the text is empty or holds a placeholder: {…} is
@@ -81,6 +93,20 @@ namespace Scrapyard.Engine.Content
 
             text = result.ToString();
             return true;
+        }
+
+        /// <summary>
+        /// Whether the text holds any surrogate code unit, paired or alone. A character
+        /// outside the Basic Multilingual Plane, such as an emoji, is a pair of them.
+        /// </summary>
+        public static bool HasSurrogate(string text)
+        {
+            foreach (char ch in text)
+            {
+                if (char.IsSurrogate(ch))
+                    return true;
+            }
+            return false;
         }
     }
 }

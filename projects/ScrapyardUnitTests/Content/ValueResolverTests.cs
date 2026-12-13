@@ -172,10 +172,10 @@ namespace Scrapyard.UnitTests.Content
             var theme = new ThemeDef { Loot = "ThemeLoot" };
             var bare = new ThemeDef();
 
-            Assert.Equal("Own", ValueResolver.LootFor(new StructureDef { Loot = "Own" }, theme));
-            Assert.Equal("ThemeLoot", ValueResolver.LootFor(new StructureDef(), theme));
-            Assert.Null(ValueResolver.LootFor(new StructureDef(), bare));
-            Assert.Equal("Own", ValueResolver.LootFor(new StructureDef { Loot = "Own" }, bare));
+            Assert.Equal("Own", ValueResolver.LootFor(new StructureDef { Loot = "Own" }, new StructureDef(), theme));
+            Assert.Equal("ThemeLoot", ValueResolver.LootFor(new StructureDef(), new StructureDef(), theme));
+            Assert.Null(ValueResolver.LootFor(new StructureDef(), new StructureDef(), bare));
+            Assert.Equal("Own", ValueResolver.LootFor(new StructureDef { Loot = "Own" }, new StructureDef(), bare));
         }
 
         [Fact]
@@ -189,8 +189,8 @@ namespace Scrapyard.UnitTests.Content
             Assert.Equal("Scrap/Basic", farm.Loot);
             Assert.Null(ruin.Loot);
             // The structure says it never holds loot, in any theme.
-            Assert.Null(ValueResolver.LootFor(Structure(mod, "Rock"), farm));
-            Assert.Null(ValueResolver.LootFor(new StructureDef(), ruin));
+            Assert.Null(ValueResolver.LootFor(Structure(mod, "Rock"), Structure(mod, "Rock"), farm));
+            Assert.Null(ValueResolver.LootFor(new StructureDef(), new StructureDef(), ruin));
         }
 
         // --- themes -------------------------------------------------------------------
