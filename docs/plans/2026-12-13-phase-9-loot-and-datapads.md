@@ -3,7 +3,7 @@
 > **Written 2026-12-13.** Task 1, the spike, is done; its findings are below and in the
 > notes (*Loot*). Tasks 2 to 7 were written out after it and after Hendrik's answers, and
 > rewritten after Astra's review of the plan (19 findings). Tasks 2 to 4 are done. No
-> question is open.
+> question is open. Task 5's text was rewritten after Astra's review of it.
 
 **Goal:** The containers of a spawned cluster hold what the loot rule sets say, not what the
 prefab file had in them, and datapads with story texts lie in some of them. Nothing of loot is saved: a cluster that was saved before its
@@ -646,61 +646,156 @@ where it is about order or budget)
 
 ### Task 5: The game's side of an inventory
 
+Rewritten after Astra's review of this task's text (2026-12-13, thirteen findings). Astra
+compiled every call named here against the mod's whitelist analyzer (read and compiled,
+not run); the fixtures of the cases are proposals until they have run on the dev server.
+
 **Files:**
 - Create: `Game/Loot/GameLootWorld.cs`
-- Test: an in-game case `loot-world` (first session), named in `tools/InGameCases.txt`
+- Test: two in-game cases, `loot-world` and `loot-datapads`, in `GameTestList.First()`
+  before the cases that prepare the save, and under `[first]` in `tools/InGameCases.txt`
 
 **What is built**
 
-`GameLootWorld`, the game's `ILootWorld`, game thread only, with the calls task 1 ran
-(notes, *Loot*). Every call new to the mod is checked in the decompiled game and against
-the whitelist first, and goes into the notes.
+`GameLootWorld(Func<long, bool> isPlayer, Action<string> log)`, the game's `ILootWorld`,
+game thread only. `isPlayer` is the one the tracker gets (`ScrapyardSession`: `id =>
+MyAPIGateway.Players.TryGetSteamId(id) != 0`). It keeps nothing between calls: no grid,
+block or inventory reference, no answer about owners, nothing of the tracker's table.
+Every call new to the mod goes into the notes, marked as read or as run.
 
-- `Blocks`: the grid by its entity id; nothing when it is gone, `MarkedForClose` or
-  claimed (`ClusterTracker.Claimed`). Its blocks with `FatBlock != null &&
-  FatBlock.HasInventory`, sorted by `Min`; type and subtype from `BlockDefinition.Id`;
-  a block that throws while it is read is logged and left out, the others are listed
-  (the world takes a log of its own for this, an `Action<string>`, guarded: the queue
-  cannot see a block the world left out).
-- Finding a block again, in `Empty`, `Fill` and `AddDatapad`: the grid by id (not
-  closing), `GetCubeBlock(Min)`, its fat block's entity id as listed and not closing,
-  `GetInventory(0)` fetched afresh. No inventory reference is kept between calls. Then
-  the grid's owners, read afresh, before anything is changed.
-- `Fill`: the container type is looked up **before** the inventory is cleared; null or
-  no `Items` answers *no container type* and changes nothing. Then `Clear()`, then
-  `GenerateContent`. When that throws, `DeselectAll()` is called on the definition (its
-  selection state is shared and the game resets it only at the end of a clean run; check
-  that the call passes the whitelist, and if it does not, stop and say so), and the
-  answer is *failed* with a text that says the inventory had been cleared: the block is
-  empty or partly filled then (the game adds item by item), and it is left so. After a
-  clean run:
-  *done* when the inventory holds an item, else *nothing generated*.
-- `AddDatapad`: `CanItemsBeAdded` first; then add, and answer true only when the amount
-  of that item in the inventory rose (two equal datapads stack, so compare amounts, not
-  item counts). `CanItemsBeAdded` does not look at item slots; the check afterwards does.
+- **A grid** is found by `MyAPIGateway.Entities.GetEntityById` as an `IMyCubeGrid`; one
+  that is missing, `Closed` or `MarkedForClose` is gone (the lookup can still give a
+  marked one). Then its owners, afresh: `ClusterTracker.Claimed(grid, isPlayer)`.
+- **`Blocks`** appends to `into` and leaves what is in it. `grid.GetBlocks(list)`
+  without a predicate; each block read in a guard of its own; a block counts with a fat
+  block that is not closed or closing and `HasInventory`. `LootBlock`: type and subtype
+  from `BlockDefinition.Id` as `GameData` writes them, the grid's and the fat block's
+  entity ids, `Min`. Only the new entries are sorted, by `Min.X`, then `Y`, then `Z`. A
+  block whose reading throws costs that block:
+  `Scrapyard: error: loot: grid <id>, block at (<x>,<y>,<z>): reading it: <whole text,
+  one line>` through the world's log, with what could be read of it (the listing index
+  when not even the position); the log is guarded, null allowed. Failing to get the
+  grid's list or its owners is thrown on: the queue's guard takes the grid.
+- **A block is found again** in `Empty`, `Fill` and `AddDatapad`: the listed grid as
+  above; `GetCubeBlock(block.Min)`, and the slim block's own `Min` must equal it
+  (`GetCubeBlock` answers for any cell of a larger block); its fat block not closed or
+  closing, with the listed entity id (never 0), on this grid; `InventoryCount` above 0
+  and `GetInventory(0)`. A block is never followed to another grid by its id.
+- **The order in a call:** the grid, the block and its first inventory, the owners, for
+  `Fill` the container type, and only then a change.
+
+| What is found | `Blocks` | `Empty` | `Fill` | `AddDatapad` |
+|---|---|---|---|---|
+| Grid missing, no grid, closed or closing | nothing | `Gone` | `Gone` | false |
+| Grid claimed by a player | nothing | `Claimed` | `Claimed` | false |
+| Nothing at `Min`, or the block's `Min` is another | what is there now | `Gone` | `Gone` | false |
+| Another fat block id at `Min` | the new block | `Gone` | `Gone` | false |
+| Fat block missing, closed or closing | left out | `Gone` | `Gone` | false |
+| The block is on another grid now | not on the old grid | `Gone` | `Gone` | false |
+| No inventory | left out | `Gone` | `Gone` | false |
+| Inventory is no `MyInventory` | listed | as usual | `Failed`, nothing cleared | as usual |
+| Container type null, `Items` null or empty | | | `NoContainerType`, nothing cleared | |
+| `Clear()` throws | | `Failed` | `Failed`, nothing generated | |
+| `GenerateContent` throws | | | `DeselectAll()`, `Failed` | |
+| Clean run, inventory empty | | `Done` | `NothingGenerated` | |
+| Clean run, inventory holds an item | | | `Done` | |
+| Datapad refused, or its amount did not rise | | | | false |
+| Its amount rose by one | | | | true |
+| Anything else the game throws | block's or queue's guard | `Failed` | `Failed` | thrown on |
+
+- **`Fill`:** `MyDefinitionManager.Static.GetContainerTypeDefinition(name)` before
+  anything is cleared; `IMyInventory.Clear()`; `((MyInventory)inventory)
+  .GenerateContent(definition)`. The texts of `Failed` say what happened: "clearing it
+  failed, some items may be gone: …"; "the inventory was cleared and filling it failed,
+  it may be empty or partly filled: …" (after `DeselectAll()`, which resets the
+  definition's shared selection state; if that throws too, both are in the text);
+  "it was filled, and reading it back failed: …". Nothing is cleared or tried twice.
+  The world writes no line for these; the queue does.
+- **`AddDatapad`:** `MyObjectBuilderSerializer.CreateNewObject<MyObjectBuilder_Datapad>
+  ("Datapad")` with `Name` and `Data`; its id from `GetId()`; `CanItemsBeAdded(1, id)`
+  must say yes; `GetItemAmount(id)` before and after `AddItems(1, builder)`; true only
+  when it rose by one. (`GetItemAmount` counts every datapad whatever its text, which
+  is right for a rise by one in one call. `CanItemsBeAdded` knows nothing of item
+  slots, `AddItems` answers nothing: hence the amounts.) What the game throws here is
+  thrown on; the queue logs it.
 - `Clear()` is the syncing call (read: it removes the items one by one on the server and
-  marks the inventory's state for clients). Not seen with a client; say so in the notes.
+  marks the inventory's state for clients). Not seen with a client; the notes say so.
 
-**The case** builds its content in the case, as `SplitTest` does (the testing mod has no
-content files and no prefab with items; the example mod's hangar has `Freight2` and
-`Freight3` with items from the prefab, the example's `ContainerTypes.sbc` has a type
-that gives only ice). It spawns the hangar with a runner and tracker of its own and no
-queue, and calls the world directly:
+**The cases.** Both build their content in the case, as `SplitTest` does, spawn with a
+runner and tracker of their own and **no queue**, call the world directly, write through
+a log of their own and assert on its lines, and on success and on failure cancel their
+jobs, take off every handler they hung on the game, unload tracker and runner and close
+every grid they made, split parts and placed blocks' grids included. No count on the
+session's table. A fixture that cannot be built as written here is reported, not bent.
 
-- Listing: the blocks expected by `Min`, written into the case, in order.
-- `Fill` with the ice-only type: the block holds ice and nothing the prefab had. `Empty`:
-  empty. A block not touched: what the prefab had.
-- A type the game does not have: *no container type*, the prefab's items still there.
-- A datapad: title and body read back character for character (blank lines, a long
-  line, non-ASCII); two equal ones stack and both answer true; one of 1001 characters
-  reads back as 1000 and a title of 251 as 250, **and the game's two fields equal the
-  engine's constants**; an inventory made full: false, nothing added.
-- A block with two inventories (placed for the case if the hangar has none): the second
-  is as before. A block that is not functional is listed and filled.
-- A grid given to the saved player identity (as `ClaimTest` does) in the same update,
-  before the tracker's next update: `Blocks` lists nothing, `Fill` on a block listed
-  before answers *claimed*, its items untouched.
-- A block removed, and one put at the same `Min` again: *gone* both times.
+What the example mod gives: the hangar `(NPC-SY) Hangar #01` has `CubeBlock/Freight2` at
+`(-8,1,11)` (three rifle magazines and a medkit), `CubeBlock/Freight3` at `(-7,1,11)`
+(three magazines) and `InteriorTurret/LargeInteriorTurret` at `(-3,1,9)` (ten
+magazines); the case first finds out which live grid holds each. `ContainerTypes.sbc`:
+`(NPC-SY)O2H2-LootContainer` gives only ice; `(NPC-SY)CargoContainer-LootContainer` has
+27 kinds.
+
+`loot-world`:
+- **Listing:** the expected blocks with type, subtype, grid id, `Min`, and fat block ids
+  that are live, not 0 and distinct; an entry already in `into` stays first; two blocks
+  placed for the case with the same X and other Y and Z come in the right order.
+- **Filling and emptying:** `Fill` with the ice type: `Done`, ice above 0 and nothing
+  else. `Empty`: `Done`, no item; again: `Done`. An unknown type: `NoContainerType` and
+  the inventory exactly as it was. A block not touched holds exactly what the prefab
+  gave. (Contents are compared against copies taken before, not the live list.)
+- **Two inventories:** an `Assembler/LargeAssembler` placed for the case
+  (`IMyCubeGrid.AddBlock`), iron ingots put into its input and steel plates into its
+  output, both checked, before any production can move them. `Empty` empties the input
+  only. Input filled again by hand, then `Fill` with the ice type, which its constraint
+  refuses (checked first): `NothingGenerated`, input empty, output as it was.
+- **Not functional:** a `CargoContainer/LargeBlockSmallContainer` placed with build and
+  integrity at 0.1: not functional, listed, `Fill` answers `Done` and it holds ice.
+- **A filling that throws:** a handler of the case on the inventory's
+  `BeforeContentsChanged` that throws (a) before the first removal: `Failed` with the
+  clearing text, items still there; (b) only once the inventory is empty, so at the
+  first item `GenerateContent` adds, on the 27-kind type: `Failed` with the filling
+  text, no second try. For (b) the reset is shown: under `MyRandom.Instance.PushSeed`
+  with a seed found in the case to select a kind that is not the last, the same seeded
+  selection after the failed fill gives the same kind as before it (without
+  `DeselectAll()` it would not). The handler comes off in a `finally`, and the case
+  calls `DeselectAll()` itself when it cleans up.
+- **A claim:** as `ClaimTest` does, a founder-owned functional block on the grid of a
+  listed Freight block is given to the saved player identity
+  (`ChangeOwner(player, MyOwnershipShareModeEnum.None)`); in the same update, before
+  the tracker's next and without the case reading the owners first: `Blocks` appends
+  nothing, `Empty` and `Fill` answer `Claimed`, `AddDatapad` false, contents as they
+  were.
+- **Gone:** on a grid nobody claimed: a Freight block's builder taken
+  (`GetObjectBuilder(true)`, its `EntityId` set to 0), the block removed
+  (`RemoveBlock(slim, true)`): the old listing answers `Gone`. The copy added at the
+  same `Min`: another fat block id, given known contents; the old listing still answers
+  `Gone` and the new block's contents stay; a fresh listing works on it.
+- **Moved by a split after listing:** a listed block split off
+  (`IMyCubeGrid.Split(new List<IMySlimBlock> { slim }, true)`): the new grid is there,
+  the old one lives, the block kept its fat block id; with the old listing `Empty` and
+  `Fill` answer `Gone` and `AddDatapad` false, the moved inventory untouched; a listing
+  of the new grid finds it.
+- **Closing:** a grid `Close()`d: at once (marked for close) and after it is gone,
+  listing appends nothing, `Empty` and `Fill` answer `Gone`, `AddDatapad` false.
+- **A block that cannot be read while listing** cannot be provoked in the game; that
+  guard is read, and the notes say so.
+
+`loot-datapads`:
+- Title and body read back character for character (blank lines, a line of 200
+  characters, non-ASCII). Two equal datapads: one stack of two, both answers true. Two
+  with different text: two stacks, each with its own text.
+- `MyObjectBuilder_Datapad.DATA_CHAR_LIMIT == DatapadText.MaxBodyLength` and
+  `NAME_CHAR_LIMIT == DatapadText.MaxTitleLength`; a body of 1001 reads back as its
+  first 1000 characters and a title of 251 as its first 250.
+- Three refusals, each with its precondition shown before the world is called, each
+  answering false with the contents unchanged: a Freight inventory filled with stone
+  to what fits (`CanItemsBeAdded(1, datapad)` is false); an inventory with room whose
+  constraint refuses a datapad (the assembler's input); an inventory with room and
+  every item slot taken, where `CanItemsBeAdded` says yes and `AddItems` adds nothing
+  (an inventory set up for the case with a small `MaxItemCount`; check the effective
+  value the game gives it).
+- Items are read with `MyInventory.GetItems()` (the interface's parameterless
+  `GetItems()` is obsolete and a warning).
 
 ### Task 6: The runner, the session, what an admin sees
 
@@ -717,7 +812,8 @@ queue, and calls the world directly:
   callback, it calls `queue.Add(run.Job.Cluster, run.Plan, run.Job.Outcomes)` (the plan
   is the run's; `SpawnJob` has none to give). **Not in `Unload`,** which also calls
   `Left`. A cancelled job that had its anchor in the world is added like any other.
-- `ScrapyardSession`: made in the order tracker, queue, runner, director, commands;
+- `ScrapyardSession`: made in the order tracker, world (`GameLootWorld` with the
+  tracker's `isPlayer` and the session's log), queue, runner, director, commands;
   updated in `UpdateEngine` after the runner in a guard of its own (as the others:
   logged when the error changes or once in 3600 updates), with the existing callers of
   `UpdateEngine` (the six-argument call in `DirectorTest`) kept working; unloaded with
