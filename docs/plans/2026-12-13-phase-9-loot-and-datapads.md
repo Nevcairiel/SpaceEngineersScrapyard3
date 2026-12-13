@@ -2,7 +2,7 @@
 
 > **Written 2026-12-13.** Task 1, the spike, is done; its findings are below and in the
 > notes (*Loot*). Tasks 2 to 7 were written out after it and after Hendrik's answers, and
-> rewritten after Astra's review of the plan (19 findings). Tasks 2 to 6 are done. No
+> rewritten after Astra's review of the plan (19 findings). Tasks 2 to 7 are done. No
 > question is open. Task 6 was cut in two after Astra's review of its text (tasks 6 and 7;
 > the run by hand and the documents are task 8).
 
@@ -934,6 +934,18 @@ text (2026-12-13, six findings; every fixture found buildable by reading). The f
 are worked out from the code and have not run: two hangars 39 km apart as one job, the
 exact ticks of the interruptions, and this hangar's round trip through a save are first
 seen in this task's runs.
+
+**Done (2026-12-13),** reviewed by Astra (by reading), 35 in-game cases (30 and 5). No
+production code changed and no case found a fault in it. Every tick, count and line
+below came out as written. Beyond the text: the case's `GameLootWorld` has an
+`isPlayer` of the case's own that records its questions, and the claim part requires
+that the world asked about the player during the queue's update at T+5 and never
+before the change of owner (the line alone cannot tell a claimed block from one that
+is gone); each case compares its queue's whole log after the queue's unload (three
+lines, and none for the first reload case); the second reload case closes its grid in
+its leaving phase, on success and failure alike, finding it through the saved record
+when its note cannot be read and closing only a grid it can identify. `SplitTest`'s
+`Measured` and `Direction` are internal for the split part.
 
 **Files:**
 - Test only: in-game cases `loot-interrupted` (`GameTestList.First()`, after

@@ -1269,6 +1269,33 @@ unless marked read).
 - Every cluster the session's runner spawns gets its loot now, those of the other cases
   too; the Farm that is saved for the second session has three blocks a rule names.
 
+**Interrupted loot and the reload as run** (phase 9 task 7, the cases `loot-interrupted`
+and `loot-not-after-load-first`/`-second`; queues of the cases' own with one unit per
+tick, T the table's tick at the hand-over).
+- The ticks are fixed: T to T+2 nothing, T+3 piece 0 listed and rolled, T+4 its first
+  block, T+5 its second, T+6 the next piece begun, and so on; the summary line comes in
+  the tick of the last unit. The hangar's `Freight2` is before `Freight3` (lower
+  `Min.X`), whatever the prefab file's order.
+- A part of an own split is in the record under its piece by T+1; its container is
+  listed and filled with the piece (1 filled).
+- A piece whose grid was closed before its turn costs its one unit and counts nothing:
+  2 filled, 0 left, no "ended before" and no error line, while another piece keeps the
+  cluster.
+- A block given to a player between two blocks of a piece: the tracker's table does not
+  have the claim until its next update, and the world's own look at the owners stops
+  the queue in the same tick (asked once, in that update). The block counts as left
+  and gets no line of its own; the cluster's other piece is still filled (3 filled, 1
+  left).
+- Two pieces of one plan 39 km apart spawn as one job; nothing asks about the distance.
+- A second runner on the session's tracker, with a `PieceFactory` and a placeholder pool
+  of its own, spawns a cluster the session's queue never hears of.
+- Through a save and load: the hangar's fat block ids, the inventories' items in their
+  order, the amounts as printed and a datapad's title and body (several lines with LF,
+  an umlaut) come back equal. The loaded session's queue is empty and the half-filled
+  hangar stays as saved. Not shown by a case: that nothing tried to go on in the first
+  300 ticks after the load; the session makes a new queue at load and saves nothing of
+  it (read).
+
 **What the game does with inventories from a mod** (phase 9 task 1, a throw-away case on
 the dev server, 2026-12-13, two runs; "read" is the decompiled game).
 - **`GenerateContent`** (read; run with 200 fills):
