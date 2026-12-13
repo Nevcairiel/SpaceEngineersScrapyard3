@@ -24,11 +24,11 @@ namespace Scrapyard.Engine.Directing
         /// <summary>
         /// The most bytes of UTF-8 in a line. A message on the wire carries
         /// <see cref="CommandWire.MostBytes"/> with its ticket, and a client drops a longer
-        /// one without a word; this leaves room for the ticket.
+        /// one without a word; this leaves room for the ticket, and is where the status
+        /// breaks its lines of themes.
         /// </summary>
         public const int MostLineBytes = 1900;
 
-        private const string Cut = "…";
         private const string ThemesStart = "themes, landed of picked: ";
 
         private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
@@ -73,7 +73,7 @@ namespace Scrapyard.Engine.Directing
             }
 
             foreach (PlacementJob job in director.Jobs)
-                lines.Add(Fit(JobLine(job, connected, director.Settings)));
+                lines.Add(CommandWire.Fit(JobLine(job, connected, director.Settings), MostLineBytes));
 
             // The one who asked first, when they have a line at all; then the connected
             // players by id, then the records of those not connected by id.
@@ -104,7 +104,7 @@ namespace Scrapyard.Engine.Directing
                 bool isConnected = connected.TryGetValue(id, out state);
                 PlayerTravel record;
                 records.TryGetValue(id, out record);
-                lines.Add(Fit(PlayerLine(director, now, id, isConnected, state, record, planet)));
+                lines.Add(CommandWire.Fit(PlayerLine(director, now, id, isConnected, state, record, planet), MostLineBytes));
             }
 
             if (order.Count > MostPlayers)
@@ -273,7 +273,7 @@ namespace Scrapyard.Engine.Directing
                 int itemBytes = Encoding.UTF8.GetByteCount(item);
                 if (line.Length > 0 && lineBytes + 2 + itemBytes > MostLineBytes)
                 {
-                    lines.Add(Fit(line.ToString()));
+                    lines.Add(CommandWire.Fit(line.ToString(), MostLineBytes));
                     line.Clear();
                     themeLines++;
                 }
@@ -296,7 +296,7 @@ namespace Scrapyard.Engine.Directing
                 }
             }
 
-            lines.Add(Fit(line.ToString()));
+            lines.Add(CommandWire.Fit(line.ToString(), MostLineBytes));
         }
 
         // Line breaks and other control characters, which a name may hold, become spaces: the
@@ -311,29 +311,6 @@ namespace Scrapyard.Engine.Directing
             }
 
             return new string(chars);
-        }
-
-        // A line of at most MostLineBytes of UTF-8: a longer one is cut at a character, never
-        // within a surrogate pair, and ends in an ellipsis.
-        private static string Fit(string line)
-        {
-            if (Encoding.UTF8.GetByteCount(line) <= MostLineBytes)
-                return line;
-
-            int room = MostLineBytes - Encoding.UTF8.GetByteCount(Cut);
-            int bytes = 0;
-            int end = 0;
-            while (end < line.Length)
-            {
-                int units = char.IsSurrogatePair(line, end) ? 2 : 1;
-                int size = Encoding.UTF8.GetByteCount(line.ToCharArray(end, units));
-                if (bytes + size > room)
-                    break;
-                bytes += size;
-                end += units;
-            }
-
-            return line.Substring(0, end) + Cut;
         }
 
         // Ticks over 60, rounded up: one tick left is a second.

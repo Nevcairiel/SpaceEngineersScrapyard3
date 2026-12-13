@@ -43,6 +43,9 @@ namespace Scrapyard.Tests.Cases
     {
         private const int MostTicks = 3000;
         private const int QuietTicks = 30;
+
+        // How a line that did not come back whole through the wire is recorded.
+        private const string NotSent = "not unpacked";
         private const int MostSites = 12;
         private const string Truck = "(NPC-SY) KCLang Truck #03";
         private const string TruckKey = "ScrapyardExample/" + Truck;
@@ -88,14 +91,15 @@ namespace Scrapyard.Tests.Cases
         }
 
         // The most the case can wait for: every command that spawns waits up to MostTicks
-        // for its answer (three Farms, the truck, its repeat at a place and its repeat at a
-        // GPS entry at up to MostSites sites each, and the repeat at the truck's own site);
-        // every one that is refused waits QuietTicks (eleven refusals, four who are no
-        // admin, four repeats); each sweep 5 ticks (four), and the setup and the steps in
-        // between a few ticks more.
+        // and one more tick for its answer (three Farms, the truck, its repeat at a place and
+        // its repeat at a GPS entry at up to MostSites sites each, the repeat at the truck's
+        // own site, and the truck that can't stand); every one that is refused waits
+        // QuietTicks (eleven refusals, four who are no admin, five repeats; the answers too
+        // long for the wire come at once); each sweep 5 ticks (four), and the setup and the
+        // steps in between a few ticks more.
         public int TimeoutTicks
         {
-            get { return (3 + 3 * MostSites + 1) * MostTicks + 19 * QuietTicks + 4 * 5 + 100; }
+            get { return (3 + 3 * MostSites + 2) * (MostTicks + 1) + 20 * QuietTicks + 4 * 5 + 100; }
         }
 
         public GameTestStatus Update(GameTestContext context)
@@ -203,6 +207,12 @@ namespace Scrapyard.Tests.Cases
             if (_runner != null)
                 _runner.Unload();
             Sweep();
+
+            // The case's own registries and the steps' state go with it. Cleared, not
+            // disposed: the game's compiler counts every yield as leaving and re-entering
+            // the method, and disposing an iterator that is suspended counts one leaving
+            // more, which unbalances the profiler and watchdog it injects.
+            _run = null;
         }
 
         // Gives null to be called again in the next tick, or what is wrong. Ends when all is well.
@@ -499,6 +509,119 @@ namespace Scrapyard.Tests.Cases
                     yield return "'" + refusal.Line + "' brought " + Mine().Count + " grids into the world";
                     yield break;
                 }
+            }
+
+            // --- an id of content is repeated whole, and a line too long for the wire is cut
+            // at its end to what the wire has room for beside the client's ticket of 16
+            // characters; unfitted, the client would drop it without a word. Each line here
+            // is checked to come back whole through the wire ---
+            const string LongTicket = "0123456789abcdef";
+            Func<List<string>, Action<string, string>> wire = answers => (ticket, line) =>
+            {
+                string back, text;
+                byte[] data = CommandWire.Pack(ticket, line);
+                answers.Add(data.Length <= CommandWire.MostBytes && CommandWire.TryUnpack(data, out back, out text) && back == LongTicket && text == line
+                    ? line : NotSent + " (" + data.Length + " bytes): " + line);
+                MyLog.Default.WriteLineAndConsole(LogPrefix + "a line of " + data.Length + " bytes with the ticket");
+            };
+            Func<List<string>, bool> allSent = answers => answers.TrueForAll(line => !line.StartsWith(NotSent, StringComparison.Ordinal));
+
+            // The two of 1900 letters are 2009 and 2356 bytes with the keys listed after them,
+            // and are cut; 200 characters of three bytes are 1056, and come whole.
+            var longIds = new[]
+            {
+                new { Kind = "theme", Id = new string('w', 1900), Name = "<1900 w>", Cut = true },
+                new { Kind = "structure", Id = new string('w', 1900), Name = "<1900 w>", Cut = true },
+                new { Kind = "structure", Id = new string('\u20ac', 200), Name = "<200 \u20ac>", Cut = false },
+            };
+            foreach (var longId in longIds)
+            {
+                var answers = new List<string>();
+                server.Receive(CommandWire.Pack(LongTicket, "/sy " + longId.Kind + " " + longId.Id + at), 0, wire(answers));
+
+                // Up to ten keys follow: "There are: ..." or "There are 17, among them: ...".
+                string says = "there is no " + longId.Kind + " '" + longId.Id + "'. There are";
+                if (answers.Count != 1 || !allSent(answers) || !answers[0].StartsWith(says, StringComparison.Ordinal)
+                    || answers[0].EndsWith("\u2026", StringComparison.Ordinal) != longId.Cut
+                    || longId.Cut && Encoding.UTF8.GetByteCount(answers[0]) != CommandWire.MostLineBytes)
+                {
+                    yield return "'/sy " + longId.Kind + " " + longId.Name + "' should give one line that starts with '" + says + "'" + (longId.Cut ? ", cut to " + CommandWire.MostLineBytes + " bytes," : " and is whole")
+                        + " and gave ['" + string.Join("', '", answers) + "']";
+                    yield break;
+                }
+            }
+
+            // How long an answer for content written but not used is: it repeats the content's
+            // own id and its message whole.
+            var why = new List<string>();
+            with(noWorks).Receive(CommandWire.Pack(LongTicket, "/sy theme Works" + at), 0, wire(why));
+            if (why.Count != 1 || !allSent(why))
+            {
+                yield return "'/sy theme Works' with an unknown owner should give one line that comes back whole through the wire and gave ['" + string.Join("', '", why) + "']";
+                yield break;
+            }
+            MyLog.Default.WriteLineAndConsole(LogPrefix + "'/sy theme Works' with an unknown owner answered " + CommandWire.Pack(LongTicket, why[0]).Length + " bytes with the ticket");
+
+            // --- per path a line that would not fit: from the server itself and from an admin
+            // who plays, of a theme and of a structure, and a line that comes ticks later ---
+
+            // Two mods of 73 bytes with the same id of 201 units: the theme's line would be 1985
+            // bytes, 2002 with the ticket, the structure's 1989 and 2006. The theme comes from
+            // the server itself, the structure from an admin who plays.
+            string longKeyId = new string('\u20ac', 200) + "x";
+            string firstMod = "A" + new string('m', 72), secondMod = "B" + new string('m', 72);
+            ContentRegistry longKeys = ContentLoader.Load(new GameContentFiles(), new GameData(ScrapyardSession.Prefabs));
+            OwnerCheck.Apply(longKeys, new GameFactions());
+            foreach (string mod in new[] { firstMod, secondMod })
+            {
+                longKeys.Themes.Add(mod + "/" + longKeyId, new ThemeDef { Mod = mod, Id = longKeyId, Owner = farmDef.Owner, Anchor = farmDef.Anchor });
+                longKeys.Structures.Add(mod + "/" + longKeyId, new StructureDef { Mod = mod, Id = longKeyId });
+            }
+
+            var twoLongMods = new[]
+            {
+                new { Kind = "theme", Sender = 0UL, Kept = 198 },
+                new { Kind = "structure", Sender = 5UL, Kept = 197 },
+            };
+            foreach (var both in twoLongMods)
+            {
+                string fitted = "2 mods have a " + both.Kind + " '" + longKeyId + "': write " + firstMod + "/" + longKeyId + " or " + secondMod + "/"
+                    + new string('\u20ac', both.Kept) + "\u2026";
+                var answers = new List<string>();
+                with(longKeys).Receive(CommandWire.Pack(LongTicket, "/sy " + both.Kind + " " + longKeyId + at), both.Sender, wire(answers));
+                if (answers.Count != 1 || answers[0] != fitted)
+                {
+                    yield return "'/sy " + both.Kind + " <200 \u20ac and x>' from " + both.Sender + " with two mods of long names should give the one line '" + fitted + "' and gave ['"
+                        + string.Join("', '", answers) + "']";
+                    yield break;
+                }
+            }
+
+            // A line ticks later: the truck under the longest id a request holds, with a
+            // limit no ground meets, is not placed, and the line that says so names its key.
+            // The first line, its seed and place, would be 2007 bytes with the ticket and is cut
+            // too.
+            ContentRegistry cannotStand = ContentLoader.Load(new GameContentFiles(), new GameData(ScrapyardSession.Prefabs));
+            OwnerCheck.Apply(cannotStand, new GameFactions());
+            StructureDef standing = cannotStand.Structures[TruckKey];
+            cannotStand.Structures.Remove(TruckKey);
+            standing.Id = new string('w', CommandWire.MostLineBytes - Encoding.UTF8.GetByteCount("/sy structure  seed 5" + at));
+            standing.MaxHeightVariation = -1;
+            cannotStand.Structures.Add(standing.Key, standing);
+            var late = new List<string>();
+            int gridsBefore = Mine().Count;
+            with(cannotStand).Receive(CommandWire.Pack(LongTicket, "/sy structure " + standing.Id + " seed 5" + at), 0, wire(late));
+            for (int i = 0; i < MostTicks && late.Count < 2; i++)
+                yield return null;
+
+            string notPlaced = "not placed: the anchor " + standing.Key + " can't stand here: ";
+            // The key and the words around it are some 1950 bytes: the cut is in the reason.
+            if (late.Count != 2 || !allSent(late) || !late[0].StartsWith(standing.Id + " (ScrapyardExample), seed 5, at ", StringComparison.Ordinal)
+                || !late[0].EndsWith("\u2026", StringComparison.Ordinal) || !late[1].StartsWith(notPlaced, StringComparison.Ordinal) || !late[1].EndsWith("\u2026", StringComparison.Ordinal) || Mine().Count != gridsBefore)
+            {
+                yield return "the truck that can't stand under an id of " + standing.Id.Length + " units should give its seed and place and then a line that starts with '" + notPlaced
+                    + "', both cut, and gave ['" + string.Join("', '", late) + "'] and " + (Mine().Count - gridsBefore) + " grids";
+                yield break;
             }
 
             // --- who is no admin is refused before anything is read, and told so once ---

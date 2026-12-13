@@ -388,6 +388,73 @@ namespace Scrapyard.UnitTests.Commands
             Assert.Equal("'" + (before + new string('x', 40)).Substring(0, 40) + "\u2026' is not understood: /sy director, /sy director on or /sy director off. /sy help shows how", Error(start + word));
         }
 
+        private const string Ticket = "0123456789abcdef";
+
+        /// <summary>The answer fits a message of the wire with a ticket of 16 characters, as the client makes them.</summary>
+        private static void FitsTheWire(string answer)
+        {
+            byte[] data = CommandWire.Pack(Ticket, answer);
+            string ticket, text;
+            Assert.True(data.Length <= CommandWire.MostBytes, data.Length + " bytes");
+            Assert.True(CommandWire.TryUnpack(data, out ticket, out text));
+            Assert.Equal(answer, text);
+        }
+
+        // Every error that repeats a typed word, with {0} for the word: in the line, and in the
+        // answer as the answer repeats it. A word of 1900 characters, and one of two-byte
+        // characters as long as a message of the wire can carry with the ticket: each is
+        // repeated as its first 40 units and an ellipsis.
+        [Theory]
+        [InlineData("/sy help {0}", "'{0}' after help is not understood")]
+        [InlineData("/sy {0}", "'{0}' is not understood: theme, structure, clusters, repeat, director or help")]
+        [InlineData("/sy theme Farm {0}", "'{0}' is not understood: seed <number>, at <x> <y> <z>, at <GPS entry> or here")]
+        [InlineData("/sy structure Truck seed 5 {0}", "'{0}' is not understood: seed <number>, at <x> <y> <z>, at <GPS entry> or here")]
+        [InlineData("/sy theme Farm seed {0}", "seed needs a whole number after it, from -2147483648 to 2147483647, not '{0}'")]
+        [InlineData("/sy clusters {0}", "'{0}' is not understood: within <metres>")]
+        [InlineData("/sy clusters within {0}", "within needs a distance in metres after it, a number above 0, not '{0}'")]
+        [InlineData("/sy repeat {0}", "repeat needs the id of a cluster after it: a whole number from 1 up, as /sy clusters lists them, not '{0}'")]
+        [InlineData("/sy repeat 12 {0}", "'{0}' is not understood: at <x> <y> <z>, at <GPS entry> or here")]
+        [InlineData("/sy theme Farm at {0}, 1 2",
+            "at needs three numbers after it, x, y and z, or a GPS entry as the game copies it: GPS:<name>:<x>:<y>:<z>:. '{0}' is none: the numbers are set apart by spaces, and decimals are written with a point")]
+        [InlineData("/sy theme Farm at GPS:a:1:{0}:2:", "at needs a GPS entry as the game copies it, GPS:<name>:<x>:<y>:<z>:, or three numbers. Its y, '{0}', is no number")]
+        [InlineData("/sy director {0}", "'{0}' is not understood: /sy director, /sy director on or /sy director off")]
+        public void AVeryLongWordIsRepeatedInPart(string line, string answer)
+        {
+            string error = Error(string.Format(line, new string('w', 1900)));
+            Assert.Equal(string.Format(answer, new string('w', 40) + "\u2026") + ". /sy help shows how", error);
+            FitsTheWire(error);
+
+            // The longest line of two-byte characters a message of the wire carries.
+            int room = CommandWire.MostBytes - System.Text.Encoding.UTF8.GetByteCount(Ticket + "\n" + string.Format(line, ""));
+            string request = string.Format(line, new string('\u00e9', room / 2));
+            string ticket, text;
+            Assert.True(CommandWire.TryUnpack(CommandWire.Pack(Ticket, request), out ticket, out text));
+            error = Error(text);
+            Assert.Equal(string.Format(answer, new string('\u00e9', 40) + "\u2026") + ". /sy help shows how", error);
+            FitsTheWire(error);
+        }
+
+        [Fact]
+        public void AnIdLongerThanAnErrorRepeatsIsParsedWhole()
+        {
+            // Only an error's repeat is cut: the lookup gets the id as it was typed.
+            string id = new string('w', 1900);
+
+            Assert.Equal(id, Parsed("/sy structure " + id + " seed 5 at 1 2 3").Id);
+            Assert.Equal("Mod/" + new string('\u20ac', 201), Parsed("/sy theme \"Mod/" + new string('\u20ac', 201) + "\"").Id);
+        }
+
+        [Fact]
+        public void AVeryLongGpsEntryIsRepeatedInPart()
+        {
+            // The entry is repeated from its start: "GPS:a:" and 34 more units.
+            string error = Error("/sy theme Farm at GPS:a:" + new string('w', 1900));
+
+            Assert.Equal("at needs a GPS entry as the game copies it, GPS:<name>:<x>:<y>:<z>:, or three numbers. 'GPS:a:" + new string('w', 34)
+                + "\u2026' ends before the colon after its x. /sy help shows how", error);
+            FitsTheWire(error);
+        }
+
         [Fact]
         public void AWordOfFortyUnitsIsRepeatedWholeAndOneOfFortyOneIsCut()
         {
@@ -515,7 +582,8 @@ namespace Scrapyard.UnitTests.Commands
         {
             string large = "1" + new string('0', 400);
 
-            Assert.Contains("Its x, '" + large + "', is no number", Error("/sy repeat 12 at GPS:Base:" + large + ":2:3:"));
+            // Repeated as its first 40 digits: an error repeats at most 40 units of what was typed.
+            Assert.Contains("Its x, '1" + new string('0', 39) + "\u2026', is no number", Error("/sy repeat 12 at GPS:Base:" + large + ":2:3:"));
         }
 
         // The splitter keeps a name's spaces together up to 32 characters, as the game reads

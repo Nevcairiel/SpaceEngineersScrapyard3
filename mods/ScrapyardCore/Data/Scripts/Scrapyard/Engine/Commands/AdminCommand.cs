@@ -170,7 +170,7 @@ namespace Scrapyard.Engine.Commands
             if (words.Count == 0 || words[0].Is("help"))
             {
                 if (words.Count > 1)
-                    error = "'" + words[1].Text + "' after help is not understood";
+                    error = "'" + Echo(words[1].Text) + "' after help is not understood";
                 return new AdminCommand { Kind = CommandKind.Help };
             }
 
@@ -203,7 +203,7 @@ namespace Scrapyard.Engine.Commands
             }
             else
             {
-                error = "'" + words[0].Text + "' is not understood: theme, structure, clusters, repeat, director or help";
+                error = "'" + Echo(words[0].Text) + "' is not understood: theme, structure, clusters, repeat, director or help";
                 return command;
             }
 
@@ -223,7 +223,7 @@ namespace Scrapyard.Engine.Commands
                     if (command.Seed != null)
                         error = "seed is given twice";
                     else if (given == null || !int.TryParse(given, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out seed))
-                        error = "seed needs a whole number after it, from " + int.MinValue + " to " + int.MaxValue + (given == null ? "" : ", not '" + given + "'");
+                        error = "seed needs a whole number after it, from " + int.MinValue + " to " + int.MaxValue + (given == null ? "" : ", not '" + Echo(given) + "'");
                     else
                         command.Seed = seed;
 
@@ -231,7 +231,7 @@ namespace Scrapyard.Engine.Commands
                 }
                 else if (!PlaceOption(words, ref i, command, out error))
                 {
-                    error = "'" + words[i].Text + "' is not understood: seed <number>, at <x> <y> <z>, at <GPS entry> or here";
+                    error = "'" + Echo(words[i].Text) + "' is not understood: seed <number>, at <x> <y> <z>, at <GPS entry> or here";
                 }
             }
 
@@ -271,7 +271,7 @@ namespace Scrapyard.Engine.Commands
             {
                 if (!words[i].Is("within"))
                 {
-                    error = "'" + words[i].Text + "' is not understood: within <metres>";
+                    error = "'" + Echo(words[i].Text) + "' is not understood: within <metres>";
                     break;
                 }
 
@@ -280,7 +280,7 @@ namespace Scrapyard.Engine.Commands
                 if (command.Within != null)
                     error = "within is given twice";
                 else if (given == null || !double.TryParse(given, NumberStyles.Float, CultureInfo.InvariantCulture, out within) || !(within > 0) || double.IsInfinity(within))
-                    error = "within needs a distance in metres after it, a number above 0" + (given == null ? "" : ", not '" + given + "'");
+                    error = "within needs a distance in metres after it, a number above 0" + (given == null ? "" : ", not '" + Echo(given) + "'");
                 else
                     command.Within = within;
             }
@@ -296,7 +296,7 @@ namespace Scrapyard.Engine.Commands
             if (given == null || !long.TryParse(given, NumberStyles.None, CultureInfo.InvariantCulture, out id) || id < 1)
             {
                 // Ids are given from 1 up.
-                error = "repeat needs the id of a cluster after it: a whole number from 1 up, as /sy clusters lists them" + (given == null ? "" : ", not '" + given + "'");
+                error = "repeat needs the id of a cluster after it: a whole number from 1 up, as /sy clusters lists them" + (given == null ? "" : ", not '" + Echo(given) + "'");
                 return command;
             }
 
@@ -306,7 +306,7 @@ namespace Scrapyard.Engine.Commands
             for (int i = 2; i < words.Count && error == null;)
             {
                 if (!PlaceOption(words, ref i, command, out error))
-                    error = "'" + words[i].Text + "' is not understood: at <x> <y> <z>, at <GPS entry> or here";
+                    error = "'" + Echo(words[i].Text) + "' is not understood: at <x> <y> <z>, at <GPS entry> or here";
             }
 
             return command;
@@ -331,6 +331,7 @@ namespace Scrapyard.Engine.Commands
         // rather than within it, and then an ellipsis. A message up to the wire's limit can
         // hold a word that long; repeated whole with the error around it and the ticket, the
         // answer would be longer than the client takes, and it would drop it without a word.
+        // Every error of the parser that repeats a typed word repeats it through this.
         private static string Echo(string word)
         {
             if (word.Length <= MostEchoed)
@@ -369,7 +370,7 @@ namespace Scrapyard.Engine.Commands
 
                 error = "at needs three numbers after it, x, y and z, or a GPS entry as the game copies it: GPS:<name>:<x>:<y>:<z>:";
                 if (given != null && given.IndexOf(',') >= 0)
-                    error += ". '" + given + "' is none: the numbers are set apart by spaces, and decimals are written with a point";
+                    error += ". '" + Echo(given) + "' is none: the numbers are set apart by spaces, and decimals are written with a point";
                 return null;
             }
 
@@ -401,14 +402,14 @@ namespace Scrapyard.Engine.Commands
                 colon = entry.IndexOf(':', start);
                 if (colon < 0)
                 {
-                    error = GpsExpected + ". '" + entry + "' ends before the colon after its " + Axes[n];
+                    error = GpsExpected + ". '" + Echo(entry) + "' ends before the colon after its " + Axes[n];
                     return null;
                 }
 
                 string given = entry.Substring(start, colon - start);
                 if (!GpsNumber(given, out numbers[n]))
                 {
-                    error = GpsExpected + ". Its " + Axes[n] + ", '" + given + "', is no number";
+                    error = GpsExpected + ". Its " + Axes[n] + ", '" + Echo(given) + "', is no number";
                     return null;
                 }
             }

@@ -102,9 +102,18 @@ namespace Scrapyard.Game.Commands
 
         /// <summary>
         /// Runs a typed line without asking who may. <paramref name="sender"/> 0: the server
-        /// itself or a test, which has no place of its own.
+        /// itself or a test, which has no place of its own. Every line of the answer, also one
+        /// ticks later, is fitted to <see cref="CommandWire.MostLineBytes"/>: what it repeats
+        /// of content, records and errors has no bound of its own, and a client drops a
+        /// message that is too long without a word. One who plays on the server gets the same
+        /// lines as an admin far away.
         /// </summary>
         public void Run(string text, ulong sender, Action<string> reply)
+        {
+            Answer(text, sender, line => reply(CommandWire.Fit(line, CommandWire.MostLineBytes)));
+        }
+
+        private void Answer(string text, ulong sender, Action<string> reply)
         {
             AdminCommand command;
             string error;

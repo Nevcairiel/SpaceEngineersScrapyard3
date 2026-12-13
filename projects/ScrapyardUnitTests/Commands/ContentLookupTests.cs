@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Scrapyard.Engine.Commands;
 using Scrapyard.Engine.Content;
 using Xunit;
@@ -152,6 +153,197 @@ namespace Scrapyard.UnitTests.Commands
             Assert.Null(Key("slot 1", out error));
             Assert.Null(Key("A/Farm/slot 1", out error));
             Assert.DoesNotContain("slot 1,", error);
+        }
+
+        [Theory]
+        [InlineData(41)]
+        [InlineData(200)]
+        [InlineData(201)]
+        [InlineData(1900)]
+        public void AnIdIsRepeatedWholeHoweverLong(int length)
+        {
+            // A real Mod/Id key runs past the 40 units a typed word is cut at, and the admin
+            // compares it with the keys listed. A line too long for the wire is fitted where
+            // the server sends it: this one, 1967 bytes at 1900 units, still fits.
+            string id = new string('w', length);
+            string error;
+
+            Assert.Null(Key(id, out error));
+            Assert.Equal("there is no theme '" + id + "'. There are: A/Farm, A/Works, B/Farm, B/Paddock", Sent(error));
+        }
+
+        [Theory]
+        [InlineData(200)]
+        [InlineData(300)]
+        public void AnIdThatTwoModsHaveIsRepeatedWholeHoweverLong(int length)
+        {
+            string id = new string('w', length);
+            var items = new Dictionary<string, int> { { "A/" + id, 1 }, { "B/" + id, 2 } };
+            string error;
+
+            Assert.Null(ContentLookup.Key(items, id, "theme", out error));
+            Assert.Equal("2 mods have a theme '" + id + "': write A/" + id + " or B/" + id, Sent(error));
+        }
+
+        [Fact]
+        public void TwoLongKeysThatDifferOnlyInTheirLastCharacterGetTwoAnswers()
+        {
+            // As /sy repeat looks up the keys of two records whose mod is gone: each answer
+            // names its own key whole.
+            string error1, error2;
+
+            Assert.Null(Key("A/" + new string('a', 198) + "1", out error1));
+            Assert.Null(Key("A/" + new string('a', 198) + "2", out error2));
+            Assert.Equal("there is no theme 'A/" + new string('a', 198) + "1'. There are: A/Farm, A/Works, B/Farm, B/Paddock", error1);
+            Assert.Equal("there is no theme 'A/" + new string('a', 198) + "2'. There are: A/Farm, A/Works, B/Farm, B/Paddock", error2);
+        }
+
+        [Fact]
+        public void ALongKeyIsReturnedWhole()
+        {
+            string id = new string('w', 300);
+            var items = new Dictionary<string, int> { { "A/" + id, 1 }, { "B/Farm", 2 } };
+            string error;
+
+            Assert.Equal("A/" + id, ContentLookup.Key(items, "A/" + id, "theme", out error));
+            Assert.Null(error);
+            Assert.Equal("A/" + id, ContentLookup.Key(items, id, "theme", out error));
+            Assert.Null(error);
+        }
+
+        // --- answers the server fits to the wire: CommandServer.Run passes every line
+        // through CommandWire.Fit ---
+
+        private const string Ticket = "0123456789abcdef";
+
+        // The line fitted as CommandServer.Run fits it; here, not in the server, it is also
+        // checked to come back whole through the wire.
+        private static string Sent(string line)
+        {
+            string fitted = CommandWire.Fit(line, CommandWire.MostLineBytes);
+            byte[] data = CommandWire.Pack(Ticket, fitted);
+            string back, text;
+
+            Assert.True(data.Length <= CommandWire.MostBytes, data.Length + " bytes");
+            Assert.True(CommandWire.TryUnpack(data, out back, out text));
+            Assert.Equal(Ticket, back);
+            Assert.Equal(fitted, text);
+            return text;
+        }
+
+        // A command as the engine's client sends it, as the server reads it: the id it has.
+        private static string Typed(string line)
+        {
+            string ticket, text, error;
+            AdminCommand command;
+            Assert.True(CommandWire.TryUnpack(CommandWire.Pack(Ticket, line), out ticket, out text));
+            Assert.True(AdminCommands.TryParse(text, out command, out error), error);
+            return command.Id;
+        }
+
+        [Theory]
+        [InlineData("aaa")]
+        [InlineData("aaaa")]
+        public void AMissingIdBesideTenLongKeysThatFitsTheWireIsSentWhole(string end)
+        {
+            // Ten keys of 47 units and 133 bytes each; the id is 198 three-byte characters
+            // and three or four letters. The line is 1982 or 1983 bytes, as at HEAD.
+            string many = new string('\u754c', 43);
+            var keys = Enumerable.Range(0, 10).Select(i => "A/0" + i + many).ToList();
+            var items = keys.ToDictionary(key => key, key => 1);
+            string error;
+
+            Assert.Null(ContentLookup.Key(items, Typed("/sy structure " + new string('\u20ac', 198) + end), "structure", out error));
+            Assert.Equal("there is no structure '" + new string('\u20ac', 198) + end + "'. There are: " + string.Join(", ", keys), Sent(error));
+        }
+
+        [Fact]
+        public void AMissingIdBesideTenLongKeysOneByteTooLongIsSentWithTheListCut()
+        {
+            // As above with five letters: 1984 bytes, so the tenth key loses two characters
+            // of three bytes to the ellipsis.
+            string many = new string('\u754c', 43);
+            var keys = Enumerable.Range(0, 10).Select(i => "A/0" + i + many).ToList();
+            var items = keys.ToDictionary(key => key, key => 1);
+            string error;
+
+            Assert.Null(ContentLookup.Key(items, Typed("/sy structure " + new string('\u20ac', 198) + "aaaaa"), "structure", out error));
+            Assert.Equal("there is no structure '" + new string('\u20ac', 198) + "aaaaa'. There are: " + string.Join(", ", keys.Take(9)) + ", A/09" + new string('\u754c', 41) + "\u2026",
+                Sent(error));
+        }
+
+        [Theory]
+        [InlineData(70, false)]
+        [InlineData(71, true)]
+        public void AnIdThatTwoModsWithLongNamesHaveIsSentWholeOrWithTheSecondKeyCut(int modBytes, bool cut)
+        {
+            // An id of 201 units: with mods of 70 bytes the line is 1983 bytes and comes
+            // whole, as at HEAD; with 71 it is 1985 and the second key keeps 198 of its 201.
+            string id = new string('\u20ac', 200) + "x";
+            string first = "A" + new string('m', modBytes - 1), second = "B" + new string('m', modBytes - 1);
+            var items = new Dictionary<string, int> { { first + "/" + id, 1 }, { second + "/" + id, 2 } };
+            string error;
+
+            Assert.Null(ContentLookup.Key(items, Typed("/sy structure " + id), "structure", out error));
+            Assert.Equal("2 mods have a structure '" + id + "': write " + first + "/" + id + " or " + second + "/" + (cut ? new string('\u20ac', 198) + "\u2026" : id), Sent(error));
+        }
+
+        [Theory]
+        [InlineData(55, false)]
+        [InlineData(56, true)]
+        public void AnIdThatTwoModsHaveInAnotherCaseIsSentWholeOrWithTheSecondKeyCut(int modBytes, bool cut)
+        {
+            // Their ids end in "X", the typed one in "x": with mods of 55 bytes the line is
+            // 1983 bytes, with 56 it is 1985.
+            string stored = new string('\u20ac', 200) + "X";
+            string first = "A" + new string('m', modBytes - 1), second = "B" + new string('m', modBytes - 1);
+            var items = new Dictionary<string, int> { { first + "/" + stored, 1 }, { second + "/" + stored, 2 } };
+            string error;
+
+            Assert.Null(ContentLookup.Key(items, Typed("/sy structure " + new string('\u20ac', 200) + "x"), "structure", out error));
+            Assert.Equal("there is no structure '" + new string('\u20ac', 200) + "x'. Ids are told apart by case: there is " + first + "/" + stored + " and " + second + "/"
+                + (cut ? new string('\u20ac', 198) + "\u2026" : stored), Sent(error));
+        }
+
+        [Fact]
+        public void AShortIdThatAHundredModsHaveIsSentWithTheListCut()
+        {
+            // Content alone: a hundred keys of 18 bytes, every one listed, would be 2233 bytes.
+            var keys = Enumerable.Range(0, 100).Select(i => "M" + i.ToString("00") + new string('x', 13) + "/F").ToList();
+            var items = keys.ToDictionary(key => key, key => 1);
+            string error;
+
+            Assert.Null(ContentLookup.Key(items, "F", "structure", out error));
+            Assert.Equal("100 mods have a structure 'F': write " + string.Join(" or ", keys.Take(88)) + " or M88xxxx\u2026", Sent(error));
+        }
+
+        [Theory]
+        [InlineData(195)]
+        [InlineData(277)]
+        public void AnAnswerThatFitsTheWireIsSentWhole(int last)
+        {
+            // Nine keys of 183 bytes and a tenth of 198 or 280: the line is 1901 or 1983 bytes,
+            // 1918 or 2000 with the ticket, and comes as it is.
+            var keys = Enumerable.Range(0, 9).Select(i => "A/" + i + new string('a', 180)).ToList();
+            keys.Add("A/9" + new string('a', last));
+            var items = keys.ToDictionary(key => key, key => 1);
+            string error;
+
+            Assert.Null(ContentLookup.Key(items, Typed("/sy structure X"), "structure", out error));
+            Assert.Equal("there is no structure 'X'. There are: " + string.Join(", ", keys), Sent(error));
+        }
+
+        [Fact]
+        public void AnAnswerOneByteTooLongForTheWireIsCut()
+        {
+            // As above with 278: 1984 bytes, so the last key loses four letters to the ellipsis.
+            var keys = Enumerable.Range(0, 9).Select(i => "A/" + i + new string('a', 180)).ToList();
+            keys.Add("A/9" + new string('a', 278));
+            var items = keys.ToDictionary(key => key, key => 1);
+            string error;
+
+            Assert.Null(ContentLookup.Key(items, Typed("/sy structure X"), "structure", out error));
+            Assert.Equal("there is no structure 'X'. There are: " + string.Join(", ", keys.Take(9)) + ", A/9" + new string('a', 274) + "\u2026", Sent(error));
         }
     }
 }
