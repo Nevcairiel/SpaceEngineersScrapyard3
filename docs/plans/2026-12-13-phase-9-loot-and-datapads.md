@@ -4,7 +4,11 @@
 > notes (*Loot*). Tasks 2 to 7 were written out after it and after Hendrik's answers, and
 > rewritten after Astra's review of the plan (19 findings). Tasks 2 to 7 are done. No
 > question is open. Task 6 was cut in two after Astra's review of its text (tasks 6 and 7;
-> the run by hand and the documents are task 8).
+> the run by hand and the documents are task 10). After Astra's review of the whole phase
+> Hendrik decided (2026-12-13) that loot no longer clears an inventory: clearing becomes
+> a processing rule, applied to the prefab before it is spawned (task 8), and loot only
+> adds (task 9). Until task 9 is built, what tasks 3 to 7 say of emptied blocks is how
+> the code stands.
 
 **Goal:** The containers of a spawned cluster hold what the loot rule sets say, not what the
 prefab file had in them, and datapads with story texts lie in some of them. Nothing of loot is saved: a cluster that was saved before its
@@ -99,7 +103,7 @@ mod's defaults), §10 (containers per tick). Notes:
   `TableText` stays version 1. A cluster or a block whose turn had not come when the
   session ended is skipped for good: it was neither emptied nor filled and keeps what the
   prefab has. A piece half done at the save stays half done. Design §8 says loot is
-  finished at load; it is brought to this in task 8.
+  finished at load; it is brought to this in task 10.
 - **Every block a rule matches is emptied, also those the rule does not pick** (design §7):
   a structure's containers hold the rule set's loot or nothing. A block no rule matches
   keeps what the prefab has. A rule with `Count="0"` therefore still empties what it
@@ -142,7 +146,7 @@ mod's defaults), §10 (containers per tick). Notes:
 - **A set with no unused entry left gives no more datapads in that cluster** (Hendrik,
   2026-12-13): the rest of the rule's count is left out, so a cluster never holds one
   story twice (design §7). Design §4.2's "as long as the set has unused entries left" is
-  brought to this in task 8.
+  brought to this in task 10.
 - **An admin sees that a cluster's loot is still due** in `/sy clusters` (task 6): the
   line gets `[loot due]` before the cluster's name. Nothing else of loot is shown or
   switched by a command.
@@ -156,7 +160,7 @@ mod's defaults), §10 (containers per tick). Notes:
   clusters that were spawned before this phase or before the load; any change to what a
   container type holds, which stays the content mod's `ContainerTypes.sbc`; a client
   watching an inventory change (read only: `Clear()` syncs, see the notes; seen with a
-  client in task 8 at the earliest).
+  client in task 10 at the earliest).
 
 ## Open questions for Hendrik
 
@@ -1065,18 +1069,254 @@ the one save; `table-saved-second` asserts the next id and its own Farm, not a c
 - The time limit of 590 s is one clock over both sessions; the last run's two sessions
   took about 200 s together, and these cases add a few seconds.
 
-### Task 8: The run by hand and the documents
+### Task 8: A processing rule that clears inventories
+
+Hendrik's decision after the review of the whole phase (2026-12-13). As built in tasks
+3 to 7, every block a loot rule matches is cleared on the live grid, a few ticks after
+its spawn, and a block matched but not picked stays empty. MES and LiteNPCSpawner do it
+otherwise (read in the reference add-ons): their loot only adds, and clearing is a
+switch of its own that empties the prefab's data before the spawn; the old Scrapyard
+content used neither clearing nor names, and eleven of its prefabs carry datapads
+placed by hand. So from here: **loot never takes anything out of an inventory** (task
+9), and an author who wants containers to start empty says so in a processing rule
+(this task). Nothing a player put into a container between the spawn and the fill can
+be lost then.
+
+The text was reviewed by Astra (twelve findings) and cut in two on its advice: this
+task leaves the loot as it is, and the suite passes after it.
+
+**Files:**
+- Modify: `Engine/Content/Xml/ProcessingXml.cs`, `Xml/KnownNames.cs` (`Children` and
+  `Repeatable`), `UnknownNameScan.cs` (the cost of the new element, beside
+  `RemoveBlocks`), `Definitions/ProcessingRuleSet.cs`, `DefinitionBuilder.Sets.cs`,
+  `ContentValidator.Prefabs.cs`, `ContentValidator.Measure.cs`,
+  `ContentValidator.Sets.cs`; `Engine/Prefabs/BlockRemoval.cs`, `PieceMeasure.cs`,
+  `PieceMeasurer.cs`; `Game/Spawning/PieceBuilder.cs`
+- Test: unit tests of all of these, the complete-content fixture
+  (`projects/ScrapyardUnitTests/Content/Complete`, its XML and `Expected.txt`: every
+  element and attribute of the schema must occur there, and the registry's dump has the
+  measure); the new in-game case `processing-clears`, in `GameTestList.First()` right
+  before `loot-world` and at the same place in `tools/InGameCases.txt` (31 cases in the
+  first session then); `LootCase`
+
+**The rule**
+
+```xml
+<ProcessingRules Id="StartEmpty">
+  <ClearInventories Type="CargoContainer" />
+  <ClearInventories Type="CargoContainer" Subtype="LargeBlockSmallContainer" Name="Spare parts" />
+  <ClearInventories />
+</ProcessingRules>
+```
+
+- `<ClearInventories>` has the selectors of `<RemoveBlocks>`: `Name`, `Type`, `Subtype`.
+  Every selector that is set must be the block's, letter for letter (no wildcard, no
+  "contains": Hendrik); the matching is one routine for both kinds of rule, not a copy.
+- **A rule with none of the three attributes matches every block of the piece**
+  (Hendrik); not an error, unlike a `<RemoveBlocks>` without one.
+- A rule that writes selectors and leaves every one of them empty (`Type=""`) is an
+  error: an attribute emptied by mistake must not become "everything". With at least
+  one selector not empty, an empty one is "not set", as for `<RemoveBlocks>`.
+- A mistyped attribute (`Typ="X"`) is an unknown name and costs the set, as for
+  `<RemoveBlocks>` today (confirmed by reading); a test shows it for the new element.
+- A mistake in a clearing rule costs the set, as one in a removing rule does. The two
+  messages that explain a rejected set speak of blocks a piece "is meant to lose"
+  (`DefinitionBuilder.Sets.cs`, `ContentValidator.Sets.cs`); they are worded for both
+  kinds, and the tests of the exact texts follow.
+- A set may hold rules of both kinds in any order (two repeatable element lists; the
+  order between the kinds means nothing). Rules are numbered within their kind in
+  messages ("ClearInventories rule 2"); a test with removing and clearing rules
+  alternating shows that a warning names the rule meant.
+- A clearing rule with a `Type` or `Subtype` the game does not know gets the warning a
+  `<RemoveBlocks>` gets; none for a rule with a name only or with no selector. A rule
+  matches blocks without an inventory too and does nothing to them, without a word.
+- The rules of every set a structure names apply together.
+
+**The measure and the build**
+
+- `GridMeasure` gets a list of the blocks to clear, beside `Removed`: the blocks'
+  indexes in the file, ascending, each once. A block that is removed is not in it. It
+  has the unknown blocks of a grid that is spawned, and is empty for a grid that is not
+  spawned. Clearing changes nothing else of the measure.
+- `PieceBuilder.Build` empties those blocks in its copy of the prefab's data, before it
+  takes out the removed ones (the indexes are the file's). The copy is a full one (the
+  game's `Clone` goes through serialization; read), so the prefab the game holds is not
+  changed.
+- **What is emptied** in a block's data, read in the decompiled game by Astra and to be
+  checked again where the code is written:
+  - the `Items` of every `MyObjectBuilder_Inventory` in the block's component container
+    and in inventory aggregates, at any depth;
+  - the inventory fields the game's blocks still read when they are made: a production
+    block's `InputInventory` and `OutputInventory`; the `Inventory` of collectors,
+    conveyor sorters, gas tanks, reactors, connectors, ship tools, drills, gas
+    generators, missile launchers, gatling guns and turrets. These also when the block
+    has no component container. A field left filled can undo the cleared component.
+  - The inventory's own data stays (its id, limits, flags, the aggregate's shape); only
+    the items go.
+  - **Not touched:** a cargo container's `ContainerType` (the game fills from it only
+    when a spawn asks for random cargo, which the engine's spawns do not); a block's
+    construction stockpile; a gun's loaded ammunition, a tank's gas, a battery's
+    charge. A cleared reactor or gas generator starts without fuel or ice: the design's
+    text says so (task 10).
+  - Whether every builder type needed is open to a mod script is found when it is
+    written; what is not, is reported, not worked around.
+
+**Unit tests:** XML and builder (each selector, all three, none, selectors all empty,
+both kinds alternating, a mistyped attribute, an unknown block type, the two reworded
+messages); the measure's list (a block matched by two rules once, a block both removed
+and cleared, several grids, a grid that is not spawned, an unknown block, the order).
+What is emptied in a builder cannot run in the unit tests (game types): it is shown in
+the game.
+
+**The case `processing-clears`** (a runner of its own, no loot queue):
+
+- `LootCase.HangarStructure` gets a form that takes processing rules of the case's own
+  and brings them into the measure through the production routines, before the prefab
+  is let go; the form without rules stays as it is.
+- The case holds the hangar's prefab (`ScrapyardSession.Prefabs.Acquire`) from before
+  its first spawn to its cleanup, also on failure, and notes the three inventories'
+  items in the game's own data. After every build and at the end, that data is as
+  noted. (A later spawn alone would not show it: a prefab let go is read anew.)
+- Three spawns at the loot cases' first site, each closed and gone before the next:
+  `<ClearInventories />`: all three inventories empty; `<ClearInventories
+  Subtype="Freight2" />`: `Freight2` empty, `Freight3` and the turret as the prefab
+  gives them; no clearing: all three as the prefab gives them (`LootCase`'s texts).
+- A grid of the case's own, built from data the case writes, cleared through
+  `PieceBuilder`'s routine and then made: a block with items in a nested aggregate, an
+  assembler with items in input and output, a block that has its items only in the old
+  field, and one that has them in both. All empty after. If such data cannot be written
+  from a mod script, say which and show the rest.
+- What is seen of the turret after its inventory was cleared (it keeps loaded
+  ammunition, by reading) is noted, not asserted.
+- Cleanup and deadlines as the other loot cases have them.
+
+**Not in this task:** the loot (it still clears what it fills, until task 9) and the
+example content.
+
+### Task 9: Loot only adds
+
+After task 8. From here the loot takes nothing out of an inventory.
+
+**Files:**
+- Modify: `Engine/Loot/PieceLoot.cs`, `LootRoll.cs`, `ILootWorld.cs`, `LootQueue.cs`;
+  `Game/Loot/GameLootWorld.cs`; the example's `Scrapyard/Manifest.xml`
+- Test: the unit tests of the roll and the queue; the in-game cases `loot-world`,
+  `loot-datapads`, `loot-filled`, `loot-interrupted`, `loot-not-after-load-*`
+
+**The roll**
+
+- `LootAction` is `Untouched` or `Filled`; `Emptied` is gone. A rule's candidates are
+  the blocks it matches that no rule has filled yet, as today; those it does not pick
+  stay `Untouched` and remain candidates of later rules.
+- **The draws do not change.** The same generator gives the same picks and stories.
+  A rule with a count of 0 still takes its one draw for the count when it has
+  candidates, a fraction of 0 takes none, and neither draws for datapads; such a rule
+  picks nothing, makes no work, and leaves its candidates to later rules.
+- The warning for a rule that fills nothing already says only that
+  (`ContentValidator.Warnings.cs`); it stays.
+
+**The game's side**
+
+- `ILootWorld.Empty` is gone. `Fill` finds the block as today (grid, `Min`, fat block
+  id, first inventory, claim), looks up the container type, and calls `GenerateContent`
+  on what is there. Nothing is removed, before or after.
+- `NoContainerType` stays for a type that is missing or has no items.
+- **`Done` or `NothingGenerated`:** the amounts of all the inventory's stacks are
+  summed right before and right after `GenerateContent`, exactly (the raw values of
+  the fixed-point amounts in a sum wide enough for them, if a mod script may; else
+  said). More after: `Done`. The same: `NothingGenerated`. Less: `Failed`, with what
+  was seen. A count of the stacks, the volume or an event are not enough: the game
+  tops up a stack that is there.
+- **What the game's generation does on a filled inventory** (read): for each kind it
+  draws an amount; when the inventory already holds at least one of that kind it takes
+  what is there off the amount, and may add nothing; it cuts what it adds to the room
+  left. So a fill adds **up to** what the type says of each kind, and a container that
+  holds enough of everything gets nothing. This goes into the design (task 10).
+- `Failed` stays for a block that cannot be looked up, an inventory that is not the
+  game's own class, and a throw; its texts no longer speak of clearing ("filling it
+  failed, some items may have been added"; "reading it back after the fill failed").
+  `DeselectAll()` after a throw stays.
+
+**The queue**
+
+- A piece's work is its filled blocks, one unit each; beginning a piece and a head
+  whose record is gone cost what they cost today. A piece none of whose blocks is
+  picked is done with its beginning unit, and a cluster with no picked block writes no
+  line, as a cluster without work does today.
+- The line: `Scrapyard: loot: cluster <id>: <n> filled, <n> left, <n> datapads[, <n>
+  datapads left out][, ended before its loot was done]`. **Filled:** picked blocks
+  whose fill answered `Done`. **Left:** picked blocks that got nothing, were gone or
+  claimed, had no usable type, failed, or were still to do when the record ended (a
+  failed fill may have added some items). Blocks not picked count nowhere.
+- `NothingGenerated` counts as left and the story meant for that block is left out. A
+  story that was rolled is used, whatever becomes of its block; it is not given to
+  another.
+- The error texts lose their emptying branch. Nothing else of the queue's contract
+  changes: the wait, the budget, the table asked before every call, unload, the word in
+  `/sy clusters`.
+
+**Unit tests:** every test that used a rule with a count of 0 as work that is done
+(the last unit of a tick, the claims, the 300 blocks of the budget, the four-call
+fixture of unload and re-entry: `LootQueueTests` around lines 387, 605, 882, 1049) gets
+picked fills in its place, so that what it showed of the budget, claims, exceptions and
+re-entry is still shown. New: a piece with nothing picked (no call to the world, no
+line, done after its beginning unit). The datapad counting test ends with `4 filled, 3
+left, 1 datapads, 4 datapads left out`. Tests of emptying as such are dropped, each
+with a word why in the report.
+
+**In-game cases**
+
+- `loot-world`: unknown type, unbuilt block, stale identity, split, claim and closing
+  stay. The emptying calls and the handler that puts an item back during a clear go.
+  The parts that relied on a clear before the fill (the replaced block, `SplitOff`
+  expecting nickel alone, `Claim` expecting cobalt alone) set their inventories up
+  themselves or compare with what was there. The throwing handler (`ThrowsWhileFilling`
+  and the seeded proof that the selection is reset) stays, armed for the first item
+  added to an inventory the case set up, not for an empty one. New: a fill into an
+  inventory holding something else keeps it and adds; a stack already there grows
+  without a second stack; a type whose draw is already there in full answers
+  `NothingGenerated`; so does a fill with no room; the assembler's refused ice leaves
+  its 50 ingots and 20 plates.
+- `loot-datapads`: its first `Empty` call goes; its own set-up of `Freight3`, the slots
+  container (the real `MaxItemCount` read back) and the assembler stays.
+- `loot-filled`: the first hangar's structure clears `Freight2` and `Freight3` by
+  processing (`Subtype`; they are `CubeBlock`s, not cargo containers), so while its
+  loot is due both are empty and the turret is as the prefab gives it, and after it
+  holds ice and a story in one, grain and the other story in the other, nothing else.
+  The second, `Fraction` 0.5 and no clearing: while due all three as the prefab gives
+  them; after, one Freight block holds that and ice, the other exactly that.
+- `loot-interrupted`: the hangar checks and the wait for `Freight2` become "what the
+  prefab gave, and ice"; the split's box starts empty and keeps its check. The ticks
+  stay (T+4, T+6, T+8); the lines are `1 filled, 0 left, 0 datapads`, `2 filled, 0
+  left, 0 datapads`, `3 filled, 1 left, 0 datapads`.
+- `loot-not-after-load-*`: the stop is `Freight2` with its two prefab stacks, ice above
+  0 and exactly one whole story; the rest as it is.
+
+**The example content** (Hendrik, 2026-12-13): the `StripLegacyHelpers` set in
+`Scrapyard/Manifest.xml` gets `<ClearInventories Type="CargoContainer" />`, with a
+comment saying why (loot adds to what a container holds). Its cargo containers start
+empty then, also those no loot rule names, and those of `ScrapyardExampleAddOn`, whose
+defaults name the same set; turrets, cockpits, the hangar's Freight blocks and the
+oxygen generators keep what their prefabs give (a generator's ice is topped up).
+Nothing else of the example changes. If a case that spawns example structures asserts
+something this changes, say so in the report.
+
+### Task 10: The run by hand and the documents
 
 Hendrik's run in single player: the containers of a director's cluster, a datapad read
 in the game, a structure spawned alone; if a second client is at hand, an inventory
 watched while it is filled. Then the documents as built:
 
-- Design §4.1: the entry limits and the warning in the validation list; a rule with a
-  count of 0 empties what it matches. §4.2: loot without a theme in both descriptions
+- Design: `<ClearInventories>` as processing before the spawn (its selectors, the rule
+  without one, what it empties and what it leaves, a reactor without fuel), and that
+  processing runs whether or not there is loot. Loot adds to a block's first inventory
+  and takes nothing out; a fill tops up what is there; a rule that picks nothing;
+  `NothingGenerated`; the line. No sentence on emptied blocks survives.
+- Design §4.1: the entry limits and the warning in the validation list. §4.2: loot without a theme in both descriptions
   of which loot applies, the rounding of `Fraction`, a later rule's share counted from
   what is left, what happens when a set runs out, a datapad that finds no room. §5.2 and
   §9: the plan repeats, the loot does not; the word in `/sy clusters`; a structure alone.
-  §7 point 2: the first inventory, emptied blocks, when a cluster is filled, the claimed
+  §7 point 2: the first inventory, when a cluster is filled, the claimed
   grid, blocks found again. §8: nothing of loot is saved, a piece may stay half filled;
   "Later the record also says…" loses its loot sentence and **keeps** the signal field.
   §9 logging and §10: the cluster's line, the outcomes, loot off, containers per tick and
