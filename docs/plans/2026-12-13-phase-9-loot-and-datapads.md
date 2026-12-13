@@ -1487,7 +1487,8 @@ game localization token in a datapad's text) and sent the third, stronger assert
 `processing-clears`, to the roadmap with the points that can wait. He confirmed that a
 gas tank is a block like another and that a full container gets no special handling.
 His run in single player, by the list in the handoff (section 6, point 2): all looks
-good. Nothing was reported from a second client. The documents were brought to what was
+good. No second client was involved: that an inventory's change reaches other clients
+is the game's own and needs no confirming (Hendrik). The documents were brought to what was
 built, and the handoff after phase 9 replaces the one after phase 8.
 
 Hendrik's run in single player: the containers of a director's cluster, a datapad read

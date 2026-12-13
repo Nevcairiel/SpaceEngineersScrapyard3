@@ -29,8 +29,9 @@ deleted (it is in the git history, last at `d37db4d`).
   server (31 in the first, 5 in the second), about 200 s of the server and a little more
   for the whole run. Build with 0 warnings.
 - Tried by hand: Hendrik's run of 2026-12-13 in single player after the last task, by the
-  list of section 6, point 2 ("all looks good"). Nothing was reported from a second
-  client. Never tried: a dedicated server with a real admin and a player who is none. That
+  list of section 6, point 2 ("all looks good"), without a second client: that an
+  inventory's change reaches other clients is the game's own and needs no confirming
+  (Hendrik). Never tried: a dedicated server with a real admin and a player who is none. That
   run is postponed until the mod is uploaded (Hendrik, 2026-12-12).
 - `origin/master` stands at `2011ddf` (after task 8); the commits since are not pushed.
   Pushes only when Hendrik asks.
@@ -531,9 +532,9 @@ The full list with phases is the roadmap's.
    start that throws throws for the job's third piece, where the phase 7 plan says the
    second (the second is the one being built when the job is cancelled, which is what the
    part checks).
-8. **Exercised by no test.** Of phase 9: anything of loot on a client (a fill and a
-   datapad as a second client sees them, a late joiner, a 900-byte datapad under
-   traffic); that nothing tries to go on in the first 300 ticks after a load (the queue
+8. **Exercised by no test.** Of phase 9: a 900-byte datapad reaching a client under
+   traffic (the rest of loot on a client is the game's replication and is not to be
+   confirmed, section 1); that nothing tries to go on in the first 300 ticks after a load (the queue
    is new and empty, read); seven of the eleven old inventory fields in a clearing (read);
    a gun's loaded rounds after a clearing; the guard for a block that throws while it is
    listed; the network writer's fault with a surrogate pair (read only). Of phase 8: seven of the ten kinds of error line (a test
