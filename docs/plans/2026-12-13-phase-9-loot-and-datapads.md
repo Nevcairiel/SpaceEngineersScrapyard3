@@ -2,13 +2,13 @@
 
 > **Written 2026-12-13.** Task 1, the spike, is done; its findings are below and in the
 > notes (*Loot*). Tasks 2 to 7 were written out after it and after Hendrik's answers, and
-> rewritten after Astra's review of the plan (19 findings). Tasks 2 to 8 are done. No
+> rewritten after Astra's review of the plan (19 findings). Tasks 2 to 9 are done. No
 > question is open. Task 6 was cut in two after Astra's review of its text (tasks 6 and 7;
 > the run by hand and the documents are task 10). After Astra's review of the whole phase
 > Hendrik decided (2026-12-13) that loot no longer clears an inventory: clearing becomes
 > a processing rule, applied to the prefab before it is spawned (task 8), and loot only
-> adds (task 9). Until task 9 is built, what tasks 3 to 7 say of emptied blocks is how
-> the code stands.
+> adds (task 9). Both are built: what tasks 3 to 7 say of emptied blocks, of `Empty`
+> and of the clear before a fill is how the code stood before task 9, not how it stands.
 
 **Goal:** The containers of a spawned cluster hold what the loot rule sets say, not what the
 prefab file had in them, and datapads with story texts lie in some of them. Nothing of loot is saved: a cluster that was saved before its
@@ -1209,6 +1209,17 @@ example content.
 ### Task 9: Loot only adds
 
 After task 8. From here the loot takes nothing out of an inventory.
+
+**Done (2026-12-13),** reviewed by Astra (by reading), 2634 unit tests, 36 in-game
+cases. Built as written below; no recorded draw changed (Astra compared the roll with
+the one before, line by line). Dropped: the six rows of answers to `Empty`, and in
+`loot-world` the handler that put an item back and the one that threw during a clear.
+Beyond the text, from the review: `loot-world` fills an assembler from the game's
+`BasicIngots` (the input gains, the output stays: the first inventory is the one
+filled), and shows the "less than before" answer with a handler that takes 2200 stone
+out once the ice arrives (`Failed`, both sums in the text). The example's four cargo
+containers were empty in their prefabs already, so its new rule changes nothing that
+is seen today.
 
 **Files:**
 - Modify: `Engine/Loot/PieceLoot.cs`, `LootRoll.cs`, `ILootWorld.cs`, `LootQueue.cs`;

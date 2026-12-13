@@ -1240,6 +1240,34 @@ cases `loot-world` and `loot-datapads` unless marked read).
 - The example's Building profile (slope 8, height variation 2 m) refuses the hangar on
   most of the test world's ground; the cases' own structure allows 20 and 6 m.
 
+**Filling an inventory that holds something** (phase 9 task 9, `GameLootWorld.Fill`;
+run in `loot-world` unless marked read). From here the loot takes nothing out; what
+the notes below say of `Clear()` is the game's behaviour and no longer used by the
+loot.
+- `GenerateContent` on an inventory with items (read, and run): for each kind it draws
+  an amount; when the inventory holds at least one whole unit of that kind it takes
+  what is there off the amount and adds nothing when nothing is left; it skips what
+  the constraint refuses and cuts what it adds to the room there is; it tops up a
+  stack that can take the item before it makes a new one. Run: 1 ice became one stack
+  of 1101; 1200 ice (the type's highest amount) got nothing; a container full of stone
+  got nothing; other items stayed and ice came beside them. An amount below one unit
+  does not count as there (read): 0.5 ice gets the whole draw.
+- So a fill adds **up to** what the type says of each kind, and a second fill of the
+  same type adds little or nothing.
+- Told by the exact sum of all stacks' amounts before and after:
+  `MyFixedPoint.RawValue` (millionths, a public `long`, open to a mod script) of every
+  item of `MyInventory.GetItems()`, summed in a `decimal`. `GetItems()` gives the live
+  list; each sum is done before the next call. The number of stacks does not show a
+  top-up; the volume does, but not exactly.
+- A handler on `ContentsChanged` may take items out during the generation: 2200 stone
+  removed when the ice arrived left 197 ice, less than before, which the fill answers
+  as `Failed`. A handler that takes out as much as came in, or adds on its own, shifts
+  the sum the other way; the answer is about the sum, not about whose items they are.
+- An assembler's input takes the game's `BasicIngots` type (1 to 4 kinds of ingot, 100
+  to 5500 each) and refuses ice; so does its output.
+- A throw from `BeforeContentsChanged` at the first item added leaves the type's
+  selection set, as before; `DeselectAll()` after it is still what resets it.
+
 **Clearing inventories in a prefab's data** (phase 9 task 8, `PieceBuilder
 .EmptyInventories`; "run" is the case `processing-clears`, "read" the decompiled game).
 - Where a block's data carries items: `MyObjectBuilder_Inventory.Items` in the block's
