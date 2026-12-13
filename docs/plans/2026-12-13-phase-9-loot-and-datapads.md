@@ -1,8 +1,8 @@
 # Phase 9: Loot and Datapads Implementation Plan
 
-> **Draft of 2026-12-13.** Task 1, the spike, is done and its findings are below and in
-> the notes (*Loot*). Tasks 2 to 6 are still an outline: they are written out when the
-> questions under *Open questions for Hendrik* are answered.
+> **Written 2026-12-13.** Task 1, the spike, is done; its findings are below and in the
+> notes (*Loot*). Tasks 2 to 7 were written out after it and after Hendrik's answers, and
+> rewritten after Astra's review of the plan (19 findings). No question is open.
 
 **Goal:** The containers of a spawned cluster hold what the loot rule sets say, not what the
 prefab file had in them, and datapads with story texts lie in some of them. Nothing of loot is saved: a cluster that was saved before its
@@ -10,12 +10,12 @@ loot was filled is not filled later (Hendrik, 2026-12-13).
 
 **Architecture:** What is rolled is plain engine logic in a new `Engine/Loot`, unit-tested
 with made-up blocks: which rule set applies to a piece, which of its blocks each rule
-fills, which of them get a datapad and with which entry. It is rolled from the plan's
-`LootSeed` and the piece's index, so the same cluster gets the same blocks and the same
-texts. The game's side in `Game/Loot` lists a piece's blocks that have an inventory, clears
-and fills them with the game's own `MyInventory.GenerateContent`, and adds the datapad
-items. A queue fills a few containers per tick. The cluster's record and the table's text do not
-change.
+fills, which of them get a datapad and with which entry, from a generator made of the
+plan's `LootSeed`. The game's side in `Game/Loot` lists a piece's blocks that have an
+inventory, clears and fills them with the game's own `MyInventory.GenerateContent`, and
+adds the datapad items. A queue in the engine fills a few containers per tick and looks
+before every block whether it is still the cluster's and nobody's. The cluster's record
+and the table's text do not change.
 
 **Tech Stack:** C# 6; `MyInventory.GenerateContent(MyContainerTypeDefinition)`;
 `MyDefinitionManager.Static.GetContainerTypeDefinition`; `MyObjectBuilder_Datapad`;
@@ -61,8 +61,10 @@ mod's defaults), §10 (containers per tick). Notes:
   `Blocks` as type and optional subtype, `Count` or `Fraction`, `Datapads` with `From`,
   `Chance`, `Count`), `DatapadSet` with `DatapadEntry` (`Title`, `Body` with `\n` line
   ends, `Weight`), their reading, merging and validation, and which rule set a structure
-  gets (`StructureDef.Loot`, `ThemeDef.Loot`, `ValueResolver.LootFor`). The example mod has
-  `BasicLoot`, `SettlerStories` and a `ContainerTypes.sbc`.
+  gets (`StructureDef.Loot`, `ThemeDef.Loot`, `ValueResolver.LootFor`). A rule whose
+  container type the game does not have is an error at load and left out
+  (`CheckContainerTypes`). The example mod has `BasicLoot`, `SettlerStories` and a
+  `ContainerTypes.sbc`.
 - **The loot seed is drawn and carried**: `ClusterRoll` draws `LootSeed`, `ClusterPlan`
   has it. The record does not keep it.
 - **The record lists its grids by piece** (`TrackedGrid.Piece`, `Grid`, `Structure`), parts
@@ -71,73 +73,115 @@ mod's defaults), §10 (containers per tick). Notes:
 
 ## Scope calls made in this plan (for review)
 
-- **A piece is filled when its spawn job has ended,** not in the tick its grids arrive: the
-  parts of an own split come a frame later and belong to the piece, and a job lasts 5 to 15
-  ticks. The pieces of a cluster are rolled in the order of their index in the plan, so the
-  datapad entries already used in the cluster (design §4.2) do not depend on the order the
-  game brought the pieces.
-- **A piece's generator is made from the plan's `LootSeed` and the piece's index**
-  (`Seeds.Mix`), one per piece: a piece that failed or is gone does not move the draws of
-  the others.
-- **The blocks of a piece are gone over in a fixed order:** by the grid's prefab index
-  (parts of an own split after them, by entity id), then by the block's position in its
-  grid. So a seed gives the same blocks and the same datapads, which costs nothing and
-  makes them testable.
-- **What goes into a block is the game's own roll, not repeatable** (Hendrik, 2026-12-13:
-  loot does not need to be repeatable; what is easiest). The engine calls
-  `GenerateContent` as it is, without a seed: a repeat of a cluster fills the same blocks
-  with other items.
+- **A cluster's loot is rolled after its spawn job has ended and the tracker's window for
+  own splits is over.** The parts of an own split come later in the frame a grid arrived
+  in and are sorted into the record within `TrackingSettings.OwnSplitFrames` ticks; a
+  job can end in the very update its last piece arrived. So a cluster handed to the queue
+  at tick T is not touched before `Table.Now - T > OwnSplitFrames` (three ticks). The
+  pieces of a cluster are rolled in the order of their index in the plan.
+- **One generator per cluster,** a `System.Random` made from the plan's `LootSeed`
+  (stirred with `Seeds.Mix`), used for all its pieces in turn. It decides which blocks are
+  filled and which datapads go where.
+- **Nothing of loot is promised to repeat** (Hendrik, 2026-12-13: loot does not need to
+  be repeatable; what is easiest). What goes into a block is the game's own roll
+  (`GenerateContent` as it is, without a seed). Which blocks are picked follows from the
+  seed only as far as the listed blocks are the same, and they are not always: the parts
+  of an own split get random entity ids from the game, a piece may be missing, a grid
+  claimed. The fixed order below is there so that the roll can be tested, not as a
+  promise to players or authors.
+- **The blocks of a piece are listed in a fixed order:** grid by grid, by the grid's
+  prefab index, parts of an own split after them by entity id; inside a grid by the
+  block's `Min` (X, then Y, then Z). The game hands a grid's blocks out of a hash set, so
+  the sort is needed.
 - **Nothing of loot is saved** (Hendrik, 2026-12-13). The record gets no field for it and
-  `TableText` stays version 1. The loot seed is needed only where the filling happens,
-  which is the session that spawned the cluster, where the plan still has it. A piece
-  whose turn had not come when the session ended is skipped for good: its blocks were
-  neither emptied nor filled and keep what the prefab has. The window is the ticks between
-  a piece's arrival and its turn in the queue. Design §8 says loot is finished at load;
-  it is brought to this in task 6.
+  `TableText` stays version 1. A cluster or a block whose turn had not come when the
+  session ended is skipped for good: it was neither emptied nor filled and keeps what the
+  prefab has. A piece half done at the save stays half done. Design §8 says loot is
+  finished at load; it is brought to this in task 7.
 - **Every block a rule matches is emptied, also those the rule does not pick** (design §7):
   a structure's containers hold the rule set's loot or nothing. A block no rule matches
-  keeps what the prefab has.
+  keeps what the prefab has. A rule with `Count="0"` therefore still empties what it
+  matches.
+- **Which blocks count:** every block with a fat block that has an inventory, whether it
+  is finished, functional or a terminal block (the game makes the inventory either way).
 - **Only a block's first inventory is emptied and filled** (Hendrik, 2026-12-13: for
   now), as MES does, and a datapad goes there. For a refinery or an assembler that is the
   input, whose constraint refuses most loot, so a rule that names one fills next to
   nothing; the output is not touched and keeps what the prefab has.
+- **A player's inventory is never touched.** Before every single emptying or filling,
+  not only when the piece is listed: the cluster's record is still live, the grid is still
+  in it under that piece, the record does not say it is claimed, and the game's side reads
+  the grid's owners afresh (`ClusterTracker.Claimed`, which reads `SmallOwners` and so
+  forces a recalculation the tracker has not heard of yet). A block that fails any of
+  these is left as it is. The other grids of the piece go on.
+- **A block is found again each time it is touched:** by its grid's entity id, its `Min`
+  and the entity id of its fat block. A block that is gone, replaced at the same place,
+  moved to another grid by a split, or closing, is left.
+- **A container type the game does not have** costs the rule at content load already
+  (`CheckContainerTypes`, an error, as built in phase 3). Should the lookup still fail
+  when a block is filled, or give a type without items, the block is **not emptied**, gets
+  no datapad, and nothing is rolled again; one error line per cluster and type.
+- **A datapad lies only where loot lies** (design §4.2): it is added to a block only when
+  the block holds an item after the filling. The game may generate nothing (a constraint
+  refuses everything, nothing fits); such a block is empty and gets no datapad. A datapad
+  the inventory does not take is left out; the entry is not given to another block.
 - **A datapad entry the game would cut is an error** (Hendrik, 2026-12-13): a body over
   1000 characters or a title over 250 leaves the entry out at content load, with a line
   that says how long it is and what the game keeps, like an entry with an empty title.
   The limits are the game's (`MyObjectBuilder_Datapad.DATA_CHAR_LIMIT`,
   `NAME_CHAR_LIMIT`); the validation is plain engine code and has them as its own
-  numbers, with an in-game case that holds them to the game's.
-- **A structure spawned alone** (`/sy structure`) takes `Loot` from the defaults of its own
-  mod (design §9), through the same `ValueResolver.LootFor` with no theme.
+  numbers, with an in-game case that holds them to the game's. A character outside the
+  Basic Multilingual Plane in a title or body is a warning.
+- **A story is used when it is rolled,** by its set's key and the entry's place in the
+  set. A datapad that then finds no room does not give its story back. What is used is
+  kept per cluster and only while its loot is filled: nothing is remembered across
+  clusters, players or sessions, so another site can hold the same story (Hendrik,
+  2026-12-13).
+- **A set with no unused entry left gives no more datapads in that cluster** (Hendrik,
+  2026-12-13): the rest of the rule's count is left out, so a cluster never holds one
+  story twice (design §7). Design §4.2's "as long as the set has unused entries left" is
+  brought to this in task 7.
+- **An admin sees that a cluster's loot is still due** in `/sy clusters` (task 6); nothing
+  else of loot is shown or switched by a command.
+- **A structure spawned alone** (`/sy structure`) has no theme to take `Loot` from. The
+  defaults of **the anchor's mod** stand where the theme would (Hendrik, 2026-12-13): a
+  piece with no `Loot` of its own or its profile's takes the loot of the defaults of the
+  mod of the structure that was spawned, also a piece a slot brought from another mod.
 - **`LootSettings`** with built-in defaults, as `DirectorSettings`: `ContainersPerTick`
-  (first value after task 1's timing). Phase 11 fills it from the settings file.
+  25. Phase 11 fills it from the settings file.
 - **Not in this phase:** datapad leads and the `{GPS}` placeholder (design §14); loot for
-  clusters that were spawned before this phase (their records are version 1); any change to
-  what a container type holds, which stays the content mod's `ContainerTypes.sbc`.
+  clusters that were spawned before this phase or before the load; any change to what a
+  container type holds, which stays the content mod's `ContainerTypes.sbc`; a client
+  watching an inventory change (read only: `Clear()` syncs, see the notes; seen with a
+  client in task 7 at the earliest).
 
 ## Open questions for Hendrik
 
-None is open. Answered on 2026-12-13 and written into *Scope calls*: the contents of a
-block need not repeat; the first inventory only; an entry the game would cut is an error;
-a character outside the Basic Multilingual Plane in a datapad's text is a warning at
-content load (a world loaded from its XML sector file loses it); Astra reviews this plan
-before task 2 is briefed.
+Answered on 2026-12-13 and written into *Scope calls*: the contents of a block need not
+repeat; the first inventory only; an entry the game would cut is an error; a character
+outside the Basic Multilingual Plane is a warning; Astra reviews this plan before task 2
+is briefed (done, 19 findings, worked into this version).
+
+Answered after Astra's review: a datapad set that runs out in a cluster gives no more
+datapads there, no repeats, and nothing of datapad use is remembered beyond the cluster;
+a structure spawned alone gives the loot of its own mod's defaults to every piece that has
+none of its own. Nothing is open.
 
 ## Review Focus
 
 What the design implies and no listed happy path exercises.
 
-1. **A session that ends between a piece's arrival and its filling:** nothing is left
-   half done in the save (a block emptied and not filled), and after the load nothing of
-   the engine touches the cluster's inventories.
-2. **A piece that is gone, or half gone, when its turn comes:** closed, split by a player,
-   a grid claimed. Nothing throws, what is left and unclaimed is filled, the piece leaves
-   the list.
-3. **A container type the game does not have:** logged once, the rule is passed over,
-   the blocks keep what they have.
-4. **Datapads when the rule filled fewer blocks than its count,** when the set has fewer
-   unused entries than are asked for, and when the inventory is full.
-5. **The cluster ends while its loot is being filled.**
+1. **A session that ends while a cluster's loot is due or half done:** nothing is left
+   emptied and not filled in the save, and after the load nothing of the engine touches
+   the inventories of a cluster from the save.
+2. **A player takes a grid between the roll and a block's turn,** also when the
+   tracker has not heard of it yet, and while another grid keeps the cluster alive.
+3. **A one-piece structure whose inventory ends up on a part of an own split.**
+4. **A block that is gone, replaced or moved when its turn comes;** a cluster that ends
+   while it is due.
+5. **A filling that throws** leaves the container type usable for the next block.
+6. **Datapads** when the rule filled fewer blocks than its count, when the game generated
+   nothing, when the set runs out, and when the inventory does not take the item.
 
 ---
 
@@ -155,7 +199,8 @@ means for the tasks below:
 - **Empty first, always.** `GenerateContent` adds only what the inventory lacks of each
   item it drew.
 - **No save can fall between emptying and filling** done in one update, so nothing has to
-  guard against a block saved empty.
+  guard against a block saved empty. (A filling that throws after the emptying does leave
+  the block empty; there is no way back, it is logged.)
 - **What goes into a block is repeatable in part.** Inside `MyRandom.Instance.PushSeed`
   the kinds and amounts are the same each time, their number (one to `CountMax` - 1) is
   not. Only a fill written by the engine would be repeatable in full. Decided: not
@@ -172,8 +217,8 @@ means for the tasks below:
   content's rules name none of them yet, which is the content's matter.
 - **Cost:** 50 containers emptied and filled in 0.4 to 0.7 ms warm. `ContainersPerTick`
   starts at 25.
-- Filling works in the update a piece's grids arrive. The plan still fills when the job
-  has ended, for the parts of an own split and the fixed order of pieces; it is a choice.
+- Filling works in the update a piece's grids arrive. The plan still fills after the job
+  has ended and the own-split window is over (*Scope calls*).
 - For authors, into the documentation (phase 13): a container type's `CountMax` is
   excluded, 1 to 4 gives 1 to 3 stacks.
 
@@ -213,39 +258,307 @@ means for the tasks below:
   entities' builders).
 - [x] **Step 8: The notes, and this plan written out.** Remove the case. Stop for review.
 
-### Task 2: The roll of a piece's loot (engine)
+### Task 2: The content side: loot without a theme, datapad limits
 
-`Engine/Loot`: from a rule set, the piece's blocks (type, subtype, an order) and a
-generator, which blocks are emptied, which are filled from which container type. `Count`
-and `Fraction` with their rounding (a fraction above 0 fills one block at least), a block
-filled at most once, rules in the order written, fewer blocks than the roll. Unit tests
-for every rule of design §4.2.
+**Files:**
+- Modify: `Engine/Content/ValueResolver.cs` and `Engine/Content/Definitions/StructureDef.cs`
+  (loot without a theme), `Engine/Content/DefinitionBuilder.Sets.cs` (`AddDatapadSet`: the
+  two limits and the warning), `Engine/Content/ContentValidator.Prefabs.cs`
+  (`WarnLootThatFillsNothing`)
+- Test: the content's unit tests (`projects/ScrapyardUnitTests/Content`)
 
-### Task 3: Datapads of a piece (engine)
+**What is built**
 
-Per rule the chance, the count, the blocks among those the rule just filled, the entry by
-weight among the set's entries not yet used in the cluster, and what happens when the set
-has none left. The used entries are kept per cluster for as long as it is being filled.
-Unit tests.
+- **Loot without a theme.** Today `ValueResolver.LootFor(structure, theme)` reads
+  `theme.Loot` and throws for a null theme, and the structure's resolved `Loot` leaves the
+  mod's defaults out on purpose (after the profile comes the theme). The defaults' value
+  is `mod.Defaults.Structure.Loot`, an unqualified name of the mod it is written in.
+  Resolve it once at load into the structure's definition (a second field next to `Loot`:
+  the loot of its mod's defaults, qualified with `ContentIds.Qualify`, null for none), so
+  that nothing at run time needs the registry. `LootFor` gets the anchor's structure as
+  well: the piece's own `Loot`, else the theme's, else, with no theme, the anchor's new
+  field. The piece's own new field is never read for a piece that is not the anchor.
+  - An explicit `Loot=""` on the structure or its profile still means none, with or
+    without a theme.
+  - A default that names a set that does not exist is reported today
+    (`CheckLootAndProcessing`); keep that as it is and let the alone value be none then.
+  - `WarnLootThatFillsNothing` counts only structures with a set of their own and those a
+    theme can give. A structure can also be spawned alone: it, and every structure its
+    slots can give that has no `Loot` of its own, are users of its defaults' set (as
+    `StructuresOf` goes through a theme), so the warning is not said where the rule does
+    fill something.
+- **Datapad limits.** In `AddDatapadSet`, on the title and on the body as they are after
+  `DatapadText.Clean` (indentation, line ends and doubled braces are done by then): a
+  body over 1000 or a title over 250 UTF-16 units is an error for that entry, which is
+  left out, with a line that says its length and what the game keeps. A title or body
+  with a surrogate is a warning that says a world loaded from its XML sector file loses
+  the character; the entry stays. The two limits are constants in the engine with the
+  game's names (`MyObjectBuilder_Datapad.DATA_CHAR_LIMIT`, `NAME_CHAR_LIMIT`) in their
+  comment; task 5 holds them to the game's.
+
+**Tests that must exist:** alone: own value, profile's, defaults', a default written as
+`Mod/Id`, explicit `""` at each level, a default that names no set, a profile of another
+mod; an anchor of mod A with a piece of mod B: the piece without `Loot` gets A's
+default, the piece with its own keeps it, the piece with `""` gets none, and B's default
+plays no part; with a theme everything as before (the existing tests unchanged). The fills-nothing warning with a structure that only gets the
+set alone. Limits at 1000 and 1001, 250 and 251, measured after cleaning (a body that is
+over the limit only before cleaning passes); a surrogate pair in the title, in the body,
+and one that straddles nothing (a lone BMP text gives no warning); an entry left out
+does not take the set with it.
+
+### Task 3: The roll (engine)
+
+**Files:**
+- Create: `Engine/Loot/LootBlock.cs`, `Engine/Loot/LootRoll.cs`, `Engine/Loot/PieceLoot.cs`
+- Test: `projects/ScrapyardUnitTests/Loot/LootRollTests.cs`
+
+**What is built**
+
+- `LootBlock`: what the engine knows of a block with an inventory: `Type` and `Subtype`
+  (the type without `MyObjectBuilder_`, an empty subtype is ""), and what finds it again:
+  `Grid` (the grid's entity id), `Min` (`Vector3I`) and `Block` (the fat block's entity
+  id). Nothing of the game.
+- `LootRoll.Of(ruleSet, blocks, datapadSets, used, random)` gives a `PieceLoot`: for each
+  listed block one of *untouched* (no rule matches it), *emptied*, or *filled* with a
+  container type's name, and for a filled block the datapad entries meant for it (title
+  and body). The rules of design §4.2, each with a unit test:
+  - A rule matches a block by type, and by subtype when the rule names one. The rule's
+    type is taken through `BlockRemoval.TypeName` first (the content accepts
+    `MyObjectBuilder_CargoContainer` and `CargoContainer`; the validator does the same).
+    A null subtype in the rule matches every subtype; read in
+    `DefinitionBuilder.Sets.cs` what an empty `Subtype=""` becomes and keep it.
+    Comparison is ordinal.
+  - Rules in the order written. A rule's candidates are the blocks it matches that no
+    earlier rule has **filled**, each block once, in listed order (a rule with two
+    `Block`s that both match a block has it once).
+  - How many: `Count` through `IntRange.Roll(random)` (one draw, also for a fixed
+    number, as everywhere). `Fraction`: the share of the candidates,
+    `Math.Round(x, MidpointRounding.AwayFromZero)`, and at least one when the fraction
+    is above 0 and there is a candidate. Never more than the candidates, never below 0;
+    clamp before anything is allocated or looped over.
+  - Which: when all candidates are taken, no draw; else one `random.Next(left)` per pick
+    out of the candidates still left, in listed order.
+  - Every block any rule matches and none filled is *emptied*.
+  - Datapads of a rule that has them and filled at least one block: one `NextDouble`
+    against `Chance`; when it passes, a count through `IntRange.Roll`, at most the blocks
+    the rule just filled; those blocks picked as above; for each an entry by weight
+    (cumulative weights as `double`) among the set's entries not in `used`, which is then
+    added to `used`. An entry with a weight not above 0 is never drawn. `used` holds the
+    set's qualified key and the entry's index. With no unused entry of weight left, the
+    rest of the count gets none, and nothing more is drawn for it.
+  - A rule draws nothing it does not need: no datapad draws when it filled nothing, no
+    count when the chance failed. State the order of draws in the class comment.
+  - A rule set with no rule, no blocks, a rule that matches nothing, a datapad set that
+    is not there or has no entry with weight: nothing throws, nothing is drawn for it.
+
+**Tests that must exist:** each bullet above. A **scripted** `Random` (a subclass that
+hands out a written list of numbers and fails on one draw too many or too few) with the
+expected `PieceLoot` written out by hand, for two overlapping rules over two pieces that
+share `used`: a repeat of the same implementation cannot see a changed order of draws,
+this can. Both spellings of a type; a different case does not match; an empty subtype of
+the game against a rule with none and with one; five candidates at `Fraction="0.5"` give
+three; an earlier rule filled two of five and the later half takes two of three (1.5
+rounds to 2); `Count="0"` and `Fraction="0"` fill nothing and still empty what they
+match; a count above the candidates; a datapad count above the blocks filled; two sets
+with the same local id from two mods do not share `used`; all weights 0; a set of one
+entry and a count of two gives one datapad, and a second piece of the cluster none.
 
 ### Task 4: The queue (engine)
 
-Which pieces are due (their job ended), in which order, how many containers a tick, what
-leaves the list without being filled (no grid left, no rule set), that a block is emptied
-and filled in one go, and the one log line per cluster. Behind an interface
-to the game's side, unit-tested with a fake.
+**Files:**
+- Create: `Engine/Loot/LootQueue.cs`, `Engine/Loot/ILootWorld.cs`,
+  `Engine/Loot/LootSettings.cs`
+- Test: `projects/ScrapyardUnitTests/Loot/LootQueueTests.cs` with a fake `ILootWorld`
 
-### Task 5: The game's side
+**What is built**
 
-`Game/Loot`: a piece's inventory blocks in the fixed order, clear, `GenerateContent`, the
-datapad item; the session makes it, updates it after the runner in `UpdateEngine` with a
-guard of its own, and unloads it. A structure alone. In-game cases: a cluster filled as
-its rule set says (counts per rule, emptied blocks, a block no rule matches untouched), a
-datapad with its text, a piece gone before its turn; over the two sessions, a cluster
-saved with pieces still waiting is left alone after the load.
+- `ILootWorld`, what the queue asks of the game. No call of it throws for a block that
+  is gone; each answers with an outcome.
+  - `Blocks(grid, into)`: appends the `LootBlock`s of one grid (entity id), sorted by
+    `Min`. A grid that is gone, closing or claimed lists nothing. One call per grid, so a
+    call that throws costs that grid only.
+  - `Empty(block)` and `Fill(block, containerType)` answer with an outcome: *done*
+    (emptied; or filled and it holds an item), *nothing generated* (emptied, the game
+    put nothing in), *gone* (grid or block not found as listed, or closing), *claimed*
+    (the grid's owners read afresh), *no container type* (not there or without items;
+    nothing was emptied), *failed* (with the text). `Fill` empties and fills in one call.
+  - `AddDatapad(block, title, body)`: true only when the item was seen to be there
+    afterwards.
+- `LootSettings`: `ContainersPerTick` 25 (task 1: 50 take 0.4 to 0.7 ms), with a doc
+  comment; 0 or below is loot off: `Add` takes nothing and `Update` does nothing.
+- `LootQueue(content, table, world, settings, log)`:
+  - `Add(cluster, plan, outcomes)`: every piece whose outcome is `Added` becomes due, in
+    the order of its index, with the tick it was added at (`table.Now`). Kept of the
+    plan: the theme, the loot seed, each due piece's structure. Nothing is added when
+    the anchor's outcome is not `Added`, when the cluster is already in the queue, when
+    loot is off, or after `Unload`.
+  - `Update()`, once per tick, after the tracker's and the runner's. Clusters first in,
+    first out; one budget of `ContainersPerTick` for the whole call, shared by pieces
+    and clusters (a cluster that ends with budget left lets the next one start in the
+    same call). What costs one unit: listing and rolling a piece; each `Empty` or `Fill`
+    that was tried, whatever it answered. A datapad costs nothing of its own.
+  - The first cluster is not begun before `table.Now - added > OwnSplitFrames`.
+  - A piece's turn: its grids from the table's record (`ClusterRecord.Grids` with that
+    `Piece` and not `Claimed`: by prefab index, parts of an own split after them by
+    entity id), `Blocks` for each, rolled with the cluster's generator and `used`. The
+    roll is made once and kept until the piece's last block is done.
+  - **Before each `Empty` or `Fill`:** the record is still in the table, the block's
+    grid is still in it under this piece and not `Claimed`. If not, the block is passed
+    over (no unit spent, nothing logged per block).
+  - A filled block's datapads are added right after its `Fill` answered *done*, in the
+    same call. After any other answer they are left out.
+  - A piece leaves without loot, silently: its structure has no rule set; the record has
+    no unclaimed grid of the piece; the world lists no block. With one error line: the
+    content no longer has the rule set. A cluster whose record is gone leaves the queue
+    with what is still due dropped.
+  - *No container type*: one error line per cluster and type; the block counts as left.
+    *Failed* and what a world call throws: `Scrapyard: error: loot: …`, that block only.
+  - One line per cluster when it leaves the queue, whatever the reason:
+    `Scrapyard: loot: cluster <id>: <n> filled, <n> emptied, <n> left, <n> datapads` and,
+    when it applies, `, <n> datapads left out` and `, ended before its loot was done`.
+    The four block counts do not overlap: *filled* holds an item; *emptied* is empty
+    (meant so, or nothing generated); *left* was to be touched and was not (gone,
+    claimed, no container type, failed, cluster ended). A cluster with nothing to count
+    (no rule set anywhere) writes no line.
+  - `Pending` (clusters still in the queue) and `IsPending(cluster)` for the status
+    line and for tests; `Unload()` drops everything; neither `Add`, `Update` nor
+    `Unload` throws, and a log that throws loses the line and nothing else.
+  - A block is emptied and filled within one `Update` call (inside `Fill`), never across
+    two.
 
-### Task 6: The run by hand and the documents
+**Tests that must exist:** the exact world calls per tick for: two short clusters in one
+tick; a piece of more blocks than the budget; a cluster not begun before the wait is
+over and begun in the tick after; the order of pieces and clusters. A grid claimed in
+the record after the roll, with another grid keeping the cluster alive: its blocks still
+due are not touched. A world that answers *claimed*, *gone*, *nothing generated*, *no
+container type* and *failed*, each with the counts of the line and with the datapad left
+out. A record that is gone between two ticks; a grid untracked between two ticks. The
+same cluster added twice. Loot off. A world that throws in each of its four calls; a log
+that throws. `used` across the pieces of one cluster and not across two clusters. A
+structure spawned alone (no theme). `Add` after `Unload`.
 
-Hendrik's run in single player (containers of a director's cluster, a datapad read in the
-game). The design as built (§4.2, §7, §8, §10), the notes, the roadmap, the handoff. Then
-the review of the whole phase.
+### Task 5: The game's side of an inventory
+
+**Files:**
+- Create: `Game/Loot/GameLootWorld.cs`
+- Test: an in-game case `loot-world` (first session), named in `tools/InGameCases.txt`
+
+**What is built**
+
+`GameLootWorld`, the game's `ILootWorld`, game thread only, with the calls task 1 ran
+(notes, *Loot*). Every call new to the mod is checked in the decompiled game and against
+the whitelist first, and goes into the notes.
+
+- `Blocks`: the grid by its entity id; nothing when it is gone, `MarkedForClose` or
+  claimed (`ClusterTracker.Claimed`). Its blocks with `FatBlock != null &&
+  FatBlock.HasInventory`, sorted by `Min`; type and subtype from `BlockDefinition.Id`;
+  a block that throws while it is read is logged and left out, the others are listed.
+- Finding a block again, in `Empty`, `Fill` and `AddDatapad`: the grid by id (not
+  closing), `GetCubeBlock(Min)`, its fat block's entity id as listed and not closing,
+  `GetInventory(0)` fetched afresh. No inventory reference is kept between calls. Then
+  the grid's owners, read afresh, before anything is changed.
+- `Fill`: the container type is looked up **before** the inventory is cleared; null or
+  no `Items` answers *no container type* and changes nothing. Then `Clear()`, then
+  `GenerateContent`. When that throws, `DeselectAll()` is called on the definition (its
+  selection state is shared and the game resets it only at the end of a clean run; check
+  that the call passes the whitelist, and if it does not, stop and say so), and the
+  answer is *failed*: the block is empty then, and the line says so. After a clean run:
+  *done* when the inventory holds an item, else *nothing generated*.
+- `AddDatapad`: `CanItemsBeAdded` first; then add, and answer true only when the amount
+  of that item in the inventory rose (two equal datapads stack, so compare amounts, not
+  item counts). `CanItemsBeAdded` does not look at item slots; the check afterwards does.
+- `Clear()` is the syncing call (read: it removes the items one by one on the server and
+  marks the inventory's state for clients). Not seen with a client; say so in the notes.
+
+**The case** builds its content in the case, as `SplitTest` does (the testing mod has no
+content files and no prefab with items; the example mod's hangar has `Freight2` and
+`Freight3` with items from the prefab, the example's `ContainerTypes.sbc` has a type
+that gives only ice). It spawns the hangar with a runner and tracker of its own and no
+queue, and calls the world directly:
+
+- Listing: the blocks expected by `Min`, written into the case, in order.
+- `Fill` with the ice-only type: the block holds ice and nothing the prefab had. `Empty`:
+  empty. A block not touched: what the prefab had.
+- A type the game does not have: *no container type*, the prefab's items still there.
+- A datapad: title and body read back character for character (blank lines, a long
+  line, non-ASCII); two equal ones stack and both answer true; one of 1001 characters
+  reads back as 1000 and a title of 251 as 250, **and the game's two fields equal the
+  engine's constants**; an inventory made full: false, nothing added.
+- A block with two inventories (placed for the case if the hangar has none): the second
+  is as before. A block that is not functional is listed and filled.
+- A grid given to the saved player identity (as `ClaimTest` does) in the same update,
+  before the tracker's next update: `Blocks` lists nothing, `Fill` on a block listed
+  before answers *claimed*, its items untouched.
+- A block removed, and one put at the same `Min` again: *gone* both times.
+
+### Task 6: The runner, the session, what an admin sees
+
+**Files:**
+- Modify: `Game/Spawning/SpawnRunner.cs`, `Game/ScrapyardSession.cs`,
+  `Engine/Commands/ClusterList.cs`, `Game/Commands/CommandServer.cs`
+- Test: unit tests for the line; in-game cases `loot-filled` (first session) and
+  `loot-not-after-load` (both sessions), named in `tools/InGameCases.txt`
+
+**What is built**
+
+- `SpawnRunner` gets the queue as an optional last argument (null: none; the existing
+  callers stay as they are). In `Update`, right after `Left(run.Job)` and before any
+  callback, it calls `queue.Add(run.Job.Cluster, run.Plan, run.Job.Outcomes)` (the plan
+  is the run's; `SpawnJob` has none to give). **Not in `Unload`,** which also calls
+  `Left`. A cancelled job that had its anchor in the world is added like any other.
+- `ScrapyardSession`: made in the order tracker, queue, runner, director, commands;
+  updated in `UpdateEngine` after the runner in a guard of its own (as the others:
+  logged when the error changes or once in 3600 updates), with the existing callers of
+  `UpdateEngine` (the six-argument call in `DirectorTest`) kept working; unloaded with
+  the others, also when the start fails half way, the tracker still first. A static for
+  it like `Spawns`. Nothing is added to `SaveData`.
+- `/sy clusters`: `ClusterList.Line` gets a predicate (cluster id to "loot still due"),
+  `CommandServer` passes the queue's `IsPending`; one word in the cluster's line, fitted
+  to the wire as every answer.
+
+**The cases**
+
+- `loot-filled`, through **the session's** runner and queue (the wiring is what it
+  checks), with case-local content on the hangar: a rule with a `Count`, one with a
+  `Fraction`, two rules for one block type with two container types that can be told
+  apart (ice only, and a second one), a block no rule matches, a datapad rule. After the
+  cluster's log line: filled blocks hold the expected type's items and nothing the
+  prefab had; emptied are empty; untouched hold what the prefab had; the number filled
+  per rule is the one the rules give (written into the case, not taken from the roll);
+  the datapads read back and none twice; `/sy clusters` said the cluster's loot was due
+  before and does not say it after.
+- A part with a queue of its own and `ContainersPerTick` 1: a one-piece structure whose
+  inventory is on a part of an own split is filled (the testing mod's split prefabs each
+  keep one cargo container); a piece closed before its turn, the others filled; a grid
+  claimed after the roll, its remaining blocks untouched.
+- `loot-not-after-load`: the first session spawns a hangar **into the session's table**
+  (so it is in the save) with matching case-local loot, through a runner without the
+  session's queue, and a queue of its own with a budget of 1 updated until exactly one
+  block is filled; notes each block's items in `SessionNotes` and the record's id. The
+  second session finds the record by id and every block as noted after 120 ticks, and
+  the session's queue with nothing pending. To fit with what is there: it must be in
+  the world at the final save (`HalfClusterSavedFirstTest` makes it) and must not break
+  the next-id assertion of `TableSavedSecondTest`; read both first.
+- The example content: a rule for `CubeBlock/Freight2` and `Freight3` in the example's
+  loot file is Hendrik's to decide; the cases do not need it.
+
+### Task 7: The run by hand and the documents
+
+Hendrik's run in single player: the containers of a director's cluster, a datapad read
+in the game, a structure spawned alone; if a second client is at hand, an inventory
+watched while it is filled. Then the documents as built:
+
+- Design §4.1: the entry limits and the warning in the validation list; a rule with a
+  count of 0 empties what it matches. §4.2: loot without a theme in both descriptions
+  of which loot applies, the rounding of `Fraction`, a later rule's share counted from
+  what is left, what happens when a set runs out, a datapad that finds no room. §5.2 and
+  §9: the plan repeats, the loot does not; the word in `/sy clusters`; a structure alone.
+  §7 point 2: the first inventory, emptied blocks, when a cluster is filled, the claimed
+  grid, blocks found again. §8: nothing of loot is saved, a piece may stay half filled;
+  "Later the record also says…" loses its loot sentence and **keeps** the signal field.
+  §9 logging and §10: the cluster's line, the outcomes, loot off, containers per tick and
+  the measured cost of a whole update.
+- The notes: *Loot* as built; *Persistence* no longer expects loot due at a load.
+- The roadmap: the phase 9 points struck with what became of them; `CountMax` excluded
+  into phase 13's list.
+- The handoff. Then the review of the whole phase.
