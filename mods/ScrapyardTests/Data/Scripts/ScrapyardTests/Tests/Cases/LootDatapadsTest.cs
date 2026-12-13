@@ -232,13 +232,9 @@ namespace Scrapyard.Tests.Cases
             LootBlock freight2 = Fresh(_freight2);
             if (freight2 == null)
                 return "a fresh listing lacks Freight2";
-            LootResult emptied = _world.Empty(freight2);
-            if (emptied.Outcome != LootOutcome.Done)
-                return "emptying Freight2 answered " + emptied.Outcome;
-
             string body = Body();
             if (!_world.AddDatapad(freight2, Title, body))
-                return "adding a datapad to the empty Freight2 answered false";
+                return "adding a datapad to Freight2 answered false";
 
             MyInventory inventory = LootCase.Inventory(_freight2);
             List<MyPhysicalInventoryItem> pads = Datapads(inventory, Title);

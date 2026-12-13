@@ -91,11 +91,11 @@ namespace Scrapyard.UnitTests.Loot
 
         // --- what is expected ---------------------------------------------------------------
 
-        // One text per block: "-" untouched, "E" emptied, "F <container>" filled, and
+        // One text per block: "-" untouched, "F <container>" filled, and
         // " +<title>" for a datapad. Whatever a block should not have shows too.
         private static string Describe(BlockLoot block)
         {
-            string text = block.Action == LootAction.Untouched ? "-" : block.Action == LootAction.Emptied ? "E" : "F " + block.Container;
+            string text = block.Action == LootAction.Untouched ? "-" : "F " + block.Container;
             if (block.Action != LootAction.Filled && block.Container != null)
                 text += " container " + block.Container;
             if (block.Datapad != null)
@@ -167,7 +167,7 @@ namespace Scrapyard.UnitTests.Loot
                 .Below(4, 2)        // block 3; left 1 2 4
                 .Below(3, 1);       // block 2; left 1 4
 
-            Expect(Roll(Rules(Counted("A", 4, 4, Match(Cargo))), blocks, random), blocks, "F A", "E", "F A", "F A", "E", "F A");
+            Expect(Roll(Rules(Counted("A", 4, 4, Match(Cargo))), blocks, random), blocks, "F A", "-", "F A", "F A", "-", "F A");
             random.AssertUsedUp();
         }
 
@@ -195,7 +195,7 @@ namespace Scrapyard.UnitTests.Loot
                 .Below(2, 1)        // block 2
                 .Below(2, 0);       // the half of two drills is one, without a draw for it: drill 3
 
-            Expect(Roll(Rules(Counted("A", 2, 2, Match(Cargo)), Share("B", 0.5f, Match(Drill))), blocks, random), blocks, "E", "F A", "F A", "F B", "E");
+            Expect(Roll(Rules(Counted("A", 2, 2, Match(Cargo)), Share("B", 0.5f, Match(Drill))), blocks, random), blocks, "-", "F A", "F A", "F B", "-");
             random.AssertUsedUp();
         }
 
@@ -362,19 +362,19 @@ namespace Scrapyard.UnitTests.Loot
             var blocks = new List<LootBlock> { Block(Cargo, "", 0, 1), Block(Cargo, "", 0, 2) };
             var random = new RandomScript().Double(0).Below(2, 1);
 
-            Expect(Roll(Rules(Counted("A", 1, 1, Match(Cargo))), blocks, random), blocks, "E", "F A");
+            Expect(Roll(Rules(Counted("A", 1, 1, Match(Cargo))), blocks, random), blocks, "-", "F A");
             random.AssertUsedUp();
         }
 
         // --- outcomes -----------------------------------------------------------------------
 
         [Fact]
-        public void UntouchedEmptiedAndFilledInOnePiece()
+        public void ABlockNoRuleMatchesAndOneMatchedAndNotPickedAreBothUntouched()
         {
             var blocks = new List<LootBlock> { Block(Drill, "", 0), Block(Cargo, "", 1), Block(Cargo, "", 2) };
             var random = new RandomScript().Double(0).Below(2, 1);
 
-            Expect(Roll(Rules(Counted("A", 1, 1, Match(Cargo))), blocks, random), blocks, "-", "E", "F A");
+            Expect(Roll(Rules(Counted("A", 1, 1, Match(Cargo))), blocks, random), blocks, "-", "-", "F A");
             random.AssertUsedUp();
         }
 
@@ -385,14 +385,14 @@ namespace Scrapyard.UnitTests.Loot
             var random = new RandomScript()
                 .Double(0)          // rule 1: one of two
                 .Below(2, 1)        // the small one
-                .Double(0);         // rule 2: the large one, emptied by rule 1 and left
+                .Double(0);         // rule 2: the large one, matched by rule 1 and left
 
             Expect(Roll(Rules(Counted("A", 1, 1, Match(Cargo)), Counted("B", 1, 1, Match(Cargo, "Large"))), blocks, random), blocks, "F B", "F A");
             random.AssertUsedUp();
         }
 
         [Fact]
-        public void ACountOfZeroAndAFractionOfZeroFillNothingAndStillEmpty()
+        public void ACountOfZeroAndAFractionOfZeroFillNothing()
         {
             Set("Mod", "S", Story("One"));
             var blocks = new List<LootBlock> { Block(Cargo, "", 0), Block(Drill, "", 1), Block(Locker, "", 2) };
@@ -402,7 +402,26 @@ namespace Scrapyard.UnitTests.Loot
                 With(Counted("A", 0, 0, Match(Cargo)), "Mod/S", 1, 1, 1),
                 With(Share("B", 0, Match(Drill)), "Mod/S", 1, 1, 1)), blocks, random);
 
-            Expect(loot, blocks, "E", "E", "-");
+            Expect(loot, blocks, "-", "-", "-");
+            random.AssertUsedUp();
+            ExpectUsed("");
+        }
+
+        [Fact]
+        public void ARuleThatPicksNothingLeavesItsCandidatesToALaterRule()
+        {
+            Set("Mod", "S", Story("One"));
+            var blocks = new List<LootBlock> { Block(Cargo, "", 0), Block(Cargo, "", 1) };
+            var random = new RandomScript()
+                .Double(0.5)        // rule 1: its count of 0, and no draw for its datapads
+                .Double(0)          // rule 2: one of the same two candidates
+                .Below(2, 1);       // block 1
+
+            PieceLoot loot = Roll(Rules(
+                With(Counted("A", 0, 0, Match(Cargo)), "Mod/S", 1, 1, 1),
+                Counted("B", 1, 1, Match(Cargo))), blocks, random);
+
+            Expect(loot, blocks, "-", "F B");
             random.AssertUsedUp();
             ExpectUsed("");
         }
@@ -428,7 +447,7 @@ namespace Scrapyard.UnitTests.Loot
 
             var expected = new string[candidates];
             for (int i = 0; i < candidates; i++)
-                expected[i] = i < filled ? "F A" : "E";
+                expected[i] = i < filled ? "F A" : "-";
 
             Expect(Roll(Rules(Share("A", fraction, Match(Cargo))), blocks, random), blocks, expected);
             random.AssertUsedUp();
@@ -445,7 +464,7 @@ namespace Scrapyard.UnitTests.Loot
                 .Below(3, 2)        // rule 2: half of three is two; block 4
                 .Below(2, 0);       // block 2
 
-            Expect(Roll(Rules(Counted("A", 2, 2, Match(Cargo)), Share("B", 0.5f, Match(Cargo))), blocks, random), blocks, "F A", "F A", "F B", "E", "F B");
+            Expect(Roll(Rules(Counted("A", 2, 2, Match(Cargo)), Share("B", 0.5f, Match(Cargo))), blocks, random), blocks, "F A", "F A", "F B", "-", "F B");
             random.AssertUsedUp();
         }
 
@@ -456,12 +475,12 @@ namespace Scrapyard.UnitTests.Loot
 
             List<LootBlock> low = Blocks(Cargo, 6);
             var random = new RandomScript().Double(0).Below(6, 0);
-            Expect(Roll(rules, low, random), low, "F A", "E", "E", "E", "E", "E");
+            Expect(Roll(rules, low, random), low, "F A", "-", "-", "-", "-", "-");
             random.AssertUsedUp();
 
             List<LootBlock> high = Blocks(Cargo, 6, 2);
             random = new RandomScript().Double(Top).Below(6, 0).Below(5, 0).Below(4, 0).Below(3, 0);
-            Expect(Roll(rules, high, random), high, "F A", "F A", "F A", "F A", "E", "E");
+            Expect(Roll(rules, high, random), high, "F A", "F A", "F A", "F A", "-", "-");
             random.AssertUsedUp();
         }
 
@@ -595,7 +614,7 @@ namespace Scrapyard.UnitTests.Loot
 
             PieceLoot loot = Roll(Rules(With(Counted("A", 2, 2, Match(Cargo)), "Mod/S", 1, 1, 1)), blocks, random);
 
-            Expect(loot, blocks, "F A +One", "E", "F A");
+            Expect(loot, blocks, "F A +One", "-", "F A");
             random.AssertUsedUp();
         }
 

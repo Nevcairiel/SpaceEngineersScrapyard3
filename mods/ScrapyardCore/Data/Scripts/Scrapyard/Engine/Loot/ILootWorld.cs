@@ -2,13 +2,21 @@ using System.Collections.Generic;
 
 namespace Scrapyard.Engine.Loot
 {
-    /// <summary>What came of emptying or filling one block.</summary>
+    /// <summary>What came of filling one block.</summary>
     public enum LootOutcome
     {
-        /// <summary>Emptied, or emptied and filled: the inventory holds loot after a fill.</summary>
+        /// <summary>
+        /// The summed amount of the inventory's stacks is larger after the game's generation
+        /// than before it. A handler of another mod that adds or removes items during the
+        /// fill shifts that sum.
+        /// </summary>
         Done,
 
-        /// <summary>Only from a fill: the block was emptied and the game generated nothing into it.</summary>
+        /// <summary>
+        /// The summed amount of the inventory's stacks is the same after the game's generation
+        /// as before it. A handler of another mod that adds or removes items during the fill
+        /// shifts that sum.
+        /// </summary>
         NothingGenerated,
 
         /// <summary>The block or its grid is gone, closing, or not the one listed. Nothing was touched.</summary>
@@ -17,14 +25,14 @@ namespace Scrapyard.Engine.Loot
         /// <summary>A player owns a block of the grid. Nothing was touched.</summary>
         Claimed,
 
-        /// <summary>Only from a fill: the game has no usable container type of that name. Nothing was touched.</summary>
+        /// <summary>The game has no usable container type of that name. Nothing was touched.</summary>
         NoContainerType,
 
         /// <summary>Something went wrong on the way; the inventory may have been changed. <see cref="LootResult.Error"/> says what.</summary>
         Failed,
     }
 
-    /// <summary>The world's answer to emptying or filling a block.</summary>
+    /// <summary>The world's answer to filling a block.</summary>
     public struct LootResult
     {
         public readonly LootOutcome Outcome;
@@ -41,7 +49,8 @@ namespace Scrapyard.Engine.Loot
 
     /// <summary>
     /// The game's side of the loot: lists the blocks of a grid that have an inventory, and
-    /// empties and fills one of them. Called on the game thread only.
+    /// fills one of them. Nothing is ever taken out of an inventory. Called on the game
+    /// thread only.
     /// </summary>
     public interface ILootWorld
     {
@@ -52,10 +61,7 @@ namespace Scrapyard.Engine.Loot
         /// </summary>
         void Blocks(long grid, List<LootBlock> into);
 
-        /// <summary>Empties the block's first inventory.</summary>
-        LootResult Empty(LootBlock block);
-
-        /// <summary>Empties the block's first inventory and fills it from the container type, in one call.</summary>
+        /// <summary>Fills the block's first inventory from the container type, on top of what it holds.</summary>
         LootResult Fill(LootBlock block, string containerType);
 
         /// <summary>Adds a datapad to the block's first inventory. True only when it was seen to be there afterwards.</summary>

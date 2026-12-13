@@ -19,6 +19,8 @@
   <ProcessingRules Id="StripLegacyHelpers">
     <RemoveBlocks Name="DeleteThisBlock" />
     <RemoveBlocks Type="RemoteControl" />
+    <!-- Loot adds to what a container holds: cargo containers start empty instead. -->
+    <ClearInventories Type="CargoContainer" />
   </ProcessingRules>
 
   <StructureProfile Id="Building" MaxSlope="8" MaxHeightVariation="2" GroundOffset="-0.5" />

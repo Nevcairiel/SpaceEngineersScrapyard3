@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using Sandbox.Common.ObjectBuilders;
 using Sandbox.Definitions;
 using Sandbox.Game;
@@ -26,10 +27,11 @@ using VRageMath;
 namespace Scrapyard.Tests.Cases
 {
     /// <summary>
-    /// The game's side of the loot, called directly: what <see cref="GameLootWorld"/> lists,
-    /// empties and fills on the example's hangar and on blocks the case places on a grid of
-    /// its own, and what it answers when a filling throws, when a player has taken the grid,
-    /// and when the block is gone, replaced, split off or closing. The hangar is spawned by a
+    /// The game's side of the loot, called directly: what <see cref="GameLootWorld"/> lists
+    /// and fills on the example's hangar and on blocks the case places on a grid of its own,
+    /// that a fill adds to what is there and takes nothing out, and what it answers when the
+    /// game adds nothing, when a fill throws, when a player has taken the grid, and when the
+    /// block is gone, replaced, split off or closing. The hangar is spawned by a
     /// runner and tracker of the case's own; no queue takes part. Every grid it made is
     /// removed again.
     /// </summary>
@@ -46,7 +48,14 @@ namespace Scrapyard.Tests.Cases
         private static readonly Vector3I HighAt = new Vector3I(2, 2, 0);
         private static readonly Vector3I AssemblerAt = new Vector3I(4, 1, 0);
 
+        // Placed in its own part, after the listing.
+        private static readonly Vector3I ShrinkAt = new Vector3I(0, 1, 1);
+
         private const string Unknown = "ScrapyardTests/NoSuchContainerType";
+
+        // The game's own type: iron, nickel, cobalt, silicon and magnesium ingots (read, ContainerTypes.sbc).
+        private const string IngotType = "BasicIngots";
+        private static readonly MyDefinitionId Ice = new MyDefinitionId(typeof(MyObjectBuilder_Ore), "Ice");
         private const string Thrown = "the case's handler throws on purpose";
         private const int MostTicksToClose = 60;
 
@@ -82,6 +91,9 @@ namespace Scrapyard.Tests.Cases
         // The case's grid and what it placed on it.
         private IMyCubeGrid _placed;
         private IMySlimBlock _unbuilt;
+        private IMySlimBlock _low;
+        private IMySlimBlock _far;
+        private IMySlimBlock _high;
         private IMySlimBlock _assembler;
 
         public string Name
@@ -169,13 +181,13 @@ namespace Scrapyard.Tests.Cases
 
             // In the air above the site, clear of the hangar.
             _placed = LootCase.MakeGrid(_frame.Origin + _frame.Up * 300, _frame.Up, "loot-world placed");
-            LootCase.Place(_placed, typeof(MyObjectBuilder_CargoContainer), "LargeBlockSmallContainer", FarAt);
-            LootCase.Place(_placed, typeof(MyObjectBuilder_CargoContainer), "LargeBlockSmallContainer", HighAt);
-            LootCase.Place(_placed, typeof(MyObjectBuilder_CargoContainer), "LargeBlockSmallContainer", LowAt);
+            _far = LootCase.Place(_placed, typeof(MyObjectBuilder_CargoContainer), "LargeBlockSmallContainer", FarAt);
+            _high = LootCase.Place(_placed, typeof(MyObjectBuilder_CargoContainer), "LargeBlockSmallContainer", HighAt);
+            _low = LootCase.Place(_placed, typeof(MyObjectBuilder_CargoContainer), "LargeBlockSmallContainer", LowAt);
             _assembler = LootCase.Place(_placed, typeof(MyObjectBuilder_Assembler), "LargeAssembler", AssemblerAt);
             _unbuilt = LootCase.Place(_placed, typeof(MyObjectBuilder_CargoContainer), "LargeBlockSmallContainer", UnbuiltAt, 0.1f);
 
-            var parts = new Func<string>[] { Listing, FillAndEmpty, TwoInventories, NotFunctional, PutBack, ThrowsWhileClearing, ThrowsWhileFilling, Gone, SplitOff, Claim };
+            var parts = new Func<string>[] { Listing, Fills, AStackGrows, AlreadyThereInFull, NoRoom, TwoInventories, LessAfter, NotFunctional, ThrowsWhileFilling, Gone, SplitOff, Claim };
             foreach (Func<string> part in parts)
             {
                 wrong = part();
@@ -333,29 +345,24 @@ namespace Scrapyard.Tests.Cases
             return entry != null && entry.Block == slim.FatBlock.EntityId ? entry : null;
         }
 
-        // Filled with ice, emptied twice; an unknown type touches nothing, and neither is a
-        // block that is not called.
-        private string FillAndEmpty()
+        // Filled with ice on top of what the prefab gave, which stays; an unknown type touches
+        // nothing, and neither is a block that is not called.
+        private string Fills()
         {
             LootBlock freight2 = Fresh(_freight2), freight3 = Fresh(_freight3);
             if (freight2 == null || freight3 == null)
                 return "a fresh listing lacks Freight2 or Freight3";
 
             MyInventory inventory = LootCase.Inventory(_freight2);
+            string before = LootCase.Contents(inventory);
+            if (inventory.GetItems().Count == 0 || inventory.GetItemAmount(Ice) != 0)
+                return "Freight2 holds " + before + " before its fill, expected items of the prefab and no ice";
             LootResult result = _world.Fill(freight2, LootCase.IceType);
-            var ice = new MyDefinitionId(typeof(MyObjectBuilder_Ore), "Ice");
             if (result.Outcome != LootOutcome.Done)
                 return "filling Freight2 with ice answered " + Said(result) + ", expected Done";
-            LootCase.Note(Name, "Freight2 filled with ice: " + LootCase.Contents(inventory) + "; the prefab gave Freight3 " + _freight3Prefab + " and the turret " + _turretPrefab);
-            if (inventory.GetItemAmount(ice) <= 0 || inventory.GetItemAmount(ice) != Total(inventory))
-                return "Freight2 filled with ice holds " + LootCase.Contents(inventory) + ", expected ice and nothing else";
-
-            result = _world.Empty(freight2);
-            if (result.Outcome != LootOutcome.Done || inventory.GetItems().Count != 0)
-                return "emptying Freight2 answered " + Said(result) + " and left " + LootCase.Contents(inventory) + ", expected Done and nothing";
-            result = _world.Empty(freight2);
-            if (result.Outcome != LootOutcome.Done || inventory.GetItems().Count != 0)
-                return "emptying the empty Freight2 answered " + Said(result) + ", expected Done";
+            LootCase.Note(Name, "Freight2, which held " + before + ", filled with ice: " + LootCase.Contents(inventory) + "; the prefab gave Freight3 " + _freight3Prefab + " and the turret " + _turretPrefab);
+            if (!LootCase.WithIce(inventory, before))
+                return "Freight2 filled with ice holds " + LootCase.Contents(inventory) + ", expected what it held, " + before + ", and ice";
 
             result = _world.Fill(freight3, Unknown);
             string freight3Now = LootCase.Contents(LootCase.Inventory(_freight3));
@@ -368,35 +375,180 @@ namespace Scrapyard.Tests.Cases
             return null;
         }
 
-        // The assembler's input is emptied and filled, its output kept.
+        // A container that holds a little ice: the fill tops that stack up, without a second.
+        private string AStackGrows()
+        {
+            LootBlock low = Fresh(_low);
+            if (low == null)
+                return "a fresh listing lacks the container at " + LowAt;
+            MyInventory inventory = LootCase.Inventory(_low);
+            inventory.AddItems(1, LootCase.Item(typeof(MyObjectBuilder_Ore), "Ice"));
+            if (inventory.GetItems().Count != 1 || inventory.GetItemAmount(Ice) != 1)
+                return "the container at " + LowAt + " did not take 1 ice alone: it holds " + LootCase.Contents(inventory);
+
+            LootResult result = _world.Fill(low, LootCase.IceType);
+            LootCase.Note(Name, "the container that held 1 ice, filled with ice: " + LootCase.Contents(inventory));
+            if (result.Outcome != LootOutcome.Done || inventory.GetItems().Count != 1 || inventory.GetItemAmount(Ice) <= 1)
+                return "filling the container that held 1 ice answered " + Said(result) + " and left " + LootCase.Contents(inventory) + ", expected Done and one stack of more ice";
+            return null;
+        }
+
+        // A container that holds the most ice the type can draw: the game adds nothing.
+        private string AlreadyThereInFull()
+        {
+            MyContainerTypeDefinition type = MyDefinitionManager.Static.GetContainerTypeDefinition(LootCase.IceType);
+            if (type == null || type.Items == null || type.Items.Length == 0)
+                return "the game has no container type '" + LootCase.IceType + "'";
+            VRage.MyFixedPoint most = 0;
+            foreach (MyContainerTypeDefinition.ContainerTypeItem item in type.Items)
+            {
+                if (item.DefinitionId != Ice || !string.IsNullOrEmpty(item.Set))
+                    return "the container type '" + LootCase.IceType + "' draws " + item.DefinitionId + ", not ice alone, so the part cannot hold every draw";
+                if (item.AmountMax > most)
+                    most = item.AmountMax;
+            }
+
+            LootBlock far = Fresh(_far);
+            if (far == null)
+                return "a fresh listing lacks the container at " + FarAt;
+            MyInventory inventory = LootCase.Inventory(_far);
+            inventory.AddItems(most, LootCase.Item(typeof(MyObjectBuilder_Ore), "Ice"));
+            if (inventory.GetItems().Count != 1 || inventory.GetItemAmount(Ice) != most)
+                return "the container at " + FarAt + " did not take " + most + " ice alone: it holds " + LootCase.Contents(inventory);
+            string before = LootCase.Contents(inventory);
+
+            LootResult result = _world.Fill(far, LootCase.IceType);
+            if (result.Outcome != LootOutcome.NothingGenerated || LootCase.Contents(inventory) != before)
+                return "filling the container that holds " + most + " ice, the most the type draws, answered " + Said(result) + " and left " + LootCase.Contents(inventory) + ", expected NothingGenerated and " + before;
+            return null;
+        }
+
+        // A container filled with stone to what fits: no room for ice, and nothing added.
+        private string NoRoom()
+        {
+            LootBlock high = Fresh(_high);
+            if (high == null)
+                return "a fresh listing lacks the container at " + HighAt;
+            MyInventory inventory = LootCase.Inventory(_high);
+            var stone = new MyDefinitionId(typeof(MyObjectBuilder_Ore), "Stone");
+            inventory.AddItems(inventory.ComputeAmountThatFits(stone), LootCase.Item(typeof(MyObjectBuilder_Ore), "Stone"));
+            string before = LootCase.Contents(inventory);
+            LootCase.Note(Name, "the container filled with stone: " + before + "; ice fits " + inventory.ComputeAmountThatFits(Ice));
+            if (inventory.GetItemAmount(stone) <= 0 || inventory.ComputeAmountThatFits(Ice) != 0)
+                return "the container filled with stone holds " + before + " and still takes " + inventory.ComputeAmountThatFits(Ice) + " ice, so the part does not show a full inventory";
+
+            LootResult result = _world.Fill(high, LootCase.IceType);
+            if (result.Outcome != LootOutcome.NothingGenerated || LootCase.Contents(inventory) != before)
+                return "filling the container full of stone answered " + Said(result) + " and left " + LootCase.Contents(inventory) + ", expected NothingGenerated and " + before;
+            return null;
+        }
+
+        // The assembler's input refuses ice: the fill adds nothing to it, takes nothing out
+        // of it, and its output is not touched. Its input takes ingots: the game's own type
+        // of them fills the input, the first inventory, and the output stays as it was.
         private string TwoInventories()
         {
             MyInventory input = LootCase.Inventory(_assembler, 0), output = LootCase.Inventory(_assembler, 1);
             var iron = new MyDefinitionId(typeof(MyObjectBuilder_Ingot), "Iron");
             var steel = new MyDefinitionId(typeof(MyObjectBuilder_Component), "SteelPlate");
-            var ice = new MyDefinitionId(typeof(MyObjectBuilder_Ore), "Ice");
             input.AddItems(50, LootCase.Item(typeof(MyObjectBuilder_Ingot), "Iron"));
             output.AddItems(20, LootCase.Item(typeof(MyObjectBuilder_Component), "SteelPlate"));
-            if (input.GetItemAmount(iron) != 50 || output.GetItemAmount(steel) != 20)
+            if (input.GetItemAmount(iron) != 50 || output.GetItemAmount(steel) != 20 || input.GetItems().Count != 1 || output.GetItems().Count != 1)
                 return "the assembler took " + LootCase.Contents(input) + " into its input and " + LootCase.Contents(output) + " into its output, expected 50 iron ingots and 20 steel plates";
-            string outputBefore = LootCase.Contents(output);
+            string inputBefore = LootCase.Contents(input), outputBefore = LootCase.Contents(output);
+            if (input.CheckConstraint(Ice))
+                return "the assembler's input takes ice, so the part does not show a fill its constraint refuses";
 
             LootBlock assembler = Fresh(_assembler);
             if (assembler == null)
                 return "a fresh listing lacks the assembler";
-            LootResult result = _world.Empty(assembler);
-            if (result.Outcome != LootOutcome.Done || input.GetItems().Count != 0 || LootCase.Contents(output) != outputBefore)
-                return "emptying the assembler answered " + Said(result) + ", its input holds " + LootCase.Contents(input) + " and its output " + LootCase.Contents(output) + "; expected Done, nothing and " + outputBefore;
+            LootResult result = _world.Fill(assembler, LootCase.IceType);
+            if (result.Outcome != LootOutcome.NothingGenerated || LootCase.Contents(input) != inputBefore || LootCase.Contents(output) != outputBefore)
+                return "filling the assembler with ice answered " + Said(result) + ", its input holds " + LootCase.Contents(input) + " and its output " + LootCase.Contents(output) + "; expected NothingGenerated, " + inputBefore + " and " + outputBefore;
 
-            input.AddItems(50, LootCase.Item(typeof(MyObjectBuilder_Ingot), "Iron"));
-            if (input.GetItemAmount(iron) != 50)
-                return "the assembler's input did not take the iron ingots again: " + LootCase.Contents(input);
-            if (input.CheckConstraint(ice))
-                return "the assembler's input takes ice, so the part does not show a fill its constraint refuses";
+            MyContainerTypeDefinition ingots = MyDefinitionManager.Static.GetContainerTypeDefinition(IngotType);
+            if (ingots == null || ingots.Items == null || ingots.Items.Length == 0)
+                return "the game has no container type '" + IngotType + "'";
+            foreach (MyContainerTypeDefinition.ContainerTypeItem item in ingots.Items)
+            {
+                if (!input.CheckConstraint(item.DefinitionId) || !string.IsNullOrEmpty(item.Set))
+                    return "the assembler's input refuses " + item.DefinitionId + " of the type '" + IngotType + "', so the part cannot show a fill that succeeds";
+            }
 
-            result = _world.Fill(assembler, LootCase.IceType);
-            if (result.Outcome != LootOutcome.NothingGenerated || input.GetItems().Count != 0 || LootCase.Contents(output) != outputBefore)
-                return "filling the assembler with ice answered " + Said(result) + ", its input holds " + LootCase.Contents(input) + " and its output " + LootCase.Contents(output) + "; expected NothingGenerated, nothing and " + outputBefore;
+            decimal amountBefore = Amount(input);
+            result = _world.Fill(assembler, IngotType);
+            LootCase.Note(Name, "the assembler filled from '" + IngotType + "': its input " + LootCase.Contents(input) + " (was " + inputBefore + "), its output " + LootCase.Contents(output));
+            if (result.Outcome != LootOutcome.Done || Amount(input) <= amountBefore || LootCase.Contents(output) != outputBefore)
+                return "filling the assembler from '" + IngotType + "' answered " + Said(result) + ", its input holds " + LootCase.Contents(input) + " and its output " + LootCase.Contents(output)
+                    + "; expected Done, more than " + inputBefore + " in the input, and " + outputBefore;
+            return null;
+        }
+
+        // A container of the case's own holds more stone than the type's largest ice draw; a
+        // handler takes the stone out once ice has arrived. The fill ends with less than it
+        // began with, and answers Failed with both sums.
+        private string LessAfter()
+        {
+            MyContainerTypeDefinition type = MyDefinitionManager.Static.GetContainerTypeDefinition(LootCase.IceType);
+            if (type == null || type.Items == null || type.Items.Length == 0)
+                return "the game has no container type '" + LootCase.IceType + "'";
+            VRage.MyFixedPoint most = 0;
+            foreach (MyContainerTypeDefinition.ContainerTypeItem item in type.Items)
+            {
+                if (item.AmountMax > most)
+                    most = item.AmountMax;
+            }
+
+            IMySlimBlock slim = LootCase.Place(_placed, typeof(MyObjectBuilder_CargoContainer), "LargeBlockSmallContainer", ShrinkAt);
+            LootBlock block = Fresh(slim);
+            if (block == null)
+                return "a fresh listing lacks the container placed at " + ShrinkAt;
+            MyInventory inventory = LootCase.Inventory(slim);
+            var stone = new MyDefinitionId(typeof(MyObjectBuilder_Ore), "Stone");
+            VRage.MyFixedPoint stones = most + 1000;
+            inventory.AddItems(stones, LootCase.Item(typeof(MyObjectBuilder_Ore), "Stone"));
+            if (inventory.GetItems().Count != 1 || inventory.GetItemAmount(stone) != stones)
+                return "the container at " + ShrinkAt + " did not take " + stones + " stone alone: it holds " + LootCase.Contents(inventory);
+            decimal before = Amount(inventory);
+
+            bool removed = false;
+            string removing = null;
+            Action<MyInventoryBase> takes = changed =>
+            {
+                if (removed || inventory.GetItemAmount(Ice) <= 0)
+                    return;
+                removed = true;
+                try
+                {
+                    inventory.RemoveItemsOfType(stones, stone);
+                }
+                catch (Exception e)
+                {
+                    removing = e.ToString();
+                }
+            };
+            LootResult result;
+            inventory.ContentsChanged += takes;
+            try
+            {
+                result = _world.Fill(block, LootCase.IceType);
+            }
+            finally
+            {
+                inventory.ContentsChanged -= takes;
+            }
+
+            decimal after = Amount(inventory);
+            LootCase.Note(Name, "the container with " + stones + " stone, the stone taken out once ice arrived: " + Said(result) + "; it holds " + LootCase.Contents(inventory)
+                + " (sums " + before + " and " + after + " in millionths)");
+            if (!removed || removing != null)
+                return "the handler " + (removed ? "threw while it took the stone out: " + removing : "never saw ice arrive");
+            if (inventory.GetItemAmount(stone) != 0 || after >= before)
+                return "after the fill the container holds " + LootCase.Contents(inventory) + ", so the part does not show less after than before";
+
+            string sums = "amounts of " + before.ToString(CultureInfo.InvariantCulture) + " before and " + after.ToString(CultureInfo.InvariantCulture) + " after";
+            if (result.Outcome != LootOutcome.Failed || result.Error == null || !result.Error.Contains(sums))
+                return "a fill that ended with less than it began with answered " + Said(result) + ", expected Failed with the " + sums;
             return null;
         }
 
@@ -411,104 +563,13 @@ namespace Scrapyard.Tests.Cases
 
             MyInventory inventory = LootCase.Inventory(_unbuilt);
             LootResult result = _world.Fill(unbuilt, LootCase.IceType);
-            if (result.Outcome != LootOutcome.Done || inventory.GetItemAmount(new MyDefinitionId(typeof(MyObjectBuilder_Ore), "Ice")) <= 0)
+            if (result.Outcome != LootOutcome.Done || inventory.GetItemAmount(Ice) <= 0)
                 return "filling the unbuilt container with ice answered " + Said(result) + " and left " + LootCase.Contents(inventory) + ", expected Done and ice";
             return null;
         }
 
-        // A handler that puts an item back while the inventory is cleared: neither a fill nor
-        // an emptying takes the inventory for empty, and the fill generates nothing. The
-        // game raises ContentsChanged after each removal, the volume refreshed, and again
-        // inside the handler's own adding, so the handler adds once, when the last removal
-        // has left the inventory empty.
-        private string PutBack()
-        {
-            LootBlock unbuilt = Fresh(_unbuilt);
-            if (unbuilt == null)
-                return "a fresh listing lacks the unbuilt container";
-            MyInventory inventory = LootCase.Inventory(_unbuilt);
-            if (inventory.GetItems().Count == 0)
-                return "the unbuilt container is empty before the part, so its clearing raises nothing";
-
-            var gold = new MyDefinitionId(typeof(MyObjectBuilder_Ingot), "Gold");
-            bool put = false;
-            Action<MyInventoryBase> putBack = changed =>
-            {
-                if (put || inventory.GetItems().Count > 0)
-                    return;
-                put = true;
-                inventory.AddItems(2, LootCase.Item(typeof(MyObjectBuilder_Ingot), "Gold"));
-            };
-
-            const string left = "clearing it left 1 items in it";
-            var said = new string[2];
-            var held = new string[2];
-            inventory.ContentsChanged += putBack;
-            try
-            {
-                for (int i = 0; i < 2; i++)
-                {
-                    put = false;
-                    LootResult result = i == 0 ? _world.Fill(unbuilt, LootCase.IceType) : _world.Empty(unbuilt);
-                    said[i] = put && result.Outcome == LootOutcome.Failed && result.Error == left ? null : Said(result) + (put ? "" : ", the handler put nothing back");
-                    held[i] = inventory.GetItemAmount(gold) == 2 && inventory.GetItems().Count == 1 ? null : LootCase.Contents(inventory);
-                }
-            }
-            finally
-            {
-                inventory.ContentsChanged -= putBack;
-            }
-
-            for (int i = 0; i < 2; i++)
-            {
-                string what = i == 0 ? "filling" : "emptying";
-                if (said[i] != null)
-                    return what + " the container whose handler puts 2 gold ingots back answered " + said[i] + ", expected Failed (" + left + ")";
-                if (held[i] != null)
-                    return what + " the container whose handler puts 2 gold ingots back left " + held[i] + ", expected the 2 gold ingots alone";
-            }
-
-            return null;
-        }
-
-        // A handler that throws before the first item is removed: nothing is generated, and
-        // every item is still there.
-        private string ThrowsWhileClearing()
-        {
-            LootBlock freight2 = Fresh(_freight2);
-            if (freight2 == null)
-                return "a fresh listing lacks Freight2";
-            MyInventory inventory = LootCase.Inventory(_freight2);
-            LootResult result = _world.Fill(freight2, LootCase.IceType);
-            if (result.Outcome != LootOutcome.Done)
-                return "filling Freight2 before the throwing handler answered " + Said(result);
-            string before = LootCase.Contents(inventory);
-
-            int calls = 0;
-            Action<MyInventoryBase> throws = changed =>
-            {
-                calls++;
-                throw new InvalidOperationException(Thrown);
-            };
-            inventory.BeforeContentsChanged += throws;
-            try
-            {
-                result = _world.Fill(freight2, LootCase.CargoType);
-            }
-            finally
-            {
-                inventory.BeforeContentsChanged -= throws;
-            }
-
-            if (result.Outcome != LootOutcome.Failed || result.Error == null || !result.Error.StartsWith("clearing it failed, some items may be gone: ", StringComparison.Ordinal) || !result.Error.Contains(Thrown))
-                return "a fill whose clearing throws answered " + Said(result) + ", expected Failed with the clearing text";
-            if (calls != 1 || LootCase.Contents(inventory) != before)
-                return "a fill whose clearing throws called the handler " + calls + " times and left " + LootCase.Contents(inventory) + ", expected once and " + before;
-            return null;
-        }
-
-        // A handler that throws once the inventory is empty, at the first item the fill adds:
-        // the fill fails once, and the type's selection is reset. Under one seed the game's
+        // A handler that throws at the first item the fill adds to an inventory the case set
+        // up: the fill fails once, nothing is added, and the type's selection is reset. Under one seed the game's
         // first selection is the kind found first; a fill under that seed selects it, and with
         // it left selected the same seeded selection could not give it again.
         private string ThrowsWhileFilling()
@@ -553,16 +614,21 @@ namespace Scrapyard.Tests.Cases
             LootBlock freight3 = Fresh(_freight3);
             if (freight3 == null)
                 return "a fresh listing lacks Freight3";
+            // Four gold ingots, a kind the type does not draw, so that the first item drawn is added.
+            var gold = new MyDefinitionId(typeof(MyObjectBuilder_Ingot), "Gold");
+            if (Array.Exists(type.Items, each => each.DefinitionId == gold))
+                return "the container type '" + LootCase.CargoType + "' draws gold ingots, which the part puts into Freight3 first";
             MyInventory inventory = LootCase.Inventory(_freight3);
-            if (inventory.GetItems().Count == 0)
-                return "Freight3 is empty before the fill that throws, so its clearing raises nothing";
+            inventory.Clear();
+            inventory.AddItems(4, LootCase.Item(typeof(MyObjectBuilder_Ingot), "Gold"));
+            if (inventory.GetItems().Count != 1 || inventory.GetItemAmount(gold) != 4)
+                return "Freight3 did not take 4 gold ingots alone before the fill that throws: it holds " + LootCase.Contents(inventory);
+            string before = LootCase.Contents(inventory);
 
-            int empty = 0;
+            int calls = 0;
             Action<MyInventoryBase> throws = changed =>
             {
-                if (inventory.GetItems().Count > 0)
-                    return;
-                empty++;
+                calls++;
                 throw new InvalidOperationException(Thrown);
             };
             LootResult result;
@@ -577,11 +643,11 @@ namespace Scrapyard.Tests.Cases
                 inventory.BeforeContentsChanged -= throws;
             }
 
-            const string filling = "the inventory was cleared and filling it failed, it may be empty or partly filled: ";
+            const string filling = "filling it failed, some items may have been added: ";
             if (result.Outcome != LootOutcome.Failed || result.Error == null || !result.Error.StartsWith(filling, StringComparison.Ordinal) || !result.Error.Contains(Thrown) || result.Error.Contains("resetting"))
                 return "a fill that throws at its first item answered " + Said(result) + ", expected Failed with the filling text alone";
-            if (empty != 1 || inventory.GetItems().Count != 0)
-                return "a fill that throws at its first item called the handler " + empty + " times on the empty inventory and left " + LootCase.Contents(inventory) + ", expected once and nothing";
+            if (calls != 1 || LootCase.Contents(inventory) != before)
+                return "a fill that throws at its first item called the handler " + calls + " times and left " + LootCase.Contents(inventory) + ", expected once and " + before;
 
             MyDefinitionId after;
             using (MyRandom.Instance.PushSeed(seed))
@@ -628,9 +694,9 @@ namespace Scrapyard.Tests.Cases
             LootBlock fresh = Fresh(copy);
             if (fresh == null)
                 return "a fresh listing lacks the copy of Freight2";
-            LootResult result = _world.Empty(fresh);
-            if (result.Outcome != LootOutcome.Done || inventory.GetItems().Count != 0)
-                return "emptying the copy of Freight2 from a fresh listing answered " + Said(result) + " and left " + LootCase.Contents(inventory);
+            LootResult result = _world.Fill(fresh, LootCase.IceType);
+            if (result.Outcome != LootOutcome.Done || !LootCase.WithIce(inventory, known))
+                return "filling the copy of Freight2 from a fresh listing answered " + Said(result) + " and left " + LootCase.Contents(inventory) + ", expected Done, " + known + " and ice";
             return null;
         }
 
@@ -642,6 +708,7 @@ namespace Scrapyard.Tests.Cases
             if (old == null)
                 return "a fresh listing lacks Freight3";
             MyInventory inventory = LootCase.Inventory(_freight3);
+            inventory.Clear();
             inventory.AddItems(5, LootCase.Item(typeof(MyObjectBuilder_Ingot), "Nickel"));
             if (inventory.GetItemAmount(new MyDefinitionId(typeof(MyObjectBuilder_Ingot), "Nickel")) != 5 || inventory.GetItems().Count != 1)
                 return "Freight3 did not take 5 nickel ingots alone before the split: it holds " + LootCase.Contents(inventory);
@@ -698,6 +765,7 @@ namespace Scrapyard.Tests.Cases
             if (freight2 == null)
                 return "a fresh listing lacks Freight2";
             MyInventory inventory = LootCase.Inventory(_freight2);
+            inventory.Clear();
             inventory.AddItems(3, LootCase.Item(typeof(MyObjectBuilder_Ingot), "Cobalt"));
             if (inventory.GetItemAmount(new MyDefinitionId(typeof(MyObjectBuilder_Ingot), "Cobalt")) != 3 || inventory.GetItems().Count != 1)
                 return "Freight2 did not take 3 cobalt ingots alone before the claim: it holds " + LootCase.Contents(inventory);
@@ -769,14 +837,13 @@ namespace Scrapyard.Tests.Cases
             return Untouched(block, "the grid closed, " + when, LootOutcome.Gone);
         }
 
-        // Empty and Fill give the answer, AddDatapad false.
+        // Fill gives the answer, AddDatapad false.
         private string Untouched(LootBlock block, string what, LootOutcome expected)
         {
-            LootResult emptied = _world.Empty(block);
             LootResult filled = _world.Fill(block, LootCase.IceType);
             bool datapad = _world.AddDatapad(block, "A datapad", "That is not added.");
-            if (emptied.Outcome != expected || filled.Outcome != expected || datapad)
-                return what + ": emptying answered " + Said(emptied) + ", filling " + Said(filled) + " and the datapad " + datapad + "; expected " + expected + ", " + expected + " and false";
+            if (filled.Outcome != expected || datapad)
+                return what + ": filling answered " + Said(filled) + " and the datapad " + datapad + "; expected " + expected + " and false";
             return null;
         }
 
@@ -787,13 +854,13 @@ namespace Scrapyard.Tests.Cases
             return result.Outcome + (result.Error == null ? "" : " (" + result.Error + ")");
         }
 
-        // The amount of every item in the inventory together.
-        private static VRage.MyFixedPoint Total(MyInventory inventory)
+        // The sum of the raw amounts of every stack, in millionths, as the world sums them.
+        private static decimal Amount(MyInventory inventory)
         {
-            VRage.MyFixedPoint total = 0;
+            decimal sum = 0;
             foreach (MyPhysicalInventoryItem item in inventory.GetItems())
-                total += item.Amount;
-            return total;
+                sum += item.Amount.RawValue;
+            return sum;
         }
 
         // Ends what may still run, so that nothing arrives after the sweep. Returns how many

@@ -32,7 +32,7 @@ namespace Scrapyard.UnitTests.Loot
             public readonly List<string> Calls = new List<string>();
             public readonly Dictionary<long, List<LootBlock>> Grids = new Dictionary<long, List<LootBlock>>();
 
-            // Empty and Fill by block id; Done when not set.
+            // Fill by block id; Done when not set.
             public readonly Dictionary<long, LootResult> Answers = new Dictionary<long, LootResult>();
 
             // Fill by container type, before the answer by block.
@@ -55,14 +55,6 @@ namespace Scrapyard.UnitTests.Loot
                 if (Grids.TryGetValue(grid, out blocks))
                     into.AddRange(blocks);
                 Hook(call);
-            }
-
-            public LootResult Empty(LootBlock block)
-            {
-                string call = "Empty " + block.Block;
-                Calls.Add(call);
-                Hook(call);
-                return Answer(block);
             }
 
             public LootResult Fill(LootBlock block, string containerType)
@@ -245,9 +237,9 @@ namespace Scrapyard.UnitTests.Loot
             return calls;
         }
 
-        private static string Summary(long cluster, int filled, int emptied, int left, int datapads)
+        private static string Summary(long cluster, int filled, int left, int datapads)
         {
-            return "Scrapyard: loot: cluster " + cluster + ": " + filled + " filled, " + emptied + " emptied, " + left + " left, " + datapads + " datapads";
+            return "Scrapyard: loot: cluster " + cluster + ": " + filled + " filled, " + left + " left, " + datapads + " datapads";
         }
 
         // --- Add ----------------------------------------------------------------------------
@@ -283,7 +275,7 @@ namespace Scrapyard.UnitTests.Loot
 
             Wait();
             Assert.Equal(new[] { "Blocks 10", "Fill 1000 Loot", "Blocks 40", "Fill 4000 Loot" }, Tick());
-            Assert.Equal(new[] { Summary(1, 2, 0, 0, 0) }, _lines);
+            Assert.Equal(new[] { Summary(1, 2, 0, 0) }, _lines);
         }
 
         [Fact]
@@ -299,7 +291,7 @@ namespace Scrapyard.UnitTests.Loot
             Assert.Empty(Tick());
             Assert.Equal(1, _queue.Pending);
             Assert.Equal(new[] { "Blocks 10", "Fill 1000 Loot" }, Tick());
-            Assert.Equal(new[] { Summary(1, 1, 0, 0, 0) }, _lines);
+            Assert.Equal(new[] { Summary(1, 1, 0, 0) }, _lines);
         }
 
         [Fact]
@@ -319,7 +311,7 @@ namespace Scrapyard.UnitTests.Loot
             Assert.Equal(new[] { "Fill 1001 Loot" }, Tick());
             Assert.Equal(0, _queue.Pending);
             Assert.Empty(Tick());
-            Assert.Equal(new[] { Summary(1, 2, 0, 0, 0) }, _lines);
+            Assert.Equal(new[] { Summary(1, 2, 0, 0) }, _lines);
         }
 
         // --- the wait -----------------------------------------------------------------------
@@ -384,7 +376,7 @@ namespace Scrapyard.UnitTests.Loot
         {
             _settings.ContainersPerTick = 1;
             Stories("Mod/S", "A");
-            Rules("Mod/Loot", With(Counted("Loot", 1, 1, Cargo), "Mod/S", 1, 1), Counted("Loot", 0, 0, Drill));
+            Rules("Mod/Loot", With(Counted("Loot", 1, 1, Cargo), "Mod/S", 1, 1), Counted("Plain", 1, 1, Drill));
             ClusterPlan plan = Open(1, 1);
             Grid(1, 10, 0, B(Cargo, 10, 0), B(Drill, 10, 1));
             Add(1, plan);
@@ -397,9 +389,9 @@ namespace Scrapyard.UnitTests.Loot
             Assert.Empty(_lines);
             Assert.Equal(1, _queue.Pending);
 
-            Assert.Equal(new[] { "Empty 1001" }, Tick());
+            Assert.Equal(new[] { "Fill 1001 Plain" }, Tick());
             Assert.Equal(0, _queue.Pending);
-            Assert.Equal(new[] { Summary(1, 1, 1, 0, 1) }, _lines);
+            Assert.Equal(new[] { Summary(1, 2, 0, 1) }, _lines);
         }
 
         [Theory]
@@ -421,10 +413,10 @@ namespace Scrapyard.UnitTests.Loot
             Wait();
             Assert.Equal(first, Tick());
             // The first cluster leaves with its last unit, and has its line in that tick.
-            Assert.Equal(new[] { Summary(1, 3, 0, 0, 0) }, _lines.Take(1));
+            Assert.Equal(new[] { Summary(1, 3, 0, 0) }, _lines.Take(1));
             var rest = new List<string> { "Blocks 20", "Fill 2000 Loot" }.Skip(first.Length - 5).ToArray();
             Assert.Equal(rest, Tick());
-            Assert.Equal(new[] { Summary(1, 3, 0, 0, 0), Summary(2, 1, 0, 0, 0) }, _lines);
+            Assert.Equal(new[] { Summary(1, 3, 0, 0), Summary(2, 1, 0, 0) }, _lines);
             Assert.Equal(0, _queue.Pending);
         }
 
@@ -442,7 +434,7 @@ namespace Scrapyard.UnitTests.Loot
             Assert.Equal(new[] { "Fill 1001 Loot", "Fill 1002 Loot" }, Tick());
             Assert.Empty(_lines);
             Assert.Equal(new[] { "Fill 1003 Loot", "Fill 1004 Loot" }, Tick());
-            Assert.Equal(new[] { Summary(1, 5, 0, 0, 0) }, _lines);
+            Assert.Equal(new[] { Summary(1, 5, 0, 0) }, _lines);
             Assert.Equal(0, _queue.Pending);
         }
 
@@ -484,6 +476,29 @@ namespace Scrapyard.UnitTests.Loot
         }
 
         [Fact]
+        public void APieceWithNothingPickedIsDoneWithItsBeginningUnitAndHasNoLine()
+        {
+            _settings.ContainersPerTick = 2;
+            Rules("Mod/Loot", Counted("Loot", 0, 0, Cargo), Share("Loot", 0, Drill));
+            ClusterPlan one = Open(1, 1);
+            Grid(1, 10, 0, B(Cargo, 10, 0), B(Drill, 10, 1));
+            Add(1, one);
+            Rules("Mod/Two", Counted("Two", 1, 1, Drill));
+            ClusterPlan two = Open(2, Plan(_theme, new StructureDef { Mod = "Mod", Id = "Two", Loot = "Mod/Two" }));
+            Grid(2, 20, 0, B(Drill, 20, 0));
+            Add(2, two);
+
+            Wait();
+            // Nothing is filled in the first cluster, and the second is begun with the unit left.
+            Assert.Equal(new[] { "Blocks 10", "Blocks 20" }, Tick());
+            Assert.Equal(1, _queue.Pending);
+            Assert.False(_queue.IsPending(1));
+            Assert.Empty(_lines);
+            Assert.Equal(new[] { "Fill 2000 Two" }, Tick());
+            Assert.Equal(new[] { Summary(2, 1, 0, 0) }, _lines);
+        }
+
+        [Fact]
         public void GridsAreListedByTheirPrefabIndexAndThePartsByEntityIdWithoutSortingTheRecord()
         {
             Rules("Mod/Loot", Counted("Loot", 1, 1, Cargo));
@@ -518,7 +533,8 @@ namespace Scrapyard.UnitTests.Loot
 
             List<string> calls = RunOut();
             Assert.Equal(new[] { "Fill 1002 Loot", "Fill 2001 Loot" }, calls.Where(c => c.StartsWith("Fill", StringComparison.Ordinal)));
-            Assert.Equal(new[] { Summary(1, 2, 8, 0, 0) }, _lines);
+            // The eight blocks not picked count nowhere.
+            Assert.Equal(new[] { Summary(1, 2, 0, 0) }, _lines);
         }
 
         // --- which rule set -----------------------------------------------------------------
@@ -595,14 +611,14 @@ namespace Scrapyard.UnitTests.Loot
             Assert.Equal(1, _queue.Pending);
             Assert.Empty(Tick());
             Assert.Equal(0, _queue.Pending);
-            Assert.Equal(new[] { Summary(1, 2, 0, 2, 0) }, _lines);
+            Assert.Equal(new[] { Summary(1, 2, 2, 0) }, _lines);
         }
 
         [Fact]
         public void AClaimInsideAFillLeavesItsDatapadAndTheGridsOtherBlocks()
         {
             Stories("Mod/S", "A");
-            Rules("Mod/Loot", With(Counted("Loot", 1, 1, Cargo), "Mod/S", 1, 1), Counted("Loot", 0, 0, Drill));
+            Rules("Mod/Loot", With(Counted("Loot", 1, 1, Cargo), "Mod/S", 1, 1), Counted("Plain", 9, 9, Drill));
             ClusterPlan plan = Open(1, 1);
             Grid(1, 10, 0, 0, B(Cargo, 10, 0), B(Drill, 10, 1));
             Grid(1, 11, 0, 1, B(Drill, 11, 0));
@@ -610,8 +626,8 @@ namespace Scrapyard.UnitTests.Loot
             Add(1, plan);
 
             Wait();
-            Assert.Equal(new[] { "Blocks 10", "Blocks 11", "Fill 1000 Loot", "Empty 1100" }, Tick());
-            Assert.Equal(new[] { Summary(1, 1, 1, 1, 0) + ", 1 datapads left out" }, _lines);
+            Assert.Equal(new[] { "Blocks 10", "Blocks 11", "Fill 1000 Loot", "Fill 1100 Plain" }, Tick());
+            Assert.Equal(new[] { Summary(1, 2, 1, 0) + ", 1 datapads left out" }, _lines);
         }
 
         [Fact]
@@ -626,28 +642,22 @@ namespace Scrapyard.UnitTests.Loot
 
             Wait();
             Assert.Equal(new[] { "Blocks 10", "Fill 1000 Loot" }, Tick());
-            Assert.Equal(new[] { Summary(1, 1, 0, 0, 0) }, _lines);
+            Assert.Equal(new[] { Summary(1, 1, 0, 0) }, _lines);
         }
 
         // --- the world's answers ------------------------------------------------------------
 
         [Theory]
-        [InlineData(true, LootOutcome.Done, null, 2, 0, 0)]
-        [InlineData(true, LootOutcome.NothingGenerated, null, 1, 1, 0)]
-        [InlineData(true, LootOutcome.Gone, null, 1, 0, 1)]
-        [InlineData(true, LootOutcome.Claimed, null, 1, 0, 1)]
-        [InlineData(true, LootOutcome.NoContainerType, "Scrapyard: error: loot: cluster 1: no usable container type 'Loot'", 1, 0, 1)]
-        [InlineData(true, LootOutcome.Failed, "Scrapyard: error: loot: cluster 1, piece 0, grid 10, block 1000: filling it from 'Loot': it broke halfway", 1, 0, 1)]
-        [InlineData(false, LootOutcome.Done, null, 0, 2, 0)]
-        [InlineData(false, LootOutcome.NothingGenerated, null, 0, 1, 1)]
-        [InlineData(false, LootOutcome.Gone, null, 0, 1, 1)]
-        [InlineData(false, LootOutcome.Claimed, null, 0, 1, 1)]
-        [InlineData(false, LootOutcome.NoContainerType, null, 0, 1, 1)]
-        [InlineData(false, LootOutcome.Failed, "Scrapyard: error: loot: cluster 1, piece 0, grid 10, block 1000: emptying it: it broke halfway", 0, 1, 1)]
-        public void EveryAnswerCostsItsUnitIsCountedAndTheNextBlockIsStillDone(bool fill, LootOutcome outcome, string error, int filled, int emptied, int left)
+        [InlineData(LootOutcome.Done, null, 2, 0)]
+        [InlineData(LootOutcome.NothingGenerated, null, 1, 1)]
+        [InlineData(LootOutcome.Gone, null, 1, 1)]
+        [InlineData(LootOutcome.Claimed, null, 1, 1)]
+        [InlineData(LootOutcome.NoContainerType, "Scrapyard: error: loot: cluster 1: no usable container type 'Loot'", 1, 1)]
+        [InlineData(LootOutcome.Failed, "Scrapyard: error: loot: cluster 1, piece 0, grid 10, block 1000: filling it from 'Loot': it broke halfway", 1, 1)]
+        public void EveryAnswerCostsItsUnitIsCountedAndTheNextBlockIsStillDone(LootOutcome outcome, string error, int filled, int left)
         {
             _settings.ContainersPerTick = 1;
-            Rules("Mod/Loot", fill ? Counted("Loot", 2, 2, Cargo) : Counted("Loot", 0, 0, Cargo));
+            Rules("Mod/Loot", Counted("Loot", 2, 2, Cargo));
             ClusterPlan plan = Open(1, 1);
             Grid(1, 10, 0, B(Cargo, 10, 0), B(Cargo, 10, 1));
             _world.Answers[1000] = new LootResult(outcome, outcome == LootOutcome.Failed ? "it broke\nhalfway" : null);
@@ -655,11 +665,11 @@ namespace Scrapyard.UnitTests.Loot
 
             Wait();
             Assert.Equal(new[] { "Blocks 10" }, Tick());
-            Assert.Equal(new[] { fill ? "Fill 1000 Loot" : "Empty 1000" }, Tick());
+            Assert.Equal(new[] { "Fill 1000 Loot" }, Tick());
             Assert.Equal(error == null ? new string[0] : new[] { error }, _lines);
-            Assert.Equal(new[] { fill ? "Fill 1001 Loot" : "Empty 1001" }, Tick());
+            Assert.Equal(new[] { "Fill 1001 Loot" }, Tick());
             Assert.Equal(0, _queue.Pending);
-            Assert.Equal(Summary(1, filled, emptied, left, 0), _lines.Last());
+            Assert.Equal(Summary(1, filled, left, 0), _lines.Last());
             Assert.Equal(error == null ? 1 : 2, _lines.Count);
         }
 
@@ -679,29 +689,29 @@ namespace Scrapyard.UnitTests.Loot
             Assert.StartsWith("Scrapyard: error: loot: cluster 1, piece 0, grid 10: listing its blocks: System.InvalidOperationException: listing broke here", _lines[0]);
             Assert.DoesNotContain("\n", _lines[0]);
             Assert.DoesNotContain("\r", _lines[0]);
-            Assert.Equal(Summary(1, 1, 0, 0, 0), _lines[1]);
+            Assert.Equal(Summary(1, 1, 0, 0), _lines[1]);
         }
 
         [Fact]
-        public void AWorldThatThrowsInEmptyFillOrAddDatapadLeavesThatBlockAndGoesOn()
+        public void AWorldThatThrowsInFillOrAddDatapadLeavesThatBlockAndGoesOn()
         {
             Stories("Mod/S", "A", "B");
-            Rules("Mod/Loot", With(Counted("Loot", 9, 9, Cargo), "Mod/S", 9, 9), Counted("Loot", 0, 0, Drill));
+            Rules("Mod/Loot", With(Counted("Loot", 9, 9, Cargo), "Mod/S", 9, 9), Counted("Plain", 9, 9, Drill));
             ClusterPlan plan = Open(1, 1);
             Grid(1, 10, 0, B(Cargo, 10, 0), B(Cargo, 10, 1), B(Drill, 10, 2), B(Drill, 10, 3));
             _world.On["Fill 1000 Loot"] = () => { throw new InvalidOperationException("fill broke"); };
             _world.On["Datapad 1001"] = () => { throw new InvalidOperationException("datapad broke"); };
-            _world.On["Empty 1002"] = () => { throw new InvalidOperationException("empty broke"); };
+            _world.On["Fill 1002 Plain"] = () => { throw new InvalidOperationException("plain fill broke"); };
             Add(1, plan);
 
             Wait();
-            Assert.Equal(new[] { "Blocks 10", "Fill 1000 Loot", "Fill 1001 Loot", "Datapad 1001", "Empty 1002", "Empty 1003" }, Tick());
+            Assert.Equal(new[] { "Blocks 10", "Fill 1000 Loot", "Fill 1001 Loot", "Datapad 1001", "Fill 1002 Plain", "Fill 1003 Plain" }, Tick());
             Assert.Equal(4, _lines.Count);
             Assert.StartsWith("Scrapyard: error: loot: cluster 1, piece 0, grid 10, block 1000: filling it from 'Loot': System.InvalidOperationException: fill broke", _lines[0]);
             Assert.StartsWith("Scrapyard: error: loot: cluster 1, piece 0, grid 10, block 1001: adding the datapad '" + _world.Titles[0] + "': System.InvalidOperationException: datapad broke", _lines[1]);
-            Assert.StartsWith("Scrapyard: error: loot: cluster 1, piece 0, grid 10, block 1002: emptying it: System.InvalidOperationException: empty broke", _lines[2]);
+            Assert.StartsWith("Scrapyard: error: loot: cluster 1, piece 0, grid 10, block 1002: filling it from 'Plain': System.InvalidOperationException: plain fill broke", _lines[2]);
             Assert.All(_lines, line => Assert.DoesNotContain("\n", line));
-            Assert.Equal(Summary(1, 1, 1, 2, 0) + ", 2 datapads left out", _lines[3]);
+            Assert.Equal(Summary(1, 2, 2, 0) + ", 2 datapads left out", _lines[3]);
         }
 
         [Fact]
@@ -724,9 +734,9 @@ namespace Scrapyard.UnitTests.Loot
             {
                 "Scrapyard: error: loot: cluster 1: no usable container type 'Bad'",
                 "Scrapyard: error: loot: cluster 1: no usable container type 'Worse'",
-                Summary(1, 0, 0, 3, 0),
+                Summary(1, 0, 3, 0),
                 "Scrapyard: error: loot: cluster 2: no usable container type 'Bad'",
-                Summary(2, 0, 0, 1, 0),
+                Summary(2, 0, 1, 0),
             }, _lines);
         }
 
@@ -764,7 +774,7 @@ namespace Scrapyard.UnitTests.Loot
             Assert.Equal(3, _world.Titles.Distinct().Count());
             Assert.Equal(2, _lines.Count);
             Assert.StartsWith("Scrapyard: error: loot: cluster 1, piece 0, grid 10, block 1002: adding the datapad '", _lines[0]);
-            Assert.Equal(Summary(1, 4, 1, 2, 1) + ", 4 datapads left out", _lines[1]);
+            Assert.Equal(Summary(1, 4, 3, 1) + ", 4 datapads left out", _lines[1]);
         }
 
         [Fact]
@@ -810,7 +820,7 @@ namespace Scrapyard.UnitTests.Loot
             Assert.Null(_table.Cluster(1));
             Assert.Empty(Tick());
             Assert.Equal(0, _queue.Pending);
-            Assert.Equal(new[] { Summary(1, 1, 0, 2, 0) + ", 1 datapads left out, ended before its loot was done" }, _lines);
+            Assert.Equal(new[] { Summary(1, 1, 2, 0) + ", 1 datapads left out, ended before its loot was done" }, _lines);
             for (int i = 0; i < 4; i++)
                 Assert.Empty(Tick());
             Assert.Single(_lines);
@@ -879,7 +889,7 @@ namespace Scrapyard.UnitTests.Loot
         [Fact]
         public void ThreeHundredBlocksOnAGridClaimedAfterTheRollTakeTheBudgetEachTick()
         {
-            Rules("Mod/Loot", Counted("Loot", 0, 0, Cargo));
+            Rules("Mod/Loot", Counted("Loot", 300, 300, Cargo));
             ClusterPlan plan = Open(1, 1);
             Grid(1, 10, 0, 0, Enumerable.Range(0, 300).Select(x => B(Cargo, 10, x)).ToArray());
             Grid(1, 11, 0, 1);
@@ -898,7 +908,7 @@ namespace Scrapyard.UnitTests.Loot
             Assert.Empty(_lines);
             Assert.Empty(Tick());
             Assert.Equal(0, _queue.Pending);
-            Assert.Equal(new[] { Summary(1, 0, 0, 300, 0) }, _lines);
+            Assert.Equal(new[] { Summary(1, 0, 300, 0) }, _lines);
         }
 
         // --- the log ------------------------------------------------------------------------
@@ -931,8 +941,8 @@ namespace Scrapyard.UnitTests.Loot
             Assert.Equal(new[]
             {
                 "Scrapyard: error: loot: cluster 1, piece 0, grid 10, block 1000: filling it from 'Loot': broke",
-                Summary(1, 1, 0, 1, 0),
-                Summary(2, 1, 0, 0, 0),
+                Summary(1, 1, 1, 0),
+                Summary(2, 1, 0, 0),
             }, tried);
             Assert.Equal(0, _queue.Pending);
             Assert.Empty(Tick());
@@ -988,7 +998,7 @@ namespace Scrapyard.UnitTests.Loot
 
             _settings.ContainersPerTick = 25;
             Assert.Equal(new[] { "Fill 1000 Loot", "Fill 1001 Loot" }, Tick());
-            Assert.Equal(new[] { Summary(1, 2, 0, 0, 0) }, _lines);
+            Assert.Equal(new[] { Summary(1, 2, 0, 0) }, _lines);
         }
 
         [Fact]
@@ -1046,18 +1056,18 @@ namespace Scrapyard.UnitTests.Loot
             };
         }
 
-        // Cluster 1: a cargo block filled with a datapad, then a drill emptied.
-        private ClusterPlan FillThenEmpty()
+        // Cluster 1: a cargo block filled with a datapad, then a drill filled without one.
+        private ClusterPlan TwoFills()
         {
             Stories("Mod/S", "A");
-            Rules("Mod/Loot", With(Counted("Loot", 1, 1, Cargo), "Mod/S", 1, 1), Counted("Loot", 0, 0, Drill));
+            Rules("Mod/Loot", With(Counted("Loot", 1, 1, Cargo), "Mod/S", 1, 1), Counted("Plain", 1, 1, Drill));
             ClusterPlan plan = Open(1, 1);
             Grid(1, 10, 0, B(Cargo, 10, 0), B(Drill, 10, 1));
             Add(1, plan);
             return plan;
         }
 
-        private static readonly string[] FillThenEmptyCalls = { "Blocks 10", "Fill 1000 Loot", "Datapad 1000", "Empty 1001" };
+        private static readonly string[] TwoFillsCalls = { "Blocks 10", "Fill 1000 Loot", "Datapad 1000", "Fill 1001 Plain" };
 
         [Theory]
         [InlineData(0)]
@@ -1066,18 +1076,18 @@ namespace Scrapyard.UnitTests.Loot
         [InlineData(3)]
         public void AnUnloadInsideAWorldCallThatThenThrowsSaysAndDoesNothingMore(int at)
         {
-            FillThenEmpty();
+            TwoFills();
             ClusterPlan two = Open(2, 1);
             Grid(2, 20, 0, B(Cargo, 20, 0));
             Add(2, two);
-            Once(FillThenEmptyCalls[at], () =>
+            Once(TwoFillsCalls[at], () =>
             {
                 _queue.Unload();
                 throw new InvalidOperationException("after the unload");
             });
 
             Wait();
-            Assert.Equal(FillThenEmptyCalls.Take(at + 1), Tick());
+            Assert.Equal(TwoFillsCalls.Take(at + 1), Tick());
             Assert.Equal(0, _queue.Pending);
             Assert.Empty(_lines);
             for (int i = 0; i < 4; i++)
@@ -1088,11 +1098,11 @@ namespace Scrapyard.UnitTests.Loot
         [Fact]
         public void AnUnloadInsideAnAddDatapadThatReturnsSaysAndDoesNothingMore()
         {
-            FillThenEmpty();
+            TwoFills();
             Once("Datapad 1000", () => _queue.Unload());
 
             Wait();
-            Assert.Equal(FillThenEmptyCalls.Take(3), Tick());
+            Assert.Equal(TwoFillsCalls.Take(3), Tick());
             Assert.Equal(0, _queue.Pending);
             for (int i = 0; i < 4; i++)
                 Assert.Empty(Tick());
@@ -1131,7 +1141,7 @@ namespace Scrapyard.UnitTests.Loot
         [InlineData(3, "AddNew")]
         public void CallsFromInsideAWorldCallDoNothingTwiceAndAnAddedClusterIsDoneInItsTurn(int at, string action)
         {
-            ClusterPlan one = FillThenEmpty();
+            ClusterPlan one = TwoFills();
             ClusterPlan two = Open(2, 1);
             Grid(2, 20, 0, B(Cargo, 20, 0));
             _table.Placed(2);
@@ -1142,11 +1152,11 @@ namespace Scrapyard.UnitTests.Loot
                 act = () => _queue.Add(1, one, new[] { PieceOutcome.Added });
             else
                 act = () => _queue.Add(2, two, new[] { PieceOutcome.Added });
-            Once(FillThenEmptyCalls[at], act);
+            Once(TwoFillsCalls[at], act);
 
             Wait();
-            Assert.Equal(FillThenEmptyCalls, Tick());
-            Assert.Equal(new[] { Summary(1, 1, 1, 0, 1) }, _lines);
+            Assert.Equal(TwoFillsCalls, Tick());
+            Assert.Equal(new[] { Summary(1, 2, 0, 1) }, _lines);
             if (action == "AddNew")
             {
                 // Added at the third tick, so begun three ticks later.
@@ -1155,7 +1165,7 @@ namespace Scrapyard.UnitTests.Loot
                 Assert.Empty(Tick());
                 // Its own stories: the one story of the first cluster is its too.
                 Assert.Equal(new[] { "Blocks 20", "Fill 2000 Loot", "Datapad 2000" }, Tick());
-                Assert.Equal(new[] { Summary(1, 1, 1, 0, 1), Summary(2, 1, 0, 0, 1) }, _lines);
+                Assert.Equal(new[] { Summary(1, 2, 0, 1), Summary(2, 1, 0, 1) }, _lines);
             }
 
             Assert.Equal(0, _queue.Pending);
@@ -1193,14 +1203,14 @@ namespace Scrapyard.UnitTests.Loot
             if (action == "Unload")
             {
                 Assert.Equal(new[] { "Blocks 10", "Fill 1000 Loot" }, Tick());
-                Assert.Equal(new[] { Summary(1, 1, 0, 0, 0) }, _lines);
+                Assert.Equal(new[] { Summary(1, 1, 0, 0) }, _lines);
                 Assert.Equal(0, _queue.Pending);
                 Assert.Empty(Tick());
                 return;
             }
 
             Assert.Equal(new[] { "Blocks 10", "Fill 1000 Loot", "Blocks 20", "Fill 2000 Loot" }, Tick());
-            Assert.Equal(new[] { Summary(1, 1, 0, 0, 0), Summary(2, 1, 0, 0, 0) }, _lines);
+            Assert.Equal(new[] { Summary(1, 1, 0, 0), Summary(2, 1, 0, 0) }, _lines);
             if (action == "AddNew")
             {
                 Assert.Equal(1, _queue.Pending);
@@ -1233,7 +1243,7 @@ namespace Scrapyard.UnitTests.Loot
             bool? inside = null;
             _onLine = line => inside = _queue.IsPending(1);
             Assert.Equal(new[] { "Fill 1000 Loot" }, Tick());
-            Assert.Equal(new[] { Summary(1, 1, 0, 0, 0) }, _lines);
+            Assert.Equal(new[] { Summary(1, 1, 0, 0) }, _lines);
             Assert.False(inside.Value);
             Assert.True(_queue.IsPending(2));
         }
@@ -1301,7 +1311,7 @@ namespace Scrapyard.UnitTests.Loot
             Assert.Equal(new[] { "Fill 1000 Loot" }, Tick());
             Assert.Empty(Tick());
             Assert.Equal(0, _queue.Pending);
-            Assert.Equal(new[] { Summary(1, 1, 0, 1, 0) }, _lines);
+            Assert.Equal(new[] { Summary(1, 1, 1, 0) }, _lines);
         }
 
         [Fact]
@@ -1317,7 +1327,7 @@ namespace Scrapyard.UnitTests.Loot
 
             Wait();
             Assert.Equal(new[] { "Blocks 10", "Fill 1000 Loot" }, Tick());
-            Assert.Equal(new[] { Summary(1, 1, 0, 0, 0) }, _lines);
+            Assert.Equal(new[] { Summary(1, 1, 0, 0) }, _lines);
         }
 
         [Fact]
@@ -1336,7 +1346,7 @@ namespace Scrapyard.UnitTests.Loot
 
             Wait();
             Assert.Equal(new[] { "Blocks 10", "Fill 1000 Loot" }, Tick());
-            Assert.Equal(new[] { Summary(1, 1, 0, 0, 0) }, _lines);
+            Assert.Equal(new[] { Summary(1, 1, 0, 0) }, _lines);
         }
 
         [Theory]
@@ -1358,7 +1368,7 @@ namespace Scrapyard.UnitTests.Loot
             Add(1, plan);
 
             Assert.Equal(new[] { "Blocks 10", "Fill 1000 Loot" }, RunOut());
-            Assert.Equal(Summary(1, 0, 0, 1, 0) + ", 1 datapads left out", _lines.Last());
+            Assert.Equal(Summary(1, 0, 1, 0) + ", 1 datapads left out", _lines.Last());
         }
 
         [Fact]
@@ -1376,7 +1386,7 @@ namespace Scrapyard.UnitTests.Loot
             Assert.Equal(new[] { "Fill 1000 Loot", "Datapad 1000" }, Tick());
             _table.Remove(10);
             Assert.Empty(Tick());
-            Assert.Equal(new[] { Summary(1, 1, 0, 1, 1) + ", 1 datapads left out, ended before its loot was done" }, _lines);
+            Assert.Equal(new[] { Summary(1, 1, 1, 1) + ", 1 datapads left out, ended before its loot was done" }, _lines);
         }
 
         [Theory]
@@ -1395,7 +1405,7 @@ namespace Scrapyard.UnitTests.Loot
             Assert.Equal(new[] { "Blocks 10", "Fill 1000 Loot" }, Tick());
             Assert.Null(_table.Cluster(1));
             Assert.Equal(0, _queue.Pending);
-            Assert.Equal(new[] { Summary(1, 1, 0, 0, 0) }, _lines);
+            Assert.Equal(new[] { Summary(1, 1, 0, 0) }, _lines);
         }
 
         [Theory]
@@ -1426,7 +1436,7 @@ namespace Scrapyard.UnitTests.Loot
             }
 
             Assert.Equal(0, _queue.Pending);
-            Assert.Equal(new[] { Summary(1, 1, 0, 0, 0) + ", ended before its loot was done" }, _lines);
+            Assert.Equal(new[] { Summary(1, 1, 0, 0) + ", ended before its loot was done" }, _lines);
         }
 
         [Fact]
@@ -1439,7 +1449,7 @@ namespace Scrapyard.UnitTests.Loot
             Add(1, plan);
 
             Assert.Equal(new[] { "Blocks 10", "Fill 1000 Loot", "Blocks 20" }, RunOut());
-            Assert.Equal(new[] { Summary(1, 1, 0, 0, 0) }, _lines);
+            Assert.Equal(new[] { Summary(1, 1, 0, 0) }, _lines);
         }
 
         [Fact]
@@ -1458,7 +1468,7 @@ namespace Scrapyard.UnitTests.Loot
             Assert.False(_table.Counts(_table.Cluster(1)));
             Wait();
             Assert.Equal(new[] { "Blocks 10", "Fill 1000 Loot" }, Tick());
-            Assert.Equal(new[] { Summary(1, 1, 0, 0, 0) }, _lines);
+            Assert.Equal(new[] { Summary(1, 1, 0, 0) }, _lines);
             _table.ReleaseEnds();
             Assert.Null(_table.Cluster(1));
         }
@@ -1491,7 +1501,7 @@ namespace Scrapyard.UnitTests.Loot
             Assert.Equal(new[]
             {
                 "Scrapyard: error: loot: cluster -5, piece 0, grid -10, block -1000: filling it from 'Loot': broke",
-                "Scrapyard: loot: cluster -5: 1 filled, 0 emptied, 1 left, 0 datapads",
+                "Scrapyard: loot: cluster -5: 1 filled, 1 left, 0 datapads",
             }, _lines);
         }
 
@@ -1525,7 +1535,7 @@ namespace Scrapyard.UnitTests.Loot
             };
 
             Assert.Equal(new[] { "Blocks 10", "Fill 1000 Bad", "Fill 1001 Bad" }, RunOut());
-            Assert.Equal(new[] { "Scrapyard: error: loot: cluster 1: no usable container type 'Bad'", Summary(1, 0, 0, 2, 0) }, _lines);
+            Assert.Equal(new[] { "Scrapyard: error: loot: cluster 1: no usable container type 'Bad'", Summary(1, 0, 2, 0) }, _lines);
         }
 
         // --- the last round: calls back, guards, exceptions ---------------------------------
@@ -1609,7 +1619,7 @@ namespace Scrapyard.UnitTests.Loot
 
             Wait();
             Assert.Equal(new[] { "Blocks 10", "Fill 1000 Loot" }, Tick());
-            Assert.Equal(new[] { Summary(1, 1, 0, 0, 0) }, _lines);
+            Assert.Equal(new[] { Summary(1, 1, 0, 0) }, _lines);
             Assert.Equal(new[] { "Blocks 20", "Fill 2000 Loot" }, Tick());
             Assert.Equal(0, _queue.Pending);
         }
@@ -1636,7 +1646,7 @@ namespace Scrapyard.UnitTests.Loot
             _table.Remove(10);
             Assert.Empty(Tick());
             string ended = ", 2 datapads left out, ended before its loot was done";
-            Assert.Equal(datapadRefused ? Summary(1, 1, 0, 1, 0) + ended : Summary(1, 0, 0, 2, 0) + ended, _lines.Last());
+            Assert.Equal(datapadRefused ? Summary(1, 1, 1, 0) + ended : Summary(1, 0, 2, 0) + ended, _lines.Last());
         }
 
         [Fact]
@@ -1658,7 +1668,7 @@ namespace Scrapyard.UnitTests.Loot
         [Fact]
         public void AnUnloadInsideAFillThatReturnsDoneAddsNoDatapad()
         {
-            FillThenEmpty();
+            TwoFills();
             Once("Fill 1000 Loot", () => _queue.Unload());
 
             Wait();
@@ -1705,7 +1715,7 @@ namespace Scrapyard.UnitTests.Loot
             Assert.Single(_lines);
             Assert.StartsWith("Scrapyard: error: loot: the update failed: System.InvalidOperationException", _lines[0]);
             Assert.Equal(new[] { "Blocks 11", "Fill 1100 Loot", "Blocks 20", "Fill 2000 Loot" }, Tick());
-            Assert.Equal(new[] { Summary(1, 1, 0, 0, 0), Summary(2, 1, 0, 0, 0) }, _lines.Skip(1));
+            Assert.Equal(new[] { Summary(1, 1, 0, 0), Summary(2, 1, 0, 0) }, _lines.Skip(1));
             Assert.Equal(0, _queue.Pending);
         }
 
@@ -1757,12 +1767,12 @@ namespace Scrapyard.UnitTests.Loot
         [InlineData(3)]
         public void AnUnloadWhileTheExceptionIsWrittenKeepsTheLineOut(int at)
         {
-            FillThenEmpty();
+            TwoFills();
             var e = new WatchedException(() => _queue.Unload());
-            Once(FillThenEmptyCalls[at], () => { throw e; });
+            Once(TwoFillsCalls[at], () => { throw e; });
 
             Wait();
-            Assert.Equal(FillThenEmptyCalls.Take(at + 1), Tick());
+            Assert.Equal(TwoFillsCalls.Take(at + 1), Tick());
             Assert.Equal(1, e.Texts);
             Assert.Empty(_lines);
             Assert.Equal(0, _queue.Pending);
@@ -1776,16 +1786,16 @@ namespace Scrapyard.UnitTests.Loot
         [InlineData(3)]
         public void AnExceptionThrownAfterAnUnloadIsNotWritten(int at)
         {
-            FillThenEmpty();
+            TwoFills();
             var e = new WatchedException(null);
-            Once(FillThenEmptyCalls[at], () =>
+            Once(TwoFillsCalls[at], () =>
             {
                 _queue.Unload();
                 throw e;
             });
 
             Wait();
-            Assert.Equal(FillThenEmptyCalls.Take(at + 1), Tick());
+            Assert.Equal(TwoFillsCalls.Take(at + 1), Tick());
             Assert.Equal(0, e.Texts);
             Assert.Empty(_lines);
             Assert.Equal(0, _queue.Pending);

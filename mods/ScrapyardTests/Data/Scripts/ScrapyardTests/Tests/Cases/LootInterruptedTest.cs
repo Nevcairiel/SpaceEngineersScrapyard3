@@ -353,7 +353,7 @@ namespace Scrapyard.Tests.Cases
                 yield break;
             }
 
-            string wrong = Ticks(watchedBox, 4) ?? Line("1 filled, 0 emptied, 0 left, 0 datapads", 4);
+            string wrong = Ticks(watchedBox, 4) ?? Line("1 filled, 0 left, 0 datapads", 4);
             if (wrong != null)
                 yield return wrong;
         }
@@ -419,13 +419,13 @@ namespace Scrapyard.Tests.Cases
                 yield return step;
 
             MyInventory inventory2 = LootCase.Inventory(freight2), inventory3 = LootCase.Inventory(freight3);
-            if (!LootCase.IceAlone(inventory2) || !LootCase.IceAlone(inventory3))
+            if (!LootCase.WithIce(inventory2, LootCase.Freight2Prefab) || !LootCase.WithIce(inventory3, LootCase.Freight3Prefab))
             {
-                yield return "piece 0's Freight2 holds " + LootCase.Contents(inventory2) + " and Freight3 " + LootCase.Contents(inventory3) + ", expected ice alone in each";
+                yield return "piece 0's Freight2 holds " + LootCase.Contents(inventory2) + " and Freight3 " + LootCase.Contents(inventory3) + ", expected in each what the prefab gave, and ice";
                 yield break;
             }
 
-            wrong = Ticks(watched2, 4) ?? Ticks(watched3, 5) ?? Line("2 filled, 0 emptied, 0 left, 0 datapads", 6);
+            wrong = Ticks(watched2, 4) ?? Ticks(watched3, 5) ?? Line("2 filled, 0 left, 0 datapads", 6);
             if (wrong != null)
                 yield return wrong;
         }
@@ -484,17 +484,17 @@ namespace Scrapyard.Tests.Cases
 
             // Piece 0 is rolled and its Freight2 filled: Freight3 is next.
             int start = _tick;
-            while (!(LootCase.IceAlone(LootCase.Inventory(freight2)) && _queue.IsPending(_cluster)))
+            while (!(LootCase.WithIce(LootCase.Inventory(freight2), LootCase.Freight2Prefab) && _queue.IsPending(_cluster)))
             {
                 if (watched3.ChangedAt >= 0)
                 {
-                    yield return "piece 0's Freight3 changed at T+" + watched3.ChangedAt + " before the case saw Freight2 filled alone";
+                    yield return "piece 0's Freight3 changed at T+" + watched3.ChangedAt + " before the case saw Freight2 filled";
                     yield break;
                 }
 
                 if (_tick - start > MostTicksForLoot)
                 {
-                    yield return "piece 0's Freight2 holds " + LootCase.Contents(LootCase.Inventory(freight2)) + " after " + MostTicksForLoot + " ticks, expected ice alone with the cluster pending";
+                    yield return "piece 0's Freight2 holds " + LootCase.Contents(LootCase.Inventory(freight2)) + " after " + MostTicksForLoot + " ticks, expected what the prefab gave and ice, with the cluster pending";
                     yield break;
                 }
 
@@ -562,9 +562,9 @@ namespace Scrapyard.Tests.Cases
                 yield break;
             }
 
-            if (freight3Now != freight3Before || !LootCase.IceAlone(LootCase.Inventory(freight2)))
+            if (freight3Now != freight3Before || !LootCase.WithIce(LootCase.Inventory(freight2), LootCase.Freight2Prefab))
             {
-                yield return "at T+" + Since() + " piece 0's Freight3 holds " + freight3Now + " and Freight2 " + LootCase.Contents(LootCase.Inventory(freight2)) + ", expected " + freight3Before + " and ice alone";
+                yield return "at T+" + Since() + " piece 0's Freight3 holds " + freight3Now + " and Freight2 " + LootCase.Contents(LootCase.Inventory(freight2)) + ", expected " + freight3Before + ", and what the prefab gave and ice";
                 yield break;
             }
 
@@ -580,10 +580,10 @@ namespace Scrapyard.Tests.Cases
                 yield return step;
 
             MyInventory inventory2 = LootCase.Inventory(second2), inventory3 = LootCase.Inventory(second3);
-            if (_table.Cluster(_cluster) == null || !LootCase.IceAlone(inventory2) || !LootCase.IceAlone(inventory3))
+            if (_table.Cluster(_cluster) == null || !LootCase.WithIce(inventory2, LootCase.Freight2Prefab) || !LootCase.WithIce(inventory3, LootCase.Freight3Prefab))
             {
                 yield return "after the claim the cluster is " + (_table.Cluster(_cluster) == null ? "gone" : "live") + ", piece 1's Freight2 holds " + LootCase.Contents(inventory2)
-                    + " and Freight3 " + LootCase.Contents(inventory3) + "; expected it live and ice alone in each";
+                    + " and Freight3 " + LootCase.Contents(inventory3) + "; expected it live and in each what the prefab gave, and ice";
                 yield break;
             }
 
@@ -594,7 +594,7 @@ namespace Scrapyard.Tests.Cases
                 yield break;
             }
 
-            wrong = Ticks(watched2, 4) ?? Ticks(watchedSecond2, 7) ?? Ticks(watchedSecond3, 8) ?? Line("3 filled, 0 emptied, 1 left, 0 datapads", 8);
+            wrong = Ticks(watched2, 4) ?? Ticks(watchedSecond2, 7) ?? Ticks(watchedSecond3, 8) ?? Line("3 filled, 1 left, 0 datapads", 8);
             if (wrong != null)
                 yield return wrong;
         }

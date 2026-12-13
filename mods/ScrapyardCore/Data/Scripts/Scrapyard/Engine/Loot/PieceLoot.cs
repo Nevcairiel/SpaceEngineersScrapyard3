@@ -6,11 +6,9 @@ namespace Scrapyard.Engine.Loot
     /// <summary>What the loot roll does with a listed block.</summary>
     public enum LootAction
     {
-        /// <summary>No rule matches it: it keeps what the prefab has.</summary>
+        /// <summary>No rule picked it: it keeps what it has.</summary>
         Untouched,
-        /// <summary>A rule matches it and no rule picked it: it is emptied and stays empty.</summary>
-        Emptied,
-        /// <summary>A rule picked it: it is emptied and filled from the rule's container type.</summary>
+        /// <summary>A rule picked it: it is filled from the rule's container type, on top of what it has.</summary>
         Filled,
     }
 

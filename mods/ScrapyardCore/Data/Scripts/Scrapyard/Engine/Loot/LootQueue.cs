@@ -24,9 +24,9 @@ namespace Scrapyard.Engine.Loot
     /// <para>
     /// Each tick has <see cref="LootSettings.ContainersPerTick"/> units, shared by all
     /// clusters. Beginning a piece costs one, whatever comes of it: its rule set is found,
-    /// its grids listed and its loot rolled, all in one go. Each block of the roll that is to
-    /// be emptied or filled costs one, also one the table passes over; a datapad belongs to
-    /// its block's unit. Taking out a cluster whose record is gone costs one. So the budget
+    /// its grids listed and its loot rolled, all in one go. Each block the roll picked to be
+    /// filled costs one, also one the table passes over; a datapad belongs to its block's
+    /// unit. Taking out a cluster whose record is gone costs one. So the budget
     /// bounds the number of blocks and pieces per tick, not the time: one piece's listing and
     /// roll are done in one go however many blocks it has. A piece and a cluster that are
     /// done leave at once, also when the last unit is spent.
@@ -36,13 +36,14 @@ namespace Scrapyard.Engine.Loot
     /// stories, both handed to every roll of its pieces. The queue draws nothing itself.
     /// </para>
     /// <para>
-    /// Before every listing, emptying, filling and datapad the table is asked whether the
+    /// Before every listing, filling and datapad the table is asked whether the
     /// grid is still the cluster's, under that piece, and not claimed; a block that fails
     /// that is left as it is. The record's own list of grids is copied before any call out,
     /// and never sorted.
     /// </para>
     /// <para>
-    /// Nothing of the queue is saved. <see cref="Add"/>, <see cref="Update"/> and
+    /// Nothing is ever taken out of an inventory: a fill adds to what a block holds. Nothing
+    /// of the queue is saved. <see cref="Add"/>, <see cref="Update"/> and
     /// <see cref="Unload"/> never throw; a world call that throws is logged and its block
     /// left, and a log that is missing or throws loses its line and nothing else.
     /// </para>
@@ -87,19 +88,18 @@ namespace Scrapyard.Engine.Loot
             // The container types whose error line was written for this cluster.
             public readonly HashSet<string> Reported = new HashSet<string>(StringComparer.Ordinal);
 
-            // The piece begun last: its plan index, the blocks of its roll that are to be
-            // emptied or filled, the next of them, and the datapads among those still to do.
+            // The piece begun last: its plan index, the blocks its roll picked to be filled,
+            // the next of them, and the datapads among those still to do.
             // The piece is done when At has reached the end of Work.
             public int Piece = -1;
             public readonly List<BlockLoot> Work = new List<BlockLoot>();
             public int At;
             public int DatapadsToDo;
 
-            // A roll of it ever gave a block to empty or fill: only then is its line written.
+            // A roll of it ever picked a block to fill: only then is its line written.
             public bool HadWork;
 
             public int Filled;
-            public int Emptied;
             public int Left;
             public int Datapads;
             public int DatapadsLeftOut;
@@ -277,7 +277,7 @@ namespace Scrapyard.Engine.Loot
         }
 
         // Begins the next piece: its rule set, its grids' blocks, its roll. What the roll
-        // empties or fills is done block by block in the next steps.
+        // picked is filled block by block in the next steps.
         private void Begin(Due due, ClusterRecord record)
         {
             PieceRef piece = due.Pieces[due.Next++];
@@ -339,7 +339,7 @@ namespace Scrapyard.Engine.Loot
             PieceLoot loot = LootRoll.Of(rules, blocks, _content.DatapadSets, due.Used, due.Random);
             foreach (BlockLoot block in loot.Blocks)
             {
-                if (block.Action == LootAction.Untouched)
+                if (block.Action != LootAction.Filled)
                     continue;
 
                 due.Work.Add(block);
@@ -362,8 +362,8 @@ namespace Scrapyard.Engine.Loot
             return a.EntityId.CompareTo(b.EntityId);
         }
 
-        // The next block of the piece: emptied or filled, with its datapad after a fill. Its
-        // counts are kept before anything is logged.
+        // The next block of the piece: filled, with its datapad after a fill that added
+        // something. Its counts are kept before anything is logged.
         private void Block(Due due)
         {
             BlockLoot loot = due.Work[due.At++];
@@ -378,12 +378,11 @@ namespace Scrapyard.Engine.Loot
                 return;
             }
 
-            bool fill = loot.Action == LootAction.Filled;
-            string tried = fill ? "filling it from '" + loot.Container + "'" : "emptying it";
+            string tried = "filling it from '" + loot.Container + "'";
             LootResult result;
             try
             {
-                result = fill ? _world.Fill(block, loot.Container) : _world.Empty(block);
+                result = _world.Fill(block, loot.Container);
             }
             catch (Exception e)
             {
@@ -400,37 +399,20 @@ namespace Scrapyard.Engine.Loot
             switch (result.Outcome)
             {
                 case LootOutcome.Done:
-                    if (!fill)
-                    {
-                        due.Emptied++;
-                        return;
-                    }
-
                     due.Filled++;
                     if (datapad != null)
                         AddDatapad(due, block, datapad);
                     return;
 
                 case LootOutcome.NothingGenerated:
-                    // Emptied by the fill. An empty block gets no datapad. Not an answer to
-                    // emptying: such a block is taken as left.
-                    if (fill)
-                    {
-                        due.Emptied++;
-                        if (datapad != null)
-                            due.DatapadsLeftOut++;
-                    }
-                    else
-                    {
-                        LeftAs(due, datapad);
-                    }
-
+                    // The block got nothing: it is left, and its story is left out with it.
+                    LeftAs(due, datapad);
                     return;
 
                 case LootOutcome.NoContainerType:
                     LeftAs(due, datapad);
                     // Noted before the log is called, so that nothing the log does repeats it.
-                    if (fill && due.Reported.Add(loot.Container ?? ""))
+                    if (due.Reported.Add(loot.Container ?? ""))
                         Log("Scrapyard: error: loot: cluster " + Whole(due.Id) + ": no usable container type '" + OneLine(loot.Container) + "'");
                     return;
 
@@ -446,7 +428,7 @@ namespace Scrapyard.Engine.Loot
             }
         }
 
-        // Right after a fill that was done; the table is asked again first. The block stays
+        // Right after a fill that added something; the table is asked again first. The block stays
         // filled and the story used, whatever comes of it.
         private void AddDatapad(Due due, LootBlock block, DatapadEntry datapad)
         {
@@ -513,8 +495,8 @@ namespace Scrapyard.Engine.Loot
             if (!due.HadWork)
                 return;
 
-            string line = "Scrapyard: loot: cluster " + Whole(due.Id) + ": " + Whole(due.Filled) + " filled, " + Whole(due.Emptied) + " emptied, "
-                + Whole(due.Left) + " left, " + Whole(due.Datapads) + " datapads";
+            string line = "Scrapyard: loot: cluster " + Whole(due.Id) + ": " + Whole(due.Filled) + " filled, " + Whole(due.Left) + " left, "
+                + Whole(due.Datapads) + " datapads";
             if (due.DatapadsLeftOut > 0)
                 line += ", " + Whole(due.DatapadsLeftOut) + " datapads left out";
             // Taken out only with work outstanding: a cluster that is done leaves as done first.
@@ -535,7 +517,7 @@ namespace Scrapyard.Engine.Loot
             return Where(piece) + ", grid " + Whole(block.Grid) + ", block " + Whole(block.Block);
         }
 
-        // "Scrapyard: error: loot: cluster 5, piece 3, grid 10, block 1001: emptying it: why", in one line.
+        // "Scrapyard: error: loot: cluster 5, piece 3, grid 10, block 1001: filling it from 'X': why", in one line.
         private void Error(Due due, string where, string what)
         {
             Log("Scrapyard: error: loot: cluster " + Whole(due.Id) + ", " + where + ": " + OneLine(what));

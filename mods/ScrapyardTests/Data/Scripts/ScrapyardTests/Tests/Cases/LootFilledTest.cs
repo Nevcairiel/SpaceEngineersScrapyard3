@@ -28,10 +28,11 @@ namespace Scrapyard.Tests.Cases
     /// The loot through the session: the session's runner hands a cluster to the session's
     /// queue before its job's callback, /sy clusters says its loot is due until the queue is
     /// through with it, and its containers then hold what the case's rule sets say. Two
-    /// hangars, one after the other: two rules that fill both Freight blocks, one with ice and
-    /// one with grain, each with a datapad from one set of two stories; then one rule that
-    /// fills half of them with ice and empties the other. The turret, which no rule names, is
-    /// left as it was. The case's rule sets and datapad set are in the session's registry only
+    /// hangars, one after the other: one whose Freight blocks a processing rule clears before
+    /// the spawn, and two rules that fill both, one with ice and one with grain, each with a
+    /// datapad from one set of two stories; then one without clearing, and one rule that adds
+    /// ice to half of them, the other keeping what the prefab gives. The turret, which no
+    /// rule names, is left as it was. The case's rule sets and datapad set are in the session's registry only
     /// while it runs; it updates nothing of the session and unloads nothing of it.
     /// </summary>
     public sealed class LootFilledTest : IGameTest
@@ -144,9 +145,9 @@ namespace Scrapyard.Tests.Cases
                 yield break;
             }
 
-            // Ice in one Freight block, grain in the other, a story with each.
+            // Cleared before the spawn: ice in one Freight block, grain in the other, a story with each.
             var spawn = new Spawned();
-            foreach (string step in SpawnAndFill(first, LootCase.FirstSite, spawn))
+            foreach (string step in SpawnAndFill(first, LootCase.FirstSite, "[]", "[]", spawn))
                 yield return step;
             if (spawn.Record == null)
                 yield break;
@@ -157,9 +158,9 @@ namespace Scrapyard.Tests.Cases
                 yield break;
             }
 
-            // Ice in one, the other empty.
+            // What the prefab gives and ice in one, what the prefab gives alone in the other.
             spawn = new Spawned();
-            foreach (string step in SpawnAndFill(second, LootCase.SecondSite, spawn))
+            foreach (string step in SpawnAndFill(second, LootCase.SecondSite, LootCase.Freight2Prefab, LootCase.Freight3Prefab, spawn))
                 yield return step;
             if (spawn.Record == null)
                 yield break;
@@ -197,7 +198,8 @@ namespace Scrapyard.Tests.Cases
         }
 
         // The case's rule sets and its datapad set, in the session's registry, and a hangar of
-        // the case's own for each rule set. Nothing is added when one of the keys is taken.
+        // the case's own for each rule set, the first with its Freight blocks cleared by
+        // processing. Nothing is added when one of the keys is taken.
         private string AddContent(out StructureDef first, out StructureDef second)
         {
             first = second = null;
@@ -216,8 +218,13 @@ namespace Scrapyard.Tests.Cases
             if (content.DatapadSets.ContainsKey(stories.Key) || content.LootRuleSets.ContainsKey(both.Key) || content.LootRuleSets.ContainsKey(half.Key))
                 return "the session's registry has one of the case's keys already: " + stories.Key + ", " + both.Key + ", " + half.Key;
 
+            // The Freight blocks are cube blocks, not cargo containers: cleared by their subtypes.
+            var clear = new ProcessingRuleSet();
+            clear.ClearInventories.Add(new ClearInventoriesRule { Subtype = "Freight2" });
+            clear.ClearInventories.Add(new ClearInventoriesRule { Subtype = "Freight3" });
+
             string wrong;
-            first = LootCase.HangarStructure(out wrong);
+            first = LootCase.HangarStructure(clear, out wrong);
             if (first == null)
                 return wrong;
             second = LootCase.HangarStructure(out wrong);
@@ -256,14 +263,17 @@ namespace Scrapyard.Tests.Cases
             public IMySlimBlock Freight2;
             public IMySlimBlock Freight3;
             public IMySlimBlock Turret;
+            public string Freight2Before;
+            public string Freight3Before;
             public string TurretBefore;
         }
 
         // The hangar at the site through the session's runner. What the job's callback finds
         // is noted there and checked here; while the loot is due, the list says so and the
-        // inventories are noted; then the case waits for the queue to be through with the
-        // cluster, and the list no longer says so.
-        private IEnumerable<string> SpawnAndFill(StructureDef structure, Vector3D direction, Spawned spawned)
+        // Freight blocks hold what is given here, the turret what the prefab gives; then the
+        // case waits for the queue to be through with the cluster, and the list no longer
+        // says so.
+        private IEnumerable<string> SpawnAndFill(StructureDef structure, Vector3D direction, string freight2Due, string freight3Due, Spawned spawned)
         {
             MapFrame frame;
             PlannedPiece piece;
@@ -332,15 +342,16 @@ namespace Scrapyard.Tests.Cases
                 yield break;
             }
 
-            // While the loot is due, the three hold what the prefab gives them.
-            string freight2Before = LootCase.Contents(LootCase.Inventory(spawned.Freight2));
-            string freight3Before = LootCase.Contents(LootCase.Inventory(spawned.Freight3));
+            // While the loot is due: the Freight blocks as the processing left them, the turret
+            // as the prefab gives it.
+            spawned.Freight2Before = LootCase.Contents(LootCase.Inventory(spawned.Freight2));
+            spawned.Freight3Before = LootCase.Contents(LootCase.Inventory(spawned.Freight3));
             spawned.TurretBefore = LootCase.Contents(LootCase.Inventory(spawned.Turret));
-            LootCase.Note(Name, "cluster " + id + " while its loot is due: Freight2 " + freight2Before + ", Freight3 " + freight3Before + ", the turret " + spawned.TurretBefore);
-            if (freight2Before != LootCase.Freight2Prefab || freight3Before != LootCase.Freight3Prefab || spawned.TurretBefore != LootCase.TurretPrefab)
+            LootCase.Note(Name, "cluster " + id + " while its loot is due: Freight2 " + spawned.Freight2Before + ", Freight3 " + spawned.Freight3Before + ", the turret " + spawned.TurretBefore);
+            if (spawned.Freight2Before != freight2Due || spawned.Freight3Before != freight3Due || spawned.TurretBefore != LootCase.TurretPrefab)
             {
-                yield return "while the loot of cluster " + id + " is due, Freight2 holds " + freight2Before + ", Freight3 " + freight3Before + " and the turret " + spawned.TurretBefore
-                    + ", expected what the prefab gives: " + LootCase.Freight2Prefab + ", " + LootCase.Freight3Prefab + " and " + LootCase.TurretPrefab;
+                yield return "while the loot of cluster " + id + " is due, Freight2 holds " + spawned.Freight2Before + ", Freight3 " + spawned.Freight3Before + " and the turret " + spawned.TurretBefore
+                    + ", expected " + freight2Due + ", " + freight3Due + " and what the prefab gives, " + LootCase.TurretPrefab;
                 yield break;
             }
 
@@ -474,17 +485,19 @@ namespace Scrapyard.Tests.Cases
             return kind == null || story < 0 ? "holds " + contents + ", expected ice or grain, and a datapad" : null;
         }
 
-        // Exactly one Freight block holds ice alone, the other nothing.
+        // Exactly one Freight block holds what the prefab gave it and ice, the other exactly
+        // what the prefab gave it.
         private string SecondFilled(Spawned spawned)
         {
             MyInventory freight2 = LootCase.Inventory(spawned.Freight2);
             MyInventory freight3 = LootCase.Inventory(spawned.Freight3);
             LootCase.Note(Name, "the second hangar filled: Freight2 " + LootCase.Contents(freight2) + ", Freight3 " + LootCase.Contents(freight3));
 
-            bool ice2 = LootCase.IceAlone(freight2), ice3 = LootCase.IceAlone(freight3);
-            bool empty2 = freight2.GetItems().Count == 0, empty3 = freight3.GetItems().Count == 0;
-            if (!((ice2 && empty3) || (empty2 && ice3)))
-                return "Freight2 holds " + LootCase.Contents(freight2) + " and Freight3 " + LootCase.Contents(freight3) + ", expected ice alone in one and nothing in the other";
+            bool ice2 = LootCase.WithIce(freight2, spawned.Freight2Before), ice3 = LootCase.WithIce(freight3, spawned.Freight3Before);
+            bool kept2 = LootCase.Contents(freight2) == spawned.Freight2Before, kept3 = LootCase.Contents(freight3) == spawned.Freight3Before;
+            if (!((ice2 && kept3) || (kept2 && ice3)))
+                return "Freight2 holds " + LootCase.Contents(freight2) + " and Freight3 " + LootCase.Contents(freight3) + ", expected ice added in one to what the prefab gave, "
+                    + spawned.Freight2Before + " or " + spawned.Freight3Before + ", and the other as the prefab gave it";
             return null;
         }
 

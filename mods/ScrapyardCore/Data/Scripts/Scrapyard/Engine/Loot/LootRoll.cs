@@ -61,13 +61,9 @@ namespace Scrapyard.Engine.Loot
             var candidates = new List<int>();
             for (int i = 0; i < blocks.Count; i++)
             {
-                if (!Matches(rule, blocks[i].Block))
+                // A block an earlier rule matched and did not pick is still a candidate.
+                if (blocks[i].Action == LootAction.Filled || !Matches(rule, blocks[i].Block))
                     continue;
-
-                // Every block a rule matches is emptied, whether it is picked or not.
-                if (blocks[i].Action == LootAction.Filled)
-                    continue;
-                blocks[i].Action = LootAction.Emptied;
                 candidates.Add(i);
             }
 

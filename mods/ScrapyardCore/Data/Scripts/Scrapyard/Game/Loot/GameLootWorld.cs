@@ -10,6 +10,7 @@ using Scrapyard.Engine.Prefabs;
 using Scrapyard.Game.Tracking;
 using VRage;
 using VRage.Game;
+using VRage.Game.Entity;
 using VRage.Game.ModAPI;
 using VRage.ObjectBuilders;
 using VRageMath;
@@ -17,9 +18,9 @@ using VRageMath;
 namespace Scrapyard.Game.Loot
 {
     /// <summary>
-    /// The game's side of the loot: lists a grid's blocks that have an inventory, and empties
-    /// and fills the first inventory of one of them. Game thread only: filling changes the
-    /// container type's shared selection state.
+    /// The game's side of the loot: lists a grid's blocks that have an inventory, and fills
+    /// the first inventory of one of them, on top of what it holds; nothing is ever taken
+    /// out. Game thread only: filling changes the container type's shared selection state.
     /// <para>
     /// Nothing is kept between calls, no grid, block or inventory and no answer about owners:
     /// every call finds the grid by its entity id, the block by its place in the grid and the
@@ -29,7 +30,7 @@ namespace Scrapyard.Game.Loot
     /// and only then is anything changed.
     /// </para>
     /// <para>
-    /// The answers are those of <see cref="ILootWorld"/>. A filling that fails writes no line
+    /// The answers are those of <see cref="ILootWorld"/>. A fill that fails writes no line
     /// here: its text goes back in the answer and the queue writes it.
     /// </para>
     /// </summary>
@@ -87,37 +88,27 @@ namespace Scrapyard.Game.Loot
             into.Sort(start, into.Count - start, ByMin.Instance);
         }
 
-        public LootResult Empty(LootBlock block)
-        {
-            IMyInventory inventory;
-            try
-            {
-                LootOutcome? stop = Find(block, out inventory);
-                if (stop.HasValue)
-                    return new LootResult(stop.Value);
-            }
-            catch (Exception e)
-            {
-                return Failed("looking it up failed, nothing was changed: ", e);
-            }
-
-            LootResult? failed = Clear(inventory);
-            return failed.HasValue ? failed.Value : new LootResult(LootOutcome.Done);
-        }
-
+        /// <summary>
+        /// Calls the game's own generation on what the inventory holds and takes nothing out.
+        /// Whether the game added anything is told by the summed amount of all stacks, right
+        /// before and right after: larger is Done, the same NothingGenerated, smaller Failed.
+        /// A handler of another mod that adds or removes items during the fill shifts that
+        /// sum. The game tops up a stack that is there, so the number of stacks does not show
+        /// it; the volume does, but its precision and its dependence on the items' definitions
+        /// make it unfit to tell.
+        /// </summary>
         public LootResult Fill(LootBlock block, string containerType)
         {
-            IMyInventory inventory;
             MyContainerTypeDefinition definition;
             MyInventory game;
+            decimal before;
             try
             {
+                IMyInventory inventory;
                 LootOutcome? stop = Find(block, out inventory);
                 if (stop.HasValue)
                     return new LootResult(stop.Value);
 
-                // Looked up before anything is cleared: a block whose type is missing keeps
-                // what it has.
                 definition = MyDefinitionManager.Static.GetContainerTypeDefinition(containerType);
                 if (definition == null || definition.Items == null || definition.Items.Length == 0)
                     return new LootResult(LootOutcome.NoContainerType);
@@ -125,17 +116,13 @@ namespace Scrapyard.Game.Loot
                 game = inventory as MyInventory;
                 if (game == null)
                     return new LootResult(LootOutcome.Failed, "its inventory is no MyInventory, nothing was changed");
+
+                before = Amount(game);
             }
             catch (Exception e)
             {
                 return Failed("looking it up failed, nothing was changed: ", e);
             }
-
-            // The game adds only what an inventory lacks of an item it drew, so it is emptied
-            // first; one that is not empty then is not filled.
-            LootResult? failed = Clear(inventory);
-            if (failed.HasValue)
-                return failed.Value;
 
             try
             {
@@ -145,7 +132,7 @@ namespace Scrapyard.Game.Loot
             {
                 // The game resets the type's selection at the end of a fill: one that threw
                 // half way would leave it half selected for every later fill of that type.
-                string text = "the inventory was cleared and filling it failed, it may be empty or partly filled: " + TextOf(e);
+                string text = "filling it failed, some items may have been added: " + TextOf(e);
                 try
                 {
                     definition.DeselectAll();
@@ -158,14 +145,22 @@ namespace Scrapyard.Game.Loot
                 return new LootResult(LootOutcome.Failed, text);
             }
 
+            decimal after;
             try
             {
-                return new LootResult(inventory.ItemCount > 0 ? LootOutcome.Done : LootOutcome.NothingGenerated);
+                after = Amount(game);
             }
             catch (Exception e)
             {
-                return Failed("it was filled, and reading it back failed: ", e);
+                return Failed("reading it back after the fill failed: ", e);
             }
+
+            if (after > before)
+                return new LootResult(LootOutcome.Done);
+            if (after == before)
+                return new LootResult(LootOutcome.NothingGenerated);
+            return new LootResult(LootOutcome.Failed, "the fill left less in it than before: amounts of "
+                + Whole(before) + " before and " + Whole(after) + " after, in millionths");
         }
 
         /// <summary>
@@ -194,33 +189,14 @@ namespace Scrapyard.Game.Loot
             return inventory.GetItemAmount(id) - before == 1;
         }
 
-        // Clears the inventory; null when it is empty afterwards, else the failure. The game
-        // clears on the server only, and a handler of the inventory's events may put an item
-        // back while it is cleared: a clear that left items is no emptying.
-        private static LootResult? Clear(IMyInventory inventory)
+        // The sum of the amounts of all the inventory's stacks, exactly: the fixed-point
+        // amounts' raw values (millionths), summed where no number of them can overflow.
+        private static decimal Amount(MyInventory inventory)
         {
-            try
-            {
-                inventory.Clear();
-            }
-            catch (Exception e)
-            {
-                return Failed("clearing it failed, some items may be gone: ", e);
-            }
-
-            int left;
-            try
-            {
-                left = inventory.ItemCount;
-            }
-            catch (Exception e)
-            {
-                return Failed("it was cleared, and reading it back failed: ", e);
-            }
-
-            if (left > 0)
-                return new LootResult(LootOutcome.Failed, "clearing it left " + Whole(left) + " items in it");
-            return null;
+            decimal sum = 0;
+            foreach (MyPhysicalInventoryItem item in inventory.GetItems())
+                sum += item.Amount.RawValue;
+            return sum;
         }
 
         // The listed block's first inventory, or why there is none to touch: Gone or Claimed.
@@ -303,6 +279,11 @@ namespace Scrapyard.Game.Loot
         }
 
         private static string Whole(long value)
+        {
+            return value.ToString(CultureInfo.InvariantCulture);
+        }
+
+        private static string Whole(decimal value)
         {
             return value.ToString(CultureInfo.InvariantCulture);
         }

@@ -7,9 +7,10 @@ namespace Scrapyard.Engine.Loot
     public sealed class LootSettings
     {
         /// <summary>
-        /// Blocks emptied or filled, and pieces begun, in one tick at most, over all clusters.
-        /// Emptying and filling 50 containers took 0.4 to 0.7 ms on the dev server (phase 9,
-        /// task 1). 0 or below: loot is off, and no cluster is taken.
+        /// The units of one tick, over all clusters, as <see cref="LootQueue"/> spends them:
+        /// beginning a piece, every block the roll picked whatever becomes of it, and taking
+        /// out a cluster whose record is gone. 0 or below: loot is off, and no cluster is
+        /// taken.
         /// </summary>
         public int ContainersPerTick = 25;
     }

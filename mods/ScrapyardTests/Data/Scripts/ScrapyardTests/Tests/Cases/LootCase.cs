@@ -264,8 +264,27 @@ namespace Scrapyard.Tests.Cases
         /// </summary>
         public static string Contents(MyInventory inventory)
         {
-            var text = new StringBuilder();
+            return Contents(inventory.GetItems());
+        }
+
+        /// <summary>
+        /// Whether the inventory holds what it held before, as <see cref="Contents"/> wrote it,
+        /// and ice above 0 in one stack of its own besides; nothing else.
+        /// </summary>
+        public static bool WithIce(MyInventory inventory, string before)
+        {
+            var ice = new List<MyPhysicalInventoryItem>();
+            var rest = new List<MyPhysicalInventoryItem>();
             foreach (MyPhysicalInventoryItem item in inventory.GetItems())
+                (TypeOf(item) == "Ore/Ice" ? ice : rest).Add(item);
+            return ice.Count == 1 && ice[0].Amount > 0 && Contents(rest) == before;
+        }
+
+        /// <summary>As the other, for some of an inventory's items, in the order given.</summary>
+        public static string Contents(List<MyPhysicalInventoryItem> items)
+        {
+            var text = new StringBuilder();
+            foreach (MyPhysicalInventoryItem item in items)
             {
                 if (text.Length > 0)
                     text.Append("; ");

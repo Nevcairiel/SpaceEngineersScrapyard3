@@ -28,7 +28,7 @@ namespace Scrapyard.Tests.Cases
     /// The first half of the proof that loot is not continued after a load. A hangar is
     /// spawned through a runner of the case's own on the session's tracker and table, with a
     /// queue of the case's own that the session never hears of; the case stops the queue the
-    /// moment it has filled Freight2 with ice and a story, with Freight3 still as the prefab
+    /// moment it has added ice and a story to Freight2, with Freight3 still as the prefab
     /// gave it. The hangar and its record are left in the session's table for the save, and
     /// what the second session is to find is noted outside the world. The case does not save:
     /// the last case of the session does.
@@ -301,7 +301,7 @@ namespace Scrapyard.Tests.Cases
             if (filled != null || contents[1] != prefab[1] || contents[2] != prefab[2] || !_queue.IsPending(id))
             {
                 yield return "the first change of the queue, at T+" + at + ": Freight2 " + (filled ?? "filled") + ", Freight3 " + contents[1] + ", the turret " + contents[2] + ", the cluster "
-                    + (_queue.IsPending(id) ? "" : "not ") + "pending; expected Freight2 filled with ice and a story, the others as the prefab gave them, and the cluster pending";
+                    + (_queue.IsPending(id) ? "" : "not ") + "pending; expected Freight2 with what the prefab gave, ice and a story, the others as the prefab gave them, and the cluster pending";
                 yield break;
             }
 
@@ -354,31 +354,28 @@ namespace Scrapyard.Tests.Cases
         }
 
         /// <summary>
-        /// Null when the inventory holds ice above 0 and one datapad whose title and text are
-        /// one of the set's stories, whole, and nothing else; else what it holds.
+        /// Null when Freight2 holds the two stacks its prefab gives, ice above 0, and one
+        /// datapad whose title and text are one of the set's stories, whole, and nothing else;
+        /// else what it holds.
         /// </summary>
         internal static string Filled(MyInventory inventory)
         {
-            List<MyPhysicalInventoryItem> items = inventory.GetItems();
-            bool ice = false;
-            int stories = 0;
-            foreach (MyPhysicalInventoryItem item in items)
+            var rest = new List<MyPhysicalInventoryItem>();
+            int ice = 0, stories = 0;
+            foreach (MyPhysicalInventoryItem item in inventory.GetItems())
             {
                 string type = LootCase.TypeOf(item);
                 var pad = item.Content as MyObjectBuilder_Datapad;
+                int story = pad == null ? -1 : Array.IndexOf(Titles, pad.Name);
                 if (type == "Ore/Ice" && item.Amount > 0)
-                {
-                    ice = true;
-                }
-                else if (type == "Datapad/Datapad" && pad != null && item.Amount == 1)
-                {
-                    int story = Array.IndexOf(Titles, pad.Name);
-                    if (story >= 0 && pad.Data == Bodies[story])
-                        stories++;
-                }
+                    ice++;
+                else if (type == "Datapad/Datapad" && item.Amount == 1 && story >= 0 && pad.Data == Bodies[story])
+                    stories++;
+                else
+                    rest.Add(item);
             }
 
-            return items.Count == 2 && ice && stories == 1 ? null : "holds " + LootCase.Contents(inventory);
+            return ice == 1 && stories == 1 && LootCase.Contents(rest) == LootCase.Freight2Prefab ? null : "holds " + LootCase.Contents(inventory);
         }
 
         // On a failure: the job cancelled, the case's runner and queue unloaded, its grids closed.
@@ -600,11 +597,12 @@ namespace Scrapyard.Tests.Cases
                 slims[i] = slim;
             }
 
-            // The note of Freight2 is its live contents, checked below: it holds ice and a story.
+            // The note of Freight2 is its live contents, checked below: it holds what the prefab
+            // gave, ice and a story.
             string filled = LootNotAfterLoadFirstTest.Filled(LootCase.Inventory(slims[0]));
             if (filled != null)
             {
-                yield return "after the load Freight2 " + filled + ", expected ice and one of the case's stories, whole";
+                yield return "after the load Freight2 " + filled + ", expected what the prefab gave, ice and one of the case's stories, whole";
                 yield break;
             }
 
