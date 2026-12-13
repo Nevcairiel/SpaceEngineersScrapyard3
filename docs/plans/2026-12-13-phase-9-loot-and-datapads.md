@@ -318,60 +318,117 @@ does not take the set with it.
 
 ### Task 3: The roll (engine)
 
+Rewritten after Astra's review of this task's text (2026-12-13, nine findings): the order
+of draws is now fixed to the single call, so that two developers would write the same.
+
 **Files:**
-- Create: `Engine/Loot/LootBlock.cs`, `Engine/Loot/LootRoll.cs`, `Engine/Loot/PieceLoot.cs`
+- Create: `Engine/Loot/LootBlock.cs`, `Engine/Loot/LootRoll.cs`, `Engine/Loot/PieceLoot.cs`,
+  and one shared draw by weight (below; its place and name are the developer's, in
+  `Engine`)
+- Modify: `Engine/Directing/ThemePick.cs` (uses the shared draw; its draws do not change)
 - Test: `projects/ScrapyardUnitTests/Loot/LootRollTests.cs`
+
+**What the roll is given** (loaded and validated content; nothing of it is checked again
+and nothing of it is changed):
+
+- `LootRuleSet.Rules`, in written order. `LootRule`: `Number`, `Container`, `Blocks`
+  (`BlockMatch` with `Type` and `Subtype`), exactly one of `Count` (`IntRange?`) and
+  `Fraction` (`float?`, 0 to 1), `Datapads` (null, or `From`, `Chance` 0 to 1, `Count`).
+- A rule's `Subtype` is null when it was not written or written empty, and then matches
+  every subtype, also the game's empty one.
+- `Datapads.From` is qualified already and is the key in `ContentRegistry.DatapadSets`.
+  A set may be missing, empty, or have only entries of weight 0. `DatapadEntry`: `Title`,
+  `Body`, `Weight` (not negative).
 
 **What is built**
 
-- `LootBlock`: what the engine knows of a block with an inventory: `Type` and `Subtype`
-  (the type without `MyObjectBuilder_`, an empty subtype is ""), and what finds it again:
-  `Grid` (the grid's entity id), `Min` (`Vector3I`) and `Block` (the fat block's entity
-  id). Nothing of the game.
-- `LootRoll.Of(ruleSet, blocks, datapadSets, used, random)` gives a `PieceLoot`: for each
-  listed block one of *untouched* (no rule matches it), *emptied*, or *filled* with a
-  container type's name, and for a filled block the datapad entries meant for it (title
-  and body). The rules of design §4.2, each with a unit test:
-  - A rule matches a block by type, and by subtype when the rule names one. The rule's
-    type is taken through `BlockRemoval.TypeName` first (the content accepts
-    `MyObjectBuilder_CargoContainer` and `CargoContainer`; the validator does the same).
-    A null subtype in the rule matches every subtype; read in
-    `DefinitionBuilder.Sets.cs` what an empty `Subtype=""` becomes and keep it.
-    Comparison is ordinal.
-  - Rules in the order written. A rule's candidates are the blocks it matches that no
-    earlier rule has **filled**, each block once, in listed order (a rule with two
-    `Block`s that both match a block has it once).
-  - How many: `Count` through `IntRange.Roll(random)` (one draw, also for a fixed
-    number, as everywhere). `Fraction`: the share of the candidates,
-    `Math.Round(x, MidpointRounding.AwayFromZero)`, and at least one when the fraction
-    is above 0 and there is a candidate. Never more than the candidates, never below 0;
-    clamp before anything is allocated or looped over.
-  - Which: when all candidates are taken, no draw; else one `random.Next(left)` per pick
-    out of the candidates still left, in listed order.
-  - Every block any rule matches and none filled is *emptied*.
-  - Datapads of a rule that has them and filled at least one block: one `NextDouble`
-    against `Chance`; when it passes, a count through `IntRange.Roll`, at most the blocks
-    the rule just filled; those blocks picked as above; for each an entry by weight
-    (cumulative weights as `double`) among the set's entries not in `used`, which is then
-    added to `used`. An entry with a weight not above 0 is never drawn. `used` holds the
-    set's qualified key and the entry's index. With no unused entry of weight left, the
-    rest of the count gets none, and nothing more is drawn for it.
-  - A rule draws nothing it does not need: no datapad draws when it filled nothing, no
-    count when the chance failed. State the order of draws in the class comment.
-  - A rule set with no rule, no blocks, a rule that matches nothing, a datapad set that
-    is not there or has no entry with weight: nothing throws, nothing is drawn for it.
+- `LootBlock`: `string Type` (without `MyObjectBuilder_`), `string Subtype` ("" for
+  none), and what finds the block again: `long Grid`, `Vector3I Min`, `long Block` (the
+  fat block's entity id). Nothing of the game.
+- `PieceLoot`: one result per listed block, in listed order, each with its `LootBlock`
+  and one of *untouched* (no rule matches it), *emptied*, or *filled*. Only *filled* has a
+  container type's name and at most one datapad (title and body as loaded). No rule
+  number is kept: no line of task 4 needs it.
+- `used`: a `Dictionary<string, HashSet<int>>`, the set's key to the entries' indices in
+  the set's loaded `Entries` list (never an index into a filtered list). The caller keeps
+  one per cluster.
+- **One draw by weight, shared.** `ThemePick.Draw` has the calculation already (sum,
+  one `NextDouble() * total`, the first cumulative weight strictly above the draw, the
+  last one as the fallback). Take it out into one method in `Engine` that both use, with
+  the weights handed in; `ThemePick` and its tests keep their behaviour and their draws.
+  `PoolPick`, `ClusterRoll` and `PlanJob` are not touched.
+- `LootRoll.Of(ruleSet, blocks, datapadSets, used, random)`. All blocks of a piece are
+  rolled in one call, whatever grid they are on. Rule by rule, in written order; a rule
+  is finished, its datapads included, before the next begins:
+  1. **Candidates:** the listed blocks the rule matches and no earlier rule has
+     *filled*, each once, in listed order. A block matches when its type equals
+     `BlockRemoval.TypeName(match.Type)` and the match's subtype is null or equal;
+     ordinal. A block that matches is at least *emptied*, candidate or not. With no
+     candidate the rule is over and has drawn nothing.
+  2. **How many:** with `Count`, one `IntRange.Roll(random)`, always, also for a fixed
+     number or 0. With `Fraction`, no draw: the fraction times the number of candidates,
+     multiplied in single precision and kept as a `float`, then
+     `Math.Round(product, MidpointRounding.AwayFromZero)`; at least 1 when the fraction is
+     above 0. Either way then cut to 0 at least and the number of candidates at most,
+     before anything is allocated or looped over.
+  3. **Which:** none or all: no draw (all in listed order). Else one
+     `random.Next(left)` per pick, an index into the candidates still left; taking one
+     out keeps the order of the rest. The picked blocks are *filled* with the rule's
+     container.
+  4. **Datapads.** Over without a draw when the rule has no drop, filled no block, its
+     set is missing, or the set has no entry with a weight above 0 that is not in
+     `used`. Else one `NextDouble()`, always, also for a chance of 0 or 1; it passes
+     when the number is below `Chance`. When it passes, one `IntRange.Roll` for the
+     count, always; cut to the blocks this rule just filled and to the unused entries
+     of weight above 0.
+  5. **Where:** among the blocks this rule filled, in listed order, picked as in 3 (same
+     routine). All of them are picked before any entry is drawn.
+  6. **Which story:** for each picked block, in the order picked (listed order when all
+     were taken), one shared draw by weight among the set's entries of weight above 0
+     not in `used`, in loaded order; one draw also when only one is left. The entry goes
+     into `used` at once.
+  - The class comment states this order of draws.
 
-**Tests that must exist:** each bullet above. A **scripted** `Random` (a subclass that
-hands out a written list of numbers and fails on one draw too many or too few) with the
-expected `PieceLoot` written out by hand, for two overlapping rules over two pieces that
-share `used`: a repeat of the same implementation cannot see a changed order of draws,
-this can. Both spellings of a type; a different case does not match; an empty subtype of
-the game against a rule with none and with one; five candidates at `Fraction="0.5"` give
-three; an earlier rule filled two of five and the later half takes two of three (1.5
-rounds to 2); `Count="0"` and `Fraction="0"` fill nothing and still empty what they
-match; a count above the candidates; a datapad count above the blocks filled; two sets
-with the same local id from two mods do not share `used`; all weights 0; a set of one
-entry and a count of two gives one datapad, and a second piece of the cluster none.
+**Tests that must exist**
+
+- A **scripted** `Random`: one ordered list of expected calls, each either `NextDouble()`
+  with its answer or `Next(max)` with the expected `max` and its answer. Both methods
+  overridden; `Next()`, `Next(min, max)` and `NextBytes` fail; a wrong method, a wrong
+  `max` or one call too many fails at once, and each test asserts the script was used up.
+  (On .NET Framework `Next(int)` does not go through `NextDouble()`, so overriding one
+  of them is not enough.) Tests that hold the order of draws use it, with the expected
+  `PieceLoot` and `used` written out by hand.
+- With it, at least: two overlapping rules over two pieces that share `used`; a proper
+  subset of at least four candidates with every `max` checked; a rule whose matches were
+  all filled earlier draws nothing; a fixed `Count` still costs its draw and a
+  `Fraction` none; chance 0 and 1 still cost theirs; a draw equal to the chance fails
+  and one just below passes; no count is drawn after a failed chance; a missing, an
+  empty, an all-zero and a used-up set cost no draw and the rule's loot is still filled;
+  more datapads asked for than stories left, with spare filled blocks: the one story
+  goes to the block the script picks, not the first, and no draw is wasted on targets
+  that get none.
+- Matching: both spellings of a type; another case does not match; the game's empty
+  subtype against a rule with none and with one; a rule whose two `Block`s both match a
+  block has it once; a block on each of two grids with the same `Min` are two blocks.
+- Outcomes together in one piece: a block no rule matches (*untouched*), one matched and
+  not picked (*emptied*), one *filled*; a later rule fills a block an earlier one matched
+  and did not pick; `Count="0"` and `Fraction="0"` fill nothing and still empty.
+- How many: five candidates at 0.5 give three; at 0.7 give four (3.5 in single
+  precision; in double it would be three); a fraction just above 0 gives one; 0.3 of
+  five gives two and 0.2 of four gives one; an earlier rule filled two of five and a
+  later half takes two of three; a `Count` range reaches both its ends; a count above
+  the candidates, and `int.MaxValue`, take all without allocating that much.
+- Datapads: the range of the datapad count reaches both ends, 0 among them; a count above
+  the blocks filled; distinct blocks, never two datapads in one; unequal weights with a
+  weight of 0 among them, a draw exactly on a cumulative boundary; title and a body of
+  several lines come out as loaded; several datapads of one set through two rules and two
+  pieces with the exact loaded indices in `used`; two sets with the same local id from
+  two mods, the same index drawn from both; a set of one entry and a count of two gives
+  one datapad, and the second piece's rule draws nothing for datapads; the definitions
+  are unchanged after a roll.
+- Nothing throws for a rule set with no rule, for no blocks, for a rule that matches
+  nothing.
+- The existing theme tests pass unchanged, and one test holds the shared draw by itself.
 
 ### Task 4: The queue (engine)
 
@@ -430,6 +487,9 @@ entry and a count of two gives one datapad, and a second piece of the cluster no
     (meant so, or nothing generated); *left* was to be touched and was not (gone,
     claimed, no container type, failed, cluster ended). A cluster with nothing to count
     (no rule set anywhere) writes no line.
+    *Datapads left out* counts those the roll gave a block and that did
+    not get there; what the roll never gave (the set ran out, too few blocks filled) is
+    not counted.
   - `Pending` (clusters still in the queue) and `IsPending(cluster)` for the status
     line and for tests; `Unload()` drops everything; neither `Add`, `Update` nor
     `Unload` throws, and a log that throws loses the line and nothing else.
