@@ -929,8 +929,11 @@ player); the case does not touch it.
 
 ### Task 7: Interrupted loot and the reload
 
-Written after Astra's review of task 6's text (2026-12-13); the fixtures are worked out
-from the code and have not run.
+Written after Astra's review of task 6's text and corrected after its review of this
+text (2026-12-13, six findings; every fixture found buildable by reading). The fixtures
+are worked out from the code and have not run: two hangars 39 km apart as one job, the
+exact ticks of the interruptions, and this hangar's round trip through a save are first
+seen in this task's runs.
 
 **Files:**
 - Test only: in-game cases `loot-interrupted` (`GameTestList.First()`, after
@@ -946,30 +949,61 @@ table, tracker, runner (given the case's queue), `GameLootWorld`, a `LootQueue` 
 `ContainersPerTick` 1 and a log the case reads. Per case tick: tracker, runner, queue,
 in that order.
 
+For all three cases:
+- Every wait has a deadline of its own, and the deadlines leave time for the cleanup
+  before `TimeoutTicks` (a case the runner times out is not called again).
+- On success, failure and exception: the case's jobs cancelled, every runner, tracker
+  and queue of the case's own unloaded, its grids swept (as `loot-filled` leaves: again
+  each tick until none is left or its deadline). Nothing of the session is unloaded.
+  The one exception: the first reload case, on success, leaves its one grid and record
+  for the second.
+- Between the three parts of `loot-interrupted`: every grid of the part before is
+  closed, parts of a split and a claimed grid too, and at least one update passes
+  before a site is used again (`LootCase.Site` asks the ground, not whether a grid
+  stands there).
+- A rule that is to take both Freight blocks has `Fraction` 1; a structure of the
+  case's own has `Loot` set to its rule set's key.
+- The queue's ticks, with T the table's tick at `Add`, budget 1 and nothing else in the
+  queue: T to T+2 waiting; T+3 piece 0 listed and rolled; T+4 `Freight2`; T+5
+  `Freight3`; T+6 piece 1 begun; T+7 and T+8 its two blocks. `Freight2` is first
+  (lower `Min.X`), whatever the prefab file's order.
+- The summary lines are compared whole, with the cluster's id, and exactly one per
+  cluster: `Scrapyard: loot: cluster <id>: <n> filled, <n> emptied, <n> left, <n>
+  datapads`.
+
 - **A container on a part of an own split.** The prefab `Scrapyard Test Split` with the
   site, measure and processing of `SplitTest` (removing `DeleteThisBlock` splits it; the
   cargo container that is left is on the part that comes off). One ice rule, `Count` 1,
   for `CargoContainer/LargeBlockSmallContainer`. The placed record has the original and
-  the part (`Grid` -1) under piece 0. The container on the part is empty before and
-  holds ice alone after the queue is through. Line: 1 filled, 0 emptied, 0 left, 0
+  the part (`Grid` -1) under piece 0. The container (`Box`) is seen on the tracked part,
+  empty, before its fill, and holds ice alone after the queue is through (T+4). Line: 1 filled, 0 emptied, 0 left, 0
   datapads; no error line. The case splits nothing by hand.
-- **A piece closed before its turn.** One plan of two hangars at the two sites (the
-  second a `PieceKind.Scatter` of parent 0; `HalfClusterTest` builds such a plan), an
+- **A piece closed before its turn.** One plan of two hangars: `LootCase.Site` called
+  for `FirstSite` and for `SecondSite`, each piece keeping the matrix it got; the first
+  is the anchor, the second is made a `PieceKind.Scatter` with `Parent` 0 (the relation
+  as `HalfClusterTest` builds it; the sites are 39 km apart, which neither the job nor
+  the piece's spawn asks about). The plan goes to the runner's `Spawn` as it is. Blocks
+  are found by piece and grid first, then by `Min`. An
   ice rule for both Freight blocks of each, no datapads. Both outcomes `Added`. After
-  the job's end and before piece 1 is begun, piece 1's grid is closed; it leaves the
+  the job's end and before T+3, piece 1's grid is closed; it leaves the
   record, piece 0 keeps the cluster. Then: both Freight blocks of piece 0 hold ice
   alone; the line says 2 filled, 0 emptied, 0 left, 0 datapads, without the "ended
   before" suffix and without an error (a piece gone before its listing counts nothing).
 - **A grid claimed after the roll.** The same two-hangar plan, new. The case waits
   until piece 0's `Freight2` holds ice, `Freight3` still holds what the prefab gave, and
-  the queue is pending (budget 1: the piece is rolled, `Freight3` is next). Then, in
-  one case tick: the tracker's update; a founder-owned functional block on piece 0
-  given to the saved player identity (`ChangeOwner`, as `LootWorldTest` does); the
-  table's `Claimed` for that grid still false (asserted); the queue's update. So it is
-  the world's fresh look at the owners that stops it. Then: `Freight2` still holds its
-  ice, `Freight3` is as it was, to the item; piece 1's two Freight blocks are filled;
-  the cluster lives; the line says 3 filled, 0 emptied, 1 left, 0 datapads; the
-  tracker sees the claim in its next update.
+  the queue is pending (after T+4: the piece is rolled, `Freight3` is next). Then, in
+  the next case tick and in this order: the tracker's update, once; a founder-owned
+  functional block on piece 0 (the battery at (-3,1,3), chosen as `LootWorldTest`
+  chooses) given to the saved player identity (`ChangeOwner`, as `LootWorldTest` does);
+  the tracked grid's `Claimed` in the table still false (asserted, from the table
+  alone: the case does not read the grid's owners itself); with no yield and no second
+  tracker update in between, the runner's and the queue's update. So it is the world's
+  fresh look at the owners that stops it, not the table. Right after: `Freight3` is as
+  it was, to the item, and is still the same live fat block on the same grid (the line
+  alone cannot tell a claimed block from one that is gone); `Freight2` still holds its
+  ice. In the next tick the tracker's table has the claim. Then piece 1's two Freight
+  blocks are filled; the cluster lives; the line says 3 filled, 0 emptied, 1 left, 0
+  datapads; no error line and no line of its own for the claimed block.
 
 **`loot-not-after-load`.** What is there: `table-saved-first` and
 `session-handover-save` prepare, `half-cluster-saved-first` takes the last id and makes
@@ -982,30 +1016,42 @@ the one save; `table-saved-second` asserts the next id and its own Farm, not a c
   runner and its queue only; the session steps its tracker (a second tracker on that
   table, or a second update of it, would run the clock twice). The session's queue
   never hears of this cluster (asserted: `ScrapyardSession.Loot.IsPending(id)` false).
-  One hangar; one rule filling both Freight blocks with ice, each with a datapad, from
-  two entries whose bodies have several lines with LF and only characters of the Basic
+  One hangar; one rule filling both Freight blocks with ice (`Fraction` 1) with
+  `Datapads` of chance 1 and **`Count` 2 to 2** (the count is per rule: with 1 the one
+  datapad could fall to `Freight3`), from a set of
+  two entries of positive weight whose bodies have several lines with LF and only characters of the Basic
   Multilingual Plane (the XML sector file, should the server ever load it, keeps
-  those). During the wait: the three inventories noted. Then the case stops the moment
-  it sees `Freight2` (the lower `Min.X`, so first) with ice and its datapad,
-  `Freight3` and the turret as they were, and its queue still pending; any other first
+  those). During the wait: the three inventories are what the prefab gives
+  (`LootCase`'s three texts). Then the case stops the moment (T+4)
+  it sees `Freight2` with ice above 0 and exactly one datapad, one of the two entries
+  whole, and nothing else, `Freight3` and the turret as they were, and its queue still
+  pending; any other first
   change, or its deadline, fails it. It steps its queue no further, unloads its runner
   and its queue, and **leaves the hangar and the record**. Into `SessionNotes`, under
   `loot-not-after-load.*`: the cluster's id, the grid's entity id, each block's `Min`,
-  type, subtype and fat block id, and each inventory's `LootCase.Contents`. It saves
+  type, subtype and fat block id, and each inventory's `LootCase.Contents` (ids and
+  the `Min`'s components as invariant whole numbers). It saves
   nothing and takes no further id. On failure it cancels, unloads its own and sweeps
   its grids.
-- **Second part.** From the notes: the record by its id, placed and counting, with the
+- **Second part.** The grid's id is read from the notes first and kept, so that a
+  note that cannot be read does not keep the grid from being closed. From the notes:
+  the record by its id, placed and counting, with the
   noted grid under piece 0; the grid by its entity id; each block at its `Min` with its
   type and fat block id. On entry and through 120 more ticks: the same record and grid,
   each inventory's `Contents` equal to its note, `ScrapyardSession.Loot.Pending` 0 and
-  not pending for this id. The notes themselves must say one Freight block filled, the
-  other as the prefab gave it, the turret as it was. Then the noted grid is closed (on
+  not pending for this id. The notes themselves must say `Freight2` filled, `Freight3`
+  as the prefab gave it, the turret as it was. Then the noted grid is closed (on
   success and on failure), and after a tracker update the record is gone. No id taken,
   no count on the table.
-- What this shows and what it does not: the saved state comes back as saved and nothing
-  of the engine touches it afterwards. That the session does not save its queue is not
-  shown by a case; it is read (`SaveData`, `TableText` unchanged) and said in the
-  review of the phase.
+- What this shows and what it does not: the partly filled inventories come back as
+  noted and stay so through the time the case watches, and the session's queue is
+  empty through that time. It does not show that nothing tried to go on with the loot
+  before the case's turn (more than 300 ticks after the load), and the loaded session
+  has neither the case's structure nor its rule set, so such a try might leave no
+  trace. That the session makes a new, empty queue at load and saves nothing of it is
+  read (`BeforeStart`, `SaveData`, `TableText`) and said in the review of the phase.
+- The time limit of 590 s is one clock over both sessions; the last run's two sessions
+  took about 200 s together, and these cases add a few seconds.
 
 ### Task 8: The run by hand and the documents
 
