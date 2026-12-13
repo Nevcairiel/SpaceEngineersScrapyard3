@@ -2,7 +2,7 @@
 
 > **Written 2026-12-13.** Task 1, the spike, is done; its findings are below and in the
 > notes (*Loot*). Tasks 2 to 7 were written out after it and after Hendrik's answers, and
-> rewritten after Astra's review of the plan (19 findings). Tasks 2 to 7 are done. No
+> rewritten after Astra's review of the plan (19 findings). Tasks 2 to 8 are done. No
 > question is open. Task 6 was cut in two after Astra's review of its text (tasks 6 and 7;
 > the run by hand and the documents are task 10). After Astra's review of the whole phase
 > Hendrik decided (2026-12-13) that loot no longer clears an inventory: clearing becomes
@@ -1084,6 +1084,19 @@ be lost then.
 
 The text was reviewed by Astra (twelve findings) and cut in two on its advice: this
 task leaves the loot as it is, and the suite passes after it.
+
+**Done (2026-12-13),** reviewed by Astra (by reading), 2638 unit tests, 36 in-game cases
+(31 and 5). Built as written below, with these differences: messages number a rule
+within its kind as `rule 2: <ClearInventories Type="X">` (the element is in the text
+already); `ProcessingRuleSet.Rules` is now `RemoveBlocks`, beside `ClearInventories`,
+and both rule classes are a `BlockSelector`; the case makes its own grid twice, as
+written and cleared, and asserts the cleared data itself before the grid is made.
+Beyond the text, from the review: the scan for unknown names lets only `xsi:type`,
+`xsi:nil`, `xsi:schemaLocation` and `xsi:noNamespaceSchemaLocation` through (a selector
+written as `xsi:Subtype` was let through, dropped by the serializer, and would have
+made a rule clear everything). Not run: seven of the eleven fields of their own
+(the case's grid has a connector and a gas generator), and a gun's loaded ammunition
+(the hangar's turret is built to 46% and has none, cleared or not).
 
 **Files:**
 - Modify: `Engine/Content/Xml/ProcessingXml.cs`, `Xml/KnownNames.cs` (`Children` and

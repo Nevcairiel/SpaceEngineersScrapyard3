@@ -1240,6 +1240,40 @@ cases `loot-world` and `loot-datapads` unless marked read).
 - The example's Building profile (slope 8, height variation 2 m) refuses the hangar on
   most of the test world's ground; the cases' own structure allows 20 and 6 m.
 
+**Clearing inventories in a prefab's data** (phase 9 task 8, `PieceBuilder
+.EmptyInventories`; "run" is the case `processing-clears`, "read" the decompiled game).
+- Where a block's data carries items: `MyObjectBuilder_Inventory.Items` in the block's
+  component container, directly or inside `MyObjectBuilder_InventoryAggregate`, which
+  may nest (run: a cargo container with a nested aggregate, an assembler's aggregate);
+  a production block's `InputInventory` and `OutputInventory` (read; its `Inventory` is
+  the input under another name); and an `Inventory` field of their own on eleven
+  builder types: collector, conveyor sorter, gas tank, reactor, connector, ship tool
+  base, gatling gun, turret base, drill, missile launcher, oxygen generator (run:
+  connector and oxygen generator; the others read). Over 122 block builder types no
+  other field holds usable items (read, Astra). `ConstructionInventory` is the old form
+  of the construction stockpile and is left alone.
+- A field of its own is read when the component container gave the block no inventory;
+  a drill, a missile launcher and an oxygen generator read theirs whatever the
+  container gave. Run: an oxygen generator with 100 ice in its component and 200 in the
+  field comes up with 200. So clearing the components alone, as MES and LiteNPCSpawner
+  do, can leave a block filled.
+- Only the items go: the inventory's data (id, limits, flags) and the aggregate's shape
+  stay, and the block comes up with an empty inventory (run).
+- `MyObjectBuilder_Base.Clone` goes through the game's serializer, so the copy shares
+  nothing with the prefab the game holds (read); run: the hangar's own data held its
+  items after every build, the case holding the prefab meanwhile (a prefab let go is
+  read anew, which would hide a change).
+- A cargo container's `ContainerType` fills nothing by itself: the game generates from
+  it only in a spawn that asks for random cargo (`SpawningOptions.SpawnRandomCargo`),
+  which the engine's spawns do not (read). It is left in the data.
+- A gun's loaded ammunition is in its `GunBase`, not in an inventory (read). The
+  hangar's turret is built to 46%, is not functional and has no rounds loaded, cleared
+  or not, so no case shows this.
+- All these builder types are open to a mod script (the build and the game's compile).
+- The XML serializer drops an attribute it does not know, also one with the `xsi`
+  prefix; the scan for unknown names is what reports it, and it lets only the four
+  schema instance attributes through.
+
 **Loot through the session as built** (phase 9 task 6; run in the case `loot-filled`
 unless marked read).
 - The runner hands a job to the queue in its `Update`, right after the tracker heard of
