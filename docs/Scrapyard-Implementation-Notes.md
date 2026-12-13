@@ -1205,6 +1205,41 @@ of the three.
   the game counts (`MyObjectBuilder_Datapad.DATA_CHAR_LIMIT`, `NAME_CHAR_LIMIT`, read). An
   in-game case holds the two numbers to the game's in task 5.
 
+**The game's side as built** (phase 9 task 5, `Game/Loot/GameLootWorld`; run in the
+cases `loot-world` and `loot-datapads` unless marked read).
+- `IMyCubeGrid.GetCubeBlock(pos)` answers for every cell of a block (it looks up the
+  grid's cell table), so a block is found again only when the slim block's own `Min` is
+  the listed one. `MyAPIGateway.Entities.GetEntityById` can still give a grid that is
+  marked for close.
+- A block's fat block keeps its entity id through `IMyCubeGrid.Split` (the block objects
+  are moved), and keeps its `Min`. A copy of a block's builder
+  (`GetObjectBuilder(true)`) carries the old entity id; set to 0, the game gives a new
+  one. So a block is never looked up by its id alone.
+- `IMyInventory.Clear()` walks the items from the last down; for each,
+  `BeforeContentsChanged` is raised before it is taken out and `ContentsChanged` after
+  the list, volume and mass are right again. A handler on `ContentsChanged` can add an
+  item during the last removal, and the clear then ends with that item in the inventory.
+  Hence the read-back after every clear.
+- `GenerateContent` raises `BeforeContentsChanged` before its first item is added, after
+  the container type has selected it; a handler that throws there leaves the type's
+  selection set. Shown with `MyRandom.Instance.PushSeed`: seed 6 selects
+  `SemiAutoPistolMagazine` first of the example's 27 kinds, `PowerCell` when a selection
+  was left, and `SemiAutoPistolMagazine` again after the world's `DeselectAll()`.
+- `CanItemsBeAdded` asks volume, mass and constraint, not item slots; `AddItems` does
+  nothing when no slot is free. An inventory made with `MaxItemCount` 1 has 1 in this
+  world. `GetItemAmount` of the datapad's id counts every datapad whatever its text.
+- The datapad's setters throw for a null title or body (read; the content never gives
+  one).
+- `MyCargoContainer` has its inventory at any build level; one at 10% is not functional
+  and is filled all the same. An assembler's input is inventory 0, its output 1; the
+  input's constraint refuses ice.
+- The parameterless `IMyInventory.GetItems()` is obsolete (a build warning); the cases
+  read with `MyInventory.GetItems()`.
+- Read only, not run: the guard for a block that throws while it is listed; `Clear()`
+  as seen by a connected client.
+- The example's Building profile (slope 8, height variation 2 m) refuses the hangar on
+  most of the test world's ground; the cases' own structure allows 20 and 6 m.
+
 **What the game does with inventories from a mod** (phase 9 task 1, a throw-away case on
 the dev server, 2026-12-13, two runs; "read" is the decompiled game).
 - **`GenerateContent`** (read; run with 200 fills):

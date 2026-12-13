@@ -2,8 +2,8 @@
 
 > **Written 2026-12-13.** Task 1, the spike, is done; its findings are below and in the
 > notes (*Loot*). Tasks 2 to 7 were written out after it and after Hendrik's answers, and
-> rewritten after Astra's review of the plan (19 findings). Tasks 2 to 4 are done. No
-> question is open. Task 5's text was rewritten after Astra's review of it.
+> rewritten after Astra's review of the plan (19 findings). Tasks 2 to 5 are done. No
+> question is open.
 
 **Goal:** The containers of a spawned cluster hold what the loot rule sets say, not what the
 prefab file had in them, and datapads with story texts lie in some of them. Nothing of loot is saved: a cluster that was saved before its
@@ -645,6 +645,19 @@ where it is about order or budget)
 - `used` across the pieces of one cluster and not across two clusters.
 
 ### Task 5: The game's side of an inventory
+
+**Done (2026-12-13),** reviewed by Astra (by reading; it cannot run the game), 31
+in-game cases. Built as written below, and every fixture of the cases ran as written.
+Beyond it: `Empty` and `Fill` read the inventory back after `Clear()` and answer
+`Failed` ("clearing it left N items in it") when anything is left, `Fill` then
+generating nothing (a handler on `ContentsChanged` can put an item back during the
+clear; a part of `loot-world` does it); a throw while the block is found answers
+`Failed` ("looking it up failed, nothing was changed: …") in `Empty` and `Fill`. For
+task 6: the shared helper `LootCase` in the testing mod (the hangar as a structure of
+the case's own with `Loot` null, the site search, a grid of the case's own for placed
+blocks, `Contents` as an inventory's text with whole datapad bodies, the sweep). The
+two sites are fixed directions found on this test world, whose ground is rough
+(roadmap, *Found in phase 9*).
 
 Rewritten after Astra's review of this task's text (2026-12-13, thirteen findings). Astra
 compiled every call named here against the mod's whitelist analyzer (read and compiled,
