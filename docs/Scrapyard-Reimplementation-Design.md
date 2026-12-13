@@ -685,8 +685,29 @@ owns the slot.
   error and is not used.
 - `Loot`: the loot rule set for this cluster's structures, unless a structure names its own.
   Usually set once in the mod defaults.
-- `Signal`: whether the cluster gets a signal, and its label, colour, ranges and lifetime
-  (§8a). Usually set once in the mod defaults.
+- `Signal` (§8a) controls whether the theme allows a signal and how it looks.
+  The same three optional attributes are available under the mod's `Defaults`.
+  A theme can override just one and inherit the others.
+
+```xml
+<Signal Enabled="true" Label="Salvage" Colour="#FFC341" />
+```
+
+These are the built-in values. Each field takes the first valid value from the
+theme, then its defining mod's defaults, then the built-in value. An absent
+element or `<Signal />` inherits all three. The anchor's mod has no say in this.
+The world's signal switch must also be on. It defaults to off.
+
+| Attribute | Accepted value |
+| --- | --- |
+| `Enabled` | Exactly `true` or `false`. A disabled signal leaves the theme available for spawning. |
+| `Label` | One nonblank line, at most 64 UTF-8 bytes after trimming. Internal spaces and case are preserved. |
+| `Colour` | `#` followed by six hexadecimal digits for red, green and blue, in either case. |
+
+A bad field gives a warning and inherits individually. For example, an invalid
+colour leaves the label in place. Two `Signal` elements under one parent are
+ambiguous, so all three fields inherit with a warning. A theme extension can
+only add slots. Writing `Signal` there rejects the extension (§4.1).
 
 **Processing rule set.** A named list of prefab processing rules (§6.2), such as
 `StripLegacyHelpers`. Structures, profiles and the mod defaults refer to it by id with
@@ -782,6 +803,8 @@ appears in 7 spawners. Those values are written once:
   `Owner`, `Loot`, `Conditions`, `Processing`, `Signal`, the structure values `GroundOffset`,
   `MaxSlope` and `MaxHeightVariation`, and `Spacing` for slots. Other slot values (`Count`,
   `Chance`, `Required`, a placement) have no mod default; a slot profile sets those.
+  The three `Signal` attributes apply only to themes. A standalone structure
+  stays silent, including when repeated.
 - **Profiles:** named sets of values. A *structure profile* (for example "Building": terrain
   limits) or a *slot profile* (for example "NearAnchor": scatter 5–10 m). An item names
   at most one profile with `Profile="…"`. A slot profile holds its placement the same way a slot
@@ -805,7 +828,8 @@ appears in 7 spawners. Those values are written once:
 
 **Engine settings defaults** (`Settings` element in a manifest). The content mod suggests values,
 and the world's own settings file (§9) overrides them. If two content mods suggest a value for
-the same setting, the one loaded later wins and the loader logs it.
+the same setting, the one loaded later wins and the loader logs it. World-wide
+signal settings (§8a) are reserved for the admin.
 
 **Ranges are inclusive.** Wherever a value takes a range, both ends can come up: `Count="3-4"`
 gives 3 or 4, and a loot `Count="0-8"` fills anything from no block to 8 blocks. This holds for
@@ -813,7 +837,9 @@ every range in the schema (counts, distances, gaps).
 
 **Schema rule.** The schema is fixed before any content is written. The loader also reports
 attribute and element names it doesn't know, so a typo such as `Wieght="5"` is an error instead of
-a silently ignored value. This check is kept light: if it can't be done sensibly, it's dropped.
+a silently ignored value. Inside a recognised `Signal`, unknown attributes,
+child elements and unexpected text give warnings and leave valid fields intact.
+Malformed XML still fails at file read.
 
 **Editor grammar.** If possible, an XML grammar (an XSD file) is generated from the schema and
 shipped with the engine and the sample content mod. Editors then validate content files and offer
@@ -1314,9 +1340,10 @@ The ring is measured along the surface from the point below the player, so a pla
 gets the same ring; the checks measure straight through space. A player who isn't moving has
 no direction of travel, and the candidates are spread evenly.
 
-**The three distances near 2.5 km.** `MinSpawnDistance` (how close to the triggering player a
-site may be), `MinPlayerDistance` (how close to any player) and the signal discovery range (§8a)
-default to the same value. As built `MinPlayerDistance` is a setting of its own (§5.1).
+**Spawn and discovery distances.** `MinSpawnDistance` (distance from the
+triggering player) and `MinPlayerDistance` (clearance from any player)
+default to 2.5 km. Signal discovery (§8a) defaults to 2 km. Each distance
+is independent. Admin commands can place a cluster inside discovery range.
 
 **Odds in rough terrain.** A theme that needs a large flat area fails placement more often than a
 small one, so small themes appear more often in rough terrain than their weights say. The
@@ -1795,19 +1822,21 @@ grid by its id.
 
 ## 8a. Signals (HUD markers)
 
-These replace today's pulsing beacon on the temporary Cluster Core grid. There are no marker
-grids and no beacon or timer blocks.
+Phase 10 task 2 implements the theme fields and world defaults. The following
+gameplay is planned for later tasks. The standalone probe tested the display
+and message delivery. The core does not yet create, track or draw signals.
 
 **Model**
-- A *signal* is data: position, label, colour, a visible range, a discovery range and a maximum
-  lifetime.
-- The server creates one per cluster when it spawns, if the theme enables signals. Lead sites get
-  none: the datapad's GPS does that job.
+- A signal has a position, label and colour. It needs no marker grid, beacon
+  or timer block. It has no time limit.
+- The server creates one per eligible cluster when it spawns. Both the world
+  and the theme must allow signals. Standalone structures and lead sites stay
+  silent. A lead already has the datapad's GPS.
 - **Discovery removes it for everyone, as today.** When any player comes within the discovery
-  range of the cluster (default 2.5 km), the server deletes the signal and tells every client to
-  remove it. It is gone from the server, from all players' screens, and from the cluster table, and
-  it never comes back. This matches today's beacon, which is deleted for everyone once a player is
-  near. The check runs for **every** player on its own short interval (a few seconds), against
+  range (by default 2 km or less from the nearest edge), the server clears
+  the signal's active flag and tells every client to remove it. It stays gone
+  across reconnects and reloads, even for an unclaimed cluster. The check runs
+  for **every** player on its own short interval (a few seconds), against
   the cluster table. It doesn't depend on the player being eligible for spawns, so a player
   standing still or sitting in a safe zone discovers clusters too.
 - **Exact position.** The signal sits at the cluster centre. It is only shown from far away, so
@@ -1829,12 +1858,14 @@ grids and no beacon or timer blocks.
 screen-space drawing API added to the ModAPI in WF3: an icon, a label and the distance.
 - They are not GPS entries. Nothing appears in the player's GPS list, and the engine never
   writes to it.
-- Full control over look, pulse, fading and text.
+- By default the whole marker appears for 3 seconds every 15 seconds. The
+  icon, label, distance and shadow are invisible for the other 12 seconds.
+  Refreshing the set leaves the timing unchanged.
 - Markers follow the player's HUD mode like the game's own GPS markers: shown with the full and
   the light HUD, hidden with the minimal HUD.
-- The drawing itself is a few calls, and the per-frame cost is negligible.
-- **Removed on the client** only when the server says so: the cluster was discovered, the cluster
-  is gone (§8), or its maximum lifetime ran out (also tracked by the server).
+- Leaving visible range hides the marker for that player. It can reappear
+  on return. Discovery and cluster end (§8) remove it for everyone, even
+  during the hidden part of the cycle.
 - In single-player and on a local host, the same code runs with the server and client in one
   process.
 
@@ -1843,13 +1874,16 @@ unusable during implementation, the display is dropped, not replaced by GPS entr
 model above stays, since it costs little and a display can be added later. Clusters are then
 found by sight only.
 
-**Range defaults:** visible from up to 10 km, and discovered (removed for everyone) when any
-player is within 2.5 km. A cluster spawned near the 2.5 km minimum may show its signal only
-briefly, or not at all. That is intended.
+**World settings.** The same settings apply to all themes. Only the admin
+will be able to change them through the world file (§9).
 
-**Configuration:** whether signals are on, visible and discovery ranges, maximum lifetime,
-colour, pulse rate and label text. These are per theme in content, overridable in world settings. A theme's discovery range,
-when set, replaces the default that follows `MinSpawnDistance` (§5.2).
+| Setting | Default |
+| --- | --- |
+| World signal switch | Off |
+| Visible range | 8,000 m |
+| Discovery range | 2,000 m |
+| Interval between appearances | 15 seconds |
+| Visible duration | 3 seconds |
 
 ## 9. Configuration and admin
 
@@ -1873,10 +1907,12 @@ default in code, the director's among them (§5.1).
   the admin uncomments or adds it.
 - Which value applies: the world file, then a content mod's suggestion (§4.2), then the
   engine's built-in default.
-- Contains `Enabled`, all distances and radii, the per-area limit, per-tick budgets, chances
-  and timing, and optional per-theme overrides: weight, disabled, and the signal settings
-  (§8a).
-- Content mods can suggest defaults (§4.2). The world file always wins.
+- Contains `Enabled`, all distances and radii, the per-area limit, per-tick budgets,
+  chances and timing. Optional per-theme overrides cover weight, disabled
+  and the three signal fields from §4.2.
+- The world file wins over content suggestions. Only the admin controls
+  the separate world signal switch, both signal ranges and both timers
+  (§8a). Content mods cannot suggest these values.
 
 **Admin chat commands** (server-side, admin-only; clients send them to the server with a
 secure message handler). All start with `/sy`; `/sy help` lists them. A line that starts

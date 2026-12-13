@@ -130,7 +130,8 @@ draws.
   (`SlotDef.OwnPool`) and is in the registry exactly as long as that slot is.
 - A name the schema doesn't have is found by `UnknownNameScan`, which also returns where it
   is (`Pool[2]/Entry[0]`: the place among same-named siblings, from 0). `DefinitionBuilder`
-  walks the XML classes in the same order and leaves out whatever holds such a name.
+  walks the XML classes in the same order and normally leaves out whatever holds
+  such a name. For the exception inside `Signal`, see *Phase 10 task 2*.
 - An element with an `xmlns` of its own below the root is left out by `XmlSerializer` without
   a message (it is in another namespace), so the scan reports it and doesn't count it.
 - The loader holds back what reading a mod has to say until its manifest id is known to be
@@ -193,9 +194,9 @@ draws.
   Since phase 6 `TakenOut` also counts the themes `OwnerCheck` takes out in `BeforeStart`
   (`ContentRegistry.RemoveTheme`): the registry changes once more after `LoadData`, and the
   summary line is logged a second time when it does.
-- `UnknownNameScan.LeftOutOnTheirOwn` is the one list of the parts that an unknown name
-  costs without costing the definition; the builder's checks and the message endings
-  (`Cost`) both go by it.
+- `UnknownNameScan.LeftOutOnTheirOwn` lists the parts which can be left
+  out without losing the parent. The builder checks their paths separately.
+  Duplicated signals have their own warning and bypass `Cost`.
 
 - `SerializeFromXML<T>` uses the standard .NET `XmlSerializer`.
 - Ranges such as `Count="3-4"` need either a custom-parsed string property or separate
@@ -2234,6 +2235,58 @@ header rules and every byte of the long payload's test pattern. A matching
 nonce, sequence and kind are checked before application. A split must show
 a held part and exactly one application after both parts. An empty set
 must say `label=empty`. Capture the visible result separately.
+
+### Phase 10 task 2 — Signal configuration
+
+**What is built.** `SignalXml` reads three optional strings under a theme
+or the manifest's `Defaults`. The loader still reads content schema 1.
+`DefinitionBuilder.ReadSignal` parses one declaration at a time and stores
+the valid fields in `SignalValues`. A missing or invalid field stays null
+until `ValueResolver` fills the theme from its own mod's defaults and then
+the built-ins. An explicit false or black (#000000) survives inheritance.
+A bad shared value warns once where it was written.
+
+- A new `ThemeDef` has its own `SignalDef` with enabled true, label
+  `Salvage` and packed RGB `0xFFC341`. Disabling the signal preserves the
+  other fields. A mod extending a theme only contributes slots. Putting
+  `Signal` on the extension makes `AddTheme` reject it before resolution.
+  The base theme stays in the registry, even for an extension in its own mod.
+- The scanner warns about an unknown attribute, text or a child inside
+  `Signal`. Only repeated recognised siblings mark the `Signal[0]` path,
+  which makes the builder inherit all three fields. The scanner warns once
+  per parent about duplicates, even for three or more copies. A foreign default
+  namespace puts the element outside the reader's count. The ordinary
+  checks on the surrounding definition and file still apply.
+- Labels are checked before trimming for C0, DEL, C1, U+2028, U+2029,
+  U+200B, U+202D and U+202E. After trimming they must contain text and
+  take at most 64 UTF-8 bytes. The loader never truncates the text.
+- `SignalSettings.Allows` checks the world switch and a non-null theme's
+  resolved enable flag. The switch starts off. The defaults are 8000 m
+  visible, 2000 m discovery and 3 seconds visible every 15 seconds.
+  The game session does not use this object yet. Saving the decision,
+  synchronising it and drawing markers are later tasks. The admin file
+  belongs to phase 11.
+
+**Read and checked.** The installed game's `MyAPIUtilities.SerializeFromXML`
+uses `XmlSerializer` and `XmlReader.Create` on a string reader. The unit
+tests use the same path. A reference such as `&#10;` reaches validation
+as a control. The XML reader itself rejects `&#0;` and `&#x1F;` before
+the builder has a field to fall back from.
+
+**Run on 2026-12-13.** The complete registry fixture loaded all three
+themes with one warning for the future `Settings` element. Farm overrode
+only the label. Line disabled its signal and inherited the label. Row
+inherited all three fields. The Torch case `content-files-readable` checked the
+game's reader against inline signal XML. It preserved `Épave`, an invalid
+boolean as text and an omitted attribute as null. It converted a literal
+newline to a space and preserved an escaped newline. This covers the
+reader. The full fallback tests ran in the unit suite. In Task 6, load a
+non-ASCII label from a real mod file and check both the decoded text and
+the glyphs drawn by the game. The inline XML check bypassed file reading.
+
+After review, the build had zero warnings and errors. All 2744 unit tests
+and 36 Torch cases passed (31 before restart and 5 after). The second
+report began with `RUN 2026-12-13T21:04:56.4755889Z`.
 
 ## Game setup
 
