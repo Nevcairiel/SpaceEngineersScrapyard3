@@ -1,7 +1,7 @@
 # Phase 10 — Signals
 
-The Task 1 and Task 2 plans were approved on 2026-12-13. The experiment has
-run in single player and on the dedicated server. Tasks 3–7 are proposals.
+The plans for Tasks 1–3 were approved on 2026-12-13. The experiment has
+run in single player and on the dedicated server. Tasks 4–7 are proposals.
 
 **Goal.** A player joins a dedicated server, sees a signal at the centre of a
 cluster, approaches it and discovers it for everyone. It stays gone through a
@@ -365,13 +365,13 @@ defaults. Its loot still uses those defaults as in phase 9.
    alongside the existing pattern for `LootSettings`. Use a per-world
    instance with the switch off, distances in metres (8000 and 2000),
    interval in seconds (15) and visible duration in seconds (3).
-   Provide a pure eligibility check for a theme at spawn time. It requires
+   Provide a pure eligibility check for the current theme. It requires
    the world switch, a non-null theme and the theme's resolved enable flag.
    Keep range, timing and the global switch out of `ThemeDef`. The future
    settings reader will supply overrides before eligibility is checked.
    No maximum lifetime. Do not link discovery to `MinSpawnDistance`.
 
-Task 3 will persist eligibility and handle older saves. Later tasks handle
+Task 3 will persist discovery. Later tasks handle
 discovery, players, networking and drawing. Lead sites stay silent when
 introduced. Keep the world file, admin override parser and live settings
 changes out of Task 2. No changes to the probe, example mods or Workshop.
@@ -434,37 +434,155 @@ changes out of Task 2. No changes to the probe, example mods or Workshop.
   from later gameplay. Submit the result to Fable. Review findings and
   Hendrik's approval precede the two commits.
 
+## Task 3 — Persist discovery
+
+**Decision.** Hendrik chose one boolean, `Discovered`, on each live
+cluster. It starts false. Once any player discovers that cluster, it
+stays true for the rest of the record's life, including across saves.
+Discovery is shared by all players. There is no separate signal list,
+per-player history, saved eligibility, timer, label or colour.
+
+**Scope.** This task stores the flag. Task 4 sets it from proximity even
+when the world or theme has signals off. Only an undiscovered live cluster
+with a current theme allowed by the current world settings can broadcast.
+Enabling signals later can therefore reveal existing unvisited clusters.
+Standalone structures, missing themes and disabled themes stay silent.
+Reading and writing the flag never needs a content lookup. Keep proximity,
+networking, drawing and settings changes out of this task.
+
+### Save format and compatibility
+
+Hendrik chose to skip migration of unreleased development saves. This
+supersedes the older-reader requirement for this change in the phase 9
+handoff, roadmap and design §8. The content XML schema stays at version 1.
+
+1. Add `public bool Discovered` to `Engine/Tracking/ClusterRecord.cs`.
+   The existing `ClusterTable.Open` creates a fresh record when the anchor
+   arrives. Opening an already live id returns that same record without
+   resetting it. A new spawn, including a repeat with a new id, starts
+   undiscovered. Preserve the flag through placement, claims, grid loss
+   and load reconciliation while the record survives. A discarded or
+   ended record leaves no discovery history on `EndedCluster`.
+2. In `TableText.cs` raise `Version` to 2 and update the format comment.
+   Append `|0` or `|1` after `OnlyUnownable` on every `cluster` line. The
+   header is `scrapyard-table|2`. Keep the clock, grids, ended entries,
+   escaping, invariant numbers and line endings unchanged. For example,
+   this record is discovered and has an ownable grid.
+
+   ```text
+   scrapyard-table|2
+   now|100|8
+   cluster|3|A/Farm|A/Barn|42|1|2|3|4|5|6|60|90|0|1
+   grid|10|0|0|A/Barn|1
+   ```
+
+3. Keep the existing malformed-header and newer-version errors. Explicitly
+   reject older positive versions on line 1, naming the supplied and
+   supported versions. The current greater-than check alone would let v1
+   through when it contains no live clusters. Require exactly 15 fields
+   and use the existing strict `Flag` parser on field index 14. Reject an
+   invalid value with its line number and a bounded message identifying
+   `Discovered`. Never accept a missing field as false or a partial table.
+4. Keep the existing `ClusterTracker.Load` and session failure path.
+   **Opening a v1 development world loses active tracking of its clusters.**
+   Their grids remain in the world. The loader logs the error, returns an
+   empty table (clock 0, next id 1) and supplies the original text as
+   `unread`. The director stays off for that session. It can start again
+   after saving and reloading a readable table. On a successful save,
+   `SaveData` writes the current v2 table and retains the old text in
+   `Scrapyard.Table.Unread`.
+   There is no automatic recovery from that copy. A world with no saved
+   table still starts normally. Exercise rejection with synthetic text.
+   Never use a player's save for this test.
+
+### Checks and completion
+
+- **Unit tests.** In `ClusterTableTests` verify fresh and repeated opens,
+  a different id with the same plan, and a surviving cluster after a
+  partial claim. In `TableTextTests` add the field to `AssertSame`.
+  Round-trip a themed record saved during placement with a grid that
+  survives `Loaded`. Check that `Placing` clears and `Discovered` survives.
+  Keep the existing id, clock, grid and ended-entry assertions.
+- **Field order.** Test the writer and reader independently. Write records
+  with opposite values of `OnlyUnownable` and `Discovered` and compare
+  their cluster lines to literals ending in `|1|0` and `|0|1`. Read both
+  literals and assert each flag directly. Use no ownable grids in these
+  tests and check the values before `Loaded`. An ownable grid forces
+  `OnlyUnownable` to false in the saved-state constructor. A round trip
+  alone would miss a swap made in both writer and reader.
+- **Reader regressions.** Update valid headers and cluster rows throughout
+  the tests, including malformed-input fixtures whose intended failure is
+  elsewhere. Check the reason as well as the line where field count or
+  version rejection could mask the intended error. Give the line 3 cases
+  for `1,5`, `OnlyUnownable=2`, `Fa%rm`, `Barn%7`, the overflowing and
+  space-prefixed ids, and ticks `101` and `-1` a valid final flag. Keep
+  the duplicate-id and long-id rows at full width too. The old `|0|7`
+  ending now tests an invalid discovery flag. Use 16 fields for the
+  extra-field case and 14 for the missing flag.
+  Test valid v1 text with and without live records, a future v3 header,
+  and empty, non-binary, padded and very long flags.
+  Verify a bad second record rejects the whole table. The long-field
+  check must reach its intended parser. Retain the existing limitation
+  that a cut exactly between complete lines can look like a shorter table.
+- **Two Torch sessions.** Extend the existing cases without adding saves
+  or changing their order. In `SaveReloadTest.cs`, check the completed
+  Farm starts undiscovered. Set it true in the test before capturing
+  `FarmTextNote`. After the restart, assert true directly on the live
+  Farm as well as comparing its record lines. In `HalfClusterTest.cs`,
+  check the in-progress record stays false before the save and after
+  restart. Its hand-built plan has no theme. Keep the single save in
+  the same update and retain all checks on placement and grid ownership.
+  These checks prove persistence with a simulated discovery. A real
+  player approach belongs to later tasks.
+- **Unread text.** Extend `TableSavedSecondTest.Unreadable` with a v1
+  table. Check for an empty table, one version error and the exact input
+  returned as `unread`. Keep malformed flag checks in the unit tests.
+  Leave the running world's table untouched. The actual write of the
+  unread variable in a damaged world remains outside this run.
+- **Finish.** Run the full suite and retain both starts and the result
+  file as described under *How we work*. Update design §8 and §8a, the
+  implementation notes and the roadmap's version and active-signal entries.
+  Separate what the tests exercised from planned discovery and sync. Get
+  Fable's result review and Hendrik's approval before committing code and
+  documents separately.
+
 ## Later tasks in outline
 
 The following are proposals for review. Resolve open behaviour with Hendrik
 one question at a time.
 
-3. **Record and migration.** Decide eligibility when the anchor opens the
-   record so a mid-spawn save has a definite answer. Propose one active flag
-   and no retroactive signals for version 1 records. Write `TableText`
-   version 2, read both versions.
-   Test real v1 text, v2 round trips, malformed fields, unread preservation and
-   save during placement. Rebuild only from surviving live records after load.
-   `ClusterEnded` misses ends during load and can fire during tracker unload.
-   Specify missing or changed themes on reload and prevent reactivation.
-   With the admin switch off, even an explicitly enabled theme gets no
-   signal. With it on, test the same anchor in a default theme, in a theme
-   with signals disabled and alone. Only the first gets a signal. Check
-   that the standalone record stays silent across save and reload.
-4. **Server lifecycle.** On a separate short interval check every connected
-   human with a live character, including stationary, seated and safe-zone
-   players, even with the director off. The marker sits at the centre (§8a).
+4. **Server lifecycle.** Check proximity every 120 simulation ticks
+   (2 seconds at normal speed). Keep this interval fixed in code and
+   independent of the marker cycle. No admin setting is planned for it.
+   Check every connected human with a live character, including stationary,
+   seated and safe-zone players, even with the director off. Propose checking
+   every undiscovered live record on the server, including standalone
+   structures and records whose theme is missing. A visit still counts if
+   the theme returns later. Apply the world and theme switches only when
+   selecting markers to send and draw. The marker sits at the
+   centre (§8a).
    Discovery uses the nearest edge (§5.2). With a 100 m radius and the
    default discovery range, test just outside, at and just inside 2,100 m
    from the centre, including an approach from above. Verify discovery
    during the 12 hidden seconds prevents the next appearance for all
-   players. Test two players, a long
-   interval with no players, a cluster with only unownable grids, a partial claim,
+   players. With signals off, visit one of two live themed clusters and
+   leave discovery range. Save, enable signals and reload. From within
+   visible range of both, only the unvisited cluster should appear. Repeat
+   with just the theme's signal disabled during the visit.
+   Test two players, a long interval with no players, a cluster with only
+   unownable grids, a partial claim,
    the last counting grid gone, a discarded anchor and a cluster ended at load.
-   Apply all removals before making any player's set. Verify that advancing
+   Mark discoveries before making any player's set. Verify that advancing
    the world clock alone never clears a signal.
 5. **Messages.** Keep `CommandWire` and channel 21337 for admin commands.
-   Use a separate channel for all players. Register on the first update.
+   With world signals off, send no signal messages to clients, including
+   acknowledgements, empty sets and refreshes. Do not build per-player
+   sets. Keep disabled themes out of every set. Ensure clients do not
+   retry indefinitely against a disabled server. Test a fresh join and
+   reconnect with the world switch off. The game's existing checkpoint
+   transfer includes the saved cluster table independently of this channel.
+
+   When enabled, use a separate channel for all players. Register on the first update.
    Propose acknowledging a connection immediately, even before a character
    exists. Retry registration at a bounded rate until acknowledged. Handle
    repeats idempotently and accept a first set that beats the acknowledgement.
