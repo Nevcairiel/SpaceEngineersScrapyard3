@@ -1240,6 +1240,35 @@ cases `loot-world` and `loot-datapads` unless marked read).
 - The example's Building profile (slope 8, height variation 2 m) refuses the hangar on
   most of the test world's ground; the cases' own structure allows 20 and 6 m.
 
+**Loot through the session as built** (phase 9 task 6; run in the case `loot-filled`
+unless marked read).
+- The runner hands a job to the queue in its `Update`, right after the tracker heard of
+  the job's end and before the lines of its failures and every `Done` callback: whoever
+  is called back finds the cluster pending. Every job that leaves there is handed over,
+  whatever its state; the queue passes over what it does not take. A job cancelled at
+  the runner's `Unload` is not handed over.
+- One tick of the session: tracker, director, runner, queue, each caught for itself with
+  a guard of its own. The six-argument `ScrapyardSession.UpdateEngine` is the same
+  without a queue.
+- Unload: director and its world, tracker, runner, queue, each in a guard of its own and
+  its static cleared whatever the one before did; the same when the start fails half
+  way. Nothing of the queue is in `SaveData`: loot that is pending at a save is not
+  continued after the load.
+- `/sy clusters` has `[loot due] ` right after `cluster <id>: ` while
+  `LootQueue.IsPending(id)`: from the job's end until the queue is through with the
+  cluster, also for the few ticks of a cluster that has no rule set at all. Before the
+  name, because a reply too long for the wire is cut at its end.
+- The session's queue reads the session's registry, so a case that wants loot through
+  the session adds its sets to `Content.LootRuleSets` and `Content.DatapadSets` and
+  takes them out when its clusters have left the queue.
+- The game's container type `GrainPlant` gives exactly one `PhysicalObject/Grain`, amount
+  1 (`CountMin` and `CountMax` 1, so `GetRandomInt(1, 1)` gives 1 kind): a content that
+  can be told from ice with certainty.
+- The hangar's inventories from the prefab are fixed: Freight2 three rifle magazines and
+  a medkit, Freight3 three magazines, the turret ten.
+- Every cluster the session's runner spawns gets its loot now, those of the other cases
+  too; the Farm that is saved for the second session has three blocks a rule names.
+
 **What the game does with inventories from a mod** (phase 9 task 1, a throw-away case on
 the dev server, 2026-12-13, two runs; "read" is the decompiled game).
 - **`GenerateContent`** (read; run with 200 fills):

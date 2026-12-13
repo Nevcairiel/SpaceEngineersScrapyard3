@@ -2,7 +2,7 @@
 
 > **Written 2026-12-13.** Task 1, the spike, is done; its findings are below and in the
 > notes (*Loot*). Tasks 2 to 7 were written out after it and after Hendrik's answers, and
-> rewritten after Astra's review of the plan (19 findings). Tasks 2 to 5 are done. No
+> rewritten after Astra's review of the plan (19 findings). Tasks 2 to 6 are done. No
 > question is open. Task 6 was cut in two after Astra's review of its text (tasks 6 and 7;
 > the run by hand and the documents are task 8).
 
@@ -817,6 +817,16 @@ magazines); the case first finds out which live grid holds each. `ContainerTypes
 Rewritten after Astra's review of this task's text (2026-12-13, seventeen findings) and
 cut in two: this task is the wiring, the word in `/sy clusters` and a case through the
 session; task 7 is the interrupted cases and the reload.
+
+**Done (2026-12-13),** reviewed by Astra (by reading), 2617 unit tests, 32 in-game
+cases. Built as written below; the `GrainPlant` type gave one grain, as read. Beyond
+it: the session's unload is one private `UnloadEngine`, used at the session's end and
+by the failed start. For task 7: `LootCase.FirstSite` and `SecondSite` (the two sites,
+shared by the loot cases, each case clearing its site before it ends) and the hangar's
+contents from the prefab as `LootCase.Freight2Prefab`, `Freight3Prefab` and
+`TurretPrefab`, written as `Contents` prints them. Seen in the run: the session's queue
+now fills the containers of every cluster another case spawns through the session's
+runner (a summary line each in the log, no error line).
 
 **Files:**
 - Modify: `Game/Spawning/SpawnRunner.cs`, `Game/ScrapyardSession.cs`,
