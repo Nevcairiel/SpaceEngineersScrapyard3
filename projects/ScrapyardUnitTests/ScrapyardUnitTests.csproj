@@ -10,6 +10,8 @@
     <!-- ScrapyardTests holds the core's code and the in-game test runner in one assembly,
          as the testing mod does in the game. -->
     <ProjectReference Include="..\ScrapyardTests\ScrapyardTests.csproj" />
+    <!-- The standalone probe's wire format has no game dependencies beyond VRage.Math. -->
+    <Compile Include="..\..\mods\ScrapyardSignalProbe\Data\Scripts\ScrapyardSignalProbe\ProbePacket.cs" Link="SignalProbe\ProbePacket.cs" />
     <!-- Vector and matrix types, copied next to the tests so they load at run time. -->
     <Reference Include="VRage.Math">
       <HintPath>$(SpaceEngineersBin)\VRage.Math.dll</HintPath>

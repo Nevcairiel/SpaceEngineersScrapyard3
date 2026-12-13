@@ -9,6 +9,9 @@ obj/
 # the game's cache of a prefab file, written next to it
 *.sbcB5
 
+# Local Workshop publishing metadata
+/mods/**/modinfo.sbmi
+
 # machine-specific settings
 /Directory.Build.local.props
 
