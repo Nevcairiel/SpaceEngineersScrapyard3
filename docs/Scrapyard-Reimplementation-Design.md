@@ -1199,9 +1199,9 @@ kind, and says how many were held back meanwhile.
 Several players close together share the same area count. Each has their own travel point, so
 a group travelling together gets one attempt each, until the area is full. There is no global grid cap; the per-area limit is the only bound.
 
-**Signal discovery** (§8a) would run independently of spawn eligibility
-and the director. Task 4 proposes checking every player with a live
-character every 120 simulation ticks.
+**Signal discovery** (§8a) runs independently of spawn eligibility and
+the director. The server checks every connected human with a live
+character every 120 simulation ticks while the table has live clusters.
 
 **Alternative for later: rolling per terrain cell.** The planet surface would be divided into
 cells of a few km. When a cell first comes within a player's spawn ring, it's rolled once (a theme
@@ -1829,27 +1829,34 @@ grid by its id.
 
 ## 8a. Signals (HUD markers)
 
-Phase 10 tasks 2 and 3 implement theme fields, world defaults and storage
-of `Discovered`. The standalone probe tested the display and message
-delivery. The proximity checks, sync and drawing below are proposals
-for review in tasks 4–6.
+Phase 10 tasks 2–4 implement settings, saved discovery, the server's
+proximity check and selection of eligible markers. Only the standalone
+probe has sent and drawn markers so far. The sync and display sections
+below are proposals for tasks 5 and 6.
 
 **Model**
 - A signal has a position, label and colour. It needs no marker grid, beacon
   or timer block. It has no time limit.
-- An undiscovered live cluster can signal when the current world and theme
-  settings allow it. Enabling signals later can reveal existing unvisited
-  clusters. Standalone structures, missing themes and lead sites stay
-  silent. A lead already has the datapad's GPS.
+- After placement ends, an undiscovered live cluster can signal when
+  the current world and theme settings allow it. Enabling signals later
+  can reveal existing unvisited clusters. Standalone structures and
+  missing themes stay silent. Future lead sites will already have the
+  datapad's GPS.
 - **Discovery removes the signal for everyone.** When any player comes
   within discovery range (by default 2 km or less from the nearest edge),
   the server sets `Discovered` permanently on the record. The signal stays
   gone across reconnects and reloads, even for an unclaimed cluster.
-- Every 120 simulation ticks (2 seconds at normal speed), the server
-  checks every player with a live character, including stationary,
-  seated and safe-zone players. Checks continue with the director off,
-  with world or theme signals disabled and between marker appearances.
-  The interval is fixed in code.
+- Visits count from the arrival of the anchor, even during placement,
+  even for a silent cluster and even with the director or signals off.
+  A nearby spawn can be discovered before its first marker. Discarding
+  an anchor drops its record and its discovery state.
+- The first server update and every 120 simulation ticks thereafter
+  (2 seconds at normal speed) sample connected humans with live bodies.
+  A visit entirely between samples can be missed. The interval is fixed
+  in code and independent of the display cycle. Stationary, seated and
+  safe-zone players count. The check uses the character's position even
+  during remote control. Bots, logged-off bodies, dead characters and
+  spectator cameras cannot discover clusters.
 - **Exact position.** The signal sits at the cluster centre. It is only shown from far away, so
   it doesn't need to be vague.
 
@@ -2073,7 +2080,7 @@ file (phase 11), which is planned as follows.
 | Clusters | per area only (`MaxClustersPerArea` within `AreaRadius`, §5.1); no global cap |
 | Prefab parsing | once at session load, then again in the background per spawn (§6.1) |
 | Loot filling | 25 units per tick over all clusters (`ContainersPerTick`; 0 turns loot off): a unit is a piece begun (its blocks listed and rolled) or a block the roll picked (§7) |
-| Signal discovery (Task 4 proposal) | every player with a live character, every 120 simulation ticks, against the cluster table (§8a) |
+| Signal discovery | every 120 simulation ticks, at most one distance check per live player and undiscovered cluster pair (§8a) |
 
 The engine runs nothing per grid per tick after spawning, but for the first ticks of a loose
 piece that waits for its ground (§6.1); there's no AI and there are no

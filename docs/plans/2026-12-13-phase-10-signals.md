@@ -1,8 +1,7 @@
 # Phase 10 — Signals
 
-The plans for Tasks 1–3 were approved on 2026-12-13. The experiment has
-run in single player and on the dedicated server. Task 4 is proposed for
-review. Tasks 5–7 are outlines.
+The plans for Tasks 1–4 were approved on 2026-12-13. The experiment has
+run in single player and on the dedicated server. Tasks 5–7 are outlines.
 
 **Goal.** A player joins a dedicated server, sees a signal at the centre of a
 cluster, approaches it and discovers it for everyone. It stays gone through a
@@ -549,7 +548,7 @@ handoff, roadmap and design §8. The content XML schema stays at version 1.
 
 ## Task 4 — Server discovery and signal eligibility
 
-**Proposed for approval.** The server records visits even when signals
+**Decision.** The server records visits even when signals
 are off. A later change of settings can reveal an unvisited cluster, but
 can never bring back a discovered one. Use the existing `Discovered` flag,
 `ClusterTable.Live` and the current theme registry. No second list of live

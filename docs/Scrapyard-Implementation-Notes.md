@@ -2263,9 +2263,8 @@ A bad shared value warns once where it was written.
 - `SignalSettings.Allows` checks the world switch and a non-null theme's
   resolved enable flag. The switch starts off. The defaults are 8000 m
   visible, 2000 m discovery and 3 seconds visible every 15 seconds.
-  The game session does not use this object yet. Checking proximity,
-  synchronising signals and drawing markers are later tasks. The admin file
-  belongs to phase 11.
+  Task 4 uses the discovery range in the server session. Sync and drawing
+  are later tasks. The admin file belongs to phase 11.
 
 **Read and checked.** The installed game's `MyAPIUtilities.SerializeFromXML`
 uses `XmlSerializer` and `XmlReader.Create` on a string reader. The unit
@@ -2320,6 +2319,51 @@ approach or the write of `Scrapyard.Table.Unread` in a damaged world.
 The build had zero warnings and errors. All 2756 unit tests and 36 Torch
 cases passed (31 before restart and 5 after). The second report began
 with `RUN 2026-12-13T21:36:49.2414582Z`.
+
+### Phase 10 task 4 — Server discovery and signal eligibility
+
+**What runs.** Each server session owns a `SignalScan`. Its first update
+and every 120th update thereafter check the live table after `UpdateEngine`.
+An empty table skips the player query. Otherwise `GamePlayers.Positions`
+reads the players once before any flag changes. Both scratch lists clear
+in `finally`. A failed read leaves the records untouched and the next
+attempt waits the normal interval. The session guards this work separately
+and releases the scan before unloading tracking.
+
+The scan records visits to all live clusters, even during placement and
+with world or theme signals off. `SignalScan.Select` separately copies
+the id, centre, label and RGB colour of eligible placed clusters in table
+order. It clears the caller's list even with the world switch off.
+The session has no consumer for that list yet. Task 4 sends no signal
+messages. When delivery is added, an empty table must still allow removal
+of previously sent markers.
+
+**Read in the game.** `MyPlayerCollection.GetPlayers` appends online
+players. `MyPlayer.IsBot` is the inverse of `IsRealPlayer`, and
+`MyPlayer.Character` returns the identity's character. `GamePlayers.TryPosition`
+contains the director's existing live-body check and position read.
+The director still handles its own planet and safe-zone checks. Discovery
+needs neither. See *Director* for seated and remote control behaviour.
+
+**Run on 2026-12-13.** Unit tests used supplied positions. They checked
+the cadence, failed reads, inclusive 3D edge distance, invalid geometry,
+player order, placement and claims. After a save and reload, enabling
+the world or theme or restoring the missing theme revealed only the
+unvisited cluster.
+
+Keen recorded one `signals: first discovery scan complete` per start
+(22:50:32.7457 and 22:53:09.7163 local), with no scan errors. This line
+comes from the session after querying the players. In `table-saved-first`
+the game adapter returned no live positions. The case supplied the
+Farm's centre to `SignalScan.Discover` for that record alone. After
+restart the Farm remained discovered and the half cluster remained
+undiscovered. No human joined. The director's shared live-character
+path and discovery by a real player, including in a seat or during
+remote control, still need the Task 7 player test.
+
+The build had zero warnings and errors. All 2789 unit tests and 36 Torch
+cases passed (31 before restart and 5 after). The second report began
+with `RUN 2026-12-13T21:53:09.7193581Z`.
 
 ## Game setup
 
