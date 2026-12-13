@@ -1077,7 +1077,9 @@ wherever they go, also back inside the trigger distance or on to another planet,
 retries don't roll the chance again. The free first attempt works the same way and is used
 up only when a cluster actually lands.
 
-**A failed attempt.** The point stays where it is, the attempt stays open, and no further
+**A failed attempt.** The point stays where it is, the attempt stays as it was (open, if
+the chance was rolled for it; an area that is full is found before the roll, so the roll
+is still to come then), and no further
 attempt is made for the player until `RetryDelayTicks` have passed. These are failed
 attempts: the per-area limit was reached; no theme's conditions hold on this planet; the
 theme's owner faction doesn't exist; no site was found (§5.2 step 5); the site was no longer
@@ -1110,7 +1112,8 @@ spread evenly (§5.2). A change of planet clears it, and so does a gap of
 `HeadingLifeTicks` or more between two notes, which starts the way anew: whatever the
 player did in between, such as dying and coming back far away, is no way travelled.
 
-**Switched off** (§9), the director looks at no player and starts no job. In the moment it
+**Switched off** (§9), the director evaluates no player and starts no job; only a landing
+still reads the players, for the place of the one it lands for. In the moment it
 is switched off, the landings that are due are applied; every job that has not begun to
 spawn is cancelled, with its attempt left open and without a retry delay; a job that
 spawns finishes and lands as usual; every wait for a slot ends. Travel points, retry delays
@@ -1607,13 +1610,18 @@ An ended cluster leaves an entry of its centre, its radius and the tick it ended
 
 **How a record follows its grids.**
 - The cluster's id is given when its spawn job is made. The record is opened in the tick the
-  anchor's grids arrive, from the plan. From that moment the cluster is live, and "a cluster
-  spawned" (§5.1) is true. A job whose anchor fails leaves no record. A job that is cancelled
+  anchor's grids arrive, from the plan. From that moment the cluster is live. "A cluster
+  spawned" (§5.1) is true when a step of the job has seen the anchor in the world; the
+  record alone does not say so. A job whose anchor fails leaves no record. A job that is cancelled
   before a step of it has seen the anchor in the world closes the anchor's grids, and its
   record goes without an ended entry: the cluster was never there.
 - While its job runs, the cluster is being placed and is not looked at for its end (§5.4).
   Once the job has ended, however it ended, the cluster ends as soon as no grid of it counts
-  (§5.1).
+  (§5.1). That is decided once per tick, in the tracker's update, never inside an event of
+  the game: a close, a split and a change of owners that fall between two updates are taken
+  together, and before the decision the cluster's other grids are asked for their owners
+  anew, whether the game has told of a change or not. A grid a player gave back just
+  before another grid closed therefore counts.
 - The grids of every piece are added in the tick they come (§7).
 - A grid that is removed drops out of its record. A grid merged into another is removed by
   the game and drops out the same way; the grid it merged into keeps its entry and is asked
@@ -1849,8 +1857,9 @@ structure is repeated whole.
   site or centre is not a finite number is refused with a line that says so, wherever it
   is to be placed. A theme or structure the content no longer has gets the lookup's own
   error.
-- **`/sy director`** says what the director (§5.1) is doing: whether it is on and how many
-  placements are in flight; a line for each job with its player, theme, seed and state
+- **`/sy director`** says what the director (§5.1) is doing: whether it is on and, when
+  it is, how many placements are in flight (switched off, the header says only that, also
+  while a spawn finishes); a line for each job with its player, theme, seed and state
   (queued, how many candidates tried, spawning); a line for each of up to eight players,
   the one who typed first, with what holds for them: dead, off a planet or in a safe zone,
   how far they are from their travel point against the trigger, whether the first attempt
@@ -1969,8 +1978,9 @@ the example content on EarthLike, an empty server with made-up players (the note
 *Director*, have all of it):
 
 - **How the work is counted.** A candidate costs 1, its ground point; a plan costs its
-  spots, a spot its samples and 1 at least. A job's step does one thing at least, so a
-  tick can go over the budget by one spot; what the director did is taken from what the
+  spots, a spot its samples and 1 at least; an evaluation costs the one ground sample of
+  its area count, which is taken whatever is left. A job's step does one thing at least,
+  so a tick can go over the budget by one spot and by those samples; what the director did is taken from what the
   spawn runner's plans get in that tick. A job in flight is looked at in every tick,
   whatever is left of the budget.
 - **A job** lasted 7 to 21 ticks from its start to the slot being free when it spawned, and

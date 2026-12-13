@@ -1360,11 +1360,18 @@ verdict "commit as is"):
   breaks on the 14.3° site and digs the ground there (task 2, step 5) under spawn
   protection.
 - [x] **Step 4: The handoff** for phase 9, in the form of phase 7's, replacing it.
-- [ ] **Step 5:** Stop for review; commit. Then the review of the whole phase (handoff,
+- [x] **Step 5:** Stop for review; commit. Then the review of the whole phase (handoff,
   section 7): independent readers of the engine code, the game-side code and the tests
   against this plan, the findings fixed, one commit.
 
 **As done** (2026-12-13): steps 1 to 4, without a review of this task's plan (Hendrik). The
 handoff is `2026-12-13-phase-8-handoff.md`; the earlier handoffs (phase 6, phase 7, the
-middle of this phase) were folded into it and deleted. Step 5's review of the whole phase is still to come
-(Hendrik: on 2026-12-14), by Astra.
+middle of this phase) were folded into it and deleted.
+
+**The review of the whole phase** (2026-12-13, by Astra): three readers, of the engine
+code, the game-side code and the tests against this plan; the findings Hendrik chose were
+fixed by the Opus agent in two rounds, each read again by Astra. What it changed and what
+it left is in the handoff, section 6, point 1, and in the roadmap under *Found in phase
+8*. Of this plan's *Review Focus*, the fourth situation (something of the game throws
+inside a job) had its test in the placement job only; the director's is
+`AJobThatThrowsFailsWithTheRetryDelayAndOneErrorLineAndTheOtherJobAndTheRunGoOn`.

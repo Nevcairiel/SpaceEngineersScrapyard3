@@ -442,7 +442,14 @@ trading stations in `MyStationCellGenerator` use the same option).
     the order their first block has in the grid's blocks, which for a grid fresh from a
     prefab is the order of the blocks in the prefab file; it was the same in four runs. So
     between two of these events the table has a state the world never had: the tracker
-    holds the ends of clusters back until its next update (`ClusterTable.HoldEnds`). Read:
+    holds the ends of clusters back until its next update (`ClusterTable.HoldEnds`). Since
+    the review of phase 8 a close and an ordinary split hold them too, and put the
+    cluster's other watched grids among those asked in that update: a change of owners is
+    only noted when the game tells of it, and the game tells of it after the simulation,
+    so a close before that ended a cluster on a claim already given up (reproduced with
+    proxy grids by the review; `cluster-claimed`, parts "given back and closed" and
+    "given back, closed and asked at once", where the tracker's own read of `SmallOwners`
+    made the game recalculate: told of 0 times before the update and once in it). Read:
     under `SimplifiedSimulation` a part of fewer than 10 blocks without a fat block is not
     made at all; the test world has it off.
   - Run (the same day, `cluster-claimed`): with the owners of two grids changed in one
@@ -1340,8 +1347,10 @@ of the three.
   ways passed the build's analyzer and the game's compiler and made a `MySafeZone`:
   - `MySessionComponentSafeZones.CrateSafeZone(matrix, MySafeZoneShape, MySafeZoneAccess,
     players, factions, radius, enable)` (the game's spelling), public and static. It sets
-    no `Size`, so a box made with it is the smallest box, 10 m (read: `InitInternal` clamps
-    `Size` to 10 to 1000 m and `Radius` to 10 to 500 m); its sphere read back `Size` 100.
+    no `Size`, so a box made with it has the builder's default, 100 m a side (read, phase
+    8 review: `MyObjectBuilder_SafeZone.Size` starts as `new Vector3(100f)`, and
+    `InitInternal` clamps `Size` to 10 to 1000 m and `Radius` to 10 to 500 m, which leaves
+    it; an earlier text here said 10 m); its sphere read back `Size` 100.
   - A `MyObjectBuilder_SafeZone` (`Sandbox.Common.ObjectBuilders`) with `Enabled`,
     `Shape`, `Radius`, `Size`, `PersistentFlags = InScene` and `PositionAndOrientation`,
     through `MyAPIGateway.Entities.RemapObjectBuilder` and
@@ -1469,7 +1478,11 @@ read.
     this one parameter; the game's own `MyPlayerCollection` adds `int serialId = 0`) looks
     the Steam id up in the players' table and gives 0 for a Steam id nobody has. That
     table is saved with the world and keeps players who are not connected; an entry goes
-    only when its identity is removed. So it gives the identity of a player who is not
+    when its identity is removed, and when the player gets a new identity (read, phase 8
+    review: `MyPlayerCollection.player_IdentityChanged` takes the old identity's entry out
+    and puts the new one in; permanent death does that through
+    `MyRespawnComponentBase.ResetPlayerIdentity`, with the old identity still there and no
+    block's owner changed). So it gives the identity of a player who is not
     connected too (as `TryGetSteamId` does the other way, run above).
   - Read: `IMyPlayer.DisplayName` is set from the player's builder when the player is made
     (`MyPlayer.Init`), with the platform's icon trimmed off; a joining player's builder
@@ -1602,7 +1615,10 @@ read.
     running when its planet goes is not stopped (Hendrik, 2026-12-12; a job lasts 3 to
     21 ticks, and planets go at an admin's setup, not in play); what the game answers on
     a deleted planet's ground was not tried (read: `MyPlanet.BeforeDelete` clears the
-    provider, and the surface query then gives the centre).
+    provider, and the surface query then gives the centre; read in the phase 8 review:
+    once the deletion is through, `MyEntity.Delete` has cleared the components and the
+    planet has a null position component at the identity matrix, so the query gives the
+    world's origin, while `PlanetTerrain` still has the centre it kept).
   - **Grids near a candidate:** in the tick a grid is closed the query still gives it,
     marked for close; the check leaves it out from that tick on. The check takes the
     nearest point of a grid's `WorldAABB` (read: `BoundingBoxD.Distance` is 0 inside), not
@@ -1648,6 +1664,18 @@ read.
   - **The runner's blocks** (`runner-block-budget`): a piece is started while the blocks
     started before it in the tick are under 1000, so one piece goes over, also across two
     jobs; with the deduction taken out the case fails.
+  - **Since the phase 8 review `director-measured`** counts an evaluation by a change of
+    the record's evaluation tick (it counted every record made, so eight for the first
+    run of eight players, of whom four are evaluated), times its own second grid query
+    apart from the director's time, and marks a measurement that did not complete as
+    `INCOMPLETE`. The numbers above are from before.
+  - **The grid query is a frame behind for a box that changed** (read, phase 8 review;
+    the tree's part run with the game's `MyDynamicAABBTreeD`): a block built on a grid
+    changes its box at once, but `MyGamePruningStructure.MoveEntity` only notes the
+    entity, and the proxies move in `MyGamePruningStructure.Simulate`, after the
+    components' before-simulation update, where the director runs. A grid whose box grew
+    into the clearance in the same frame is found by its old box, so the check can pass
+    by the width of what was built (2.5 m for a large block). Left as it is.
 
 - **The site checks left out** (design §5.2; Hendrik, 2026-12-11).
   - Run, called once at the test site: `MyVoxelBase.GetMaterialAt(ref Vector3D)` gave
@@ -2054,7 +2082,9 @@ commands that take a place, `at <GPS entry>` and `here` (below).
     does not dispose it.
   - **Read in the game:** `MyAPIGateway.Players.TryGetIdentityId(steamId)` looks the id up
     with serial 0 in a table that also holds players who are not connected, and gives 0
-    when it finds none (the server itself). The chat field takes 4096 characters. The
+    when it finds none (the server itself). The chat field takes 4096 characters with
+    Steam's networking (read, phase 8 review: the field asks the networking service;
+    EOS gives 128 and the null service 512). The
     game's rich label breaks a line at LF and CRLF, not at U+2028 or U+2029. Network
     messages and chat are processed before the session's update, so a command does not
     meet the director in the middle of a run; the status reads players and planets
@@ -2417,7 +2447,7 @@ commands that take a place, `at <GPS entry>` and `here` (below).
     hand"): a new world after another in the same process, and the first world again, were
     both reported a success.
   - **A client has the table too** (read, phase 7 review). A joining client gets the world
-    from the server's `MySession.OnWorldRequest`, which makes it with
+    from the server's `MyMultiplayerServerBase.OnWorldRequest`, which makes it with
     `GetWorld(isClientRequest)`; its checkpoint comes from `GetCheckpoint`, whose
     `ScriptManagerData` is `MyScriptManager.GetObjectBuilder()`, the live dictionary. The
     client's `LoadMultiplayer` → `PrepareBaseSession(checkpoint)` →
@@ -2808,6 +2838,22 @@ Checks worth automating once a harness exists:
   counts no case (`DONE passed=0 failed=0`), a first session that ran none, or a second
   session that ran none (the `DONE` counts no more than the `NEXT` did) is a run failed
   too, not a pass.
+- **The cases that must report are listed by hand** (since the phase 8 review, which
+  showed that a case taken out of `GameTestList`, one listed twice or an emptied second
+  list still gave `RESULT: passed`). `tools\InGameCases.txt` names the cases of each
+  session under `[first]` and `[second]`; a case added to or taken out of `GameTestList`
+  is added to or taken out of that file too. The checks are functions in
+  `tools\RunChecks.ps1`, which `Run-Tests.ps1` loads, so they can be fed made-up reports
+  and logs without a server. Each session's report must have its `RUN` line first, its
+  `NEXT` (first session) or `DONE` (second) line last with the counts of its own lines,
+  and nothing but `PASS` and `FAIL` lines between (a line ends with LF or CRLF; a blank
+  line, a carriage return elsewhere, a `RUN` line without an identifier and a count too
+  large to read are problems); each session's lines must name its
+  cases, each once and no other; the final report must begin with the first session's
+  lines, and the two `RUN` lines must differ. Whether a case failed is taken from the
+  counts these checks found, not read a second time. Anything else is
+  `RESULT: run failed: …`. A line of a session's director before the log's first
+  `Loading session:` line belongs to no session and is a problem of its own.
 - **The order of the session components in an update** (read, `MySession.ComponentComparer`):
   by `Priority`, and with the same priority by the full name of the type, ordinal. So the
   core's `Scrapyard.Game.ScrapyardSession` runs before `Scrapyard.Tests.GameTestSession`:

@@ -1,7 +1,7 @@
 # Handoff after phase 8 (the director)
 
-Written 2026-12-13, when the tasks of phase 8 were done and before the review of the whole
-phase. For whoever plans and builds phase 9 and the phases after it, without having been
+Written 2026-12-13, when the tasks of phase 8 were done, and brought in line with the
+review of the whole phase the same day. For whoever plans and builds phase 9 and the phases after it, without having been
 there. It says what stands, what to build on, what was decided, where the game bites, and
 what is open. Facts and numbers are not repeated here: they are in the design, the notes and
 the roadmap, and this document says where. It replaces the handoffs after phase 6 and
@@ -11,9 +11,9 @@ at `bc72f0b`).
 
 ## 1. Where things stand
 
-- Phases 1 to 8 of the roadmap are built. **The review of the whole phase 8 is not done
-  yet** (Hendrik: on 2026-12-14); it is point 1 of section 6, and phase 9 is not planned
-  before its findings are fixed.
+- Phases 1 to 8 of the roadmap are built, and the review of the whole phase 8 is done
+  (2026-12-13; point 1 of section 6 says what it changed and what it left). Phase 9 is
+  next and has no plan yet.
 - What the game does by itself now: the director looks at the players on planets, and when
   one has travelled far enough it picks a theme, looks for a site in a ring around them,
   plans and spawns a cluster there (design §5.1, §5.2). `/sy director` says what it is
@@ -22,8 +22,9 @@ at `bc72f0b`).
 - Not there yet: containers keep what the prefab has in them (phase 9), no signals (phase
   10), no settings file, no log file of the engine's own and no authoring tools (phase 11);
   every setting is a default in code.
-- Tests: 2361 unit tests; 29 in-game cases on the Torch dev server over two sessions of the
-  server (25 in the first, 4 in the second), a run of about 390 s. Build with 0 warnings.
+- Tests: 2396 unit tests; 29 in-game cases on the Torch dev server over two sessions of the
+  server (25 in the first, 4 in the second), about 195 s of the server and a little more
+  for the whole run. Build with 0 warnings.
 - Tried by hand: Hendrik's run of 2026-12-13 in single player (status, off and on, three
   director spawns; the plan's task 9, "As built"). Never tried: a dedicated server with a
   real admin and a player who is none. That run is postponed until the mod is uploaded
@@ -56,11 +57,11 @@ every call into the game.
 
 | What | Contract |
 |---|---|
-| `Director` | `Director(content, table, world, factions, gameChecks, spawn, settings, master, log)`: `spawn` is the runner's `Spawn`, `master` draws each job's seed and each chance roll and nothing else, `log` gets whole lines with the prefix. `Update(sampleBudget)` once per tick after the table's tick: steps the jobs in every update, on or off, applies landings and outcomes, and, when on and the table's tick is a multiple of `RunIntervalTicks`, runs: reads the players, makes a record for each new identity, evaluates up to `PlayersPerRun`. It returns the work it did, which can pass the budget. `Enabled` (on at the start): off cancels every job that has not begun to spawn, without a retry delay and with the attempt left open, lets a begun spawn finish and land, ends every wait for a slot, keeps points, retries and cooldowns; while off nobody is looked at. `Unload()` drops every job without a line; no spawn callback reaches a job afterwards. `Update`, `Enabled` and `Unload` never throw: what throws is logged as a `Scrapyard: error:` line held back per kind of place (ten kinds) for `ErrorRepeatTicks` (3600), at most one line a call. `Players`, `Jobs`, `Themes` (attempts and spawns per theme key) are its own lists: read, don't change. Its clock is `ClusterTable.Now`, which it never ticks. Nothing of it is saved. `MinPlayerDistance` and `MinGridClearance` are read when it is made, the other settings live. The class comment has the rules in full (landing, waiting, cooldown, calls from within). |
-| `DirectorSettings` | 18 values with their defaults in code and a doc comment each; no file is read. `Warnings()` checks two things only (`AreaRadius` below `MaxSpawnDistance`; a heading life not above the gap between two evaluations). The table is in design §5.1. |
+| `Director` | `Director(content, table, world, factions, gameChecks, spawn, settings, master, log)`: `spawn` is the runner's `Spawn`, `master` draws each job's seed and each chance roll and nothing else, `log` gets whole lines with the prefix. `Update(sampleBudget)` once per tick after the table's tick: steps the jobs in every update, on or off, applies landings and outcomes, and, when on and the table's tick is a multiple of `RunIntervalTicks`, runs: reads the players, makes a record for each new identity, evaluates up to `PlayersPerRun`. It returns the work it did, which can pass the budget. `Enabled` (on at the start): off cancels every job that has not begun to spawn, without a retry delay and with the attempt left open, lets a begun spawn finish and land, ends every wait for a slot, keeps points, retries and cooldowns; while off nobody is evaluated (a landing still reads the players, for the place of the one it lands for). `Unload()` drops every job without a line; no spawn callback reaches a job afterwards. `Update`, `Enabled` and `Unload` never throw: what throws is logged as a `Scrapyard: error:` line held back per kind of place (ten kinds) for `ErrorRepeatTicks` (3600), at most one line a call. `Players`, `Jobs`, `Themes` (attempts and spawns per theme key) are its own lists: read, don't change. Its clock is `ClusterTable.Now`, which it never ticks. Nothing of it is saved. `MinPlayerDistance` and `MinGridClearance` are read when it is made, the other settings live. The class comment has the rules in full (landing, waiting, cooldown, calls from within). |
+| `DirectorSettings` | 18 values with their defaults in code and a doc comment each; no file is read. `Warnings()` checks two things only (`AreaRadius` below `MaxSpawnDistance`; a heading life not above the gap between two evaluations, with which ordinary evaluations set no direction; a player who waits for a slot is looked at sooner and can get one if the slot comes free in time). The table is in design §5.1. |
 | `IDirectorWorld`, `PlayerState`, `PlanetGround` | What the director asks of the world. `Players(into)` appends every connected human player: identity id, name, alive, position, in a safe zone, planet (entity id, 0 for none). `Planet(id)` gives centre, average radius, `PlanetInfo` and `ITerrain`, or null. |
 | `PlayerTravel`, `Travel` | A player's record, by identity id, for the session: travel point and its planet, first attempt used, attempt open, evaluation and retry ticks, the way of the heading (`From`, `Heading`, `HeadingSetAt`, `NotedAt`), the wait for a slot, the cooldown, the last job and the last outcome in words. `FirstUsed` and `HasPoint` are set only when a landing or a "nothing this time" is applied. `Travel.AlongSurface` is the arc at the planet's radius; `FarEnough` takes a missing point, another planet, a point at the centre or a radius not above 0 as far enough; `Note` wants a unit `up` and adds slow travel up until `TravelSeen`. |
-| `ThemePick` | `From(content, planet, random, without)`: by weight among the themes whose conditions hold on the planet, gone over in ordinal key order; one number drawn; null when none is left. |
+| `ThemePick` | `From(content, planet, random, without)`: by weight among the themes whose conditions hold on the planet, gone over in ordinal key order; one number drawn; null when none is left. `ThemeDraw(content, planet)` is the same pick for a placement job, which may have to pass over themes whose content can't be rolled: it gathers and orders the themes once, `Next(random)` draws as `From` would without the themes taken out, `Drop(theme)` takes one out. The draws are those of `From` called again and again (compared over 198,020 draws in the review), so a recorded seed gives the theme it gave. |
 | `CandidateRing` | `Centre(player, planetCentre, planetRadius, heading, nearest, farthest, random)`: three numbers drawn per call; the point lies at the average radius, so it is taken to the ground before a straight distance is measured; ahead is the most likely direction, even without a heading. Never throws; its comment lists the inputs that give a point that means nothing. |
 | `ISiteCheck`, `SiteCandidate`, `SiteChecks` | A check has a `Name` (one word for log and status) and `Refuse(candidate)`: null or why. Asked for each candidate with its radius bound, and again with the plan at the hand-over to the runner. The engine's own two are `PlayersCheck` and `ClustersCheck` (live records with the clearance, ended entries and `Reservations` by overlap); the game's are `GridsCheck` (one query of the pruning structure, every cube grid with physics by its world box) and `SafeZonesCheck` (its own distance test; `InEnabledZone(point, buffer)` is also what the world uses for a player). A further check is a class and an entry in the list the session gives the director. |
 | `PlacementJob`, `PlacementParts` | One attempt: `PlacementJob(id, player, seed, from, heading, planet, parts)`. The theme and candidates come from a generator of the job's own, the content from the seed itself, so the same seed and answers give the same site however the work is stepped. `Step(sampleBudget)` returns the work it counted (it does one thing at least; 0 for a job that spawns or has ended); `Cancel(why)` does nothing to one that spawns. `State` (Running, Spawned, Failed), `Failure`, `Theme` (null before the first step), `Candidates`, `Spawning`, `Job` (the spawn job). A job that spawns ends in the spawn's callback, not in a step. Neither `Step`, `Cancel` nor the callback throws. |
@@ -81,7 +82,7 @@ every call into the game.
 
 | What | Contract |
 |---|---|
-| `ClusterTracker` (`Game/Tracking`) | Feeds the table from the game. The constructor sets the table's `GridDropped`, listens to every grid the table has, and drops from the table a grid that is not in the world. `Expect(cluster, plan)` when a job is made; `Arrived(tag, piece, grids, ownSplits)` from `PieceHandle` in the spawn's callback, by prefab index, which opens the record when the tag's piece is 0; `Ended(cluster, anchorSeen)` when the job leaves the runner (`Placed`, or `Discard` when no step saw the anchor). `Update()` once per tick before the director and the runner: ticks the table and asks the noted grids for their owners. **Since phase 8 it holds the table's ends** (`HoldEnds`): over its asking pass, whose answers are one batch, released when the pass is done; and from its `OnGridSplit` handler, since the game has made every part of a split before it tells of the first, until the release in its next update. So two changes of owner before one update, or a grid the game splits into three at once, end a cluster by their sum, not by their order; a cluster that has really ended ends one tick later than before. An end's handler that throws at the release is logged and loses its own call. `Unload()`: no event changes the table afterwards. `Text()` and `static Load(text, inWorld, claimed, log, out unread)` for saving and loading; `Load` never throws. `static Claimed(grid, isPlayer)`. Every handler catches and logs `Scrapyard: error: …`. `Variable` is `Scrapyard.Table`, `UnreadVariable` `Scrapyard.Table.Unread`. |
+| `ClusterTracker` (`Game/Tracking`) | Feeds the table from the game. The constructor sets the table's `GridDropped`, listens to every grid the table has, and drops from the table a grid that is not in the world. `Expect(cluster, plan)` when a job is made; `Arrived(tag, piece, grids, ownSplits)` from `PieceHandle` in the spawn's callback, by prefab index, which opens the record when the tag's piece is 0; `Ended(cluster, anchorSeen)` when the job leaves the runner (`Placed`, or `Discard` when no step saw the anchor). `Update()` once per tick before the director and the runner: ticks the table and asks the noted grids for their owners. **Since phase 8 it holds the table's ends** (`HoldEnds`): over its asking pass, whose answers are one batch, released when the pass is done; and, since the phase's review, from every close and every split (own or not) until the release in its next update, which first asks the cluster's other watched grids for their owners, whether the game has told of a change or not (reading `SmallOwners` makes the game recalculate on the spot). So a cluster ends only in the tracker's update, never inside an event of the game, and by the sum of what happened since the last update, not by its order: two changes of owner, a grid the game splits into three at once, or a grid given back just before another closes. A cluster that has really ended ends one tick later than the event. A part of an own split that is marked for close when the tracker hears of it is not taken, and a watched grid found marked for close in the asking pass leaves the table. An end's handler that throws at the release is logged and loses its own call. `Unload()`: no event changes the table afterwards. `Text()` and `static Load(text, inWorld, claimed, log, out unread)` for saving and loading; `Load` never throws. `static Claimed(grid, isPlayer)`. Every handler catches and logs `Scrapyard: error: …`. `Variable` is `Scrapyard.Table`, `UnreadVariable` `Scrapyard.Table.Unread`. |
 | `ScrapyardSession` (`Game`) | Owns everything for a session. Statics, all null on a client and outside a session: `Content` and `Prefabs` from `LoadData`; `Tracking`, `Spawns`, `Director` and `Commands` from `BeforeStart`. `static UpdateEngine(tracker, director, runner, …)` is one tick of the engine and is what the in-game cases run too. Message handler on id 21337, registered in the first update. When the engine did not start, an admin's command is answered with `NotRunning`, anyone else's with nothing. |
 
 **When the engine starts, and the order of things.**
@@ -120,7 +121,7 @@ shared work of a tick, design §10).
 | What | Where | Contract |
 |---|---|---|
 | `SpawnRunner` | `Game/Spawning` | The one entry. `Spawn(plan, owner, done)` takes an id from the tracker's table, calls `Expect` and returns the `SpawnJob`. `PlanAndSpawn(rolled, planet or ITerrain, site, owner, done)` plans first; its log line names theme or structure, seed and site in full. `done` is called once, on the game thread, in the update the job ends, never after `Unload`; a `done` that throws is logged and the others are still called. A plan's `done` is called exactly once, also when making its job throws (logged as `ending the plan of …`). Every line goes through the runner's log guarded: a log that throws loses its line and changes nothing else; what is logged is logged after the state it reports has changed. A plan step that throws ends the plan as not planned (`planning failed unexpectedly: …`); a spawn step that throws cancels the job with its reason, and it leaves like any ended job. Constructors: `(factory, tracker)`, `(factory, starts, tracker)`, `(factory, starts, tracker, log)`; the tracker is never null. `log` gets every line of the runner, whole, with the `Scrapyard: ` prefix; the others write into the game log. `Spawn`'s `done` is an `Action<SpawnJob>` and may be null. `PlanAndSpawn`'s `done` is an `Action<ClusterPlan, SpawnJob, string>`: plan and job with a null reason when the job has ended, or neither plan nor job and the reason when the cluster can't be there. `Update(workDone = 0)` once per tick, from the session's `UpdateEngine`, after the director: `workDone` is the work the director did in the tick, and the plans get what is left of `SpawnSettings.SamplesPerTick`, each plan job charged its `PlanJob.Cost` (a spot counts by its terrain samples, and as 1 when it took none), none stepped when nothing is left; the jobs are stepped all the same. `Spawn` is also what the director is given as its spawn; jobs of commands and of the director share the block budget, and only the director's count in `MaxSpawnsInFlight`. `Unload()` at the end; `Unload` cancels every job, and grids that still come for one are closed; a job whose cancel or end throws there is logged and the others are still cancelled. `Spawn` makes the job before it calls `Expect`, so a job that can't be made leaves no expectation. |
-| `SpawnJob` | `Engine/Spawning` | `SpawnJob(plan, owner, factory, cluster)`; `Cluster` is the id it starts its pieces with. Order and failure rules: the anchor first and alone, each other piece once the anchor and its parent are `Added`, no more blocks started in a step than the budget (the first piece of a step whatever its size). `State` (Running, Done, Failed), `Outcomes` (one `PieceOutcome` per planned piece: Waiting, Started, Added, Failed, Skipped), `Failures` (one line per failed piece, `<structure key>: <why>`, then a cancel's reason), `StartedBlocks`. A piece not in the world `SpawnSettings.PieceTimeoutTicks` steps after its start has failed. A piece that fails takes what hangs on it along (Skipped). A job is Failed only when its anchor failed or it was cancelled. `Cancel()` and `Cancel(why)` discard every piece a step has not seen in the world; what a step has seen stays. A piece whose discard throws fails all the same, its failure saying that its discard threw; the pieces after it are still discarded, the job is Failed, and then the first exception leaves `Cancel`. A step that saw the anchor as `Added` means the cluster stays. **Since phase 8 a step also sets `IPieceHandle.KeepHeld`** on every piece that is Started or Added: true while a piece pinned on it, directly or through other pinned pieces, is Waiting or Started; from the step that starts the piece, and a cancel lets every piece go (`KeepHeld` false). A handle that throws there keeps no other from being told. |
+| `SpawnJob` | `Engine/Spawning` | `SpawnJob(plan, owner, factory, cluster)`; `Cluster` is the id it starts its pieces with. Order and failure rules: the anchor first and alone, each other piece once the anchor and its parent are `Added`, no more blocks started in a step than the budget (the first piece of a step whatever its size). `State` (Running, Done, Failed), `Outcomes` (one `PieceOutcome` per planned piece: Waiting, Started, Added, Failed, Skipped), `Failures` (one line per failed piece, `<structure key>: <why>`, then a cancel's reason), `StartedBlocks`. A piece not in the world `SpawnSettings.PieceTimeoutTicks` steps after its start has failed. A piece that fails takes what hangs on it along (Skipped). A job is Failed only when its anchor failed or it was cancelled. `Cancel()` and `Cancel(why)` discard every piece a step has not seen in the world; what a step has seen stays. A piece whose discard throws fails all the same, its failure saying that its discard threw; the pieces after it are still discarded, the job is Failed, and then the first exception leaves `Cancel`. A step that saw the anchor as `Added` means the cluster stays. **Since phase 8 a step also sets `IPieceHandle.KeepHeld`** on every piece that is Started or Added: true while a piece pinned on it, directly or through other pinned pieces, is Waiting or Started; from the step that starts the piece, and a cancel lets every piece in the world go (`KeepHeld` false) and discards those only started. A handle that throws there keeps no other from being told. |
 | `IPieceFactory`, `IPieceHandle`, `PieceTag` | `Engine/Spawning` | What the job sees of the game. `Start(PlannedPiece, owner, PieceTag)` never fails at once and gives a handle with `Progress` (Working, InWorld, Failed), `Failure` (why, when Failed) `Discard()` (closes the piece's grids now or when they come; safe in any state) and, since phase 8, `KeepHeld` (while true, a piece in the world that is not static is kept where it came, at rest; safe in any state). The tag is the cluster and the piece's index in the plan. The unit tests use `FakePieceFactory`. |
 | `PieceFactory`, `PieceHandle` | `Game/Spawning` | The real ones. A handle goes: builders made on a worker (`MyAPIGateway.Parallel.Start`), a wait for a placeholder, the game's `SpawnPrefab`, grids in the world, held in place while a loose piece waits for ground, and, since phase 8, any piece without a static grid, a pinned one too, while `KeepHeld` is true: it is put back where it came into the world, not where it has moved to since, and one told to stay after it was let go goes back there (the factory looks at it again). A piece with a static grid is never held. Its live grids are private to it. `PieceFactory(loader, placeholders, tracker)`; `Update(log)` once per tick, from the runner, lets waiting pieces take a placeholder, earliest first, and holds the held ones; a piece whose update throws fails alone and is let go. The log given to `Update` is the factory's log from then on, also for its handles; a log that throws loses its line. `PieceHandle(…, log, reopen)`: what throws in the game's callbacks (its arrival, the completion of the building) fails the piece through `Broke`, its grids closed, and is then logged through that log; nothing of it reaches the game. The arrival gives the placeholder back first, before anything that can throw; `PlaceholderPool.Return` frees it before it empties it. `PieceHandle` tells the tracker of its grids in the callback, by prefab index, then asks for the disconnect check of the grids that lost blocks. A piece that breaks once in the world has its grids closed but stays `Added` in its job. |
 | `PieceBuilder` | `Game/Spawning` | `Build(StructureDef, grids)` makes a piece's builders from the prefab's own, on a worker: clone, remove blocks, reset what the file carries over. Nothing else is written into a builder. `BuiltPiece.Grids` leaves out grids that processing emptied; `PrefabIndex` gives each of them its index in the prefab, `LostBlocks` whether it lost blocks. |
@@ -173,8 +174,8 @@ the four world settings; the session logs them at load.
   removes what it made, except what the first session hands to the second. The test world
   loads the testing mod in place of the core; the core's scripts and its `Data/Prefabs`
   reach it through links (`tools/Link-Mods.ps1`). The world is offline, so every player is
-  an admin, and it has no player at all in a run, so no player line of the director is
-  ever seen in the game.
+  an admin, and it has no player at all in a run, so a player line of the director is
+  seen in the game only for a made-up player (`commands-spawn`, through its own server).
 - The session's own director runs in the test world, with nobody to place for. **The run
   wants exactly one `Scrapyard: director: started, on, <n> planets` line in each session
   and fails on any other line of the session's director**, a warning among them, and on
@@ -202,7 +203,10 @@ the four world settings; the session logs them at load.
   unpacks.
 - **A case does not dispose its suspended iterator**; it clears the reference (section 5).
 - To run: `tools/Run-Tests.ps1 -TimeoutSeconds 590`; the last line is `RESULT: passed` or
-  why not (notes, *Running the tests*). The server reads the mod's files as they lie:
+  why not (notes, *Running the tests*). **A case added to or taken out of `GameTestList`
+  is added to or taken out of `tools/InGameCases.txt` too:** the run fails when a
+  session's result does not name exactly the cases listed there, each once (the checks
+  are in `tools/RunChecks.ps1` and can be fed made-up reports). The server reads the mod's files as they lie:
   **nothing that changes files (a reviewer's mutations, a developer) may run while the
   in-game suite runs.**
 
@@ -346,11 +350,21 @@ Found in phase 8:
 
 The full list with phases is the roadmap's.
 
-1. **The review of the whole phase 8** (the plan's task 10, step 5; Hendrik: on
-   2026-12-14). Independent readers of the engine code, the game-side code and the tests
-   against the plan; the findings fixed by the Opus agent, the fixes read again; one
-   commit. Independent reviews are Astra's (section 7). The documents of task 10 were
-   written before it and are brought in line with its findings.
+1. **The review of the whole phase 8 is done** (2026-12-13; three readers of Astra's, each
+   in a worktree of its own: the engine code, the game-side code, the tests against the
+   plan; two rounds of fixes by the Opus agent, each read again). Fixed: a cluster that
+   ended for good on a claim given up before another grid closed or split (section 3,
+   `ClusterTracker`); the theme pick, which gathered and sorted the themes again for
+   every theme it passed over (`ThemeDraw`); a split part already marked for close that
+   was tracked for ever; `GameDirectorWorld`'s constructor; the heading warning's words;
+   tests for 37 changes of the code no unit test had noticed (the chance at 0.6, the
+   budget between two jobs, a job that throws seen from the director, the owner handed
+   to the spawn, and others); a run that passed with a case missing (`InGameCases.txt`);
+   deadlines, checked logs and guarded cleanup in the phase's cases. **Left, and in the
+   roadmap under *Found in phase 8*:** the last grid check can miss what was built in the
+   same frame; permanent death leaves a grid claimed; what only a collaborator that calls
+   back in reaches in the director; a saved clock near `long.MaxValue`; a logger that
+   throws; the tracker's `Unload` releasing ends without asking.
 2. **What a plan for phase 9 must answer early** (roadmap, the points marked phase 9):
    loot and datapads roll from the plan's `LootSeed`, not the job's seed; the record needs
    a field per piece for whether it is filled, which raises `TableText.Version`, and
@@ -390,7 +404,10 @@ The full list with phases is the roadmap's.
    start that throws throws for the job's third piece, where the phase 7 plan says the
    second (the second is the one being built when the job is cancelled, which is what the
    part checks).
-8. **Exercised by no test.** Of phase 8: six of the ten kinds of error line; `TakeOut` not
+8. **Exercised by no test.** Of phase 8: seven of the ten kinds of error line (a test
+   reaches `Players`, `Evaluating` and `Finding`); that a placement job uses `ThemeDraw`
+   (the result is the same without); the tracker's asking of the other grids after a
+   split; `TakeOut` not
    applying a due landing or leaving the flight in the list; an over-long `spawned … :
    <failure>` line and an over-long line from a caught error; the session's new catch path
    (a command server that cannot be made unloads the director); the session not made on a
@@ -436,7 +453,10 @@ The full list with phases is the roadmap's.
   runs comes an independent review, then Hendrik. **The independent reviewer is Astra**
   (`gpt-6.3-astra` on Codex, started as a delegated review task on the shared checkout)
   until Hendrik says otherwise (2026-12-13; a Fable subagent did it for a part of the
-  phase). Every re-check of a round's fixes is a new review task.
+  phase). Every re-check of a round's fixes is a new review task. Readers that work at
+  the same time each get a worktree of their own, since they break the code on purpose;
+  a re-check of changes that are not committed works on the shared checkout, is told
+  never to restore or reset a file, and tries its own changes in a copy.
 - **Before a task is briefed, Hendrik is asked whether Astra reviews its plan first.** He
   wanted that for the tasks that carried design decisions, and it changed each of them.
 - **What a review does:** it gets the files, the plan and the decisions, never the earlier
