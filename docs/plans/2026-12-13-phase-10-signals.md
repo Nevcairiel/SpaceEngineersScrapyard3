@@ -1,7 +1,7 @@
 # Phase 10 — Signals
 
-The Task 1 plan was approved on 2026-12-13. The experiment has run in single
-player and on the dedicated server. The later tasks are proposals for review.
+The Task 1 and Task 2 plans were approved on 2026-12-13. The experiment has
+run in single player and on the dedicated server. Tasks 3–7 are proposals.
 
 **Goal.** A player joins a dedicated server, sees a signal at the centre of a
 cluster, approaches it and discovers it for everyone. It stays gone through a
@@ -215,40 +215,254 @@ exercised the HUD cycle. Neither run confirmed clearing by eye. Start
 Task 6 with the outstanding display checks listed below. There is no GPS
 fallback.
 
+## Task 2 — Signal configuration
+
+The gameplay decisions below come from Hendrik. The implementation and
+validation details are proposed for review. This task ends with resolved
+content and world defaults in the engine. A loaded theme can describe a
+signal before any cluster exists.
+
+### Behaviour
+
+**Content.** A theme and its content mod's `Defaults` can set just three
+optional attributes on `Signal`. `Enabled` controls participation, `Label`
+is the name players see and `Colour` colours the marker.
+
+```xml
+<Signal Enabled="true" Label="Salvage" Colour="#FFC341" />
+```
+
+**World settings.** The admin controls the global switch, visible range,
+discovery range, interval between appearances and visible duration. These
+apply uniformly to all themes. Content cannot override or suggest values
+for them. Use defaults in code in phase 10 and expose them in the phase 11
+world settings file. This narrows the per-theme settings in §8a and §9.
+
+**Signals default to on for themes and off for the world.** A theme that
+omits the signal setting inherits its content mod's defaults. If neither
+specifies whether signals are enabled, the theme allows them.
+
+The world admin controls a separate switch for signals across Scrapyard.
+It defaults to off. Content cannot turn it on. With the switch on, only
+themes that allow signals produce them. This switch does not disable
+spawning or change the director's settings.
+
+**Invalid signal values.** Resolve each of the three attributes independently.
+Use the first valid value from the admin's per-theme override (phase 11),
+the theme, its content mod's defaults and finally the built-in default. Skip omitted
+values silently. For an invalid value, log a warning naming the source and
+field, then continue down that list. Keep the theme and its other valid
+settings. The global admin switch still applies and defaults to off.
+
+For example, a theme with a valid label and an invalid colour keeps its
+label. The admin's colour wins if set and valid. Otherwise use the mod's
+colour, falling back to amber if necessary.
+An invalid `Enabled="False"` or `Enabled="0"` inherits in the same way.
+That can resolve to true if no valid setting disables the theme. The
+world switch must still be on before a signal can appear.
+
+**Default label.** Use `Salvage` when no layer supplies a valid label.
+
+**Default colour.** Keep the probe's amber (`#FFC341`) for now. Use it for
+the icon, label and distance.
+
+**Timing.** Show the entire marker for 3 seconds every 15 seconds. Draw
+nothing for the remaining 12 seconds, including the text shadow.
+
+**Visibility.** The default visible range is 8 km. A signal can repeat
+indefinitely while the player is in range and the cluster remains eligible.
+Leaving range hides it for that player. Returning brings it back if the
+cluster is still eligible.
+Use the tracker's existing rules (§5.1) for claims. A partial claim leaves
+the cluster live while another grid still counts. Once the cluster ends,
+its signal disappears for everyone.
+
+**Discovery.** Keep permanent discovery for everyone, even if the cluster
+is unclaimed. When any player comes within 2 km of the nearest edge,
+including exactly 2 km, the server clears the signal. Leaving the area,
+reconnecting or reloading the save cannot restore it. Use 2 km as the
+default discovery range independently of `MinSpawnDistance`, which stays
+at 2.5 km. This revises the linked defaults in design §5.2 and §8a.
+
+Hendrik chose to keep standalone `/sy structure` spawns silent. This also
+applies when `/sy repeat` repeats a standalone structure. A cluster with
+no theme gets no signal, even if the anchor mod enables signals in its
+defaults. Its loot still uses those defaults as in phase 9.
+
+### Implementation
+
+1. **Read the three optional attributes.** Keep content schema version 1.
+   In `Engine/Content/Xml/ThemeXml.cs` give `SignalXml` three string
+   attributes. Both `DefaultsXml` and `ThemeXml` already accept the element.
+   List the same attributes in `KnownNames`, remove `NotYet` from `Signal`
+   and leave `Settings` alone. An absent element and `<Signal />` both
+   inherit everything. No new element on structures, profiles or slots.
+2. **Keep mistakes local to the signal.** Today `UnknownNameScan` can mark
+   a whole theme as bad. With `Defaults` this can take out a whole mod.
+   Limit the following handling to a recognised `Signal` directly inside
+   `Defaults` or `Theme`.
+
+   - Warn on an unknown attribute, unexpected text or child element.
+     Ignore only that input, skipping any child's subtree, including a
+     child with its own namespace. Preserve recognised attributes, even
+     an explicit false. Include source context and line where available.
+     Check the namespace branch first because it runs before the usual
+     child check. A `Signal` with its own nonempty default namespace
+     gets a warning and is skipped without counting it as a sibling.
+   - Only a duplicate recognised `Signal` may put the enclosing definition's
+     `Signal[0]` path in the file's unknown-name set. None of the warnings
+     above may add that path or mark the parent bad. For a duplicate,
+     replace the generic error with a dedicated warning that all three
+     fields inherit at this level. Bypass `Cost` for these signal warnings.
+     Isolate the duplicate path using `LeftOutOnTheirOwn` and check it
+     explicitly in the builder. Never rely on which copy the reader kept.
+   - Preserve the ordinary rules for a misspelled element name outside
+     the signal, a misplaced element, errors on the parent and XML the
+     serializer cannot read. A `Theme Mode="Extend"` can only add slots.
+     Include `<Signal>` with the forbidden settings in `AddTheme`, as for
+     `<Conditions>`. A recognised `Signal` there rejects the extension,
+     even if empty. Keep the base theme in both same-mod and external
+     cases. The builder counts the rejected extension and returns before
+     adding it to `ModContent.Themes`. The later `ValueResolver` rule for
+     an extension that fails resolution never sees this extension.
+3. **Parse once per declaration.** Add a small signal reader to the partial
+   `DefinitionBuilder`. Call it from `ReadDefaults` and the non-extension
+   branch of `AddTheme`, using their `Where` and source paths. Keep optional
+   typed values in `ModDefaults` and `RawTheme` (`bool?`, string, and a
+   nullable packed RGB integer). Null means inherit. Use `ContentLog.Warning`
+   once per bad field at its source, even if several themes inherit from it.
+   Identify the attribute and expected format without echoing long input.
+   An invalid value leaves just that field unset. It must not change the
+   builder's success flag, error count or disabled count.
+
+   | Attribute | Proposed accepted input | Built-in |
+   | --- | --- | --- |
+   | `Enabled` | Exactly `true` or `false`, matching the content grammar. Avoid the error emitted by `ValueParser.Bool` on failure. | `true` |
+   | `Label` | Single line, at most 64 UTF-8 bytes after `Trim()`. Preserve internal spaces and case. | `Salvage` |
+   | `Colour` | A leading `#` and exactly six ASCII hex digits, either case. Store red in the high byte of the 24-bit value. | `#FFC341` |
+
+   Validate the decoded label before trimming. Reject C0, DEL and C1
+   controls (`char.IsControl`), line and paragraph separators U+2028 and
+   U+2029, zero-width space U+200B and bidirectional overrides U+202D and
+   U+202E. Leave other format characters alone. After trimming, reject
+   empty text (including only non-breaking spaces) or an overlong label.
+   Fall back for that field without truncating.
+
+   The unit-test XML reader converts literal attribute tabs and newlines
+   to spaces. References `&#9;`, `&#10;` and `&#13;` survive as controls and
+   trigger field fallback. Invalid XML such as `&#0;` or `&#x1F;` fails at
+   file read, before field validation. Check the game reader separately.
+4. **Resolve content without consulting the world.** In the non-extension
+   branch of `ValueResolver.Theme`, assign a complete `ThemeDef.Signal`
+   from the theme, its defining mod's defaults and the built-ins, per field.
+   Initialise the field on `ThemeDef` with a fresh signal object carrying
+   the built-ins so direct construction works before resolution. Use the
+   same built-ins when resolving. Keep a disabled theme's resolved label
+   and colour. One theme must never mutate another's defaults. Neither the
+   anchor's mod nor an add-on contributing slots supplies signal values.
+   Do not add a signal to `StructureDef` or change the loot path.
+5. **Keep one set of world settings.** Add `Engine/Signals/SignalSettings`
+   alongside the existing pattern for `LootSettings`. Use a per-world
+   instance with the switch off, distances in metres (8000 and 2000),
+   interval in seconds (15) and visible duration in seconds (3).
+   Provide a pure eligibility check for a theme at spawn time. It requires
+   the world switch, a non-null theme and the theme's resolved enable flag.
+   Keep range, timing and the global switch out of `ThemeDef`. The future
+   settings reader will supply overrides before eligibility is checked.
+   No maximum lifetime. Do not link discovery to `MinSpawnDistance`.
+
+Task 3 will persist eligibility and handle older saves. Later tasks handle
+discovery, players, networking and drawing. Lead sites stay silent when
+introduced. Keep the world file, admin override parser and live settings
+changes out of Task 2. No changes to the probe, example mods or Workshop.
+
+### Checks and completion
+
+- Add content tests using the real load pipeline for omitted and empty
+  elements, each partial override, two themes sharing defaults, disabled
+  defaults with explicit re-enabling, and invalid fields at either or both
+  levels. Include valid neighbours, one warning for a bad shared default,
+  no errors or lost content, and strict rejection of unrelated errors.
+  Exercise both the manifest and a listed content file.
+- Test lowercase booleans and invalid spellings, empty values, label
+  whitespace, escaped controls, the specified format characters, malformed
+  XML references, non-ASCII text at and over the byte limit,
+  mixed-case hex, black, wrong lengths, missing `#` and non-hex digits.
+  Test a cross-mod anchor, an extension adding slots and forbidden settings
+  on same-mod and external extensions. In `ExtendThemeMayOnlyHoldSlots`
+  include `<Signal />`. Through the full pipeline check that the rejected
+  extension adds no slots and the base survives for both local id spellings
+  and for an add-on.
+- Cover scanner paths for typos, text, namespaces, duplicate elements and
+  nested `Range`, including a valid sibling theme. Verify content cannot
+  set world ranges or timing. Preserve the existing schema parity tests.
+  Replace `SignalIsAcceptedAndIgnoredUntilItIsBuilt` with assertions about
+  the two inputs it covers. The old `Colour="red"` and nested range must
+  leave the valid label intact.
+- Load duplicate signals under `Defaults` end to end. Require a warning,
+  zero errors, no lost content and all three built-ins. Repeat under a
+  theme with distinct mod defaults. Check that `<Signal Label="X"><Range
+  xmlns="u" /></Signal>` keeps `X`. A foreign `<Signal xmlns="u"
+  Enabled="false" />` followed by `<Signal Label="A" />` reads only
+  `A` without a duplicate. On an extension the foreign element alone
+  leaves `xml.Signal` null and the slots usable. Adding a recognised
+  sibling triggers the normal forbidden-setting error.
+- In the complete fixture, use all three attributes across defaults and
+  Farm, with a non-default colour and a partial override. Inspect the
+  registry dump against the authored data, including all three themes.
+  Update `Complete/Expected.txt` and `CompleteContentTests`. Expect one
+  warning for `Settings`, zero errors and zero disabled definitions.
+  Keep the checks for every schema name and every public field.
+- Verify that `new ThemeDef()` starts enabled with `Salvage` and amber
+  and that two instances do not share mutable signal state.
+  Test the world defaults and eligibility matrix, including a null theme,
+  both switch states, a disabled theme, independent settings instances and
+  an unchanged discovery range when the director's minimum changes.
+- Extend the existing Torch case `content-files-readable` in
+  `ContentFilesTest` with an inline manifest. Use `GameContentFiles.FromXml`
+  to verify raw signal attributes under both defaults and a theme, an
+  omitted field, and a bad value that must reach validation as text.
+  Compare the raw labels for `&#10;`, a literal newline and a non-ASCII
+  label such as `Épave` with the unit reader. Resolve any difference
+  before relying on normalisation.
+  Keep the existing checks. No new case name or player session is needed.
+- Run the full suite and retain the evidence described under *How we work*.
+  Inspect the fixture diff and update implementation notes. In the
+  documents commit align design §4.2 (theme and defaults), §5.2 (separate
+  discovery distance), §8a (8 km visibility, 2 km discovery, timing and
+  no lifetime) and §9 (admin settings). Distinguish built configuration
+  from later gameplay. Submit the result to Fable. Review findings and
+  Hendrik's approval precede the two commits.
+
 ## Later tasks in outline
 
 The following are proposals for review. Resolve open behaviour with Hendrik
 one question at a time.
 
-2. **Content.** Replace the ignored `SignalXml` placeholder on `Defaults` and
-   `Theme`. Define and validate enabled, label, colour, pulse, visible range,
-   discovery range and lifetime. Resolve theme over its mod's defaults over
-   built-ins. Start from 10 km visible and discovery following `MinSpawnDistance`
-   (2.5 km by default). Decide the remaining defaults, units, bounds, invalid
-   content policy and field inheritance before coding. Ask whether a lone
-   `/sy structure` should take the anchor mod's signal defaults as it does for
-   loot, or stay silent. Recommend the latter because §8a ties the signal to a
-   theme. Future lead sites get none.
-   Update `KnownNames`, the tests for ignored XML and the complete registry
-   fixture. Keep the settings file for phase 11.
 3. **Record and migration.** Decide eligibility when the anchor opens the
-   record so a mid-spawn save has a definite answer. Propose one active flag,
-   lifetime counted from `Spawned` on `ClusterTable.Now`, and no retroactive
-   signals for version 1 records. Write `TableText` version 2, read both versions.
+   record so a mid-spawn save has a definite answer. Propose one active flag
+   and no retroactive signals for version 1 records. Write `TableText`
+   version 2, read both versions.
    Test real v1 text, v2 round trips, malformed fields, unread preservation and
    save during placement. Rebuild only from surviving live records after load.
    `ClusterEnded` misses ends during load and can fire during tracker unload.
    Specify missing or changed themes on reload and prevent reactivation.
+   With the admin switch off, even an explicitly enabled theme gets no
+   signal. With it on, test the same anchor in a default theme, in a theme
+   with signals disabled and alone. Only the first gets a signal. Check
+   that the standalone record stays silent across save and reload.
 4. **Server lifecycle.** On a separate short interval check every connected
    human with a live character, including stationary, seated and safe-zone
    players, even with the director off. The marker sits at the centre (§8a).
-   Discovery uses the nearest edge (§5.2). With a 100 m radius and 2,500 m
-   discovery range, test just outside, at and just inside 2,600 m from the
-   centre, including an approach from above. Test two players, expiry with
-   no players, a cluster with only unownable grids, a partial claim,
+   Discovery uses the nearest edge (§5.2). With a 100 m radius and the
+   default discovery range, test just outside, at and just inside 2,100 m
+   from the centre, including an approach from above. Verify discovery
+   during the 12 hidden seconds prevents the next appearance for all
+   players. Test two players, a long
+   interval with no players, a cluster with only unownable grids, a partial claim,
    the last counting grid gone, a discarded anchor and a cluster ended at load.
-   Apply all removals before making any player's set. Discovery and expiry
-   permanently clear the flag. Leaving visible range only hides a marker.
+   Apply all removals before making any player's set. Verify that advancing
+   the world clock alone never clears a signal.
 5. **Messages.** Keep `CommandWire` and channel 21337 for admin commands.
    Use a separate channel for all players. Register on the first update.
    Propose acknowledging a connection immediately, even before a character
@@ -267,8 +481,9 @@ one question at a time.
    Never take a position or discovery from a client.
 
    Estimate the maximum encoded bytes per signal, including the UTF-8 label
-   and display data, and bound the number near one player (about twice each
-   visible range). Include headers. Compare against a provisional 4096-byte
+   and colour, and bound the number near one player (about twice the world's
+   visible range). Account for shared display settings once per set or
+   connection. Include headers. Compare against a provisional 4096-byte
    budget per reliable message. Only loopback was tested. Prefer one message
    if the full set fits. Agree on the budget and overflow policy with Hendrik
    before coding. Never silently omit markers. Batch changes at most once
@@ -298,15 +513,34 @@ one question at a time.
    request state before sending because the local answer can arrive before
    the send returns. Keep a set that arrives before the camera or character
    is ready. Test that case through disconnect and respawn. Filter by
-   player range and project from the camera. Test projection and clipping in
+   player range and project from the camera. Keep the 15-second cycle on
+   the client. Routine set refreshes must not restart it. Test that the
+   marker disappears at 3 seconds and returns at 15 seconds. Keep tracking
+   claims while hidden. A removed marker must stay gone
+   when the next cycle starts.
+
+   Make the whole marker slightly
+   smaller than the probe. Start with a 16 × 16 px icon (was 18 × 18),
+   label and distance at 0.7 scale (was 0.8), and text starting 12 px below
+   the icon centre (was 14). Check readability at 3440 × 1440 and at the
+   second resolution with Hendrik. Check non-ASCII labels against the
+   actual HUD font for missing glyphs. Test projection and clipping in
    pure logic, verify the HUD in play, and measure update, traffic and drawing
    cost with many signals. Never draw on a dedicated server.
 7. **Player acceptance and closeout.** Repeat the hands-on test with the real
-   core and test content on the Unlisted build. See a themed cluster, move
+   core and test content on the Unlisted build. First verify the default
+   world shows no signals. Enable signals explicitly for the test world
+   without changing the shipping default. Use `/sy theme` with an explicit
+   distant site. Verify the resulting cluster centre is within 8 km of
+   the observer and more than 2 km plus the cluster radius from every
+   player. A nearby admin spawn can be discovered on the first scan.
+   Watch a themed cluster's marker
+   for two full cycles and verify the visible and hidden durations. Move
    outside visibility and back, discover it, reconnect and reload the save.
-   Verify a second undiscovered signal survives. Check expiry and cluster end
+   Verify a second undiscovered signal survives. Check cluster end
    separately. With two players, one approaches while the other watches the
-   marker disappear. Also have a remote player join a player-hosted world.
+   marker disappear and checks that it stays gone through the next expected
+   appearance. Also have a remote player join a player-hosted world.
    Check the host's local display and the remote player's updates together.
    Single player exercised only the local path. Record gaps for the dedicated
    and player-hosted runs separately from automated two-player checks.
