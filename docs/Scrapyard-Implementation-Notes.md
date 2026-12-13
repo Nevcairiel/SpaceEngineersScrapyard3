@@ -2706,7 +2706,8 @@ commands that take a place, `at <GPS entry>` and `here` (below).
     for every saved entity as it is loaded.
 - Load order (design §8, as phase 7 builds it): drop the grids of each record that are not
   in the world, ask the others for their owners, then look at every cluster for its end.
-  Loot that is still pending is phase 9's. (There is no spawn protection to restore.)
+  Loot is not part of it: nothing of loot is saved, and a load continues none (phase 9,
+  *Loot*). (There is no spawn protection to restore.)
 - **As built (phase 7 task 7).** `LoadData()` loads the prefabs, the content and the
   placeholders. `BeforeStart()` reads the variable `Scrapyard.Table`, makes the table with
   `ClusterTracker.Load` (in-world: `GetEntityById` gives a cube grid not marked for close;

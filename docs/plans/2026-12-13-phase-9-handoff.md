@@ -1,51 +1,58 @@
-# Handoff after phase 8 (the director)
+# Handoff after phase 9 (loot and datapads)
 
-Written 2026-12-13, when the tasks of phase 8 were done, and brought in line with the
-review of the whole phase the same day. For whoever plans and builds phase 9 and the phases after it, without having been
-there. It says what stands, what to build on, what was decided, where the game bites, and
-what is open. Facts and numbers are not repeated here: they are in the design, the notes and
-the roadmap, and this document says where. It replaces the handoffs after phase 6 and
-phase 7 and the one written in the middle of phase 8; what of them still holds is here or
-where this document points, and the files were deleted (they are in the git history, last
-at `bc72f0b`).
+Written 2026-12-13, when phase 9 was done: its ten tasks, two reviews of the whole phase
+and Hendrik's run by hand. For whoever plans and builds phase 10 and the phases after it,
+without having been there. It says what stands, what to build on, what was decided, where
+the game bites, and what is open. Facts and numbers are not repeated here: they are in the
+design, the notes and the roadmap, and this document says where. It replaces the handoff
+after phase 8; what of it still holds is here, mostly word for word, and the file was
+deleted (it is in the git history, last at `d37db4d`).
 
 ## 1. Where things stand
 
-- Phases 1 to 8 of the roadmap are built, and the review of the whole phase 8 is done
-  (2026-12-13; point 1 of section 6 says what it changed and what it left). Phase 9 is
-  next and has no plan yet.
+- Phases 1 to 9 of the roadmap are built. Phase 10 (signals) is next and has no plan yet.
 - What the game does by itself now: the director looks at the players on planets, and when
   one has travelled far enough it picks a theme, looks for a site in a ring around them,
-  plans and spawns a cluster there (design §5.1, §5.2). `/sy director` says what it is
+  plans and spawns a cluster there (design §5.1, §5.2). **A few ticks after a cluster's
+  spawn has ended, its containers are filled by its loot rule sets, and story datapads
+  are added to some of them** (design §4.2, §7). `/sy director` says what the director is
   doing, `/sy director on` and `off` switch it for the session. It is on by default.
-  Clusters are tracked and saved as since phase 7; nothing of the director is saved.
-- Not there yet: containers keep what the prefab has in them (phase 9), no signals (phase
-  10), no settings file, no log file of the engine's own and no authoring tools (phase 11);
-  every setting is a default in code.
-- Tests: 2396 unit tests; 29 in-game cases on the Torch dev server over two sessions of the
-  server (25 in the first, 4 in the second), about 195 s of the server and a little more
+  Clusters are tracked and saved as since phase 7; nothing of the director and nothing of
+  loot is saved.
+- Loot in three sentences: it only adds, to a block's first inventory, and tops up what
+  is there; what a container should not keep from its prefab is taken out before the
+  spawn by a processing rule, `<ClearInventories>`; a block on a grid a player has
+  claimed is never filled.
+- Not there yet: no signals (phase 10), no settings file, no log file of the engine's own
+  and no authoring tools (phase 11); every setting is a default in code.
+- Tests: 2673 unit tests; 36 in-game cases on the Torch dev server over two sessions of the
+  server (31 in the first, 5 in the second), about 200 s of the server and a little more
   for the whole run. Build with 0 warnings.
-- Tried by hand: Hendrik's run of 2026-12-13 in single player (status, off and on, three
-  director spawns; the plan's task 9, "As built"). Never tried: a dedicated server with a
-  real admin and a player who is none. That run is postponed until the mod is uploaded
-  (Hendrik, 2026-12-12).
-- `origin/master` stands at `8730eb1` (before task 8); the commits since are not pushed.
+- Tried by hand: Hendrik's run of 2026-12-13 in single player after the last task, by the
+  list of section 6, point 2 ("all looks good"). Nothing was reported from a second
+  client. Never tried: a dedicated server with a real admin and a player who is none. That
+  run is postponed until the mod is uploaded (Hendrik, 2026-12-12).
+- `origin/master` stands at `2011ddf` (after task 8); the commits since are not pushed.
   Pushes only when Hendrik asks.
 
 ## 2. What to read, in this order
 
 1. `docs/plans/2026-12-09-roadmap.md`: the phases, and under *Open points that belong to a
-   phase* every open point with its phase. *Found in phase 8* is the list this phase left.
-2. `docs/Scrapyard-Reimplementation-Design.md`: the design, kept as built. For phase 9:
-   §4.2 (loot rule sets, datapads), §7, §8 (the record's loot field), §5.2 (the loot
-   seed), §10. §12 lists what the design leaves to the builder.
+   phase* every open point with its phase. *Found in phase 9* is the list this phase left.
+2. `docs/Scrapyard-Reimplementation-Design.md`: the design, kept as built. For phase 10:
+   §8a (signals), §8 (the record's signal field), §4.2 (`Signal` on themes and defaults),
+   §9, §10. For loot as built: §4.1 (the validation list), §4.2 (*Processing rule set*,
+   *Loot rule set*, *Datapad set*), §6.2, §7 point 2, §8. §12 lists what the design
+   leaves to the builder.
 3. `docs/Scrapyard-Implementation-Notes.md`: what the game does, read in its code or
-   measured. For phase 9: *Loot*, *Datapad leads*, *Creating grids*, *Persistence*, *Grid
-   ownership and tracking*, *Background work*, *Testing and tooling*. For anything on the
-   director: *Director*, *Safe zones*, *Terrain sampling*, *Admin commands*.
-4. `docs/plans/2026-12-11-phase-8-director.md` only for history: how each task went, its
-   amendments and "As built" blocks. The saved-records text in it is history (its notice at
-   the top says so). Nothing in it is needed that is not in the three above.
+   measured. For phase 10: *Marker sync*, *Persistence*, *Admin commands*, *Testing and
+   tooling*. For loot: *Loot*, whose blocks are headed by task and say which statements
+   are superseded (the game's `Clear()` is described there and no longer used). For
+   anything on the director: *Director*, *Safe zones*, *Terrain sampling*.
+4. `docs/plans/2026-12-13-phase-9-loot-and-datapads.md` only for history: how each task
+   went and its "Done" notes. Its header says which of its texts were overtaken (tasks 3
+   to 7 describe a loot that emptied blocks; tasks 8 and 9 took that out). Nothing in it
+   is needed that is not in the three above.
 
 ## 3. The code to build on
 
@@ -69,13 +76,36 @@ every call into the game.
 | `DirectorStatus` | `Header(director)` and `Lines(director, table, places, planet, requester = 0)`: the lines of `/sy director`. Only reads: no record made, nothing drawn or logged. Its lines are at most its own 1900 bytes. The lines are in the notes, *Admin commands*. |
 | `GameDirectorWorld` | The game's `IDirectorWorld`, game thread only. Follows the planets that come and go; `PlanetCount`; `PlanetAt(position)`; `Unload()`. A player's planet is the kept planet whose gravity reaches them and whose average-radius surface is nearest. `Players` and `Planet` share scratch lists with the director's run and drop a closing planet when asked. |
 
+**Loot** (`Engine/Loot`, the game's side in `Game/Loot`; new in phase 9)
+
+| What | Contract |
+|---|---|
+| `LootQueue` | `LootQueue(content, table, world, settings, log)`. `Add(cluster, plan, outcomes)` takes a cluster whose job has ended (the runner calls it; pieces that were not added are passed over, and nothing is taken while loot is off). `Update()` once per tick, after the runner: a cluster is begun when the table's clock is more than `OwnSplitFrames` past its hand-over, its pieces in plan order; a tick spends `LootSettings.ContainersPerTick` units, one for a piece begun (rule set found, blocks listed and sorted, rolled, in one go), one for every block the roll picked, one for taking out a cluster whose record is gone. Before every call to the world it asks the table: the record is live, the grid is in it under that piece and not claimed. `IsPending(cluster)` from the hand-over until the cluster is through. `Unload()`. It writes one summary line per cluster and an error line for what failed (notes, *Loot*; design §9). `Update` and `Add` never throw. Nothing of it is saved. The class comment has the rules in full. |
+| `LootRoll` | `Of(ruleSet, blocks, datapadSets, used, random)`: for the blocks of one piece, which blocks each rule fills and which get which datapad. Rules in the order written, a later rule among the blocks no earlier one picked; `used` is the cluster's stories so far. The order of draws is in its class comment and held by tests with a scripted generator. |
+| `ILootWorld`, `LootBlock`, `LootResult` | What the queue asks of the game: `Blocks(grid, into)` lists a grid's blocks that have an inventory; `Fill(block, containerType)` answers `Done`, `NothingGenerated`, `Gone`, `Claimed`, `NoContainerType` or `Failed`; `AddDatapad(block, title, body)` says whether it went in. There is no call that empties anything. |
+| `GameLootWorld` | The game's side, game thread only: `GameLootWorld(isPlayer, log)`. A block is found again at every call by its grid's entity id, its `Min` and its fat block's id, and the grid's owners are read afresh; a fill is told by the sum of all item amounts before and after the game's `GenerateContent` (more: `Done`; the same: `NothingGenerated`; less: `Failed`). |
+| `LootSettings` | `ContainersPerTick` 25; 0 or below turns loot off. |
+| `ValueResolver.LootFor(piece, anchor, theme)` (`Engine/Content`) | Which rule set a piece gets: its own or its profile's, else the theme's, and with no theme the loot of the defaults of the anchor's mod. |
+
+**Processing** (`Engine/Content`, `Engine/Prefabs`, `Game/Spawning`; changed in phase 9)
+
+| What | Contract |
+|---|---|
+| `ProcessingRuleSet` | `RemoveBlocks` and `ClearInventories`, lists of rules that both derive from `BlockSelector` (`Name`, `Type`, `Subtype`; exact, every one that is set must match). A clearing rule with none set picks every block. |
+| `BlockRemoval` | `For(...)` and `Matches(...)` take a `BlockSelector`: the one matching function for both kinds of rule, for measuring and for building. |
+| `PieceMeasurer.Measure(prefab, structure, removed, cleared, problems)` | Measures without the removed blocks and says in `GridMeasure.Cleared` what the clearing rules pick. |
+| `PieceBuilder.EmptyInventories(block)` | Takes the items out of every inventory a block's builder carries (components and nested aggregates, a production block's input and output, the old `Inventory` field of eleven builder types). Applied to the cloned builders on the worker, before blocks are removed. |
+| `UnknownNameScan` | Reports every attribute and element the content's XML does not know; of the `xsi` prefix only the four schema instance attributes pass. |
+| `DatapadText` | `MaxBodyLength` 999, `MaxTitleLength` 250, `MaxBytes` 900, `Clean`, `HasSurrogate`: the datapad rules of the content (design §4.2). |
+| `IGameData.ContainerType(name)` | `Missing`, `WithoutItems` or `WithItems`; the validator leaves out a rule on either of the first two. |
+
 **The cluster table** (`Engine/Tracking`)
 
 | What | Contract |
 |---|---|
 | `ClusterTable` | The records and the rules. `Now` is the engine's clock, a count of `Tick()` calls, saved; `NextId` and `TakeId()` give ids never given twice in a world. `Live` is the table's own list of `ClusterRecord`s in the order they were opened: go over a copy where a cluster may end meanwhile. `Ended` is the `EndedCluster` entries, oldest first; `Tick()` forgets those older than `TrackingSettings.EndedClusterMemoryTicks`. `Open(id, plan)` makes a record that is `Placing`; `Add`, `Placed`, `Discard`, `Remove`, `Untrack`, `SetClaimed`, `SetOwnable` do nothing for an id nothing knows, and `Add` nothing for a grid already tracked. `Find(entityId, out grid)` and `Cluster(id)` look up. `Counts(record)` and `Counts(record, grid)`: a grid counts when it is ownable and not claimed, or in an `OnlyUnownable` cluster. A cluster that is not `Placing` and has no grid that counts ends at once: its ended entry is made, its grids are dropped, `ClusterEnded` is called. **`HoldEnds()` and `ReleaseEnds()`** (phase 8): between them no change ends a cluster; the release looks at each cluster noted, once, on the state the changes left together. `CountNear(point, radius)` counts by centres every live cluster and the ended entries; its comment says who can meet a live one that no longer counts. `Loaded(inWorld, claimed)` brings a read table to the world. `GridDropped` and `ClusterEnded` are called with the table in its final state; a handler that throws does not leave a change half done (`Calls.Each`). Not guarded: `Open` with the id of a cluster that ended or was discarded, and `TakeId` at `long.MaxValue`. |
 | `ClusterRecord`, `TrackedGrid`, `EndedCluster` | The saved fields (design §8). Not saved: `ClusterRecord.Placing` and `TrackedGrid.Claimed`. `TrackedGrid.Grid` is the prefab index, -1 for a part of the engine's own split. `ClusterRecord.Theme` is null for a structure spawned alone; `Structure` is the anchor's. |
-| `TableText` | `Write(table)` and `Read(text, out error)`, version 1. `Read` never throws; null with an error that names the line. It reads its own version only: a field added for loot raises `Version` and reads the older one. A text cut exactly at a line end is read as a shorter table. |
+| `TableText` | `Write(table)` and `Read(text, out error)`, version 1. `Read` never throws; null with an error that names the line. It reads its own version only: a field added to the table (the signal's, phase 10) raises `Version` and reads the older one. Phase 9 added none. A text cut exactly at a line end is read as a shorter table. |
 | `TrackingSettings` | Constants: `EndedClusterMemoryTicks` 36000 (ten minutes; an hour until 2026-12-13), `OwnSplitFrames` 2. |
 
 **The tracker and the session** (`Game`)
@@ -83,15 +113,16 @@ every call into the game.
 | What | Contract |
 |---|---|
 | `ClusterTracker` (`Game/Tracking`) | Feeds the table from the game. The constructor sets the table's `GridDropped`, listens to every grid the table has, and drops from the table a grid that is not in the world. `Expect(cluster, plan)` when a job is made; `Arrived(tag, piece, grids, ownSplits)` from `PieceHandle` in the spawn's callback, by prefab index, which opens the record when the tag's piece is 0; `Ended(cluster, anchorSeen)` when the job leaves the runner (`Placed`, or `Discard` when no step saw the anchor). `Update()` once per tick before the director and the runner: ticks the table and asks the noted grids for their owners. **Since phase 8 it holds the table's ends** (`HoldEnds`): over its asking pass, whose answers are one batch, released when the pass is done; and, since the phase's review, from every close and every split (own or not) until the release in its next update, which first asks the cluster's other watched grids for their owners, whether the game has told of a change or not (reading `SmallOwners` makes the game recalculate on the spot). So a cluster ends only in the tracker's update, never inside an event of the game, and by the sum of what happened since the last update, not by its order: two changes of owner, a grid the game splits into three at once, or a grid given back just before another closes. A cluster that has really ended ends one tick later than the event. A part of an own split that is marked for close when the tracker hears of it is not taken, and a watched grid found marked for close in the asking pass leaves the table. An end's handler that throws at the release is logged and loses its own call. `Unload()`: no event changes the table afterwards. `Text()` and `static Load(text, inWorld, claimed, log, out unread)` for saving and loading; `Load` never throws. `static Claimed(grid, isPlayer)`. Every handler catches and logs `Scrapyard: error: …`. `Variable` is `Scrapyard.Table`, `UnreadVariable` `Scrapyard.Table.Unread`. |
-| `ScrapyardSession` (`Game`) | Owns everything for a session. Statics, all null on a client and outside a session: `Content` and `Prefabs` from `LoadData`; `Tracking`, `Spawns`, `Director` and `Commands` from `BeforeStart`. `static UpdateEngine(tracker, director, runner, …)` is one tick of the engine and is what the in-game cases run too. Message handler on id 21337, registered in the first update. When the engine did not start, an admin's command is answered with `NotRunning`, anyone else's with nothing. |
+| `ScrapyardSession` (`Game`) | Owns everything for a session. Statics, all null on a client and outside a session: `Content` and `Prefabs` from `LoadData`; `Tracking`, `Spawns`, `Loot`, `Director` and `Commands` from `BeforeStart`. `static UpdateEngine(tracker, director, runner, …)` is one tick of the engine and is what the in-game cases run too; its longer form takes a `LootQueue` and what to do with what its update throws. Message handler on id 21337, registered in the first update. When the engine did not start, an admin's command is answered with `NotRunning`, anyone else's with nothing. |
 
 **When the engine starts, and the order of things.**
 - `LoadData()`: the prefab loader, the content, the placeholders, the warnings about world
   settings.
 - `BeforeStart()`: `OwnerCheck`, then the engine starts: it reads `Scrapyard.Table` (a
   value that is not a string is logged as an error), makes the table with
-  `ClusterTracker.Load`, then the tracker, the runner, **the director, then the command
-  server**, which gets the director and its world. The director has a guard of
+  `ClusterTracker.Load`, then the tracker, the loot queue with its `GameLootWorld`, the
+  runner (which is given the queue), **the director, then the command server**, which
+  gets the director, its world and the queue's `IsPending`. The director has a guard of
   its own: one that cannot start is logged and leaves the commands running without it
   (`/sy director` then answers `the director is not running in this session`). It is not
   started on a table that could not be read. If anything else throws, the error is logged,
@@ -101,30 +132,31 @@ every call into the game.
 - Each update, in a frame (notes, *Background work*): the game's callbacks first; then the
   session's before-simulation update, `UpdateEngine`: the tracker's `Update`, the director's
   with the tick's whole budget of work (`SpawnSettings.SamplesPerTick`), the runner's with
-  the work the director did, so the plans of commands get what is left; each in its own
-  `try`, logged when the error changes or once in 3600 updates. Then the testing mod's
+  the work the director did, so the plans of commands get what is left, then the loot
+  queue's; each in its own `try`, logged when the error changes or once in 3600 updates. Then the testing mod's
   component, the simulation, the after-simulation.
 - `SaveData()`, at every save: sets `Scrapyard.Table` and, if there was one, the text that
-  could not be read. Nothing else, and nothing of the director. It catches and logs: that
+  could not be read. Nothing else: nothing of the director, nothing of loot. It catches and logs: that
   save then has the table of the save before it.
 - `UnloadData()`: the variables are taken out first, on every machine; then the client, the
   command server, the director and its world (nothing hands the runner a plan afterwards),
   the tracker (before the runner, so that the grids the runner's cancelled jobs close
-  change no table), the runner, the statics, and last the message handler.
+  change no table), the runner, the loot queue, each in a guard of its own and its static
+  cleared whatever the one before did, and last the message handler.
 
 **From a plan to grids**
 
-The rows of `PieceBuilder`, `PlaceholderPool` and `PrefabLoader` are phase 7's, their files
-unchanged since; the others are corrected for phase 8 (the held parent, design §6.1; the
-shared work of a tick, design §10).
+The rows of `PlaceholderPool` and `PrefabLoader` are phase 7's, their files unchanged
+since; the others were corrected for phase 8 (the held parent, design §6.1; the shared
+work of a tick, design §10) and, `SpawnRunner` and `PieceBuilder`, for phase 9.
 
 | What | Where | Contract |
 |---|---|---|
-| `SpawnRunner` | `Game/Spawning` | The one entry. `Spawn(plan, owner, done)` takes an id from the tracker's table, calls `Expect` and returns the `SpawnJob`. `PlanAndSpawn(rolled, planet or ITerrain, site, owner, done)` plans first; its log line names theme or structure, seed and site in full. `done` is called once, on the game thread, in the update the job ends, never after `Unload`; a `done` that throws is logged and the others are still called. A plan's `done` is called exactly once, also when making its job throws (logged as `ending the plan of …`). Every line goes through the runner's log guarded: a log that throws loses its line and changes nothing else; what is logged is logged after the state it reports has changed. A plan step that throws ends the plan as not planned (`planning failed unexpectedly: …`); a spawn step that throws cancels the job with its reason, and it leaves like any ended job. Constructors: `(factory, tracker)`, `(factory, starts, tracker)`, `(factory, starts, tracker, log)`; the tracker is never null. `log` gets every line of the runner, whole, with the `Scrapyard: ` prefix; the others write into the game log. `Spawn`'s `done` is an `Action<SpawnJob>` and may be null. `PlanAndSpawn`'s `done` is an `Action<ClusterPlan, SpawnJob, string>`: plan and job with a null reason when the job has ended, or neither plan nor job and the reason when the cluster can't be there. `Update(workDone = 0)` once per tick, from the session's `UpdateEngine`, after the director: `workDone` is the work the director did in the tick, and the plans get what is left of `SpawnSettings.SamplesPerTick`, each plan job charged its `PlanJob.Cost` (a spot counts by its terrain samples, and as 1 when it took none), none stepped when nothing is left; the jobs are stepped all the same. `Spawn` is also what the director is given as its spawn; jobs of commands and of the director share the block budget, and only the director's count in `MaxSpawnsInFlight`. `Unload()` at the end; `Unload` cancels every job, and grids that still come for one are closed; a job whose cancel or end throws there is logged and the others are still cancelled. `Spawn` makes the job before it calls `Expect`, so a job that can't be made leaves no expectation. |
+| `SpawnRunner` | `Game/Spawning` | The one entry. `Spawn(plan, owner, done)` takes an id from the tracker's table, calls `Expect` and returns the `SpawnJob`. `PlanAndSpawn(rolled, planet or ITerrain, site, owner, done)` plans first; its log line names theme or structure, seed and site in full. `done` is called once, on the game thread, in the update the job ends, never after `Unload`; a `done` that throws is logged and the others are still called. A plan's `done` is called exactly once, also when making its job throws (logged as `ending the plan of …`). Every line goes through the runner's log guarded: a log that throws loses its line and changes nothing else; what is logged is logged after the state it reports has changed. A plan step that throws ends the plan as not planned (`planning failed unexpectedly: …`); a spawn step that throws cancels the job with its reason, and it leaves like any ended job. Constructors: `(factory, tracker, loot = null)`, `(factory, starts, tracker)`, `(factory, starts, tracker, log, loot = null)`; the tracker is never null. **With a queue, every job that leaves the runner is handed to it** in `Update`, right after the tracker heard of the job's end and before the failure lines and every `done`, so whoever is called back finds the cluster pending; a job cancelled at `Unload` is not handed over. A runner without a queue spawns clusters that get no loot (what a case's own runner does). `log` gets every line of the runner, whole, with the `Scrapyard: ` prefix; the others write into the game log. `Spawn`'s `done` is an `Action<SpawnJob>` and may be null. `PlanAndSpawn`'s `done` is an `Action<ClusterPlan, SpawnJob, string>`: plan and job with a null reason when the job has ended, or neither plan nor job and the reason when the cluster can't be there. `Update(workDone = 0)` once per tick, from the session's `UpdateEngine`, after the director: `workDone` is the work the director did in the tick, and the plans get what is left of `SpawnSettings.SamplesPerTick`, each plan job charged its `PlanJob.Cost` (a spot counts by its terrain samples, and as 1 when it took none), none stepped when nothing is left; the jobs are stepped all the same. `Spawn` is also what the director is given as its spawn; jobs of commands and of the director share the block budget, and only the director's count in `MaxSpawnsInFlight`. `Unload()` at the end; `Unload` cancels every job, and grids that still come for one are closed; a job whose cancel or end throws there is logged and the others are still cancelled. `Spawn` makes the job before it calls `Expect`, so a job that can't be made leaves no expectation. |
 | `SpawnJob` | `Engine/Spawning` | `SpawnJob(plan, owner, factory, cluster)`; `Cluster` is the id it starts its pieces with. Order and failure rules: the anchor first and alone, each other piece once the anchor and its parent are `Added`, no more blocks started in a step than the budget (the first piece of a step whatever its size). `State` (Running, Done, Failed), `Outcomes` (one `PieceOutcome` per planned piece: Waiting, Started, Added, Failed, Skipped), `Failures` (one line per failed piece, `<structure key>: <why>`, then a cancel's reason), `StartedBlocks`. A piece not in the world `SpawnSettings.PieceTimeoutTicks` steps after its start has failed. A piece that fails takes what hangs on it along (Skipped). A job is Failed only when its anchor failed or it was cancelled. `Cancel()` and `Cancel(why)` discard every piece a step has not seen in the world; what a step has seen stays. A piece whose discard throws fails all the same, its failure saying that its discard threw; the pieces after it are still discarded, the job is Failed, and then the first exception leaves `Cancel`. A step that saw the anchor as `Added` means the cluster stays. **Since phase 8 a step also sets `IPieceHandle.KeepHeld`** on every piece that is Started or Added: true while a piece pinned on it, directly or through other pinned pieces, is Waiting or Started; from the step that starts the piece, and a cancel lets every piece in the world go (`KeepHeld` false) and discards those only started. A handle that throws there keeps no other from being told. |
 | `IPieceFactory`, `IPieceHandle`, `PieceTag` | `Engine/Spawning` | What the job sees of the game. `Start(PlannedPiece, owner, PieceTag)` never fails at once and gives a handle with `Progress` (Working, InWorld, Failed), `Failure` (why, when Failed) `Discard()` (closes the piece's grids now or when they come; safe in any state) and, since phase 8, `KeepHeld` (while true, a piece in the world that is not static is kept where it came, at rest; safe in any state). The tag is the cluster and the piece's index in the plan. The unit tests use `FakePieceFactory`. |
 | `PieceFactory`, `PieceHandle` | `Game/Spawning` | The real ones. A handle goes: builders made on a worker (`MyAPIGateway.Parallel.Start`), a wait for a placeholder, the game's `SpawnPrefab`, grids in the world, held in place while a loose piece waits for ground, and, since phase 8, any piece without a static grid, a pinned one too, while `KeepHeld` is true: it is put back where it came into the world, not where it has moved to since, and one told to stay after it was let go goes back there (the factory looks at it again). A piece with a static grid is never held. Its live grids are private to it. `PieceFactory(loader, placeholders, tracker)`; `Update(log)` once per tick, from the runner, lets waiting pieces take a placeholder, earliest first, and holds the held ones; a piece whose update throws fails alone and is let go. The log given to `Update` is the factory's log from then on, also for its handles; a log that throws loses its line. `PieceHandle(…, log, reopen)`: what throws in the game's callbacks (its arrival, the completion of the building) fails the piece through `Broke`, its grids closed, and is then logged through that log; nothing of it reaches the game. The arrival gives the placeholder back first, before anything that can throw; `PlaceholderPool.Return` frees it before it empties it. `PieceHandle` tells the tracker of its grids in the callback, by prefab index, then asks for the disconnect check of the grids that lost blocks. A piece that breaks once in the world has its grids closed but stays `Added` in its job. |
-| `PieceBuilder` | `Game/Spawning` | `Build(StructureDef, grids)` makes a piece's builders from the prefab's own, on a worker: clone, remove blocks, reset what the file carries over. Nothing else is written into a builder. `BuiltPiece.Grids` leaves out grids that processing emptied; `PrefabIndex` gives each of them its index in the prefab, `LostBlocks` whether it lost blocks. |
+| `PieceBuilder` | `Game/Spawning` | `Build(StructureDef, grids)` makes a piece's builders from the prefab's own, on a worker: clone, empty the inventories the clearing rules pick, remove blocks, reset what the file carries over. Nothing else is written into a builder. `BuiltPiece.Grids` leaves out grids that processing emptied; `PrefabIndex` gives each of them its index in the prefab, `LostBlocks` whether it lost blocks. |
 | `PlaceholderPool` | `Game/Spawning` | The 30 empty prefabs of `mods/ScrapyardCore/Data/Prefabs/ScrapyardPlaceholders.sbc`. `Take(grids)` puts the builders into a free placeholder and gives its name, or null when none is free; `Return(name)` empties it. `Missing` counts placeholders the game does not have. |
 | `PrefabLoader` | `Game/Prefabs` | `Acquire(name)` gives a prefab's grid builders, loaded if need be, and `Release(name)` ends that use; counted per prefab file, safe on any thread. A file is unloaded with its last use, and only when the loader made the game load it. The only place that makes the game load or drop a prefab. |
 | `SpawnSettings` | `Engine/Spawning` | Constants for now: `BlocksPerTick` 1000, `SamplesPerTick` 500 (the tick's work for the director's jobs and the runner's plans together), `PieceTimeoutTicks` 600. |
@@ -142,7 +174,9 @@ the four world settings; the session logs them at load.
   entry>`; `CommandKind.Director` with `AdminCommand.Switch`, a `bool?`), `ClusterList`
   (the lines of `/sy clusters`, over a copy of `Live`; the bearing, north being the pole
   at world -Y; a record whose centre is not a finite number is left out of the totals and
-  named in a line of its own), `ContentLookup.Key` (an id as typed to a key, with the
+  named in a line of its own; `[loot due] ` after the id while the `lootDue` it is given
+  says so), `SpawnReply.Lines(plan, job, rejection)` (what a spawn command answers at
+  the end, with the cluster's id), `ContentLookup.Key` (an id as typed to a key, with the
   error to show), `SpawnPlace.Ahead`, `CommandWire`. A parser error repeats a wrong word
   cut to 40 UTF-16 units (`Echo`); an id of content is repeated whole.
 - `CommandWire`: a message is a ticket, a line break and the text, at most `MostBytes`
@@ -153,7 +187,7 @@ the four world settings; the session logs them at load.
   `MessageEntered`, takes `/sy` lines out of the chat and sends them to the server with
   its ticket; what its handling of a line throws is logged, not given to the game.
   `CommandServer(content, factions, spawns, tracker, isAdmin, director = null, world =
-  null)`; `Receive(data, sender, reply)` asks whether the sender is an admin and unpacks;
+  null, lootDue = null)`; `Receive(data, sender, reply)` asks whether the sender is an admin and unpacks;
   `Run(text, sender, reply)` runs a line without asking (sender 0 is the server itself or
   a test; it is what tests call) and **fits every line it answers with** to `CommandWire.MostLineBytes`,
   late lines of a spawn or a plan too; the host is shown the same text. `/sy repeat` turns
@@ -166,7 +200,11 @@ the four world settings; the session logs them at load.
 
 - Unit tests: `projects/ScrapyardUnitTests`, one folder per engine folder; `Directing` has
   the director's (`DirectorTests` with `FakeWorld`, `CountingRandom`, `Meet`, `Known`,
-  `RecordsText`; `DirectorStatusTests`).
+  `RecordsText`; `DirectorStatusTests`); `Loot` has the roll's (with `RandomScript`, a
+  generator that checks method and bound of every draw) and the queue's (a fake
+  `ILootWorld`); `Content` has the loot, datapad and processing rules
+  (`LootAndDatapadTests`, `PrefabRuleTests`), and `Content/Complete/Expected.txt` is a
+  dump of a whole registry that changes with every field a definition gains.
 - In-game cases: `mods/ScrapyardTests/Data/Scripts/ScrapyardTests/Tests/Cases`, listed in
   `GameTestList.First()` and `Second()`. A case is an `IGameTest`: `Name`, `TimeoutTicks`,
   `Update(GameTestContext)`, called once per tick until it returns `Passed` or `Failed`
@@ -200,7 +238,16 @@ the four world settings; the session logs them at load.
   tracker and has no unit test); `HeldParentTest`; `SplitThreeTest`; in `CommandsTest` a
   `CommandServer` of its own with a fake admin check, a world that counts its reads, and
   steps that send a line through `Receive` with a ticket and check that it packs and
-  unpacks.
+  unpacks. From phase 9: `LootCase` (shared helpers: sites found by trying directions,
+  the hangar's containers by name, a grid made from the case's own builders, an
+  inventory's contents as text); `LootWorldTest` (the game's side alone, with handlers on
+  an inventory's events that add, remove or throw); `LootFilledTest` (through the
+  session's own runner and queue: the case adds its sets to the session's registry and
+  takes them out when its clusters have left the queue); `LootInterruptedTest` (a queue of
+  the case's own with one unit per tick, so that what happens between two blocks is
+  fixed to the tick); `LootNotAfterLoadTest` (first and second session);
+  `ProcessingClearsTest` (data cleared by kept references, then made into grids). The
+  testing mod has a container type of its own without items (`Data/ContainerTypes.sbc`).
 - **A case does not dispose its suspended iterator**; it clears the reference (section 5).
 - To run: `tools/Run-Tests.ps1 -TimeoutSeconds 590`; the last line is `RESULT: passed` or
   why not (notes, *Running the tests*). **A case added to or taken out of `GameTestList`
@@ -268,6 +315,40 @@ Taken in phase 8, by Hendrik unless marked:
   on the job's planet; error lines are held back per kind; the status shows eight players
   (the one who typed, the connected, then offline records) and no heading.
 
+Taken in phase 9, by Hendrik unless marked:
+
+- **Nothing of loot is saved, and nothing is continued after a load.** A cluster whose
+  loot had not begun at a save keeps what its prefabs have; a piece half filled stays so.
+  The record has no loot field and `TableText` stays version 1 (design §8).
+- **Loot never takes anything out of an inventory.** It was first built to empty what it
+  fills; the review of the phase showed that a player's deposit could be lost, and he
+  asked whether loot has to clear at all. MES and LiteNPCSpawner clear, when asked to, in
+  the prefab's data before the spawn; so does the engine now.
+- **Clearing is a processing rule, `<ClearInventories>`,** with `Name`, `Type` and
+  `Subtype` compared exactly; all that are set must match; no wildcard and no "contains";
+  with none it clears the whole piece. A gas tank is a block like another: its inventory
+  is cleared when picked, and nothing is done about its gas. The example clears its cargo
+  containers.
+- **A container that is full is full:** a fill the game adds nothing to counts as "left"
+  and gets no datapad. No special handling.
+- **Only a block's first inventory is filled** (for now), as MES does.
+- **Loot is not promised to repeat.** The plan repeats with its seed; what goes into a
+  block is the game's own roll.
+- **A structure spawned alone** takes the loot of the defaults of the anchor's mod.
+- **Datapads:** a set that runs out gives no more datapads in that cluster; the used
+  entries are kept per cluster only. A datapad over 999 units of body, 250 of title or 900
+  bytes of both, or with a character outside the Basic Multilingual Plane, is an error
+  that leaves out that one entry. All three size checks stay, the body's too although the
+  byte limit is reached first today: a safeguard for when a limit changes.
+- **`[loot due]` in `/sy clusters`;** the spawn commands' reply names the cluster.
+- **Left as they are, from the second review:** a clearing rule written with `xsi:nil`
+  (it loads as the rule without selectors) and a game localization token in a datapad's
+  text (the game's datapad screen expands it). Stronger assertions for
+  `processing-clears` went to the roadmap instead of into a task.
+- The main model's, accepted in review: a cluster's loot begins three ticks after its job
+  ended; the blocks of a piece are listed in a fixed order; a fill is told by the sum of
+  amounts before and after; the weight-0 warnings are given in the validator's last pass.
+
 ## 5. Where the game bites
 
 Each is in the notes at the place named, with what was read or measured. From the phases
@@ -318,8 +399,8 @@ Found in phase 8:
   builder have no mod storage; a character has, and loses it at a respawn (*Persistence*).
 - **A save can fall between the anchor's arrival and the runner's next update:** at a
   dedicated server's restart the game delivers the prefab callbacks and saves without
-  another update of the components. No longer the director's concern, as it saves nothing;
-  it matters to whatever phase 9 saves per piece (*Persistence*).
+  another update of the components. Neither the director's concern nor loot's, as both
+  save nothing; it matters to whatever a later phase saves per piece (*Persistence*).
 - `MyAPIGateway.Players.TryGetIdentityId(steamId)` knows players who are not connected and
   gives 0 for none (*Admin commands*). `Players` with a real player was seen by hand only.
 - **A message over 2000 bytes is dropped by the client without a word;** the chat field
@@ -346,32 +427,74 @@ Found in phase 8:
   planet's collision appears, breaks and digs the ground. Why is not established (*Why
   only the first truck there breaks*; roadmap, *Found in phase 8*).
 
+Found in phase 9, all in the notes under *Loot*:
+
+- **`GenerateContent` tops up.** Of each kind it draws, it adds what is missing to the
+  drawn amount, counts what is there only from one whole unit, cuts to the room there is
+  and adds to an existing stack. A second fill of the same type adds little or nothing.
+  It is game thread only and changes shared definition state; a handler that throws at
+  its first item leaves the type's selection set until `DeselectAll()`.
+- **A container type's `CountMax` is excluded** (`CountMin` 1, `CountMax` 4: one to three
+  kinds). A cargo container's `ContainerType` in a prefab fills nothing in the engine's
+  spawns.
+- **Handlers on an inventory's events run inside the engine's calls** and can add, remove
+  or throw there: hence the sum before and after, and no trust in a count of stacks.
+- **`CanItemsBeAdded` asks volume, mass and constraint, not item slots,** and was wrong
+  for a refinery and an oxygen generator in the spike; `AddItems` into a full inventory
+  adds nothing and says nothing.
+- **`GetCubeBlock(pos)` answers for every cell of a block,** and a block keeps its entity
+  id through a split: a block is found again by grid, `Min` and id together.
+- **Where a prefab's data carries items:** component inventories, nested aggregates, a
+  production block's two inventories, and an old `Inventory` field on eleven builder
+  types; a drill, a missile launcher and an oxygen generator read that field whatever
+  their components hold. Clearing the components alone leaves blocks filled.
+- **The XML serializer drops attributes it does not know,** also with the `xsi` prefix:
+  a selector lost that way would turn a narrow clearing rule into one for the whole
+  piece, so the scan for unknown names reports it.
+- **The datapad screen cuts a body to 999 units** when it opens and saves that on OK; it
+  also expands the game's localization tokens.
+- **An inventory's change goes to a client in one packet per item,** never divided: an
+  item that does not fit is tried for ever and holds back that inventory's later changes
+  for that client. About 1000 bytes of title and body fit; read and worked out, not seen
+  with a client.
+- **The game's network writer can break a string around a character outside the Basic
+  Multilingual Plane,** and the XML sector file loses such a character; a world is loaded
+  from the XML only when the binary sector file is missing.
+
 ## 6. Open, most pressing first
 
 The full list with phases is the roadmap's.
 
-1. **The review of the whole phase 8 is done** (2026-12-13; three readers of Astra's, each
-   in a worktree of its own: the engine code, the game-side code, the tests against the
-   plan; two rounds of fixes by the Opus agent, each read again). Fixed: a cluster that
-   ended for good on a claim given up before another grid closed or split (section 3,
-   `ClusterTracker`); the theme pick, which gathered and sorted the themes again for
-   every theme it passed over (`ThemeDraw`); a split part already marked for close that
-   was tracked for ever; `GameDirectorWorld`'s constructor; the heading warning's words;
-   tests for 37 changes of the code no unit test had noticed (the chance at 0.6, the
-   budget between two jobs, a job that throws seen from the director, the owner handed
-   to the spawn, and others); a run that passed with a case missing (`InGameCases.txt`);
-   deadlines, checked logs and guarded cleanup in the phase's cases. **Left, and in the
-   roadmap under *Found in phase 8*:** the last grid check can miss what was built in the
-   same frame; permanent death leaves a grid claimed; what only a collaborator that calls
-   back in reaches in the director; a saved clock near `long.MaxValue`; a logger that
-   throws; the tracker's `Unload` releasing ends without asking.
-2. **What a plan for phase 9 must answer early** (roadmap, the points marked phase 9):
-   loot and datapads roll from the plan's `LootSeed`, not the job's seed; the record needs
-   a field per piece for whether it is filled, which raises `TableText.Version`, and
-   filling at load what a save left pending (and the save that falls right after the
-   anchor, section 5); a cluster without a theme (`/sy structure`) has no loot defaults;
-   whether filling counts in a tick's budget (design §10). A spike first if the notes'
-   *Loot* marks anything as not run.
+1. **Phase 9 was reviewed as a whole twice by Astra** (2026-12-13; by reading the code
+   and the game, without running). The first, at `d589ba5`, had thirteen findings: the
+   lost deposit became tasks 8 and 9, the content rules task 10, the rest went to the
+   roadmap. The second, at `d37db4d`, found nothing to fix before the run by hand; of its
+   three points for the phase Hendrik left two as they are (section 4) and sent one to
+   the roadmap. **Left, and in the roadmap under *Found in phase 9*:** the 900-byte limit
+   and a generated datapad seen with a real client; the cost of listing and rolling a
+   very large piece in one unit; an exception in a game lookup during validation that
+   empties the registry; a live reload of content while clusters wait for loot; no
+   diagnostics that say why one container got nothing; no case with a theme's or a
+   director's cluster through the session's loot; another mod's ownership handler
+   running inside the loot's own look at the owners; container types that draw nothing
+   or far too much; `processing-clears` not noticing a lost inventory; the game's own
+   story datapads from some vanilla container types. **The review of phase 8** and what
+   it left is in the roadmap under *Found in phase 8*.
+2. **What a plan for phase 10 must answer early** (roadmap, the points marked phase 10):
+   the record's field for whether the signal is active, which raises `TableText.Version`
+   and must read version 1; nothing hears of clusters that end at load; a cluster without
+   a theme has no signal defaults; how a client is driven in a test (a small client
+   plugin may be needed), which would also give the client checks phase 9 left open. A
+   spike first: the notes' *Marker sync* is from reading and one early run. **The list
+   Hendrik ran by hand in phase 9,** for whoever repeats it after a change to loot:
+   `/sy structure "(NPC-SY) Dumpster #01" seed 1` gives the datapad *Day 41*, `seed 4`
+   *Notice to all tenants*, `seed 2` none; `/sy theme Farm seed 4` gives *Notice to all
+   tenants* in its first dumpster; `/sy structure "(NPC-SY) KCLang Truck #03" seed 5`
+   gives ice in the truck's generator; `/sy structure "(NPC-SY) Hangar #01" seed 1` and
+   `/sy theme Farm seed 1` show prefab contents with loot beside them; `/sy repeat <id>
+   here` repeats a dumpster's story; then a director's cluster, a datapad opened and
+   saved with OK, and a save and reload with an item taken out in between. The seeds
+   hold for the example content and the roll as built.
 3. **Two placement jobs at once can stand closer than the clearance** (a reservation
    refuses overlap only; reproduced at 130 m against 300 m). One slot cannot. Fix it
    before `MaxSpawnsInFlight` goes above 1.
@@ -383,8 +506,12 @@ The full list with phases is the roadmap's.
    upload.
 6. **Not explained:** the runner's single updates of 9 to 12 ms. Offered to Hendrik and
    not answered: time the same stretch around an empty body as a control.
-7. **Known limits as built, told to Hendrik:** a spawn whose callback never comes holds
-   its slot for ever; the jobs' own error lines are not held back; players due in one tick
+7. **Known limits as built, told to Hendrik:** of loot: a block the fill added nothing to
+   is "left" in the cluster's line without a reason; a later rule cannot pick a block an
+   earlier rule picked, also when that fill added nothing, and its rolled story is spent;
+   a datapad needs a block the fill added to; a saved table clock at `long.MaxValue`
+   never begins a cluster's loot. Of the phases before: a spawn whose callback never
+   comes holds its slot for ever; the jobs' own error lines are not held back; players due in one tick
    are evaluated in the order first seen; a piece times out at its 601st look; the list
    shows a cluster about to end as live for one tick; a trigger with fractions can read
    `6000 of 6000 m` just before it is reached; a ticket that is not the engine's own 16
@@ -404,7 +531,12 @@ The full list with phases is the roadmap's.
    start that throws throws for the job's third piece, where the phase 7 plan says the
    second (the second is the one being built when the job is cancelled, which is what the
    part checks).
-8. **Exercised by no test.** Of phase 8: seven of the ten kinds of error line (a test
+8. **Exercised by no test.** Of phase 9: anything of loot on a client (a fill and a
+   datapad as a second client sees them, a late joiner, a 900-byte datapad under
+   traffic); that nothing tries to go on in the first 300 ticks after a load (the queue
+   is new and empty, read); seven of the eleven old inventory fields in a clearing (read);
+   a gun's loaded rounds after a clearing; the guard for a block that throws while it is
+   listed; the network writer's fault with a surrogate pair (read only). Of phase 8: seven of the ten kinds of error line (a test
    reaches `Players`, `Evaluating` and `Finding`); that a placement job uses `ThemeDraw`
    (the result is the same without); the tracker's asking of the other grids after a
    split; `TakeOut` not
@@ -430,7 +562,7 @@ The full list with phases is the roadmap's.
    the real chat box (by hand only); a pasted copy of a cluster's grid (by hand only); a
    prefab grid emptied by processing; a merge; a split in the own-split window of a grid
    that lost no blocks.
-9. **For phase 11:** `DirectorSettings` into the settings file, the checks `Warnings()`
+9. **For phase 11:** `LootSettings` and `DirectorSettings` into the settings file, the checks `Warnings()`
    lacks, a warning for an absurd scatter distance, how much the director logs (roadmap).
 10. **The truck on the steep site** (section 5): run again before spawn protection is
     decided (roadmap, phase 11a).
@@ -457,8 +589,18 @@ The full list with phases is the roadmap's.
   the same time each get a worktree of their own, since they break the code on purpose;
   a re-check of changes that are not committed works on the shared checkout, is told
   never to restore or reset a file, and tries its own changes in a copy.
-- **Before a task is briefed, Hendrik is asked whether Astra reviews its plan first.** He
-  wanted that for the tasks that carried design decisions, and it changed each of them.
+- **Astra reviews each development task's plan text before it is briefed,** by default
+  (since phase 9; it changed every task). The main model then brings Hendrik the findings
+  and the changed text and asks to commit the plan and brief the task. A task taken out
+  before its brief has its review cancelled.
+- **The order of a task:** plan text, Astra's review of it, Hendrik's word, the plan's
+  commit, the brief, the Opus agent's build and run, the main model's own read and its
+  own full run, Astra's review of the result, the findings back to the same agent, the
+  main model's run again, Hendrik's approval, two commits. A run the agent reports is
+  not relied on: in phase 9 one report carried the times of an earlier run.
+- **In phase 9 Astra reviewed by reading** the code and the decompiled game, and by small
+  experiments outside the repository; it did not build or run the suite, and it must not
+  change a file while the in-game suite runs.
 - **What a review does:** it gets the files, the plan and the decisions, never the earlier
   conclusions; it reproduces by running; it breaks the code on purpose to see whether a
   test notices, and names the test; it reads the fixes of a round again; it keeps what a
@@ -475,7 +617,13 @@ The full list with phases is the roadmap's.
   at most 72, no full stop), a blank line, then the explanation in the body, wrapped at 72.
 - **A phase ends with a review of the whole phase,** after its last task: independent
   readers of the engine code, the game-side code and the tests against the plan, their
-  findings fixed by the Opus agent, the fixes read again, one commit.
+  findings fixed by the Opus agent, the fixes read again, one commit. In phase 9 Hendrik
+  asked for it before his run by hand, and again after the rework it caused; what it
+  finds becomes tasks of the phase, roadmap points, or is left by his decision.
+- **A brief forbids the developer** every git command that changes anything, every change
+  under `docs/` and in `Reference Addons`, and any change to the example mods' content
+  that Hendrik has not approved. The reference add-ons (MES, LiteNPCSpawner, the old
+  Scrapyard core) are read to see how others do a thing, never changed.
 - A phase gets a plan in `docs/plans/`, written when the phase before it is done. A phase
   that depends on game behaviour nobody has seen starts with a spike task, and the plan is
   rewritten after it. Where the work changes a plan, the plan is amended; what was built

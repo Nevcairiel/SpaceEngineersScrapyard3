@@ -2,7 +2,8 @@
 
 > **Written 2026-12-13.** Task 1, the spike, is done; its findings are below and in the
 > notes (*Loot*). Tasks 2 to 7 were written out after it and after Hendrik's answers, and
-> rewritten after Astra's review of the plan (19 findings). Tasks 2 to 10 are done. No
+> rewritten after Astra's review of the plan (19 findings). All tasks are done and the phase is closed (handoff:
+> `2026-12-13-phase-9-handoff.md`). No
 > question is open. Task 6 was cut in two after Astra's review of its text (tasks 6 and 7;
 > the run by hand and the documents are task 11). After Astra's review of the whole phase
 > Hendrik decided (2026-12-13) that loot no longer clears an inventory: clearing becomes
@@ -1478,6 +1479,16 @@ line and, while the cluster lives, in `/sy clusters`.
   made, in each round on its own.
 
 ### Task 11: The run by hand and the documents
+
+**Done (2026-12-13).** Before the run Hendrik asked for a second review of the whole
+phase by Astra (at `d37db4d`, by reading): nothing to fix before the run. Of its three
+points for the phase he left two as they are (a clearing rule written with `xsi:nil`; a
+game localization token in a datapad's text) and sent the third, stronger assertions in
+`processing-clears`, to the roadmap with the points that can wait. He confirmed that a
+gas tank is a block like another and that a full container gets no special handling.
+His run in single player, by the list in the handoff (section 6, point 2): all looks
+good. Nothing was reported from a second client. The documents were brought to what was
+built, and the handoff after phase 9 replaces the one after phase 8.
 
 Hendrik's run in single player: the containers of a director's cluster, a datapad read
 in the game, a structure spawned alone; if a second client is at hand, an inventory

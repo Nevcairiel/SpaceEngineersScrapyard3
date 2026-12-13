@@ -225,8 +225,8 @@ The rebuild replaces MES with a purpose-built spawning engine. The reasons:
 
    *Loot and datapads*
    - a loot rule matches at least one block type, and has either `Count` or `Fraction`
-   - a loot rule's container type exists in the game; one that doesn't costs the rule, and the
-     set stays
+   - a loot rule's container type exists in the game and holds items; one that doesn't
+     costs the rule, and the set stays
    - a block type in a loot rule or a processing rule that the game doesn't have (warning: it
      matches nothing, and may belong to a block mod that isn't loaded; the rule stays)
    - a loot rule whose block types occur in no structure that can get its rule set (warning).
@@ -234,10 +234,10 @@ The rebuild replaces MES with a purpose-built spawning engine. The reasons:
      it, or spawned alone (§9) from its mod's defaults, with what its slots can give, when
      those defaults name an `Owner`. A slot that never places anything (`Chance` 0 or a
      `Count` of 0) gives nothing here.
-   - a datapad whose text is over 1000 or whose title is over 250 UTF-16 units, which the
-     game would cut (error for that entry, which is left out); a character outside the
-     Basic Multilingual Plane in either (warning: a world loaded from its XML sector file
-     loses it)
+   - a datapad whose text is over 999 or whose title is over 250 UTF-16 units, whose title
+     and text together are over 900 bytes of UTF-8, or that holds a character outside the
+     Basic Multilingual Plane in either (§4.2, *Datapad set*). Each is an error of its own
+     for that entry, which is left out; the rest of the set loads
    - datapad entries have a title and a body; placeholders are known (§4.2, §14)
 
    *Content that can never appear*
@@ -246,8 +246,10 @@ The rebuild replaces MES with a purpose-built spawning engine. The reasons:
      both required and blocked (warning)
    - what is written so that it never does anything (warning): a theme or pool entry with a
      `Weight` of 0, a slot with a `Count` or `Chance` of 0, a loot rule with a `Count` or
-     `Fraction` of 0, datapads with a `Count` or `Chance` of 0 or from a set without entries,
-     a slot of a theme whose conditions can't hold together with the theme's
+     `Fraction` of 0, datapads with a `Count` or `Chance` of 0 or from a set without entries
+     or with weights of 0 only, a datapad entry with a `Weight` of 0, a loot rule set that
+     something names and that has no rule left, a slot of a theme whose conditions can't
+     hold together with the theme's
 
    *Grids and ground*
    - static grids are large grid (§4.2)
@@ -689,6 +691,13 @@ owns the slot.
 **Processing rule set.** A named list of prefab processing rules (§6.2), such as
 `StripLegacyHelpers`. Structures, profiles and the mod defaults refer to it by id with
 `Processing`.
+- `<RemoveBlocks>` removes blocks and `<ClearInventories>` empties inventories. Both pick
+  their blocks with `Name` (the block's custom name), `Type` and `Subtype`. Each is
+  compared exactly, case included; there is no wildcard and no "contains". A rule with
+  several of them picks only blocks that match all it names.
+- `<RemoveBlocks>` needs at least one of the three. `<ClearInventories />` without any
+  empties every inventory of the piece; one whose attributes are all written empty is an
+  error.
 
 **Loot rule set.** Maps block types to vanilla container type definitions.
 - Each rule lists block definition ids (type and subtype), a container type id, and how many
@@ -704,14 +713,26 @@ owns the slot.
   takes the theme's. The first match is used alone; rule sets are never combined. "The theme's" means
   the theme's final value, from the theme or its own mod's defaults. The structure's mod
   defaults play no part, so a structure from an add-on mod gets the loot of the theme it
-  stands in.
-- With `Fraction`, the number of blocks is rounded to the nearest whole number, and a fraction
-  above 0 fills at least one block where the structure has any.
+  stands in. A structure spawned alone (§9) has no theme: there the last step is the
+  `Loot` of the defaults of the anchor's mod, also for a piece its slots bring from
+  another mod.
+- With `Fraction`, the number of blocks is rounded to the nearest whole number (a half
+  goes up: 0.7 of five blocks is four), and a fraction above 0 fills at least one block
+  where the structure has any.
 - A `Block` without `Subtype` matches every subtype of that type.
 - A block is filled at most once. Rules are applied in the order written, and a later rule
-  picks only among blocks no earlier rule has filled.
+  picks only among blocks no earlier rule has filled: its `Fraction` is a share of those
+  that are left.
+- A rule whose roll picks no block fills nothing and drops no datapads.
 - Loot is applied after spawning, the same way the game fills its own containers (§7). The
   container tables themselves stay vanilla `ContainerTypeDefinition` files in the content mod.
+- **Loot adds; it takes nothing out.** A block keeps what the prefab has in it, and the
+  fill comes on top: of each kind the container type draws, the game adds what is missing
+  to the drawn amount, so a block that already holds that much of it gets none. A
+  container that should hold loot only is emptied by a `<ClearInventories>` rule in the
+  structure's processing (§6.2).
+- Only a block's first inventory is filled. For a refinery or an assembler that is the
+  input, which takes little of most loot.
 - A rule can also drop **datapads** with a story text into the blocks it fills (see *Datapad
   set* below):
   - `From`: the datapad set to draw from.
@@ -719,6 +740,8 @@ owns the slot.
   - `Count`: how many datapads, a number or a range. Default 1. Each goes into a different
     block among those the rule just filled, so a datapad always lies alongside loot. If the
     rule filled fewer blocks than that, the rest are left out.
+  - A datapad goes only into a block the fill added something to. One that finds no room
+    there is left out; it is not given to another block, and its entry counts as used.
 
 **Datapad set.** A named list of texts for datapads, written in a content file.
 - Each entry has a `Title` (the datapad's name in the inventory) and a body text. An optional
@@ -727,18 +750,29 @@ owns the slot.
   and the empty lines at the start and end, and keeps the blank lines between paragraphs.
   The text has to be in one piece: a comment or a CDATA section in the middle of it is an
   error for that entry, because the game's reader would keep only the part after it.
-- Entries are picked at random by weight. Within one cluster no entry is used twice, as long as
-  the set has unused entries left.
+- Entries are picked at random by weight. Within one cluster no entry is used twice. When
+  every entry of a set that can be picked is used, that set gives no more datapads in that
+  cluster.
 - The datapad is the game's own datapad item, so players read, carry and trade it as usual.
 - Later, an entry can also carry a **lead** to another site (§14): a few extra attributes and a
   `{GPS}` placeholder in the text. The first version doesn't build this, but it reserves
   `{…}` placeholders: it knows none yet, so any placeholder in a text, `{GPS}` included, is a
   validation error, so stories
   written now stay valid when leads arrive. A literal brace is written doubled (`{{`).
-- Validation: a rule naming a set that doesn't exist is an error; an entry with an empty title
-  or body, or with a title over 250 or a body over 1000 UTF-16 units (the game's limits,
-  measured on the text as the player reads it), is an error for that entry, which is left
-  out. A character outside the Basic Multilingual Plane, such as an emoji, is a warning.
+- Validation: a rule naming a set that doesn't exist is an error. An entry is left out, each
+  with an error of its own, when:
+  - its title or body is empty;
+  - its title is over 250 UTF-16 units, which is all the game keeps;
+  - its body, as the player reads it, is over 999 UTF-16 units: the game keeps 1000, but
+    its datapad screen cuts the last one off when a player opens the datapad and saves it;
+  - title and body together are over 900 bytes of UTF-8 (an ASCII letter is one byte, `ä`
+    two, `界` three): the game sends a new datapad to a client in one network packet, and
+    a larger one may never arrive and would hold back that inventory's later changes for
+    that client. Today this limit is reached before the body's; the body's stays for the
+    day this one is raised;
+  - title or body holds a character outside the Basic Multilingual Plane, such as an
+    emoji: the game can't send it to a client safely, and a world loaded from its XML
+    sector file loses it.
 
 **Shared values: mod defaults and profiles.** Today's content repeats the same values many
 times. All 208 prefabs need the same processing rule, every theme has the same owner and loot,
@@ -1170,7 +1204,11 @@ and has no random number code of its own.
 - *Its first two draws are two further seeds.* Every plan of that content starts a new
   generator from the first, the plan seed, so each candidate site is planned from the same
   draws and a plan does not depend on how many candidates failed before it. The second, the
-  loot seed, is for what is rolled once the cluster is planned: loot and datapads.
+  loot seed, is for what is rolled once the cluster is planned: which blocks are filled
+  and which datapads go where. **The plan repeats with its seed; the loot is not promised
+  to.** What goes into a block is the game's own roll, without a seed, and the blocks to
+  pick from are not always the same (a piece may be missing, a grid claimed, a part come
+  loose).
 - *The theme pick and the candidate centres* are drawn apart from the content's generator,
   from a second one of the job's own that is started from the same seed in another way, in
   a fixed order: one draw for each pick of a theme, three for each candidate. So the spawn-theme
@@ -1527,6 +1565,20 @@ Processing rules are defined in content and applied to the cloned builders befor
   test prefab of the testing mod does, and the in-game test spawns it. The Remote Controls
   also define which way is up for many prefabs (§4.2), so the engine reads the piece frame before
   it removes them. The current prefabs then keep their orientation, except the eleven in §11.
+- **Clear inventories** of the blocks a rule picks, the same way, or of the whole piece
+  when the rule names nothing (§4.2). The items are taken out of the cloned builders, so
+  the block comes into the world empty and no player ever sees them.
+  - Every inventory of a picked block is emptied: those of its components, a production
+    block's input and output, and the older inventory fields some block types still read.
+  - Left alone: a block's settings and its inventory's limits, the gas in a tank, a
+    cargo container's `ContainerType` (the engine's spawns don't ask the game for random
+    cargo, so it fills nothing), what is built into a block, and the rounds loaded in a
+    gun.
+  - A reactor that is cleared has no fuel, like any block that is: an author who wants a
+    structure to run names the blocks to clear and leaves the reactor out.
+  - Processing is applied to every spawn of the structure, whether it gets loot or not.
+  - The example clears its cargo containers with
+    `<ClearInventories Type="CargoContainer" />` in `StripLegacyHelpers`.
 - **Room for later:** damage or partial build states, colour or skin variation, removing a random
   fraction of blocks, and turning functional blocks off.
 
@@ -1558,14 +1610,31 @@ Once a piece's grids are in the scene:
 1. **Tracking.** In the tick a piece's grids come, they are added to their cluster's record
    by their entity ids (§8). The anchor's grids open the record.
 2. **Loot.**
-   - Clear the inventories of the blocks the loot rules target.
-   - Loot is rolled per structure, once all its grids are in the scene. For each rule, pick N
-     of the structure's matching blocks at random and fill them from the container
-     type, the same way the game fills its own containers. MES does exactly this.
-   - Filling runs on the game thread under its own per-tick budget (containers per tick), so a
-     large cluster's loot is spread over a few ticks.
+   - A cluster's loot begins when its spawn job has ended and three more ticks have passed,
+     in which the parts that came loose at spawn (§6.2) are sorted into the record. Its
+     pieces are taken in the order of the plan.
+   - Loot is rolled per structure. For each rule, pick N of the structure's matching
+     blocks at random and fill them from the container type, the same way the game fills
+     its own containers. Every block with an inventory counts, finished or not. Only its
+     first inventory is filled.
+   - Loot only adds. Nothing is taken out of an inventory here: what the prefab has in a
+     block stays unless processing cleared it before the spawn (§6.2), and the fill tops
+     up what is there (§4.2).
+   - Filling runs on the game thread under its own per-tick budget (containers per tick,
+     §10), so a large cluster's loot is spread over a few ticks.
+   - **A player's inventory is never filled.** Before every block the engine looks again:
+     the cluster's record is still live, the grid is still in it under that piece, and no
+     player owns a block of the grid, asked of the game afresh. A block is found again by
+     its grid, its place in the grid and its own id; one that is gone, replaced, moved to
+     another grid by a split, or on a claimed grid, is left as it is. The rest goes on.
+   - A fill the game added nothing to (nothing fits, or the block already holds what the
+     type would give) is no error: the block counts as left and gets no datapad.
    - A rule with datapads then adds them to blocks it just filled (§4.2). The entries already
      used are tracked per cluster, so one cluster doesn't hold the same story twice.
+   - When a cluster is through, one line goes to the log: how many blocks were filled and
+     how many left, how many datapads were added and how many left out, and whether the
+     cluster ended before its loot was done (§9).
+   - Nothing of loot is saved, and nothing is continued after a load (§8).
 3. **Static grids** are already static from the builder. Dynamic grids may settle, slide or roll
    on uneven ground, as they do today. That's accepted: on a bad slope it adds to immersion.
 4. **No spawn protection.** The design first had grids spawn with block damage off for a few
@@ -1613,8 +1682,8 @@ spawners keep theirs. Nothing is written into a grid.
   and whether the grid has a block that can have an owner. Whether a player owns one of its
   blocks is not saved: the world says it again at load.
 
-Later the record also says, per piece, whether its loot has been filled (§7; loot counts
-apply per piece), and whether the cluster's signal is still active (§8a).
+Later the record also says whether the cluster's signal is still active (§8a). It says
+nothing of loot: nothing of loot is saved (below).
 
 An ended cluster leaves an entry of its centre, its radius and the tick it ended (§5.4).
 
@@ -1709,8 +1778,9 @@ can be finished:
   cluster stays as it was saved, even if a `Required` piece is missing. The window is a few
   ticks, and a half-built ruin is acceptable here. After the load the cluster is no longer
   being placed, and is looked at for its end like any other.
-- Loot is finished. Once the record says which pieces still wait for their loot (above,
-  "Later"), those are filled at session load. The record holds no such field now. Datapad entries may repeat within such a cluster.
+- Loot is not continued. Nothing of loot is saved: a cluster whose loot was not begun
+  when the world was saved keeps what its prefabs have (after processing), and a piece
+  that was half filled stays half filled. The window is a few ticks after the spawn.
 
 **Why there is no marker on the grids.** A marker in a grid's mod storage would be copied
 with the grid, so a pasted copy would count as the engine's. A part that splits off gets no
@@ -1841,12 +1911,15 @@ structure is repeated whole.
     <x> <y> <z>`, the position with all its digits. The same id with that seed and that
     position after `at` gives the same cluster again. Then comes `not placed: <why>`, or,
     when the job has ended, two lines together: `planned 16 pieces, 2 left out` and
-    `spawned 16 pieces` or `spawned 15 of 16 pieces: <the first failure>`.
+    `spawned 16 pieces as cluster 7` or `spawned 15 of 16 pieces as cluster 7: <the first
+    failure>`. A spawn that added no piece names no cluster. The loot follows a few ticks
+    later (§7) and has its line in the log, not in the reply.
 - **`/sy clusters [within <m>]`** lists the live clusters whose centre is within the distance
   of the admin (10000 m when none is given), nearest first, at most 10, one line each: its
   id, its theme or structure, its seed, how many grids its record has and how many of them
   count (§5.1), the distance in whole metres and the bearing as one of eight points of the
-  compass, and `being placed` while its job runs. A last line gives how many live clusters
+  compass, and `being placed` while its job runs. `[loot due]` stands right after the id
+  from the end of the cluster's job until its loot is through (§7), usually a few ticks. A last line gives how many live clusters
   and how many ended-cluster entries (§5.4) lie within the distance, the distance as it
   was given, and how many more lie near than are listed. A live cluster whose centre is
   not a finite number (only a hand-edited save can give one) lies in no distance: it is
@@ -1861,7 +1934,8 @@ structure is repeated whole.
   or its structure when it has none, again with its seed: at the site its record holds, as
   it was given to the planner, ahead of the admin with `here`, or at the place given. The
   replies are those of `/sy theme`. At its own site with the cluster still standing, the new
-  cluster comes into the old: that is what was asked for. An id no live cluster has is
+  cluster comes into the old: that is what was asked for. The plan is the same again; the
+  loot is rolled anew and may differ (§5.2). An id no live cluster has is
   answered with a line that says so and points to `/sy clusters`: an ended cluster keeps no
   seed (§5.4), and can only be repeated from the seed and site in the log. A record whose
   site or centre is not a finite number is refused with a line that says so, wherever it
@@ -1924,7 +1998,10 @@ structure is repeated whole.
 **Logging.** As built, everything goes to the game's log: the load summary, warnings,
 errors, and for each of the director's jobs a line with its theme and seed, a line with the
 site in full precision when it spawns, and a line with how it ended (the cluster's id, or
-why it failed). How much of that stays in the game's log is settled with the engine's own
+why it failed). Every cluster whose loot was taken up gets one line when it is through:
+`Scrapyard: loot: cluster 7: 5 filled, 1 left, 1 datapads`, with `, 1 datapads left out`
+and `, ended before its loot was done` when they apply; a block that threw, or a fill that
+failed, has an error line of its own. How much of that stays in the game's log is settled with the engine's own
 file (phase 11), which is planned as follows.
 - **The engine's own log file** in world storage: content load summary, validation errors, and
   (optionally) placement decisions and rejections with reasons, each job with its theme, its
@@ -1945,7 +2022,7 @@ file (phase 11), which is planned as follows.
 | Grid queries | one sphere query for nearby grids per candidate, and one more with the plan |
 | Clusters | per area only (`MaxClustersPerArea` within `AreaRadius`, §5.1); no global cap |
 | Prefab parsing | once at session load, then again in the background per spawn (§6.1) |
-| Loot filling | a number of containers per tick (§7) |
+| Loot filling | 25 units per tick over all clusters (`ContainersPerTick`; 0 turns loot off): a unit is a piece begun (its blocks listed and rolled) or a block the roll picked (§7) |
 | Signal discovery | every player, every few seconds, against the cluster table (§8a) |
 
 The engine runs nothing per grid per tick after spawning, but for the first ticks of a loose
