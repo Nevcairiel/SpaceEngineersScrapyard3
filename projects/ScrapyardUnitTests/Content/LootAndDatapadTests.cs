@@ -475,10 +475,10 @@ namespace Scrapyard.UnitTests.Content
             Assert.Empty(_log.Messages);
             ProcessingRuleSet set = Assert.Single(content.ProcessingRuleSets);
             Assert.Equal("Strip", set.Id);
-            Assert.Equal("DeleteThisBlock", set.Rules[0].Name);
-            Assert.Null(set.Rules[0].Type);
-            Assert.Equal("RemoteControl", set.Rules[1].Type);
-            Assert.Null(set.Rules[1].Subtype);
+            Assert.Equal("DeleteThisBlock", set.RemoveBlocks[0].Name);
+            Assert.Null(set.RemoveBlocks[0].Type);
+            Assert.Equal("RemoteControl", set.RemoveBlocks[1].Type);
+            Assert.Null(set.RemoveBlocks[1].Subtype);
         }
 
         [Theory]
@@ -491,9 +491,75 @@ namespace Scrapyard.UnitTests.Content
             // A set that has lost a rule would leave blocks in that are meant to go, so the whole set goes.
             Assert.Equal(2, _log.ErrorCount);
             Assert.Contains("rule 1: <RemoveBlocks> needs a Name, a Type or a Subtype", _log.Messages[0].Text);
-            Assert.StartsWith("this set has an error (see above)", _log.Messages[1].Text);
+            Assert.Equal("this set has an error (see above). With a rule missing, pieces would keep blocks or items they are meant to lose, so the set is not used", _log.Messages[1].Text);
             Assert.Empty(content.ProcessingRuleSets);
             Assert.True(content.IsRejected("ProcessingRules", "Strip"));
+        }
+
+        [Fact]
+        public void ClearingRulesAreRead()
+        {
+            var content = Build("<ProcessingRules Id=\"Empty\"><ClearInventories Name=\"Spare parts\" /><ClearInventories Type=\"CargoContainer\" />"
+                + "<ClearInventories Subtype=\"LargeBlockSmallContainer\" /><ClearInventories Type=\"CargoContainer\" Subtype=\"LargeBlockSmallContainer\" Name=\"Spare parts\" />"
+                + "<ClearInventories Type=\"CargoContainer\" Subtype=\"\" Name=\"\" /></ProcessingRules>");
+
+            Assert.Empty(_log.Messages);
+            ProcessingRuleSet set = Assert.Single(content.ProcessingRuleSets);
+            Assert.Empty(set.RemoveBlocks);
+            Assert.Equal(new[] { "Spare parts|-|-", "-|CargoContainer|-", "-|-|LargeBlockSmallContainer", "Spare parts|CargoContainer|LargeBlockSmallContainer", "-|CargoContainer|-" },
+                set.ClearInventories.Select(Parts));
+        }
+
+        [Fact]
+        public void AClearingRuleWithoutAnyPartIsMeantForEveryBlock()
+        {
+            var content = Build("<ProcessingRules Id=\"Empty\"><ClearInventories /></ProcessingRules>");
+
+            Assert.Empty(_log.Messages);
+            Assert.Equal(new[] { "-|-|-" }, Assert.Single(content.ProcessingRuleSets).ClearInventories.Select(Parts));
+        }
+
+        [Theory]
+        [InlineData("<ClearInventories Type=\"\" />")]
+        [InlineData("<ClearInventories Name=\"\" Type=\"\" Subtype=\"\" />")]
+        public void AClearingRuleThatLeavesEveryPartItWritesEmptyCostsTheSet(string rule)
+        {
+            var content = Build("<ProcessingRules Id=\"Empty\"><ClearInventories Type=\"Beacon\" />" + rule + "</ProcessingRules>");
+
+            // An attribute emptied by mistake must not become "every block".
+            Assert.Equal(2, _log.ErrorCount);
+            Assert.Equal("rule 2: <ClearInventories> leaves every Name, Type and Subtype it writes empty. Write the block it is for, or none of the three to clear every block",
+                _log.Messages[0].Text);
+            Assert.Equal("this set has an error (see above). With a rule missing, pieces would keep blocks or items they are meant to lose, so the set is not used", _log.Messages[1].Text);
+            Assert.Empty(content.ProcessingRuleSets);
+            Assert.True(content.IsRejected("ProcessingRules", "Empty"));
+        }
+
+        [Fact]
+        public void BothKindsOfRuleMayAlternate()
+        {
+            var content = Build("<ProcessingRules Id=\"Strip\"><RemoveBlocks Name=\"A\" /><ClearInventories Type=\"X\" /><RemoveBlocks Type=\"B\" /><ClearInventories />"
+                + "<RemoveBlocks Subtype=\"C\" /></ProcessingRules>");
+
+            Assert.Empty(_log.Messages);
+            ProcessingRuleSet set = Assert.Single(content.ProcessingRuleSets);
+            Assert.Equal(new[] { "A|-|-", "-|B|-", "-|-|C" }, set.RemoveBlocks.Select(Parts));
+            Assert.Equal(new[] { "-|X|-", "-|-|-" }, set.ClearInventories.Select(Parts));
+        }
+
+        [Fact]
+        public void EachKindIsNumberedOnItsOwnInMessages()
+        {
+            Build("<ProcessingRules Id=\"Strip\"><RemoveBlocks Name=\"A\" /><ClearInventories Type=\"X\" /><RemoveBlocks Type=\"\" /><ClearInventories Subtype=\"\" /></ProcessingRules>");
+
+            Assert.Equal(3, _log.ErrorCount);
+            Assert.StartsWith("rule 2: <RemoveBlocks> needs a Name, a Type or a Subtype", _log.Messages[0].Text);
+            Assert.StartsWith("rule 2: <ClearInventories> leaves every Name, Type and Subtype it writes empty", _log.Messages[1].Text);
+        }
+
+        private static string Parts(BlockSelector rule)
+        {
+            return (rule.Name ?? "-") + "|" + (rule.Type ?? "-") + "|" + (rule.Subtype ?? "-");
         }
 
         // --- ids ----------------------------------------------------------------------

@@ -471,7 +471,7 @@ namespace Scrapyard.Tests.Cases
                 }
 
                 var problems = new List<PieceProblem>();
-                structure.Piece = PieceMeasurer.Measure(prefab, structure, BlockRemoval.For(prefab, new[] { new RemoveBlocksRule { Name = "DeleteThisBlock" } }), problems);
+                structure.Piece = PieceMeasurer.Measure(prefab, structure, BlockRemoval.For(prefab, new[] { new RemoveBlocksRule { Name = "DeleteThisBlock" } }), null, problems);
                 if (structure.Piece == null)
                 {
                     wrong = "the prefab '" + prefabName + "' could not be measured: " + string.Join("; ", problems.ConvertAll(problem => problem.Text));

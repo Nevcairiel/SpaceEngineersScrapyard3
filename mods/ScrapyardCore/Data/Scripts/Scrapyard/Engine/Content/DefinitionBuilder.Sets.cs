@@ -267,10 +267,11 @@ namespace Scrapyard.Engine.Content
             content.Wrote(Kinds.ProcessingRules, xml.Id, file);
 
             // Unlike a loot rule, a rule here is not left out on its own: with one rule
-            // missing, a piece would spawn with blocks the author meant to take out. So a
-            // mistake anywhere in the set costs the set, and with it what names it.
+            // missing, a piece would spawn with blocks or items the author meant to take out.
+            // So a mistake anywhere in the set costs the set, and with it what names it.
             bool ok = !HasUnknownName(content, file, path);
 
+            // Each kind is numbered on its own: the messages name the element too.
             var set = new ProcessingRuleSet { Id = xml.Id, Mod = content.Id, File = file };
             for (int i = 0; i < xml.RemoveBlocks.Count; i++)
             {
@@ -291,12 +292,36 @@ namespace Scrapyard.Engine.Content
                     continue;
                 }
 
-                set.Rules.Add(rule);
+                set.RemoveBlocks.Add(rule);
+            }
+
+            for (int i = 0; i < xml.ClearInventories.Count; i++)
+            {
+                ClearInventoriesXml clear = xml.ClearInventories[i];
+                var rule = new ClearInventoriesRule
+                {
+                    Name = string.IsNullOrEmpty(clear.Name) ? null : clear.Name,
+                    Type = string.IsNullOrEmpty(clear.Type) ? null : clear.Type,
+                    Subtype = string.IsNullOrEmpty(clear.Subtype) ? null : clear.Subtype,
+                };
+
+                // Without any of the three the rule is meant for every block. One that writes
+                // them and leaves them all empty may have lost its value by mistake.
+                bool written = clear.Name != null || clear.Type != null || clear.Subtype != null;
+                if (written && rule.Name == null && rule.Type == null && rule.Subtype == null)
+                {
+                    if (!MistypedAt(content, file, path + "/ClearInventories[" + i + "]"))
+                        log.Error(at, "rule " + (i + 1) + ": <ClearInventories> leaves every Name, Type and Subtype it writes empty. Write the block it is for, or none of the three to clear every block");
+                    ok = false;
+                    continue;
+                }
+
+                set.ClearInventories.Add(rule);
             }
 
             if (!ok)
             {
-                log.Error(at, "this set has an error (see above). With a rule missing, pieces would keep blocks they are meant to lose, so the set is not used");
+                log.Error(at, "this set has an error (see above). With a rule missing, pieces would keep blocks or items they are meant to lose, so the set is not used");
                 content.Reject(Kinds.ProcessingRules, xml.Id);
                 return;
             }

@@ -91,8 +91,9 @@ namespace Scrapyard.Engine.Content.Xml
                 { "Datapads", new KnownElement { Attributes = new[] { "From", "Chance", "Count" } } },
                 { "DatapadSet", new KnownElement { Attributes = new[] { "Id" }, Children = new[] { "Datapad" }, Repeatable = new[] { "Datapad" } } },
                 { "Datapad", new KnownElement { Attributes = new[] { "Title", "Weight" }, HasText = true } },
-                { "ProcessingRules", new KnownElement { Attributes = new[] { "Id" }, Children = new[] { "RemoveBlocks" }, Repeatable = new[] { "RemoveBlocks" } } },
+                { "ProcessingRules", new KnownElement { Attributes = new[] { "Id" }, Children = new[] { "RemoveBlocks", "ClearInventories" }, Repeatable = new[] { "RemoveBlocks", "ClearInventories" } } },
                 { "RemoveBlocks", new KnownElement { Attributes = new[] { "Name", "Type", "Subtype" } } },
+                { "ClearInventories", new KnownElement { Attributes = new[] { "Name", "Type", "Subtype" } } },
             };
         }
 

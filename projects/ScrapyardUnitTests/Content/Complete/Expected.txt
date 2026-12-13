@@ -1,7 +1,7 @@
 Scrapyard content: 2 mods, 8 structures, 2 pools, 3 themes, 4 loot rule sets, 2 datapad sets, 2 processing rule sets; 0 errors, 3 warnings, 0 disabled
 WARNING Complete: Scrapyard/Manifest.xml(15): Defaults: <Signal> is not used by this version yet and is ignored
 WARNING Complete: Scrapyard/Manifest.xml(17): Settings: <Settings> is not used by this version yet and is ignored
-WARNING Complete: Scrapyard/Manifest.xml(98): Theme 'Farm': <Signal> is not used by this version yet and is ignored
+WARNING Complete: Scrapyard/Manifest.xml(99): Theme 'Farm': <Signal> is not used by this version yet and is ignored
 
 Structure Complete/Barrow
   Id: "Barrow"
@@ -43,6 +43,8 @@ Structure Complete/Barrow
           BlocksInFile: 7
           Ownable: False
           Removed: (none)
+          Cleared:
+            - 5
     Blocks: 7
     HasStatic: False
     BlockTypes:
@@ -95,6 +97,8 @@ Structure Complete/Crate Prefab
           BlocksInFile: 7
           Ownable: False
           Removed: (none)
+          Cleared:
+            - 5
     Blocks: 7
     HasStatic: False
     BlockTypes:
@@ -147,6 +151,8 @@ Structure Complete/Dumpster Prefab
           BlocksInFile: 7
           Ownable: False
           Removed: (none)
+          Cleared:
+            - 5
     Blocks: 7
     HasStatic: False
     BlockTypes:
@@ -197,6 +203,7 @@ Structure Complete/Fence
           BlocksInFile: 7
           Ownable: False
           Removed: (none)
+          Cleared: (none)
     Blocks: 7
     HasStatic: False
     BlockTypes:
@@ -251,6 +258,8 @@ Structure Complete/Hangar
           Ownable: False
           Removed:
             - 3
+          Cleared:
+            - 1
     Blocks: 3
     HasStatic: True
     BlockTypes:
@@ -353,6 +362,7 @@ Structure Complete/Silo
           Removed:
             - 1
             - 2
+          Cleared: (none)
       - GridMeasure
           Large: False
           Static: False
@@ -364,6 +374,7 @@ Structure Complete/Silo
           BlocksInFile: 2
           Ownable: False
           Removed: (none)
+          Cleared: (none)
     Blocks: 5
     HasStatic: True
     BlockTypes:
@@ -431,6 +442,7 @@ Structure Complete/Tank
           BlocksInFile: 1
           Ownable: False
           Removed: (none)
+          Cleared: (none)
       - GridMeasure
           Large: True
           Static: False
@@ -443,6 +455,7 @@ Structure Complete/Tank
           Ownable: False
           Removed:
             - 2
+          Cleared: (none)
     Blocks: 3
     HasStatic: False
     BlockTypes:
@@ -489,6 +502,7 @@ Structure CompleteAddOn/Tower
           BlocksInFile: 7
           Ownable: False
           Removed: (none)
+          Cleared: (none)
     Blocks: 7
     HasStatic: False
     BlockTypes:
@@ -924,10 +938,15 @@ ProcessingRules Complete/StripA
   Mod: "Complete"
   File: "Scrapyard/Manifest.xml"
   ExtendedFrom: (none)
-  Rules:
+  RemoveBlocks:
     - RemoveBlocksRule
         Name: "DeleteMe"
         Type: (null)
+        Subtype: (null)
+  ClearInventories:
+    - ClearInventoriesRule
+        Name: (null)
+        Type: "Reactor"
         Subtype: (null)
 
 ProcessingRules Complete/StripB
@@ -935,8 +954,13 @@ ProcessingRules Complete/StripB
   Mod: "Complete"
   File: "Scrapyard/More.xml"
   ExtendedFrom: (none)
-  Rules:
+  RemoveBlocks:
     - RemoveBlocksRule
         Name: (null)
         Type: "RemoteControl"
         Subtype: "SmallRemote"
+  ClearInventories:
+    - ClearInventoriesRule
+        Name: "DeleteMe"
+        Type: (null)
+        Subtype: "Small"

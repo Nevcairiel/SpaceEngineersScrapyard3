@@ -15,7 +15,7 @@ namespace Scrapyard.UnitTests.Prefabs
 
         private PieceMeasure Measure(PrefabBuilder prefab, StructureDef structure = null)
         {
-            return PieceMeasurer.Measure(prefab.Build(), structure ?? new StructureDef(), null, _problems);
+            return PieceMeasurer.Measure(prefab.Build(), structure ?? new StructureDef(), null, null, _problems);
         }
 
         private string Error
@@ -95,7 +95,7 @@ namespace Scrapyard.UnitTests.Prefabs
                 .Build();
             var removed = new List<ICollection<int>> { new HashSet<int>(), new HashSet<int> { 1 } };
 
-            PieceMeasure piece = PieceMeasurer.Measure(prefab, new StructureDef { Pivot = new Vector3(1, 0, 0) }, removed, _problems);
+            PieceMeasure piece = PieceMeasurer.Measure(prefab, new StructureDef { Pivot = new Vector3(1, 0, 0) }, removed, null, _problems);
 
             // Measured: x from -1.25 to 11.25, so the computed pivot is at x = 5 and the moved one at 6.
             Box(piece.Grids[1].Box.Value, 10 - 1.25 - 6, 0, -1.25, 10 + 1.25 - 6, 2.5, 1.25);
@@ -110,7 +110,7 @@ namespace Scrapyard.UnitTests.Prefabs
                 .Build();
             var removed = new List<ICollection<int>> { new HashSet<int>(), new HashSet<int> { 0 } };
 
-            PieceMeasure piece = PieceMeasurer.Measure(prefab, new StructureDef(), removed, _problems);
+            PieceMeasure piece = PieceMeasurer.Measure(prefab, new StructureDef(), removed, null, _problems);
 
             Assert.Null(piece.Grids[1].Box);
             Assert.NotNull(piece.Grids[0].Box);
@@ -129,7 +129,7 @@ namespace Scrapyard.UnitTests.Prefabs
                 .Build();
             var removed = new List<ICollection<int>> { new HashSet<int>(), new HashSet<int> { 3 } };
 
-            PieceMeasure piece = PieceMeasurer.Measure(prefab, new StructureDef(), removed, _problems);
+            PieceMeasure piece = PieceMeasurer.Measure(prefab, new StructureDef(), removed, null, _problems);
 
             double half = 2.5 / Math.Sqrt(2);
             Assert.Equal(1.25 + 20 - half, piece.Grids[1].Lowest, 4);
@@ -491,7 +491,7 @@ namespace Scrapyard.UnitTests.Prefabs
         [Fact]
         public void APrefabWithoutGridsIsAnError()
         {
-            Assert.Null(PieceMeasurer.Measure(new PrefabData { Name = "P" }, new StructureDef(), null, _problems));
+            Assert.Null(PieceMeasurer.Measure(new PrefabData { Name = "P" }, new StructureDef(), null, null, _problems));
             Assert.Equal("the prefab has no grid", Error);
         }
 
@@ -514,12 +514,12 @@ namespace Scrapyard.UnitTests.Prefabs
         {
             var all = new List<ICollection<int>> { new[] { 0 } };
 
-            Assert.Null(PieceMeasurer.Measure(new PrefabBuilder("P").Grid().Armor(0, 0, 0).Build(), new StructureDef(), all, _problems));
+            Assert.Null(PieceMeasurer.Measure(new PrefabBuilder("P").Grid().Armor(0, 0, 0).Build(), new StructureDef(), all, null, _problems));
             Assert.Equal("its processing rules remove every block of the prefab", Error);
 
             _problems.Clear();
             PrefabData withUnknown = new PrefabBuilder("P").Grid().Armor(0, 0, 0).Block("Modded", "Thing", 1, 0, 0, b => b.Known = false).Build();
-            Assert.Null(PieceMeasurer.Measure(withUnknown, new StructureDef(), all, _problems));
+            Assert.Null(PieceMeasurer.Measure(withUnknown, new StructureDef(), all, null, _problems));
             Assert.Equal("its processing rules remove every block of the prefab that the game knows; it holds 1 more that the game doesn't know (the first is 'Modded/Thing')", Error);
         }
 

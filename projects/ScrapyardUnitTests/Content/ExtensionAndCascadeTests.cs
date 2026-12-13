@@ -582,6 +582,42 @@ namespace Scrapyard.UnitTests.Content
             Assert.Equal("A/S3", registry.Structures.Keys.Single());
         }
 
+        [Theory]
+        [InlineData("<ClearInventories Typ=\"CargoContainer\" />")]
+        [InlineData("<ClearInventories Type=\"\" Typ=\"CargoContainer\" />")]
+        public void AMistypedAttributeOnAClearingRuleCostsTheSet(string rule)
+        {
+            // Read without its mistyped attribute, the rule would clear every block.
+            ContentRegistry registry = Load(Silo + "<ProcessingRules Id=\"Clean\"><ClearInventories Type=\"Beacon\" />" + rule + "</ProcessingRules>"
+                + "<Structure Prefab=\"Shed\" Processing=\"Clean\" /><Pool Id=\"P\"><Entry Ref=\"Silo\" /><Entry Ref=\"Shed\" /></Pool><Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"P\" /></Theme>");
+
+            Assert.Equal(3, Errors.Count);
+            Assert.Equal("ProcessingRules", Errors[0].Kind);
+            Assert.Equal("Clean", Errors[0].Id);
+            Assert.Equal("<ClearInventories>: unknown attribute 'Typ'. The whole rule set is not used", Errors[0].Text);
+            Assert.StartsWith("this set has an error (see above)", Errors[1].Text);
+            Assert.StartsWith("Processing names 'Clean': the processing rule set 'Clean' has an error of its own and is not used", Errors[2].Text);
+            Assert.Empty(registry.ProcessingRuleSets);
+            Assert.Equal("A/Silo", registry.Structures.Keys.Single());
+        }
+
+        [Theory]
+        [InlineData("ClearInventories")]
+        [InlineData("RemoveBlocks")]
+        public void ASelectorWithTheSchemaInstancePrefixCostsTheSet(string element)
+        {
+            // The serializer drops xsi:Subtype: the clearing rule would clear every block.
+            ContentRegistry registry = Load(Silo + "<ProcessingRules Id=\"Clean\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"><" + element + " xsi:Subtype=\"Freight2\" /></ProcessingRules>"
+                + "<Structure Prefab=\"Shed\" Processing=\"Clean\" /><Pool Id=\"P\"><Entry Ref=\"Silo\" /><Entry Ref=\"Shed\" /></Pool><Theme Id=\"Farm\" Owner=\"SPRT\"><Anchor Ref=\"P\" /></Theme>");
+
+            Assert.Equal(3, Errors.Count);
+            Assert.Equal("<" + element + ">: unknown attribute 'xsi:Subtype'. The whole rule set is not used", Errors[0].Text);
+            Assert.StartsWith("this set has an error (see above)", Errors[1].Text);
+            Assert.StartsWith("Processing names 'Clean': the processing rule set 'Clean' has an error of its own and is not used", Errors[2].Text);
+            Assert.Empty(registry.ProcessingRuleSets);
+            Assert.Equal("A/Silo", registry.Structures.Keys.Single());
+        }
+
         [Fact]
         public void AWrongProcessingRuleCostsWhatNamesTheSet()
         {

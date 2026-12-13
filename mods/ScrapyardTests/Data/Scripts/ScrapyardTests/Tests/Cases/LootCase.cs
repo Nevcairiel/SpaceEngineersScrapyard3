@@ -96,6 +96,15 @@ namespace Scrapyard.Tests.Cases
         /// </summary>
         public static StructureDef HangarStructure(out string wrong)
         {
+            return HangarStructure(new ProcessingRuleSet(), out wrong);
+        }
+
+        /// <summary>
+        /// As the other, with the processing rules of the case's own, brought into the
+        /// measure by the engine's own routines as content's are.
+        /// </summary>
+        public static StructureDef HangarStructure(ProcessingRuleSet processing, out string wrong)
+        {
             var structure = new StructureDef { Id = "LootHangar", Mod = "ScrapyardTests", Prefab = Hangar, MaxSlope = MaxSlope, MaxHeightVariation = MaxHeightVariation };
             var game = new GameData(ScrapyardSession.Prefabs);
             try
@@ -108,7 +117,7 @@ namespace Scrapyard.Tests.Cases
                 }
 
                 var problems = new List<PieceProblem>();
-                structure.Piece = PieceMeasurer.Measure(prefab, structure, BlockRemoval.For(prefab, new RemoveBlocksRule[0]), problems);
+                structure.Piece = PieceMeasurer.Measure(prefab, structure, BlockRemoval.For(prefab, processing.RemoveBlocks), BlockRemoval.For(prefab, processing.ClearInventories), problems);
                 if (structure.Piece == null)
                 {
                     wrong = "the prefab '" + Hangar + "' could not be measured: " + string.Join("; ", problems.ConvertAll(problem => problem.Text));
@@ -304,6 +313,12 @@ namespace Scrapyard.Tests.Cases
         /// </summary>
         public static IMyCubeGrid MakeGrid(Vector3D at, Vector3D up, string name)
         {
+            return Make(Slab(at, up, name));
+        }
+
+        /// <summary>The data of the grid <see cref="MakeGrid"/> makes, for a case to add blocks to before it is made with <see cref="Make"/>.</summary>
+        public static MyObjectBuilder_CubeGrid Slab(Vector3D at, Vector3D up, string name)
+        {
             Vector3D along = Vector3D.Normalize(Vector3D.Cross(up, Vector3D.Right));
             Vector3D forward = Vector3D.Normalize(Vector3D.Cross(up, along));
             var grid = new MyObjectBuilder_CubeGrid
@@ -323,10 +338,16 @@ namespace Scrapyard.Tests.Cases
             }
 
             grid.CubeBlocks.Add(Block(typeof(MyObjectBuilder_CubeBlock), "LargeBlockArmorBlock", new Vector3I(2, 1, 0)));
+            return grid;
+        }
+
+        /// <summary>Makes the grid from its data, with new entity ids, and adds it to the world.</summary>
+        public static IMyCubeGrid Make(MyObjectBuilder_CubeGrid grid)
+        {
             MyAPIGateway.Entities.RemapObjectBuilder(grid);
             var made = MyAPIGateway.Entities.CreateFromObjectBuilderAndAdd(grid) as IMyCubeGrid;
             if (made == null)
-                throw new InvalidOperationException("the grid '" + name + "' was not made");
+                throw new InvalidOperationException("the grid '" + grid.DisplayName + "' was not made");
             return made;
         }
 
@@ -342,7 +363,8 @@ namespace Scrapyard.Tests.Cases
             return slim;
         }
 
-        private static MyObjectBuilder_CubeBlock Block(Type type, string subtype, Vector3I min)
+        /// <summary>The data of a new block of the type and subtype at that place, facing as the grid does.</summary>
+        public static MyObjectBuilder_CubeBlock Block(Type type, string subtype, Vector3I min)
         {
             var block = (MyObjectBuilder_CubeBlock)MyObjectBuilderSerializer.CreateNewObject(new MyDefinitionId(type, subtype));
             block.Min = min;

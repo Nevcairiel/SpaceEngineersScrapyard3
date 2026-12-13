@@ -264,7 +264,8 @@ namespace Scrapyard.UnitTests.Content
 
             Assert.Equal(3, Errors.Count);
             Assert.Equal("Structure", Errors[0].Kind);
-            Assert.StartsWith("Processing names 'NoRules': no processing rule set has the id 'NoRules'. Without it the piece would keep blocks", Errors[0].Text);
+            Assert.Equal("Processing names 'NoRules': no processing rule set has the id 'NoRules'. Without it the piece would keep blocks or items it is meant to lose, so the structure is not used, and neither is a pool entry for it",
+                Errors[0].Text);
             Assert.StartsWith("none of its entries can be used, so it can never give a piece", Errors[1].Text);
             Assert.StartsWith("the anchor can't be placed: 'Anchors' is not used (see its error)", Errors[2].Text);
             Assert.Empty(registry.Structures);

@@ -22,6 +22,7 @@
   </SlotProfile>
 
   <ProcessingRules Id="StripA">
+    <ClearInventories Type="Reactor" />
     <RemoveBlocks Name="DeleteMe" />
   </ProcessingRules>
 

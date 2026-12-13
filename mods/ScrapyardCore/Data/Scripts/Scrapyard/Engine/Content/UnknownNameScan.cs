@@ -27,6 +27,11 @@ namespace Scrapyard.Engine.Content
             @"(?<name>" + Name + @")\s*=\s*(?:""(?<value>[^""]*)""|'(?<value>[^']*)')",
             RegexOptions.Singleline);
 
+        // The attributes of the XML schema instance namespace. Any other name with its prefix
+        // is dropped by the serializer like any unknown name: Type written as xsi:Type would
+        // leave a rule without the selector the author meant.
+        private static readonly string[] SchemaInstance = { "xsi:type", "xsi:nil", "xsi:schemaLocation", "xsi:noNamespaceSchemaLocation" };
+
         private const string CDataStart = "<![CDATA[";
         private const string CDataEnd = "]]>";
 
@@ -59,7 +64,8 @@ namespace Scrapyard.Engine.Content
                     case "Slot": return ". The slot is left out";
                     case "Anchor": return ". The anchor is not used, and a theme can't do without it";
                     case "Rule": return ". The rule is left out";
-                    case "RemoveBlocks": return ". The whole rule set is not used";
+                    case "RemoveBlocks":
+                    case "ClearInventories": return ". The whole rule set is not used";
                     case "Datapads": return ". The rule drops no datapads";
                     case "Datapad": return ". The datapad is left out";
                     case "File": return ". The file is not read";
@@ -239,7 +245,7 @@ namespace Scrapyard.Engine.Content
                         id = attribute.Groups["value"].Value;
                     if (attributeName == "Prefab")
                         prefab = attribute.Groups["value"].Value;
-                    if (attributeName == "xmlns" || attributeName.StartsWith("xmlns:") || attributeName.StartsWith("xsi:"))
+                    if (attributeName == "xmlns" || attributeName.StartsWith("xmlns:") || Array.IndexOf(SchemaInstance, attributeName) >= 0)
                         continue;
                     if (Array.IndexOf(element.Attributes, attributeName) < 0)
                         unknown.Add(attribute);

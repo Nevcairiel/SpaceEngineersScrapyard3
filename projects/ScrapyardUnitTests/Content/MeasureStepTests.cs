@@ -68,6 +68,24 @@ namespace Scrapyard.UnitTests.Content
             Assert.Equal(new[] { 1 }, piece.Grids[0].Removed);
         }
 
+        [Fact]
+        public void TheClearingRulesOfEveryNamedSetApplyTogether()
+        {
+            // Blocks 1 and 3 are cleared, each by another set; block 2 by none. All stay.
+            Game.With(Building("Shed").Block("CargoContainer", "Small", 1, 0, 0).Block("CargoContainer", "Big", 2, 0, 0)
+                .Block("Reactor", "Small", 3, 0, 0).Build());
+
+            ContentRegistry registry = Load("<ProcessingRules Id=\"Cargo\"><ClearInventories Subtype=\"Small\" Type=\"CargoContainer\" /></ProcessingRules>"
+                + "<ProcessingRules Id=\"Power\"><ClearInventories Type=\"Reactor\" /></ProcessingRules>"
+                + "<Structure Prefab=\"Shed\" GroundOffset=\"-0.5\" Processing=\"Power, Cargo\" />" + Theme);
+
+            Assert.Empty(Log.Messages);
+            PieceMeasure piece = registry.Structures["A/Shed"].Piece;
+            Assert.Equal(4, piece.Blocks);
+            Assert.Empty(piece.Grids[0].Removed);
+            Assert.Equal(new[] { 1, 3 }, piece.Grids[0].Cleared);
+        }
+
         // ---- Errors: the structure is not used ----
 
         [Fact]

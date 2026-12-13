@@ -40,7 +40,24 @@ namespace Scrapyard.UnitTests.Prefabs
         private PieceMeasure Measure(PrefabBuilder builder, StructureDef structure, params RemoveBlocksRule[] rules)
         {
             PrefabData prefab = builder.Build();
-            return PieceMeasurer.Measure(prefab, structure ?? new StructureDef(), BlockRemoval.For(prefab, rules), _problems);
+            return PieceMeasurer.Measure(prefab, structure ?? new StructureDef(), BlockRemoval.For(prefab, rules), null, _problems);
+        }
+
+        private static string Cleared(PrefabBuilder prefab, params ClearInventoriesRule[] rules)
+        {
+            return string.Join(" | ", BlockRemoval.For(prefab.Build(), rules).Select(g => string.Join(",", g.OrderBy(i => i))));
+        }
+
+        private static ClearInventoriesRule Clear(string name = null, string type = null, string subtype = null)
+        {
+            return new ClearInventoriesRule { Name = name, Type = type, Subtype = subtype };
+        }
+
+        // Measured with both kinds of rule, as content is.
+        private PieceMeasure MeasureBoth(PrefabBuilder builder, RemoveBlocksRule[] removals, params ClearInventoriesRule[] clears)
+        {
+            PrefabData prefab = builder.Build();
+            return PieceMeasurer.Measure(prefab, new StructureDef(), BlockRemoval.For(prefab, removals), BlockRemoval.For(prefab, clears), _problems);
         }
 
         // ---- Which blocks a rule matches ----
@@ -111,6 +128,26 @@ namespace Scrapyard.UnitTests.Prefabs
         public void ABlockTheGameDoesNotKnowCanBeRemovedToo()
         {
             Assert.Equal("1", Removed(new PrefabBuilder("P").Grid().Armor(0, 0, 0).Block("Modded", "Thing", 1, 0, 0, b => b.Known = false), Rule(type: "Modded")));
+        }
+
+        // ---- Which blocks a clearing rule matches: as a removing rule does ----
+
+        [Fact]
+        public void AClearingRuleMatchesByEachPartAsARemovingRuleDoes()
+        {
+            Assert.Equal("1,2,3 | ", Cleared(Yard(), Clear(name: "Loot")));
+            Assert.Equal("1,2 | 1", Cleared(Yard(), Clear(type: "MyObjectBuilder_CargoContainer")));
+            Assert.Equal("1 | 1", Cleared(Yard(), Clear(subtype: "LargeBlockLargeContainer")));
+            Assert.Equal("2 | ", Cleared(Yard(), Clear(name: "Loot", type: "CargoContainer", subtype: "LargeBlockSmallContainer")));
+            Assert.Equal(" | ", Cleared(Yard(), Clear(name: "Spare", type: "CargoContainer", subtype: "LargeBlockSmallContainer")));
+            Assert.Equal(" | ", Cleared(Yard(), Clear(name: "loot"), Clear(type: "cargocontainer")));
+        }
+
+        [Fact]
+        public void AClearingRuleWithoutAnyPartMatchesEveryBlock()
+        {
+            Assert.Equal("0,1,2,3 | 0,1", Cleared(Yard(), Clear()));
+            Assert.Equal("0,1", Cleared(new PrefabBuilder("P").Grid().Armor(0, 0, 0).Block("Modded", "Thing", 1, 0, 0, b => b.Known = false), Clear()));
         }
 
         // ---- What is measured afterwards ----
@@ -214,6 +251,82 @@ namespace Scrapyard.UnitTests.Prefabs
             Assert.Null(Measure(Yard(), null, Rule(type: "CubeBlock"), Rule(type: "CargoContainer"), Rule(type: "RemoteControl")));
             Assert.Equal("its processing rules remove every block of the prefab", _problems.Single().Text);
             Assert.True(_problems[0].IsError);
+        }
+
+        // ---- The blocks to clear ----
+
+        [Fact]
+        public void ABlockTwoRulesMatchIsClearedOnce()
+        {
+            PieceMeasure piece = MeasureBoth(Yard(), new RemoveBlocksRule[0], Clear(name: "Loot"), Clear(type: "CargoContainer"));
+
+            Assert.Equal(new[] { 1, 2, 3 }, piece.Grids[0].Cleared);
+            Assert.Equal(new[] { 1 }, piece.Grids[1].Cleared);
+        }
+
+        [Fact]
+        public void ABlockThatIsRemovedIsNotCleared()
+        {
+            PieceMeasure piece = MeasureBoth(Yard(), new[] { Rule(type: "RemoteControl") }, Clear(name: "Loot"));
+
+            Assert.Equal(new[] { 3 }, piece.Grids[0].Removed);
+            Assert.Equal(new[] { 1, 2 }, piece.Grids[0].Cleared);
+        }
+
+        [Fact]
+        public void TheBlocksToClearAreListedByGridInTheOrderOfTheFile()
+        {
+            // The rules name the blocks in another order than the file has them.
+            PieceMeasure piece = MeasureBoth(Yard(), new RemoveBlocksRule[0], Clear(type: "RemoteControl"), Clear(name: "Spare"), Clear(type: "CargoContainer"), Clear(type: "CubeBlock"));
+
+            Assert.Equal(new[] { 0, 1, 2, 3 }, piece.Grids[0].Cleared);
+            Assert.Equal(new[] { 0, 1 }, piece.Grids[1].Cleared);
+        }
+
+        [Fact]
+        public void AGridThatIsNotSpawnedHasNoBlocksToClear()
+        {
+            // The first grid loses its armour and keeps only a block the game doesn't know,
+            // which the rule matches: the grid is not spawned, so nothing of it is cleared.
+            PieceMeasure piece = MeasureBoth(new PrefabBuilder("P")
+                .Grid(isStatic: true).Armor(0, 0, 0).Block("Modded", "Thing", 1, 0, 0, b => b.Known = false)
+                .Grid(isStatic: true, saved: MatrixD.CreateTranslation(50, 0, 0)).Block("CargoContainer", "X", 0, 0, 0).Armor(1, 0, 0),
+                new[] { Rule(type: "CubeBlock") }, Clear());
+
+            Assert.Equal(0, piece.Grids[0].Blocks);
+            Assert.Equal(new[] { 0, 1 }, piece.Grids[0].Removed);
+            Assert.Empty(piece.Grids[0].Cleared);
+            Assert.Equal(new[] { 0 }, piece.Grids[1].Cleared);
+        }
+
+        [Fact]
+        public void ABlockTheGameDoesNotKnowIsClearedToo()
+        {
+            // It stays in the data the grid is made from, and the game drops it there.
+            PieceMeasure piece = MeasureBoth(new PrefabBuilder("P").Grid().Armor(0, 0, 0).Block("Modded", "Thing", 1, 0, 0, b => b.Known = false),
+                new RemoveBlocksRule[0], Clear(type: "Modded"));
+
+            Assert.Equal(new[] { 1 }, piece.Grids[0].Cleared);
+        }
+
+        [Fact]
+        public void ClearingChangesNothingElseOfTheMeasureBoth()
+        {
+            PieceMeasure without = MeasureBoth(Yard(), new[] { Rule(type: "RemoteControl") });
+            PieceMeasure with = MeasureBoth(Yard(), new[] { Rule(type: "RemoteControl") }, Clear());
+
+            Assert.Empty(_problems);
+            Assert.Equal(without.Blocks, with.Blocks);
+            Assert.Equal(without.Box, with.Box);
+            Assert.Equal(without.MeasuredBox, with.MeasuredBox);
+            Assert.Equal(without.BlockTypes, with.BlockTypes);
+            Assert.Equal(without.Source, with.Source);
+            Assert.Equal(without.Grids.Select(g => g.Removed.Count), with.Grids.Select(g => g.Removed.Count));
+            Assert.Equal(without.Grids.Select(g => g.Blocks), with.Grids.Select(g => g.Blocks));
+            Assert.Equal(without.Grids.Select(g => g.ToPiece), with.Grids.Select(g => g.ToPiece));
+            Assert.Equal(without.Grids.Select(g => g.Ownable), with.Grids.Select(g => g.Ownable));
+            Assert.All(without.Grids, g => Assert.Empty(g.Cleared));
+            Assert.Equal(new[] { 0, 1, 2 }, with.Grids[0].Cleared);
         }
 
         // ---- Links, as the piece will spawn ----

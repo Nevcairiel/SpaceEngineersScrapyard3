@@ -12,6 +12,7 @@
 
   <ProcessingRules Id="StripB">
     <RemoveBlocks Type="RemoteControl" Subtype="SmallRemote" />
+    <ClearInventories Name="DeleteMe" Subtype="Small" />
   </ProcessingRules>
 
   <LootRules Id="ProfileLoot">

@@ -270,12 +270,21 @@ namespace Scrapyard.Engine.Content
 
                 foreach (ProcessingRuleSet set in _registry.ProcessingRuleSets.Values)
                 {
-                    for (int i = 0; i < set.Rules.Count; i++)
-                    {
-                        RemoveBlocksRule rule = set.Rules[i];
-                        if ((rule.Type != null || rule.Subtype != null) && !game.HasBlockType(rule.Type, rule.Subtype))
-                            _log.Warning(set.At, "rule " + (i + 1) + ": " + UnknownBlock("RemoveBlocks", rule.Type, rule.Subtype));
-                    }
+                    WarnUnknownBlockTypes(game, set, "RemoveBlocks", set.RemoveBlocks);
+                    WarnUnknownBlockTypes(game, set, "ClearInventories", set.ClearInventories);
+                }
+            }
+
+            // Each kind of rule is numbered on its own. A rule with a name only, or with no
+            // part at all, names no block type.
+            private void WarnUnknownBlockTypes(IGameData game, ProcessingRuleSet set, string element, IEnumerable<BlockSelector> rules)
+            {
+                int number = 0;
+                foreach (BlockSelector rule in rules)
+                {
+                    number++;
+                    if ((rule.Type != null || rule.Subtype != null) && !game.HasBlockType(rule.Type, rule.Subtype))
+                        _log.Warning(set.At, "rule " + number + ": " + UnknownBlock(element, rule.Type, rule.Subtype));
                 }
             }
 

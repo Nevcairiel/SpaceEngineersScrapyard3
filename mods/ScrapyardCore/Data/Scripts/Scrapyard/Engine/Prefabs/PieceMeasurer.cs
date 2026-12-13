@@ -14,10 +14,12 @@ namespace Scrapyard.Engine.Prefabs
         /// <summary>
         /// Measures the prefab as the structure will spawn it. <paramref name="removed"/> holds,
         /// with one entry for every grid, the indexes of the blocks processing removes; null
-        /// when it removes none. What is wrong is added to <paramref name="problems"/>; with
-        /// an error among them the result is null.
+        /// when it removes none. <paramref name="cleared"/> is alike for the blocks whose
+        /// inventories it empties, which changes nothing else of the measure. What is wrong
+        /// is added to <paramref name="problems"/>; with an error among them the result is null.
         /// </summary>
-        public static PieceMeasure Measure(PrefabData prefab, StructureDef structure, IList<ICollection<int>> removed, List<PieceProblem> problems)
+        public static PieceMeasure Measure(PrefabData prefab, StructureDef structure, IList<ICollection<int>> removed, IList<ICollection<int>> cleared,
+            List<PieceProblem> problems)
         {
             if (prefab.Grids.Count == 0)
                 return Error(problems, "the prefab has no grid");
@@ -32,6 +34,7 @@ namespace Scrapyard.Engine.Prefabs
             {
                 GridData grid = prefab.Grids[g];
                 ICollection<int> gone = removed == null ? null : removed[g];
+                ICollection<int> emptied = cleared == null ? null : cleared[g];
                 var measure = new GridMeasure
                 {
                     Large = grid.Large,
@@ -48,8 +51,13 @@ namespace Scrapyard.Engine.Prefabs
                     {
                         measure.Removed.Add(b);
                         removedBlocks++;
+                        continue;
                     }
-                    else if (!block.Known)
+
+                    if (emptied != null && emptied.Contains(b))
+                        measure.Cleared.Add(b);
+
+                    if (!block.Known)
                     {
                         unknown++;
                         firstUnknown = firstUnknown ?? block.Type + "/" + block.Subtype;
@@ -65,6 +73,7 @@ namespace Scrapyard.Engine.Prefabs
                 // A grid with no block left doesn't spawn: what the game doesn't know goes with it.
                 if (measure.Blocks == 0)
                 {
+                    measure.Cleared.Clear();
                     measure.Removed.Clear();
                     for (int b = 0; b < grid.Blocks.Count; b++)
                         measure.Removed.Add(b);

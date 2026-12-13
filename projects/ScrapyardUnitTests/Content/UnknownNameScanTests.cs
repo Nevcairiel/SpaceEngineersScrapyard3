@@ -148,6 +148,17 @@ namespace Scrapyard.UnitTests.Content
         }
 
         [Fact]
+        public void OnlyTheSchemaInstanceAttributesThatExistAreIgnored()
+        {
+            var log = Scan("<Root xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:schemaLocation=\"urn:x x.xsd\">"
+                + "<Pool xsi:type=\"T\" xsi:nil=\"false\" /><Pool Id=\"a\" xsi:Weight=\"5\" /></Root>");
+
+            var message = Assert.Single(log.Messages);
+            Assert.Equal("a", message.Id);
+            Assert.Contains("unknown attribute 'xsi:Weight'", message.Text);
+        }
+
+        [Fact]
         public void NamesAreCaseSensitive()
         {
             var log = Scan("<Root><Pool weight=\"1\" /><pool /></Root>");

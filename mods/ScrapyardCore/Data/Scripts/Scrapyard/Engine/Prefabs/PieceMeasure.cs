@@ -57,6 +57,13 @@ namespace Scrapyard.Engine.Prefabs
         /// All of them when the grid is left with no block.
         /// </summary>
         public List<int> Removed = new List<int>();
+
+        /// <summary>
+        /// The blocks whose inventories processing empties, as indexes into the grid's blocks
+        /// in the prefab, ascending, each once. None that is removed; the blocks the game
+        /// doesn't know among them. Empty when the grid is not spawned.
+        /// </summary>
+        public List<int> Cleared = new List<int>();
     }
 
     /// <summary>

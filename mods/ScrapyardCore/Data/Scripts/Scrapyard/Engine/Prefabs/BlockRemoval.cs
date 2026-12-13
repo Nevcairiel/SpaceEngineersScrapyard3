@@ -4,7 +4,7 @@ using Scrapyard.Engine.Content.Definitions;
 
 namespace Scrapyard.Engine.Prefabs
 {
-    /// <summary>Which blocks of a prefab a structure's processing rules remove.</summary>
+    /// <summary>Which blocks of a prefab a structure's processing rules remove, or clear: both kinds match alike.</summary>
     public static class BlockRemoval
     {
         private const string BuilderPrefix = "MyObjectBuilder_";
@@ -13,7 +13,7 @@ namespace Scrapyard.Engine.Prefabs
         /// For every grid the indexes of the blocks that at least one rule matches. A block
         /// the game doesn't know can be matched like any other.
         /// </summary>
-        public static List<ICollection<int>> For(PrefabData prefab, IEnumerable<RemoveBlocksRule> rules)
+        public static List<ICollection<int>> For(PrefabData prefab, IEnumerable<BlockSelector> rules)
         {
             var removed = new List<ICollection<int>>();
             foreach (GridData grid in prefab.Grids)
@@ -21,7 +21,7 @@ namespace Scrapyard.Engine.Prefabs
                 var gone = new HashSet<int>();
                 for (int b = 0; b < grid.Blocks.Count; b++)
                 {
-                    foreach (RemoveBlocksRule rule in rules)
+                    foreach (BlockSelector rule in rules)
                     {
                         if (Matches(rule, grid.Blocks[b]))
                         {
@@ -37,8 +37,8 @@ namespace Scrapyard.Engine.Prefabs
             return removed;
         }
 
-        /// <summary>Every part of the rule that is set must be the block's, letter for letter.</summary>
-        public static bool Matches(RemoveBlocksRule rule, BlockData block)
+        /// <summary>Every part of the rule that is set must be the block's, letter for letter. A rule with none set matches every block.</summary>
+        public static bool Matches(BlockSelector rule, BlockData block)
         {
             if (rule.Name != null && !string.Equals(rule.Name, block.Name, StringComparison.Ordinal))
                 return false;

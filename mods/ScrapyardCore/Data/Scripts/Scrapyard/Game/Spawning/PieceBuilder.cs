@@ -5,6 +5,7 @@ using Scrapyard.Engine.Prefabs;
 using SpaceEngineers.Game.ModAPI.Ingame;
 using VRage;
 using VRage.Game;
+using VRage.Game.ObjectBuilders.ComponentSystem;
 using VRageMath;
 
 namespace Scrapyard.Game.Spawning
@@ -64,7 +65,13 @@ namespace Scrapyard.Game.Spawning
                 if (grid.Blocks == 0)
                     continue;
 
+                // A full copy: the game's Clone goes through its serializer.
                 var copy = (MyObjectBuilder_CubeGrid)grids[g].Clone();
+
+                // By the file's indexes, so before any block is taken out.
+                foreach (int b in grid.Cleared)
+                    EmptyInventories(copy.CubeBlocks[b]);
+
                 for (int r = grid.Removed.Count - 1; r >= 0; r--)
                     copy.CubeBlocks.RemoveAt(grid.Removed[r]);
 
@@ -93,6 +100,95 @@ namespace Scrapyard.Game.Spawning
             piece.LostBlocks = lost.ToArray();
             piece.PrefabIndex = index.ToArray();
             return piece;
+        }
+
+        /// <summary>
+        /// Takes every item out of the inventories in the block's data, which the block is
+        /// made with. The inventories themselves stay (their ids, limits and flags), and
+        /// so does everything else: a cargo container's container type, the construction
+        /// stockpile, a gun's loaded ammunition, a tank's gas, a battery's charge.
+        /// </summary>
+        public static void EmptyInventories(MyObjectBuilder_CubeBlock block)
+        {
+            foreach (MyObjectBuilder_Inventory inventory in Inventories(block))
+            {
+                if (inventory.Items != null)
+                    inventory.Items.Clear();
+            }
+        }
+
+        /// <summary>
+        /// Every inventory in the block's data that the game reads when it makes the block:
+        /// those in its component container, also inside inventory aggregates at any depth,
+        /// and the fields of their own that some blocks still read, also beside a container.
+        /// </summary>
+        internal static List<MyObjectBuilder_Inventory> Inventories(MyObjectBuilder_CubeBlock block)
+        {
+            var inventories = new List<MyObjectBuilder_Inventory>();
+            if (block.ComponentContainer != null && block.ComponentContainer.Components != null)
+            {
+                foreach (MyObjectBuilder_ComponentContainer.ComponentData data in block.ComponentContainer.Components)
+                {
+                    if (data != null)
+                        AddInventories(data.Component as MyObjectBuilder_InventoryBase, inventories);
+                }
+            }
+
+            // Each read by the block's Init when the container gives it no inventory; a drill,
+            // a missile launcher and an oxygen generator read theirs whatever it gives.
+            var production = block as MyObjectBuilder_ProductionBlock;
+            if (production != null)
+            {
+                AddInventories(production.InputInventory, inventories);
+                AddInventories(production.OutputInventory, inventories);
+            }
+
+            AddInventories(OwnField(block), inventories);
+            return inventories;
+        }
+
+        private static void AddInventories(MyObjectBuilder_InventoryBase found, List<MyObjectBuilder_Inventory> inventories)
+        {
+            var inventory = found as MyObjectBuilder_Inventory;
+            if (inventory != null)
+            {
+                inventories.Add(inventory);
+                return;
+            }
+
+            var aggregate = found as MyObjectBuilder_InventoryAggregate;
+            if (aggregate == null || aggregate.Inventories == null)
+                return;
+            foreach (MyObjectBuilder_InventoryBase inside in aggregate.Inventories)
+                AddInventories(inside, inventories);
+        }
+
+        // The builder types with an inventory field of their own, as the game has them.
+        private static MyObjectBuilder_Inventory OwnField(MyObjectBuilder_CubeBlock block)
+        {
+            if (block is MyObjectBuilder_Collector)
+                return ((MyObjectBuilder_Collector)block).Inventory;
+            if (block is MyObjectBuilder_ConveyorSorter)
+                return ((MyObjectBuilder_ConveyorSorter)block).Inventory;
+            if (block is MyObjectBuilder_GasTank)
+                return ((MyObjectBuilder_GasTank)block).Inventory;
+            if (block is MyObjectBuilder_Reactor)
+                return ((MyObjectBuilder_Reactor)block).Inventory;
+            if (block is MyObjectBuilder_ShipConnector)
+                return ((MyObjectBuilder_ShipConnector)block).Inventory;
+            if (block is MyObjectBuilder_ShipToolBase)
+                return ((MyObjectBuilder_ShipToolBase)block).Inventory;
+            if (block is MyObjectBuilder_Drill)
+                return ((MyObjectBuilder_Drill)block).Inventory;
+            if (block is MyObjectBuilder_OxygenGenerator)
+                return ((MyObjectBuilder_OxygenGenerator)block).Inventory;
+            if (block is MyObjectBuilder_SmallMissileLauncher)
+                return ((MyObjectBuilder_SmallMissileLauncher)block).Inventory;
+            if (block is MyObjectBuilder_SmallGatlingGun)
+                return ((MyObjectBuilder_SmallGatlingGun)block).Inventory;
+            if (block is MyObjectBuilder_TurretBase)
+                return ((MyObjectBuilder_TurretBase)block).Inventory;
+            return null;
         }
 
         private static BuiltPiece Stale(StructureDef structure, string what)

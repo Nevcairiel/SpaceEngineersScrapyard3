@@ -297,7 +297,30 @@ namespace Scrapyard.UnitTests.Content
 
             // The rules stay as they are.
             Assert.Equal(4, registry.LootRuleSets["A/L"].Rules.Single().Blocks.Count);
-            Assert.Equal(4, registry.ProcessingRuleSets["A/Strip"].Rules.Count);
+            Assert.Equal(4, registry.ProcessingRuleSets["A/Strip"].RemoveBlocks.Count);
+        }
+
+        [Fact]
+        public void AnUnknownBlockTypeInAClearingRuleIsTheSameWarningNumberedWithinItsKind()
+        {
+            OnlyTheseExist();
+
+            // The kinds alternate; neither a name alone nor no part at all names a block type.
+            ContentRegistry registry = Load("<Structure Prefab=\"Hall\" Processing=\"Strip\" />" + Theme
+                + "<ProcessingRules Id=\"Strip\"><ClearInventories Name=\"Anything\" /><RemoveBlocks Subtype=\"Thing\" /><ClearInventories Type=\"Modded\" />"
+                + "<RemoveBlocks Name=\"Nothing\" /><ClearInventories /><ClearInventories Type=\"CargoContainer\" Subtype=\"Small\" /><ClearInventories Subtype=\"Big\" Name=\"X\" />"
+                + "</ProcessingRules>");
+
+            Assert.Equal(new[]
+            {
+                "W A ProcessingRules 'Strip': rule 1: <RemoveBlocks Subtype=\"Thing\">: the game has no such block, so this matches nothing. A block mod may be missing",
+                "W A ProcessingRules 'Strip': rule 2: <ClearInventories Type=\"Modded\">: the game has no such block, so this matches nothing. A block mod may be missing",
+                "W A ProcessingRules 'Strip': rule 5: <ClearInventories Subtype=\"Big\">: the game has no such block, so this matches nothing. A block mod may be missing",
+            }, Said());
+
+            // The rules stay as they are.
+            Assert.Equal(5, registry.ProcessingRuleSets["A/Strip"].ClearInventories.Count);
+            Assert.Equal(2, registry.ProcessingRuleSets["A/Strip"].RemoveBlocks.Count);
         }
 
         private const string FillsNothing = ": none of the structures that can get this loot has a block the rule names, once processing has removed what it removes. So the rule fills nothing; check the Type and Subtype of its blocks";
