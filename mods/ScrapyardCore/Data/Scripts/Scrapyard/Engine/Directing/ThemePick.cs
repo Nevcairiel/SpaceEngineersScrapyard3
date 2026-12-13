@@ -40,24 +40,12 @@ namespace Scrapyard.Engine.Directing
         /// </summary>
         internal static int Draw(List<ThemeDef> themes, Random random)
         {
-            // Summed in key order too: a sum of doubles in another order can round to another
-            // total, and the draw would then fall elsewhere.
-            double total = 0;
+            // The weights go in key order too: the shared draw sums them in the order given.
+            var weights = new List<double>(themes.Count);
             foreach (ThemeDef theme in themes)
-                total += theme.Weight;
+                weights.Add(theme.Weight);
 
-            double drawn = random.NextDouble() * total;
-            double passed = 0;
-            for (int i = 0; i < themes.Count - 1; i++)
-            {
-                passed += themes[i].Weight;
-                if (drawn < passed)
-                    return i;
-            }
-
-            // The last theme takes the rest of the range, also a draw that rounding brings to
-            // its top.
-            return themes.Count - 1;
+            return Weights.Draw(weights, random);
         }
     }
 
