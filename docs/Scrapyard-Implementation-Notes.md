@@ -2062,6 +2062,179 @@ read.
   §4.1), so the client can't look a theme up: send the label text itself, or a small table of
   labels once per client and an index per signal.
 
+### Phase 10 task 1 — Standalone signal probe
+
+**Read in game build 01_211_019.** These are the checks for the probe, before
+the player runs.
+
+- `MySession.RegisterComponentsFromAssemblies` separates components by mod context. The
+  mod's `Draw` is in the list called by `DrawSync`. `MyScreenSpaceSprite`
+  and `MyScreenSpaceText` accept pixel positions on the default `BelowHud`
+  layer and can decline a draw. The stock material `WhiteDot` and font
+  `White` exist in the definitions. Check availability again at draw time.
+- `IMySession.Camera` is the main camera. Both implementations of
+  `MyCamera.WorldToScreen` transform by the view-projection matrix, including
+  the divide by w in `Vector3D.Transform`. The probe rejects points behind
+  the camera first and maps the projected centre to half the viewport plus
+  its offset. Distance is from the character. `IMySession.Config.HudState`
+  reads the game setting. A missing or dead character suppresses the draw.
+- `MyModAPIHelper.MyMultiplayer` registers handlers on the update thread and
+  calls a targeted handler only on a matching recipient. The reliable send
+  returns true after raising the event, before there is proof of delivery.
+  The local sender is the local human player's Steam id, except on a
+  dedicated server. `MyPlayerCollection.GetPlayers` enumerates players,
+  `IMyPlayer.SteamUserId` is the Steam part of the player id. The probe
+  filters bots and checks the character for close and death before using
+  its world matrix. A local host needs the local human player to exist
+  before sending to itself. For the answer the probe decodes the bytes
+  directly on a host. It does not measure a second network round trip.
+- The server sends a point, test kind, join number and request sequence.
+  Both displays derive a short label from those fields. This exercises
+  placement and delivery. It leaves arbitrary label text for the real wire.
+  `MyAPIUtilities` raises the local chat event with the by-reference send
+  flag. The standalone component takes only `/syprobe` and its arguments.
+- The stock client checks the checkpoint mod list in
+  `MySessionLoader.LoadMultiplayerSession` before downloading. The filtered
+  server announcement in `ScrapyardTestHost` does not change this list.
+  `MyDedicatedServerBase` signs in anonymously. The game Mods screen calls
+  `PublishModAsync` with Public visibility. Use a separate publisher that
+  sets Unlisted on the first submission. The game's Workshop mod tag is
+  `mod`.
+
+**Run without a player.** A separate offline Torch instance loaded the probe
+alone via the test host on 2026-12-13. The log shows the script assembly loaded
+and `probe-01` registered on tick 1 with server true and display false. The
+run reached game ready. This checks compilation by the game and registration.
+No client joined. The server was stopped by the harness. No unload, Workshop
+download, HUD output or network delivery is established by this run.
+
+**After independent review.** Repeated the offline run on a copy of the
+prepared dedicated save with an offline mode and local mod entry. The game
+loaded `SYProbe02`, registered `probe-02` at tick 1 and reached game ready.
+That run did not exercise the player instance. A submitted draw records
+a call to the API. Seeing the result requires a player. A send
+return is similarly distinct from receipt. The probe now logs stale requests
+and rejected directions or positions.
+
+Read in `MySpaceRespawnComponent`, `MyRespawnComponent` and
+`MyTerminalBlock`. A creative join with no specific respawn entity can pick
+from working respawn points without filtering by identity. The public spawn
+path checks access, treats no ownership as friendly and can still fail a
+spawn position check. The platform has a medical room and a reactor. The
+player spawned successfully. Whether the game offered the medical room or
+used it for the spawn is unknown.
+
+The packet tests exercise valid message sizes and round trips, magic and
+kind, nonpositive sequence, negative join, invalid part, nonfinite vector,
+truncation and damaged payload. They do not execute the live handshake,
+nonce comparison, sequence tracking or split assembly.
+
+**Run in single player, 2026-12-13.** Hendrik reported that the probe worked.
+The three screenshots show the amber icon and the labels `Join #1`, `Large #2`
+and `Split #3`, each at 5000 m. They match the second load in the same game
+process (`SpaceEngineers_20261213_211103414.log`, game 01_211_019).
+
+- The first load retried from XML before the probe started. Both successful
+  loads of `SYSignals Local` registered the local `probe-02` once on tick 1.
+  The server found a live character on the first request. The game called
+  the request handler and the local reply was applied before the request
+  returned. Each session logged one unload. No duplicate application or
+  probe error was logged.
+- At 3440 × 1440, offset zero, `WhiteDot` and `White` were available.
+  The first session's `show` projected to (1720, 720). The camera turned
+  past the screen edge and behind the initial point. Three cycles through
+  HUD modes 2, 0 and 1 kept the draw in 2, hid it in 0 and resumed in 1.
+  The automatic point follows the character's initial forward direction,
+  so it can start away from the crosshair. Only `show` uses camera forward.
+- The 4096-byte local reply and both 2048-byte parts passed their pattern
+  checks in each session. The first part was held and the set applied once
+  on the second part, at ticks 4067 and 4127 in the first session, 3947 and
+  4007 in the second. Both splits were in view. The screenshot shows the
+  second session's completed label. The first session applied the empty
+  set on tick 4906. Neither run has visual confirmation of clearing.
+  The log only shows one viewport size. It does not distinguish the cockpit,
+  camera block or menu states.
+
+**Pixel check.** The screenshots are crops. Each amber dot spans 18 × 18
+pixels. I measured from the midpoint of the crosshair's horizontal bars to
+the centre of the dot, with positive offsets right and down. For comparison,
+subtract the viewport centre (1720, 720) from the first draw logged for
+each label in the second session.
+
+| Label | Screenshot offset (px) | First logged offset (px) |
+| --- | ---: | ---: |
+| Join #1 | (43, 82) | (0, 125) |
+| Large #2 | (134, 103) | (134, 104) |
+| Split #3 | (78, 119) | (123, 94) |
+
+The probe logs entry into the drawing state, so the camera can move between
+the logged draw and the screenshot without another log line. The captures
+have no matching frame numbers. Only `Large #2` agrees within a pixel.
+For a projection check, hold the camera still and compare a marker with a
+visible world reference away from the screen centre.
+
+**Run on the dedicated player server, 2026-12-13.** Steam returned Unlisted
+for [item 3855806580](https://steamcommunity.com/sharedfiles/filedetails/?id=3855806580).
+The fresh player instance, without the test host plugin, downloaded the item
+successfully. All three scripts matched the local test and staged files by
+SHA-256. Torch loaded `SYSignals` under game 01_211_019, registered `probe-02`
+from the Workshop folder on tick 1 with the display off and reached game
+ready. The log and Windows UDP endpoint both showed `127.0.0.1:27017`.
+
+**Run with a player on the same PC, 2026-12-13.** The stock client connected
+to `SYSignals` by Direct Connect. It downloaded the probe and Torch's own
+`TorchServerMod` (3270275515). The probe registered from the client's Steam
+Workshop directory with `server=False display=True` even with the local
+mod still installed. All three scripts matched the staged hashes there too.
+Across the two connections the client logged all 11 reply packets in the
+order the server sent them, including both parts of the split reply.
+
+- The first request arrived **before a live character existed**. The client
+  asked on ticks 1, 121 and 241. The server received all three. It could
+  match the third request to a live character and sent the point. The client
+  applied the answer on tick 241 and submitted a draw on tick 242. The
+  request returned before the reply arrived, unlike the host's local call.
+  Keep the readiness retry independent of the director's player evaluation.
+- Hendrik reported `/syprobe show` at the crosshair and the same marker
+  position after `large` and `split`. In the client log, all three
+  `show` commands across both connections submitted the draw at (1720, 720)
+  on the 3440 × 1440 viewport. The world coordinates recorded for `Show #4`,
+  `Large #5` and `Split #6` match exactly, as do `Show #8` and `Large #9`.
+- The client received `Large #5` as one reliable 4096-byte reply and
+  verified its pattern. The server sent the two 2048-byte parts of
+  `Split #6` on ticks 7794 and 7854. The client held the first on tick
+  2174 and applied the set once on receipt of the second on tick 2233.
+  Both patterns matched. The tick gap can differ at the receiver. The
+  marker was off screen throughout the transfer. The first draw of
+  `Split #6` was on tick 2284. Only the log establishes when the update
+  took effect. `Large #9` also arrived behind the camera. The distances
+  logged at draw time spanned only 4994–5000 m.
+- The client applied `Clear #7` on tick 2826 with the marker already off screen.
+  `Clear #10` applied an empty set on tick 3997 after a visible draw. The
+  player did not separately report the visual result of clearing. These
+  sizes worked on this connection. The run did not find an upper limit or
+  measure delivery under load.
+- Reconnect in the same game process, with the same server still running.
+  The first client session unloaded on tick 4246. On the second join the
+  server matched a live character immediately and assigned join 2. The
+  client sent its fresh request on tick 1 and applied `SY 2 / Join #1` on
+  tick 2. It had no camera or live character on tick 3 and submitted the
+  first draw on tick 10. Keep a complete set received before the view is
+  ready. A missing camera should only suppress drawing. The second session
+  unloaded on tick 1798. Neither log showed a probe error or duplicate
+  application. The player server was stopped after disconnect. Its log
+  does not establish that the server's unload handler ran.
+
+**Reading the logs.** Use the numbered recipe in the
+[phase 10 plan](plans/2026-12-13-phase-10-signals.md#hands-on-recipe). Match
+`SYProbe` lines by build and loaded mod path. Tick counts are local to each
+session. Compare the order and sequence numbers across logs. Each machine has its own
+clock. In each log, `pattern OK` checks the fixed
+header rules and every byte of the long payload's test pattern. A matching
+nonce, sequence and kind are checked before application. A split must show
+a held part and exactly one application after both parts. An empty set
+must say `label=empty`. Capture the visible result separately.
+
 ## Game setup
 
 - Turn off vanilla trash removal in worlds that use the engine. It can delete the NPC-owned grids

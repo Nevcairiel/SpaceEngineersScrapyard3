@@ -1,7 +1,7 @@
 # Phase 10 — Signals
 
-Draft, 2026-12-13. Task 1 is the spike. Write out the later tasks after its
-measurements and Hendrik's decisions. No implementation has started.
+The Task 1 plan was approved on 2026-12-13. The experiment has run in single
+player and on the dedicated server. The later tasks are proposals for review.
 
 **Goal.** A player joins a dedicated server, sees a signal at the centre of a
 cluster, approaches it and discovers it for everyone. It stays gone through a
@@ -101,7 +101,24 @@ is uncertain, use the [Steam Workshop API](https://partner.steamgames.com/doc/ap
 with explicit Unlisted visibility and check success before submitting.
 If no available tool can guarantee Unlisted on first submission, stop before
 uploading and ask Hendrik. Never publish at another visibility first.
-Verify visibility and item id after every upload. No upload has been tried.
+Verify visibility and item id after every upload. Hendrik approved the
+three-script probe package on 2026-12-13. The first submission was verified
+as [Unlisted item 3855806580](https://steamcommunity.com/sharedfiles/filedetails/?id=3855806580).
+
+The local publishing helper uses Steamworks.NET. Running it with no arguments
+only checks the three staged scripts against their hashes. Steam's
+[creation and submission sequence](https://partner.steamgames.com/doc/features/workshop/implementation)
+allocates an id before it accepts visibility and content. The API does not
+specify the empty item's default visibility. The helper requires a successful
+Unlisted setting before submitting any content, then checks the owner, app,
+id, title, mod tag and visibility. Keep `probe-id.txt` outside the staged folder.
+
+After a timeout, do not repeat creation. Check the recorded id against
+Hendrik's Workshop items. An empty id file means creation was attempted
+without a recorded result. Resolve it before proceeding. Use `verify` for a
+completed item. With approval, `update-unlisted-probe` reuses a verified
+item and `resume-empty-probe` handles an owned, empty item with no title.
+Refresh the expected hashes and inspect the staged files again after edits.
 
 The installed dedicated server signs in anonymously. Verify that the clean
 player server and stock client both download the item by id through Steam
@@ -126,14 +143,32 @@ Count a new join once per nonce. Keep the label stable across retries.
 
 Use the character's position on the server and the character's forward
 direction for the initial point. On `show`, take the camera's forward direction
-from the probe client, check that it is finite and normalise a nonzero vector
-before placing the point 5 km ahead. Hold that world point fixed during
+from the probe client, require finite components and a squared length strictly
+between 0.99 and 1.01, then normalise it before placing the point 5 km
+ahead. Hold that world point fixed during
 the size and chunk checks. Only the probe accepts this direction. Use
 only bounded test requests and fixed responses. Record tick, request,
 sequence, sizes, callback order and byte comparison on each side. Never log
 the nonce or password. Handle unload and ignore late callbacks.
 
 ### Hands-on recipe
+
+**Current setup, 2026-12-13.** The offline save is `SYSignals Local`.
+Both worlds use a copy of the game's Lone Survivor creative template with
+a camera named `SY Camera` on the platform. Hendrik's single-player run
+confirmed the display, with a second load in the same process. See the
+[measurements](../Scrapyard-Implementation-Notes.md#phase-10-task-1--standalone-signal-probe).
+The dedicated save names the Workshop item in the checkpoint and world
+configuration. The live player server loaded the correct save and Workshop
+path, registered `probe-02` on tick 1 and bound the game port to loopback.
+The stock client joined, loaded the Workshop copy, received the first point
+after two retries and applied the large, split and empty sets. All three
+scripts match across staging, the local mod and both Workshop downloads.
+Hendrik confirmed the marker at the crosshair and the same position after
+the updates. The dedicated split completed off screen. The client drew the
+updated label when the point came back into view.
+Reconnect to the running server succeeded. The server was stopped after
+the test.
 
 Hendrik plays on the stock client. Codex prepares the worlds, runs the server,
 reads the logs and records the results. Before upload, try steps 1–4 in a
@@ -142,7 +177,10 @@ game's Mods folder. After upload, repeat with the Workshop item on the
 dedicated server via Direct Connect to `127.0.0.1:27017`. Record the source
 and build tag for each run. Repeat the local pass if the probe changes.
 
-1. Spawn and check the automatic response. In first person, stand still,
+1. Spawn within the first minute if possible. Pick the platform's medical
+   room if offered a choice. Check the automatic response. After 30 attempts
+   the probe stops asking. If that happens before spawning, record a manual
+   retry with `/syprobe show` separately. In first person, stand still,
    look level and type `/syprobe show`. Check one centred icon, the join's
    label, colour and distance. Turn past the screen edge and behind the point,
    turn back, then move. Check clipping, fixed position and changing distance.
@@ -155,8 +193,9 @@ and build tag for each run. Repeat the local pass if the probe changes.
    `/syprobe split` for two chunks 60 ticks apart. Check the received bytes
    and the indicated label after each. The split label appears only after
    both chunks. Type `/syprobe clear` while stationary. Confirm the empty
-   set clears the display. On the host, also check synchronous send, receive
-   and return order and one display update per complete set.
+   set clears the display. On the host, check request dispatch through the
+   game, direct local decoding of the reply and one display update per set.
+   Only the dedicated run tests a reply across the network.
 4. Leave and reload in the same process. Check one fresh handshake and no
    callbacks from the old session. On the dedicated run reconnect without
    restarting the server and check that only the new join label appears.
@@ -167,15 +206,19 @@ and build tag for each run. Repeat the local pass if the probe changes.
    `Logs\Keen-*.log`. Record timings, limits and failures in the notes.
    Revise the later tasks from this evidence and submit them for review.
 
-**Exit.** Report rendering, host delivery and dedicated delivery separately. A log
-of a draw call alone cannot pass the display check. If drawing proves unusable,
-bring the evidence back before continuing with the server model alone (§8a).
-There is no GPS fallback.
+**Result.** Proceed with the custom HUD. The local host dispatched the request
+synchronously and decoded the reply directly. The dedicated client received
+the reliable 4096-byte reply and assembled the two 2048-byte parts once.
+The [implementation notes](../Scrapyard-Implementation-Notes.md#phase-10-task-1--standalone-signal-probe)
+record the observations and the remaining limits. Only single player
+exercised the HUD cycle. Neither run confirmed clearing by eye. Start
+Task 6 with the outstanding display checks listed below. There is no GPS
+fallback.
 
 ## Later tasks in outline
 
-The following are proposals for review. The spike settles the transport and
-drawing details. Resolve open behaviour with Hendrik one question at a time.
+The following are proposals for review. Resolve open behaviour with Hendrik
+one question at a time.
 
 2. **Content.** Replace the ignored `SignalXml` placeholder on `Defaults` and
    `Theme`. Define and validate enabled, label, colour, pulse, visible range,
@@ -207,19 +250,42 @@ drawing details. Resolve open behaviour with Hendrik one question at a time.
    Apply all removals before making any player's set. Discovery and expiry
    permanently clear the flag. Leaving visible range only hides a marker.
 5. **Messages.** Keep `CommandWire` and channel 21337 for admin commands.
-   Use a separate channel for all players. Register on the first update, then
-   request a fresh set per connection. Send a new random nonce to the server
-   alone. Require it and `fromServer` on every remote reply, refresh, chunk and
-   removal, including empty sets. Forwarded traffic can also have `fromServer`
-   set. Bind the nonce to the sender, replace it on reconnect and reject old
-   data. Never take a position or discovery from a client. Bound requests, bytes,
-   reassembly and retries. Send the label and display data since clients have
-   no registry. Refresh nearby sets as players move (about twice each visible
-   range). Batch changes at most once per second per player. Define the chunk
-   schedule against that budget after the spike. Test empty sets, stale,
-   missing, duplicate and reordered chunks, malformed data, reconnect and
-   delayed character availability. Replace a set only when complete.
-6. **Session and display.** Before integrating signals, run the stock client
+   Use a separate channel for all players. Register on the first update.
+   Propose acknowledging a connection immediately, even before a character
+   exists. Retry registration at a bounded rate until acknowledged. Handle
+   repeats idempotently and accept a first set that beats the acknowledgement.
+   Use the Task 4 scan to send the first set, including an empty one, when
+   a character is available. Refresh on movement, death and respawn. Test
+   a spawn delayed beyond the probe's minute, reconnect and a lost reply.
+
+   Send a fresh nonce to the server alone. Bind it to the sender and replace
+   it on reconnect. Check it and `fromServer` on every remote acknowledgement,
+   set, refresh and removal. Forwarded traffic can also have `fromServer` set.
+   The probe's time-seeded random value only guards against stale data.
+   Before relying on a nonce to prevent forgery, verify an unpredictable
+   source available to mods or agree on the residual risk with Hendrik.
+   Never take a position or discovery from a client.
+
+   Estimate the maximum encoded bytes per signal, including the UTF-8 label
+   and display data, and bound the number near one player (about twice each
+   visible range). Include headers. Compare against a provisional 4096-byte
+   budget per reliable message. Only loopback was tested. Prefer one message
+   if the full set fits. Agree on the budget and overflow policy with Hendrik
+   before coding. Never silently omit markers. Batch changes at most once
+   per second per player. Test empty, stale and malformed sets. If splitting
+   is necessary, bound reassembly, check the nonce on every part and replace
+   a set only when complete. Test missing, duplicate and reordered parts and
+   removals during transfer. Measure latency independently of the probe's
+   arbitrary 60-tick spacing.
+6. **Session and display.** First use the probe to check a second resolution
+   or aspect ratio, third person, cockpit, camera block, terminal, pause menu,
+   no character and after respawn. Repeat the HUD cycle on the dedicated
+   client. Check off-centre alignment against a fixed world reference, move
+   far enough to verify distance changes and watch a visible marker clear.
+   Check when the game hides its own markers before deciding how the display
+   handles menus. Record the results separately for each environment.
+
+   Before integrating signals, run the stock client
    against two separately staged Unlisted Workshop items, the core and example
    content, with the probe removed. Decide whether to retain those ids for
    release before creating them. Confirm Hendrik has admin rights on this
@@ -228,7 +294,10 @@ drawing details. Resolve open behaviour with Hendrik one question at a time.
    Check ordinary player refusal separately if a second account is available.
    Wire server work after tracking, with its own
    guard. Keep state per session, tear it down before tracker unload and
-   ignore late callbacks. Use the same client display on a host. Filter by
+   ignore late callbacks. Use the same client display on a host. Prepare
+   request state before sending because the local answer can arrive before
+   the send returns. Keep a set that arrives before the camera or character
+   is ready. Test that case through disconnect and respawn. Filter by
    player range and project from the camera. Test projection and clipping in
    pure logic, verify the HUD in play, and measure update, traffic and drawing
    cost with many signals. Never draw on a dedicated server.
@@ -237,6 +306,9 @@ drawing details. Resolve open behaviour with Hendrik one question at a time.
    outside visibility and back, discover it, reconnect and reload the save.
    Verify a second undiscovered signal survives. Check expiry and cluster end
    separately. With two players, one approaches while the other watches the
-   marker disappear. Record any second-player gap separately from the automated
-   two-player checks. Run the full suite, obtain Fable's whole-phase review,
+   marker disappear. Also have a remote player join a player-hosted world.
+   Check the host's local display and the remote player's updates together.
+   Single player exercised only the local path. Record gaps for the dedicated
+   and player-hosted runs separately from automated two-player checks.
+   Run the full suite, obtain Fable's whole-phase review,
    fix and re-check findings, and update the design, notes, roadmap and handoff.
