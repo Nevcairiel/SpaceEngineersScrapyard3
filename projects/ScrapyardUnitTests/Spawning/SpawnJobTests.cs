@@ -565,6 +565,23 @@ namespace Scrapyard.UnitTests.Spawning
         }
 
         [Fact]
+        public void AParentIsKeptHeldWhileASecondPinnedChildWaitsForTheBudget()
+        {
+            // The budget of 1000 blocks lets one piece of 1000 start in a step: the big pinned
+            // child in step 2, the scattered shed in step 3, the wheelbarrow, pinned too, only
+            // in step 4. In step 3 the big one is in and the wheelbarrow waits.
+            Piece("Truck");
+            Piece("Big", blocks: 1000, kind: PieceKind.Pinned);
+            Piece("Shed", blocks: 1000, kind: PieceKind.Scatter);
+            Piece("Wheelbarrow", kind: PieceKind.Pinned);
+
+            Assert.Equal(SpawnState.Done, StepsUntilEnded());
+
+            Assert.Equal(new[] { "Truck@1", "Big@2", "Shed@3", "Wheelbarrow@4" }, _factory.Started);
+            Assert.Equal("1+ 2+ 3+ 4+ 5-", _factory.Held("Truck"));
+        }
+
+        [Fact]
         public void AChildThatFailsLetsItsParentGoInThatStep()
         {
             _factory.After("Wheelbarrow", 3);

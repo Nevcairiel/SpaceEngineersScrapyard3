@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Sandbox.Game.Entities;
 using Sandbox.ModAPI;
+using Scrapyard.Engine;
 using Scrapyard.Engine.Content.Definitions;
 using Scrapyard.Engine.Planning;
 using Scrapyard.Engine.Spawning;
@@ -23,7 +24,9 @@ namespace Scrapyard.Tests.Cases
     /// with nothing else that counts has ended. The test world's one player identity takes
     /// the block, as a player who is not connected; the case's tracker asks whether an
     /// identity is a player as the session's does. A claim that moves from one truck of a
-    /// cluster to the other in one step leaves it live. Last the same through the session's own
+    /// cluster to the other in one step leaves it live, and so does a claim given up in the
+    /// step in which the cluster's other truck is closed, whether the game has told of the
+    /// change by the tracker's next update or not. Last the same through the session's own
     /// runner and tracker, so that the session's question is the one asked. Every grid it
     /// made is removed again.
     /// </summary>
@@ -60,7 +63,7 @@ namespace Scrapyard.Tests.Cases
 
         public int TimeoutTicks
         {
-            get { return 4 * MostTicksPerSpawn + 500; }
+            get { return 6 * MostTicksPerSpawn + 500; }
         }
 
         public GameTestStatus Update(GameTestContext context)
@@ -78,6 +81,8 @@ namespace Scrapyard.Tests.Cases
 
                 if (!more)
                 {
+                    // Cleared, never disposed: the enumerator waits at no yield now.
+                    _run = null;
                     context.Message = CleanUp() > 0 ? "grids were left in the world at the end" : null;
                     return context.Message == null ? GameTestStatus.Passed : GameTestStatus.Failed;
                 }
@@ -91,7 +96,18 @@ namespace Scrapyard.Tests.Cases
                 context.Message = e.ToString();
             }
 
-            CleanUp();
+            // Cleared, never disposed: the game's rewriter miscounts an iterator disposed
+            // while it waits at a yield.
+            _run = null;
+            try
+            {
+                CleanUp();
+            }
+            catch (Exception e)
+            {
+                context.Message += "; cleaning up then threw: " + e;
+            }
+
             return GameTestStatus.Failed;
         }
 
@@ -116,6 +132,16 @@ namespace Scrapyard.Tests.Cases
             yield return null;
 
             foreach (string step in SwapPart())
+                yield return step;
+            Sweep();
+            yield return null;
+
+            foreach (string step in GivenBackAndClosedPart())
+                yield return step;
+            Sweep();
+            yield return null;
+
+            foreach (string step in GivenBackClosedAndAskedAtOncePart())
                 yield return step;
             Sweep();
             yield return null;
@@ -371,6 +397,159 @@ namespace Scrapyard.Tests.Cases
                 yield return "in neither round of the swap did the game tell of the truck taken before the truck given back, so the part did not hit the order that matters";
         }
 
+        // Two trucks, the second the player's. In one step its block is given back, which the
+        // game tells of after the simulation, so the tracker asks it in its next update, and
+        // the first truck is closed, which the tracker hears inside the close. The table
+        // still takes the second as claimed at the close: had the close ended the cluster at
+        // once, it would have ended on the old claim. After the next update it is live, on
+        // the second truck.
+        private IEnumerable<string> GivenBackAndClosedPart()
+        {
+            var plan = new ClusterPlan { Site = _frame.Origin, Centre = _frame.Origin, Up = _frame.Up, Radius = 10 };
+            plan.Pieces.Add(Piece(-1));
+            plan.Pieces.Add(Piece(0));
+            ClusterRecord record = null;
+            foreach (string step in Spawned(plan, "two trucks, one to close", spawned => record = spawned))
+                yield return step;
+            if (record == null)
+                yield break;
+
+            TrackedGrid first = record.Grids.Find(grid => grid.Piece == 0);
+            TrackedGrid second = record.Grids.Find(grid => grid.Piece == 1);
+            MyCubeBlock secondBlock = second == null ? null : OwnedBlock(second.EntityId, _founder);
+            var firstGrid = first == null ? null : MyAPIGateway.Entities.GetEntityById(first.EntityId) as IMyCubeGrid;
+            if (record.Grids.Count != 2 || firstGrid == null || secondBlock == null || !first.Ownable || !second.Ownable)
+            {
+                yield return "the two trucks, one to close, are not pieces 0 and 1, both ownable, the second with a block that the founder of SCRAP owns";
+                yield break;
+            }
+
+            secondBlock.ChangeOwner(_player, MyOwnershipShareModeEnum.None);
+            yield return null;
+            if (first.Claimed || !second.Claimed || _table.Cluster(record.Id) != record || !_table.Counts(record))
+            {
+                yield return "with the second truck taken, the first is " + (first.Claimed ? "" : "not ") + "claimed, the second " + (second.Claimed ? "" : "not ")
+                    + "and the cluster " + (_table.Cluster(record.Id) == null ? "has ended" : _table.Counts(record) ? "counts" : "does not count");
+                yield break;
+            }
+
+            // Given back and closed in one step, the owners not read: the game tells of the
+            // change after the simulation, the tracker asks in its next update.
+            int ended = _table.Ended.Count;
+            secondBlock.ChangeOwner(_founder, MyOwnershipShareModeEnum.Faction);
+            firstGrid.Close();
+            TrackedGrid found;
+            if (!second.Claimed || _table.Find(first.EntityId, out found) != null)
+            {
+                yield return "right after the close, the table takes the second truck as " + (second.Claimed ? "" : "not ") + "claimed and the closed truck as "
+                    + (_table.Find(first.EntityId, out found) != null ? "tracked" : "gone") + "; expected the old claim and the closed truck gone";
+                yield break;
+            }
+
+            yield return null;
+            if (_table.Cluster(record.Id) != record || _table.Ended.Count != ended)
+            {
+                yield return "after the update that followed a claim given up and the other truck closed in one step, the cluster has ended: it ended on the old claim";
+                yield break;
+            }
+
+            if (record.Grids.Count != 1 || record.Grids[0] != second || second.Claimed || !_table.Counts(record, second))
+                yield return "after the update that followed a claim given up and the other truck closed in one step, the record has " + record.Grids.Count
+                    + " grids and the second truck is " + (second.Claimed ? "claimed" : _table.Counts(record, second) ? "counted" : "not counted");
+        }
+
+        // As the part before, but the tracker's update comes in the same step, before the
+        // game's after-simulation pass has told of the change: the game has not told of it
+        // by then (the case watches the event), and nothing but the close notes the second
+        // truck. The tracker must ask it anyway, and reading its owners on the update thread
+        // recalculates them (read, MyCubeGrid.SmallOwners): the cluster stays live. Another
+        // mod can give a block back and close a grid after the game's pass in the same way.
+        private IEnumerable<string> GivenBackClosedAndAskedAtOncePart()
+        {
+            var plan = new ClusterPlan { Site = _frame.Origin, Centre = _frame.Origin, Up = _frame.Up, Radius = 10 };
+            plan.Pieces.Add(Piece(-1));
+            plan.Pieces.Add(Piece(0));
+            ClusterRecord record = null;
+            foreach (string step in Spawned(plan, "two trucks, one to close before the game tells", spawned => record = spawned))
+                yield return step;
+            if (record == null)
+                yield break;
+
+            TrackedGrid first = record.Grids.Find(grid => grid.Piece == 0);
+            TrackedGrid second = record.Grids.Find(grid => grid.Piece == 1);
+            MyCubeBlock secondBlock = second == null ? null : OwnedBlock(second.EntityId, _founder);
+            var firstGrid = first == null ? null : MyAPIGateway.Entities.GetEntityById(first.EntityId) as IMyCubeGrid;
+            if (record.Grids.Count != 2 || firstGrid == null || secondBlock == null || !first.Ownable || !second.Ownable)
+            {
+                yield return "the two trucks, one to close before the game tells, are not pieces 0 and 1, both ownable, the second with a block that the founder of SCRAP owns";
+                yield break;
+            }
+
+            secondBlock.ChangeOwner(_player, MyOwnershipShareModeEnum.None);
+            yield return null;
+            if (first.Claimed || !second.Claimed || _table.Cluster(record.Id) != record || !_table.Counts(record))
+            {
+                yield return "before the game tells: with the second truck taken, the first is " + (first.Claimed ? "" : "not ") + "claimed, the second " + (second.Claimed ? "" : "not ")
+                    + "and the cluster " + (_table.Cluster(record.Id) == null ? "has ended" : _table.Counts(record) ? "counts" : "does not count");
+                yield break;
+            }
+
+            // Each time the game told of the second truck's owners; raised on a worker at times.
+            var told = new List<long>();
+            IMyCubeGrid secondGrid = secondBlock.CubeGrid;
+            Action<IMyCubeGrid> note = grid =>
+            {
+                lock (told)
+                    told.Add(grid.EntityId);
+            };
+            secondGrid.OnBlockOwnershipChanged += note;
+            _unsubscribe.Add(() => secondGrid.OnBlockOwnershipChanged -= note);
+
+            int ended = _table.Ended.Count;
+            secondBlock.ChangeOwner(_founder, MyOwnershipShareModeEnum.Faction);
+            firstGrid.Close();
+            int toldBefore;
+            lock (told)
+                toldBefore = told.Count;
+            _tracker.Update();
+            int toldInUpdate;
+            lock (told)
+                toldInUpdate = told.Count - toldBefore;
+            MyLog.Default.WriteLineAndConsole(LogPrefix + "given back and closed, the tracker's update in the same step: the game told of the second truck "
+                + toldBefore + " times before the update and " + toldInUpdate + " times in it");
+            if (toldBefore != 0)
+            {
+                yield return "before the game tells: the game told of the block given back " + toldBefore + " times before the tracker's update, so the part did not hit the order it is for";
+                yield break;
+            }
+
+            // The tracker read the second truck's owners, and the game recalculated them for
+            // that read and told of it on the spot (read, MyCubeGrid.SmallOwners): on the
+            // update thread, inside the call, so this is no matter of timing.
+            if (toldInUpdate < 1)
+            {
+                yield return "before the game tells: the game did not tell of the second truck inside the tracker's update, so the tracker did not read its owners there";
+                yield break;
+            }
+
+            if (_table.Cluster(record.Id) != record || _table.Ended.Count != ended)
+            {
+                yield return "the tracker's update in the step in which a claim was given up and the other truck closed, before the game told of the change, ended the cluster: it ended on the old claim";
+                yield break;
+            }
+
+            if (record.Grids.Count != 1 || record.Grids[0] != second || second.Claimed || !_table.Counts(record, second))
+            {
+                yield return "the tracker's update in the step in which a claim was given up and the other truck closed, before the game told of the change: the record has " + record.Grids.Count
+                    + " grids and the second truck is " + (second.Claimed ? "claimed" : _table.Counts(record, second) ? "counted" : "not counted");
+                yield break;
+            }
+
+            yield return null;
+            if (_table.Cluster(record.Id) != record || second.Claimed || !_table.Counts(record, second))
+                yield return "in the update after the one in the step of the close, the cluster " + (_table.Cluster(record.Id) == null ? "has ended" : "is live with the second truck " + (second.Claimed ? "claimed" : "not counted"));
+        }
+
         // "taken, given back, taken" of the grids told of, in order.
         private static string Grids(List<long> order, long taken, long givenBack)
         {
@@ -401,8 +580,9 @@ namespace Scrapyard.Tests.Cases
             {
                 if (_tick - start > MostTicksPerSpawn)
                 {
+                    string state = JobState(job);
                     job.Cancel();
-                    yield return "the session's job of the truck has not ended after " + MostTicksPerSpawn + " ticks";
+                    yield return "the session's job of the truck has not ended after " + MostTicksPerSpawn + " ticks: " + state;
                     yield break;
                 }
 
@@ -450,7 +630,7 @@ namespace Scrapyard.Tests.Cases
             {
                 if (_tick - start > MostTicksPerSpawn)
                 {
-                    yield return "the job of " + what + " has not ended after " + MostTicksPerSpawn + " ticks";
+                    yield return "the job of " + what + " has not ended after " + MostTicksPerSpawn + " ticks: " + JobState(job);
                     yield break;
                 }
 
@@ -467,6 +647,12 @@ namespace Scrapyard.Tests.Cases
             }
 
             record(spawned);
+        }
+
+        // "Running, pieces Added Started (failures)".
+        private static string JobState(SpawnJob job)
+        {
+            return job.State + ", pieces " + string.Join(" ", job.Outcomes) + (job.Failures.Count > 0 ? " (" + string.Join("; ", job.Failures) + ")" : "");
         }
 
         // A truck at the next spot it can stand on; it hangs on the anchor, or is the anchor.
@@ -527,19 +713,34 @@ namespace Scrapyard.Tests.Cases
             return mine;
         }
 
-        // Ends what may still run, so that nothing arrives after the sweep. Returns how many grids were left.
+        // Ends what may still run, so that nothing arrives after the sweep. Returns how many
+        // grids were left. Each step is tried whatever one before it threw; the first
+        // exception leaves afterwards.
         private int CleanUp()
         {
+            int left = 0;
+            var steps = new List<Action>();
             foreach (SpawnJob job in _jobs)
-                job.Cancel();
-            foreach (Action unsubscribe in _unsubscribe)
-                unsubscribe();
+            {
+                SpawnJob each = job;
+                steps.Add(() => each.Cancel());
+            }
+
+            steps.AddRange(_unsubscribe);
             _unsubscribe.Clear();
-            if (_tracker != null)
-                _tracker.Unload();
-            if (_runner != null)
-                _runner.Unload();
-            return Sweep();
+            steps.Add(() =>
+            {
+                if (_tracker != null)
+                    _tracker.Unload();
+            });
+            steps.Add(() =>
+            {
+                if (_runner != null)
+                    _runner.Unload();
+            });
+            steps.Add(() => left = Sweep());
+            Calls.Each(steps.Count, i => steps[i]());
+            return left;
         }
 
         private int Sweep()

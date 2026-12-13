@@ -1,0 +1,204 @@
+<#
+.SYNOPSIS
+    The checks Run-Tests.ps1 makes of what a run of the in-game tests left: the result
+    lines of each session against tools\InGameCases.txt, and the lines of each session's
+    own director in the game log.
+
+.DESCRIPTION
+    Dot-sourced by Run-Tests.ps1. Only functions, no game and no server, so that the checks
+    can be fed made-up results and logs:
+
+        . .\tools\RunChecks.ps1
+        $expected = Read-ExpectedCases .\tools\InGameCases.txt
+        Test-RunResult $firstText $finalText $expected
+
+    Each Get-...Problems function returns the problems it found, one line each; none when
+    everything is as expected. Test-RunResult returns them with the final counts.
+#>
+
+# The expected case names of each session, from the file: @{ first = @(...); second = @(...) }.
+# Throws when the file can't be read, has a name outside a section, a section other than
+# [first] and [second], a name twice in a section, or a section missing or empty.
+function Read-ExpectedCases([string] $path) {
+    $sections = @{}
+    $current = $null
+    $number = 0
+    foreach ($raw in [System.IO.File]::ReadAllLines($path)) {
+        $number++
+        $line = $raw.Trim()
+        if ($line.Length -eq 0 -or $line.StartsWith('#')) { continue }
+        if ($line -match '^\[(\w+)\]$') {
+            $current = $Matches[1]
+            if ($current -cne 'first' -and $current -cne 'second') { throw "${path}: line ${number}: the section [$current] is neither [first] nor [second]" }
+            if ($sections.ContainsKey($current)) { throw "${path}: line ${number}: the section [$current] comes twice" }
+            $sections[$current] = New-Object System.Collections.Generic.List[string]
+            continue
+        }
+        if ($null -eq $current) { throw "${path}: line ${number}: the name '$line' is in no section" }
+        if ($sections[$current].Contains($line)) { throw "${path}: line ${number}: the name '$line' comes twice in [$current]" }
+        $sections[$current].Add($line)
+    }
+    foreach ($name in 'first', 'second') {
+        if (-not $sections.ContainsKey($name) -or $sections[$name].Count -eq 0) { throw "${path}: the section [$name] is missing or empty" }
+    }
+    return @{ first = $sections['first'].ToArray(); second = $sections['second'].ToArray() }
+}
+
+# The lines of a result text, without their line ends: LF or CRLF. The one line end at
+# the end of the text is allowed and gives no empty line after it. Blank lines and a
+# carriage return that is not part of a CRLF are kept, for Get-ReportProblems to report.
+function Get-ReportLines([string] $text) {
+    if (-not $text) { return @() }
+    $parts = New-Object System.Collections.Generic.List[string]
+    $parts.AddRange($text.Split([char]10))
+    if ($parts[$parts.Count - 1].Length -eq 0) { $parts.RemoveAt($parts.Count - 1) }
+    for ($i = 0; $i -lt $parts.Count; $i++) {
+        if ($parts[$i].EndsWith([string][char]13)) { $parts[$i] = $parts[$i].Substring(0, $parts[$i].Length - 1) }
+    }
+    return $parts.ToArray()
+}
+
+# The name a PASS or FAIL line reports, $null for another line. "PASS <name>" or
+# "FAIL <name>: <message>"; a name has no ": " in it.
+function Get-CaseName([string] $line) {
+    if ($line.StartsWith('PASS ')) { return $line.Substring(5) }
+    if ($line.StartsWith('FAIL ')) {
+        $rest = $line.Substring(5)
+        $colon = $rest.IndexOf(': ')
+        if ($colon -ge 0) { return $rest.Substring(0, $colon) }
+        return $rest
+    }
+    return $null
+}
+
+# Problems of one session's PASS and FAIL lines against its expected names: a name
+# missing, one that comes more than once, one not expected.
+function Get-SessionCaseProblems([string] $session, [string[]] $lines, [string[]] $expected) {
+    $problems = @()
+    $seen = New-Object System.Collections.Hashtable ([StringComparer]::Ordinal)
+    foreach ($line in $lines) {
+        $name = Get-CaseName $line
+        if ($seen.ContainsKey($name)) { $seen[$name]++ } else { $seen[$name] = 1 }
+    }
+    foreach ($name in $expected) {
+        if (-not $seen.ContainsKey($name)) { $problems += "the $session session did not report the case '$name'" }
+    }
+    foreach ($name in $seen.Keys) {
+        if ($expected -cnotcontains $name) { $problems += "the $session session reported the case '$name', which is not in its list" }
+        elseif ($seen[$name] -gt 1) { $problems += "the $session session reported the case '$name' $($seen[$name]) times" }
+    }
+    return $problems
+}
+
+# Problems of one session's report as a whole: no blank line and no carriage return but
+# in a CRLF line end; its first line is its one RUN line, with an identifier; its last its
+# one "<word> passed=<n> failed=<n>" line with the counts of its PASS and FAIL lines; and
+# every line between is a PASS or a FAIL line.
+function Get-ReportProblems([string] $session, [string[]] $lines, [string] $word) {
+    if ($lines.Count -eq 0) { return @("the $session session's result is empty") }
+    $problems = @()
+    for ($i = 0; $i -lt $lines.Count; $i++) {
+        if ($lines[$i].Length -eq 0) { $problems += "the $session session's result has a blank line $($i + 1)" }
+        $cr = $lines[$i].IndexOf([char]13)
+        if ($cr -ge 0) { $problems += "the $session session's result has a carriage return in line $($i + 1) that is not part of a line end: '$($lines[$i].Replace([string][char]13, '\r'))'" }
+    }
+    if (-not ($lines[0] -match '^RUN (.*)$') -or $Matches[1].Trim().Length -eq 0) {
+        $problems += "the $session session's result does not begin with a RUN line with an identifier: '$($lines[0])'"
+    }
+    $last = $lines[$lines.Count - 1]
+    $match = [regex]::Match($last, "^$word passed=([0-9]+) failed=([0-9]+)$")
+    if ($lines.Count -lt 2 -or -not $match.Success) { $problems += "the $session session's result does not end with a readable $word line: '$last'" }
+    $passed = 0
+    $failed = 0
+    for ($i = 1; $i -lt $lines.Count - 1; $i++) {
+        $line = $lines[$i]
+        if ($line.StartsWith('PASS ')) { $passed++ }
+        elseif ($line.StartsWith('FAIL ')) { $failed++ }
+        elseif ($line.Length -gt 0) { $problems += "the $session session's result has a line $($i + 1) that is neither a PASS nor a FAIL line: '$line'" }
+    }
+    if ($match.Success) {
+        $saidPassed = 0L
+        $saidFailed = 0L
+        if (-not [long]::TryParse($match.Groups[1].Value, [ref] $saidPassed) -or -not [long]::TryParse($match.Groups[2].Value, [ref] $saidFailed)) {
+            $problems += "the $session session's $word line has a count too large to read: '$last'"
+        }
+        elseif ($saidPassed -ne $passed -or $saidFailed -ne $failed) {
+            $problems += "the $session session's $word line counts $saidPassed passed and $saidFailed failed, its result lines $passed and $failed"
+        }
+    }
+    return $problems
+}
+
+# Checks a whole run of two sessions. $firstText: the result file as the first session
+# left it; $finalText: as the second left it, which repeats the first session's PASS and
+# FAIL lines, in their order, before its own. $expected: what Read-ExpectedCases gives.
+# Returns @{ Problems = the problems, one line each; Passed, Failed = the counts of the
+# final result's PASS and FAIL lines }. The counts are those the final DONE line was
+# checked against: they mean something only when there is no problem.
+function Test-RunResult([string] $firstText, [string] $finalText, $expected) {
+    $problems = @()
+    $first = @(Get-ReportLines $firstText)
+    $final = @(Get-ReportLines $finalText)
+    $finalCases = @($final | Where-Object { $_.StartsWith('PASS ') -or $_.StartsWith('FAIL ') })
+    $finalPassed = @($finalCases | Where-Object { $_.StartsWith('PASS ') }).Count
+    $outcome = @{ Problems = @(); Passed = $finalPassed; Failed = $finalCases.Count - $finalPassed }
+    if ($first.Count -eq 0) { $outcome.Problems = @('the first session left no result'); return $outcome }
+    if ($final.Count -eq 0) { $outcome.Problems = @('the second session left no result'); return $outcome }
+
+    $problems += @(Get-ReportProblems 'first' $first 'NEXT')
+    $problems += @(Get-ReportProblems 'second' $final 'DONE')
+
+    $firstCases = @($first | Where-Object { $_.StartsWith('PASS ') -or $_.StartsWith('FAIL ') })
+    $problems += @(Get-SessionCaseProblems 'first' $firstCases $expected.first)
+
+    if ($first[0].StartsWith('RUN ') -and $first[0] -ceq $final[0]) {
+        $problems += "both sessions' results have the same RUN line: the second session did not write its own"
+    }
+
+    $repeated = $finalCases.Count -ge $firstCases.Count
+    for ($i = 0; $repeated -and $i -lt $firstCases.Count; $i++) {
+        if ($finalCases[$i] -cne $firstCases[$i]) { $repeated = $false }
+    }
+    if (-not $repeated) {
+        $problems += 'the final result does not begin with the first session''s result lines'
+    } else {
+        $secondCases = @($finalCases | Select-Object -Skip $firstCases.Count)
+        $problems += @(Get-SessionCaseProblems 'second' $secondCases $expected.second)
+    }
+
+    $outcome.Problems = $problems
+    return $outcome
+}
+
+# Problems of the session's own director in the game log: each session's part of the log
+# has its start line once and nothing else of it. A session's part runs from its "Loading
+# session:" line to the next one. Each start of the server writes "Log Started", then
+# "Loading session:", and only then loads the mods, so nothing of a session's director
+# can come before its marker: a director's line before the first marker is no session's
+# and is a problem of its own, not counted for the first session. $sessions: how often
+# the server was started.
+function Get-DirectorProblems([string[]] $logLines, [int] $sessions) {
+    $problems = @()
+    $ownPattern = 'Keen:\s+Scrapyard: (warning: )?director: '
+    $sessionStarts = @(for ($i = 0; $i -lt $logLines.Count; $i++) { if ($logLines[$i] -match 'Loading session: ') { $i } })
+    if ($sessionStarts.Count -ne $sessions) { $problems += "the log has $($sessionStarts.Count) sessions for $sessions starts of the server" }
+    $beforeEnd = if ($sessionStarts.Count -gt 0) { $sessionStarts[0] - 1 } else { $logLines.Count - 1 }
+    if ($beforeEnd -ge 0) {
+        $before = @($logLines[0..$beforeEnd] | Where-Object { $_ -match $ownPattern })
+        if ($before.Count -gt 0) {
+            $problems += "$($before.Count) lines of a director before the first session's 'Loading session:' line, which belong to no session:"
+            $problems += @($before | ForEach-Object { '  ' + $_.TrimEnd() })
+        }
+    }
+    for ($s = 0; $s -lt $sessionStarts.Count; $s++) {
+        $from = $sessionStarts[$s]
+        $last = if ($s + 1 -lt $sessionStarts.Count) { $sessionStarts[$s + 1] - 1 } else { $logLines.Count - 1 }
+        $own = @($logLines[$from..$last] | Where-Object { $_ -match $ownPattern })
+        $starts = @($own | Where-Object { $_ -match 'Keen:\s+Scrapyard: director: started, on, [1-9]\d* planets\s*$' })
+        if ($starts.Count -ne 1 -or $own.Count -ne 1) {
+            $problems += "session $($s + 1): $($own.Count) lines of the session's director, $($starts.Count) of them its start line:"
+            $problems += @($own | ForEach-Object { '  ' + $_.TrimEnd() })
+        }
+    }
+    return $problems
+}

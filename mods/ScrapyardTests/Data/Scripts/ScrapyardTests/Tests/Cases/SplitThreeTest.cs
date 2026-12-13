@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using Sandbox.Game.Entities;
 using Sandbox.ModAPI;
+using Scrapyard.Engine;
 using Scrapyard.Engine.Content.Definitions;
 using Scrapyard.Engine.Planning;
 using Scrapyard.Engine.Prefabs;
@@ -27,7 +29,10 @@ namespace Scrapyard.Tests.Cases
     /// ownable one. Its two variants have the ownable block in the one and in the other
     /// part, so that one of them has an armour part told of first, whatever order the game
     /// keeps. A third spawn, with owner 0, has no ownable grid after the split and ends at
-    /// the next update. Every grid it made is removed again.
+    /// the next update. A fourth, of P, has the first of its parts closed by a handler of
+    /// the game's entity-added event, which the game raises before it tells the split
+    /// handlers: the tracker takes no part that is closed already. Every grid it made is
+    /// removed again.
     /// </summary>
     public sealed class SplitThreeTest : IGameTest
     {
@@ -51,6 +56,8 @@ namespace Scrapyard.Tests.Cases
         private ClusterTable _table;
         private ClusterTracker _tracker;
         private SpawnRunner _runner;
+        private Action<IMyEntity> _added;
+        private string _addedError;
 
         // One spawn of a prefab, and what the case saw of it.
         private sealed class Variant
@@ -75,6 +82,15 @@ namespace Scrapyard.Tests.Cases
             public Action<IMyCubeGrid, IMyCubeGrid> Split;
             public readonly List<long> Parts = new List<long>();
             public readonly List<bool> PartOwned = new List<bool>();
+
+            // The variant whose first part is closed as the game adds it: that part, whether
+            // it had the box, and whether the table tracked it when the case's split handler,
+            // which comes after the tracker's, was told of it.
+            public bool ClosePart;
+            public long Closed;
+            public bool ClosedHadBox;
+            public bool ClosedTrackedAtSplit;
+            public double NearestAdded = double.MaxValue;
 
             public bool Settled
             {
@@ -107,6 +123,7 @@ namespace Scrapyard.Tests.Cases
 
                 if (!more)
                 {
+                    _run = null;
                     context.Message = CleanUp() > 0 ? "grids were left in the world at the end" : null;
                     return context.Message == null ? GameTestStatus.Passed : GameTestStatus.Failed;
                 }
@@ -120,7 +137,17 @@ namespace Scrapyard.Tests.Cases
                 context.Message = e.ToString();
             }
 
-            CleanUp();
+            // Not disposed: the game's compiler counts a yield as leaving the method.
+            _run = null;
+            try
+            {
+                CleanUp();
+            }
+            catch (Exception e)
+            {
+                context.Message += "; cleaning up then threw: " + e;
+            }
+
             return GameTestStatus.Failed;
         }
 
@@ -154,12 +181,15 @@ namespace Scrapyard.Tests.Cases
             _variants.Add(new Variant { Name = "P", Prefab = "Scrapyard Test Split Three P", Owner = _founder });
             _variants.Add(new Variant { Name = "Q", Prefab = "Scrapyard Test Split Three Q", Owner = _founder });
             _variants.Add(new Variant { Name = "Q with owner 0", Prefab = "Scrapyard Test Split Three Q", Owner = 0 });
+            _variants.Add(new Variant { Name = "P with its first part closed", Prefab = "Scrapyard Test Split Three P", Owner = _founder, ClosePart = true });
 
             var terrain = new PlanetTerrain(_planet);
             var frame = new MapFrame(terrain, _planet.WorldMatrix.Translation + Vector3D.Normalize(Direction) * _planet.AverageRadius);
             _table = new ClusterTable();
             _tracker = new ClusterTracker(_table, id => MyAPIGateway.Players.TryGetSteamId(id) != 0);
             _runner = new SpawnRunner(new PieceFactory(ScrapyardSession.Prefabs, new PlaceholderPool(), _tracker), _tracker);
+            _added = Added;
+            MyAPIGateway.Entities.OnEntityAdd += _added;
 
             // Each its own cluster, 50 m apart across the row of blocks, all in one step.
             for (int i = 0; i < _variants.Count; i++)
@@ -223,6 +253,8 @@ namespace Scrapyard.Tests.Cases
 
             foreach (Variant variant in _variants)
                 MyLog.Default.WriteLineAndConsole(LogPrefix + "variant " + variant.Name + ": the game told of the parts in this order: " + Told(variant));
+            if (_addedError != null)
+                yield return "the entity-added handler threw: " + _addedError;
 
             foreach (Variant variant in _variants)
             {
@@ -232,13 +264,13 @@ namespace Scrapyard.Tests.Cases
 
             foreach (Variant variant in _variants)
             {
-                string wrong = variant.Owner == 0 ? Ended(variant) : Live(variant);
+                string wrong = variant.ClosePart ? ClosedPart(variant) : variant.Owner == 0 ? Ended(variant) : Live(variant);
                 if (wrong != null)
                     yield return "variant " + variant.Name + ": " + wrong;
             }
 
             // The order that ended the cluster before the hold: an armour part first.
-            if (!_variants.Exists(variant => variant.Owner != 0 && variant.Parts.Count > 0 && !variant.PartOwned[0]))
+            if (!_variants.Exists(variant => variant.Owner != 0 && !variant.ClosePart && variant.Parts.Count > 0 && !variant.PartOwned[0]))
                 yield return "in neither variant with an owner did the game tell of an armour part first, so the case did not hit the order that matters";
 
             Sweep();
@@ -272,6 +304,9 @@ namespace Scrapyard.Tests.Cases
                 {
                     variant.Parts.Add(part.EntityId);
                     variant.PartOwned.Add(HasOwner(part));
+                    TrackedGrid tracked;
+                    if (part.EntityId == variant.Closed && _table.Find(part.EntityId, out tracked) != null)
+                        variant.ClosedTrackedAtSplit = true;
                 };
                 variant.Original.OnGridSplit += variant.Split;
                 return null;
@@ -309,6 +344,83 @@ namespace Scrapyard.Tests.Cases
             return null;
         }
 
+        // A grid the game adds where a variant whose first part is to be closed has its
+        // original, once its record was seen: a part of its split, which the game makes with
+        // the original's world matrix (read, MyCubeGrid.CreateGridForSplit). Closed here,
+        // before the split handlers. Called inside the game's split: nothing may leave it.
+        private void Added(IMyEntity entity)
+        {
+            try
+            {
+                var grid = entity as IMyCubeGrid;
+                if (grid == null || _before.Contains(grid.EntityId))
+                    return;
+
+                foreach (Variant variant in _variants)
+                {
+                    if (!variant.ClosePart || variant.Original == null || variant.Closed != 0 || grid == variant.Original)
+                        continue;
+
+                    double apart = Vector3D.Distance(grid.WorldMatrix.Translation, variant.Original.WorldMatrix.Translation);
+                    variant.NearestAdded = Math.Min(variant.NearestAdded, apart);
+                    if (apart > 1)
+                        continue;
+
+                    var blocks = new List<IMySlimBlock>();
+                    grid.GetBlocks(blocks, block => block.FatBlock != null);
+                    variant.Closed = grid.EntityId;
+                    variant.ClosedHadBox = blocks.Count > 0;
+                    grid.Close();
+                    return;
+                }
+            }
+            catch (Exception e)
+            {
+                if (_addedError == null)
+                    _addedError = e.ToString();
+            }
+        }
+
+        // The variant whose first part was closed as it was added: the table never had it.
+        // With the box in it, nothing that counts is left and the cluster has ended; with
+        // armour only, the cluster lives on the part with the box.
+        private string ClosedPart(Variant variant)
+        {
+            if (variant.Closed == 0)
+                return "no grid was added at its original's place after its record was seen, so none was closed (the nearest added "
+                    + (variant.NearestAdded == double.MaxValue ? "none" : variant.NearestAdded.ToString("0.###", CultureInfo.InvariantCulture) + " m away") + ")";
+
+            TrackedGrid found;
+            bool trackedNow = _table.Find(variant.Closed, out found) != null;
+            if (variant.ClosedTrackedAtSplit || trackedNow)
+                return "the part closed as the game added it was " + (variant.ClosedTrackedAtSplit ? "" : "not ") + "tracked when the split was told of, and is "
+                    + (trackedNow ? "" : "not ") + "tracked now";
+
+            if (variant.ClosedHadBox)
+            {
+                if (!variant.Gone)
+                    return "the part with the box was closed, yet the cluster is live " + variant.Updates + " updates after the arrival with " + Grids(variant.Record);
+                if (!TableSavedFirstTest.EndedAt(_table, variant.Centre))
+                    return "the cluster has gone from the live ones without an ended entry at its centre";
+                return null;
+            }
+
+            ClusterRecord record = variant.Record;
+            if (variant.Gone)
+                return "an armour part was closed, and the cluster ended within " + variant.Updates + " updates of the arrival";
+            List<TrackedGrid> ownable = record.Grids.FindAll(grid => grid.Ownable);
+            if (record.Grids.Count != 2 || record.Grids.Find(grid => grid.Grid == 0) == null || ownable.Count != 1 || ownable[0].Grid != -1 || !_table.Counts(record))
+                return "an armour part was closed, and the record has " + Grids(record) + ", expected the original and the part with the box, ownable, counted";
+            foreach (TrackedGrid grid in record.Grids)
+            {
+                var entity = MyAPIGateway.Entities.GetEntityById(grid.EntityId);
+                if (entity == null || entity.MarkedForClose)
+                    return "the record keeps the grid " + grid.EntityId + ", which is not in the world";
+            }
+
+            return null;
+        }
+
         // The variant with owner 0: no grid can have an owner, and the cluster has ended.
         private string Ended(Variant variant)
         {
@@ -324,7 +436,9 @@ namespace Scrapyard.Tests.Cases
             var parts = new List<string>();
             for (int i = 0; i < variant.Parts.Count; i++)
                 parts.Add(variant.Parts[i] + (variant.PartOwned[i] ? " with an owner" : " armour only"));
-            return parts.Count == 0 ? "none" : string.Join(", ", parts);
+            string closed = !variant.ClosePart ? "" : variant.Closed == 0 ? "; none closed as it was added"
+                : "; closed as it was added: " + variant.Closed + (variant.ClosedHadBox ? " with the box" : " armour only");
+            return (parts.Count == 0 ? "none" : string.Join(", ", parts)) + closed;
         }
 
         private static string Grids(ClusterRecord record)
@@ -387,23 +501,50 @@ namespace Scrapyard.Tests.Cases
             return mine;
         }
 
-        // Ends what may still run, so that nothing arrives after the sweep. Returns how many grids were left.
+        // Ends what may still run, so that nothing arrives after the sweep. Returns how many
+        // grids were left. Each step is tried whatever one before it threw; the first
+        // exception leaves afterwards.
         private int CleanUp()
         {
+            int left = 0;
+            var steps = new List<Action>();
             foreach (Variant variant in _variants)
             {
-                if (variant.Job != null)
-                    variant.Job.Cancel();
-                if (variant.Split != null)
-                    variant.Original.OnGridSplit -= variant.Split;
-                variant.Split = null;
+                Variant each = variant;
+                steps.Add(() =>
+                {
+                    if (each.Job != null)
+                        each.Job.Cancel();
+                });
+                steps.Add(() =>
+                {
+                    Action<IMyCubeGrid, IMyCubeGrid> split = each.Split;
+                    each.Split = null;
+                    if (split != null)
+                        each.Original.OnGridSplit -= split;
+                });
             }
 
-            if (_tracker != null)
-                _tracker.Unload();
-            if (_runner != null)
-                _runner.Unload();
-            return Sweep();
+            steps.Add(() =>
+            {
+                Action<IMyEntity> added = _added;
+                _added = null;
+                if (added != null)
+                    MyAPIGateway.Entities.OnEntityAdd -= added;
+            });
+            steps.Add(() =>
+            {
+                if (_tracker != null)
+                    _tracker.Unload();
+            });
+            steps.Add(() =>
+            {
+                if (_runner != null)
+                    _runner.Unload();
+            });
+            steps.Add(() => left = Sweep());
+            Calls.Each(steps.Count, i => steps[i]());
+            return left;
         }
 
         // Closes every grid that was not in the world when the case began. Returns how many there were.

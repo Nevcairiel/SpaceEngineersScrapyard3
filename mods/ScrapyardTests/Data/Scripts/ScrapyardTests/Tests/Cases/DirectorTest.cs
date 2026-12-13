@@ -4,6 +4,7 @@ using System.Globalization;
 using Sandbox.Common.ObjectBuilders;
 using Sandbox.Game.Entities;
 using Sandbox.ModAPI;
+using Scrapyard.Engine;
 using Scrapyard.Engine.Content.Definitions;
 using Scrapyard.Engine.Directing;
 using Scrapyard.Engine.Planning;
@@ -92,6 +93,10 @@ namespace Scrapyard.Tests.Cases
         private SpawnRunner _budgetRunner;
         private HeldStarts _held;
 
+        // For the deadline's message: the part under way and the last state a wait saw.
+        private string _part = "setting up";
+        private string _state = "nothing yet";
+
         public string Name
         {
             get { return "director-spawns"; }
@@ -109,7 +114,7 @@ namespace Scrapyard.Tests.Cases
             {
                 if (_tick >= Deadline)
                 {
-                    context.Message = "the case did not end within its own deadline of " + Deadline + " ticks";
+                    context.Message = "the case did not end within its own deadline of " + Deadline + " ticks, in the part '" + _part + "'; last seen: " + _state;
                 }
                 else
                 {
@@ -137,19 +142,26 @@ namespace Scrapyard.Tests.Cases
                     if (_caught != null)
                     {
                         context.Message = _caught;
-                        CleanUp();
-                        return GameTestStatus.Failed;
                     }
-
-                    if (!more)
+                    else if (!more)
                     {
-                        context.Message = CleanUp() > 0 ? "grids were left in the world at the end" : null;
+                        // The runners' log after their final update and their unload too.
+                        _run = null;
+                        var wrong = new List<string>();
+                        if (CleanUp() > 0)
+                            wrong.Add("grids were left in the world at the end");
+                        string errors = RunnerErrors();
+                        if (errors != null)
+                            wrong.Add(errors);
+                        context.Message = wrong.Count == 0 ? null : string.Join("; ", wrong);
                         return context.Message == null ? GameTestStatus.Passed : GameTestStatus.Failed;
                     }
-
-                    if (_run.Current == null)
-                        return GameTestStatus.Running;
-                    context.Message = _run.Current;
+                    else
+                    {
+                        if (_run.Current == null)
+                            return GameTestStatus.Running;
+                        context.Message = _run.Current;
+                    }
                 }
             }
             catch (Exception e)
@@ -157,8 +169,29 @@ namespace Scrapyard.Tests.Cases
                 context.Message = e.ToString();
             }
 
-            CleanUp();
+            // Not disposed: the game's compiler counts a yield as leaving the method.
+            _run = null;
+            try
+            {
+                CleanUp();
+            }
+            catch (Exception e)
+            {
+                context.Message += "; cleaning up then threw: " + e;
+            }
+
+            string late = RunnerErrors();
+            if (late != null)
+                context.Message += "; " + late;
             return GameTestStatus.Failed;
+        }
+
+        // The lines of an error the case's runners wrote over the whole case, their unload
+        // included. Null: none. The case provokes none.
+        private string RunnerErrors()
+        {
+            var errors = _runnerLog.FindAll(line => line.StartsWith("Scrapyard: error:", StringComparison.Ordinal));
+            return errors.Count == 0 ? null : "the case's runner wrote: " + string.Join(" | ", errors);
         }
 
         // The director's update as the session's update calls it, with the work the part
@@ -201,31 +234,32 @@ namespace Scrapyard.Tests.Cases
             }
 
             var first = new FirstCluster();
+            _part = "a first cluster";
             foreach (string step in FirstClusterPart(first))
                 yield return step;
             if (first.Record == null)
                 yield break;
 
+            _part = "travel";
             foreach (string step in TravelPart(first))
                 yield return step;
 
+            _part = "the game's checks: grids";
             foreach (string step in GridsPart(first))
                 yield return step;
 
+            _part = "the game's checks: safe zones";
             foreach (string step in ZonesPart())
                 yield return step;
 
+            _part = "the real world";
             foreach (string step in WorldPart())
                 yield return step;
 
+            // Whether the runners wrote a line of an error is looked at after their unload.
+            _part = "the budget";
             foreach (string step in BudgetPart(first))
                 yield return step;
-
-            foreach (string line in _runnerLog)
-            {
-                if (line.StartsWith("Scrapyard: error:", StringComparison.Ordinal))
-                    yield return "the case's runner wrote: " + line;
-            }
         }
 
         private string Setup()
@@ -278,6 +312,9 @@ namespace Scrapyard.Tests.Cases
             // The travel's plan and its job's seed: a theme, seed and site known to plan.
             public ClusterPlan Second;
             public int SecondSeed;
+
+            // The owner each plan was handed over with.
+            public List<long> Owners;
         }
 
         // One player on the test planet: their first evaluation gives a job, which spawns.
@@ -288,11 +325,14 @@ namespace Scrapyard.Tests.Cases
             first.Recorder = new Recorder();
             first.Handed = new List<ClusterPlan>();
             first.Log = new List<string>();
+            first.Owners = new List<long>();
             List<ClusterPlan> handed = first.Handed;
+            List<long> owners = first.Owners;
             first.Director = MakeDirector(_table, first.Players, first.Settings, 7001, new List<ISiteCheck> { first.Recorder, new GridsCheck(first.Settings.MinGridClearance), new SafeZonesCheck() },
                 (given, owner, done) =>
                 {
                     handed.Add(given);
+                    owners.Add(owner);
                     return _runner.Spawn(given, owner, done);
                 }, first.Log);
 
@@ -340,9 +380,17 @@ namespace Scrapyard.Tests.Cases
                 yield return "the first cluster's centre is " + Metres(toCentre) + " from the player along the surface, over MaxSpawnDistance " + Metres(first.Settings.MaxSpawnDistance);
 
             // Every piece added has its grids in the world and in the record.
-            string pieces = PiecesIn(job.Job, record);
+            string pieces = PiecesIn(job.Job, record, plan);
             if (pieces != null)
                 yield return "the first cluster: " + pieces;
+
+            // Owned by the founder of the theme's faction, SCRAP's, as found in the setup:
+            // handed over so, and so on the blocks that can have an owner.
+            if (first.Owners.Count != 1 || first.Owners[0] != _founder)
+                yield return "the first cluster was handed over with the owners " + string.Join(" ", first.Owners) + ", not with SCRAP's founder " + _founder;
+            string owned = OwnedByFounder(record);
+            if (owned != null)
+                yield return "the first cluster: " + owned;
 
             PlayerTravel travel = Record(first.Director, PlayerId);
             if (travel == null || !travel.FirstUsed || travel.Open || !travel.HasPoint || travel.Point != first.Start || travel.Planet != _planet.EntityId)
@@ -460,15 +508,18 @@ namespace Scrapyard.Tests.Cases
                 yield return null;
                 if (conflictJob == null && conflicted.Jobs.Count > 0)
                     conflictJob = conflicted.Jobs[0];
+                _state = "the conflict's job " + (conflictJob == null ? "not made yet" : conflictJob.State + " after " + conflictJob.Candidates + " candidates") + ", " + i + " ticks";
             }
 
             Done(conflicted);
             Echo(conflictLog);
-            string expected = conflictJob == null ? null : "no site in " + conflictJob.Candidates + " candidates: players 0, clusters " + conflictJob.Candidates + ",";
+            const string expected = "no site in 24 candidates: players 0, clusters 24,";
             if (conflictJob == null)
                 yield return "the director with a player at the first cluster's centre made no job";
-            else if (conflictJob.State != PlacementState.Failed || conflictJob.Failure == null || !conflictJob.Failure.StartsWith(expected, StringComparison.Ordinal) || conflictHanded.Count != 0)
-                yield return "the job of a player at the first cluster's centre is " + conflictJob.State + " (" + conflictJob.Failure + "), " + conflictHanded.Count + " plans handed over; expected it failed with '" + expected + " …'";
+            else if (conflictJob.State != PlacementState.Failed || conflictJob.Candidates != 24 || conflictJob.Failure == null || !conflictJob.Failure.StartsWith(expected, StringComparison.Ordinal)
+                || conflictHanded.Count != 0)
+                yield return "the job of a player at the first cluster's centre is " + conflictJob.State + " after " + conflictJob.Candidates + " candidates (" + conflictJob.Failure + "), "
+                    + conflictHanded.Count + " plans handed over; expected it failed with '" + expected + " …'";
             else
                 MyLog.Default.WriteLineAndConsole(LogPrefix + "a player at the first cluster's centre: " + conflictJob.Failure);
 
@@ -901,7 +952,16 @@ namespace Scrapyard.Tests.Cases
             var kinds = new List<string>();
             int[] forced = { SpawnSettings.SamplesPerTick, SpawnSettings.SamplesPerTick + 150, SpawnSettings.SamplesPerTick - 1 };
             string rejected = null;
-            _budgetRunner.PlanAndSpawn(rolled, counted, site, _founder, (plan, job, why) => rejected = why);
+            int calls = 0;
+            ClusterPlan given = null;
+            SpawnJob planSpawn = null;
+            _budgetRunner.PlanAndSpawn(rolled, counted, site, _founder, (plan, job, why) =>
+            {
+                calls++;
+                rejected = why;
+                given = plan;
+                planSpawn = job;
+            });
             int looks = _held.Looks;
             var wrong = new List<string>();
             int tick = 0;
@@ -933,6 +993,7 @@ namespace Scrapyard.Tests.Cases
             {
                 yield return null;
                 Compare(referenceJob, counted, reference, "set, no job yet", kinds, wrong, ref looks);
+                _state = "the budget: waiting for the director's job, " + (_tick - start) + " ticks; the runner's plan has taken " + counted.Samples + " samples";
             }
 
             _forced = null;
@@ -945,6 +1006,7 @@ namespace Scrapyard.Tests.Cases
             while (referenceJob.State == PlanState.Running && _tick - start < 600)
             {
                 yield return null;
+                _state = "the budget: the runner's plan running, " + (_tick - start) + " ticks, " + counted.Samples + " samples; the director's jobs: " + Seen(new List<PlacementJob>(director.Jobs));
                 planned |= _handed > 0;
                 Compare(referenceJob, counted, reference, _handed > 0 ? "the director's" : "the director's, it did no work", kinds, wrong, ref looks);
                 if (wrong.Count > 0)
@@ -961,12 +1023,137 @@ namespace Scrapyard.Tests.Cases
             else if (referenceJob.State != PlanState.Planned || rejected != null)
                 yield return "the budget: the travel's plan, planned again, was " + referenceJob.State + ": " + (rejected ?? referenceJob.Rejection);
 
-            // The pieces come; the director's spawn, if it has one, and the running one end.
+            // The pieces come; the director's spawn, if it has one, the running one and the
+            // spawn of the runner's plan end, and the plan's callback comes.
             _held.Release = true;
-            for (int i = 0; i < 20 && (runningJob.State == SpawnState.Running || director.Jobs.Count > 0); i++)
+            start = _tick;
+            while (runningJob.State == SpawnState.Running || director.Jobs.Count > 0 || calls == 0)
+            {
+                if (_tick - start > 120)
+                {
+                    yield return "the budget: 120 ticks after the pieces were let come, the running spawn is " + Spawn(runningJob) + ", the director's jobs " + Seen(new List<PlacementJob>(director.Jobs))
+                        + ", the runner's plan's callback came " + calls + " times";
+                    Echo(log);
+                    Done(director);
+                    yield break;
+                }
+
                 yield return null;
+                _state = "the budget: after the release, the running spawn " + runningJob.State + ", " + director.Jobs.Count + " director's jobs, the plan's callback " + calls + " times";
+            }
+
             Echo(log);
             Done(director);
+
+            // The running spawn ended by coming, not by failing.
+            if (runningJob.State != SpawnState.Done || runningJob.Outcomes.Count != 1 || runningJob.Outcomes[0] != PieceOutcome.Added)
+                yield return "the budget: after the pieces were let come, the running spawn ended " + Spawn(runningJob) + ", expected Done with its anchor Added";
+
+            // The plan the runner handed back is the one a plan job given just the rest made.
+            yield return null;
+            string handedBack = Same(given, referenceJob.Plan);
+            if (calls != 1)
+                yield return "the budget: the runner's plan's callback came " + calls + " times";
+            else if (rejected != null || planSpawn == null || planSpawn.State != SpawnState.Done)
+                yield return "the budget: the runner's plan ended with " + (rejected ?? "its spawn " + (planSpawn == null ? "missing" : planSpawn.State.ToString()));
+            else if (handedBack != null)
+                yield return "the budget: the plan the runner handed back is not the reference's: " + handedBack;
+        }
+
+        // "Done, pieces Added (failures)".
+        private static string Spawn(SpawnJob job)
+        {
+            return job.State + ", pieces " + string.Join(" ", Outcomes(job)) + (job.Failures.Count > 0 ? " (" + string.Join("; ", job.Failures) + ")" : "");
+        }
+
+        // Null when the two plans are the same in every field, their pieces and dropped
+        // pieces too; else the first field that differs, with its two values.
+        private static string Same(ClusterPlan a, ClusterPlan b)
+        {
+            if (a == null || b == null)
+                return a == null ? "no plan was handed back" : "the reference has no plan";
+            string differs = Field("theme", a.Theme == b.Theme, Key(a.Theme), Key(b.Theme))
+                ?? Field("seed", a.Seed == b.Seed, a.Seed, b.Seed)
+                ?? Field("plan seed", a.PlanSeed == b.PlanSeed, a.PlanSeed, b.PlanSeed)
+                ?? Field("loot seed", a.LootSeed == b.LootSeed, a.LootSeed, b.LootSeed)
+                ?? Field("site", a.Site == b.Site, a.Site, b.Site)
+                ?? Field("centre", a.Centre == b.Centre, a.Centre, b.Centre)
+                ?? Field("up", a.Up == b.Up, a.Up, b.Up)
+                ?? Field("radius", SameNumber(a.Radius, b.Radius), a.Radius, b.Radius)
+                ?? Field("radius bound", SameNumber(a.RadiusBound, b.RadiusBound), a.RadiusBound, b.RadiusBound)
+                ?? Field("number of pieces", a.Pieces.Count == b.Pieces.Count, a.Pieces.Count, b.Pieces.Count)
+                ?? Field("number of dropped pieces", a.Dropped.Count == b.Dropped.Count, a.Dropped.Count, b.Dropped.Count);
+            if (differs != null)
+                return differs;
+
+            for (int i = 0; i < a.Pieces.Count; i++)
+            {
+                differs = Differs(a.Pieces[i], b.Pieces[i]);
+                if (differs != null)
+                    return "piece " + i + ": " + differs;
+            }
+
+            for (int i = 0; i < a.Dropped.Count; i++)
+            {
+                DroppedPiece x = a.Dropped[i], y = b.Dropped[i];
+                differs = Field("structure", x.Structure == y.Structure, Key(x.Structure), Key(y.Structure))
+                    ?? Field("slot", x.Slot == y.Slot, Slot(x.Slot), Slot(y.Slot))
+                    ?? Field("parent", x.Parent == y.Parent, x.Parent, y.Parent)
+                    ?? Field("reason", x.Reason == y.Reason, "'" + x.Reason + "'", "'" + y.Reason + "'");
+                if (differs != null)
+                    return "dropped piece " + i + ": " + differs;
+            }
+
+            return null;
+        }
+
+        // Every field of a placed piece. A plain pinned piece has no number as its bottom,
+        // so no number equals no number here.
+        private static string Differs(PlannedPiece x, PlannedPiece y)
+        {
+            return Field("structure", x.Structure == y.Structure, Key(x.Structure), Key(y.Structure))
+                ?? Field("slot", x.Slot == y.Slot, Slot(x.Slot), Slot(y.Slot))
+                ?? Field("kind", x.Kind == y.Kind, x.Kind, y.Kind)
+                ?? Field("parent", x.Parent == y.Parent, x.Parent, y.Parent)
+                ?? Field("line", x.Line == y.Line, x.Line, y.Line)
+                ?? Field("line by offset", x.LineByOffset == y.LineByOffset, x.LineByOffset, y.LineByOffset)
+                ?? Field("world", x.World == y.World, x.World, y.World)
+                ?? Field("spot", x.Spot == y.Spot, x.Spot, y.Spot)
+                ?? Field("heading", SameNumber(x.Heading, y.Heading), x.Heading, y.Heading)
+                ?? Field("footprint centre", x.Footprint.Centre == y.Footprint.Centre, x.Footprint.Centre, y.Footprint.Centre)
+                ?? Field("footprint half", x.Footprint.Half == y.Footprint.Half, x.Footprint.Half, y.Footprint.Half)
+                ?? Field("footprint heading", SameNumber(x.Footprint.Heading, y.Footprint.Heading), x.Footprint.Heading, y.Footprint.Heading)
+                ?? Field("bottom", SameNumber(x.Bottom, y.Bottom), x.Bottom, y.Bottom);
+        }
+
+        // Null when the field is the same; else "<name> <one> against <other>".
+        private static string Field(string name, bool same, object one, object other)
+        {
+            return same ? null : name + " " + Shown(one) + " against " + Shown(other);
+        }
+
+        private static string Shown(object value)
+        {
+            if (value is double)
+                return ((double)value).ToString("R", CultureInfo.InvariantCulture);
+            return value == null ? "null" : value.ToString();
+        }
+
+        private static bool SameNumber(double one, double other)
+        {
+            return one == other || double.IsNaN(one) && double.IsNaN(other);
+        }
+
+        private static string Key(Definition definition)
+        {
+            return definition == null ? "none" : definition.Key;
+        }
+
+        // Slots are compared as objects; two with the same mod and pool are told apart by
+        // their file and place in the content only by the object.
+        private static string Slot(SlotDef slot)
+        {
+            return slot == null ? "none" : "the slot of " + slot.Mod + " on '" + slot.Ref + "' (" + slot.File + ", object " + slot.GetHashCode().ToString(CultureInfo.InvariantCulture) + ")";
         }
 
         // One tick of the runner's plan against the reference given the same rest. Called in
@@ -1051,6 +1238,8 @@ namespace Scrapyard.Tests.Cases
                         jobs.Add(job);
                 }
 
+                _state = what + ": " + (_tick - start) + " ticks waiting for job " + id + "; " + Seen(jobs);
+
                 if (jobs.Count > 1 || jobs.Count == 1 && (jobs[0].Id != id || jobs[0].State == PlacementState.Failed))
                 {
                     yield return what + ": the director's jobs were not the one meant: " + Seen(jobs);
@@ -1081,8 +1270,9 @@ namespace Scrapyard.Tests.Cases
             return outcomes;
         }
 
-        // Each piece added has grids, each in the world and in the record. Null when so.
-        private static string PiecesIn(SpawnJob job, ClusterRecord record)
+        // Each piece added has in the record, each once, the prefab's grids that processing
+        // left blocks in (and any part of an own split, grid -1), each in the world. Null when so.
+        private static string PiecesIn(SpawnJob job, ClusterRecord record, ClusterPlan plan)
         {
             for (int i = 0; i < job.Outcomes.Count; i++)
             {
@@ -1091,8 +1281,24 @@ namespace Scrapyard.Tests.Cases
 
                 int piece = i;
                 List<TrackedGrid> grids = record.Grids.FindAll(grid => grid.Piece == piece);
-                if (grids.Count == 0)
-                    return "piece " + i + " was added and has no grid in the record";
+                var expected = new List<int>();
+                var measured = plan.Pieces[i].Structure.Piece.Grids;
+                for (int g = 0; g < measured.Count; g++)
+                {
+                    if (measured[g].Blocks > 0)
+                        expected.Add(g);
+                }
+
+                var found = new List<int>();
+                foreach (TrackedGrid grid in grids)
+                {
+                    if (grid.Grid >= 0)
+                        found.Add(grid.Grid);
+                }
+
+                found.Sort();
+                if (string.Join(" ", found) != string.Join(" ", expected))
+                    return "piece " + i + " (" + plan.Pieces[i].Structure.Key + ") was added with the prefab's grids " + string.Join(" ", found) + " in the record, expected " + string.Join(" ", expected);
                 foreach (TrackedGrid grid in grids)
                 {
                     IMyEntity entity = MyAPIGateway.Entities.GetEntityById(grid.EntityId);
@@ -1108,6 +1314,30 @@ namespace Scrapyard.Tests.Cases
             }
 
             return null;
+        }
+
+        // Every block of the record's ownable grids that has an owner is owned by SCRAP's
+        // founder, and there is such a block. Null when so.
+        private string OwnedByFounder(ClusterRecord record)
+        {
+            int owned = 0;
+            foreach (TrackedGrid tracked in record.Grids)
+            {
+                var grid = MyAPIGateway.Entities.GetEntityById(tracked.EntityId) as IMyCubeGrid;
+                if (!tracked.Ownable || grid == null)
+                    continue;
+
+                var blocks = new List<IMySlimBlock>();
+                grid.GetBlocks(blocks, block => block.FatBlock != null && block.FatBlock.OwnerId != 0);
+                foreach (IMySlimBlock block in blocks)
+                {
+                    if (block.FatBlock.OwnerId != _founder)
+                        return "the block '" + block.FatBlock.DisplayNameText + "' of grid " + tracked.EntityId + " is owned by " + block.FatBlock.OwnerId + ", not by SCRAP's founder " + _founder;
+                    owned++;
+                }
+            }
+
+            return owned == 0 ? "no block of an ownable grid has an owner" : null;
         }
 
         // The job's spawning line, and the plan made again from its theme, seed and site.
@@ -1309,29 +1539,43 @@ namespace Scrapyard.Tests.Cases
             return mine;
         }
 
-        // Ends what may still run, so that nothing arrives after the sweep. Returns how many grids were left.
+        // Ends what may still run, so that nothing arrives after the sweep. Returns how many
+        // grids were left. Each step is tried whatever one before it threw, the directors
+        // before the worlds, trackers and runners; the first exception leaves afterwards.
         private int CleanUp()
         {
+            int left = 0;
+            var steps = new List<Action>();
             foreach (Director director in _directors)
-                director.Unload();
+            {
+                Director each = director;
+                steps.Add(() => each.Unload());
+            }
+
             _directors.Clear();
             _director = null;
-            if (_real != null)
-                _real.Unload();
+            _directed = null;
+            GameDirectorWorld real = _real;
             _real = null;
+            if (real != null)
+                steps.Add(() => real.Unload());
             foreach (GameDirectorWorld world in _worlds)
-                world.Unload();
+            {
+                GameDirectorWorld each = world;
+                steps.Add(() => each.Unload());
+            }
+
             _worlds.Clear();
             foreach (ClusterTracker tracker in new[] { _tracker, _budgetTracker })
             {
                 if (tracker != null)
-                    tracker.Unload();
+                    steps.Add(() => tracker.Unload());
             }
 
             foreach (SpawnRunner runner in new[] { _runner, _budgetRunner })
             {
                 if (runner != null)
-                    runner.Unload();
+                    steps.Add(() => runner.Unload());
             }
 
             _tracker = null;
@@ -1340,19 +1584,28 @@ namespace Scrapyard.Tests.Cases
             _budgetRunner = null;
             foreach (IMyEntity entity in _made)
             {
-                if (!entity.MarkedForClose)
-                    entity.Close();
+                IMyEntity each = entity;
+                steps.Add(() =>
+                {
+                    if (!each.MarkedForClose)
+                        each.Close();
+                });
             }
 
             _made.Clear();
-            List<IMyCubeGrid> mine = Mine();
-            foreach (IMyCubeGrid grid in mine)
+            steps.Add(() =>
             {
-                MyLog.Default.WriteLineAndConsole(LogPrefix + "left in the world, closed: grid " + grid.EntityId + " '" + grid.DisplayName + "'");
-                grid.Close();
-            }
+                List<IMyCubeGrid> mine = Mine();
+                foreach (IMyCubeGrid grid in mine)
+                {
+                    MyLog.Default.WriteLineAndConsole(LogPrefix + "left in the world, closed: grid " + grid.EntityId + " '" + grid.DisplayName + "'");
+                    grid.Close();
+                }
 
-            return mine.Count;
+                left = mine.Count;
+            });
+            Calls.Each(steps.Count, i => steps[i]());
+            return left;
         }
 
         // --- the case's parts of the world ------------------------------------------------------------

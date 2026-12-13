@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Globalization;
 using Sandbox.Game.Entities;
 using Sandbox.ModAPI;
+using Scrapyard.Engine;
 using Scrapyard.Engine.Directing;
 using Scrapyard.Engine.Planning;
 using Scrapyard.Engine.Spawning;
@@ -75,7 +76,18 @@ namespace Scrapyard.Tests.Cases
         private readonly Meter _worldMeter = new Meter();
         private readonly Meter _spawnMeter = new Meter();
         private readonly Meter _startMeter = new Meter();
+
+        // The case's own second grid query, which counts the entities: timed apart, and its
+        // time taken out of the director's.
+        private readonly Meter _queryMeter = new Meter();
         private readonly List<MyEntity> _found = new List<MyEntity>();
+
+        // How many of the runner's lines were looked at for errors so far.
+        private int _runnerLogSeen;
+
+        // For the deadline's message: the part under way and the last state seen.
+        private string _part = "setting up";
+        private string _state = "nothing yet";
 
         // Before the director's update: each record's next evaluation, each job's candidates
         // and samples.
@@ -110,7 +122,7 @@ namespace Scrapyard.Tests.Cases
             public int Evaluations;
             public int Candidates;
             public bool Stepped;
-            public double TerrainMs, GridsMs, ZonesMs, WorldMs, SpawnMs;
+            public double TerrainMs, GridsMs, ZonesMs, WorldMs, SpawnMs, QueryMs;
             public int Samples, GridChecks, Entities, ZoneChecks, PlayersCalls, PlanetCalls, Spawns;
 
             public double RestMs
@@ -146,7 +158,7 @@ namespace Scrapyard.Tests.Cases
             {
                 if (_tick >= Deadline)
                 {
-                    context.Message = "the case did not end within its own deadline of " + Deadline + " ticks";
+                    context.Message = "the case did not end within its own deadline of " + Deadline + " ticks, in the part '" + _part + "'; last seen: " + _state;
                 }
                 else
                 {
@@ -163,7 +175,7 @@ namespace Scrapyard.Tests.Cases
                     if (_director != null)
                     {
                         Before();
-                        foreach (Meter meter in new[] { _terrainMeter, _gridsMeter, _zonesMeter, _worldMeter, _spawnMeter, _startMeter })
+                        foreach (Meter meter in new[] { _terrainMeter, _gridsMeter, _zonesMeter, _worldMeter, _spawnMeter, _startMeter, _queryMeter })
                             meter.Reset();
                         _clock.Restart();
                         int work = _director.Update(SpawnSettings.SamplesPerTick);
@@ -194,6 +206,7 @@ namespace Scrapyard.Tests.Cases
 
                     if (!more)
                     {
+                        _run = null;
                         CleanUp();
                         return GameTestStatus.Passed;
                     }
@@ -208,8 +221,30 @@ namespace Scrapyard.Tests.Cases
                 context.Message = e.ToString();
             }
 
-            CleanUp();
+            // Not disposed: the game's compiler counts a yield as leaving the method.
+            _run = null;
+            try
+            {
+                CleanUp();
+            }
+            catch (Exception e)
+            {
+                context.Message += "; cleaning up then threw: " + e;
+            }
+
             return GameTestStatus.Failed;
+        }
+
+        // Passes the runner's lines of an error on into the game log, which fails the run:
+        // the case measures, and fails only when something throws. Each line once.
+        private void PassOnRunnerErrors()
+        {
+            for (; _runnerLogSeen < _runnerLog.Count; _runnerLogSeen++)
+            {
+                string line = _runnerLog[_runnerLogSeen];
+                if (line.StartsWith("Scrapyard: error:", StringComparison.Ordinal))
+                    MyLog.Default.WriteLineAndConsole(LogPrefix + "the case's runner wrote: " + line);
+            }
         }
 
         // Each step gives null to be called again in the next tick, or what is wrong.
@@ -243,18 +278,16 @@ namespace Scrapyard.Tests.Cases
             // the second does not.
             for (int pass = 1; pass <= Passes; pass++)
             {
+                _part = "the queue, pass " + pass;
                 foreach (string step in Queue(pass))
                     yield return step;
+                PassOnRunnerErrors();
             }
 
+            // The runner's lines after its unload are passed on in the clean-up.
+            _part = "placing only";
             foreach (string step in Placing())
                 yield return step;
-
-            foreach (string line in _runnerLog)
-            {
-                if (line.StartsWith("Scrapyard: error:", StringComparison.Ordinal))
-                    MyLog.Default.WriteLineAndConsole(LogPrefix + "the case's runner wrote: " + line);
-            }
         }
 
         // --- a queue on one slot --------------------------------------------------------------
@@ -354,9 +387,18 @@ namespace Scrapyard.Tests.Cases
                         w.SlotFree = at;
                 }
 
+                _state = "pass " + pass + ": " + (_tick - start) + " ticks of the queue, " + watched.Count + " jobs seen, " + watched.FindAll(w => w.SlotFree >= 0).Count + " of them done";
                 if (watched.Count >= QueuePlayers && watched.TrueForAll(w => w.SlotFree >= 0))
                     break;
             }
+
+            // A queue that ran out of time before every player's job was done: what follows
+            // covers only what was seen.
+            int finished = watched.FindAll(w => w.SlotFree >= 0).Count;
+            bool complete = watched.Count >= QueuePlayers && finished == watched.Count;
+            if (!complete)
+                MyLog.Default.WriteLineAndConsole(prefix + "INCOMPLETE measurement: the queue ended after " + (_tick - start) + " ticks with " + watched.Count + " of " + QueuePlayers
+                    + " players' jobs made and " + finished + " done; the figures below cover only those");
 
             foreach (string line in log)
             {
@@ -419,7 +461,7 @@ namespace Scrapyard.Tests.Cases
                 heldCount++;
             }
 
-            MyLog.Default.WriteLineAndConsole(prefix + "the queue of " + QueuePlayers + " players on " + settings.MaxSpawnsInFlight + " slot (a job starts only at a run, every "
+            MyLog.Default.WriteLineAndConsole(prefix + (complete ? "" : "INCOMPLETE: ") + "the queue of " + QueuePlayers + " players on " + settings.MaxSpawnsInFlight + " slot (a job starts only at a run, every "
                 + settings.RunIntervalTicks + " ticks): each job held the slot, in ticks from its start to the slot free, " + string.Join(" ", held)
                 + "; of the run interval " + string.Join(" ", shares) + (heldCount == 0 ? "" : ", mean "
                 + (100.0 * heldAll / heldCount / settings.RunIntervalTicks).ToString("0", CultureInfo.InvariantCulture) + "%"));
@@ -452,15 +494,19 @@ namespace Scrapyard.Tests.Cases
             }
         }
 
-        // What the update did: a record new or with its next evaluation moved was evaluated;
-        // a job whose candidates or samples grew was stepped, also one that ended in it.
+        // What the update did: a record whose evaluation tick moved was evaluated, also a new
+        // one, which starts with 0, but not a record that was only made; a job whose
+        // candidates or samples grew was stepped, also one that ended in it. The time of the
+        // case's own grid query is not the director's.
         private DirectorUpdate After(double ms, int work)
         {
-            var update = new DirectorUpdate { Tick = _tick, Ms = ms, Work = work };
+            var update = new DirectorUpdate { Tick = _tick, Ms = ms - _queryMeter.Ms, Work = work, QueryMs = _queryMeter.Ms };
             foreach (PlayerTravel record in _director.Players)
             {
                 long at;
-                if (!_evaluateAt.TryGetValue(record.Id, out at) || at != record.EvaluateAt)
+                if (!_evaluateAt.TryGetValue(record.Id, out at))
+                    at = 0;
+                if (at != record.EvaluateAt)
                     update.Evaluations++;
             }
 
@@ -541,6 +587,7 @@ namespace Scrapyard.Tests.Cases
                 all.PlanetCalls += u.PlanetCalls;
                 all.SpawnMs += u.SpawnMs;
                 all.Spawns += u.Spawns;
+                all.QueryMs += u.QueryMs;
             }
 
             lines.Add("the director's updates that stepped a job, " + slowest.Count + " together: " + Describe(all));
@@ -581,7 +628,7 @@ namespace Scrapyard.Tests.Cases
                 + " ms over " + u.GridChecks + " checks and " + u.Entities + " entities in their queries, safe zones " + u.ZonesMs.ToString("0.000", invariant) + " ms over "
                 + u.ZoneChecks + " checks, the world " + u.WorldMs.ToString("0.000", invariant) + " ms over " + u.PlayersCalls + " calls of Players and " + u.PlanetCalls
                 + " of Planet, the hand-over " + u.SpawnMs.ToString("0.000", invariant) + " ms over " + u.Spawns + ", the rest " + u.RestMs.ToString("0.000", invariant)
-                + " ms)";
+                + " ms; the case's own grid query, " + u.QueryMs.ToString("0.000", invariant) + " ms, left out)";
         }
 
         // "typical (median) x ms, slowest y ms over n updates".
@@ -595,15 +642,25 @@ namespace Scrapyard.Tests.Cases
         }
 
         // How many entities the grids check's query gives for a candidate: the same query,
-        // asked again apart and not timed.
+        // asked again apart and timed apart, so that its time can be taken out of the
+        // director's.
         private int GridQuery(SiteCandidate candidate, double clearance)
         {
-            var sphere = new BoundingSphereD(candidate.Centre, candidate.Radius + clearance);
-            _found.Clear();
-            MyGamePruningStructure.GetAllTopMostEntitiesInSphere(ref sphere, _found, MyEntityQueryType.Both);
-            int count = _found.Count;
-            _found.Clear();
-            return count;
+            _queryMeter.Watch.Start();
+            try
+            {
+                var sphere = new BoundingSphereD(candidate.Centre, candidate.Radius + clearance);
+                _found.Clear();
+                MyGamePruningStructure.GetAllTopMostEntitiesInSphere(ref sphere, _found, MyEntityQueryType.Both);
+                int count = _found.Count;
+                _found.Clear();
+                return count;
+            }
+            finally
+            {
+                _queryMeter.Watch.Stop();
+                _queryMeter.Calls++;
+            }
         }
 
         private static string Since(int from, int to)
@@ -662,6 +719,7 @@ namespace Scrapyard.Tests.Cases
                 ticks += took;
                 slowest = Math.Max(slowest, took);
                 done++;
+                _state = "placing only: " + done + " of " + Places + " places, " + (_tick - start) + " ticks";
                 string failure = job.Failure ?? "";
                 if (failure.StartsWith("the spawn was not started", StringComparison.Ordinal))
                     candidates.Add(job.Candidates);
@@ -673,7 +731,10 @@ namespace Scrapyard.Tests.Cases
 
             candidates.Sort();
             CultureInfo invariant = CultureInfo.InvariantCulture;
-            MyLog.Default.WriteLineAndConsole(LogPrefix + "placing only, " + settings.MaxCandidatesPerJob + " candidates at most: " + done + " jobs at " + done + " places spread over the planet (of "
+            if (done < Places)
+                MyLog.Default.WriteLineAndConsole(LogPrefix + "INCOMPLETE measurement: placing only ran out of its " + PlacingTicks + " ticks after " + done + " of " + Places
+                    + " places; the figures below cover only those");
+            MyLog.Default.WriteLineAndConsole(LogPrefix + (done < Places ? "INCOMPLETE: " : "") + "placing only, " + settings.MaxCandidatesPerJob + " candidates at most: " + done + " jobs at " + done + " places spread over the planet (of "
                 + Places + " planned), each from a player 2 m over the ground; " + candidates.Count + " found a site, " + noSite.Count + " none, " + other.Count + " ended otherwise; "
                 + ticks + " ticks in all, at most " + slowest + " for one job");
             if (candidates.Count > 0)
@@ -737,21 +798,45 @@ namespace Scrapyard.Tests.Cases
             return mine.Count;
         }
 
+        // Each step is tried whatever one before it threw, the director before its world,
+        // tracker and runner; then the runner's lines of an error, its unload's too, are
+        // passed on. The first exception leaves afterwards.
         private void CleanUp()
         {
-            if (_director != null)
-                _director.Unload();
-            _director = null;
-            if (_real != null)
-                _real.Unload();
-            _real = null;
-            if (_tracker != null)
-                _tracker.Unload();
-            if (_runner != null)
-                _runner.Unload();
-            _tracker = null;
-            _runner = null;
-            Sweep();
+            var steps = new Action[]
+            {
+                () =>
+                {
+                    Director director = _director;
+                    _director = null;
+                    if (director != null)
+                        director.Unload();
+                },
+                () =>
+                {
+                    GameDirectorWorld real = _real;
+                    _real = null;
+                    if (real != null)
+                        real.Unload();
+                },
+                () =>
+                {
+                    ClusterTracker tracker = _tracker;
+                    _tracker = null;
+                    if (tracker != null)
+                        tracker.Unload();
+                },
+                () =>
+                {
+                    SpawnRunner runner = _runner;
+                    _runner = null;
+                    if (runner != null)
+                        runner.Unload();
+                },
+                () => Sweep(),
+                PassOnRunnerErrors,
+            };
+            Calls.Each(steps.Length, i => steps[i]());
         }
 
         // The game's planets, the case's players; each call timed and counted. The planet's

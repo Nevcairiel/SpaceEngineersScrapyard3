@@ -296,6 +296,25 @@ namespace Scrapyard.UnitTests.Directing
         }
 
         [Fact]
+        public void OffWithASpawnFinishingIsStillOff()
+        {
+            QueuedJob(7);
+            ToSpawning(7);
+
+            D.Enabled = false;
+
+            Assert.Single(D.Jobs);
+            Assert.Equal("the director is off", DirectorStatus.Header(D));
+            Assert.Equal(new[]
+            {
+                "the director is off",
+                "job 1 for P7, Camp (T), seed " + Seed + ", spawning",
+                "P7: no travel point, first attempt free, attempt open, job 1 in flight",
+                "themes, landed of picked: Camp (T) 0 of 1",
+            }, Status());
+        }
+
+        [Fact]
         public void TheHeaderCountsTheJobsInFlight()
         {
             QueuedJob(7);
@@ -426,7 +445,7 @@ namespace Scrapyard.UnitTests.Directing
         // infinities is NaN, so the measure's own NaN check would catch them too; on .NET
         // Core it is a quarter turn, a distance of a number. Either way: no distance.
         [Fact]
-        public void ADistanceNotKnownForInfinitiesThatGiveANumber()
+        public void ADistanceNotKnownForInfinitiesWhoseProductsAreInfinite()
         {
             Vector3D diagonal = Vector3D.Normalize(new Vector3D(1, 1, 1));
             Meet(7, 8);
@@ -708,9 +727,26 @@ namespace Scrapyard.UnitTests.Directing
         {
             _factory.Fails("Hut", "it broke");
             QueuedJob(7);
-            EndSpawn(ToSpawning(7));
+            PlacementJob job = ToSpawning(7);
+            EndSpawn(job);
 
-            Assert.Equal("job 1 for P7, Camp (T), seed " + Seed + ", failed, finishing", Status()[1]);
+            // Picked counts it until the director takes it out, and the attempt then.
+            Assert.Equal(new[]
+            {
+                On1,
+                "job 1 for P7, Camp (T), seed " + Seed + ", failed, finishing",
+                "P7: no travel point, first attempt free, attempt open, job 1 in flight",
+                "themes, landed of picked: Camp (T) 0 of 1",
+            }, Status());
+
+            Tick();
+            Assert.Empty(D.Jobs);
+            Assert.Equal(new[]
+            {
+                On0,
+                "P7: no travel point, first attempt free, attempt open, retry not before 60 s, last: " + job.Failure,
+                "themes, landed of picked: Camp (T) 0 of 1",
+            }, Status());
         }
 
         [Fact]
@@ -1132,7 +1168,7 @@ namespace Scrapyard.UnitTests.Directing
         }
 
         [Fact]
-        public void ACharacterOfTwoUnitsThatEndsALineOfTheMostBytesIsKept()
+        public void ACharacterOfTwoUnitsInALineOfExactlyTheMostBytesIsKept()
         {
             // The emoji is two UTF-16 units and four bytes.
             string name = new string('a', 1896 - New.Length) + "\U0001F600";

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using Sandbox.Game.Entities;
 using Sandbox.ModAPI;
+using Scrapyard.Engine;
 using Scrapyard.Engine.Content.Definitions;
 using Scrapyard.Engine.Planning;
 using Scrapyard.Engine.Spawning;
@@ -22,9 +23,10 @@ namespace Scrapyard.Tests.Cases
     /// The example's truck with the wheelbarrow pinned on it, through a runner, a tracker
     /// and a table of the case's own, and a factory that starts the wheelbarrow 90 ticks
     /// late. The job keeps the truck held until the wheelbarrow is in the world
-    /// (<see cref="IPieceHandle.KeepHeld"/>): the truck's grid must stand where it came in
-    /// every tick until then, and 300 ticks after the job ended the wheelbarrow must stand
-    /// on the truck near its authored place. The same plan without the delay, at a site of
+    /// (<see cref="IPieceHandle.KeepHeld"/>): the wheelbarrow must come no sooner than the
+    /// delay after the truck, the truck's grid must stand where it came in every tick until
+    /// then, the job must let it go afterwards, and 300 ticks after the job ended the
+    /// wheelbarrow must stand on the truck near its authored place. The same plan without the delay, at a site of
     /// its own, is spawned after it and only logged. Every grid it made is removed again.
     /// </summary>
     public sealed class HeldParentTest : IGameTest
@@ -36,6 +38,10 @@ namespace Scrapyard.Tests.Cases
         private const int Delay = 90;
         private const int WatchedTicks = 300;
         private const int MostTicksToSpawn = 900;
+
+        // From the wheelbarrow's arrival to the job's end, at most: the job ends in the
+        // runner's next step.
+        private const int MostTicksToEnd = 120;
 
         // Two sites where the truck stands, on the curve the director's spike walked: angle
         // 2.2 + 0.035 n around the planet's axis, the third and the thirteenth.
@@ -70,7 +76,7 @@ namespace Scrapyard.Tests.Cases
 
         public int TimeoutTicks
         {
-            get { return 2 * (MostTicksToSpawn + Delay + WatchedTicks + 20) + 200; }
+            get { return 2 * (MostTicksToSpawn + Delay + MostTicksToEnd + WatchedTicks + 20) + 200; }
         }
 
         public GameTestStatus Update(GameTestContext context)
@@ -89,6 +95,7 @@ namespace Scrapyard.Tests.Cases
 
                 if (!more)
                 {
+                    _run = null;
                     context.Message = CleanUp() > 0 ? "grids were left in the world at the end" : null;
                     return context.Message == null ? GameTestStatus.Passed : GameTestStatus.Failed;
                 }
@@ -102,7 +109,17 @@ namespace Scrapyard.Tests.Cases
                 context.Message = e.ToString();
             }
 
-            CleanUp();
+            // Not disposed: the game's compiler counts a yield as leaving the method.
+            _run = null;
+            try
+            {
+                CleanUp();
+            }
+            catch (Exception e)
+            {
+                context.Message += "; cleaning up then threw: " + e;
+            }
+
             return GameTestStatus.Failed;
         }
 
@@ -187,6 +204,7 @@ namespace Scrapyard.Tests.Cases
             }
 
             _starts.Delay = delay;
+            _starts.Truck = null;
             bool done = false;
             SpawnJob job = _runner.Spawn(plan, _founder, ended => done = true);
             _jobs.Add(job);
@@ -224,7 +242,41 @@ namespace Scrapyard.Tests.Cases
 
             int childAt = _tick;
             while (!done)
+            {
+                if (_tick - childAt > MostTicksToEnd)
+                {
+                    yield return name + ": the job did not end within " + MostTicksToEnd + " ticks of the wheelbarrow's arrival: it is " + job.State + ", its pieces "
+                        + string.Join(" ", job.Outcomes) + (job.Failures.Count > 0 ? " (" + string.Join("; ", job.Failures) + ")" : "") + ", " + (_tick - start) + " ticks after its start";
+                    yield break;
+                }
+
                 yield return null;
+            }
+
+            // The job lets the truck go once nothing pinned on it waits.
+            Recorded truckHandle = _starts.Truck;
+            string held = truckHandle == null ? "never started" : truckHandle.History;
+            if (asserted && (truckHandle == null || !truckHandle.EverHeld || truckHandle.LastSet))
+            {
+                yield return name + ": the job did not hold the truck and then let it go: its holds were " + held;
+                yield break;
+            }
+
+            // What the job asked for is not enough: the truck's own handle must have taken
+            // the release.
+            if (asserted && truckHandle.RealKeepHeld)
+            {
+                yield return name + ": the job let the truck go (" + held + "), but its own handle still keeps it held";
+                yield break;
+            }
+
+            // The delay happened: the wheelbarrow was started Delay ticks after the job asked
+            // for it, which was no sooner than the truck's arrival.
+            if (asserted && childAt - arrived < Delay)
+            {
+                yield return name + ": the wheelbarrow came " + (childAt - arrived) + " ticks after the truck, sooner than the delay of " + Delay;
+                yield break;
+            }
 
             for (int i = 0; i < WatchedTicks; i++)
                 yield return null;
@@ -247,7 +299,7 @@ namespace Scrapyard.Tests.Cases
             foreach (IMyCubeGrid grid in now)
                 blocksNow += Blocks(grid);
 
-            MyLog.Default.WriteLineAndConsole(LogPrefix + name + ": the wheelbarrow came " + (childAt - arrived) + " ticks after the truck; the truck was off its place by at most "
+            MyLog.Default.WriteLineAndConsole(LogPrefix + name + ": the wheelbarrow came " + (childAt - arrived) + " ticks after the truck; the truck's holds " + held + "; the truck was off its place by at most "
                 + F(worst) + " m until then, and " + F(Off(truckPiece, truck.World, box)) + " m " + WatchedTicks + " ticks after the job ended; the wheelbarrow then "
                 + F(childOff) + " m from its authored place on the truck, turned " + F(childTurned) + "°; " + now.Count + " grids, the truck came with " + blocksThen
                 + " blocks, " + blocksNow + " blocks now");
@@ -313,25 +365,45 @@ namespace Scrapyard.Tests.Cases
             return mine.Count;
         }
 
-        // Ends what may still run, so that nothing arrives after the sweep. Returns how many grids were left.
+        // Ends what may still run, so that nothing arrives after the sweep. Returns how many
+        // grids were left. Each step is tried whatever one before it threw; the first
+        // exception leaves afterwards.
         private int CleanUp()
         {
+            int left = 0;
+            var steps = new List<Action>();
             foreach (SpawnJob job in _jobs)
-                job.Cancel();
-            if (_tracker != null)
-                _tracker.Unload();
-            if (_runner != null)
-                _runner.Unload();
-            return Sweep();
+            {
+                SpawnJob each = job;
+                steps.Add(() => each.Cancel());
+            }
+
+            steps.Add(() =>
+            {
+                if (_tracker != null)
+                    _tracker.Unload();
+            });
+            steps.Add(() =>
+            {
+                if (_runner != null)
+                    _runner.Unload();
+            });
+            steps.Add(() => left = Sweep());
+            Calls.Each(steps.Count, i => steps[i]());
+            return left;
         }
 
         // The pieces after a job's first are started Delay ticks after the job asked for them.
+        // The truck's handle, the job's first piece, records what the job told it of its hold.
         private sealed class Delayed : IPieceFactory
         {
             private readonly IPieceFactory _real;
             private readonly Func<int> _now;
 
             public int Delay;
+
+            /// <summary>The handle of the truck of the job started last.</summary>
+            public Recorded Truck;
 
             public Delayed(IPieceFactory real, Func<int> now)
             {
@@ -341,9 +413,71 @@ namespace Scrapyard.Tests.Cases
 
             public IPieceHandle Start(PlannedPiece piece, long owner, PieceTag tag)
             {
-                if (tag.Piece == 0 || Delay <= 0)
+                if (tag.Piece == 0)
+                {
+                    Truck = new Recorded(_real.Start(piece, owner, tag));
+                    return Truck;
+                }
+
+                if (Delay <= 0)
                     return _real.Start(piece, owner, tag);
                 return new Late(_real, piece, owner, tag, _now, _now() + Delay);
+            }
+        }
+
+        // The real handle, with each value of KeepHeld the job sets: "held, let go".
+        private sealed class Recorded : IPieceHandle
+        {
+            private readonly IPieceHandle _real;
+            private readonly List<string> _history = new List<string>();
+
+            public Recorded(IPieceHandle real)
+            {
+                _real = real;
+            }
+
+            public bool EverHeld { get; private set; }
+
+            /// <summary>The value the job set last.</summary>
+            public bool LastSet { get; private set; }
+
+            /// <summary>What the real handle says now, whatever was set.</summary>
+            public bool RealKeepHeld
+            {
+                get { return _real.KeepHeld; }
+            }
+
+            public string History
+            {
+                get { return _history.Count == 0 ? "never set" : string.Join(", ", _history); }
+            }
+
+            public PieceProgress Progress
+            {
+                get { return _real.Progress; }
+            }
+
+            public string Failure
+            {
+                get { return _real.Failure; }
+            }
+
+            public bool KeepHeld
+            {
+                get { return _real.KeepHeld; }
+                set
+                {
+                    if (_history.Count == 0 || _history[_history.Count - 1] != (value ? "held" : "let go"))
+                        _history.Add(value ? "held" : "let go");
+                    EverHeld |= value;
+                    LastSet = value;
+                    _real.KeepHeld = value;
+                }
+            }
+
+            public void Discard()
+            {
+                _real.Discard();
             }
         }
 

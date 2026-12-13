@@ -530,7 +530,7 @@ namespace Scrapyard.UnitTests.Directing
         }
 
         [Fact]
-        public void ARejectedPlanGivesItsReservationBack()
+        public void AJobWhoseOnlyPlanIsRejectedHoldsNoReservationAtItsEnd()
         {
             Camp();
             _settings.MaxCandidatesPerJob = 1;
@@ -630,6 +630,41 @@ namespace Scrapyard.UnitTests.Directing
             Assert.Contains("it broke", job.Failure);
             Assert.Empty(_reservations.All);
             Assert.Equal(0, Errors());
+        }
+
+        [Fact]
+        public void ASpawnJobWithTwoFailuresGivesTheFirst()
+        {
+            // The anchor started, then the spawn cancelled with a reason: the anchor fails
+            // with it, and the reason follows as a line of its own.
+            Camp();
+            PlacementJob job = Job();
+            ToSpawn(job);
+            _factory.Step++;
+            _spawnJob.Step(1000);
+            Assert.Equal(PieceOutcome.Started, _spawnJob.Outcomes[0]);
+            _spawnJob.Cancel("stop");
+            Assert.Equal(2, _spawnJob.Failures.Count);
+            Assert.Equal("stop", _spawnJob.Failures[1]);
+
+            _done(_spawnJob);
+
+            Assert.Equal(PlacementState.Failed, job.State);
+            Assert.Equal(_spawnJob.Failures[0], job.Failure);
+            Assert.EndsWith("Hut: stop", job.Failure);
+        }
+
+        [Fact]
+        public void TheSpawnIsOwnedByTheFounderTheFactionsGive()
+        {
+            Camp();
+            _factions.Founders["SPRT"] = 4711;
+            PlacementJob job = Job();
+
+            ToSpawn(job);
+
+            Assert.True(job.Spawning);
+            Assert.Equal(new[] { 4711L }, _owners);
         }
 
         [Fact]
@@ -739,6 +774,19 @@ namespace Scrapyard.UnitTests.Directing
                 + (2500 + bound).ToString("0.##", CultureInfo.InvariantCulture) + " m, more than the MaxSpawnDistance of 2505 m", job.Failure);
             Assert.Equal(0, _terrain.Calls);
             Assert.Equal(0, Errors());
+        }
+
+        [Fact]
+        public void ARingAsNarrowAsTheBoundStillGivesACandidate()
+        {
+            ThemeDef camp = Camp();
+            _settings.MaxSpawnDistance = _settings.MinSpawnDistance + Bound(camp);
+            PlacementJob job = Job();
+
+            ToSpawn(job);
+
+            Assert.Equal(1, job.Candidates);
+            Assert.True(job.Spawning);
         }
 
         [Fact]
@@ -1428,6 +1476,91 @@ namespace Scrapyard.UnitTests.Directing
                 Assert.Same(theme, job.Theme);
                 Assert.Equal(point, terrain.Asked[0]);
             }
+        }
+
+        [Fact]
+        public void ThemesThatCannotBeRolledArePassedOverWithTheDrawsOfOnePickAfterAnother()
+        {
+            // Four themes whose anchors can't be rolled on EarthLike, heavier than the one
+            // that can, added out of key order. Worked out here: each draw by weight over
+            // the themes left in ordinal key order, the weights summed in that order; a theme
+            // that can't be rolled is taken out and the next number drawn. Then the first
+            // candidate from the same generator.
+            ThemeDef camp = Camp("Camp", 1);
+            var empties = new List<ThemeDef>();
+            foreach (string id in new[] { "Quarry", "Bunker", "Wreck", "Depot" })
+            {
+                ThemeDef empty = _content.Theme(id, PlanContent.Slot("Hut", conditions: PlanContent.Only("Moon")));
+                empty.Owner = "SPRT";
+                empty.Weight = id.Length + 2;
+                empties.Add(empty);
+            }
+
+            var all = new List<ThemeDef>(empties) { camp };
+            all.Sort((a, b) => string.CompareOrdinal(a.Key, b.Key));
+            int seedsWithTwoPassed = 0;
+            for (int seed = 1; seed <= 40; seed++)
+            {
+                var random = new Random(Seeds.Mix(~seed));
+                var left = new List<ThemeDef>(all);
+                int passedOver = 0;
+                while (true)
+                {
+                    double total = 0;
+                    foreach (ThemeDef theme in left)
+                        total += theme.Weight;
+                    double drawn = random.NextDouble() * total;
+                    ThemeDef picked = left[left.Count - 1];
+                    double passed = 0;
+                    for (int i = 0; i < left.Count - 1; i++)
+                    {
+                        passed += left[i].Weight;
+                        if (drawn < passed)
+                        {
+                            picked = left[i];
+                            break;
+                        }
+                    }
+
+                    if (picked == camp)
+                        break;
+                    left.Remove(picked);
+                    passedOver++;
+                }
+
+                if (passedOver >= 2)
+                    seedsWithTwoPassed++;
+                Vector3D point = CandidateRing.Centre(From, Centre, Radius, Heading, _settings.MinSpawnDistance + Bound(camp, seed), _settings.MaxSpawnDistance, random);
+
+                var terrain = new SphereTerrain(Centre, Radius) { Asked = new List<Vector3D>() };
+                _terrain = terrain;
+                PlacementJob job = Job(seed: seed);
+                job.Step(10000);
+
+                Assert.Same(camp, job.Theme);
+                Assert.Equal(point, terrain.Asked[0]);
+            }
+
+            // The case that matters is there: several themes passed over before one rolls.
+            Assert.InRange(seedsWithTwoPassed, 5, 40);
+        }
+
+        [Fact]
+        public void ManyThemesThatCannotBeRolledEndTheJobInItsFirstStep()
+        {
+            for (int i = 0; i < 400; i++)
+            {
+                ThemeDef empty = _content.Theme("Empty" + i.ToString("D3"), PlanContent.Slot("Hut", conditions: PlanContent.Only("Moon")));
+                empty.Owner = "SPRT";
+            }
+
+            PlacementJob job = Job();
+
+            Assert.Equal(1, job.Step(10000));
+            Assert.Equal(PlacementState.Failed, job.State);
+            Assert.Equal("no theme for this planet (EarthLike)", job.Failure);
+            Assert.Null(job.Theme);
+            Assert.Equal(0, _terrain.Calls);
         }
 
         [Fact]

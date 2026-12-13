@@ -113,6 +113,44 @@ namespace Scrapyard.UnitTests.Directing
             }
         }
 
+        /// <summary>
+        /// A generator whose doubles the test gives, one each, and whose ints count up from
+        /// 1000; it counts what is drawn. The director draws nothing else of it.
+        /// </summary>
+        internal sealed class ScriptedRandom : Random
+        {
+            public readonly Queue<double> Doubles = new Queue<double>();
+            public int Draws;
+            public int NextInt = 1000;
+
+            public override int Next()
+            {
+                Draws++;
+                return NextInt++;
+            }
+
+            public override int Next(int maxValue)
+            {
+                throw new InvalidOperationException("not drawn by the director");
+            }
+
+            public override int Next(int minValue, int maxValue)
+            {
+                throw new InvalidOperationException("not drawn by the director");
+            }
+
+            public override double NextDouble()
+            {
+                Draws++;
+                return Doubles.Dequeue();
+            }
+
+            public override void NextBytes(byte[] buffer)
+            {
+                throw new InvalidOperationException("not drawn by the director");
+            }
+        }
+
         /// <summary>A ball whose ground under some points the test sets, or where it throws.</summary>
         private sealed class BallTerrain : FakeTerrain
         {
@@ -164,6 +202,7 @@ namespace Scrapyard.UnitTests.Directing
         private sealed class Spawned
         {
             public ClusterPlan Plan;
+            public long Owner;
             public Action<SpawnJob> Done;
             public SpawnJob Job;
         }
@@ -246,7 +285,7 @@ namespace Scrapyard.UnitTests.Directing
 
         private SpawnJob Spawn(ClusterPlan plan, long owner, Action<SpawnJob> done)
         {
-            var spawned = new Spawned { Plan = plan, Done = done, Job = new SpawnJob(plan, owner, _factory, _table.TakeId()) };
+            var spawned = new Spawned { Plan = plan, Owner = owner, Done = done, Job = new SpawnJob(plan, owner, _factory, _table.TakeId()) };
             _spawns.Add(spawned);
             return spawned.Job;
         }
@@ -609,8 +648,10 @@ namespace Scrapyard.UnitTests.Directing
             Assert.True(HasJob(record.Id));
         }
 
-        [Fact]
-        public void AFailedJobWaitsTheRetryDelayThenTriesAgainWithoutARollAndWithoutMoving()
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AFailedJobWaitsTheRetryDelayThenTriesAgainWithoutARollWhetherThePlayerStaysOrGoesBackToThePoint(bool back)
         {
             // About what follows a landing, not the cooldown it begins.
             _settings.SpawnCooldownTicks = 0;
@@ -618,6 +659,7 @@ namespace Scrapyard.UnitTests.Directing
             PlayerTravel record = FirstCluster(7, OnA(0));
             Put(Player(7, OnA(6500)));
             TickUntil(() => JobOf(7) != null, 900);
+            long evaluated = _table.Now;
             _settings.SpawnChancePerTrigger = 0;
 
             _factory.Fails("Hut", "it broke");
@@ -633,9 +675,15 @@ namespace Scrapyard.UnitTests.Directing
             Assert.False(HasJob(record.Id));
             Assert.Equal(OnA(0), record.Point);
 
-            // Back at the travel point, which counts for nothing while the attempt is open.
+            // Where the attempt failed, or back at the travel point, which counts for nothing
+            // while the attempt is open. The retry comes at the first evaluation at or after its
+            // tick: every 900 ticks from the one that made the job.
             _factory = new FakePieceFactory();
-            Put(Player(7, OnA(0)));
+            if (back)
+                Put(Player(7, OnA(0)));
+            long expected = evaluated;
+            while (expected < record.RetryAt)
+                expected += 900;
             while (_table.Now < record.RetryAt)
             {
                 Tick();
@@ -643,8 +691,10 @@ namespace Scrapyard.UnitTests.Directing
             }
 
             TickUntil(() => D.Jobs.Count > 0, 900);
+            Assert.Equal(expected, _table.Now);
             Assert.Equal(7, D.Jobs.Single().Player);
             Assert.NotEqual("the chance said no", record.Outcome);
+            Assert.Equal(OnA(0), record.Point);
             Assert.Equal(0, Errors());
         }
 
@@ -652,10 +702,14 @@ namespace Scrapyard.UnitTests.Directing
         public void AFirstAttemptThatFailsIsFreeAgain()
         {
             _settings.SpawnChancePerTrigger = 0;
+            var master = new CountingRandom(5);
+            _master = master;
+            var fresh = new Random(5);
             _factory.Fails("Hut", "it broke");
             Put(Player(7, OnA(0)));
             To(60);
             PlacementJob job = ToSpawning(7);
+            Assert.Equal(fresh.Next(), job.Seed);
             EndSpawn(job);
             Tick();
 
@@ -664,6 +718,23 @@ namespace Scrapyard.UnitTests.Directing
             Assert.True(record.Open);
             Assert.False(record.HasPoint);
             Assert.Equal(_table.Now + 3600, record.RetryAt);
+            Assert.Equal(1, master.Draws);
+
+            // The second attempt, at the first evaluation at or after the retry's tick, is free
+            // too: its seed is the only draw, no roll before it.
+            _factory = new FakePieceFactory();
+            long expected = 60;
+            while (expected < record.RetryAt)
+                expected += 900;
+            TickUntil(() => JobOf(7) != null, 5000);
+            Assert.Equal(expected, _table.Now);
+            Assert.Equal(2, master.Draws);
+            Assert.Equal(fresh.Next(), JobOf(7).Seed);
+            EndSpawn(ToSpawning(7));
+            Tick();
+            Assert.True(record.FirstUsed);
+            Assert.False(record.Open);
+            Assert.Equal(2, master.Draws);
             Assert.Equal(0, Errors());
         }
 
@@ -847,11 +918,13 @@ namespace Scrapyard.UnitTests.Directing
         [Fact]
         public void GroundThatIsNoNumberCountsTheAreaAroundThePlayer()
         {
-            // One cluster on the ground 20 km under the player, which does not count, and one
-            // next to them up there, which does.
+            // Two clusters on the ground 20 km under the player, which do not count, and one
+            // next to them up there, which does: counted on the ground at the average radius
+            // the area would hold two.
             _settings.MaxClustersPerArea = 1;
             Vector3D at = Top + Up * 20000;
             OpenRecord(Top);
+            OpenRecord(Top + East * 100);
             OpenRecord(at + East * 100);
             _terrainA.Fix(at, new Vector3D(double.NaN, 0, 0));
             Put(Player(7, at));
@@ -1188,6 +1261,12 @@ namespace Scrapyard.UnitTests.Directing
 
                 if (looked.Count > 0)
                     runs.Add(_table.Now + ": " + string.Join(" ", looked));
+
+                // The first run makes every record but evaluates only four.
+                if (_table.Now == 60)
+                {
+                    Assert.Equal(new long[] { 960, 960, 960, 960, 0, 0, 0, 0 }, D.Players.Select(r => r.EvaluateAt));
+                }
             }
 
             Assert.Equal(new[]
@@ -1363,10 +1442,14 @@ namespace Scrapyard.UnitTests.Directing
             To(300);
             Assert.Null(Rec(3));
             Assert.Equal(new[] { spawning }, D.Jobs);
+
+            // The landing while off finds the player where they are then.
+            Put(Player(1, OnA(777)));
             EndSpawn(spawning);
             Tick();
             Assert.Empty(D.Jobs);
             Assert.True(Rec(1).FirstUsed);
+            Assert.Equal(OnA(777), Rec(1).Point);
             Assert.Equal(2, D.Themes[Camp].Attempts);
             Assert.Equal(1, D.Themes[Camp].Spawned);
 
@@ -3487,6 +3570,7 @@ namespace Scrapyard.UnitTests.Directing
             var began = new Dictionary<PlacementJob, long>();
             var evaluatedAt = new long[count + 1];
             var nextAt = new long[count + 1];
+            var evaluations = new int[count + 1];
             long gap = 0;
             int jobs = 0;
 
@@ -3519,12 +3603,22 @@ namespace Scrapyard.UnitTests.Directing
                         gap = Math.Max(gap, _table.Now - evaluatedAt[id]);
                     evaluatedAt[id] = _table.Now;
                     nextAt[id] = record.EvaluateAt;
+                    evaluations[id]++;
                 }
             }
 
             // Before the refinement: 2220. Now one interval and two runs.
             Assert.True(jobs > 100, jobs.ToString());
             Assert.True(gap <= 900 + 2 * 60, "the longest gap was " + gap);
+
+            // Every one of the forty, about every interval up to the end of the run: a player
+            // left out makes no gap of their own.
+            Assert.Equal(Enumerable.Range(1, count).Select(i => (long)i), D.Players.Select(r => r.Id).OrderBy(i => i));
+            for (int id = 1; id <= count; id++)
+            {
+                Assert.True(evaluations[id] >= 20000 / (900 + 2 * 60) - 1, "player " + id + " was evaluated " + evaluations[id] + " times");
+                Assert.True(_table.Now - evaluatedAt[id] <= 900 + 2 * 60, "player " + id + " was last evaluated at " + evaluatedAt[id]);
+            }
         }
 
         [Fact]
@@ -3563,6 +3657,10 @@ namespace Scrapyard.UnitTests.Directing
 
             int[] counts = jobs.Skip(1).ToArray();
             Assert.True(counts.Max() - counts.Min() <= 1, string.Join(" ", counts));
+
+            // And served: three slots of about 300 ticks each over 40000 ticks, shared by 16,
+            // give each well over 10.
+            Assert.True(counts.Min() >= 10, string.Join(" ", counts));
             Assert.Equal(0, Errors());
         }
 
@@ -3684,18 +3782,39 @@ namespace Scrapyard.UnitTests.Directing
                     break;
             }
 
+            string reason = why == "no site" ? "no site in 24 candidates"
+                : why == "no theme" ? "no theme for this planet (EarthLike)"
+                : why == "no founder" ? "the faction 'SPRT' that would own it does not exist in this world"
+                : "the area is full (0 of 0)";
+
             Meet(7);
             Known(Rec(7), OnA(0), 1);
             Rec(7).Open = true;
             Put(Player(7, OnA(0)));
 
+            // Each retry is set the delay after the failure, and the next attempt comes at the
+            // first evaluation at or after it: the evaluations are at 60 and every 900 ticks.
             var jobs = new HashSet<long>();
             var retries = new HashSet<long>();
+            long retryAt = 0;
             while (_table.Now < 100000)
             {
                 Tick();
                 foreach (PlacementJob job in D.Jobs)
-                    jobs.Add(job.Id);
+                {
+                    if (jobs.Add(job.Id))
+                        Assert.Equal(FirstEvaluationFrom(retryAt), _table.Now);
+                }
+
+                if (Rec(7).RetryAt != retryAt)
+                {
+                    if (why == "the area is full")
+                        Assert.Equal(FirstEvaluationFrom(retryAt), _table.Now);
+                    Assert.Equal(_table.Now + 3600, Rec(7).RetryAt);
+                    Assert.StartsWith(reason, Rec(7).Outcome);
+                    retryAt = Rec(7).RetryAt;
+                }
+
                 retries.Add(Rec(7).RetryAt);
             }
 
@@ -3713,6 +3832,297 @@ namespace Scrapyard.UnitTests.Directing
             Assert.NotNull(record.Outcome);
             Assert.Empty(_spawns);
             Assert.Equal(0, Errors());
+        }
+
+        // The first tick of the evaluations at 60, 960, 1860 … at or after this one.
+        private static long FirstEvaluationFrom(long tick)
+        {
+            long at = 60;
+            while (at < tick)
+                at += 900;
+            return at;
+        }
+
+        // --- found in the review of phase 8 ---------------------------------------------------
+
+        [Theory]
+        [InlineData(0.59, true)]
+        [InlineData(0.6, false)]
+        [InlineData(0.61, false)]
+        public void TheShippedChanceGivesAJobForARollBelowItAndNoneForOneAtOrAboveIt(double roll, bool job)
+        {
+            // About what follows a landing, not the cooldown it begins.
+            _settings.SpawnCooldownTicks = 0;
+            Assert.Equal(0.6, _settings.SpawnChancePerTrigger);
+            var master = new ScriptedRandom();
+            master.Doubles.Enqueue(roll);
+            _master = master;
+            PlayerTravel record = FirstCluster(7, OnA(0));
+            Assert.Equal(1, master.Draws);
+
+            Put(Player(7, OnA(6500)));
+            TickUntil(() => master.Draws > 1, 900);
+
+            if (job)
+            {
+                PlacementJob made = D.Jobs.Single();
+                Assert.Equal(7, made.Player);
+                Assert.Equal(1001, made.Seed);
+                Assert.Equal(3, master.Draws);
+                Assert.True(record.Open);
+                Assert.Equal(OnA(0), record.Point);
+                Assert.Equal(1002, master.Next());
+            }
+            else
+            {
+                Assert.Empty(D.Jobs);
+                Assert.Equal(2, master.Draws);
+                Assert.False(record.Open);
+                Assert.Equal(OnA(6500), record.Point);
+                Assert.Equal("the chance said no", record.Outcome);
+                Assert.Equal(1001, master.Next());
+            }
+
+            Assert.Empty(master.Doubles);
+            Assert.Equal(0, Errors());
+        }
+
+        [Fact]
+        public void ARunThatIsDueComesAlsoInAnUpdateWhoseJobsTookWork()
+        {
+            // Player 1's job gets no budget until the update of the next run, in which player 2,
+            // on the other planet, is due: each one's samples are their own terrain's calls.
+            _settings.MaxSpawnsInFlight = 2;
+            Put(Player(1, OnA(0)));
+            To(60);
+            PlacementJob first = JobOf(1);
+            To(119, 0);
+            Assert.Null(first.Theme);
+            Put(Player(2, OnB(0), planet: 2));
+            int callsA = _terrainA.Calls, callsB = _terrainB.Calls;
+
+            int taken = Tick();
+
+            Assert.Equal(120, _table.Now);
+            Assert.NotNull(first.Theme);
+            Assert.True(_terrainA.Calls - callsA > 1);
+            Assert.Equal(120 + 900, Rec(2).EvaluateAt);
+            Assert.NotNull(JobOf(2));
+            Assert.Equal(1, _terrainB.Calls - callsB);
+            Assert.Equal(_terrainA.Calls - callsA + 1, taken);
+            Assert.Equal(0, Errors());
+        }
+
+        /// <summary>
+        /// The camp only on planet A, a junk theme only on planet B, whose plans are rejected
+        /// after 199 spots each: a job on B has work for far more than a budget of 600.
+        /// </summary>
+        private void CampOnAJunkOnB()
+        {
+            _camp.Conditions = PlanContent.Only("EarthLike");
+            ThemeDef junk = PlacementJobTests.Junk(_content);
+            junk.Weight = 1;
+            junk.Conditions = PlanContent.Only("Moon");
+            _b.Info = PlanContent.Moon;
+            _settings.MaxSpawnsInFlight = 2;
+        }
+
+        [Fact]
+        public void ASecondJobIsSteppedWithWhatTheFirstLeftOfTheBudget()
+        {
+            const int budget = 600;
+            CampOnAJunkOnB();
+            Put(Player(1, OnA(0)));
+            Put(Player(2, OnB(0), planet: 2));
+            To(60);
+            PlacementJob first = JobOf(1), second = JobOf(2);
+            int callsA = _terrainA.Calls;
+
+            int taken = Tick(budget);
+
+            // The first job planned its camp and spawns, having taken part of the budget: more
+            // than the 17 of the dearest spot of a junk plan, so that a step of the second job
+            // given the whole budget would end past what the first left.
+            Assert.True(first.Spawning);
+            int firstWork = _terrainA.Calls - callsA;
+            Assert.InRange(firstWork, 18, budget - 20);
+            int left = budget - firstWork;
+
+            // The same job alone, with its seed, stepped once with what was left.
+            var alone = new DirectorTests();
+            alone.CampOnAJunkOnB();
+            alone._master = new CountingRandom(1);
+            alone._master.Next();
+            alone.Put(Player(2, OnB(0), planet: 2));
+            alone.To(60);
+            PlacementJob reference = alone.JobOf(2);
+            Assert.Equal(second.Seed, reference.Seed);
+            int referenceWork = alone.Tick(left);
+
+            Assert.Equal(referenceWork, taken - firstWork);
+            Assert.Equal(reference.Candidates, second.Candidates);
+            Assert.Equal(reference.Samples, second.Samples);
+            Assert.True(referenceWork < budget, referenceWork.ToString());
+            Assert.Equal(0, Errors());
+        }
+
+        [Fact]
+        public void AJobThatThrowsFailsWithTheRetryDelayAndOneErrorLineAndTheOtherJobAndTheRunGoOn()
+        {
+            // Every candidate within a metre of the ground under its player, and no player
+            // refuses one. The game's check throws at player 1's plan, after its site was
+            // reserved; player 2's candidates all overlap that site. The jobs get no budget until
+            // the update of the next run, in which player 3 is due.
+            _settings.MaxSpawnsInFlight = 2;
+            _settings.MinPlayerDistance = -1e9;
+            _settings.MinSpawnDistance = -1e6;
+            _settings.MaxSpawnDistance = 1;
+            _gameChecks.Add(new PlacementJobTests.FakeCheck("grids", c =>
+            {
+                if (c.Player == 1 && c.Plan != null)
+                    throw new InvalidOperationException("the check throws");
+                return null;
+            }));
+            Put(Player(1, OnA(0)));
+            Put(Player(2, OnA(0)));
+            To(60);
+            PlacementJob first = JobOf(1), second = JobOf(2);
+            To(119, 0);
+            Put(Player(3, OnA(-30000)));
+            Assert.Null(first.Theme);
+            Assert.Null(second.Theme);
+
+            Tick();
+
+            Assert.Equal(120, _table.Now);
+            Assert.Equal(PlacementState.Failed, first.State);
+            Assert.Equal("failed unexpectedly: InvalidOperationException: the check throws", first.Failure);
+            Assert.DoesNotContain(first, D.Jobs);
+            PlayerTravel record = Rec(1);
+            Assert.Equal(120 + 3600, record.RetryAt);
+            Assert.Equal(first.Failure, record.Outcome);
+            Assert.True(record.Open);
+            Assert.False(record.FirstUsed);
+            Assert.False(record.HasPoint);
+            Assert.Equal(OnA(0), record.From);
+            Assert.Single(_log, line => line.StartsWith("Scrapyard: error: director: job 1 for player 1 failed unexpectedly: ", StringComparison.Ordinal)
+                && line.Contains("the check throws"));
+            Assert.Equal(1, Errors());
+
+            // The other job went on in the same update, on a site the failed one had reserved.
+            Assert.True(second.Spawning);
+
+            // And the run of that update evaluated player 3.
+            Assert.Equal(120 + 900, Rec(3).EvaluateAt);
+            Assert.NotNull(JobOf(3));
+        }
+
+        [Theory]
+        [InlineData("SPRT", 42L)]
+        [InlineData("DEPO", 4711L)]
+        public void TheSpawnIsOwnedByTheFounderOfTheThemesFaction(string faction, long founder)
+        {
+            ThemeDef depot = _content.Theme("Depot", PlanContent.Slot("Hut"));
+            depot.Owner = "DEPO";
+            _factions.Founders["DEPO"] = 4711;
+            depot.Weight = faction == "DEPO" ? 1 : 0;
+            _camp.Weight = faction == "SPRT" ? 1 : 0;
+            Put(Player(7, OnA(0)));
+            To(60);
+
+            PlacementJob job = ToSpawning(7);
+
+            Assert.Equal(faction == "DEPO" ? "T/Depot" : Camp, job.Theme.Key);
+            Assert.Equal(founder, SpawnOf(job).Owner);
+        }
+
+        [Fact]
+        public void SwitchingOffAndOnKeepsTheTravelPointAndAPendingRetry()
+        {
+            // About what follows a landing, not the cooldown it begins.
+            _settings.SpawnCooldownTicks = 0;
+            _settings.SpawnChancePerTrigger = 1;
+            PlayerTravel record = FirstCluster(7, OnA(0));
+            Put(Player(7, OnA(6500)));
+            TickUntil(() => JobOf(7) != null, 900);
+            _factory.Fails("Hut", "it broke");
+            EndSpawn(ToSpawning(7));
+            Tick();
+            long failedAt = _table.Now;
+            Assert.Null(JobOf(7));
+            Assert.Equal(failedAt + 3600, record.RetryAt);
+            Assert.True(record.HasPoint);
+            Assert.Equal(OnA(0), record.Point);
+            Assert.True(record.Open);
+            Assert.True(record.FirstUsed);
+            string before = RecordsText();
+
+            D.Enabled = false;
+            To(failedAt + 1000);
+            D.Enabled = true;
+
+            Assert.Equal(before, RecordsText());
+
+            // The retry comes at the first evaluation at or after its tick: the first run after
+            // switching on evaluates, and every 900 ticks from there.
+            _factory = new FakePieceFactory();
+            long expected = (_table.Now / 60 + 1) * 60;
+            while (expected < failedAt + 3600)
+                expected += 900;
+            TickUntil(() => JobOf(7) != null, 5000);
+            Assert.Equal(expected, _table.Now);
+            Assert.Equal(0, Errors());
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void TwoReservedSitesAreEachCountedAtTheirOwnPlace(bool nearTheFirst)
+        {
+            // Two jobs on opposite sides of the planet hold their sites; a third player stands
+            // on one of them. The area is made too small to take in either job's evaluation
+            // point, so only the reservation found for each job at its own site can fill it.
+            _settings.MaxClustersPerArea = 1;
+            _settings.MaxSpawnsInFlight = 3;
+            Put(Player(1, OnA(0)));
+            Put(Player(2, OnA(Math.PI * RadiusA)));
+            To(60);
+            PlacementJob first = ToSpawning(1);
+            PlacementJob second = ToSpawning(2);
+            Vector3D site = SpawnOf(nearTheFirst ? first : second).Plan.Centre;
+            Assert.True((SpawnOf(first).Plan.Centre - SpawnOf(second).Plan.Centre).Length() > 100000);
+            _settings.AreaRadius = 100;
+            Assert.True((site - OnA(0)).Length() > 1000);
+            Assert.True((site - OnA(Math.PI * RadiusA)).Length() > 1000);
+
+            Put(Player(3, site));
+            To(120);
+
+            Assert.Equal("the area is full (1 of 1)", Rec(3).Outcome);
+            Assert.Null(JobOf(3));
+            Assert.Equal(0, Errors());
+        }
+
+        [Fact]
+        public void TheTravelSeenIsTheOneSetNow()
+        {
+            Assert.NotNull(D);
+            _settings.TravelSeen = 80;
+            Put(Player(7, OnA(0)));
+            To(60);
+
+            // 60 m: less than the 80 set now.
+            Put(Player(7, OnA(60)));
+            To(960);
+            Assert.Equal(Vector3D.Zero, Rec(7).Heading);
+            Assert.Equal(OnA(0), Rec(7).From);
+
+            // Another 30 m adds up to 90.
+            Put(Player(7, OnA(90)));
+            To(1860);
+            Assert.NotEqual(Vector3D.Zero, Rec(7).Heading);
+            Assert.Equal(1860, Rec(7).HeadingSetAt);
+            Assert.Equal(OnA(90), Rec(7).From);
         }
     }
 }

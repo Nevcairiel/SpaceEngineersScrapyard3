@@ -77,6 +77,30 @@ namespace Scrapyard.UnitTests.Directing
             Assert.Equal(Math.Sqrt(634), PlanExtent.Of(plan), 6);
         }
 
+        [Theory]
+        [InlineData(0)]
+        [InlineData(1)]
+        [InlineData(2)]
+        [InlineData(3)]
+        [InlineData(4)]
+        [InlineData(5)]
+        [InlineData(6)]
+        [InlineData(7)]
+        public void EachCornerCanBeTheOnlyFarthest(int corner)
+        {
+            // A box 1 by 2 by 3 m, moved so that the plan's centre is the corner opposite the
+            // one given: that one alone lies the whole diagonal away, the square root of 14.
+            var min = new Vector3(-1, 2, 5);
+            var max = new Vector3(0, 4, 8);
+            var opposite = new Vector3D((corner & 1) == 0 ? max.X : min.X, (corner & 2) == 0 ? max.Y : min.Y, (corner & 4) == 0 ? max.Z : min.Z);
+            StructureDef structure = PlanBuilder.Box(1, 1, 1).Build();
+            structure.Piece.MeasuredBox = new BoundingBox(min, max);
+            ClusterPlan plan = Plan(1);
+            plan.Pieces.Add(Piece(structure, MatrixD.CreateTranslation(Centre - opposite)));
+
+            Assert.Equal(Math.Sqrt(14), PlanExtent.Of(plan), 6);
+        }
+
         [Fact]
         public void ACornerWhoseDistanceIsNotANumberIsPassedOver()
         {

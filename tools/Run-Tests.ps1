@@ -16,6 +16,11 @@
        session, counts as a failed test: the engine logs what it catches instead of
        throwing, and no case can read the log. The lines are printed. So does a session
        whose own director did not write its start line once, or wrote anything else.
+       Each session's result must begin with its one RUN line and end with its one NEXT
+       (first) or DONE (second) line, with the counts of its lines, and have nothing but
+       PASS and FAIL lines between; these must name the cases of tools\InGameCases.txt,
+       each once and no other. Anything else is a failed run. Whether an in-game case
+       failed is taken from the lines checked so. The checks are in tools\RunChecks.ps1.
 
     The script ends only the server process it started, and changes nothing outside the
     dev server's instance folder.
@@ -25,7 +30,8 @@
                  "Scrapyard: error:" line, or the session's director's lines are not as
                  expected.
               2: the run itself failed (build error, server already running, the mod did
-                 not compile, no result, timeout).
+                 not compile, no result, timeout, the cases that reported are not those of
+                 tools\InGameCases.txt).
     The last line of output is "RESULT: passed", "RESULT: failed" or
     "RESULT: run failed: <why>".
 
@@ -74,6 +80,10 @@ $standsFileName = 'ClusterStands.Actual.txt'
 # The game names a mod's storage folder after its script assembly: <mod>_<script folder>.
 $storageFolder = 'ScrapyardTests_ScrapyardTests'
 $modName = 'ScrapyardTests'
+# The cases each session must report, kept apart from GameTestList on purpose.
+$casesFile = Join-Path $PSScriptRoot 'InGameCases.txt'
+
+. (Join-Path $PSScriptRoot 'RunChecks.ps1')
 
 function Write-Step([string] $text) {
     Write-Host ''
@@ -133,6 +143,7 @@ $logFolder = Join-Path $ServerPath 'Logs'
 if (-not (Test-Path -LiteralPath $serverExe -PathType Leaf)) { Exit-RunFailed "no Torch server at $ServerPath" }
 if (-not (Test-Path -LiteralPath $dedicatedConfig -PathType Leaf)) { Exit-RunFailed "no server settings at $dedicatedConfig" }
 if (-not (Test-Path -LiteralPath (Join-Path $pluginFolder 'ScrapyardTestHost.dll') -PathType Leaf)) { Exit-RunFailed "the test host plugin is not built at $pluginFolder" }
+try { $expectedCases = Read-ExpectedCases $casesFile } catch { Exit-RunFailed "the list of cases can't be read: $($_.Exception.Message)" }
 
 # Any Torch server running from this folder is someone else's: leave it alone.
 $running = @(Get-Process -Name 'Torch.Server' -ErrorAction SilentlyContinue | Where-Object {
@@ -268,15 +279,17 @@ function Wait-Server([string[]] $words, [string] $notOf = '') {
     }
 }
 
-# The first session ends with NEXT when a second is to follow, with DONE when not.
+# The first session ends with NEXT when a second is to follow, with DONE when not; the
+# list of cases has a second session, so DONE there fails the run in the checks below.
 $runStart = [DateTime]::UtcNow
 # What a save writes: the world's settings and variables, and its entities.
 $worldFiles = @((Join-Path $world 'Sandbox.sbc'), (Join-Path $world 'SANDBOX_0_0_0_.sbs'))
 $notSaved = $false
-# The cases the first session counted in its NEXT line; -1 when it wrote none.
-$firstCases = -1
+# The result file as the first session left it.
+$firstText = ''
 Start-Server
 $outcome = Wait-Server 'DONE', 'NEXT'
+if (Test-Path -LiteralPath $resultFile) { $firstText = Read-FileFrom $resultFile 0 }
 if ($outcome -eq 'NEXT') {
     Write-Host ("the first session ended after {0:n0} s" -f $stopwatch.Elapsed.TotalSeconds)
     # The second session is to load what the first saved. A world file as old as the copy,
@@ -288,10 +301,7 @@ if ($outcome -eq 'NEXT') {
     if ($stale.Count -gt 0) {
         $notSaved = $true
     } else {
-        $firstText = Read-FileFrom $resultFile 0
         $firstRun = Get-RunLine $firstText
-        $next = [regex]::Match($firstText, '(?m)^NEXT passed=(\d+) failed=(\d+)')
-        if ($next.Success) { $firstCases = [int]$next.Groups[1].Value + [int]$next.Groups[2].Value }
         # The same world folder again, as the first session left it. The result file still
         # ends with NEXT until the second session rewrites it, so only DONE ends the wait.
         Start-Server
@@ -358,15 +368,17 @@ if (-not $done) {
     Exit-RunFailed "timed out after $TimeoutSeconds s without a finished result"
 }
 
-$match = [regex]::Match($result, '(?m)^DONE passed=(\d+) failed=(\d+)')
-if (-not $match.Success) { Exit-RunFailed 'the result file has no readable DONE line' }
-$inGameFailed = [int]$match.Groups[2].Value -gt 0
-
-# A session that ran no case proves nothing, though nothing in it failed.
-$cases = [int]$match.Groups[1].Value + [int]$match.Groups[2].Value
-if ($cases -eq 0) { Exit-RunFailed 'the result counts no in-game case: none ran' }
-if ($firstCases -eq 0) { Exit-RunFailed 'the first session ran no in-game case' }
-if ($firstCases -gt 0 -and $cases -le $firstCases) { Exit-RunFailed 'the second session ran no in-game case' }
+# Each session's result against the list: one RUN line first, one NEXT or DONE line last
+# with the counts of the lines, nothing between but PASS and FAIL lines, and those name
+# the session's cases, each once. Whether a case failed comes from the lines checked so.
+$check = Test-RunResult $firstText $result $expectedCases
+$caseProblems = @($check.Problems)
+$inGameFailed = $check.Failed -gt 0
+if ($caseProblems.Count -gt 0) {
+    Write-Host ''
+    Write-Host "the cases that reported are not those of ${casesFile}:"
+    foreach ($line in $caseProblems) { Write-Host "  $line" }
+}
 
 # The engine catches what the game calls into it and logs it as an error instead of
 # throwing; no case can read the log, so an error there fails the run even when every
@@ -383,28 +395,21 @@ if ($engineErrors.Count -gt 0) {
 }
 
 # The session's own director runs in the test world with no player: each session's part of
-# the log, from its "Loading session:" line on, has its start line once and nothing else
-# of it, not even a warning of its settings (the shipped ones give none). The cases'
-# directors write their lines through the case, after its own prefix, so a line of the
-# session's has the game's "Keen:" right before it.
-$directorProblems = @()
-$sessionStarts = @(for ($i = 0; $i -lt $logLines.Count; $i++) { if ($logLines[$i] -match 'Loading session: ') { $i } })
-if ($sessionStarts.Count -ne $script:sessions) { $directorProblems += "the log has $($sessionStarts.Count) sessions for $($script:sessions) starts of the server" }
-for ($s = 0; $s -lt $sessionStarts.Count; $s++) {
-    $last = if ($s + 1 -lt $sessionStarts.Count) { $sessionStarts[$s + 1] - 1 } else { $logLines.Count - 1 }
-    $own = @($logLines[$sessionStarts[$s]..$last] | Where-Object { $_ -match 'Keen:\s+Scrapyard: (warning: )?director: ' })
-    $starts = @($own | Where-Object { $_ -match 'Keen:\s+Scrapyard: director: started, on, [1-9]\d* planets\s*$' })
-    if ($starts.Count -ne 1 -or $own.Count -ne 1) {
-        $directorProblems += "session $($s + 1): $($own.Count) lines of the session's director, $($starts.Count) of them its start line:"
-        $directorProblems += @($own | ForEach-Object { '  ' + $_.TrimEnd() })
-    }
-}
+# the log, from its "Loading session:" line on, has its start line once and nothing else of
+# it, not even a warning of its settings (the shipped ones give none); a director's line
+# before the first such line is a problem of its own. The cases' directors write their lines through the case,
+# after its own prefix, so a line of the session's has the game's "Keen:" right before it.
+$directorProblems = @(Get-DirectorProblems $logLines $script:sessions)
 $directorWrong = $directorProblems.Count -gt 0
 if ($directorWrong) {
     Write-Host ''
     Write-Host "the session's director: one start line a session and nothing else is expected:"
     foreach ($line in $directorProblems) { Write-Host $line }
 }
+
+if ($caseProblems.Count -gt 0) { Exit-RunFailed "the cases that reported are not those of $casesFile; see the lines above" }
+# A run that ran no case proves nothing, though nothing in it failed.
+if ($check.Passed + $check.Failed -eq 0) { Exit-RunFailed 'the result counts no in-game case: none ran' }
 
 Write-Host ''
 if ($unitTestsFailed -or $inGameFailed -or $engineErrors.Count -gt 0 -or $directorWrong) {

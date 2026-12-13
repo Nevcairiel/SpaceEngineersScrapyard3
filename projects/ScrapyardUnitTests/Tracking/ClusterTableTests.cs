@@ -487,6 +487,9 @@ namespace Scrapyard.UnitTests.Tracking
             Assert.Single(_table.Ended);
             _table.Tick();
             Assert.Empty(_table.Ended);
+
+            // Ten minutes of 60 ticks a second, whatever the constant says.
+            Assert.Equal(36000L, TrackingSettings.EndedClusterMemoryTicks);
         }
 
         [Fact]
@@ -844,23 +847,59 @@ namespace Scrapyard.UnitTests.Tracking
             Assert.False(IsLive(third));
         }
 
+        // The clusters the table has noted while the ends are held, read from its private list:
+        // that each is noted once and the list is emptied shows in no end of a cluster.
+        private int Held()
+        {
+            var held = (List<ClusterRecord>)typeof(ClusterTable).GetField("_held", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(_table);
+            return held.Count;
+        }
+
         [Fact]
         public void AClusterChangedTwiceInAHoldEndsOnce()
         {
+            // Grid 11 is claimed already: each of the two changes leaves the cluster without a
+            // grid that counts, so each notes it.
             ClusterRecord record = Open();
             Add(record, 10, true);
             Add(record, 11, true);
+            _table.SetClaimed(11, true);
             _table.Placed(record.Id);
 
             _table.HoldEnds();
             _table.SetClaimed(10, true);
+            Assert.Equal(1, Held());
             _table.HoldEnds();
             _table.Remove(11);
+            Assert.Equal(1, Held());
             _table.ReleaseEnds();
 
             Assert.False(IsLive(record));
             Assert.Single(_table.Ended);
             Assert.Single(_ended);
+            Assert.Equal(0, Held());
+
+            // Later holds start from nothing.
+            _table.HoldEnds();
+            _table.ReleaseEnds();
+            Assert.Equal(0, Held());
+            Assert.Single(_ended);
+        }
+
+        [Fact]
+        public void AClusterThatCountsAgainAtTheReleaseIsNotKeptForTheNext()
+        {
+            ClusterRecord record = Open();
+            Add(record, 10, true);
+            _table.Placed(record.Id);
+
+            _table.HoldEnds();
+            _table.SetClaimed(10, true);
+            _table.SetClaimed(10, false);
+            _table.ReleaseEnds();
+
+            Assert.True(IsLive(record));
+            Assert.Equal(0, Held());
         }
 
         [Fact]

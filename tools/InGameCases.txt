@@ -1,0 +1,39 @@
+# The in-game cases each session of a test run must report: every name once, no other.
+# Run-Tests.ps1 compares the PASS and FAIL lines of each session's result with these
+# lists, so a case left out of GameTestList, listed twice or not reached fails the run.
+# Kept by hand, apart from GameTestList.cs on purpose: a case added to or taken out of
+# the list is added to or taken out of this file too. A line that starts with # is a
+# comment; blank lines are ignored.
+
+[first]
+core-is-linked
+planet-surface-query
+content-files-readable
+example-content-loads
+owner-faction-found
+prefabs-readable
+example-prefabs-measured
+prefab-loader-counts
+placeholders-hold
+director-measured
+pieces-stand
+example-clusters-planned
+example-clusters-stand
+loose-pieces-rest
+held-parent
+commands-spawn
+clusters-tracked
+cluster-claimed
+split-parts
+split-three-parts
+runner-block-budget
+director-spawns
+table-saved-first
+session-handover-save
+half-cluster-saved-first
+
+[second]
+session-handover-load
+half-cluster-saved-second
+table-saved-second
+second-session-spawns

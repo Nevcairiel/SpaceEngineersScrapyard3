@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Text;
 using Sandbox.Game.Entities;
 using Sandbox.ModAPI;
+using Scrapyard.Engine;
 using Scrapyard.Engine.Commands;
 using Scrapyard.Engine.Content;
 using Scrapyard.Engine.Content.Definitions;
@@ -124,7 +125,15 @@ namespace Scrapyard.Tests.Cases
                 context.Message = e.ToString();
             }
 
-            CleanUp();
+            try
+            {
+                CleanUp();
+            }
+            catch (Exception e)
+            {
+                context.Message = (context.Message == null ? "" : context.Message + "; ") + "cleaning up threw: " + e;
+            }
+
             return context.Message == null ? GameTestStatus.Passed : GameTestStatus.Failed;
         }
 
@@ -198,21 +207,43 @@ namespace Scrapyard.Tests.Cases
             _world = null;
         }
 
-        // Ends what may still run, so that nothing arrives after the sweep.
+        // Ends what may still run, so that nothing arrives after the sweep. Each step is
+        // tried whatever one before it threw; the first exception leaves afterwards.
         private void CleanUp()
         {
-            UnloadDirector();
-            if (_tracker != null)
-                _tracker.Unload();
-            if (_runner != null)
-                _runner.Unload();
-            Sweep();
-
             // The case's own registries and the steps' state go with it. Cleared, not
             // disposed: the game's compiler counts every yield as leaving and re-entering
             // the method, and disposing an iterator that is suspended counts one leaving
             // more, which unbalances the profiler and watchdog it injects.
             _run = null;
+
+            var steps = new Action[]
+            {
+                () =>
+                {
+                    if (_director != null)
+                        _director.Unload();
+                    _director = null;
+                },
+                () =>
+                {
+                    if (_world != null)
+                        _world.Unload();
+                    _world = null;
+                },
+                () =>
+                {
+                    if (_tracker != null)
+                        _tracker.Unload();
+                },
+                () =>
+                {
+                    if (_runner != null)
+                        _runner.Unload();
+                },
+                () => Sweep(),
+            };
+            Calls.Each(steps.Length, i => steps[i]());
         }
 
         // Gives null to be called again in the next tick, or what is wrong. Ends when all is well.

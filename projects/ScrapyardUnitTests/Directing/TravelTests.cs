@@ -84,6 +84,14 @@ namespace Scrapyard.UnitTests.Directing
         }
 
         [Fact]
+        public void NoPointYetIsFarEnoughWhateverPointAndPlanetTheRecordHolds()
+        {
+            // A record without a point, whose point and planet would say 10 m.
+            var record = new PlayerTravel { Id = 7, HasPoint = false, Point = Along(0, 0), Planet = 1 };
+            Assert.True(Travel.FarEnough(record, On(1, Along(10, 0)), Ball(1), 6000));
+        }
+
+        [Fact]
         public void APointOnAnotherPlanetIsFarEnough()
         {
             PlayerTravel record = Pointed(2, Along(0, 0));
@@ -146,6 +154,15 @@ namespace Scrapyard.UnitTests.Directing
         {
             Assert.True(Travel.FarEnough(Pointed(1, Centre), On(1, Along(10, 0)), Ball(1), 6000));
             Assert.True(Travel.FarEnough(Pointed(1, Centre + new Vector3D(0.5, -0.5, 0.5)), On(1, Along(10, 0)), Ball(1), 6000));
+        }
+
+        [Fact]
+        public void APointExactlyAMetreFromTheCentreIsMeasuredFrom()
+        {
+            // On the ray from the centre through the player: no distance along the surface.
+            PlayerTravel record = Pointed(1, Centre + new Vector3D(1, 0, 0));
+            Assert.Equal(1, (record.Point - Centre).LengthSquared());
+            Assert.False(Travel.FarEnough(record, On(1, Along(0, 0)), Ball(1), 6000));
         }
 
         [Fact]
@@ -254,6 +271,23 @@ namespace Scrapyard.UnitTests.Directing
             Note(record, new Vector3D(60, 0, 0), new Vector3D(0, 1, 0), 50);
 
             Note(record, new Vector3D(70, 0, 0), new Vector3D(1, 0, 0), 50);
+
+            Assert.Equal(Vector3D.Zero, record.Heading);
+        }
+
+        [Fact]
+        public void AKeptHeadingNearlyAlongTheNewUpBecomesZero()
+        {
+            // Less than 1e-6 of the heading is left level at the new up, though not nothing.
+            var record = new PlayerTravel { Id = 7 };
+            Note(record, Vector3D.Zero, new Vector3D(0, 1, 0), 50);
+            Note(record, new Vector3D(60, 0, 0), new Vector3D(0, 1, 0), 50);
+            Vector3D up = Vector3D.Normalize(new Vector3D(1, 1e-7, 0));
+            Vector3D heading = record.Heading;
+            double left = (heading - up * heading.Dot(up)).Length();
+            Assert.InRange(left, 1e-9, 1e-6);
+
+            Note(record, new Vector3D(70, 0, 0), up, 50);
 
             Assert.Equal(Vector3D.Zero, record.Heading);
         }

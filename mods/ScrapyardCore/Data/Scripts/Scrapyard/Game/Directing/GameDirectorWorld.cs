@@ -61,11 +61,14 @@ namespace Scrapyard.Game.Directing
         public GameDirectorWorld(Action<string> log)
         {
             _log = log;
-            MyAPIGateway.Entities.OnEntityAdd += Added;
-            MyAPIGateway.Entities.OnEntityRemove += Removed;
+
+            // Set first: should the second subscription throw, Unload takes off the first
+            // (taking off a handler that is not on changes nothing).
             _listening = true;
             try
             {
+                MyAPIGateway.Entities.OnEntityAdd += Added;
+                MyAPIGateway.Entities.OnEntityRemove += Removed;
                 var planets = new HashSet<IMyEntity>();
                 MyAPIGateway.Entities.GetEntities(planets, entity => entity is MyPlanet);
 

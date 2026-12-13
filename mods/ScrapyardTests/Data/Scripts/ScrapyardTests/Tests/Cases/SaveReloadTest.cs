@@ -541,7 +541,8 @@ namespace Scrapyard.Tests.Cases
                 yield return step;
 
             // --- the Farm's grids, closed one at a time: each leaves the record at once, which
-            // shows it is listened to, and the last ends it. The ownable ones last, so the
+            // shows it is listened to, and the last ends it, in the tracker's next update
+            // (a close holds the table's ends until then). The ownable ones last, so the
             // record counts until then. The same Farm was spawned and ended at this centre by
             // earlier cases, so the ended entries there are counted, not looked for. ---
             var order = new List<TrackedGrid>(record.Grids.FindAll(grid => !grid.Ownable));
@@ -570,12 +571,11 @@ namespace Scrapyard.Tests.Cases
                     yield return "the loaded Farm ended when its grid " + grid.EntityId + " was closed, with " + record.Grids.Count + " grids and an ownable one left";
                     yield break;
                 }
-
-                if (last && table.Cluster(farm) != null)
-                    yield return "the loaded Farm is live after its last grid was closed";
             }
 
             yield return null;
+            if (table.Cluster(farm) != null)
+                yield return "the loaded Farm is live in the update after its last grid was closed";
             int endedAfter = EndedAt(table, record.Centre);
             if (endedAfter != endedBefore + 1)
                 yield return "the ended entries at the Farm's centre went from " + endedBefore + " to " + endedAfter + " when it ended, expected one more";

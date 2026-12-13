@@ -237,6 +237,16 @@ namespace Scrapyard.UnitTests.Directing
         }
 
         [Fact]
+        public void ADrawExactlyAtTheEndOfAThemesShareFallsOnTheNext()
+        {
+            // Weights 1 and 3: a quarter of the range is exactly the first one's share.
+            Theme("Alpha", 1);
+            ThemeDef beta = Theme("Beta", 3);
+
+            Assert.Same(beta, ThemePick.From(_content.Registry, PlanContent.EarthLike, new FixedRandom(0.25), null));
+        }
+
+        [Fact]
         public void TheTopOfTheRangeFallsOnTheLastKey()
         {
             // System.Random gives less than 1; the walk must not run past the last theme
@@ -247,6 +257,50 @@ namespace Scrapyard.UnitTests.Directing
 
             Assert.Same(gamma, ThemePick.From(_content.Registry, PlanContent.EarthLike, new FixedRandom(1), null));
             Assert.Same(gamma, ThemePick.From(_content.Registry, PlanContent.EarthLike, new FixedRandom(0.99999999999999989), null));
+        }
+
+        // --- the draw of a placement job ----------------------------------------------------
+
+        [Fact]
+        public void ADrawGathersThePlanetsThemesInKeyOrderAndDropsWhatItIsTold()
+        {
+            Theme("Lunar", 100, PlanContent.Only("Moon"));
+            Theme("Nothing", 0);
+            ThemeDef beta = Theme("Beta", 1);
+            ThemeDef alpha = Theme("Alpha", 1);
+            var draw = new ThemeDraw(_content.Registry, PlanContent.EarthLike);
+
+            Assert.Equal(2, draw.Count);
+            Assert.Same(alpha, draw.Next(new FixedRandom(0)));
+            draw.Drop(alpha);
+            draw.Drop(alpha);
+            Assert.Equal(1, draw.Count);
+            Assert.Same(beta, draw.Next(new FixedRandom(0)));
+            draw.Drop(beta);
+            Assert.Equal(0, draw.Count);
+
+            var random = new DirectorTests.CountingRandom(3);
+            Assert.Null(draw.Next(random));
+            Assert.Equal(0, random.Draws);
+        }
+
+        [Fact]
+        public void ADrawKeepsTheThemesItGatheredWhenTheRegistryChangesAfterwards()
+        {
+            // Gathered once: a theme taken out of the registry afterwards can still be
+            // drawn, and one put in afterwards, first in key order and heavy, is not.
+            ThemeDef beta = Theme("Beta", 1);
+            ThemeDef alpha = Theme("Alpha", 1);
+            var draw = new ThemeDraw(_content.Registry, PlanContent.EarthLike);
+
+            _content.Registry.Themes.Remove(beta.Key);
+            Theme("Aardvark", 100);
+
+            Assert.Equal(2, draw.Count);
+            Assert.Same(alpha, draw.Next(new FixedRandom(0)));
+            draw.Drop(alpha);
+            Assert.Same(beta, draw.Next(new FixedRandom(0)));
+            Assert.Same(beta, draw.Next(new FixedRandom(0.99)));
         }
     }
 }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Sandbox.ModAPI;
+using Scrapyard.Engine;
 using Scrapyard.Engine.Content.Definitions;
 using Scrapyard.Engine.Planning;
 using Scrapyard.Engine.Prefabs;
@@ -40,6 +41,9 @@ namespace Scrapyard.Tests.Cases
         private readonly List<SpawnJob> _jobs = new List<SpawnJob>();
         private readonly List<string> _log = new List<string>();
 
+        // The part under way, for the deadline's message.
+        private string _part = "setting up";
+
         public string Name
         {
             get { return "runner-block-budget"; }
@@ -57,7 +61,8 @@ namespace Scrapyard.Tests.Cases
             {
                 if (_tick >= Deadline)
                 {
-                    context.Message = "the case did not end within its own deadline of " + Deadline + " ticks";
+                    context.Message = "the case did not end within its own deadline of " + Deadline + " ticks, in the part '" + _part + "'; the starts were "
+                        + (_starts == null ? "none" : Ticks()) + "; the jobs: " + JobStates();
                 }
                 else
                 {
@@ -73,8 +78,11 @@ namespace Scrapyard.Tests.Cases
 
                     if (!more)
                     {
+                        // The runner's log after its final update and its unload too.
+                        _run = null;
                         CleanUp();
-                        return GameTestStatus.Passed;
+                        context.Message = RunnerErrors();
+                        return context.Message == null ? GameTestStatus.Passed : GameTestStatus.Failed;
                     }
 
                     if (_run.Current == null)
@@ -87,7 +95,21 @@ namespace Scrapyard.Tests.Cases
                 context.Message = e.ToString();
             }
 
-            CleanUp();
+            // Not disposed: the game's compiler counts a yield as leaving the method.
+            _run = null;
+            try
+            {
+                CleanUp();
+            }
+            catch (Exception e)
+            {
+                context.Message += "; cleaning up then threw: " + e;
+            }
+
+            string errors = RunnerErrors();
+            if (errors != null)
+                context.Message += "; " + errors;
+
             return GameTestStatus.Failed;
         }
 
@@ -109,6 +131,7 @@ namespace Scrapyard.Tests.Cases
 
             // An anchor of the whole budget, and a second job's anchor that is ready in the
             // same tick and must wait for the next.
+            _part = "two anchors";
             int first = _tick;
             Spawn(Piece("Anchor" + budget, budget), null);
             Spawn(Piece("Anchor100", 100), null);
@@ -123,6 +146,7 @@ namespace Scrapyard.Tests.Cases
 
             // An anchor over the budget is started all the same: the first piece of a tick
             // whatever its size.
+            _part = "an anchor over the budget";
             first = _tick + 1;
             yield return null;
             Spawn(Piece("Anchor1500", 1500), null);
@@ -137,6 +161,7 @@ namespace Scrapyard.Tests.Cases
             // Two jobs whose anchors come in the first tick; in the second their pieces of
             // 700, 400 and 100 blocks are ready, and the 100 waits: the 400 took the tick
             // over the budget.
+            _part = "two jobs with pieces of 700, 400 and 100 blocks";
             first = _tick + 1;
             yield return null;
             Spawn(Piece("Anchor10", 10), Piece("Piece700", 700));
@@ -162,18 +187,14 @@ namespace Scrapyard.Tests.Cases
                 started[start.Tick] = before + start.Blocks;
             }
 
-            // Every job ended with its pieces in, and the runner wrote no line of an error.
+            // Every job ended with its pieces in. Whether the runner wrote a line of an error
+            // is looked at after its unload, in the clean-up.
+            _part = "the jobs' ends";
             yield return null;
             foreach (SpawnJob job in _jobs)
             {
                 if (job.State != SpawnState.Done)
                     yield return "a job of the case is " + job.State + ": " + string.Join("; ", job.Failures);
-            }
-
-            foreach (string line in _log)
-            {
-                if (line.StartsWith("Scrapyard: error:", StringComparison.Ordinal))
-                    yield return "the runner wrote: " + line;
             }
 
             MyLog.Default.WriteLineAndConsole(LogPrefix + "blocks started per tick: " + Ticks());
@@ -206,6 +227,14 @@ namespace Scrapyard.Tests.Cases
             string a = string.Join(", ", expected);
             string b = string.Join(", ", found);
             return a == b ? null : what + ": the starts were " + b + "; expected " + a + " (budget " + SpawnSettings.BlocksPerTick + " a tick)";
+        }
+
+        private string JobStates()
+        {
+            var states = new List<string>();
+            foreach (SpawnJob job in _jobs)
+                states.Add(job.State + " (" + string.Join(" ", job.Outcomes) + ")");
+            return states.Count == 0 ? "none" : string.Join(", ", states);
         }
 
         private string Ticks()
@@ -252,14 +281,34 @@ namespace Scrapyard.Tests.Cases
             return new StructureDef { Mod = "ScrapyardTests", Id = id, Piece = new PieceMeasure { Blocks = blocks } };
         }
 
+        // Unloads the tracker and the runner, each whatever the other threw; the first
+        // exception leaves afterwards.
         private void CleanUp()
         {
-            if (_tracker != null)
-                _tracker.Unload();
-            if (_runner != null)
-                _runner.Unload();
-            _tracker = null;
-            _runner = null;
+            var steps = new Action[]
+            {
+                () =>
+                {
+                    if (_tracker != null)
+                        _tracker.Unload();
+                    _tracker = null;
+                },
+                () =>
+                {
+                    if (_runner != null)
+                        _runner.Unload();
+                    _runner = null;
+                },
+            };
+            Calls.Each(steps.Length, i => steps[i]());
+        }
+
+        // The lines of an error the runner wrote over the whole case, its unload included.
+        // Null: none.
+        private string RunnerErrors()
+        {
+            var errors = _log.FindAll(line => line.StartsWith("Scrapyard: error:", StringComparison.Ordinal));
+            return errors.Count == 0 ? null : "the runner wrote: " + string.Join(" | ", errors);
         }
 
         private struct Start

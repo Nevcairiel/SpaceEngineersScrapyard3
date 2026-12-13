@@ -64,8 +64,9 @@ namespace Scrapyard.Engine.Directing
         public int CandidatesPerTick = 4;
 
         /// <summary>
-        /// Metres a player moves level between two evaluations for the way they went to become
-        /// their direction of travel.
+        /// Metres a player moves level for the way they went to become their direction of
+        /// travel. Slow travel adds up over several evaluations, as long as each note comes
+        /// within <see cref="HeadingLifeTicks"/> of the one before.
         /// </summary>
         public double TravelSeen = 50;
 
@@ -75,8 +76,10 @@ namespace Scrapyard.Engine.Directing
         /// candidates around them are spread evenly. 0 or below: a direction is kept only in the
         /// evaluation that set it. Above 0 it must be more than the ticks between two evaluations
         /// of a player, <see cref="EvaluationIntervalTicks"/> rounded up to a multiple of
-        /// <see cref="RunIntervalTicks"/>: notes come that far apart, and a note the life or more
-        /// after the one before starts the way anew, so a shorter life sets no direction at all.
+        /// <see cref="RunIntervalTicks"/>: ordinary notes come that far apart, and a note the life
+        /// or more after the one before starts the way anew, so with a shorter life ordinary
+        /// evaluations set no direction. A player who waits for a slot is looked at sooner, and
+        /// can get a direction if the slot comes free before the heading's life is over.
         /// </summary>
         public int HeadingLifeTicks = 7200;
 
@@ -91,7 +94,7 @@ namespace Scrapyard.Engine.Directing
             long run = Math.Max(RunIntervalTicks, 1);
             long gap = EvaluationIntervalTicks <= 0 ? run : (EvaluationIntervalTicks + run - 1) / run * run;
             if (HeadingLifeTicks > 0 && HeadingLifeTicks <= gap)
-                warnings.Add("the director's HeadingLifeTicks is above 0 but not above the ticks between two evaluations of a player, its EvaluationIntervalTicks rounded up to a multiple of its RunIntervalTicks. A note that long after the last one starts the way anew, so no direction of travel is ever set; make HeadingLifeTicks more than that, or 0 or below");
+                warnings.Add("the director's HeadingLifeTicks is above 0 but not above the ticks between two evaluations of a player, its EvaluationIntervalTicks rounded up to a multiple of its RunIntervalTicks. A note that long after the last one starts the way anew, so ordinary evaluations never set a direction of travel (a player who waits for a slot is looked at sooner, and can get a direction if the slot comes free before the heading's life is over); make HeadingLifeTicks more than that, or 0 or below");
             return warnings;
         }
     }

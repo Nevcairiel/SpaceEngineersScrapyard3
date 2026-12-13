@@ -250,10 +250,12 @@ namespace Scrapyard.Engine.Directing
             }
 
             // A theme whose content can't be rolled on the planet is passed over for another.
-            var without = new List<string>();
+            // The themes are gathered once; each draw is the one ThemePick.From would make
+            // without the themes passed over, so a seed gives the theme it always gave.
+            var themes = new ThemeDraw(_parts.Content, _planet.Info);
             while (_rolled == null)
             {
-                ThemeDef theme = ThemePick.From(_parts.Content, _planet.Info, _random, without);
+                ThemeDef theme = themes.Next(_random);
                 if (Over)
                     return;
                 if (theme == null)
@@ -266,7 +268,7 @@ namespace Scrapyard.Engine.Directing
                 if (Over)
                     return;
                 if (_rolled == null)
-                    without.Add(theme.Key);
+                    themes.Drop(theme);
                 else
                     Theme = theme;
             }

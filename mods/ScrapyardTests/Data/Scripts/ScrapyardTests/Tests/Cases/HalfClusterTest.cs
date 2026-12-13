@@ -380,11 +380,13 @@ namespace Scrapyard.Tests.Cases
                 }
             }
 
-            // The anchor is the cluster's only grid: closed, the cluster has ended.
+            // The anchor is the cluster's only grid: closed, the cluster has ended by the
+            // session tracker's next update (a close holds the table's ends until then).
             int ended = EndedAt(table, record.Centre);
             anchorGrid.Close();
+            yield return null;
             if (table.Cluster(cluster) != null || EndedAt(table, record.Centre) != ended + 1)
-                yield return "closing the anchor, the cluster's only grid, " + (table.Cluster(cluster) != null ? "left the record live" : "made no ended entry at its centre");
+                yield return "closing the anchor, the cluster's only grid, " + (table.Cluster(cluster) != null ? "left the record live" : "made no ended entry at its centre") + " in the next update";
         }
 
         private static int EndedAt(ClusterTable table, Vector3D centre)

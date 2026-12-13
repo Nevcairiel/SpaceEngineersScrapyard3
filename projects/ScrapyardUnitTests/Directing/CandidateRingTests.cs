@@ -242,12 +242,16 @@ namespace Scrapyard.UnitTests.Directing
 
 
         [Fact]
-        public void AHeadingJustOverTheEdgeIsAHeadingAndJustUnderIsNone()
+        public void AHeadingAtOrJustOverTheEdgeIsAHeadingAndJustUnderIsNone()
         {
-            // The level part of each is along +Y: 1.01e-6 and 0.99e-6 long.
+            // The level part of each is along +Y: 1e-6, 1.01e-6 and 0.99e-6 long. The up at the
+            // player is exactly +X, so the level part of the first is exactly 1e-6.
+            Vector3D exact = new Vector3D(5, 1e-6, 0);
             Vector3D over = new Vector3D(5, 1.01e-6, 0);
             Vector3D under = new Vector3D(5, 0.99e-6, 0);
+            Assert.Equal(1e-6, (exact - Up * exact.Dot(Up)).Length());
             var none = new Random(14);
+            var withExact = new Random(14);
             var withOver = new Random(14);
             var withUnder = new Random(14);
             var level = new Random(14);
@@ -257,8 +261,10 @@ namespace Scrapyard.UnitTests.Directing
                 Vector3D b = CandidateRing.Centre(Player, Centre, Radius, over, Nearest, Farthest, withOver);
                 Vector3D c = CandidateRing.Centre(Player, Centre, Radius, under, Nearest, Farthest, withUnder);
                 Vector3D d = CandidateRing.Centre(Player, Centre, Radius, new Vector3D(0, 1, 0), Nearest, Farthest, level);
+                Vector3D e = CandidateRing.Centre(Player, Centre, Radius, exact, Nearest, Farthest, withExact);
                 Assert.Equal(a, c);
                 Assert.InRange((b - d).Length(), 0, 1e-6);
+                Assert.InRange((e - d).Length(), 0, 1e-6);
             }
 
             // Over the edge the turn is another one than without a heading: most centres differ.

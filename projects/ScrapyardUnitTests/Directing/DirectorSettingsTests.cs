@@ -69,6 +69,10 @@ namespace Scrapyard.UnitTests.Directing
             string warning = Assert.Single(settings.Warnings());
             Assert.Contains("HeadingLifeTicks", warning);
             Assert.Contains("EvaluationIntervalTicks", warning);
+            Assert.Contains("ordinary evaluations never set a direction of travel", warning);
+            Assert.Contains("a player who waits for a slot is looked at sooner, and can get a direction if the slot comes free before the heading's life is over", warning);
+            Assert.DoesNotContain("can get one", warning);
+            Assert.DoesNotContain("is ever set", warning);
         }
 
         [Theory]

@@ -15,6 +15,25 @@ namespace Scrapyard.Game.Tracking
     /// what becomes of them. It listens to every tracked grid for its close, its split and
     /// a change of its owners, and stops listening when the table lets the grid go. Game
     /// thread only, but for the ownership event, which the game may raise on a worker.
+    /// <para>
+    /// A change of owners is only noted, and asked in the next <see cref="Update"/>; a
+    /// close or a split changes the table at once. So a close or a split holds the table's
+    /// ends (<see cref="ClusterTable.HoldEnds"/>) until the release at the end of the next
+    /// update, after the owners noted meanwhile were asked: a cluster ends on the state all
+    /// of it left together, not on a claim that was given up before the close. Grids A and
+    /// B of a cluster, B the player's; B given back, and A closed before the next update:
+    /// at once, the cluster would end on B's old claim. A cluster that really ends by a
+    /// close or a split ends in the next update, not inside the game's event.
+    /// </para>
+    /// <para>
+    /// The game tells of a change of owners only after the simulation (read,
+    /// MyCubeGridOwnershipManager.ChangeBlockOwnership schedules RecalculateOwnersThreadSafe
+    /// OnceAfterSimulation), so B may be given back after the game's pass, and A closed
+    /// then too, with nothing noted of B by the next update. So a close or a split also
+    /// notes the cluster's other grids, to be asked in that update. Asked on the update
+    /// thread, a grid whose owners are still to be recalculated recalculates them on the
+    /// spot (read, MyCubeGrid.SmallOwners), so the answer is the new owners.
+    /// </para>
     /// </summary>
     public sealed class ClusterTracker
     {
@@ -249,8 +268,10 @@ namespace Scrapyard.Game.Tracking
 
         /// <summary>
         /// Once per tick, before the runner: counts the tick, and asks the grids whose
-        /// owners changed, and those that came since the last update, whether a player owns
-        /// a block of them.
+        /// owners changed, those that came since the last update, and the other grids of a
+        /// cluster that lost one by a close or a split, whether a player owns a block of them. A grid noted that is marked for close by now leaves the table.
+        /// Then it releases the ends held over the asking and since the last update, by a
+        /// close or a split: each cluster left without a grid that counts ends now.
         /// </summary>
         public void Update()
         {
@@ -267,10 +288,10 @@ namespace Scrapyard.Game.Tracking
 
             _asking = asking;
 
-            // The answers are one batch, as are the parts of an own split since the last
-            // update, whose ends are held already: each cluster ends on all of them, not
-            // on the first. Grids A and B of a cluster, B the player's, then B given back
-            // and A taken: in the order A, B the cluster would end on B's old claim.
+            // The answers are one batch with the closes and splits since the last update,
+            // whose ends are held already: each cluster ends on all of them, not on the
+            // first. Grids A and B of a cluster, B the player's, then B given back and A
+            // taken: in the order A, B the cluster would end on B's old claim.
             Table.HoldEnds();
             try
             {
@@ -280,10 +301,19 @@ namespace Scrapyard.Game.Tracking
                     // keeps none of the others from being asked.
                     try
                     {
-                        // Closed or let go since the event: there is nothing to ask.
+                        // Let go since the event, or closed and taken out by its close: there
+                        // is nothing to ask.
                         Watched watched;
-                        if (!_watched.TryGetValue(entityId, out watched) || watched.Grid.MarkedForClose)
+                        if (!_watched.TryGetValue(entityId, out watched))
                             continue;
+
+                        // Marked for close, and still watched: its only close notification
+                        // came before the tracker listened. It is gone from the world.
+                        if (watched.Grid.MarkedForClose)
+                        {
+                            Table.Remove(entityId);
+                            continue;
+                        }
 
                         Table.SetClaimed(entityId, Claimed(watched.Grid));
                     }
@@ -309,7 +339,7 @@ namespace Scrapyard.Game.Tracking
             _watched.Clear();
             _expected.Clear();
 
-            // The ends an own split held since the last update are not left held.
+            // The ends a close or a split held since the last update are not left held.
             ReleaseEnds();
         }
 
@@ -361,13 +391,23 @@ namespace Scrapyard.Game.Tracking
             Unsubscribe(watched.Grid);
         }
 
-        // Raised by the game inside Close(), with the grid still in the world.
+        // Raised by the game inside Close(), with the grid still in the world. The grid
+        // leaves the table at once; whether its cluster has ended is decided in the next
+        // update, after the owners noted until then, and those of the cluster's other
+        // grids, were asked.
         private void Closing(IMyEntity entity)
         {
             try
             {
-                if (!_unloaded)
-                    Table.Remove(entity.EntityId);
+                if (_unloaded)
+                    return;
+
+                TrackedGrid tracked;
+                ClusterRecord record = Table.Find(entity.EntityId, out tracked);
+                Table.HoldEnds();
+                Table.Remove(entity.EntityId);
+                if (record != null)
+                    AskOthers(record);
             }
             catch (Exception e)
             {
@@ -379,6 +419,8 @@ namespace Scrapyard.Game.Tracking
         // current. A part that came loose in the first updates of a grid that spawned with
         // blocks removed is the engine's own doing and belongs to the piece; any other split
         // ends the tracking of the original, and its part is never tracked (design §8).
+        // Either way the ends are held until the next update, and the cluster's other grids
+        // are asked in it, as for a close.
         private void Split(IMyCubeGrid original, IMyCubeGrid part)
         {
             try
@@ -391,9 +433,12 @@ namespace Scrapyard.Game.Tracking
                 if (record == null)
                     return;
 
+                // A change of owners may be pending for another grid of the cluster.
+                Table.HoldEnds();
                 if (!watched.OwnSplit || Table.Now - watched.Arrived > TrackingSettings.OwnSplitFrames)
                 {
                     Table.Untrack(original.EntityId);
+                    AskOthers(record);
                     return;
                 }
 
@@ -402,25 +447,46 @@ namespace Scrapyard.Game.Tracking
                 // them already: with the ownable blocks in the part told of last, the
                 // cluster would end on the parts before it. The ends wait for the next
                 // update, which has every part and asks the parts' owners anyway.
-                Table.HoldEnds();
-                var loose = new TrackedGrid
+                // A part another handler closed already (the game raises entity-added
+                // for it before the split handlers, and the close notification once) is
+                // not taken: the tracker would never hear of its close.
+                if (!part.MarkedForClose)
                 {
-                    EntityId = part.EntityId,
-                    Piece = tracked.Piece,
-                    Grid = -1,
-                    Structure = tracked.Structure,
-                    Ownable = HasOwner(part),
-                };
-                Table.Add(record.Id, loose);
-                Watch(part, loose, false);
+                    var loose = new TrackedGrid
+                    {
+                        EntityId = part.EntityId,
+                        Piece = tracked.Piece,
+                        Grid = -1,
+                        Structure = tracked.Structure,
+                        Ownable = HasOwner(part),
+                    };
+                    Table.Add(record.Id, loose);
+                    Watch(part, loose, false);
+                }
 
                 // The spawn gave every block that can have an owner one, so a grid with no
                 // owner has no such block.
                 Table.SetOwnable(original.EntityId, HasOwner(original));
+                AskOthers(record);
             }
             catch (Exception e)
             {
                 MyLog.Default.WriteLineAndConsole(LogPrefix + "error: tracking the split of a grid failed: " + e);
+            }
+        }
+
+        // A close or a split held the cluster's ends: its grids still watched are asked in
+        // the next update, before the release, whether the game has told of their owners
+        // by then or not.
+        private void AskOthers(ClusterRecord record)
+        {
+            lock (_lock)
+            {
+                foreach (TrackedGrid grid in record.Grids)
+                {
+                    if (_watched.ContainsKey(grid.EntityId))
+                        _ask.Add(grid.EntityId);
+                }
             }
         }
 
