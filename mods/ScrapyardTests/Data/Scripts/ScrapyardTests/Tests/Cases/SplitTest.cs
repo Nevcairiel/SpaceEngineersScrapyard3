@@ -30,8 +30,9 @@ namespace Scrapyard.Tests.Cases
         private const string Prefab = "Scrapyard Test Split";
         private const int MostTicksToSpawn = 900;
 
-        // A site of its own, away from the other cases' places.
-        private static readonly Vector3D Direction = new Vector3D(-0.934, 0.541, -0.384);
+        // A site of its own, away from the other cases' places; loot-interrupted spawns
+        // there too, after this case has cleared it.
+        internal static readonly Vector3D Direction = new Vector3D(-0.934, 0.541, -0.384);
 
         // In the prefab's grid, which keeps its coordinates in the world: the block that
         // holds A2 to A1, and a cut through A1.
@@ -266,8 +267,8 @@ namespace Scrapyard.Tests.Cases
                 + "; expected the original (grid 0) and the part B (grid -1) of piece 0";
         }
 
-        // The structure built by hand: no content file names the prefab.
-        private static StructureDef Measured(out string wrong)
+        // The structure built by hand: no content file names the prefab. loot-interrupted spawns it too.
+        internal static StructureDef Measured(out string wrong)
         {
             var structure = new StructureDef { Id = "SplitTest", Mod = "ScrapyardTests", Prefab = Prefab, MaxSlope = 90, MaxHeightVariation = 100 };
             var game = new GameData(ScrapyardSession.Prefabs);

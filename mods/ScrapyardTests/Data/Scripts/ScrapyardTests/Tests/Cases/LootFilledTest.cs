@@ -77,7 +77,8 @@ namespace Scrapyard.Tests.Cases
         private string _failure;
         private int _leftAt;
 
-        // What the last sweep while leaving threw; reported only if grids are still left at the deadline.
+        // What the last sweep while leaving threw; reported only if grids are still left, or
+        // could not be listed, at the deadline.
         private string _sweepFailure;
 
         public string Name
@@ -456,7 +457,7 @@ namespace Scrapyard.Tests.Cases
 
             foreach (MyPhysicalInventoryItem item in items)
             {
-                string type = TypeOf(item);
+                string type = LootCase.TypeOf(item);
                 if (type == Datapad)
                 {
                     var pad = item.Content as MyObjectBuilder_Datapad;
@@ -480,23 +481,11 @@ namespace Scrapyard.Tests.Cases
             MyInventory freight3 = LootCase.Inventory(spawned.Freight3);
             LootCase.Note(Name, "the second hangar filled: Freight2 " + LootCase.Contents(freight2) + ", Freight3 " + LootCase.Contents(freight3));
 
-            bool ice2 = IceAlone(freight2), ice3 = IceAlone(freight3);
+            bool ice2 = LootCase.IceAlone(freight2), ice3 = LootCase.IceAlone(freight3);
             bool empty2 = freight2.GetItems().Count == 0, empty3 = freight3.GetItems().Count == 0;
             if (!((ice2 && empty3) || (empty2 && ice3)))
                 return "Freight2 holds " + LootCase.Contents(freight2) + " and Freight3 " + LootCase.Contents(freight3) + ", expected ice alone in one and nothing in the other";
             return null;
-        }
-
-        private static bool IceAlone(MyInventory inventory)
-        {
-            List<MyPhysicalInventoryItem> items = inventory.GetItems();
-            return items.Count == 1 && TypeOf(items[0]) == Ice && items[0].Amount > 0;
-        }
-
-        // "Ore/Ice"
-        private static string TypeOf(MyPhysicalInventoryItem item)
-        {
-            return BlockRemoval.TypeName(item.Content.TypeId.ToString()) + "/" + item.Content.SubtypeName;
         }
 
         // --- the end ------------------------------------------------------------------------
@@ -529,34 +518,36 @@ namespace Scrapyard.Tests.Cases
 
         // True once the case has left: no grid of its own left in the world, none of its
         // clusters pending in the session's queue, then its sets out of the registry. While
-        // grids are left they are swept again each tick. At the deadline the case fails with
-        // what is left, grids and pending clusters, and its sets are taken out all the same,
-        // also from under the queue (the run has failed then anyway).
+        // grids are left, or they could not be listed, they are swept again each tick. At the
+        // deadline the case fails with what is left, grids and pending clusters, and its sets
+        // are taken out all the same, also from under the queue (the run has failed then anyway).
         private bool Left()
         {
-            var grids = new List<IMyCubeGrid>();
+            int grids = 0;
             try
             {
+                _sweepFailure = null;
                 if (_counted && LootCase.Mine(_before).Count > 0)
                     LootCase.Sweep(_before);
+                if (_counted)
+                    grids = LootCase.Mine(_before).Count;
             }
             catch (Exception e)
             {
                 _sweepFailure = e.ToString();
+                grids = -1;
             }
 
-            if (_counted)
-                grids = LootCase.Mine(_before);
             LootQueue loot = ScrapyardSession.Loot;
             List<long> pending = loot == null ? new List<long>() : _clusters.FindAll(loot.IsPending);
-            if (grids.Count > 0 || pending.Count > 0)
+            if (grids != 0 || pending.Count > 0)
             {
                 if (_tick - _leftAt <= MostTicksToLeave)
                     return false;
 
                 var left = new List<string>();
-                if (grids.Count > 0)
-                    left.Add(grids.Count + " grids of the case were still in the world" + (_sweepFailure == null ? "" : " (the last sweep threw: " + _sweepFailure + ")"));
+                if (grids != 0)
+                    left.Add((grids < 0 ? "the case's grids could not be listed and swept" : grids + " grids of the case were still in the world") + (_sweepFailure == null ? "" : " (the last sweep threw: " + _sweepFailure + ")"));
                 if (pending.Count > 0)
                     left.Add("the clusters " + string.Join(", ", pending) + " were still pending in the session's queue, and the case's sets were taken out of the registry all the same");
                 Fail(MostTicksToLeave + " ticks after the case began to leave, " + string.Join("; ", left));

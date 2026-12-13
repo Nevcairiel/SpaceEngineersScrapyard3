@@ -31,6 +31,8 @@ director-spawns
 loot-world
 loot-datapads
 loot-filled
+loot-interrupted
+loot-not-after-load-first
 table-saved-first
 session-handover-save
 half-cluster-saved-first
@@ -39,4 +41,5 @@ half-cluster-saved-first
 session-handover-load
 half-cluster-saved-second
 table-saved-second
+loot-not-after-load-second
 second-session-spawns

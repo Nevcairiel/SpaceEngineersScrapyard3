@@ -42,6 +42,8 @@ namespace Scrapyard.Tests
                 new LootWorldTest(),
                 new LootDatapadsTest(),
                 new LootFilledTest(),
+                new LootInterruptedTest(),
+                new LootNotAfterLoadFirstTest(),
                 new TableSavedFirstTest(),
                 new SessionHandoverSaveTest(),
                 new HalfClusterSavedFirstTest(),
@@ -62,6 +64,7 @@ namespace Scrapyard.Tests
                 new SessionHandoverLoadTest(),
                 new HalfClusterSavedSecondTest(),
                 new TableSavedSecondTest(),
+                new LootNotAfterLoadSecondTest(),
                 new SecondSessionSpawnTest(),
             };
         }

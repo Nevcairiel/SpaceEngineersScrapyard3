@@ -28,9 +28,9 @@ using VRageMath;
 namespace Scrapyard.Tests.Cases
 {
     /// <summary>
-    /// What the two cases of the game's side of the loot share: the example's hangar and where
-    /// its inventories are, a grid of the case's own to place blocks on, and the contents of an
-    /// inventory as text to compare.
+    /// What the loot cases share: the example's hangar, where its inventories are and what the
+    /// prefab gives them, the two sites, a grid of the case's own to place blocks on, the
+    /// contents of an inventory as text to compare, and the sweep of the case's grids.
     /// </summary>
     internal static class LootCase
     {
@@ -199,8 +199,19 @@ namespace Scrapyard.Tests.Cases
         /// <summary>The block of that type and subtype at that place on one of the record's grids that are in the world, or null.</summary>
         public static IMySlimBlock Find(ClusterRecord record, Vector3I min, string type, string subtype)
         {
+            return Find(record, -1, min, type, subtype);
+        }
+
+        /// <summary>
+        /// As the other, on the grids of one piece only, or of every piece with -1: two pieces
+        /// of one structure in a cluster have their blocks at the same places.
+        /// </summary>
+        public static IMySlimBlock Find(ClusterRecord record, int piece, Vector3I min, string type, string subtype)
+        {
             foreach (TrackedGrid tracked in record.Grids)
             {
+                if (piece >= 0 && tracked.Piece != piece)
+                    continue;
                 var grid = MyAPIGateway.Entities.GetEntityById(tracked.EntityId) as IMyCubeGrid;
                 if (grid == null || grid.MarkedForClose)
                     continue;
@@ -256,6 +267,19 @@ namespace Scrapyard.Tests.Cases
             }
 
             return "[" + text + "]";
+        }
+
+        /// <summary>"Ore/Ice"</summary>
+        public static string TypeOf(MyPhysicalInventoryItem item)
+        {
+            return BlockRemoval.TypeName(item.Content.TypeId.ToString()) + "/" + item.Content.SubtypeName;
+        }
+
+        /// <summary>Whether the inventory holds ice above 0 and nothing else.</summary>
+        public static bool IceAlone(MyInventory inventory)
+        {
+            List<MyPhysicalInventoryItem> items = inventory.GetItems();
+            return items.Count == 1 && TypeOf(items[0]) == "Ore/Ice" && items[0].Amount > 0;
         }
 
         // Backslashes, quotes, semicolons and line ends written out, so that no text can look
