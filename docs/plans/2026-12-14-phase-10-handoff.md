@@ -268,7 +268,8 @@ run both servers together.
 
 Read [CLAUDE.md](../../CLAUDE.md) before planning. Phase 10 used Codex
 for implementation and Fable 5.2 for independent plan, result and
-phase reviews. Follow the current project instructions for Phase 11.
+phase reviews. From Phase 11 Task 5a onward, Hendrik assigned all
+independent reviews to Astra until further notice.
 Keep prior reviews, player runs and Workshop approvals scoped to the
 work they covered.
 

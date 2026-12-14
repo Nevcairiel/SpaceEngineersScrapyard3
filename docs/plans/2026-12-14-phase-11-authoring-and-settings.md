@@ -623,6 +623,11 @@ unchanged production core.
 
 ### Task 5a — Content schema metadata
 
+See the [detailed plan](2026-12-15-phase-11-task-5a-content-schema.md)
+for context-specific rules, examples and compatibility checks. At
+Hendrik's request, generate an editor XSD from the same metadata and
+include it with the core and example as described in design §4.2.
+
 Cover the full existing version 1 `ScrapyardManifest` and
 `ScrapyardContent` syntax. Keep world settings in Task 2's catalogue.
 Build on the XML classes, `KnownNames`, validators and value resolver.
@@ -1216,7 +1221,8 @@ physics or grid splits. Verify no real blocks or items change.
 
 ## Delivery and verification
 
-- Codex implements, Fable 5.2 reviews independently and Hendrik approves
+- Codex implements, Astra reviews independently from Task 5a onward
+  until Hendrik changes the assignment, and Hendrik approves
   commits. Detail each task's files, tests, limits
   and unresolved decisions before implementation. Follow
   [CLAUDE.md](../../CLAUDE.md) and the [handoff](2026-12-14-phase-10-handoff.md#working-agreement).
