@@ -2,7 +2,7 @@
 
 The plans for Tasks 1–4 were approved on 2026-12-13. The experiment has
 run in single player and on the dedicated server. Task 5 was approved on 2026-12-14.
-Hendrik requested execution of Task 6 after independent plan review
+Hendrik authorized Task 6 execution following independent plan review
 on 2026-12-14. Task 7 remains an outline.
 
 The [handoff after Task 5](2026-12-13-phase-9-handoff.md#resume-with-task-6)
@@ -992,11 +992,13 @@ playerless game case. The live core session still runs discovery alone.
 
 ## Task 6 — Session and display
 
-**Reviewed plan, 2026-12-14.** Commit this plan with the test registry
-before the first server start, upload or implementation. Use the
-existing Unlisted probe and two separate, reusable
-test-only items for core and example. Hendrik approved the two staged
-baseline uploads after plan review. Keep the approved baseline immutable.
+**Execution authorized after review, 2026-12-14.** Hendrik asked to
+review the plan and then execute it. The reviewed plan and registry
+were committed in `21920ed` before the first upload or server start.
+The [registry](../../tools/WorkshopTestItems.json) includes the allocated
+ids from `7c9fc02`. Reuse the Unlisted probe and the separate test-only
+core and example items. Hendrik approved the two staged baseline uploads
+after plan review. Keep the approved baseline immutable.
 Any different upload needs its own staged-content and target confirmation.
 
 ### Player checks before integration
@@ -1067,8 +1069,8 @@ Any different upload needs its own staged-content and target confirmation.
   on 21338 on the first update, independently of 21337. Guard both calls
   and use an installed flag per channel. Retry only failed registrations.
   Start ticking the client once registered. On a host wait for a local
-  human with a nonzero id. Run the client even on remote machines where
-  the server scan is absent. Keep the engine order and run the scan once
+  human with a nonzero id. Tick the client before the early return for
+  machines without a server scan. Keep the engine order and run the scan once
   after `UpdateEngine`. No second player query for delivery.
 - Follow the [Task 5 paths](#registration-and-trust). Use reliable
   `SendMessageToServer` for requests and targeted `SendMessageTo` for
@@ -1106,14 +1108,10 @@ Any different upload needs its own staged-content and target confirmation.
   was lost. Use the character for range, including seats and remote
   control. Use the actual camera for projection. Keep spectator cameras
   without bodies silent.
-- **Menus.** Check the probe observations against vanilla GPS markers.
-  Use `BelowHud` and the game's layering where it agrees. Suppress for
-  a terminal if vanilla hides its markers there and the API reports it.
-  Confirm the rule with Hendrik after the probe pass and before coding it.
-  `ActiveGamePlayScreen` does not reliably identify the pause menu.
-  Avoid guessing from cursor visibility. Document any residual difference
-  where the game exposes no suitable state. Do not expose signals through
-  the GPS list or alter the player's HUD setting.
+- **Menus.** Hendrik confirmed the probe sat properly behind the terminal.
+  Keep the same `BelowHud` layer for the terminal and pause menu, without
+  an additional menu or cursor check. Do not expose signals through the
+  GPS list or alter the player's HUD setting.
 - Keep range, timing and screen math testable without game state. Reject
   nonfinite coordinates and distances, include equality at visible range
   (8000 m by default). Reject points at or behind the camera by forward
@@ -1154,11 +1152,13 @@ Any different upload needs its own staged-content and target confirmation.
   session lists. Send a valid registration via `SendMessageToServer`
   on 21338. Its synchronous dedicated sender is zero. Through the
   session's real handler assert exactly one additional rejection, no
-  registrations, no replies and no client or display. Assert 21337
-  remains installed and send a harmless `/sy help` with a ticket through
-  it. Count the reply before local suppression. The session intentionally
-  sends no network response to sender zero. Check the existing commands
-  case as well. Record checks that use supplied data separately.
+  registrations, no replies and no client or display. On 21337 send
+  `/sy help` with a ticket twice. In the offline suite sender zero has
+  no admin rights. Expect one unticketed `AdminsOnly` refusal, then
+  silence. Check before local suppression, since neither call produces
+  a network reply to zero. Use read-only session diagnostics for the
+  installed flags, role, rejection count and reply counts. Keep the
+  existing commands case. Record supplied data checks separately.
 - Measure sample and projection work, part counts and packet bytes with
   representative and crowded sets. Include continuing overflow. Distinguish
   local benchmarks from live latency and actual draw cost. Reuse the
@@ -1167,14 +1167,18 @@ Any different upload needs its own staged-content and target confirmation.
 - **Test variants.** Generate a separate enabled staged core by replacing
   exactly `public bool Enabled;` with `public bool Enabled = true;` in
   `Engine/Signals/SignalSettings.cs`. For the glyph check only, insert
-  `<Signal Label="Bergung ÄÖÜ – Épave" />` in the staged Farm theme in
-  `Scrapyard/Themes.xml`. Keep the tracked example and defaults intact.
+  `<Signal Label="Bergung ÄÖÜ – Épave" />` after the Farm anchor in
+  staged `Scrapyard/Themes.xml`, UTF-8 without BOM and LF throughout.
+  Keep the tracked example and defaults intact.
   Compare complete path and SHA-256 manifests against the integrated
   build and original example. Require only the named file to differ in
   each variant and verify the exact edit by reversing it byte for byte.
   Confirm the updated stages and restoration targets before submission.
   Leave the core test id on the integrated default-off build and the
-  example id on the unchanged example. Reverify ids, hashes and visibility.
+  example id on the unchanged example. Record the manifest hash with
+  each id, including uncommitted builds. Reverify ids, hashes and
+  visibility. If review changes the build, verify a fresh staged upload
+  before counting its player checks.
 - **Single player and dedicated.** Use disposable local copies of the
   enabled core and glyph example on a separate local EarthLike save.
   Verify first local human readiness, synchronous registration, direct
