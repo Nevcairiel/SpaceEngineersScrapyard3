@@ -1,0 +1,18 @@
+{
+  "appId": "244850",
+  "visibility": "Unlisted",
+  "items": {
+    "ScrapyardSignalProbe": {
+      "title": "Scrapyard Signal Probe (development test)",
+      "publishedFileId": "3855806580"
+    },
+    "ScrapyardCore": {
+      "title": "Scrapyard Core (development test)",
+      "publishedFileId": null
+    },
+    "ScrapyardExample": {
+      "title": "Scrapyard Example (development test)",
+      "publishedFileId": null
+    }
+  }
+}

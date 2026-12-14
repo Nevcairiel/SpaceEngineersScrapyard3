@@ -2,7 +2,8 @@
 
 The plans for Tasks 1–4 were approved on 2026-12-13. The experiment has
 run in single player and on the dedicated server. Task 5 was approved on 2026-12-14.
-Tasks 6 and 7 are outlines.
+Hendrik requested execution of Task 6 after independent plan review
+on 2026-12-14. Task 7 remains an outline.
 
 The [handoff after Task 5](2026-12-13-phase-9-handoff.md#resume-with-task-6)
 summarises the local commits, the verified results and the Task 5 decisions.
@@ -90,6 +91,17 @@ Read locally during planning, no join tried — `LocalModsPatch`,
   A stale package, failed download or missing script is a setup failure.
 
 ### Workshop access
+
+**Persistent test items.** Use the [test item registry](../../tools/WorkshopTestItems.json)
+for all future testing. These are separate from release items. Reuse
+the probe unchanged for Task 6. Give the core and example one Unlisted
+test item each and update those same ids on later runs. A null id
+means no id recorded here. Check the publisher's record and the owner's
+items before any creation. Never create a replacement automatically.
+Keep ids as decimal strings. Record each allocated id immediately in
+the publisher's persistent state outside the package and here, including
+if submission fails. Confirm the item, owner, app, visibility and
+staged files before updating. Keep this registry outside all uploads.
 
 Anyone with the link can access an Unlisted item. Steam omits it from global
 searches ([Steam's visibility rules](https://partner.steamgames.com/doc/api/ISteamRemoteStorage#ERemoteStoragePublishedFileVisibility)).
@@ -978,57 +990,210 @@ label, truncate a set or pad the message.
 cover the packet format, both protocol ends, the roster change and the
 playerless game case. The live core session still runs discovery alone.
 
+## Task 6 — Session and display
+
+**Reviewed plan, 2026-12-14.** Commit this plan with the test registry
+before the first server start, upload or implementation. Use the
+existing Unlisted probe and two separate, reusable
+test-only items for core and example. Hendrik approved the two staged
+baseline uploads after plan review. Keep the approved baseline immutable.
+Any different upload needs its own staged-content and target confirmation.
+
+### Player checks before integration
+
+1. **Probe.** Keep `SYSignals Local` and the loopback `SYSignals` server
+   on `probe-02`. Compare the three scripts by hash across the checkout,
+   staging, installed local mod and both Workshop downloads. Check current
+   game builds in both logs and match the actual paths, world, session
+   start, registration and unload. Follow the [hands-on recipe](#hands-on-recipe).
+   The stock client is Hendrik's. Never run two Torch servers at once.
+   Keep the password out of the repo, chat and evidence.
+2. **Observations.** In each environment use `/syprobe show` while still.
+   Aim at a distant fixed reference, turn off centre without translating
+   and check alignment, then move toward the point and check the distance
+   decreases. Check behind, screen edge, first and third person, cockpit,
+   `SY Camera`, terminal, pause menu, no live body, then respawn. Note
+   vanilla GPS visibility separately. Compare full, light and minimal HUD
+   on the dedicated client too. Check 3440 × 1440 and a second viewport.
+   Clear a visible marker while still and watch it disappear. Match
+   observations to logs. A draw submission alone cannot prove visibility.
+   Resolve discrepancies affecting the display rule before integrating.
+3. **Stock-client baseline.** Use the [Workshop procedure](#workshop-access)
+   for the tracked runtime files from `f934e90`, excluding `.gitkeep`.
+   The core contains
+   138 scripts, the placeholder definition and metadata. The example
+   contains 15 definitions/prefabs, five XML files and metadata. Hash
+   manifests live outside both packages in
+   `SY-Phase10-Work/Task6/Baseline-f934e90`. Exclude caches, local metadata,
+   the probe, test runner, add-on, tools, credentials and logs. Verify
+   the two ids separately. Keep the core and example together in both
+   mod lists, without the probe or local items. Leave the probe available
+   for repeat tests.
+4. **Separate planet save.** The probe platform is in space. The Farm
+   needs atmosphere and the command rejects a site without a planet.
+   Prepare a fresh creative EarthLike save on `SY-Torch-Player` from
+   the stock PC `Earth Planet` template. Remove the template player and
+   retain the station's shared medical room. Verify spawning. Keep the probe save
+   unchanged. Back up the player config, retain loopback and password,
+   match Hendrik's local test player to the active Steam account and
+   assign Admin only in the disposable save's `PromotedUsers`. Verify
+   access by command. Keep the account id out of the repo and evidence.
+   Record world setting warnings, especially trash removal. No test host.
+   Restore the original
+   config after the run. Do not edit the suite world or personal saves.
+5. Verify the baseline download, hashes and loaded mod paths on both
+   sides. Check the registry summary, SCRAP faction and placeholders,
+   then have Hendrik try `/sy director off` and `/sy theme Farm seed 1`
+   on open ground. Distinguish an admin refusal, terrain rejection and
+   missing content. Try another clear site on a placement refusal. Require
+   the successful reply, cluster id, grid arrival and matching server log.
+   Exclude clusters the director placed before being switched off.
+   Check ordinary-player refusal only with a separate non-admin account.
+   Record unavailable checks explicitly. Stop the player server before
+   any automated run.
+
+### Session integration
+
+- Keep protocol and discovery in `Engine/Signals`. Put game calls in
+  `Game`. Give the session one signal adapter, no state shared between
+  sessions. Create the client only where a player can play. Once the
+  server has a tracker, share one fresh `SignalSettings` between its
+  `SignalServer` and `SignalScan`. Keep the shipping switch off. No
+  config file, admin toggle, signal GPS entries or example content edits.
+  A server that fails to start the engine must not handle requests as a
+  client. Preserve admin commands and discovery independently of delivery.
+- Put role routing and host readiness in one class used by the session
+  and tests with supplied transport operations. Register the secure handler
+  on 21338 on the first update, independently of 21337. Guard both calls
+  and use an installed flag per channel. Retry only failed registrations.
+  Start ticking the client once registered. On a host wait for a local
+  human with a nonzero id. Run the client even on remote machines where
+  the server scan is absent. Keep the engine order and run the scan once
+  after `UpdateEngine`. No second player query for delivery.
+- Follow the [Task 5 paths](#registration-and-trust). Use reliable
+  `SendMessageToServer` for requests and targeted `SendMessageTo` for
+  remote replies. Feed local host replies directly through the client
+  decoder. The host request can be synchronous. Route by machine role,
+  sender and direction. Never broadcast or log GUIDs. Treat the game's
+  `SteamUserId` as its service id. Keep the current set if it arrives
+  before the camera. No client-side discovery.
+- Guard registration, receive, update, draw and teardown separately.
+  Extend the existing throttled error handling. Disable callbacks first
+  on unload. Unregister only installed handlers, release both protocol
+  ends and display before unloading tracking, including on partial start.
+  A failed unsubscribe cannot keep an old session active or block the
+  remaining cleanup. No callbacks retaining world state after teardown.
+- Log enough once per session to verify handler registration, server and
+  client roles and the switch acknowledgement. Keep ordinary changes and
+  frames quiet. For player testing capture request, receipt, application
+  and roster timing without identifying secrets. Check if a connected
+  player ever leaves the roster during respawn. If so, resolve the lost
+  registration before relying on the current disconnect rule.
+
+### Display
+
+- Use simulation updates as the clock. Start a single cycle for this
+  client when the first nonempty complete set has a live local body and
+  camera. Keep its origin across subsequent sets, clears, death, menus,
+  HUD changes and overflow. A new session starts fresh. Use 64-bit ticks
+  for seconds × 60. With defaults draw at offsets 0–179 of every 900
+  ticks. No icon, label, distance or shadow during the other 720 ticks.
+  Draw calls never advance time. A single-player pause freezes the cycle,
+  even mid-appearance. Continue accepting updates while hidden.
+- In the session's `Draw()`, skip dedicated, disabled, unloaded,
+  unavailable, empty, missing camera, invalid or dead/closing body and
+  HUD modes other than 1 and 2. Check the body each frame even if a clear
+  was lost. Use the character for range, including seats and remote
+  control. Use the actual camera for projection. Keep spectator cameras
+  without bodies silent.
+- **Menus.** Check the probe observations against vanilla GPS markers.
+  Use `BelowHud` and the game's layering where it agrees. Suppress for
+  a terminal if vanilla hides its markers there and the API reports it.
+  Confirm the rule with Hendrik after the probe pass and before coding it.
+  `ActiveGamePlayScreen` does not reliably identify the pause menu.
+  Avoid guessing from cursor visibility. Document any residual difference
+  where the game exposes no suitable state. Do not expose signals through
+  the GPS list or alter the player's HUD setting.
+- Keep range, timing and screen math testable without game state. Reject
+  nonfinite coordinates and distances, include equality at visible range
+  (8000 m by default). Reject points at or behind the camera by forward
+  dot product before projecting. Apply `WorldToScreen` once per surviving
+  point. Reject invalid projections or x/y outside [−1, 1]. Map x to
+  `offset.X + (x + 1) * width / 2` and y to
+  `offset.Y + (1 - y) * height / 2`. Round once and check pixel bounds.
+  No edge arrows. Clip by projected centre and let the viewport crop
+  partially visible artwork. Reject invalid or empty viewports.
+- Draw a 16 × 16 px `WhiteDot` centred on the result. Draw the resolved
+  label and nearest whole metres with the `White` font, centred 12 px
+  below the icon centre at scale 0.7. Use the theme RGB for icon and
+  text and a black shadow offset by one pixel. Check both assets before
+  drawing, retry missing assets and avoid partial output when unavailable.
+  Keep asset and formatting caches session-owned and bounded by the current
+  set. Avoid per-frame string creation for unchanged label and distance.
+  No per-marker player or camera queries.
+
+### Verification and completion
+
+- Unit test first-set readiness, a late camera, 0/179/180/899/900,
+  changed settings including large durations, no reset on refresh,
+  empty and removed sets, respawn, disconnect, hidden discovery, overflow
+  and recovery. Verify HUD modes, invalid inputs, inside/equal/outside
+  range, different camera and body, behind and off-screen rejection,
+  corners, nonzero offsets, two aspect ratios, rounding, RGB and label
+  formatting. Exercise both ends with supplied transport and real scan.
+- Exercise role routing, delayed host readiness, immediate local reply,
+  wrong channels/direction, no sends before registration, late callbacks,
+  repeated teardown, partial registration failure and isolated faults.
+  Test the shared client logic on a host and a remote peer. Check a set
+  received before a camera and a removal during the hidden interval.
+  Preserve all Task 5 tests.
+- Run the full suite under [How we work](#how-we-work). Retain the report,
+  output and current-run log excerpts from both starts. Verify server-only
+  handler registration and no client display on each start. Keep the
+  unattended suite playerless. Register `signal-session` in both first
+  session lists. Send a valid registration via `SendMessageToServer`
+  on 21338. Its synchronous dedicated sender is zero. Through the
+  session's real handler assert exactly one additional rejection, no
+  registrations, no replies and no client or display. Assert 21337
+  remains installed and send a harmless `/sy help` with a ticket through
+  it. Count the reply before local suppression. The session intentionally
+  sends no network response to sender zero. Check the existing commands
+  case as well. Record checks that use supplied data separately.
+- Measure sample and projection work, part counts and packet bytes with
+  representative and crowded sets. Include continuing overflow. Distinguish
+  local benchmarks from live latency and actual draw cost. Reuse the
+  two test ids for the integrated builds after staged-file confirmation.
+  Verify both ends run matching builds. Test disabled join and reconnect.
+- **Test variants.** Generate a separate enabled staged core by replacing
+  exactly `public bool Enabled;` with `public bool Enabled = true;` in
+  `Engine/Signals/SignalSettings.cs`. For the glyph check only, insert
+  `<Signal Label="Bergung ÄÖÜ – Épave" />` in the staged Farm theme in
+  `Scrapyard/Themes.xml`. Keep the tracked example and defaults intact.
+  Compare complete path and SHA-256 manifests against the integrated
+  build and original example. Require only the named file to differ in
+  each variant and verify the exact edit by reversing it byte for byte.
+  Confirm the updated stages and restoration targets before submission.
+  Leave the core test id on the integrated default-off build and the
+  example id on the unchanged example. Reverify ids, hashes and visibility.
+- **Single player and dedicated.** Use disposable local copies of the
+  enabled core and glyph example on a separate local EarthLike save.
+  Verify first local human readiness, synchronous registration, direct
+  reply, one client, the first set and teardown on reload. On the stock
+  dedicated client repeat with the matching enabled test items. Spawn a
+  Farm at an explicit site within 8 km but outside discovery range.
+  Check cycle timing and clearing,
+  menu behaviour, off-centre projection, changing distance, non-ASCII
+  glyphs and readability at both resolutions with Hendrik. Keep broad
+  gameplay acceptance, persistence and phase closeout in Task 7.
+- Update the design, notes, roadmap, handoff and persistent test ids.
+  Record observed results separately from open player checks. Obtain a
+  fresh independent result review, address findings, then get Hendrik's
+  approval before separate code and documentation commits.
+
 ## Later tasks in outline
 
-Tasks 6 and 7 remain proposals for review. Resolve open behaviour with
-Hendrik one question at a time.
+Task 7 remains a proposal for review.
 
-6. **Session and display.** First use the probe to check a second resolution
-   or aspect ratio, third person, cockpit, camera block, terminal, pause menu,
-   no character and after respawn. Repeat the HUD cycle on the dedicated
-   client. Check off-centre alignment against a fixed world reference, move
-   far enough to verify distance changes and watch a visible marker clear.
-   Check when the game hides its own markers before deciding how the display
-   handles menus. Record the results separately for each environment.
-
-   Before integrating signals, run the stock client
-   against two separately staged Unlisted Workshop items, the core and example
-   content, with the probe removed. Decide whether to retain those ids for
-   release before creating them. Confirm Hendrik has admin rights on this
-   instance. Verify content discovery, the placeholder prefabs
-   and a successful admin `/sy theme Farm seed 1` through the real client.
-   Check ordinary player refusal separately if a second account is available.
-   Connect the Task 5 exchange using the adapter rules under
-   [Registration and trust](#registration-and-trust). Test the host's
-   local path and confirm a dedicated server starts no signal client.
-   Wait for a nonzero local player id before the host's first attempt.
-   In the player test, record whether the server already lists the
-   sender at registration and whether a connected player ever leaves
-   the roster during respawn. A missing roster entry after listing drops
-   the registration. Verify this does not strand a connected client.
-   Keep GUIDs out of logs. Refresh the connected players
-   even when the last cluster has gone so a previously sent set can be
-   cleared. Keep state per session, tear it down before tracker unload and
-   ignore late callbacks. Use the same client display on a host. Prepare
-   request state before sending because the local answer can arrive before
-   the send returns. Keep a set that arrives before the camera or character
-   is ready. Test that case through disconnect and respawn. Filter by
-   player range and project from the camera. Hide on every frame without
-   a live body, even if a clear never arrived. Convert seconds to ticks
-   with 64-bit multiplication. Keep the 15-second cycle on
-   the client. Routine set refreshes must not restart it. Test that the
-   marker disappears at 3 seconds and returns at 15 seconds. Keep tracking
-   claims while hidden. A removed marker must stay gone
-   when the next cycle starts.
-
-   Make the whole marker slightly
-   smaller than the probe. Start with a 16 × 16 px icon (was 18 × 18),
-   label and distance at 0.7 scale (was 0.8), and text starting 12 px below
-   the icon centre (was 14). Check readability at 3440 × 1440 and at the
-   second resolution with Hendrik. Check non-ASCII labels against the
-   actual HUD font for missing glyphs. Test projection and clipping in
-   pure logic, verify the HUD in play, and measure update, traffic and drawing
-   cost with many signals. Never draw on a dedicated server.
 7. **Player acceptance and closeout.** Repeat the hands-on test with the real
    core and test content on the Unlisted build. First verify the default
    world shows no signals. Enable signals explicitly for the test world

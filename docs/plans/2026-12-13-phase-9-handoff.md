@@ -7,13 +7,13 @@ signal exchange. It runs in the test harness. The live core session
 still runs discovery alone. Check `git status -sb` and
 `git log -5 --oneline` on `master` when resuming. No push was requested.
 
-**Next, plan Task 6.** Read the
-[Task 6 outline](2026-12-13-phase-10-signals.md#later-tasks-in-outline),
+**Task 6, 2026-12-14.** Read the
+[Task 6 plan](2026-12-13-phase-10-signals.md#task-6--session-and-display),
 [probe findings](../Scrapyard-Implementation-Notes.md#phase-10-task-1--standalone-signal-probe)
 and [Task 5 exchange](../Scrapyard-Implementation-Notes.md#phase-10-task-5--exchange-in-the-test-harness).
 Finish the outstanding stock-client probe checks with Hendrik before
-integrating the session and HUD. Tasks 6 and 7 remain outlines.
-Planning requires no server start or Workshop upload.
+integrating the session and HUD. Hendrik requested execution after
+plan review. Task 7 remains an outline.
 
 ### What is already working
 
@@ -118,8 +118,10 @@ handoff. Keep the environments separate and never run both servers together.
   worked in single player and on the dedicated server with a reconnect.
   Check matching game versions and loaded builds again. Follow the
   [Workshop procedure](2026-12-13-phase-10-signals.md#workshop-access).
-  Only the probe upload was approved. Confirm staged contents and targets
-  before publishing separate Unlisted core and example items.
+  Use the [persistent test ids](../../tools/WorkshopTestItems.json).
+  Hendrik approved the two Unlisted test-only baseline packages from
+  `f934e90` after plan review. Confirm changed staging and targets for
+  subsequent updates. Keep the probe item intact.
 - **Tasks 6–7.** Finish the probe HUD and camera checks, verify Workshop
   content and admin spawning, then test the real core with a player.
   Include discovery while hidden, switching signals on after a visit,
