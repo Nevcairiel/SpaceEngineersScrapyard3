@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Scrapyard.AuthoringProbe;
 using Scrapyard.Engine.Content;
 using Scrapyard.Engine.Content.Definitions;
 using Scrapyard.Engine.Planning;
@@ -225,56 +224,193 @@ namespace Scrapyard.UnitTests.Signals
             {
                 var client = Join(1, host);
                 Assert.False(client.Enabled);
-                for (int t = 0; t < 2000; t++)
-                    client.Update();
+                for (int t = 0; t < 2000; t++) { _server.Update(); client.Update(); }
                 Sample(20);
                 Assert.Null(client.Markers);
                 client.Unload();
             }
             Assert.True(visited.Discovered);
-            Assert.Equal(0, _server.Registrations);
+            Assert.Equal(1, _server.Registrations);
             Assert.Equal(0, _server.Selections);
-            Assert.Equal(2, _requests);
-            Assert.Equal(2, _sent.Count);
-            Assert.All(_sent, packet => Assert.Equal(23, packet.Length));
+            Assert.Equal(8, _requests);
+            Assert.Equal(4, _sent.Count);
+            Assert.All(_sent, packet => Assert.Equal(31, packet.Length));
         }
 
         [Fact]
-        public void ProbeHelloRestoresDeliveryAfterRosterGapAndLostRefresh()
+        public void DisabledBookkeepingNeverForcesAnEmptyTableQuery()
         {
-            // Exercise the probe cadence against the existing registration endpoint.
-            // A new connection key also gives the receiver a fresh sequence space.
-            var hello = new HelloSchedule();
-            var first = Guid.NewGuid();
+            _settings.Enabled = false;
             Body();
+            var a = Join();
+            var b = Join(2);
+            Sample(20);
+            Assert.Equal(0, _queries);
+            Assert.Equal(0, _server.Selections);
+            _server.SetEnabled(true);
+            Assert.True(a.Enabled);
+            Assert.True(b.Enabled);
+            Sample();
+            Assert.Empty(a.Markers);
+            Assert.Null(b.Markers);
+            Body(2);
+            var visit = Place(10);
             Place();
-            Assert.True(hello.Begin(1));
-            _server.Receive(Channel, SignalWire.Register(first), 1, false);
-            Assert.Equal(SignalKind.Acknowledge, SignalWire.ReadReply(_sent.Single(), first).Kind);
-            hello.Received(1);
             Sample();
-            Assert.Single(SignalWire.ReadReply(_sent.Last(), first).Markers);
+            Assert.True(visit.Discovered);
+            Assert.Single(a.Markers);
+            Assert.Single(b.Markers);
+            _server.SetEnabled(false);
+            Assert.Null(a.Markers);
+            Assert.Null(b.Markers);
+            int sent = _sent.Count;
+            long selections = _server.Selections;
+            var hidden = Place(20);
+            Sample(20);
+            Assert.True(hidden.Discovered);
+            Assert.Equal(sent, _sent.Count);
+            Assert.Equal(selections, _server.Selections);
             _roster.Clear();
-            Sample();
-            Assert.Equal(0, _server.Registrations);
+            _roster.Add(new SignalPlayer(1, null));
+            _server.SetEnabled(true);
+            Sample(2);
+            Assert.Null(a.Markers);
+            Assert.Null(b.Markers);
             Body();
-            Place(6000);
-            Sample(14);
-            Assert.Equal(2, _sent.Count);
-            for (int tick = 2; tick < 1801; tick++) Assert.False(hello.Begin(tick));
-            Assert.True(hello.Begin(1801)); // Drop this request.
+            Body(2);
             Sample();
-            Assert.Equal(2, _sent.Count);
+            Assert.Single(a.Markers);
+            Assert.Equal(a.Markers, b.Markers);
+            Assert.Equal(1, a.Applied);
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void EarlySetIsRetriedOnceEvenWhenStateArrivesInTheMiddleOfIt(bool during)
+        {
+            _settings.Enabled = false;
+            var client = Join();
+            Body();
+            for (int i = 0; i < 94; i++) Place();
+            _pass = (id, bytes) => false;
+            _server.SetEnabled(true);
+            var state = _sent.Last();
+            _pass = (id, bytes) =>
+            {
+                if (during && bytes[38] == 1) client.Receive(Channel, state, true);
+                return true;
+            };
+            Sample();
+            Assert.Null(client.Markers);
+            Assert.Equal(4, _sent.Count);
+            client.Receive(Channel, state, true);
+            _pass = (id, bytes) => true;
+            Sample();
+            Assert.Equal(2, client.Applied);
+            Assert.Equal(94, client.Markers.Length);
+            client.Receive(Channel, state, true);
+            Sample();
+            Assert.Equal(6, _sent.Count);
+        }
+
+        [Theory]
+        [InlineData("off")]
+        [InlineData("rapid")]
+        [InlineData("unload")]
+        [InlineData("replace other")]
+        public void CallbackInvalidatesOutstandingBatchesBeforeTheNextSend(string action)
+        {
+            Body();
+            Body(2);
+            Join();
+            Join(2);
+            _server.Update();
+            for (int i = 0; i < 94; i++) Place();
+            _sent.Clear();
+            SignalClient replacement = null;
+            _pass = (id, bytes) =>
+            {
+                _pass = (other, packet) => true;
+                switch (action)
+                {
+                    case "off": _server.SetEnabled(false); break;
+                    case "rapid": _server.SetEnabled(false); _server.SetEnabled(true); break;
+                    case "unload": _server.Unload(); break;
+                    default: replacement = Join(3 - id); break;
+                }
+                return true;
+            };
+            Sample();
+            Assert.Equal(replacement == null ? 1 : 2, _sent.Count(p => p[5] == (byte)SignalKind.Part));
+            if (action == "rapid")
+            {
+                Assert.All(_clients.Values, c => Assert.Null(c.Markers));
+                Sample();
+                Assert.All(_clients.Values, c => Assert.Equal(94, c.Markers.Length));
+            }
+            if (replacement != null)
+            {
+                Assert.Null(replacement.Markers);
+                Sample();
+                Assert.Equal(94, replacement.Markers.Length);
+            }
+        }
+
+        [Fact]
+        public void NestedSwitchSupersedesAllRemainingControlSends()
+        {
+            var a = Join();
+            var b = Join(2);
+            _sent.Clear();
+            _pass = (id, packet) =>
+            {
+                _pass = (other, next) => true;
+                _server.SetEnabled(true);
+                return true;
+            };
+            _server.SetEnabled(false);
+            Assert.True(a.Enabled);
+            Assert.True(b.Enabled);
+            Assert.Equal(a.Revision, b.Revision);
+            Assert.Equal(3, _sent.Count);
+            Assert.Equal(1, a.Rejected + b.Rejected);
+        }
+
+        [Fact]
+        public void ProbeHelloStillRetriesALostRenewalAfter120Ticks()
+        {
+            var hello = new Scrapyard.AuthoringProbe.HelloSchedule();
+            Assert.True(hello.Begin(1));
+            hello.Received(1);
+            for (int tick = 2; tick < 1801; tick++) Assert.False(hello.Begin(tick));
+            Assert.True(hello.Begin(1801));
             for (int tick = 1802; tick < 1921; tick++) Assert.False(hello.Begin(tick));
             Assert.True(hello.Begin(1921));
-            var next = Guid.NewGuid();
-            _server.Receive(Channel, SignalWire.Register(next), 1, false);
-            Assert.Equal(SignalKind.Acknowledge, SignalWire.ReadReply(_sent.Last(), next).Kind);
             hello.Received(1922);
-            Sample();
-            Assert.Equal(2, SignalWire.ReadReply(_sent.Last(), next).Markers.Length);
             Assert.False(hello.Begin(3721));
             Assert.True(hello.Begin(3722));
+        }
+
+        [Fact]
+        public void RosterGapForcesFreshSequenceWithoutLosingRegistration()
+        {
+            Body();
+            var client = Join();
+            for (int i = 0; i < 4; i++) { Place(); Sample(); }
+            Assert.Equal(4, client.Applied);
+            long revision = client.Revision;
+            _roster.Clear();
+            Sample(2);
+            Assert.Equal(1, _server.Registrations);
+            Body();
+            Sample();
+            Assert.Equal(5, client.Applied);
+            Assert.Equal(4, client.Markers.Length);
+            Assert.Equal(revision, client.Revision);
+            Place(6000);
+            Sample();
+            Assert.Equal(5, client.Markers.Length);
         }
 
         [Fact]
@@ -287,13 +423,17 @@ namespace Scrapyard.UnitTests.Signals
             _server.Receive(Channel, request, 0, true);
             _server.Receive(Channel, request, 0, true, 0);
             _server.Receive(Channel, request, 1, true, 2);
-            _server.Receive(Channel, SignalWire.Acknowledge(key, false), 1, false);
+            _server.Receive(Channel, SignalWire.State(key, 1, false), 1, false);
             _server.Receive(Channel, SignalWire.Register(Guid.Empty), 1, false);
             Assert.Equal(7, _server.Rejected);
             Assert.Equal(0, _server.Registrations);
             Assert.Empty(_sent);
             _server.Receive(Channel, request, 1, true, 1);
             _server.Receive(Channel, request, 2, false, 1);
+            Assert.Equal(2, _server.Senders);
+            Assert.Equal(0, _server.Registrations);
+            _server.Receive(Channel, SignalWire.Confirm(key, SignalWire.ReadReply(_sent[0], key).Revision), 1, true, 1);
+            _server.Receive(Channel, SignalWire.Confirm(key, SignalWire.ReadReply(_sent[1], key).Revision), 2, false, 1);
             Assert.Equal(2, _server.Registrations);
             _server.Unload();
             _server.Receive(Channel, request, 2, false);
@@ -309,10 +449,11 @@ namespace Scrapyard.UnitTests.Signals
             _pass = (id, packet) => _sent.Count != 1;
             var client = Join();
             Assert.Null(client.Enabled);
+            _server.Update();
             for (int i = 0; i < 120; i++)
                 client.Update();
             Assert.True(client.Enabled);
-            Assert.Equal(2, _requests);
+            Assert.Equal(3, _requests);
             Assert.Single(_sent.Skip(1));
             Body();
             Sample();
@@ -320,6 +461,7 @@ namespace Scrapyard.UnitTests.Signals
             Assert.Equal(1, client.Applied);
             var original = _sent[0].Take(22).ToArray();
             original[5] = 1;
+            _server.Update();
             _server.Receive(Channel, original, 1, false);
             Sample();
             Assert.Equal(4, _sent.Count);
@@ -355,8 +497,8 @@ namespace Scrapyard.UnitTests.Signals
             Assert.Equal(4, _sent.Count);
             _roster.Clear();
             Sample(2);
-            Assert.Equal(0, _server.Registrations);
-            Assert.Equal(57, _queries);
+            Assert.Equal(1, _server.Registrations);
+            Assert.Equal(58, _queries);
         }
 
         [Fact]
@@ -369,6 +511,7 @@ namespace Scrapyard.UnitTests.Signals
             byte[] stale = _sent.Last();
             old.Unload();
             _roster.Clear();
+            _server.Update();
             var fresh = Join();
             Sample();
             Assert.Null(fresh.Markers);
@@ -379,25 +522,27 @@ namespace Scrapyard.UnitTests.Signals
             fresh.Receive(Channel, stale, true);
             Assert.Equal(1, fresh.Rejected);
             Assert.Empty(fresh.Markers);
-            Assert.Equal(2, _requests);
+            Assert.Equal(4, _requests);
         }
 
         [Fact]
-        public void ReplacingAPendingGuidRemovesItsOldPlaceInTheEvictionOrder()
+        public void ReplacingAGuidConsumesOnlyOneSenderSlot()
         {
             Join(1).Unload();
             var oldest = Join(2);
+            _server.Update();
             var replacement = Join(1);
             for (ulong id = 3; id <= 257; id++)
                 _server.Receive(Channel, SignalWire.Register(Guid.NewGuid()), id, false);
 
-            Assert.Equal(256, _server.Registrations);
+            Assert.Equal(256, _server.Senders);
+            Assert.Equal(2, _server.Registrations);
             Assert.Single(_serverLog);
             Body(1);
             Body(2);
             Sample();
             Assert.Empty(replacement.Markers);
-            Assert.Null(oldest.Markers);
+            Assert.Empty(oldest.Markers);
         }
 
         [Fact]
@@ -408,6 +553,7 @@ namespace Scrapyard.UnitTests.Signals
             for (int i = 0; i < 94; i++)
                 Place();
             _sent.Clear();
+            _server.Update();
             SignalClient replacement = null;
             _pass = (id, bytes) =>
             {
@@ -427,7 +573,7 @@ namespace Scrapyard.UnitTests.Signals
         }
 
         [Fact]
-        public void PendingCapacityEvictsOldestUnseenOnlyAndThrottlesWarnings()
+        public void CapacityRefusesNewSendersAndThrottlesWarnings()
         {
             Body();
             var listed = Join();
@@ -435,7 +581,8 @@ namespace Scrapyard.UnitTests.Signals
             _sent.Clear();
             for (ulong id = 2; id <= 259; id++)
                 _server.Receive(Channel, SignalWire.Register(Guid.NewGuid()), id, false);
-            Assert.Equal(257, _server.Registrations);
+            Assert.Equal(256, _server.Senders);
+            Assert.Equal(1, _server.Registrations);
             Assert.Single(_serverLog);
             _sent.Clear();
             Body(2);
@@ -444,7 +591,7 @@ namespace Scrapyard.UnitTests.Signals
             Place();
             Sample();
             Assert.Single(listed.Markers);
-            Assert.Equal(2, _sent.Count);
+            Assert.Single(_sent);
         }
 
         [Theory]
@@ -560,6 +707,7 @@ namespace Scrapyard.UnitTests.Signals
             Assert.True(a.Applied > before);
             Assert.Equal(control.Id, Assert.Single(a.Markers).Id);
             Assert.Equal(control.Id, Assert.Single(b.Markers).Id);
+            _server.Update();
             var rejoined = Join(2);
             Sample();
             Assert.Equal(control.Id, Assert.Single(rejoined.Markers).Id);
@@ -652,7 +800,7 @@ namespace Scrapyard.UnitTests.Signals
                 Place();
             _pass = (id, bytes) =>
             {
-                if (id == 2 || bytes[30] == 0)
+                if (id == 2 || bytes[38] == 0)
                     return true;
                 if (throws)
                     throw new Exception();
@@ -740,13 +888,13 @@ namespace Scrapyard.UnitTests.Signals
             _sent.Clear();
             Sample();
             Assert.Equal(64, _sent.Count);
-            Assert.Equal(2560 * 100 + 64 * 40 + 16, _sent.Sum(b => b.Length));
+            Assert.Equal(2560 * 100 + 64 * 48 + 16, _sent.Sum(b => b.Length));
             Assert.Equal(2560, client.Markers.Length);
             Assert.Equal(1, _ticks);
             _sent.Clear();
             var extra = Place();
             Sample();
-            Assert.Equal(30, Assert.Single(_sent).Length);
+            Assert.Equal(38, Assert.Single(_sent).Length);
             Assert.True(client.Unavailable);
             Assert.Null(client.Markers);
             Sample(14);

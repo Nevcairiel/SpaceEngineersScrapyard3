@@ -42,7 +42,7 @@ namespace Scrapyard.Engine.Signals
 
     public enum SignalKind : byte
     {
-        Register = 1, Acknowledge = 2, Part = 3, Unavailable = 4
+        Register = 1, State = 2, Part = 3, Unavailable = 4, Confirm = 5
     }
 
     /// <summary>One checked reply. Only part zero carries the display settings.</summary>
@@ -50,24 +50,31 @@ namespace Scrapyard.Engine.Signals
     {
         public SignalKind Kind;
         public bool Enabled;
-        public long Sequence;
+        public long Revision, Sequence;
         public int Index, Parts, Total;
         public SignalDisplay Display;
         public SignalMarker[] Markers;
     }
 
-    /// <summary>Version 1. Little endian, whole records, one connection GUID on every message.</summary>
+    /// <summary>Version 2. Little endian, whole records, one connection GUID on every message.</summary>
     public static class SignalWire
     {
         public const ushort Channel = 21338;
         public const int MaxBytes = 4096;
         public const int MaxParts = 64;
         private const int Prefix = 22;
-        private const int Header = Prefix + 18;
+        private const byte Version = 2;
+        private const int SequenceOffset = Prefix + 8;
+        private const int IndexOffset = SequenceOffset + 8;
+        private const int PartsOffset = IndexOffset + 2;
+        private const int TotalOffset = PartsOffset + 2;
+        private const int CountOffset = TotalOffset + 4;
+        private const int Header = CountOffset + 2;
         private const int SettingsBytes = 16;
         private const int FixedMarkerBytes = 36;
         internal const int MaxRecords = (MaxBytes - Header) / (FixedMarkerBytes + 1);
-        public const int MaxMarkers = MaxRecords * MaxParts;
+        internal const int FirstRecords = (MaxBytes - Header - SettingsBytes) / (FixedMarkerBytes + 1);
+        public const int MaxMarkers = FirstRecords + MaxRecords * (MaxParts - 1);
         private static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
 
         private static byte[] Message(Guid key, SignalKind kind, int size)
@@ -77,17 +84,23 @@ namespace Scrapyard.Engine.Signals
             bytes[1] = (byte)'Y';
             bytes[2] = (byte)'S';
             bytes[3] = (byte)'G';
-            bytes[4] = 1;
+            bytes[4] = Version;
             bytes[5] = (byte)kind;
             key.ToByteArray().CopyTo(bytes, 6);
             return bytes;
+        }
+
+        internal static bool WrongVersion(byte[] bytes)
+        {
+            return bytes != null && bytes.Length >= Prefix && bytes.Length <= MaxBytes &&
+                bytes[0] == 'S' && bytes[1] == 'Y' && bytes[2] == 'S' && bytes[3] == 'G' && bytes[4] != Version;
         }
 
         private static bool ReadKey(byte[] bytes, out Guid key)
         {
             key = Guid.Empty;
             if (bytes == null || bytes.Length < Prefix || bytes.Length > MaxBytes ||
-                bytes[0] != 'S' || bytes[1] != 'Y' || bytes[2] != 'S' || bytes[3] != 'G' || bytes[4] != 1)
+                bytes[0] != 'S' || bytes[1] != 'Y' || bytes[2] != 'S' || bytes[3] != 'G' || bytes[4] != Version)
                 return false;
 
             var id = new byte[16];
@@ -106,11 +119,28 @@ namespace Scrapyard.Engine.Signals
             return ReadKey(bytes, out key) && bytes.Length == Prefix && bytes[5] == (byte)SignalKind.Register;
         }
 
-        public static byte[] Acknowledge(Guid key, bool enabled)
+        public static byte[] State(Guid key, long revision, bool enabled)
         {
-            var bytes = Message(key, SignalKind.Acknowledge, Prefix + 1);
-            bytes[Prefix] = enabled ? (byte)1 : (byte)0;
+            var bytes = Message(key, SignalKind.State, Prefix + 9);
+            Put(bytes, Prefix, revision);
+            bytes[Prefix + 8] = enabled ? (byte)1 : (byte)0;
             return bytes;
+        }
+
+        public static byte[] Confirm(Guid key, long revision)
+        {
+            var bytes = Message(key, SignalKind.Confirm, Prefix + 8);
+            Put(bytes, Prefix, revision);
+            return bytes;
+        }
+
+        public static bool ReadConfirmation(byte[] bytes, out Guid key, out long revision)
+        {
+            revision = 0;
+            if (!ReadKey(bytes, out key) || bytes.Length != Prefix + 8 || bytes[5] != (byte)SignalKind.Confirm)
+                return false;
+            revision = Get(bytes, Prefix);
+            return revision > 0;
         }
 
         // All integer fields and IEEE double bits use the same byte order.
@@ -132,9 +162,9 @@ namespace Scrapyard.Engine.Signals
         }
 
         /// <summary>Null for invalid local data. Overflow returns one unavailable message, never a partial set.</summary>
-        public static byte[][] Pack(Guid key, long sequence, SignalDisplay display, List<SignalMarker> markers)
+        public static byte[][] Pack(Guid key, long revision, long sequence, SignalDisplay display, List<SignalMarker> markers)
         {
-            if (key == Guid.Empty || sequence <= 0 || !display.Valid)
+            if (key == Guid.Empty || revision <= 0 || sequence <= 0 || !display.Valid)
                 return null;
 
             // Finish sizing before allocating packet buffers. A persistently oversized set
@@ -157,8 +187,9 @@ namespace Scrapyard.Engine.Signals
                     {
                         if (ends.Count == MaxParts - 1)
                         {
-                            var unavailable = Message(key, SignalKind.Unavailable, Prefix + 8);
-                            Put(unavailable, Prefix, sequence);
+                            var unavailable = Message(key, SignalKind.Unavailable, SequenceOffset + 8);
+                            Put(unavailable, Prefix, revision);
+                            Put(unavailable, SequenceOffset, sequence);
                             return new[] { unavailable };
                         }
                         ends.Add(i);
@@ -173,8 +204,8 @@ namespace Scrapyard.Engine.Signals
                 for (int i = 0; i < packets.Length; i++)
                 {
                     int first = i == 0 ? 0 : ends[i - 1];
-                    packets[i] = Part(key, sequence, i, sizes[i], display, markers, first, ends[i]);
-                    Put(packets[i], 32, packets.Length, 2);
+                    packets[i] = Part(key, revision, sequence, i, sizes[i], display, markers, first, ends[i]);
+                    Put(packets[i], PartsOffset, packets.Length, 2);
                 }
                 return packets;
             }
@@ -184,15 +215,16 @@ namespace Scrapyard.Engine.Signals
             }
         }
 
-        private static byte[] Part(Guid key, long sequence, int index, int size, SignalDisplay display,
+        private static byte[] Part(Guid key, long revision, long sequence, int index, int size, SignalDisplay display,
             List<SignalMarker> markers, int first, int end)
         {
             var bytes = Message(key, SignalKind.Part, size);
-            Put(bytes, Prefix, sequence);
-            Put(bytes, 30, index, 2);
-            // The caller fills in the final part count at 32.
-            Put(bytes, 34, markers.Count, 4);
-            Put(bytes, 38, end - first, 2);
+            Put(bytes, Prefix, revision);
+            Put(bytes, SequenceOffset, sequence);
+            Put(bytes, IndexOffset, index, 2);
+            // The caller fills in the final part count.
+            Put(bytes, TotalOffset, markers.Count, 4);
+            Put(bytes, CountOffset, end - first, 2);
             int at = Header;
             if (index == 0)
             {
@@ -231,33 +263,35 @@ namespace Scrapyard.Engine.Signals
             if (!ReadKey(bytes, out key) || key != expected)
                 return null;
 
-            var reply = new SignalReply { Kind = (SignalKind)bytes[5] };
-            if (reply.Kind == SignalKind.Acknowledge)
+            if (bytes.Length < Prefix + 8) return null;
+            var reply = new SignalReply { Kind = (SignalKind)bytes[5], Revision = Get(bytes, Prefix) };
+            if (reply.Revision <= 0) return null;
+            if (reply.Kind == SignalKind.State)
             {
-                if (bytes.Length != Prefix + 1 || bytes[Prefix] > 1)
+                if (bytes.Length != Prefix + 9 || bytes[Prefix + 8] > 1)
                     return null;
-                reply.Enabled = bytes[Prefix] == 1;
+                reply.Enabled = bytes[Prefix + 8] == 1;
                 return reply;
             }
 
-            if (bytes.Length < Prefix + 8)
+            if (bytes.Length < SequenceOffset + 8)
                 return null;
-            reply.Sequence = Get(bytes, Prefix);
+            reply.Sequence = Get(bytes, SequenceOffset);
             if (reply.Sequence <= 0)
                 return null;
             if (reply.Kind == SignalKind.Unavailable)
-                return bytes.Length == Prefix + 8 ? reply : null;
+                return bytes.Length == SequenceOffset + 8 ? reply : null;
             if (reply.Kind != SignalKind.Part || bytes.Length < Header)
                 return null;
 
-            reply.Index = (int)Get(bytes, 30, 2);
-            reply.Parts = (int)Get(bytes, 32, 2);
-            long total = Get(bytes, 34, 4);
-            int count = (int)Get(bytes, 38, 2);
+            reply.Index = (int)Get(bytes, IndexOffset, 2);
+            reply.Parts = (int)Get(bytes, PartsOffset, 2);
+            long total = Get(bytes, TotalOffset, 4);
+            int count = (int)Get(bytes, CountOffset, 2);
             int others = reply.Parts - 1;
             if (reply.Parts < 1 || reply.Parts > MaxParts || reply.Index >= reply.Parts ||
-                count > MaxRecords || (count == 0 && others != 0) ||
-                total < count + others || total > count + others * MaxRecords)
+                count > (reply.Index == 0 ? FirstRecords : MaxRecords) || (count == 0 && others != 0) ||
+                total < count + others || total > count + others * MaxRecords - (reply.Index == 0 ? 0 : MaxRecords - FirstRecords))
                 return null;
 
             reply.Total = (int)total;

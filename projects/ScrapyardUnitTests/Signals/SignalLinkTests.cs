@@ -87,11 +87,67 @@ namespace Scrapyard.UnitTests.Signals
             _local.LocalPlayerId = 42;
             host.Update();
             Assert.True(beforeReturn);
-            Assert.Equal(enabled ? 1 : 0, host.Server.Registrations);
+            Assert.Equal(1, host.Server.Registrations);
             Assert.Equal(0, _local.Sends);
             for (int i = 0; i < 2000; i++)
                 host.Update();
-            Assert.Equal(1, _local.Requests);
+            Assert.Equal(4, _local.Requests);
+            Assert.Empty(_faults);
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void ServerControlRunsBeforeWaitingForLocalPlayerOrReturningOnDedicated(bool dedicated)
+        {
+            var link = Connect(_local, true, dedicated);
+            _local.ToClient = (id, bytes) => { };
+            link.Update();
+            _local.Handler(SignalWire.Channel, SignalWire.Register(Guid.NewGuid()), 42, false);
+            for (int i = 0; i < 119; i++) link.Update();
+            Assert.Equal(1, _local.Sends);
+            link.Update();
+            Assert.Equal(2, _local.Sends);
+            Assert.Equal(0, _local.Requests);
+        }
+
+        [Fact]
+        public void HostReceivesBothSwitchesAndConfirmsBeforeTheOperationReturns()
+        {
+            _settings.Enabled = false;
+            var host = Connect(_local, true);
+            _local.LocalPlayerId = 42;
+            _local.ToServer = bytes => _local.Handler(SignalWire.Channel, bytes, 42, true);
+            host.Update();
+            Assert.False(host.Client.Enabled);
+            host.Server.SetEnabled(true);
+            Assert.True(host.Client.Enabled);
+            Assert.Equal(2, host.Server.Confirmations);
+            host.Server.SetEnabled(false);
+            Assert.False(host.Client.Enabled);
+            Assert.Equal(3, host.Server.Confirmations);
+            Assert.Equal(0, _local.Sends);
+            Assert.Empty(_faults);
+        }
+
+        [Fact]
+        public void RoutineRenewalsLeaveRoomToLogTheNextSwitchAndFirstSet()
+        {
+            _settings.Enabled = false;
+            var host = Connect(_local, true);
+            _local.LocalPlayerId = 42;
+            _local.ToServer = bytes => _local.Handler(SignalWire.Channel, bytes, 42, true);
+            host.Update();
+            for (int i = 0; i < 30 * 1800; i++) host.Update();
+            Assert.Equal(31, host.Server.Confirmations);
+            Assert.Single(_log, line => line.Contains("state confirmed"));
+
+            host.Server.SetEnabled(true);
+            new SignalScan(new ClusterTable(), _settings,
+                rows => rows.Add(new SignalPlayer(42, Vector3D.Zero)), host.Server).Update();
+            Assert.Single(_log, line => line.Contains("state confirmed, enabled=True, revision=2"));
+            Assert.Contains(_log, line => line.Contains("registered, enabled=True, revision=2"));
+            Assert.Contains(_log, line => line.Contains("first complete set, markers=0, revision=2"));
             Assert.Empty(_faults);
         }
 
@@ -140,10 +196,11 @@ namespace Scrapyard.UnitTests.Signals
             Assert.Null(remote.Client.Enabled);
 
             _local.ToClient = (id, bytes) => _remote.Handler(SignalWire.Channel, bytes, 0, true);
+            server.Update();
             for (int tick = 121; tick <= 360; tick++)
                 remote.Update();
             Assert.True(remote.Client.Enabled);
-            Assert.Equal(3, _remote.Requests);
+            Assert.Equal(4, _remote.Requests);
             Assert.Equal(2, _local.Sends);
             Assert.Equal(1, server.Server.Registrations);
             Assert.Equal(2, _faults.Count);
@@ -158,7 +215,7 @@ namespace Scrapyard.UnitTests.Signals
             _local.Handler(SignalWire.Channel, register, 0, true);
             _local.Handler(SignalWire.Channel, register, 42, true);
             _local.Handler(21337, register, 42, false);
-            _local.Handler(SignalWire.Channel, SignalWire.Acknowledge(Guid.NewGuid(), true), 42, false);
+            _local.Handler(SignalWire.Channel, SignalWire.State(Guid.NewGuid(), 1, true), 42, false);
             Assert.Equal(4, server.Server.Rejected);
             Assert.Equal(0, server.Server.Registrations);
             Assert.Null(server.Client);
@@ -193,7 +250,7 @@ namespace Scrapyard.UnitTests.Signals
             var remote = Connect(_remote);
             remote.Update();
             Assert.True(SignalWire.ReadRegistration(request, out Guid key));
-            var ack = SignalWire.Acknowledge(key, false);
+            var ack = SignalWire.State(key, 1, false);
             _remote.Handler(21337, ack, 0, true);
             _remote.Handler(SignalWire.Channel, ack, 99, false);
             Assert.Null(remote.Client.Enabled);
@@ -203,7 +260,7 @@ namespace Scrapyard.UnitTests.Signals
             _remote.Handler(SignalWire.Channel, ack, 0, true);
             Assert.Null(remote.Client.Enabled);
             Assert.True(SignalWire.ReadRegistration(request, out Guid next));
-            _remote.Handler(SignalWire.Channel, SignalWire.Acknowledge(next, false), 0, true);
+            _remote.Handler(SignalWire.Channel, SignalWire.State(next, 1, false), 0, true);
             Assert.False(remote.Client.Enabled);
             Assert.DoesNotContain(_log, line => line.Contains(key.ToString()) || line.Contains(next.ToString()));
         }

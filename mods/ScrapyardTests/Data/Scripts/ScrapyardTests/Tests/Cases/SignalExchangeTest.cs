@@ -46,7 +46,7 @@ namespace Scrapyard.Tests.Cases
             if (packets.Count != 1)
                 return "missing acknowledgement";
             client.Receive(SignalWire.Channel, packets[0], true);
-            if (client.Enabled != enabled || server.Registrations != (enabled ? 1 : 0))
+            if (client.Enabled != enabled || server.Registrations != 1 || server.Confirmations != 1)
                 return "incorrect registration state";
             packets.Clear();
 
@@ -60,12 +60,24 @@ namespace Scrapyard.Tests.Cases
             }
             scan.Update();
             if (!enabled)
-                return packets.Count == 0 && server.Selections == 0 ? null : "disabled world sent or selected markers";
+            {
+                if (packets.Count != 0 || server.Selections != 0) return "disabled world sent or selected markers";
+                server.SetEnabled(true);
+                if (packets.Count != 1) return "missing switch";
+                // Drop the first State and replay it only after the retry has been confirmed.
+                for (int tick = 0; tick < 120; tick++) server.Update();
+                if (packets.Count != 2) return "missing switch retry";
+                client.Receive(SignalWire.Channel, packets[1], true);
+                client.Receive(SignalWire.Channel, packets[0], true);
+                if (client.Enabled != true || server.Confirmations != 3) return "switch not confirmed";
+                packets.Clear();
+                for (int i = 0; i < 120; i++) scan.Update();
+            }
             if (packets.Count != 2)
                 return "expected two parts";
 
             byte[] damaged = (byte[])packets[0].Clone();
-            damaged[92] = 0xff; // First label byte in part zero.
+            damaged[100] = 0xff; // First label byte in part zero.
             client.Receive(SignalWire.Channel, damaged, true);
             client.Receive(SignalWire.Channel, packets[1], true);
             if (client.Rejected != 1 || client.Markers != null)
@@ -84,6 +96,12 @@ namespace Scrapyard.Tests.Cases
             client.Receive(SignalWire.Channel, packets[0], true);
             if (client.Applied != 2 || client.Markers.Length != 0 || warnings.Count != 0)
                 return "failed to clear or unexpected protocol warning";
+            server.SetEnabled(false);
+            if (packets.Count != 2) return "missing off state";
+            client.Receive(SignalWire.Channel, packets[1], true);
+            client.Receive(SignalWire.Channel, packets[0], true);
+            if (client.Enabled != false || client.Markers != null || client.Rejected != 2)
+                return "disabled client accepted stale data";
             client.Unload();
             server.Unload();
             return null;

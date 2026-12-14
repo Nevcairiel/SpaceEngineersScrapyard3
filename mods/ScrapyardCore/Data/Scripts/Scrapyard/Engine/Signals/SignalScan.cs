@@ -59,7 +59,7 @@ namespace Scrapyard.Engine.Signals
             _untilScan = IntervalTicks;
 
             var live = _table.Live;
-            bool deliver = _delivery != null && _delivery.Registrations > 0;
+            bool deliver = _delivery != null && _delivery.Enabled && _delivery.Registrations > 0;
             if (live.Count == 0 && !deliver)
                 return false;
 

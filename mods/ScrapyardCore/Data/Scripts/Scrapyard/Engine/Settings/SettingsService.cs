@@ -7,6 +7,8 @@ namespace Scrapyard.Engine.Settings
     /// <summary>One service per world. The running services never share a mutable object with a file snapshot.</summary>
     public sealed class SettingsService
     {
+        private const string SignalKey = "Signals.Enabled";
+        private const string SignalsUnavailable = "Signal service unavailable this session.";
         private const string DirectorKey = "Director.Enabled";
         private const string Manual = "edit XML while stopped";
         private const string Unavailable = "Director unavailable this session.";
@@ -15,12 +17,15 @@ namespace Scrapyard.Engine.Settings
         private readonly SettingsResolution _startup;
         private readonly Func<bool?> _director;
         private readonly Action<bool> _switch;
+        private readonly Func<bool?> _signals;
+        private readonly Action<bool> _setSignals;
         private bool _editing, _temporary;
 
         public SettingsFile File => _store.File;
         public readonly WorldSettings Active = new WorldSettings();
 
-        public SettingsService(SettingsStore store, Func<bool?> director, Action<bool> setDirector)
+        public SettingsService(SettingsStore store, Func<bool?> director, Action<bool> setDirector,
+            Func<bool?> signals = null, Action<bool> setSignals = null)
         {
             _store = store;
             _startup = File.Resolution;
@@ -28,6 +33,8 @@ namespace Scrapyard.Engine.Settings
                 field.Restore(Active, _startup.Values);
             _director = director;
             _switch = setDirector;
+            _signals = signals;
+            _setSignals = setSignals;
         }
 
         public void NoteTemporarySwitch()
@@ -80,6 +87,19 @@ namespace Scrapyard.Engine.Settings
                     }
                     else result += ", saved for next world load. " + Unavailable;
                 }
+                else if (field.Key == SignalKey)
+                {
+                    bool? state = SignalState();
+                    if (state.HasValue && state != saved.Signals.Enabled)
+                    {
+                        try { _setSignals(saved.Signals.Enabled); }
+                        catch (Exception) { } // Read back the live switch even if a callback failed.
+                        state = SignalState();
+                    }
+                    if (!state.HasValue) result += ", saved for next world load. " + SignalsUnavailable;
+                    else result += state == saved.Signals.Enabled ? ", active now" :
+                        ", switch failed. Active " + BooleanText(state.Value) + ". Retry to apply.";
+                }
                 else if (field.Timing == SettingTiming.WorldLoad)
                     result += ", saved for next world load (active " + field.Format(Active) + ")";
                 else
@@ -91,6 +111,12 @@ namespace Scrapyard.Engine.Settings
                 return lines;
             }
             finally { _editing = false; }
+        }
+
+        private bool? SignalState()
+        {
+            try { return _signals?.Invoke(); }
+            catch (Exception) { return null; }
         }
 
         private bool? DirectorState()
@@ -130,6 +156,13 @@ namespace Scrapyard.Engine.Settings
                 return (_temporary ? "temporary " : "active ") + BooleanText(live.Value) + ", startup " + saved + ", applies immediately";
             }
 
+            if (field.Key == SignalKey)
+            {
+                bool? live = SignalState();
+                if (!live.HasValue) return SignalsUnavailable + " Saved " + saved + " for next world load";
+                return (live == File.Resolution.Values.Signals.Enabled ? "active " + saved :
+                    "active " + BooleanText(live.Value) + ", saved " + saved) + ", applies immediately";
+            }
             string running = field.Format(Active);
             if (field.Timing == SettingTiming.WorldLoad &&
                 (running != field.Format(File.Resolution.Values) || _startup.SourceOf(field) != File.Resolution.SourceOf(field)))
@@ -140,7 +173,7 @@ namespace Scrapyard.Engine.Settings
         private string Row(Setting field, bool detail)
         {
             string units = string.IsNullOrEmpty(field.Units) ? "" : " " + field.Units;
-            return field.Key + " " + State(field, detail) + units + (field.Key == DirectorKey ? "" : ", " + Timing(field));
+            return field.Key + " " + State(field, detail) + units + (field.Key == DirectorKey || field.Key == SignalKey ? "" : ", " + Timing(field));
         }
 
         private List<string> Page(string group, int page)

@@ -75,6 +75,14 @@ namespace Scrapyard.Tests.Cases
                     ScrapyardSession.Commands.Run("/sy " + input, 0, replies.Add);
                     return replies.Count == 1 ? replies[0] : "unexpected reply count";
                 };
+                foreach (string change in new[] { "Signals.Enabled true", "Signals.Enabled false", "Signals.Enabled true", "reset Signals.Enabled" })
+                {
+                    string resultText = run("settings " + change);
+                    if (!resultText.Contains("active now") || session.SignalsEnabled != change.EndsWith(" true", StringComparison.Ordinal))
+                        return "signal switch " + change + " gave " + resultText;
+                }
+                if (!Stored(SettingsResolution.FileName, session.Settings, pristine, false))
+                    return "signal reset did not restore the pristine template";
                 if (!run("settings Director.Enabled false").Contains("active now") || director.Enabled ||
                     !run("settings reset Director.Enabled").Contains("active now") || !director.Enabled ||
                     !Stored(SettingsResolution.FileName, session.Settings, pristine, false))

@@ -20,8 +20,10 @@ namespace Scrapyard.Engine.Signals
         private readonly Action<string> _log;
         private Action<Exception> _caught;
         private ulong _hostId;
-        private bool _closed, _firstRequest, _firstSet, _firstReply, _firstBatch;
+        private bool _closed, _firstRequest, _firstReply, _firstBatch;
         private long _tick;
+        private int _controlLogs;
+        private long _batchRevision;
 
         public SignalServer Server { get; private set; }
         public SignalClient Client { get; private set; }
@@ -52,6 +54,7 @@ namespace Scrapyard.Engine.Signals
                 Listening = true;
                 Log("listening on " + SignalWire.Channel + ", server=" + (Server != null) + ", client=" + (Client != null));
             }
+            if (Server != null) Server.Update();
             if (Client == null)
                 return;
             if (Server != null && _hostId == 0)
@@ -90,7 +93,14 @@ namespace Scrapyard.Engine.Signals
                 if (Server != null)
                 {
                     // Host replies bypass the game. The handler on any server accepts requests only.
-                    Server.Receive(channel, bytes, sender, fromServer, _hostId);
+                    var server = Server;
+                    long? confirmed = server.Receive(channel, bytes, sender, fromServer, _hostId);
+                    if (!_closed && confirmed.HasValue && _controlLogs < 24)
+                    {
+                        _controlLogs++;
+                        Log("state confirmed, enabled=" + server.Enabled + ", revision=" + confirmed.Value
+                            + ", registrations=" + server.Registrations);
+                    }
                 }
                 else
                     Accept(channel, bytes, fromServer);
@@ -132,14 +142,20 @@ namespace Scrapyard.Engine.Signals
 
         private void Accept(ushort channel, byte[] bytes, bool fromServer)
         {
-            bool waiting = !Client.Enabled.HasValue;
-            Client.Receive(channel, bytes, fromServer);
-            if (waiting && Client.Enabled.HasValue)
-                Log("registered, enabled=" + Client.Enabled.Value);
-            if (!_firstSet && Client.Markers != null)
+            var client = Client;
+            long previous = client.Revision;
+            client.Receive(channel, bytes, fromServer);
+            if (_closed) return;
+            if (previous != client.Revision && _controlLogs < 24)
             {
-                _firstSet = true;
-                Log("first complete set, markers=" + Client.Markers.Length);
+                _controlLogs++;
+                Log("registered, enabled=" + client.Enabled.Value + ", revision=" + client.Revision);
+            }
+            if (_batchRevision != client.Revision && client.Markers != null && _controlLogs < 24)
+            {
+                _controlLogs++;
+                _batchRevision = client.Revision;
+                Log("first complete set, markers=" + client.Markers.Length + ", revision=" + client.Revision);
             }
         }
 

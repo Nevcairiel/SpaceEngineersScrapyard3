@@ -22,6 +22,8 @@ namespace Scrapyard.UnitTests.Settings
         public SettingsService Service;
         public bool? Director = true;
         public Action<bool> Switch;
+        public Func<bool?> ReadSignals { get; set; }
+        public Action<bool> SetSignals { get; set; }
 
         public SettingsDisk(string xml = null)
         {
@@ -38,7 +40,13 @@ namespace Scrapyard.UnitTests.Settings
             Store = new SettingsStore(path => { Call("exists", path); return Files.ContainsKey(path); },
                 Open, Write, path => { Call("delete", path); Files.Remove(path); },
                 FakeContentFiles.Deserialize<SettingsRoot>, Log.Add);
-            Service = new SettingsService(Store, () => Director, value => Switch(value));
+            Service = new SettingsService(Store, () => Director, value => Switch(value),
+                () => ReadSignals == null ? Service.Active.Signals.Enabled : ReadSignals(),
+                value =>
+                {
+                    if (SetSignals != null) SetSignals(value);
+                    else Service.Active.Signals.Enabled = value;
+                });
             Calls.Clear();
         }
 

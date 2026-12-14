@@ -12,7 +12,8 @@ namespace Scrapyard.Engine.Signals
         private readonly Action<string> _log;
         private Guid _key = Guid.NewGuid();
         private int _attempt;
-        private long _tick, _highest;
+        private long _tick, _highest, _next, _lastState;
+        private bool _versionWarning;
         private Assembly _pending;
 
         public SignalClient(Func<byte[], bool> request, Action<string> log)
@@ -21,6 +22,7 @@ namespace Scrapyard.Engine.Signals
             _log = log;
         }
 
+        public long Revision { get; private set; }
         public bool? Enabled { get; private set; }
         public bool Unavailable { get; private set; }
         public long Rejected { get; private set; }
@@ -34,28 +36,43 @@ namespace Scrapyard.Engine.Signals
         {
             if (_key == Guid.Empty)
                 return;
-            long now = _tick++;
+            _tick++;
             if (_pending != null && _tick >= _pending.Expires)
                 _pending = null; // Keep _highest, even on expiry.
-            if (Enabled.HasValue || _attempt >= Attempts.Length || now < Attempts[_attempt])
-                return;
+            if (Enabled.HasValue && _tick - _lastState >= SignalServer.ExpireTicks)
+            {
+                Clear();
+                _key = Guid.NewGuid();
+                _attempt = 0;
+                _next = _tick;
+            }
+            if (_tick < _next) return;
+            int delay = SignalServer.RenewTicks;
+            if (!Enabled.HasValue && _attempt < Attempts.Length - 1)
+            {
+                delay = Attempts[_attempt + 1] - Attempts[_attempt];
+                _attempt++;
+            }
+            _next = _tick + delay;
+            Send(SignalWire.Register(_key));
+        }
 
-            // A host can receive the acknowledgement before this call returns.
-            _attempt++;
-            try
-            {
-                _request(SignalWire.Register(_key));
-            }
-            catch (Exception)
-            {
-                // A failed call uses its attempt, just like a lost request.
-            }
+        // All deadlines and state must be committed before synchronous host dispatch.
+        private void Send(byte[] packet)
+        {
+            try { _request(packet); }
+            catch (Exception) { } // The other end retries an unconfirmed State.
         }
 
         public void Receive(ushort channel, byte[] bytes, bool fromServer)
         {
             if (_key == Guid.Empty)
                 return;
+            if (!_versionWarning && channel == SignalWire.Channel && fromServer && SignalWire.WrongVersion(bytes))
+            {
+                _versionWarning = true;
+                _log("Scrapyard: warning: incompatible signal protocol from server");
+            }
             SignalReply reply = channel == SignalWire.Channel && fromServer ? SignalWire.ReadReply(bytes, _key) : null;
             if (reply == null || !Accept(reply, bytes))
                 Rejected++;
@@ -63,17 +80,23 @@ namespace Scrapyard.Engine.Signals
 
         private bool Accept(SignalReply reply, byte[] bytes)
         {
-            if (reply.Kind == SignalKind.Acknowledge)
+            if (reply.Kind == SignalKind.State)
             {
-                if (Enabled.HasValue)
-                    return Enabled == reply.Enabled;
-                Enabled = reply.Enabled;
-                if (!reply.Enabled)
-                    _pending = null;
+                if (reply.Revision < Revision || (reply.Revision == Revision && Enabled != reply.Enabled))
+                    return false;
+                if (reply.Revision != Revision)
+                {
+                    if (!Enabled.HasValue) _next = _tick + SignalServer.RenewTicks;
+                    Clear();
+                    Revision = reply.Revision;
+                    Enabled = reply.Enabled;
+                }
+                _lastState = _tick;
+                Send(SignalWire.Confirm(_key, Revision));
                 return true;
             }
 
-            if (Enabled == false || reply.Sequence < _highest)
+            if (Enabled != true || reply.Revision != Revision || reply.Sequence < _highest)
                 return false;
             if (reply.Sequence > _highest)
             {
@@ -82,7 +105,6 @@ namespace Scrapyard.Engine.Signals
                 if (reply.Kind == SignalKind.Unavailable)
                 {
                     bool first = !Unavailable;
-                    Enabled = true;
                     Unavailable = true;
                     Markers = null;
                     if (first)
@@ -105,7 +127,6 @@ namespace Scrapyard.Engine.Signals
                 Display = _pending.Parts[0].Display;
                 Applied = _highest;
                 _pending = null;
-                Enabled = true;
                 Unavailable = false;
             }
             return true;
@@ -114,6 +135,13 @@ namespace Scrapyard.Engine.Signals
         public void Unload()
         {
             _key = Guid.Empty;
+            Clear();
+        }
+
+        private void Clear()
+        {
+            Revision = Applied = _highest = 0;
+            Display = default(SignalDisplay);
             _pending = null;
             Markers = null;
             Enabled = null;
@@ -163,7 +191,9 @@ namespace Scrapyard.Engine.Signals
                         return false;
 
                 int remaining = Parts.Length - ++_received;
-                if (_ids.Count + remaining > _total || _ids.Count + remaining * SignalWire.MaxRecords < _total)
+                int capacity = remaining * SignalWire.MaxRecords;
+                if (part.Index != 0 && Parts[0] == null) capacity -= SignalWire.MaxRecords - SignalWire.FirstRecords;
+                if (_ids.Count + remaining > _total || _ids.Count + capacity < _total)
                     return false;
                 Parts[part.Index] = part;
                 _bytes[part.Index] = (byte[])bytes.Clone();

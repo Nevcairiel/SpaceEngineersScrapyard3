@@ -36,11 +36,11 @@ namespace Scrapyard.UnitTests.Signals
 
         private byte[][] Set(long sequence, int count = 94)
         {
-            return SignalWire.Pack(_key, sequence, Display, Markers(count));
+            return SignalWire.Pack(_key, 1, sequence, Display, Markers(count));
         }
 
         [Fact]
-        public void FailedAndLostAttemptsUseTheSameKeyAndStopAfterThirtySeconds()
+        public void FailedAndLostAttemptsUseTheSameKeyAndSlowToThirtySeconds()
         {
             int tick = 0;
             var attempts = new List<int>();
@@ -54,33 +54,36 @@ namespace Scrapyard.UnitTests.Signals
             }, _log.Add);
             for (; tick < 10000; tick++)
                 client.Update();
-            Assert.Equal(new[] { 0, 120, 360, 840, 1800 }, attempts);
+            Assert.Equal(new[] { 0, 120, 360, 840, 1800, 3600, 5400, 7200, 9000 }, attempts);
             Assert.All(_requests.Skip(1), r => Assert.Equal(_requests[1], r));
             Assert.True(SignalWire.ReadRegistration(_requests[1], out Guid other));
             Assert.NotEqual(_key, other);
             Assert.Null(client.Enabled);
-            client.Receive(SignalWire.Channel, SignalWire.Acknowledge(_key, true), true);
+            client.Receive(SignalWire.Channel, SignalWire.State(_key, 1, true), true);
             Assert.Null(client.Enabled);
-            client.Receive(SignalWire.Channel, SignalWire.Acknowledge(other, true), true);
+            client.Receive(SignalWire.Channel, SignalWire.State(other, 1, true), true);
             Assert.True(client.Enabled);
         }
 
         [Fact]
         public void WrongChannelDirectionKeyAndKindCannotDisableOrReplace()
         {
-            var disabled = SignalWire.Acknowledge(_key, false);
+            var disabled = SignalWire.State(_key, 1, false);
             _client.Receive(21337, disabled, true);
             _client.Receive(SignalWire.Channel, disabled, false);
-            Reply(SignalWire.Acknowledge(Guid.NewGuid(), false));
+            Reply(SignalWire.State(Guid.NewGuid(), 1, false));
             Reply(_requests[0]);
             Reply(null);
             Assert.Equal(5, _client.Rejected);
             Assert.Null(_client.Enabled);
             Reply(Set(1, 1)[0]);
+            Assert.Null(_client.Enabled);
+            Reply(SignalWire.State(_key, 1, true));
+            Reply(Set(1, 1)[0]);
             Reply(disabled);
-            Reply(SignalWire.Acknowledge(_key, true));
+            Reply(SignalWire.State(_key, 1, true));
             Tick(2000);
-            Assert.Single(_requests);
+            Assert.Equal(4, _requests.Count);
             Assert.True(_client.Enabled);
             Assert.Equal(1, _client.Applied);
             Assert.Single(_client.Markers);
@@ -89,19 +92,19 @@ namespace Scrapyard.UnitTests.Signals
             Tick(2000);
             Assert.Null(_client.Markers);
             Assert.Null(_client.Enabled);
-            Assert.Single(_requests);
+            Assert.Equal(4, _requests.Count);
         }
 
         [Fact]
-        public void DisabledIsTerminalAndDiscardsAnIncompleteSet()
+        public void DisabledRenewsButRejectsMarkerData()
         {
             var set = Set(1);
             Reply(set[1]);
-            Reply(SignalWire.Acknowledge(_key, false));
+            Reply(SignalWire.State(_key, 1, false));
             Reply(set[0]);
             Reply(Set(2, 1)[0]);
             Tick(4000);
-            Assert.Single(_requests);
+            Assert.Equal(4, _requests.Count);
             Assert.False(_client.Enabled);
             Assert.Null(_client.Markers);
         }
@@ -109,6 +112,7 @@ namespace Scrapyard.UnitTests.Signals
         [Fact]
         public void ReorderedPartsAndIdenticalDuplicatesApplyOnceInServerOrder()
         {
+            Reply(SignalWire.State(_key, 1, true));
             var parts = Set(3, 190);
             Reply(parts[2]);
             Tick(120);
@@ -116,7 +120,7 @@ namespace Scrapyard.UnitTests.Signals
             Reply(parts[0]);
             Reply((byte[])parts[0].Clone());
             Assert.Null(_client.Markers);
-            Assert.Null(_client.Enabled);
+            Assert.True(_client.Enabled);
             Reply(parts[1]);
             Assert.Equal(Markers(190), _client.Markers);
             Assert.True(Display.Same(_client.Display));
@@ -126,12 +130,13 @@ namespace Scrapyard.UnitTests.Signals
                 Reply(part);
             Tick(2000);
             Assert.Same(original, _client.Markers);
-            Assert.Equal(2, _requests.Count);
+            Assert.Equal(3, _requests.Count);
         }
 
         [Fact]
         public void ExpiryHoldsTheSequenceEvenOverACompleteIntermediateSet()
         {
+            Reply(SignalWire.State(_key, 1, true));
             Reply(Set(4, 1)[0]);
             var parts = Set(6);
             Reply(parts[0]);
@@ -152,11 +157,12 @@ namespace Scrapyard.UnitTests.Signals
         [Fact]
         public void ANewerRemovalCancelsTheWholeTransferButCorruptionDoesNot()
         {
+            Reply(SignalWire.State(_key, 1, true));
             Reply(Set(1, 1)[0]);
             var parts = Set(2);
             Reply(parts[1]);
             var broken = Set(999, 1)[0];
-            broken[92] = 0xff;
+            broken[100] = 0xff;
             Reply(broken);
             Reply(parts[0]);
             Assert.Equal(2, _client.Applied);
@@ -175,20 +181,21 @@ namespace Scrapyard.UnitTests.Signals
         [InlineData("sum")]
         public void ConflictsDiscardTheSequence(string conflict)
         {
+            Reply(SignalWire.State(_key, 1, true));
             Reply(Set(1, 1)[0]);
             var parts = Set(2);
             if (conflict == "sum")
-                parts[0][34] = 95;
+                parts[0][42] = 95;
             Reply(parts[0]);
             if (conflict == "copy")
             {
-                parts[0][92] = (byte)'X'; // Caller reuses a byte array.
+                parts[0][100] = (byte)'X'; // Caller reuses a byte array.
                 Reply(parts[0]);
             }
             if (conflict == "id")
-                parts[1][40] = 1;
+                parts[1][48] = 1;
             if (conflict == "total" || conflict == "sum")
-                parts[1][34] = 95;
+                parts[1][42] = 95;
             Reply(parts[1]);
             foreach (var part in Set(2))
                 Reply(part);
@@ -200,12 +207,13 @@ namespace Scrapyard.UnitTests.Signals
         [Fact]
         public void EveryPartAndUnavailableReplyRequiresTheCurrentGuid()
         {
+            Reply(SignalWire.State(_key, 1, true));
             var parts = Set(1);
             Reply(parts[1]);
             var wrong = (byte[])parts[0].Clone();
             wrong[6] ^= 1;
             Reply(wrong);
-            Assert.Null(_client.Enabled);
+            Assert.True(_client.Enabled);
             Reply(parts[0]);
             var unavailable = Set(2, 6016)[0];
             unavailable[6] ^= 1;
@@ -216,16 +224,17 @@ namespace Scrapyard.UnitTests.Signals
         }
 
         [Fact]
-        public void OverflowBeforeAckStopsRetriesHidesAndRecoversOnlyOnCompleteNewerSet()
+        public void OverflowHidesAndRecoversOnlyOnCompleteNewerSet()
         {
+            Reply(SignalWire.State(_key, 1, true));
             var old = Set(1);
             Reply(old[0]);
             var report = Set(2, 6016)[0];
             Reply(report);
             Reply(old[1]);
-            Reply(SignalWire.Acknowledge(_key, false));
+            Reply(SignalWire.State(_key, 1, false));
             Tick(2000);
-            Assert.Single(_requests);
+            Assert.Equal(3, _requests.Count);
             Assert.True(_client.Enabled);
             Assert.True(_client.Unavailable);
             Assert.Null(_client.Markers);

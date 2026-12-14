@@ -9,14 +9,32 @@ namespace Scrapyard.Engine.Signals
     public sealed class SignalServer
     {
         private const int RefreshTicks = 1800;
-        private const int MaxPending = 256;
+        internal const int RenewTicks = 1800;
+        internal const int ExpireTicks = 3 * RenewTicks;
+        private const int MaxSenders = 256;
         private const int WarningTicks = 3600;
+        private static readonly int[] RetryDelays = { 120, 240, 480, 960 };
+
+        // A delayed Register alone cannot displace a confirmed connection.
+        private sealed class Slot
+        {
+            public long LastRequest = -1;
+            public Peer Current, Candidate;
+        }
 
         private sealed class Peer
         {
             public ulong Id;
             public Guid Key;
-            public bool Listed;
+            public long Revision, Contact, Next;
+            public bool Confirmed;
+            public int Attempt;
+            public Delivery Batch;
+        }
+
+        private sealed class Delivery
+        {
+            public bool Early;
             public bool Live;
             public bool Retry;
             public long Sequence;
@@ -30,13 +48,17 @@ namespace Scrapyard.Engine.Signals
         private readonly ContentRegistry _content;
         private readonly Func<ulong, byte[], bool> _send;
         private readonly Action<string> _log;
-        private readonly Dictionary<ulong, Peer> _peers = new Dictionary<ulong, Peer>();
-        private readonly List<Peer> _pending = new List<Peer>();
+        private readonly Dictionary<ulong, Slot> _slots = new Dictionary<ulong, Slot>();
+        private readonly List<Peer> _due = new List<Peer>();
+        private readonly List<ulong> _expired = new List<ulong>();
+        private long _clock, _revision, _capacityWarning;
+        private long _nextCheck = long.MaxValue;
+        private bool _versionWarning;
         private readonly Dictionary<ulong, Vector3D?> _positions = new Dictionary<ulong, Vector3D?>();
         private readonly List<Peer> _recipients = new List<Peer>();
         private readonly List<SignalMarker> _eligible = new List<SignalMarker>();
         private readonly List<SignalMarker> _near = new List<SignalMarker>();
-        private long _tick, _capacityWarning, _overflowWarning, _invalidWarning;
+        private long _tick, _overflowWarning, _invalidWarning;
         private bool _unloaded;
 
         public SignalServer(SignalSettings settings, ContentRegistry content, Func<ulong, byte[], bool> send, Action<string> log)
@@ -47,61 +69,191 @@ namespace Scrapyard.Engine.Signals
             _log = log;
         }
 
-        public int Registrations
-        {
-            get { return _peers.Count; }
-        }
-
-        internal bool Enabled => _settings.Enabled;
+        public int Registrations { get; private set; }
+        public int Senders => _slots.Count;
+        public bool Enabled => _settings.Enabled;
         public long Rejected { get; private set; }
         public long InvalidBatches { get; private set; }
         public long Selections { get; private set; }
+        public long Confirmations { get; private set; }
 
-        /// <summary>Pass the local human's id on a host. A dedicated server has none.</summary>
-        public void Receive(ushort channel, byte[] bytes, ulong sender, bool fromServer, ulong? host = null)
+        private void Schedule(Peer peer, long due)
         {
-            if (_unloaded)
-                return;
-            Guid key;
-            if (channel != SignalWire.Channel || sender == 0 || (fromServer && host != sender) ||
-                !SignalWire.ReadRegistration(bytes, out key))
+            peer.Next = due;
+            _nextCheck = Math.Min(_nextCheck, Math.Min(due, peer.Contact + ExpireTicks));
+        }
+
+        private void SendState(Peer peer)
+        {
+            if (!peer.Confirmed)
+            {
+                int delay = peer.Attempt < RetryDelays.Length ? RetryDelays[peer.Attempt++] : RenewTicks;
+                Schedule(peer, _clock + delay);
+            }
+            else
+                Schedule(peer, long.MaxValue); // Only expiry remains unless the client responds.
+            Send(peer.Id, SignalWire.State(peer.Key, peer.Revision, Enabled));
+        }
+
+        private void Contact(Peer peer)
+        {
+            peer.Contact = _clock;
+            if (peer.Confirmed) Schedule(peer, _clock + 2 * RenewTicks);
+        }
+
+        // Separate from the discovery cadence. At rest the only work is a clock comparison.
+        public void Update()
+        {
+            if (_unloaded || ++_clock < _nextCheck) return;
+            _nextCheck = long.MaxValue;
+            foreach (var item in _slots)
+            {
+                var slot = item.Value;
+                if (slot.Current != null && !Keep(slot.Current))
+                {
+                    slot.Current = null;
+                    Registrations--;
+                }
+                if (slot.Candidate != null && !Keep(slot.Candidate))
+                    slot.Candidate = null;
+                if (slot.Current == null && slot.Candidate == null) _expired.Add(item.Key);
+            }
+            foreach (ulong id in _expired) _slots.Remove(id);
+            _expired.Clear();
+            foreach (var peer in _due)
+                if (peer.Next <= _clock && Known(peer)) SendState(peer);
+            _due.Clear();
+        }
+
+        private bool Keep(Peer peer)
+        {
+            if (_clock - peer.Contact >= ExpireTicks) return false;
+            if (peer.Next <= _clock) _due.Add(peer);
+            else Schedule(peer, peer.Next);
+            return true;
+        }
+
+        private bool Known(Peer peer)
+        {
+            Slot slot;
+            return _slots.TryGetValue(peer.Id, out slot) && (peer == slot.Current || peer == slot.Candidate);
+        }
+
+        /// <summary>Pass the local human's id on a host. Returns a revision only on its first confirmation by this peer.</summary>
+        public long? Receive(ushort channel, byte[] bytes, ulong sender, bool fromServer, ulong? host = null)
+        {
+            if (_unloaded) return null;
+            if (channel != SignalWire.Channel || sender == 0 || (fromServer && host != sender))
             {
                 Rejected++;
+                return null;
+            }
+            Guid key;
+            long revision;
+            if (SignalWire.ReadRegistration(bytes, out key))
+                Register(sender, key);
+            else if (SignalWire.ReadConfirmation(bytes, out key, out revision))
+                return Confirm(sender, key, revision);
+            else
+            {
+                Rejected++;
+                if (!_versionWarning && SignalWire.WrongVersion(bytes))
+                {
+                    _versionWarning = true;
+                    _log("Scrapyard: warning: incompatible signal protocol from client");
+                }
+            }
+            return null;
+        }
+
+        private void Register(ulong id, Guid key)
+        {
+            Slot slot;
+            if (!_slots.TryGetValue(id, out slot))
+            {
+                if (_slots.Count >= MaxSenders)
+                {
+                    Rejected++;
+                    if (_clock >= _capacityWarning)
+                    {
+                        _capacityWarning = _clock + WarningTicks;
+                        _log("Scrapyard: warning: signal registration capacity reached");
+                    }
+                    return;
+                }
+                slot = new Slot();
+                _slots.Add(id, slot);
+            }
+            if (slot.LastRequest == _clock) { Rejected++; return; }
+            slot.LastRequest = _clock;
+            var peer = slot.Current?.Key == key ? slot.Current : slot.Candidate;
+            if (peer == null || peer.Key != key)
+            {
+                peer = new Peer { Id = id, Key = key, Revision = ++_revision, Contact = _clock };
+                slot.Candidate = peer;
+                SendState(peer);
                 return;
             }
 
-            if (Enabled)
-            {
-                Peer old;
-                if (!_peers.TryGetValue(sender, out old) || old.Key != key)
-                {
-                    if (old != null)
-                        _pending.Remove(old);
-                    if (_pending.Count == MaxPending)
-                    {
-                        _peers.Remove(_pending[0].Id);
-                        _pending.RemoveAt(0);
-                        Warn(ref _capacityWarning, "oldest pending signal registration evicted");
-                    }
+            // A duplicate must not postpone the first retry or reset the set sequence.
+            Contact(peer);
+            Send(id, SignalWire.State(key, peer.Revision, Enabled));
+        }
 
-                    // Even a quick reconnect must be seen in a new roster before absence means departure.
-                    var peer = new Peer { Id = sender, Key = key };
-                    _peers[sender] = peer;
-                    _pending.Add(peer);
-                }
+        private long? Confirm(ulong id, Guid key, long revision)
+        {
+            Slot slot;
+            if (!_slots.TryGetValue(id, out slot)) { Rejected++; return null; }
+            var peer = slot.Current?.Key == key ? slot.Current : slot.Candidate;
+            if (peer == null || peer.Key != key || peer.Revision != revision) { Rejected++; return null; }
+            if (peer == slot.Candidate)
+            {
+                if (slot.Current == null) Registrations++;
+                slot.Current = peer;
+                slot.Candidate = null;
             }
-            Send(sender, SignalWire.Acknowledge(key, Enabled));
+            bool first = !peer.Confirmed;
+            peer.Confirmed = true;
+            Confirmations++;
+            Contact(peer);
+            return first ? (long?)revision : null;
+        }
+
+        // Invalidate every recipient before the first synchronous callback, including on a host.
+        public void SetEnabled(bool enabled)
+        {
+            if (_unloaded || Enabled == enabled) return;
+            _settings.Enabled = enabled;
+            long revision = ++_revision;
+            var peers = new List<Peer>();
+            foreach (var slot in _slots.Values)
+            {
+                if (slot.Current != null) peers.Add(slot.Current);
+                if (slot.Candidate != null) peers.Add(slot.Candidate);
+            }
+            foreach (var peer in peers)
+            {
+                peer.Batch = null;
+                peer.Revision = revision;
+                peer.Confirmed = false;
+                peer.Attempt = 0;
+            }
+            foreach (var peer in peers)
+                if (peer.Revision == revision && Known(peer)) SendState(peer);
         }
 
         internal void Sample(SignalScan scan, List<SignalPlayer> roster, long tick)
         {
+            if (!Enabled || _unloaded) return;
             _tick = tick;
+            long revision = _revision;
             try
             {
                 bool select = false;
                 foreach (SignalPlayer player in roster)
                 {
-                    if (!_peers.ContainsKey(player.SteamId))
+                    Slot slot;
+                    if (!_slots.TryGetValue(player.SteamId, out slot) || slot.Current == null)
                         continue;
                     Vector3D? position;
                     if (!_positions.TryGetValue(player.SteamId, out position) || !position.HasValue)
@@ -116,24 +268,24 @@ namespace Scrapyard.Engine.Signals
                 }
 
                 // Sending can synchronously reach a client. Never enumerate the dictionary across a send.
-                _recipients.AddRange(_peers.Values);
+                foreach (var slot in _slots.Values)
+                    if (slot.Current != null) _recipients.Add(slot.Current);
                 foreach (Peer peer in _recipients)
                 {
-                    if (!Current(peer))
+                    if (!Current(peer) || peer.Revision > revision)
                         continue;
                     Vector3D? position;
                     if (!_positions.TryGetValue(peer.Id, out position))
                     {
-                        if (peer.Listed)
-                            _peers.Remove(peer.Id);
+                        if (peer.Batch != null) peer.Batch.Retry = true;
                         continue;
                     }
-                    if (!peer.Listed)
+                    if (peer.Batch == null)
                     {
-                        _pending.Remove(peer);
-                        peer.Listed = true;
+                        if (!position.HasValue) continue;
+                        peer.Batch = new Delivery();
                     }
-                    Deliver(peer, position);
+                    Deliver(peer, peer.Batch, position);
                 }
             }
             finally
@@ -147,20 +299,20 @@ namespace Scrapyard.Engine.Signals
 
         private bool Current(Peer peer)
         {
-            Peer current;
-            return _peers.TryGetValue(peer.Id, out current) && peer == current;
+            Slot slot;
+            return Enabled && _slots.TryGetValue(peer.Id, out slot) && peer == slot.Current;
         }
 
-        private void Deliver(Peer peer, Vector3D? position)
+        private void Deliver(Peer peer, Delivery batch, Vector3D? position)
         {
-            bool transition = position.HasValue != peer.Live;
-            peer.Live = position.HasValue;
-            if (!peer.Live && !transition && !peer.Retry)
+            bool transition = position.HasValue != batch.Live;
+            batch.Live = position.HasValue;
+            if (!batch.Live && !transition && !batch.Retry)
                 return;
 
             var display = new SignalDisplay(_settings);
             _near.Clear();
-            if (peer.Live)
+            if (batch.Live)
             {
                 double limit = display.DeliveryLimitSquared;
                 foreach (SignalMarker marker in _eligible)
@@ -175,14 +327,14 @@ namespace Scrapyard.Engine.Signals
                 }
             }
 
-            bool force = transition || peer.Retry || _tick >= peer.RefreshAt;
-            if (!force && !peer.Unavailable && display.Same(peer.Display) && SameMarkers(peer.Last, _near))
+            bool force = transition || batch.Retry || (batch.Early && peer.Confirmed) || _tick >= batch.RefreshAt;
+            if (!force && !batch.Unavailable && display.Same(batch.Display) && SameMarkers(batch.Last, _near))
                 return;
 
-            byte[][] packets = SignalWire.Pack(peer.Key, peer.Sequence + 1, display, _near);
+            byte[][] packets = SignalWire.Pack(peer.Key, peer.Revision, batch.Sequence + 1, display, _near);
             if (packets == null)
             {
-                peer.Retry = true;
+                batch.Retry = true;
                 InvalidBatches++;
                 Warn(ref _invalidWarning, "cannot encode signal set because local settings or marker data are invalid");
                 return;
@@ -191,25 +343,27 @@ namespace Scrapyard.Engine.Signals
             bool unavailable = SignalWire.IsUnavailable(packets);
             if (unavailable)
             {
-                if (!force && peer.Unavailable)
+                if (!force && batch.Unavailable)
                     return;
                 Warn(ref _overflowWarning, "signal set exceeds 64 messages, hiding markers until it fits");
             }
 
             // Consume a sequence even on partial failure. The next sample retries from current world data.
-            peer.Sequence++;
-            peer.Retry = true;
+            batch.Early = !peer.Confirmed;
+            batch.Sequence++;
+            batch.Retry = true;
             foreach (byte[] packet in packets)
-                if (!Current(peer) || !Send(peer.Id, packet))
+                if (!Current(peer) || peer.Batch != batch || !Send(peer.Id, packet))
                     return;
 
-            peer.Retry = false;
-            peer.RefreshAt = _tick + RefreshTicks;
-            peer.Display = display;
-            peer.Unavailable = unavailable;
-            peer.Last.Clear();
+            if (!Current(peer) || peer.Batch != batch) return;
+            batch.Retry = false;
+            batch.RefreshAt = _tick + RefreshTicks;
+            batch.Display = display;
+            batch.Unavailable = unavailable;
+            batch.Last.Clear();
             if (!unavailable)
-                peer.Last.AddRange(_near);
+                batch.Last.AddRange(_near);
         }
 
         private static bool SameMarkers(List<SignalMarker> last, List<SignalMarker> current)
@@ -248,8 +402,8 @@ namespace Scrapyard.Engine.Signals
         public void Unload()
         {
             _unloaded = true;
-            _peers.Clear();
-            _pending.Clear();
+            _slots.Clear();
+            Registrations = 0;
         }
     }
 }

@@ -59,12 +59,19 @@ namespace Scrapyard.Engine.Signals
         }
 
         private long? _start;
+        private long _revision;
         private Caption[] _captions;
 
         /// <summary>Supply a null frame when the local body or camera is unavailable.</summary>
         public void Draw(long tick, int hud, SignalFrame? frame, SignalDisplay display, SignalMarker[] markers,
-            Func<Vector3D, Vector3D> project, Action<SignalGlyph> draw)
+            Func<Vector3D, Vector3D> project, Action<SignalGlyph> draw, long revision = 0)
         {
+            if (_revision != revision)
+            {
+                _revision = revision;
+                _start = null;
+                _captions = null;
+            }
             if (markers == null || markers.Length == 0)
             {
                 _captions = null;
@@ -75,9 +82,7 @@ namespace Scrapyard.Engine.Signals
             if (!frame.HasValue || !frame.Value.Valid || !display.Valid)
                 return;
 
-            if (!_start.HasValue)
-                _start = tick;
-            long phase = (tick - _start.Value) % (60L * display.IntervalSeconds);
+            long phase = (tick - (_start ?? tick)) % (60L * display.IntervalSeconds);
             if ((hud != 1 && hud != 2) || phase >= 60L * display.VisibleSeconds)
                 return;
 
@@ -93,6 +98,8 @@ namespace Scrapyard.Engine.Signals
                 SignalGlyph glyph;
                 if (!Locate(view, marker.Centre, project, out glyph))
                     continue;
+                // A hidden HUD or a set outside camera range cannot consume the first pulse.
+                if (!_start.HasValue) _start = tick;
                 if (_captions == null)
                     _captions = new Caption[markers.Length];
                 glyph.Colour = marker.Colour;

@@ -114,7 +114,7 @@ namespace Scrapyard.Engine.Settings
                 s => s.Loot.ContainersPerTick, (s, v) => s.Loot.ContainersPerTick = v, 0, int.MaxValue));
             fields.Add(Field<bool>(defaults, "Signals.Enabled", "", SettingType.Boolean,
                 "Show periodic HUD markers for undiscovered sites.",
-                s => s.Signals.Enabled, (s, v) => s.Signals.Enabled = v, 0, 1, timing: SettingTiming.Immediate, chatWritable: false));
+                s => s.Signals.Enabled, (s, v) => s.Signals.Enabled = v, 0, 1, timing: SettingTiming.Immediate));
             fields.Add(Field<double>(defaults, "Signals.VisibleRange", "metres", SettingType.Double,
                 "Maximum marker distance from the active camera.",
                 s => s.Signals.VisibleRange, (s, v) => s.Signals.VisibleRange = v, 0, MaxDistanceMetres, positive: true, timing: SettingTiming.NextScan));

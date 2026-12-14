@@ -23,14 +23,36 @@ namespace Scrapyard.UnitTests.Signals
             return new SignalMarker { Id = 1, Label = "Épave", Colour = 0xffc341, Centre = new Vector3D(0, 0, -metres) };
         }
 
-        private bool Draw(long tick, int hud = 1, bool ready = true)
+        private bool Draw(long tick, int hud = 1, bool ready = true, long revision = 1)
         {
             _drawn.Clear();
             _projections = 0;
             _view.Draw(tick, hud, ready ? _frame : (SignalFrame?)null, _display, _markers,
                 point => { _projections++; return _projected; },
-                glyph => { _glyph = glyph; _drawn.Add(glyph.Distance); });
+                glyph => { _glyph = glyph; _drawn.Add(glyph.Distance); }, revision);
             return _drawn.Count != 0;
+        }
+
+        [Fact]
+        public void OnlyTheFirstDrawableMarkerStartsAPulseForEachRevision()
+        {
+            Assert.False(Draw(0, 0));
+            Assert.True(Draw(180));
+            Assert.False(Draw(360));
+            Assert.False(Draw(361, ready: false, revision: 3));
+            Assert.False(Draw(400, 0, revision: 3));
+            _markers = new[] { Marker(9000) };
+            Assert.False(Draw(600, revision: 3));
+            _markers = new[] { Marker(5000) };
+            _projected = new Vector3D(double.NaN);
+            Assert.False(Draw(800, revision: 3));
+            _projected = Vector3D.Zero;
+            Assert.True(Draw(990, revision: 3));
+            Assert.True(Draw(1169, revision: 3));
+            Assert.False(Draw(1170, revision: 3));
+            // No Draw between off/on, and the next set has the same size.
+            Assert.True(Draw(1171, revision: 5));
+            Assert.False(Draw(1351, revision: 5));
         }
 
         [Fact]
@@ -95,7 +117,8 @@ namespace Scrapyard.UnitTests.Signals
         [InlineData(3, false)]
         public void HudModesDoNotResetTheClock(int mode, bool visible)
         {
-            Assert.Equal(visible, Draw(0, mode));
+            Assert.True(Draw(0));
+            Assert.Equal(visible, Draw(1, mode));
             Assert.False(Draw(180));
             Assert.True(Draw(900));
         }

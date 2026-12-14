@@ -78,7 +78,7 @@ namespace Scrapyard.UnitTests.Settings
             {
                 disk.Calls.Clear();
                 string reply = disk.Run(f.Key + " " + f.Default);
-                if (f.Key == "Logging.Debug" || f.Key == "Signals.Enabled")
+                if (f.Key == "Logging.Debug")
                 {
                     Assert.Contains("edit XML while stopped", reply);
                     Assert.Contains("edit XML while stopped", disk.Run(f.Key));
@@ -89,14 +89,14 @@ namespace Scrapyard.UnitTests.Settings
                 }
                 Assert.Equal(SettingSource.WorldFile, disk.Service.File.Resolution.SourceOf(f));
                 Assert.Contains("(world)", reply);
-                if (f.Key == Switch) { Assert.Contains("active now", reply); immediate++; }
+                if (f.Key == Switch || f.Key == "Signals.Enabled") { Assert.Contains("active now", reply); immediate++; }
                 else if (f.Timing == SettingTiming.NextScan) { Assert.Contains("next scan", reply); scan++; }
                 else { Assert.Contains("saved for next world load", reply); delayed++; }
                 Assert.Contains("(default)", disk.Run("reset " + f.Key));
                 Assert.Equal(SettingsTemplate.Render(), disk.Text);
                 Assert.False(disk.Files.ContainsKey(Pending));
             }
-            Assert.Equal(new[] { 25, 4, 1, 2 }, new[] { delayed, scan, immediate, manual });
+            Assert.Equal(new[] { 25, 4, 2, 1 }, new[] { delayed, scan, immediate, manual });
         }
 
         [Fact]

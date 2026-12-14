@@ -173,7 +173,8 @@ namespace Scrapyard.Game
             _server = true;
             SettingsService = new SettingsService(
                 GameSettingsFile.Load(line => MyLog.Default.WriteLineAndConsole(LogPrefix + line)),
-                () => Director == null ? (bool?)null : Director.Enabled, enabled => Director.Enabled = enabled);
+                () => Director == null ? (bool?)null : Director.Enabled, enabled => Director.Enabled = enabled,
+                () => _link?.Server?.Enabled, enabled => _link.Server.SetEnabled(enabled));
             string action = Settings.Created ? "created" : Settings.Bytes == null ? "failed to load" : "read";
             MyLog.Default.WriteLineAndConsole(LogPrefix + "settings: " + action + " " + SettingsResolution.FileName
                 + ", world overrides=" + Settings.Overrides + (Settings.ExceptionType == null ? "" : " (" + Settings.ExceptionType + ")"));

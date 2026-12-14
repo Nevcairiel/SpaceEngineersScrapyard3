@@ -34,7 +34,7 @@ namespace Scrapyard.Game.Signals
                 return;
             if (client.Markers == null || client.Markers.Length == 0)
             {
-                _view.Draw(tick, 0, null, client.Display, null, _project, _draw);
+                _view.Draw(tick, 0, null, client.Display, null, _project, _draw, client.Revision);
                 return;
             }
 
@@ -63,7 +63,7 @@ namespace Scrapyard.Game.Signals
             _camera = camera;
             try
             {
-                _view.Draw(tick, session.Config.HudState, frame, client.Display, client.Markers, _project, _draw);
+                _view.Draw(tick, session.Config.HudState, frame, client.Display, client.Markers, _project, _draw, client.Revision);
             }
             finally
             {
