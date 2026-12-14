@@ -354,7 +354,10 @@ inputs give deterministic values, origins and diagnostics.
 
 ### Task 3 — Store and wire world settings
 
-See the [detailed Task 3 plan](2026-12-14-phase-11-task-3-world-storage.md)
+**Completed and approved on 2026-12-14.** The plan is in `83db208`
+and the code and tests are in `24dba31`.
+See [verification notes](../Scrapyard-Implementation-Notes.md#phase-11-task-3-world-storage)
+and the [detailed Task 3 plan](2026-12-14-phase-11-task-3-world-storage.md)
 for file handling, startup order, service wiring and verification.
 
 Read on the server in time for `ContentLoader.Load` and

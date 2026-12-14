@@ -8,16 +8,21 @@ Both independent reviews found no blockers. The work is local on
 `master`. Check `git status -sb` and `git log -5 --oneline` before
 resuming. Push only on request.
 
-**Phase 11 is complete through Task 2.** Hendrik approved the
-[probe results](../Scrapyard-Implementation-Notes.md#phase-11-task-1-probe)
-after Fable 5.2's review. Commit `ff57255` includes the code, tests
-and both probes under `tests/probes/`. Hendrik approved the reviewed
-[Task 2 plan](2026-12-14-phase-11-task-2-settings.md) in `215ca4f`.
-Commit `89637bc` covers the [Task 2 results](../Scrapyard-Implementation-Notes.md#phase-11-task-2-settings-and-value-sources)
-for the pure reader, template, validation and content origins. Next,
-plan [Task 3](2026-12-14-phase-11-authoring-and-settings.md#task-3--store-and-wire-world-settings)
-for storage and live consumers. No world settings file is generated
-by Task 2.
+**Phase 11 is complete through Task 3.** Task 1 [probe results](../Scrapyard-Implementation-Notes.md#phase-11-task-1-probe)
+are in `ff57255` and `6cb0225`. Both probes live under `tests/probes/`.
+The [Task 2 plan](2026-12-14-phase-11-task-2-settings.md) is in `215ca4f`.
+The reader, template, validation and content origins are in `89637bc`,
+with [verification notes](../Scrapyard-Implementation-Notes.md#phase-11-task-2-settings-and-value-sources)
+in `915924f`.
+
+Hendrik approved the [Task 3 plan](2026-12-14-phase-11-task-3-world-storage.md)
+in `83db208` and the implementation and tests in `24dba31`.
+Read the [storage and service results](../Scrapyard-Implementation-Notes.md#phase-11-task-3-world-storage)
+before planning [Task 3a](2026-12-14-phase-11-authoring-and-settings.md#task-3a--compact-chat-for-existing-and-new-commands).
+The server now creates and reads the admin file on load. Chat edits
+and live signal switching are still ahead. The latest suite passed
+3058 unit tests and 41 Torch cases (35 + 6). All eight standalone
+checks passed. The dev configuration was restored and Torch stopped.
 
 Task 2 covers world settings metadata. Hendrik added
 [Task 3b](2026-12-14-phase-11-authoring-and-settings.md#task-3b--command-metadata)
@@ -66,15 +71,21 @@ Use the Phase 10 rules below for signals, saves and test coverage.
 | Measurement | Read [piece frames](../Scrapyard-Implementation-Notes.md#piece-frame-footprint-and-ground-height-design-42) and [measurement notes](../Scrapyard-Implementation-Notes.md#measure-command-design-9). Start with `Engine/Prefabs/PieceMeasurer.cs` and `Engine/Tracking/ClusterTable.cs`. A tracked grid has a piece and prefab index. Index −1 denotes a detached part. Account for pasted grids, missing reference grids and frame overrides. |
 | Admin commands | `Engine/Commands/AdminCommand.cs` defines the current syntax. `Game/Commands/CommandServer.cs` checks admin rights before decoding requests. The [command channel](../Scrapyard-Implementation-Notes.md#admin-commands-design-9) carries a ticket and UTF-8 text. Measurement needs the requesting client's camera and a client-side clipboard result. Neither is in the current protocol. |
 | Drawing | `Game/Signals/SignalHud.cs` shows how to obtain the active view and draw on a client. The design calls for differently coloured parent and child axes and footprint boxes. Verify the drawing and selection APIs in the installed game before choosing the implementation. |
-| World settings | `Game/ScrapyardSession.cs` loads content on the server in `LoadData` and sets up tracking and services in `BeforeStart`. Some settings are objects and others are constants. Trace consumers before deciding when to apply changes. See [settings and budgets](../Scrapyard-Reimplementation-Design.md#10-performance-budgets). |
+| World settings | `Game/ScrapyardSession.cs` loads content on the server in `LoadData` and sets up tracking and services in `BeforeStart`. Read the loaded values from the session and use the phase plan’s application table for chat edits. See [settings and budgets](../Scrapyard-Reimplementation-Design.md#10-performance-budgets). |
 | Storage and logging | Read [persistence](../Scrapyard-Implementation-Notes.md#persistence-design-54-8) and [logging](../Scrapyard-Implementation-Notes.md#logging-design-9). The storage path uses the session name and script assembly. Test and core assemblies have separate folders. Opening a writer truncates the file. World backups and Save As do not carry these files along. |
 | Reload | `Engine/Content/ContentLoader.cs` builds the registry. Check outstanding spawns, queued loot and signal selection before deciding whether live reload is feasible. [Design §12](../Scrapyard-Reimplementation-Design.md#12-left-to-the-builder) leaves that decision open. |
 
-**Settings to trace.** The session constructs `DirectorSettings`,
-`LootSettings` and `SignalSettings`. `SpawnSettings` and `TrackingSettings`
-currently use constants. See also `ContentValidator.StaticBurial` (0.5 m)
-and `GroundSamples.MostForOnePiece` (100000 samples). The proposed
-world file has no agreed schema yet.
+**World settings.** Use `ScrapyardSession.Settings` for the retained
+`SettingsFile` and `SettingsResolution`. The startup snapshot keeps
+exact bytes and a BOM flag. Before Task 4 writes anything, check
+`CanWrite` and compare the file with the snapshot. The director,
+signals and loot currently share the typed objects in
+`Settings.Resolution.Values`. Parse proposed edits into a fresh
+resolution and keep a separate runtime copy before applying live
+changes. Never mutate the accepted resolution in place. Keep values
+pending restart separate from the active values. The file limit is
+64 KiB. Storage follows the session name and script assembly. Preserve the
+per-piece sample cap of 100000 independently of the per-tick budget.
 
 **Phase 10 announces the signal switch at registration.** A disabled reply
 stops retries and leaves no registration on the server. Phase 10
@@ -102,7 +113,7 @@ the [approved plan](2026-12-13-phase-10-signals.md) and the
   with the switch state even when off. When off, keep no registration
   and build or send no marker sets, including empty sets and refreshes.
   The game's checkpoint still includes the saved table.
-  Admin file settings belong to phase 11.
+  Phase 11 Task 3 added startup configuration.
 - Themes default **on**. Authors get `Enabled`, `Label` and `Colour` only.
   Invalid fields inherit independently from the defining mod's defaults,
   then the built-ins (`true`, `Salvage`, `#FFC341`). Labels allow up to 64 UTF-8

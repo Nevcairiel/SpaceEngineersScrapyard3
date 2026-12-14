@@ -3001,6 +3001,129 @@ all 2915 unit tests. Both reviewers checked the retained Torch evidence.
 
 ## Admin commands (design §9)
 
+### Phase 11 Task 3 world storage
+
+Hendrik approved the [Task 3 plan](plans/2026-12-14-phase-11-task-3-world-storage.md)
+in `83db208`. The code and tests are in `24dba31`.
+The server and local host load `ScrapyardSettings.xml`
+in `ScrapyardSession.LoadData` before content validation. A remote
+client skips the file entirely. The existing owner checks still wait
+for factions in `BeforeStart`. No world id or change to the saved table.
+
+**Operating the file.** Start once to generate the commented template,
+stop the world, edit and restart. Search the game log for
+`Scrapyard: settings:`. The count includes explicit values equal to
+defaults. Invalid values can fall back individually or as a pair.
+A malformed document selects built-in defaults. No existing file is
+repaired automatically. If first-use creation leaves an empty file,
+restore a backup or remove the empty file while stopped to regenerate.
+Manual edits during play have no effect until the next load.
+
+The path under the saves root is
+`<session name>\Storage\<script assembly>\ScrapyardSettings.xml`.
+The game changes a colon to a hyphen in the session name. A local
+core uses `ScrapyardCore_Scrapyard`. The suite uses
+`ScrapyardTests_ScrapyardTests`. The [Task 1 probe](#phase-11-task-1-probe)
+records the observed Workshop assembly name. Keep the XML backup
+separately. Save As and world backups omit it and restoring a backup
+can leave a newer file in place. Check the destination after changing
+the session name or switching core packages. Copy the file there if
+needed. Use distinct session names for independently configured saves.
+
+**Implementation and limitations.**
+
+- [GameSettingsFile](../mods/ScrapyardCore/Data/Scripts/Scrapyard/Game/Settings/GameSettingsFile.cs)
+  uses the binary world-storage API for raw bytes. The file is ordinary
+  UTF-8 XML. [SettingsFile](../mods/ScrapyardCore/Data/Scripts/Scrapyard/Engine/Settings/SettingsFile.cs)
+  reads at most 65537 bytes and accepts up to 65536 including an optional
+  UTF-8 BOM. Decoding is strict. Keep the retained bytes, text and BOM
+  flag for detecting changes before a future chat write. An encoding
+  declaration must agree with UTF-8. Generated files use LF without BOM.
+- Read in the installed game, version 01_211_019. Both the existence
+  check and `MyClassicFileProvider.Open` can hide access errors.
+  `MyAPIUtilities` turns a null stream into `FileNotFoundException`.
+  Creation requires a negative existence check, that exception at open
+  and a second negative check. An accessible file wins even if the
+  first check returned false. An observed file followed by any read
+  failure blocks writing. The API cannot distinguish persistent false
+  negatives from absence or create atomically. Avoid concurrent edits.
+  Creation closes the writer before exact readback verification.
+- Fable's plan review identified repeated searches on unterminated XML
+  after the root. The settings reader now scans from the next opening
+  delimiter and anchors each match there, including the root check.
+  In a local unit run, four 64 KiB cases with repeated comment or
+  processing-instruction openers took 1–12 ms each including test setup.
+- One load supplies the director, clearance checks, runner, jobs, tracker,
+  loot, signal scan and delivery. Static measurement and standing use
+  the same per-structure minimum burial. Split attribution and loot
+  wait use the same inclusive window. The runner shares one sample
+  limit with the director and counts completed spots even when a plan
+  throws. A final spot or piece can still go over the tick budget.
+  Per-step work uses a wide counter and the block charge saturates at
+  the largest int. `Logging.Debug` is resolved for Task 6.
+- The existing `/sy director` command still changes only the running
+  switch. The saved startup value remains separate. Live settings edits,
+  signal switching and error reports remain in Tasks 4, 5 and 6.
+
+**Verification, 2026-12-14.** Fable 5.2 approved the initial result
+with no blockers. The reviewed runs under `SY-Phase11-Work\Task3` were
+`Suite-20261214-183614` (3053 unit tests, 34 + 6 cases, run
+`2026-12-14T17:39:42.4582945Z`) and `Standalone-20261214-184001`
+(six launches). The review identified coverage gaps and non-XML
+whitespace accepted outside the root. The follow-up rejects that input,
+clarifies the storage failure log and adds regression tests.
+
+Final evidence under `SY-Phase11-Work\Task3\Suite-20261214-184937`.
+Build with zero warnings or errors. All 3058 unit tests passed (3017
+before this task). Torch on 01_211_019 passed 35 + 6 cases across two
+starts, run `2026-12-14T17:53:27.5427235Z`. The new cases are `settings-first`,
+`settings-second` and `split-custom-window`. The runner now sets the
+disposable session name to `SYTest` so its world storage is replaced
+with the disposable save each run. It leaves the old `SY Test` folder
+alone. Both processes used the linked test assembly.
+
+- First start created the 8171-byte LF template without BOM.
+  All values used built-in defaults. The real director was on and
+  signals were off. The game cases also exercised a seven-block budget
+  across jobs and 503 samples shared by the director and runner,
+  including an injected director failure.
+- With a three-tick timeout the runner kept a working piece through
+  tick three and failed it on the fourth. The tracker forgot an ended
+  record just after a one-tick memory. The same cut that untracked a
+  grid under the default split window kept all three grids in the
+  record under a 60-frame window. The separate grid clearance check
+  distinguished candidates 1 cm on either side of a 123 m clearance.
+- The unit tests also cover the temporary director switch across two
+  resolutions of the same XML, a second BOM, non-XML trailing spaces
+  and a file that appears on recheck but cannot be opened.
+- After the first process exited the runner installed the
+  [second-start fixture](../tests/settings/SecondStart.xml). It has a
+  UTF-8 BOM, a non-ASCII comment and two overrides. On restart the
+  director and its grid check both used 321 m clearance. The runner
+  used 497 samples. The minimum player distance stayed at 2500 m and
+  the block budget at 1000. The file stayed byte-identical.
+
+**Separate local core checks.** `Standalone-20261214-185339` holds
+eight offline launches with the core assembly, the XML files, hashes,
+log excerpts and configuration restore check. The first attempt at
+the harness stopped before launching Torch because the configuration
+setter required a string. The corrected harness passed all six initial checks. The final run added a locked file and a director warning.
+
+| Launch | Observed result |
+| --- | --- |
+| A with example and add-on | Created the same template as the suite. Director on. |
+| Second folder sharing A's session name | Read A's one explicit override after editing the template while stopped. Director off. No file in the other folder. |
+| Distinct name B with example alone | Fresh template and director on. |
+| B after copying A's complete XML | Read one override. Director off. Identical SHA-256 before and after load. |
+| B with truncated XML | Malformed XML diagnostic, zero overrides, writes blocked and director on. |
+| B with bad sample count and valid director switch | Reported the bad value and selected 500 samples. Kept the director off. |
+| B with an exclusive file lock | The open failed. The server used defaults, blocked writes and left the director-off file unchanged. |
+| B after releasing the lock, with AreaRadius 111 m | Director off. One warning for the radius below the maximum spawn distance. |
+
+Neither damaged file changed on disk. The harness restored the dev
+configuration byte for byte and left no Torch process running. No
+Workshop changes, player sessions or personal saves were involved.
+
 ### Phase 11 Task 2 settings and value sources
 
 The [Task 2 plan](plans/2026-12-14-phase-11-task-2-settings.md) is in

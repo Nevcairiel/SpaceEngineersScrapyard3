@@ -422,9 +422,9 @@ terrain under the whole footprint:
 - **A piece with a static grid stands upright by gravity and is sunk.** Its bottom lies
   `GroundOffset` under the highest ground (an offset above 0 counts as 0), and goes down
   further, as far as it takes, to be 0.5 m under the lowest ground: the lower of the two. So
-  no edge hangs in the air, and on flat ground a static piece is 0.5 m in at least. The 0.5 m
-  make up for what lies between the samples; they are a fixed value for now and can become
-  a setting.
+  no edge hangs in the air, and on flat ground a static piece is 0.5 m in at least. The examples
+  here use the default `Spawn.StaticBurial` of 0.5 m to allow for terrain between samples.
+  The server applies the configured value in both validation and placement.
   - Where the ground differs by less than the offset allows, all of it lies within the band
     the offset stands for, a foundation: never above its top, never less than 0.5 m above
     its bottom.
@@ -1015,12 +1015,12 @@ from 1.
 
 The director runs on the server, once every `RunIntervalTicks` of the engine's clock (§5.4),
 and evaluates at most `PlayersPerRun` players in a run. A player is evaluated every
-`EvaluationIntervalTicks`. It is on when the session starts; an admin can switch it off and
-on (§9). It is not started in a session whose saved cluster table could not be read (§8):
+`EvaluationIntervalTicks`. Startup follows `Director.Enabled` (default on). An admin can switch it
+off and on during play (§9). It is not started in a session whose saved cluster table could not be read (§8):
 what it placed would be checked against clusters it does not know.
 
-**The settings,** with the defaults as built (`DirectorSettings`). They are values in code
-until the settings file exists (§9); a tick is 1/60 s at full simulation speed.
+**Director settings.** The server takes these defaults from `DirectorSettings` and applies
+world overrides on load (§9). A tick is 1/60 s at full simulation speed.
 
 | Setting | Default | What it is |
 |---|---|---|
@@ -1948,7 +1948,7 @@ single player and on a dedicated server. See the [player results](Scrapyard-Impl
 for range, discovery, persistence and remote camera checks.
 
 **World settings.** The same settings apply to all themes. Only the admin
-will be able to change them through the world file (§9).
+can change them through the world file (§9).
 
 | Setting | Default |
 | --- | --- |
@@ -1960,15 +1960,16 @@ will be able to change them through the world file (§9).
 
 ## 9. Configuration and admin
 
-**Available after Phase 10.** The server checks game setup, loads
-content and writes to the game log. The current commands are
-`/sy help`, `/sy theme`, `/sy structure`, `/sy clusters`, `/sy repeat`
-and `/sy director`. The director switch resets on restart. The world
-signal switch defaults to off and has no admin command yet.
+**Available through Phase 11 Task 3.** The server checks game setup,
+reads world settings, loads content and writes to the game log.
+The current commands are `/sy help`, `/sy theme`, `/sy structure`,
+`/sy clusters`, `/sy repeat` and `/sy director`. The latter changes
+the running director temporarily. On restart the server uses
+`Director.Enabled` again. The world signal switch defaults to off.
 
-**For Phase 11 planning.** The world settings file, measurement,
-debug drawing, content inspection and dedicated engine log described
-below are proposals. Live reload remains open under
+**Later Phase 11 tasks** cover chat edits, measurement, debug drawing,
+content inspection and the dedicated log. Manual settings changes
+apply when the world loads. Content reload is discussed in
 [§12](#12-left-to-the-builder).
 
 **Game setup.** Four world settings matter, and the engine logs a warning at load, on the
@@ -1983,20 +1984,27 @@ server, for each that is wrong:
   simulate grids far from every player, so loose pieces spawned out there don't settle until
   someone comes near.
 
-**Proposed world settings.** The engine currently uses code defaults
-for world settings, including the director's (§5.1).
-- Read `ScrapyardSettings.xml` from world storage on load. Only
-  `Version` is an attribute on the root. Give each setting its own
-  element inside a group. Generate documentation above each example
-  with its purpose, default, units, valid values and chat timing.
-  Start with all examples commented out. Active elements override
-  built-in defaults. Reset restores the commented default example.
+**World settings.** On the first server or host load, Scrapyard creates
+`ScrapyardSettings.xml` in the game's world storage. Stop the world
+before editing. Look under the saves root in
+`<session name>\Storage\<script assembly>`. With the local mod the
+assembly folder is `ScrapyardCore_Scrapyard`.
+
+- Save as UTF-8, with or without a BOM, up to 64 KiB including the BOM.
+  Keep `Version="1"` on the root. Each group contains one documented
+  example per setting. Uncomment an example to override its default.
+  For example, `<Enabled>true</Enabled>` inside `Signals` enables
+  markers on the next load.
+- Startup keeps independent valid overrides. A bad spawn-distance
+  bound or signal duration resets both members of its pair to built-in
+  defaults for this load. An unreadable document uses all defaults.
+  Check the game log for diagnostics. Existing files are left untouched.
 - The file is portable across saves. Copy it unchanged into the
   destination's core storage folder. Missing or commented settings
   use built-in defaults. Saves sharing a storage root, session-name folder
   and script assembly use the same file. Use distinct session names
   for independent settings and back up the XML separately.
-- Chat writes preserve comments and stop if a manual edit conflicts.
+- Planned chat writes will preserve comments and stop if a manual edit conflicts.
   Reload the world to adopt the edit or restore the previously loaded
   file to resume chat writes.
 - An explicit admin value in the world file takes precedence over
