@@ -129,7 +129,8 @@ namespace Scrapyard.Game.Commands
             MyLog.Default.WriteLineAndConsole("Scrapyard: command from " + sender + ": " + text.Trim());
             if (command.Kind == CommandKind.Help)
             {
-                CommandWire.SendLines(AdminCommands.Help.Split('\n'), "Commands", reply, true);
+                var catalogue = CommandCatalogue.Default;
+                CommandWire.SendLines(catalogue.HelpLines(), catalogue.HelpTopic, reply, true);
                 return;
             }
 

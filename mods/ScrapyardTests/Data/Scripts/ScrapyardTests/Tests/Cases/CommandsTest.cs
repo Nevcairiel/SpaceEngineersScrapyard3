@@ -273,13 +273,33 @@ namespace Scrapyard.Tests.Cases
 
             // The session's own server, as the session wired it, with what spawns nothing. Its
             // table is fed by other cases: the totals' numbers are theirs.
-            _replies.Clear();
-            ScrapyardSession.Commands.Run("/sy help", 0, _replies.Add);
-            if (_replies.Count != 1 || _replies[0] != "Commands\n" + AdminCommands.Help)
+            var catalogue = CommandCatalogue.Default;
+            string help = catalogue.HelpTopic + "\n" + string.Join("\n", catalogue.HelpLines());
+            string[] helpRows = help.Split('\n');
+            if (helpRows.Length != 9 || helpRows[0] != "Commands (/sy [help])"
+                || helpRows[1] != "/sy theme <id> [seed <n>] [here | at <place>]"
+                || helpRows[2] != "/sy structure <id> [seed <n>] [here | at <place>]"
+                || helpRows[3] != "/sy repeat <cluster id> [here | at <place>]"
+                || helpRows[4] != "/sy clusters [within <metres>] (default 10000 m)"
+                || helpRows[5] != "/sy director [on | off] (until restart)"
+                || helpRows[6] != "Spawn ahead. Repeat defaults to original site."
+                || helpRows[7] != "Quote IDs with spaces. Mod/Id for duplicates."
+                || helpRows[8] != "Place = x y z or pasted GPS.")
             {
-                yield return "the session's server gave for help " + Replies();
+                yield return "unexpected command reference: " + help;
                 yield break;
             }
+            foreach (string request in new[] { "/sy", "/sy help" })
+            {
+                _replies.Clear();
+                ScrapyardSession.Commands.Run(request, 0, _replies.Add);
+                if (_replies.Count != 1 || _replies[0] != help)
+                {
+                    yield return "the session's server gave for " + request + " " + Replies();
+                    yield break;
+                }
+            }
+            MyLog.Default.WriteLineAndConsole(LogPrefix + "help verified, " + Encoding.UTF8.GetByteCount(help) + " bytes\n" + help);
 
             // The session's server has the session's director, which is on: the run starts
             // it on, and no case switches it.
@@ -318,7 +338,7 @@ namespace Scrapyard.Tests.Cases
             // --- help ---
             _replies.Clear();
             server.Run("/sy help", 0, _replies.Add);
-            if (_replies.Count != 1 || _replies[0] != "Commands\n" + AdminCommands.Help)
+            if (_replies.Count != 1 || _replies[0] != help)
             {
                 yield return "help gave " + Replies();
                 yield break;
@@ -672,7 +692,7 @@ namespace Scrapyard.Tests.Cases
             delayed.Receive(CommandWire.Pack(LongTicket, "/sy structure " + standing.Id + " seed 5" + at), 0, wire(late));
             var other = new List<string>();
             delayed.Receive(CommandWire.Pack("second", "/sy"), 0, (ticket, body) => other.Add(ticket + "|" + body));
-            if (late.Count != 1 || other.Count != 1 || other[0] != "second|Commands\n" + AdminCommands.Help)
+            if (late.Count != 1 || other.Count != 1 || other[0] != "second|" + help)
             {
                 yield return "expected just progress and an independent ticketed help reply before the first update";
                 yield break;
@@ -720,14 +740,14 @@ namespace Scrapyard.Tests.Cases
             promoted = true;
             _replies.Clear();
             guarded.Receive(CommandWire.Pack(LongTicket, "/sy help"), 8, ticketed);
-            if (_replies.Count != 1 || _replies[0] != LongTicket + "|Commands\n" + AdminCommands.Help)
+            if (_replies.Count != 1 || _replies[0] != LongTicket + "|" + help)
             {
                 yield return "help immediately after promotion gave " + Replies();
                 yield break;
             }
             _replies.Clear();
             guarded.Receive(CommandWire.Pack("t7", "/sy help"), 7, ticketed);
-            if (_replies.Count != 1 || _replies[0] != "t7|Commands\n" + AdminCommands.Help)
+            if (_replies.Count != 1 || _replies[0] != "t7|" + help)
             {
                 yield return "help from an admin through Receive gave " + Replies();
                 yield break;

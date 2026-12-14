@@ -618,8 +618,7 @@ namespace Scrapyard.UnitTests.Commands
         [Fact]
         public void TheHelpNamesTheDefaultDistance()
         {
-            // The help is a constant, which can't be made from another constant's number.
-            Assert.Contains("default " + ClusterList.DefaultWithin.ToString(System.Globalization.CultureInfo.InvariantCulture) + " m", AdminCommands.Help);
+            Assert.Contains("default " + ClusterList.DefaultWithin.ToString(System.Globalization.CultureInfo.InvariantCulture) + " m", string.Join("\n", CommandCatalogue.Default.HelpLines()));
         }
     }
 }

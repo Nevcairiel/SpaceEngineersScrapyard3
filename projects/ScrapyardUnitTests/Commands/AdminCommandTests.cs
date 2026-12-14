@@ -196,18 +196,21 @@ namespace Scrapyard.UnitTests.Commands
         [Fact]
         public void TheHelpNamesEveryCommand()
         {
-            Assert.Contains("/sy theme <id>", AdminCommands.Help);
-            Assert.Contains("/sy structure <id>", AdminCommands.Help);
-            Assert.Contains("/sy clusters [within <metres>]", AdminCommands.Help);
-            Assert.Contains("/sy repeat <cluster id> [here | at <place>]", AdminCommands.Help);
-            Assert.Contains("/sy director [on | off]", AdminCommands.Help);
-            Assert.Equal(8, AdminCommands.Help.Split('\n').Length);
+            var catalogue = CommandCatalogue.Default;
+            Assert.Contains("/sy [help]", catalogue.HelpTopic);
+            string[] lines = catalogue.HelpLines().ToArray();
+            Assert.Equal(8, lines.Length);
+            Assert.Contains("/sy theme <id> [seed <n>] [here | at <place>]", lines);
+            Assert.Contains("/sy structure <id> [seed <n>] [here | at <place>]", lines);
+            Assert.Contains("/sy clusters [within <metres>] (default 10000 m)", lines);
+            Assert.Contains("/sy repeat <cluster id> [here | at <place>]", lines);
+            Assert.Contains("/sy director [on | off] (until restart)", lines);
         }
 
         [Fact]
         public void TheHelpSaysThatOffHoldsUntilTheServerRestarts()
         {
-            string line = AdminCommands.Help.Split('\n').Single(l => l.StartsWith("/sy director [on | off] ", System.StringComparison.Ordinal));
+            string line = CommandCatalogue.Default.HelpLines().Single(l => l.StartsWith("/sy director [on | off] ", System.StringComparison.Ordinal));
 
             Assert.Contains("until restart", line);
         }
@@ -215,9 +218,7 @@ namespace Scrapyard.UnitTests.Commands
         [Fact]
         public void TheHelpSaysBothFormsOfAPlace()
         {
-            Assert.Contains("/sy theme <id> [seed <n>] [here | at <place>]", AdminCommands.Help);
-            Assert.Contains("/sy structure <id> [seed <n>] [here | at <place>]", AdminCommands.Help);
-            Assert.Contains("Place = x y z or pasted GPS.", AdminCommands.Help);
+            Assert.Contains("Place = x y z or pasted GPS.", CommandCatalogue.Default.HelpLines());
         }
 
         [Fact]

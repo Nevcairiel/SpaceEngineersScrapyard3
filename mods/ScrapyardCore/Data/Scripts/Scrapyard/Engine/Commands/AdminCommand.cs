@@ -4,16 +4,6 @@ using VRageMath;
 
 namespace Scrapyard.Engine.Commands
 {
-    public enum CommandKind
-    {
-        Help,
-        Theme,
-        Structure,
-        Clusters,
-        Repeat,
-        Director,
-    }
-
     /// <summary>A line an admin typed for the engine, taken apart.</summary>
     public sealed class AdminCommand
     {
@@ -51,16 +41,7 @@ namespace Scrapyard.Engine.Commands
     public static class AdminCommands
     {
         /// <summary>What every line for the engine starts with, in any case.</summary>
-        public const string Prefix = "/sy";
-
-        public const string Help = "/sy theme <id> [seed <n>] [here | at <place>]\n"
-            + "/sy structure <id> [seed <n>] [here | at <place>]\n"
-            + "/sy repeat <cluster id> [here | at <place>]\n"
-            + "/sy clusters [within <metres>] (default 10000 m)\n"
-            + "/sy director [on | off] (until restart)\n"
-            + "Spawn ahead. Repeat at original site unless overridden.\n"
-            + "Quote IDs with spaces. Use Mod/Id for duplicates.\n"
-            + "Place = x y z or pasted GPS.";
+        public const string Prefix = CommandCatalogue.Prefix;
 
         private const string SeeHelp = ". /sy help";
 
@@ -68,10 +49,10 @@ namespace Scrapyard.Engine.Commands
         private const int MostEchoed = 40;
 
         /// <summary>How the game starts a GPS entry, in capitals only, as it reads one.</summary>
-        private const string GpsStart = "GPS:";
+        private const string GpsStart = CommandCatalogue.GpsStart;
 
         /// <summary>The longest name of a GPS entry the game reads.</summary>
-        private const int MostGpsName = 32;
+        private const int MostGpsName = CommandCatalogue.MostGpsName;
 
         private const string GpsExpected = "at needs a GPS entry as the game copies it, GPS:<name>:<x>:<y>:<z>:, or three numbers";
 
@@ -82,6 +63,11 @@ namespace Scrapyard.Engine.Commands
         /// and is wrong; the error is a line for the one who typed it.
         /// </summary>
         public static bool TryParse(string text, out AdminCommand command, out string error)
+        {
+            return TryParse(CommandCatalogue.Default, text, out command, out error);
+        }
+
+        public static bool TryParse(CommandCatalogue catalogue, string text, out AdminCommand command, out string error)
         {
             command = null;
             error = null;
@@ -98,7 +84,7 @@ namespace Scrapyard.Engine.Commands
 
             List<Word> words = Words(trimmed.Substring(Prefix.Length), out error);
             if (error == null)
-                command = Read(words, out error);
+                command = Read(catalogue, words, out error);
             if (error == null)
                 return true;
 
@@ -112,10 +98,9 @@ namespace Scrapyard.Engine.Commands
             public string Text;
             public bool Quoted;
 
-            /// <summary>Whether it is this word of the syntax: unquoted, in any case.</summary>
-            public bool Is(string word)
+            public CommandField Option(CommandDefinition definition)
             {
-                return !Quoted && string.Equals(Text, word, System.StringComparison.OrdinalIgnoreCase);
+                return Quoted ? CommandField.None : definition.Option(Text);
             }
         }
 
@@ -151,7 +136,9 @@ namespace Scrapyard.Engine.Commands
                 }
 
                 int start = i;
-                if (words.Count > 0 && words[words.Count - 1].Is("at") && string.CompareOrdinal(text, i, GpsStart, 0, GpsStart.Length) == 0)
+                if (words.Count > 0 && !words[words.Count - 1].Quoted
+                    && string.Equals(words[words.Count - 1].Text, CommandCatalogue.PlaceWord, System.StringComparison.OrdinalIgnoreCase)
+                    && string.CompareOrdinal(text, i, GpsStart, 0, GpsStart.Length) == 0)
                 {
                     int name = i + GpsStart.Length;
                     int colon = text.IndexOf(':', name);
@@ -165,59 +152,50 @@ namespace Scrapyard.Engine.Commands
             }
         }
 
-        private static AdminCommand Read(List<Word> words, out string error)
+        private static AdminCommand Read(CommandCatalogue catalogue, List<Word> words, out string error)
         {
             error = null;
-            if (words.Count == 0 || words[0].Is("help"))
+            CommandDefinition definition = words.Count > 0 && words[0].Quoted
+                ? null : catalogue.Find(words.Count == 0 ? null : words[0].Text);
+            if (definition == null)
             {
-                if (words.Count > 1)
-                    error = "'" + Echo(words[1].Text) + "' after help is not understood";
-                return new AdminCommand { Kind = CommandKind.Help };
+                string word = words.Count == 0 ? "" : words[0].Text;
+                error = "'" + Echo(word) + "' is not understood: " + catalogue.Names();
+                return null;
             }
 
-            var command = new AdminCommand();
-            string what;
-            if (words[0].Is("theme"))
+            var command = new AdminCommand { Kind = definition.Kind };
+            switch (definition.Kind)
             {
-                command.Kind = CommandKind.Theme;
-                what = "theme";
-            }
-            else if (words[0].Is("structure"))
-            {
-                command.Kind = CommandKind.Structure;
-                what = "structure";
-            }
-            else if (words[0].Is("clusters"))
-            {
-                command.Kind = CommandKind.Clusters;
-                return Clusters(words, command, out error);
-            }
-            else if (words[0].Is("repeat"))
-            {
-                command.Kind = CommandKind.Repeat;
-                return Repeat(words, command, out error);
-            }
-            else if (words[0].Is("director"))
-            {
-                command.Kind = CommandKind.Director;
-                return Director(words, command, out error);
-            }
-            else
-            {
-                error = "'" + Echo(words[0].Text) + "' is not understood: theme, structure, clusters, repeat, director or help";
-                return command;
+                case CommandKind.Help:
+                    if (words.Count > 1)
+                        error = "'" + Echo(words[1].Text) + "' after " + definition.Name + " is not understood";
+                    return command;
+                case CommandKind.Clusters:
+                    return Clusters(definition, words, command, out error);
+                case CommandKind.Repeat:
+                    return Repeat(definition, words, command, out error);
+                case CommandKind.Director:
+                    return Director(definition, words, command, out error);
+                case CommandKind.Theme:
+                case CommandKind.Structure:
+                    break;
+                default:
+                    error = "unsupported command";
+                    return null;
             }
 
-            if (words.Count < 2 || words[1].Text.Length == 0 || words[1].Is("seed") || words[1].Is("at") || words[1].Is("here"))
+            if (words.Count < 2 || words[1].Text.Length == 0 || words[1].Option(definition) != CommandField.None)
             {
-                error = what + " needs the id of a " + what + " after it";
+                error = definition.Name + " needs the id of a " + definition.Name + " after it";
                 return command;
             }
 
             command.Id = words[1].Text;
             for (int i = 2; i < words.Count && error == null;)
             {
-                if (words[i].Is("seed"))
+                CommandField field = words[i].Option(definition);
+                if (field == CommandField.Seed)
                 {
                     int seed;
                     string given = i + 1 < words.Count ? words[i + 1].Text : null;
@@ -230,7 +208,7 @@ namespace Scrapyard.Engine.Commands
 
                     i += 2;
                 }
-                else if (!PlaceOption(words, ref i, command, out error))
+                else if (!PlaceOption(field, words, ref i, command, out error))
                 {
                     error = "'" + Echo(words[i].Text) + "' is not understood: seed <number>, at <x> <y> <z>, at <GPS entry> or here";
                 }
@@ -241,11 +219,11 @@ namespace Scrapyard.Engine.Commands
 
         // Reads "at <place>" or "here" at words[i] into the command and moves i past it.
         // False, with i where it was, when the word is neither.
-        private static bool PlaceOption(List<Word> words, ref int i, AdminCommand command, out string error)
+        private static bool PlaceOption(CommandField field, List<Word> words, ref int i, AdminCommand command, out string error)
         {
             error = null;
-            bool at = words[i].Is("at");
-            if (!at && !words[i].Is("here"))
+            bool at = field == CommandField.At;
+            if (!at && field != CommandField.Here)
                 return false;
 
             if (command.Here && at || command.At != null && !at)
@@ -265,12 +243,12 @@ namespace Scrapyard.Engine.Commands
             return true;
         }
 
-        private static AdminCommand Clusters(List<Word> words, AdminCommand command, out string error)
+        private static AdminCommand Clusters(CommandDefinition definition, List<Word> words, AdminCommand command, out string error)
         {
             error = null;
             for (int i = 1; i < words.Count && error == null; i += 2)
             {
-                if (!words[i].Is("within"))
+                if (words[i].Option(definition) != CommandField.Within)
                 {
                     error = "'" + Echo(words[i].Text) + "' is not understood: within <metres>";
                     break;
@@ -289,11 +267,11 @@ namespace Scrapyard.Engine.Commands
             return command;
         }
 
-        private static AdminCommand Repeat(List<Word> words, AdminCommand command, out string error)
+        private static AdminCommand Repeat(CommandDefinition definition, List<Word> words, AdminCommand command, out string error)
         {
             error = null;
             long id;
-            string given = words.Count > 1 && !words[1].Is("at") && !words[1].Is("here") ? words[1].Text : null;
+            string given = words.Count > 1 && words[1].Option(definition) == CommandField.None ? words[1].Text : null;
             if (given == null || !long.TryParse(given, NumberStyles.None, CultureInfo.InvariantCulture, out id) || id < 1)
             {
                 // Ids are given from 1 up.
@@ -306,7 +284,7 @@ namespace Scrapyard.Engine.Commands
             // No seed: the record's is the one that gives the same cluster again.
             for (int i = 2; i < words.Count && error == null;)
             {
-                if (!PlaceOption(words, ref i, command, out error))
+                if (!PlaceOption(words[i].Option(definition), words, ref i, command, out error))
                     error = "'" + Echo(words[i].Text) + "' is not understood: at <x> <y> <z>, at <GPS entry> or here";
             }
 
@@ -314,17 +292,18 @@ namespace Scrapyard.Engine.Commands
         }
 
         // "director", "director on" or "director off", and nothing after.
-        private static AdminCommand Director(List<Word> words, AdminCommand command, out string error)
+        private static AdminCommand Director(CommandDefinition definition, List<Word> words, AdminCommand command, out string error)
         {
             error = null;
-            if (words.Count > 1 && words[1].Is("on"))
+            CommandField field = words.Count > 1 ? words[1].Option(definition) : CommandField.None;
+            if (field == CommandField.On)
                 command.Switch = true;
-            else if (words.Count > 1 && words[1].Is("off"))
+            else if (field == CommandField.Off)
                 command.Switch = false;
 
             int understood = command.Switch == null ? 1 : 2;
             if (words.Count > understood)
-                error = "'" + Echo(words[understood].Text) + "' is invalid. Use /sy director [on | off]";
+                error = "'" + Echo(words[understood].Text) + "' is invalid. Use " + definition.Syntax;
             return command;
         }
 

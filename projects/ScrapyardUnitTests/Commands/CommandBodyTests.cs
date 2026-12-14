@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Text;
 using Scrapyard.Engine.Commands;
 using Xunit;
@@ -35,17 +36,42 @@ namespace Scrapyard.UnitTests.Commands
             Assert.Equal(new[] { "\nx\n" }, Pack(false, "", "x", ""));
         }
 
-        [Fact]
-        public void CurrentHelpUsesLessThanHalfItsOldBytes()
+        [Theory]
+        [InlineData("en-US")]
+        [InlineData("de-DE")]
+        public void CurrentHelpFitsOnePrivateMessage(string culture)
         {
-            string body = Assert.Single(Pack(true, AdminCommands.Help.Split('\n')));
-            Assert.Equal("Commands\n" + AdminCommands.Help, body);
-            Assert.InRange(Encoding.UTF8.GetByteCount(body), 1, 496);
-            Assert.Contains("Mod/Id", body);
-            Assert.Contains("Quote IDs with spaces", body);
-            Assert.Contains("Spawn ahead", body);
-            Assert.Contains("Repeat at original site", body);
-            Assert.DoesNotContain("\n\n", body);
+            const string expected = "Commands (/sy [help])\n"
+                + "/sy theme <id> [seed <n>] [here | at <place>]\n"
+                + "/sy structure <id> [seed <n>] [here | at <place>]\n"
+                + "/sy repeat <cluster id> [here | at <place>]\n"
+                + "/sy clusters [within <metres>] (default 10000 m)\n"
+                + "/sy director [on | off] (until restart)\n"
+                + "Spawn ahead. Repeat defaults to original site.\n"
+                + "Quote IDs with spaces. Mod/Id for duplicates.\n"
+                + "Place = x y z or pasted GPS.";
+            var previous = CultureInfo.CurrentCulture;
+            try
+            {
+                CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(culture);
+                // Build the definitions (including the range hint) under this culture.
+                var catalogue = new CommandCatalogue();
+                var messages = new List<string>();
+                CommandWire.SendLines(catalogue.HelpLines(), catalogue.HelpTopic, messages.Add, true);
+                string body = Assert.Single(messages);
+                Assert.Equal(expected, body);
+                byte[] packet = CommandWire.Pack("0123456789abcdef", body);
+                Assert.Equal(17 + Encoding.UTF8.GetByteCount(expected), packet.Length);
+                Assert.InRange(packet.Length - 17, 1, 496);
+                string ticket, text;
+                Assert.True(CommandWire.TryUnpack(packet, out ticket, out text));
+                Assert.Equal("0123456789abcdef", ticket);
+                Assert.Equal(expected, text);
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = previous;
+            }
         }
 
         [Fact]
