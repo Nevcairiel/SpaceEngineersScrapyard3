@@ -1122,13 +1122,18 @@ Any different upload needs its own staged-content and target confirmation.
   At or behind the camera plane, use the camera's right and up components
   directly so the arrow cannot flip or divide by zero. Choose right for
   a point directly behind. Skip an undefined direction at the camera.
-  Keep the arrow in theme colour, with label and distance inside the
-  viewport. Return to the dot when in view. No independent timer or GPS
-  entry. The existing probe still clips off-screen points.
-- Draw a 16 × 16 px `WhiteDot` centred on the result. Draw the resolved
-  label and nearest whole metres with the `White` font, centred 12 px
-  below the icon centre at scale 0.7. Use the theme RGB for icon and
-  text and a black shadow offset by one pixel. Check both assets before
+  Keep the arrow in theme colour with distance inside the viewport.
+  Return to the dot when in view. No independent timer or GPS entry.
+  The existing probe still clips off-screen points.
+- **GPS-style labels requested by Hendrik.** Centre a 16 × 16 px
+  `WhiteDot` on an in-view point. Show the name above it at scale
+  0.7, fully opaque within 3% of viewport width from the crosshair,
+  fading quadratically to zero at 15%. No name on an edge arrow.
+  Centre distance below the dot, scaling from 0.7 near the crosshair
+  to 0.5 away. Keep distance on screen beside edge arrows. Use metres
+  below 1 km and kilometres thereafter, up to one and two decimal
+  places respectively. Omit trailing zeroes, for example `5 km`.
+  Use the `White` font, theme RGB and a one-pixel black shadow. Check assets before
   drawing, retry missing assets and avoid partial output when unavailable.
   Keep asset and formatting caches session-owned and bounded by the current
   set. Avoid per-frame string creation for unchanged label and distance.
@@ -1142,8 +1147,9 @@ Any different upload needs its own staged-content and target confirmation.
   and recovery. Verify HUD modes, invalid inputs, inside/equal/outside
   range, different camera and body, all four edges, corners, points on
   and behind the camera plane, transitions between dot and arrow,
-  nonzero offsets, two aspect ratios, rounding, RGB and label
-  formatting. Exercise both ends with supplied transport and real scan.
+  nonzero offsets, two aspect ratios, name fade boundaries, compact
+  units, text placement, rounding and RGB. Exercise both ends with
+  supplied transport and real scan.
 - Exercise role routing, delayed host readiness, immediate local reply,
   wrong channels/direction, no sends before registration, late callbacks,
   repeated teardown, partial registration failure and isolated faults.
