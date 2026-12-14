@@ -453,6 +453,9 @@ Try both timestamp settings. Never change player preferences in the mod.
 
 ### Task 3b — Command metadata
 
+See the [detailed Task 3b plan](2026-12-14-phase-11-task-3b-command-metadata.md)
+for command forms, generated output, parser compatibility and tests.
+
 Replace the hand-written help in `Engine/Commands/AdminCommand.cs`
 with help rendered from the command definitions. Cover `help`, `theme`,
 `structure`, `clusters`, `repeat` and `director`, including bare `/sy`
