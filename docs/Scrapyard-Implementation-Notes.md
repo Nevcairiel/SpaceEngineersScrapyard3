@@ -3001,6 +3001,47 @@ all 2915 unit tests. Both reviewers checked the retained Torch evidence.
 
 ## Admin commands (design §9)
 
+**SY Authoring Tool, Phase 11 planning.** Checked in the
+installed binaries on 2026-12-14. `IMyCharacter.EquippedTool` returns
+an entity. `MySessionComponentBase.HandleInput` and `VRage.ModAPI.IMyInput`
+expose input handling and new button presses. `IMyGui` exposes chat
+entry and cursor visibility. Inventory insertion needs a capacity
+check before `IMyInventory.AddItems` and verification afterwards.
+These are individual API findings. A distinct non-craftable item,
+equipping it on a stock client, recognising its identity on both
+ends and handling input without other effects still need a game probe.
+
+The game's `MyControlsSpace.RELOAD` uses `MyStringId.GetOrCompute("RELOAD")`.
+The mod input interface exposes `IsNewGameControlPressed` with that
+id. `MyVRageInput` checks for blocked controls and looks up the
+current binding. `GetGameControl` and `IMyControl.IsControlAssigned`
+can help with hints. Check default and changed bindings, including
+an unassigned action, with the actual equipped item before relying
+on this in play.
+
+**Chat sender and timestamps.** Checked in the installed game code on
+2026-12-14. The core's `CommandClient.Author` currently supplies
+`Scrapyard` for both command echoes and replies. Phase 11 will omit
+the echo and group related lines under `SY`. `MyAPIUtilities.ShowMessage` passes the sender and text to
+`MyHud.Chat.ShowMessage`. In `MyHudControlChat`, the game reads
+`ShowChatTimestamp` once for the whole message list, draws the time
+when enabled and appends the sender separator itself. The standard
+chat path has no per-message timestamp switch. The built-in
+`/timestamp off` and `/timestamp on` commands in `MyChatCommands`
+save that player's preference for all chat.
+
+The scripted and coloured paths (`MyVisualScriptLogicProvider.SendChatMessage`
+and `SendChatMessageColored`) also reach `MyHudChat.ShowMessage` through
+`multiplayer_ScriptedChatMessageReceived`. `IMyUtilities.SendMessage` sends
+to global chat in multiplayer and would expose private replies. None
+of these paths skips the timestamp. A short multiline reply can use
+one local `ShowMessage` call with embedded `\n`. The chat control draws
+the timestamp and sender once per item, then `MyRichLabel.Append`
+splits the body into lines. This was read in the binaries and has
+not been tested in play here. `CommandWire.TryUnpack` already separates
+the ticket at the first newline and preserves later newlines in the
+body, so grouping reply lines needs no change to the packet format.
+
 Built in phase 6, task 8: `/sy help`, `/sy theme <id> [seed <n>] [at <x> <y> <z>]` and
 `/sy structure <id> [seed <n>] [at <x> <y> <z>]`. Built in phase 7, task 8: `/sy clusters
 [within <metres>]` and `/sy repeat <cluster id> [here | at <place>]`, and for the three
@@ -3952,6 +3993,9 @@ camera to the server or return clipboard text.
   calls it in several places (`Sync/ChatManager.cs`, `Sync/ChatMessage.cs`). It must run on the
   admin's client. On a dedicated server the server computes the result and sends the text to
   that client, as MES does with its `ClipboardPayload`.
+  The installed helper returns `void` and assigns the platform clipboard
+  property. A normal return alone cannot confirm the exact text arrived.
+  Verify by pasting on the client in the Phase 11 probe.
 - A spawned piece's grids are found through the cluster table (`ClusterTable.Find` by
   entity id). Each grid's entry holds its piece, its structure and its index within its
   prefab (`TrackedGrid.Grid`; -1 for a part that came loose), so the measure command can

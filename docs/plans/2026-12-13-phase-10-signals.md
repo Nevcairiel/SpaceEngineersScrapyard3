@@ -266,15 +266,15 @@ themes that allow signals produce them. This switch does not disable
 spawning or change the director's settings.
 
 **Invalid signal values.** Resolve each of the three attributes independently.
-Use the first valid value from the admin's per-theme override (phase 11),
-the theme, its content mod's defaults and finally the built-in default. Skip omitted
+The Phase 11 decision keeps theme values in content XML. Use the first
+valid value from the theme, its content mod's defaults and finally the
+built-in default. Skip omitted
 values silently. For an invalid value, log a warning naming the source and
 field, then continue down that list. Keep the theme and its other valid
 settings. The global admin switch still applies and defaults to off.
 
 For example, a theme with a valid label and an invalid colour keeps its
-label. The admin's colour wins if set and valid. Otherwise use the mod's
-colour, falling back to amber if necessary.
+label. Use the mod's default colour, falling back to amber if necessary.
 An invalid `Enabled="False"` or `Enabled="0"` inherits in the same way.
 That can resolve to true if no valid setting disables the theme. The
 world switch must still be on before a signal can appear.

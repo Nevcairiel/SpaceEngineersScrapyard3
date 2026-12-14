@@ -8,14 +8,29 @@ Both independent reviews found no blockers. The work is local on
 `master`. Check `git status -sb` and `git log -5 --oneline` before
 resuming. Push only on request.
 
-**Next, plan authoring tools and world settings.** There is no approved
-Phase 11 plan or implementation yet. Start with the
+**Resume with [Phase 11 Task 1](2026-12-14-phase-11-authoring-and-settings.md#task-1--prove-game-integration-points).**
+Fable 5.2 reviewed the first draft and found no blocker. Hendrik
+approved the revised plan with a checkpoint after Task 10.
+Hendrik requested world settings only. Keep the XML portable across
+saves with just `Version` on the root and one documented element per
+setting inside its group. Commented examples inherit. A key alone reads the value,
+a supplied value writes it directly to the world file and `reset`
+removes the override. Signal switching applies immediately to connected
+players. Theme and structure inspection stays read-only. On join,
+admins receive a notice only if errors exist. The admin requests
+clipboard reports with `/sy errors` and `/sy content`. The plan adds
+one admin-granted, non-craftable SY Authoring Tool. Reload cycles
+Measure, Loot, Ground and Processing. Right-click cycles modes.
+Restore the last tool and each tool's last mode on re-equip.
+Prove the handheld item and bindings on a stock client in
+Task 1. Read the
 [roadmap](2026-12-09-roadmap.md#phase-11-planning-inputs) and
 [design §9](../Scrapyard-Reimplementation-Design.md#9-configuration-and-admin).
 The acceptance example is a car placed in a hangar in creative mode.
 An author should be able to select the hangar, measure the car, paste
 the returned XML into a pinned slot and reproduce that placement.
-The sequence of tasks and command syntax are still open.
+Hendrik chose automatic support detection for `/sy measure`. Use
+`ground` or `fixed` to override it or resolve an ambiguous result.
 
 ### Where to start reading
 
@@ -40,11 +55,11 @@ currently use constants. See also `ContentValidator.StaticBurial` (0.5 m)
 and `GroundSamples.MostForOnePiece` (100000 samples). The proposed
 world file has no agreed schema yet.
 
-**The signal switch is announced at registration.** A disabled reply
-stops retries and leaves no registration on the server. If Phase 11
-supports changing the switch during a session, decide how connected
-clients learn about both transitions. Phase 10 tested switching it
-between sessions by loading a different test build.
+**Phase 10 announces the signal switch at registration.** A disabled reply
+stops retries and leaves no registration on the server. Phase 10
+tested switching between sessions by loading a different test build.
+[Phase 11 Task 5](2026-12-14-phase-11-authoring-and-settings.md#task-5--switch-signals-during-play)
+proposes the protocol change needed for live chat edits.
 
 ### What Phase 10 delivered
 
@@ -181,7 +196,8 @@ run both servers together.
 - See the [review findings](../Scrapyard-Implementation-Notes.md#phase-10-review)
   for the spectator-camera and rounding caveats. Light HUD and third
   person were not reported separately for the integrated display.
-  Dedicated non-admin command testing belongs to Phase 11a.
+  The Phase 11 plan brings the dedicated non-admin command test forward
+  from Phase 11a because commands will write settings and send reports.
 
 ### Working agreement
 

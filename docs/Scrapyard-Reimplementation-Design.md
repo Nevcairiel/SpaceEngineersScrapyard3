@@ -286,8 +286,8 @@ element and attribute.
   pool ids share one namespace, and a clash is a validation error. Another mod's definition
   is named with that mod's id in front: `Ref="Scrapyard/Sheds"` (§4.1).
 - Mistakes are reported, not silently ignored. Validation names the mod, file, id and the
-  offending value. An admin sees a short error summary in chat when they join, on dedicated
-  servers too.
+  offending value. Phase 11 calls for a private notice when an admin
+  joins a world with errors, including on a dedicated server (§9).
 
 **Structure.** One placeable piece. It wraps a vanilla prefab and says how to put it on the
 ground.
@@ -1985,15 +1985,29 @@ server, for each that is wrong:
 
 **Proposed world settings.** The engine currently uses code defaults
 for world settings, including the director's (§5.1).
-- An XML file in world storage (`ReadFileInWorldStorage`), read on load. It holds **only the
-  values the admin has set**. On first run the engine writes it as a template: every setting
-  listed in a comment with its current default, and nothing active. A value takes effect when
-  the admin uncomments or adds it.
+- Read `ScrapyardSettings.xml` from world storage on load. Only
+  `Version` is an attribute on the root. Give each setting its own
+  element inside a group. Generate documentation above each example
+  with its purpose, default, units, valid values and chat timing.
+  Start with all examples commented out. Active elements override
+  inherited values. Reset restores the commented default example.
+- The file is portable across saves. Copy it unchanged into the
+  destination's core storage folder. Missing or commented settings
+  inherit there. Saves sharing a storage root, session-name folder
+  and script assembly use the same file. Use distinct session names
+  for independent settings and back up the XML separately.
+- Chat writes preserve comments and stop if a manual edit conflicts.
+  Reload the world to adopt the edit or restore the previously loaded
+  file to resume chat writes.
 - Which value applies: the world file, then a content mod's suggestion (§4.2), then the
   engine's built-in default.
-- Contains `Enabled`, all distances and radii, the per-area limit, per-tick budgets,
-  chances and timing. Optional per-theme overrides cover weight, disabled
-  and the three signal fields from §4.2.
+- Contains world settings such as the director switch, distances,
+  radii, per-area limit, per-tick budgets, chances and timing. Theme
+  and structure values remain in content XML. Admins can inspect them.
+- In the Phase 11 plan, `/sy settings <key>` reads a world value,
+  `/sy settings <key> <value>` writes it to the world file and
+  `/sy settings reset <key>` removes the explicit world override.
+  Changes to the world signal switch apply to connected players immediately.
 - The world file wins over content suggestions. Only the admin controls
   the separate world signal switch, both signal ranges and both timers
   (§8a). Content mods cannot suggest these values.
@@ -2002,7 +2016,7 @@ for world settings, including the director's (§5.1).
 secure message handler). All start with `/sy`; `/sy help` lists them. A line that starts
 with `/sy` is taken out of the chat, so other players don't see it. Whoever is no admin is
 told so once and then ignored. Replies go to the one who typed, and to nobody else.
-A reply travels as one message per line, and a client drops a message over 2000 bytes
+Through Phase 10 a reply travels as one message per line. A client drops a message over 2000 bytes
 without a word. So every line of every answer is fitted to the room a message has beside
 its ticket, 1983 bytes: a longer line is cut at a character and ends in `…`. An error that
 repeats a word the admin typed repeats at most 40 characters of it; the id of a theme or
@@ -2082,21 +2096,43 @@ structure is repeated whole.
   `at` together are refused. The place must be on a planet: within 1000 m over its highest
   ground.
 
+**Compact chat in Phase 11.** Omit the local command echo. Use `SY` as
+the sender for all core chat output. Group related reply lines into
+one message so the sender and optional timestamp appear once. Split
+between lines as needed to fit 1983 UTF-8 bytes including line breaks.
+Send progress immediately and completion separately. Keep the player's
+global timestamp preference unchanged. The game's `/timestamp off`
+and `/timestamp on` commands control it.
+
 **Proposed authoring and diagnostic commands.** The names and syntax
 below are provisional.
 
-- **Measure** the position and rotation of one piece relative to another, ready to
-  paste as a pinned `Offset`, `Forward` and `Up` in the game's format, plus the `Yaw` for a
-  piece pinned to the ground. Authors place a car in a garage in creative mode and copy the
-  numbers, instead of working them out.
-  - *Two steps, by chat command and crosshair.* Look at the parent (the hangar) and type the
-    "measure from" command; then look at the child (the car) and type the "measure" command.
-    The parent stays selected until it is changed or cleared, so several children are one
-    command each. The engine never guesses the parent.
+- **SY Authoring Tool.** An admin requests one non-craftable handheld
+  item with `/sy tool`. The proposed Reload binding cycles Measure,
+  Loot, Ground and Processing. Right-click cycles the current tool's
+  modes and left-click applies the displayed action. While equipped,
+  show the current tool and mode privately. Remember the last tool
+  and each tool's mode per admin across switches and re-equips in the
+  same session. Retain valid selections and batches. Restoring a choice
+  never repeats an action or changes the clipboard. Handheld and chat
+  actions share the server-side permission and selection checks.
+- **Measure** one piece relative to another and return a paste-ready
+  `Pinned` element. Fixed placement uses `Offset`, `Forward` and `Up`.
+  Ground placement uses `OnGround="true"`, horizontal `Offset` and `Yaw`.
+  - *Handheld selection.* Cycle From, Measure, Add and Export.
+    Select the hangar in From, then the car in Measure. The parent
+    stays selected for subsequent children.
   - *From a grid to a piece.* A ray from the admin's view picks a grid. It is extended to
     every grid mechanically joined to it (rotors, pistons, hinges, wheels). Connectors and
     locked landing gear don't join pieces, so a car parked with its gear locked to the floor
     is its own piece.
+  - *Placement mode.* `/sy measure` checks what currently supports the
+    child using several short downward rays, ignoring its own mechanical
+    group. Terrain support selects ground-relative placement. A grid
+    floor or vehicle bed selects exact placement relative to the chosen
+    parent. Chat explains the choice. Mixed or uncertain support keeps
+    the parent and clipboard intact and prompts the author to use
+    `/sy measure ground` or `/sy measure fixed`.
   - *Each piece's frame* (§4.2). A piece the engine spawned and still tracks is found in the
     cluster table by its grids' entity ids (§8): the entry names its structure and each
     grid's index in the prefab, so the prefab's reference grid is known, and the definition's
@@ -2109,13 +2145,29 @@ below are provisional.
   - *Feedback.* A selected piece's footprint box and frame axes are drawn, parent and child in
     different colours, with a short HUD message naming the piece and its grid count. The
     parent's box stays drawn while it is selected.
-  - *Output.* The XML is copied to the admin's clipboard, and chat shows a one-line summary
-    with the grids used on each side. The child should be at rest when measured: a pinned
-    piece is spawned in exactly that pose.
+  - *Output.* Copy one valid placement to the requesting admin's clipboard.
+    Measure the child at rest. Fixed mode preserves its full relative
+    pose. Ground mode preserves horizontal offset and yaw while the
+    terrain determines height and tilt.
 - **show:** print an item's final values and where each came from (item, profile, mod defaults
   or engine default)
-- list loaded content and validation errors. A short summary of errors is also sent to an
-  admin in chat when they join (§4.2).
+- **Batch measurement.** Keep several measured placements under one
+  selected parent and copy complete sibling slots in selection order.
+  Permit undo before export. A single measurement still copies just
+  the placement. For a line, measure the first panel and specify
+  `Direction` and the edge gap using the existing line rules (§4.2).
+- **Ground contact.** Draw terrain samples and preview the standing
+  height for a trial `GroundOffset` without moving the piece.
+- **Loot authoring.** Copy a selector for the aimed block. Highlight
+  eligible inventory blocks and show where more than one rule matches.
+- **Processing preview.** Show which blocks would be removed or have
+  their inventories cleared. Inspect an unprocessed paste to see
+  helper blocks that would already be gone from a spawned piece.
+- **Content and error reports.** `/sy content` copies the loaded content
+  list and `/sy errors` copies errors and warnings to the requesting
+  admin's clipboard. Chat confirms the copy briefly. On join, only
+  admins in a world with errors receive a single private notice pointing
+  to both commands. Joining leaves the clipboard unchanged.
 - reload content without restarting the session, if the builder provides it (§12)
 - toggle debug logging
 

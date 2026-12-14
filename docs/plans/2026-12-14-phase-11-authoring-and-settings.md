@@ -1,0 +1,931 @@
+# Phase 11 — Authoring tools and world settings
+
+**Approved by Hendrik, 2026-12-14.** Phase 10 closed with
+code `984da0a`, results `8bedc7c` and [handoff](2026-12-14-phase-10-handoff.md)
+`7ff4ed8`. Fable 5.2 reviewed the first draft on 2026-12-14 and found
+no blocker. Hendrik approved the revised plan, including documented
+XML elements and portable settings, and asked to start Task 1.
+
+## Outcomes
+
+1. A server admin can inspect a setting, see where it came from, change
+   it in chat and find that override in the world's XML file. Restarting
+   the world preserves the change. Resetting it restores inheritance.
+2. An admin can switch signals off and back on while players stay
+   connected. A visit made while signals are off still counts.
+3. In creative mode an admin can request an authoring tool, equip it,
+   select a hangar and then a vehicle without reopening chat,
+   copy a valid pinned placement and reproduce the pose with
+   the normal content loader and planner. The drawing shows which
+   pieces and axes were measured.
+4. An admin can diagnose a content error, inspect resolved values and
+   enable detailed logging without filling every player's chat.
+5. An author can export several children together, check terrain
+   contact, copy a loot selector and see which blocks processing would
+   remove or empty before committing those choices to content XML.
+
+Read the [roadmap](2026-12-09-roadmap.md#phase-11-planning-inputs),
+[design §9](../Scrapyard-Reimplementation-Design.md#9-configuration-and-admin),
+[budgets](../Scrapyard-Reimplementation-Design.md#10-performance-budgets)
+and [Phase 10 review](../Scrapyard-Implementation-Notes.md#phase-10-review).
+Code paths below are relative to the
+[core](../../mods/ScrapyardCore/Data/Scripts/Scrapyard).
+
+## Decisions and recommendations
+
+**Hendrik's decisions during planning**
+
+- No live reload of the world settings file is needed. Read manual
+  edits on world load. Admin chat changes must set and write the actual
+  admin world settings directly. No separate save command.
+- Only world settings can be edited. A key alone reads its value.
+  Supply a value after the key to write it. Keep `reset` explicit for
+  removing a world override. Theme and structure definitions stay in
+  content XML. Admin inspection is read-only.
+- Keep the world settings file portable. Use only `Version` on the
+  root. Put each setting in its own element under a group, with
+  documentation above it. A whole file can be copied to another save
+  unchanged. Do not bind it to a world identifier.
+- Changing the world signal switch in chat must affect connected
+  players immediately, including those who joined while it was off.
+- `/sy measure` chooses the placement from what supports the child.
+  Keep `ground` and `fixed` as manual overrides. If support is unclear,
+  ask for a mode and leave the clipboard untouched.
+- `/sy content` and `/sy errors` copy their reports to the requesting
+  admin's clipboard. On join, notify admins only when errors exist
+  and tell them how to request the reports. Never copy on join.
+- Use `SY` for chat. Suppress the local command echo and group related
+  reply lines so the sender and optional timestamp appear only once
+  per message.
+- Provide one handheld authoring item with no crafting recipe. An
+  admin command grants it. Switch between Measure, Loot, Ground and
+  Processing, then select a mode within each tool. Remember the last
+  tool and each tool's mode when switching or re-equipping.
+
+**Proposed scope**
+
+- Build settings first so admins can test signals with the shipping
+  core. Follow with diagnostics and the placement tools. The two
+  tracks meet in stock-client acceptance. Tasks 11–15 cover the
+  additional authoring tools and the handheld item.
+- Keep content loading at session start for this phase. Live content
+  reload is a separate open choice in [design §12](../Scrapyard-Reimplementation-Design.md#12-left-to-the-builder).
+  A registry replacement would need a policy for active director jobs,
+  spawn callbacks, old prefab indices, queued loot and existing markers.
+  Revisit it separately if requested. No file watcher or reload command.
+- Keep the v2 cluster table and content schema version 1. No changes
+  to discovery geometry, the 120-tick sampling interval, camera-based
+  display, placement algorithms or random draws for unchanged settings.
+  Keep Phase 11a investigations and Phase 12 content conversion separate.
+
+## Phase at a glance
+
+| Tasks | Deliverable | How to tell it works |
+| --- | --- | --- |
+| 1 | Verify game capabilities | Document the working storage, camera, drawing and clipboard paths. |
+| 2–3 | World settings | Load a documented template and reuse a settings file unchanged in another save. |
+| 3a | Compact chat | Keep replies private and group related lines under one short sender. |
+| 4 | Chat editing | Save, reset and restart with the expected overrides. |
+| 5 | Connected-player switch | Toggle signals without a reconnect, including a visit while off. |
+| 6 | Diagnostics | Trace an incorrect value to its source and inspect placement decisions. |
+| 7–10 | Authoring checkpoint | Reproduce the car in the hangar from chat and verify settings independently of the handheld item. |
+| 11 | Batch measurement | Copy several complete slots for one parent in selection order. |
+| 12 | Handheld authoring tool | Grant and equip one item, measure and export, then re-equip with the last choices intact. |
+| 13 | Ground contact | Compare terrain samples and preview a change to `GroundOffset`. |
+| 14 | Loot rule authoring | Copy a block selector and see which blocks match each rule. |
+| 15 | Prefab processing | See which blocks would be removed or emptied. |
+| 16 | Acceptance and closeout | Reproduce an edited placement in the game and verify the default configuration. |
+
+## Proposed admin interface
+
+Extend the existing admin-only `/sy` parser and help. Preserve all six
+current commands, including the session-only `/sy director on|off`.
+The strings below are proposed syntax. Reuse quoted ids and qualified
+`Mod/Id` references. Use invariant decimal points and explicit units.
+
+**Compact chat.** Keep typed `/sy` commands private and omit the local
+echo, including on syntax errors. Use `SY` for all core chat messages,
+including local and remote replies, refusals, join notices and clipboard
+confirmations. Show a short multiline answer as one message. The game
+adds the sender and separator on the first line. Preserve the `/sy`
+command prefix, log identifiers and clipboard contents.
+Leave timestamps to the player's [chat preference](../Scrapyard-Implementation-Notes.md#admin-commands-design-9).
+
+| Command | Effect |
+| --- | --- |
+| `/sy settings [group] [page]` | List keys, effective values, units and when changes apply. |
+| `/sy settings Director.SpawnChancePerTrigger` | Show effective value, source, any saved override and next-load value if different. |
+| `/sy settings Director.SpawnChancePerTrigger 0.4` | Validate and persist one world override. Report old value, new value and application time. |
+| `/sy settings Signals.Enabled` | Show the current switch state without changing it. |
+| `/sy settings Signals.Enabled true` | Persist and switch connected players on. The default remains off. |
+| `/sy settings reset Signals.Enabled` | Remove the world override. The world switch falls back to off and applies immediately. |
+| `/sy show theme ScrapyardExample/Farm` | Inspect the theme, including the inherited signal label and colour. |
+| `/sy show structure "(NPC-SY) Hangar #01"` | Show final values and their sources. Support themes, pools and slots as well. |
+| `/sy content` | Copy the loaded mods, counts and content ids to the admin's clipboard. |
+| `/sy errors` | Copy validation errors and warnings, with their sources, to the admin's clipboard. |
+| `/sy debug on`, `/sy debug off` | Convenience forms of the persistent logging setting. |
+| `/sy tool` | Give the requesting admin one non-craftable SY Authoring Tool to equip from their toolbar. |
+| `/sy measure from [as <structure>]` | Select or replace the parent under the crosshair. |
+| `/sy measure [as <structure>]` | Detect support, report the chosen mode and why, then copy one placement element on success. |
+| `/sy measure ground [as <structure>]` | Force terrain-relative placement with horizontal offset and yaw. |
+| `/sy measure fixed [as <structure>]` | Force the exact position and orientation relative to the selected parent. |
+| `/sy measure add [ground\|fixed] [as <structure>]` | Append a child to the current parent's batch without copying. |
+| `/sy measure undo` | Remove the last child from the batch. |
+| `/sy measure export` | Copy the batch as complete sibling `<Slot>` elements. |
+| `/sy measure clear` | Clear the parent, batch and drawing. |
+| `/sy ground [metres]` | Preview terrain contact for the aimed piece with its effective or a trial ground offset. |
+| `/sy ground copy` | Copy the previewed `GroundOffset` attribute. |
+| `/sy loot inspect` | Copy the aimed block's loot selector. |
+| `/sy loot preview [<rules>]` | Highlight matching and unmatched inventory blocks on the aimed piece. |
+| `/sy processing [<rules>]` | Highlight blocks that the processing rules would remove or empty. |
+| `/sy structure <id> [seed <n>] [here \| at <place>] draw` | Spawn through the existing path and preview the resulting piece frame, box and bottom. |
+
+For a setting that changes on next load, an example response is
+`Director.SpawnChancePerTrigger saved as 0.4. Active 0.6 until next world load.`
+A reset affects one field. An effective value equal to an explicit
+override stays explicit until reset. Reject unknown keys, ambiguous ids,
+malformed or overlong values and extra arguments without changing
+anything. Each private chat message has a 1983-byte UTF-8 body budget
+including line breaks. Clipboard reports use a separate delivery path.
+
+## Settings contract
+
+Use `ScrapyardSettings.xml` in server world storage. The root has
+only the schema `Version` attribute. A chat key such as
+`Signals.VisibleRange` maps to the `VisibleRange` child of `Signals`.
+Each scalar value goes in the element text. This convention applies
+to the admin file only. Keep the existing content XML conventions.
+
+Generate all groups on first use. Put each setting's documentation
+in a separate comment immediately above its commented-out example.
+The fresh template has zero active overrides. Missing and commented
+settings inherit. An active element is explicit even when its value
+equals the built-in default. This excerpt shows two active overrides
+after an admin has edited the file.
+
+```xml
+<ScrapyardSettings Version="1">
+  <Director>
+    <!-- Chance of a spawn attempt after the travel trigger.
+         Default 0.6. Range 0 to 1 inclusive. Applies on next world load. -->
+    <SpawnChancePerTrigger>0.4</SpawnChancePerTrigger>
+  </Director>
+
+  <Signals>
+    <!-- Show periodic HUD markers for undiscovered sites.
+         Default false. Accepts true or false. Chat changes apply immediately. -->
+    <Enabled>true</Enabled>
+
+    <!-- Maximum distance from the active camera in metres.
+         Default 8000. Must be positive. Chat changes apply on the next scan. -->
+    <!-- <VisibleRange>8000</VisibleRange> -->
+  </Signals>
+</ScrapyardSettings>
+```
+
+- A single list of supported fields drives parsing, startup validation,
+  formatting, template generation, command help and source reporting.
+  Generate each description, built-in default, units where applicable,
+  allowed range or choices and chat application time from that list.
+  State in the file header that manual edits apply on world load.
+  Use explicit C# 6 accessors. Keep typed settings per session.
+- For eligible global fields resolve each value from world override,
+  then the last usable manifest suggestion in load order, then built-in.
+  Log conflicting suggestions with both sources. Ignore rejected mods.
+  Reserve the world switches, global signal ranges and timers and
+  logging policy for the admin.
+- Accept only world keys in chat and in the world file. Reject theme
+  and structure entries with a clear diagnostic. Theme weights,
+  signal labels, colours, per-theme signal flags and structure fields
+  follow existing content inheritance. Never write content definitions
+  or copy resolved content values into the world file.
+- Parse strings before conversion. Reject non-finite numbers, overflow,
+  wrong types, duplicates, unknown fields and invalid combinations
+  with file, field, bad value and remedy. Keep independent valid fields
+  on load. Fall back as a group for invalid coupled fields, with a
+  warning naming the chosen values. A malformed or newer file stays
+  untouched. Use safe defaults with a clear diagnostic and block writes
+  until the file can be read safely.
+
+### When changes take effect
+
+Every successful chat edit writes the world override before reporting
+success. No reload is needed for a live field. For a startup field, the
+reply explicitly says `saved for next world load` and shows the active
+value as well. This split is proposed except for the live signal switch.
+
+| Group | Proposed application point |
+| --- | --- |
+| `Signals.Enabled` | Immediately after a successful write. See Task 5. |
+| World signal ranges and timings | Next scheduled scan. Recompute affected sets and preserve the pulse origin for ordinary changes. A discovery-range increase can permanently discover sites. |
+| `Director.Enabled` | Persist the startup state and use the existing director switch immediately. A plain `/sy director` toggle remains temporary. An unreadable table still prevents director startup. |
+| Director tuning | Next world load initially. Some checks and jobs capture values at construction. |
+| Spawn budgets, piece timeout, burial, tracking and loot | Next world load initially. Never change the rules midway through a job, split or pending loot fill. |
+| Debug logging | Immediately after a successful write. |
+
+When a write or reset increases discovery range, warn in the reply
+that newly discovered sites will stay discovered if the range is
+lowered. Include this warning in the setting's help and XML comments.
+Test a scan after an increase and after reversing it.
+
+`/sy settings Director.Enabled` reports both the saved startup value
+with its source and the actual running state. Identify a temporary
+`/sy director off` or `on` and any startup failure separately. A saved
+edit or reset of this key supersedes the temporary choice even when
+the saved value was already the same. Unrelated edits leave it alone.
+
+## Work in reviewable tasks
+
+### Task 1 — Prove game integration points
+
+Before relying on a new API, check the installed binaries and whitelist.
+Separate existing findings from the probes still needed. Use a disposable
+test world and a stock client for visual and clipboard checks. No change
+to the release package is needed to choose the approach.
+
+- Verify world storage access early enough for content validation,
+  comment-preserving XML edits, backup and recovery after a failed
+  write, and the different script assembly folders. Compare actual
+  local and Workshop core paths, including two saves sharing a session
+  name, rename, Save As and a backup restore. A writer
+  truncates on open. See [persistence](../Scrapyard-Implementation-Notes.md#persistence-design-54-8).
+- Check camera rays from first person, third person, cockpit, remote
+  camera and spectator. Verify mechanical grouping, live grid and block
+  geometry, the clipboard on the requesting client, and client-only
+  drawing of axes and boxes. Check whether a distant server can resolve
+  the hit and what happens outside client replication range.
+- Verify selection of an individual block on a subgrid, reading the
+  identifiers and names needed for rule matching, and drawing bounded
+  sets of block highlights and terrain points on a stock client.
+- In a disposable test mod, prove that a distinct inert hand item can
+  be granted, placed on the toolbar, equipped, recognised and put away
+  on a host and a stock dedicated client. Verify no recipe is generated.
+  Check click handling, held buttons, UI focus, inventory
+  replication and what the server can verify about the equipped item.
+  Try the game's Reload action with default, remapped and unassigned
+  bindings. Check for input conflicts and verify the displayed hint.
+  Check whether creative players can find and equip it without the
+  grant, including a non-admin. Check toolbar visibility and unintended
+  built-in actions or effects for each input in creative and survival.
+  Record any limitation before choosing the item definitions for Task 12.
+- Test short downward rays from multiple points under a resting piece.
+  Verify that the server can skip hits on all of the child's own grids
+  and distinguish supporting grids from terrain. Use real wheels,
+  slopes and a thin floor above terrain to establish a bounded sample
+  count, contact tolerance and minimum evidence for a reliable choice.
+- Verify a reliable targeted switch notification, reply and local-host
+  callback path. Establish a usable player lifecycle hook or a bounded
+  retry strategy that tolerates a temporary gap in the player list.
+- Check delivery of a multi-message report to a stock client, writing
+  it to that client's clipboard and pasting the exact result. Determine
+  which failures, if any, the mod can detect. Verify
+  a joining admin can receive a notice with signals disabled.
+- Record usable calls, failed alternatives and actual observations.
+  Resolve any missing capability before its dependent task. Pin down
+  the file update strategy, message formats, limits and measurement
+  tolerances in the detailed task plans.
+
+### Task 2 — Define settings, validation and value sources
+
+Keep this task pure. Inventory every consumer before introducing a key.
+Cover all 18 director fields, the startup switch, spawn budgets and
+timeout, tracking memory and split frames, loot budget, static burial,
+the five world signal fields and debug logging.
+Keep `GroundSamples.MostForOnePiece` at 100000 as a fixed protection
+against oversized footprints unless a measured need justifies a change.
+
+- Use existing constants and typed defaults as the baseline. Preserve
+  valid zero meanings such as `ContainersPerTick=0`. Validate positive
+  run intervals, candidate and work budgets, finite distances, chance
+  in [0,1], ordered spawn bounds, nonnegative counts, positive travel
+  trigger and safe tick conversions. Retain the area and heading-life
+  warnings with actual values. Validate visible durations and ranges
+  against the signal encoder. Preserve the existing theme validators.
+- Replace the ignored `SettingsXml` placeholder and `NotYet`
+  flag in `KnownNames` for manifest settings. Update the two tests that
+  expect an ignored element. Test missing values, invalid fields,
+  conflicts, extension and replacement order, reserved settings,
+  duplicate ids, unknown names and explicit reset to inheritance.
+- Test the admin template separately. Require one documented example
+  per key. Activate each example and parse it with the world reader.
+  Reject duplicate active elements and settings written as attributes.
+  Verify that comments never supply a value and that the excerpt above
+  activates only `Director.SpawnChancePerTrigger` and `Signals.Enabled`.
+- Capture value origins when resolving definitions, including profile,
+  mod defaults and extensions. Do not infer the source later by
+  comparing values that happen to be equal.
+
+**Done when** empty settings reproduce today's values, the generated
+template parses to zero overrides, and tables of valid and invalid
+inputs give deterministic values, origins and diagnostics.
+
+### Task 3 — Store and wire world settings
+
+Read on the server in time for `ContentLoader.Load` and
+`ContentValidator.Run`. Resolve accepted manifest suggestions before
+validation that depends on settings. Apply owner checks after factions
+exist. Pass the same resolved values to the session's consumers.
+
+- Replace hard-coded reads in the director and clearance checks,
+  `SpawnRunner`, `SpawnJob`, tracking, loot and signals as needed.
+  Keep the director and manual planning within one shared sample
+  budget. Keep both uses of the split window and both uses of static
+  burial in agreement. Verify no-setting runs against the existing
+  recorded plans, random draws, table format and budget tests.
+- Generate the template only when absent. Never overwrite an unreadable
+  file. Keep settings out of `Scrapyard.Table`. Use a separate test
+  storage location and check a second launch with a non-default value.
+  Confirm the stored file is in the session-name folder and document
+  what Save As and backups omit.
+- **Portability.** Copy the entire XML file into another save's core
+  storage folder before loading it. Apply the same version and value
+  validation as for a local file. Verify that explicit values travel
+  unchanged and omitted fields inherit from the destination's content
+  and defaults. No identity check or extra world variable is needed.
+- **Shared storage.** Saves using the same storage root, session-name
+  folder and script assembly share a settings file. Document distinct
+  session names for independently configured saves. Test that case
+  and a shared path. Back up the XML separately and copy it to the
+  destination storage folder after a rename or Save As if needed.
+
+**Done when** a real two-start run proves that explicit overrides and
+inheritance work in the services that consume them, and ordinary worlds
+without overrides behave as before.
+
+### Task 3a — Compact chat for existing and new commands
+
+**Compact replies for all commands.** In `CommandClient.Entered`, keep
+`sendToOthers = false` and remove the local echo. Leave ordinary chat
+alone. Send related lines together for help, cluster lists, director
+status and new commands. Group each answer on the server before local
+display or targeted delivery. Send spawn progress immediately and group
+the later completion lines separately. Never combine unrelated commands,
+recipients or replies that arrive at different times.
+
+Join lines with `\n`. Start another message before the next whole line
+would exceed `CommandWire.MostLineBytes`, counting separators. Only fit
+an individually oversized line with the existing UTF-8 ellipsis rule.
+Keep the ticket checks and the exact single-message refusal unchanged.
+Test exact fit, a separator crossing the limit, multibyte characters,
+line order and delayed completion. On a host and a remote client, check
+that a valid or malformed command has no echo, ordinary chat still works
+and each multiline message shows one `SY` and at most one timestamp.
+Try both timestamp settings. Never change player preferences in the mod.
+
+### Task 4 — Edit admin world settings from chat
+
+Extend the existing server-authorized command path. Use the same
+field definitions and validators for chat and XML. Serialize edits on
+the game thread. Maintain the active configuration and any values
+pending the next world load separately.
+
+1. Check admin rights, then resolve the world key. A group name
+   lists settings and may take a page number. A full key with no value
+   reads the setting without writing the file or notifying clients.
+   One value after a key requests a write, including `0`, `false` or
+   a quoted string. Only `reset` before the key removes an override.
+   For writes and resets, build a candidate from the explicit overrides
+   and validate the field and its dependencies against both active
+   and next-load values where relevant.
+2. Check that the file still matches the last successful read or write.
+   Refuse a conflicting write, including a live switch change. Say
+   `Settings file changed. Reload the world to adopt it or restore the
+   previous file and retry.` Reads continue to show active values.
+   Do not discard external edits. Test recovery by both routes.
+3. Edit only the target element. Update an active value in place or
+   replace its generated commented example with the active element.
+   If missing, insert the documented setting and its group as needed.
+   Reset restores the commented default example in place and resumes
+   inheritance. Reset of an inherited field leaves the file unchanged.
+   Preserve documentation, manual comments, formatting outside the
+   edit and unrelated overrides. Keep a verified last-good
+   copy before opening the original for writing. Write, close, read back
+   and verify. On failure keep the active state unchanged, recover the
+   last-good file where possible and report any recovery failure.
+   Exercise interrupted writes at startup as well as thrown exceptions.
+   The mod cannot rely on an XML DOM. Use a focused text editor for
+   the supported schema and validate the resulting XML before writing.
+   See `UnknownNameScan` for the whitelist constraint. Test comments
+   containing fake tags, escaped text, empty groups, repeated writes,
+   missing groups and reset of the final override. Verify that a write
+   followed by reset on a fresh template restores the original text.
+   Refuse an ambiguous edit without touching the file.
+4. Apply live changes at a safe update boundary. Reply privately with
+   the value, source and application time. If an operation cannot be
+   activated, expose that failure and reconcile the saved and running
+   values. Never report a live success for an unapplied edit.
+
+Test reads, writes and resets of world keys. Distinguish a numeric
+value from a list page. Reject theme and structure edits, empty values,
+extra arguments and values after a reset. Verify that reads and
+rejected edits have no side effects.
+Test malformed chat, non-admin requests, repeated edits, two admins,
+file conflicts, write and verification failures, reset, restart and
+command length limits. Keep edits that require a later task disabled
+until the corresponding runtime behaviour exists. Task 5 delivers the
+live signal switch.
+
+**Done when** a command can change and then reset an override in the
+same XML file an admin edits by hand. Restart tests must demonstrate
+both persistence and the return to inheritance.
+
+### Task 5 — Switch signals during play
+
+Phase 10 acknowledges disabled registration and forgets the caller.
+A client that received `enabled=false` stops retrying and rejects marker
+sets. Changing `SignalSettings.Enabled` alone cannot fulfil the new rule.
+
+**Proposed protocol change.** Keep a bounded record of the connected
+recipient and connection GUID even when off. Separate it from active
+delivery state. This deliberately revises the Phase 10 rule of retaining
+nothing after a disabled acknowledgement. Keep the off state free of
+marker selection, set construction, empty sets and periodic marker
+refreshes. Continue shared discovery, including with the director off.
+
+- Notify every registered client of a committed switch change on the
+  same update, independent of the next discovery sample. Deliver the
+  host's reply directly. Bind switch changes to the connection GUID
+  and an increasing revision.
+  A newer switch invalidates all older acknowledgements, partial sets
+  and packets. Require the current GUID and correct direction for every
+  reply. A switch acknowledgement confirms the switch state only,
+  never a marker set. Version the wire change and specify mixed-version
+  behaviour before coding it. Preserve the 4096-byte and 64-part limits.
+- On disable, stop sending sets, cancel obsolete batches and immediately
+  hide and discard markers on receipt, even mid-pulse. On enable, start
+  a fresh delivery for each connected player without a reconnect.
+  A live body gets an initial complete set, even if empty, by the next
+  successful scan. A waiting player gets one after spawning. Start a
+  fresh pulse with the first drawable nonempty set after re-enabling.
+- Confirm receipt of switch changes and retry missing confirmations
+  without sending marker data while disabled. Bound pending records and
+  retry frequency. Handle same-id reconnects, duplicate requests, stale
+  callbacks and disconnects. Do not lose future updates after one
+  transient player-list omission. Keep disabled bookkeeping independent
+  of the empty-table discovery shortcut. Measure the idle cost.
+- Test off-join → on → off → on with no reconnect, enabling while dead,
+  simultaneous joins, dropped or reordered control packets, old parts
+  arriving after a toggle, rapid edits, reconnect during a multipart
+  send, host reentrancy and two simulated remote clients. Verify that
+  resetting the override to off and a failed settings write both behave
+  correctly. Keep the Phase 10 range and camera regressions.
+
+**Done when** a stock client joins a default-off server, sees a signal
+after the chat switch, sees it clear on disable, visits another site
+while off and sees only surviving unvisited sites on re-enable. Repeat
+on a local host. The next world load uses the saved switch with an
+unchanged production core.
+
+### Task 6 — Diagnostics and logging
+
+**On join.** Once content and owner checks finish and the client is
+ready, send a single private line to each joining admin if the server
+has errors. Use the same rule for a local host. Stay silent on a clean
+load or warnings alone. Do not list errors, counts or mod names, and
+never change the clipboard automatically. With the sender included
+and timestamps hidden, the proposed notice reads as follows.
+
+> SY: Errors found. Copy details with /sy errors or list mods with /sy content.
+
+Use Task 5 registration as the readiness event even with signals
+off. Wait for both registration and completion of validation, in
+either order. Check admin rights before sending a fixed notice code
+bound to the current connection GUID. Require server direction and
+the matching GUID, render the fixed text locally and deduplicate
+per connection. Never accept arbitrary unticketed chat. Test a forged
+notice and replay across reconnects. If a startup failure prevents
+registration entirely, retain the existing command failure response
+and log the reason the notice could not be delivered.
+
+**On request.** Check admin rights on the server. Produce one readable
+plain-text report in stable order for the requested command. Show
+mod-relative paths or logical file names only. Check field values
+and exception messages for server paths before including them.
+
+- `/sy content` lists loaded mods in load order, counts by kind and
+  qualified ids. Distinguish active content from rejected entries.
+- `/sy errors` groups errors and warnings separately. Include the mod,
+  file, definition, field, offending value and remedy where available.
+  Keep diagnostics for rejected definitions. If there are no messages,
+  say so in chat and leave the clipboard alone.
+- Keep `/sy show` read-only. Report resolved content fields and their
+  sources, including inherited defaults and replacements. Use
+  `/sy settings <key>` for the source of a world setting.
+
+**Clipboard delivery shared with Tasks 9 and 11–14.** Keep chat on 21337,
+signals on 21338 and the probe on 21339. Use a separate versioned
+message on a verified unused channel. Bind each private response to
+the requesting connection, command kind and a fresh single-use request
+id. Install pending state before sending to handle a synchronous host.
+Require server direction and a matching pending request. Never treat
+a chat line or join notice as clipboard data.
+
+Split long reports into bounded, numbered parts. Check size and count
+limits before allocation. Reassemble and validate the full UTF-8 report
+before writing it once. Reject stale, unsolicited, duplicate or mixed
+responses. A newer clipboard request supersedes the older one. On
+timeout, disconnect, oversize or failure, discard partial data and
+give a short private explanation where possible. Never truncate a
+report to the chat limit. Apply the same rule to every clipboard tool.
+`MyClipboardHelper.SetClipboard` has no success return. Report
+detectable failures and retain a way to retry. If the API cannot
+confirm the result, say `Sent to clipboard. Paste to verify.` Test
+actual paste on a stock client, including recovery from a failed call.
+
+Test clean, warnings-only and failed loads, repeated readiness callbacks,
+reconnect, non-admin denial, two simultaneous admins, Unicode across
+part boundaries, missing or reordered parts, overlapping requests,
+observable or simulated clipboard failure and a report longer than
+one chat message.
+
+**Logging and diagnostics**
+
+- Keep the load summary, errors and validation problems in the game log.
+  Provide a world log with bounded retention. Proposed policy is one
+  file for the current session and one previous session. Errors are
+  retained with debug off. Debug adds placement reasons, theme, seed,
+  full-precision site and per-theme attempt and success counts. Avoid
+  per-frame output. Flush and close on unload. A logging failure must
+  leave the simulation running and produce a throttled game-log notice.
+- Correct the director status when rounding would imply a trigger was
+  reached early. Add a useful warning for unreasonable scatter distances
+  without changing valid plans. Confirm the warning threshold in the
+  task plan. Preserve the suite's ability to detect director activity
+  and errors when routine logging gets quieter.
+
+**Done when** an admin sees one notice on joining a world with errors,
+requests the report, pastes it outside the game and can identify the
+bad value. A separate content request copies the loaded inventory.
+Debug logging explains a placement without flooding the game log.
+
+### Task 7 — Measure relative placement and export XML
+
+Build the geometry and formatter in `Engine` without game state. Test
+against `PieceMeasurer`, `PlanJob.Pinned`, `Headings` and the real XML
+reader. Follow the game's row-vector convention and retain double
+precision until converting to the existing content types.
+
+- Given a reliable reference grid, recover the piece transform with
+  `inverse(grid.ToPiece) * gridWorld`. Compute
+  `childWorld * inverse(parentWorld)`. Emit its translation, forward
+  and up in the parent's frame (+X right, +Y up, −Z forward).
+  Use the definition's actual pivot, footprint and orientation overrides.
+  Do not assume the orientation source is the spawn reference grid.
+- Fixed mode outputs one `<Pinned>` with `Offset`, `Forward`
+  and `Up`. Ground mode produces `<Pinned OnGround="true" Yaw="…">`
+  with horizontal offset only. Use planner heading conventions and
+  clockwise degrees. Reconstruct the level map relationship for tilted
+  pieces where possible. If the heading or map is ambiguous, explain
+  the limitation. Ground placement recomputes height and tilt. Do not
+  promise the original 3D pose. Reject fixed mode for a child with
+  a static grid, as required by the existing placement rules.
+- Format invariant, round-trippable XML. Reject invalid frames, numbers
+  and degenerate axes. Test rotation in both directions, translations,
+  nested pieces, pivot overrides, non-level parents, vertical forward,
+  large world translations, changed cultures and repeated measurements.
+
+**Done when** the emitted element can replace the placement inside an
+existing slot, pass normal validation and reproduce the intended local
+transform through the actual planner. Include the hangar's shifted
+pivot, the truck and the quarter-turned wheelbarrow from the
+[example structures](../../mods/ScrapyardExample/Scrapyard/Structures.xml).
+Compare transforms before physics settles the grids.
+
+### Task 8 — Select live pieces and retain the parent
+
+- Accept a supplied camera origin and direction at the server boundary.
+  Use known rays in unit and Torch tests. Task 9 transports the actual
+  client's ray. Never infer a remote camera from the server's view.
+- Cast from the requesting admin's active camera with a finite,
+  bounded ray. Resolve the first valid hit on the server. Check misses,
+  obstructions, self hits, unavailable entities and range. Collect
+  mechanical connections only. A parked vehicle attached by connector
+  or locked gear remains a separate piece.
+- For tracked pieces use `ClusterTable.Find`, cluster id, piece index,
+  structure key and original prefab grid index. Check the surviving
+  reference against `PieceBuilder` and the loaded measure. Handle moved
+  subgrids, incomplete pieces, index −1, missing definitions and mixed
+  tracked groups explicitly. Refuse an ambiguous mapping and explain
+  which grid or definition could not be resolved.
+- For pasted or hand-built groups measure current blocks using existing
+  frame rules and deterministic tie handling. Label this path in the
+  result. The optional `as <structure>` argument reads an existing frame
+  for that measurement only. It never edits the structure. Apply no
+  spawn processing to the live grid. Explain when helper blocks affect the box.
+- Keep one parent per admin connection. Resolve its current pose again
+  when measuring a child. Reject self-measurement and invalidate a stale
+  selection on close, split, merge, lost access or unload. Keep the
+  parent for another child after success. No selection in world saves.
+
+**Automatic placement.** On each unqualified measurement, check the
+child's current support on the server. The saved cluster table does
+not retain the original placement mode, and an author can move a piece
+after it spawns. Sample the live underside, including wheel subgrids,
+along local gravity. Ignore the entire child mechanical group. For
+each ray use the nearest external surface within the contact tolerance.
+A floor between the child and the terrain counts as grid support.
+
+| Reliable support evidence | Result |
+| --- | --- |
+| Terrain only, such as a dumpster beside a building | `ground` |
+| Grid only, such as a hangar floor or a truck bed | `fixed` |
+| Both terrain and grid, too few contacts, no usable gravity or unreliable readings | Explain the uncertainty and offer `/sy measure ground` or `/sy measure fixed`. Preserve the parent and clipboard. |
+
+Support determines only the mode. Never replace the selected parent
+with the supporting grid. Explicit modes bypass support detection
+and still require valid selections, frames and placement XML. Reject
+conflicting mode arguments. Run probes only on request, never per frame.
+
+**Done when** Torch covers real multi-grid pieces, an overridden tracked
+hangar, a hand-built fallback, mechanical grouping, a missing grid and
+selection cleanup. Unit tests cover independent admins, stale ids,
+ray order, self hits, missing contacts, mixed support and both overrides.
+
+### Task 9 — Deliver the measurement to the requesting client
+
+Use the existing command parser and admin checks. Extend the Task 6
+request and clipboard path with distinct message kinds for camera
+requests and structured measurement results. A report response cannot
+satisfy a measurement request or vice versa.
+
+- Correlate requests to a connection and a fresh, single-use request
+  id. Install pending state before a synchronous host reply can arrive.
+  Check permissions on the server before doing work. Bound message
+  lengths, numbers, text, outstanding requests and timeout. Treat camera
+  input as untrusted. No stateful work on a worker thread.
+- Accept clipboard output only for the originating admin's explicit
+  pending measurement. Require server direction and a matching request.
+  Send only validated placement data and format XML on the client
+  with the tested formatter. Reject replayed or unsolicited replies.
+  Clear pending state on cancel, timeout, disconnect or unload.
+- Report piece names, grid counts, measurement source, chosen mode,
+  its reason or explicit override, motion warnings and copy status
+  in private chat. An ambiguous result sends no clipboard payload.
+  Follow Task 6 for observable clipboard failures and retry. Never
+  submit an error or partial XML to the clipboard.
+
+**Done when** the same workflow works in single player and on a stock
+dedicated client. Cover non-admin denial, malformed requests, late
+replies, clipboard failure and repeated requests with supplied transports.
+
+### Task 10 — Draw selections and preview structures
+
+Draw only for the requesting admin. Use distinct parent and child
+colours, axes, the oriented footprint box and a marked bottom face.
+Show the name and grid count. Keep the parent visible until clear or
+invalidation. Use a short-lived child or structure preview. Follow a
+moving reference grid where available. Remove stale graphics if the
+grid leaves replication range. Keep selection independent of the
+signal switch and pulse clock.
+
+**Done when** the player can visually distinguish a shifted pivot from
+the measured bounds, change parents, clear, leave and rejoin without
+stale drawings. Verify missing camera, moving grids, partial startup,
+two resolutions and no drawing on a dedicated server. Measure drawing
+cost with no selection and with both pieces visible.
+
+**Acceptance checkpoint after Task 10.** Use the chat path for the
+car-in-hangar round trip from Task 16 steps 1–2. Verify its settings,
+signal, diagnostics and non-admin checks in step 3. Record the results
+and review this milestone independently of the handheld item. Keep
+Tasks 11–16 in scope and repeat affected checks at closeout.
+
+### Additional authoring tools
+
+Use the same private admin checks, selection rules, drawing limits
+and explicit, correlated clipboard requests as Tasks 6 and 8–10.
+Scope state to the requesting connection. Clear stale selections and
+previews on lost access, disconnect or unload. Bound work per tick
+and cap overlay size. Explain incomplete previews. Apart from explicitly
+granting the tool, leave live grids, inventories, content files and
+gameplay random draws alone.
+
+### Task 11 — Batch measurement
+
+- Keep single measurements unchanged. With a parent selected, `add`
+  captures one child's current relative placement using Task 8's
+  support detection or a manual override. Retain the measured values
+  in selection order. Show the index, structure and mode in chat.
+- A complete slot needs a resolvable structure reference. Use the
+  tracked definition or an explicit `as` for an unidentified build.
+  Allow distinct instances of the same structure. Reject duplicate
+  selections of the same piece. Failed additions leave the batch intact.
+- Export one direct `<Slot Ref="…">` per child with its `<Pinned>`
+  placement. Escape and qualify ids as needed. Do not infer pools,
+  probabilities or nested slots. Support undo and repeat export.
+  Refuse a parent change with a nonempty batch until explicitly
+  cleared. Invalidate the batch if its parent becomes invalid.
+- Bound batch count and bytes. Never copy a partial export. Test
+  failed adds, undo, selection changes, separate admins and XML
+  round trips. Reproduce the hangar's truck and wheelbarrow together.
+
+**Lines.** No separate line tool proposed. Measure the first panel
+relative to the parent in ground mode. Reuse its horizontal offset
+and yaw in a `<Line>` and choose the direction relative to the panel.
+For example, `<Line Yaw="90" Direction="90"><Offset x="24" z="-12" /></Line>`
+continues to the panel's right with zero gap. The planner accounts
+for both level footprints and their pivots. Set `Gap` in metres for
+extra space between successive footprints along the line.
+
+### Task 12 — Equip the SY Authoring Tool
+
+Ship a distinct, reusable **SY Authoring Tool** item in the core.
+No crafting recipe, loot entry or automatic grant. `/sy tool` checks
+admin permission on the server and grants only to the caller's live
+character. Check capacity, confirm actual inventory insertion and
+avoid duplicates in the same inventory. Report a missing body, full
+inventory or existing tool privately. Possession never grants access.
+Check permissions on every action, including after an item transfer.
+Creative toolbar access may bypass an inventory grant. Treat the item
+as an input device only. If Task 1 cannot demonstrate harmless input,
+retain the chat workflows, document the exact effects and bring the
+item decision back to Hendrik. Do not mark the item accepted or drop
+it from scope on the strength of the chat tests.
+
+**Proposed controls.** Show the active tool, mode and short input
+hints privately. Include relevant context such as parent and batch
+count or the trial offset. Use the player's bound **Reload** action
+to cycle Measure → Loot → Ground → Processing → Measure. **Right-click**
+cycles modes within the current tool. **Left-click** performs one
+action per press. Show a binding hint if Reload is unassigned. Do
+not change the player's controls. Ignore conflicting presses instead
+of applying an action while changing tools.
+
+| Tool | Modes in right-click order | Left-click actions in the same order |
+| --- | --- | --- |
+| Measure | From, Measure, Add, Export | Select a parent, copy one placement, append a child, copy the batch. |
+| Loot | Inspect, Preview, Overlaps | Copy a block selector, highlight rule matches, isolate blocks matching multiple rules. |
+| Ground | Inspect, Lower, Raise, Copy | Sample the aimed piece, decrease or increase its trial offset, copy the resulting attribute. |
+| Processing | All, Removals, Clears | Preview both effects on the aimed piece or show only removals or inventory clears. |
+
+Implement switching, recall and Measure in Task 12. Each of Tasks
+13–15 adds its tool to the cycle when functional. Skip unavailable
+tools. Keep chat access to the underlying operations, including
+manual placement overrides, named rule sets, exact offsets, undo
+and clear.
+
+**Remember choices per admin for the current world session.** First
+equip starts in Measure / From. A successful From switches to Measure.
+Add stays active for repeated selections. Export needs no target and
+preserves the batch. Switching tools restores the last mode of the
+destination tool. Re-equipping restores the last tool and its mode.
+Keep this state per player, independent of the item instance. Retain
+the parent, batch and trial offset while their references remain valid.
+Revalidate before acting. If a target is missing, keep the chosen mode
+and explain which selection is needed. Never silently retarget. Clear
+state on lost access, disconnect or world unload.
+
+Reuse the server hit checks, support detection and private requests
+from Tasks 8–11. Only an explicit copy action authorizes a clipboard
+response. Switching, aiming and re-equipping never select, repeat a
+request or copy. Cancel pending tool actions on unequip and ignore
+stale responses. Require a fresh press after returning to the tool.
+
+Ignore input while typing, in menus, paused, operating another
+device or holding another item. Hide tool hints immediately on
+unequip. No grid edits, block interaction or physical effects.
+Test switching items with a button held, cancellation, loss of admin
+rights, death, respawn, reconnect and a non-admin holding the item.
+
+**Done when** an admin can grant and equip the item, measure a vehicle,
+add several children and export the batch without further chat commands
+on a host and a stock dedicated client. Check the same targets give
+the same XML through chat. Verify no repeated action on a held click.
+Test per-tool mode recall with supplied inputs, including two admins,
+an item transfer and a target invalidated while the tool is put away.
+
+### Task 13 — Ground contact
+
+Use the planner's full terrain sampling and standing rules at the
+piece's current horizontal position and heading. Draw the predicted
+bottom, sample heights and clearance or burial. Distinguish the
+predicted placement from the live pose and from the support rays
+used by `/sy measure`. Explicitly label a hypothetical ground placement
+for a piece resting on a grid.
+
+Ground / Inspect selects the trial piece and starts with its effective
+offset. Lower and Raise adjust the selected preview by a proposed
+0.25 m per click. Show the resulting value. Copy uses that same
+preview. Recheck the target and terrain if it moved while unequipped.
+Allow a trial offset without moving anything. Report ineffective
+offsets (lifting static pieces or sinking fully dynamic ones), failed
+terrain checks and missing planet data. Only copy a valid current
+result on request. For large footprints budget the computation and
+thin the drawing while retaining the extrema. Compare with actual
+planner results on flat and sloping terrain, including the example
+silo's `GroundOffset="-1.5"` and a dynamic vehicle.
+
+### Task 14 — Loot rule authoring
+
+Resolve the exact aimed inventory block and copy a valid `<Block>`
+selector using its definition type and subtype. Use the loaded loot
+rules for a known piece or an explicitly named set for a pasted grid.
+Loot / Inspect copies the selector. Preview and Overlaps only draw
+results. Check both views against the same set of candidates.
+Preview eligibility with the same filters and comparisons as the
+loot pipeline. Show unmatched blocks, matches by rule and overlaps.
+Explain that a later rule can still select a block skipped by an
+earlier one. Do not roll loot or claim a match guarantees a fill.
+
+Round-trip the selector through the content reader. Check a subgrid,
+a non-inventory block, an unmatched subtype and the example small
+cargo container matched by two `BasicLoot` rules. Verify inventories
+and pending loot are unchanged.
+
+### Task 15 — Prefab processing preview
+
+Apply the existing rule matchers read-only to the aimed mechanical
+group. Use the structure's resolved processing set or an explicitly
+named set. Highlight removals and inventory clears separately, with
+removal taking precedence. Use the same result for All, Removals
+and Clears. Filtering changes only the display. Show counts and the matching rule for
+the aimed block. Explain that an already processed spawn cannot show
+blocks it has lost. Use an unprocessed paste for a before-spawn check.
+
+Compare predictions against processing a separate cloned prefab in
+tests. Cover `StripLegacyHelpers`, matching by custom name and type,
+overlapping rules and untouched blocks. Do not predict subsequent
+physics or grid splits. Verify no real blocks or items change.
+
+### Task 16 — Stock-client acceptance and closeout
+
+1. Use a disposable creative world and a clean copy of example content.
+   Spawn the hangar and vehicle. Record the original XML and a known
+   pose. Grant and equip the authoring tool. Select the hangar,
+   measure the vehicle, then deliberately move
+   and rotate the vehicle and measure again without reselecting.
+2. Replace the existing pinned element in the disposable content with
+   the second result. Load the world again. Spawn and compare the
+   planned pose with the measured one. Verify automatic fixed mode on
+   the hangar floor and truck bed, and ground mode on bare terrain.
+   Check that mixed support prompts for a choice without altering the
+   clipboard. Retry with each valid manual mode using the same parent.
+   Confirm the parent persists until cleared and only the requesting
+   client receives the result.
+3. On a dedicated server verify registration while signals are off,
+   live switch changes, reset to inheritance, an edit that takes effect
+   on next load, persistence, invalid input and a conflicting manual
+   edit. Check the join notice with a known validation error. Verify
+   the previous clipboard survives joining and both report commands
+   copy complete results only on request. Test a real non-admin
+   connection in this phase. With one account, use the disposable
+   player server with temporary admin access removed, check effective
+   permissions on rejoin and restore the original configuration after
+   the run. Verify no admin notice, file change, signal switch, report,
+   clipboard write or admin command access. After Task 12 also verify
+   denied tool grants and actions. Record simultaneous-player gaps
+   separately.
+4. Leave Measure in Add with one child collected. Switch to Loot /
+   Overlaps, put the item away and re-equip. Verify Loot / Overlaps
+   returns. Switch back to Measure and verify Add, the same parent and
+   one child. Add another and export without reopening chat. Reload
+   the pasted slots and compare placements. Try the Ground controls,
+   copy a loot selector and check all Processing filters on a raw paste.
+   Repeat switching with a remapped Reload key. Verify private display,
+   cleanup and unchanged live grids, inventories and clipboard except
+   for requested copies.
+5. Re-run the full suite. Compare unconfigured worlds with the Phase 10
+   baseline. Record the build and actual game versions, settings file
+   location, results and any gaps. Obtain an independent phase review,
+   address findings and update the design, notes, roadmap and handoff.
+
+## Decisions to settle before the relevant task
+
+| Topic | Recommendation for review |
+| --- | --- |
+| Timing of chat edits beyond the signal switch | Use the application points above. Expand live settings only where every consumer can change consistently. |
+| Conflicting file edits before Task 4 | Reload to adopt the external change or restore the previous file and retry. Omit a destructive overwrite command. |
+| Handheld item after Task 1 | Require harmless input and server authorization even in creative. Review any unavoidable effects with Hendrik before proceeding with the item. |
+| Scope checkpoint | Review the settings and chat measurement milestone after Task 10. Keep the handheld tool and previews in Phase 11. |
+| Content reload | Defer it. Restart the world for changes to content files. |
+| Support detection | Use Task 1 observations to choose ray count, contact tolerance and the evidence required for automatic selection. |
+| Debug output | Keep errors and summaries in the game log and detailed traces in bounded world logs. |
+
+## Delivery and verification
+
+- Codex implements, Fable 5.2 reviews independently and Hendrik approves
+  commits. Detail each task's files, tests, limits
+  and unresolved decisions before implementation. Follow
+  [CLAUDE.md](../../CLAUDE.md) and the [handoff](2026-12-14-phase-10-handoff.md#working-agreement).
+  Review the plan before implementation. Obtain approval for the plan
+  commit and for the reviewed results. Keep code and documentation
+  commits separate. No push without a request.
+- Keep C# 6, LF and the existing `Engine` / `Game` split. Confirm game
+  calls against the installed binaries and distinguish read-only findings,
+  automated results and player observations. Use fresh independent
+  reviews for plans, results, re-checks and phase closeout.
+- For each implementation task run
+  `powershell -File tools/Run-Tests.ps1 -TimeoutSeconds 590` against
+  `SY-Torch-DevServer`. Preserve the two starts, case list checks,
+  log checks, run id, report and timestamps. Register new game cases in
+  both lists. Isolate settings and logs across runs because replacing
+  the suite world does not necessarily remove world storage. Do not
+  edit files during a run. The Phase 10 reference is 2915 unit tests
+  and 38 Torch cases, with zero warnings and errors.
+- Use `SY-Torch-Player` separately on loopback for hands-on tests.
+  Reuse the [registered test items](../../tools/WorkshopTestItems.json)
+  and [Workshop procedure](2026-12-13-phase-10-signals.md#workshop-access).
+  Confirm staged files, targets and restoration with Hendrik for new
+  uploads. No new Workshop items, changes to reference add-ons or
+  personal saves. Restore approved packages and the original server
+  configuration, verify file hashes and leave the servers stopped.
