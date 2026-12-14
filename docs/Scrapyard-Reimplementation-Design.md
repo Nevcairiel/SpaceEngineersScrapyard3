@@ -1861,19 +1861,41 @@ below are proposals for tasks 5 and 6.
   it doesn't need to be vague.
 
 **Sync to clients**
-- **World switch off.** The server builds no per-player sets and sends
-  no signal messages, including acknowledgements and empty sets. The
-  game still transfers the saved table in the world checkpoint on join.
-- **Handshake.** When the client's mod is ready (its message handler is registered), it asks the
-  server for the full signal set. On a dedicated server, the server can't tell on its own when
-  that has happened, so a push alone would miss late joiners and reconnects.
-- **What is sent.** Each client gets the signals within a radius of its player, about twice the visible range. The set is refreshed every few seconds as the player moves,
-  not only when a signal changes. The client checks the visible range itself. The
-  server needs no knowledge of which planet a client is on.
-- **Batching.** Changes are collected and sent as one message per client at most once per
-  second, never one message per event.
-- **Chunking.** A large set is split into chunks of a fixed maximum size, so a
-  long-running world with many undiscovered clusters never sends one oversized message.
+- **Registration.** Once its handler is ready, the client registers with the
+  server. The server immediately acknowledges each valid request and reports
+  whether world signals are enabled, even before a character exists. The
+  client tries at 0, 2, 6, 14 and 30 simulation seconds from the first
+  attempt. A valid acknowledgement, complete set or overflow report
+  stops retries.
+  Reconnecting starts a fresh registration.
+- **Connection.** The client sends a fresh GUID to the server alone and
+  reuses it on retries. The server associates it with the sender's Steam
+  id while signals are enabled. Every remote reply, including each part
+  and overflow report, must carry the current GUID and arrive with
+  `fromServer` set.
+  The flag alone can also be set on forwarded messages. Only the server
+  determines positions and discovery.
+- **World switch off.** The acknowledgement is the only reply. The server
+  keeps no signal registration, builds no per-player sets and sends no
+  markers, empty sets or refreshes. Discovery continues. The game still
+  transfers the saved table in the world checkpoint on join.
+- **World switch on.** The server sends the first set, even if empty, once
+  the player has a live character. Death clears the markers and keeps the
+  registration. Respawning brings a fresh set.
+- **What is sent.** Each registered client gets the signals within about
+  twice the visible range of its player. The server recomputes the set
+  every few seconds to account for movement. The client checks visible
+  range itself. The server needs no knowledge of the player's planet.
+- **Batching.** Collect changes into at most one set per player per
+  120-tick sample (two seconds at normal speed).
+  Send it in one reliable message if it fits in 4096 bytes. Otherwise send
+  numbered parts of at most 4096 bytes each. The client replaces its set
+  only when the new one is complete.
+- **Overflow.** A player's set can span up to 64 parts (256 KiB of packet
+  data). If it would need more, the server sends an unavailable reply
+  without sending any part of the set. Both sides log the overflow.
+  The client hides stale markers until it receives a complete newer set.
+  The server resumes delivery as soon as the set fits.
 
 **Display: custom HUD markers.** The client draws its own markers each frame with the
 screen-space drawing API added to the ModAPI in WF3: an icon, a label and the distance.

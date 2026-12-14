@@ -8,12 +8,12 @@ point the tree was clean and 19 commits ahead of the local `origin/master`
 at `2011ddf`. No push was requested. Check `git status -sb` and
 `git log -5 --oneline` when resuming.
 
-**Next session, start with the design of server-to-client signal sync.**
-Read [the Task 5 outline](2026-12-13-phase-10-signals.md#later-tasks-in-outline)
+**Task 5 planning resumed 2026-12-14.**
+Read [the Task 5 plan](2026-12-13-phase-10-signals.md#task-5--server-to-client-signal-sync)
 and [the probe findings](../Scrapyard-Implementation-Notes.md#phase-10-task-1--standalone-signal-probe).
-Tasks 5–7 are outlines. Task 5 has no approved plan or implementation yet.
-First estimate how many markers fit in one reliable message and discuss
-the overflow policy with Hendrik. Planning requires no server start or
+Fable reviewed the plan and re-checked the revisions. Hendrik approved
+the plan on 2026-12-14. Next implement and test the protocol.
+Tasks 6 and 7 remain outlines. Planning requires no server start or
 Workshop upload.
 
 ### What is already working
@@ -29,9 +29,10 @@ Workshop upload.
 The following decisions carry forward from the [Phase 10 plan](2026-12-13-phase-10-signals.md)
 and [design §8a](../Scrapyard-Reimplementation-Design.md#8a-signals-hud-markers).
 
-- World signals default **off**. When off, build no per-player sets and
-  send no signal messages to clients, including acknowledgements, empty
-  sets and refreshes. The game's checkpoint still includes the saved table.
+- World signals default **off**. Task 5 will acknowledge registration
+  with the switch state even when off. When off, keep no registration
+  and build or send no marker sets, including empty sets and refreshes.
+  The game's checkpoint still includes the saved table.
   Admin file settings belong to phase 11.
 - Themes default **on**. Authors get `Enabled`, `Label` and `Colour` only.
   Invalid fields inherit independently from the defining mod's defaults,
@@ -52,30 +53,24 @@ and [design §8a](../Scrapyard-Reimplementation-Design.md#8a-signals-hud-markers
   stays off for that session. A successful save preserves the old text in
   `Scrapyard.Table.Unread` and writes a new table. Content XML remains v1.
 
-### Task 5 questions to settle
+### Task 5 decisions
 
-1. **Size and overflow.** Count the id, centre, maximum encoded label,
-   colour, lengths, header and shared display settings. Compare with
-   4096 bytes as a provisional budget. The dedicated probe delivered one
-   4096-byte reply and two 2048-byte parts on loopback. The protocol
-   maximum and wide-area behaviour remain unmeasured. The director's
-   default limit of 10 clusters within 15 km governs spawn attempts.
-   It cannot bound the full set around a player, especially with admin
-   spawns. The proposed delivery
-   radius is about 16 km. Prefer one message if the set fits. Agree how
-   to handle larger sets without silently losing markers.
-2. **Joining and leaving.** A request arrived before the server saw a
-   live character. On reconnect the client got the reply before it had
-   a camera. Consider acknowledging immediately when enabled, then sending
-   the first set when a character exists. Resolve how retries stop with
-   a silent disabled server. Cover delayed spawn, reconnect, death,
-   respawn, a host's synchronous reply and the last marker disappearing.
-3. **Sender and session.** Leave admin `CommandWire` on 21337. Use a
-   separate channel. Forwarded messages can have `fromServer` set.
-   Decide how every reply, refresh and removal is bound to the current
-   connection. Verify a suitable nonce source in the installed game before
-   relying on it. The probe's time-seeded random value only guarded against
-   stale data. The server alone determines positions and discovery.
+1. **Size and overflow agreed.** Use one reliable message up to 4096
+   bytes when possible. Split larger sets into numbered parts and
+   replace the client's set only when complete. Allow 64 parts per set
+   (256 KiB of packet data). On overflow send an unavailable reply,
+   log on both sides, hide stale markers and resume automatically when
+   the complete set fits. Only loopback was tested.
+2. **Registration agreed.** Acknowledge immediately in both switch
+   states. Try at 0, 2, 6, 14 and 30 simulation seconds until a valid
+   acknowledgement, complete set or overflow report arrives. When enabled,
+   wait for a live character to send the first set. Clear markers on death, refresh on
+   respawn and register anew on reconnect.
+3. **Sender and session agreed.** Leave admin `CommandWire` on 21337.
+   Use a separate signal channel. Generate one GUID per connection and
+   check it alongside `fromServer` on every remote reply and part.
+   See the [runtime and analyzer checks](../Scrapyard-Implementation-Notes.md#phase-10-task-5--registration-and-delivery-checks).
+   The server alone determines positions and discovery.
 
 **Code to start from.** Core paths below are relative to
 `mods/ScrapyardCore/Data/Scripts/Scrapyard/`.

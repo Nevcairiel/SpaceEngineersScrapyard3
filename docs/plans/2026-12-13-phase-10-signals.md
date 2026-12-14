@@ -1,11 +1,11 @@
 # Phase 10 — Signals
 
 The plans for Tasks 1–4 were approved on 2026-12-13. The experiment has
-run in single player and on the dedicated server. Tasks 5–7 are outlines.
+run in single player and on the dedicated server. Task 5 was approved on 2026-12-14.
+Tasks 6 and 7 are outlines.
 
 The [handoff after Task 4](2026-12-13-phase-9-handoff.md#resume-with-task-5)
-summarises the local commits, the verified results and
-the open decisions for Task 5.
+summarises the local commits, the verified results and the Task 5 decisions.
 
 **Goal.** A player joins a dedicated server, sees a signal at the centre of a
 cluster, approaches it and discovers it for everyone. It stays gone through a
@@ -709,49 +709,276 @@ The world switch stays off by default.
   checks with supplied positions from observations with real players.
   Get Fable's result review and Hendrik's approval before the two commits.
 
+## Task 5 — Server-to-client signal sync
+
+**Approved 2026-12-14.** Hendrik agreed on registration in both
+switch states, the retry schedule, a GUID per connection, the 4096-byte
+budget, complete replacement of numbered sets and the 64-part limit
+with explicit overflow reporting and recovery.
+
+**Scope.** Build and test the protocol, the two ends of the exchange and
+the player sample they use. Exercise them together through byte arrays
+in tests. In Task 5, `ScrapyardSession` constructs the discovery scan
+with the new roster source and no delivery component. It still runs
+discovery alone. Task 6 connects the exchange to the live session,
+registers the game handler and draws the result. Task 5 starts no
+player server and publishes nothing. Leave `CommandWire` on 21337,
+the probe on 21339 and the default switch off.
+Use 21338 for signals. No new commands, save fields or settings file.
+
+### Registration and trust
+
+- **Task 5 interface.** Supply the sender, direction, received bytes and
+  send operation to the protocol. Start the client clock at its first
+  attempt. A send can deliver a reply synchronously before it returns.
+- **Task 6 adapter.** Install the handler on the first update. Start
+  ticking the client only after registration of the handler and, on a
+  host, once the local human player exists. Never start a client on a
+  dedicated server. Target each remote reply to its requester. A host
+  feeds its own reply bytes directly to the local client.
+- Generate one nonempty `Guid.NewGuid()` per client connection. Prepare all
+  state before sending. Send the GUID only to the server, reuse it for
+  retries and discard it at unload. Never log or save it. The server
+  accepts only registration requests and takes the Steam id from the
+  secure handler. Reject an empty GUID in every message. No player id,
+  position or discovery comes from a registration packet.
+- Immediately acknowledge every valid request with the world switch state,
+  even without a character. With signals off, this is the only reply.
+  Keep no registration, select no markers and send no sets, including
+  empty sets. Keep discovery and checkpoint transfer unchanged. Treat the
+  switch as fixed for this session. A reload registers anew.
+- When enabled, install the registration before replying. Repeating the
+  same GUID for the same sender only repeats the acknowledgement. A new
+  GUID for that sender always starts pending. Discard all state for the
+  old GUID, including whether the player was listed. Only a successful
+  sample that sees the Steam id after registration marks it listed.
+  Reject replies to a previous connection and late callbacks after unload.
+- Attempt registration at offsets 0, 120, 360, 840 and 1800 simulation
+  ticks (0, 2, 6, 14 and 30 seconds at normal speed). Count a failed send
+  as an attempt. Stop on the first valid acknowledgement, complete set
+  or unavailable reply. A fragment alone cannot stop retries. After
+  five attempts keep listening for late replies. A silent connection can
+  recover on reconnect. A disabled acknowledgement ends the exchange.
+  A late acknowledgement cannot reset a set or an unavailable state.
+- Check `fromServer` and the current GUID on **every** remote reply,
+  including disabled acknowledgements, empty sets, overflow reports and
+  each part. Forwarded broadcasts can have `fromServer` set. A matching
+  GUID helps exclude stale traffic and guesses by other players.
+  Anyone who can read the connection's messages or run code in either
+  endpoint could copy it. See the
+  [game and runtime checks](../Scrapyard-Implementation-Notes.md#phase-10-task-5--registration-and-delivery-checks).
+
+Accept only these paths on the signal channel. The server must never
+interpret a reply as a registration. A dedicated server has no local client.
+
+| Receiver | Source | `fromServer` | Allowed kinds |
+| --- | --- | --- | --- |
+| Server | Remote player, nonzero sender | false | Registration |
+| Host server | Its local human player, matching sender | true | Registration |
+| Remote client | Secure handler with the current GUID | true | Acknowledgement, set part, unavailable |
+| Host client | Direct local reply with the current GUID | No network callback | Acknowledgement, set part, unavailable |
+
+### Sampling and sending
+
+1. Keep the client, server and packet logic in `Engine/Signals`. Use a
+   supplied send operation. In `GamePlayers` read connected humans once
+   per sample, keeping Steam id and an optional finite live position.
+   Reuse `TryPosition` and leave the director alone. Every live body can
+   discover, including players who never register. A bot contributes
+   neither a recipient nor a position. If human entries share a Steam
+   id, use every live position for discovery but send one set to that
+   id, using the first valid live position in roster order. With none,
+   keep the id listed without a body.
+2. Keep the existing scan cadence, updates 1, 121, 241 and so on. Let
+   `SignalScan` use the same sample for discovery and delivery. Keep its
+   empty-table shortcut when there are no enabled registrations. Any
+   registration, pending or listed, requires a sample even on an empty
+   table so joins, deaths, leaves and the last removal still work.
+   Finish reading before changing any state. On failure clear scratch
+   data, skip the sample and wait for the next due tick. Preserve the
+   existing first-scan log and error guard.
+3. Keep a registration while its player is listed without a character,
+   however long spawning takes. A request can precede the first listing.
+   Keep such requests pending and send no sets until listed. Allow up to 256
+   pending Steam ids independently of listed players. At capacity log a
+   rate-limited warning and evict the oldest unseen request for a new
+   sender. An evicted client that already received its acknowledgement
+   needs to reconnect. A repeat for the same id uses no extra slot.
+   Once listed, drop the registration when a successful sample no longer
+   lists the player. Release all state on unload.
+4. Finish discovery for everyone before calling `Select` once for the
+   sample. Skip selection if no registered player has a live position.
+   For each live recipient keep eligible centres within twice the visible
+   range (16 km by default), inclusive in 3D. Preserve table order and
+   exclude nonfinite distances. The client will apply the visible range
+   and HUD timing separately. A camera is never a condition for receipt.
+5. Once the player has a live body, send the first set even if empty.
+   Recompute every sample and send on changes to any marker or display
+   setting. On the transition from a live body to none, send one empty
+   set even if the previous set was empty. Keep the registration. On
+   the first live sample after respawn send again even if unchanged.
+   A death and respawn entirely between samples may go unseen. The
+   display checks the live body each frame.
+
+   For an unchanged live set or continuing overflow, refresh at the
+   first successful sample at least 1800 ticks after the last batch
+   sent, using a fresh sequence. If a batch send throws or the supplied send
+   operation returns false, stop that batch and retry the current result
+   on the next sample with a new sequence. Isolate recipients. The game's
+   reliable send returns true even without proof of delivery. The periodic
+   refresh covers undetected loss. Keep one batch per player per sample.
+   Never send updates for individual cluster events or restart the
+   client's HUD cycle.
+6. Send parts of a batch together without the probe's artificial 60-tick
+   pause. Plan the complete batch before sending. Hold no references to
+   mutable records or the next sample's scratch lists. Keep sequence
+   numbers increasing across refreshes, deaths and failed sends. A changed
+   or empty set supersedes an unfinished older batch. Compare full values,
+   including the exact centre, when suppressing unchanged sets.
+
+### Binary messages
+
+Use little-endian numeric fields and the byte order of `Guid.ToByteArray()`.
+The 4096-byte budget covers the mod's entire byte array. Only loopback has
+been measured. The director's spawn limit cannot bound a player's set,
+especially with admin spawns.
+
+| Fields in order | Bytes |
+| --- | ---: |
+| ASCII `SYSG`, version 1, kind, connection GUID | 4 + 1 + 1 + 16 = 22 |
+| Registration (kind 1) ends after the prefix | 0 more |
+| Acknowledgement (kind 2) adds enabled, exactly 0 or 1 | 1 more |
+| Set (kind 3) adds positive Int64 sequence, UInt16 part index from zero, UInt16 part count, UInt32 total markers, UInt16 markers here | 18 more |
+| Part zero adds visible range as a double, interval and visible duration as Int32 seconds | 16 more |
+| Each marker has an Int64 id, three doubles for the centre, R, G, B, one byte of label length, then UTF-8 bytes | 8 + 24 + 3 + 1 + 1–64 = 37–100 |
+| Unavailable (kind 4) adds a positive Int64 sequence to the prefix | 8 more |
+
+The first part has 4040 bytes for records, enough for 40 maximum labels
+or 93 `Salvage` markers. Later parts have 4056 bytes. Fill in order until
+the next whole record would exceed the budget. A single empty part zero
+with settings replaces a previous set with no markers. Never split a
+label, truncate a set or pad the message.
+
+- Reject wrong direction, channel, magic, version, kind or GUID, extra
+  bytes, truncation, invalid counts, nonfinite centres and duplicate ids.
+  Count rejected packets locally on each side without logging each one
+  or keeping sender data. Keep the full signed id accepted by
+  `TableText`. Require a positive finite range with a finite squared
+  delivery radius and positive durations with visible time at most the
+  interval. Avoid overflow converting seconds to ticks.
+- Decode exactly the indicated 1–64 bytes with `new UTF8Encoding(false, true)`.
+  Catch `DecoderFallbackException` and reject the packet. Share Task 2's
+  label check and require its result to equal the decoded string ordinally.
+  Reject leading or trailing whitespace on the wire. Leave XML trimming
+  and inheritance unchanged.
+- Apply the same validation before sending. Use strict UTF-8 for sizing
+  and encoding too. If local data is invalid, including an unpaired
+  surrogate that raises `EncoderFallbackException`, send no part of the
+  batch. Log a rate-limited diagnostic on the server and retry the
+  current result next sample. Keep the last complete set until a valid
+  update arrives. Count invalid local data separately from overflow.
+- Require 1–64 parts with index below the part count. Only a sole part
+  zero with both marker counts zero can be empty. Otherwise each part
+  carries at least one marker and at most 109. The declared total must
+  accommodate all parts, agree across them and equal their sum at
+  completion. Check each part's actual byte lengths before accepting it.
+- Validate bounds before allocating or indexing. Track the highest
+  sequence accepted for this connection, initially zero. A valid newer
+  part or unavailable reply advances it and supersedes any pending
+  assembly. A malformed packet cannot advance it. Ignore lower numbers
+  even after a transfer fails or expires. Accept an equal number only
+  for parts of the still-pending assembly.
+- Keep one incomplete sequence and the last complete result. Accept
+  parts in any order. Ignore identical duplicates. Discard the assembly
+  on conflicting copies, inconsistent totals, duplicate ids or expiry
+  600 ticks after its first part. Repeats never extend that deadline.
+  Commit in part order only after all counts and ids agree. A newer
+  complete empty set clears immediately.
+- **Transfer limit agreed.** Allow up to 64 parts per player per set.
+  The 256 KiB limit covers packet bytes only. The layout fits
+  2560 maximum-size markers or 6015 with the default label. Even the
+  shortest record needs 37 bytes. Bound counts by actual space and stop
+  sizing as soon as the next record would require a 65th part.
+- **Overflow.** Send none of the oversized set's parts. Log a rate-limited
+  server warning and send a single sequenced unavailable reply (kind 4).
+  Check sender, GUID and sequence just as for a set. A newer unavailable
+  reply cancels older pending parts and hides stale markers immediately.
+  Log the reason once per incident on the client. While oversized, check
+  each sample and repeat the report at the normal refresh interval.
+  Send the first set that fits on its next sample even if it matches the
+  last set before overflow. Resume display only on a complete newer set.
+
+### Checks and completion
+
+- **Packets.** Test exact bytes independently of round trips, including
+  GUID order, RGB, non-ASCII labels, a 64-byte label, exact 4096-byte
+  fit and one byte over, 40/41 maximum labels and 93/94 default labels.
+  Cover empty sets, invalid headers, all truncations, malformed fields,
+  forged sizes, impossible counts, a zero-count part in a split set and
+  the reassembly bound. Distinguish broken UTF-8 from a correctly encoded
+  U+FFFD. Test untrimmed labels. Invalid input must neither throw nor
+  change the last complete set. Check rejection counts without log spam.
+  Give the encoder invalid display settings and an unpaired surrogate
+  in the last part. Verify no partial send and recovery on correction.
+- **Client and server together.** Route bytes in memory with two Steam
+  ids. Exercise both switch states, a dropped request and reply, exact
+  retry ticks and silence after the fifth send, a late answer, synchronous
+  local delivery and a set or overflow report before acknowledgement.
+  Check no send before the first client tick, a request on that tick
+  and that an isolated part cannot stop retries.
+  Verify disabled joins and reconnects stop after one successful exchange
+  without retaining recipients or selecting markers. Check repeated
+  registration, the accepted paths above, a zero remote sender, an empty
+  GUID, wrong direction, forwarded messages with another GUID, reconnect,
+  an old reply and teardown.
+- **Delivery.** Drive the real scan with a supplied roster. Include a
+  registration before listing, a listed player without a body for over
+  a minute, failed reads, death, respawn elsewhere, disconnect and a
+  reconnect between samples. Specifically, replace a listed sender's
+  GUID before a scan sees the disconnect. A sample with that id absent
+  must keep the new registration pending. Listing it later with a live
+  body must deliver under the new GUID without another request. Test
+  duplicate Steam ids, pending eviction, the exact 16 km
+  boundary, a custom range, changes while stationary, removal of the
+  last record, a visit by an unregistered player in either order and a
+  failed send to one of two observers. Count queries and selections.
+  With delivery absent, assert zero selections, no query on an empty
+  table and unchanged discovery. With only a pending registration and
+  an empty table, verify the player query and first empty delivery.
+- **Send counts.** After a successful batch, expect no sends for 14
+  unchanged samples and one fresh sequence on the 15th. Check both a
+  live set and continued overflow. Start with an empty live set, lose
+  the body, stay without one and respawn to an empty set. Expect one
+  send on each transition and none while waiting.
+- **Multipart.** Deliver out of order, omit parts, repeat or conflict,
+  expire and supersede with a removal. Check exactly one replacement,
+  no mixed generations, no stale revival and recovery on refresh.
+  After applying 4 and expiring partial 6, reject complete 5 and the
+  remaining parts of 6. Accept complete 7.
+  Test 64 full parts and one record over capacity. The latter must send
+  only the overflow report. Check both logs, suppression of stale markers,
+  a delayed older report, recovery to the same set and recovery to empty.
+  Record bytes, part count and ticks to application in the harness.
+  Measure real delivery latency separately during the Task 6 player run.
+- **Torch.** Exercise the production codec and both ends in a playerless
+  case with supplied identities and a local byte transport. Include a
+  GUID created inside the game, disabled registration, a split set,
+  a malformed UTF-8 label and a clear. Check the real adapter's empty
+  roster, one first-scan log
+  line per start, and the existing Farm and restart checks. Register
+  the case in both lists. This tests game compilation and local delivery
+  logic. Live handlers, networking,
+  real disconnects and rendering remain player checks for Tasks 6–7.
+- **Finish.** Run the full suite and keep the evidence under *How we work*.
+  Update design §8a and §10, notes and roadmap. Get Fable's independent
+  result review and Hendrik's approval before separate code and document
+  commits.
+
 ## Later tasks in outline
 
-The following are proposals for review. Resolve open behaviour with Hendrik
-one question at a time.
+Tasks 6 and 7 remain proposals for review. Resolve open behaviour with
+Hendrik one question at a time.
 
-5. **Messages.** Keep `CommandWire` and channel 21337 for admin commands.
-   With world signals off, send no signal messages to clients, including
-   acknowledgements, empty sets and refreshes. Do not build per-player
-   sets. Keep disabled themes out of every set. Ensure clients do not
-   retry indefinitely against a disabled server. Test a fresh join and
-   reconnect with the world switch off. The game's existing checkpoint
-   transfer includes the saved cluster table independently of this channel.
-
-   When enabled, use a separate channel for all players. Register on the first update.
-   Propose acknowledging a connection immediately, even before a character
-   exists. Retry registration at a bounded rate until acknowledged. Handle
-   repeats idempotently and accept a first set that beats the acknowledgement.
-   Extend Task 4's position source to pair each position with its player's
-   Steam id. Keep track of connected players without characters for
-   delivery. Use the Task 4 scan to send the first set, including an empty
-   one, when a character is available. Refresh on movement, death and respawn. Test
-   a spawn delayed beyond the probe's minute, reconnect and a lost reply.
-
-   Send a fresh nonce to the server alone. Bind it to the sender and replace
-   it on reconnect. Check it and `fromServer` on every remote acknowledgement,
-   set, refresh and removal. Forwarded traffic can also have `fromServer` set.
-   The probe's time-seeded random value only guards against stale data.
-   Before relying on a nonce to prevent forgery, verify an unpredictable
-   source available to mods or agree on the residual risk with Hendrik.
-   Never take a position or discovery from a client.
-
-   Estimate the maximum encoded bytes per signal, including the UTF-8 label
-   and colour, and bound the number near one player (about twice the world's
-   visible range). Account for shared display settings once per set or
-   connection. Include headers. Compare against a provisional 4096-byte
-   budget per reliable message. Only loopback was tested. Prefer one message
-   if the full set fits. Agree on the budget and overflow policy with Hendrik
-   before coding. Never silently omit markers. Batch changes at most once
-   per second per player. Test empty, stale and malformed sets. If splitting
-   is necessary, bound reassembly, check the nonce on every part and replace
-   a set only when complete. Test missing, duplicate and reordered parts and
-   removals during transfer. Measure latency independently of the probe's
-   arbitrary 60-tick spacing.
 6. **Session and display.** First use the probe to check a second resolution
    or aspect ratio, third person, cockpit, camera block, terminal, pause menu,
    no character and after respawn. Repeat the HUD cycle on the dedicated
@@ -767,7 +994,12 @@ one question at a time.
    instance. Verify content discovery, the placeholder prefabs
    and a successful admin `/sy theme Farm seed 1` through the real client.
    Check ordinary player refusal separately if a second account is available.
-   Use Task 4's server scan for delivery. Refresh the connected players
+   Connect the Task 5 exchange using the adapter rules under
+   [Registration and trust](#registration-and-trust). Test the host's
+   local path and confirm a dedicated server starts no signal client.
+   In the player test, record whether the server already lists the
+   sender at registration and whether a connected player ever leaves
+   the roster during respawn. Keep GUIDs out of logs. Refresh the connected players
    even when the last cluster has gone so a previously sent set can be
    cleared. Keep state per session, tear it down before tracker unload and
    ignore late callbacks. Use the same client display on a host. Prepare

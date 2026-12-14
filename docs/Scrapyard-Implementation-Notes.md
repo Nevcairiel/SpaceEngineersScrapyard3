@@ -2057,11 +2057,11 @@ read.
   everything; on a server every message on it is a command (`CommandServer.Receive`);
   `CommandWire` drops what is over 2000 bytes and has no field for a kind of message.
   Signals need their own id or a kind.
-- Batch changes per client and send at most once per second.
-- Chunk the full set to a fixed maximum message size. A signal is roughly 40–60 bytes (id,
-  position, colour, ranges) plus its label. Content is loaded on the server only (design
-  §4.1), so the client can't look a theme up: send the label text itself, or a small table of
-  labels once per client and an index per signal.
+- The Task 5 plan batches changes once per 120-tick sample at most
+  (two seconds at normal speed). Content is loaded on the server only
+  (design §4.1), so each marker includes its label. See the
+  [packet layout](plans/2026-12-13-phase-10-signals.md#binary-messages)
+  for the byte counts and limits.
 
 ### Phase 10 task 1 — Standalone signal probe
 
@@ -2364,6 +2364,53 @@ remote control, still need the Task 7 player test.
 The build had zero warnings and errors. All 2789 unit tests and 36 Torch
 cases passed (31 before restart and 5 after). The second report began
 with `RUN 2026-12-13T21:53:09.7193581Z`.
+
+### Phase 10 task 5 — Registration and delivery checks
+
+**Read on 2026-12-14.** The installed game's
+`MySpaceGameDefaultIlChecker.AllowDefaultNamespaces` allows `System.Guid`
+for ModAPI scripts. The installed 64-bit .NET Framework's
+`Guid.NewGuid()` calls Windows `CoCreateGuid`. Microsoft documents
+[122 bits of strong entropy on Windows](https://learn.microsoft.com/en-us/dotnet/api/system.guid.newguid?view=netframework-4.8#remarks).
+The proposed use is a fresh random value echoed to the requesting
+client. It provides no protection if another party can read that value.
+
+In `MyModAPIHelper.MyMultiplayer`, reliable `SendMessageToServer` uses a
+server event. Targeted `SendMessageTo` supplies the recipient's endpoint
+and `HandleMessageClient` checks the recipient against `Sync.MyId`.
+The secure handler receives the network client's Steam id on a remote
+request. On a remote reply the direction flag comes from comparing the
+event sender with `Sync.ServerId`. See *Marker sync* above for the
+forwarded broadcast and synchronous local cases. The targeted
+`ModMessageClientReliable` event carries both `[Server]` and `[Client]`.
+Whether a client can relay a targeted message via the server was not
+tested. Apply the same GUID check to all remote replies.
+
+Both reliable send methods return true after raising the event. The
+return value cannot detect a lost update. A thrown call can be retried
+on the next sample. For an undetected loss the proposed recovery is the
+next changed set or the periodic refresh after 1800 ticks for a live
+player. Registration has its own retry schedule.
+
+`IMyPlayerCollection.GetPlayers` enumerates `MyPlayerCollection.m_players`
+without a character check. `MyPlayer` exposes its player id's Steam id
+as `IMyPlayer.SteamUserId`. On the server, `Multiplayer_ClientRemoved`
+removes the players for the departing Steam id with
+`removeCharacter: false`. A character can outlast the player entry.
+These reads do not establish when the first player entry appears relative
+to a registration request.
+
+**Built outside the repository.** A C# 6 net48 check with the core's MDK2
+packages compiled `Guid.NewGuid()`, `ToByteArray()`, the byte-array
+constructor and comparisons with zero warnings and errors. This was a
+compiler and analyzer check only. The in-game check belongs to Task 5.
+
+**Built and run outside the game.** A separate net48 check with the same
+analyzer confirmed that `Encoding.UTF8.GetString` substitutes U+FFFD for
+the broken sequence `C3 28` and keeps the following parenthesis.
+`new UTF8Encoding(false, true)` threw `DecoderFallbackException` for it
+and accepted the correctly encoded U+FFFD (`EF BF BD`). The check built
+without warnings or errors. No change to the admin command decoder.
 
 ## Game setup
 
