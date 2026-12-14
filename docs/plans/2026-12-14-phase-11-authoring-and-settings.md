@@ -62,6 +62,8 @@ Code paths below are relative to the
   admin command grants it. Switch between Measure, Loot, Ground and
   Processing, then select a mode within each tool. Remember the last
   tool and each tool's mode when switching or re-equipping.
+- From Task 12, require Text HUD API (Workshop `758597413`) for
+  Scrapyard Core. It is the only renderer for the persistent tool HUD.
 
 **Proposed scope**
 
@@ -106,13 +108,29 @@ current commands, including the session-only `/sy director on|off`.
 The strings below are proposed syntax. Reuse quoted ids and qualified
 `Mod/Id` references. Use invariant decimal points and explicit units.
 
-**Compact chat.** Keep typed `/sy` commands private and omit the local
-echo, including on syntax errors. Use `SY` for all core chat messages,
-including local and remote replies, refusals, join notices and clipboard
-confirmations. Show a short multiline answer as one message. The game
-adds the sender and separator on the first line. Preserve the `/sy`
-command prefix, log identifiers and clipboard contents.
+**Compact chat for every command.** Keep `/sy` private. Omit the
+input echo, including on syntax errors. Use `SY` as the sender.
+
+- Give the outcome once. Prefer one short line. Skip headings on
+  single-line replies, generic acknowledgements and repeated counts.
+  Keep progress separate only when the player needs it before completion.
+- For multiline output, use a short summary beside the sender and start
+  each detail on a fresh line at the left margin. Avoid spacer rows.
+- Give a specific error and the shortest useful remedy. Keep essential
+  IDs, units, warnings and exact values. Put long reports on the
+  clipboard only when requested. Keep full diagnostics in the log.
+- Use one place for each confirmation. Do not echo HUD feedback in
+  chat. Preserve the command syntax, log identifiers and clipboard data.
+
 Leave timestamps to the player's [chat preference](../Scrapyard-Implementation-Notes.md#admin-commands-design-9).
+
+**Transient confirmations (proposed).** Follow the
+[MES notification example](2026-12-14-phase-11-task-3a-compact-chat.md#transient-feedback)
+for a clipboard handoff in Task 6. Show a brief local HUD notification
+once. Keep durable results, errors, warnings and refusals in private
+chat. A minimal HUD can hide notifications. Tool and mode changes
+update the [equipped tool panel](#task-12--equip-the-sy-authoring-tool)
+in place.
 
 | Command | Effect |
 | --- | --- |
@@ -396,18 +414,29 @@ without overrides behave as before.
 
 ### Task 3a — Compact chat for existing and new commands
 
+See the [detailed Task 3a plan](2026-12-14-phase-11-task-3a-compact-chat.md)
+for message boundaries, routing, tests and stock-client checks.
+
 **Compact replies for all commands.** In `CommandClient.Entered`, keep
 `sendToOthers = false` and remove the local echo. Leave ordinary chat
 alone. Send related lines together for help, cluster lists, director
 status and new commands. Group each answer on the server before local
-display or targeted delivery. Send spawn progress immediately and group
-the later completion lines separately. Never combine unrelated commands,
+display or targeted delivery. Send spawn progress immediately, then
+one concise completion. Include details only for omissions or failures.
+Never combine unrelated commands,
 recipients or replies that arrive at different times.
 
-Join lines with `\n`. Start another message before the next whole line
-would exceed `CommandWire.MostLineBytes`, counting separators. Only fit
+Use the first row of a multiline reply for a short heading, such as
+`Commands`, or a useful summary, such as the director state. Give
+details the full chat width. Keep individual answers, errors and
+refusals concise and free of added headings. Join lines with `\n`.
+Start another message before the next whole line would exceed
+`CommandWire.MostLineBytes`, counting headings and separators. Only fit
 an individually oversized line with the existing UTF-8 ellipsis rule.
 Keep the ticket checks and the exact single-message refusal unchanged.
+Show the refusal once per sender per server session. Later denied
+requests stay silent. Check permissions on every request so a newly
+promoted admin can use commands immediately.
 Test exact fit, a separator crossing the limit, multibyte characters,
 line order and delayed completion. On a host and a remote client, check
 that a valid or malformed command has no echo, ordinary chat still works
@@ -427,8 +456,8 @@ and every supported form. Keep existing syntax and behaviour.
   input. Distinguish the temporary director switch from a saved change.
 - Use the same command names and forms for parser lookup and help.
   Keep server-side permission checks in place. Generate concise private
-  `/sy help` output using Task 3a's grouping and byte limits. Keep fuller
-  descriptions and examples available separately for Phase 13.
+  `/sy help` output using Task 3a's heading, grouping and byte limits.
+  Keep fuller descriptions and examples available separately for Phase 13.
 - Test coverage in both directions. Fail on any command or supported
   form missing metadata, a duplicate entry or a documented form the
   parser cannot reach. Parse examples without executing commands and
@@ -587,7 +616,7 @@ load or warnings alone. Do not list errors, counts or mod names, and
 never change the clipboard automatically. With the sender included
 and timestamps hidden, the proposed notice reads as follows.
 
-> SY: Errors found. Copy details with /sy errors or list mods with /sy content.
+> SY: Errors found. /sy errors for details, /sy content for mods.
 
 Use Task 5 registration as the readiness event even with signals
 off. Wait for both registration and completion of validation, in
@@ -784,8 +813,9 @@ satisfy a measurement request or vice versa.
   with the tested formatter. Reject replayed or unsolicited replies.
   Clear pending state on cancel, timeout, disconnect or unload.
 - Report piece names, grid counts, measurement source, chosen mode,
-  its reason or explicit override, motion warnings and copy status
-  in private chat. An ambiguous result sends no clipboard payload.
+  its reason or explicit override and motion warnings in private chat.
+  Use Task 6's feedback for copy status. An ambiguous result sends
+  no clipboard payload.
   Follow Task 6 for observable clipboard failures and retry. Never
   submit an error or partial XML to the clipboard.
 
@@ -835,7 +865,8 @@ gameplay random draws alone.
 - Keep single measurements unchanged. With a parent selected, `add`
   captures one child's current relative placement using Task 8's
   support detection or a manual override. Retain the measured values
-  in selection order. Show the index, structure and mode in chat.
+  in selection order. For a chat command, show the index, structure
+  and mode on one line. For a tool action, update the panel once.
 - A complete slot needs a resolvable structure reference. Use the
   tracked definition or an explicit `as` for an unidentified build.
   Allow distinct instances of the same structure. Reject duplicate
@@ -878,9 +909,58 @@ retain the chat workflows, document the exact effects and bring the
 item decision back to Hendrik. Do not mark the item accepted or drop
 it from scope on the strength of the chat tests.
 
-**Proposed controls.** Show the active tool, mode and short input
-hints privately. Include relevant context such as parent and batch
-count or the trial offset. Use the player's bound **Reload** action
+**Hendrik's decision — persistent tool HUD.** While an authorized
+player has the tool equipped, keep one small private panel visible
+during gameplay, even with no target. Update it in place on a tool,
+mode, binding or selection change. No chat or timed notification for
+cycling modes. Put the current tool and mode first, then one short
+context row and the relevant controls. For example, with default bindings:
+
+```text
+SY   Measure / Add
+Parent  Hangar     Batch  2
+LMB Add   RMB Mode   R Tool
+```
+
+Use the actual bindings. Show the next action or missing selection
+when no parent is set. Ground shows the trial offset with units.
+Keep names on one line, limit their width and display user text
+literally. Use a padded translucent background with readable contrast.
+Test a corner clear of the crosshair, toolbar, chat and Build Info's
+own boxes. Hide the panel on unequip, death, loss of access, hidden
+HUD and world unload. Refresh on return to gameplay or re-equip
+using the remembered choices. Keep hints and stored choices separate.
+
+**Required dependency.** Use [Text HUD API](https://steamcommunity.com/sharedfiles/filedetails/?id=758597413)
+for the equipped tool panel. [Build Info](https://steamcommunity.com/sharedfiles/filedetails/?id=514062285)
+is a reference only. In the installed Build Info sources,
+`Features/TextGeneration/TextGeneration.cs` measures the text and
+sizes the background. `Systems/TextAPIHandler.cs` pairs a reusable
+`HUDMessage` with a `BillBoardHUDMessage`. Use the library's own
+`HudAPIv2` client interface.
+
+- List Text HUD API as a required item on the core's Workshop page.
+  Include it in local and dedicated test worlds and document it in
+  the installation instructions. The interface file alone cannot
+  render the panel. Keep the Phase 10 signal HUD unchanged.
+- Register once per client session. Wait for the registration callback
+  and check `Heartbeat` before using API objects. Reuse the text and
+  background, set persistent lifetime, measure with `GetTextLength()`
+  and adjust padding for the viewport. Update visibility together.
+  Recalculate on screen changes. Handle late registration without
+  duplicate panels. Release messages and close the API on unload.
+  No renderer on a dedicated server.
+- If registration is delayed, wait for the API. If it fails, log a
+  clear diagnostic naming Text HUD API and its Workshop ID. Do not
+  draw a fallback panel or repeat tool state in chat or notifications.
+- Verify the dependency loads and the panel works on both host and
+  remote clients. Check 16:9 and ultrawide, HUD toggles,
+  long names, daylight and re-equipping. Leave the tool idle past
+  the notification timeout and confirm the panel remains visible.
+  Confirm rapid switching leaves a single current panel. Check
+  coexistence with Build Info when available.
+
+**Proposed controls.** Use the player's bound **Reload** action
 to cycle Measure → Loot → Ground → Processing → Measure. **Right-click**
 cycles modes within the current tool. **Left-click** performs one
 action per press. Show a binding hint if Reload is unassigned. Do
@@ -933,6 +1013,7 @@ and verify inventory and equip behaviour with them disabled.
 add several children and export the batch without further chat commands
 on a host and a stock dedicated client. Check the same targets give
 the same XML through chat. Verify no repeated action on a held click.
+Confirm the panel persists during use and disappears on unequip.
 Test per-tool mode recall with supplied inputs, including two admins,
 an item transfer and a target invalidated while the tool is put away.
 
