@@ -55,6 +55,9 @@ Code paths below are relative to the
 - `/sy content` and `/sy errors` copy their reports to the requesting
   admin's clipboard. On join, notify admins only when errors exist
   and tell them how to request the reports. Never copy on join.
+- In Task 6, keep `/sy director` to a short private summary for the
+  requester. Move the full runtime report to a separate admin command,
+  `/sy diagnostics`. Keep the temporary director switches unchanged.
 - Use `SY` for chat. Suppress the local command echo and group related
   reply lines so the sender and optional timestamp appear only once
   per message.
@@ -92,7 +95,7 @@ Code paths below are relative to the
 | 4 | Chat editing | Save, reset and restart with the expected overrides. |
 | 5 | Connected-player switch | Toggle signals without a reconnect, including a visit while off. |
 | 5a | Content schema metadata | Cover every manifest and content XML element and attribute, including context-specific rules. |
-| 6 | Diagnostics | Trace an incorrect value to its source and inspect placement decisions. |
+| 6 | Diagnostics | Check personal director status in chat, copy a runtime report and trace validation errors to their sources. |
 | 7–10 | Authoring checkpoint | Reproduce the car in the hangar from chat and verify settings independently of the handheld item. |
 | 11 | Batch measurement | Copy several complete slots for one parent in selection order. |
 | 12 | Handheld authoring tool | Grant and equip one item, measure and export, then re-equip with the last choices intact. |
@@ -142,6 +145,9 @@ in place.
 | `/sy settings reset Signals.Enabled` | Remove the world override. The world switch falls back to off and applies immediately. |
 | `/sy show theme ScrapyardExample/Farm` | Inspect the theme, including the inherited signal label and colour. |
 | `/sy show structure "(NPC-SY) Hangar #01"` | Show final values and their sources. Support themes, pools and slots as well. |
+| `/sy director` | Show the director state, active job count and your own status in private chat. |
+| `/sy director on`, `/sy director off` | Switch temporarily and confirm the state in one line. |
+| `/sy diagnostics` | Copy the full runtime report to the requesting admin's clipboard. |
 | `/sy content` | Copy the loaded mods, counts and content ids to the admin's clipboard. |
 | `/sy errors` | Copy validation errors and warnings, with their sources, to the admin's clipboard. |
 | `/sy debug on`, `/sy debug off` | Convenience forms of the persistent logging setting. |
@@ -416,8 +422,10 @@ without overrides behave as before.
 
 See the [detailed Task 3a plan](2026-12-14-phase-11-task-3a-compact-chat.md)
 for message boundaries, routing, tests and stock-client checks.
+The [implementation notes](../Scrapyard-Implementation-Notes.md#phase-11-task-3a-compact-chat)
+record the results and current Workshop build.
 
-**Compact replies for all commands.** In `CommandClient.Entered`, keep
+**Compact replies for all commands.** In `CommandChat.Entered`, keep
 `sendToOthers = false` and remove the local echo. Leave ordinary chat
 alone. Send related lines together for help, cluster lists, director
 status and new commands. Group each answer on the server before local
@@ -449,6 +457,8 @@ Replace the hand-written help in `Engine/Commands/AdminCommand.cs`
 with help rendered from the command definitions. Cover `help`, `theme`,
 `structure`, `clusters`, `repeat` and `director`, including bare `/sy`
 and every supported form. Keep existing syntax and behaviour.
+Task 6 will update the director description and register
+`/sy diagnostics` when clipboard delivery is available.
 
 - Record each command's purpose, permissions, effects, argument names
   and types, defaults, optional arguments, alternatives and examples.
@@ -609,6 +619,23 @@ fails the suite. Existing valid content resolves as before.
 
 ### Task 6 — Diagnostics and logging
 
+**Quick status.** Keep `/sy director` read-only and private. Give the
+current state and active job count in the first row. Use at most one
+more row for the requesting player's travel progress and any current
+wait, job or blocker. If there is no requesting player, the summary
+alone is enough. Never list other players, job details or theme totals
+in this reply. Leave the clipboard untouched. An example with one
+job running for another player follows.
+
+```text
+SY: Director on, 1 active job
+You: 4210/6000 m, cooldown 42 s
+```
+
+Keep `/sy director on` and `/sy director off` temporary with a single
+confirmation. Update Task 3b's command metadata, examples and generated
+help together. Do not introduce a `/sy director copy` form.
+
 **On join.** Once content and owner checks finish and the client is
 ready, send a single private line to each joining admin if the server
 has errors. Use the same rule for a local host. Stay silent on a clean
@@ -633,6 +660,18 @@ plain-text report in stable order for the requested command. Show
 mod-relative paths or logical file names only. Check field values
 and exception messages for server paths before including them.
 
+- `/sy diagnostics` copies a read-only snapshot of the running server.
+  Include the director state, all active placement jobs with progress,
+  all connected players and retained offline travel records, and every
+  theme attempted this session. Show spawns and attempts per theme.
+  Count a spawn when its anchor appears and include selections still
+  in flight in attempts. Exclude manual spawns from those statistics.
+  Include live and ended cluster counts, pending spawn and loot work,
+  signal registrations and delivery statistics, runtime warnings and
+  relevant performance counters. Label units and counting periods.
+  Keep the other sections available when the director is off or
+  unavailable. Do not apply the chat limits of eight players and
+  twenty theme rows to this report. Use the shared report limits below.
 - `/sy content` lists loaded mods in load order, counts by kind and
   qualified ids. Distinguish active content from rejected entries.
 - `/sy errors` groups errors and warnings separately. Include the mod,
@@ -670,6 +709,16 @@ part boundaries, missing or reordered parts, overlapping requests,
 observable or simulated clipboard failure and a report longer than
 one chat message.
 
+Test with more than eight players and enough themes to exceed the old
+chat limits. Verify that requesting status as two different admins
+shows only each one's own progress and leaves both clipboards intact.
+Check the full report against the same snapshot, including active and
+failed attempts, offline records, empty queues and an unavailable
+director. Reading either view must leave simulation state unchanged.
+Update `commands-spawn` and the director status tests to check the
+short reply and retain coverage for details in the report. Verify one
+brief HUD confirmation on handoff without repeating it in chat.
+
 **Logging and diagnostics**
 
 - Keep the load summary, errors and validation problems in the game log.
@@ -688,6 +737,8 @@ one chat message.
 **Done when** an admin sees one notice on joining a world with errors,
 requests the report, pastes it outside the game and can identify the
 bad value. A separate content request copies the loaded inventory.
+Director status uses at most two logical lines regardless of player count.
+An explicit `/sy diagnostics` request copies the complete runtime report.
 Debug logging explains a placement without flooding the game log.
 
 ### Task 7 — Measure relative placement and export XML
@@ -1097,8 +1148,9 @@ physics or grid splits. Verify no real blocks or items change.
    live switch changes, reset to built-in defaults, an edit that takes effect
    on next load, persistence, invalid input and a conflicting manual
    edit. Check the join notice with a known validation error. Verify
-   the previous clipboard survives joining and both report commands
-   copy complete results only on request. Test a real non-admin
+   the previous clipboard survives joining and `/sy director`. Check
+   that `/sy diagnostics`, `/sy content` and `/sy errors` each copy
+   the requested report only to the requesting admin. Test a real non-admin
    connection in this phase. With one account, use the disposable
    player server with temporary admin access removed, check effective
    permissions on rejoin and restore the original configuration after
@@ -1156,7 +1208,9 @@ physics or grid splits. Verify no real blocks or items change.
 - Use `SY-Torch-Player` separately on loopback for hands-on tests.
   Reuse the [registered test items](../../tools/WorkshopTestItems.json)
   and [Workshop procedure](2026-12-13-phase-10-signals.md#workshop-access).
-  Confirm staged files, targets and restoration with Hendrik for new
-  uploads. No new Workshop items, changes to reference add-ons or
-  personal saves. Restore approved packages and the original server
-  configuration, verify file hashes and leave the servers stopped.
+  Confirm staged files and targets with Hendrik before uploading.
+  During Task 3a Hendrik confirmed that these development items can
+  keep the tested packages. Record the current versions and hashes.
+  Restore the original server configuration and leave both servers
+  stopped. No new Workshop items, changes to reference add-ons or
+  personal saves.

@@ -3001,6 +3001,111 @@ all 2915 unit tests. Both reviewers checked the retained Torch evidence.
 
 ## Admin commands (design §9)
 
+### Phase 11 Task 3a compact chat
+
+[Plan](plans/2026-12-14-phase-11-task-3a-compact-chat.md) in `c1c14f3`.
+`CommandWire.SendLines` groups one answer at a time. The body budget
+is 1983 UTF-8 bytes including separators. Whole rows fill the buffer
+first. Continuations gain a short topic only if several rows fit and
+the heading displaces none. A single oversized row keeps its own
+ellipsis. Host and remote use the same bodies. Help now takes 372
+bytes with its heading, down from 993 bytes before sender labels.
+
+`CommandChat` suppresses a command before sending. A failed send
+restores the previous pending flag and shows one local error unless
+an answer already arrived synchronously. A matching session ticket
+still accepts delayed replies. The pending flag only admits the exact
+unticketed refusal. The server refuses once per sender for the whole
+session. Rejoining that server after a refusal can therefore be silent.
+A newly promoted admin gets the next answer immediately.
+
+**Automated checks, 2026-12-14.** Evidence under
+`SY-Phase11-Work\Task3a\Suite-20261214-200911`. Build clean, 3078 unit
+tests and 41 Torch cases (35 + 6) passed on 01_211_019. Run
+`2026-12-14T19:12:48.2128798Z`. First scans at 20:10:07.8725 and
+20:12:48.2028 local. The 20 new unit cases cover grouping, byte
+boundaries, surrogate pairs, reentrant callbacks, sender, input and
+ticket checks and failure handling. `commands-spawn` checks message
+counts, a 1983-byte answer, a second ticket during a pending spawn,
+late failure and refusal followed by promotion. `loot-filled` finds
+the requested cluster inside grouped messages. The real dedicated
+sender-zero check remains in `signal-session`.
+
+**Stock packages.** The offline world `SY11 Chat Local` and loopback
+server `SY11 Chat` use the same 154 core and 21 example runtime files.
+`Chat-01\ScrapyardCore.sha256` hashes to
+`06B77EC9482C179CE1D667D39EF4475B5ACC663829472761E82DC12A21EE8160`.
+Before updating Unlisted test core `3856055120`, the prior server
+download matched the 144-file Phase 10 default package. Hendrik
+approved the update and specified that the test items keep the
+tested versions. Example `3856055153` and probe `3855806580` were
+unchanged. The loopback server downloaded the new package and its
+files matched. Signals remain off by default.
+
+**Local play.** The stock client loaded `SY11ChatCore_Scrapyard`,
+started both roles and registered with signals off. The host audited
+help, director status, director off, the seeded Farm and the cluster
+list. The parser returns syntax errors before writing an audit entry.
+Hendrik reported that the chat layout looked right and confirmed the
+seed and coordinates came first, one completion followed and the
+cluster totals preceded the rows. He exited without saving. He flagged
+the theme count label `themes, landed of picked` as unclear. It counts
+director placements that added their anchor against selections this
+session, including selections still in flight. Manual spawns are excluded.
+
+**Remote play.** The stock client and dedicated server matched
+`Chat-01` (154/154) and the example (21/21). The client registered
+with signals off. Hendrik confirmed the layout, progress before one
+completion, cluster totals first and both timestamp modes on both
+paths. Each command audit contains one help and one status request.
+Timestamp appearance, chat layout and absence of an echo are player
+observations. The checks did not separately capture wrapping or
+scrolling, or repeat every command under each timestamp setting.
+
+The two ordinary global messages appeared at 20:21:18.0213 and
+20:21:41.8161. Both the chat log and the Torch chat logger show zero
+intervening chat lines. The separate Keen audit records help at
+20:21:22.8544 and status at 20:21:33.2323. This checks suppression
+without a second player. Recipient isolation and later promotion
+were tested in code. After disconnect at 20:23:17 the player server
+stopped and its configuration matched the original byte for byte.
+The core was verified Unlisted again.
+
+**Malformed input.** Hendrik confirmed that `/sy director maybe`
+gave a private error without echo locally and between the remote
+chat controls. The unit test covers suppression. The command audit
+skips invalid syntax, so the timing comes from Hendrik's report.
+
+**Remaining play checks.** Hendrik joined as an admin. A real
+non-admin receiving the first refusal, trying again after rejoining
+the same server and gaining admin rights during play remain unverified.
+The dedicated sender-zero case and simulated permission changes cover
+the server rules. Unit tests cover the pending request flag and
+`Could not send command.` after a failed send. No send failure was
+observed in play.
+
+**Label correction.** After the stock check, the theme count label
+became `Themes (spawns/attempts)`. The 26-byte prefix preserves the
+existing packing boundaries. Only `DirectorStatus.cs` differs between
+the two runtime manifests. The Workshop item and client downloads
+remain on `Chat-01`. Hendrik reviewed the revised wording as a text
+example and found it clearer. Only automated tests exercised the new
+label in the build.
+`Chat-02\ScrapyardCore.sha256` hashes to
+`4ED89A0E617816EF7418BDB94BFC4A5AB993F6257CC60BFF6DF7EA76F821939C`.
+
+**Final suite.** `Suite-20261214-202328` passed with no warnings or
+errors, 3078 unit tests and 41 Torch cases (35 + 6). Run
+`2026-12-14T19:27:16.4433438Z`. First scans at 20:24:24.8017 and
+20:27:16.4393 local. All 154 runtime files matched `Chat-02`.
+Both servers were stopped at the final check.
+
+**Independent review.** Fable 5.2 found no blockers. Its scratch run
+passed all 3078 unit tests. Across 3000 randomized grouping checks,
+rows stayed in order and each body fit the 1983-byte budget.
+For full multiline examples see `Command-excerpts.txt` alongside
+the timestamped `Keen-excerpts.txt` in each suite folder.
+
 ### Phase 11 Task 3 world storage
 
 Hendrik approved the [Task 3 plan](plans/2026-12-14-phase-11-task-3-world-storage.md)
@@ -3558,9 +3663,8 @@ with the test item equipped. Reading the assigned keys and mouse
 button directly worked in the probe.
 
 **Chat sender and timestamps.** Checked in the installed game code on
-2026-12-14. The core's `CommandClient.Author` currently supplies
-`Scrapyard` for both command echoes and replies. Phase 11 will omit
-the echo and group related lines under `SY`. `MyAPIUtilities.ShowMessage` passes the sender and text to
+2026-12-14. The core uses `SY` for replies and suppresses input
+echo. `MyAPIUtilities.ShowMessage` passes the sender and text to
 `MyHud.Chat.ShowMessage`. In `MyHudControlChat`, the game reads
 `ShowChatTimestamp` once for the whole message list, draws the time
 when enabled and appends the sender separator itself. The standard
@@ -3575,8 +3679,7 @@ to global chat in multiplayer and would expose private replies. None
 of these paths skips the timestamp. A short multiline reply can use
 one local `ShowMessage` call with embedded `\n`. The chat control draws
 the timestamp and sender once per item, then `MyRichLabel.Append`
-splits the body into lines. This was read in the binaries and has
-not been tested in play here. `CommandWire.TryUnpack` already separates
+splits the body into lines. `CommandWire.TryUnpack` separates
 the ticket at the first newline and preserves later newlines in the
 body, so grouping reply lines needs no change to the packet format.
 
@@ -3591,14 +3694,13 @@ is still at the design stage.
 - **Path of a command.** `CommandClient` exists wherever a player can type (not on a dedicated
   server). It hears every typed line through `MyAPIGateway.Utilities.MessageEntered`, takes
   those that start with `/sy` as a word of their own out of the chat (`sendToOthers = false`),
-  shows the line to the one who typed it (the game no longer does) and sends it with
-  `SendMessageToServer` on message id 21337. The server's handler gives it to
-  `CommandServer.Receive` with the sender's Steam id. Replies go back line by line on the
-  same id with `SendMessageTo`. On a machine that is both (single-player, a hosted game)
-  the reply is shown without being sent.
+  and passes the original text to `SendMessageToServer` on 21337.
+  `CommandServer.Receive` receives the sender ID. The session returns
+  each body with targeted `SendMessageTo` or calls `Show` directly
+  for a local player on a host.
 - **A message is a ticket, a line break and the text, as UTF-8** (`CommandWire`). The
   ticket is a random number the client makes up for its session; the server sends it back
-  with every line, and the client shows only lines that carry it. `fromServer` is not
+  with each answer except the fixed refusal. `fromServer` is not
   enough: by the game's code a client's `SendMessageToOthers` is passed on by the server,
   and the other clients' handlers get it with `fromServer` true. So without the ticket a
   changed client could make every other client show any text as the engine's.
@@ -3607,7 +3709,8 @@ is still at the design stage.
   owner. The dedicated server's local sender zero is refused, as the
   `signal-session` case verified. Whoever is no admin
   gets one line and one line in the server's log, once in a session; after that their
-  messages are dropped without a word.
+  requests remain silent even across reconnects. A promotion takes
+  effect on the next request.
 - **When the engine is not running** (its start failed, which the server's log says), the
   server still has its message handler: an admin's command gets the one line `the Scrapyard
   engine is not running in this session; the server's log says why`
@@ -3634,9 +3737,10 @@ is still at the design stage.
   gives. The site is used as given.
 - **Replies.** `Farm (ScrapyardExample), seed 110, at <x> <y> <z>` at once, with 17
   digits (`"G17"`; `"R"` does not always give a number back as it was on .NET Framework,
-  about one coordinate in 180,000), then `not placed: <why>`, or `planned 16 pieces, 2 left out` and `spawned 16
-  pieces` (or `spawned 15 of 16 pieces: <first failure>`) when the job has ended. The
-  last two come together: the runner calls back once.
+  about one coordinate in 180,000). The callback gives a rejection or
+  one summary such as `Cluster #7 spawned (15 of 16 pieces)`. Omission
+  counts and the first failure follow on separate rows as applicable.
+  Zero additions give no cluster ID.
 - **World settings** (`GameSetup.Warnings`, logged as `Scrapyard: warning: …` at load on the
   server): trash removal on, unsupported stations on, `ResetOwnership` on,
   `EnableSelectivePhysicsUpdates` on. `ResetOwnership` works for one load only: by the
@@ -3656,45 +3760,37 @@ is still at the design stage.
   The ticket is two draws of one `Random`, so 32 bits at most, not the 64 its length
   suggests. A message the server can't unpack (over 2000 bytes, no line break) is logged
   and gets no reply; a reply over 2000 bytes is dropped by the client.
-- **In-game case `commands-spawn`** runs the commands as sender 0 with `at`. Not covered by
-  any test: the chat hook, the message to the server and back, the sender's own position
-  and the game's admin check. Hendrik tried the commands in single-player, which goes through
-  the chat hook and the sender's position and facing; a dedicated server with an admin
-  and a player who is none has not been tried at all. The case supplies
-  its own admin check. In an offline world `MySession.GetUserPromoteLevel`
+- **In-game case `commands-spawn`** runs as sender 0 with `at` and
+  supplies its own admin check. The separate player tests exercise
+  the chat hook. In an offline world `MySession.GetUserPromoteLevel`
   grants owner to nonzero player ids. The local dedicated sender is zero
   and has no promotion in the test world. Its first real request gets
   `AdminsOnly` without a ticket and repeats are ignored.
 - **`/sy clusters [within <metres>]`** (phase 7). The live records of the session's table
   whose centre (`ClusterRecord.Centre`, the ground at the site) lies within the distance of
   the admin (default 10000 m, `ClusterList.DefaultWithin`), nearest first, at most 10, one
-  line each, then the totals:
-  `cluster 3: Farm (ScrapyardExample), seed 110, 16 grids, 12 counting, 523 m NE` with
-  `, being placed` at the end while its job runs, and `4 live, 1 ended within 10000 m`. A
+  line each. Totals come first, for example `4 live, 1 ended within 10000 m`.
+  A row reads `#3: Farm (ScrapyardExample), seed 110, 16 grids, 12 counting, 523 m NE`
+  with `, placing` at the end while its job runs. A
   structure spawned alone is named by its structure. `grids` is how many grids the record
   has; `counting` how many of them count by the table's rule (`ClusterTable.Counts(record,
   grid)`: ownable and not claimed, or any grid in a cluster of unownable grids only), so a
   claim shows as one fewer. The distance is the straight line, in whole metres; `n live`
   counts every live record within the distance, also those past the tenth; `m ended` the
-  ended entries within it. When more lie within it than are listed, the totals line goes on
-  `; the nearest 10 are listed, 1 more is not` or `…, 2 more are not` (phase 7 review). The
-  distance in that line is the one asked for, in the shortest form that reads back as the
+  ended entries within it. Extra records get a separate count such
+  as `2 more omitted (nearest first)`. The summary gives the requested
+  distance in the shortest form that reads back as the
   same number (format `R`): as typed, `10000` or `2.25`, and with an exponent only below
   0.0001 or from 1e15 on (`within 1e-30` gives `within 1E-30 m`, `within 1e308` `within
   1E+308 m`; run in Windows PowerShell, .NET Framework). `within` takes any finite number
   above 0. Records at the same distance are listed in the order of their ids. A live
   record whose centre is not a finite number, which only a hand-edited save gives, is in
   no distance, so it is not in `n live` within it, and is not listed; it is named in a
-  line of its own after the totals, which says why it is not among them:
-  `1 live cluster has a centre that is not a finite number and is not listed: 4`, or `2
-  live clusters have a centre that is not a finite number and are not listed: 4, 7`. The server itself or a test (sender 0) gets every live record in
-  the order it was opened, without distance and bearing, and `n live, m ended` of the whole
-  table. A player with no place in the world (dead, or controlling nothing) gets the first
-  10 records in the order they were opened, without distances, `n live, m ended` of the
-  whole table, and one more line: `you have no place in the world, so the clusters are
-  listed as they were opened, without distances`, followed by `, the first 10; 2 more are
-  not listed` when there are more, and by `. within needs a place and was not applied`
-  when `within` was given. Each line is one message of the chat, hence the limit. `within`
+  warning such as `2 omitted (invalid centre): #4, #7`. The server
+  or a test (sender 0) sees totals and every live record in opening
+  order. A player without a position sees totals, the first 10 records,
+  any omitted count and `No position. Oldest first, no distances.`
+  A supplied range adds `Range ignored.` The argument to `within`
   must be a number above 0 in metres; anything else after `clusters` is refused. The lines are made
   in the engine (`ClusterList`, unit-tested) over a copy of `ClusterTable.Live`.
 - **The bearing** is one of N, NE, E, SE, S, SW, W, NW: the direction from the admin to the
@@ -3859,11 +3955,10 @@ is still at the design stage.
 
 - **`/sy director`, `/sy director on`, `/sy director off`** (phase 8 task 9). The status
   only reads (`DirectorStatus.Lines`): asking makes no record, draws no number and logs
-  nothing but the command's own audit line. The switch answers with the header alone.
+  nothing but the command's own audit line. The switch answers with just `Director on` or `Director off`.
   Without a director (it failed to start) all three answer `the director is not running
-  in this session`. Off holds until the server restarts, as nothing of the director is
-  saved; help says so.
-  - **The lines.** `the director is on, 1 in flight` or `the director is off`. A
+  in this session`. A restart restores the world setting.
+  - **The lines.** `Director on, 1 in flight` or `Director off`. A
     job: `job 1 for P7, seed 534011718, queued`; with a theme `job 1 for P7,
     Camp (T), seed 534011718, 4 of 24 candidates tried`, `…, spawning`, `…, spawned,
     finishing`, `…, failed, finishing` (the last two for a job its callback has ended and
@@ -3875,9 +3970,10 @@ is still at the design stage.
     player without a record: `P7: new to the director, first attempt free`. One who is
     not connected: `50, offline: no travel point, first attempt free`. At most eight
     players: the one who typed, the other connected ones by identity id, then records of
-    players who are not connected; then `and <n> more`. `no players`. Themes:
-    `themes, landed of picked: Camp (T) 1 of 1, …` in ordinal order, at most 20 lines,
-    then `and <n> more themes`; `no themes tried in this session`.
+    players who are not connected; then `and <n> more`. `No players`. Themes:
+    `Themes (spawns/attempts): Camp (T) 1 of 1, …` in ordinal order, at most 20 lines,
+    then `and <n> more themes`, or `No themes tried`. When both are
+    empty, combine them as `No players or theme attempts`.
   - **The wire.** A message is 2000 bytes with the 16-character ticket and its separator,
     and a client drops a longer one without a word. So every status line is at most 1900
     bytes of UTF-8, cut at a character (never inside a surrogate pair) with `…`, theme
@@ -3887,7 +3983,7 @@ is still at the design stage.
     Before it, an error that repeated a pasted word (`/sy <word>` with 1900 characters:
     2011 bytes with the ticket, `/sy repeat <word>` 2040, nine shapes reproduced) or a
     lookup beside long content names passed the 2000 bytes, and a remote admin got no
-    answer. Now `CommandServer.Run` wraps the reply, so every line, a late one from a
+    answer. `CommandServer.Run` wraps the reply, so every body, a late one from a
     spawn or a plan too, goes through `CommandWire.Fit(line, CommandWire.MostLineBytes)`:
     the room is `MostBytes` less the ticket (`TicketLength` 16, which `NewTicket` uses)
     less the line break, 1983 bytes; a longer line is cut at a character and ends in
@@ -3927,11 +4023,10 @@ is still at the design stage.
     director again.
   - **Run:** `DirectorStatusTests` and `AdminCommandTests` (the lines written out; 88
     mutations over two review rounds, the surviving ones given tests or shown equivalent);
-    `commands-spawn` in the game, where the session's own server answers `the director is
-    on, 0 in flight`, `no players`, `no themes tried in this session`, and a counting
-    world shows that the status reads the players once, the switch not at all, and asks
-    for a planet once for a player with a travel point. **Shown by no test:** a real
-    player's Steam id, name and chat, a relog, a client's command reaching a server.
+    `commands-spawn` checks the idle status as one multiline answer.
+    A counting world shows that status reads the players once, that
+    the switch skips that read and that a player with a travel point
+    needs one planet lookup.
   - **Run by hand** by Hendrik in single player on 2026-12-13: status, off and on and
     three director spawns (each a Farm, spawned within about a second of the pick) were
     fine. The director then refused with `the area is full (12 of 10)`: two live clusters

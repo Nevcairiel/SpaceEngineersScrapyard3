@@ -8,7 +8,7 @@ Both independent reviews found no blockers. The work is local on
 `master`. Check `git status -sb` and `git log -5 --oneline` before
 resuming. Push only on request.
 
-**Phase 11 is complete through Task 3.** Task 1 [probe results](../Scrapyard-Implementation-Notes.md#phase-11-task-1-probe)
+**Phase 11 is complete through Task 3a.** Task 1 [probe results](../Scrapyard-Implementation-Notes.md#phase-11-task-1-probe)
 are in `ff57255` and `6cb0225`. Both probes live under `tests/probes/`.
 The [Task 2 plan](2026-12-14-phase-11-task-2-settings.md) is in `215ca4f`.
 The reader, template, validation and content origins are in `89637bc`,
@@ -17,12 +17,23 @@ in `915924f`.
 
 Hendrik approved the [Task 3 plan](2026-12-14-phase-11-task-3-world-storage.md)
 in `83db208` and the implementation and tests in `24dba31`.
-Read the [storage and service results](../Scrapyard-Implementation-Notes.md#phase-11-task-3-world-storage)
-before planning [Task 3a](2026-12-14-phase-11-authoring-and-settings.md#task-3a--compact-chat-for-existing-and-new-commands).
-The server now creates and reads the admin file on load. Chat edits
-and live signal switching are still ahead. The latest suite passed
-3058 unit tests and 41 Torch cases (35 + 6). All eight standalone
-checks passed. The dev configuration was restored and Torch stopped.
+The [storage and service results](../Scrapyard-Implementation-Notes.md#phase-11-task-3-world-storage)
+are in `9eda42b`. The server now creates and reads the admin file on
+load. Chat edits and live signal switching are still ahead.
+
+The [Task 3a plan](2026-12-14-phase-11-task-3a-compact-chat.md)
+is in `c1c14f3`. The code and tests are in `bdb52a4`.
+Read the [compact chat results](../Scrapyard-Implementation-Notes.md#phase-11-task-3a-compact-chat)
+before planning Task 3b. The latest suite passed 3078 unit tests and
+41 Torch cases (35 + 6). Keep the 372-byte help layout, private
+routing, multiline summaries and single-line answers when generating
+help from command metadata. The Unlisted development core stays on
+the player-tested `Chat-01`. The final `Chat-02` differs only in the
+theme status label. Include that wording in the next test upload.
+For the Phase 11 non-admin check, try a command twice, reconnect to
+the same running server and try again. Only the first attempt should
+show the refusal. After promotion the next command should work.
+Task 3a covered these rules in code. The player runs used admin access.
 
 Task 2 covers world settings metadata. Hendrik added
 [Task 3b](2026-12-14-phase-11-authoring-and-settings.md#task-3b--command-metadata)
@@ -42,7 +53,13 @@ a supplied value writes it directly to the world file and `reset`
 removes the override. Signal switching applies immediately to connected
 players. Theme and structure inspection stays read-only. On join,
 admins receive a notice only if errors exist. The admin requests
-clipboard reports with `/sy errors` and `/sy content`. The plan adds
+validation and content reports with `/sy errors` and `/sy content`.
+In [Task 6](2026-12-14-phase-11-authoring-and-settings.md#task-6--diagnostics-and-logging),
+add `/sy diagnostics` for the full runtime report and limit
+`/sy director` to the state, active job count and the requester's
+own status. Keep the temporary switches unchanged. Task 3b documents
+the current behaviour until Task 6 updates the commands and help together.
+The plan adds
 one admin-granted, non-craftable SY Authoring Tool. Reload cycles
 Measure, Loot, Ground and Processing. Right-click cycles modes.
 Restore the last tool and each tool's last mode on re-equip.
@@ -190,10 +207,11 @@ package manifests. `Camera-01` contains both corrected core variants.
 The player server uses the original example from Task 6. The test
 save `SY7 Pause` uses the enabled local camera build and glyph example.
 
-The Workshop core and player server are back on the corrected
-default-off core. The stock client still cached the enabled core at
-the restoration check. Verify its next download. Both servers are
-stopped and the original player configuration is restored. Hendrik
+The Phase 10 stock client still cached the enabled build at closeout.
+Phase 11 Task 3a supersedes the earlier Workshop core. The current
+Unlisted test baseline is in the [chat results](../Scrapyard-Implementation-Notes.md#phase-11-task-3a-compact-chat).
+Hendrik confirmed that the development items can retain tested packages.
+Keep recording each update and verify the downloads. Hendrik
 plays on the stock client. Keep the environments separate and never
 run both servers together.
 

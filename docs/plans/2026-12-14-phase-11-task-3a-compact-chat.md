@@ -1,5 +1,10 @@
 # Phase 11 Task 3a — Compact command chat
 
+**Workshop decision during testing, 2026-12-14.** Hendrik approved
+the staged core update and confirmed the test items can stay at their
+latest tested versions. This supersedes package restoration in stock
+steps 2 and 5. Restore the original player server configuration.
+
 **Approved for implementation, 2026-12-14.** Base `9eda42b`. Fable
 5.2 cleared the revised plan. Hendrik asked to proceed with concise replies,
 headings only for multiline answers and no duplicate confirmations.

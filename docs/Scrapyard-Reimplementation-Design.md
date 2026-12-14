@@ -2021,15 +2021,15 @@ assembly folder is `ScrapyardCore_Scrapyard`.
   switch, both ranges and both timers (§8a). Content authors control
   the signal fields of their themes.
 
-**Admin chat commands** (server-side, admin-only; clients send them to the server with a
-secure message handler). All start with `/sy`; `/sy help` lists them. A line that starts
-with `/sy` is taken out of the chat, so other players don't see it. Whoever is no admin is
-told so once and then ignored. Replies go to the one who typed, and to nobody else.
-Through Phase 10 a reply travels as one message per line. A client drops a message over 2000 bytes
-without a word. So every line of every answer is fitted to the room a message has beside
-its ticket, 1983 bytes: a longer line is cut at a character and ends in `…`. An error that
-repeats a word the admin typed repeats at most 40 characters of it; the id of a theme or
-structure is repeated whole.
+**Admin chat commands.** The server checks admin rights before decoding
+each request. Only the complete first word `/sy` (case insensitive)
+takes a line out of ordinary chat. The command stays in input history
+without a local echo. Only its sender sees the answer. A non-admin gets
+one refusal per sender per server session, including across reconnects.
+Promotion takes effect on the next request. Bare `/sy` and `/sy help`
+give the same short reference. Errors quote at most 40 UTF-16 units of
+a bad word. Content IDs are subject only to the message limit.
+
 - **`/sy theme <id> [seed <n>] [here | at <place>]`** spawns a given theme a few metres ahead
   of the admin, clear of its anchor, or at a place given with the command. An
   optional seed repeats an earlier spawn (§5.2): theme, seed and the exact site, as the log
@@ -2052,19 +2052,22 @@ structure is repeated whole.
     controls nothing) is told to give one.
   - The first reply names what was asked in full: `Farm (ScrapyardExample), seed 110, at
     <x> <y> <z>`, the position with all its digits. The same id with that seed and that
-    position after `at` gives the same cluster again. Then comes `not placed: <why>`, or,
-    when the job has ended, two lines together: `planned 16 pieces, 2 left out` and
-    `spawned 16 pieces as cluster 7` or `spawned 15 of 16 pieces as cluster 7: <the first
-    failure>`. A spawn that added no piece names no cluster. The loot follows a few ticks
-    later (§7) and has its line in the log, not in the reply.
+    position after `at` gives the same cluster again. A rejection gives
+    `not placed: <why>`. A successful job gives one result such as
+    `Cluster #7 spawned (16 pieces)`. Partial success reports the actual
+    and planned counts, for example `Cluster #7 spawned (15 of 16 pieces)`.
+    Follow with the count left out of the plan and the first failure if
+    applicable. Zero additions have no cluster ID. Loot follows a few
+    ticks later (§7) and is logged separately.
 - **`/sy clusters [within <m>]`** lists the live clusters whose centre is within the distance
   of the admin (10000 m when none is given), nearest first, at most 10, one line each: its
   id, its theme or structure, its seed, how many grids its record has and how many of them
   count (§5.1), the distance in whole metres and the bearing as one of eight points of the
-  compass, and `being placed` while its job runs. `[loot due]` stands right after the id
-  from the end of the cluster's job until its loot is through (§7), usually a few ticks. A last line gives how many live clusters
-  and how many ended-cluster entries (§5.4) lie within the distance, the distance as it
-  was given, and how many more lie near than are listed. A live cluster whose centre is
+  compass, and `placing` while its job runs. `[loot due]` stands right after the id
+  from the end of the cluster's job until its loot is through (§7), usually a few ticks.
+  The first row gives the live and ended totals (§5.4) and range. Each
+  detail starts with `#<id>`. Give the omitted count on its own row.
+  A live cluster whose centre is
   not a finite number (only a hand-edited save can give one) lies in no distance: it is
   not in that total, and is named by its id in a line of its own that says so. North is towards the planet's pole at world -Y, east to the
   right of one who faces north: that is where the mod HUD Compass puts its N and its E.
@@ -2084,7 +2087,7 @@ structure is repeated whole.
   site or centre is not a finite number is refused with a line that says so, wherever it
   is to be placed. A theme or structure the content no longer has gets the lookup's own
   error.
-- **`/sy director`** says what the director (§5.1) is doing: whether it is on and, when
+- **`/sy director` through Phase 11 Task 3a** says what the director (§5.1) is doing: whether it is on and, when
   it is, how many placements are in flight (switched off, the header says only that, also
   while a spawn finishes); a line for each job with its player, theme, seed and state
   (queued, how many candidates tried, spawning); a line for each of up to eight players,
@@ -2092,10 +2095,12 @@ structure is repeated whole.
   how far they are from their travel point against the trigger, whether the first attempt
   is still free or an attempt open, a job in flight, a wait for a slot, the seconds of a
   retry delay or cooldown left, and how the last attempt ended; and the themes of this
-  session, each with how often it landed of how often it was picked. Asking changes
-  nothing in the director. **`/sy director off`** and **`/sy director on`** switch it
-  (§5.1) and answer with the first line of the status. The switch is not saved: off holds
-  until the server restarts. In a session whose director did not start, all three answer
+  session. `Themes (spawns/attempts)` counts successful anchor
+  placements against all director selections, including attempts in
+  progress. Manual spawns are excluded. Asking changes nothing in the
+  director. **`/sy director off`** and **`/sy director on`** switch it
+  (§5.1) and answer with just `Director off` or `Director on`. Restarting
+  restores the saved world setting. In a session whose director did not start, all three answer
   that it is not running.
 - **A place** is three numbers, `<x> <y> <z>`, or a GPS entry as the game copies it, pasted
   as it is: `GPS:<name>:<x>:<y>:<z>:` and the colour the game writes after it. The engine reads
@@ -2105,13 +2110,17 @@ structure is repeated whole.
   `at` together are refused. The place must be on a planet: within 1000 m over its highest
   ground.
 
-**Compact chat in Phase 11.** Omit the local command echo. Use `SY` as
-the sender for all core chat output. Group related reply lines into
-one message so the sender and optional timestamp appear once. Split
-between lines as needed to fit 1983 UTF-8 bytes including line breaks.
-Send progress immediately and completion separately. Keep the player's
-global timestamp preference unchanged. The game's `/timestamp off`
-and `/timestamp on` commands control it.
+**Compact chat.** Each private message has one `SY` sender and uses
+the player's timestamp setting. Single-line answers stand alone. For
+multiline replies use a brief heading or useful summary beside the
+sender and start each detail on a fresh line. Send progress immediately
+and completion separately. Fit whole rows into 1983 UTF-8 bytes including
+headings and line breaks. The 16-byte ticket and separator bring the
+packet limit to 2000 bytes. Only an individually oversized row loses
+its end, on a character boundary with `…`. A detected send failure
+before a reply gives one local `Could not send command.` with no retry.
+The game's `/timestamp off` and `/timestamp on` control the global
+preference. Scrapyard leaves it alone.
 
 **Proposed authoring and diagnostic commands.** The names and syntax
 below are provisional.
@@ -2177,9 +2186,20 @@ below are provisional.
 - **Processing preview.** Show which blocks would be removed or have
   their inventories cleared. Inspect an unprocessed paste to see
   helper blocks that would already be gone from a spawned piece.
+- **Runtime diagnostics (Phase 11 Task 6).** Keep `/sy director` to
+  the current state, active job count and requesting player's own
+  status in at most two private lines. Leave the temporary switches
+  unchanged. A separate `/sy diagnostics` request copies a server
+  snapshot with all jobs, players and theme statistics, cluster counts,
+  spawn and loot queues, signal registration and delivery statistics,
+  runtime warnings and performance counters. Use the
+  [shared clipboard delivery](plans/2026-12-14-phase-11-authoring-and-settings.md#task-6--diagnostics-and-logging)
+  without the chat display limits. Checking status never writes to the
+  clipboard.
 - **Content and error reports.** `/sy content` copies the loaded content
   list and `/sy errors` copies errors and warnings to the requesting
-  admin's clipboard. Chat confirms the copy briefly. On join, only
+  admin's clipboard. One brief local HUD notification confirms each
+  clipboard handoff. On join, only
   admins in a world with errors receive a single private notice pointing
   to both commands. Joining leaves the clipboard unchanged.
 - reload content without restarting the session, if the builder provides it (§12)
