@@ -2569,8 +2569,9 @@ front. To the side and behind it takes components along the camera's
 right and up axes without perspective division. It pins a chevron
 24 pixels inside the viewport, with a right turn for directly behind.
 Two rotated bars using the stock `SquareSimple` sprite form the arrow.
-Only a dot near the crosshair carries a name. Distance is from the
-live body. No GPS entries are created. A single simulation clock starts
+Only a dot near the crosshair carries a name. Task 6 used distance from
+the live body. Task 7 moved distance and visibility to the active
+camera. No GPS entries are created. A single simulation clock starts
 at the first complete nonempty set with a usable body and view, and
 does not restart on refresh or clear. Menus stay above the artwork.
 
@@ -2680,6 +2681,291 @@ manifests. See `Integrated-PostReview-Hashes.txt` in the Task 6 evidence
 folder. Recheck both client downloads after joining in Task 7 before
 counting a default-off result. The disposable local Earth save uses
 separate local mods that retain the enabled variant for testing.
+
+### Phase 10 task 7 — Solo acceptance
+
+**Automation, 2026-12-14.** The build produced zero warnings and errors.
+All 2913 unit tests passed. `RUN 2026-12-14T09:44:05.2695095Z` reports
+38 Torch passes (33 + 5), with a server-only listener on tick 1 and
+first completed scans at 10:41:28.9884 and 10:44:05.2675 local. The
+output, report and Keen excerpts are in
+`SY-Phase10-Work/Task7/Suite-20261214-104036`.
+
+The two new `SignalDeliveryTests` cases supply two client positions
+and a cluster with two counting grids. After one claim both clients
+keep the marker. Claiming or removing the other grid ends the cluster
+without discovery. Both clients lose the marker on the next sample
+and keep the control marker through refresh and a fresh registration.
+The tests use the real table, scan and protocol with an in-memory
+transport. In Torch, `cluster-claimed` exercises grid ownership.
+`table-saved` and `half-cluster-saved` check a discovered Farm and an
+undiscovered partial cluster across the save and second start. These
+are playerless checks.
+
+**Player setup.** The disposable `SY7 Earth` copy started with no
+Scrapyard table. The server config set `PauseGameWhenEmpty=false`.
+The 01_211_019 server loaded the two default Workshop items, one-minute
+autosaves and no trash removal. The original Earth and probe worlds
+were left alone. All test times below are local.
+
+**Signals off.** The player server and client matched all 144 core
+and 21 example files in the default manifests. The first client request
+at 11:00:55.659 received `enabled=False` at 11:00:55.736 on tick 1.
+Hendrik stopped the director at 11:01:19.7736 and reported no markers.
+Terrain prevented the first nearby Farm at `53365 -26725 12803` with
+seed 1. The two distant Farms did spawn. The completed 11:02:27.5334 save
+held both undiscovered. The station distances below use the station grid
+origin. The inclusive discovery threshold uses the actual cluster radius
+plus 2000 m and the character's position.
+
+| Farm | Id | Seed | Distance from station | Discovery threshold | Grids |
+| --- | --- | --- | --- | --- | --- |
+| B, hangar | 1 | 1107080205 | 3818.7 m | 2071.0 m | 14 |
+| C, water tower | 2 | 1563990494 | 3509.0 m | 2027.0 m | 5 |
+| A, replacement water tower | 3 | 1563990494 | 599.3 m | 2027.0 m | 5 |
+
+The replacement at `53263 -27242 11856` succeeded. The first snapshot
+at 11:03:27.4043 caught it 60 updates after the anchor arrived, still
+undiscovered. The connected save at 11:04:27.4351 recorded A discovered
+and B and C undiscovered, with all three clusters still live. The
+player stayed at the station with the director and signals both off.
+The recorded flags come from the v2 table. No marker was needed to
+record the visit.
+
+**Enabled reload.** The player disconnected at 11:04:39.7504. The
+stopped save and private snapshot matched the hashes taken during play.
+Only the Unlisted test core (3856055120) was updated, using the Task 6
+enabled core manifest. The example kept its original labels. The
+server downloaded all 144 enabled core files and retained all 21 default
+example files. It loaded the same world and completed its first scan at
+11:05:10.4532. The next autosave finished at 11:06:00.0806 before the
+player rejoined. Comparing the sorted cluster and grid rows in
+`OffFinal` and `OnReload` gave 27 identical rows, including all three
+discovery flags. This establishes persistence on the server.
+
+**Enabled player.** The stock client matched the server's 144 enabled
+core and 21 original example files. At 11:25:52.724 the client received
+`enabled=True` on tick 1. The director placed Farm 4 before the
+first live set. The server sent 185 bytes at 11:25:54.4016 and the
+client applied three markers at 11:25:54.410 on tick 68. The save at
+11:25:59.6088 held clusters 1, 2 and 4 undiscovered. Cluster 3 was
+still live and discovered. The fourth centre was 8489.7 m from the
+station, inside the 16 km delivery limit but outside the 8 km drawing
+range. Hendrik saw two pulsing Salvage markers at the station. The
+server received `/sy director off` at 11:26:51.5781.
+
+**Range check.** Each sector snapshot below had one free character.
+The distances are from its saved position to the saved cluster centres.
+They differ slightly from the station grid measurements. At 11:28:59
+the only cluster inside drawing range was the previously discovered
+Farm 3. Neither distant test Farm had been discovered.
+
+| Save time | Cluster 1 | Cluster 2 | Cluster 3 | Cluster 4 |
+| --- | --- | --- | --- | --- |
+| 11:26:59 | 3833.0 m | 3492.9 m | 613.5 m | 8478.6 m |
+| 11:27:59 | 5562.9 m | 5184.4 m | 3763.3 m | 9403.4 m |
+| 11:28:59 | 8651.4 m | 8285.0 m | 7442.7 m | 11490.9 m |
+| 11:29:59 | 4477.6 m | 3868.4 m | 1941.0 m | 8632.3 m |
+
+Hendrik observed changing distances in flight, both markers disappearing
+at the top of the climb and both returning on descent. These snapshots
+bracket the change. They do not measure the exact frame at 8000 m or
+the pulse duration.
+
+**Approach between pulses.** At 11:30:59.5878 the body was 2209.5 m
+from the centre of Farm 1, outside its 2071 m discovery threshold.
+At 11:31:59.6076 it was 1488.3 m away. The bit changed from 0 to 1.
+All 14 grids were still tracked. Farm 2, then 5185.2 m away, remained
+undiscovered with all five grids. Asked to cross immediately after a
+pulse and watch the next one, Hendrik reported that 1 was gone and 2
+still showed. The saves establish the state change, while the timing
+relative to the pulse comes from the player test. The snapshots are
+one minute apart.
+
+**Reconnect without restart.** The server logged disconnection at
+11:32:37.6257 and a connection at 11:32:41.2893. In the same game
+process the client registered again, received the enabled reply on
+tick 2 and applied two markers on tick 46. The 11:32:59.5704 save
+retained the same cluster and grid rows. Farm 1 was now 2510.2 m away,
+outside discovery reach. Only Farm 2 of the two undiscovered clusters
+was inside drawing range (4210.9 m versus 9832.9 m for Farm 4).
+Hendrik confirmed Farm 1 stayed gone and Farm 2 still showed across
+the reconnect. The completed 11:35:59.6213 save had the same cluster
+and grid rows. The player disconnected at 11:36:44.6925 and the
+stopped world matched the private restart snapshot.
+
+**Server restart.** The server loaded the same world at 11:37:09.1602.
+The stock client registered again and received the enabled reply at
+11:38:00.135 on tick 2. At 11:38:01.2053 the director completed a
+new Works cluster, id 5, before the client applied three markers at
+11:38:01.602 on tick 87. The 11:38:06.3527 save retained every cluster
+and grid row from the restart snapshot and added only the Works row and
+its 11 grids. Farms 1 and 3 were still discovered. Farm 2 (4211 m)
+and Works 5 (3108.8 m) were eligible and within display range. Farm 4
+was 9833 m away. The director was switched off at 11:38:13.8456.
+Hendrik reported the expected signals and confirmed that Tab hid
+them in the hidden HUD mode.
+
+**A second type of signal.** At 11:40:05.7024 the player was 34.2 m
+from Works 5, which was now discovered. Hendrik saw a beacon on the
+site. The example's `Works` theme uses `Outpost`, the game's
+`P24_Alien1` prefab. The installed prefab and the saved grid named
+`Ancient Structure` both contained a monolith and a large beacon with
+HUD text `Strange Signal` and an 8000 m broadcast radius. The beacon
+was enabled in the save. It operates independently of Scrapyard's
+`Salvage` marker. Discovery does not switch off a grid's beacon.
+
+**Menus and timing.** Near the monolith, Farm 2 still had an eligible
+marker about 5.7 km away. Hendrik confirmed that the pulses remained
+behind the terminal and Esc menu and kept cycling on the dedicated
+server. The timing looked consistent with 3 seconds on and 12 off.
+This was a visual estimate. Single-player pause stops simulation time
+and needs a separate observation.
+
+**Safe zone.** The 11:44:05 and 11:45:05 saves showed one enabled
+100 m axis-aligned box and the free character inside it. The first
+site failed the terrain check. The second command placed Farm 6 at
+11:44:50 with the director off. Hendrik confirmed spawning from inside
+the zone. The next save showed character offsets from the box centre
+of −20.2, −19.4 and 17.5 m, each inside the 50 m half extent. The
+Farm was 811.5 m from the zone centre and had a 27 m radius, so the
+whole site lay outside. At 790.7 m from the character it was recorded
+as discovered. Farm 2 stayed undiscovered.
+
+**Remote control.** The 11:53:05.7535 save put the unoccupied
+`Drill Ship Atmosphere mk.1` grid origin 541.8 m from Farm 2. The
+free character stayed 3561.6 m away, beyond the 2027 m threshold.
+Farm 2 remained undiscovered. Hendrik confirmed that the marker kept
+pulsing after flying the ship in remotely. The test established that
+the ship alone did not discover the Farm. Hendrik noticed that the
+display still showed the distance from his character while using the
+ship's camera.
+
+**Camera change requested during play.** `SignalView` now uses one
+camera-to-centre distance for the visible range and the caption on a
+dot or edge arrow. The server still selects markers within 16 km of
+the character and checks discovery from that character. Switching
+cameras requires no new message. A live body is still required. In
+the retained test save, Farm 2 was 3561.6 m from the body and 541.8 m
+from the drill ship grid origin. Farm 4 was 8512.8 m and 7576.2 m away
+respectively. The saved grid origin approximates the camera position.
+
+**Camera build.** Four view tests failed against the old calculation,
+including the range boundary, camera switch and cached caption. After
+the change, a separate delivery test moves the camera over an unchanged
+set while keeping the character stationary. The new view can reveal
+a delivered marker but cannot fetch another one or discover a cluster.
+The clean build passed 2915 unit tests and 38 Torch cases (33 + 5),
+`RUN 2026-12-14T11:00:51.4707843Z`. The two first scans completed at
+11:58:09.7136 and 12:00:51.4672. See `Task7/Suite-20261214-115711`.
+The corrected core manifests for test item 3856055120 are under
+`Task7/Camera-01`. Only `SignalView.cs` changed compared with each
+Task 6 variant. The variants still differ only in `SignalSettings.cs`.
+
+| Core variant | Manifest SHA-256 |
+| --- | --- |
+| Default | `7B6F1C461599883A16C3EA003EC6FC88603368007080B930FCA22296F487DABE` |
+| Enabled | `D0AFCD338994153E1D7E7425686E762F99F0C42CA24951BD1DCFEDADE3672416` |
+
+**Camera build on the player server.** Another autosave completed
+after disconnection. Its cluster and grid rows matched those verified
+during play. The stopped files and private backup matched, and the
+first save after reloading the corrected build held the same rows.
+The Workshop client and server both matched the 144 corrected enabled
+files and the 21 original example files. The client received the
+enabled reply at 12:03:41.251, tick 1, and applied three markers at
+12:03:42.826, tick 77. The director placed Works 7 at 12:03:41.9778.
+The 12:04:12 save put it 2998.8 m from the player, with Farms 2 and
+4 at 3556.4 m and 8503.8 m respectively. All three were undiscovered.
+Hendrik confirmed that switching to the bow camera changed Farm 2's
+caption from about 3.6 km to about 540 m and revealed Farm 4 at about
+7.6 km. On return to the character, Farm 4 disappeared again. At
+12:05:12 the recorded ship distances were 540.4 m and 7576.1 m and
+the body distances were 3558.9 m and 8505.9 m. Both Farms stayed
+undiscovered. The screen observations and saved geometry agree.
+
+**Partial removal at a distance.** The new Works 7 provided an
+undiscovered test site. Its centre was about 3 km from the player,
+beyond the 2112.7 m discovery threshold. The saved grid ids and
+positions identified the admin list entries. The game groups connected
+grids for removal (`MyEntityList.ProceedEntityAction`). Removing
+`Engine - Diesel class 08` took seven tracked grids out of the cluster,
+one ownable. That is the grid name in the admin list. The table
+comparison lists those grids under their prefab, `(NPC-SY) Rail Bridge 1A`.
+Hendrik saw the count change from 22/5 to 15/4 and the
+marker continue pulsing. The 12:08:12 save matched those counts and
+showed no changes in any other cluster.
+
+The 12:14:12 save showed 5 grids and 2 ownable grids remaining in
+Works 7, with discovery still false. The 12:15:12 table had no live
+row for id 7 and one new `ended` entry at tick 292990 with the exact
+centre and radius of Works 7. Every removed grid row belonged to
+that cluster. No other cluster changed. Hendrik confirmed that its
+pulse vanished while Farm 2 still showed. The intermediate counts
+between saves were not independently recorded.
+
+**Seated discovery.** At 12:16:12.7626 the Constructor mk.1 had an
+occupied cockpit. Its grid origin was 3470.5 m from Farm 2, which was
+still undiscovered. At 12:17:12.7404 the cockpit was occupied 1509.4 m
+from the centre, well inside the 2027 m threshold. The discovery bit
+was now set and all five Farm grids remained. Hendrik confirmed the
+marker disappeared while flying the Constructor. These distances use
+the ship's grid origin as an approximation for the seated character.
+
+**Local pause and second viewport.** In the separate offline copy
+`SY7 Pause`, `SY7CameraCore` matched all 144 enabled camera files and
+`SYSignalsExampleTest` matched the 21 Task 6 glyph example files.
+The host applied two markers on tick 1. The game log shows the Esc
+menu open from 12:18:01.650 to 12:18:31.100. Hendrik confirmed that
+the pulse froze, resumed and finished. The client started at
+3440 × 1440. Hendrik also tried 1920 × 1080 and reported the marker
+stayed in place. The second viewport and the visible behaviour come
+from his observations.
+
+**HUD coverage.** Hendrik confirmed that Tab hid the markers in minimal
+HUD. There was no separate Task 7 report for light HUD, first versus
+third person, name placement near the crosshair or transitions through
+the screen edges. The earlier [probe checks](#phase-10-task-6--player-setup-and-hud-checks)
+covered light HUD. The [Task 6 player report](#phase-10-task-6--integrated-signals)
+covered the centred name and edge arrow. The Task 7 drone check
+covered the remote camera.
+
+**Restoration and limits.** After disconnect the stopped world
+matched the connected save and the private copy. The publisher verified
+the corrected default-off core on Unlisted item 3856055120. A fresh
+`SY7 Restore` server reached game ready at 12:18:09.1785. All 144 core
+and 21 example files on the server matched the original example and
+corrected default core. The client Workshop cache still had the enabled
+camera build at 12:18:10. Check its next download. Both servers were
+stopped and the original player config matched its backup. The example
+and probe Workshop items were unchanged during Task 7.
+
+Hendrik chose solo testing. Live shared discovery with two people on a
+dedicated server and a remote join alongside a player host remain open.
+No live EOS session, multi-user load test or frame-level rendering
+measurement was made. The early player checks through the first remote
+flight used the Task 6 enabled core. The camera comparison, cluster end,
+seated approach and single-player pause used the corrected core.
+
+### Phase 10 review
+
+The independent Task 7 and whole-phase reviews on 2026-12-14 found no
+blocking defects. The phase reviewer also built a scratch copy and ran
+all 2915 unit tests. Both reviewers checked the retained Torch evidence.
+
+- A successful roster sample that omits an already listed player drops
+  the registration. The client stops retrying after acknowledgement,
+  so it can retain stale markers until reconnect if the player is still
+  connected. The reviewer reproduced this with a supplied roster. The
+  stock medical-room respawn continued to receive updates. Check for
+  omissions and a fresh marker after respawn in the two-player runs.
+- The HUD chooses units before rounding. A distance just below 1 km,
+  such as 999.99 m, can display as `1000 m`. At 1 km it shows `1 km`.
+  This follows the agreed threshold and remains a cosmetic edge case.
+- An admin spectator camera with a live character uses the same range
+  and distance rules as the drone. This follows from the camera code
+  and was not checked separately in play. See [HUD coverage](#phase-10-task-7--solo-acceptance)
+  for the other observations and gaps.
 
 ## Game setup
 

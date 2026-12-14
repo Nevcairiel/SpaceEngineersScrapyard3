@@ -1836,7 +1836,9 @@ client or draws a marker.
 
 **Model**
 - A signal has a position, label and colour. It needs no marker grid, beacon
-  or timer block. It has no time limit.
+  or timer block. It has no time limit. A prefab may carry its own
+  working beacon, such as the example Works site's `Strange Signal`.
+  Discovery removes the Scrapyard marker and leaves that beacon alone.
 - After placement ends, an undiscovered live cluster can signal when
   the current world and theme settings allow it. Enabling signals later
   can reveal existing unvisited clusters. Standalone structures and
@@ -1857,8 +1859,8 @@ client or draws a marker.
   safe-zone players count. The check uses the character's position even
   during remote control. Bots, logged-off bodies, dead characters and
   spectator cameras cannot discover clusters.
-- **Exact position.** The signal sits at the cluster centre. It is only shown from far away, so
-  it doesn't need to be vague.
+- **Exact position.** The signal sits at the cluster centre. A remote
+  camera can approach it without the character discovering the cluster.
 
 **Sync to clients**
 - **Registration.** Once its handler is ready, the client registers with the
@@ -1886,7 +1888,7 @@ client or draws a marker.
   ends when a successful sample no longer lists the player.
 - **What is sent.** The first live sample sends a set, even if empty.
   Each set contains the eligible centres within twice the visible range
-  (16 km by default, inclusive in 3D). A sampled death sends one empty
+  of the character (16 km by default, inclusive in 3D). A sampled death sends one empty
   set. Respawning brings a fresh one. The client checks visible range.
 - **Batching.** Collect changes into at most one set per player per
   120-tick sample (two seconds at normal speed).
@@ -1915,9 +1917,16 @@ screen-space drawing API added to the ModAPI in WF3: an icon, a label and the di
   layer so the terminal and pause menu can appear over the markers.
 - Markers follow the player's HUD mode like the game's own GPS markers: shown with the full and
   the light HUD, hidden with the minimal HUD.
-- Leaving visible range hides the marker for that player. It can reappear
-  on return. Discovery and cluster end (§8) remove it for everyone, even
-  during the hidden part of the cycle.
+- For each delivered marker the client measures from the active camera
+  to the centre, both for the displayed distance and for the inclusive
+  8 km default visibility limit. Changing cameras can hide or reveal
+  markers within the same pulse. This also applies to an admin's
+  spectator camera while the player has a live character. Without a
+  live character the HUD draws no signals.
+  Delivery and discovery follow that character, so a drone can scout
+  a site without discovering it. It cannot reveal sites outside the
+  set delivered to the player. Discovery and cluster end (§8) remove
+  the marker for everyone, even during the hidden part of the cycle.
 - During the same pulse, an in-range point outside the camera view has
   an arrow at the screen edge showing which way to turn. A point behind
   the camera stays on the correct side. Only the distance accompanies

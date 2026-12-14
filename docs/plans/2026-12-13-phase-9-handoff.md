@@ -1,16 +1,22 @@
-# Scrapyard handoff — Phase 10 signal integration
+# Scrapyard handoff — Phase 10 signals
 
-## Resume with Task 7
+## Resume with Phase 11
 
-**Checkpoint on 2026-12-14.** Hendrik approved Task 6 after the
-independent result review and re-check. The implementation (`cefae42`)
-follows the plan (`21920ed`), test item ids (`7c9fc02`) and HUD
-decisions (`7ad3fb1`, `2ba6ffa`, `d1d5f1a`). Check `git status -sb` and
+**Phase 10 closed on 2026-12-14.** Hendrik approved the Task 7 result,
+including the change to camera range and distance requested during the
+solo run after the reviewed plan (`f2280ff`). Check `git status -sb` and
 `git log -5 --oneline` on `master` when resuming. No push was requested.
 
-**Task 7.** Read the
+**Reviews.** The Task 7 result review and the independent review of
+Phase 10 found no blockers. See the [review findings](../Scrapyard-Implementation-Notes.md#phase-10-review)
+for the remaining roster and display checks.
+
+**Next, plan Phase 11.** Start from the authoring tools and settings
+in the [roadmap](2026-12-09-roadmap.md) and
+[design](../Scrapyard-Reimplementation-Design.md). Phase 11 has no
+approved implementation plan yet. For the signal behaviour, read the
 [player acceptance plan](2026-12-13-phase-10-signals.md#task-7--player-acceptance-and-closeout)
-and [integrated signal checks](../Scrapyard-Implementation-Notes.md#phase-10-task-6--integrated-signals).
+and [solo acceptance results](../Scrapyard-Implementation-Notes.md#phase-10-task-7--solo-acceptance).
 Hendrik chose solo testing on loopback. Keep the two live multiplayer
 checks open. Confirm Workshop updates and restoration before publishing.
 
@@ -23,7 +29,8 @@ checks open. Confirm Workshop updates and restoration before publishing.
 | 3 | `5d43b5b` | `be6e493` | Shared `Discovered` flag on live clusters, persisted in table v2. |
 | 4 | `ff7df49` | `3bf0789` | Server proximity scan and on-demand selection of eligible markers. |
 | 5 | `27b5913` | `f934e90` | Registration, per-player sets, multipart delivery and recovery in memory. |
-| 6 | `cefae42` | [Task 6 notes](../Scrapyard-Implementation-Notes.md#phase-10-task-6--integrated-signals) | Live registration, targeted sets, HUD pulses and edge arrows. |
+| 6 | `cefae42` | `d8672d2` | Live registration, targeted sets, HUD pulses and edge arrows. |
+| 7 | `984da0a` | [Task 7 notes](../Scrapyard-Implementation-Notes.md#phase-10-task-7--solo-acceptance) | Camera distance and visibility, solo player checks and cluster-end regressions. |
 
 **The core records visits and the world switch defaults to off.**
 The following decisions carry forward from the [Phase 10 plan](2026-12-13-phase-10-signals.md)
@@ -45,8 +52,11 @@ and [design §8a](../Scrapyard-Reimplementation-Design.md#8a-signals-hud-markers
   samples can be missed. Markers wait for placement to finish.
 - Enabling signals later can reveal surviving unvisited clusters. A
   partial claim follows normal tracker rules. Discovery or cluster end
-  removes eligibility for everyone. There is no expiry. A signal in
-  range (8 km) appears for 3 seconds every 15 seconds. Refreshes keep
+  removes eligibility for everyone. There is no expiry. The server
+  includes markers within 16 km of the character by default. Within
+  that set the active camera determines distance and visibility, even
+  when the player controls a drone. A signal within 8 km of the camera
+  appears for 3 seconds every 15 seconds. Refreshes keep
   the cycle. Off-screen points show an edge arrow and distance. Names
   appear above the dot near the crosshair. Distances use metres or
   kilometres with at most one decimal.
@@ -96,24 +106,21 @@ and [design §8a](../Scrapyard-Reimplementation-Design.md#8a-signals-hud-markers
 
 ### Evidence and player testing
 
-Task 6 had a clean build, 2,911 passing unit tests and 38 passing Torch
-cases (33 + 5), `RUN 2026-12-14T09:25:53.2414743Z`. Raw evidence is in
-`D:\Modding\SpaceEngineers\SY-Phase10-Work\Task6\Suite-20261214-102227`.
-The parent folder holds filtered player logs and package manifests.
-The stock client registered with signals off on both joins. With signals
-on, the local host reloaded an unvisited cluster. On the dedicated
-server Hendrik reported seeing a second marker or the one about 3.8 km
-away after respawning without reconnecting. Both Farms used the same
-label. Only 3440 × 1440 was confirmed live. Check another viewport in
-Task 7 and repeat the probe-only checks listed in the Task 6 notes.
-Both Workshop items and the player server downloads are back on the
-default packages. The stock client still cached the enabled variants
-at the last check. Verify both client downloads against the default
-manifests after joining. The separate local copies for
-`SYSignals Earth Local` still have signals on.
+The final Task 7 build had zero warnings or errors, 2915 passing unit tests
+and 38 passing Torch cases (33 + 5), `RUN 2026-12-14T11:00:51.4707843Z`.
+Raw evidence is in
+`D:\Modding\SpaceEngineers\SY-Phase10-Work\Task7\Suite-20261214-115711`.
+The parent folder holds filtered player logs, table extracts and
+package manifests. `Camera-01` contains both corrected core variants.
+The player server uses the original example from Task 6. The test
+save `SY7 Pause` uses the enabled local camera build and glyph example.
 
-Hendrik plays on the stock client. Both Torch servers were stopped at
-handoff. Keep the environments separate and never run both servers together.
+The Workshop core and player server are back on the corrected
+default-off core. The stock client still cached the enabled core at
+the restoration check. Verify its next download. Both servers are
+stopped and the original player configuration is restored. Hendrik
+plays on the stock client. Keep the environments separate and never
+run both servers together.
 
 - **Automated suite.** From the repo run
   `powershell -File tools/Run-Tests.ps1 -TimeoutSeconds 590` against
@@ -130,10 +137,14 @@ handoff. Keep the environments separate and never run both servers together.
   Reuse the two Unlisted test items for the core and example on the
   disposable `SYSignals Earth` save. Confirm changed staging and targets
   for subsequent updates. Keep the probe item intact.
-- **Task 7.** Include discovery while hidden, switching signals on after a visit,
-  reconnect and reload. Two-player and remote listen-server checks
-  need a second account and an agreed connection path. Keep unobserved
-  cases explicit.
+- **Live coverage.** The dedicated run covered a visit with the director
+  and signals off, enabling signals on reload, range, discovery between
+  pulses, reconnect, restart, a visit inside a safe zone, drone camera
+  range and distance, cluster end and seated discovery. Local play
+  confirmed a frozen pulse on pause and stable marker placement at
+  1920 × 1080 as well as 3440 × 1440. A second
+  player is still needed for live shared discovery and a remote join
+  on a player-hosted world. Live EOS and load testing remain open.
 
 ### Working agreement
 

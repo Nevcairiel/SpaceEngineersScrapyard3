@@ -3,10 +3,11 @@
 The plans for Tasks 1–4 were approved on 2026-12-13. The experiment has
 run in single player and on the dedicated server. Task 5 was approved on 2026-12-14.
 Hendrik authorized Task 6 execution following independent plan review
-and approved the reviewed result on 2026-12-14. Task 7 covers acceptance
-and phase closeout.
+and approved the reviewed result on 2026-12-14. After the Task 7 and
+whole-phase reviews, Hendrik approved the camera amendment, Task 7
+result and Phase 10 closeout on 2026-12-14.
 
-The [handoff after Task 6](2026-12-13-phase-9-handoff.md#resume-with-task-7)
+The [handoff after Task 7](2026-12-13-phase-9-handoff.md#resume-with-phase-11)
 summarises the local commits, verified results and remaining player checks.
 
 **Goal.** A player joins a dedicated server, sees a signal at the centre of a
@@ -1106,8 +1107,9 @@ Any different upload needs its own staged-content and target confirmation.
 - In the session's `Draw()`, skip dedicated, disabled, unloaded,
   unavailable, empty, missing camera, invalid or dead/closing body and
   HUD modes other than 1 and 2. Check the body each frame even if a clear
-  was lost. Use the character for range, including seats and remote
-  control. Use the actual camera for projection. Keep spectator cameras
+  was lost. Task 6 used the character for range. Task 7 changes the
+  display to use the active camera for range, distance and projection.
+  Keep spectator cameras
   without bodies silent.
 - **Menus.** Hendrik confirmed the probe sat properly behind the terminal.
   Keep the same `BelowHud` layer for the terminal and pause menu, without
@@ -1115,7 +1117,7 @@ Any different upload needs its own staged-content and target confirmation.
   GPS list or alter the player's HUD setting.
 - **Edge indicators requested by Hendrik, 2026-12-14.** Keep eligible
   signals visible during the pulse even outside the camera view. Use
-  the character's inclusive visible range (8000 m by default). Reject
+  the same inclusive visible range as dots (8000 m by default). Reject
   invalid positions, distances and viewports. For points in front use
   `WorldToScreen` once. Map normalized x and y to window pixels including
   the viewport offset and inverted y. For points beyond a side or corner,
@@ -1213,6 +1215,19 @@ independent review, solo on loopback. No second player is available. Record
 both live multiplayer gaps below. Keep the shipping switch off. This
 task adds acceptance coverage. Change the core only for a demonstrated
 defect, then repeat the affected tests with an identified build.
+
+**Change requested during play, 2026-12-14.** The remote camera
+showed the distance from the character left at the station. Hendrik
+asked to use the active viewpoint for distance and the visibility limit
+to support drone exploration. He made this decision after the plan
+review and commit `f2280ff`. The Task 7 result review covered the change.
+Apply this to dots and edge arrows for
+markers already delivered. Preserve the character-based delivery limit,
+discovery and live-body requirement. Test camera changes in one pulse,
+the 8000 m boundary and the two ends of the exchange. Rebuild, repeat
+the suite and stage both variants for confirmation. Use the saved
+station and drone positions to compare Farms 2 and 4 before the seated
+test. Restore the corrected default-off package after play.
 
 ### Preparation and evidence
 
