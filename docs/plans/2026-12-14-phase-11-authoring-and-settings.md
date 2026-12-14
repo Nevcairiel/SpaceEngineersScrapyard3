@@ -266,7 +266,7 @@ value as well. This split is proposed except for the live signal switch.
 | --- | --- |
 | `Signals.Enabled` | Immediately after a successful write. See Task 5. |
 | World signal ranges and timings | Next scheduled scan. Recompute affected sets and preserve the pulse origin for ordinary changes. A discovery-range increase can permanently discover sites. |
-| `Director.Enabled` | Persist the startup state and use the existing director switch immediately. A plain `/sy director` toggle remains temporary. An unreadable table still prevents director startup. |
+| `Director.Enabled` | Persist the startup state and switch immediately when available. If the director failed to start, save or reset for the next world load and report that it is unavailable this session. An unreadable table still prevents startup. |
 | Director tuning | Next world load initially. Some checks and jobs capture values at construction. |
 | Spawn budgets, piece timeout, burial, tracking and loot | Next world load initially. Never change the rules midway through a job, split or pending loot fill. |
 | Debug logging | Immediately after a successful write. |
@@ -281,6 +281,8 @@ with its source and the actual running state. Identify a temporary
 `/sy director off` or `on` and any startup failure separately. A saved
 edit or reset of this key supersedes the temporary choice even when
 the saved value was already the same. Unrelated edits leave it alone.
+If the director is unavailable, a settings edit never tries to start
+it. The temporary switches still require a running director.
 
 ## Work in reviewable tasks
 
@@ -486,17 +488,21 @@ settings commands here and uses Task 2's catalogue for key-specific help.
 
 ### Task 4 — Edit admin world settings from chat
 
+See the [detailed Task 4 plan](2026-12-14-phase-11-task-4-chat-settings.md)
+for command syntax, application timing, XML preservation, backup,
+interrupted writes and the two-start test.
+
 Extend the existing server-authorized command path. Use the same
 field definitions and validators for chat and XML. Serialize edits on
 the game thread. Maintain the active configuration and any values
 pending the next world load separately.
 
-Define which schema errors allow a safe edit before implementing writes.
-The Task 2 reader blocks ambiguous duplicates, malformed groups and
-scalar markup. It reports unknown groups, unknown keys and stray root
-text without blocking all writes. Test each case for either a refusal
-with a remedy or preservation of the untouched input. A write must
-never silently discard an unrelated field or comment.
+**Hendrik's decision.** Any error in the loaded settings XML blocks
+all chat settings writes and resets until the admin corrects the file
+and reloads the world. This includes unknown keys and invalid pairs
+even when the reader falls back to defaults. Reads remain available.
+Ordinary tuning warnings alone allow edits. Test that refusals leave
+the file, backup and running state unchanged.
 
 1. Check admin rights, then resolve the world key. A group name
    lists settings and may take a page number. A full key with no value
@@ -514,14 +520,21 @@ never silently discard an unrelated field or comment.
 3. Edit only the target element. Update an active value in place or
    replace its generated commented example with the active element.
    If missing, insert the documented setting and its group as needed.
-   Reset restores the commented default example in place and resumes
-   the built-in default. Reset of an omitted field leaves the file unchanged.
+   Reset restores the commented default and resumes the built-in value.
+   When a single matching example already exists, keep it and remove
+   only the active element. Reset of an omitted field leaves the file unchanged.
    Preserve documentation, manual comments, formatting outside the
    edit and unrelated overrides. Keep a verified last-good
    copy before opening the original for writing. Write, close, read back
    and verify. On failure keep the active state unchanged, recover the
    last-good file where possible and report any recovery failure.
-   Exercise interrupted writes at startup as well as thrown exceptions.
+   At startup automatically restore only a confirmed partial write.
+   Both the backup and pending XML must validate. The main file must
+   be present, incomplete and an exact byte prefix of either one.
+   Use the [same completeness check](2026-12-14-phase-11-task-4-chat-settings.md#one-completeness-check-for-both-tables)
+   during an edit and on restart. A complete main file always wins.
+   Preserve ambiguous damage for
+   manual recovery. Test interruptions as well as thrown exceptions.
    The mod cannot rely on an XML DOM. Use a focused text editor for
    the supported schema and validate the resulting XML before writing.
    See `UnknownNameScan` for the whitelist constraint. Test comments
