@@ -567,16 +567,21 @@ both persistence and the return to built-in defaults.
 
 ### Task 5 — Switch signals during play
 
+See the [detailed Task 5 plan](2026-12-14-phase-11-task-5-live-signals.md)
+for the v2 message layout, registration and recovery, switch timing,
+idle measurements and stock-client checks.
+
 Phase 10 acknowledges disabled registration and forgets the caller.
 A client that received `enabled=false` stops retrying and rejects marker
 sets. Changing `SignalSettings.Enabled` alone cannot fulfil the new rule.
 
-**Proposed protocol change.** Keep a bounded record of the connected
-recipient and connection GUID even when off. Separate it from active
-delivery state. This deliberately revises the Phase 10 rule of retaining
-nothing after a disabled acknowledgement. Keep the off state free of
-marker selection, set construction, empty sets and periodic marker
-refreshes. Continue shared discovery, including with the director off.
+**Hendrik's decision.** Renew registration every 1800 simulation ticks
+(30 seconds at 60 ticks/s), even while signals are off. A normal renewal
+exchanges 83 payload bytes per remote player and carries no markers.
+Keep a bounded record of the recipient and connection GUID separate
+from active delivery state. While off, skip marker selection, set
+construction, empty sets and periodic marker refreshes. Continue shared
+discovery, including with the director off.
 
 - Notify every registered client of a committed switch change on the
   same update, independent of the next discovery sample. Deliver the
