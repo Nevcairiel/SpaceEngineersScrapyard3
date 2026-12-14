@@ -2476,6 +2476,211 @@ set received out of order and the clear when the last marker disappeared.
 The real roster was empty in `table-saved-first`. The Farm and half-cluster
 restart checks still passed.
 
+### Phase 10 task 6 — Player setup and HUD checks
+
+**Test items, 2026-12-14.** The [registry](../tools/WorkshopTestItems.json)
+holds the persistent test-only ids. Look up the id there and verify
+the app, owner, title, mod tag and Unlisted visibility for each update.
+The [probe](https://steamcommunity.com/sharedfiles/filedetails/?id=3855806580)
+stays on `probe-02`. All three script hashes matched across the checkout,
+staging, local mod, client Workshop copy and player server download.
+The [core](https://steamcommunity.com/sharedfiles/filedetails/?id=3856055120)
+and [example](https://steamcommunity.com/sharedfiles/filedetails/?id=3856055153)
+started with the runtime files from `f934e90`. Steam confirmed both
+Unlisted. The publisher records each allocated id outside the package
+before submission and verifies it against the registry. Never replace
+an existing id on a failed upload.
+
+**Baseline server run.** `SY-Torch-Player` loaded `SYSignals Earth` from
+the stock PC Earth Planet template on 01_211_019. The probe's space
+platform has no planet for the Farm command. The new creative save keeps
+EarthEasyStation's shared medical room and grants Admin in that save only.
+The server bound to 127.0.0.1:27017. The logs show both Workshop downloads
+succeeded, both prefab paths, core start, 14 prefabs read and one content
+mod with 14 structures, five pools and two themes. No content errors,
+warnings, disabled entries or missing placeholder report. Ownership
+reset, selective physics and trash removal were off. The director started
+with six planets. The server reached game ready at 09:45:33.4050 local.
+The 140 core and 21 example files on the server matched the approved
+SHA-256 manifests. This checks server setup only.
+
+**Baseline player run.** The stock 01_211_019 client joined the Earth
+server at 09:49:09, downloaded both Workshop items, logged their
+prefab paths and loaded the core. All 161 downloaded files matched
+the manifests on the client too. The game logged a missing checkpoint
+camera entity before respawn. The template character had been removed.
+The player did spawn, and the director placed a Farm as cluster 1
+at 09:50:32. The first discovery scan completed at 09:50:33.
+The server accepted `/sy director off` at 09:50:41 and
+`/sy theme Farm seed 1` at 09:50:48. It logged the Farm plan, then
+several `/sy clusters` requests. Hendrik confirmed a second cluster
+spawned. The command's final reply goes to chat. There was no separate
+completion line for that spawn in the server log. The baseline had no
+live signal exchange or HUD.
+
+**Read in the game.** `MyGuiScreenHudSpace.Draw` checks transition and
+`MyHud.IsVisible`. Its marker pass also checks minimal and cutscene
+flags. `MyHud.UpdateBeforeSimulation` checks for a live local character
+outside the medical screen, with a separate turret-controller exception.
+Scrapyard always requires a live body. `IMyGui.GetCurrentScreen` returns
+the selected terminal page when open and `MyTerminalPageEnum.None` when
+closed. `MyGuiScreenGamePlay` can open the main menu without assigning
+`ActiveGameplayScreen`, so that property alone cannot identify pause.
+
+**Local probe run, 2026-12-14.** On build 01_211_019 Hendrik reported
+the display looked fine and the signal stayed behind the open terminal.
+Keep the probe's `BelowHud` layering. The client log
+`SpaceEngineers_20261214_094444812.log` showed `Show #2` at (1720, 720)
+on a 3440 × 1440 viewport at 5000 m and later at 4972 m. The point
+passed off screen and behind the camera. The HUD cycled through 2, 0
+and 1, with drawing suppressed in mode 0.
+
+Hendrik noticed the position change after saving and reloading.
+The probe unloaded at tick 6307. On reload it created `Join #1` at
+5000 m in the character's forward direction. It never saves the
+camera-directed `Show` point. The core instead reads the saved centre
+and discovery flag from `TableText`. Verify marker persistence separately
+with a live cluster. This log segment does not establish a second
+viewport or a visible clear.
+
+**Dedicated probe run.** With the Earth server stopped, the player
+instance loaded `SYSignals` and the existing Workshop probe. The client
+log `SpaceEngineers_20261214_095606567.log` shows `probe-02` from item
+3855806580. The first request had no live body. The second returned
+the initial point at client tick 122. The player used `show`, cycled
+HUD modes, cleared a visible point at tick 1021 and disconnected.
+Hendrik confirmed the dot in full and light HUD, hidden in minimal
+and gone on clear. The client unloaded the probe at tick 2320. The
+second resolution was skipped.
+
+### Phase 10 task 6 — Integrated signals
+
+**Read in the game.** `MyHudMarkerRender.PointOfInterest.Draw` places
+a direction indicator for an off-screen GPS. The normal GPS name
+opacity is full up to 0.03 HUD units from centre and falls quadratically
+to zero at 0.15. `MyGuiManager.CalculateHudSize` uses width 1 and
+height equal to the screen aspect ratio's reciprocal. Distance text
+stays visible below the icon and changes from scale 0.7 to 0.5. The
+game's `AppendDistance` uses more digits for kilometres. Hendrik chose
+at most one decimal and no trailing zeroes in both units.
+
+**Implementation.** `SignalView` uses the real camera projection in
+front. To the side and behind it takes components along the camera's
+right and up axes without perspective division. It pins a chevron
+24 pixels inside the viewport, with a right turn for directly behind.
+Two rotated bars using the stock `SquareSimple` sprite form the arrow.
+Only a dot near the crosshair carries a name. Distance is from the
+live body. No GPS entries are created. A single simulation clock starts
+at the first complete nonempty set with a usable body and view, and
+does not restart on refresh or clear. Menus stay above the artwork.
+
+**Automated run on 2026-12-14.** Zero build warnings or errors, 2911
+unit tests passed. `RUN 2026-12-14T09:25:53.2414743Z` reports 38 Torch
+passes (33 + 5). Both sessions registered 21338 on tick 1 with server
+true and client false. The first discovery scans completed at 10:23:15.6124
+and 10:25:53.2314 local. `signal-session` sent a registration through
+the real handler and observed one rejection for sender zero. The same
+sender's two commands on 21337 produced one unticketed admin refusal.
+No signal replies, client or display were present. The separate
+`signal-exchange` case still uses local bytes and synthetic players.
+After the initial review the unit tests added a throwing request and
+reply followed by a successful retry, corner angles and exact distance
+placement near the bottom edge. The game scripts stayed unchanged.
+
+**Local timings.** The debug harness supplied one or 16 players and a
+stationary set of `Salvage` markers. With 16 players the median of
+56 unchanged samples was 0.014 ms at 10 markers, 1.21 ms at 1000 and
+7.30 ms at 6000. Continuing overflow at 7000 cost 13.59 ms per sample.
+The first batch per recipient used 1, 11 and 64 parts respectively
+(486, 43456 and 260576 bytes). Overflow sent one 30-byte report.
+The view harness placed
+points around the camera and used a synthetic perspective projection
+and a counting draw callback. Across 120 visible frames, median CPU
+time was 0.008 ms at 100 points, 0.077 ms at 1000 and 0.465 ms at 6000.
+These measurements exclude the game's drawing, network and roster APIs.
+
+**Integrated stages, 2026-12-14.** Package manifests are in
+`SY-Phase10-Work/Task6/Integrated-20261214-100855`. The two variants
+differ only in the stage's signal enable flag and the example Farm's
+`Bergung ÄÖÜ – Épave` label. Reversing each edit restored the source bytes.
+Manifest SHA-256 values below are for the ASCII path and hash lists.
+
+| Test id | Default | Enabled player test |
+| --- | --- | --- |
+| 3856055120 | `40F87D2C55F1E274D1CEE45F13F3738DA59806F0779EE6D8F220765570A776B4` | `811DC85A515D5FB44B89F4FE6E4866A8422005EC63C47F1FDCAAD2DE92F101D0` |
+| 3856055153 | `C8F11973EEA2130A063E96A5D3DE954304E37D29F6400D8F3C54C92C335C6831` | `31901C6C2872AAFF945D9AC18717A00247322BDE5BBEB92F5883B05D30CA9E61` |
+
+**Enabled local host.** Both local mod copies matched the enabled
+manifests. In `SpaceEngineers_20261214_101001954.log` the local host
+registered both roles on tick 1 and applied the local acknowledgement
+and first empty set on the same tick. The director placed Farm cluster
+1 with seed 1107080205. Hendrik reported the display looked good.
+On reload the host registered once again and applied one marker in
+117 bytes on tick 1, before the next Farm appeared. The save comparison
+at the time showed the same undiscovered cluster 1 centre. The retained
+log shows the marker count only.
+
+**Default-off dedicated server.** The server and client loaded both
+test items. The initial hash checks were made during the run, but their
+output was not archived. On the stock client, the first join and
+reconnect in the same process each logged a registration request
+on tick 1. The acknowledgements with `enabled=False`
+arrived on tick 1 at 10:13:53.772 and 10:15:01.597, 72 ms and 45 ms
+after the respective request logs. The server logged its first targeted
+reply at 10:13:53.7148. The director placed a Works cluster and the
+discovery scan ran. Neither side logged a first set. Hendrik confirmed
+that neither join showed a marker.
+
+**Enabled dedicated server.** The server and stock client both matched
+all 165 enabled files. In `SpaceEngineers_20261214_101853562.log` the
+client requested registration at 10:19:25.191 and applied the enabled
+acknowledgement 78 ms later, both on tick 1. The server logged its
+targeted reply at 10:19:25.1981, tick 4620, and a completed scan at
+10:19:26.2024. The first 56-byte empty set went out at 10:19:34.2035
+on server tick 5161. The client applied it at 10:19:34.221 on tick 511.
+These are elapsed times between log entries on one loopback machine.
+They include scheduling and game processing. The director placed Farm
+cluster 1 at 10:19:40.3220.
+
+The server logged character death at 10:20:06.2980. The client's
+medical screen opened at 10:20:11.320 and closed at 10:20:30.386.
+Hendrik stopped the director at 10:20:37.1038 and requested a second
+Farm at 10:20:58.8987 with seed 1107080205 at
+`51671.0078125 -30014.6640625 11487.83203125`. The point is about
+3.8 km from EarthEasyStation. At 10:20:59.1987 the server reported
+three containers filled for cluster 2.
+Asked about the new marker, accented label above the dot near the
+crosshair, compact distance and edge arrow when facing away, Hendrik
+reported “All shows fine”. Both Farms had the same label and colour.
+Asked separately, Hendrik confirmed seeing a second marker or the
+one about 3.8 km away. The connection lasted until 10:21:40.2673
+without a reconnect. The client stops retrying after acknowledgement,
+so this observation supports continued delivery through this death
+and medical-room respawn. The logs show the first request and first
+set only. They do not record each roster sample.
+
+**Coverage limits.** The client logged 3440 × 1440. A second viewport
+was covered by projection tests only. Exact 3-second visible and
+12-second hidden durations were tested with simulation ticks. Live
+render cost and multi-user load were not measured. The terminal layer,
+light and minimal HUD modes, changing distance while moving and a
+visible clear were checked with the probe. Repeat these with the
+integrated HUD in Task 7, along with the pause menu, camera changes
+and discovery. A second player, a remote client on a player host
+and live EOS remain unverified.
+
+**Restoration.** Steam verified both test items as Unlisted. A fresh
+server start downloaded both items and reached game ready at 10:22:20.
+All 144 core files and 21 example files matched the default manifests.
+The integrated core defaults to off and the example has its original
+labels. The probe item was untouched. The player server was stopped
+and its original configuration matched the backup byte for byte.
+At 10:30 the stock client's Workshop cache still matched the enabled
+manifests. See `Integrated-PostReview-Hashes.txt` in the Task 6 evidence
+folder. Recheck both client downloads after joining in Task 7 before
+counting a default-off result. The disposable local Earth save uses
+separate local mods that retain the enabled variant for testing.
+
 ## Game setup
 
 - Turn off vanilla trash removal in worlds that use the engine. It can delete the NPC-owned grids
@@ -2580,8 +2785,11 @@ commands that take a place, `at <GPS entry>` and `here` (below).
   any test: the chat hook, the message to the server and back, the sender's own position
   and the game's admin check. Hendrik tried the commands in single-player, which goes through
   the chat hook and the sender's position and facing; a dedicated server with an admin
-  and a player who is none has not been tried at all. The test world is offline, where everyone is an admin, so
-  the case gives the server its own check.
+  and a player who is none has not been tried at all. The case supplies
+  its own admin check. In an offline world `MySession.GetUserPromoteLevel`
+  grants owner to nonzero player ids. The local dedicated sender is zero
+  and has no promotion in the test world. Its first real request gets
+  `AdminsOnly` without a ticket and repeats are ignored.
 - **`/sy clusters [within <metres>]`** (phase 7). The live records of the session's table
   whose centre (`ClusterRecord.Centre`, the ground at the site) lies within the distance of
   the admin (default 10000 m, `ClusterList.DefaultWithin`), nearest first, at most 10, one

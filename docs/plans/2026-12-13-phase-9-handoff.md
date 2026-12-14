@@ -1,19 +1,18 @@
-# Scrapyard handoff — Phase 10 through Task 5
+# Scrapyard handoff — Phase 10 signal integration
 
-## Resume with Task 6
+## Resume with Task 7
 
-**Checkpoint on 2026-12-14.** The Task 5 plan (`16d1142`) covers the
-signal exchange. It runs in the test harness. The live core session
-still runs discovery alone. Check `git status -sb` and
+**Checkpoint on 2026-12-14.** Hendrik approved Task 6 after the
+independent result review and re-check. The implementation (`cefae42`)
+follows the plan (`21920ed`), test item ids (`7c9fc02`) and HUD
+decisions (`7ad3fb1`, `2ba6ffa`, `d1d5f1a`). Check `git status -sb` and
 `git log -5 --oneline` on `master` when resuming. No push was requested.
 
-**Task 6, 2026-12-14.** Read the
-[Task 6 plan](2026-12-13-phase-10-signals.md#task-6--session-and-display),
-[probe findings](../Scrapyard-Implementation-Notes.md#phase-10-task-1--standalone-signal-probe)
-and [Task 5 exchange](../Scrapyard-Implementation-Notes.md#phase-10-task-5--exchange-in-the-test-harness).
-Finish the outstanding stock-client probe checks with Hendrik before
-integrating the session and HUD. Hendrik requested execution after
-plan review. Task 7 remains an outline.
+**Next, plan Task 7.** Read the
+[player acceptance outline](2026-12-13-phase-10-signals.md#later-tasks-in-outline)
+and [integrated signal checks](../Scrapyard-Implementation-Notes.md#phase-10-task-6--integrated-signals).
+Agree on the remaining player checks before starting servers or changing
+Workshop items.
 
 ### What is already working
 
@@ -23,9 +22,10 @@ plan review. Task 7 remains an outline.
 | 2 | `8ed4733` | `a2a0e4a` | Theme fields, validation, inheritance and world defaults. |
 | 3 | `5d43b5b` | `be6e493` | Shared `Discovered` flag on live clusters, persisted in table v2. |
 | 4 | `ff7df49` | `3bf0789` | Server proximity scan and on-demand selection of eligible markers. |
-| 5 | `27b5913` | [Task 5 notes](../Scrapyard-Implementation-Notes.md#phase-10-task-5--exchange-in-the-test-harness) | Registration, per-player sets, multipart delivery and recovery in memory. |
+| 5 | `27b5913` | `f934e90` | Registration, per-player sets, multipart delivery and recovery in memory. |
+| 6 | `cefae42` | [Task 6 notes](../Scrapyard-Implementation-Notes.md#phase-10-task-6--integrated-signals) | Live registration, targeted sets, HUD pulses and edge arrows. |
 
-**The core records visits now. It sends and draws no markers yet.**
+**The core records visits and the world switch defaults to off.**
 The following decisions carry forward from the [Phase 10 plan](2026-12-13-phase-10-signals.md)
 and [design §8a](../Scrapyard-Reimplementation-Design.md#8a-signals-hud-markers).
 
@@ -45,9 +45,11 @@ and [design §8a](../Scrapyard-Reimplementation-Design.md#8a-signals-hud-markers
   samples can be missed. Markers wait for placement to finish.
 - Enabling signals later can reveal surviving unvisited clusters. A
   partial claim follows normal tracker rules. Discovery or cluster end
-  removes eligibility for everyone. There is no expiry. Planned display
-  is a smaller marker at the centre, visible within 8 km for 3 seconds
-  every 15 seconds, completely hidden otherwise. Refreshes keep the cycle.
+  removes eligibility for everyone. There is no expiry. A signal in
+  range (8 km) appears for 3 seconds every 15 seconds. Refreshes keep
+  the cycle. Off-screen points show an edge arrow and distance. Names
+  appear above the dot near the crosshair. Distances use metres or
+  kilometres with at most one decimal.
 - **No v1 save migration.** `TableText` accepts only `scrapyard-table|2`.
   A v1 development world keeps its grids but loses tracking. The director
   stays off for that session. A successful save preserves the old text in
@@ -78,31 +80,37 @@ and [design §8a](../Scrapyard-Reimplementation-Design.md#8a-signals-hud-markers
 - `Game/ScrapyardSession.cs` owns the scan and updates it after `UpdateEngine`.
   `Game/GamePlayers.cs` returns connected humans with `SteamUserId` and
   optional live position. On EOS this field holds the numeric service id.
-  EOS delivery was not tested. The core session constructs the scan
-  without delivery.
+  EOS delivery was not tested. The core shares one scan with delivery.
 - `Engine/Signals/SignalScan.cs` finishes discovery for everyone before
   selection. `Select` fills a caller-owned list of `SignalMarker` values
   in live order. With delivery connected, pending and listed registrations
   keep the player query running even on an empty table.
 - `Engine/Signals/SignalServer.cs`, `SignalClient.cs` and `SignalWire.cs`
   implement the exchange. See `projects/ScrapyardUnitTests/Signals/` and
-  `SignalExchangeTest.cs` for the supplied send operations. Task 6 supplies
-  the real handler, client clock, host path and display. The player tests
-  must still check delivery, disconnect and respawn timing.
+  `SignalExchangeTest.cs` for the supplied send operations. Task 6 adds
+  `SignalLink` and `SignalView`, with real transport and drawing under
+  `Game/Signals`. The `signal-session` case uses the real handlers.
 - `mods/ScrapyardSignalProbe/` is an isolated experiment. Read the
   [marker sync notes](../Scrapyard-Implementation-Notes.md#marker-sync-design-8a)
   and Task 1 results before borrowing any behaviour.
 
 ### Evidence and player testing
 
-The [Task 5 notes](../Scrapyard-Implementation-Notes.md#phase-10-task-5--exchange-in-the-test-harness)
-record a clean build, 2,862 unit tests and 37 Torch cases (32 + 5),
-`RUN 2026-12-14T08:25:42.4593225Z`. Raw evidence is in
-`D:\Modding\SpaceEngineers\SY-Phase10-Work\Task5-Suite-20261214-092215`.
-Each start logged its first completed scan once. The playerless Farm test supplied
-a position to the production distance check. The discovered Farm and
-undiscovered half cluster survived restart. A real player's approach
-and the live-character branch of the shared director helper remain open.
+Task 6 had a clean build, 2,911 passing unit tests and 38 passing Torch
+cases (33 + 5), `RUN 2026-12-14T09:25:53.2414743Z`. Raw evidence is in
+`D:\Modding\SpaceEngineers\SY-Phase10-Work\Task6\Suite-20261214-102227`.
+The parent folder holds filtered player logs and package manifests.
+The stock client registered with signals off on both joins. With signals
+on, the local host reloaded an unvisited cluster. On the dedicated
+server Hendrik reported seeing a second marker or the one about 3.8 km
+away after respawning without reconnecting. Both Farms used the same
+label. Only 3440 × 1440 was confirmed live. Check another viewport in
+Task 7 and repeat the probe-only checks listed in the Task 6 notes.
+Both Workshop items and the player server downloads are back on the
+default packages. The stock client still cached the enabled variants
+at the last check. Verify both client downloads against the default
+manifests after joining. The separate local copies for
+`SYSignals Earth Local` still have signals on.
 
 Hendrik plays on the stock client. Both Torch servers were stopped at
 handoff. Keep the environments separate and never run both servers together.
@@ -119,12 +127,10 @@ handoff. Keep the environments separate and never run both servers together.
   Check matching game versions and loaded builds again. Follow the
   [Workshop procedure](2026-12-13-phase-10-signals.md#workshop-access).
   Use the [persistent test ids](../../tools/WorkshopTestItems.json).
-  Hendrik approved the two Unlisted test-only baseline packages from
-  `f934e90` after plan review. Confirm changed staging and targets for
-  subsequent updates. Keep the probe item intact.
-- **Tasks 6–7.** Finish the probe HUD and camera checks, verify Workshop
-  content and admin spawning, then test the real core with a player.
-  Include discovery while hidden, switching signals on after a visit,
+  Reuse the two Unlisted test items for the core and example on the
+  disposable `SYSignals Earth` save. Confirm changed staging and targets
+  for subsequent updates. Keep the probe item intact.
+- **Task 7.** Include discovery while hidden, switching signals on after a visit,
   reconnect and reload. Two-player and remote listen-server checks
   need a second account and an agreed connection path. Keep unobserved
   cases explicit.

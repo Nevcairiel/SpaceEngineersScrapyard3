@@ -3,10 +3,10 @@
 The plans for Tasks 1–4 were approved on 2026-12-13. The experiment has
 run in single player and on the dedicated server. Task 5 was approved on 2026-12-14.
 Hendrik authorized Task 6 execution following independent plan review
-on 2026-12-14. Task 7 remains an outline.
+and approved the reviewed result on 2026-12-14. Task 7 remains an outline.
 
-The [handoff after Task 5](2026-12-13-phase-9-handoff.md#resume-with-task-6)
-summarises the local commits, the verified results and the Task 5 decisions.
+The [handoff after Task 6](2026-12-13-phase-9-handoff.md#resume-with-task-7)
+summarises the local commits, verified results and remaining player checks.
 
 **Goal.** A player joins a dedicated server, sees a signal at the centre of a
 cluster, approaches it and discovers it for everyone. It stays gone through a
@@ -1131,8 +1131,8 @@ Any different upload needs its own staged-content and target confirmation.
   fading quadratically to zero at 15%. No name on an edge arrow.
   Centre distance below the dot, scaling from 0.7 near the crosshair
   to 0.5 away. Keep distance on screen beside edge arrows. Use metres
-  below 1 km and kilometres thereafter, up to one and two decimal
-  places respectively. Omit trailing zeroes, for example `5 km`.
+  below 1 km and kilometres thereafter, with at most one decimal
+  for either unit. Omit trailing zeroes, for example `5 km`.
   Use the `White` font, theme RGB and a one-pixel black shadow. Check assets before
   drawing, retry missing assets and avoid partial output when unavailable.
   Keep asset and formatting caches session-owned and bounded by the current

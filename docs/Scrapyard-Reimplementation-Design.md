@@ -1829,11 +1829,10 @@ grid by its id.
 
 ## 8a. Signals (HUD markers)
 
-Phase 10 tasks 2–5 implement settings, saved discovery, marker selection
-and the exchange below. The core session runs discovery alone. The tests
-connect the two ends of the exchange in memory. Task 6 will connect them
-to the game's message handlers and draw the result. Only the standalone
-probe has sent markers to a real client and drawn them so far.
+The core session connects the server scan and HUD through a dedicated
+message handler on 21338. Admin commands remain on 21337. The signal
+switch defaults to off. A dedicated server never creates a signal
+client or draws a marker.
 
 **Model**
 - A signal has a position, label and colour. It needs no marker grid, beacon
@@ -1870,8 +1869,8 @@ probe has sent markers to a real client and drawn them so far.
   stops retries. A late reply still counts after the fifth attempt.
   Reconnecting starts a fresh registration.
 - **Connection.** The client sends a fresh GUID to the server alone and
-  reuses it on retries. The server associates it with the sender's Steam
-  id while signals are enabled. Every remote reply, including each part
+  reuses it on retries. The server associates it with the sender's
+  service id while signals are enabled. Every remote reply, including each part
   and overflow report, must carry the current GUID and arrive with
   `fromServer` set. Forwarded messages can carry the flag. Only the server
   determines positions and discovery.
@@ -1910,12 +1909,24 @@ screen-space drawing API added to the ModAPI in WF3: an icon, a label and the di
   writes to it.
 - By default the whole marker appears for 3 seconds every 15 seconds. The
   icon, label, distance and shadow are invisible for the other 12 seconds.
-  Refreshing the set leaves the timing unchanged.
+  Refreshing the set leaves the timing unchanged. The clock starts on
+  the first draw with a nonempty set and a usable body and camera.
+  Pausing the simulation freezes the cycle. Draw on the `BelowHud`
+  layer so the terminal and pause menu can appear over the markers.
 - Markers follow the player's HUD mode like the game's own GPS markers: shown with the full and
   the light HUD, hidden with the minimal HUD.
 - Leaving visible range hides the marker for that player. It can reappear
   on return. Discovery and cluster end (§8) remove it for everyone, even
   during the hidden part of the cycle.
+- During the same pulse, an in-range point outside the camera view has
+  an arrow at the screen edge showing which way to turn. A point behind
+  the camera stays on the correct side. Only the distance accompanies
+  the arrow. The dot returns when the point is in view. The name above
+  the dot fades out away from the crosshair. The distance below it
+  uses compact units such as `850 m` and `5 km`, with at most one decimal.
+  The name is fully visible within 3% of screen width from the centre,
+  fading to zero by 15%. Off-screen and rear indicators use the same
+  pulse, range and theme colour.
 - In single-player and on a local host, the same code runs with the server and client in one
   process.
 
