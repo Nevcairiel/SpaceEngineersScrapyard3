@@ -2,15 +2,19 @@
 
 ## Resume with Phase 11
 
-**Phase 10 closed on 2026-12-14.** The last approved code is `984da0a`.
+**Phase 10 closed on 2026-12-14.** Its final code commit is `984da0a`.
 The corresponding design, evidence and closeout are in `8bedc7c`.
 Both independent reviews found no blockers. The work is local on
 `master`. Check `git status -sb` and `git log -5 --oneline` before
 resuming. Push only on request.
 
-**Resume with [Phase 11 Task 1](2026-12-14-phase-11-authoring-and-settings.md#task-1--prove-game-integration-points).**
-Fable 5.2 reviewed the first draft and found no blocker. Hendrik
-approved the revised plan with a checkpoint after Task 10.
+**Phase 11 Task 1 is complete.** Hendrik approved the
+[probe results](../Scrapyard-Implementation-Notes.md#phase-11-task-1-probe)
+after Fable 5.2's review. Commit `ff57255` includes the code, tests
+and both probes under `tests/probes/`. Next, plan [Task 2 — settings, validation
+and value sources](2026-12-14-phase-11-authoring-and-settings.md#task-2--define-settings-validation-and-value-sources).
+
+Hendrik approved the Phase 11 plan (`ec9c2a6`) with a checkpoint after Task 10.
 Hendrik requested world settings only. Keep the XML portable across
 saves with just `Version` on the root and one documented element per
 setting inside its group. Commented examples inherit. A key alone reads the value,
@@ -22,15 +26,17 @@ clipboard reports with `/sy errors` and `/sy content`. The plan adds
 one admin-granted, non-craftable SY Authoring Tool. Reload cycles
 Measure, Loot, Ground and Processing. Right-click cycles modes.
 Restore the last tool and each tool's last mode on re-equip.
-Prove the handheld item and bindings on a stock client in
-Task 1. Read the
+Task 12 still needs to check live binding hints, permissions and
+the final hand pose. Read the
 [roadmap](2026-12-09-roadmap.md#phase-11-planning-inputs) and
 [design §9](../Scrapyard-Reimplementation-Design.md#9-configuration-and-admin).
 The acceptance example is a car placed in a hangar in creative mode.
 An author should be able to select the hangar, measure the car, paste
 the returned XML into a pinned slot and reproduce that placement.
-Hendrik chose automatic support detection for `/sy measure`. Use
-`ground` or `fixed` to override it or resolve an ambiguous result.
+For `/sy measure`, a child with any static grid requires `ground`,
+even when selected through a moving subgrid. Apply automatic support
+detection and the `ground` or `fixed` overrides to fully dynamic
+children. See the [Task 1 results](../Scrapyard-Implementation-Notes.md#phase-11-task-1-probe).
 
 ### Where to start reading
 
@@ -141,7 +147,9 @@ the [approved plan](2026-12-13-phase-10-signals.md) and the
   `SignalExchangeTest.cs` for the supplied send operations. Task 6 adds
   `SignalLink` and `SignalView`, with real transport and drawing under
   `Game/Signals`. The `signal-session` case uses the real handlers.
-- `mods/ScrapyardSignalProbe/` is an isolated experiment. Read the
+- The [signal probe](../../tests/probes/ScrapyardSignalProbe) and
+  [authoring probe](../../tests/probes/ScrapyardAuthoringProbe) live
+  under `tests/probes/`. Keep their staging separate from `mods/`. Read the
   [marker sync notes](../Scrapyard-Implementation-Notes.md#marker-sync-design-8a)
   and Task 1 results before borrowing any behaviour.
 

@@ -3001,23 +3001,384 @@ all 2915 unit tests. Both reviewers checked the retained Torch evidence.
 
 ## Admin commands (design §9)
 
+### Phase 11 Task 1 probe
+
+The [standalone probe](../tests/probes/ScrapyardAuthoringProbe) is for a
+disposable world. It is separate from the core, the [signal probe](../tests/probes/ScrapyardSignalProbe) and
+the normal Torch test world. The [project](../projects/ScrapyardAuthoringProbe/ScrapyardAuthoringProbe.csproj)
+builds the same C# 6 code with the mod whitelist analyzer.
+
+**Offline Torch, 2026-12-14.** Two starts of an offline copy of the
+suite world with just the probe and the existing test host plugin,
+game 01_211_019. Evidence under
+`SY-Phase11-Work\Task1\Smoke-E` includes the two Keen logs and a
+manifest. The server config was restored byte for byte. The local
+copy and server copy matched all five files.
+
+- At 14:26:50.0254, `LoadData` wrote a template, activated one
+  commented element, verified the backup including a non-ASCII
+  comment and left a deliberately incomplete main file. At
+  14:27:02.8338 the next `LoadData` recovered the backup, reset the
+  element and checked exact text equality. This used a fixed test
+  string, with no production file parser or general text editor.
+- Both starts resolved the physical item and hand item in both
+  directions, with empty primary and secondary action lists and no
+  blueprint found by result id. An earlier build referenced the
+  vanilla datapad icon. The client had it but the dedicated install
+  lacked the texture and reported a mod error. The probe now ships
+  its own icon and references the game's datapad model.
+- The dedicated run had no human player.
+  `SY11 Authoring Local` is a fresh offline creative Earth Planet
+  copy with autosave disabled. Use `/sy11 tool` to request the item.
+  Reload cycles tools, right-click cycles modes and left-click runs
+  a diagnostic scan. These are input tests. The named modes do not
+  yet implement their final actions. `/sy11 scan` runs the same
+  local scan without the item. `/sy11 copy` replaces the clipboard
+  with a short, fixed three-line test only when explicitly requested.
+
+**First local check.** Hendrik confirmed the grant, equipping from
+toolbar search, both mouse buttons and the diagnostic block outline.
+The client logged the same Measure / Export choice after putting the
+item away and re-equipping. Reload did not switch tools. The item was
+missing from Character Tools. The datapad and hand pose looked wrong.
+Replace the placeholder pose before accepting the real tool. The block
+outline tests selection for Loot and Processing. Measure needs the
+whole piece drawing described in Task 10.
+
+**Second build, Smoke-F.** The character disables the Reload game
+action for this inert item. The probe now reads its assigned keys
+and mouse button without changing the controls. The game merges
+categories by name with `ItemIds.UnionWith`. Extend both Character
+Tools and Character Items. Four offline starts found both the probe
+and the stock welder in both categories, with no recipe for the probe.
+
+The first two starts repeated the storage test. The third loaded a
+different folder (`SY11ProbeFCopy`) with session name `SY11ProbeF` and
+found the reset template in the original folder. Changing only the
+session name to `SY11ProbeFRenamed` gave a fresh file under that name.
+This tests the storage path after a rename. See GroundH below for
+Save As and Final-J for a backup restore. Earlier Phase 10 logs show script
+assemblies `3856055120.sbm_Scrapyard` on Workshop and
+`SY7CameraCore_Scrapyard` for the local test copy. The different
+storage folders follow from the assembly names. No settings have
+been written by those builds.
+
+**Local check of Smoke-F.** Hendrik found the tool under Character
+Tools, confirmed both controls and reported that creative mode let
+him equip without an inventory grant. This matches the toolbar's
+creative-mode check. The client logged the R binding, all four tools
+and re-equips in Loot / Preview and Loot / Overlaps. Hendrik confirmed
+that the three lines from `/sy11 copy` pasted exactly, including the
+accented characters. The hand pose is still a placeholder.
+
+**Visibility experiment, Smoke-G.** Both category browsing and
+name search go through `MyGuiScreenToolbarConfigBase.AddToolsAndAnimations`.
+Its physical item filter rejects a non-public definition, then checks
+inventory and creative mode for whether the entry is enabled. It
+has no admin check. The probe now defaults to hidden and changes
+only its own physical item's `Public` flag on the local client
+according to the current player's admin status. Reopen G to rebuild
+the list. This does not revoke a toolbar shortcut or remove items
+already in an inventory. Check permissions independently on every
+server action.
+
+Two starts on the offline server saw the same definition object in
+the lookup and toolbar list, initially non-public. The local host
+can use `/sy11 hide` and `/sy11 restore` to test the menu without
+changing permissions. Hendrik confirmed that both the category and
+search hid the item and that restoring admin visibility brought it
+back. That check left the actual permission level unchanged.
+
+**Non-admin dedicated check, 2026-12-14.** The disposable creative
+`SY11 Visitor` server ran on loopback with no configured admins or
+promoted users. The original three signal probe files and the five
+authoring probe files on Unlisted test item `3855806580` matched both
+downloads. At 14:47:34.853 the stock client logged
+`local admin=False visitor preview=False toolbar public=False`.
+Hendrik confirmed that Character Tools and a search for `SY Authoring`
+both omitted the tool while the welder remained visible. He disconnected
+and the client unloaded at 14:48:07.779. This verifies listing visibility.
+Server-side denial of grants and commands, existing shortcuts, permission
+changes during play and a remote admin's tool use are separate checks.
+See GroundH below for the remote admin run.
+
+The original Unlisted signal probe was restored. A fresh server
+download in `SY11 Restore` loaded only the original probe. A Steam
+cache refresh on the stock client also restored the three original
+files. Both matched all three hashes with no extra files. The
+player server configuration matched the original byte for byte and
+Torch was stopped. Evidence is under `SY-Phase11-Work\Task1\Visitor`
+and the manifests are in `Visibility-G`. The core and example were
+unchanged.
+
+The full run `Suite-20261214-143621` on Smoke-F passed 2915 unit tests
+and 38 Torch cases (33 + 5), run `2026-12-14T13:39:47.5931626Z`.
+The later visibility edit was tested separately in Smoke-G, the
+local menu check and the dedicated check above.
+
+**Ground and subgrid checks, 2026-12-14.** The
+[offline fixture](../tests/authoring/README.md) runs only in the
+disposable ground test copy. Both `Smoke-GroundG` and
+`Smoke-GroundH` ran to completion on the dev server. The latter also
+installed the test handler on 21340. The following observations are
+from `SY-Phase11-Work\Task1\Smoke-GroundH\Keen-1.txt`. Counts agreed
+at 120 and 300 ticks after grid creation.
+
+| Target | Terrain contacts | Grid contacts | Result |
+| --- | ---: | ---: | --- |
+| Airborne plate | 0 | 0 | uncertain |
+| Resting plate | 7 | 0 | ground |
+| Plate on a 0.5 m floor | 0 | 16 | fixed |
+| Plate on a slope rising 0.395 m over 4 m | 16 | 0 | ground |
+| Cart on a 0.5 m floor | 0 | 6 | fixed |
+| Cart on bare terrain | 6 | 0 | ground |
+| Plate across a half floor | 8 | 8 | uncertain |
+
+Both wheel rays hit an actual wheel block and returned the same
+seven-grid mechanical group and support as the corresponding chassis.
+The floor cases also saw terrain behind the floor on every grid
+contact. Selecting the nearest external surface kept that terrain
+out of the result. A wheel has multiple occupied cells. The grid
+origin missed the wheel in the first test, and the collision surface
+can lie outside those cells. Aim the test ray at the centre of its
+occupied cells. When the hit cell is empty, the probe accepts a
+single block spanning the grid's entire bounds.
+
+The probe tries up to eight wheel centres and one low block per
+cell of a 4 by 4 horizontal grid, skipping duplicate columns. An
+upward ray locates the actual underside, then a downward ray skips
+the whole mechanical group. It allows a 0.10 m gap and needs at
+least two consistent contacts. Terrain often measured about 0.05 m
+from the collision surface. These are starting values for Task 8.
+Sparse sampling can miss narrow or uneven supports. The live box
+uses the longest grid diagonal for its reference axes and does not
+apply content overrides. The production piece frame is still Task 7.
+
+**Limits for Task 8.** In GroundH, GroundI and GroupCheck the resting
+plate had seven terrain contacts and nine `clear` samples out of
+sixteen. Those nine rays found no external surface before ending
+0.6 m below the underside. The site rose 0.148 m over 4 m near
+the planet's positive X axis. The cause remains unknown. Missing
+terrain on a mixed site could leave only grid contacts. The half-floor
+test reached 85 mm on terrain. Five samples on the local deck were
+just outside tolerance at −102 to −114 mm.
+
+The probe takes the nearest external hit from above the block before
+checking its gap. The early station scans included terrain more than
+2 m above the underside. Such a hit can obscure the actual support
+on a dynamic piece. Recheck hit order, tolerance and the contact
+minimum together. The single-block wheel fallback also leaves exact
+block selection on multi-block subgrids unproven.
+
+**Local host, GroundH.** In `SY11 Ground Local` Hendrik confirmed
+that selecting the wheel and chassis gave the same seven-grid box
+and fixed support on the platform. Selecting a wheel on the bare
+cart gave ground support. The client log identifies real wheel and
+suspension blocks and records six floor contacts for the first cart,
+six terrain contacts for the second. The diagnostic drawing expires
+after 600 simulation ticks. The production parent selection in
+Task 10 will persist.
+
+Channel 21340 in this probe tests the registration, switch, targeting
+and report paths. It has no production effect. In single player the
+handler replied synchronously, including the initial admin test notice
+with the switch off. The log shows on at 15:10:54.094, off at
+15:10:57.610 and two verified report parts at 15:11:00.484.
+The first 2048 payload bytes end with the first byte of `É`. The
+client verifies all 4133 bytes before passing the decoded text to
+the clipboard. This tests a known payload, not the general report
+format. Hendrik confirmed the switch sequence and the pasted text,
+including the split character, accented line and end marker. See
+`Smoke-GroundH/client-excerpts.txt`.
+
+**Save As.** Hendrik saved `SY11 Ground Local` as `SY11 Ground Copy`
+from the game. The original retained both probe files under
+`Storage\SY11GroundProbe_ScrapyardAuthoringProbe`. The copy and
+its two backups had the checkpoint files but no Storage folder
+(`Smoke-GroundH/SaveAs.csv`). The backups were of the copy, which
+already lacked the files. In the installed game,
+`MyGuiScreenLoadSandbox.CopyBackupUpALevel` copies top-level files
+back. A checkpoint restore can therefore leave newer settings in
+place. Back up and restore world settings separately.
+
+**Dedicated admin, GroundH.** On 2026-12-14 the loopback server
+`SY11 Admin` loaded a disposable copy of the saved carts. The ten
+files on Unlisted probe `3855806580` matched both downloads. The
+world, fixture and Rail prefab stayed out of the upload. The probe
+wrote to `Storage\3855806580.sbm_ScrapyardAuthoringProbe` on the
+server. Evidence is under `SY-Phase11-Work\Task1\AdminRun` with
+the two manifests in `Ground-H`. Times below are local.
+
+- The stock client initially saw no admin access at 15:15:21.313.
+  At .375 it recognised the admin and made the tool public. At
+  .399 it received the switch-off notice. Wait for the local player
+  and recheck permissions after joining. The probe sends a fresh
+  hello every 120 ticks until a reply, then every 1800 ticks. This
+  run did not simulate a missing roster entry.
+- The client logged the grant at 15:15:36 and Measure / From at
+  15:15:45. The server recognised the equipped tool on both wheel
+  hits. At 15:16:19 the deck cart had six grid contacts above
+  terrain. At 15:16:29 the bare cart had six terrain contacts.
+  Both had seven grids. Hendrik confirmed fixed and ground. Creative
+  equip alone cannot establish inventory replication.
+- The client received on at 15:17:02.455 and off at 15:17:05.622,
+  then verified two parts totalling 4133 bytes at 15:17:08.563.
+  Hendrik confirmed the byte count and intact paste, including
+  `É`, `Bergung ÄÖÜ – Épave` and `SY11 end`.
+- Hendrik ran the spectator and third-person checks. The server
+  hit EarthEasyStation armour at 15:17:51 and on subsequent scans.
+  All 16 samples together found only one terrain contact on one
+  grid. Hendrik saw `uncertain`, as expected with fewer than two
+  contacts. At 15:24:17 the server hit a wheel on the deck cart
+  and returned fixed again. The request sends camera position and
+  forward direction. It does not identify the view mode. No separate
+  cockpit or ship-camera result was recorded. The station was close
+  enough that this did not prove targeting outside replication range.
+
+After the client unloaded at 15:24:48 the original three files were
+restored to the same Unlisted item. The fresh `SY11 Revert` download
+loaded the original signal probe at 15:26:25 and reached game ready.
+Both downloads matched all three original hashes with no extra files.
+The server config matched the original byte for byte and Torch was
+stopped. The core and example were unchanged.
+
+**Static pieces, GroundI.** The one-contact station result above led
+Hendrik to point out that fixed placement is already invalid for any
+child with a static grid. See design §4 and Task 8. The revised probe
+checks `IMyCubeGrid.IsStatic` across the mechanical group. It retains
+the selection box, checks gravity and returns ground with a static-grid
+explanation without sampling the underside. For dynamic children the
+contact test is unchanged. This choice says how to place a piece. It
+does not prove terrain contact at its current position.
+
+In `Smoke-GroundI` the eight targets and both wheel rays passed at
+120 and 300 ticks. Selecting the static deck gave ground with zero
+samples. Its separate cart gave fixed with six floor contacts. In
+`StationCheck/Smoke-StationI` a disposable offline world loaded the
+saved sector from `SY11 Admin`. At 15:29:32 the server surveyed
+`EarthEasyStation` directly and returned ground for one static grid
+with zero samples. A separate fixture in `GroupCheck/Smoke-GroundGroupI`
+anchored a static chassis with six dynamic wheel grids. Selecting a
+wheel resolved all seven grids and gave ground with zero samples at
+both 120 and 300 ticks. These were offline server checks. The new
+rule was not uploaded to the Workshop or exercised by a stock client.
+
+The regression runs for GroundH (`Suite-20261214-150645`, run
+`2026-12-14T14:10:10.5717317Z`) and GroundI (`Suite-20261214-152951`,
+run `2026-12-14T14:33:25.5678393Z`) each passed the build with zero
+warnings and errors, all 2915 unit tests and 38 Torch cases (33 + 5).
+The fixtures run in separate worlds outside those counts.
+
+**Backup restore, Final-J.** On 2026-12-14 I invoked the installed
+game's `MyGuiScreenLoadSandbox.CopyBackupUpALevel` on a disposable
+copy outside the saves directory. The two game backups were from
+`SY11 Ground Copy`. I put the later checkpoint (15:11:52) at the
+top level, added the two probe storage files under it and restored
+the 15:11:48 backup. The checkpoint hash changed. All eleven files
+matched the older backup. Both files in Storage kept their previous
+hashes. This exercised the actual local restore method without the
+menu, cloud sync or a subsequent world load. See
+`SY-Phase11-Work\Task1\Final-J\BackupEvidence.txt`.
+
+**Retry check, Final-J.** The test probe now schedules a retry
+120 ticks after a hello attempt and replaces that deadline with
+1800 ticks from receipt of a valid reply. Set the first deadline
+before sending so an inline reply wins. The unit test
+`ProbeHelloRestoresDeliveryAfterRosterGapAndLostRefresh` uses that
+schedule with the Phase 10 server. One missing roster sample
+removed the registration. The first renewal was dropped. A retry
+120 ticks later with a fresh key got an acknowledgement and both
+markers, including the one added during the gap. This tested the
+server and a simulated caller. The Phase 10 client still stops
+registering on acknowledgement. Task 5 must address sequence reuse
+when a peer is recreated. A receiver keeping its previous high-water
+mark could ignore new sets restarting at sequence one.
+
+**Distant target, Final-J.** The diagnostic `/sy11 far` sends a
+fixed ray 30 m above the Earth Planet template's distant
+`Platform 9870`, directed down the world Y axis. In an offline copy
+of the same sector the server resolved the Stereolith block at
+15:53:43. This separates server hit detection from the client
+having a replicated copy. Normal scans still use the active camera.
+See `Final-J\Smoke-StationJ\Keen-1.txt`.
+
+The Final-J build in `Suite-20261214-155405` passed with zero warnings
+and errors, 2916 unit tests and 38 Torch cases over two sessions,
+run `2026-12-14T14:57:53.1368008Z`.
+
+**Stock Survival client, Final-J.** The disposable loopback world
+`SY11 Survival` used the saved station and both carts. The server
+logged Survival. Both downloads of Unlisted test item `3855806580`
+matched all eleven staged files. Evidence under `Final-J` uses local
+times on 2026-12-14.
+
+- The client recognised admin access at 15:59:29.076 and got the
+  switch-off notice at .117. Hendrik confirmed receipt of the item
+  and successful equip. The grant checks the server inventory count
+  after insertion. The client logged the grant at 15:59:52 and
+  Measure / From with Reload bound to R at 16:00:01. The administrator's
+  creative-tools setting was not recorded separately.
+- At 16:00:12 the server resolved the fixed ray to the Stereolith
+  and recognised the equipped tool. The stock client could not
+  resolve that grid id locally. It displayed the server result
+  (ground, one static grid) with the outside-local-list message,
+  which Hendrik confirmed. Keep the text result available when the
+  local grid is missing. A live box needs a local entity or geometry
+  sent by the server.
+- At 16:01:18 the station floor gave ground and the static explanation.
+  Hendrik confirmed one action per hold for left-click, right-click
+  and Reload, with no unwanted actions during the chat and terminal
+  checks. The two Processing hits on station armour requested eight
+  and eleven neighbouring boxes. Hendrik confirmed the cyan selection,
+  orange neighbours and three coloured axes. This probe considers
+  only a 3 × 3 × 3 neighbourhood and draws at most twelve extra
+  boxes. It does not apply the processing rules.
+- Hendrik reported that switching followed the Reload binding.
+  The probe only prints the hint on equip. Both logged equips showed
+  R. No changed or unassigned hint was displayed in this run.
+  Task 12 checks hint updates while the item stays equipped.
+- The client logged a cockpit ray at 16:04:33 and a camera-block
+  ray at 16:04:48. Both returned no clear grid within 150 m. Hendrik
+  confirmed both views faced the horizon. This checks the two paths
+  on a miss. Task 9 still needs a positive hit from each view.
+- Re-equipping at 16:05:13 restored Ground / Inspect and showed R
+  again. The bare cart gave seven grids and six wheel contacts on
+  both ends at 16:05:25. Hendrik could barely see the green marks.
+  Task 13 should draw an indicator beside each tyre while retaining
+  the exact sample point. Treat the drawing as a feasibility check.
+
+The client unloaded at 16:06:51. The original three files were
+restored to Unlisted item `3855806580`. The new `SY11 Restored J`
+server registered the original signal probe at 16:07:27. Both the
+server and refreshed stock client matched the three original hashes
+with no extras. The player server config was restored byte for byte
+and no Torch process remained. See `Final-J/restored.txt`,
+`Final-J/SY11 Restored J-Keen.txt` and the two manifests. No changes
+were published to the core or example.
+
+**Repository layout.** At Hendrik's request, `ff57255` puts both
+standalone probes under [tests/probes](../tests/probes). All eleven
+files still matched the Final-J manifest. The solution compiled all
+nine probe scripts from their new paths. `Suite-20261214-161733`
+passed with zero build warnings or errors, 2916 unit tests and
+38 Torch cases (33 + 5), run `2026-12-14T15:21:18.0480348Z`.
+
 **SY Authoring Tool, Phase 11 planning.** Checked in the
 installed binaries on 2026-12-14. `IMyCharacter.EquippedTool` returns
 an entity. `MySessionComponentBase.HandleInput` and `VRage.ModAPI.IMyInput`
 expose input handling and new button presses. `IMyGui` exposes chat
 entry and cursor visibility. Inventory insertion needs a capacity
 check before `IMyInventory.AddItems` and verification afterwards.
-These are individual API findings. A distinct non-craftable item,
-equipping it on a stock client, recognising its identity on both
-ends and handling input without other effects still need a game probe.
+See the [Task 1 results](#phase-11-task-1-probe) above for the
+stock client's inventory, equipping, input and server identity checks.
 
 The game's `MyControlsSpace.RELOAD` uses `MyStringId.GetOrCompute("RELOAD")`.
 The mod input interface exposes `IsNewGameControlPressed` with that
 id. `MyVRageInput` checks for blocked controls and looks up the
 current binding. `GetGameControl` and `IMyControl.IsControlAssigned`
-can help with hints. Check default and changed bindings, including
-an unassigned action, with the actual equipped item before relying
-on this in play.
+can help with hints. The game blocked the normal Reload action
+with the test item equipped. Reading the assigned keys and mouse
+button directly worked in the probe.
 
 **Chat sender and timestamps.** Checked in the installed game code on
 2026-12-14. The core's `CommandClient.Author` currently supplies
@@ -3646,9 +4007,9 @@ is still at the design stage.
     after a load `WorldSavePath` is `<SavesPath>\<SessionName with ':' as '-'>`. Run: the
     dev server's world lies in `Saves\SYTest` and is named "SY Test"; the file landed in
     `Saves\SY Test\Storage\ScrapyardTests_ScrapyardTests\`, a folder that is no world, and
-    was found there again by the next session. Such a file is in no backup of the world
-    (the backup copies the world folder's top-level files) and, by the code, is not taken
-    along by an in-game Save As. (An earlier version of these notes gave the path as
+    was found there again by the next session. The game backs up the world folder's
+    top-level files. In-game Save As also omitted the storage files in the
+    [Phase 11 probe](#phase-11-task-1-probe). (An earlier version of these notes gave the path as
     `<save>\Storage\…`.)
   - The testing mod and the core are different assemblies (`ScrapyardTests_ScrapyardTests`,
     `ScrapyardCore_Scrapyard`), so they read different folders.
@@ -3995,7 +4356,8 @@ camera to the server or return clipboard text.
   that client, as MES does with its `ClipboardPayload`.
   The installed helper returns `void` and assigns the platform clipboard
   property. A normal return alone cannot confirm the exact text arrived.
-  Verify by pasting on the client in the Phase 11 probe.
+  Hendrik verified the [Phase 11 probe](#phase-11-task-1-probe)
+  by pasting on both a local host and a stock dedicated client.
 - A spawned piece's grids are found through the cluster table (`ClusterTable.Find` by
   entity id). Each grid's entry holds its piece, its structure and its index within its
   prefab (`TrackedGrid.Grid`; -1 for a part that came loose), so the measure command can

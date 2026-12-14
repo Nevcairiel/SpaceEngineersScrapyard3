@@ -48,9 +48,10 @@ Code paths below are relative to the
   unchanged. Do not bind it to a world identifier.
 - Changing the world signal switch in chat must affect connected
   players immediately, including those who joined while it was off.
-- `/sy measure` chooses the placement from what supports the child.
-  Keep `ground` and `fixed` as manual overrides. If support is unclear,
-  ask for a mode and leave the clipboard untouched.
+- A child with any static grid requires `ground`. For a fully dynamic
+  child, `/sy measure` chooses the placement from its support. Keep
+  `ground` and `fixed` as manual overrides for dynamic children. If
+  support is unclear, ask for a mode and leave the clipboard untouched.
 - `/sy content` and `/sy errors` copy their reports to the requesting
   admin's clipboard. On join, notify admins only when errors exist
   and tell them how to request the reports. Never copy on join.
@@ -126,9 +127,9 @@ Leave timestamps to the player's [chat preference](../Scrapyard-Implementation-N
 | `/sy debug on`, `/sy debug off` | Convenience forms of the persistent logging setting. |
 | `/sy tool` | Give the requesting admin one non-craftable SY Authoring Tool to equip from their toolbar. |
 | `/sy measure from [as <structure>]` | Select or replace the parent under the crosshair. |
-| `/sy measure [as <structure>]` | Detect support, report the chosen mode and why, then copy one placement element on success. |
+| `/sy measure [as <structure>]` | Check for static grids, then support if needed. Explain the mode and copy one placement element on success. |
 | `/sy measure ground [as <structure>]` | Force terrain-relative placement with horizontal offset and yaw. |
-| `/sy measure fixed [as <structure>]` | Force the exact position and orientation relative to the selected parent. |
+| `/sy measure fixed [as <structure>]` | Force a fully dynamic child's exact position and orientation relative to the selected parent. |
 | `/sy measure add [ground\|fixed] [as <structure>]` | Append a child to the current parent's batch without copying. |
 | `/sy measure undo` | Remove the last child from the batch. |
 | `/sy measure export` | Copy the batch as complete sibling `<Slot>` elements. |
@@ -237,6 +238,11 @@ the saved value was already the same. Unrelated edits leave it alone.
 ## Work in reviewable tasks
 
 ### Task 1 — Prove game integration points
+
+**Completed and approved on 2026-12-14.** Code and tests are in `ff57255`.
+Fable 5.2 reviewed the [probe results](../Scrapyard-Implementation-Notes.md#phase-11-task-1-probe)
+and found no blocker. Tasks 8 and 9 cover the remaining targeting and
+support checks. Task 12 covers the live binding hint and permissions.
 
 Before relying on a new API, check the installed binaries and whitelist.
 Separate existing findings from the probes still needed. Use a disposable
@@ -461,7 +467,9 @@ refreshes. Continue shared discovery, including with the director off.
   without sending marker data while disabled. Bound pending records and
   retry frequency. Handle same-id reconnects, duplicate requests, stale
   callbacks and disconnects. Do not lose future updates after one
-  transient player-list omission. Keep disabled bookkeeping independent
+  transient player-list omission. Test recovery after several applied
+  sets. If registration restarts at sequence one, distinguish it from
+  stale packets without accepting any older set. Keep disabled bookkeeping independent
   of the empty-table discovery shortcut. Measure the idle cost.
 - Test off-join → on → off → on with no reconnect, enabling while dead,
   simultaneous joins, dropped or reordered control packets, old parts
@@ -617,13 +625,32 @@ Compare transforms before physics settles the grids.
   selection on close, split, merge, lost access or unload. Keep the
   parent for another child after success. No selection in world saves.
 
-**Automatic placement.** On each unqualified measurement, check the
-child's current support on the server. The saved cluster table does
+**Automatic placement.** Check the whole child mechanical group first.
+Hendrik requested this during the Task 1 station check. If any grid
+is static, choose `ground` and explain that static pieces require
+ground placement. This also applies when the author hits a moving
+subgrid of a station or the resolved structure requires static
+placement. Skip support rays. Reject explicit `fixed` for this child
+without changing the parent, batch or clipboard. Ground placement
+still requires valid gravity, heading and frames. The separate Ground
+preview in Task 13 still samples terrain for static pieces.
+
+For a fully dynamic child, check its current support on the server
+on each unqualified measurement. The saved cluster table does
 not retain the original placement mode, and an author can move a piece
 after it spawns. Sample the live underside, including wheel subgrids,
 along local gravity. Ignore the entire child mechanical group. For
 each ray use the nearest external surface within the contact tolerance.
 A floor between the child and the terrain counts as grid support.
+
+Before choosing the contact tolerance and minimum count, repeat the
+resting plate test at the original site and at nearby offsets. Explain
+the nine missing terrain hits out of sixteen, or treat readings that
+could hide mixed support as uncertain. Test gaps just inside and
+outside 0.10 m on either side of the underside. A hit far above the
+underside must not mask a valid contact below it. Include a multi-block
+subgrid whose collision shape extends beyond its occupied cells.
+Resolve the exact block or report ambiguity without guessing.
 
 | Reliable support evidence | Result |
 | --- | --- |
@@ -640,6 +667,9 @@ conflicting mode arguments. Run probes only on request, never per frame.
 hangar, a hand-built fallback, mechanical grouping, a missing grid and
 selection cleanup. Unit tests cover independent admins, stale ids,
 ray order, self hits, missing contacts, mixed support and both overrides.
+Test a static station selected through its moving subgrid, refusal of
+an explicit fixed pin, and a separate dynamic vehicle parked on the
+same station floor. Only the vehicle should use fixed placement.
 
 ### Task 9 — Deliver the measurement to the requesting client
 
@@ -667,6 +697,11 @@ satisfy a measurement request or vice versa.
 **Done when** the same workflow works in single player and on a stock
 dedicated client. Cover non-admin denial, malformed requests, late
 replies, clipboard failure and repeated requests with supplied transports.
+On the stock client, aim from a cockpit and then through a camera block
+at distinct known targets within range. Verify a positive hit from each
+view against the server's grid and block ids. Also start a ray inside
+the viewer's own grid. Record the first obstruction and check the
+self-hit rule before accepting a target beyond it.
 
 ### Task 10 — Draw selections and preview structures
 
@@ -736,6 +771,12 @@ character. Check capacity, confirm actual inventory insertion and
 avoid duplicates in the same inventory. Report a missing body, full
 inventory or existing tool privately. Possession never grants access.
 Check permissions on every action, including after an item transfer.
+Keep the item hidden from non-admins in the G menu, including search,
+Character Tools and the combined character category. Default to
+non-public in the definition. On a client expose only this item to
+the current admin and refresh on permission changes. Check the menu
+after reopening it. Leave vanilla tools visible. Visibility does not
+revoke an existing shortcut or remove inventory items.
 Creative toolbar access may bypass an inventory grant. Treat the item
 as an input device only. If Task 1 cannot demonstrate harmless input,
 retain the chat workflows, document the exact effects and bring the
@@ -750,6 +791,10 @@ cycles modes within the current tool. **Left-click** performs one
 action per press. Show a binding hint if Reload is unassigned. Do
 not change the player's controls. Ignore conflicting presses instead
 of applying an action while changing tools.
+
+Refresh the displayed hint when returning from Controls with the item
+still equipped. Change Reload, clear it and restore it without putting
+the tool away. Verify the hint and actual input after each change.
 
 | Tool | Modes in right-click order | Left-click actions in the same order |
 | --- | --- | --- |
@@ -786,6 +831,8 @@ device or holding another item. Hide tool hints immediately on
 unequip. No grid edits, block interaction or physical effects.
 Test switching items with a button held, cancellation, loss of admin
 rights, death, respawn, reconnect and a non-admin holding the item.
+Record whether creative tools are enabled during the Survival grant
+and verify inventory and equip behaviour with them disabled.
 
 **Done when** an admin can grant and equip the item, measure a vehicle,
 add several children and export the batch without further chat commands
@@ -802,6 +849,11 @@ bottom, sample heights and clearance or burial. Distinguish the
 predicted placement from the live pose and from the support rays
 used by `/sy measure`. Explicitly label a hypothetical ground placement
 for a piece resting on a grid.
+
+Hendrik could barely see the probe's green contact marks under the
+wheels. Keep the actual contact point precise and add a high-contrast
+indicator visible beside the tyre. Check legibility on bare terrain
+and a deck from a normal standing view, including in daylight.
 
 Ground / Inspect selects the trial piece and starts with its effective
 offset. Lower and Raise adjust the selected preview by a proposed
@@ -827,7 +879,8 @@ loot pipeline. Show unmatched blocks, matches by rule and overlaps.
 Explain that a later rule can still select a block skipped by an
 earlier one. Do not roll loot or claim a match guarantees a fill.
 
-Round-trip the selector through the content reader. Check a subgrid,
+Round-trip the selector through the content reader. Check an inventory
+block on a multi-block subgrid, an ambiguous hit that must not copy,
 a non-inventory block, an unmatched subtype and the example small
 cargo container matched by two `BasicLoot` rules. Verify inventories
 and pending loot are unchanged.
@@ -858,7 +911,9 @@ physics or grid splits. Verify no real blocks or items change.
    the second result. Load the world again. Spawn and compare the
    planned pose with the measured one. Verify automatic fixed mode on
    the hangar floor and truck bed, and ground mode on bare terrain.
-   Check that mixed support prompts for a choice without altering the
+   Select the static hangar as a child and verify that it requires
+   ground placement. Check that mixed support on a dynamic child
+   prompts for a choice without altering the
    clipboard. Retry with each valid manual mode using the same parent.
    Confirm the parent persists until cleared and only the requesting
    client receives the result.

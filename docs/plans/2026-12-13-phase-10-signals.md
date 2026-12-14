@@ -63,7 +63,7 @@ Read locally during planning, no join tried — `LocalModsPatch`,
 
 ### Deliverables and setup
 
-- Keep a standalone `mods/ScrapyardSignalProbe` in the repository with its own
+- Keep a standalone `tests/probes/ScrapyardSignalProbe` in the repository with its own
   C# 6 project in the solution, using the core's MDK references and analyzer.
   No links to core scripts, no shipping changes, no example edits and no suite
   runner in the probe. Retain the probe, project, run recipe and findings.

@@ -2108,7 +2108,8 @@ and `/timestamp on` commands control it.
 below are provisional.
 
 - **SY Authoring Tool.** An admin requests one non-craftable handheld
-  item with `/sy tool`. The proposed Reload binding cycles Measure,
+  item with `/sy tool`. Hide it in the toolbar menu and search for
+  non-admins. Creative admins can equip it directly. The Reload binding cycles Measure,
   Loot, Ground and Processing. Right-click cycles the current tool's
   modes and left-click applies the displayed action. While equipped,
   show the current tool and mode privately. Remember the last tool
@@ -2126,9 +2127,13 @@ below are provisional.
     every grid mechanically joined to it (rotors, pistons, hinges, wheels). Connectors and
     locked landing gear don't join pieces, so a car parked with its gear locked to the floor
     is its own piece.
-  - *Placement mode.* `/sy measure` checks what currently supports the
-    child using several short downward rays, ignoring its own mechanical
-    group. Terrain support selects ground-relative placement. A grid
+  - *Placement mode.* If the child contains any static grid or its
+    resolved structure requires static placement, `/sy measure` chooses
+    ground placement immediately and explains why. Reject explicit
+    `fixed` for that child. A station qualifies even when the selected
+    block is on a moving subgrid. For a fully dynamic child the server
+    checks support using several short downward rays, ignoring its own
+    mechanical group. Terrain support selects ground-relative placement. A grid
     floor or vehicle bed selects exact placement relative to the chosen
     parent. Chat explains the choice. Mixed or uncertain support keeps
     the parent and clipboard intact and prompts the author to use
@@ -2381,8 +2386,9 @@ Known issues in today's content to decide on during that conversion:
 ## 13a. Project structure and testing
 
 **Four main mods.** Each lives in its own folder under `mods/`.
-The separate `ScrapyardSignalProbe` is a retained Phase 10 experiment.
-It is not a dependency of any of the four.
+Keep standalone development probes under [tests/probes](../tests/probes).
+`ScrapyardSignalProbe` and `ScrapyardAuthoringProbe` each have their
+own project for whitelist checks and run in disposable worlds.
 
 - **The core:** the engine. It contains no content and no test code.
 - **The example content mod** (§2): a few real prefabs from today's Scrapyard with their
