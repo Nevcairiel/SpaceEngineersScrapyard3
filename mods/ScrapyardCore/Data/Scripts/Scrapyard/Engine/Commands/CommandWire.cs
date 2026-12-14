@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text;
 
 namespace Scrapyard.Engine.Commands
@@ -8,21 +9,21 @@ namespace Scrapyard.Engine.Commands
     /// server: a ticket, a line break, the text, as UTF-8.
     /// </summary>
     /// <remarks>
-    /// The ticket is a number the client makes up and the server sends back with every line
-    /// of its answer. A client shows only lines with its own ticket: the game hands a
+    /// The ticket is a number the client makes up and the server sends back with every message
+    /// of its answer. A client shows only messages with its own ticket: the game hands a
     /// client everything the server passes on as coming from the server, also what another
     /// client has broadcast under the engine's message id.
     /// </remarks>
     public static class CommandWire
     {
-        /// <summary>A message is a line of chat: longer data is not one.</summary>
+        /// <summary>Maximum bytes per packet, including the ticket.</summary>
         public const int MostBytes = 2000;
 
         /// <summary>The length of the tickets that <see cref="NewTicket"/> makes.</summary>
         public const int TicketLength = 16;
 
         /// <summary>
-        /// The most bytes of UTF-8 in a line of answer: what a message holds besides the
+        /// The most bytes of UTF-8 in a reply body: what a message holds besides the
         /// ticket of the engine's client and the line break after it, 2000 - 16 - 1 = 1983.
         /// A client drops a longer message without a word.
         /// </summary>
@@ -84,6 +85,48 @@ namespace Scrapyard.Engine.Commands
             }
 
             return line.Substring(0, end) + Cut;
+        }
+
+        /// <summary>
+        /// Pack just this answer. Its first row is normally a summary. For help and
+        /// continuations a topic may be added after packing, without displacing any detail.
+        /// </summary>
+        public static void SendLines(IEnumerable<string> lines, string topic, Action<string> send, bool addTopic = false)
+        {
+            var body = new StringBuilder();
+            int rows = 0;
+            int bytes = 0;
+            foreach (string line in lines)
+            {
+                string fitted = Fit(line, MostLineBytes);
+                int size = Encoding.UTF8.GetByteCount(fitted);
+                if (rows > 0 && bytes + 1 + size > MostLineBytes)
+                {
+                    Emit(body, bytes, rows, addTopic ? topic : null, send);
+                    body.Clear();
+                    rows = bytes = 0;
+                    addTopic = true;
+                }
+                if (rows > 0)
+                {
+                    body.Append(Break);
+                    bytes++;
+                }
+                body.Append(fitted);
+                rows++;
+                bytes += size;
+            }
+            Emit(body, bytes, rows, addTopic ? topic : null, send);
+        }
+
+        private static void Emit(StringBuilder body, int bytes, int rows, string topic, Action<string> send)
+        {
+            if (bytes == 0)
+                return;
+            if (topic != null && rows > 1 && bytes + 1 + Encoding.UTF8.GetByteCount(topic) <= MostLineBytes)
+                send(topic + Break + body.ToString());
+            else
+                send(body.ToString());
         }
 
         /// <summary>A ticket nobody else is likely to guess.</summary>

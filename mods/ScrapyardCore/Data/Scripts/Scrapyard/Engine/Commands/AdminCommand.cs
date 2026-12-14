@@ -53,15 +53,16 @@ namespace Scrapyard.Engine.Commands
         /// <summary>What every line for the engine starts with, in any case.</summary>
         public const string Prefix = "/sy";
 
-        public const string Help = "/sy theme <id> [seed <number>] [here | at <place>]: plans and spawns a cluster of the theme, a few metres ahead of you or at the place given\n"
-            + "/sy structure <id> [seed <number>] [here | at <place>]: the same for one structure with what its own slots bring\n"
-            + "/sy clusters [within <metres>]: lists the clusters within 10000 m of you, or the distance given, nearest first, with their ids\n"
-            + "/sy repeat <cluster id> [here | at <place>]: plans and spawns a cluster again, with its theme or structure and its seed, at its own site, a few metres ahead of you or at the place given\n"
-            + "/sy director [on | off]: says what the director, which places clusters around travelling players, is doing; or switches it on or off. Nothing of it is saved: off holds until the server restarts\n"
-            + "An id with spaces goes in quotes; Mod/Id tells apart what two mods both have. A place is <x> <y> <z>, or a GPS entry as the game copies it, pasted as it is. "
-            + "A spawn's reply names its seed and place: with both it comes the same again";
+        public const string Help = "/sy theme <id> [seed <n>] [here | at <place>]\n"
+            + "/sy structure <id> [seed <n>] [here | at <place>]\n"
+            + "/sy repeat <cluster id> [here | at <place>]\n"
+            + "/sy clusters [within <metres>] (default 10000 m)\n"
+            + "/sy director [on | off] (until restart)\n"
+            + "Spawn ahead. Repeat at original site unless overridden.\n"
+            + "Quote IDs with spaces. Use Mod/Id for duplicates.\n"
+            + "Place = x y z or pasted GPS.";
 
-        private const string SeeHelp = ". /sy help shows how";
+        private const string SeeHelp = ". /sy help";
 
         /// <summary>The most UTF-16 units of a typed word an error repeats: at most 120 bytes of UTF-8.</summary>
         private const int MostEchoed = 40;
@@ -323,7 +324,7 @@ namespace Scrapyard.Engine.Commands
 
             int understood = command.Switch == null ? 1 : 2;
             if (words.Count > understood)
-                error = "'" + Echo(words[understood].Text) + "' is not understood: /sy director, /sy director on or /sy director off";
+                error = "'" + Echo(words[understood].Text) + "' is invalid. Use /sy director [on | off]";
             return command;
         }
 

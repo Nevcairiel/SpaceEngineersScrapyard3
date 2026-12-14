@@ -188,9 +188,9 @@ namespace Scrapyard.UnitTests.Commands
         [Fact]
         public void EveryErrorPointsToTheHelp()
         {
-            Assert.EndsWith("/sy help shows how", Error("/sy theme"));
-            Assert.EndsWith("/sy help shows how", Error("/sy repeat"));
-            Assert.EndsWith("/sy help shows how", Error("/sy clusters within x"));
+            Assert.EndsWith("/sy help", Error("/sy theme"));
+            Assert.EndsWith("/sy help", Error("/sy repeat"));
+            Assert.EndsWith("/sy help", Error("/sy clusters within x"));
         }
 
         [Fact]
@@ -201,23 +201,23 @@ namespace Scrapyard.UnitTests.Commands
             Assert.Contains("/sy clusters [within <metres>]", AdminCommands.Help);
             Assert.Contains("/sy repeat <cluster id> [here | at <place>]", AdminCommands.Help);
             Assert.Contains("/sy director [on | off]", AdminCommands.Help);
-            Assert.Equal(6, AdminCommands.Help.Split('\n').Length);
+            Assert.Equal(8, AdminCommands.Help.Split('\n').Length);
         }
 
         [Fact]
         public void TheHelpSaysThatOffHoldsUntilTheServerRestarts()
         {
-            string line = AdminCommands.Help.Split('\n').Single(l => l.StartsWith("/sy director [on | off]: ", System.StringComparison.Ordinal));
+            string line = AdminCommands.Help.Split('\n').Single(l => l.StartsWith("/sy director [on | off] ", System.StringComparison.Ordinal));
 
-            Assert.Contains("off holds until the server restarts", line);
+            Assert.Contains("until restart", line);
         }
 
         [Fact]
         public void TheHelpSaysBothFormsOfAPlace()
         {
-            Assert.Contains("/sy theme <id> [seed <number>] [here | at <place>]", AdminCommands.Help);
-            Assert.Contains("/sy structure <id> [seed <number>] [here | at <place>]", AdminCommands.Help);
-            Assert.Contains("A place is <x> <y> <z>, or a GPS entry as the game copies it", AdminCommands.Help);
+            Assert.Contains("/sy theme <id> [seed <n>] [here | at <place>]", AdminCommands.Help);
+            Assert.Contains("/sy structure <id> [seed <n>] [here | at <place>]", AdminCommands.Help);
+            Assert.Contains("Place = x y z or pasted GPS.", AdminCommands.Help);
         }
 
         [Fact]
@@ -329,7 +329,7 @@ namespace Scrapyard.UnitTests.Commands
         [Fact]
         public void AnUnknownWordNamesEveryCommand()
         {
-            Assert.Equal("'spawn' is not understood: theme, structure, clusters, repeat, director or help. /sy help shows how", Error("/sy spawn Farm"));
+            Assert.Equal("'spawn' is not understood: theme, structure, clusters, repeat, director or help. /sy help", Error("/sy spawn Farm"));
         }
 
         [Theory]
@@ -371,7 +371,7 @@ namespace Scrapyard.UnitTests.Commands
         [InlineData("/sy director \"\"", "")]
         public void TheDirectorWithAnythingElse(string text, string word)
         {
-            Assert.Equal("'" + word + "' is not understood: /sy director, /sy director on or /sy director off. /sy help shows how", Error(text));
+            Assert.Equal("'" + word + "' is invalid. Use /sy director [on | off]. /sy help", Error(text));
         }
 
         // A word as long as a message can hold is repeated in part: the answer, with the
@@ -385,7 +385,7 @@ namespace Scrapyard.UnitTests.Commands
         {
             string word = before + new string('x', 1900);
 
-            Assert.Equal("'" + (before + new string('x', 40)).Substring(0, 40) + "\u2026' is not understood: /sy director, /sy director on or /sy director off. /sy help shows how", Error(start + word));
+            Assert.Equal("'" + (before + new string('x', 40)).Substring(0, 40) + "\u2026' is invalid. Use /sy director [on | off]. /sy help", Error(start + word));
         }
 
         private const string Ticket = "0123456789abcdef";
@@ -417,11 +417,11 @@ namespace Scrapyard.UnitTests.Commands
         [InlineData("/sy theme Farm at {0}, 1 2",
             "at needs three numbers after it, x, y and z, or a GPS entry as the game copies it: GPS:<name>:<x>:<y>:<z>:. '{0}' is none: the numbers are set apart by spaces, and decimals are written with a point")]
         [InlineData("/sy theme Farm at GPS:a:1:{0}:2:", "at needs a GPS entry as the game copies it, GPS:<name>:<x>:<y>:<z>:, or three numbers. Its y, '{0}', is no number")]
-        [InlineData("/sy director {0}", "'{0}' is not understood: /sy director, /sy director on or /sy director off")]
+        [InlineData("/sy director {0}", "'{0}' is invalid. Use /sy director [on | off]")]
         public void AVeryLongWordIsRepeatedInPart(string line, string answer)
         {
             string error = Error(string.Format(line, new string('w', 1900)));
-            Assert.Equal(string.Format(answer, new string('w', 40) + "\u2026") + ". /sy help shows how", error);
+            Assert.Equal(string.Format(answer, new string('w', 40) + "\u2026") + ". /sy help", error);
             FitsTheWire(error);
 
             // The longest line of two-byte characters a message of the wire carries.
@@ -430,7 +430,7 @@ namespace Scrapyard.UnitTests.Commands
             string ticket, text;
             Assert.True(CommandWire.TryUnpack(CommandWire.Pack(Ticket, request), out ticket, out text));
             error = Error(text);
-            Assert.Equal(string.Format(answer, new string('\u00e9', 40) + "\u2026") + ". /sy help shows how", error);
+            Assert.Equal(string.Format(answer, new string('\u00e9', 40) + "\u2026") + ". /sy help", error);
             FitsTheWire(error);
         }
 
@@ -451,15 +451,15 @@ namespace Scrapyard.UnitTests.Commands
             string error = Error("/sy theme Farm at GPS:a:" + new string('w', 1900));
 
             Assert.Equal("at needs a GPS entry as the game copies it, GPS:<name>:<x>:<y>:<z>:, or three numbers. 'GPS:a:" + new string('w', 34)
-                + "\u2026' ends before the colon after its x. /sy help shows how", error);
+                + "\u2026' ends before the colon after its x. /sy help", error);
             FitsTheWire(error);
         }
 
         [Fact]
         public void AWordOfFortyUnitsIsRepeatedWholeAndOneOfFortyOneIsCut()
         {
-            Assert.Equal("'" + new string('x', 40) + "' is not understood: /sy director, /sy director on or /sy director off. /sy help shows how", Error("/sy director " + new string('x', 40)));
-            Assert.Equal("'" + new string('x', 40) + "\u2026' is not understood: /sy director, /sy director on or /sy director off. /sy help shows how", Error("/sy director " + new string('x', 41)));
+            Assert.Equal("'" + new string('x', 40) + "' is invalid. Use /sy director [on | off]. /sy help", Error("/sy director " + new string('x', 40)));
+            Assert.Equal("'" + new string('x', 40) + "\u2026' is invalid. Use /sy director [on | off]. /sy help", Error("/sy director " + new string('x', 41)));
         }
 
         [Fact]
@@ -468,10 +468,10 @@ namespace Scrapyard.UnitTests.Commands
             // The emoji is units 40 and 41: the first 39 units are kept.
             string word = new string('x', 39) + "\U0001F600" + new string('x', 1900);
 
-            Assert.Equal("'" + new string('x', 39) + "\u2026' is not understood: /sy director, /sy director on or /sy director off. /sy help shows how", Error("/sy director " + word));
-            Assert.Equal("'" + new string('x', 38) + "\U0001F600\u2026' is not understood: /sy director, /sy director on or /sy director off. /sy help shows how",
+            Assert.Equal("'" + new string('x', 39) + "\u2026' is invalid. Use /sy director [on | off]. /sy help", Error("/sy director " + word));
+            Assert.Equal("'" + new string('x', 38) + "\U0001F600\u2026' is invalid. Use /sy director [on | off]. /sy help",
                 Error("/sy director " + new string('x', 38) + "\U0001F600" + new string('x', 1900)));
-            Assert.Equal("'" + new string('x', 40) + "' is not understood: /sy director, /sy director on or /sy director off. /sy help shows how", Error("/sy director " + new string('x', 40)));
+            Assert.Equal("'" + new string('x', 40) + "' is invalid. Use /sy director [on | off]. /sy help", Error("/sy director " + new string('x', 40)));
         }
 
         // Entries as the game copies them to the clipboard (MyGps.ConvertToString), with the
@@ -574,7 +574,7 @@ namespace Scrapyard.UnitTests.Commands
             string error = Error("/sy repeat 12 at " + entry);
 
             Assert.Contains("at needs a GPS entry as the game copies it, GPS:<name>:<x>:<y>:<z>:, or three numbers. " + says, error);
-            Assert.EndsWith("/sy help shows how", error);
+            Assert.EndsWith("/sy help", error);
         }
 
         [Fact]

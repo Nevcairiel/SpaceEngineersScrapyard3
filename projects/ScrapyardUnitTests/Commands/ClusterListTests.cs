@@ -47,7 +47,7 @@ namespace Scrapyard.UnitTests.Commands
 
             List<string> lines = ClusterList.Lines(_table, Admin, Up, 10000);
 
-            Assert.Equal(new[] { "cluster 1: Farm (ScrapyardExample), seed -7, 2 grids, 1 counting, 100 m N", "1 live, 0 ended within 10000 m" }, lines);
+            Assert.Equal(new[] { "1 live, 0 ended within 10000 m", "#1: Farm (ScrapyardExample), seed -7, 2 grids, 1 counting, 100 m N" }, lines);
         }
 
         [Fact]
@@ -56,8 +56,8 @@ namespace Scrapyard.UnitTests.Commands
             ClusterRecord record = Open(Admin + new Vector3D(0, 0, 250.4), theme: false, seed: 5);
             Add(record, 10, true);
 
-            Assert.Equal("cluster 1: (NPC-SY) KCLang Truck #03 (ScrapyardExample), seed 5, 1 grids, 1 counting, 250 m E, being placed",
-                ClusterList.Lines(_table, Admin, Up, 10000)[0]);
+            Assert.Equal("#1: (NPC-SY) KCLang Truck #03 (ScrapyardExample), seed 5, 1 grid, 1 counting, 250 m E, placing",
+                ClusterList.Lines(_table, Admin, Up, 10000)[1]);
         }
 
         [Fact]
@@ -78,8 +78,8 @@ namespace Scrapyard.UnitTests.Commands
 
             List<string> lines = ClusterList.Lines(_table, Admin, Up, 10000);
 
-            Assert.Contains("3 grids, 1 counting", lines[0]);
-            Assert.Contains("2 grids, 2 counting", lines[1]);
+            Assert.Contains("3 grids, 1 counting", lines[1]);
+            Assert.Contains("2 grids, 2 counting", lines[2]);
         }
 
         // A cluster that has ended, with its entry at the centre: ids 1 and up.
@@ -100,12 +100,13 @@ namespace Scrapyard.UnitTests.Commands
 
             List<string> lines = ClusterList.Lines(_table, Admin, Up, 11000);
 
-            Assert.Equal(11, lines.Count);
+            Assert.Equal(12, lines.Count);
             for (int i = 0; i < 10; i++)
-                Assert.EndsWith(", " + (i + 1) * 1000 + " m N, being placed", lines[i]);
-            Assert.StartsWith("cluster 15: ", lines[0]);
-            Assert.StartsWith("cluster 6: ", lines[9]);
-            Assert.Equal("11 live, 1 ended within 11000 m; the nearest 10 are listed, 1 more is not", lines[10]);
+                Assert.EndsWith(", " + (i + 1) * 1000 + " m N, placing", lines[i + 1]);
+            Assert.StartsWith("#15: ", lines[1]);
+            Assert.StartsWith("#6: ", lines[10]);
+            Assert.Equal("11 live, 1 ended within 11000 m", lines[0]);
+            Assert.Equal("1 more omitted (nearest first)", lines[11]);
         }
 
         [Fact]
@@ -114,7 +115,7 @@ namespace Scrapyard.UnitTests.Commands
             for (int i = 1; i <= 10; i++)
                 Open(Admin + new Vector3D(0, -i * 100.0, 0));
 
-            Assert.Equal("10 live, 0 ended within 10000 m", ClusterList.Lines(_table, Admin, Up, 10000)[10]);
+            Assert.Equal("10 live, 0 ended within 10000 m", ClusterList.Lines(_table, Admin, Up, 10000)[0]);
         }
 
         [Fact]
@@ -123,7 +124,9 @@ namespace Scrapyard.UnitTests.Commands
             for (int i = 1; i <= 12; i++)
                 Open(Admin + new Vector3D(0, -i * 100.0, 0));
 
-            Assert.Equal("12 live, 0 ended within 10000 m; the nearest 10 are listed, 2 more are not", ClusterList.Lines(_table, Admin, Up, 10000)[10]);
+            var lines = ClusterList.Lines(_table, Admin, Up, 10000);
+            Assert.Equal("12 live, 0 ended within 10000 m", lines[0]);
+            Assert.Equal("2 more omitted (nearest first)", lines[11]);
         }
 
         [Fact]
@@ -136,9 +139,9 @@ namespace Scrapyard.UnitTests.Commands
 
             List<string> lines = ClusterList.Lines(_table, Admin, Up, 10000);
 
-            Assert.StartsWith("cluster 5: ", lines[0]);
-            Assert.StartsWith("cluster 7: ", lines[1]);
-            Assert.StartsWith("cluster 9: ", lines[2]);
+            Assert.StartsWith("#5: ", lines[1]);
+            Assert.StartsWith("#7: ", lines[2]);
+            Assert.StartsWith("#9: ", lines[3]);
         }
 
         [Fact]
@@ -147,7 +150,7 @@ namespace Scrapyard.UnitTests.Commands
             // 300 m up and 400 m north: 500 m away, and north.
             Open(Admin + new Vector3D(300, -400, 0));
 
-            Assert.Contains(", 500 m N,", ClusterList.Lines(_table, Admin, Up, 10000)[0]);
+            Assert.Contains(", 500 m N,", ClusterList.Lines(_table, Admin, Up, 10000)[1]);
         }
 
         [Fact]
@@ -180,9 +183,9 @@ namespace Scrapyard.UnitTests.Commands
             List<string> lines = ClusterList.Lines(_table, Admin, Up, 10000);
 
             Assert.Equal(3, lines.Count);
-            Assert.StartsWith("cluster 1: ", lines[0]);
-            Assert.Equal("1 live, 0 ended within 10000 m", lines[1]);
-            Assert.Equal("2 live clusters have a centre that is not a finite number and are not listed: 2, 3", lines[2]);
+            Assert.StartsWith("#1: ", lines[1]);
+            Assert.Equal("1 live, 0 ended within 10000 m", lines[0]);
+            Assert.Equal("2 omitted (invalid centre): #2, #3", lines[2]);
         }
 
         [Fact]
@@ -190,7 +193,7 @@ namespace Scrapyard.UnitTests.Commands
         {
             Open(new Vector3D(double.NaN, 0, 0));
 
-            Assert.Equal(new[] { "0 live, 0 ended within 10000 m", "1 live cluster has a centre that is not a finite number and is not listed: 1" },
+            Assert.Equal(new[] { "0 live, 0 ended within 10000 m", "1 omitted (invalid centre): #1" },
                 ClusterList.Lines(_table, Admin, Up, 10000));
         }
 
@@ -210,9 +213,9 @@ namespace Scrapyard.UnitTests.Commands
             List<string> lines = ClusterList.Lines(_table, null, Vector3D.Zero, 10000);
 
             Assert.Equal(13, lines.Count);
-            Assert.Equal("cluster 2: Farm (ScrapyardExample), seed 0, 0 grids, 0 counting, being placed", lines[0]);
-            Assert.StartsWith("cluster 13: ", lines[11]);
-            Assert.Equal("12 live, 1 ended", lines[12]);
+            Assert.Equal("#2: Farm (ScrapyardExample), seed 0, 0 grids, 0 counting, placing", lines[1]);
+            Assert.StartsWith("#13: ", lines[12]);
+            Assert.Equal("12 live, 1 ended", lines[0]);
         }
 
         [Theory]
@@ -390,11 +393,12 @@ namespace Scrapyard.UnitTests.Commands
 
             List<string> lines = ClusterList.Unplaced(_table, false);
 
-            Assert.Equal(12, lines.Count);
-            Assert.Equal("cluster 2: Farm (ScrapyardExample), seed 0, 0 grids, 0 counting, being placed", lines[0]);
-            Assert.StartsWith("cluster 11: ", lines[9]);
-            Assert.Equal("12 live, 1 ended", lines[10]);
-            Assert.Equal("you have no place in the world, so the clusters are listed as they were opened, without distances, the first 10; 2 more are not listed", lines[11]);
+            Assert.Equal(13, lines.Count);
+            Assert.Equal("#2: Farm (ScrapyardExample), seed 0, 0 grids, 0 counting, placing", lines[1]);
+            Assert.StartsWith("#11: ", lines[10]);
+            Assert.Equal("12 live, 1 ended", lines[0]);
+            Assert.Equal("2 more omitted", lines[11]);
+            Assert.Equal("No position. Oldest first, no distances.", lines[12]);
         }
 
         [Fact]
@@ -405,14 +409,14 @@ namespace Scrapyard.UnitTests.Commands
             List<string> lines = ClusterList.Unplaced(_table, true);
 
             Assert.Equal(3, lines.Count);
-            Assert.Equal("1 live, 0 ended", lines[1]);
-            Assert.Equal("you have no place in the world, so the clusters are listed as they were opened, without distances. within needs a place and was not applied", lines[2]);
+            Assert.Equal("1 live, 0 ended", lines[0]);
+            Assert.Equal("No position. Oldest first, no distances. Range ignored.", lines[2]);
         }
 
         [Fact]
         public void WithoutAPlaceOfTheirOwnAndNoClusters()
         {
-            Assert.Equal(new[] { "0 live, 0 ended", "you have no place in the world, so the clusters are listed as they were opened, without distances" },
+            Assert.Equal(new[] { "0 live, 0 ended", "No position. Oldest first, no distances." },
                 ClusterList.Unplaced(_table, false));
         }
 
@@ -421,7 +425,7 @@ namespace Scrapyard.UnitTests.Commands
         {
             Open(Admin + new Vector3D(-40, 0, 0));
 
-            Assert.EndsWith(", 40 m, being placed", ClusterList.Lines(_table, Admin, Up, 10000)[0]);
+            Assert.EndsWith(", 40 m, placing", ClusterList.Lines(_table, Admin, Up, 10000)[1]);
         }
 
         [Fact]
@@ -430,7 +434,7 @@ namespace Scrapyard.UnitTests.Commands
             ClusterRecord record = Open(Admin);
             record.Theme = "Farm";
 
-            Assert.StartsWith("cluster 1: Farm, seed 42,", ClusterList.Lines(_table, null, Vector3D.Zero, 10000)[0]);
+            Assert.StartsWith("#1: Farm, seed 42,", ClusterList.Lines(_table, null, Vector3D.Zero, 10000)[1]);
         }
 
         // --- loot that is still due: the word after the id, before the name ---
@@ -455,9 +459,9 @@ namespace Scrapyard.UnitTests.Commands
 
             Assert.Equal(new[]
             {
-                "cluster 1: Farm (ScrapyardExample), seed 1, 1 grids, 1 counting, 100 m N",
-                "cluster 2: [loot due] Farm (ScrapyardExample), seed 2, 1 grids, 1 counting, 200 m E",
                 "2 live, 0 ended within 10000 m",
+                "#1: Farm (ScrapyardExample), seed 1, 1 grid, 1 counting, 100 m N",
+                "#2: [loot due] Farm (ScrapyardExample), seed 2, 1 grid, 1 counting, 200 m E",
             }, lines);
         }
 
@@ -472,9 +476,9 @@ namespace Scrapyard.UnitTests.Commands
 
             Assert.Equal(new[]
             {
-                "cluster 1: [loot due] Farm (ScrapyardExample), seed 1, 1 grids, 1 counting",
-                "cluster 2: Farm (ScrapyardExample), seed 2, 1 grids, 1 counting",
                 "2 live, 0 ended",
+                "#1: [loot due] Farm (ScrapyardExample), seed 1, 1 grid, 1 counting",
+                "#2: Farm (ScrapyardExample), seed 2, 1 grid, 1 counting",
             }, lines);
         }
 
@@ -489,10 +493,10 @@ namespace Scrapyard.UnitTests.Commands
 
             Assert.Equal(new[]
             {
-                "cluster 1: Farm (ScrapyardExample), seed 1, 1 grids, 1 counting",
-                "cluster 2: [loot due] Farm (ScrapyardExample), seed 2, 1 grids, 1 counting",
                 "2 live, 0 ended",
-                "you have no place in the world, so the clusters are listed as they were opened, without distances",
+                "#1: Farm (ScrapyardExample), seed 1, 1 grid, 1 counting",
+                "#2: [loot due] Farm (ScrapyardExample), seed 2, 1 grid, 1 counting",
+                "No position. Oldest first, no distances.",
             }, lines);
         }
 
@@ -503,8 +507,8 @@ namespace Scrapyard.UnitTests.Commands
 
             Assert.Equal(new[]
             {
-                "cluster 1: [loot due] (NPC-SY) KCLang Truck #03 (ScrapyardExample), seed 5, 1 grids, 1 counting, 250 m E",
                 "1 live, 0 ended within 10000 m",
+                "#1: [loot due] (NPC-SY) KCLang Truck #03 (ScrapyardExample), seed 5, 1 grid, 1 counting, 250 m E",
             }, ClusterList.Lines(_table, Admin, Up, 10000, id => true));
         }
 
@@ -515,9 +519,9 @@ namespace Scrapyard.UnitTests.Commands
             Open(Admin + new Vector3D(0, 0, 200), seed: 2);
             var plain = new[]
             {
-                "cluster 1: Farm (ScrapyardExample), seed 1, 1 grids, 1 counting, 100 m N",
-                "cluster 2: Farm (ScrapyardExample), seed 2, 0 grids, 0 counting, 200 m E, being placed",
                 "2 live, 0 ended within 10000 m",
+                "#1: Farm (ScrapyardExample), seed 1, 1 grid, 1 counting, 100 m N",
+                "#2: Farm (ScrapyardExample), seed 2, 0 grids, 0 counting, 200 m E, placing",
             };
 
             Assert.Equal(plain, ClusterList.Lines(_table, Admin, Up, 10000));
@@ -525,16 +529,16 @@ namespace Scrapyard.UnitTests.Commands
             Assert.Equal(plain, ClusterList.Lines(_table, Admin, Up, 10000, id => false));
             Assert.Equal(new[]
             {
-                "cluster 1: Farm (ScrapyardExample), seed 1, 1 grids, 1 counting",
-                "cluster 2: Farm (ScrapyardExample), seed 2, 0 grids, 0 counting, being placed",
                 "2 live, 0 ended",
+                "#1: Farm (ScrapyardExample), seed 1, 1 grid, 1 counting",
+                "#2: Farm (ScrapyardExample), seed 2, 0 grids, 0 counting, placing",
             }, ClusterList.Lines(_table, null, Vector3D.Zero, 10000, id => false));
             Assert.Equal(new[]
             {
-                "cluster 1: Farm (ScrapyardExample), seed 1, 1 grids, 1 counting",
-                "cluster 2: Farm (ScrapyardExample), seed 2, 0 grids, 0 counting, being placed",
                 "2 live, 0 ended",
-                "you have no place in the world, so the clusters are listed as they were opened, without distances",
+                "#1: Farm (ScrapyardExample), seed 1, 1 grid, 1 counting",
+                "#2: Farm (ScrapyardExample), seed 2, 0 grids, 0 counting, placing",
+                "No position. Oldest first, no distances.",
             }, ClusterList.Unplaced(_table, false, id => false));
             Assert.Equal(ClusterList.Unplaced(_table, true), ClusterList.Unplaced(_table, true, null));
         }
@@ -545,8 +549,8 @@ namespace Scrapyard.UnitTests.Commands
             // The session's queue has no cluster whose job runs; the list shows what it is told.
             Open(Admin + new Vector3D(0, -100, 0), seed: 3);
 
-            Assert.Equal("cluster 1: [loot due] Farm (ScrapyardExample), seed 3, 0 grids, 0 counting, 100 m N, being placed",
-                ClusterList.Lines(_table, Admin, Up, 10000, id => true)[0]);
+            Assert.Equal("#1: [loot due] Farm (ScrapyardExample), seed 3, 0 grids, 0 counting, 100 m N, placing",
+                ClusterList.Lines(_table, Admin, Up, 10000, id => true)[1]);
         }
 
         [Fact]
@@ -563,27 +567,29 @@ namespace Scrapyard.UnitTests.Commands
             List<string> plain = ClusterList.Lines(_table, Admin, Up, 11000);
             List<string> lines = ClusterList.Lines(_table, Admin, Up, 11000, due);
 
-            Assert.Equal(12, lines.Count);
+            Assert.Equal(13, lines.Count);
             for (int i = 0; i < 10; i++)
             {
                 long id = 15 - i;
-                string expected = due(id) ? plain[i].Replace("cluster " + id + ": ", "cluster " + id + ": [loot due] ") : plain[i];
-                Assert.Equal(expected, lines[i]);
-                Assert.EndsWith(", " + (i + 1) * 1000 + " m N, being placed", lines[i]);
+                string expected = due(id) ? plain[i + 1].Replace("#" + id + ": ", "#" + id + ": [loot due] ") : plain[i + 1];
+                Assert.Equal(expected, lines[i + 1]);
+                Assert.EndsWith(", " + (i + 1) * 1000 + " m N, placing", lines[i + 1]);
             }
 
-            Assert.StartsWith("cluster 14: [loot due] Farm (ScrapyardExample), seed 42, ", lines[1]);
-            Assert.StartsWith("cluster 15: Farm (ScrapyardExample), seed 42, ", lines[0]);
-            Assert.Equal("11 live, 1 ended within 11000 m; the nearest 10 are listed, 1 more is not", lines[10]);
-            Assert.Equal("1 live cluster has a centre that is not a finite number and is not listed: 16", lines[11]);
+            Assert.StartsWith("#14: [loot due] Farm (ScrapyardExample), seed 42, ", lines[2]);
+            Assert.StartsWith("#15: Farm (ScrapyardExample), seed 42, ", lines[1]);
+            Assert.Equal("11 live, 1 ended within 11000 m", lines[0]);
+            Assert.Equal("1 more omitted (nearest first)", lines[11]);
+            Assert.Equal("1 omitted (invalid centre): #16", lines[12]);
 
             List<string> unplaced = ClusterList.Unplaced(_table, true, due);
             List<string> unplacedPlain = ClusterList.Unplaced(_table, true);
-            Assert.Equal(12, unplaced.Count);
-            Assert.Equal("cluster 3: Farm (ScrapyardExample), seed 42, 1 grids, 1 counting, being placed", unplaced[0]);
-            Assert.Equal("cluster 4: [loot due] Farm (ScrapyardExample), seed 42, 1 grids, 1 counting, being placed", unplaced[1]);
-            Assert.Equal(unplacedPlain.GetRange(10, 2), unplaced.GetRange(10, 2));
-            Assert.Equal("you have no place in the world, so the clusters are listed as they were opened, without distances, the first 10; 4 more are not listed. within needs a place and was not applied", unplaced[11]);
+            Assert.Equal(13, unplaced.Count);
+            Assert.Equal("#3: Farm (ScrapyardExample), seed 42, 1 grid, 1 counting, placing", unplaced[1]);
+            Assert.Equal("#4: [loot due] Farm (ScrapyardExample), seed 42, 1 grid, 1 counting, placing", unplaced[2]);
+            Assert.Equal(unplacedPlain.GetRange(11, 2), unplaced.GetRange(11, 2));
+            Assert.Equal("4 more omitted", unplaced[11]);
+            Assert.Equal("No position. Oldest first, no distances. Range ignored.", unplaced[12]);
         }
 
         [Fact]
@@ -593,12 +599,12 @@ namespace Scrapyard.UnitTests.Commands
             ClusterRecord record = Placed(new Vector3D(0, -100, 0), seed: 9);
             record.Theme = "ScrapyardExample/" + new string('\u754c', 1000);
 
-            string line = ClusterList.Lines(_table, null, Vector3D.Zero, 10000, id => true)[0];
+            string line = ClusterList.Lines(_table, null, Vector3D.Zero, 10000, id => true)[1];
             string fitted = CommandWire.Fit(line, CommandWire.MostLineBytes);
 
             Assert.NotEqual(line, fitted);
             Assert.True(System.Text.Encoding.UTF8.GetByteCount(fitted) <= CommandWire.MostLineBytes);
-            Assert.StartsWith("cluster 1: [loot due] " + new string('\u754c', 10), fitted);
+            Assert.StartsWith("#1: [loot due] " + new string('\u754c', 10), fitted);
             Assert.EndsWith("\u2026", fitted);
         }
 
@@ -613,7 +619,7 @@ namespace Scrapyard.UnitTests.Commands
         public void TheHelpNamesTheDefaultDistance()
         {
             // The help is a constant, which can't be made from another constant's number.
-            Assert.Contains("within " + ClusterList.DefaultWithin.ToString(System.Globalization.CultureInfo.InvariantCulture) + " m of you", AdminCommands.Help);
+            Assert.Contains("default " + ClusterList.DefaultWithin.ToString(System.Globalization.CultureInfo.InvariantCulture) + " m", AdminCommands.Help);
         }
     }
 }

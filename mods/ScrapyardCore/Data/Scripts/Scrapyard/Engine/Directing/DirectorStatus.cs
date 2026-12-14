@@ -29,14 +29,14 @@ namespace Scrapyard.Engine.Directing
         /// </summary>
         public const int MostLineBytes = 1900;
 
-        private const string ThemesStart = "themes, landed of picked: ";
+        private const string ThemesStart = "Themes (spawns/attempts): ";
 
         private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
 
-        /// <summary>The first line: "the director is on, 2 in flight" or "the director is off".</summary>
+        /// <summary>The first line: "Director on, 2 in flight" or "Director off".</summary>
         public static string Header(Director director)
         {
-            return director.Enabled ? "the director is on, " + Whole(director.Jobs.Count) + " in flight" : "the director is off";
+            return director.Enabled ? "Director on, " + Whole(director.Jobs.Count) + " in flight" : "Director off";
         }
 
         /// <summary>
@@ -95,8 +95,6 @@ namespace Scrapyard.Engine.Directing
                     order.Add(id);
             }
 
-            if (order.Count == 0)
-                lines.Add("no players");
             for (int i = 0; i < order.Count && i < MostPlayers; i++)
             {
                 long id = order[i];
@@ -110,7 +108,7 @@ namespace Scrapyard.Engine.Directing
             if (order.Count > MostPlayers)
                 lines.Add("and " + Whole(order.Count - MostPlayers) + " more");
 
-            Themes(director, lines);
+            Themes(director, lines, order.Count == 0);
             return lines;
         }
 
@@ -230,11 +228,11 @@ namespace Scrapyard.Engine.Directing
             return Math.Floor(distance).ToString("0", Invariant) + " of " + trigger.ToString("0.##", Invariant) + " m from the travel point";
         }
 
-        // "themes, landed of picked: Camp (T) 1 of 2, Farm (ScrapyardExample) 0 of 1", over as
+        // "Themes (spawns/attempts): Camp (T) 1 of 2, Farm (ScrapyardExample) 0 of 1", over as
         // many lines as they need. Picked counts the jobs in the list that have picked the
         // theme: the director counts the attempt only when it takes a job out, and the landing
         // before.
-        private static void Themes(Director director, List<string> lines)
+        private static void Themes(Director director, List<string> lines, bool noPlayers)
         {
             var landed = new Dictionary<string, int>();
             var picked = new Dictionary<string, int>();
@@ -257,9 +255,12 @@ namespace Scrapyard.Engine.Directing
 
             if (picked.Count == 0)
             {
-                lines.Add("no themes tried in this session");
+                lines.Add(noPlayers ? "No players or theme attempts" : "No themes tried");
                 return;
             }
+
+            if (noPlayers)
+                lines.Add("No players");
 
             var keys = new List<string>(picked.Keys);
             keys.Sort(string.CompareOrdinal);

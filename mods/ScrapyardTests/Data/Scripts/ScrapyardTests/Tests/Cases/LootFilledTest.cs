@@ -421,8 +421,8 @@ namespace Scrapyard.Tests.Cases
         private static string ListLine(long id, out string line)
         {
             var replies = new List<string>();
-            ScrapyardSession.Commands.Run("/sy clusters", 0, replies.Add);
-            string prefix = "cluster " + id + ": ";
+            ScrapyardSession.Commands.Run("/sy clusters", 0, body => replies.AddRange(body.Split('\n')));
+            string prefix = "#" + id + ": ";
             List<string> lines = replies.FindAll(reply => reply.StartsWith(prefix, StringComparison.Ordinal));
             line = lines.Count == 1 ? lines[0] : null;
             return lines.Count == 1 ? null : "/sy clusters has " + lines.Count + " lines of cluster " + id + ", expected one: " + string.Join(" | ", replies);

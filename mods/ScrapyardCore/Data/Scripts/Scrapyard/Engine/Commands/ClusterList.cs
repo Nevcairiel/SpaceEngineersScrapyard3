@@ -49,7 +49,7 @@ namespace Scrapyard.Engine.Commands
         private const string AsGiven = "R";
 
         /// <summary>
-        /// One line for each live cluster and one with the totals. From a place: the clusters
+        /// Totals first, then one row per live cluster. From a place: the clusters
         /// whose centre is within the distance, nearest first, at most <see cref="MostListed"/>,
         /// each with its distance and bearing, and the totals within the distance, which say
         /// how many more there are when not all are listed; then, when live clusters have a
@@ -70,7 +70,7 @@ namespace Scrapyard.Engine.Commands
             {
                 foreach (ClusterRecord record in live)
                     lines.Add(Line(table, record, null, lootDue));
-                lines.Add(live.Count.ToString(Invariant) + " live, " + table.Ended.Count.ToString(Invariant) + " ended");
+                lines.Insert(0, live.Count.ToString(Invariant) + " live, " + table.Ended.Count.ToString(Invariant) + " ended");
                 return lines;
             }
 
@@ -107,15 +107,11 @@ namespace Scrapyard.Engine.Commands
             }
 
             int left = near.Count - MostListed;
-            lines.Add(near.Count.ToString(Invariant) + " live, " + ended.ToString(Invariant) + " ended within " + within.ToString(AsGiven, Invariant) + " m"
-                + (left > 0 ? "; the nearest " + MostListed.ToString(Invariant) + " are listed, " + left.ToString(Invariant) + (left == 1 ? " more is not" : " more are not") : ""));
-
+            lines.Insert(0, near.Count.ToString(Invariant) + " live, " + ended.ToString(Invariant) + " ended within " + within.ToString(AsGiven, Invariant) + " m");
+            if (left > 0)
+                lines.Add(left.ToString(Invariant) + " more omitted (nearest first)");
             if (nowhere.Count > 0)
-            {
-                lines.Add(nowhere.Count == 1
-                    ? "1 live cluster has a centre that is not a finite number and is not listed: " + nowhere[0]
-                    : nowhere.Count.ToString(Invariant) + " live clusters have a centre that is not a finite number and are not listed: " + string.Join(", ", nowhere));
-            }
+                lines.Add(nowhere.Count.ToString(Invariant) + " omitted (invalid centre): #" + string.Join(", #", nowhere));
 
             return lines;
         }
@@ -134,16 +130,16 @@ namespace Scrapyard.Engine.Commands
             var lines = new List<string>();
             for (int i = 0; i < live.Count && i < MostListed; i++)
                 lines.Add(Line(table, live[i], null, lootDue));
-            lines.Add(live.Count.ToString(Invariant) + " live, " + table.Ended.Count.ToString(Invariant) + " ended");
+            lines.Insert(0, live.Count.ToString(Invariant) + " live, " + table.Ended.Count.ToString(Invariant) + " ended");
 
             int left = live.Count - MostListed;
-            lines.Add("you have no place in the world, so the clusters are listed as they were opened, without distances"
-                + (left > 0 ? ", the first " + MostListed.ToString(Invariant) + "; " + left.ToString(Invariant) + " more are not listed" : "")
-                + (withinGiven ? ". within needs a place and was not applied" : ""));
+            if (left > 0)
+                lines.Add(left.ToString(Invariant) + " more omitted");
+            lines.Add("No position. Oldest first, no distances." + (withinGiven ? " Range ignored." : ""));
             return lines;
         }
 
-        // "cluster 3: Farm (ScrapyardExample), seed 110, 16 grids, 12 counting, 523 m NE, being placed".
+        // "#3: Farm (ScrapyardExample), seed 110, 16 grids, 12 counting, 523 m NE, placing".
         // The word for loot that is due comes before the name: a line too long for the wire
         // is cut at its end, and the name has no bound.
         private static string Line(ClusterTable table, ClusterRecord record, string where, Func<long, bool> lootDue)
@@ -155,9 +151,9 @@ namespace Scrapyard.Engine.Commands
                     counting++;
             }
 
-            return "cluster " + record.Id.ToString(Invariant) + ": " + (lootDue != null && lootDue(record.Id) ? "[loot due] " : "") + Named(record.Theme ?? record.Structure) + ", seed " + record.Seed.ToString(Invariant)
-                + ", " + record.Grids.Count.ToString(Invariant) + " grids, " + counting.ToString(Invariant) + " counting"
-                + (where == null ? "" : ", " + where) + (record.Placing ? ", being placed" : "");
+            return "#" + record.Id.ToString(Invariant) + ": " + (lootDue != null && lootDue(record.Id) ? "[loot due] " : "") + Named(record.Theme ?? record.Structure) + ", seed " + record.Seed.ToString(Invariant)
+                + ", " + record.Grids.Count.ToString(Invariant) + (record.Grids.Count == 1 ? " grid, " : " grids, ") + counting.ToString(Invariant) + " counting"
+                + (where == null ? "" : ", " + where) + (record.Placing ? ", placing" : "");
         }
 
         // "Farm (ScrapyardExample)" for a key; a key without a mod, which no record of the

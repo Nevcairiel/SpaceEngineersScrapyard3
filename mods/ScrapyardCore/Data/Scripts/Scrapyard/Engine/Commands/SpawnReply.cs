@@ -22,8 +22,6 @@ namespace Scrapyard.Engine.Commands
             if (plan == null)
                 return new List<string> { "not placed: " + rejection };
 
-            var lines = new List<string> { "planned " + Pieces(plan.Pieces.Count) + (plan.Dropped.Count > 0 ? ", " + plan.Dropped.Count + " left out" : "") };
-
             int added = 0;
             foreach (PieceOutcome outcome in job.Outcomes)
             {
@@ -31,10 +29,14 @@ namespace Scrapyard.Engine.Commands
                     added++;
             }
 
-            string cluster = added > 0 ? " as cluster " + job.Cluster.ToString(Invariant) : "";
-            lines.Add(added == plan.Pieces.Count
-                ? "spawned " + Pieces(added) + cluster
-                : "spawned " + added + " of " + Pieces(plan.Pieces.Count) + cluster + (job.Failures.Count > 0 ? ": " + job.Failures[0] : ""));
+            int planned = plan.Pieces.Count;
+            string count = added == planned ? Pieces(added) : added + " of " + Pieces(planned);
+            var lines = new List<string>();
+            lines.Add(added == 0 ? "Spawned " + count : "Cluster #" + job.Cluster.ToString(Invariant) + " spawned (" + count + ")");
+            if (plan.Dropped.Count > 0)
+                lines.Add(plan.Dropped.Count + " left out");
+            if (added < planned && job.Failures.Count > 0)
+                lines.Add(job.Failures[0]);
             return lines;
         }
 

@@ -12,14 +12,12 @@ namespace Scrapyard.Game.Commands
     /// </summary>
     public sealed class CommandClient
     {
-        /// <summary>Who the replies are from, in the chat.</summary>
-        private const string Author = "Scrapyard";
+        public const string NoTicket = CommandChat.NoTicket;
 
-        // Sent with every command of this session; the server's answers carry it.
-        private readonly string _ticket = CommandWire.NewTicket(new Random());
-
-        // A command was sent and nothing has come back for it yet.
-        private bool _asked;
+        private readonly CommandChat _chat = new CommandChat(
+            data => MyAPIGateway.Multiplayer.SendMessageToServer(CommandServer.Channel, data),
+            (author, body) => MyAPIGateway.Utilities.ShowMessage(author, body),
+            e => MyLog.Default.WriteLineAndConsole("Scrapyard: error: sending command failed" + (e == null ? "" : ": " + e)));
 
         public CommandClient()
         {
@@ -38,16 +36,7 @@ namespace Scrapyard.Game.Commands
         {
             try
             {
-                AdminCommand command;
-                string error;
-                if (!AdminCommands.TryParse(text, out command, out error) && error == null)
-                    return;
-
-                // Not into the chat. The game then does not show the line to the one who typed it either.
-                sendToOthers = false;
-                MyAPIGateway.Utilities.ShowMessage(Author, "> " + text.Trim());
-                _asked = true;
-                MyAPIGateway.Multiplayer.SendMessageToServer(CommandServer.Channel, CommandWire.Pack(_ticket, text));
+                _chat.Entered(text, ref sendToOthers);
             }
             catch (Exception e)
             {
@@ -55,31 +44,15 @@ namespace Scrapyard.Game.Commands
             }
         }
 
-        /// <summary>A line of the server's answer, on the machine that is the server itself.</summary>
-        public void Show(string line)
+        // Direct reply to the local player on a host.
+        public void Show(string body)
         {
-            MyAPIGateway.Utilities.ShowMessage(Author, line);
+            _chat.Show(body);
         }
 
-        /// <summary>
-        /// A message the game says is from the server. Shown when it carries this client's
-        /// ticket: the server passes on what other clients broadcast, too. The one line
-        /// that comes without a ticket is the refusal, word for word, and only as the
-        /// first answer to a command sent from here.
-        /// </summary>
         public void Received(byte[] data)
         {
-            string ticket, text;
-            if (!CommandWire.TryUnpack(data, out ticket, out text))
-                return;
-            if (ticket == _ticket || _asked && ticket == NoTicket && text == CommandServer.AdminsOnly)
-            {
-                _asked = false;
-                Show(text);
-            }
+            _chat.Received(data);
         }
-
-        /// <summary>What a line without a ticket is sent under.</summary>
-        public const string NoTicket = "-";
     }
 }

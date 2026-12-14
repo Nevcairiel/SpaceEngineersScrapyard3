@@ -53,7 +53,7 @@ namespace Scrapyard.UnitTests.Commands
             Pieces("Hangar", "Shed", "Fence");
             _plan.Dropped.Add(new DroppedPiece());
 
-            Assert.Equal(new[] { "planned 3 pieces, 1 left out", "spawned 3 pieces as cluster 12" }, SpawnReply.Lines(_plan, Run(), null));
+            Assert.Equal(new[] { "Cluster #12 spawned (3 pieces)", "1 left out" }, SpawnReply.Lines(_plan, Run(), null));
         }
 
         [Fact]
@@ -63,7 +63,7 @@ namespace Scrapyard.UnitTests.Commands
             _factory.Fails("Shed", "it hit the ground");
             _factory.Fails("Silo", "no room");
 
-            Assert.Equal(new[] { "planned 4 pieces", "spawned 2 of 4 pieces as cluster 12: A/Shed: it hit the ground" }, SpawnReply.Lines(_plan, Run(), null));
+            Assert.Equal(new[] { "Cluster #12 spawned (2 of 4 pieces)", "A/Shed: it hit the ground" }, SpawnReply.Lines(_plan, Run(), null));
         }
 
         [Fact]
@@ -71,7 +71,7 @@ namespace Scrapyard.UnitTests.Commands
         {
             Pieces("Hangar");
 
-            Assert.Equal(new[] { "planned 1 piece", "spawned 1 piece as cluster 12" }, SpawnReply.Lines(_plan, Run(), null));
+            Assert.Equal(new[] { "Cluster #12 spawned (1 piece)" }, SpawnReply.Lines(_plan, Run(), null));
         }
 
         [Fact]
@@ -80,7 +80,7 @@ namespace Scrapyard.UnitTests.Commands
             Pieces("Hangar", "Shed");
             _factory.Fails("Shed", "it hit the ground");
 
-            Assert.Equal("spawned 1 of 2 pieces as cluster 12: A/Shed: it hit the ground", SpawnReply.Lines(_plan, Run(), null)[1]);
+            Assert.Equal(new[] { "Cluster #12 spawned (1 of 2 pieces)", "A/Shed: it hit the ground" }, SpawnReply.Lines(_plan, Run(), null));
         }
 
         [Fact]
@@ -89,13 +89,13 @@ namespace Scrapyard.UnitTests.Commands
             Pieces("Hangar", "Shed");
             _factory.Fails("Hangar", "it fell over");
 
-            Assert.Equal(new[] { "planned 2 pieces", "spawned 0 of 2 pieces: A/Hangar: it fell over" }, SpawnReply.Lines(_plan, Run(), null));
+            Assert.Equal(new[] { "Spawned 0 of 2 pieces", "A/Hangar: it fell over" }, SpawnReply.Lines(_plan, Run(), null));
         }
 
         [Fact]
         public void APlanWithoutPiecesNamesNoCluster()
         {
-            Assert.Equal(new[] { "planned 0 pieces", "spawned 0 pieces" }, SpawnReply.Lines(_plan, Run(), null));
+            Assert.Equal(new[] { "Spawned 0 pieces" }, SpawnReply.Lines(_plan, Run(), null));
         }
 
         [Fact]
@@ -112,7 +112,7 @@ namespace Scrapyard.UnitTests.Commands
             job.Cancel();
 
             Assert.Empty(job.Failures);
-            Assert.Equal(new[] { "planned 3 pieces", "spawned 1 of 3 pieces as cluster 12" }, SpawnReply.Lines(_plan, job, null));
+            Assert.Equal(new[] { "Cluster #12 spawned (1 of 3 pieces)" }, SpawnReply.Lines(_plan, job, null));
         }
 
         [Fact]
@@ -120,7 +120,7 @@ namespace Scrapyard.UnitTests.Commands
         {
             Pieces("Hangar");
 
-            Assert.Equal("spawned 1 piece as cluster 9223372036854775807", SpawnReply.Lines(_plan, Run(long.MaxValue), null)[1]);
+            Assert.Equal("Cluster #9223372036854775807 spawned (1 piece)", SpawnReply.Lines(_plan, Run(long.MaxValue), null)[0]);
         }
 
         [Fact]
@@ -132,7 +132,7 @@ namespace Scrapyard.UnitTests.Commands
             string line = SpawnReply.Lines(_plan, Run(), null)[1];
             string fitted = CommandWire.Fit(line, CommandWire.MostLineBytes);
 
-            Assert.StartsWith("spawned 1 of 2 pieces as cluster 12: A/Shed: \u754C", fitted);
+            Assert.StartsWith("A/Shed: \u754C", fitted);
             Assert.EndsWith("\u2026", fitted);
             Assert.True(Encoding.UTF8.GetByteCount(fitted) <= CommandWire.MostLineBytes);
             Assert.True(Encoding.UTF8.GetByteCount(fitted) > CommandWire.MostLineBytes - 3);

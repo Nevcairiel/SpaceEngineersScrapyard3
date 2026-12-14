@@ -27,7 +27,7 @@ namespace Scrapyard.Game.Commands
         public const ushort Channel = 21337;
 
         /// <summary>What someone gets who is no admin.</summary>
-        public const string AdminsOnly = "Scrapyard commands are for the admins of this server";
+        public const string AdminsOnly = CommandChat.AdminsOnly;
 
         /// <summary>A place this far over a planet's highest ground is not on it, in metres.</summary>
         private const double MostOverPlanet = 1000;
@@ -79,7 +79,7 @@ namespace Scrapyard.Game.Commands
         /// <summary>
         /// A message from a client (see <see cref="CommandWire"/>). Whoever is no admin is
         /// told so, once in a session, and nothing of the message is read.
-        /// <paramref name="reply"/> gets the message's ticket and a line of answer, for
+        /// <paramref name="reply"/> gets the message's ticket and a message body, for
         /// every line, some of them ticks later.
         /// </summary>
         public void Receive(byte[] data, ulong sender, Action<string, string> reply)
@@ -105,7 +105,7 @@ namespace Scrapyard.Game.Commands
 
         /// <summary>
         /// Runs a typed line without asking who may. <paramref name="sender"/> 0: the server
-        /// itself or a test, which has no place of its own. Every line of the answer, also one
+        /// itself or a test, which has no place of its own. Every message of the answer, also one
         /// ticks later, is fitted to <see cref="CommandWire.MostLineBytes"/>: what it repeats
         /// of content, records and errors has no bound of its own, and a client drops a
         /// message that is too long without a word. One who plays on the server gets the same
@@ -129,8 +129,7 @@ namespace Scrapyard.Game.Commands
             MyLog.Default.WriteLineAndConsole("Scrapyard: command from " + sender + ": " + text.Trim());
             if (command.Kind == CommandKind.Help)
             {
-                foreach (string line in AdminCommands.Help.Split('\n'))
-                    reply(line);
+                CommandWire.SendLines(AdminCommands.Help.Split('\n'), "Commands", reply, true);
                 return;
             }
 
@@ -157,7 +156,7 @@ namespace Scrapyard.Game.Commands
 
         // The live clusters near the one who typed. The server itself or a test gets every
         // one; a player with no place in the world, dead or controlling nothing, the first
-        // few, since each line is a message of the chat.
+        // few to limit chat volume.
         private string Clusters(AdminCommand command, ulong sender, Action<string> reply)
         {
             List<string> lines;
@@ -178,12 +177,11 @@ namespace Scrapyard.Game.Commands
                 lines = ClusterList.Lines(_tracker.Table, place, up, command.Within ?? ClusterList.DefaultWithin, _lootDue);
             }
 
-            foreach (string line in lines)
-                reply(line);
+            CommandWire.SendLines(lines, "Clusters", reply);
             return null;
         }
 
-        // The director's status, or its switch, whose answer is the status's first line alone.
+        // The director's status, or its switch, which reports just the state.
         // The status only reads: of the director, the world's players, read once here, and
         // its planets.
         private string DirectorCommand(AdminCommand command, ulong sender, Action<string> reply)
@@ -194,7 +192,7 @@ namespace Scrapyard.Game.Commands
             if (command.Switch != null)
             {
                 _director.Enabled = command.Switch.Value;
-                reply(DirectorStatus.Header(_director));
+                reply(_director.Enabled ? "Director on" : "Director off");
                 return null;
             }
 
@@ -208,8 +206,7 @@ namespace Scrapyard.Game.Commands
 
             // 0 for the server itself, and for a Steam id the game knows no identity of.
             long requester = sender == 0 ? 0 : MyAPIGateway.Players.TryGetIdentityId(sender);
-            foreach (string line in DirectorStatus.Lines(_director, _tracker.Table, places, planet, requester))
-                reply(line);
+            CommandWire.SendLines(DirectorStatus.Lines(_director, _tracker.Table, places, planet, requester), "Director", reply);
             return null;
         }
 
@@ -336,8 +333,7 @@ namespace Scrapyard.Game.Commands
         {
             try
             {
-                foreach (string line in SpawnReply.Lines(plan, job, rejection))
-                    reply(line);
+                CommandWire.SendLines(SpawnReply.Lines(plan, job, rejection), "Spawn", reply);
             }
             catch (Exception e)
             {

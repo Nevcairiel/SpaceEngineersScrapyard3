@@ -29,9 +29,9 @@ namespace Scrapyard.UnitTests.Directing
         private static readonly Vector3D Up = new Vector3D(0, 1, 0);
         private static readonly Vector3D East = new Vector3D(1, 0, 0);
 
-        private const string On0 = "the director is on, 0 in flight";
-        private const string On1 = "the director is on, 1 in flight";
-        private const string NoThemes = "no themes tried in this session";
+        private const string On0 = "Director on, 0 in flight";
+        private const string On1 = "Director on, 1 in flight";
+        private const string NoThemes = "No themes tried";
         private const string NewFacts = "new to the director, first attempt free";
         private const string New = ": " + NewFacts;
 
@@ -282,7 +282,7 @@ namespace Scrapyard.UnitTests.Directing
         [Fact]
         public void ADirectorWithNobodyAndNothing()
         {
-            Assert.Equal(new[] { On0, "no players", NoThemes }, Status());
+            Assert.Equal(new[] { On0, "No players or theme attempts" }, Status());
         }
 
         [Fact]
@@ -291,8 +291,8 @@ namespace Scrapyard.UnitTests.Directing
             Put(Player(7, OnA(0)));
             D.Enabled = false;
 
-            Assert.Equal("the director is off", DirectorStatus.Header(D));
-            Assert.Equal(new[] { "the director is off", "P7" + New, NoThemes }, Status());
+            Assert.Equal("Director off", DirectorStatus.Header(D));
+            Assert.Equal(new[] { "Director off", "P7" + New, NoThemes }, Status());
         }
 
         [Fact]
@@ -304,13 +304,13 @@ namespace Scrapyard.UnitTests.Directing
             D.Enabled = false;
 
             Assert.Single(D.Jobs);
-            Assert.Equal("the director is off", DirectorStatus.Header(D));
+            Assert.Equal("Director off", DirectorStatus.Header(D));
             Assert.Equal(new[]
             {
-                "the director is off",
+                "Director off",
                 "job 1 for P7, Camp (T), seed " + Seed + ", spawning",
                 "P7: no travel point, first attempt free, attempt open, job 1 in flight",
-                "themes, landed of picked: Camp (T) 0 of 1",
+                "Themes (spawns/attempts): Camp (T) 0 of 1",
             }, Status());
         }
 
@@ -710,7 +710,7 @@ namespace Scrapyard.UnitTests.Directing
                 On1,
                 "job 1 for P7, Camp (T), seed " + Seed + ", spawned, finishing",
                 "P7: no travel point, first attempt free, attempt open, job 1 in flight",
-                "themes, landed of picked: Camp (T) 0 of 1",
+                "Themes (spawns/attempts): Camp (T) 0 of 1",
             }, Status());
 
             Tick();
@@ -718,7 +718,7 @@ namespace Scrapyard.UnitTests.Directing
             {
                 On0,
                 "P7: 0 of 6000 m from the travel point, cooldown 120 s, last: spawned the theme 'T/Camp' as cluster 1",
-                "themes, landed of picked: Camp (T) 1 of 1",
+                "Themes (spawns/attempts): Camp (T) 1 of 1",
             }, Status());
         }
 
@@ -736,7 +736,7 @@ namespace Scrapyard.UnitTests.Directing
                 On1,
                 "job 1 for P7, Camp (T), seed " + Seed + ", failed, finishing",
                 "P7: no travel point, first attempt free, attempt open, job 1 in flight",
-                "themes, landed of picked: Camp (T) 0 of 1",
+                "Themes (spawns/attempts): Camp (T) 0 of 1",
             }, Status());
 
             Tick();
@@ -745,7 +745,7 @@ namespace Scrapyard.UnitTests.Directing
             {
                 On0,
                 "P7: no travel point, first attempt free, attempt open, retry not before 60 s, last: " + job.Failure,
-                "themes, landed of picked: Camp (T) 0 of 1",
+                "Themes (spawns/attempts): Camp (T) 0 of 1",
             }, Status());
         }
 
@@ -846,18 +846,18 @@ namespace Scrapyard.UnitTests.Directing
             TickUntil(() => JobOf(7).Spawning && JobOf(8).Spawning);
             Assert.Equal(new[]
             {
-                "the director is on, 2 in flight",
+                "Director on, 2 in flight",
                 "job 1 for P7, Camp (T), seed " + Seed + ", spawning",
                 "job 2 for P8, Camp (T), seed " + Seed2 + ", spawning",
                 "P7: no travel point, first attempt free, attempt open, job 1 in flight",
                 "P8: no travel point, first attempt free, attempt open, job 2 in flight, last: another placement is in flight",
-                "themes, landed of picked: Camp (T) 0 of 2",
+                "Themes (spawns/attempts): Camp (T) 0 of 2",
             }, Status());
 
             EndSpawn(JobOf(7));
             Tick();
             Assert.Equal(1, D.Themes["T/Camp"].Attempts);
-            Assert.Equal("themes, landed of picked: Camp (T) 1 of 2", Status().Last());
+            Assert.Equal("Themes (spawns/attempts): Camp (T) 1 of 2", Status().Last());
         }
 
         [Theory]
@@ -948,7 +948,7 @@ namespace Scrapyard.UnitTests.Directing
             Assert.Equal(NoThemes, Status().Last());
 
             PlacementJob job = ToSpawning(7);
-            Assert.Equal("themes, landed of picked: Camp (T) 0 of 1", Status().Last());
+            Assert.Equal("Themes (spawns/attempts): Camp (T) 0 of 1", Status().Last());
 
             // The landing is counted at the director's next update, the attempt not yet.
             AnchorIn(job);
@@ -960,13 +960,13 @@ namespace Scrapyard.UnitTests.Directing
                 On1,
                 "job 1 for P7, Camp (T), seed " + Seed + ", spawning",
                 "P7: 0 of 6000 m from the travel point, job 1 in flight, cooldown 120 s, last: spawned the theme 'T/Camp' as cluster 1",
-                "themes, landed of picked: Camp (T) 1 of 1",
+                "Themes (spawns/attempts): Camp (T) 1 of 1",
             }, Status());
 
             EndSpawn(job);
             Tick();
             Assert.Empty(D.Jobs);
-            Assert.Equal("themes, landed of picked: Camp (T) 1 of 1", Status().Last());
+            Assert.Equal("Themes (spawns/attempts): Camp (T) 1 of 1", Status().Last());
         }
 
         [Fact]
@@ -988,7 +988,7 @@ namespace Scrapyard.UnitTests.Directing
             D.Themes["S/a"] = new ThemeCount { Attempts = 1, Spawned = 1 };
             D.Themes["T/a"] = new ThemeCount();
 
-            Assert.Equal("themes, landed of picked: a (S) 1 of 1, B (T) 0 of 3, a (T) 0 of 0, b (T) 1 of 2", Status().Last());
+            Assert.Equal("Themes (spawns/attempts): a (S) 1 of 1, B (T) 0 of 3, a (T) 0 of 0, b (T) 1 of 2", Status().Last());
         }
 
         // Themes of mod M, each 101 bytes in the status ("k000xx…x (M) 1 of 2"), landed once
@@ -1016,10 +1016,10 @@ namespace Scrapyard.UnitTests.Directing
             Assert.Equal(new[]
             {
                 On0,
-                "no players",
-                "themes, landed of picked: " + string.Join(", ", items.GetRange(0, 18)),
-                "themes, landed of picked: " + string.Join(", ", items.GetRange(18, 18)),
-                "themes, landed of picked: " + items[36],
+                "No players",
+                "Themes (spawns/attempts): " + string.Join(", ", items.GetRange(0, 18)),
+                "Themes (spawns/attempts): " + string.Join(", ", items.GetRange(18, 18)),
+                "Themes (spawns/attempts): " + items[36],
             }, lines);
             Assert.Equal(1878, Bytes(lines[2]));
         }
@@ -1031,7 +1031,7 @@ namespace Scrapyard.UnitTests.Directing
 
             List<string> lines = Status();
             Assert.Equal(2 + 20 + 1, lines.Count);
-            Assert.Equal("themes, landed of picked: " + string.Join(", ", items.GetRange(342, 18)), lines[21]);
+            Assert.Equal("Themes (spawns/attempts): " + string.Join(", ", items.GetRange(342, 18)), lines[21]);
             Assert.Equal("and 5 more themes", lines[22]);
             Assert.True(lines.All(line => Bytes(line) <= 1900));
         }
@@ -1043,7 +1043,7 @@ namespace Scrapyard.UnitTests.Directing
 
             List<string> lines = Status();
             Assert.Equal(2 + 20, lines.Count);
-            Assert.Equal("themes, landed of picked: " + string.Join(", ", items.GetRange(342, 18)), lines[21]);
+            Assert.Equal("Themes (spawns/attempts): " + string.Join(", ", items.GetRange(342, 18)), lines[21]);
         }
 
         // Two themes of these many bytes each in the status ("a…x (M) 0 of 1"), picked once.
@@ -1060,7 +1060,7 @@ namespace Scrapyard.UnitTests.Directing
             TwoThemes(936, 936);
 
             List<string> lines = Status();
-            Assert.Equal(new[] { On0, "no players", "themes, landed of picked: a" + new string('x', 924) + " (M) 0 of 1, b" + new string('x', 924) + " (M) 0 of 1" }, lines);
+            Assert.Equal(new[] { On0, "No players", "Themes (spawns/attempts): a" + new string('x', 924) + " (M) 0 of 1, b" + new string('x', 924) + " (M) 0 of 1" }, lines);
             Assert.Equal(1900, Bytes(lines[2]));
         }
 
@@ -1075,9 +1075,9 @@ namespace Scrapyard.UnitTests.Directing
             Assert.Equal(new[]
             {
                 On0,
-                "no players",
-                "themes, landed of picked: a" + new string('x', 924) + " (M) 0 of 1",
-                "themes, landed of picked: b\u00e9" + new string('x', 923) + " (M) 0 of 1",
+                "No players",
+                "Themes (spawns/attempts): a" + new string('x', 924) + " (M) 0 of 1",
+                "Themes (spawns/attempts): b\u00e9" + new string('x', 923) + " (M) 0 of 1",
             }, Status());
         }
 
@@ -1092,9 +1092,9 @@ namespace Scrapyard.UnitTests.Directing
             Assert.Equal(new[]
             {
                 On0,
-                "no players",
-                "themes, landed of picked: a" + new string('x', 588) + " (M) 0 of 1, b" + new string('x', 588) + " (M) 0 of 1",
-                "themes, landed of picked: c" + new string('x', 659) + " (M) 0 of 1",
+                "No players",
+                "Themes (spawns/attempts): a" + new string('x', 588) + " (M) 0 of 1, b" + new string('x', 588) + " (M) 0 of 1",
+                "Themes (spawns/attempts): c" + new string('x', 659) + " (M) 0 of 1",
             }, Status());
         }
 
@@ -1106,9 +1106,9 @@ namespace Scrapyard.UnitTests.Directing
             Assert.Equal(new[]
             {
                 On0,
-                "no players",
-                "themes, landed of picked: a" + new string('x', 924) + " (M) 0 of 1",
-                "themes, landed of picked: b" + new string('x', 925) + " (M) 0 of 1",
+                "No players",
+                "Themes (spawns/attempts): a" + new string('x', 924) + " (M) 0 of 1",
+                "Themes (spawns/attempts): b" + new string('x', 925) + " (M) 0 of 1",
             }, Status());
         }
 
@@ -1118,7 +1118,7 @@ namespace Scrapyard.UnitTests.Directing
             D.Themes["M/" + new string('y', 2000)] = new ThemeCount { Attempts = 1 };
             D.Themes["N/z"] = new ThemeCount { Attempts = 1 };
 
-            Assert.Equal(new[] { On0, "no players", "themes, landed of picked: " + new string('y', 1871) + "\u2026", "themes, landed of picked: z (N) 0 of 1" }, Status());
+            Assert.Equal(new[] { On0, "No players", "Themes (spawns/attempts): " + new string('y', 1871) + "\u2026", "Themes (spawns/attempts): z (N) 0 of 1" }, Status());
         }
 
         [Fact]
@@ -1141,7 +1141,7 @@ namespace Scrapyard.UnitTests.Directing
 
             List<string> lines = Status();
             Assert.Equal("job 1 for P7, Ca m p (T), seed " + Seed + ", spawning", lines[1]);
-            Assert.Equal("themes, landed of picked: Ca m p (T) 0 of 1", lines.Last());
+            Assert.Equal("Themes (spawns/attempts): Ca m p (T) 0 of 1", lines.Last());
         }
 
         [Fact]
@@ -1151,7 +1151,7 @@ namespace Scrapyard.UnitTests.Directing
             D.Themes["M/" + id] = new ThemeCount { Attempts = 1 };
 
             string line = Status().Last();
-            Assert.Equal("themes, landed of picked: " + new string('y', 1900 - 26 - 3) + "…", line);
+            Assert.Equal("Themes (spawns/attempts): " + new string('y', 1900 - 26 - 3) + "…", line);
             Assert.Equal(1900, Bytes(line));
         }
 

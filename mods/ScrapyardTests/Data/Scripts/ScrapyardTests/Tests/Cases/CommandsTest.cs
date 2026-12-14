@@ -275,8 +275,7 @@ namespace Scrapyard.Tests.Cases
             // table is fed by other cases: the totals' numbers are theirs.
             _replies.Clear();
             ScrapyardSession.Commands.Run("/sy help", 0, _replies.Add);
-            if (_replies.Count != 6 || !_replies[0].StartsWith("/sy theme <id>", StringComparison.Ordinal) || !_replies[3].StartsWith("/sy repeat ", StringComparison.Ordinal)
-                || !_replies[4].StartsWith("/sy director [on | off]: ", StringComparison.Ordinal))
+            if (_replies.Count != 1 || _replies[0] != "Commands\n" + AdminCommands.Help)
             {
                 yield return "the session's server gave for help " + Replies();
                 yield break;
@@ -288,17 +287,18 @@ namespace Scrapyard.Tests.Cases
             ScrapyardSession.Commands.Run("/sy director", 0, _replies.Add);
             MyLog.Default.WriteLineAndConsole(LogPrefix + "/sy director of the session answered " + Replies());
             // The test server has no player and its director so no job and no theme.
-            if (_replies.Count != 3 || _replies[0] != "the director is on, 0 in flight" || _replies[1] != "no players" || _replies[2] != "no themes tried in this session")
+            if (_replies.Count != 1 || _replies[0] != "Director on, 0 in flight\nNo players or theme attempts")
             {
-                yield return "the session's server gave for /sy director " + Replies() + "; expected ['the director is on, 0 in flight', 'no players', 'no themes tried in this session']";
+                yield return "the session's server gave for /sy director " + Replies() + "; expected one message with the idle director and no players or theme attempts";
                 yield break;
             }
 
             _replies.Clear();
             ScrapyardSession.Commands.Run("/sy clusters", 0, _replies.Add);
-            if (_replies.Count == 0 || !IsTotals(_replies[_replies.Count - 1]) || !_replies.GetRange(0, _replies.Count - 1).TrueForAll(line => line.StartsWith("cluster ", StringComparison.Ordinal)))
+            var listed = Rows();
+            if (listed.Count == 0 || !IsTotals(listed[0]) || !listed.GetRange(1, listed.Count - 1).TrueForAll(line => line == "Clusters" || line.StartsWith("#", StringComparison.Ordinal)))
             {
-                yield return "the session's server gave for /sy clusters " + Replies() + "; expected lines of clusters and then '<n> live, <m> ended'";
+                yield return "the session's server gave for /sy clusters " + Replies() + "; expected '<n> live, <m> ended' then cluster rows";
                 yield break;
             }
 
@@ -318,8 +318,7 @@ namespace Scrapyard.Tests.Cases
             // --- help ---
             _replies.Clear();
             server.Run("/sy help", 0, _replies.Add);
-            if (_replies.Count != 6 || !_replies[0].StartsWith("/sy theme <id>", StringComparison.Ordinal) || !_replies[2].StartsWith("/sy clusters ", StringComparison.Ordinal)
-                || !_replies[3].StartsWith("/sy repeat ", StringComparison.Ordinal) || !_replies[4].StartsWith("/sy director [on | off]: ", StringComparison.Ordinal))
+            if (_replies.Count != 1 || _replies[0] != "Commands\n" + AdminCommands.Help)
             {
                 yield return "help gave " + Replies();
                 yield break;
@@ -351,7 +350,6 @@ namespace Scrapyard.Tests.Cases
             string[] expected =
             {
                 "Farm (ScrapyardExample), seed 110, at " + Text(farm),
-                "planned " + plan.Pieces.Count + " pieces" + (plan.Dropped.Count > 0 ? ", " + plan.Dropped.Count + " left out" : ""),
                 null,
             };
 
@@ -360,7 +358,7 @@ namespace Scrapyard.Tests.Cases
             {
                 string line = "/sy theme Farm seed 110" + at;
                 HashSet<long> before = LiveIds();
-                foreach (string step in Command(server, line, 3))
+                foreach (string step in Command(server, line))
                     yield return step;
 
                 // The id is the record's the command made, in each round its own.
@@ -371,8 +369,13 @@ namespace Scrapyard.Tests.Cases
                     yield break;
                 }
 
-                expected[2] = Spawned(plan.Pieces.Count, made);
-                for (int i = 0; i < 3; i++)
+                expected[1] = Spawned(plan.Pieces.Count, made) + (plan.Dropped.Count > 0 ? "\n" + plan.Dropped.Count + " left out" : "");
+                if (_replies.Count != expected.Length)
+                {
+                    yield return "Expected progress and completion. Got " + Replies();
+                    yield break;
+                }
+                for (int i = 0; i < expected.Length; i++)
                 {
                     if (_replies[i] != expected[i])
                     {
@@ -428,7 +431,7 @@ namespace Scrapyard.Tests.Cases
             }
 
             // --- with no seed given, one is drawn and named ---
-            foreach (string step in Command(server, "/sy theme \"ScrapyardExample/Farm\"" + at, 2))
+            foreach (string step in Command(server, "/sy theme \"ScrapyardExample/Farm\"" + at))
                 yield return step;
             string drawn = _replies[0];
             int seed;
@@ -453,7 +456,7 @@ namespace Scrapyard.Tests.Cases
             {
                 angle = 0.4 + 0.01 * i;
                 Vector3D site = OnPlanet(angle);
-                foreach (string step in Command(server, "/sy structure \"(NPC-SY) KCLang Truck #03\" seed 5 at " + Text(site), 2))
+                foreach (string step in Command(server, "/sy structure \"(NPC-SY) KCLang Truck #03\" seed 5 at " + Text(site)))
                     yield return step;
 
                 if (_replies[0] != "(NPC-SY) KCLang Truck #03 (ScrapyardExample), seed 5, at " + Text(site))
@@ -467,7 +470,7 @@ namespace Scrapyard.Tests.Cases
 
                 List<IMyCubeGrid> grids = Mine();
                 ClusterRecord made = _table.Live.Count == 1 ? _table.Live[0] : null;
-                if (_replies.Count != 3 || _replies[1] != "planned 2 pieces" || made == null || _replies[2] != Spawned(2, made) || grids.Count != 2)
+                if (_replies.Count != 2 || made == null || _replies[1] != Spawned(2, made) || grids.Count != 2)
                 {
                     yield return "the truck alone gave " + Replies() + " and " + grids.Count + " grids";
                     yield break;
@@ -568,6 +571,19 @@ namespace Scrapyard.Tests.Cases
             };
             Func<List<string>, bool> allSent = answers => answers.TrueForAll(line => !line.StartsWith(NotSent, StringComparison.Ordinal));
 
+            // Make a missing theme's error exactly fill the body. Run must leave it intact.
+            var exact = new List<string>();
+            server.Run("/sy theme MissingTheme" + at, 0, exact.Add);
+            string missing = "MissingTheme" + new string('w', CommandWire.MostLineBytes - Encoding.UTF8.GetByteCount(exact[0]));
+            string whole = exact[0].Replace("MissingTheme", missing);
+            exact.Clear();
+            server.Run("/sy theme " + missing + at, 0, exact.Add);
+            if (exact.Count != 1 || exact[0] != whole || CommandWire.Pack(LongTicket, whole).Length != CommandWire.MostBytes)
+            {
+                yield return "the exact-fit answer through Run changed";
+                yield break;
+            }
+
             // The two of 1900 letters are 2009 and 2356 bytes with the keys listed after them,
             // and are cut; 200 characters of three bytes are 1056, and come whole.
             var longIds = new[]
@@ -652,13 +668,21 @@ namespace Scrapyard.Tests.Cases
             cannotStand.Structures.Add(standing.Key, standing);
             var late = new List<string>();
             int gridsBefore = Mine().Count;
-            with(cannotStand).Receive(CommandWire.Pack(LongTicket, "/sy structure " + standing.Id + " seed 5" + at), 0, wire(late));
+            var delayed = with(cannotStand);
+            delayed.Receive(CommandWire.Pack(LongTicket, "/sy structure " + standing.Id + " seed 5" + at), 0, wire(late));
+            var other = new List<string>();
+            delayed.Receive(CommandWire.Pack("second", "/sy"), 0, (ticket, body) => other.Add(ticket + "|" + body));
+            if (late.Count != 1 || other.Count != 1 || other[0] != "second|Commands\n" + AdminCommands.Help)
+            {
+                yield return "expected just progress and an independent ticketed help reply before the first update";
+                yield break;
+            }
             for (int i = 0; i < MostTicks && late.Count < 2; i++)
                 yield return null;
 
             string notPlaced = "not placed: the anchor " + standing.Key + " can't stand here: ";
             // The key and the words around it are some 1950 bytes: the cut is in the reason.
-            if (late.Count != 2 || !allSent(late) || !late[0].StartsWith(standing.Id + " (ScrapyardExample), seed 5, at ", StringComparison.Ordinal)
+            if (other.Count != 1 || late.Count != 2 || !allSent(late) || !late[0].StartsWith(standing.Id + " (ScrapyardExample), seed 5, at ", StringComparison.Ordinal)
                 || !late[0].EndsWith("\u2026", StringComparison.Ordinal) || !late[1].StartsWith(notPlaced, StringComparison.Ordinal) || !late[1].EndsWith("\u2026", StringComparison.Ordinal) || Mine().Count != gridsBefore)
             {
                 yield return "the truck that can't stand under an id of " + standing.Id.Length + " units should give its seed and place and then a line that starts with '" + notPlaced
@@ -668,7 +692,8 @@ namespace Scrapyard.Tests.Cases
 
             // --- who is no admin is refused before anything is read, and told so once ---
             Director guardedDirector = OwnDirector();
-            var guarded = new CommandServer(content, new GameFactions(), _runner, _tracker, id => id == 7, guardedDirector, _world);
+            bool promoted = false;
+            var guarded = new CommandServer(content, new GameFactions(), _runner, _tracker, id => id == 7 || id == 8 && promoted, guardedDirector, _world);
             Action<string, string> ticketed = (ticket, line) => _replies.Add((ticket ?? "none") + "|" + line);
             _replies.Clear();
             foreach (string line in new[] { "/sy theme Farm seed 110" + at, "/sy help", "no command at all", "/sy director off" })
@@ -692,17 +717,24 @@ namespace Scrapyard.Tests.Cases
                 yield break;
             }
 
-            // The same message from an admin is run, and every line of the answer has its ticket.
+            promoted = true;
+            _replies.Clear();
+            guarded.Receive(CommandWire.Pack(LongTicket, "/sy help"), 8, ticketed);
+            if (_replies.Count != 1 || _replies[0] != LongTicket + "|Commands\n" + AdminCommands.Help)
+            {
+                yield return "help immediately after promotion gave " + Replies();
+                yield break;
+            }
             _replies.Clear();
             guarded.Receive(CommandWire.Pack("t7", "/sy help"), 7, ticketed);
-            if (_replies.Count != 6 || !_replies.TrueForAll(reply => reply.StartsWith("t7|/sy ", StringComparison.Ordinal) || reply.StartsWith("t7|An id", StringComparison.Ordinal)))
+            if (_replies.Count != 1 || _replies[0] != "t7|Commands\n" + AdminCommands.Help)
             {
                 yield return "help from an admin through Receive gave " + Replies();
                 yield break;
             }
 
             // The director's status from an admin, through the wire as the session sends it:
-            // every line with its ticket, and each comes back as it went.
+            // every message with its ticket, and each message comes back as it went.
             var wired = new List<string>();
             guarded.Receive(CommandWire.Pack("t7", "/sy director"), 7, (ticket, line) =>
             {
@@ -711,8 +743,7 @@ namespace Scrapyard.Tests.Cases
                 wired.Add(data.Length <= CommandWire.MostBytes && CommandWire.TryUnpack(data, out back, out text) ? back + "|" + text : "not unpacked: " + line);
             });
             MyLog.Default.WriteLineAndConsole(LogPrefix + "/sy director through the wire answered ['" + string.Join("', '", wired) + "']");
-            if (wired.Count < 3 || wired[0] != "t7|the director is on, 0 in flight" || !wired.TrueForAll(reply => reply.StartsWith("t7|", StringComparison.Ordinal))
-                || wired[wired.Count - 1] != "t7|no themes tried in this session")
+            if (wired.Count != 1 || wired[0] != "t7|Director on, 0 in flight\nNo players or theme attempts")
             {
                 yield return "/sy director from an admin through the wire gave ['" + string.Join("', '", wired) + "']";
                 yield break;
@@ -742,7 +773,7 @@ namespace Scrapyard.Tests.Cases
             // The world's players: none on a dedicated server with nobody connected.
             var players = new List<PlayerState>();
             _world.Players(players);
-            const string On = "the director is on, 0 in flight", Off = "the director is off";
+            const string On = "Director on, 0 in flight", Off = "Director off";
             // The line, the first line of its answer, the director's state after it, and whether
             // it is the status, which has more lines, or a switch, whose answer is that line alone.
             var steps = new[]
@@ -751,8 +782,8 @@ namespace Scrapyard.Tests.Cases
                 new[] { "/sy director off", Off, "off", "switch" },
                 new[] { "/sy director off", Off, "off", "switch" },
                 new[] { "/sy DIRECTOR", Off, "off", "status" },
-                new[] { "/sy director on", On, "on", "switch" },
-                new[] { "/sy director On", On, "on", "switch" },
+                new[] { "/sy director on", "Director on", "on", "switch" },
+                new[] { "/sy director On", "Director on", "on", "switch" },
                 new[] { "/sy director", On, "on", "status" },
             };
 
@@ -770,13 +801,18 @@ namespace Scrapyard.Tests.Cases
                 if (read != (status ? 1 : 0))
                     return "'" + step[0] + "' read the world's players " + read + " times; expected " + (status ? 1 : 0);
 
-                bool right = state == step[2] && _replies.Count > 0 && _replies[0] == step[1];
+                var rows = Rows();
+                bool right = state == step[2] && rows.Count > 0 && rows[0] == step[1];
                 if (right && status && players.Count == 0)
-                    right = _replies.Count == 3 && _replies[1] == "no players" && _replies[2] == "no themes tried in this session";
+                    right = _replies.Count == 1 && _replies[0] == step[1] + "\nNo players or theme attempts";
                 else if (right && status)
-                    right = _replies.Count >= 3 && _replies[_replies.Count - 1] == "no themes tried in this session";
+                    right = rows.Count >= 3 && rows[rows.Count - 1] == "No themes tried";
                 else if (right)
-                    right = _replies.Count == 1;
+                    right = rows.Count == 1;
+
+
+
+
                 if (!right)
                 {
                     return "'" + step[0] + "' on a server with a director gave " + Replies() + " and left it " + state + "; expected '" + step[1] + "'" + (status ? " and the rest of the status" : " alone")
@@ -813,8 +849,9 @@ namespace Scrapyard.Tests.Cases
             MyLog.Default.WriteLineAndConsole(LogPrefix + "'/sy director' with a player of the case's own answered " + Replies());
             const string Probe = "Probe: 0 of 6000 m from the travel point";
             bool probeRight = players.Count == 0
-                ? _replies.Count == 3 && _replies[0] == "the director is on, 0 in flight" && _replies[1] == Probe && _replies[2] == "no themes tried in this session"
-                : _replies.Contains(Probe);
+                ? _replies.Count == 1 && _replies[0] == "Director on, 0 in flight\n" + Probe + "\nNo themes tried"
+                : Rows().Contains(Probe);
+
             if (!probeRight || counting.PlayersRead - before != 1 || counting.PlanetsAsked.Count != 1 || counting.PlanetsAsked[0] != _planet.EntityId)
             {
                 return "'/sy director' with a player of the case's own on the planet gave " + Replies() + ", read the players " + (counting.PlayersRead - before) + " times and asked for the planets ["
@@ -831,7 +868,7 @@ namespace Scrapyard.Tests.Cases
 
             _replies.Clear();
             server.Run("/sy director now", 0, _replies.Add);
-            const string Forms = "'now' is not understood: /sy director, /sy director on or /sy director off. /sy help shows how";
+            const string Forms = "'now' is invalid. Use /sy director [on | off]. /sy help";
             if (_replies.Count != 1 || _replies[0] != Forms || !director.Enabled)
                 return "'/sy director now' gave " + Replies() + "; expected '" + Forms + "'";
 
@@ -866,11 +903,11 @@ namespace Scrapyard.Tests.Cases
             }
 
             // The case has no place: every live cluster, without distance and bearing.
-            string[] expected = { "cluster " + first.Id + ": " + Truck + " (ScrapyardExample), seed 5, 2 grids, " + counting + " counting", "1 live, 0 ended" };
+            string[] expected = { "1 live, 0 ended", "#" + first.Id + ": " + Truck + " (ScrapyardExample), seed 5, 2 grids, " + counting + " counting" };
             _replies.Clear();
             server.Run("/sy clusters", 0, _replies.Add);
             MyLog.Default.WriteLineAndConsole(LogPrefix + "/sy clusters answered " + Replies());
-            if (_replies.Count != 2 || _replies[0] != expected[0] || _replies[1] != expected[1] || counting < 1)
+            if (_replies.Count != 1 || _replies[0] != string.Join("\n", expected) || counting < 1)
             {
                 yield return "/sy clusters gave " + Replies() + "; expected ['" + string.Join("', '", expected) + "'] with at least 1 counting";
                 yield break;
@@ -885,7 +922,7 @@ namespace Scrapyard.Tests.Cases
                 site = OnPlanet(angle + 0.003 * i);
                 string line = "/sy repeat " + first.Id + " at " + Text(site);
                 HashSet<long> liveBefore = LiveIds();
-                foreach (string step in Command(server, line, 2))
+                foreach (string step in Command(server, line))
                     yield return step;
 
                 if (_replies[0] != Truck + " (ScrapyardExample), seed 5, at " + Text(site))
@@ -898,7 +935,7 @@ namespace Scrapyard.Tests.Cases
                     continue;
 
                 ClusterRecord made = MadeSince(liveBefore);
-                if (_replies.Count != 3 || _replies[1] != "planned 2 pieces" || made == null || _replies[2] != Spawned(2, made) || _table.Live.Count != 2)
+                if (_replies.Count != 2 || made == null || _replies[1] != Spawned(2, made) || _table.Live.Count != 2)
                 {
                     yield return "'" + line + "' gave " + Replies() + " and the table has " + _table.Live.Count + " live records, expected 2";
                     yield break;
@@ -946,7 +983,7 @@ namespace Scrapyard.Tests.Cases
                 point = new Vector3D(double.Parse(coordinates[0], Invariant), double.Parse(coordinates[1], Invariant), double.Parse(coordinates[2], Invariant));
                 string line = "/sy repeat " + first.Id + " at GPS:Repeat site " + i + ":" + string.Join(":", coordinates) + ":#FF75C9F1:";
                 HashSet<long> liveBefore = LiveIds();
-                foreach (string step in Command(server, line, 2))
+                foreach (string step in Command(server, line))
                     yield return step;
 
                 if (_replies[0] != Truck + " (ScrapyardExample), seed 5, at " + Text(point))
@@ -959,7 +996,7 @@ namespace Scrapyard.Tests.Cases
                     continue;
 
                 ClusterRecord made = MadeSince(liveBefore);
-                if (_replies.Count != 3 || _replies[1] != "planned 2 pieces" || made == null || _replies[2] != Spawned(2, made) || _table.Live.Count != 3)
+                if (_replies.Count != 2 || made == null || _replies[1] != Spawned(2, made) || _table.Live.Count != 3)
                 {
                     yield return "'" + line + "' gave " + Replies() + " and the table has " + _table.Live.Count + " live records, expected 3";
                     yield break;
@@ -1064,14 +1101,14 @@ namespace Scrapyard.Tests.Cases
             // a place the repeat is at the record's own site.
             string again = "/sy repeat " + first.Id;
             HashSet<long> beforeAgain = LiveIds();
-            foreach (string step in Command(server, again, 2))
+            foreach (string step in Command(server, again))
                 yield return step;
 
             ClusterRecord third = _table.Live[_table.Live.Count - 1];
             ClusterRecord madeAgain = MadeSince(beforeAgain);
             MyLog.Default.WriteLineAndConsole(LogPrefix + "'" + again + "' answered " + Replies());
-            if (_replies.Count != 3 || _replies[0] != Truck + " (ScrapyardExample), seed 5, at " + Text(first.Site) || _replies[1] != "planned 2 pieces"
-                || madeAgain == null || _replies[2] != Spawned(2, madeAgain))
+            if (_replies.Count != 2 || _replies[0] != Truck + " (ScrapyardExample), seed 5, at " + Text(first.Site)
+                || madeAgain == null || _replies[1] != Spawned(2, madeAgain))
             {
                 yield return "'" + again + "' gave " + Replies() + "; expected it at the first truck's site " + Text(first.Site) + ", planned and spawned as the cluster it made";
                 yield break;
@@ -1193,14 +1230,26 @@ namespace Scrapyard.Tests.Cases
             }
         }
 
-        // Gives the line to the server and waits until the answer has this many lines and,
-        // when it has a second line that is not a refusal, a third.
-        private IEnumerable<string> Command(CommandServer server, string line, int atLeast)
+        private List<string> Rows()
+        {
+            var rows = new List<string>();
+            foreach (string body in _replies)
+                rows.AddRange(body.Split('\n'));
+            return rows;
+        }
+
+        // A spawn must give progress immediately and a separate completion later.
+        private IEnumerable<string> Command(CommandServer server, string line)
         {
             _replies.Clear();
             server.Run(line, 0, _replies.Add);
             int start = _tick;
-            while (_replies.Count < atLeast || _replies.Count == 2 && _replies[1].StartsWith("planned ", StringComparison.Ordinal))
+            if (_replies.Count != 1 || !_replies[0].Contains(", seed "))
+            {
+                yield return "expected immediate spawn progress, got " + Replies();
+                yield break;
+            }
+            while (_replies.Count < 2)
             {
                 if (_tick - start > MostTicks)
                 {
@@ -1254,15 +1303,15 @@ namespace Scrapyard.Tests.Cases
             return made;
         }
 
-        // The last line of a spawn that added every piece of its plan.
+        // The summary of a spawn that added every piece of its plan.
         private static string Spawned(int pieces, ClusterRecord made)
         {
-            return "spawned " + pieces + " pieces as cluster " + made.Id.ToString(Invariant);
+            return "Cluster #" + made.Id.ToString(Invariant) + " spawned (" + pieces + (pieces == 1 ? " piece)" : " pieces)");
         }
 
         private string Replies()
         {
-            return _replies.Count + " lines: ['" + string.Join("', '", _replies) + "']";
+            return _replies.Count + " messages: ['" + string.Join("', '", _replies) + "']";
         }
 
         private static string Text(Vector3D place)
