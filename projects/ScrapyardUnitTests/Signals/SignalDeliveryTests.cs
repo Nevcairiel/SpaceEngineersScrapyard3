@@ -6,6 +6,8 @@ using Scrapyard.Engine.Content;
 using Scrapyard.Engine.Content.Definitions;
 using Scrapyard.Engine.Planning;
 using Scrapyard.Engine.Signals;
+using Scrapyard.Engine.Settings;
+using Scrapyard.UnitTests.Content;
 using Scrapyard.Engine.Tracking;
 using VRageMath;
 using Xunit;
@@ -14,6 +16,32 @@ namespace Scrapyard.UnitTests.Signals
 {
     public class SignalDeliveryTests
     {
+        [Fact]
+        public void WorldSettingsControlDiscoveryAndTheDisplayReceivedByTheClient()
+        {
+            var signals = WorldSettingsReader.Read(
+                "<ScrapyardSettings Version='1'><Signals><Enabled>true</Enabled><DiscoveryRange>25</DiscoveryRange>" +
+                "<VisibleRange>400</VisibleRange><IntervalSeconds>11</IntervalSeconds><VisibleSeconds>4</VisibleSeconds>" +
+                "</Signals></ScrapyardSettings>", FakeContentFiles.Deserialize<SettingsRoot>).Values.Signals;
+            var server = new SignalServer(signals, _content, Send, _serverLog.Add);
+            var scan = new SignalScan(_table, signals, Read, server);
+            Body();
+            var visited = Place(25);
+            var unseen = Place(26);
+            Place(801);
+            var client = new SignalClient(bytes => { server.Receive(Channel, bytes, 1, false); return true; }, _clientLog.Add);
+            _clients[1] = client;
+            client.Update();
+            scan.Update();
+            Assert.True(client.Enabled);
+            Assert.True(visited.Discovered);
+            Assert.False(unseen.Discovered);
+            Assert.Single(client.Markers);
+            Assert.Equal(400, client.Display.Range);
+            Assert.Equal(11, client.Display.IntervalSeconds);
+            Assert.Equal(4, client.Display.VisibleSeconds);
+        }
+
         private const ushort Channel = SignalWire.Channel;
         private readonly ThemeDef _theme = new ThemeDef { Mod = "A", Id = "Farm" };
         private readonly ContentRegistry _content = new ContentRegistry(new ContentLog());

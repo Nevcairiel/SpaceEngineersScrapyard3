@@ -13,7 +13,7 @@ namespace Scrapyard.Engine.Content
     {
         private const int NamesInAMessage = 5;
 
-        public static void Run(ContentRegistry registry, IGameData game)
+        public static void Run(ContentRegistry registry, IGameData game, float staticBurial = StaticBurial)
         {
             var run = new Validation(registry);
             run.WarnUnreferenced();
@@ -22,7 +22,7 @@ namespace Scrapyard.Engine.Content
             run.CheckLootAndProcessing();
 
             // After the processing sets are known to be there: what they remove is not measured.
-            run.MeasureStructures(game);
+            run.MeasureStructures(game, staticBurial);
             run.CheckContainerTypes(game);
 
             run.CheckCycles();

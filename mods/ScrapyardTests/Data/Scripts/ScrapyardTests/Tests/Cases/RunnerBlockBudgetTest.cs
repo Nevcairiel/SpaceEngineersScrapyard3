@@ -198,6 +198,34 @@ namespace Scrapyard.Tests.Cases
             }
 
             MyLog.Default.WriteLineAndConsole(LogPrefix + "blocks started per tick: " + Ticks());
+
+            // A smaller world budget must change the actual starts across jobs.
+            _runner.Unload();
+            _runner = new SpawnRunner(new PieceFactory(ScrapyardSession.Prefabs, new PlaceholderPool(), _tracker),
+                _starts, _tracker, _log.Add, settings: new Engine.Settings.WorldSettings { BlocksPerTick = 7, PieceTimeoutTicks = 3 });
+            _part = "custom budget";
+            first = _tick + 1;
+            yield return null;
+            Spawn(Piece("Seven", 7), null);
+            Spawn(Piece("One", 1), null);
+            yield return null;
+            yield return null;
+            wrong = Expect("custom budget", first, new[] { new[] { 7 }, new[] { 1 } });
+            if (wrong != null) yield return wrong;
+            yield return null;
+
+            _part = "custom timeout";
+            _starts.Stall = true;
+            Spawn(Piece("Stalled", 1), null);
+            SpawnJob stalled = _jobs[_jobs.Count - 1];
+            yield return null; // start
+            for (int i = 0; i < 3; i++) yield return null;
+            if (stalled.State != SpawnState.Running)
+                yield return "the runner timed out a piece before its three working ticks elapsed";
+            yield return null;
+            if (stalled.State != SpawnState.Failed || stalled.Failures.Count != 1 ||
+                !stalled.Failures[0].Contains("not created in time"))
+                yield return "the runner did not time out its piece on the fourth working tick";
         }
 
         // The starts from the tick given on, tick by tick, are these block counts, in this order.
@@ -226,7 +254,7 @@ namespace Scrapyard.Tests.Cases
 
             string a = string.Join(", ", expected);
             string b = string.Join(", ", found);
-            return a == b ? null : what + ": the starts were " + b + "; expected " + a + " (budget " + SpawnSettings.BlocksPerTick + " a tick)";
+            return a == b ? null : what + ": the starts were " + b + "; expected " + a + " (budget " + _runner.BlocksPerTick + " a tick)";
         }
 
         private string JobStates()
@@ -321,21 +349,19 @@ namespace Scrapyard.Tests.Cases
         private sealed class Starts : IPieceFactory
         {
             public int Tick;
+            public bool Stall;
             public readonly List<Start> All = new List<Start>();
 
             public IPieceHandle Start(PlannedPiece piece, long owner, PieceTag tag)
             {
                 All.Add(new Start { Tick = Tick, Blocks = piece.Structure.Piece.Blocks });
-                return new Handle();
+                return new Handle { Progress = Stall ? PieceProgress.Working : PieceProgress.InWorld };
             }
         }
 
         private sealed class Handle : IPieceHandle
         {
-            public PieceProgress Progress
-            {
-                get { return PieceProgress.InWorld; }
-            }
+            public PieceProgress Progress { get; set; }
 
             public string Failure
             {

@@ -12,6 +12,8 @@
        ends the server and reads the result and the game log. The in-game tests run over
        two sessions: the first ends with a save of the world, then the server is ended and
        started again on what was saved, for the cases that check what a save keeps.
+       Between starts, replace only the disposable world's verified first-use template
+       with the second start's settings fixture. Settings warnings and errors fail a run.
        A line with "Scrapyard: error:" in the run's part of the game log, from either
        session, counts as a failed test: the engine logs what it catches instead of
        throwing, and no case can read the log. The lines are printed. So does a session
@@ -174,8 +176,16 @@ foreach ($file in 'Sandbox_config.sbc', 'Sandbox.sbc') {
     $path = Join-Path $world $file
     $text = [System.IO.File]::ReadAllText($path)
     $text = $text -replace '<AutoSaveInMinutes>\d+</AutoSaveInMinutes>', '<AutoSaveInMinutes>0</AutoSaveInMinutes>'
+    # World storage follows the session name. Keep it inside this run's fresh copy.
+    if ([regex]::Matches($text, '<SessionName>SY Test</SessionName>').Count -ne 1) {
+        Exit-RunFailed "unexpected template session name in $file"
+    }
+    $text = $text.Replace('<SessionName>SY Test</SessionName>', "<SessionName>$worldName</SessionName>")
     [System.IO.File]::WriteAllText($path, $text)
 }
+$settingsPath = Join-Path $world "Storage\$storageFolder\ScrapyardSettings.xml"
+$fixture = Join-Path $repoRoot 'tests\settings\SecondStart.xml'
+
 
 # Tell the server which world to load.
 $config = [System.IO.File]::ReadAllText($dedicatedConfig)
@@ -301,11 +311,29 @@ if ($outcome -eq 'NEXT') {
     if ($stale.Count -gt 0) {
         $notSaved = $true
     } else {
+        # settings-first compares the complete bytes in world storage to the game's renderer.
+        if ($firstText -cnotmatch '(?m)^PASS settings-first\r?$' -or -not $script:server.HasExited) {
+            Exit-RunFailed 'no verified first-use settings file or first server still running'
+        }
+        if (-not (Test-Path -LiteralPath $settingsPath -PathType Leaf)) {
+            Exit-RunFailed 'the first-use settings file is outside the disposable world or missing'
+        }
+        $template = [System.IO.File]::ReadAllText($settingsPath)
+        if (-not $template.StartsWith('<ScrapyardSettings Version="1">') -or
+            $template -notmatch '<!-- <SamplesPerTick>500</SamplesPerTick> -->') {
+            Exit-RunFailed 'unexpected settings template before the second start'
+        }
+        [System.IO.File]::Copy($settingsPath, "$settingsPath.first")
+        [System.IO.File]::Copy($fixture, $settingsPath, $true)
+        Write-Host "Settings template and second start fixture in $settingsPath"
         $firstRun = Get-RunLine $firstText
         # The same world folder again, as the first session left it. The result file still
         # ends with NEXT until the second session rewrites it, so only DONE ends the wait.
         Start-Server
         $outcome = Wait-Server 'DONE' $firstRun
+        if ($outcome -eq 'DONE' -and (Get-FileHash -LiteralPath $settingsPath).Hash -ne (Get-FileHash -LiteralPath $fixture).Hash) {
+            Exit-RunFailed 'the settings fixture changed on the second start'
+        }
     }
 }
 $done = $outcome -eq 'DONE'
@@ -383,10 +411,10 @@ if ($caseProblems.Count -gt 0) {
 # The engine catches what the game calls into it and logs it as an error instead of
 # throwing; no case can read the log, so an error there fails the run even when every
 # case passed. Both sessions' lines are in this run's part of the log.
-$engineErrors = @($logLines | Where-Object { $_ -match 'Scrapyard: error:' })
+$engineErrors = @($logLines | Where-Object { $_ -match 'Scrapyard: (error:|settings: (ERROR |WARNING |failed ))' })
 if ($engineErrors.Count -gt 0) {
     Write-Host ''
-    Write-Host "the game log has $($engineErrors.Count) lines with 'Scrapyard: error:':"
+    Write-Host "the game log has $($engineErrors.Count) engine errors or settings diagnostics:"
     foreach ($line in $engineErrors) {
         $text = $line.TrimEnd()
         if ($text.Length -gt 300) { $text = $text.Substring(0, 300) + ' ...' }

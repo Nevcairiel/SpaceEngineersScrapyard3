@@ -36,6 +36,22 @@ namespace Scrapyard.UnitTests.Spawning
         }
 
         [Fact]
+        public void DirectorWorkComesOutOfTheConfiguredSampleBudget()
+        {
+            var factory = new PieceFactory(null, null, null);
+            var runner = new SpawnRunner(factory, factory, null, _log.Add, settings:
+                new Scrapyard.Engine.Settings.WorldSettings { SamplesPerTick = 3 });
+            var terrain = new FlatTerrain();
+            var theme = _content.Theme("Camp", PlanContent.Slot("Hut"));
+            runner.PlanAndSpawn(ClusterRoll.Roll(_content.Registry, theme, PlanContent.EarthLike, 1),
+                terrain, Site, 42, (plan, job, why) => { });
+            runner.Update(3);
+            Assert.Equal(0, terrain.Calls);
+            runner.Update(2);
+            Assert.True(terrain.Calls > 0);
+        }
+
+        [Fact]
         public void APlanWhoseSpotsTakeNoSampleUsesUpTheTicksSamplesAllTheSame()
         {
             // The junk's 600 carts after the first take no sample: its first step reaches

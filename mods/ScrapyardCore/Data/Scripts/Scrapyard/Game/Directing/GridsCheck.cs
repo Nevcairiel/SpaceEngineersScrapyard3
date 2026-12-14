@@ -25,14 +25,14 @@ namespace Scrapyard.Game.Directing
     /// </remarks>
     public sealed class GridsCheck : ISiteCheck
     {
-        private readonly double _minGridClearance;
+        internal double MinGridClearance { get; }
 
         // Cleared before and after every query: nothing is kept from one call to the next.
         private readonly List<MyEntity> _found = new List<MyEntity>();
 
         public GridsCheck(double minGridClearance)
         {
-            _minGridClearance = minGridClearance;
+            MinGridClearance = minGridClearance;
         }
 
         public string Name
@@ -43,7 +43,7 @@ namespace Scrapyard.Game.Directing
         public string Refuse(SiteCandidate candidate)
         {
             Vector3D centre = candidate.Centre;
-            double reach = candidate.Radius + _minGridClearance;
+            double reach = candidate.Radius + MinGridClearance;
             var sphere = new BoundingSphereD(centre, reach);
             _found.Clear();
             try
@@ -60,7 +60,7 @@ namespace Scrapyard.Game.Directing
                     {
                         CultureInfo invariant = CultureInfo.InvariantCulture;
                         return "the grid " + grid.EntityId.ToString(invariant) + " ('" + grid.DisplayName + "') has its box " + distance.ToString("0", invariant) + " m from the centre, within the radius and "
-                            + _minGridClearance.ToString("0", invariant) + " m";
+                            + MinGridClearance.ToString("0", invariant) + " m";
                     }
                 }
 

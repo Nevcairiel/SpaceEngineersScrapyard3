@@ -70,6 +70,9 @@ namespace Scrapyard.Engine.Content.Definitions
         /// <summary>The shape of the prefab as it will spawn. Set when the content is validated.</summary>
         public PieceMeasure Piece;
 
+        // World policy at measurement time. Used by the planner for this same piece.
+        internal float MinimumBurial = ContentValidator.StaticBurial;
+
         /// <summary>The slots that always go with this structure.</summary>
         public List<SlotDef> Slots = new List<SlotDef>();
     }

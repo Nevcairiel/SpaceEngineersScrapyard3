@@ -17,7 +17,7 @@ namespace Scrapyard.Engine.Content
         /// ground under it, in metres. The terrain is only known at samples, up to 5 m
         /// apart, and the ground between them can lie lower: without this the low edge could
         /// show a gap. The mesh a grid meets in the game was measured to follow the sampled
-        /// ground within centimetres, so that is no reason for it. To become a setting.
+        /// ground within centimetres. This is the default for Spawn.StaticBurial.
         /// </summary>
         public const float StaticBurial = 0.5f;
 
@@ -28,7 +28,7 @@ namespace Scrapyard.Engine.Content
 
             // A structure whose prefab can't be measured is taken out. Each prefab is read
             // once, however many structures use it, and given back to the game at the end.
-            public void MeasureStructures(IGameData game)
+            public void MeasureStructures(IGameData game, float staticBurial)
             {
                 var prefabs = new Dictionary<string, PrefabData>();
                 var unreadable = new Dictionary<string, string>();
@@ -83,6 +83,7 @@ namespace Scrapyard.Engine.Content
 
                         if (structure.Piece != null)
                         {
+                            structure.MinimumBurial = staticBurial;
                             WarnAboutTheGround(structure);
                             continue;
                         }
@@ -136,7 +137,7 @@ namespace Scrapyard.Engine.Content
                 // On flat ground the terrain lies as far above the footprint's bottom as the
                 // piece is sunk: by its offset, and by what every static piece is buried at least.
                 // In doubles, as the planner counts.
-                double sunk = Math.Max(-(double)structure.GroundOffset, StaticBurial);
+                double sunk = Math.Max(-(double)structure.GroundOffset, structure.MinimumBurial);
                 double ground = piece.Box.Min.Y + sunk;
                 double deepest = 0;
                 foreach (GridMeasure grid in piece.Grids)

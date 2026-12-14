@@ -1,0 +1,5 @@
+﻿<ScrapyardSettings Version="1">
+  <!-- Épave -->
+  <Director><MinGridClearance>321</MinGridClearance></Director>
+  <Spawn><SamplesPerTick>497</SamplesPerTick></Spawn>
+</ScrapyardSettings>

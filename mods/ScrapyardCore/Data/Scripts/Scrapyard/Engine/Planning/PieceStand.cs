@@ -40,7 +40,7 @@ namespace Scrapyard.Engine.Planning
     /// <remarks>
     /// A piece with a static grid stands upright by gravity and is sunk: the highest ground
     /// under it is buried by its ground offset at least, and it goes down further until its
-    /// bottom is <see cref="ContentValidator.StaticBurial"/> under the lowest ground, so
+    /// bottom is <see cref="StructureDef.MinimumBurial"/> under the lowest ground, so
     /// that no edge hangs in the air. A fully dynamic piece is laid on the slope instead,
     /// on the plane that fits the ground best, and raised until its bottom clears the
     /// highest ground, by its ground offset more if that is above 0.
@@ -105,7 +105,7 @@ namespace Scrapyard.Engine.Planning
 
             // An offset above 0 never lifts a static piece: the burial is the lower of the two then.
             standing.Bottom = piece.HasStatic
-                ? Math.Min(standing.High + structure.GroundOffset, standing.Low - ContentValidator.StaticBurial)
+                ? Math.Min(standing.High + structure.GroundOffset, standing.Low - structure.MinimumBurial)
                 : standing.High + Math.Max(structure.GroundOffset, 0);
             double lift = standing.Bottom - box.Min.Y;
             standing.World = MatrixD.CreateWorld(ground + pieceUp * lift, forward, pieceUp);

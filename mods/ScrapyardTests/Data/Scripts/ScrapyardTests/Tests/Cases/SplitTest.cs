@@ -50,9 +50,16 @@ namespace Scrapyard.Tests.Cases
         private SpawnRunner _runner;
         private SpawnJob _job;
 
+        private readonly bool _longWindow;
+
+        public SplitTest(bool longWindow = false)
+        {
+            _longWindow = longWindow;
+        }
+
         public string Name
         {
-            get { return "split-parts"; }
+            get { return _longWindow ? "split-custom-window" : "split-parts"; }
         }
 
         public int TimeoutTicks
@@ -144,7 +151,8 @@ namespace Scrapyard.Tests.Cases
             }
 
             _table = new ClusterTable();
-            _tracker = new ClusterTracker(_table, id => MyAPIGateway.Players.TryGetSteamId(id) != 0);
+            _tracker = new ClusterTracker(_table, id => MyAPIGateway.Players.TryGetSteamId(id) != 0,
+                ownSplitFrames: _longWindow ? 60 : TrackingSettings.OwnSplitFrames);
             _runner = new SpawnRunner(new PieceFactory(ScrapyardSession.Prefabs, new PlaceholderPool(), _tracker), _tracker);
 
             var plan = new ClusterPlan { Site = frame.Origin, Centre = frame.Origin, Up = frame.Up, Radius = 10 };
@@ -215,7 +223,7 @@ namespace Scrapyard.Tests.Cases
                 yield return null;
             }
 
-            // Well after the frames in which a split is the engine's own: one by a player.
+            // The same cut falls outside the default window but inside a 60-frame one.
             for (int i = 0; i < 10; i++)
                 yield return null;
             var before = new HashSet<long>();
@@ -235,6 +243,15 @@ namespace Scrapyard.Tests.Cases
             // A1, the larger part, keeps the entity, and so the cut through A1 below is one in the original.
             if (originalGrid.MarkedForClose || originalGrid.GetCubeBlock(AcrossA1[0]) == null || originalGrid.GetCubeBlock(new Vector3I(7, 0, 0)) != null)
                 yield return "after the joint was razed, the original's entity is not A1 alone";
+            if (_longWindow)
+            {
+                if (_table.Find(original.EntityId, out found) != record || _table.Find(a2.EntityId, out found) != record ||
+                    _table.Find(part.EntityId, out found) != record || record.Grids.Count != 3)
+                    yield return "the configured split window did not keep all three grids in the record";
+                Sweep();
+                yield return null;
+                yield break;
+            }
             if (_table.Find(original.EntityId, out found) != null)
                 yield return "the original is still tracked after it split";
             if (a2 != null && _table.Find(a2.EntityId, out found) != null)

@@ -52,6 +52,7 @@ namespace Scrapyard.Engine.Signals
             get { return _peers.Count; }
         }
 
+        internal bool Enabled => _settings.Enabled;
         public long Rejected { get; private set; }
         public long InvalidBatches { get; private set; }
         public long Selections { get; private set; }
@@ -69,7 +70,7 @@ namespace Scrapyard.Engine.Signals
                 return;
             }
 
-            if (_settings.Enabled)
+            if (Enabled)
             {
                 Peer old;
                 if (!_peers.TryGetValue(sender, out old) || old.Key != key)
@@ -89,7 +90,7 @@ namespace Scrapyard.Engine.Signals
                     _pending.Add(peer);
                 }
             }
-            Send(sender, SignalWire.Acknowledge(key, _settings.Enabled));
+            Send(sender, SignalWire.Acknowledge(key, Enabled));
         }
 
         internal void Sample(SignalScan scan, List<SignalPlayer> roster, long tick)

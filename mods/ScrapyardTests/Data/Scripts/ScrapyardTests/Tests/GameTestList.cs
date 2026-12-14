@@ -19,6 +19,7 @@ namespace Scrapyard.Tests
             {
                 new CoreIsLinkedTest(),
                 new SignalSessionTest(),
+                new SettingsTest(false),
                 new PlanetSurfaceTest(),
                 new ContentFilesTest(),
                 new ExampleContentTest(),
@@ -38,6 +39,7 @@ namespace Scrapyard.Tests
                 new TrackingTest(),
                 new ClaimTest(),
                 new SplitTest(),
+                new SplitTest(true),
                 new SplitThreeTest(),
                 new RunnerBlockBudgetTest(),
                 new DirectorTest(),
@@ -68,6 +70,7 @@ namespace Scrapyard.Tests
                 new HalfClusterSavedSecondTest(),
                 new TableSavedSecondTest(),
                 new LootNotAfterLoadSecondTest(),
+                new SettingsTest(true),
                 new SecondSessionSpawnTest(),
             };
         }

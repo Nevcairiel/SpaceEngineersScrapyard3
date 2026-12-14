@@ -5,6 +5,7 @@ using Sandbox.Game.Entities;
 using Scrapyard.Engine.Loot;
 using Scrapyard.Engine.Planning;
 using Scrapyard.Engine.Spawning;
+using Scrapyard.Engine.Settings;
 using Scrapyard.Game.Planning;
 using Scrapyard.Game.Tracking;
 using VRage.Utils;
@@ -45,11 +46,14 @@ namespace Scrapyard.Game.Spawning
         private readonly List<Run> _runs = new List<Run>();
         private readonly List<Run> _ended = new List<Run>();
         private int _unloads;
+        private readonly int _pieceTimeout;
+        internal int SamplesPerTick { get; }
+        internal int BlocksPerTick { get; }
 
         /// <summary>The tracker hears of every cluster the runner spawns. It is updated by whoever owns it, before the runner.</summary>
         /// <param name="loot">Is handed every job that ends in an update; null: none is.</param>
-        public SpawnRunner(PieceFactory factory, ClusterTracker tracker, LootQueue loot = null)
-            : this(factory, factory, tracker, null, loot)
+        public SpawnRunner(PieceFactory factory, ClusterTracker tracker, LootQueue loot = null, WorldSettings settings = null)
+            : this(factory, factory, tracker, null, loot, settings)
         {
         }
 
@@ -72,8 +76,11 @@ namespace Scrapyard.Game.Spawning
         /// state, right after the tracker heard of its end and before any callback; not the
         /// jobs cancelled at <see cref="Unload"/>. Null: none is.
         /// </summary>
-        public SpawnRunner(PieceFactory factory, IPieceFactory starts, ClusterTracker tracker, Action<string> log, LootQueue loot = null)
+        public SpawnRunner(PieceFactory factory, IPieceFactory starts, ClusterTracker tracker, Action<string> log, LootQueue loot = null, WorldSettings settings = null)
         {
+            SamplesPerTick = settings?.SamplesPerTick ?? SpawnSettings.SamplesPerTick;
+            BlocksPerTick = settings?.BlocksPerTick ?? SpawnSettings.BlocksPerTick;
+            _pieceTimeout = settings?.PieceTimeoutTicks ?? SpawnSettings.PieceTimeoutTicks;
             _factory = factory;
             _starts = starts;
             _tracker = tracker;
@@ -94,7 +101,7 @@ namespace Scrapyard.Game.Spawning
 
             // The job before the tracker hears of it: a plan that can't make one leaves no
             // cluster expected for ever.
-            var job = new SpawnJob(plan, owner, _starts, cluster);
+            var job = new SpawnJob(plan, owner, _starts, cluster, _pieceTimeout);
             _tracker.Expect(cluster, plan);
             _runs.Add(new Run { Job = job, Plan = plan, Done = done });
             return job;
@@ -123,7 +130,7 @@ namespace Scrapyard.Game.Spawning
         }
 
         // The plan jobs share the tick's terrain samples, the earliest given first, each
-        // taking off what its step counted against them (PlanJob.Cost): a spot that took
+        // taking off what its step counted against them (PlanJob.StepCost): a spot that took
         // no sample costs 1 too. A job that is stepped tries one spot at least, so with
         // nothing left none is stepped.
         private void StepPlans(int workDone)
@@ -131,12 +138,11 @@ namespace Scrapyard.Game.Spawning
             if (_plans.Count == 0)
                 return;
 
-            int budget = SpawnSettings.SamplesPerTick - workDone;
+            int budget = SamplesPerTick - workDone;
             var ended = new List<Planning>();
             for (int i = 0; i < _plans.Count && budget > 0;)
             {
                 Planning planning = _plans[i];
-                int before = planning.Job.Cost;
                 PlanState state;
                 try
                 {
@@ -151,7 +157,7 @@ namespace Scrapyard.Game.Spawning
                     Log("Scrapyard: error: planning " + planning.What + " failed: " + e);
                 }
 
-                budget -= Math.Max(planning.Job.Cost - before, 1);
+                budget -= (int)Math.Min(int.MaxValue, Math.Max(planning.Job.StepCost, 1));
                 if (state == PlanState.Running)
                 {
                     i++;
@@ -210,7 +216,7 @@ namespace Scrapyard.Game.Spawning
         /// <summary>
         /// Once per tick. <paramref name="workDone"/> is the work of the tick's samples done
         /// before, by the director: the plans get what is left of
-        /// <see cref="SpawnSettings.SamplesPerTick"/>, and none is stepped when nothing is
+        /// <see cref="SamplesPerTick"/>, and none is stepped when nothing is
         /// left. The jobs are stepped all the same.
         /// </summary>
         public void Update(int workDone = 0)
@@ -219,7 +225,7 @@ namespace Scrapyard.Game.Spawning
             _factory.Update(Log);
 
             // The jobs share the tick's blocks, the earliest given first.
-            int budget = SpawnSettings.BlocksPerTick;
+            int budget = BlocksPerTick;
             for (int i = 0; i < _runs.Count;)
             {
                 Run run = _runs[i];

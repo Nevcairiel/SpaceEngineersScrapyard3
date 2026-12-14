@@ -90,6 +90,7 @@ namespace Scrapyard.Tests.Cases
         // The part "the budget": its own table, tracker and runner.
         private ClusterTable _budgetTable;
         private ClusterTracker _budgetTracker;
+        private const int TestSamples = 503;
         private SpawnRunner _budgetRunner;
         private HeldStarts _held;
 
@@ -199,12 +200,14 @@ namespace Scrapyard.Tests.Cases
         // what the runner was handed.
         private int DirectorUpdate(int budget)
         {
+            if (_directed != null && budget != _directed.SamplesPerTick)
+                throw new InvalidOperationException("The director and runner received different sample budgets.");
             if (_throwOnce)
             {
                 // As a director that throws: the session's update gives the runner's plans
                 // nothing in this tick.
                 _throwOnce = false;
-                _handed = SpawnSettings.SamplesPerTick;
+                _handed = budget;
                 throw new InvalidOperationException(Thrown);
             }
 
@@ -601,6 +604,12 @@ namespace Scrapyard.Tests.Cases
             if (why != null)
                 yield return "a candidate 0.01 m outside the clearance off the long grid's box is refused: " + why;
 
+            var custom = new GridsCheck(123);
+            double customReach = radius + 123;
+            if (custom.Refuse(Candidate(face + normal * (customReach - 0.01), radius)) == null ||
+                custom.Refuse(Candidate(face + normal * (customReach + 0.01), radius)) != null)
+                yield return "the configured 123 m grid clearance did not separate the two faces at +/- 1 cm";
+
             // The grid without physics is in the query and refuses nothing.
             if (ghost.Physics != null)
                 yield return "the grid made without physics has physics";
@@ -910,7 +919,8 @@ namespace Scrapyard.Tests.Cases
             _budgetTable = new ClusterTable();
             _budgetTracker = new ClusterTracker(_budgetTable, id => false);
             _held = new HeldStarts();
-            _budgetRunner = new SpawnRunner(new PieceFactory(ScrapyardSession.Prefabs, new PlaceholderPool(), _budgetTracker), _held, _budgetTracker, line => _runnerLog.Add(line));
+            _budgetRunner = new SpawnRunner(new PieceFactory(ScrapyardSession.Prefabs, new PlaceholderPool(), _budgetTracker), _held, _budgetTracker, line => _runnerLog.Add(line),
+                settings: new Engine.Settings.WorldSettings { SamplesPerTick = TestSamples });
 
             // A spawn already running, its one piece never in the world until the end.
             var running = new ClusterPlan { Site = _ground.Centre, Centre = _ground.Centre, Up = Vector3D.Up, Radius = 10 };
@@ -950,7 +960,7 @@ namespace Scrapyard.Tests.Cases
             // First ticks with a rest the case sets: 0, below 0 and above 0. The one above 0 is
             // 1, one spot, so that the plan still runs when the director plans.
             var kinds = new List<string>();
-            int[] forced = { SpawnSettings.SamplesPerTick, SpawnSettings.SamplesPerTick + 150, SpawnSettings.SamplesPerTick - 1 };
+            int[] forced = { TestSamples, TestSamples + 150, TestSamples - 1 };
             string rejected = null;
             int calls = 0;
             ClusterPlan given = null;
@@ -987,7 +997,7 @@ namespace Scrapyard.Tests.Cases
             // case holds the rest at 0, so that the runner's plan still runs when the job takes
             // its first step, in the update after the one that made it.
             players.Add(Player(BudgetPlayerId, Standing(Vector3D.Normalize(new Vector3D(0.712, 0.221, 0.665)))));
-            _forced = SpawnSettings.SamplesPerTick;
+            _forced = TestSamples;
             int start = _tick;
             while (director.Jobs.Count == 0 && _tick - start < 600 && wrong.Count == 0)
             {
@@ -1160,7 +1170,7 @@ namespace Scrapyard.Tests.Cases
         // the step after the tick's runner update, with what that tick handed over.
         private void Compare(PlanJob referenceJob, CountingTerrain counted, CountingTerrain reference, string whose, List<string> kinds, List<string> wrong, ref int looks)
         {
-            int rest = SpawnSettings.SamplesPerTick - _handed;
+            int rest = TestSamples - _handed;
             if (referenceJob.State == PlanState.Running && rest > 0)
                 referenceJob.Step(rest);
 

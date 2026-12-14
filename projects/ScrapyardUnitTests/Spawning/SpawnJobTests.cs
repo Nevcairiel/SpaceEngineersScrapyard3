@@ -269,6 +269,32 @@ namespace Scrapyard.UnitTests.Spawning
         }
 
         [Fact]
+        public void CustomTimeoutAllowsExactlyTheConfiguredWorkingTicks()
+        {
+            _factory.NeverAnswers("Shed");
+            Piece("Hangar");
+            Piece("Shed");
+            _job = new SpawnJob(_plan, 77, _factory, 7, 3);
+            Steps(5);
+            Assert.Empty(_factory.Discarded);
+            Assert.Equal(SpawnState.Done, Step());
+            Assert.Equal(new[] { "Shed@6" }, _factory.Discarded);
+        }
+
+        [Fact]
+        public void AnOversizedFinalPieceCannotReopenTheBudgetByOverflow()
+        {
+            Piece("Anchor");
+            Piece("A", int.MaxValue - 1);
+            Piece("B", 2);
+            Piece("C");
+            Step();
+            Step(int.MaxValue);
+            Assert.Equal(int.MaxValue, _job.StartedBlocks);
+            Assert.Equal(Waiting, _job.Outcomes[3]);
+        }
+
+        [Fact]
         public void APieceThatNeverAnswersIsDiscardedAndFailsAfterTheTimeout()
         {
             _factory.NeverAnswers("Shed");

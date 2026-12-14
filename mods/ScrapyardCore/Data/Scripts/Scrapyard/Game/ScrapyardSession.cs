@@ -7,6 +7,7 @@ using Scrapyard.Engine.Content;
 using Scrapyard.Engine.Directing;
 using Scrapyard.Engine.Loot;
 using Scrapyard.Engine.Signals;
+using Scrapyard.Engine.Settings;
 using Scrapyard.Engine.Spawning;
 using Scrapyard.Engine.Tracking;
 using Scrapyard.Game.Commands;
@@ -15,6 +16,7 @@ using Scrapyard.Game.Directing;
 using Scrapyard.Game.Loot;
 using Scrapyard.Game.Prefabs;
 using Scrapyard.Game.Signals;
+using Scrapyard.Game.Settings;
 using Scrapyard.Game.Spawning;
 using Scrapyard.Game.Tracking;
 using VRage.Game;
@@ -101,6 +103,9 @@ namespace Scrapyard.Game
         private GameDirectorWorld _world;
 
         private SignalScan _signals;
+        internal SettingsFile Settings { get; private set; }
+        internal GridsCheck GridClearance { get; private set; }
+        private WorldSettings World => Settings.Resolution.Values;
         private SignalLink _link;
         private SignalHud _hud;
         private bool _scanLogged;
@@ -109,6 +114,7 @@ namespace Scrapyard.Game
         internal bool CommandsListening { get { return _listening; } }
         internal bool SignalsListening { get { return _link != null && _link.Listening; } }
         internal bool HasSignalClient { get { return _hud != null || (_link != null && _link.Client != null); } }
+        internal bool SignalsEnabled => _link.Server.Enabled;
         internal long SignalRejections { get { return _link.Server.Rejected; } }
         internal long SignalReplies { get { return _link.Replies; } }
         internal int SignalRegistrations { get { return _link.Server.Registrations; } }
@@ -164,9 +170,16 @@ namespace Scrapyard.Game
             }
 
             _server = true;
+            Settings = GameSettingsFile.Load();
+            string action = Settings.Created ? "created" : Settings.Bytes == null ? "failed to load" : "read";
+            MyLog.Default.WriteLineAndConsole(LogPrefix + "settings: " + action + " " + SettingsResolution.FileName
+                + ", world overrides=" + Settings.Overrides + (Settings.ExceptionType == null ? "" : " (" + Settings.ExceptionType + ")"));
+            foreach (ContentMessage message in Settings.Resolution.Log.Messages)
+                MyLog.Default.WriteLineAndConsole(LogPrefix + "settings: " + message);
+
             DateTime start = DateTime.UtcNow;
             Prefabs = new PrefabLoader();
-            Content = ContentLoader.Load(new GameContentFiles(), new GameData(Prefabs));
+            Content = ContentLoader.Load(new GameContentFiles(), new GameData(Prefabs), World.StaticBurial);
             double seconds = (DateTime.UtcNow - start).TotalSeconds;
             foreach (ContentMessage message in Content.Log.Messages)
                 MyLog.Default.WriteLineAndConsole(LogPrefix + message);
@@ -275,13 +288,13 @@ namespace Scrapyard.Game
                 // Asked only of a grid that InWorld found.
                 Func<long, bool> claimed = id => ClusterTracker.Claimed((IMyCubeGrid)MyAPIGateway.Entities.GetEntityById(id), isPlayer);
                 ClusterTable table = ClusterTracker.Load(text, InWorld, claimed, line => MyLog.Default.WriteLineAndConsole(line), out _unread);
-                Tracking = new ClusterTracker(table, isPlayer);
+                Tracking = new ClusterTracker(table, isPlayer, World.EndedClusterMemoryTicks, World.OwnSplitFrames);
                 StartSignals(table);
 
                 // The loot of every cluster the runner spawns; nothing of it is saved.
                 Action<string> log = line => MyLog.Default.WriteLineAndConsole(line);
-                Loot = new LootQueue(Content, Tracking.Table, new GameLootWorld(isPlayer, log), new LootSettings(), log);
-                Spawns = new SpawnRunner(new PieceFactory(Prefabs, _placeholders, Tracking), Tracking, Loot);
+                Loot = new LootQueue(Content, Tracking.Table, new GameLootWorld(isPlayer, log), World.Loot, log, World.OwnSplitFrames);
+                Spawns = new SpawnRunner(new PieceFactory(Prefabs, _placeholders, Tracking), Tracking, Loot, World);
 
                 // The director before the command server, which answers for it; in a guard of
                 // its own, so that one that cannot start leaves the commands without it.
@@ -301,7 +314,7 @@ namespace Scrapyard.Game
 
         private void StartSignals(ClusterTable table)
         {
-            var settings = table == null ? null : new SignalSettings();
+            var settings = table == null ? null : World.Signals;
             try
             {
                 _link = new SignalLink(settings, Content, MyAPIGateway.Utilities.IsDedicated, new GameSignalTransport(),
@@ -332,13 +345,12 @@ namespace Scrapyard.Game
             try
             {
                 Action<string> log = line => MyLog.Default.WriteLineAndConsole(line);
-                var settings = new DirectorSettings();
-                foreach (string warning in settings.Warnings())
-                    MyLog.Default.WriteLineAndConsole(LogPrefix + "warning: director: " + warning);
-
+                var settings = World.Director;
+                GridClearance = new GridsCheck(settings.MinGridClearance);
                 _world = new GameDirectorWorld(log);
-                var checks = new List<ISiteCheck> { new GridsCheck(settings.MinGridClearance), new SafeZonesCheck() };
+                var checks = new List<ISiteCheck> { GridClearance, new SafeZonesCheck() };
                 Director = new Director(Content, Tracking.Table, _world, new GameFactions(), checks, Spawns.Spawn, settings, new Random(), log);
+                Director.Enabled = World.DirectorEnabled;
                 _directorUpdate = Director.Update;
                 MyLog.Default.WriteLineAndConsole(LogPrefix + "director: started, " + (Director.Enabled ? "on" : "off") + ", " + _world.PlanetCount + " planets");
             }
@@ -363,6 +375,7 @@ namespace Scrapyard.Game
             }
 
             Director = null;
+            GridClearance = null;
             _directorUpdate = null;
             try
             {
@@ -534,9 +547,9 @@ namespace Scrapyard.Game
         /// <summary>
         /// One tick of the engine, as the session runs it (the in-game cases run it too): the
         /// tracker first, so that the director and the runner's jobs see the table of this
-        /// tick; the director next, given the tick's whole budget of work,
-        /// <see cref="SpawnSettings.SamplesPerTick"/>, and returning the work it did; the
-        /// runner next, whose plans get what the director left. A part that is null is
+        /// tick. The director gets the runner's sample limit (the built-in default if the
+        /// runner is absent) and returns the work it did. The runner's plans get the
+        /// remaining budget. A part that is null is
         /// skipped. An exception out of the session's update ends the server, so each part is
         /// caught for itself and handed to its own <c>caught</c>, and one that throws does
         /// not keep the others from their update. Without a loot queue.
@@ -561,17 +574,18 @@ namespace Scrapyard.Game
                 trackerCaught(e);
             }
 
+            int limit = runner?.SamplesPerTick ?? SpawnSettings.SamplesPerTick;
             int workDone = 0;
             try
             {
                 if (director != null)
-                    workDone = director(SpawnSettings.SamplesPerTick);
+                    workDone = director(limit);
             }
             catch (Exception e)
             {
                 // How much it did before it threw is not known: the plans get nothing in
                 // this tick, and the jobs are stepped.
-                workDone = SpawnSettings.SamplesPerTick;
+                workDone = limit;
                 directorCaught(e);
             }
 
@@ -634,6 +648,7 @@ namespace Scrapyard.Game
             Commands = null;
             UnloadEngine();
             Content = null;
+            Settings = null;
             Prefabs = null;
             _placeholders = null;
             _unread = null;

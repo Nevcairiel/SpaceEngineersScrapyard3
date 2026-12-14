@@ -13,7 +13,7 @@ namespace Scrapyard.Engine.Content
         /// Never throws. A mod that fails unexpectedly gives one error and is left out; a
         /// failure outside a single mod gives one error and an empty registry.
         /// </summary>
-        public static ContentRegistry Load(IContentFiles files, IGameData game)
+        public static ContentRegistry Load(IContentFiles files, IGameData game, float staticBurial = ContentValidator.StaticBurial)
         {
             var log = new ContentLog();
             try
@@ -96,7 +96,7 @@ namespace Scrapyard.Engine.Content
 
                 ContentRegistry registry = RegistryMerger.Merge(resolved, log, byId);
                 registry.LeftOutWithoutId = leftOutWithoutId;
-                ContentValidator.Run(registry, game);
+                ContentValidator.Run(registry, game, staticBurial);
                 return registry;
             }
             catch (Exception e)

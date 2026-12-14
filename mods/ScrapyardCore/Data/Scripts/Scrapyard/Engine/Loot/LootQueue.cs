@@ -16,8 +16,7 @@ namespace Scrapyard.Engine.Loot
     /// <para>
     /// A cluster is taken when its spawn job has ended with its anchor in the world, and is
     /// not touched before the tracker's window for own splits is over: the parts of an own
-    /// split are sorted into the record within <see cref="TrackingSettings.OwnSplitFrames"/>
-    /// ticks of their piece's arrival, and the job may end in the very tick its last piece
+    /// split join the record during the configured window after arrival, and the job may end in the very tick its last piece
     /// arrived. A head that waits, or whose record is still being placed, holds up the
     /// clusters behind it.
     /// </para>
@@ -109,6 +108,7 @@ namespace Scrapyard.Engine.Loot
         private readonly ClusterTable _table;
         private readonly ILootWorld _world;
         private readonly LootSettings _settings;
+        private readonly int _ownSplitFrames;
         private readonly Action<string> _log;
 
         // First in, first out; the head is the only cluster worked on.
@@ -122,12 +122,14 @@ namespace Scrapyard.Engine.Loot
         /// <param name="content">Its rule sets and datapad sets are read when a piece is begun.</param>
         /// <param name="settings">Read at every <see cref="Add"/> and <see cref="Update"/>.</param>
         /// <param name="log">Gets whole lines with the "Scrapyard: " prefix. Null: the lines are lost.</param>
-        public LootQueue(ContentRegistry content, ClusterTable table, ILootWorld world, LootSettings settings, Action<string> log)
+        public LootQueue(ContentRegistry content, ClusterTable table, ILootWorld world, LootSettings settings, Action<string> log,
+            int ownSplitFrames = TrackingSettings.OwnSplitFrames)
         {
             _content = content;
             _table = table;
             _world = world;
             _settings = settings;
+            _ownSplitFrames = ownSplitFrames;
             _log = log;
         }
 
@@ -263,7 +265,7 @@ namespace Scrapyard.Engine.Loot
                     continue;
                 }
 
-                if (_table.Now - due.Added <= TrackingSettings.OwnSplitFrames || record.Placing)
+                if (TrackingSettings.WithinSplitWindow(_table.Now, due.Added, _ownSplitFrames) || record.Placing)
                     return;
                 if (budget == 0)
                     return;

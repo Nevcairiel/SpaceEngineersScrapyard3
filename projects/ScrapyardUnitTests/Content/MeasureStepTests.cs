@@ -3,6 +3,8 @@ using System.Linq;
 using Scrapyard.Engine.Content;
 using Scrapyard.Engine.Content.Definitions;
 using Scrapyard.Engine.Prefabs;
+using Scrapyard.Engine.Planning;
+using Scrapyard.UnitTests.Planning;
 using Scrapyard.UnitTests.Prefabs;
 using VRageMath;
 using Xunit;
@@ -35,6 +37,25 @@ namespace Scrapyard.UnitTests.Content
         {
             return Log.Messages.Where(m => m.Kind == Kinds.Structure && m.Id == id)
                 .Select(m => (m.Severity == ContentSeverity.Error ? "E: " : "W: ") + m.Text).ToList();
+        }
+
+        [Theory]
+        [InlineData(0.25f, false)]
+        [InlineData(0.75f, true)]
+        public void WorldBurialAppliesToBothMeasurementAndStanding(float burial, bool warning)
+        {
+            Game.With(Building("Shed").Grid(large: false, saved: MatrixD.CreateTranslation(5, -0.5, 0)).Armor(0, 0, 0).Build());
+            Game.With(Loose("Cart").Build());
+            var files = new FakeContentFiles();
+            files.AddFile(files.AddMod("A"), ContentFileReader.ManifestPath,
+                "<ScrapyardManifest SchemaVersion='1' Id='A'><Structure Prefab='Shed' GroundOffset='0'/>" +
+                "<Structure Prefab='Cart' GroundOffset='0'/>" + Theme + "</ScrapyardManifest>");
+            var registry = ContentLoader.Load(files, Game, burial);
+            Assert.Equal(warning, registry.Log.Messages.Any(m => m.Text.Contains("below the ground on flat terrain")));
+            var terrain = new FlatTerrain();
+            var frame = new MapFrame(terrain, new Vector3D(0, 300, 0));
+            Assert.Equal(-burial, PieceStand.At(terrain, frame, registry.Structures["A/Shed"], Vector2D.Zero, 0, true).Bottom);
+            Assert.Equal(0, PieceStand.At(terrain, frame, registry.Structures["A/Cart"], Vector2D.Zero, 0, true).Bottom);
         }
 
         [Fact]

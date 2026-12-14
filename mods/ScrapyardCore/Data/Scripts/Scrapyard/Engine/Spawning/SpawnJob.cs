@@ -45,11 +45,13 @@ namespace Scrapyard.Engine.Spawning
         private readonly PieceOutcome[] _outcomes;
         /// <summary>The steps a started piece was found still working.</summary>
         private readonly int[] _worked;
+        private readonly int _timeout;
         private readonly string[] _why;
         private readonly List<string> _failures = new List<string>();
 
-        public SpawnJob(ClusterPlan plan, long owner, IPieceFactory factory, long cluster)
+        public SpawnJob(ClusterPlan plan, long owner, IPieceFactory factory, long cluster, int pieceTimeoutTicks = SpawnSettings.PieceTimeoutTicks)
         {
+            _timeout = pieceTimeoutTicks;
             _plan = plan;
             Cluster = cluster;
             _owner = owner;
@@ -83,7 +85,7 @@ namespace Scrapyard.Engine.Spawning
             get { return _failures; }
         }
 
-        /// <summary>The blocks of the pieces the last step started: what it took from the tick's budget.</summary>
+        /// <summary>The blocks of the pieces the last step started: saturated at int.MaxValue for budget accounting.</summary>
         public int StartedBlocks { get; private set; }
 
         /// <summary>
@@ -121,7 +123,7 @@ namespace Scrapyard.Engine.Spawning
                 {
                     _handles[i] = _factory.Start(_plan.Pieces[i], _owner, new PieceTag { Cluster = Cluster, Piece = i });
                     _outcomes[i] = PieceOutcome.Started;
-                    StartedBlocks += _plan.Pieces[i].Structure.Piece.Blocks;
+                    StartedBlocks = (int)Math.Min(int.MaxValue, (long)StartedBlocks + _plan.Pieces[i].Structure.Piece.Blocks);
                 }
 
                 open |= _outcomes[i] == PieceOutcome.Waiting || _outcomes[i] == PieceOutcome.Started;
@@ -212,7 +214,7 @@ namespace Scrapyard.Engine.Spawning
                     Fail(index, handle.Failure);
                     break;
                 default:
-                    if (++_worked[index] > SpawnSettings.PieceTimeoutTicks)
+                    if (++_worked[index] > _timeout)
                     {
                         handle.Discard();
                         Fail(index, "it was not created in time");

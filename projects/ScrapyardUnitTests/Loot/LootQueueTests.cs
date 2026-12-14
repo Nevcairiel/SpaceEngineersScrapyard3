@@ -278,6 +278,24 @@ namespace Scrapyard.UnitTests.Loot
             Assert.Equal(new[] { Summary(1, 2, 0, 0) }, _lines);
         }
 
+        [Theory]
+        [InlineData(0)]
+        [InlineData(5)]
+        [InlineData(60)]
+        public void LootWaitsThroughTheConfiguredSplitWindow(int frames)
+        {
+            _queue = new LootQueue(_content, _table, _world, _settings, null, frames);
+            Rules("Mod/Loot", Counted("Loot", 1, 1, Cargo));
+            ClusterPlan plan = Open(1, 1);
+            Grid(1, 10, 0, B(Cargo, 10, 0));
+            Add(1, plan);
+            long since = _table.Now;
+            for (int i = 0; i < frames; i++) Assert.Empty(Tick());
+            Assert.True(TrackingSettings.WithinSplitWindow(_table.Now, since, frames));
+            Assert.False(TrackingSettings.WithinSplitWindow(_table.Now + 1, since, frames));
+            Assert.Equal(new[] { "Blocks 10", "Fill 1000 Loot" }, Tick());
+        }
+
         [Fact]
         public void AddingTheSameIdDuringTheWaitKeepsItsTick()
         {

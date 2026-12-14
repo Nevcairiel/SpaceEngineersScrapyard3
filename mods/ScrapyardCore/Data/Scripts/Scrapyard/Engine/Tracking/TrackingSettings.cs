@@ -14,5 +14,11 @@ namespace Scrapyard.Engine.Tracking
         /// engine's own making, from the blocks it removed, and stays in the cluster.
         /// </summary>
         public const int OwnSplitFrames = 2;
+
+        // Both attribution and the delay before loot use the same inclusive boundary.
+        public static bool WithinSplitWindow(long now, long since, int frames)
+        {
+            return now - since <= frames;
+        }
     }
 }

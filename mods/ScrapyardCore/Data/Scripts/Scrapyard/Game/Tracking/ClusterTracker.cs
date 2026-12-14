@@ -52,6 +52,8 @@ namespace Scrapyard.Game.Tracking
         private const string LogPrefix = "Scrapyard: ";
 
         private readonly Func<long, bool> _isPlayer;
+        private readonly long _memoryTicks;
+        private readonly int _ownSplitFrames;
         private readonly Dictionary<long, ClusterPlan> _expected = new Dictionary<long, ClusterPlan>();
         private readonly Dictionary<long, Watched> _watched = new Dictionary<long, Watched>();
 
@@ -72,8 +74,11 @@ namespace Scrapyard.Game.Tracking
         /// end. A table that was loaded is matched to the world before (<see cref="Load"/>).
         /// </para>
         /// </summary>
-        public ClusterTracker(ClusterTable table, Func<long, bool> isPlayer)
+        public ClusterTracker(ClusterTable table, Func<long, bool> isPlayer,
+            long memoryTicks = TrackingSettings.EndedClusterMemoryTicks, int ownSplitFrames = TrackingSettings.OwnSplitFrames)
         {
+            _memoryTicks = memoryTicks;
+            _ownSplitFrames = ownSplitFrames;
             Table = table;
             _isPlayer = isPlayer;
             table.GridDropped = Dropped;
@@ -278,7 +283,7 @@ namespace Scrapyard.Game.Tracking
             if (_unloaded)
                 return;
 
-            Table.Tick();
+            Table.Tick(_memoryTicks);
             HashSet<long> asking;
             lock (_lock)
             {
@@ -435,7 +440,7 @@ namespace Scrapyard.Game.Tracking
 
                 // A change of owners may be pending for another grid of the cluster.
                 Table.HoldEnds();
-                if (!watched.OwnSplit || Table.Now - watched.Arrived > TrackingSettings.OwnSplitFrames)
+                if (!watched.OwnSplit || !TrackingSettings.WithinSplitWindow(Table.Now, watched.Arrived, _ownSplitFrames))
                 {
                     Table.Untrack(original.EntityId);
                     AskOthers(record);

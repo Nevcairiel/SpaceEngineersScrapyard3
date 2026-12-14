@@ -74,6 +74,9 @@ namespace Scrapyard.Engine.Planning
         /// </summary>
         public int Cost { get; private set; }
 
+        // A final indivisible spot can carry the step past an int-sized budget.
+        internal long StepCost { get; private set; }
+
         /// <summary>
         /// Goes on until the spots tried in this call have cost the budget: a spot costs its
         /// samples, and 1 if it took none (<see cref="Cost"/>). While there is a spot left to
@@ -81,7 +84,7 @@ namespace Scrapyard.Engine.Planning
         /// </summary>
         public PlanState Step(int sampleBudget)
         {
-            int spent = 0;
+            StepCost = 0;
             while (State == PlanState.Running)
             {
                 if (!_work.MoveNext())
@@ -92,8 +95,8 @@ namespace Scrapyard.Engine.Planning
                     break;
                 }
 
-                spent += _work.Current;
-                if (spent >= sampleBudget)
+                StepCost += _work.Current;
+                if (StepCost >= sampleBudget)
                     break;
             }
 

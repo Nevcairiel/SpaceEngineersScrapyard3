@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using System.Xml.Serialization;
-using Scrapyard.Engine.Content;
 
 namespace Scrapyard.Engine.Settings
 {
@@ -16,10 +15,13 @@ namespace Scrapyard.Engine.Settings
     public static class WorldSettingsReader
     {
         private const string Root = "ScrapyardSettings";
+        // Match only at the next '<'. A malformed opener must never start a
+        // new search through the rest of the file at each successive '<'.
         private static readonly Regex Token = new Regex(
-            @"<!--.*?-->|<!\[CDATA\[.*?\]\]>|<\?.*?\?>|" +
-            @"<(?<close>/?)(?<name>[^\s<>/]+)(?<attributes>(?:[^""'<>/]|""[^""]*""|'[^']*')*)(?<empty>/?)>",
+            @"\G(?:<!--.*?-->|<!\[CDATA\[.*?\]\]>|<\?.*?\?>|" +
+            @"<(?<close>/?)(?<name>(?>[^\s<>/!?]+))(?<attributes>(?:[^""'<>/]|""[^""]*""|'[^']*')*)(?<empty>/?)>)",
             RegexOptions.Singleline);
+        private static readonly Regex EncodingName = new Regex(@"\bencoding\s*=\s*['""](?<encoding>[^'""]+)['""]");
         private static readonly Regex Version = new Regex(@"\A\s*Version\s*=\s*(?:""1""|'1')\s*\z");
 
         public static SettingsResolution Read(string xml, Func<string, SettingsRoot> deserialize)
@@ -28,8 +30,16 @@ namespace Scrapyard.Engine.Settings
             if (xml.IndexOf("<!DOCTYPE", StringComparison.Ordinal) >= 0)
                 return Unreadable("Remove the DOCTYPE declaration.");
             if (string.IsNullOrWhiteSpace(xml))
-                return Unreadable("Empty file. Restore a complete settings file from backup.");
-            if (ContentFileReader.RootName(xml) != Root)
+                return Unreadable("Empty file. Restore a backup or remove the empty file while stopped to regenerate on next load.");
+            if (xml.StartsWith("<?xml", StringComparison.Ordinal) && xml.Length > 5 && char.IsWhiteSpace(xml[5]))
+            {
+                int end = xml.IndexOf("?>", StringComparison.Ordinal);
+                if (end < 0) return Unreadable("Unfinished XML declaration.");
+                Match declaration = EncodingName.Match(xml.Substring(0, end));
+                if (declaration.Success && !string.Equals(declaration.Groups["encoding"].Value, "utf-8", StringComparison.OrdinalIgnoreCase))
+                    return Unreadable("Save as UTF-8 and correct the XML encoding declaration.");
+            }
+            if (!HasRoot(xml))
                 return Unreadable("Use <ScrapyardSettings> as the root.");
             try
             {
@@ -128,22 +138,47 @@ namespace Scrapyard.Engine.Settings
             public readonly List<Node> Children = new List<Node>();
         }
 
+        private static bool HasRoot(string xml)
+        {
+            int pos = 0;
+            while ((pos = xml.IndexOf('<', pos)) >= 0)
+            {
+                Match tag = Token.Match(xml, pos);
+                if (!tag.Success) return false;
+                if (tag.Groups["name"].Success)
+                    return tag.Groups["close"].Length == 0 && tag.Groups["name"].Value == Root;
+                pos += tag.Length;
+            }
+            return false;
+        }
+
+        // A serializer may stop at the root's closing tag. XML permits only
+        // space, tab and line endings between the surrounding markup.
+        private static bool XmlSpace(string text)
+        {
+            foreach (char c in text)
+                if (c != ' ' && c != '\t' && c != '\r' && c != '\n') return false;
+            return true;
+        }
+
         private static Node Scan(string xml)
         {
             Node root = null;
             var open = new Stack<Node>();
             int pos = 0;
-            foreach (Match tag in Token.Matches(xml))
+            int next;
+            while ((next = xml.IndexOf('<', pos)) >= 0)
             {
+                Match tag = Token.Match(xml, next);
+                if (!tag.Success) return null;
                 Node parent = open.Count == 0 ? null : open.Peek();
                 string text = xml.Substring(pos, tag.Index - pos);
-                if (text.IndexOf('<') >= 0) return null;
                 if (open.Count == 3)
                 {
                     parent.Text = text;
                     if (text.IndexOf('&') >= 0) parent.BadText = true;
                 }
-                else if (!string.IsNullOrWhiteSpace(text))
+                else if (!XmlSpace(text))
                 {
                     if (parent == null) return null;
                     parent.BadText = true;
@@ -177,7 +212,7 @@ namespace Scrapyard.Engine.Settings
                 else parent.BadText = true;
                 if (!empty) open.Push(node);
             }
-            return open.Count == 0 && xml.Substring(pos).Trim().Length == 0 ? root : null;
+            return open.Count == 0 && XmlSpace(xml.Substring(pos)) ? root : null;
         }
     }
 }

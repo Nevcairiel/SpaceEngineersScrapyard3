@@ -487,6 +487,20 @@ namespace Scrapyard.UnitTests.Tracking
             Assert.Single(_ended);
         }
 
+        [Theory]
+        [InlineData(0)]
+        [InlineData(4)]
+        public void LoadedEndedRowsUseTheCurrentWorldMemory(int memory)
+        {
+            _table.Placed(Open(new Vector3D(1, 0, 0)).Id);
+            var table = TableText.Read(TableText.Write(_table), out var error);
+            Assert.Null(error);
+            for (int i = 0; i < memory; i++) table.Tick(memory);
+            Assert.Single(table.Ended);
+            table.Tick(memory);
+            Assert.Empty(table.Ended);
+        }
+
         [Fact]
         public void AnEndedEntryIsForgottenAfterTheMemory()
         {

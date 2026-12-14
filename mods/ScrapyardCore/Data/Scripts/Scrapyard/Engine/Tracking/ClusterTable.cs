@@ -145,13 +145,13 @@ namespace Scrapyard.Engine.Tracking
         }
 
         /// <summary>One update has passed. Forgets the ended clusters that are older than the memory.</summary>
-        public void Tick()
+        public void Tick(long memoryTicks = TrackingSettings.EndedClusterMemoryTicks)
         {
             if (Now < long.MaxValue)
                 Now++;
             // Oldest first, as the clock only goes forward.
             int old = 0;
-            while (old < _ended.Count && Now - _ended[old].Ended > TrackingSettings.EndedClusterMemoryTicks)
+            while (old < _ended.Count && Now - _ended[old].Ended > memoryTicks)
                 old++;
             if (old > 0)
                 _ended.RemoveRange(0, old);

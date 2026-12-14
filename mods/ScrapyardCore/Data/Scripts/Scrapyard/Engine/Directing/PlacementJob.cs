@@ -91,7 +91,7 @@ namespace Scrapyard.Engine.Directing
         private int _ground;
 
         // The work of the step under way, as Step returns it.
-        private int _work;
+        private long _work;
 
         // A step is under way: a step from within it does nothing.
         private bool _stepping;
@@ -198,7 +198,7 @@ namespace Scrapyard.Engine.Directing
                 _stepping = false;
             }
 
-            return Math.Max(_work, 1);
+            return (int)Math.Min(int.MaxValue, Math.Max(_work, 1));
         }
 
         /// <summary>
@@ -348,10 +348,9 @@ namespace Scrapyard.Engine.Directing
                 while (true)
                 {
                     int samples = planJob.Samples;
-                    int cost = planJob.Cost;
                     state = planJob.Step(1);
                     Samples += planJob.Samples - samples;
-                    _work += planJob.Cost - cost;
+                    _work += planJob.StepCost;
                     if (Over || state != PlanState.Running || _work >= budget)
                         break;
                 }

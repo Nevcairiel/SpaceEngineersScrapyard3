@@ -8,6 +8,7 @@
 [first]
 core-is-linked
 signal-session
+settings-first
 planet-surface-query
 content-files-readable
 example-content-loads
@@ -27,6 +28,7 @@ signal-exchange
 clusters-tracked
 cluster-claimed
 split-parts
+split-custom-window
 split-three-parts
 runner-block-budget
 director-spawns
@@ -45,4 +47,5 @@ session-handover-load
 half-cluster-saved-second
 table-saved-second
 loot-not-after-load-second
+settings-second
 second-session-spawns
