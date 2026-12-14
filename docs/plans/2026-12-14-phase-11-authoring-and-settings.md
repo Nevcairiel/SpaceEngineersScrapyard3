@@ -455,6 +455,8 @@ Try both timestamp settings. Never change player preferences in the mod.
 
 See the [detailed Task 3b plan](2026-12-14-phase-11-task-3b-command-metadata.md)
 for command forms, generated output, parser compatibility and tests.
+The [verification notes](../Scrapyard-Implementation-Notes.md#phase-11-task-3b-command-metadata)
+record the generated help and parser comparison.
 
 Replace the hand-written help in `Engine/Commands/AdminCommand.cs`
 with help rendered from the command definitions. Cover `help`, `theme`,
@@ -469,7 +471,8 @@ Task 6 will update the director description and register
   input. Distinguish the temporary director switch from a saved change.
 - Use the same command names and forms for parser lookup and help.
   Keep server-side permission checks in place. Generate concise private
-  `/sy help` output using Task 3a's heading, grouping and byte limits.
+  `/sy help` output with `Commands (/sy [help])` as the heading and
+  Task 3a's grouping and byte limits.
   Keep fuller descriptions and examples available separately for Phase 13.
 - Test coverage in both directions. Fail on any command or supported
   form missing metadata, a duplicate entry or a documented form the

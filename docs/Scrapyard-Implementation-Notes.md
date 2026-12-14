@@ -3001,6 +3001,80 @@ all 2915 unit tests. Both reviewers checked the retained Torch evidence.
 
 ## Admin commands (design §9)
 
+### Phase 11 Task 3b command metadata
+
+The [Task 3b plan](plans/2026-12-14-phase-11-task-3b-command-metadata.md)
+is in `81d4e8e`. The core's `Engine/Commands/CommandCatalogue.cs` and
+`CommandDefinition.cs` bring the runtime package to 156 files.
+`CommandCatalogue.Default.All` exposes the six definitions in the
+order used for unknown-command suggestions. Help ranks place repeat
+before clusters. Both the client and the server use the same lookup
+for commands and unquoted options. The server still checks permissions
+before decoding. The existing readers handle quoting, numbers and GPS.
+An unquoted `at` can start a GPS token before command lookup.
+
+Each definition records its admin requirement, purpose, effects,
+argument groups, types, defaults and examples. A group with a default
+is optional. Choices within a group are exclusive. Both spawn commands
+accept seed and placement in either order. The shared placement
+argument accepts coordinates or one GPS entry. Metadata is available
+for the Phase 13 wiki generator. No command examples run on startup.
+
+**Generated private help.** The heading includes both help forms.
+The five other synopses and three shared hints use eight more rows.
+The body stays at 372 UTF-8 bytes before the ticket and separator.
+
+```text
+Commands (/sy [help])
+/sy theme <id> [seed <n>] [here | at <place>]
+/sy structure <id> [seed <n>] [here | at <place>]
+/sy repeat <cluster id> [here | at <place>]
+/sy clusters [within <metres>] (default 10000 m)
+/sy director [on | off] (until restart)
+Spawn ahead. Repeat defaults to original site.
+Quote IDs with spaces. Mod/Id for duplicates.
+Place = x y z or pasted GPS.
+```
+
+**Compatibility.** The unit tests expand optional groups, alternatives
+and orderings into 33 distinct forms. They check every parsed field
+for those forms and all 19 documented examples, reject foreign
+options, and verify that changing names in a separate catalogue
+changes both lookup and help. The reference tests build a fresh
+catalogue under each culture, en-US and de-DE. The in-game
+`commands-spawn` case checks all nine rows for both help requests
+through the session's server and keeps the ticket and promotion checks.
+
+The scratch harness `SY-Phase11-Work\Task3b\ParserCheck.cs` compared
+the parser at `efd148c` with the new build on the same 63876 inputs.
+The two binary results match byte for byte, including 2248 successes,
+61625 syntax errors and three unrelated inputs. Each result includes
+the input, acceptance flag and error text. Successful parses also
+include the kind and every parsed argument. This is a fixed corpus,
+including repeated inputs, plus deterministic randomized combinations.
+
+**Independent review.** Fable 5.2 found no blockers in the first
+run (`Suite-20261214-205610`) and reported identical parsed fields
+and errors on a separate corpus of 603411 inputs. The follow-up
+changes strengthened the field, culture and hint assertions and
+made the case-insensitive prefix explicit in the metadata.
+
+**Final suite, 2026-12-14.** Evidence under
+`SY-Phase11-Work\Task3b\Suite-20261214-210456`.
+Build clean, 3106 unit tests and 41 Torch cases (35 + 6) passed on
+01_211_019. Run `2026-12-14T20:08:49.4617665Z`. The two first scans
+were at 21:05:58.3788 and 21:08:49.4567 local. The help logged at
+21:07:46.5542 matched the approved body exactly after joining the log
+rows with LF. The dev server loads the checkout through a junction.
+All 156 runtime files matched the pre-run `Core.sha256` after the run.
+The final parser comparison matched the original baseline again.
+Torch stopped after the run.
+
+No Workshop update or stock-client session. The new heading and
+hint wording were verified on the server. Their screen rendering
+remains unobserved. Task 6 still owns the shorter director status
+and the separate `/sy diagnostics` report.
+
 ### Phase 11 Task 3a compact chat
 
 [Plan](plans/2026-12-14-phase-11-task-3a-compact-chat.md) in `c1c14f3`.
@@ -3920,7 +3994,7 @@ is still at the design stage.
     white space (the colour, or more) is part of the entry's word and not read, as the game
     does not read it: text glued to an entry without a space goes with it, so
     `…:#FF75C9F1:seed 5` takes no seed and `…:3:here` is no `here`. Errors, each followed
-    by `. /sy help shows how`: `at needs a GPS entry as the game copies it,
+    by `. /sy help`: `at needs a GPS entry as the game copies it,
     GPS:<name>:<x>:<y>:<z>:, or three numbers.` and then `Its name, after GPS:, runs past
     32 characters or has no colon after it` (the word is not quoted: past 32 characters it
     ends at the name's first space), `'GPS:My Base:1:2:3' ends before the colon after its

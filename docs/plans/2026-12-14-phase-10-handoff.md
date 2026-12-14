@@ -8,7 +8,7 @@ Both independent reviews found no blockers. The work is local on
 `master`. Check `git status -sb` and `git log -5 --oneline` before
 resuming. Push only on request.
 
-**Phase 11 is complete through Task 3a.** Task 1 [probe results](../Scrapyard-Implementation-Notes.md#phase-11-task-1-probe)
+**Phase 11 is complete through Task 3b.** Task 1 [probe results](../Scrapyard-Implementation-Notes.md#phase-11-task-1-probe)
 are in `ff57255` and `6cb0225`. Both probes live under `tests/probes/`.
 The [Task 2 plan](2026-12-14-phase-11-task-2-settings.md) is in `215ca4f`.
 The reader, template, validation and content origins are in `89637bc`,
@@ -23,24 +23,36 @@ load. Chat edits and live signal switching are still ahead.
 
 The [Task 3a plan](2026-12-14-phase-11-task-3a-compact-chat.md)
 is in `c1c14f3`. The code and tests are in `bdb52a4`.
-Read the [compact chat results](../Scrapyard-Implementation-Notes.md#phase-11-task-3a-compact-chat)
-before planning Task 3b. The latest suite passed 3078 unit tests and
-41 Torch cases (35 + 6). Keep the 372-byte help layout, private
-routing, multiline summaries and single-line answers when generating
-help from command metadata. The Unlisted development core stays on
-the player-tested `Chat-01`. The final `Chat-02` differs only in the
-theme status label. Include that wording in the next test upload.
+The [compact chat results](../Scrapyard-Implementation-Notes.md#phase-11-task-3a-compact-chat)
+are in `efd148c`. The Unlisted development core stays on the
+player-tested `Chat-01`. The final Task 3a build `Chat-02` differs
+only in the theme status label.
+
+The [Task 3b plan](2026-12-14-phase-11-task-3b-command-metadata.md)
+is in `81d4e8e`. The code and tests are in `ce0a7c3`.
+Read the [command catalogue results](../Scrapyard-Implementation-Notes.md#phase-11-task-3b-command-metadata)
+before planning [Task 4](2026-12-14-phase-11-authoring-and-settings.md#task-4--edit-admin-world-settings-from-chat).
+The latest suite passed 3106 unit tests and 41 Torch cases (35 + 6).
+Task 3b added two runtime scripts (156 files total). No Workshop
+update. Include the label change and the generated help in the next
+player build.
+
+Task 4 needs settings list, read, write and reset forms. Extend
+`CommandCatalogue`, the parser, compact help and examples together.
+The readers enforce types, optional arguments and order independently
+of the metadata. Extend the form matrix in `CommandCatalogueTests`
+with each new syntax and its expected parsed fields.
+Use Task 2's setting types and defaults. Keep the saved candidate
+separate from active service settings until the write is verified.
+
 For the Phase 11 non-admin check, try a command twice, reconnect to
 the same running server and try again. Only the first attempt should
 show the refusal. After promotion the next command should work.
 Task 3a covered these rules in code. The player runs used admin access.
 
-Task 2 covers world settings metadata. Hendrik added
-[Task 3b](2026-12-14-phase-11-authoring-and-settings.md#task-3b--command-metadata)
-for all existing commands and generated help, and
-[Task 5a](2026-12-14-phase-11-authoring-and-settings.md#task-5a--content-schema-metadata)
-for the full content XML schema. Both add coverage tests for future
-syntax. The wiki generator belongs to Phase 13.
+Task 2 covers world settings metadata and Task 3b covers existing
+commands. [Task 5a](2026-12-14-phase-11-authoring-and-settings.md#task-5a--content-schema-metadata)
+will cover the content XML schema. The wiki generator belongs to Phase 13.
 
 Hendrik approved the Phase 11 plan (`ec9c2a6`) with a checkpoint after Task 10.
 Hendrik reserved all world settings for admins. Content mods control

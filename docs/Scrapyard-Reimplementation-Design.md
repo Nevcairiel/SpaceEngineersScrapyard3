@@ -2027,7 +2027,10 @@ takes a line out of ordinary chat. The command stays in input history
 without a local echo. Only its sender sees the answer. A non-admin gets
 one refusal per sender per server session, including across reconnects.
 Promotion takes effect on the next request. Bare `/sy` and `/sy help`
-give the same short reference. Errors quote at most 40 UTF-16 units of
+give the same short reference. The [command catalogue](Scrapyard-Implementation-Notes.md#phase-11-task-3b-command-metadata)
+supplies command and option names to the parser and generates the
+synopses for chat. Add descriptions, defaults, effects and tested
+examples alongside any new form. Errors quote at most 40 UTF-16 units of
 a bad word. Content IDs are subject only to the message limit.
 
 - **`/sy theme <id> [seed <n>] [here | at <place>]`** spawns a given theme a few metres ahead
@@ -2087,7 +2090,7 @@ a bad word. Content IDs are subject only to the message limit.
   site or centre is not a finite number is refused with a line that says so, wherever it
   is to be placed. A theme or structure the content no longer has gets the lookup's own
   error.
-- **`/sy director` through Phase 11 Task 3a** says what the director (§5.1) is doing: whether it is on and, when
+- **`/sy director` through Phase 11 Task 3b** says what the director (§5.1) is doing: whether it is on and, when
   it is, how many placements are in flight (switched off, the header says only that, also
   while a spawn finishes); a line for each job with its player, theme, seed and state
   (queued, how many candidates tried, spawning); a line for each of up to eight players,
