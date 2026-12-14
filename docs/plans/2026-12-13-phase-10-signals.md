@@ -1112,15 +1112,19 @@ Any different upload needs its own staged-content and target confirmation.
   Keep the same `BelowHud` layer for the terminal and pause menu, without
   an additional menu or cursor check. Do not expose signals through the
   GPS list or alter the player's HUD setting.
-- Keep range, timing and screen math testable without game state. Reject
-  nonfinite coordinates and distances, include equality at visible range
-  (8000 m by default). Reject points at or behind the camera by forward
-  dot product before projecting. Apply `WorldToScreen` once per surviving
-  point. Reject invalid projections or x/y outside [−1, 1]. Map x to
-  `offset.X + (x + 1) * width / 2` and y to
-  `offset.Y + (1 - y) * height / 2`. Round once and check pixel bounds.
-  No edge arrows. Clip by projected centre and let the viewport crop
-  partially visible artwork. Reject invalid or empty viewports.
+- **Edge indicators requested by Hendrik, 2026-12-14.** Keep eligible
+  signals visible during the pulse even outside the camera view. Use
+  the character's inclusive visible range (8000 m by default). Reject
+  invalid positions, distances and viewports. For points in front use
+  `WorldToScreen` once. Map normalized x and y to window pixels including
+  the viewport offset and inverted y. For points beyond a side or corner,
+  intersect the direction from the viewport centre with an inset boundary.
+  At or behind the camera plane, use the camera's right and up components
+  directly so the arrow cannot flip or divide by zero. Choose right for
+  a point directly behind. Skip an undefined direction at the camera.
+  Keep the arrow in theme colour, with label and distance inside the
+  viewport. Return to the dot when in view. No independent timer or GPS
+  entry. The existing probe still clips off-screen points.
 - Draw a 16 × 16 px `WhiteDot` centred on the result. Draw the resolved
   label and nearest whole metres with the `White` font, centred 12 px
   below the icon centre at scale 0.7. Use the theme RGB for icon and
@@ -1136,8 +1140,9 @@ Any different upload needs its own staged-content and target confirmation.
   changed settings including large durations, no reset on refresh,
   empty and removed sets, respawn, disconnect, hidden discovery, overflow
   and recovery. Verify HUD modes, invalid inputs, inside/equal/outside
-  range, different camera and body, behind and off-screen rejection,
-  corners, nonzero offsets, two aspect ratios, rounding, RGB and label
+  range, different camera and body, all four edges, corners, points on
+  and behind the camera plane, transitions between dot and arrow,
+  nonzero offsets, two aspect ratios, rounding, RGB and label
   formatting. Exercise both ends with supplied transport and real scan.
 - Exercise role routing, delayed host readiness, immediate local reply,
   wrong channels/direction, no sends before registration, late callbacks,
@@ -1185,7 +1190,7 @@ Any different upload needs its own staged-content and target confirmation.
   reply, one client, the first set and teardown on reload. On the stock
   dedicated client repeat with the matching enabled test items. Spawn a
   Farm at an explicit site within 8 km but outside discovery range.
-  Check cycle timing and clearing,
+  Check cycle timing and clearing, edge directions while turning,
   menu behaviour, off-centre projection, changing distance, non-ASCII
   glyphs and readability at both resolutions with Hendrik. Keep broad
   gameplay acceptance, persistence and phase closeout in Task 7.
