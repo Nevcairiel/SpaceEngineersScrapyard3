@@ -830,10 +830,10 @@ appears in 7 spawners. Those values are written once:
   not anything takes the value from there.
 - An admin command shows an item's final values and where each came from (§9).
 
-**Engine settings defaults** (`Settings` element in a manifest). The content mod suggests values,
-and the world's own settings file (§9) overrides them. If two content mods suggest a value for
-the same setting, the one loaded later wins and the loader logs it. World-wide
-signal settings (§8a) are reserved for the admin.
+**Scope of content defaults.** Profiles, `Defaults` and individual
+definitions configure content. All engine-wide settings belong to
+the world admin (§9). A manifest `Settings` block is unsupported
+and cannot change a world value or its default.
 
 **Ranges are inclusive.** Wherever a value takes a range, both ends can come up: `Count="3-4"`
 gives 3 or 4, and a loot `Count="0-8"` fills anything from no block to 8 blocks. This holds for
@@ -1990,17 +1990,18 @@ for world settings, including the director's (§5.1).
   element inside a group. Generate documentation above each example
   with its purpose, default, units, valid values and chat timing.
   Start with all examples commented out. Active elements override
-  inherited values. Reset restores the commented default example.
+  built-in defaults. Reset restores the commented default example.
 - The file is portable across saves. Copy it unchanged into the
   destination's core storage folder. Missing or commented settings
-  inherit there. Saves sharing a storage root, session-name folder
+  use built-in defaults. Saves sharing a storage root, session-name folder
   and script assembly use the same file. Use distinct session names
   for independent settings and back up the XML separately.
 - Chat writes preserve comments and stop if a manual edit conflicts.
   Reload the world to adopt the edit or restore the previously loaded
   file to resume chat writes.
-- Which value applies: the world file, then a content mod's suggestion (§4.2), then the
-  engine's built-in default.
+- An explicit admin value in the world file takes precedence over
+  the engine's built-in default. Removing the value restores that
+  default independently of the content mod list and load order.
 - Contains world settings such as the director switch, distances,
   radii, per-area limit, per-tick budgets, chances and timing. Theme
   and structure values remain in content XML. Admins can inspect them.
@@ -2008,9 +2009,9 @@ for world settings, including the director's (§5.1).
   `/sy settings <key> <value>` writes it to the world file and
   `/sy settings reset <key>` removes the explicit world override.
   Changes to the world signal switch apply to connected players immediately.
-- The world file wins over content suggestions. Only the admin controls
-  the separate world signal switch, both signal ranges and both timers
-  (§8a). Content mods cannot suggest these values.
+- Only the admin controls global settings, including the world signal
+  switch, both ranges and both timers (§8a). Content authors control
+  the signal fields of their themes.
 
 **Admin chat commands** (server-side, admin-only; clients send them to the server with a
 secure message handler). All start with `/sy`; `/sy help` lists them. A line that starts

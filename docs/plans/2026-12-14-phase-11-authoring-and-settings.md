@@ -10,7 +10,7 @@ XML elements and portable settings, and asked to start Task 1.
 
 1. A server admin can inspect a setting, see where it came from, change
    it in chat and find that override in the world's XML file. Restarting
-   the world preserves the change. Resetting it restores inheritance.
+   the world preserves the change. Resetting it restores the built-in default.
 2. An admin can switch signals off and back on while players stay
    connected. A visit made while signals are off still counts.
 3. In creative mode an admin can request an authoring tool, equip it,
@@ -86,8 +86,10 @@ Code paths below are relative to the
 | 1 | Verify game capabilities | Document the working storage, camera, drawing and clipboard paths. |
 | 2–3 | World settings | Load a documented template and reuse a settings file unchanged in another save. |
 | 3a | Compact chat | Keep replies private and group related lines under one short sender. |
+| 3b | Command metadata | Generate `/sy help` for every existing command and verify the examples against the parser. |
 | 4 | Chat editing | Save, reset and restart with the expected overrides. |
 | 5 | Connected-player switch | Toggle signals without a reconnect, including a visit while off. |
+| 5a | Content schema metadata | Cover every manifest and content XML element and attribute, including context-specific rules. |
 | 6 | Diagnostics | Trace an incorrect value to its source and inspect placement decisions. |
 | 7–10 | Authoring checkpoint | Reproduce the car in the hangar from chat and verify settings independently of the handheld item. |
 | 11 | Batch measurement | Copy several complete slots for one parent in selection order. |
@@ -149,6 +151,28 @@ malformed or overlong values and extra arguments without changing
 anything. Each private chat message has a 1983-byte UTF-8 body budget
 including line breaks. Clipboard reports use a separate delivery path.
 
+## Reusable documentation metadata
+
+When defining metadata, keep the facts separate from XML comments,
+short chat messages and wiki formatting. Phase 13 owns the wiki generator.
+Apply this principle as each feature changes.
+
+- **Settings.** Generate the template comments and examples from the
+  same catalogue used for validation and settings help.
+- **Commands.** Keep syntax, argument types, optional and mutually
+  exclusive forms, permissions, effects and examples with the command
+  definitions. Use them for help and test examples against the parser.
+- **Content XML.** Build on the XML classes, `KnownNames` and their
+  consistency tests. Describe valid parents, attributes, children,
+  cardinality, value constraints, defaults and inheritance where they
+  are defined. Reuse those facts for diagnostics and reference examples.
+
+Task 2 covers world settings. [Task 3b](#task-3b--command-metadata)
+and [Task 5a](#task-5a--content-schema-metadata) cover all existing
+syntax. From then on, update the metadata and examples in the same
+change as each new or revised command or XML field. Keep the coverage
+tests in the normal unit suite.
+
 ## Settings contract
 
 Use `ScrapyardSettings.xml` in server world storage. The root has
@@ -160,7 +184,7 @@ to the admin file only. Keep the existing content XML conventions.
 Generate all groups on first use. Put each setting's documentation
 in a separate comment immediately above its commented-out example.
 The fresh template has zero active overrides. Missing and commented
-settings inherit. An active element is explicit even when its value
+settings use the built-in default. An active element is explicit even when its value
 equals the built-in default. This excerpt shows two active overrides
 after an admin has edited the file.
 
@@ -190,11 +214,10 @@ after an admin has edited the file.
   allowed range or choices and chat application time from that list.
   State in the file header that manual edits apply on world load.
   Use explicit C# 6 accessors. Keep typed settings per session.
-- For eligible global fields resolve each value from world override,
-  then the last usable manifest suggestion in load order, then built-in.
-  Log conflicting suggestions with both sources. Ignore rejected mods.
-  Reserve the world switches, global signal ranges and timers and
-  logging policy for the admin.
+- **Hendrik's Task 2 decision.** All global settings are admin-only.
+  Use the explicit world value or its built-in default. Content mods
+  have no role in this choice. A reset always returns to the built-in
+  default, regardless of which mods are loaded.
 - Accept only world keys in chat and in the world file. Reject theme
   and structure entries with a clear diagnostic. Theme weights,
   signal labels, colours, per-theme signal flags and structure fields
@@ -293,6 +316,8 @@ to the release package is needed to choose the approach.
 
 ### Task 2 — Define settings, validation and value sources
 
+Follow the [detailed Task 2 plan](2026-12-14-phase-11-task-2-settings.md).
+
 Keep this task pure. Inventory every consumer before introducing a key.
 Cover all 18 director fields, the startup switch, spawn budgets and
 timeout, tracking memory and split frames, loot budget, static burial,
@@ -307,11 +332,11 @@ against oversized footprints unless a measured need justifies a change.
   trigger and safe tick conversions. Retain the area and heading-life
   warnings with actual values. Validate visible durations and ranges
   against the signal encoder. Preserve the existing theme validators.
-- Replace the ignored `SettingsXml` placeholder and `NotYet`
-  flag in `KnownNames` for manifest settings. Update the two tests that
-  expect an ignored element. Test missing values, invalid fields,
-  conflicts, extension and replacement order, reserved settings,
-  duplicate ids, unknown names and explicit reset to inheritance.
+- Remove the `SettingsXml` placeholder and `NotYet` flag. Report a
+  manifest `Settings` block as unsupported and keep valid sibling
+  content. Test invalid fields, content inheritance, extension and
+  replacement order, duplicate ids, unknown names and explicit reset
+  to the built-in world default.
 - Test the admin template separately. Require one documented example
   per key. Activate each example and parse it with the world reader.
   Reject duplicate active elements and settings written as attributes.
@@ -328,8 +353,8 @@ inputs give deterministic values, origins and diagnostics.
 ### Task 3 — Store and wire world settings
 
 Read on the server in time for `ContentLoader.Load` and
-`ContentValidator.Run`. Resolve accepted manifest suggestions before
-validation that depends on settings. Apply owner checks after factions
+`ContentValidator.Run`. Resolve admin settings before validation
+that depends on them. Apply owner checks after factions
 exist. Pass the same resolved values to the session's consumers.
 
 - Replace hard-coded reads in the director and clearance checks,
@@ -346,8 +371,8 @@ exist. Pass the same resolved values to the session's consumers.
 - **Portability.** Copy the entire XML file into another save's core
   storage folder before loading it. Apply the same version and value
   validation as for a local file. Verify that explicit values travel
-  unchanged and omitted fields inherit from the destination's content
-  and defaults. No identity check or extra world variable is needed.
+  unchanged and omitted fields use built-in defaults, even with a
+  different mod list. No identity check or extra world variable is needed.
 - **Shared storage.** Saves using the same storage root, session-name
   folder and script assembly share a settings file. Document distinct
   session names for independently configured saves. Test that case
@@ -355,7 +380,7 @@ exist. Pass the same resolved values to the session's consumers.
   destination storage folder after a rename or Save As if needed.
 
 **Done when** a real two-start run proves that explicit overrides and
-inheritance work in the services that consume them, and ordinary worlds
+built-in defaults work in the services that consume them, and ordinary worlds
 without overrides behave as before.
 
 ### Task 3a — Compact chat for existing and new commands
@@ -377,6 +402,31 @@ line order and delayed completion. On a host and a remote client, check
 that a valid or malformed command has no echo, ordinary chat still works
 and each multiline message shows one `SY` and at most one timestamp.
 Try both timestamp settings. Never change player preferences in the mod.
+
+### Task 3b — Command metadata
+
+Replace the hand-written help in `Engine/Commands/AdminCommand.cs`
+with help rendered from the command definitions. Cover `help`, `theme`,
+`structure`, `clusters`, `repeat` and `director`, including bare `/sy`
+and every supported form. Keep existing syntax and behaviour.
+
+- Record each command's purpose, permissions, effects, argument names
+  and types, defaults, optional arguments, alternatives and examples.
+  Share rules for quoted and qualified ids, seeds, coordinates and GPS
+  input. Distinguish the temporary director switch from a saved change.
+- Use the same command names and forms for parser lookup and help.
+  Keep server-side permission checks in place. Generate concise private
+  `/sy help` output using Task 3a's grouping and byte limits. Keep fuller
+  descriptions and examples available separately for Phase 13.
+- Test coverage in both directions. Fail on any command or supported
+  form missing metadata, a duplicate entry or a documented form the
+  parser cannot reach. Parse examples without executing commands and
+  assert the resulting command and arguments. Cover conflicting options
+  and confirm every form appears in help without truncation.
+
+**Done when** all six commands have tested help and examples. Adding
+a command without metadata fails the suite. Task 4 registers the new
+settings commands here and uses Task 2's catalogue for key-specific help.
 
 ### Task 4 — Edit admin world settings from chat
 
@@ -402,7 +452,7 @@ pending the next world load separately.
    replace its generated commented example with the active element.
    If missing, insert the documented setting and its group as needed.
    Reset restores the commented default example in place and resumes
-   inheritance. Reset of an inherited field leaves the file unchanged.
+   the built-in default. Reset of an omitted field leaves the file unchanged.
    Preserve documentation, manual comments, formatting outside the
    edit and unrelated overrides. Keep a verified last-good
    copy before opening the original for writing. Write, close, read back
@@ -433,7 +483,7 @@ live signal switch.
 
 **Done when** a command can change and then reset an override in the
 same XML file an admin edits by hand. Restart tests must demonstrate
-both persistence and the return to inheritance.
+both persistence and the return to built-in defaults.
 
 ### Task 5 — Switch signals during play
 
@@ -484,6 +534,32 @@ while off and sees only surviving unvisited sites on re-enable. Repeat
 on a local host. The next world load uses the saved switch with an
 unchanged production core.
 
+### Task 5a — Content schema metadata
+
+Cover the full existing version 1 `ScrapyardManifest` and
+`ScrapyardContent` syntax. Keep world settings in Task 2's catalogue.
+Build on the XML classes, `KnownNames`, validators and value resolver.
+Preserve accepted content, validation behaviour and load order.
+
+- For each element and attribute describe its purpose, valid parents,
+  allowed children or text, required status, repetition, type, units,
+  constraints, defaults and inheritance where applicable. Include
+  examples and the effect of invalid input. Record parent-specific
+  rules when the same name has different meanings in different places.
+- Reuse existing schema facts and validation constants. Keep declared
+  defaults separate from the actual source of a loaded value recorded
+  in Task 2. Make both available to Task 6 diagnostics and expose the
+  metadata to the future wiki generator without loading a game world.
+- Extend `KnownNamesTests` and the complete content fixture. Compare
+  supported elements, parent-child relationships and attributes against
+  the metadata in both directions. Fail on missing, duplicate or stale
+  entries. Load examples in valid contexts through the real content
+  loader and check representative defaults, overrides and errors.
+
+**Done when** every supported XML element and attribute has a tested
+description in each applicable context. Adding syntax without metadata
+fails the suite. Existing valid content resolves as before.
+
 ### Task 6 — Diagnostics and logging
 
 **On join.** Once content and owner checks finish and the client is
@@ -516,8 +592,9 @@ and exception messages for server paths before including them.
   file, definition, field, offending value and remedy where available.
   Keep diagnostics for rejected definitions. If there are no messages,
   say so in chat and leave the clipboard alone.
-- Keep `/sy show` read-only. Report resolved content fields and their
-  sources, including inherited defaults and replacements. Use
+- Keep `/sy show` read-only. Use Task 5a's field descriptions and
+  Task 2's recorded sources to explain resolved content values,
+  including inherited defaults and replacements. Use
   `/sy settings <key>` for the source of a world setting.
 
 **Clipboard delivery shared with Tasks 9 and 11–14.** Keep chat on 21337,
@@ -918,7 +995,7 @@ physics or grid splits. Verify no real blocks or items change.
    Confirm the parent persists until cleared and only the requesting
    client receives the result.
 3. On a dedicated server verify registration while signals are off,
-   live switch changes, reset to inheritance, an edit that takes effect
+   live switch changes, reset to built-in defaults, an edit that takes effect
    on next load, persistence, invalid input and a conflicting manual
    edit. Check the join notice with a known validation error. Verify
    the previous clipboard survives joining and both report commands

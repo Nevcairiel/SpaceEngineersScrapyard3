@@ -11,13 +11,23 @@ resuming. Push only on request.
 **Phase 11 Task 1 is complete.** Hendrik approved the
 [probe results](../Scrapyard-Implementation-Notes.md#phase-11-task-1-probe)
 after Fable 5.2's review. Commit `ff57255` includes the code, tests
-and both probes under `tests/probes/`. Next, plan [Task 2 — settings, validation
-and value sources](2026-12-14-phase-11-authoring-and-settings.md#task-2--define-settings-validation-and-value-sources).
+and both probes under `tests/probes/`. Hendrik approved the reviewed
+[Task 2 plan](2026-12-14-phase-11-task-2-settings.md) for implementation.
+
+Task 2 covers world settings metadata. Hendrik added
+[Task 3b](2026-12-14-phase-11-authoring-and-settings.md#task-3b--command-metadata)
+for all existing commands and generated help, and
+[Task 5a](2026-12-14-phase-11-authoring-and-settings.md#task-5a--content-schema-metadata)
+for the full content XML schema. Both add coverage tests for future
+syntax. The wiki generator belongs to Phase 13.
 
 Hendrik approved the Phase 11 plan (`ec9c2a6`) with a checkpoint after Task 10.
-Hendrik requested world settings only. Keep the XML portable across
+Hendrik reserved all world settings for admins. Content mods control
+their own definitions only. Reset returns to the built-in world
+default regardless of load order. Keep the XML portable across
 saves with just `Version` on the root and one documented element per
-setting inside its group. Commented examples inherit. A key alone reads the value,
+setting inside its group. Commented settings use built-in defaults.
+A key alone reads the value,
 a supplied value writes it directly to the world file and `reset`
 removes the override. Signal switching applies immediately to connected
 players. Theme and structure inspection stays read-only. On join,
