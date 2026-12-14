@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Scrapyard.AuthoringProbe;
 using Scrapyard.Engine.Content;
 using Scrapyard.Engine.Content.Definitions;
 using Scrapyard.Engine.Planning;
@@ -116,6 +117,44 @@ namespace Scrapyard.UnitTests.Signals
             Assert.Equal(2, _requests);
             Assert.Equal(2, _sent.Count);
             Assert.All(_sent, packet => Assert.Equal(23, packet.Length));
+        }
+
+        [Fact]
+        public void ProbeHelloRestoresDeliveryAfterRosterGapAndLostRefresh()
+        {
+            // Exercise the probe cadence against the existing registration endpoint.
+            // A new connection key also gives the receiver a fresh sequence space.
+            var hello = new HelloSchedule();
+            var first = Guid.NewGuid();
+            Body();
+            Place();
+            Assert.True(hello.Begin(1));
+            _server.Receive(Channel, SignalWire.Register(first), 1, false);
+            Assert.Equal(SignalKind.Acknowledge, SignalWire.ReadReply(_sent.Single(), first).Kind);
+            hello.Received(1);
+            Sample();
+            Assert.Single(SignalWire.ReadReply(_sent.Last(), first).Markers);
+            _roster.Clear();
+            Sample();
+            Assert.Equal(0, _server.Registrations);
+            Body();
+            Place(6000);
+            Sample(14);
+            Assert.Equal(2, _sent.Count);
+            for (int tick = 2; tick < 1801; tick++) Assert.False(hello.Begin(tick));
+            Assert.True(hello.Begin(1801)); // Drop this request.
+            Sample();
+            Assert.Equal(2, _sent.Count);
+            for (int tick = 1802; tick < 1921; tick++) Assert.False(hello.Begin(tick));
+            Assert.True(hello.Begin(1921));
+            var next = Guid.NewGuid();
+            _server.Receive(Channel, SignalWire.Register(next), 1, false);
+            Assert.Equal(SignalKind.Acknowledge, SignalWire.ReadReply(_sent.Last(), next).Kind);
+            hello.Received(1922);
+            Sample();
+            Assert.Equal(2, SignalWire.ReadReply(_sent.Last(), next).Markers.Length);
+            Assert.False(hello.Begin(3721));
+            Assert.True(hello.Begin(3722));
         }
 
         [Fact]

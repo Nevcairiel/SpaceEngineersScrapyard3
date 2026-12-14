@@ -11,25 +11,28 @@ namespace Scrapyard.UnitTests
     /// </summary>
     public class ModScriptsAreCheckedTests
     {
-        // Folders, relative to "mods", whose scripts a project compiles.
+        // Folders, relative to the repository root, whose scripts a project compiles.
         private static readonly string[] CompiledFolders =
         {
             // ScrapyardCore.csproj and ScrapyardTests.csproj
-            @"ScrapyardCore\Data\Scripts\Scrapyard\",
+            @"mods\ScrapyardCore\Data\Scripts\Scrapyard\",
             // ScrapyardSignalProbe.csproj
-            @"ScrapyardSignalProbe\Data\Scripts\ScrapyardSignalProbe\",
+            @"tests\probes\ScrapyardSignalProbe\Data\Scripts\ScrapyardSignalProbe\",
+            // ScrapyardAuthoringProbe.csproj
+            @"tests\probes\ScrapyardAuthoringProbe\Data\Scripts\ScrapyardAuthoringProbe\",
             // ScrapyardTests.csproj
-            @"ScrapyardTests\Data\Scripts\ScrapyardTests\Tests\",
+            @"mods\ScrapyardTests\Data\Scripts\ScrapyardTests\Tests\",
             // The link to the core's scripts made by tools\Link-Mods.ps1: the same files again.
-            @"ScrapyardTests\Data\Scripts\ScrapyardTests\Core\",
+            @"mods\ScrapyardTests\Data\Scripts\ScrapyardTests\Core\",
         };
 
         [Fact]
         public void EveryScriptInAModIsCompiledByAProject()
         {
-            string mods = Path.Combine(RepositoryPaths.Root, "mods") + Path.DirectorySeparatorChar;
-            var unchecked_ = Directory.GetFiles(mods, "*.cs", SearchOption.AllDirectories)
-                .Select(file => file.Substring(mods.Length))
+            string root = RepositoryPaths.Root + Path.DirectorySeparatorChar;
+            var unchecked_ = new[] { "mods", @"tests\probes" }
+                .SelectMany(folder => Directory.EnumerateFiles(Path.Combine(root, folder), "*.cs", SearchOption.AllDirectories))
+                .Select(file => file.Substring(root.Length))
                 .Where(file => !CompiledFolders.Any(folder => file.StartsWith(folder, StringComparison.OrdinalIgnoreCase)))
                 .ToArray();
             Assert.Empty(unchecked_);

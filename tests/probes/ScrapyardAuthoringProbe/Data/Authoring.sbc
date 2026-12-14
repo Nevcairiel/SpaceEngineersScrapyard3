@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <!-- The game merges category entries by Name. Keep the existing tools. -->
+  <CategoryClasses>
+    <Category xsi:type="MyObjectBuilder_GuiBlockCategoryDefinition">
+      <Id Type="MyObjectBuilder_GuiBlockCategoryDefinition" Subtype="SYProbeCharacterTools" />
+      <DisplayName>DisplayName_Category_CharacterTools</DisplayName>
+      <Name>Section0_Position2_CharacterTools</Name>
+      <SearchBlocks>false</SearchBlocks>
+      <IsToolCategory>true</IsToolCategory>
+      <ItemIds>
+        <string>PhysicalGunObject/SYAuthoringProbe</string>
+      </ItemIds>
+    </Category>
+    <Category xsi:type="MyObjectBuilder_GuiBlockCategoryDefinition">
+      <Id Type="MyObjectBuilder_GuiBlockCategoryDefinition" Subtype="SYProbeCharacterItems" />
+      <DisplayName>DisplayName_Category_CharacterItems</DisplayName>
+      <Name>Section0_Position1_CharacterItems</Name>
+      <SearchBlocks>false</SearchBlocks>
+      <IsToolCategory>true</IsToolCategory>
+      <ItemIds>
+        <string>PhysicalGunObject/SYAuthoringProbe</string>
+      </ItemIds>
+    </Category>
+  </CategoryClasses>
+  <!-- Inert datapad. The generic tool has no built-in actions or crafting recipe. -->
+  <PhysicalItems>
+    <PhysicalItem xsi:type="MyObjectBuilder_ToolItemDefinition">
+      <Id Type="MyObjectBuilder_PhysicalGunObject" Subtype="SYAuthoringProbe" />
+      <DisplayName>SY Authoring Tool (probe)</DisplayName>
+      <Public>false</Public>
+      <Icon>Textures\SYAuthoringProbe.dds</Icon>
+      <Size><X>0.2</X><Y>0.1</Y><Z>0.2</Z></Size>
+      <Mass>0.2</Mass>
+      <Volume>0.4</Volume>
+      <Model>Models\Items\Datapad_Item.mwm</Model>
+      <PhysicalMaterial>Metal</PhysicalMaterial>
+      <CanStack>false</CanStack>
+    </PhysicalItem>
+  </PhysicalItems>
+  <HandItems>
+    <HandItem xsi:type="MyObjectBuilder_HandItemDefinition">
+      <Id Type="MyObjectBuilder_HandToolBase" Subtype="SYAuthoringProbe" />
+      <PhysicalItemId Type="MyObjectBuilder_PhysicalGunObject" Subtype="SYAuthoringProbe" />
+      <FingersAnimation>HoldingTool</FingersAnimation>
+      <BlendTime>0.2</BlendTime>
+      <ItemPosition><X>0.22</X><Y>-0.24</Y><Z>-0.51</Z></ItemPosition>
+      <ItemWalkingPosition><X>0.22</X><Y>-0.25</Y><Z>-0.51</Z></ItemWalkingPosition>
+      <ItemPositioning>TransformFromData</ItemPositioning>
+      <ItemPositioningWalk>TransformFromData</ItemPositioningWalk>
+    </HandItem>
+  </HandItems>
+</Definitions>

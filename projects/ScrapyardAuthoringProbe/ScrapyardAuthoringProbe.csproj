@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Compiles the standalone authoring probe for the whitelist check. The game compiles the
+       same files itself; nothing built here is shipped. -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <RootNamespace>Scrapyard.AuthoringProbe</RootNamespace>
+    <AssemblyName>ScrapyardAuthoringProbe</AssemblyName>
+    <LangVersion>6</LangVersion>
+    <!-- The game compiles the scripts without assembly attributes. -->
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Mal.Mdk2.ModAnalyzers" Version="2.1.15">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Mal.Mdk2.References" Version="2.2.8">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\..\tests\probes\ScrapyardAuthoringProbe\Data\Scripts\ScrapyardAuthoringProbe\**\*.cs" LinkBase="AuthoringProbe" />
+    <!-- Compile the fixture for the analyzer, but stage it only in disposable ground test worlds. -->
+    <Compile Include="..\..\tests\authoring\GroundTrial.cs" Link="TestWorld\GroundTrial.cs" />
+  </ItemGroup>
+</Project>

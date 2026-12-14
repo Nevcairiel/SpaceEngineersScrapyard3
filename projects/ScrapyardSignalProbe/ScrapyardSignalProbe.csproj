@@ -20,6 +20,6 @@
     </PackageReference>
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="..\..\mods\ScrapyardSignalProbe\Data\Scripts\ScrapyardSignalProbe\**\*.cs" LinkBase="SignalProbe" />
+    <Compile Include="..\..\tests\probes\ScrapyardSignalProbe\Data\Scripts\ScrapyardSignalProbe\**\*.cs" LinkBase="SignalProbe" />
   </ItemGroup>
 </Project>
