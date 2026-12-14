@@ -3001,6 +3001,227 @@ all 2915 unit tests. Both reviewers checked the retained Torch evidence.
 
 ## Admin commands (design §9)
 
+### Phase 11 Task 5 live signals
+
+The [Task 5 plan](plans/2026-12-14-phase-11-task-5-live-signals.md)
+is in `3cdeafd`. The chat switch uses the same verified file operation
+as the other keys. Thirty-one settings now accept chat edits.
+`Logging.Debug` still requires XML until Task 6. A verified no-op
+reconciles an activation mismatch. A matching live value leaves
+registrations, delivery and pulse timing alone. A failed write does
+not switch. A verified change still applies if cleanup failed.
+The reply reports the server state. Receipt by players is asynchronous.
+
+**Control.** Version 2 uses reliable channel 21338. Register, State
+and Confirm use 22, 31 and 30 bytes. State carries the server's current
+switch revision and enabled bit. Only a matching Confirm promotes a
+candidate. A later Register with a different GUID cannot evict the
+current connection by itself. Each sender has at most one candidate
+beside its current connection. The server accepts one Register per
+sender per tick and at most 256 sender IDs. The server retries
+unconfirmed State at intervals of 120, 240, 480, 960 and then 1800 ticks.
+After 3600 ticks without contact it checks a confirmed peer with a
+repeat State. Expiry is 5400 ticks. A missed roster sample forces
+fresh delivery on return without dropping the registration.
+
+**Delivery.** A verified transition discards per-player delivery state
+before sending the first notification. A client accepts data only for
+its current enabled revision. Part headers use 48 bytes and part zero
+carries 16 more. A set still fits 2560 maximum-length labels or 6015
+default labels across 64 parts. The smallest labels now fit 6975.
+An established live player gets a set on the next successful enabled
+scan. If data preceded confirmation, the first confirmation forces
+a fresh sequence on the next live sample. Switch, reconnect and
+unload can interrupt an in-flight batch. The HUD uses the revision to
+start a new pulse even when no draw happened between off and on.
+
+**Automated checks.** The offline run under
+`SY-Phase11-Work\Task5\Suite-20261214-230246` used 01_211_019.
+Build clean, 3263 unit tests and 41 Torch cases (35 + 6) passed.
+Run `2026-12-14T22:06:47.2554635Z` matches the second start. The
+first scans were at 23:04:00 and 23:06:47 local. All 159 core files
+matched the pre-run manifest after the run. Both settings files and
+their backups were retained. Torch stopped.
+
+`settings-first` used the real session to switch on, off, on and
+reset, checking the switch and original template bytes. The two-start
+settings checks still passed. `commands-spawn` covered refusal with
+a supplied non-admin. `signal-session` checked sender zero through
+the game. `signal-exchange` ran the new wire and retry logic inside
+Torch with supplied send operations. Loss, reordering, different clock
+speeds, nested sends and multiple clients are simulated checks.
+
+**Idle check.** `Task5\Idle\Idle.cs` and `Idle.csv` cover 36000
+simulation ticks after 3600 warm-up ticks with the switch off. The
+net48 harness times server control, all simulated client updates,
+in-memory delivery and the scan together. With an empty table the
+0, 1, 16 and 256 client runs took 0.630, 1.108, 7.822 and 117.152 ms
+respectively for the full loop. No player query ran. Each connection
+used 20 renewals totalling 1660 payload bytes. A nonempty control made
+300 roster queries and recorded discovery whenever a player was present.
+Every run had zero selections and zero marker packets. These times
+exclude real networking and game roster costs.
+
+**Player checks.** The staged `Signals-01` core matches the December 14 suite.
+Its manifest SHA-256 is
+`8379969931791AAA6F94EEDDD3D63E583CF6ECFBEC6DE84C77189945D0795E72`.
+The fresh offline `SY11 Signals Local` copy matched all 159 core and
+21 unchanged example files.
+
+With Hendrik's approval the Unlisted test core `3856055120` was updated
+to `Signals-01` on 2026-12-14. The publisher verified ownership and
+Unlisted visibility. The loopback server downloaded it at 23:08:52
+local and matched 159/159 core and 21/21 unchanged example files.
+Game 01_211_019 loaded the fresh `SY11 Signals` world and created the
+settings file with no overrides. The probe was unchanged.
+
+The stock client matched both downloads and registered with signals
+off at client tick 1. The server recorded confirmation of revision 1
+at tick 7062, then renewals at ticks 8907, 10707 and 12507. Hendrik
+confirmed the default-off reply and no pulsing markers. The director
+placed Farm 1 before the temporary stop. The 23:11:46 save in
+`Remote-OffStart` shows it live and undiscovered, 2997.6 m from
+EarthEasyStation with a discovery reach of 2056.7 m.
+
+Farm 1 served as the first site. Hendrik placed Farm 2 with seed
+`1563990494` and reported no pulsing markers. The 23:13:46 save
+in `Remote-OffBoth` shows both live and undiscovered. Farm 2 was
+3509 m from the station with a discovery reach of 2027 m. The
+settings file still had no active switch override.
+
+At 23:14:33.862 the server logged the enable command. The client
+received revision 2 at 23:14:33.877 and the server recorded confirmation
+at tick 19783. It sent the first 150-byte set at tick 19801. The client
+logged two markers at 23:14:34.196. Hendrik saw both pulse without
+reconnecting. `Remote-FirstOn.xml` contains the explicit true override.
+
+The server logged disable at 23:15:50.395, the client received revision
+3 at 23:15:50.411 and the server recorded confirmation at 23:15:50.429.
+Hendrik reported that both markers disappeared mid-pulse and stayed
+hidden. The next renewal confirmed the same disabled revision.
+`Remote-MidPulseOff.xml` contains the explicit false override.
+
+**Discovery while off and client interruption.** The 23:16:46
+backup had both Farms undiscovered. The 23:17:46 backup shows Farm 1
+discovered and Farm 2 still undiscovered. Both remained live. The
+saved character was 2336.6 m from Farm 1, outside its 2056.7 m reach,
+and 3640.4 m from Farm 2. See `Remote-OffDisconnect/save-distances.csv`
+and the 23:19:46 table extract. The XML still contained false.
+
+The stock client logged `DXGI_ERROR_DEVICE_REMOVED` at 23:17:07.204
+and a render exception. The server recorded a connection failure at
+23:17:27 and continued saving. The underlying graphics failure is
+unexplained. The first live enable and disable were uninterrupted.
+
+On reconnect the client registered with signals off at revision 4.
+Hendrik enabled them again at 23:22:13.812. Revision 5 arrived at
+23:22:13.827 and the client logged a complete set of one at
+23:22:14.198. Hendrik saw only Farm 2. The 23:22:46 save in
+`Remote-BeforeRestart` shows both live and only Farm 1 discovered.
+The XML matched the first enabled file byte for byte. The rejoined
+client still matched both package manifests.
+
+The client disconnected at 23:23:10. The stopped world's checkpoint
+and sector hashes matched the 23:22:46 connected save. The restarted
+server read one override at 23:23:49, with `Signals.Enabled` still
+true. The core and example matched the same manifests. The temporary
+director switch reverted to on.
+
+On the next join the client received enabled revision 1 at tick 2
+and one marker at tick 88 without a settings command. Hendrik saw
+Farm 2 pulse automatically while Farm 1 stayed hidden. The 23:28:41
+save in `Remote-RestartOn` confirms the same two Farms and discovery
+flags. The client matched both manifests again.
+
+At 23:30:39.180 the server logged reset. The client received disabled
+revision 2 at 23:30:39.213 and the server recorded confirmation at
+23:30:39.229. Hendrik confirmed the default-off reply and no further
+pulse for 20 seconds. In `Remote-Reset` the main XML matches the
+original template byte for byte and the backup matches the enabled
+file. No pending file remained. Both discovery flags were unchanged.
+After disconnect the player server stopped and the original server
+configuration matched its backup. The Unlisted test core remains on
+the approved build.
+
+**Local host, 2026-12-15.** In `SY11 Signals Local` the host loaded
+the default template and confirmed disabled revision 1 on tick 1.
+The same revision was confirmed at ticks 1801, 3601 and 5401.
+Hendrik confirmed signals were off. The director placed Works 1
+(seed 1833342837) before the temporary director stop.
+
+The 00:14:24 save in `Local-OffBoth` shows Works 1 and Farm 2
+live and undiscovered. The settings file had no active switch
+override. Works was 3593.5 m from the station with a discovery
+reach of 2138.6 m. Farm was 3509 m away with a reach of 2027 m.
+
+The host applied and confirmed enabled revision 2 at tick 17057.
+At the next scan, tick 17161, it sent and received one 150-byte
+packet containing both markers. Hendrik saw both pulse together.
+`Local-FirstOn.xml` matched the dedicated server's enabled XML.
+
+Hendrik saw the markers disappear immediately on disable. The host
+applied and confirmed disabled revision 3 at tick 26225. The next
+renewal confirmed the same state at tick 27001.
+`Local-MidPulseOff.xml` matched the dedicated server's disabled XML.
+
+The 00:22:41 save in `Local-OffVisit` retained the same disabled XML.
+Works 1 was discovered and still live. The saved character was
+3620.8 m from its centre, outside discovery reach again. Farm 2
+remained live and undiscovered at 3489.5 m.
+
+The host logged re-enable at 00:23:20.797. The 00:23:46 save in
+`Local-BeforeReload` retained both cluster rows unchanged. The main XML
+matched the first enabled file and its backup matched the disabled file.
+The host had reached the 24-entry control log limit before this change,
+so no packet count was logged for the second enable.
+
+A second save finished at 00:24:23 before the reload. Between the two
+saves the only table change was the tick, from 46023 to 48124. The
+host read one override at 00:24:32 and received enabled revision 1
+and one marker on tick 1. Hendrik confirmed that of the original
+two sites, only Farm 2 pulsed both before and after reload. The
+director placed a separate Farm 3 after the first packet.
+
+Reset applied and was confirmed on tick 3747. Hendrik confirmed
+the default-off reply and no markers for 20 seconds of unpaused
+play. The `Local-Reset` XML matches the original template exactly,
+the backup matches the enabled file and no pending file remained.
+The checkpoint, sector and table matched `Local-ReloadOn` after
+returning to the menu without saving. Farm 3 was not saved.
+
+**Review and final checks.** Fable 5.2 approved the result and
+reproduced the missing log entry on the local host. Routine renewals
+used up the 24 control messages available for the session. The server
+now counts every valid confirmation but reports only the first one
+for each peer and revision. The cap still applies to real changes.
+A host test runs 30 renewals before enabling and checks the switch
+and first set in the log. Two more tests cover a client running at
+one quarter of server speed that misses the silence check, and a
+full table of 256 confirmed peers. The client recovers after expiry.
+The full table refuses a newcomer until one peer expires and limits
+capacity warnings to one per 3600 ticks.
+
+The final offline suite in `Task5\Suite-20261215-003644` built with
+zero warnings and errors. All 3266 unit tests and 41 Torch cases
+(35 + 6) passed. Run `2026-12-14T23:40:31.5637651Z` matches the
+second start. First scans were at 00:37:46 and 00:40:31 local on
+December 15. All 159 core hashes matched before and after the run.
+Both settings files and backups were retained. Torch stopped.
+Only `SignalServer.cs` and `SignalLink.cs` differ from the 159-file
+player build. The logging change was tested offline. The Workshop
+item remains on `Signals-01`.
+
+**Coverage limits.** For both visits, saves show the discovery flag
+changing while signals were off. Neither run captured the character
+inside the discovery radius or established how many scans saw it
+there. The pre-reload local marker count rests on Hendrik's report.
+These stock runs used one player. Two simultaneous
+players, a remote client on a player-hosted world, live EOS and
+multi-user load remain open. The dedicated client reconnected after
+the graphics error described above. Single player covered the full
+off/on/off/visit/on sequence without reconnecting. Task 16 still
+needs a real non-admin denial.
+
 ### Phase 11 Task 4 chat settings
 
 The [approved plan](plans/2026-12-14-phase-11-task-4-chat-settings.md)

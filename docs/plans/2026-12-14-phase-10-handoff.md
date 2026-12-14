@@ -8,7 +8,8 @@ Both independent reviews found no blockers. The work is local on
 `master`. Check `git status -sb` and `git log -5 --oneline` before
 resuming. Push only on request.
 
-**Phase 11 is complete through Task 4.** Task 1 [probe results](../Scrapyard-Implementation-Notes.md#phase-11-task-1-probe)
+**Phase 11 is complete through Task 5.** Next is Task 5a, content schema metadata.
+Task 1 [probe results](../Scrapyard-Implementation-Notes.md#phase-11-task-1-probe)
 are in `ff57255` and `6cb0225`. Both probes live under `tests/probes/`.
 The [Task 2 plan](2026-12-14-phase-11-task-2-settings.md) is in `215ca4f`.
 The reader, template, validation and content origins are in `89637bc`,
@@ -24,9 +25,7 @@ load.
 The [Task 3a plan](2026-12-14-phase-11-task-3a-compact-chat.md)
 is in `c1c14f3`. The code and tests are in `bdb52a4`.
 The [compact chat results](../Scrapyard-Implementation-Notes.md#phase-11-task-3a-compact-chat)
-are in `efd148c`. The Unlisted development core stays on the
-player-tested `Chat-01`. The final Task 3a build `Chat-02` differs
-only in the theme status label.
+are in `efd148c`. Task 5 superseded the Workshop build `Chat-01`.
 
 The [Task 3b plan](2026-12-14-phase-11-task-3b-command-metadata.md)
 is in `81d4e8e`. The code and tests are in `ce0a7c3`.
@@ -35,13 +34,20 @@ are in `9ef16ab`.
 
 The [Task 4 plan](2026-12-14-phase-11-task-4-chat-settings.md) is in
 `3ce1274`. The code and tests are in `237d444`.
-Read the [verified chat settings results](../Scrapyard-Implementation-Notes.md#phase-11-task-4-chat-settings)
-before planning [Task 5](2026-12-14-phase-11-authoring-and-settings.md#task-5--switch-signals-during-play).
-The latest suite passed 3224 unit tests and 41 Torch cases (35 + 6).
-The core now has 159 runtime files. No Workshop update. The next
-player build should include the new theme status label, generated
-help and settings commands. Keep the command form and example tests
-in sync with each syntax change.
+The [verified chat settings results](../Scrapyard-Implementation-Notes.md#phase-11-task-4-chat-settings)
+are in `620596d`.
+
+The [Task 5 plan](2026-12-14-phase-11-task-5-live-signals.md) is in
+`3cdeafd`. The code and tests are in `11075d8`.
+Read the [live signal results](../Scrapyard-Implementation-Notes.md#phase-11-task-5-live-signals)
+before planning [Task 5a](2026-12-14-phase-11-authoring-and-settings.md#task-5a--content-schema-metadata).
+Fable approved the result. The final suite passed 3266 unit tests
+and 41 Torch cases (35 + 6). Unlisted item `3856055120` retains
+the 159-file `Signals-01` build used in both player runs. The local
+code also keeps routine renewals out of the limited control log.
+The example and probe were unchanged. Both test worlds ended with
+signals off. The player server is stopped and its configuration restored.
+Keep the command form and example tests in sync with each syntax change.
 
 For the Phase 11 non-admin check, try a command twice, reconnect to
 the same running server and try again. Only the first attempt should
@@ -60,8 +66,8 @@ saves with just `Version` on the root and one documented element per
 setting inside its group. Commented settings use built-in defaults.
 A key alone reads the value,
 a supplied value writes it directly to the world file and `reset`
-removes the override. Task 5 must apply signal switching immediately to connected
-players. Theme and structure inspection stays read-only. On join,
+removes the override. Task 5 applies signal switches immediately for
+connected players. Theme and structure inspection stays read-only. On join,
 admins receive a notice only if errors exist. The admin requests
 validation and content reports with `/sy errors` and `/sy content`.
 In [Task 6](2026-12-14-phase-11-authoring-and-settings.md#task-6--diagnostics-and-logging),
@@ -112,11 +118,11 @@ controls both generated XML instructions and command availability.
 Enable each flag alongside its runtime behaviour. File size is limited to 64 KiB including BOM.
 Preserve the per-piece sample cap of 100000.
 
-**Phase 10 announces the signal switch at registration.** A disabled reply
-stops retries and leaves no registration on the server. Phase 10
-tested switching between sessions by loading a different test build.
-[Phase 11 Task 5](2026-12-14-phase-11-authoring-and-settings.md#task-5--switch-signals-during-play)
-proposes the protocol change needed for live chat edits.
+**Live switches supersede Phase 10 registration.** The server keeps
+confirmed clients even while off and sends no markers until enabled.
+For Task 6, distinguish a new confirmed connection from ordinary
+renewals and switch confirmations. A renewal must never repeat an
+admin notice. See the [v2 plan](2026-12-14-phase-11-task-5-live-signals.md).
 
 ### What Phase 10 delivered
 
@@ -135,8 +141,8 @@ the [approved plan](2026-12-13-phase-10-signals.md) and the
 [solo results](../Scrapyard-Implementation-Notes.md#phase-10-task-7--solo-acceptance).
 
 - World signals default **off**. The protocol acknowledges registration
-  with the switch state even when off. When off, keep no registration
-  and build or send no marker sets, including empty sets and refreshes.
+  with the switch state even when off. While off the server builds
+  and sends no marker sets, including empty sets and refreshes.
   The game's checkpoint still includes the saved table.
   Phase 11 Task 3 added startup configuration.
 - Themes default **on**. Authors get `Enabled`, `Label` and `Colour` only.
@@ -171,11 +177,12 @@ the [approved plan](2026-12-13-phase-10-signals.md) and the
    (256 KiB of packet data). On overflow send an unavailable reply,
    log on both sides, hide stale markers and resume automatically when
    the complete set fits. Only loopback was tested.
-2. **Registration agreed.** Acknowledge immediately in both switch
-   states. Try at 0, 2, 6, 14 and 30 simulation seconds until a valid
-   acknowledgement, complete set or overflow report arrives. When enabled,
-   wait for a live character to send the first set. Clear markers on
-   death, refresh on respawn and register anew on reconnect.
+2. **Registration in v2.** Reply with State in both switch states.
+   A matching Confirm establishes the connection. Renew every 1800 ticks.
+   Each real switch changes revision and invalidates older batches.
+   A connected player receives a new set on the first successful
+   enabled scan with a live body. Clear markers on death and refresh
+   on respawn. A missing roster entry alone no longer drops the client.
 3. **Sender and session agreed.** Leave admin `CommandWire` on 21337.
    Use 21338 for signals. Generate one GUID per connection and
    check it alongside `fromServer` on every remote reply and part.
@@ -191,8 +198,8 @@ the [approved plan](2026-12-13-phase-10-signals.md) and the
   EOS delivery was not tested. The core shares one scan with delivery.
 - `Engine/Signals/SignalScan.cs` finishes discovery for everyone before
   selection. `Select` fills a caller-owned list of `SignalMarker` values
-  in live order. With delivery connected, pending and listed registrations
-  keep the player query running even on an empty table.
+  in live order. Only enabled delivery with an established registration
+  can force a roster query on an empty table.
 - `Engine/Signals/SignalServer.cs`, `SignalClient.cs` and `SignalWire.cs`
   implement the exchange. See `projects/ScrapyardUnitTests/Signals/` and
   `SignalExchangeTest.cs` for the supplied send operations. Task 6 adds
@@ -215,9 +222,8 @@ package manifests. `Camera-01` contains both corrected core variants.
 The player server uses the original example from Task 6. The test
 save `SY7 Pause` uses the enabled local camera build and glyph example.
 
-The Phase 10 stock client still cached the enabled build at closeout.
-Phase 11 Task 3a supersedes the earlier Workshop core. The current
-Unlisted test baseline is in the [chat results](../Scrapyard-Implementation-Notes.md#phase-11-task-3a-compact-chat).
+The current Unlisted core matches the [Task 5 player build](../Scrapyard-Implementation-Notes.md#phase-11-task-5-live-signals).
+The server and stock client both matched the staged packages.
 Hendrik confirmed that the development items can retain tested packages.
 Keep recording each update and verify the downloads. Hendrik
 plays on the stock client. Keep the environments separate and never
@@ -250,8 +256,7 @@ run both servers together.
 - During a two-player test, verify that a visit clears the marker for
   the other player. Check that the host and a remote player receive
   updates together in a player-hosted world. Also verify a new marker
-  after respawn. If a successful roster sample omits a connected player,
-  that registration can be lost until reconnect. Live EOS and
+  after respawn. Roster gaps have been simulated. Live EOS and
   multi-user load tests also remain open.
 - See the [review findings](../Scrapyard-Implementation-Notes.md#phase-10-review)
   for the spectator-camera and rounding caveats. Light HUD and third

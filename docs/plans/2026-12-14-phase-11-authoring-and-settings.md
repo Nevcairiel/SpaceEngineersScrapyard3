@@ -569,7 +569,9 @@ both persistence and the return to built-in defaults.
 
 See the [detailed Task 5 plan](2026-12-14-phase-11-task-5-live-signals.md)
 for the v2 message layout, registration and recovery, switch timing,
-idle measurements and stock-client checks.
+idle measurements and stock-client checks. See the
+[Task 5 results](../Scrapyard-Implementation-Notes.md#phase-11-task-5-live-signals)
+for verification and coverage gaps.
 
 Phase 10 acknowledges disabled registration and forgets the caller.
 A client that received `enabled=false` stops retrying and rejects marker

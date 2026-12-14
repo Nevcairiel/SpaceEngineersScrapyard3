@@ -1867,29 +1867,37 @@ client or draws a marker.
   camera can approach it without the character discovering the cluster.
 
 **Sync to clients**
-- **Registration.** Once its handler is ready, the client registers with the
-  server. The server immediately acknowledges each valid request and reports
-  whether world signals are enabled, even before a character exists. The
-  client tries at 0, 2, 6, 14 and 30 simulation seconds from the first
-  attempt. A valid acknowledgement, complete set or overflow report
-  stops retries. A late reply still counts after the fifth attempt.
-  Reconnecting starts a fresh registration.
-- **Connection.** The client sends a fresh GUID to the server alone and
-  reuses it on retries. The server associates it with the sender's
-  service id while signals are enabled. Every remote reply, including each part
-  and overflow report, must carry the current GUID and arrive with
-  `fromServer` set. Forwarded messages can carry the flag. Only the server
-  determines positions and discovery.
-- **World switch off.** The acknowledgement is the only reply. The server
-  keeps no signal registration, builds no per-player sets and sends no
-  markers, empty sets or refreshes. Discovery continues. The game still
-  transfers the saved table in the world checkpoint on join.
-- **World switch on.** Each new connection starts pending. The server
-  keeps up to 256 requests from players it has yet to see in the roster.
-  At capacity it warns and evicts the oldest pending request. A client
-  that already received an acknowledgement then needs to reconnect.
-  Once listed, the registration survives any wait for a character and
-  ends when a successful sample no longer lists the player.
+
+- **Registration.** Channel 21338 carries version 2. A client sends a
+  fresh GUID to the server and reuses it on retries. The server replies
+  immediately with the switch state and a revision, even when off or
+  before the player has a character. The client confirms that revision.
+  An incompatible version gets no signal display. The client tries at
+  0, 2, 6, 14 and 30 simulation seconds, then every 30 seconds. After
+  the first valid state it renews every 30 seconds. A normal exchange
+  is 83 bytes of payload in three messages.
+- **Connection.** Keep up to 256 sender IDs. A new GUID can replace
+  an existing connection only after confirming its own revision.
+  Refuse additional senders until a slot is available. The server
+  retries unconfirmed state, checks silent established connections
+  after 3600 ticks and expires them after 5400 ticks without contact.
+  A client that stops hearing state for 5400 ticks clears its display
+  and starts over with a new GUID. A roster omission by itself no
+  longer disconnects a player. Every remote reply must come with
+  `fromServer` set and the current GUID. Forwarded messages can carry
+  the flag. Only the server determines positions and discovery.
+- **Switching.** A verified change sends the new state to connected
+  players on the same update. Only a newer state changes the switch.
+  It discards all older markers, partial sets and sequence numbers.
+  Turning off clears the display on receipt, even mid-pulse. While
+  off, registration and discovery continue without selecting or
+  sending markers, empty sets or marker refreshes. The checkpoint
+  still includes the saved table.
+- **Enabling.** A connected player with a live body gets a first set
+  on the next successful sample. A new connection waits for its
+  registration confirmation. If the first set overtakes the switch
+  message, the server refreshes it after confirmation. Every set
+  and overflow report must match the enabled revision.
 - **What is sent.** The first live sample sends a set, even if empty.
   Each set contains the eligible centres within twice the visible range
   of the character (16 km by default, inclusive in 3D). A sampled death sends one empty
@@ -1915,8 +1923,10 @@ screen-space drawing API added to the ModAPI in WF3: an icon, a label and the di
   writes to it.
 - By default the whole marker appears for 3 seconds every 15 seconds. The
   icon, label, distance and shadow are invisible for the other 12 seconds.
-  Refreshing the set leaves the timing unchanged. The clock starts on
-  the first draw with a nonempty set and a usable body and camera.
+  On join or re-enable, the first drawable dot or edge arrow starts
+  a fresh pulse. Hidden HUD, missing body or camera and out-of-range
+  markers do not start the clock. Renewals, refreshes, respawn and
+  changes to ranges or timers preserve the running clock.
   Pausing the simulation freezes the cycle. Draw on the `BelowHud`
   layer so the terminal and pause menu can appear over the markers.
 - Markers follow the player's HUD mode like the game's own GPS markers: shown with the full and
@@ -1960,14 +1970,14 @@ can change them through the world file (§9).
 
 ## 9. Configuration and admin
 
-**Available through Phase 11 Task 4.** The server checks game setup,
+**Available through Phase 11 Task 5.** The server checks game setup,
 reads world settings, loads content and writes to the game log.
 The current commands are `/sy help`, `/sy theme`, `/sy structure`,
 `/sy clusters`, `/sy repeat`, `/sy settings` and `/sy director`.
 The last command changes the running director temporarily. On restart the server uses
 `Director.Enabled` again. The world signal switch defaults to off.
 
-**Later Phase 11 tasks** cover live signal switching, measurement, debug drawing,
+**Later Phase 11 tasks** cover measurement, debug drawing,
 content inspection and the dedicated log. Manual settings changes
 apply when the world loads. Content reload is discussed in
 [§12](#12-left-to-the-builder).
@@ -2053,9 +2063,12 @@ a bad word. Content IDs are subject only to the message limit.
     failed to start, the choice is saved for the next load.
   - Signal ranges and durations apply together on the next 120-tick
     scan. Increasing discovery range can mark sites permanently visited.
-  - Edit `Signals.Enabled` and `Logging.Debug` in the XML while stopped.
-    Chat changes come in Tasks 5 and 6 respectively. All other fields
-    take effect on world load.
+  - `/sy settings Signals.Enabled true` turns on signals for connected
+    players. Use `false` to disable them or `/sy settings reset Signals.Enabled`
+    to remove the override and return to off. A server confirmation
+    reports its own state. A client may still be waiting for a retry.
+  - Edit `Logging.Debug` in the XML while stopped until Task 6. All
+    other fields take effect on world load.
 - **`/sy theme <id> [seed <n>] [here | at <place>]`** spawns a given theme a few metres ahead
   of the admin, clear of its anchor, or at a place given with the command. An
   optional seed repeats an earlier spawn (§5.2): theme, seed and the exact site, as the log
@@ -2113,7 +2126,7 @@ a bad word. Content IDs are subject only to the message limit.
   site or centre is not a finite number is refused with a line that says so, wherever it
   is to be placed. A theme or structure the content no longer has gets the lookup's own
   error.
-- **`/sy director` through Phase 11 Task 4** says what the director (§5.1) is doing: whether it is on and, when
+- **`/sy director` through Phase 11 Task 5** says what the director (§5.1) is doing: whether it is on and, when
   it is, how many placements are in flight (switched off, the header says only that, also
   while a spawn finishes); a line for each job with its player, theme, seed and state
   (queued, how many candidates tried, spawning); a line for each of up to eight players,
