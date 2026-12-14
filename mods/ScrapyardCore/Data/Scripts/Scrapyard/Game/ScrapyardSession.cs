@@ -255,7 +255,7 @@ namespace Scrapyard.Game
                 Func<long, bool> claimed = id => ClusterTracker.Claimed((IMyCubeGrid)MyAPIGateway.Entities.GetEntityById(id), isPlayer);
                 ClusterTable table = ClusterTracker.Load(text, InWorld, claimed, line => MyLog.Default.WriteLineAndConsole(line), out _unread);
                 Tracking = new ClusterTracker(table, isPlayer);
-                _signals = new SignalScan(table, new SignalSettings(), new GamePlayers().Positions);
+                _signals = new SignalScan(table, new SignalSettings(), new GamePlayers().Roster);
 
                 // The loot of every cluster the runner spawns; nothing of it is saved.
                 Action<string> log = line => MyLog.Default.WriteLineAndConsole(line);

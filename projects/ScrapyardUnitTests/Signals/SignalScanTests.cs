@@ -28,11 +28,12 @@ namespace Scrapyard.UnitTests.Signals
             _scan = new SignalScan(_table, _settings, Players);
         }
 
-        private void Players(List<Vector3D> into)
+        private void Players(List<SignalPlayer> into)
         {
             _queries++;
             Assert.Empty(into);
-            into.AddRange(_players);
+            for (int i = 0; i < _players.Count; i++)
+                into.Add(new SignalPlayer((ulong)i + 1, _players[i]));
         }
 
         private ClusterRecord Spawn(double x = 0, bool placing = false, bool ownable = true, bool standalone = false)
@@ -106,7 +107,7 @@ namespace Scrapyard.UnitTests.Signals
                 Players(into);
                 if (_queries == 1)
                 {
-                    into.Add(record.Centre);
+                    into.Add(new SignalPlayer(1, record.Centre));
                     throw new InvalidOperationException();
                 }
             });

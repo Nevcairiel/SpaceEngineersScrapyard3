@@ -174,16 +174,16 @@ namespace Scrapyard.Tests.Cases
                 yield return "the new Farm was already discovered";
                 yield break;
             }
-            var positions = new List<Vector3D>();
-            new GamePlayers().Positions(positions);
-            if (positions.Count != 0)
+            var roster = new List<SignalPlayer>();
+            new GamePlayers().Roster(roster);
+            if (roster.Count != 0)
             {
-                yield return "the unattended world has a live player";
+                yield return "the unattended world has a connected player";
                 yield break;
             }
             // Simulate a visit to this Farm alone, with world signals still off.
-            positions.Add(farm.Centre);
-            SignalScan.Discover(farm, positions, new SignalSettings().DiscoveryRange);
+            roster.Add(new SignalPlayer(1, farm.Centre));
+            SignalScan.Discover(farm, roster, new SignalSettings().DiscoveryRange);
             if (!farm.Discovered)
             {
                 yield return "a visit at the Farm's centre did not discover it";

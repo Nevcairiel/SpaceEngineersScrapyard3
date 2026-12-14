@@ -1,0 +1,516 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Scrapyard.Engine.Content;
+using Scrapyard.Engine.Content.Definitions;
+using Scrapyard.Engine.Planning;
+using Scrapyard.Engine.Signals;
+using Scrapyard.Engine.Tracking;
+using VRageMath;
+using Xunit;
+
+namespace Scrapyard.UnitTests.Signals
+{
+    public class SignalDeliveryTests
+    {
+        private const ushort Channel = SignalWire.Channel;
+        private readonly ThemeDef _theme = new ThemeDef { Mod = "A", Id = "Farm" };
+        private readonly ContentRegistry _content = new ContentRegistry(new ContentLog());
+        private readonly ClusterTable _table = new ClusterTable();
+        private readonly SignalSettings _settings = new SignalSettings { Enabled = true };
+        private readonly List<SignalPlayer> _roster = new List<SignalPlayer>();
+        private readonly Dictionary<ulong, SignalClient> _clients = new Dictionary<ulong, SignalClient>();
+        private readonly List<string> _serverLog = new List<string>(), _clientLog = new List<string>();
+        private readonly List<byte[]> _sent = new List<byte[]>();
+        private readonly SignalServer _server;
+        private readonly SignalScan _scan;
+        private int _queries, _requests, _ticks;
+        private bool _failRead;
+        private Func<ulong, byte[], bool> _pass = (id, bytes) => true;
+
+        public SignalDeliveryTests()
+        {
+            _content.Themes.Add(_theme.Key, _theme);
+            _server = new SignalServer(_settings, _content, Send, _serverLog.Add);
+            _scan = new SignalScan(_table, _settings, Read, _server);
+        }
+
+        private void Read(List<SignalPlayer> into)
+        {
+            _queries++;
+            Assert.Empty(into);
+            into.AddRange(_roster);
+            if (_failRead)
+                throw new InvalidOperationException();
+        }
+
+        private bool Send(ulong id, byte[] bytes)
+        {
+            _sent.Add(bytes);
+            if (!_pass(id, bytes))
+                return false;
+            if (_clients.TryGetValue(id, out SignalClient client))
+                client.Receive(Channel, bytes, true);
+            return true;
+        }
+
+        private SignalClient Join(ulong id = 1, bool host = false)
+        {
+            var client = new SignalClient(bytes =>
+            {
+                _requests++;
+                _server.Receive(Channel, bytes, id, host, host ? id : (ulong?)null);
+                return true;
+            }, _clientLog.Add);
+            _clients[id] = client;
+            client.Update();
+            return client;
+        }
+
+        private ClusterRecord Place(double x = 5000)
+        {
+            long id = _table.TakeId();
+            var record = _table.Open(id, new ClusterPlan { Theme = _theme, Centre = new Vector3D(x, 0, 0) });
+            _table.Add(id, new TrackedGrid { EntityId = id });
+            _table.Placed(id);
+            return record;
+        }
+
+        private void Body(ulong id = 1, double x = 0)
+        {
+            _roster.Add(new SignalPlayer(id, new Vector3D(x, 0, 0)));
+        }
+
+        private void Sample(int count = 1)
+        {
+            int target = _ticks + (count * 120) - (_ticks == 0 ? 119 : 0);
+            while (_ticks < target)
+            {
+                _ticks++;
+                _scan.Update();
+            }
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void DisabledWorldOnlyAcknowledgesEvenAfterReconnectAndStillDiscovers(bool host)
+        {
+            _settings.Enabled = false;
+            Body();
+            var visited = Place(10);
+            Place();
+            for (int i = 0; i < 2; i++)
+            {
+                var client = Join(1, host);
+                Assert.False(client.Enabled);
+                for (int t = 0; t < 2000; t++)
+                    client.Update();
+                Sample(20);
+                Assert.Null(client.Markers);
+                client.Unload();
+            }
+            Assert.True(visited.Discovered);
+            Assert.Equal(0, _server.Registrations);
+            Assert.Equal(0, _server.Selections);
+            Assert.Equal(2, _requests);
+            Assert.Equal(2, _sent.Count);
+            Assert.All(_sent, packet => Assert.Equal(23, packet.Length));
+        }
+
+        [Fact]
+        public void ServerAcceptsOnlyRegistrationFromRemoteOrMatchingLocalHuman()
+        {
+            var key = Guid.NewGuid();
+            var request = SignalWire.Register(key);
+            _server.Receive(21337, request, 1, false);
+            _server.Receive(Channel, request, 0, false);
+            _server.Receive(Channel, request, 0, true);
+            _server.Receive(Channel, request, 0, true, 0);
+            _server.Receive(Channel, request, 1, true, 2);
+            _server.Receive(Channel, SignalWire.Acknowledge(key, false), 1, false);
+            _server.Receive(Channel, SignalWire.Register(Guid.Empty), 1, false);
+            Assert.Equal(7, _server.Rejected);
+            Assert.Equal(0, _server.Registrations);
+            Assert.Empty(_sent);
+            _server.Receive(Channel, request, 1, true, 1);
+            _server.Receive(Channel, request, 2, false, 1);
+            Assert.Equal(2, _server.Registrations);
+            _server.Unload();
+            _server.Receive(Channel, request, 2, false);
+            Sample();
+            Assert.Equal(0, _server.Registrations);
+            Assert.Equal(2, _sent.Count);
+            Assert.Equal(0, _queries);
+        }
+
+        [Fact]
+        public void LostAckRetriesOnceAndRepeatedRegistrationDoesNotResetDelivery()
+        {
+            _pass = (id, packet) => _sent.Count != 1;
+            var client = Join();
+            Assert.Null(client.Enabled);
+            for (int i = 0; i < 120; i++)
+                client.Update();
+            Assert.True(client.Enabled);
+            Assert.Equal(2, _requests);
+            Assert.Single(_sent.Skip(1));
+            Body();
+            Sample();
+            Assert.Empty(client.Markers);
+            Assert.Equal(1, client.Applied);
+            var original = _sent[0].Take(22).ToArray();
+            original[5] = 1;
+            _server.Receive(Channel, original, 1, false);
+            Sample();
+            Assert.Equal(4, _sent.Count);
+            Place();
+            Sample();
+            Assert.Equal(2, client.Applied);
+            Assert.Single(client.Markers);
+        }
+
+        [Fact]
+        public void PendingSurvivesEmptyTableAndDelayedSpawnThenDeathClearsEvenEmpty()
+        {
+            var client = Join(1, true);
+            Assert.True(client.Enabled);
+            Sample();
+            Assert.Equal(1, _queries);
+            _roster.Add(new SignalPlayer(1, null));
+            Sample(35);
+            Assert.Equal(0, _server.Selections);
+            Assert.Single(_sent);
+            Body();
+            Sample();
+            Assert.Empty(client.Markers);
+            Assert.Equal(1, client.Applied);
+            _roster.RemoveAt(1);
+            Sample(18);
+            Assert.Equal(2, client.Applied);
+            Assert.Empty(client.Markers);
+            Assert.Equal(1, _server.Registrations);
+            Body();
+            Sample();
+            Assert.Equal(3, client.Applied);
+            Assert.Equal(4, _sent.Count);
+            _roster.Clear();
+            Sample(2);
+            Assert.Equal(0, _server.Registrations);
+            Assert.Equal(57, _queries);
+        }
+
+        [Fact]
+        public void AReconnectBetweenSamplesStartsUnseenAndOldRepliesCannotClear()
+        {
+            Body();
+            Place();
+            var old = Join();
+            Sample();
+            byte[] stale = _sent.Last();
+            old.Unload();
+            _roster.Clear();
+            var fresh = Join();
+            Sample();
+            Assert.Null(fresh.Markers);
+            Assert.Equal(1, _server.Registrations);
+            Body(1, 50000);
+            Sample();
+            Assert.Empty(fresh.Markers);
+            fresh.Receive(Channel, stale, true);
+            Assert.Equal(1, fresh.Rejected);
+            Assert.Empty(fresh.Markers);
+            Assert.Equal(2, _requests);
+        }
+
+        [Fact]
+        public void ReplacingAPendingGuidRemovesItsOldPlaceInTheEvictionOrder()
+        {
+            Join(1).Unload();
+            var oldest = Join(2);
+            var replacement = Join(1);
+            for (ulong id = 3; id <= 257; id++)
+                _server.Receive(Channel, SignalWire.Register(Guid.NewGuid()), id, false);
+
+            Assert.Equal(256, _server.Registrations);
+            Assert.Single(_serverLog);
+            Body(1);
+            Body(2);
+            Sample();
+            Assert.Empty(replacement.Markers);
+            Assert.Null(oldest.Markers);
+        }
+
+        [Fact]
+        public void ReconnectingDuringSendStopsTheOldBatchBeforeTheNextPart()
+        {
+            Body();
+            Join();
+            for (int i = 0; i < 94; i++)
+                Place();
+            _sent.Clear();
+            SignalClient replacement = null;
+            _pass = (id, bytes) =>
+            {
+                _pass = (recipient, packet) => true;
+                replacement = Join(id);
+                return true;
+            };
+            Sample();
+            // The first part was in flight at reconnect. Only the new acknowledgement may follow.
+            Assert.Equal(new byte[] { 3, 2 }, _sent.Select(packet => packet[5]));
+            Assert.True(replacement.Enabled);
+            Assert.Null(replacement.Markers);
+            Assert.Equal(1, replacement.Rejected);
+            Sample();
+            Assert.Equal(94, replacement.Markers.Length);
+            Assert.Equal(1, replacement.Applied);
+        }
+
+        [Fact]
+        public void PendingCapacityEvictsOldestUnseenOnlyAndThrottlesWarnings()
+        {
+            Body();
+            var listed = Join();
+            Sample();
+            _sent.Clear();
+            for (ulong id = 2; id <= 259; id++)
+                _server.Receive(Channel, SignalWire.Register(Guid.NewGuid()), id, false);
+            Assert.Equal(257, _server.Registrations);
+            Assert.Single(_serverLog);
+            _sent.Clear();
+            Body(2);
+            Body(3);
+            Body(4);
+            Place();
+            Sample();
+            Assert.Single(listed.Markers);
+            Assert.Equal(2, _sent.Count);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AllBodiesDiscoverBeforeEitherRecipientGetsTheSet(bool reverse)
+        {
+            Body(1);
+            Body(2, 1000);
+            Body(3, 6000);
+            if (reverse)
+                _roster.Reverse();
+            var a = Join();
+            var b = Join(2);
+            var visited = Place(6000);
+            var far = Place(-16000);
+            Sample();
+            Assert.True(visited.Discovered);
+            Assert.Equal(far.Id, Assert.Single(a.Markers).Id);
+            Assert.Empty(b.Markers);
+            Assert.Equal(1, _queries);
+            Assert.Equal(1, _server.Selections);
+            _table.Remove(far.Id);
+            _table.Remove(visited.Id);
+            Assert.Empty(_table.Live);
+            Sample();
+            Assert.Empty(a.Markers);
+            Assert.Equal(2, a.Applied);
+            Assert.Equal(1, b.Applied);
+        }
+
+        [Fact]
+        public void RepeatedSteamIdUsesFirstLivePositionForDeliveryAndAllForDiscovery()
+        {
+            _roster.Add(new SignalPlayer(1, new Vector3D(double.NaN)));
+            Body();
+            Body(1, 50000);
+            var client = Join();
+            var here = Place();
+            var other = Place(50000);
+            Sample();
+            Assert.True(other.Discovered);
+            Assert.Equal(here.Id, Assert.Single(client.Markers).Id);
+            Assert.Equal(2, _sent.Count);
+        }
+
+        [Fact]
+        public void RadiusIsInclusiveAndChangesInPositionSettingsAndContentAreSent()
+        {
+            _settings.VisibleRange = 4000;
+            Body();
+            var client = Join();
+            var record = Place();
+            record.Centre = new Vector3D(0, 8000, 0);
+            Sample();
+            Assert.Single(client.Markers);
+            record.Centre = new Vector3D(0, 8000.001, 0);
+            Sample();
+            Assert.Empty(client.Markers);
+            _settings.VisibleRange = 8000;
+            Sample();
+            Assert.Equal(8000, client.Display.Range);
+            Assert.Single(client.Markers);
+            record.Centre = new Vector3D(0, 8000.002, 0);
+            Sample();
+            Assert.Equal(record.Centre, client.Markers[0].Centre);
+            _theme.Signal.Colour = 1;
+            Sample();
+            Assert.Equal(1, client.Markers[0].Colour);
+            _theme.Signal.Label = "House";
+            Sample();
+            Assert.Equal("House", client.Markers[0].Label);
+            _settings.IntervalSeconds++;
+            Sample();
+            Assert.Equal(16, client.Display.IntervalSeconds);
+            _theme.Signal.Enabled = false;
+            Sample();
+            Assert.Empty(client.Markers);
+            Assert.Equal(8, client.Applied);
+        }
+
+        [Fact]
+        public void FailedReadLeavesNoPartialChangesOrLostRegistration()
+        {
+            var client = Join();
+            var record = Place();
+            Body();
+            Sample();
+            _roster.Clear();
+            Body(2, 5000);
+            _failRead = true;
+            // Advance to the next scheduled read even though it throws.
+            Assert.Throws<InvalidOperationException>(() => Sample());
+            Assert.False(record.Discovered);
+            Assert.Equal(1, _server.Registrations);
+            _failRead = false;
+            _roster.Clear();
+            Body(1, 50000);
+            Sample();
+            Assert.Empty(client.Markers);
+            Assert.False(record.Discovered);
+            Assert.Equal(3, _queries);
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void FailedSecondPartRetriesTheCurrentWorldAndDoesNotBlockAnotherPlayer(bool throws)
+        {
+            Body();
+            Body(2);
+            var a = Join();
+            var b = Join(2);
+            for (int i = 0; i < 94; i++)
+                Place();
+            _pass = (id, bytes) =>
+            {
+                if (id == 2 || bytes[30] == 0)
+                    return true;
+                if (throws)
+                    throw new Exception();
+                return false;
+            };
+            Sample();
+            Assert.Null(a.Markers);
+            Assert.Equal(94, b.Markers.Length);
+            _table.Remove(1);
+            Sample();
+            Assert.Equal(2, a.Applied);
+            Assert.Equal(93, a.Markers.Length);
+            Assert.Equal(a.Markers, b.Markers);
+        }
+
+        [Fact]
+        public void FailedClearIsRetriedOnceAndRespawnUsesTheNewBody()
+        {
+            Body();
+            Place();
+            var client = Join();
+            Sample();
+            Assert.Single(client.Markers);
+            _roster[0] = new SignalPlayer(1, null);
+            _pass = (id, bytes) => false;
+            Sample();
+            Assert.Single(client.Markers);
+            _pass = (id, bytes) => true;
+            Sample(2);
+            Assert.Empty(client.Markers);
+            Assert.Equal(3, client.Applied);
+            _roster[0] = new SignalPlayer(1, new Vector3D(50000, 0, 0));
+            Sample();
+            Assert.Empty(client.Markers);
+            Assert.Equal(4, client.Applied);
+        }
+
+        [Fact]
+        public void LostDeliveryRefreshesOnlyOnFifteenthSample()
+        {
+            Body();
+            var client = Join();
+            Place();
+            _clients.Clear(); // Successful transport return, no receipt.
+            Sample();
+            _clients[1] = client;
+            Sample(14);
+            Assert.Null(client.Markers);
+            Assert.Equal(2, _sent.Count);
+            Sample();
+            Assert.Equal(3, _sent.Count);
+            Assert.Single(client.Markers);
+            Assert.Equal(2, client.Applied);
+        }
+
+        [Fact]
+        public void InvalidLocalValuesWaitForCorrectionWithoutSendingOrFloodingTheLog()
+        {
+            Body();
+            var client = Join();
+            Place();
+            Sample();
+            _theme.Signal.Label = "\uD800";
+            Sample(2);
+            Assert.Single(_serverLog);
+            _theme.Signal.Label = "Salvage";
+            _settings.VisibleSeconds = 16;
+            Sample();
+            Assert.Equal(3, _server.InvalidBatches);
+            Assert.Equal(2, _sent.Count);
+            _settings.VisibleSeconds = 3;
+            Sample();
+            Assert.Equal(2, client.Applied);
+            Assert.Equal("Salvage", client.Markers[0].Label);
+        }
+
+        [Fact]
+        public void SixtyFourPartsThenOverflowAndAutomaticRecoveryToSameSet()
+        {
+            Body();
+            var client = Join();
+            _theme.Signal.Label = new string('A', 64);
+            for (int i = 0; i < 2560; i++)
+                Place();
+            _sent.Clear();
+            Sample();
+            Assert.Equal(64, _sent.Count);
+            Assert.Equal(2560 * 100 + 64 * 40 + 16, _sent.Sum(b => b.Length));
+            Assert.Equal(2560, client.Markers.Length);
+            Assert.Equal(1, _ticks);
+            _sent.Clear();
+            var extra = Place();
+            Sample();
+            Assert.Equal(30, Assert.Single(_sent).Length);
+            Assert.True(client.Unavailable);
+            Assert.Null(client.Markers);
+            Sample(14);
+            Assert.Single(_sent);
+            Sample();
+            Assert.Equal(2, _sent.Count);
+            Assert.Single(_serverLog);
+            Assert.Single(_clientLog);
+            _table.Remove(extra.Id);
+            Sample();
+            Assert.Equal(2560, client.Markers.Length);
+            Assert.False(client.Unavailable);
+            Assert.Equal(4, client.Applied);
+        }
+    }
+}

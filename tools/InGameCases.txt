@@ -22,6 +22,7 @@ example-clusters-stand
 loose-pieces-rest
 held-parent
 commands-spawn
+signal-exchange
 clusters-tracked
 cluster-claimed
 split-parts

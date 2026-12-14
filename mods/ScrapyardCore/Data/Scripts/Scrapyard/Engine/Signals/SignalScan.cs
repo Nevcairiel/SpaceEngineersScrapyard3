@@ -7,6 +7,19 @@ using VRageMath;
 
 namespace Scrapyard.Engine.Signals
 {
+    /// <summary>A connected human, including while waiting for a character.</summary>
+    public struct SignalPlayer
+    {
+        public readonly ulong SteamId;
+        public readonly Vector3D? Position;
+
+        public SignalPlayer(ulong steamId, Vector3D? position)
+        {
+            SteamId = steamId;
+            Position = position.HasValue && position.Value.IsValid() ? position : null;
+        }
+    }
+
     /// <summary>A cluster's marker as of one selection, independent of the record and theme.</summary>
     public struct SignalMarker
     {
@@ -23,46 +36,54 @@ namespace Scrapyard.Engine.Signals
         private int _untilScan = 1;
         private readonly ClusterTable _table;
         private readonly SignalSettings _settings;
-        private readonly Action<List<Vector3D>> _players;
-        private readonly List<Vector3D> _positions = new List<Vector3D>();
+        private readonly Action<List<SignalPlayer>> _players;
+        private readonly List<SignalPlayer> _roster = new List<SignalPlayer>();
+        private readonly SignalServer _delivery;
+        private long _tick;
 
-        public SignalScan(ClusterTable table, SignalSettings settings, Action<List<Vector3D>> players)
+        public SignalScan(ClusterTable table, SignalSettings settings, Action<List<SignalPlayer>> players,
+            SignalServer delivery = null)
         {
             _table = table;
             _settings = settings;
             _players = players;
+            _delivery = delivery;
         }
 
         /// <summary>One simulation tick. Returns true when the scan queried the players and completed.</summary>
         public bool Update()
         {
+            _tick++;
             if (--_untilScan > 0)
                 return false;
             _untilScan = IntervalTicks;
 
             var live = _table.Live;
-            if (live.Count == 0)
+            bool deliver = _delivery != null && _delivery.Registrations > 0;
+            if (live.Count == 0 && !deliver)
                 return false;
 
             try
             {
                 // Finish reading the game before recording any visits. A failed read counts none.
-                _players(_positions);
-                if (_positions.Count != 0)
+                _players(_roster);
+                if (_roster.Count != 0)
                 {
                     for (int i = 0; i < live.Count; i++)
-                        Discover(live[i], _positions, _settings.DiscoveryRange);
+                        Discover(live[i], _roster, _settings.DiscoveryRange);
                 }
+                if (deliver)
+                    _delivery.Sample(this, _roster, _tick);
                 return true;
             }
             finally
             {
-                _positions.Clear();
+                _roster.Clear();
             }
         }
 
         /// <summary>A visit counts from the arrival of the anchor, even during placement.</summary>
-        public static void Discover(ClusterRecord record, List<Vector3D> positions, double range)
+        public static void Discover(ClusterRecord record, List<SignalPlayer> roster, double range)
         {
             if (record.Discovered || !ValidGeometry(record) || !ValidDistance(range))
                 return;
@@ -72,9 +93,10 @@ namespace Scrapyard.Engine.Signals
             if (!ValidDistance(limit))
                 return;
 
-            for (int i = 0; i < positions.Count; i++)
+            for (int i = 0; i < roster.Count; i++)
             {
-                if (positions[i].IsValid() && Vector3D.DistanceSquared(record.Centre, positions[i]) <= limit)
+                Vector3D? position = roster[i].Position;
+                if (position.HasValue && Vector3D.DistanceSquared(record.Centre, position.Value) <= limit)
                 {
                     record.Discovered = true;
                     return;

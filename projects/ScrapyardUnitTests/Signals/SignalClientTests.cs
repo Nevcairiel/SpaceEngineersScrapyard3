@@ -1,0 +1,249 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Scrapyard.Engine.Signals;
+using Xunit;
+using static Scrapyard.UnitTests.Signals.SignalWireTests;
+
+namespace Scrapyard.UnitTests.Signals
+{
+    public class SignalClientTests
+    {
+        private readonly List<byte[]> _requests = new List<byte[]>();
+        private readonly List<string> _log = new List<string>();
+        private readonly SignalClient _client;
+        private readonly Guid _key;
+        private static readonly SignalDisplay Display = new SignalDisplay(new SignalSettings());
+
+        public SignalClientTests()
+        {
+            _client = new SignalClient(bytes => { _requests.Add(bytes); return true; }, _log.Add);
+            Assert.Empty(_requests);
+            _client.Update();
+            Assert.True(SignalWire.ReadRegistration(Assert.Single(_requests), out _key));
+        }
+
+        private void Tick(int count)
+        {
+            for (int i = 0; i < count; i++)
+                _client.Update();
+        }
+
+        private void Reply(byte[] bytes)
+        {
+            _client.Receive(SignalWire.Channel, bytes, true);
+        }
+
+        private byte[][] Set(long sequence, int count = 94)
+        {
+            return SignalWire.Pack(_key, sequence, Display, Markers(count));
+        }
+
+        [Fact]
+        public void FailedAndLostAttemptsUseTheSameKeyAndStopAfterThirtySeconds()
+        {
+            int tick = 0;
+            var attempts = new List<int>();
+            var client = new SignalClient(bytes =>
+            {
+                attempts.Add(tick);
+                _requests.Add(bytes);
+                if (tick == 0)
+                    throw new Exception();
+                return tick != 120;
+            }, _log.Add);
+            for (; tick < 10000; tick++)
+                client.Update();
+            Assert.Equal(new[] { 0, 120, 360, 840, 1800 }, attempts);
+            Assert.All(_requests.Skip(1), r => Assert.Equal(_requests[1], r));
+            Assert.True(SignalWire.ReadRegistration(_requests[1], out Guid other));
+            Assert.NotEqual(_key, other);
+            Assert.Null(client.Enabled);
+            client.Receive(SignalWire.Channel, SignalWire.Acknowledge(_key, true), true);
+            Assert.Null(client.Enabled);
+            client.Receive(SignalWire.Channel, SignalWire.Acknowledge(other, true), true);
+            Assert.True(client.Enabled);
+        }
+
+        [Fact]
+        public void WrongChannelDirectionKeyAndKindCannotDisableOrReplace()
+        {
+            var disabled = SignalWire.Acknowledge(_key, false);
+            _client.Receive(21337, disabled, true);
+            _client.Receive(SignalWire.Channel, disabled, false);
+            Reply(SignalWire.Acknowledge(Guid.NewGuid(), false));
+            Reply(_requests[0]);
+            Reply(null);
+            Assert.Equal(5, _client.Rejected);
+            Assert.Null(_client.Enabled);
+            Reply(Set(1, 1)[0]);
+            Reply(disabled);
+            Reply(SignalWire.Acknowledge(_key, true));
+            Tick(2000);
+            Assert.Single(_requests);
+            Assert.True(_client.Enabled);
+            Assert.Equal(1, _client.Applied);
+            Assert.Single(_client.Markers);
+            _client.Unload();
+            Reply(Set(2, 1)[0]);
+            Tick(2000);
+            Assert.Null(_client.Markers);
+            Assert.Null(_client.Enabled);
+            Assert.Single(_requests);
+        }
+
+        [Fact]
+        public void DisabledIsTerminalAndDiscardsAnIncompleteSet()
+        {
+            var set = Set(1);
+            Reply(set[1]);
+            Reply(SignalWire.Acknowledge(_key, false));
+            Reply(set[0]);
+            Reply(Set(2, 1)[0]);
+            Tick(4000);
+            Assert.Single(_requests);
+            Assert.False(_client.Enabled);
+            Assert.Null(_client.Markers);
+        }
+
+        [Fact]
+        public void ReorderedPartsAndIdenticalDuplicatesApplyOnceInServerOrder()
+        {
+            var parts = Set(3, 190);
+            Reply(parts[2]);
+            Tick(120);
+            Assert.Equal(2, _requests.Count);
+            Reply(parts[0]);
+            Reply((byte[])parts[0].Clone());
+            Assert.Null(_client.Markers);
+            Assert.Null(_client.Enabled);
+            Reply(parts[1]);
+            Assert.Equal(Markers(190), _client.Markers);
+            Assert.True(Display.Same(_client.Display));
+            Assert.Equal(3, _client.Applied);
+            var original = _client.Markers;
+            foreach (var part in parts)
+                Reply(part);
+            Tick(2000);
+            Assert.Same(original, _client.Markers);
+            Assert.Equal(2, _requests.Count);
+        }
+
+        [Fact]
+        public void ExpiryHoldsTheSequenceEvenOverACompleteIntermediateSet()
+        {
+            Reply(Set(4, 1)[0]);
+            var parts = Set(6);
+            Reply(parts[0]);
+            Tick(599);
+            Reply(parts[0]);
+            Tick(1);
+            Reply(Set(5, 0)[0]);
+            Reply(parts[1]);
+            Reply(parts[0]);
+            Assert.Equal(4, _client.Applied);
+            Assert.Single(_client.Markers);
+            foreach (var part in Set(7))
+                Reply(part);
+            Assert.Equal(7, _client.Applied);
+            Assert.Equal(94, _client.Markers.Length);
+        }
+
+        [Fact]
+        public void ANewerRemovalCancelsTheWholeTransferButCorruptionDoesNot()
+        {
+            Reply(Set(1, 1)[0]);
+            var parts = Set(2);
+            Reply(parts[1]);
+            var broken = Set(999, 1)[0];
+            broken[92] = 0xff;
+            Reply(broken);
+            Reply(parts[0]);
+            Assert.Equal(2, _client.Applied);
+            var pending = Set(3);
+            Reply(pending[0]);
+            Reply(Set(4, 0)[0]);
+            Reply(pending[1]);
+            Assert.Equal(4, _client.Applied);
+            Assert.Empty(_client.Markers);
+        }
+
+        [Theory]
+        [InlineData("copy")]
+        [InlineData("id")]
+        [InlineData("total")]
+        [InlineData("sum")]
+        public void ConflictsDiscardTheSequence(string conflict)
+        {
+            Reply(Set(1, 1)[0]);
+            var parts = Set(2);
+            if (conflict == "sum")
+                parts[0][34] = 95;
+            Reply(parts[0]);
+            if (conflict == "copy")
+            {
+                parts[0][92] = (byte)'X'; // Caller reuses a byte array.
+                Reply(parts[0]);
+            }
+            if (conflict == "id")
+                parts[1][40] = 1;
+            if (conflict == "total" || conflict == "sum")
+                parts[1][34] = 95;
+            Reply(parts[1]);
+            foreach (var part in Set(2))
+                Reply(part);
+            Assert.Single(_client.Markers);
+            Assert.Equal(1, _client.Applied);
+            Assert.True(_client.Rejected > 0);
+        }
+
+        [Fact]
+        public void EveryPartAndUnavailableReplyRequiresTheCurrentGuid()
+        {
+            var parts = Set(1);
+            Reply(parts[1]);
+            var wrong = (byte[])parts[0].Clone();
+            wrong[6] ^= 1;
+            Reply(wrong);
+            Assert.Null(_client.Enabled);
+            Reply(parts[0]);
+            var unavailable = Set(2, 6016)[0];
+            unavailable[6] ^= 1;
+            Reply(unavailable);
+            Assert.False(_client.Unavailable);
+            Assert.Equal(94, _client.Markers.Length);
+            Assert.Equal(2, _client.Rejected);
+        }
+
+        [Fact]
+        public void OverflowBeforeAckStopsRetriesHidesAndRecoversOnlyOnCompleteNewerSet()
+        {
+            var old = Set(1);
+            Reply(old[0]);
+            var report = Set(2, 6016)[0];
+            Reply(report);
+            Reply(old[1]);
+            Reply(SignalWire.Acknowledge(_key, false));
+            Tick(2000);
+            Assert.Single(_requests);
+            Assert.True(_client.Enabled);
+            Assert.True(_client.Unavailable);
+            Assert.Null(_client.Markers);
+            Reply(Set(3, 6016)[0]);
+            Assert.Single(_log);
+            var parts = Set(4);
+            Reply(parts[0]);
+            Assert.True(_client.Unavailable);
+            Reply(parts[1]);
+            Reply(report);
+            Assert.False(_client.Unavailable);
+            Assert.Equal(94, _client.Markers.Length);
+            Reply(Set(5, 6016)[0]);
+            Assert.Equal(2, _log.Count);
+            Assert.Null(_client.Markers);
+            Reply(Set(6, 0)[0]);
+            Assert.Empty(_client.Markers);
+            Assert.False(_client.Unavailable);
+        }
+    }
+}

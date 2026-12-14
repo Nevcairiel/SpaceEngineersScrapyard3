@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Sandbox.ModAPI;
+using Scrapyard.Engine.Signals;
 using VRage.Game.ModAPI;
 using VRageMath;
 
@@ -23,8 +24,8 @@ namespace Scrapyard.Game
             return false;
         }
 
-        /// <summary>Appends the positions that can discover clusters.</summary>
-        public void Positions(List<Vector3D> into)
+        /// <summary>Collect connected humans before discovery or delivery uses any of them.</summary>
+        public void Roster(List<SignalPlayer> into)
         {
             try
             {
@@ -32,8 +33,8 @@ namespace Scrapyard.Game
                 foreach (IMyPlayer player in _players)
                 {
                     Vector3D position;
-                    if (!player.IsBot && TryPosition(player, out position) && position.IsValid())
-                        into.Add(position);
+                    if (!player.IsBot)
+                        into.Add(new SignalPlayer(player.SteamUserId, TryPosition(player, out position) ? position : (Vector3D?)null));
                 }
             }
             finally

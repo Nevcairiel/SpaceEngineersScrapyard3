@@ -33,6 +33,7 @@ namespace Scrapyard.Tests
                 new LoosePiecesRestTest(),
                 new HeldParentTest(),
                 new CommandsTest(),
+                new SignalExchangeTest(),
                 new TrackingTest(),
                 new ClaimTest(),
                 new SplitTest(),

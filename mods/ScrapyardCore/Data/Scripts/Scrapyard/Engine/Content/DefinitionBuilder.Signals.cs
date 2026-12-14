@@ -5,7 +5,7 @@ namespace Scrapyard.Engine.Content
 {
     public static partial class DefinitionBuilder
     {
-        private const int MaxLabelBytes = 64;
+        internal const int MaxLabelBytes = 64;
 
         private static SignalValues ReadSignal(ModContent content, SignalXml xml, Where at, string path, ContentLog log)
         {
@@ -36,7 +36,7 @@ namespace Scrapyard.Engine.Content
             return result;
         }
 
-        private static string SignalLabel(string text)
+        internal static string SignalLabel(string text)
         {
             // Check before trimming so a leading or trailing escaped newline is still caught.
             foreach (char c in text)
