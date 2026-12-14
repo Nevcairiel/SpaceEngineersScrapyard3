@@ -7,7 +7,7 @@ and approved the reviewed result on 2026-12-14. After the Task 7 and
 whole-phase reviews, Hendrik approved the camera amendment, Task 7
 result and Phase 10 closeout on 2026-12-14.
 
-The [handoff after Task 7](2026-12-13-phase-9-handoff.md#resume-with-phase-11)
+The [handoff after Task 7](2026-12-14-phase-10-handoff.md#resume-with-phase-11)
 summarises the local commits, verified results and remaining player checks.
 
 **Goal.** A player joins a dedicated server, sees a signal at the centre of a

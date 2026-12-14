@@ -1,0 +1,204 @@
+# Scrapyard handoff — Phase 10 signals
+
+## Resume with Phase 11
+
+**Phase 10 closed on 2026-12-14.** The last approved code is `984da0a`.
+The corresponding design, evidence and closeout are in `8bedc7c`.
+Both independent reviews found no blockers. The work is local on
+`master`. Check `git status -sb` and `git log -5 --oneline` before
+resuming. Push only on request.
+
+**Next, plan authoring tools and world settings.** There is no approved
+Phase 11 plan or implementation yet. Start with the
+[roadmap](2026-12-09-roadmap.md#phase-11-planning-inputs) and
+[design §9](../Scrapyard-Reimplementation-Design.md#9-configuration-and-admin).
+The acceptance example is a car placed in a hangar in creative mode.
+An author should be able to select the hangar, measure the car, paste
+the returned XML into a pinned slot and reproduce that placement.
+The sequence of tasks and command syntax are still open.
+
+### Where to start reading
+
+Paths in this section are relative to the
+[core scripts](../../mods/ScrapyardCore/Data/Scripts/Scrapyard).
+The [Phase 9 code guide](2026-12-13-phase-9-handoff.md#3-the-code-to-build-on)
+still describes the director, loot, tracking and placement internals.
+Use the Phase 10 rules below for signals, saves and test coverage.
+
+| Area | Current code and decisions for the plan |
+| --- | --- |
+| Measurement | Read [piece frames](../Scrapyard-Implementation-Notes.md#piece-frame-footprint-and-ground-height-design-42) and [measurement notes](../Scrapyard-Implementation-Notes.md#measure-command-design-9). Start with `Engine/Prefabs/PieceMeasurer.cs` and `Engine/Tracking/ClusterTable.cs`. A tracked grid has a piece and prefab index. Index −1 denotes a detached part. Account for pasted grids, missing reference grids and frame overrides. |
+| Admin commands | `Engine/Commands/AdminCommand.cs` defines the current syntax. `Game/Commands/CommandServer.cs` checks admin rights before decoding requests. The [command channel](../Scrapyard-Implementation-Notes.md#admin-commands-design-9) carries a ticket and UTF-8 text. Measurement needs the requesting client's camera and a client-side clipboard result. Neither is in the current protocol. |
+| Drawing | `Game/Signals/SignalHud.cs` shows how to obtain the active view and draw on a client. The design calls for differently coloured parent and child axes and footprint boxes. Verify the drawing and selection APIs in the installed game before choosing the implementation. |
+| World settings | `Game/ScrapyardSession.cs` loads content on the server in `LoadData` and sets up tracking and services in `BeforeStart`. Some settings are objects and others are constants. Trace consumers before deciding when to apply changes. See [settings and budgets](../Scrapyard-Reimplementation-Design.md#10-performance-budgets). |
+| Storage and logging | Read [persistence](../Scrapyard-Implementation-Notes.md#persistence-design-54-8) and [logging](../Scrapyard-Implementation-Notes.md#logging-design-9). The storage path uses the session name and script assembly. Test and core assemblies have separate folders. Opening a writer truncates the file. World backups and Save As do not carry these files along. |
+| Reload | `Engine/Content/ContentLoader.cs` builds the registry. Check outstanding spawns, queued loot and signal selection before deciding whether live reload is feasible. [Design §12](../Scrapyard-Reimplementation-Design.md#12-left-to-the-builder) leaves that decision open. |
+
+**Settings to trace.** The session constructs `DirectorSettings`,
+`LootSettings` and `SignalSettings`. `SpawnSettings` and `TrackingSettings`
+currently use constants. See also `ContentValidator.StaticBurial` (0.5 m)
+and `GroundSamples.MostForOnePiece` (100000 samples). The proposed
+world file has no agreed schema yet.
+
+**The signal switch is announced at registration.** A disabled reply
+stops retries and leaves no registration on the server. If Phase 11
+supports changing the switch during a session, decide how connected
+clients learn about both transitions. Phase 10 tested switching it
+between sessions by loading a different test build.
+
+### What Phase 10 delivered
+
+| Task | Code | Documents | Result |
+| --- | --- | --- | --- |
+| 1 | `bbe964c` | `73d43c8` | Standalone `probe-02` demonstrated HUD drawing and reliable delivery with the stock client. |
+| 2 | `8ed4733` | `a2a0e4a` | Theme fields, validation, inheritance and world defaults. |
+| 3 | `5d43b5b` | `be6e493` | Shared `Discovered` flag on live clusters, persisted in table v2. |
+| 4 | `ff7df49` | `3bf0789` | Server proximity scan and on-demand selection of eligible markers. |
+| 5 | `27b5913` | `f934e90` | Registration, per-player sets, multipart delivery and recovery in memory. |
+| 6 | `cefae42` | `d8672d2` | Live registration, targeted sets, HUD pulses and edge arrows. |
+| 7 | `984da0a` | `8bedc7c` | Camera distance and visibility, solo player checks and cluster-end regressions. |
+
+See [design §8a](../Scrapyard-Reimplementation-Design.md#8a-signals-hud-markers),
+the [approved plan](2026-12-13-phase-10-signals.md) and the
+[solo results](../Scrapyard-Implementation-Notes.md#phase-10-task-7--solo-acceptance).
+
+- World signals default **off**. The protocol acknowledges registration
+  with the switch state even when off. When off, keep no registration
+  and build or send no marker sets, including empty sets and refreshes.
+  The game's checkpoint still includes the saved table.
+  Admin file settings belong to phase 11.
+- Themes default **on**. Authors get `Enabled`, `Label` and `Colour` only.
+  Invalid fields inherit independently from the defining mod's defaults,
+  then the built-ins (`true`, `Salvage`, `#FFC341`). Labels allow up to 64 UTF-8
+  bytes. Standalone structures and missing or disabled themes stay silent.
+- Check every 120 simulation ticks from update 1. A connected human's
+  live character within 2 km of the nearest edge, inclusive in 3D,
+  discovers the cluster for everyone. This runs even during placement,
+  with the director off and with signals disabled. A brief pass between
+  samples can be missed. Markers wait for placement to finish.
+- Enabling signals later can reveal surviving unvisited clusters. A
+  partial claim follows normal tracker rules. Discovery or cluster end
+  removes eligibility for everyone. There is no expiry. The server
+  includes markers within 16 km of the character by default. Within
+  that set the active camera determines distance and visibility, even
+  when the player controls a drone. A signal within 8 km of the camera
+  appears for 3 seconds every 15 seconds. Refreshes keep
+  the cycle. Off-screen points show an edge arrow and distance. Names
+  appear above the dot near the crosshair. Distances use metres or
+  kilometres with at most one decimal.
+- **No v1 save migration.** `TableText` accepts only `scrapyard-table|2`.
+  A v1 development world keeps its grids but loses tracking. The director
+  stays off for that session. A successful save preserves the old text in
+  `Scrapyard.Table.Unread` and writes a new table. Content XML remains v1.
+
+### Protocol and session code
+
+1. **Size and overflow agreed.** Use one reliable message up to 4096
+   bytes when possible. Split larger sets into numbered parts and
+   replace the client's set only when complete. Allow 64 parts per set
+   (256 KiB of packet data). On overflow send an unavailable reply,
+   log on both sides, hide stale markers and resume automatically when
+   the complete set fits. Only loopback was tested.
+2. **Registration agreed.** Acknowledge immediately in both switch
+   states. Try at 0, 2, 6, 14 and 30 simulation seconds until a valid
+   acknowledgement, complete set or overflow report arrives. When enabled,
+   wait for a live character to send the first set. Clear markers on
+   death, refresh on respawn and register anew on reconnect.
+3. **Sender and session agreed.** Leave admin `CommandWire` on 21337.
+   Use 21338 for signals. Generate one GUID per connection and
+   check it alongside `fromServer` on every remote reply and part.
+   See the [runtime and analyzer checks](../Scrapyard-Implementation-Notes.md#phase-10-task-5--registration-and-delivery-checks).
+   The server alone determines positions and discovery.
+
+**Code to start from.** Core paths below are relative to
+`mods/ScrapyardCore/Data/Scripts/Scrapyard/`.
+
+- `Game/ScrapyardSession.cs` owns the scan and updates it after `UpdateEngine`.
+  `Game/GamePlayers.cs` returns connected humans with `SteamUserId` and
+  optional live position. On EOS this field holds the numeric service id.
+  EOS delivery was not tested. The core shares one scan with delivery.
+- `Engine/Signals/SignalScan.cs` finishes discovery for everyone before
+  selection. `Select` fills a caller-owned list of `SignalMarker` values
+  in live order. With delivery connected, pending and listed registrations
+  keep the player query running even on an empty table.
+- `Engine/Signals/SignalServer.cs`, `SignalClient.cs` and `SignalWire.cs`
+  implement the exchange. See `projects/ScrapyardUnitTests/Signals/` and
+  `SignalExchangeTest.cs` for the supplied send operations. Task 6 adds
+  `SignalLink` and `SignalView`, with real transport and drawing under
+  `Game/Signals`. The `signal-session` case uses the real handlers.
+- `mods/ScrapyardSignalProbe/` is an isolated experiment. Read the
+  [marker sync notes](../Scrapyard-Implementation-Notes.md#marker-sync-design-8a)
+  and Task 1 results before borrowing any behaviour.
+
+### Evidence and player testing
+
+The final Task 7 build had zero warnings or errors, 2915 passing unit tests
+and 38 passing Torch cases (33 + 5), `RUN 2026-12-14T11:00:51.4707843Z`.
+Raw evidence is in
+`D:\Modding\SpaceEngineers\SY-Phase10-Work\Task7\Suite-20261214-115711`.
+The parent folder holds filtered player logs, table extracts and
+package manifests. `Camera-01` contains both corrected core variants.
+The player server uses the original example from Task 6. The test
+save `SY7 Pause` uses the enabled local camera build and glyph example.
+
+The Workshop core and player server are back on the corrected
+default-off core. The stock client still cached the enabled core at
+the restoration check. Verify its next download. Both servers are
+stopped and the original player configuration is restored. Hendrik
+plays on the stock client. Keep the environments separate and never
+run both servers together.
+
+- **Automated suite.** From the repo run
+  `powershell -File tools/Run-Tests.ps1 -TimeoutSeconds 590` against
+  `SY-Torch-DevServer` only. It replaces `SYTest`. Keep files unchanged
+  during the run. Retain the output including `RESULT: passed`, the actual
+  `ScrapyardTestResults.txt` with its run id and timestamped Keen excerpts
+  for both starts, including the first-scan lines.
+- **Hands-on.** `SY-Torch-Player` uses `SYSignals` at `127.0.0.1:27017`,
+  without `-testplugin`. The [Unlisted probe](https://steamcommunity.com/sharedfiles/filedetails/?id=3855806580)
+  worked in single player and on the dedicated server with a reconnect.
+  Check matching game versions and loaded builds again. Follow the
+  [Workshop procedure](2026-12-13-phase-10-signals.md#workshop-access).
+  Use the [persistent test ids](../../tools/WorkshopTestItems.json).
+  Reuse the two Unlisted test items for the core and example on the
+  disposable `SYSignals Earth` save. Confirm changed staging and targets
+  for subsequent updates. Keep the probe item intact.
+- **Live coverage.** The dedicated run covered a visit with the director
+  and signals off, enabling signals on reload, range, discovery between
+  pulses, reconnect, restart, a visit inside a safe zone, drone camera
+  range and distance, cluster end and seated discovery. Local play
+  confirmed a frozen pulse on pause and stable marker placement at
+  1920 × 1080 as well as 3440 × 1440.
+
+### What remains unverified
+
+- During a two-player test, verify that a visit clears the marker for
+  the other player. Check that the host and a remote player receive
+  updates together in a player-hosted world. Also verify a new marker
+  after respawn. If a successful roster sample omits a connected player,
+  that registration can be lost until reconnect. Live EOS and
+  multi-user load tests also remain open.
+- See the [review findings](../Scrapyard-Implementation-Notes.md#phase-10-review)
+  for the spectator-camera and rounding caveats. Light HUD and third
+  person were not reported separately for the integrated display.
+  Dedicated non-admin command testing belongs to Phase 11a.
+
+### Working agreement
+
+Read [CLAUDE.md](../../CLAUDE.md) before planning. Phase 10 used Codex
+for implementation and Fable 5.2 for independent plan, result and
+phase reviews. Follow the current project instructions for Phase 11.
+Keep prior reviews, player runs and Workshop approvals scoped to the
+work they covered.
+
+- Ask Hendrik about one decision at a time with a recommendation.
+  Commit reviewed and approved plans before implementation. Obtain
+  approval after result review and commit code and documents separately
+  on `master`, without attribution lines.
+- Keep pure logic in `Engine` and game calls in `Game`. Use C# 6 and LF.
+  Verify game calls against the installed assemblies. Distinguish code
+  readings, automated tests and player observations in the notes.
+- Register in-game cases in both `GameTestList` and
+  [InGameCases.txt](../../tools/InGameCases.txt). Reviewers work in
+  scratch copies. Preserve the two-start evidence described above.
+  Leave `Reference Addons` unchanged.

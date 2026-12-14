@@ -1,6 +1,10 @@
 # Scrapyard rebuild without MES: design
 
-Status: draft for review, 2026-12-09.
+**Status, 2026-12-14.** Phases 1–10 are complete. This document also
+describes intended features for later phases. The
+[current handoff](plans/2026-12-14-phase-10-handoff.md) records the
+tested baseline and the [roadmap](plans/2026-12-09-roadmap.md#phase-11-planning-inputs)
+collects the planning inputs for Phase 11.
 
 ## 1. Intent
 
@@ -1939,10 +1943,9 @@ screen-space drawing API added to the ModAPI in WF3: an icon, a label and the di
 - In single-player and on a local host, the same code runs with the server and client in one
   process.
 
-**If custom markers don't work out, there are no signals.** Should the drawing API prove
-unusable during implementation, the display is dropped, not replaced by GPS entries. The server
-model above stays, since it costs little and a display can be added later. Clusters are then
-found by sight only.
+**Verified in Phase 10.** The stock client drew custom markers in
+single player and on a dedicated server. See the [player results](Scrapyard-Implementation-Notes.md#phase-10-task-7--solo-acceptance)
+for range, discovery, persistence and remote camera checks.
 
 **World settings.** The same settings apply to all themes. Only the admin
 will be able to change them through the world file (§9).
@@ -1957,6 +1960,17 @@ will be able to change them through the world file (§9).
 
 ## 9. Configuration and admin
 
+**Available after Phase 10.** The server checks game setup, loads
+content and writes to the game log. The current commands are
+`/sy help`, `/sy theme`, `/sy structure`, `/sy clusters`, `/sy repeat`
+and `/sy director`. The director switch resets on restart. The world
+signal switch defaults to off and has no admin command yet.
+
+**For Phase 11 planning.** The world settings file, measurement,
+debug drawing, content inspection and dedicated engine log described
+below are proposals. Live reload remains open under
+[§12](#12-left-to-the-builder).
+
 **Game setup.** Four world settings matter, and the engine logs a warning at load, on the
 server, for each that is wrong:
 - **Vanilla trash removal must be off.** It may delete the NPC-owned grids the engine spawns.
@@ -1969,8 +1983,8 @@ server, for each that is wrong:
   simulate grids far from every player, so loose pieces spawned out there don't settle until
   someone comes near.
 
-**World settings.** Planned (phase 11), not built: until then every value is the engine's
-default in code, the director's among them (§5.1).
+**Proposed world settings.** The engine currently uses code defaults
+for world settings, including the director's (§5.1).
 - An XML file in world storage (`ReadFileInWorldStorage`), read on load. It holds **only the
   values the admin has set**. On first run the engine writes it as a template: every setting
   listed in a comment with its current default, and nothing active. A value takes effect when
@@ -2067,7 +2081,11 @@ structure is repeated whole.
   last coordinate is not read. The coordinates are used as written, not rounded. `here` and
   `at` together are refused. The place must be on a planet: within 1000 m over its highest
   ground.
-- **measure:** print the position and rotation of one piece relative to another, ready to
+
+**Proposed authoring and diagnostic commands.** The names and syntax
+below are provisional.
+
+- **Measure** the position and rotation of one piece relative to another, ready to
   paste as a pinned `Offset`, `Forward` and `Up` in the game's format, plus the `Yaw` for a
   piece pinned to the ground. Authors place a car in a garage in creative mode and copy the
   numbers, instead of working them out.
@@ -2274,7 +2292,9 @@ Known issues in today's content to decide on during that conversion:
   and the filled share of a box of ground; no check uses it.
 - Admin command syntax, for the commands not built yet. The commands built so far set the
   pattern (§9).
-- Whether content can be reloaded without restarting the session.
+- Whether content can be reloaded without restarting the session. A
+  reload would have to account for running placement jobs, queued
+  loot, existing tracked clusters and signal selection.
 
 ## 13. Extension points (for future features)
 
@@ -2308,8 +2328,10 @@ Known issues in today's content to decide on during that conversion:
 
 ## 13a. Project structure and testing
 
-**Four mods,** each in its own sub-folder of the repository and linked into the game's mod
-folder to load:
+**Four main mods.** Each lives in its own folder under `mods/`.
+The separate `ScrapyardSignalProbe` is a retained Phase 10 experiment.
+It is not a dependency of any of the four.
+
 - **The core:** the engine. It contains no content and no test code.
 - **The example content mod** (§2): a few real prefabs from today's Scrapyard with their
   container types, one base-game prefab named directly for the vanilla convention, and content
@@ -2319,8 +2341,8 @@ folder to load:
 - **The testing mod:** the core's script source plus in-game tests, compiled as one mod.
 
 Project files, the unit test project and tools sit outside the mod folders, so only what the
-game should see is linked in. The authoring tools (spawn-structure, measure, §9) are part of
-the core for now; they can move to a mod of their own later.
+game should see is linked in. The core provides `/sy structure`. The
+proposed measurement tool belongs with the authoring commands in §9.
 
 **The testing mod is the core plus tests.** The game compiles every script file of a mod into
 one assembly, and mods can't call each other's code. So the testing mod's script folder holds
@@ -2329,8 +2351,9 @@ A test world loads it in place of the core. The tests then call the engine direc
 core needs no test interface. Two rules follow:
 - The core never depends on its own mod name or folder, for storage paths or anything else, so
   it behaves the same when compiled as the testing mod.
-- Whether the game's script loader follows a linked folder is confirmed first. If it doesn't,
-  a copy step in the build does the same job.
+- The game follows the directory junction to the core scripts. The
+  [testing notes](Scrapyard-Implementation-Notes.md#testing-and-tooling-design-13a)
+  record the assembly names and the server setup.
 
 **Built to be tested.** The core is split so that most of it runs without the game:
 - *Pure logic:* reading and validating content, resolving profiles and defaults, rolling
@@ -2355,12 +2378,12 @@ core needs no test interface. Two rules follow:
    so a run can be checked without watching the game. Save and reload are tested over two
    sessions of the server: the first session's last test saves the world, and the second
    session is started on that save and checks what came back.
-3. *Driving the game.* Starting a test world and collecting the results automatically: a
-   dedicated server run first, since nearly everything is server-side; a small client plugin
-   with its own local interface later, for signals and debug drawing. The game's own editor
-   link (local port 13000) only carries messages for Keen's editors and is not used. A run
-   also fails on any error line the engine wrote into the game's log, since a handler the game
-   calls logs its errors instead of throwing.
+3. *Driving the game.* The automated runner starts the Torch dev server
+   twice, collects results and fails on engine errors in the game log.
+   Player checks use the stock client in single player or on a separate
+   loopback server with Unlisted test items. Phase 10 verified signal
+   drawing without a client plugin. The game's own editor link on local
+   port 13000 carries messages for Keen's editors and is unused.
 
 **Later: a planet far from the origin.** Roadmap phase 11a. All tests so far use planets
 near the world's origin, where a `float` still holds a world position to a few millimetres.

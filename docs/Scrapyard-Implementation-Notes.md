@@ -1,8 +1,10 @@
-# Scrapyard rebuild: notes for the implementation plan
+# Scrapyard implementation notes
 
-Technical findings gathered while writing the design (`Scrapyard-Reimplementation-Design.md`).
-They describe how the game behaves, checked against the decompiled game code, and belong in the
-implementation plan rather than the design.
+These notes distinguish findings from the installed game code, automated
+test results and player observations. For the current baseline, start with
+the [Phase 10 handoff](plans/2026-12-14-phase-10-handoff.md) and
+[review findings](#phase-10-review). The [design](Scrapyard-Reimplementation-Design.md)
+also includes proposals for later phases.
 
 ## HUD markers: screen-space ModAPI (WF3)
 
@@ -2053,11 +2055,12 @@ read.
   - The game's list of handlers is static and outlives a session. A handler that could not
     be taken out is called in the next session of the same process; the session object
     therefore ignores messages once it is unloaded.
-- What the engine has so far: one message id (21337, `CommandServer.Channel`) for
-  everything; on a server every message on it is a command (`CommandServer.Receive`);
-  `CommandWire` drops what is over 2000 bytes and has no field for a kind of message.
-  Signals need their own id or a kind.
-- The Task 5 plan batches changes once per 120-tick sample at most
+- The core uses two independent secure message handlers. Admin commands
+  and their replies use 21337 (`CommandServer.Channel`). `CommandWire`
+  fits a ticket, newline and text into 2000 bytes. Signals use 21338
+  (`SignalWire.Channel`) with a connection GUID and a 4096-byte limit
+  per reliable message. Only the standalone probe uses 21339.
+- The server batches signal changes once per 120-tick sample at most
   (two seconds at normal speed). Content is loaded on the server only
   (design §4.1), so each marker includes its label. See the
   [packet layout](plans/2026-12-13-phase-10-signals.md#binary-messages)
@@ -2077,7 +2080,9 @@ the player runs.
   `MyCamera.WorldToScreen` transform by the view-projection matrix, including
   the divide by w in `Vector3D.Transform`. The probe rejects points behind
   the camera first and maps the projected centre to half the viewport plus
-  its offset. Distance is from the character. `IMySession.Config.HudState`
+  its offset. The probe uses character distance. The integrated HUD
+  has used camera distance since [Task 7](#phase-10-task-7--solo-acceptance).
+  `IMySession.Config.HudState`
   reads the game setting. A missing or dead character suppresses the draw.
 - `MyModAPIHelper.MyMultiplayer` registers handlers on the update thread and
   calls a targeted handler only on a matching recipient. The reliable send
@@ -2999,7 +3004,10 @@ all 2915 unit tests. Both reviewers checked the retained Torch evidence.
 Built in phase 6, task 8: `/sy help`, `/sy theme <id> [seed <n>] [at <x> <y> <z>]` and
 `/sy structure <id> [seed <n>] [at <x> <y> <z>]`. Built in phase 7, task 8: `/sy clusters
 [within <metres>]` and `/sy repeat <cluster id> [here | at <place>]`, and for the three
-commands that take a place, `at <GPS entry>` and `here` (below).
+commands that take a place, `at <GPS entry>` and `here` (below). Phase 8
+added `/sy director [on | off]`. These are the six commands currently
+accepted by `AdminCommands.TryParse`. The [measurement tool](#measure-command-design-9)
+is still at the design stage.
 
 - **Path of a command.** `CommandClient` exists wherever a player can type (not on a dedicated
   server). It hears every typed line through `MyAPIGateway.Utilities.MessageEntered`, takes
@@ -3016,7 +3024,9 @@ commands that take a place, `at <GPS entry>` and `here` (below).
   and the other clients' handlers get it with `fromServer` true. So without the ticket a
   changed client could make every other client show any text as the engine's.
 - **Who may:** `IMySession.IsUserAdmin(sender)`, asked on the server before anything of the
-  message is read. In an offline world every player is the owner. Whoever is no admin
+  message is read. An offline human player with a nonzero id is the
+  owner. The dedicated server's local sender zero is refused, as the
+  `signal-session` case verified. Whoever is no admin
   gets one line and one line in the server's log, once in a session; after that their
   messages are dropped without a word.
 - **When the engine is not running** (its start failed, which the server's log says), the
@@ -3904,7 +3914,9 @@ and the old content (`SYCoreOld/Data/Behaviours/Triggers.sbc`).
 
 ## Future test harness
 
-Checks worth automating once a harness exists:
+The [Torch suite](#running-the-tests) now covers many of the original
+questions. The list below records earlier decisions and candidates for
+additional checks.
 - Joined small grids (attached by rotor and so on to a larger structure) never end up below
   ground at the structure's planned height. The game reacts badly to dynamic grids inside
   terrain.
@@ -3929,6 +3941,12 @@ Checks worth automating once a harness exists:
   `example-clusters-stand`: the harvester's six grids and the bridge's 18 stay one group).
 
 ## Measure command (design §9)
+
+**Planning inputs for Phase 11.** No measurement command has been
+implemented. The observations below identify code and reference uses
+to check when planning the client and server parts. The signal HUD
+reads the active camera locally. Its protocol does not send the
+camera to the server or return clipboard text.
 
 - Clipboard: `VRage.Utils.MyClipboardHelper.SetClipboard(string)` is usable from a mod; MES
   calls it in several places (`Sync/ChatManager.cs`, `Sync/ChatMessage.cs`). It must run on the
@@ -3966,8 +3984,10 @@ Checks worth automating once a harness exists:
   only when a rule or the order of draws was meant to change. The in-game case does the
   same with `mods\ScrapyardTests\Expected\ClusterPlans.txt`.
 - The Mod SDK with VRageEditor is at `F:\Games\Steam\steamapps\common\SpaceEngineersModSDK`.
-- No dedicated server install was found under `E:\Games\Steam\steamapps\common`; one is needed
-  for the automatic server run.
+- The unattended suite uses `D:\Modding\SpaceEngineers\SY-Torch-DevServer`.
+  The separate `SY-Torch-Player` instance is reserved for hands-on tests.
+  See the [handoff](plans/2026-12-14-phase-10-handoff.md#evidence-and-player-testing)
+  before running either.
 - Confirmed in the game (2026-12-09): the script loader follows a directory junction inside a
   mod's `Data\Scripts` folder. The testing mod links the core's source this way, and the game
   compiled both into one assembly, `ScrapyardTests_ScrapyardTests` (`<mod>_<script folder>`).
@@ -4036,12 +4056,14 @@ Checks worth automating once a harness exists:
 
 ### Running the tests
 
-- `tools\Run-Tests.ps1` builds, runs the unit tests, then runs the in-game tests on the Torch
-  dev server. A whole run takes 2 to 3 minutes since phase 6: `example-clusters-stand`
-  alone watches three clusters for 900 ticks each. The default timeout of 300 seconds is
-  near; the runs of phase 6 gave 590. Options: `-ServerPath` (default: the
-  environment variable `SCRAPYARD_TORCH`, else `D:\Modding\SpaceEngineers\SY-Torch-DevServer`),
-  `-TimeoutSeconds` (default 300), `-SkipUnitTests`, `-SkipServer`.
+- From the repository root, `powershell -File tools/Run-Tests.ps1 -TimeoutSeconds 590`
+  builds the solution, runs the unit tests and starts both Torch sessions
+  in sequence. The final Phase 10 server run took 209 seconds including
+  both starts. The script defaults to 300 seconds. Check `-ServerPath`
+  or `SCRAPYARD_TORCH` before running. The fallback is
+  `D:\Modding\SpaceEngineers\SY-Torch-DevServer`. The script replaces
+  `SYTest`. Never point it at the player server. `-SkipUnitTests` and
+  `-SkipServer` are available for partial runs.
 - Exit code 0: all passed. 1: a unit test or in-game test failed. 2: the run itself failed.
   The last output line is `RESULT: passed`, `RESULT: failed` or `RESULT: run failed: <why>`.
 - **An error the engine logged fails the run** (since phase 7 task 5). What the game calls
