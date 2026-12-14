@@ -3,7 +3,8 @@
 The plans for Tasks 1–4 were approved on 2026-12-13. The experiment has
 run in single player and on the dedicated server. Task 5 was approved on 2026-12-14.
 Hendrik authorized Task 6 execution following independent plan review
-and approved the reviewed result on 2026-12-14. Task 7 remains an outline.
+and approved the reviewed result on 2026-12-14. Task 7 covers acceptance
+and phase closeout.
 
 The [handoff after Task 6](2026-12-13-phase-9-handoff.md#resume-with-task-7)
 summarises the local commits, verified results and remaining player checks.
@@ -1205,32 +1206,166 @@ Any different upload needs its own staged-content and target confirmation.
   fresh independent result review, address findings, then get Hendrik's
   approval before separate code and documentation commits.
 
-## Later tasks in outline
+## Task 7 — Player acceptance and closeout
 
-Task 7 remains a proposal for review.
+**Reviewed plan, 2026-12-14.** Hendrik authorized execution after
+independent review, solo on loopback. No second player is available. Record
+both live multiplayer gaps below. Keep the shipping switch off. This
+task adds acceptance coverage. Change the core only for a demonstrated
+defect, then repeat the affected tests with an identified build.
 
-7. **Player acceptance and closeout.** Repeat the hands-on test with the real
-   core and test content on the Unlisted build. First verify the default
-   world shows no signals. Enable signals explicitly for the test world
-   without changing the shipping default. Use `/sy theme` with an explicit
-   distant site. Verify the resulting cluster centre is within 8 km of
-   the observer and more than 2 km plus the cluster radius from every
-   player. A nearby admin spawn can be discovered on the first scan.
-   Watch a themed cluster's marker
-   for two full cycles and verify the visible and hidden durations. Move
-   outside visibility and back, discover it, reconnect and reload the save.
-   Verify a second undiscovered signal survives. Check cluster end
-   separately. Approach during the 12 hidden seconds and stay inside for
-   a full scan. Check the marker stays gone at the next appearance.
-   Verify that a seated or stationary player and a player in a safe zone
-   can discover a cluster, and that remote control uses the character's
-   position. Check a visit with the director off and a visit with signals
-   off followed by enabling them after a save. With two players, one
-   approaches while the other watches the marker disappear and checks
-   that it stays gone through the next expected
-   appearance. Also have a remote player join a player-hosted world.
-   Check the host's local display and the remote player's updates together.
-   Single player exercised only the local path. Record gaps for the dedicated
-   and player-hosted runs separately from automated two-player checks.
-   Run the full suite, obtain Fable's whole-phase review,
-   fix and re-check findings, and update the design, notes, roadmap and handoff.
+### Preparation and evidence
+
+1. Review the plan with Fable 5.2. Address findings and commit the
+   approved plan on master before implementation or a server start.
+   Follow [How we work](#how-we-work) and the
+   [Workshop procedure](#workshop-access). No push. Keep the two Torch
+   installations mutually exclusive. Use the stock client without a
+   test plugin. Do not edit personal saves, the probe or the Task 6 worlds.
+2. Keep scripts, manifests and evidence under
+   `SY-Phase10-Work/Task7`, outside the checkout. Use a fresh copy of the
+   unused starting state of `SYSignals Earth` on `SY-Torch-Player`.
+   Confirm no existing Scrapyard table before copying. Give the copy a
+   unique name, path and world id. Preserve EarthEasyStation, its shared
+   medical room, creative mode, admin access for the test player, no
+   trash removal, a password and 127.0.0.1:27017 only. Back up the current
+   config, verify the instance, save, two mod lists and actual bound
+   endpoint. Keep identifiers for accounts, credentials and private
+   configuration out of the evidence. Never stop a connected player.
+3. Set one-minute autosaves on the copy, including the dedicated settings.
+   Record the effective interval and `PauseGameWhenEmpty`. Verify the
+   save of record while the player is connected. Require a fresh readable
+   checkpoint and sector, a successful snapshot completion in the log
+   and the expected v2 table. Record file hashes. For a restart, have
+   Hendrik disconnect, then stop the owned process between writes before
+   the next autosave. Recheck hashes and immediately copy the verified
+   world to a private snapshot outside the rotating backups. If another
+   save intervenes, validate its completion and ledger again before use.
+   Never depend on an autosave after disconnect. If autosave is ineffective,
+   use a verified server save operation or resolve the setup first.
+   Do not infer persistence from a disconnect or a line announcing a save.
+   On each load check fresh logs for session, game versions, core and
+   example paths, content summary, signal roles, errors and successful
+   registration. Record the first set where applicable. Keep filtered
+   logs, observations and table extracts separate. Extract only
+   `Scrapyard.Table` from the private checkpoint and redact account ids
+   in logs. The mod logs the first request and first set per session.
+   Discovery and end need table comparisons and timed observations.
+4. Reuse the [registered test items](../../tools/WorkshopTestItems.json)
+   and the Task 6 manifests from `Integrated-20261214-100855`. Check the
+   144 default core and 21 example files against the checkout and
+   published downloads. The cache returned to default after Task 6. Retain the
+   actual hash comparison on both machines or paths after each download,
+   excluding generated caches. A stale copy invalidates that run.
+   Keep the example on its original labels. Show Hendrik the staged
+   contents and targets and obtain explicit confirmation before updating
+   the Unlisted core test item 3856055120 and restoring it. The enabled
+   variant must differ in exactly the one default in `SignalSettings.cs`.
+   Verify that reversing it restores the original bytes. No new items.
+   Never change the tracked default or introduce a settings command.
+
+### Solo run on the dedicated server
+
+- Keep a ledger by cluster id, theme, seed, site, actual centre, radius,
+  discovery bit and surviving grids. Use `/sy clusters` for current
+  distance and live status, the saved table for exact geometry and flags,
+  and Hendrik's report for the HUD. Stop the director with
+  `/sy director off` first on each server start. Account for automatic
+  jobs already in flight. Exclude their markers from the comparison
+  and change sites if ambiguous. Use `/sy theme Farm seed <n> at <x> <y> <z>`
+  and wait for placement. Distinguish a failed spawn, a partial spawn
+  with surviving grids and a successfully placed test cluster.
+- **Default off.** Confirm the disabled acknowledgement and no signal
+  through two expected intervals. Hold a stationary body at the station.
+  Place one nearby Farm A within discovery reach, with ground clearance
+  from the station, initially at `53365 -26725 12803` (about 900 m).
+  Place distant B and C for the enabled run. Candidate
+  sites from Task 6 are seed 1107080205 at
+  `51671.0078125 -30014.6640625 11487.83203125` and seed 1563990494 at
+  `54843.38671875 -24833.794921875 9261.8876953125`. Change a site on
+  interference or unsuitable terrain. Verify B and C are each within
+  8000 m of the observer, beyond 2000 m plus their own radius, and far
+  enough apart to approach B without discovering C. Remain still for
+  several 120-tick scans. Require A discovered, B and C undiscovered
+  and all three live in a completed save. This tests visits with both
+  switches off, including a stationary player.
+- **Enable on reload.** Follow the connected save and snapshot steps above.
+  Apply the confirmed core update and reload that save. Recheck both
+  ends. Require an enabled acknowledgement and complete set. Near the
+  station, distinguish B and C by direction and distance. A must remain
+  absent while still live. Check the same records again after saving.
+  An absence alone cannot distinguish a visit from a lost grid or range.
+- **HUD and range.** Time two cycles at normal simulation speed, aiming
+  for 3 seconds visible and 12 hidden. Record estimates separately from
+  exact tick tests. Check a centred name, off-centre distance, turning
+  through screen edges and changing distance with motion. Check full,
+  light and minimal HUD, terminal and pause menu, first and third person,
+  cockpit and camera, and another viewport where available. Dedicated
+  play continues under menus. For single-player pause, verify both local
+  mods against the enabled manifests and use a disposable copy if available.
+  Reuse Task 6 glyph, registration and respawn evidence. Move the body
+  straight up from the station without approaching B or C. Verify with
+  `/sy clusters within 15000` that both centres are more than 8000 m
+  away. Check the next pulse
+  outside range, then both markers after returning. Allow for a sample
+  and a full pulse interval. Camera motion alone cannot move the body.
+- **Hidden discovery.** With the director still off, stage just outside
+  B's measured reach (about 100 m outside), clear of C. Cross well inside
+  during the hidden interval and remain for more than a scan. Note the
+  pulse end, crossing and next pulse times and take the first completed
+  save after the scan. Confirm B stays gone at the
+  next pulse. Return to a point where both should be visible. Require
+  C visible and B absent. Check the new save for B discovered, C
+  undiscovered and both still live. Disconnect and reconnect without a
+  restart, then separately restart on the verified save and join again.
+  Repeat the comparison after each. Record the switch acknowledgement
+  and any new director placement separately.
+- **Special cases.** Use spare clusters after the persistence checks.
+  Try an approach while seated, and a stationary visit inside a verified
+  active safe zone with the cluster outside the zone but within reach.
+  For remote control keep the character outside reach and move the
+  controlled ship inside. Expect no visit until the character moves in.
+  Check flags before and after each. For cluster end, spawn a separate
+  themed Works cluster. Verify its marker and undiscovered state. Stay
+  outside reach and use game admin tools only on uniquely identified
+  counting grids of this disposable cluster. Check `/sy clusters` after
+  each removal for a count change confined to that id. Require the
+  marker gone, the id absent from live rows and a new `ended|` row
+  matching its recorded centre and radius. Ended rows have no id.
+  Skip an unsafe or unavailable setup and name the gap. Record what
+  was actually tried, including skipped camera and resolution checks.
+- **Cleanup even on a failed check.** Verify the save while connected,
+  then disconnect and stop between writes as above. If saving fails,
+  preserve available evidence and record the failure. Restore the approved default core
+  if changed. Verify Unlisted status and downloaded hashes with a fresh
+  server load on a separate clean copy. Restore the original server
+  config byte for byte and leave both servers stopped. Report the client
+  cache state separately. The user's local enabled test mods stay intact.
+
+### Regression coverage and closeout
+
+- Add a focused unit regression in `SignalDeliveryTests` using real
+  table, scan, server and two protocol clients with supplied positions.
+  Claim one of two counting grids while keeping a distant undiscovered
+  marker. Claim or remove the last counting grid in separate cases
+  and require the table end and removal on
+  both clients at the next sample. Keep a second marker as a control.
+  Verify no revival on refresh or fresh registration. Keep the existing
+  hidden-interval, two-recipient discovery and reload tests. Review
+  existing Torch save and cluster-end coverage separately.
+- **Live gaps agreed with Hendrik.** No second account for a remote
+  observer of shared discovery on a dedicated server, or for a remote
+  client alongside the host on a player-hosted world. Carry both tests
+  forward. In each, have one player visit and the other verify removal
+  through the next pulse. Verify the host's own display separately.
+  Simulated clients do not establish either live result. No live EOS
+  result is claimed.
+- Run the full suite on the dev instance, with no file edits during
+  either start. Retain output, actual run id, report and both starts'
+  timestamped log excerpts. Repeat after any code or test correction.
+  Reconcile the results against the design and record passed, failed
+  and unobserved checks in the notes. Update the roadmap and handoff.
+  Obtain independent Task 7 result and whole-phase reviews from Fable
+  5.2. Resolve findings with fresh re-checks as needed. Keep failures
+  open until addressed. Obtain Hendrik's approval before separate local
+  code/test and documentation commits. Leave Phase 11 for its own plan.

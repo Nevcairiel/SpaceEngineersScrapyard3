@@ -8,11 +8,11 @@ follows the plan (`21920ed`), test item ids (`7c9fc02`) and HUD
 decisions (`7ad3fb1`, `2ba6ffa`, `d1d5f1a`). Check `git status -sb` and
 `git log -5 --oneline` on `master` when resuming. No push was requested.
 
-**Next, plan Task 7.** Read the
-[player acceptance outline](2026-12-13-phase-10-signals.md#later-tasks-in-outline)
+**Task 7.** Read the
+[player acceptance plan](2026-12-13-phase-10-signals.md#task-7--player-acceptance-and-closeout)
 and [integrated signal checks](../Scrapyard-Implementation-Notes.md#phase-10-task-6--integrated-signals).
-Agree on the remaining player checks before starting servers or changing
-Workshop items.
+Hendrik chose solo testing on loopback. Keep the two live multiplayer
+checks open. Confirm Workshop updates and restoration before publishing.
 
 ### What is already working
 
