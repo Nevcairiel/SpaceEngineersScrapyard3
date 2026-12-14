@@ -3001,6 +3001,112 @@ all 2915 unit tests. Both reviewers checked the retained Torch evidence.
 
 ## Admin commands (design §9)
 
+### Phase 11 Task 4 chat settings
+
+The [approved plan](plans/2026-12-14-phase-11-task-4-chat-settings.md)
+is in `3ce1274`. Chat uses the same admin check and ticket as the other
+commands. The seventh command definition has three forms. The parser
+matrix now checks 40 inputs and the catalogue has 26 examples.
+Private help uses 12 rows and 452 UTF-8 bytes before the ticket.
+
+- `/sy settings [group] [page]` lists six keys per page. A full key
+  takes priority over interpreting a number as a page.
+- `/sy settings <key> [value]` reads the value or saves an explicit
+  override. Use lowercase `true` and `false`. Names ignore case in chat.
+- `/sy settings reset <key>` removes the override. A typed no-op checks
+  the current file, leaving its exact number spelling and bytes alone.
+
+**Saved and running values.** `SettingsService` serializes edits on the
+game thread. Only the server or host opens storage. The service keeps
+the startup resolution, a separate active copy and the last verified
+file. Reads need no I/O. Candidate XML goes through the same reader as
+startup. Any error or invalid pair blocks even unrelated writes and
+resets. A warning alone allows edits.
+
+Of 32 keys, 25 apply at the next world load. The four signal ranges
+and durations update together after verification and are read on the
+next scheduled scan. Increasing discovery range can mark sites
+permanently visited even with both switches off. A saved write or reset
+of `Director.Enabled` supersedes a temporary switch, including on a
+no-op. A missing director stays unavailable. An activation mismatch
+leaves the saved choice intact and a retry checks the switch again.
+`Signals.Enabled` and `Logging.Debug` are read-only in chat until
+Tasks 5 and 6. The catalogue's `ChatWritable` flag controls the XML
+instructions and the chat restriction. New templates say to edit
+these two keys while stopped. Existing comments stay as written.
+
+**XML and recovery.** `SettingsEditor` uses source spans from
+`WorldSettingsReader` and checks unrelated inputs and sources after
+the change. An active scalar keeps surrounding whitespace. A single
+generated slot can be reused. Reset keeps a slot already beside an
+active element and removes only that element. Appended fields use
+the same documentation renderer. The byte limit includes the BOM.
+
+`SettingsStore` compares the accepted bytes before preparation and
+again before opening the main writer. It first writes and verifies
+the old XML in `.bak` and the proposed XML in `.pending`. Exact main
+readback commits even after a reported writer error. A verified
+commit survives a cleanup failure, which blocks further edits until
+restart. The API truncates on open and offers no atomic replace.
+A concurrent external writer can still race the final check.
+If writing the backup fails, the main file is untouched but `.bak`
+can be incomplete. Never assume a backup is usable without checking it.
+A read failure or missing file now gets a different reply from a
+successful read whose bytes have changed.
+
+At startup a complete main document wins, including a manual
+replacement. Recovery requires two valid side files and a present,
+incomplete main that is an exact byte prefix of either. A missing
+file never qualifies. For unresolved damage, stop the world, keep
+copies of all three files, restore or repair the main XML, remove
+`.pending` and restart. Remove both main and pending while stopped
+to request a fresh template. See the [startup table](plans/2026-12-14-phase-11-task-4-chat-settings.md#restart-after-interruption).
+
+**Verification.** Unit tests inject storage faults, stale reads and
+interrupted snapshots, including a split UTF-8 character, trailing
+markup, cleanup failure and interrupted rollback. A supplied roster
+and two simulated clients exercise the real scan, delivery and pulse
+clock with rapid edits. A client registering between edits receives
+the final values at the next scan. Those faults and clients are
+simulated. The Torch run did not interrupt a physical write.
+
+The offline Torch suite used the game's binary world storage.
+`settings-first` checked the pristine template, changed and reset the
+real director, then cleared a temporary switch with a no-op reset.
+It saved clearance 321 and sample budget 497 while the running checks
+kept 300 and 500. Setting minimum player distance to 2400 then resetting
+it left that override only in the backup. `commands-spawn` checked
+guarded requests using supplied admin predicates and the same service.
+Its existing `DirectorForms` check also exercised the temporary
+switches on a test server with no director. The dedicated sender-zero
+refusal remained in `signal-session`.
+
+`settings-second` checked the retained XML and backup, both world
+sources, the live 321 and 497 and built-in minimum distance 2500.
+A separate BOM fixture with an Épave comment went from 497 to 498,
+back to a commented 500 and then to 497. Each step compared exact
+bytes. The runner verified unchanged main and backup hashes across
+starts, the original fixture hash and absence of pending files.
+
+Fable 5.2 found no blockers in the first run (`Suite-20261214-220810`).
+After review, the director row states when edits apply, the template
+and storage messages above were corrected and four regression cases
+were added. Reset beside a retained example deliberately leaves all
+surrounding whitespace intact.
+
+Final evidence in `SY-Phase11-Work\Task4\Suite-20261214-222339` includes
+`output.txt`, `ScrapyardTestResults.txt`, `Keen-excerpts.txt`, `Help.txt`,
+`Command-counts.txt`, the four XML files and their hashes.
+Run `2026-12-14T21:27:23.6014205Z`
+on 01_211_019 passed 3224 unit tests and 41 Torch cases (35 + 6).
+The build had zero warnings and errors. The log shows creation with
+zero overrides at 22:24:15 local and two overrides on restart.
+The first-scan entries were at 22:24:40 and 22:27:23. All 159 core
+runtime files matched the pre-run manifest after the run. Torch stopped.
+
+No Workshop update or stock-client run. Task 5 covers connected
+signal switching. Task 16 still needs a real non-admin connection.
+
 ### Phase 11 Task 3b command metadata
 
 The [Task 3b plan](plans/2026-12-14-phase-11-task-3b-command-metadata.md)
@@ -3193,8 +3299,8 @@ for factions in `BeforeStart`. No world id or change to the saved table.
 stop the world, edit and restart. Search the game log for
 `Scrapyard: settings:`. The count includes explicit values equal to
 defaults. Invalid values can fall back individually or as a pair.
-A malformed document selects built-in defaults. No existing file is
-repaired automatically. If first-use creation leaves an empty file,
+A malformed document selects built-in defaults. At Task 3 no existing file was repaired automatically. Task 4 adds
+recovery for confirmed partial writes. If first-use creation leaves an empty file,
 restore a backup or remove the empty file while stopped to regenerate.
 Manual edits during play have no effect until the next load.
 
@@ -3309,7 +3415,7 @@ The [Task 2 plan](plans/2026-12-14-phase-11-task-2-settings.md) is in
 `215ca4f`. All 32 world settings belong to admins. The pure
 [settings code](../mods/ScrapyardCore/Data/Scripts/Scrapyard/Engine/Settings)
 works on supplied text. Task 3 will read and create the world file and
-pass the resolved settings to consumers. Task 4 will edit it from chat.
+pass the resolved settings to consumers. Task 4 adds verified chat edits.
 Through Task 2, the session still constructs the original defaults.
 
 - `SettingsCatalogue` describes each setting and binds it to a typed

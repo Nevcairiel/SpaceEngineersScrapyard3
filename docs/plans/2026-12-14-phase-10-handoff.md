@@ -8,7 +8,7 @@ Both independent reviews found no blockers. The work is local on
 `master`. Check `git status -sb` and `git log -5 --oneline` before
 resuming. Push only on request.
 
-**Phase 11 is complete through Task 3b.** Task 1 [probe results](../Scrapyard-Implementation-Notes.md#phase-11-task-1-probe)
+**Phase 11 is complete through Task 4.** Task 1 [probe results](../Scrapyard-Implementation-Notes.md#phase-11-task-1-probe)
 are in `ff57255` and `6cb0225`. Both probes live under `tests/probes/`.
 The [Task 2 plan](2026-12-14-phase-11-task-2-settings.md) is in `215ca4f`.
 The reader, template, validation and content origins are in `89637bc`,
@@ -19,7 +19,7 @@ Hendrik approved the [Task 3 plan](2026-12-14-phase-11-task-3-world-storage.md)
 in `83db208` and the implementation and tests in `24dba31`.
 The [storage and service results](../Scrapyard-Implementation-Notes.md#phase-11-task-3-world-storage)
 are in `9eda42b`. The server now creates and reads the admin file on
-load. Chat edits and live signal switching are still ahead.
+load.
 
 The [Task 3a plan](2026-12-14-phase-11-task-3a-compact-chat.md)
 is in `c1c14f3`. The code and tests are in `bdb52a4`.
@@ -30,20 +30,18 @@ only in the theme status label.
 
 The [Task 3b plan](2026-12-14-phase-11-task-3b-command-metadata.md)
 is in `81d4e8e`. The code and tests are in `ce0a7c3`.
-Read the [command catalogue results](../Scrapyard-Implementation-Notes.md#phase-11-task-3b-command-metadata)
-before planning [Task 4](2026-12-14-phase-11-authoring-and-settings.md#task-4--edit-admin-world-settings-from-chat).
-The latest suite passed 3106 unit tests and 41 Torch cases (35 + 6).
-Task 3b added two runtime scripts (156 files total). No Workshop
-update. Include the label change and the generated help in the next
-player build.
+The [command catalogue results](../Scrapyard-Implementation-Notes.md#phase-11-task-3b-command-metadata)
+are in `9ef16ab`.
 
-Task 4 needs settings list, read, write and reset forms. Extend
-`CommandCatalogue`, the parser, compact help and examples together.
-The readers enforce types, optional arguments and order independently
-of the metadata. Extend the form matrix in `CommandCatalogueTests`
-with each new syntax and its expected parsed fields.
-Use Task 2's setting types and defaults. Keep the saved candidate
-separate from active service settings until the write is verified.
+The [Task 4 plan](2026-12-14-phase-11-task-4-chat-settings.md) is in
+`3ce1274`. The code and tests are in `237d444`.
+Read the [verified chat settings results](../Scrapyard-Implementation-Notes.md#phase-11-task-4-chat-settings)
+before planning [Task 5](2026-12-14-phase-11-authoring-and-settings.md#task-5--switch-signals-during-play).
+The latest suite passed 3224 unit tests and 41 Torch cases (35 + 6).
+The core now has 159 runtime files. No Workshop update. The next
+player build should include the new theme status label, generated
+help and settings commands. Keep the command form and example tests
+in sync with each syntax change.
 
 For the Phase 11 non-admin check, try a command twice, reconnect to
 the same running server and try again. Only the first attempt should
@@ -62,7 +60,7 @@ saves with just `Version` on the root and one documented element per
 setting inside its group. Commented settings use built-in defaults.
 A key alone reads the value,
 a supplied value writes it directly to the world file and `reset`
-removes the override. Signal switching applies immediately to connected
+removes the override. Task 5 must apply signal switching immediately to connected
 players. Theme and structure inspection stays read-only. On join,
 admins receive a notice only if errors exist. The admin requests
 validation and content reports with `/sy errors` and `/sy content`.
@@ -104,17 +102,15 @@ Use the Phase 10 rules below for signals, saves and test coverage.
 | Storage and logging | Read [persistence](../Scrapyard-Implementation-Notes.md#persistence-design-54-8) and [logging](../Scrapyard-Implementation-Notes.md#logging-design-9). The storage path uses the session name and script assembly. Test and core assemblies have separate folders. Opening a writer truncates the file. World backups and Save As do not carry these files along. |
 | Reload | `Engine/Content/ContentLoader.cs` builds the registry. Check outstanding spawns, queued loot and signal selection before deciding whether live reload is feasible. [Design §12](../Scrapyard-Reimplementation-Design.md#12-left-to-the-builder) leaves that decision open. |
 
-**World settings.** Use `ScrapyardSession.Settings` for the retained
-`SettingsFile` and `SettingsResolution`. The startup snapshot keeps
-exact bytes and a BOM flag. Before Task 4 writes anything, check
-`CanWrite` and compare the file with the snapshot. The director,
-signals and loot currently share the typed objects in
-`Settings.Resolution.Values`. Parse proposed edits into a fresh
-resolution and keep a separate runtime copy before applying live
-changes. Never mutate the accepted resolution in place. Keep values
-pending restart separate from the active values. The file limit is
-64 KiB. Storage follows the session name and script assembly. Preserve the
-per-piece sample cap of 100000 independently of the per-tick budget.
+**World settings.** `ScrapyardSession.Settings` exposes the last verified
+file. `SettingsService.Active` owns the separate runtime values.
+Use the same service for writes, no-ops and resets. Apply a switch
+only after persistence succeeds. The four signal ranges and timers
+already update together for the next scan. Keep `Logging.Debug`
+read-only in chat through Task 5. The catalogue's `ChatWritable` flag
+controls both generated XML instructions and command availability.
+Enable each flag alongside its runtime behaviour. File size is limited to 64 KiB including BOM.
+Preserve the per-piece sample cap of 100000.
 
 **Phase 10 announces the signal switch at registration.** A disabled reply
 stops retries and leaves no registration on the server. Phase 10

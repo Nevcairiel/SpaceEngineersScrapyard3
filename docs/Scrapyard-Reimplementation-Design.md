@@ -1960,14 +1960,14 @@ can change them through the world file (§9).
 
 ## 9. Configuration and admin
 
-**Available through Phase 11 Task 3.** The server checks game setup,
+**Available through Phase 11 Task 4.** The server checks game setup,
 reads world settings, loads content and writes to the game log.
 The current commands are `/sy help`, `/sy theme`, `/sy structure`,
-`/sy clusters`, `/sy repeat` and `/sy director`. The latter changes
-the running director temporarily. On restart the server uses
+`/sy clusters`, `/sy repeat`, `/sy settings` and `/sy director`.
+The last command changes the running director temporarily. On restart the server uses
 `Director.Enabled` again. The world signal switch defaults to off.
 
-**Later Phase 11 tasks** cover chat edits, measurement, debug drawing,
+**Later Phase 11 tasks** cover live signal switching, measurement, debug drawing,
 content inspection and the dedicated log. Manual settings changes
 apply when the world loads. Content reload is discussed in
 [§12](#12-left-to-the-builder).
@@ -1986,7 +1986,7 @@ server, for each that is wrong:
 
 **World settings.** On the first server or host load, Scrapyard creates
 `ScrapyardSettings.xml` in the game's world storage. Stop the world
-before editing. Look under the saves root in
+before editing by hand. Look under the saves root in
 `<session name>\Storage\<script assembly>`. With the local mod the
 assembly folder is `ScrapyardCore_Scrapyard`.
 
@@ -1998,25 +1998,32 @@ assembly folder is `ScrapyardCore_Scrapyard`.
 - Startup keeps independent valid overrides. A bad spawn-distance
   bound or signal duration resets both members of its pair to built-in
   defaults for this load. An unreadable document uses all defaults.
-  Check the game log for diagnostics. Existing files are left untouched.
+  Check the game log for diagnostics. Only a confirmed interrupted chat write permits automatic recovery.
 - The file is portable across saves. Copy it unchanged into the
   destination's core storage folder. Missing or commented settings
   use built-in defaults. Saves sharing a storage root, session-name folder
   and script assembly use the same file. Use distinct session names
   for independent settings and back up the XML separately.
-- Planned chat writes will preserve comments and stop if a manual edit conflicts.
-  Reload the world to adopt the edit or restore the previously loaded
-  file to resume chat writes.
+- Chat writes preserve unrelated XML, comments and the BOM. Errors
+  anywhere in the file, including an invalid pair, block all edits.
+  Correct the file while stopped and reload. Tuning warnings allow edits.
+  If a manual edit conflicts, reload to adopt it or restore the exact
+  previously loaded file and retry.
+- A write keeps the previous XML in `.bak` and the proposal in
+  `.pending` until the main file is verified. A failed backup write can
+  leave `.bak` incomplete while the original stays intact. On restart
+  a complete main document wins. Automatic restore requires both side files to
+  validate and the incomplete main to be an exact prefix of one of
+  them. For ambiguous damage stop the world, keep copies of all three
+  files, repair or restore the main XML, remove `.pending` and restart.
+  To regenerate the template instead, remove both main and pending
+  while stopped. See [recovery details](Scrapyard-Implementation-Notes.md#phase-11-task-4-chat-settings).
 - An explicit admin value in the world file takes precedence over
   the engine's built-in default. Removing the value restores that
   default independently of the content mod list and load order.
 - Contains world settings such as the director switch, distances,
   radii, per-area limit, per-tick budgets, chances and timing. Theme
   and structure values remain in content XML. Admins can inspect them.
-- In the Phase 11 plan, `/sy settings <key>` reads a world value,
-  `/sy settings <key> <value>` writes it to the world file and
-  `/sy settings reset <key>` removes the explicit world override.
-  Changes to the world signal switch apply to connected players immediately.
 - Only the admin controls global settings, including the world signal
   switch, both ranges and both timers (§8a). Content authors control
   the signal fields of their themes.
@@ -2033,6 +2040,22 @@ synopses for chat. Add descriptions, defaults, effects and tested
 examples alongside any new form. Errors quote at most 40 UTF-16 units of
 a bad word. Content IDs are subject only to the message limit.
 
+- **`/sy settings [group] [page]`** lists six world settings per page.
+  Try `/sy settings Director 2` or `/sy settings 2`. Group names and
+  full keys ignore case in chat. XML spelling remains exact.
+- **`/sy settings <key> [value]`** shows the value, source and limits.
+  Supplying a value writes an explicit override, even for the default.
+  **`/sy settings reset <key>`** removes it. For example,
+  `/sy settings Spawn.SamplesPerTick 497` changes the budget for the
+  next world load. The reply shows the budget that remains active.
+  - Saving or resetting `Director.Enabled` also applies the startup
+    choice immediately, clearing any temporary switch. If the director
+    failed to start, the choice is saved for the next load.
+  - Signal ranges and durations apply together on the next 120-tick
+    scan. Increasing discovery range can mark sites permanently visited.
+  - Edit `Signals.Enabled` and `Logging.Debug` in the XML while stopped.
+    Chat changes come in Tasks 5 and 6 respectively. All other fields
+    take effect on world load.
 - **`/sy theme <id> [seed <n>] [here | at <place>]`** spawns a given theme a few metres ahead
   of the admin, clear of its anchor, or at a place given with the command. An
   optional seed repeats an earlier spawn (§5.2): theme, seed and the exact site, as the log
@@ -2090,7 +2113,7 @@ a bad word. Content IDs are subject only to the message limit.
   site or centre is not a finite number is refused with a line that says so, wherever it
   is to be placed. A theme or structure the content no longer has gets the lookup's own
   error.
-- **`/sy director` through Phase 11 Task 3b** says what the director (§5.1) is doing: whether it is on and, when
+- **`/sy director` through Phase 11 Task 4** says what the director (§5.1) is doing: whether it is on and, when
   it is, how many placements are in flight (switched off, the header says only that, also
   while a spawn finishes); a line for each job with its player, theme, seed and state
   (queued, how many candidates tried, spawning); a line for each of up to eight players,

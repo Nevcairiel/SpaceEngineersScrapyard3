@@ -260,16 +260,16 @@ after an admin has edited the file.
 Every successful chat edit writes the world override before reporting
 success. No reload is needed for a live field. For a startup field, the
 reply explicitly says `saved for next world load` and shows the active
-value as well. This split is proposed except for the live signal switch.
+value as well. Task 4 implements this split for the 30 editable keys.
 
-| Group | Proposed application point |
+| Group | Application point |
 | --- | --- |
 | `Signals.Enabled` | Immediately after a successful write. See Task 5. |
 | World signal ranges and timings | Next scheduled scan. Recompute affected sets and preserve the pulse origin for ordinary changes. A discovery-range increase can permanently discover sites. |
 | `Director.Enabled` | Persist the startup state and switch immediately when available. If the director failed to start, save or reset for the next world load and report that it is unavailable this session. An unreadable table still prevents startup. |
 | Director tuning | Next world load initially. Some checks and jobs capture values at construction. |
 | Spawn budgets, piece timeout, burial, tracking and loot | Next world load initially. Never change the rules midway through a job, split or pending loot fill. |
-| Debug logging | Immediately after a successful write. |
+| Debug logging | Immediately after a successful write in Task 6. |
 
 When a write or reset increases discovery range, warn in the reply
 that newly discovered sites will stay discovered if the range is
@@ -491,6 +491,10 @@ settings commands here and uses Task 2's catalogue for key-specific help.
 See the [detailed Task 4 plan](2026-12-14-phase-11-task-4-chat-settings.md)
 for command syntax, application timing, XML preservation, backup,
 interrupted writes and the two-start test.
+The [Task 4 results](../Scrapyard-Implementation-Notes.md#phase-11-task-4-chat-settings)
+cover all 32 keys, including the two switches that still require XML edits.
+The session uses a separate active copy. Task 5 must keep this separation
+when it enables chat writes for `Signals.Enabled`.
 
 Extend the existing server-authorized command path. Use the same
 field definitions and validators for chat and XML. Serialize edits on
