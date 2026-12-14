@@ -14,6 +14,7 @@ using Scrapyard.Game.Content;
 using Scrapyard.Game.Directing;
 using Scrapyard.Game.Loot;
 using Scrapyard.Game.Prefabs;
+using Scrapyard.Game.Signals;
 using Scrapyard.Game.Spawning;
 using Scrapyard.Game.Tracking;
 using VRage.Game;
@@ -100,7 +101,18 @@ namespace Scrapyard.Game
         private GameDirectorWorld _world;
 
         private SignalScan _signals;
+        private SignalLink _link;
+        private SignalHud _hud;
         private bool _scanLogged;
+
+        // The playerless game case checks the installed handlers through the actual session.
+        internal bool CommandsListening { get { return _listening; } }
+        internal bool SignalsListening { get { return _link != null && _link.Listening; } }
+        internal bool HasSignalClient { get { return _hud != null || (_link != null && _link.Client != null); } }
+        internal long SignalRejections { get { return _link.Server.Rejected; } }
+        internal long SignalReplies { get { return _link.Replies; } }
+        internal int SignalRegistrations { get { return _link.Server.Registrations; } }
+        internal int LocalRefusals { get; private set; }
 
         // Where a player types; null on a dedicated server.
         private CommandClient _client;
@@ -115,6 +127,10 @@ namespace Scrapyard.Game
         private readonly Guard _directorGuard = new Guard("the director's update");
         private readonly Guard _lootGuard = new Guard("the loot's update");
         private readonly Guard _signalGuard = new Guard("the signal discovery scan");
+        private readonly Guard _linkGuard = new Guard("signal registration and delivery");
+        private readonly Guard _receiveGuard = new Guard("receiving signals");
+        private readonly Guard _drawGuard = new Guard("drawing signals");
+        private readonly Guard _listenGuard = new Guard("registering the command handler");
 
         // Made once, not in every update.
         private readonly Action<Exception> _trackerCaught;
@@ -142,7 +158,10 @@ namespace Scrapyard.Game
 
             // Only the server decides what is spawned, so only it needs the content.
             if (!MyAPIGateway.Session.IsServer)
+            {
+                StartSignals(null);
                 return;
+            }
 
             _server = true;
             DateTime start = DateTime.UtcNow;
@@ -207,6 +226,8 @@ namespace Scrapyard.Game
         // May be called ticks after the command, and after the one who gave it has left.
         private void Reply(ulong to, string ticket, string line)
         {
+            if (to == 0 && ticket == null && line == CommandServer.AdminsOnly)
+                LocalRefusals++;
             if (_client != null && to == MyAPIGateway.Multiplayer.MyId)
                 _client.Show(line);
             // Never to this machine itself: the game would hand the line to the handler above as a command.
@@ -255,7 +276,7 @@ namespace Scrapyard.Game
                 Func<long, bool> claimed = id => ClusterTracker.Claimed((IMyCubeGrid)MyAPIGateway.Entities.GetEntityById(id), isPlayer);
                 ClusterTable table = ClusterTracker.Load(text, InWorld, claimed, line => MyLog.Default.WriteLineAndConsole(line), out _unread);
                 Tracking = new ClusterTracker(table, isPlayer);
-                _signals = new SignalScan(table, new SignalSettings(), new GamePlayers().Roster);
+                StartSignals(table);
 
                 // The loot of every cluster the runner spawns; nothing of it is saved.
                 Action<string> log = line => MyLog.Default.WriteLineAndConsole(line);
@@ -276,6 +297,22 @@ namespace Scrapyard.Game
                 UnloadEngine();
                 _unread = null;
             }
+        }
+
+        private void StartSignals(ClusterTable table)
+        {
+            var settings = table == null ? null : new SignalSettings();
+            try
+            {
+                _link = new SignalLink(settings, Content, MyAPIGateway.Utilities.IsDedicated, new GameSignalTransport(),
+                    line => MyLog.Default.WriteLineAndConsole(line), e => _receiveGuard.Caught(e, _updates));
+            }
+            catch (Exception e)
+            {
+                _linkGuard.Caught(e, _updates);
+            }
+            if (table != null)
+                _signals = new SignalScan(table, settings, new GamePlayers().Roster, _link == null ? null : _link.Server);
         }
 
         // After the tracker and the runner, before the commands, in a guard of its own: a
@@ -347,6 +384,17 @@ namespace Scrapyard.Game
             // The director and its world first: nothing hands the runner a plan after this.
             UnloadDirector();
 
+            try
+            {
+                if (_link != null)
+                    _link.Unload();
+            }
+            catch (Exception e)
+            {
+                MyLog.Default.WriteLineAndConsole(LogPrefix + "error: unloading signals failed: " + e);
+            }
+            _link = null;
+            _hud = null;
             _signals = null;
             _scanLogged = false;
 
@@ -422,14 +470,33 @@ namespace Scrapyard.Game
 
         public override void UpdateBeforeSimulation()
         {
+            if (_unloaded)
+                return;
+            _updates++;
             // The game takes message handlers only on its update thread. An update is on it for certain.
             if (!_listening)
             {
-                MyAPIGateway.Multiplayer.RegisterSecureMessageHandler(CommandServer.Channel, Received);
-                _listening = true;
+                try
+                {
+                    MyAPIGateway.Multiplayer.RegisterSecureMessageHandler(CommandServer.Channel, Received);
+                    _listening = true;
+                }
+                catch (Exception e)
+                {
+                    _listenGuard.Caught(e, _updates);
+                }
             }
 
-            _updates++;
+            try
+            {
+                if (_link != null)
+                    _link.Update();
+            }
+            catch (Exception e)
+            {
+                _linkGuard.Caught(e, _updates);
+            }
+
             UpdateEngine(Tracking, _directorUpdate, Spawns, _trackerCaught, _directorCaught, _spawnsCaught, Loot, _lootCaught);
 
             if (_signals == null)
@@ -445,6 +512,22 @@ namespace Scrapyard.Game
             catch (Exception e)
             {
                 _signalGuard.Caught(e, _updates);
+            }
+        }
+
+        public override void Draw()
+        {
+            if (_unloaded || _link == null || _link.Client == null || _link.Client.Enabled != true)
+                return;
+            try
+            {
+                if (_hud == null)
+                    _hud = new SignalHud();
+                _hud.Draw(_updates, _link.Client);
+            }
+            catch (Exception e)
+            {
+                _drawGuard.Caught(e, _updates);
             }
         }
 
@@ -515,6 +598,7 @@ namespace Scrapyard.Game
 
         protected override void UnloadData()
         {
+            _unloaded = true;
             // The game keeps the world variables in one dictionary for the whole process, and
             // a new world, or a save without variables, starts with the one of the world
             // before (read, MyScriptManager.Init). Taken out here, the next world does not
@@ -537,9 +621,15 @@ namespace Scrapyard.Game
             }
 
             _server = false;
-            _unloaded = true;
-            if (_client != null)
-                _client.Unload();
+            try
+            {
+                if (_client != null)
+                    _client.Unload();
+            }
+            catch (Exception e)
+            {
+                MyLog.Default.WriteLineAndConsole(LogPrefix + "error: unloading the command client failed: " + e);
+            }
             _client = null;
             Commands = null;
             UnloadEngine();

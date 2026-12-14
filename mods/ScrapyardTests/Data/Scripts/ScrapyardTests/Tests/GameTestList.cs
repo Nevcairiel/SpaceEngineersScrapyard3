@@ -18,6 +18,7 @@ namespace Scrapyard.Tests
             return new List<IGameTest>
             {
                 new CoreIsLinkedTest(),
+                new SignalSessionTest(),
                 new PlanetSurfaceTest(),
                 new ContentFilesTest(),
                 new ExampleContentTest(),
