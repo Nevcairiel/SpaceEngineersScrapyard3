@@ -14,7 +14,7 @@ namespace Scrapyard.Engine.Settings
         public readonly SettingType Type;
         public readonly SettingTiming Timing;
         public readonly long Minimum, Maximum;
-        public readonly bool ExcludeMinimum;
+        public readonly bool ExcludeMinimum, ChatWritable;
 
         private readonly Func<WorldSettings, object> _get;
         private readonly Action<WorldSettings, object> _set;
@@ -24,7 +24,7 @@ namespace Scrapyard.Engine.Settings
         private const NumberStyles DecimalStyle = NumberStyles.AllowDecimalPoint | NumberStyles.AllowExponent;
 
         internal Setting(string key, string description, string units, SettingType type, SettingTiming timing,
-            long minimum, long maximum, bool excludeMinimum, string relatedKey, WorldSettings defaults,
+            long minimum, long maximum, bool excludeMinimum, bool chatWritable, string relatedKey, WorldSettings defaults,
             Func<WorldSettings, object> get, Action<WorldSettings, object> set)
         {
             int dot = key.IndexOf('.');
@@ -38,6 +38,7 @@ namespace Scrapyard.Engine.Settings
             Minimum = minimum;
             Maximum = maximum;
             ExcludeMinimum = excludeMinimum;
+            ChatWritable = chatWritable;
             RelatedKey = relatedKey;
             _get = get;
             _set = set;

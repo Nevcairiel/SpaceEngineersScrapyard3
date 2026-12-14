@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using Scrapyard.Engine.Commands;
+using Scrapyard.Engine.Settings;
 using VRageMath;
 using Xunit;
 
@@ -35,7 +36,7 @@ namespace Scrapyard.UnitTests.Commands
         {
             Assert.Empty(Catalogue.Problems());
             Assert.Equal(Enum.GetValues(typeof(CommandKind)).Cast<CommandKind>(), Catalogue.All.Select(d => d.Kind).OrderBy(k => k));
-            Assert.Equal("theme, structure, clusters, repeat, director or help", Catalogue.Names());
+            Assert.Equal("theme, structure, clusters, repeat, director, settings or help", Catalogue.Names());
             Assert.Equal(CommandKind.Help, Catalogue.Find(null).Kind);
             Assert.Equal("Commands (/sy [help])", Catalogue.HelpTopic);
             Assert.Null(Catalogue.Find(""));
@@ -49,8 +50,9 @@ namespace Scrapyard.UnitTests.Commands
                 Assert.NotEmpty(command.Examples);
                 Assert.All(command.Examples, example => Assert.Equal(command.Kind, Parse(example).Kind));
                 if (!command.Bare)
-                    Assert.Single(Catalogue.HelpLines(), line => line.StartsWith(command.Syntax, StringComparison.Ordinal));
-                foreach (var group in command.Groups)
+                    foreach (var form in command.Forms)
+                        Assert.Single(Catalogue.HelpLines(), line => line.StartsWith(command.Syntax(form), StringComparison.Ordinal));
+                foreach (var group in command.Forms.SelectMany(f => f.Groups))
                 {
                     Assert.False(string.IsNullOrWhiteSpace(group.Name));
                     Assert.NotEmpty(group.Choices);
@@ -74,22 +76,22 @@ namespace Scrapyard.UnitTests.Commands
         [Fact]
         public void ReferenceDescribesSharedRulesAndDefaults()
         {
-            var theme = Catalogue.Find("theme").Groups.ToArray();
-            Assert.Equal(theme, Catalogue.Find("structure").Groups.ToArray());
+            var theme = Catalogue.Find("theme").Forms.Single().Groups.ToArray();
+            Assert.Equal(theme, Catalogue.Find("structure").Forms.Single().Groups.ToArray());
             Assert.False(theme[0].Optional);
             Assert.Equal("Draw a random seed", theme[1].Default);
             Assert.Equal("Ahead of the player", theme[2].Default);
-            var repeat = Catalogue.Find("repeat").Groups.Last();
+            var repeat = Catalogue.Find("repeat").Forms.Single().Groups.Last();
             Assert.Equal("Original site", repeat.Default);
             Assert.Equal(theme[2].Choices.ToArray(), repeat.Choices.ToArray());
             Assert.Equal("m", repeat.Choices.Last().Units);
-            var range = Catalogue.Find("clusters").Groups.Single();
+            var range = Catalogue.Find("clusters").Forms.Single().Groups.Single();
             Assert.Equal(ClusterList.DefaultWithin.ToString(CultureInfo.InvariantCulture) + " m", range.Default);
             Assert.Equal("m", range.Choices.Single().Units);
             var director = Catalogue.Find("director");
-            Assert.Equal("Show status", director.Groups.Single().Default);
+            Assert.Equal("Show status", director.Forms.Single().Groups.Single().Default);
             Assert.Contains("saved world setting unchanged", director.Effect);
-            Assert.All(director.Groups.Single().Choices, option => Assert.Contains("until restart", option.Description));
+            Assert.All(director.Forms.Single().Groups.Single().Choices, option => Assert.Contains("until restart", option.Description));
             Assert.Contains("separate first word", CommandCatalogue.LexicalRules);
             Assert.Contains("prefix and keywords ignore case", CommandCatalogue.LexicalRules);
             Assert.Contains("Exponents", CommandCatalogue.Coordinates);
@@ -103,6 +105,13 @@ namespace Scrapyard.UnitTests.Commands
             var site = new Vector3D(1, 2, 3);
             var expected = new Dictionary<string, AdminCommand>
             {
+                { "/sy settings", new AdminCommand { Kind = CommandKind.Settings } },
+                { "/sy settings 2", new AdminCommand { Kind = CommandKind.Settings, Page = 2 } },
+                { "/sy settings Director", new AdminCommand { Kind = CommandKind.Settings, SettingsGroup = "Director" } },
+                { "/sy settings Director 2", new AdminCommand { Kind = CommandKind.Settings, SettingsGroup = "Director", Page = 2 } },
+                { "/sy settings Director.Enabled", new AdminCommand { Kind = CommandKind.Settings, Setting = SettingsCatalogue.Find("Director.Enabled") } },
+                { "/sy settings reset Director.Enabled", new AdminCommand { Kind = CommandKind.Settings, Setting = SettingsCatalogue.Find("Director.Enabled"), Reset = true } },
+                { "/sy settings Spawn.SamplesPerTick 497", new AdminCommand { Kind = CommandKind.Settings, Setting = SettingsCatalogue.Find("Spawn.SamplesPerTick"), SettingValue = "497" } },
                 { "/sy", new AdminCommand { Kind = CommandKind.Help } },
                 { "/sy help", new AdminCommand { Kind = CommandKind.Help } },
                 { "/sy theme Farm", new AdminCommand { Kind = CommandKind.Theme, Id = "Farm" } },
@@ -142,6 +151,11 @@ namespace Scrapyard.UnitTests.Commands
             Assert.Equal(wanted.Cluster, actual.Cluster);
             Assert.Equal(wanted.Within, actual.Within);
             Assert.Equal(wanted.Switch, actual.Switch);
+            Assert.Same(wanted.Setting, actual.Setting);
+            Assert.Equal(wanted.Page, actual.Page);
+            Assert.Equal(wanted.SettingsGroup, actual.SettingsGroup);
+            Assert.Equal(wanted.SettingValue, actual.SettingValue);
+            Assert.Equal(wanted.Reset, actual.Reset);
         }
 
         private static IEnumerable<string> Alternatives(CommandGroup group)
@@ -154,6 +168,10 @@ namespace Scrapyard.UnitTests.Commands
                 string word = option.Keyword == null ? "" : " " + option.Keyword;
                 switch (type)
                 {
+                    case CommandValue.SettingsGroup: yield return word + " Director"; break;
+                    case CommandValue.Page: yield return word + " 2"; break;
+                    case CommandValue.SettingKey: yield return word + " Director.Enabled"; break;
+                    case CommandValue.SettingValue: yield return word + " false"; break;
                     case CommandValue.Int32: yield return word + " -1"; break;
                     case CommandValue.Flag: yield return word; break;
                     case CommandValue.Int64: yield return word + " 7"; break;
@@ -171,7 +189,14 @@ namespace Scrapyard.UnitTests.Commands
         {
             if (command.Bare)
                 yield return CommandCatalogue.Prefix;
-            var order = command.Groups.ToArray();
+            foreach (var form in command.Forms)
+            foreach (var input in Expand(command, form))
+                yield return input;
+        }
+
+        private static IEnumerable<string> Expand(CommandDefinition command, CommandForm form)
+        {
+            var order = form.Groups.ToArray();
             var sequences = new List<CommandGroup[]> { order };
             if (command.AnyOptionOrder)
             {
@@ -193,6 +218,13 @@ namespace Scrapyard.UnitTests.Commands
         {
             var expected = new Dictionary<string, AdminCommand>
             {
+                { "/sy settings", new AdminCommand { Kind = CommandKind.Settings } },
+                { "/sy settings 2", new AdminCommand { Kind = CommandKind.Settings, Page = 2 } },
+                { "/sy settings Director", new AdminCommand { Kind = CommandKind.Settings, SettingsGroup = "Director" } },
+                { "/sy settings Director 2", new AdminCommand { Kind = CommandKind.Settings, SettingsGroup = "Director", Page = 2 } },
+                { "/sy settings Director.Enabled", new AdminCommand { Kind = CommandKind.Settings, Setting = SettingsCatalogue.Find("Director.Enabled") } },
+                { "/sy settings reset Director.Enabled", new AdminCommand { Kind = CommandKind.Settings, Setting = SettingsCatalogue.Find("Director.Enabled"), Reset = true } },
+                { "/sy settings Director.Enabled false", new AdminCommand { Kind = CommandKind.Settings, Setting = SettingsCatalogue.Find("Director.Enabled"), SettingValue = "false" } },
                 { "/sy", new AdminCommand { Kind = CommandKind.Help } },
                 { "/sy help", new AdminCommand { Kind = CommandKind.Help } },
                 { "/sy director", new AdminCommand { Kind = CommandKind.Director } },
@@ -238,7 +270,7 @@ namespace Scrapyard.UnitTests.Commands
         [Fact]
         public void OtherCommandsCannotUseAnUndeclaredOption()
         {
-            var options = Catalogue.All.SelectMany(d => d.Groups).SelectMany(g => g.Choices)
+            var options = Catalogue.All.SelectMany(d => d.Forms).SelectMany(f => f.Groups).SelectMany(g => g.Choices)
                 .Where(a => a.Keyword != null).GroupBy(a => a.Keyword).Select(g => g.First());
             foreach (var command in Catalogue.All)
             {

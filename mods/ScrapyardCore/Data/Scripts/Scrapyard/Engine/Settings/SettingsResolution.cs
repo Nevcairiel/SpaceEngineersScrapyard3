@@ -12,6 +12,10 @@ namespace Scrapyard.Engine.Settings
         public const string FileName = "ScrapyardSettings.xml";
         public readonly WorldSettings Values = new WorldSettings();
         public readonly ContentLog Log = new ContentLog();
+        public bool Complete { get; internal set; }
+        public bool PairFallback { get; private set; }
+        public bool Editable => Complete && CanWrite && Log.ErrorCount == 0 && !PairFallback;
+
         public bool Missing { get; internal set; }
         public bool CanWrite { get; internal set; } = true;
 
@@ -28,6 +32,11 @@ namespace Scrapyard.Engine.Settings
         {
             string text;
             return _inputs.TryGetValue(field, out text) ? text : null;
+        }
+
+        internal bool FellBack(Setting field)
+        {
+            return _invalid.Contains(field) || (_inputs.ContainsKey(field) && !_applied.Contains(field));
         }
 
         internal void Error(string key, string reason)
@@ -92,6 +101,7 @@ namespace Scrapyard.Engine.Settings
             Setting lower = SettingsCatalogue.Find(lowerKey);
             Setting upper = SettingsCatalogue.Find(lower.RelatedKey);
             if (valid && !_invalid.Contains(lower) && !_invalid.Contains(upper)) return;
+            PairFallback = true;
             var defaults = new WorldSettings();
             lower.Restore(Values, defaults);
             upper.Restore(Values, defaults);

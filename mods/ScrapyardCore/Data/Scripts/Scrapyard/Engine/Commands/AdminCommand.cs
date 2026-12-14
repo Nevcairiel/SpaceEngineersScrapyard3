@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Globalization;
+using Scrapyard.Engine.Settings;
 using VRageMath;
 
 namespace Scrapyard.Engine.Commands
@@ -35,6 +36,12 @@ namespace Scrapyard.Engine.Commands
 
         /// <summary>For the director: null for its status, true to switch it on, false to switch it off.</summary>
         public bool? Switch;
+
+        // A missing Setting denotes a listing. A key alone is a read.
+        public string SettingsGroup, SettingValue;
+        public int? Page;
+        public Setting Setting;
+        public bool Reset;
     }
 
     /// <summary>Reads the engine's chat commands.</summary>
@@ -171,6 +178,8 @@ namespace Scrapyard.Engine.Commands
                     if (words.Count > 1)
                         error = "'" + Echo(words[1].Text) + "' after " + definition.Name + " is not understood";
                     return command;
+                case CommandKind.Settings:
+                    return SettingsCommand(definition, words, command, out error);
                 case CommandKind.Clusters:
                     return Clusters(definition, words, command, out error);
                 case CommandKind.Repeat:
@@ -243,6 +252,57 @@ namespace Scrapyard.Engine.Commands
             return true;
         }
 
+        private static AdminCommand SettingsCommand(CommandDefinition definition, List<Word> words,
+            AdminCommand command, out string error)
+        {
+            error = null;
+            if (words.Count == 1) return command;
+            command.Reset = words[1].Option(definition) == CommandField.Reset;
+            if (command.Reset && words.Count != 3)
+            {
+                error = "Use /sy settings reset <key>";
+                return command;
+            }
+
+            string name = words[command.Reset ? 2 : 1].Text;
+            command.Setting = SettingsCatalogue.Find(name, true);
+            if (command.Setting != null)
+            {
+                if (words.Count > 3)
+                    error = "Give one setting value";
+                else if (!command.Reset && words.Count == 3)
+                {
+                    command.SettingValue = words[2].Text;
+                    if (string.IsNullOrWhiteSpace(command.SettingValue)) error = "Empty setting value";
+                }
+                return command;
+            }
+            if (command.Reset)
+            {
+                error = "Reset needs a full world key";
+                return command;
+            }
+            foreach (var field in SettingsCatalogue.All)
+            {
+                if (string.Equals(name, field.Group, System.StringComparison.OrdinalIgnoreCase))
+                {
+                    command.SettingsGroup = field.Group;
+                    break;
+                }
+            }
+
+            int index = command.SettingsGroup == null ? 1 : 2;
+            if (words.Count == index) return command;
+            int page;
+            if (words.Count > index + 1 || words[index].Text.IndexOf('\0') >= 0
+                || !int.TryParse(words[index].Text, NumberStyles.None, CultureInfo.InvariantCulture, out page)
+                || page < 1)
+                error = index == 1 ? "Use a world key, group or positive page number" : "Give one positive page number";
+            else
+                command.Page = page;
+            return command;
+        }
+
         private static AdminCommand Clusters(CommandDefinition definition, List<Word> words, AdminCommand command, out string error)
         {
             error = null;
@@ -303,7 +363,7 @@ namespace Scrapyard.Engine.Commands
 
             int understood = command.Switch == null ? 1 : 2;
             if (words.Count > understood)
-                error = "'" + Echo(words[understood].Text) + "' is invalid. Use " + definition.Syntax;
+                error = "'" + Echo(words[understood].Text) + "' is invalid. Use " + definition.FirstSyntax;
             return command;
         }
 

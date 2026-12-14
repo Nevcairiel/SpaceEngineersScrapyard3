@@ -58,7 +58,7 @@ namespace Scrapyard.Engine.Commands
 
         public string HelpTopic
         {
-            get { return "Commands (" + Find(null).Syntax + ")"; }
+            get { return "Commands (" + Find(null).FirstSyntax + ")"; }
         }
 
         public IEnumerable<string> HelpLines()
@@ -70,14 +70,17 @@ namespace Scrapyard.Engine.Commands
             {
                 if (command.Bare)
                     continue;
-                yield return command.Syntax + (command.HelpNote == null ? "" : " (" + command.HelpNote + ")");
-                foreach (var group in command.Groups)
-                    foreach (var choice in group.Choices)
-                    {
-                        ids |= choice.Field == CommandField.ContentId;
-                        places |= choice.Field == CommandField.At;
-                        repeat |= choice.Field == CommandField.ClusterId;
-                    }
+                foreach (var form in command.Forms)
+                {
+                    yield return command.Syntax(form) + (command.HelpNote == null ? "" : " (" + command.HelpNote + ")");
+                    foreach (var group in form.Groups)
+                        foreach (var choice in group.Choices)
+                        {
+                            ids |= choice.Field == CommandField.ContentId;
+                            places |= choice.Field == CommandField.At;
+                            repeat |= choice.Field == CommandField.ClusterId;
+                        }
+                }
             }
 
             if (places && repeat)
@@ -107,23 +110,29 @@ namespace Scrapyard.Engine.Commands
                     bare++;
                 if (command.Bare != (command.Kind == CommandKind.Help))
                     yield return "Only help accepts the bare prefix: " + command.Name;
-                var keywords = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                var fields = new HashSet<CommandField>();
-                foreach (var group in command.Groups)
+                var forms = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var form in command.Forms)
                 {
-                    bool found = false;
-                    foreach (var choice in group.Choices)
+                    if (!forms.Add(command.Syntax(form)))
+                        yield return "Duplicate syntax: " + command.Name;
+                    var keywords = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    var fields = new HashSet<CommandField>();
+                    foreach (var group in form.Groups)
                     {
-                        found = true;
-                        if (choice.Field == CommandField.None || !fields.Add(choice.Field))
-                            yield return "Invalid or duplicate field: " + command.Name;
-                        if (choice.Keyword != null && (!ValidWord(choice.Keyword) || !keywords.Add(choice.Keyword)))
-                            yield return "Invalid or duplicate option: " + command.Name;
-                        if (choice.Field == CommandField.At && choice.Keyword != PlaceWord)
-                            yield return "Location keyword must match the GPS tokenizer: " + command.Name;
+                        bool found = false;
+                        foreach (var choice in group.Choices)
+                        {
+                            found = true;
+                            if (choice.Field == CommandField.None || !fields.Add(choice.Field))
+                                yield return "Invalid or duplicate field: " + command.Name;
+                            if (choice.Keyword != null && (!ValidWord(choice.Keyword) || !keywords.Add(choice.Keyword)))
+                                yield return "Invalid or duplicate option: " + command.Name;
+                            if (choice.Field == CommandField.At && choice.Keyword != PlaceWord)
+                                yield return "Location keyword must match the GPS tokenizer: " + command.Name;
+                        }
+                        if (!found)
+                            yield return "Empty group: " + command.Name;
                     }
-                    if (!found)
-                        yield return "Empty group: " + command.Name;
                 }
             }
             if (bare != 1)
@@ -180,6 +189,22 @@ namespace Scrapyard.Engine.Commands
                     new CommandArgument(CommandField.On, "on", null, "Enable the director until restart.", null, CommandValue.Flag),
                     new CommandArgument(CommandField.Off, "off", null, "Disable the director until restart.", null, CommandValue.Flag)) },
                 new[] { "/sy director", "/sy director on", "/sy director off" }, "until restart");
+            var key = new CommandGroup("key", null, new CommandArgument(CommandField.Key, null, "key",
+                "Full world setting key, case insensitive.", null, CommandValue.SettingKey));
+            var group = new CommandGroup("group", "All groups", new CommandArgument(CommandField.Group, null, "group",
+                "World settings group, case insensitive.", null, CommandValue.SettingsGroup));
+            var page = new CommandGroup("page", "1", new CommandArgument(CommandField.Page, null, "page",
+                "Positive decimal page number.", null, CommandValue.Page));
+            var value = new CommandGroup("value", "Show setting", new CommandArgument(CommandField.Value, null, "value",
+                "Use the key's XML type, units and limits from SettingsCatalogue.", null, CommandValue.SettingValue));
+            var reset = new CommandGroup("reset", null, new CommandArgument(CommandField.Reset, "reset", null,
+                "Remove the explicit world override.", null, CommandValue.Flag));
+            yield return new CommandDefinition(CommandKind.Settings, "settings", 6, "List or edit admin world settings.",
+                "List and query read current values. A value saves an override. Reset restores the built-in default.",
+                new[] { group, page }, new[] { "/sy settings", "/sy settings 2", "/sy settings Director",
+                    "/sy settings Director 2", "/sy settings Director.Enabled", "/sy settings Spawn.SamplesPerTick 497",
+                    "/sy settings reset Director.Enabled" },
+                alternatives: new[] { new CommandForm(key, value), new CommandForm(reset, key) });
             yield return new CommandDefinition(CommandKind.Help, "help", 0, "List command syntax.",
                 "Shows the private command reference.", new CommandGroup[0], new[] { "/sy", "/sy help" }, bare: true);
         }

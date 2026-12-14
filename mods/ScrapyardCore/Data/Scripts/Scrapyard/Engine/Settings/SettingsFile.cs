@@ -31,7 +31,6 @@ namespace Scrapyard.Engine.Settings
         public static SettingsFile Load(Func<bool> exists, Func<BinaryReader> open, Func<BinaryWriter> create,
             Func<string, SettingsRoot> deserialize)
         {
-            var file = new SettingsFile();
             string operation = "check for the file";
             try
             {
@@ -69,21 +68,42 @@ namespace Scrapyard.Engine.Settings
                 }
 
                 operation = "read the file";
+                byte[] bytes;
                 using (reader)
-                    file.Bytes = reader.ReadBytes(MaxBytes + 1);
-                if (file.Bytes.Length > MaxBytes)
+                    bytes = reader.ReadBytes(MaxBytes + 1);
+                if (bytes.Length > MaxBytes)
                     return Failure("The file exceeds 65536 bytes. Reduce it to 64 KiB or less.");
-                if (template != null && !SameBytes(file.Bytes, template))
+                if (template != null && !SameBytes(bytes, template))
                     return Failure("The new template did not match its readback. Check the file while stopped.");
 
-                operation = "decode UTF-8";
-                byte[] bytes = file.Bytes;
+                var file = Parse(bytes, deserialize);
+                file.Created = template != null;
+                return file;
+            }
+            catch (Exception e)
+            {
+                return Failure("Could not " + operation + ". Check file permissions, free space and UTF-8 encoding while stopped.", e);
+            }
+        }
+
+        internal static byte[] Encode(string text, bool bom)
+        {
+            return Utf8.GetBytes(bom ? "\ufeff" + text : text);
+        }
+
+        internal static SettingsFile Parse(byte[] bytes, Func<string, SettingsRoot> deserialize)
+        {
+            if (bytes == null || bytes.Length > MaxBytes)
+                return Failure("Missing or oversized settings file.");
+            var file = new SettingsFile { Bytes = bytes };
+            string operation = "decode UTF-8";
+            try
+            {
                 file.Bom = bytes.Length >= 3 && bytes[0] == 0xef && bytes[1] == 0xbb && bytes[2] == 0xbf;
                 int start = file.Bom ? 3 : 0;
                 file.Text = Utf8.GetString(bytes, start, bytes.Length - start);
                 operation = "parse XML";
                 file.Resolution = WorldSettingsReader.Read(file.Text, deserialize);
-                file.Created = template != null;
                 return file;
             }
             catch (Exception e)
@@ -94,7 +114,7 @@ namespace Scrapyard.Engine.Settings
 
         public static bool SameBytes(byte[] left, byte[] right)
         {
-            if (left.Length != right.Length) return false;
+            if (left == null || right == null || left.Length != right.Length) return false;
             for (int i = 0; i < left.Length; i++)
                 if (left[i] != right[i]) return false;
             return true;

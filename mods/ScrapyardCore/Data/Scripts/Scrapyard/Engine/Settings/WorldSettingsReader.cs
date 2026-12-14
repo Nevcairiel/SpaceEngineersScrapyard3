@@ -55,8 +55,8 @@ namespace Scrapyard.Engine.Settings
             if (root == null || root.Name != Root)
                 return Unreadable("Use one complete <ScrapyardSettings> document without trailing data.");
             if (!Version.IsMatch(root.Attributes))
-                return Unreadable("Expected only Version=\"1\" on the root. Found '" + root.Attributes.Trim() + "'.");
-            var result = new SettingsResolution();
+                return Unreadable("Expected only Version=\"1\" on the root. Found '" + root.Attributes.Trim() + "'.", true);
+            var result = new SettingsResolution { Complete = true };
             if (root.BadText) result.Error(Root, "Remove text outside the setting groups.");
             foreach (Node group in UniqueChildren(root, result, null))
                 ReadGroup(group, result);
@@ -64,9 +64,9 @@ namespace Scrapyard.Engine.Settings
             return result;
         }
 
-        private static SettingsResolution Unreadable(string reason)
+        private static SettingsResolution Unreadable(string reason, bool complete = false)
         {
-            var result = new SettingsResolution { CanWrite = false };
+            var result = new SettingsResolution { CanWrite = false, Complete = complete };
             result.Error(Root, reason + " Using built-in defaults. File writes are blocked.");
             return result;
         }
@@ -131,10 +131,21 @@ namespace Scrapyard.Engine.Settings
 
         // Retain only the three schema levels. A nested element invalidates the
         // scalar. Still consume its entire subtree and check the end of the file.
-        private sealed class Node
+        internal sealed class Node
         {
             public string Name, Attributes, Text = "";
             public bool BadText;
+            // UTF-16 offsets into the accepted text. End offsets are exclusive.
+            public int Start, Content, Close, End;
+            public readonly List<int> Comments = new List<int>();
+
+            public Node Child(string name)
+            {
+                foreach (var child in Children)
+                    if (child.Name == name) return child;
+                return null;
+            }
+
             public readonly List<Node> Children = new List<Node>();
         }
 
@@ -161,7 +172,7 @@ namespace Scrapyard.Engine.Settings
             return true;
         }
 
-        private static Node Scan(string xml)
+        internal static Node Scan(string xml)
         {
             Node root = null;
             var open = new Stack<Node>();
@@ -187,6 +198,8 @@ namespace Scrapyard.Engine.Settings
 
                 if (!tag.Groups["name"].Success)
                 {
+                    if (open.Count == 2 && tag.Value.StartsWith("<!--", StringComparison.Ordinal))
+                        parent.Comments.Add(next);
                     if (open.Count == 3 || tag.Value.StartsWith("<![CDATA[", StringComparison.Ordinal))
                     {
                         if (parent == null) return null;
@@ -200,9 +213,11 @@ namespace Scrapyard.Engine.Settings
                 if (tag.Groups["close"].Length > 0)
                 {
                     if (parent == null || open.Pop().Name != name || empty || attrs.Trim().Length > 0) return null;
+                    parent.Close = next;
+                    parent.End = pos;
                     continue;
                 }
-                var node = new Node { Name = name, Attributes = attrs };
+                var node = new Node { Name = name, Attributes = attrs, Start = next, Content = pos, Close = pos, End = pos };
                 if (parent == null)
                 {
                     if (root != null) return null;

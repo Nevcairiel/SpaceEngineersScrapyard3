@@ -8,6 +8,7 @@ using Scrapyard.Engine.Content;
 using Scrapyard.Engine.Content.Definitions;
 using Scrapyard.Engine.Directing;
 using Scrapyard.Engine.Planning;
+using Scrapyard.Engine.Settings;
 using Scrapyard.Engine.Spawning;
 using Scrapyard.Engine.Tracking;
 using Scrapyard.Game.Planning;
@@ -53,6 +54,7 @@ namespace Scrapyard.Game.Commands
         private readonly Director _director;
         private readonly IDirectorWorld _world;
         private readonly Func<long, bool> _lootDue;
+        private readonly SettingsService _settings;
         private readonly Random _seeds = new Random();
 
         // Who was told once that they are no admin: neither the log nor the network is filled by asking again.
@@ -64,7 +66,7 @@ namespace Scrapyard.Game.Commands
         /// <param name="world">The director's players and planets, for its status. Null: none are known.</param>
         /// <param name="lootDue">Whether a cluster's loot is still due, for /sy clusters. Null: the list says nothing of loot.</param>
         public CommandServer(ContentRegistry content, IFactions factions, SpawnRunner spawns, ClusterTracker tracker, Func<ulong, bool> isAdmin,
-            Director director = null, IDirectorWorld world = null, Func<long, bool> lootDue = null)
+            Director director = null, IDirectorWorld world = null, Func<long, bool> lootDue = null, SettingsService settings = null)
         {
             _content = content;
             _factions = factions;
@@ -74,6 +76,7 @@ namespace Scrapyard.Game.Commands
             _director = director;
             _world = world;
             _lootDue = lootDue;
+            _settings = settings;
         }
 
         /// <summary>
@@ -136,7 +139,12 @@ namespace Scrapyard.Game.Commands
 
             try
             {
-                if (command.Kind == CommandKind.Clusters)
+                if (command.Kind == CommandKind.Settings)
+                {
+                    if (_settings == null) error = "Settings unavailable this session.";
+                    else CommandWire.SendLines(_settings.Execute(command), "Settings", reply);
+                }
+                else if (command.Kind == CommandKind.Clusters)
                     error = Clusters(command, sender, reply);
                 else if (command.Kind == CommandKind.Repeat)
                     error = Repeat(command, sender, reply);
@@ -148,7 +156,7 @@ namespace Scrapyard.Game.Commands
             catch (Exception e)
             {
                 MyLog.Default.WriteLineAndConsole("Scrapyard: error: a command failed: " + e);
-                error = "that failed with an error, which is in the server's log: " + e.Message;
+                error = command.Kind == CommandKind.Settings ? "Check settings and the server log." : "that failed with an error, which is in the server's log: " + e.Message;
             }
 
             if (error != null)
@@ -193,6 +201,7 @@ namespace Scrapyard.Game.Commands
             if (command.Switch != null)
             {
                 _director.Enabled = command.Switch.Value;
+                _settings?.NoteTemporarySwitch();
                 reply(_director.Enabled ? "Director on" : "Director off");
                 return null;
             }

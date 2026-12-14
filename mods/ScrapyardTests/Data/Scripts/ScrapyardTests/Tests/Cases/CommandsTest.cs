@@ -276,15 +276,18 @@ namespace Scrapyard.Tests.Cases
             var catalogue = CommandCatalogue.Default;
             string help = catalogue.HelpTopic + "\n" + string.Join("\n", catalogue.HelpLines());
             string[] helpRows = help.Split('\n');
-            if (helpRows.Length != 9 || helpRows[0] != "Commands (/sy [help])"
+            if (helpRows.Length != 12 || helpRows[0] != "Commands (/sy [help])"
                 || helpRows[1] != "/sy theme <id> [seed <n>] [here | at <place>]"
                 || helpRows[2] != "/sy structure <id> [seed <n>] [here | at <place>]"
                 || helpRows[3] != "/sy repeat <cluster id> [here | at <place>]"
                 || helpRows[4] != "/sy clusters [within <metres>] (default 10000 m)"
                 || helpRows[5] != "/sy director [on | off] (until restart)"
-                || helpRows[6] != "Spawn ahead. Repeat defaults to original site."
-                || helpRows[7] != "Quote IDs with spaces. Mod/Id for duplicates."
-                || helpRows[8] != "Place = x y z or pasted GPS.")
+                || helpRows[6] != "/sy settings [group] [page]"
+                || helpRows[7] != "/sy settings <key> [value]"
+                || helpRows[8] != "/sy settings reset <key>"
+                || helpRows[9] != "Spawn ahead. Repeat defaults to original site."
+                || helpRows[10] != "Quote IDs with spaces. Mod/Id for duplicates."
+                || helpRows[11] != "Place = x y z or pasted GPS.")
             {
                 yield return "unexpected command reference: " + help;
                 yield break;
@@ -713,10 +716,17 @@ namespace Scrapyard.Tests.Cases
             // --- who is no admin is refused before anything is read, and told so once ---
             Director guardedDirector = OwnDirector();
             bool promoted = false;
-            var guarded = new CommandServer(content, new GameFactions(), _runner, _tracker, id => id == 7 || id == 8 && promoted, guardedDirector, _world);
+            ScrapyardSession session;
+            if (!MyAPIGateway.Session.TryGetComponentByInterfaceType(out session) || session.SettingsService == null)
+            {
+                yield return "missing shared settings service";
+                yield break;
+            }
+            var accepted = session.Settings;
+            var guarded = new CommandServer(content, new GameFactions(), _runner, _tracker, id => id == 7 || id == 8 && promoted, guardedDirector, _world, settings: session.SettingsService);
             Action<string, string> ticketed = (ticket, line) => _replies.Add((ticket ?? "none") + "|" + line);
             _replies.Clear();
-            foreach (string line in new[] { "/sy theme Farm seed 110" + at, "/sy help", "no command at all", "/sy director off" })
+            foreach (string line in new[] { "/sy settings Director.Enabled false", "/sy settings", "/sy theme Farm seed 110" + at, "/sy help", "no command at all", "/sy director off" })
             {
                 guarded.Receive(CommandWire.Pack("t8", line), 8, ticketed);
                 for (int i = 0; i < QuietTicks; i++)
@@ -737,6 +747,16 @@ namespace Scrapyard.Tests.Cases
                 yield break;
             }
 
+            _replies.Clear();
+            guarded.Receive(CommandWire.Pack("t7", "/sy settings Spawn.SamplesPerTick"), 7, ticketed);
+            guarded.Receive(CommandWire.Pack("t7", "/sy settings Signals.Enabled true"), 7, ticketed);
+            if (_replies.Count != 2 || !_replies[0].StartsWith("t7|Spawn.SamplesPerTick active 500")
+                || !_replies[0].Contains("pending 497") || !_replies[1].Contains("edit XML while stopped")
+                || session.Settings != accepted || !ScrapyardSession.Director.Enabled)
+            {
+                yield return "guarded settings changed state or lost ticket: " + Replies();
+                yield break;
+            }
             promoted = true;
             _replies.Clear();
             guarded.Receive(CommandWire.Pack(LongTicket, "/sy help"), 8, ticketed);

@@ -8,6 +8,7 @@ using Scrapyard.Engine.Planning;
 using Scrapyard.Engine.Signals;
 using Scrapyard.Engine.Settings;
 using Scrapyard.UnitTests.Content;
+using Scrapyard.UnitTests.Settings;
 using Scrapyard.Engine.Tracking;
 using VRageMath;
 using Xunit;
@@ -40,6 +41,97 @@ namespace Scrapyard.UnitTests.Signals
             Assert.Equal(400, client.Display.Range);
             Assert.Equal(11, client.Display.IntervalSeconds);
             Assert.Equal(4, client.Display.VisibleSeconds);
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void VerifiedChangesReachBothClientsOnTheNextScanWithoutRestartingThePulse(bool enabled)
+        {
+            var disk = new SettingsDisk("<ScrapyardSettings Version='1'><Director><Enabled>false</Enabled></Director>" +
+                "<Signals><Enabled>" + (enabled ? "true" : "false") + "</Enabled></Signals></ScrapyardSettings>");
+            var signals = disk.Service.Active.Signals;
+            var server = new SignalServer(signals, _content, Send, _serverLog.Add);
+            var scan = new SignalScan(_table, signals, Read, server);
+            var visit = Place(2500);
+            Place(4500);
+            Place(12000);
+            foreach (ulong id in new ulong[] { 1, 2 })
+            {
+                Body(id);
+                var client = new SignalClient(bytes => { server.Receive(Channel, bytes, id, false); return true; }, _clientLog.Add);
+                _clients[id] = client;
+                client.Update();
+            }
+            Assert.True(scan.Update());
+            Assert.False(visit.Discovered);
+            var frame = new SignalFrame { Forward = Vector3D.Right, Right = Vector3D.Backward, Up = Vector3D.Up,
+                Size = new Vector2(1920, 1080) };
+            var view = new SignalView();
+            var first = _clients[1];
+            int draws = 0;
+            Action<long> draw = tick => view.Draw(tick, 1, frame, first.Display, first.Markers,
+                point => Vector3D.Zero, glyph => draws++);
+            if (enabled)
+            {
+                draw(1);
+                Assert.Equal(2, draws);
+            }
+            disk.Run("Signals.VisibleRange 7000");
+            disk.Run("Signals.VisibleRange 5000");
+            disk.Run("Signals.DiscoveryRange 2500");
+            disk.Run("Signals.VisibleSeconds 1");
+            disk.Run("Signals.IntervalSeconds 5");
+            for (int i = 0; i < 119; i++) Assert.False(scan.Update());
+            Assert.False(visit.Discovered);
+            Assert.All(_clients.Values, client => Assert.Equal(enabled ? 1 : 0, client.Applied));
+            Assert.True(scan.Update());
+            Assert.True(visit.Discovered);
+            foreach (var client in _clients.Values)
+            {
+                Assert.Equal(enabled ? 2 : 0, client.Applied);
+                if (!enabled) continue;
+                Assert.Single(client.Markers);
+                Assert.Equal(5000, client.Display.Range);
+                Assert.Equal(5, client.Display.IntervalSeconds);
+                Assert.Equal(1, client.Display.VisibleSeconds);
+            }
+            if (enabled)
+            {
+                draws = 0;
+                draw(121);
+                Assert.Equal(0, draws);
+                draw(301);
+                Assert.Equal(1, draws);
+            }
+            disk.Run("Signals.DiscoveryRange 0");
+            for (int i = 0; i < 120; i++) scan.Update();
+            Assert.True(visit.Discovered);
+            Assert.All(_clients.Values, client => Assert.Equal(enabled ? 2 : 0, client.Applied));
+        }
+
+        [Fact]
+        public void RegistrationBetweenEditsWaitsForTheNextScanAndUsesItsLatestSettings()
+        {
+            var disk = new SettingsDisk("<ScrapyardSettings Version='1'><Signals><Enabled>true</Enabled></Signals></ScrapyardSettings>");
+            var signals = disk.Service.Active.Signals;
+            var server = new SignalServer(signals, _content, Send, _serverLog.Add);
+            var scan = new SignalScan(_table, signals, Read, server);
+            Place(4500);
+            Body();
+            Assert.True(scan.Update());
+            disk.Run("Signals.VisibleRange 7000");
+            var client = new SignalClient(bytes => { server.Receive(Channel, bytes, 1, false); return true; }, _clientLog.Add);
+            _clients[1] = client;
+            client.Update();
+            Assert.True(client.Enabled);
+            disk.Run("Signals.VisibleRange 5000");
+            for (int i = 0; i < 119; i++) Assert.False(scan.Update());
+            Assert.Equal(0, client.Applied);
+            Assert.True(scan.Update());
+            Assert.Equal(1, client.Applied);
+            Assert.Equal(5000, client.Display.Range);
+            Assert.Single(client.Markers);
         }
 
         private const ushort Channel = SignalWire.Channel;

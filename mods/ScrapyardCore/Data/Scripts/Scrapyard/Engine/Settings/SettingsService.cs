@@ -1,0 +1,187 @@
+using System;
+using System.Collections.Generic;
+using Scrapyard.Engine.Commands;
+
+namespace Scrapyard.Engine.Settings
+{
+    /// <summary>One service per world. The running services never share a mutable object with a file snapshot.</summary>
+    public sealed class SettingsService
+    {
+        private const string DirectorKey = "Director.Enabled";
+        private const string Manual = "edit XML while stopped";
+        private const string Unavailable = "Director unavailable this session.";
+        private const int PageSize = 6;
+        private readonly SettingsStore _store;
+        private readonly SettingsResolution _startup;
+        private readonly Func<bool?> _director;
+        private readonly Action<bool> _switch;
+        private bool _editing, _temporary;
+
+        public SettingsFile File => _store.File;
+        public readonly WorldSettings Active = new WorldSettings();
+
+        public SettingsService(SettingsStore store, Func<bool?> director, Action<bool> setDirector)
+        {
+            _store = store;
+            _startup = File.Resolution;
+            foreach (var field in SettingsCatalogue.All)
+                field.Restore(Active, _startup.Values);
+            _director = director;
+            _switch = setDirector;
+        }
+
+        public void NoteTemporarySwitch()
+        {
+            _temporary = true;
+        }
+
+        public List<string> Execute(AdminCommand command)
+        {
+            Setting field = command.Setting;
+            if (field == null) return Page(command.SettingsGroup, command.Page ?? 1);
+            if (!command.Reset && command.SettingValue == null) return Detail(field);
+            if (!field.ChatWritable) return One(field.Key + " is read-only here. Please " + Manual + ".");
+            if (_editing) return One("Settings busy. Try again.");
+            _editing = true;
+            try
+            {
+                var old = File;
+                string error = _store.Save(field, command.Reset ? null : command.SettingValue);
+                if (error != null) return One(error);
+
+                var saved = File.Resolution.Values;
+                if (field.Timing == SettingTiming.NextScan)
+                {
+                    // The scan reads these together on the game thread. Do not start a scan or pulse here.
+                    foreach (var other in SettingsCatalogue.All)
+                        if (other.Timing == SettingTiming.NextScan)
+                            other.Restore(Active, saved);
+                }
+                else if (field.Key == DirectorKey)
+                {
+                    _temporary = false;
+                    if (DirectorState().HasValue)
+                    {
+                        try { _switch(saved.DirectorEnabled); }
+                        catch (Exception) { } // The getter below is authoritative, even after an exception.
+                    }
+                }
+
+                string change = old == File ? " already " : " " + field.Format(old.Resolution.Values) + " -> ";
+                string result = field.Key + change + Saved(field);
+                if (field.Key == DirectorKey)
+                {
+                    bool? state = DirectorState();
+                    if (state.HasValue)
+                    {
+                        Active.DirectorEnabled = state.Value;
+                        result += state == saved.DirectorEnabled ? ", active now" :
+                            ", switch failed. Active " + BooleanText(state.Value) + ". Retry to apply.";
+                    }
+                    else result += ", saved for next world load. " + Unavailable;
+                }
+                else if (field.Timing == SettingTiming.WorldLoad)
+                    result += ", saved for next world load (active " + field.Format(Active) + ")";
+                else
+                    result += ", next scan";
+
+                var lines = One(result);
+                if (_store.Blocked) lines.Add("Saved, but pending-file cleanup failed.");
+                Warnings(field, lines, saved.Signals.DiscoveryRange > old.Resolution.Values.Signals.DiscoveryRange);
+                return lines;
+            }
+            finally { _editing = false; }
+        }
+
+        private bool? DirectorState()
+        {
+            try { return _director(); }
+            catch (Exception) { return null; }
+        }
+
+        private static string BooleanText(bool state) => state ? "true" : "false";
+
+        private static List<string> One(string text) => new List<string> { text };
+
+        private static string Timing(Setting field)
+        {
+            if (!field.ChatWritable) return Manual;
+            return field.Timing == SettingTiming.NextScan ? "next scan" : "next world load";
+        }
+
+        private static string Source(SettingsResolution data, Setting field)
+        {
+            if (data.FellBack(field)) return "default, invalid override";
+            return data.SourceOf(field) == SettingSource.WorldFile ? "world" : "default";
+        }
+
+        private string Saved(Setting field)
+        {
+            return field.Format(File.Resolution.Values) + " (" + Source(File.Resolution, field) + ")";
+        }
+
+        private string State(Setting field, bool detail)
+        {
+            string saved = Saved(field);
+            if (field.Key == DirectorKey)
+            {
+                bool? live = DirectorState();
+                if (!live.HasValue) return Unavailable + " Saved " + saved + " for next world load";
+                return (_temporary ? "temporary " : "active ") + BooleanText(live.Value) + ", startup " + saved + ", applies immediately";
+            }
+
+            string running = field.Format(Active);
+            if (field.Timing == SettingTiming.WorldLoad &&
+                (running != field.Format(File.Resolution.Values) || _startup.SourceOf(field) != File.Resolution.SourceOf(field)))
+                return "active " + running + (detail ? " (" + Source(_startup, field) + ")" : "") + ", pending " + saved;
+            return saved;
+        }
+
+        private string Row(Setting field, bool detail)
+        {
+            string units = string.IsNullOrEmpty(field.Units) ? "" : " " + field.Units;
+            return field.Key + " " + State(field, detail) + units + (field.Key == DirectorKey ? "" : ", " + Timing(field));
+        }
+
+        private List<string> Page(string group, int page)
+        {
+            var fields = new List<Setting>();
+            foreach (var field in SettingsCatalogue.All)
+                if (group == null || group == field.Group) fields.Add(field);
+            int pages = (fields.Count + PageSize - 1) / PageSize;
+            if (page < 1 || page > pages) return One("Choose a settings page from 1 to " + pages + ".");
+            var lines = One("Settings " + (group ?? "all") + " " + page + "/" + pages);
+            int start = (page - 1) * PageSize;
+            for (int i = start; i < fields.Count && i < start + PageSize; i++)
+                lines.Add(Row(fields[i], false));
+            return lines;
+        }
+
+        private List<string> Detail(Setting field)
+        {
+            var lines = One(Row(field, true));
+            lines.Add(field.Description);
+            string rule = field.Allowed + ", default " + field.Default;
+            if (!string.IsNullOrEmpty(field.RelatedKey))
+                rule += ", " + field.RelatedKey + " " + Saved(SettingsCatalogue.Find(field.RelatedKey));
+            lines.Add(rule);
+            Warnings(field, lines, false);
+            return lines;
+        }
+
+        private void Warnings(Setting field, List<string> lines, bool discovery)
+        {
+            if (_store.Blocked) lines.Add("Writes blocked. Check recovery files while stopped and restart.");
+            if (!File.Resolution.Editable)
+            {
+                lines.Add(SettingsEditor.FixFile);
+                return; // Diagnostics for bad inputs can contain the admin's original XML text.
+            }
+            if (discovery) lines.Add("Newly discovered sites stay discovered.");
+            foreach (var message in File.Resolution.Log.Messages)
+                if (message.Kind == field.Key || message.Kind == field.Group ||
+                    (field.Key == "Signals.VisibleRange" && message.Kind == "Signals.DiscoveryRange"))
+                    lines.Add(message.Text);
+        }
+    }
+}

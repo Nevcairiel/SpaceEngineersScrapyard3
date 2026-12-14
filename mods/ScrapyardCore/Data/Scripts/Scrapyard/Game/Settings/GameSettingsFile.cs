@@ -1,3 +1,4 @@
+using System;
 using Sandbox.ModAPI;
 using Scrapyard.Engine.Settings;
 
@@ -5,16 +6,16 @@ namespace Scrapyard.Game.Settings
 {
     public static class GameSettingsFile
     {
-        public static SettingsFile Load()
+        public static SettingsStore Load(Action<string> log, string name = SettingsResolution.FileName)
         {
             var api = MyAPIGateway.Utilities;
-            const string name = SettingsResolution.FileName;
             var type = typeof(ScrapyardSession);
-            return SettingsFile.Load(
-                () => api.FileExistsInWorldStorage(name, type),
-                () => api.ReadBinaryFileInWorldStorage(name, type),
-                () => api.WriteBinaryFileInWorldStorage(name, type),
-                api.SerializeFromXML<SettingsRoot>);
+            return new SettingsStore(
+                path => api.FileExistsInWorldStorage(path, type),
+                path => api.ReadBinaryFileInWorldStorage(path, type),
+                path => api.WriteBinaryFileInWorldStorage(path, type),
+                path => api.DeleteFileInWorldStorage(path, type),
+                api.SerializeFromXML<SettingsRoot>, log, name);
         }
     }
 }

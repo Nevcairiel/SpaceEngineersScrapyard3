@@ -121,8 +121,11 @@ namespace Scrapyard.UnitTests.Settings
                 Assert.Contains("Default " + f.Default, help);
                 Assert.Contains(f.Allowed, help);
                 if (f.Units.Length > 0) Assert.Contains(f.Units, help);
-                Assert.Contains(f.Timing == SettingTiming.WorldLoad ? "next world load" :
+                bool manual = f.Key == "Signals.Enabled" || f.Key == "Logging.Debug";
+                Assert.Equal(!manual, f.ChatWritable);
+                Assert.Contains(manual ? "Edit XML while stopped" : f.Timing == SettingTiming.WorldLoad ? "next world load" :
                     f.Timing == SettingTiming.Immediate ? "immediately" : "next scan", help);
+                if (manual) Assert.DoesNotContain("Chat changes apply", help);
                 var element = SettingsTemplate.Active(f, empty.Values);
                 string changed = xml.Replace(example, element);
                 var result = Read(changed);

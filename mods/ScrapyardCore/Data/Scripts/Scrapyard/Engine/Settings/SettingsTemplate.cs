@@ -19,6 +19,20 @@ namespace Scrapyard.Engine.Settings
             return "<" + field.Name + ">" + value + "</" + field.Name + ">";
         }
 
+        internal static string Documentation(Setting field, string newline, string indent)
+        {
+            var text = new StringBuilder("<!-- ").Append(field.Description).Append(newline).Append(indent).Append("     Default ").Append(field.Default);
+            if (field.Units.Length != 0) text.Append(' ').Append(field.Units);
+            text.Append(". Accepts ").Append(field.Allowed).Append('.');
+            if (field.RelatedKey != null) text.Append(" See ").Append(field.RelatedKey).Append('.');
+            if (field.ChatWritable)
+                text.Append(" Chat changes apply ").Append(field.Timing == SettingTiming.Immediate ? "immediately"
+                    : field.Timing == SettingTiming.NextScan ? "on the next scan" : "on next world load");
+            else
+                text.Append(" Edit XML while stopped and reload the world");
+            return text.Append(". -->").ToString();
+        }
+
         public static string Render()
         {
             var text = new StringBuilder("<ScrapyardSettings Version=\"1\">\n");
@@ -36,13 +50,7 @@ namespace Scrapyard.Engine.Settings
                 }
                 else text.Append('\n');
 
-                text.Append("    <!-- ").Append(field.Description).Append("\n         Default ").Append(field.Default);
-                if (field.Units.Length != 0) text.Append(' ').Append(field.Units);
-                text.Append(". Accepts ").Append(field.Allowed).Append('.');
-                if (field.RelatedKey != null) text.Append(" See ").Append(field.RelatedKey).Append('.');
-                text.Append(" Chat changes apply ").Append(field.Timing == SettingTiming.Immediate ? "immediately"
-                    : field.Timing == SettingTiming.NextScan ? "on the next scan" : "on next world load")
-                    .Append(". -->\n    ").Append(Example(field)).Append('\n');
+                text.Append("    ").Append(Documentation(field, "\n", "    ")).Append("\n    ").Append(Example(field)).Append('\n');
             }
             return text.Append("  </").Append(group).Append(">\n</ScrapyardSettings>\n").ToString();
         }

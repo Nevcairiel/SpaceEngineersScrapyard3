@@ -47,6 +47,9 @@ namespace Scrapyard.UnitTests.Commands
                 + "/sy repeat <cluster id> [here | at <place>]\n"
                 + "/sy clusters [within <metres>] (default 10000 m)\n"
                 + "/sy director [on | off] (until restart)\n"
+                + "/sy settings [group] [page]\n"
+                + "/sy settings <key> [value]\n"
+                + "/sy settings reset <key>\n"
                 + "Spawn ahead. Repeat defaults to original site.\n"
                 + "Quote IDs with spaces. Mod/Id for duplicates.\n"
                 + "Place = x y z or pasted GPS.";

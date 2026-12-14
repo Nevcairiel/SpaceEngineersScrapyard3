@@ -103,9 +103,10 @@ namespace Scrapyard.Game
         private GameDirectorWorld _world;
 
         private SignalScan _signals;
-        internal SettingsFile Settings { get; private set; }
+        internal SettingsService SettingsService { get; private set; }
+        internal SettingsFile Settings => SettingsService?.File;
         internal GridsCheck GridClearance { get; private set; }
-        private WorldSettings World => Settings.Resolution.Values;
+        private WorldSettings World => SettingsService.Active;
         private SignalLink _link;
         private SignalHud _hud;
         private bool _scanLogged;
@@ -170,7 +171,9 @@ namespace Scrapyard.Game
             }
 
             _server = true;
-            Settings = GameSettingsFile.Load();
+            SettingsService = new SettingsService(
+                GameSettingsFile.Load(line => MyLog.Default.WriteLineAndConsole(LogPrefix + line)),
+                () => Director == null ? (bool?)null : Director.Enabled, enabled => Director.Enabled = enabled);
             string action = Settings.Created ? "created" : Settings.Bytes == null ? "failed to load" : "read";
             MyLog.Default.WriteLineAndConsole(LogPrefix + "settings: " + action + " " + SettingsResolution.FileName
                 + ", world overrides=" + Settings.Overrides + (Settings.ExceptionType == null ? "" : " (" + Settings.ExceptionType + ")"));
@@ -299,7 +302,7 @@ namespace Scrapyard.Game
                 // The director before the command server, which answers for it; in a guard of
                 // its own, so that one that cannot start leaves the commands without it.
                 StartDirector(tableRead && _unread == null);
-                Commands = new CommandServer(Content, new GameFactions(), Spawns, Tracking, MyAPIGateway.Session.IsUserAdmin, Director, _world, Loot.IsPending);
+                Commands = new CommandServer(Content, new GameFactions(), Spawns, Tracking, MyAPIGateway.Session.IsUserAdmin, Director, _world, Loot.IsPending, SettingsService);
             }
             catch (Exception e)
             {
@@ -648,7 +651,7 @@ namespace Scrapyard.Game
             Commands = null;
             UnloadEngine();
             Content = null;
-            Settings = null;
+            SettingsService = null;
             Prefabs = null;
             _placeholders = null;
             _unread = null;

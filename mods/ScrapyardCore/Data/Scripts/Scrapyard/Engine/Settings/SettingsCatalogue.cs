@@ -24,9 +24,9 @@ namespace Scrapyard.Engine.Settings
 
         private static Setting Field<T>(WorldSettings defaults, string key, string units, SettingType type, string purpose,
             Func<WorldSettings, T> get, Action<WorldSettings, T> set, long min, long max,
-            bool positive = false, string related = null, SettingTiming timing = SettingTiming.WorldLoad)
+            bool positive = false, string related = null, SettingTiming timing = SettingTiming.WorldLoad, bool chatWritable = true)
         {
-            return new Setting(key, purpose, units, type, timing, min, max, positive, related, defaults,
+            return new Setting(key, purpose, units, type, timing, min, max, positive, chatWritable, related, defaults,
                 s => get(s), (s, value) => set(s, (T)value));
         }
 
@@ -114,7 +114,7 @@ namespace Scrapyard.Engine.Settings
                 s => s.Loot.ContainersPerTick, (s, v) => s.Loot.ContainersPerTick = v, 0, int.MaxValue));
             fields.Add(Field<bool>(defaults, "Signals.Enabled", "", SettingType.Boolean,
                 "Show periodic HUD markers for undiscovered sites.",
-                s => s.Signals.Enabled, (s, v) => s.Signals.Enabled = v, 0, 1, timing: SettingTiming.Immediate));
+                s => s.Signals.Enabled, (s, v) => s.Signals.Enabled = v, 0, 1, timing: SettingTiming.Immediate, chatWritable: false));
             fields.Add(Field<double>(defaults, "Signals.VisibleRange", "metres", SettingType.Double,
                 "Maximum marker distance from the active camera.",
                 s => s.Signals.VisibleRange, (s, v) => s.Signals.VisibleRange = v, 0, MaxDistanceMetres, positive: true, timing: SettingTiming.NextScan));
@@ -129,7 +129,7 @@ namespace Scrapyard.Engine.Settings
                 s => s.Signals.VisibleSeconds, (s, v) => s.Signals.VisibleSeconds = v, 1, int.MaxValue, related: "Signals.IntervalSeconds", timing: SettingTiming.NextScan));
             fields.Add(Field<bool>(defaults, "Logging.Debug", "", SettingType.Boolean,
                 "Enable detailed diagnostic logging.",
-                s => s.Debug, (s, v) => s.Debug = v, 0, 1, timing: SettingTiming.Immediate));
+                s => s.Debug, (s, v) => s.Debug = v, 0, 1, timing: SettingTiming.Immediate, chatWritable: false));
             return fields;
         }
     }

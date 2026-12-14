@@ -12,8 +12,8 @@
        ends the server and reads the result and the game log. The in-game tests run over
        two sessions: the first ends with a save of the world, then the server is ended and
        started again on what was saved, for the cases that check what a save keeps.
-       Between starts, replace only the disposable world's verified first-use template
-       with the second start's settings fixture. Settings warnings and errors fail a run.
+       Between starts, retain the edited world settings and backup. Stage a separate
+       BOM fixture for the second start. Settings warnings and errors fail a run.
        A line with "Scrapyard: error:" in the run's part of the game log, from either
        session, counts as a failed test: the engine logs what it catches instead of
        throwing, and no case can read the log. The lines are printed. So does a session
@@ -318,21 +318,31 @@ if ($outcome -eq 'NEXT') {
         if (-not (Test-Path -LiteralPath $settingsPath -PathType Leaf)) {
             Exit-RunFailed 'the first-use settings file is outside the disposable world or missing'
         }
-        $template = [System.IO.File]::ReadAllText($settingsPath)
-        if (-not $template.StartsWith('<ScrapyardSettings Version="1">') -or
-            $template -notmatch '<!-- <SamplesPerTick>500</SamplesPerTick> -->') {
-            Exit-RunFailed 'unexpected settings template before the second start'
+        $fixturePath = Join-Path (Split-Path -Parent $settingsPath) 'ScrapyardSettingsFixture.xml'
+        $hashes = @{}
+        foreach ($file in @($settingsPath, "$settingsPath.bak")) {
+            if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { Exit-RunFailed "missing $file" }
+            $hashes[$file] = (Get-FileHash -LiteralPath $file).Hash
+            Write-Host "First start $file $($hashes[$file])"
         }
-        [System.IO.File]::Copy($settingsPath, "$settingsPath.first")
-        [System.IO.File]::Copy($fixture, $settingsPath, $true)
-        Write-Host "Settings template and second start fixture in $settingsPath"
+        if (Test-Path -LiteralPath "$settingsPath.pending") { Exit-RunFailed 'unresolved settings edit' }
+        [System.IO.File]::Copy($fixture, $fixturePath)
+        $hashes[$fixturePath] = (Get-FileHash -LiteralPath $fixture).Hash
         $firstRun = Get-RunLine $firstText
         # The same world folder again, as the first session left it. The result file still
         # ends with NEXT until the second session rewrites it, so only DONE ends the wait.
         Start-Server
         $outcome = Wait-Server 'DONE' $firstRun
-        if ($outcome -eq 'DONE' -and (Get-FileHash -LiteralPath $settingsPath).Hash -ne (Get-FileHash -LiteralPath $fixture).Hash) {
-            Exit-RunFailed 'the settings fixture changed on the second start'
+        if ($outcome -eq 'DONE') {
+            foreach ($file in $hashes.Keys) {
+                if (-not (Test-Path -LiteralPath $file -PathType Leaf) -or
+                    (Get-FileHash -LiteralPath $file).Hash -ne $hashes[$file]) {
+                    Exit-RunFailed "unexpected second start bytes in $file"
+                }
+            }
+            foreach ($file in @($settingsPath, $fixturePath)) {
+                if (Test-Path -LiteralPath "$file.pending") { Exit-RunFailed "pending edit for $file" }
+            }
         }
     }
 }
