@@ -3001,6 +3001,60 @@ all 2915 unit tests. Both reviewers checked the retained Torch evidence.
 
 ## Admin commands (design §9)
 
+### Phase 11 Task 2 settings and value sources
+
+The [Task 2 plan](plans/2026-12-14-phase-11-task-2-settings.md) is in
+`215ca4f`. All 32 world settings belong to admins. The pure
+[settings code](../mods/ScrapyardCore/Data/Scripts/Scrapyard/Engine/Settings)
+works on supplied text. Task 3 will read and create the world file and
+pass the resolved settings to consumers. Task 4 will edit it from chat.
+Through Task 2, the session still constructs the original defaults.
+
+- `SettingsCatalogue` describes each setting and binds it to a typed
+  field. `SettingsTemplate.Render()` produces six groups and a description
+  plus commented example for each key. `Active` and `Example` render
+  individual elements. Keep later help and documentation on the same
+  metadata. The XML examples describe the planned chat application times.
+- `WorldSettingsReader.Read` takes the original text and a deserializer
+  for the root-only `SettingsRoot`. Pass null text only if the file is
+  absent. An empty file may be an interrupted write. Only `Missing`
+  permits first-use generation. Check `CanWrite` before editing, preserve
+  the original text and report `Log`. The reader rejects DTDs before the
+  serializer and checks the whole document independently for structure.
+  The serializer validates XML. The scan supplies the actual values.
+- `SettingsResolution` separates supplied scalar text, selected values
+  and their origins. An explicit default still comes from the admin.
+  Spawn bounds and signal durations each fall back as a pair on load.
+  Unrelated valid overrides survive. For chat, reject a proposed edit
+  or reset that would force fallback instead of silently changing its partner.
+- A manifest `Settings` block now gets an admin-only error. The loader
+  skips that subtree and retains valid sibling definitions. The
+  complete fixture lost the placeholder, its warning and the warning
+  count. Its resolved definitions did not change.
+- `ValueResolver` captures the selected origin of inheritable fields
+  on structures, themes and slots, including profile and extension
+  locations. Use `LootOriginFor` with the same piece, anchor and theme
+  as `LootFor`. Explicit empty loot still suppresses fallback.
+
+**Verification, 2026-12-14.** Fable 5.2 approved the initial result
+(`Suite-20261214-175803`, 3013 unit tests and 38 Torch cases) with no
+blockers. After review, the float check uses the catalogue bounds
+before and after conversion. Pair warnings give a remedy, input
+diagnostics escape embedded line breaks and the template uses
+the singular unit for one job. Four more tests cover the rendering,
+timeout limit, multiline input and preserving a manifest's Defaults.
+
+Final evidence under `SY-Phase11-Work\Task2\Suite-20261214-180909`.
+The build had zero warnings and errors. All 3017 unit tests passed
+(2916 before Task 2).
+The two offline Torch starts on game 01_211_019 passed 33 and 5 cases,
+run `2026-12-14T17:13:10.3959154Z`. The in-game runs exercised loading
+the core and existing cases. World-file behaviour was tested with
+supplied XML in the unit suite. The evidence folder also holds the
+rendered `ScrapyardSettings.xml` with zero active overrides and
+`Check-Format.ps1`, which round-tripped 20000 generated double values
+for TravelSeen on .NET Framework with no mismatches.
+
 ### Phase 11 Task 1 probe
 
 The [standalone probe](../tests/probes/ScrapyardAuthoringProbe) is for a

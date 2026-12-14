@@ -8,11 +8,16 @@ Both independent reviews found no blockers. The work is local on
 `master`. Check `git status -sb` and `git log -5 --oneline` before
 resuming. Push only on request.
 
-**Phase 11 Task 1 is complete.** Hendrik approved the
+**Phase 11 is complete through Task 2.** Hendrik approved the
 [probe results](../Scrapyard-Implementation-Notes.md#phase-11-task-1-probe)
 after Fable 5.2's review. Commit `ff57255` includes the code, tests
 and both probes under `tests/probes/`. Hendrik approved the reviewed
-[Task 2 plan](2026-12-14-phase-11-task-2-settings.md) for implementation.
+[Task 2 plan](2026-12-14-phase-11-task-2-settings.md) in `215ca4f`.
+Commit `89637bc` covers the [Task 2 results](../Scrapyard-Implementation-Notes.md#phase-11-task-2-settings-and-value-sources)
+for the pure reader, template, validation and content origins. Next,
+plan [Task 3](2026-12-14-phase-11-authoring-and-settings.md#task-3--store-and-wire-world-settings)
+for storage and live consumers. No world settings file is generated
+by Task 2.
 
 Task 2 covers world settings metadata. Hendrik added
 [Task 3b](2026-12-14-phase-11-authoring-and-settings.md#task-3b--command-metadata)

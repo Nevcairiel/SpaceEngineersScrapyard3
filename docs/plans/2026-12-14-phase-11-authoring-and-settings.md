@@ -316,7 +316,9 @@ to the release package is needed to choose the approach.
 
 ### Task 2 — Define settings, validation and value sources
 
-Follow the [detailed Task 2 plan](2026-12-14-phase-11-task-2-settings.md).
+**Completed and approved on 2026-12-14.** Code and tests are in `89637bc`.
+See the [detailed Task 2 plan](2026-12-14-phase-11-task-2-settings.md)
+and [verification notes](../Scrapyard-Implementation-Notes.md#phase-11-task-2-settings-and-value-sources).
 
 Keep this task pure. Inventory every consumer before introducing a key.
 Cover all 18 director fields, the startup switch, spawn budgets and
@@ -366,6 +368,9 @@ exist. Pass the same resolved values to the session's consumers.
 - Generate the template only when absent. Never overwrite an unreadable
   file. Keep settings out of `Scrapyard.Table`. Use a separate test
   storage location and check a second launch with a non-default value.
+  Verify reads of UTF-8 files with and without a byte order mark.
+  Pass text without a leading U+FEFF to the Task 2 reader. Preserve
+  the original encoding information for subsequent edits.
   Confirm the stored file is in the session-name folder and document
   what Save As and backups omit.
 - **Portability.** Copy the entire XML file into another save's core
@@ -434,6 +439,13 @@ Extend the existing server-authorized command path. Use the same
 field definitions and validators for chat and XML. Serialize edits on
 the game thread. Maintain the active configuration and any values
 pending the next world load separately.
+
+Define which schema errors allow a safe edit before implementing writes.
+The Task 2 reader blocks ambiguous duplicates, malformed groups and
+scalar markup. It reports unknown groups, unknown keys and stray root
+text without blocking all writes. Test each case for either a refusal
+with a remedy or preservation of the untouched input. A write must
+never silently discard an unrelated field or comment.
 
 1. Check admin rights, then resolve the world key. A group name
    lists settings and may take a page number. A full key with no value
