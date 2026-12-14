@@ -15,12 +15,6 @@ namespace Scrapyard.Engine.Content.Xml
 
         /// <summary>Whether the element holds text, such as a file path.</summary>
         public bool HasText;
-
-        /// <summary>
-        /// The design has the element, but this version doesn't read it yet. It is accepted
-        /// with a warning, whatever it holds, so that content written to the design loads.
-        /// </summary>
-        public bool NotYet;
     }
 
     /// <summary>
@@ -58,12 +52,11 @@ namespace Scrapyard.Engine.Content.Xml
 
             return new Dictionary<string, KnownElement>
             {
-                { "ScrapyardManifest", new KnownElement { Attributes = new[] { "SchemaVersion", "Id" }, Children = Join(content, "File", "Defaults", "Settings"), Repeatable = Join(content, "File") } },
+                { "ScrapyardManifest", new KnownElement { Attributes = new[] { "SchemaVersion", "Id" }, Children = Join(content, "File", "Defaults"), Repeatable = Join(content, "File") } },
                 { "ScrapyardContent", new KnownElement { Children = content, Repeatable = content } },
                 { "File", new KnownElement { HasText = true } },
                 { "Defaults", new KnownElement { Attributes = new[] { "Owner", "Loot", "Processing", "GroundOffset", "MaxSlope", "MaxHeightVariation", "Spacing" }, Children = new[] { "Conditions", "Signal" } } },
                 { "Signal", new KnownElement { Attributes = new[] { "Enabled", "Label", "Colour" } } },
-                { "Settings", new KnownElement { NotYet = true } },
                 { "StructureProfile", new KnownElement { Attributes = Join(structureValues, "Id") } },
                 { "SlotProfile", new KnownElement { Attributes = Join(slotValues, "Id"), Children = placements } },
                 { "Structure", new KnownElement { Attributes = structure, Children = structureChildren, Repeatable = new[] { "Slot" } } },

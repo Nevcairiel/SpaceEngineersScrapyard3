@@ -14,7 +14,6 @@
     </Conditions>
     <Signal Enabled="true" Label="Scrap" Colour="#42B0EF" />
   </Defaults>
-  <Settings />
 
   <StructureProfile Id="Building" GroundOffset="-0.75" MaxSlope="7" MaxHeightVariation="1.5" Processing="StripB" Loot="ProfileLoot" />
   <SlotProfile Id="Near" Count="2-3" Chance="0.6" Spacing="1.5" Required="true">

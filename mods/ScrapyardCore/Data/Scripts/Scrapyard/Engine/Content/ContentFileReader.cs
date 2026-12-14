@@ -190,7 +190,7 @@ namespace Scrapyard.Engine.Content
             }
         }
 
-        private static string RootName(string xml)
+        internal static string RootName(string xml)
         {
             Match match = FirstElement.Match(NotAnElement.Replace(xml, ""));
             return match.Success ? match.Groups[1].Value : null;

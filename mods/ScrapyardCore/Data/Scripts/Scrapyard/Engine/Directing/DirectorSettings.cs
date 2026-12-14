@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace Scrapyard.Engine.Directing
 {
@@ -88,13 +89,19 @@ namespace Scrapyard.Engine.Directing
         {
             var warnings = new List<string>();
             if (AreaRadius < MaxSpawnDistance)
-                warnings.Add("the director's AreaRadius is below its MaxSpawnDistance. A cluster placed at the far side of the ring is then not counted in the area of the player it was placed for; make AreaRadius at least MaxSpawnDistance");
+                warnings.Add("AreaRadius " + AreaRadius.ToString("R", CultureInfo.InvariantCulture)
+                    + " m is below MaxSpawnDistance " + MaxSpawnDistance.ToString("R", CultureInfo.InvariantCulture)
+                    + " m. Increase AreaRadius to at least MaxSpawnDistance to count clusters on the far side of the ring.");
             // Evaluations come at run ticks: the gap between two of a player is the interval
             // rounded up to a multiple of the run interval, and one run for an interval of 0.
             long run = Math.Max(RunIntervalTicks, 1);
             long gap = EvaluationIntervalTicks <= 0 ? run : (EvaluationIntervalTicks + run - 1) / run * run;
             if (HeadingLifeTicks > 0 && HeadingLifeTicks <= gap)
-                warnings.Add("the director's HeadingLifeTicks is above 0 but not above the ticks between two evaluations of a player, its EvaluationIntervalTicks rounded up to a multiple of its RunIntervalTicks. A note that long after the last one starts the way anew, so ordinary evaluations never set a direction of travel (a player who waits for a slot is looked at sooner, and can get a direction if the slot comes free before the heading's life is over); make HeadingLifeTicks more than that, or 0 or below");
+                warnings.Add("HeadingLifeTicks " + HeadingLifeTicks + " does not exceed the evaluation gap of " + gap
+                    + " ticks (EvaluationIntervalTicks " + EvaluationIntervalTicks + " rounded up to a multiple of RunIntervalTicks "
+                    + RunIntervalTicks + "). As a result ordinary evaluations never set a direction of travel "
+                    + "(a player who waits for a slot is looked at sooner, and can get a direction if the slot comes free before the heading's life is over). "
+                    + "Set HeadingLifeTicks above " + gap + " or use zero for a single evaluation.");
             return warnings;
         }
     }

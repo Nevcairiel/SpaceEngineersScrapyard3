@@ -1,0 +1,273 @@
+using System;
+using System.Globalization;
+using System.Linq;
+using System.Xml.Linq;
+using Scrapyard.Engine.Content;
+using Scrapyard.Engine.Directing;
+using Scrapyard.Engine.Loot;
+using Scrapyard.Engine.Settings;
+using Scrapyard.Engine.Signals;
+using Scrapyard.Engine.Spawning;
+using Scrapyard.Engine.Tracking;
+using Scrapyard.UnitTests.Content;
+using Xunit;
+
+namespace Scrapyard.UnitTests.Settings
+{
+    public class WorldSettingsTests
+    {
+        private static SettingsResolution Read(string xml) =>
+            WorldSettingsReader.Read(xml, FakeContentFiles.Deserialize<SettingsRoot>);
+
+        private static SettingsResolution Load(string contents) =>
+            Read("<ScrapyardSettings Version=\"1\">" + contents + "</ScrapyardSettings>");
+
+        private static SettingsResolution One(string key, string value)
+        {
+            Setting field = SettingsCatalogue.Find(key);
+            return Load($"<{field.Group}><{field.Name}>{value}</{field.Name}></{field.Group}>");
+        }
+
+        private static string[] Names<T>(string group) =>
+            typeof(T).GetFields().Select(f => group + "." + f.Name).ToArray();
+
+        [Fact]
+        public void CatalogueCoversEveryTypedFieldAndConstantOnce()
+        {
+            var names = Names<DirectorSettings>("Director").Concat(Names<SignalSettings>("Signals"))
+                .Concat(Names<LootSettings>("Loot"))
+                .Concat(typeof(SpawnSettings).GetFields().Select(f => "Spawn." + f.Name))
+                .Concat(typeof(TrackingSettings).GetFields().Select(f => "Tracking." + f.Name))
+                .Concat(new[] { "Director.Enabled", "Spawn.StaticBurial", "Logging.Debug" });
+            Assert.Equal(32, SettingsCatalogue.All.Count());
+            Assert.Equal(names.OrderBy(n => n), SettingsCatalogue.All.Select(f => f.Key).OrderBy(n => n));
+            Assert.Null(SettingsCatalogue.Find("signals.enabled"));
+            Assert.Same(SettingsCatalogue.Find("Signals.Enabled"), SettingsCatalogue.Find("signals.enabled", true));
+            Assert.Null(SettingsCatalogue.Find("Theme.Enabled"));
+            foreach (var f in SettingsCatalogue.All)
+            {
+                if (f.RelatedKey != null) Assert.Equal(f.Key, SettingsCatalogue.Find(f.RelatedKey).RelatedKey);
+                var timing = f.Type == SettingType.Boolean ? SettingTiming.Immediate :
+                    f.Group == "Signals" ? SettingTiming.NextScan : SettingTiming.WorldLoad;
+                Assert.Equal(timing, f.Timing);
+            }
+        }
+
+        // Read independently of the catalogue's accessors, so a transposed setter cannot hide.
+        private static object Member(WorldSettings v, Setting f)
+        {
+            string name = f.Name;
+            object target = v;
+            if (f.Key == "Director.Enabled") name = "DirectorEnabled";
+            else if (f.Group == "Director") target = v.Director;
+            else if (f.Group == "Signals") target = v.Signals;
+            else if (f.Group == "Loot") target = v.Loot;
+            return target.GetType().GetField(name).GetValue(target);
+        }
+
+        [Fact]
+        public void AllDefaultsAndIndependentWritesMatchTheConsumer()
+        {
+            var before = new WorldSettings();
+            Assert.True(before.DirectorEnabled);
+            Assert.False(before.Debug);
+            Assert.Equal(ContentValidator.StaticBurial, before.StaticBurial);
+            foreach (var t in new[] { typeof(SpawnSettings), typeof(TrackingSettings) })
+                foreach (var constant in t.GetFields())
+                    Assert.Equal(constant.GetValue(null), typeof(WorldSettings).GetField(constant.Name).GetValue(before));
+            foreach (Setting f in SettingsCatalogue.All)
+            {
+                var old = Member(before, f);
+                string value = f.Type == SettingType.Boolean ? ((bool)old ? "false" : "true") :
+                    f.Key == "Director.SpawnChancePerTrigger" ? "0.25" :
+                    f.Key == "Director.MaxSpawnsInFlight" ? "1" :
+                    f.Key == "Director.MaxSpawnDistance" ? "9000" : "7";
+                var result = One(f.Key, value);
+                Assert.Equal(0, result.Log.ErrorCount);
+                Assert.Equal(SettingSource.WorldFile, result.SourceOf(f));
+                Assert.Equal(value, f.Format(result.Values));
+                Assert.Equal(Convert.ChangeType(value, old.GetType(), CultureInfo.InvariantCulture), Member(result.Values, f));
+                foreach (var other in SettingsCatalogue.All.Where(x => x != f))
+                {
+                    Assert.Equal(Member(before, other), Member(result.Values, other));
+                    Assert.Equal(SettingSource.BuiltIn, result.SourceOf(other));
+                }
+            }
+        }
+
+        [Fact]
+        public void TemplateIsDocumentedInertAndEachExampleIsReversible()
+        {
+            string xml = SettingsTemplate.Render();
+            Assert.DoesNotContain("\r", xml);
+            var doc = XDocument.Parse(xml);
+            var empty = Read(xml);
+            Assert.True(empty.CanWrite);
+            Assert.False(empty.Missing);
+            Assert.Empty(empty.Log.Messages);
+            Assert.Empty(doc.Root.Elements().Elements());
+            var active = xml;
+            foreach (Setting f in SettingsCatalogue.All)
+            {
+                Assert.False(string.IsNullOrWhiteSpace(f.Description));
+                Assert.DoesNotContain("--", f.Description);
+                Assert.Equal(SettingSource.BuiltIn, empty.SourceOf(f));
+                Assert.Null(empty.Input(f));
+                var example = SettingsTemplate.Example(f);
+                var group = doc.Root.Element(f.Group);
+                var comment = Assert.Single(group.Nodes().OfType<XComment>(), x => x.ToString() == example);
+                string help = Assert.IsType<XComment>(comment.PreviousNode).Value;
+                Assert.Contains(f.Description, help);
+                Assert.Contains("Default " + f.Default, help);
+                Assert.Contains(f.Allowed, help);
+                if (f.Units.Length > 0) Assert.Contains(f.Units, help);
+                Assert.Contains(f.Timing == SettingTiming.WorldLoad ? "next world load" :
+                    f.Timing == SettingTiming.Immediate ? "immediately" : "next scan", help);
+                var element = SettingsTemplate.Active(f, empty.Values);
+                string changed = xml.Replace(example, element);
+                var result = Read(changed);
+                Assert.Empty(result.Log.Messages);
+                Assert.Equal(f, Assert.Single(SettingsCatalogue.All, x => result.SourceOf(x) == SettingSource.WorldFile));
+                Assert.Equal(f.Default, result.Input(f));
+                Assert.Equal(xml, changed.Replace(element, example));
+                active = active.Replace(example, element);
+            }
+            var all = Read(active);
+            Assert.Empty(all.Log.Messages);
+            Assert.All(SettingsCatalogue.All, f => Assert.Equal(SettingSource.WorldFile, all.SourceOf(f)));
+            all.Values.Director.RunIntervalTicks = 99;
+            Assert.Equal(60, Read(xml).Values.Director.RunIntervalTicks);
+        }
+
+        [Fact]
+        public void LiteralExamplesAndActiveElementsUseCanonicalFormatting()
+        {
+            var field = SettingsCatalogue.Find("Director.SpawnChancePerTrigger");
+            var values = new WorldSettings();
+            values.Director.SpawnChancePerTrigger = 0.4;
+            Assert.Equal("<!-- <SpawnChancePerTrigger>0.6</SpawnChancePerTrigger> -->", SettingsTemplate.Example(field));
+            Assert.Equal("<SpawnChancePerTrigger>0.4</SpawnChancePerTrigger>", SettingsTemplate.Active(field, values));
+            Assert.Contains("Default 1 job. Accepts 1 only.", SettingsTemplate.Render());
+        }
+
+        [Fact]
+        public void TimeoutAllowsTheLastValueWithRoomForOneMoreIncrement()
+        {
+            var result = One("Spawn.PieceTimeoutTicks", "2147483646");
+            Assert.Empty(result.Log.Messages);
+            Assert.Equal(int.MaxValue - 1, result.Values.PieceTimeoutTicks);
+        }
+
+        [Fact]
+        public void PhaseExampleAndResetChooseOnlyExplicitValues()
+        {
+            const string director = "<SpawnChancePerTrigger>0.4</SpawnChancePerTrigger>";
+            string xml = "<Director><!-- Chance -->" + director + "</Director>" +
+                "<Signals><Enabled>true</Enabled><!-- <VisibleRange>8000</VisibleRange> --></Signals>";
+            var result = Load(xml);
+            Assert.Empty(result.Log.Messages);
+            Assert.Equal(2, SettingsCatalogue.All.Count(f => result.SourceOf(f) == SettingSource.WorldFile));
+            Assert.True(result.Values.Signals.Enabled);
+            Assert.Equal(0.4, result.Values.Director.SpawnChancePerTrigger);
+            var reset = Load(xml.Replace(director, ""));
+            Assert.Equal(0.6, reset.Values.Director.SpawnChancePerTrigger);
+            Assert.Equal(SettingSource.BuiltIn, reset.SourceOf(SettingsCatalogue.Find("Director.SpawnChancePerTrigger")));
+        }
+
+        [Theory]
+        [InlineData("Director.RunIntervalTicks", "0")]
+        [InlineData("Director.PlayersPerRun", "-1")]
+        [InlineData("Director.RetryDelayTicks", "+1")]
+        [InlineData("Director.TravelDistanceTrigger", "0")]
+        [InlineData("Director.AreaRadius", "1000000001")]
+        [InlineData("Director.MinGridClearance", "-0")]
+        [InlineData("Director.MinSpawnDistance", "1e309")]
+        [InlineData("Director.MaxSpawnDistance", "0")]
+        [InlineData("Director.MaxSpawnsInFlight", "2")]
+        [InlineData("Director.MaxCandidatesPerJob", "0")]
+        [InlineData("Director.CandidatesPerTick", "0")]
+        [InlineData("Director.SpawnChancePerTrigger", "1.01")]
+        [InlineData("Director.SpawnChancePerTrigger", "1e-500")]
+        [InlineData("Spawn.BlocksPerTick", "0")]
+        [InlineData("Spawn.SamplesPerTick", "0")]
+        [InlineData("Spawn.PieceTimeoutTicks", "2147483647")]
+        [InlineData("Spawn.StaticBurial", "0")]
+        [InlineData("Spawn.StaticBurial", "1e-50")]
+        [InlineData("Spawn.StaticBurial", "1e30")]
+        [InlineData("Tracking.EndedClusterMemoryTicks", "9223372036854775808")]
+        [InlineData("Tracking.OwnSplitFrames", "61")]
+        [InlineData("Loot.ContainersPerTick", "2.0")]
+        [InlineData("Signals.Enabled", "True")]
+        [InlineData("Signals.DiscoveryRange", "NaN")]
+        [InlineData("Signals.DiscoveryRange", "+1")]
+        [InlineData("Signals.DiscoveryRange", ".5")]
+        [InlineData("Signals.DiscoveryRange", "1.")]
+        [InlineData("Signals.DiscoveryRange", "1,000")]
+        [InlineData("Signals.DiscoveryRange", "Infinity")]
+        [InlineData("Signals.VisibleRange", "0")]
+        [InlineData("Signals.VisibleRange", "1e10")]
+        [InlineData("Signals.VisibleSeconds", "0")]
+        [InlineData("Signals.IntervalSeconds", "2147483648")]
+        [InlineData("Logging.Debug", "1")]
+        public void InvalidScalarCannotOverride(string key, string input)
+        {
+            var result = One(key, input);
+            var field = SettingsCatalogue.Find(key);
+            Assert.Equal(SettingSource.BuiltIn, result.SourceOf(field));
+            Assert.Equal(field.Default, field.Format(result.Values));
+            var error = Assert.Single(result.Log.Messages, m => m.Severity == ContentSeverity.Error);
+            Assert.Equal("ScrapyardSettings.xml", error.File);
+            Assert.Equal(key, error.Kind);
+            Assert.Contains(input, error.Text);
+            Assert.Contains(field.Allowed, error.Text);
+        }
+
+        [Fact]
+        public void PreservesValidZeroMeaningsAndLongDurations()
+        {
+            var r = Load("<Director><AreaRadius>0</AreaRadius><MaxClustersPerArea>0</MaxClustersPerArea>" +
+                "<TravelSeen>0</TravelSeen><MinSpawnDistance>0</MinSpawnDistance><RetryDelayTicks>0</RetryDelayTicks>" +
+                "<HeadingLifeTicks>0</HeadingLifeTicks><EvaluationIntervalTicks>0</EvaluationIntervalTicks>" +
+                "<SpawnCooldownTicks>0</SpawnCooldownTicks><SpawnChancePerTrigger>0</SpawnChancePerTrigger></Director>" +
+                "<Tracking><EndedClusterMemoryTicks>9223372036854775807</EndedClusterMemoryTicks>" +
+                "<OwnSplitFrames>60</OwnSplitFrames></Tracking><Loot><ContainersPerTick>000</ContainersPerTick></Loot>" +
+                "<Signals><DiscoveryRange>0</DiscoveryRange><VisibleRange>1e+9</VisibleRange>" +
+                "<IntervalSeconds>2147483647</IntervalSeconds><VisibleSeconds>2147483647</VisibleSeconds></Signals>");
+            Assert.Equal(0, r.Log.ErrorCount);
+            Assert.Equal(0, r.Values.Loot.ContainersPerTick);
+            Assert.Equal(0, r.Values.Director.SpawnCooldownTicks);
+            Assert.Equal(0, r.Values.Director.SpawnChancePerTrigger);
+            Assert.Equal(long.MaxValue, r.Values.EndedClusterMemoryTicks);
+            Assert.Equal(60, r.Values.OwnSplitFrames);
+            Assert.Equal(2, r.Log.WarningCount);
+            var display = new SignalDisplay(r.Values.Signals);
+            Assert.True(display.Valid);
+            Assert.Equal(128849018820L, 60L * display.IntervalSeconds);
+        }
+
+        [Fact]
+        public void FormattingRoundTripsWithoutUsingThePlayersCulture()
+        {
+            var previous = CultureInfo.CurrentCulture;
+            try
+            {
+                CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("de-DE");
+                var f = SettingsCatalogue.Find("Director.TravelSeen");
+                var values = new WorldSettings();
+                foreach (var value in new[] { 0.6, 0.000000000000000001, 0.8455124082255701, 999999999.9999999, double.Epsilon })
+                {
+                    values.Director.TravelSeen = value;
+                    var parsed = One(f.Key, f.Format(values));
+                    Assert.Empty(parsed.Log.Messages);
+                    Assert.Equal(value, parsed.Values.Director.TravelSeen);
+                }
+                values.StaticBurial = 0.12345678f;
+                var burial = SettingsCatalogue.Find("Spawn.StaticBurial");
+                Assert.Equal(values.StaticBurial, One(burial.Key, burial.Format(values)).Values.StaticBurial);
+                Assert.Equal(0.5, One("Director.SpawnChancePerTrigger", " 005E-1 ").Values.Director.SpawnChancePerTrigger);
+                Assert.Contains("0.6", SettingsTemplate.Render());
+            }
+            finally { CultureInfo.CurrentCulture = previous; }
+        }
+    }
+}

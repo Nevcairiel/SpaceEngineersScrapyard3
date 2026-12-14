@@ -104,9 +104,7 @@ namespace Scrapyard.UnitTests.Content
         {
             ContentRegistry registry = Load();
 
-            ContentMessage warning = Assert.Single(registry.Log.Messages);
-            Assert.Equal(ContentSeverity.Warning, warning.Severity);
-            Assert.Contains("<Settings>", warning.Text);
+            Assert.Empty(registry.Log.Messages);
             Assert.Equal(0, registry.Disabled);
         }
 

@@ -13,6 +13,8 @@ namespace Scrapyard.Engine.Content.Definitions
         /// <summary>Relative chance among the themes that may appear at a site.</summary>
         public float Weight = 1;
 
+        public ValueOrigins Origins { get; internal set; }
+
         /// <summary>The central piece. It has no parent.</summary>
         public SlotDef Anchor;
 

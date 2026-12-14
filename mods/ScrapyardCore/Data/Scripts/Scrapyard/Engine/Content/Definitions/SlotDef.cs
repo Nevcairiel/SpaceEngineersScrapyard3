@@ -6,6 +6,8 @@ namespace Scrapyard.Engine.Content.Definitions
         /// <summary>The manifest id of the mod that wrote the slot.</summary>
         public string Mod;
 
+        public ValueOrigins Origins { get; internal set; }
+
         /// <summary>The file the slot is written in.</summary>
         public string File;
 

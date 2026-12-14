@@ -284,11 +284,12 @@ namespace Scrapyard.UnitTests.Content
         }
 
         [Fact]
-        public void SettingsAreAcceptedAndIgnoredUntilTheyAreBuilt()
+        public void ManifestSettingsGetOneErrorWithoutLosingSiblingDefinitions()
         {
             ModContent content = Build("<Settings><Setting Id=\"Density\" Default=\"1\" /></Settings><Structure Prefab=\"Silo\" />");
 
-            Assert.Equal("<Settings> is not used by this version yet and is ignored", TestContent.OnlyWarning(Log).Text);
+            Assert.Equal(1, Log.ErrorCount);
+            Assert.Contains("ScrapyardSettings.xml", Assert.Single(Log.Messages).Text);
             Assert.Equal("Silo", content.Structures.Single().Id);
         }
     }

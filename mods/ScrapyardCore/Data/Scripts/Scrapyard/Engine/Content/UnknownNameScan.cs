@@ -187,6 +187,15 @@ namespace Scrapyard.Engine.Content
                 bool signal = name == "Signal" && parent != null && (parent.Name == "Theme" || parent.Name == "Defaults")
                     && Array.IndexOf(parent.Element.Children, name) >= 0;
 
+                // This old placeholder never supplied values. A direct block must not
+                // mark InRoot and cause an otherwise valid mod to lose its defaults.
+                if (inRoot && parent.Name == "ScrapyardManifest" && name == "Settings")
+                {
+                    log.Error(mod, file, name, null, "World settings are admin-only. Remove <Settings> and configure ScrapyardSettings.xml in world storage instead.", LineAt(xml, tag.Index));
+                    if (!empty) skipped = 1;
+                    continue;
+                }
+
                 // The game's reader takes an element with a namespace of its own for something
                 // else and leaves it out, so it has no place among its siblings either.
                 if (parent != null && HasNamespace(tag.Groups["attributes"].Value))
@@ -199,14 +208,6 @@ namespace Scrapyard.Engine.Content
                         log.Error(mod, file, parentKind, parentId, "<" + name + "> has an xmlns of its own, so it is not read; take the xmlns away" + (inRoot ? "" : Cost(parent.Path)),
                             LineAt(xml, tag.Index));
                     }
-                    if (!empty)
-                        skipped = 1;
-                    continue;
-                }
-
-                if (element != null && element.NotYet && parent != null && Array.IndexOf(parent.Element.Children, name) >= 0)
-                {
-                    log.Warning(mod, file, parentKind ?? name, parentId, "<" + name + "> is not used by this version yet and is ignored", LineAt(xml, tag.Index));
                     if (!empty)
                         skipped = 1;
                     continue;

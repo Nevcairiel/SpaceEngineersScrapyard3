@@ -13,6 +13,8 @@ namespace Scrapyard.Engine.Content.Definitions
         }
         public string Prefab;
 
+        public ValueOrigins Origins { get; internal set; }
+
         /// <summary>Makes the prefab's base grid static.</summary>
         public bool ForceStatic;
 

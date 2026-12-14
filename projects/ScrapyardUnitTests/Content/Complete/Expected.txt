@@ -1,5 +1,4 @@
-Scrapyard content: 2 mods, 8 structures, 2 pools, 3 themes, 4 loot rule sets, 2 datapad sets, 2 processing rule sets; 0 errors, 1 warning, 0 disabled
-WARNING Complete: Scrapyard/Manifest.xml(17): Settings: <Settings> is not used by this version yet and is ignored
+Scrapyard content: 2 mods, 8 structures, 2 pools, 3 themes, 4 loot rule sets, 2 datapad sets, 2 processing rule sets; 0 errors, 0 warnings, 0 disabled
 
 Structure Complete/Barrow
   Id: "Barrow"

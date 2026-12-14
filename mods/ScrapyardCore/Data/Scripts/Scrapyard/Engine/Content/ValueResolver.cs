@@ -38,6 +38,13 @@ namespace Scrapyard.Engine.Content
             return string.IsNullOrEmpty(loot) ? null : loot;
         }
 
+        /// <summary>As for LootFor, with an explicit empty selector still winning.</summary>
+        public static ValueOrigin LootOriginFor(StructureDef piece, StructureDef anchor, ThemeDef theme)
+        {
+            if (piece.Loot != null) return piece.Origins["Loot"];
+            return theme != null ? theme.Origins["Loot"] : anchor.Origins["DefaultLoot"];
+        }
+
         private sealed class Run
         {
             private readonly ModContent _mod;
@@ -236,16 +243,17 @@ namespace Scrapyard.Engine.Content
                 }
 
                 StructureDef def = structure.Def;
+                var origins = def.Origins = new ValueOrigins(at, fromProfile, fromPool);
                 def.GroundOffsetIsOwn = own.GroundOffset != null;
-                def.GroundOffset = own.GroundOffset ?? profile?.GroundOffset ?? defaults.GroundOffset ?? 0;
-                def.MaxSlope = own.MaxSlope ?? profile?.MaxSlope ?? defaults.MaxSlope ?? BuiltInMaxSlope;
-                def.MaxHeightVariation = own.MaxHeightVariation ?? profile?.MaxHeightVariation ?? defaults.MaxHeightVariation ?? BuiltInMaxHeightVariation;
+                def.GroundOffset = origins.Pick("GroundOffset", own.GroundOffset, profile?.GroundOffset, defaults.GroundOffset) ?? 0;
+                def.MaxSlope = origins.Pick("MaxSlope", own.MaxSlope, profile?.MaxSlope, defaults.MaxSlope) ?? BuiltInMaxSlope;
+                def.MaxHeightVariation = origins.Pick("MaxHeightVariation", own.MaxHeightVariation, profile?.MaxHeightVariation, defaults.MaxHeightVariation) ?? BuiltInMaxHeightVariation;
 
                 Where? fromDefaults = DefaultsOf(_mod.Id);
 
                 // A name means the set of the mod it is written in: the profile's mod for a
                 // value taken from a profile, whoever takes it.
-                List<string> processing = own.Processing ?? profile?.Processing ?? defaults.Processing;
+                List<string> processing = origins.Pick("Processing", own.Processing, profile?.Processing, defaults.Processing);
                 def.ProcessingFrom = own.Processing != null ? null : profile?.Processing != null ? fromProfile : fromDefaults;
                 def.Processing = new List<string>();
                 if (processing != null)
@@ -255,13 +263,14 @@ namespace Scrapyard.Engine.Content
                 }
 
                 // The mod defaults play no part: after the profile comes the theme the structure is spawned in.
-                def.Loot = own.Loot ?? profile?.Loot;
+                def.Loot = origins.Pick("Loot", own.Loot, profile?.Loot);
                 def.LootFrom = own.Loot != null ? null : fromProfile;
                 if (!string.IsNullOrEmpty(def.Loot))
                     def.Loot = ContentIds.Qualify(def.Loot, def.LootFrom?.Mod ?? _mod.Id);
 
                 // Spawned alone, with no theme around it, the defaults stand where the theme would.
-                def.DefaultLoot = string.IsNullOrEmpty(defaults.Loot) ? null : ContentIds.Qualify(defaults.Loot, _mod.Id);
+                string defaultLoot = origins.Pick("DefaultLoot", null, defaults: defaults.Loot);
+                def.DefaultLoot = string.IsNullOrEmpty(defaultLoot) ? null : ContentIds.Qualify(defaultLoot, _mod.Id);
 
                 return Slots(structure.Slots, at, def.Slots, "structure");
             }
@@ -275,20 +284,21 @@ namespace Scrapyard.Engine.Content
                 // An extension only adds slots; the rest belongs to the theme it extends.
                 if (!theme.Extend)
                 {
-                    def.Owner = theme.Owner ?? _mod.Defaults.Owner;
+                    var origins = def.Origins = new ValueOrigins(at);
+                    def.Owner = origins.Pick("Owner", theme.Owner, defaults: _mod.Defaults.Owner);
                     if (def.Owner == null)
                     {
                         Error(at, "a theme needs an Owner, the faction its grids belong to: its own, or the Owner of the mod's <Defaults>");
                         ok = false;
                     }
-                    def.Conditions = theme.Conditions ?? _mod.Defaults.Conditions;
+                    def.Conditions = origins.Pick("Conditions", theme.Conditions, defaults: _mod.Defaults.Conditions);
 
                     SignalValues defaults = _mod.Defaults.Signal;
-                    def.Signal.Enabled = theme.Signal.Enabled ?? defaults.Enabled ?? def.Signal.Enabled;
-                    def.Signal.Label = theme.Signal.Label ?? defaults.Label ?? def.Signal.Label;
-                    def.Signal.Colour = theme.Signal.Colour ?? defaults.Colour ?? def.Signal.Colour;
+                    def.Signal.Enabled = origins.Pick("Signal.Enabled", theme.Signal.Enabled, defaults: defaults.Enabled) ?? def.Signal.Enabled;
+                    def.Signal.Label = origins.Pick("Signal.Label", theme.Signal.Label, defaults: defaults.Label) ?? def.Signal.Label;
+                    def.Signal.Colour = origins.Pick("Signal.Colour", theme.Signal.Colour, defaults: defaults.Colour) ?? def.Signal.Colour;
 
-                    string loot = theme.Loot ?? _mod.Defaults.Structure.Loot;
+                    string loot = origins.Pick("Loot", theme.Loot, defaults: _mod.Defaults.Structure.Loot);
                     def.Loot = string.IsNullOrEmpty(loot) ? null : ContentIds.Qualify(loot, _mod.Id);
                     def.LootFrom = theme.Loot != null ? (Where?)null : DefaultsOf(_mod.Id);
 
@@ -301,20 +311,20 @@ namespace Scrapyard.Engine.Content
                         ok = false;
                 }
 
-                ok &= Slots(theme.Slots, at, def.Slots, theme.Extend && !AddsToAThemeWrittenHere(theme) ? "extension" : "theme");
+                ok &= Slots(theme.Slots, at, def.Slots, theme.Extend && !AddsToAThemeWrittenHere(theme) ? "extension" : "theme", theme.Extend);
                 return ok;
             }
 
             // Puts the usable slots into the list. False when a Required slot isn't usable: its
             // owner can't do without it.
-            private bool Slots(List<RawSlot> slots, Where owner, List<SlotDef> into, string ownerWord)
+            private bool Slots(List<RawSlot> slots, Where owner, List<SlotDef> into, string ownerWord, bool extension = false)
             {
                 bool ok = true;
                 foreach (RawSlot slot in slots)
                 {
                     bool required;
                     bool forNeededOnly;
-                    if (Slot(slot, owner, out required, out forNeededOnly))
+                    if (Slot(slot, owner, out required, out forNeededOnly, extension))
                     {
                         into.Add(slot.Def);
                         continue;
@@ -339,10 +349,11 @@ namespace Scrapyard.Engine.Content
             // False when the slot can't be used; the error is logged here or was logged where the
             // slot was read. required is set either way, as far as it is known. forNeededOnly:
             // all that is wrong is that its profile is in a mod that isn't there.
-            private bool Slot(RawSlot slot, Where owner, out bool required, out bool forNeededOnly)
+            private bool Slot(RawSlot slot, Where owner, out bool required, out bool forNeededOnly, bool extension = false)
             {
                 SlotValues own = slot.Values;
                 SlotValues profile = null;
+                Where? fromProfile = null;
                 bool ok = !slot.Invalid;
                 bool profileUnknown = false;
                 forNeededOnly = false;
@@ -371,6 +382,7 @@ namespace Scrapyard.Engine.Content
                     {
                         found.Used = true;
                         profile = found.Values;
+                        fromProfile = new Where(found.Mod, found.File, Kinds.SlotProfile, found.Id);
                     }
                 }
 
@@ -378,18 +390,20 @@ namespace Scrapyard.Engine.Content
                 // can't be found may have said so: the slot is then taken as one its owner can't
                 // do without, not as an optional one.
                 slot.RequiredUnsure |= own.Required == null && profileUnknown;
-                required = slot.RequiredUnsure || (own.Required ?? profile?.Required ?? false);
+                var origins = new ValueOrigins(owner, fromProfile, extension: extension);
+                required = slot.RequiredUnsure || (origins.Pick("Required", own.Required, profile?.Required) ?? false);
                 if (!ok)
                     return false;
 
                 SlotDef def = slot.Def;
-                def.Count = own.Count ?? profile?.Count ?? new IntRange(1, 1);
-                def.Chance = own.Chance ?? profile?.Chance ?? 1;
-                def.Spacing = own.Spacing ?? profile?.Spacing ?? _mod.Defaults.Spacing ?? 0;
+                def.Origins = origins;
+                def.Count = origins.Pick("Count", own.Count, profile?.Count) ?? new IntRange(1, 1);
+                def.Chance = origins.Pick("Chance", own.Chance, profile?.Chance) ?? 1;
+                def.Spacing = origins.Pick("Spacing", own.Spacing, profile?.Spacing, _mod.Defaults.Spacing) ?? 0;
                 def.Required = required;
 
                 // The slot's own placement replaces its profile's as a whole.
-                def.Placement = own.Placement ?? profile?.Placement;
+                def.Placement = origins.Pick("Placement", own.Placement, profile?.Placement);
 
                 string wrong = SlotRules.Check(def, slot.IsAnchor);
                 if (wrong == null)
