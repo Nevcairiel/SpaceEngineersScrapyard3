@@ -4,7 +4,7 @@ The plans for Tasks 1–4 were approved on 2026-12-13. The experiment has
 run in single player and on the dedicated server. Task 5 was approved on 2026-12-14.
 Tasks 6 and 7 are outlines.
 
-The [handoff after Task 4](2026-12-13-phase-9-handoff.md#resume-with-task-5)
+The [handoff after Task 5](2026-12-13-phase-9-handoff.md#resume-with-task-6)
 summarises the local commits, the verified results and the Task 5 decisions.
 
 **Goal.** A player joins a dedicated server, sees a signal at the centre of a
@@ -774,7 +774,7 @@ interpret a reply as a registration. A dedicated server has no local client.
 | Receiver | Source | `fromServer` | Allowed kinds |
 | --- | --- | --- | --- |
 | Server | Remote player, nonzero sender | false | Registration |
-| Host server | Its local human player, matching sender | true | Registration |
+| Host server | Its local human player, matching nonzero sender | true | Registration |
 | Remote client | Secure handler with the current GUID | true | Acknowledgement, set part, unavailable |
 | Host client | Direct local reply with the current GUID | No network callback | Acknowledgement, set part, unavailable |
 
@@ -974,6 +974,10 @@ label, truncate a set or pad the message.
   result review and Hendrik's approval before separate code and document
   commits.
 
+**Implementation checks, 2026-12-14.** The [Task 5 results](../Scrapyard-Implementation-Notes.md#phase-10-task-5--exchange-in-the-test-harness)
+cover the packet format, both protocol ends, the roster change and the
+playerless game case. The live core session still runs discovery alone.
+
 ## Later tasks in outline
 
 Tasks 6 and 7 remain proposals for review. Resolve open behaviour with
@@ -997,16 +1001,21 @@ Hendrik one question at a time.
    Connect the Task 5 exchange using the adapter rules under
    [Registration and trust](#registration-and-trust). Test the host's
    local path and confirm a dedicated server starts no signal client.
+   Wait for a nonzero local player id before the host's first attempt.
    In the player test, record whether the server already lists the
    sender at registration and whether a connected player ever leaves
-   the roster during respawn. Keep GUIDs out of logs. Refresh the connected players
+   the roster during respawn. A missing roster entry after listing drops
+   the registration. Verify this does not strand a connected client.
+   Keep GUIDs out of logs. Refresh the connected players
    even when the last cluster has gone so a previously sent set can be
    cleared. Keep state per session, tear it down before tracker unload and
    ignore late callbacks. Use the same client display on a host. Prepare
    request state before sending because the local answer can arrive before
    the send returns. Keep a set that arrives before the camera or character
    is ready. Test that case through disconnect and respawn. Filter by
-   player range and project from the camera. Keep the 15-second cycle on
+   player range and project from the camera. Hide on every frame without
+   a live body, even if a clear never arrived. Convert seconds to ticks
+   with 64-bit multiplication. Keep the 15-second cycle on
    the client. Routine set refreshes must not restart it. Test that the
    marker disappears at 3 seconds and returns at 15 seconds. Keep tracking
    claims while hidden. A removed marker must stay gone

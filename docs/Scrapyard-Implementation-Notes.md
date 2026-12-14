@@ -2403,7 +2403,7 @@ to a registration request.
 **Built outside the repository.** A C# 6 net48 check with the core's MDK2
 packages compiled `Guid.NewGuid()`, `ToByteArray()`, the byte-array
 constructor and comparisons with zero warnings and errors. This was a
-compiler and analyzer check only. The in-game check belongs to Task 5.
+compiler and analyzer check only.
 
 **Built and run outside the game.** A separate net48 check with the same
 analyzer confirmed that `Encoding.UTF8.GetString` substitutes U+FFFD for
@@ -2411,6 +2411,70 @@ the broken sequence `C3 28` and keeps the following parenthesis.
 `new UTF8Encoding(false, true)` threw `DecoderFallbackException` for it
 and accepted the correctly encoded U+FFFD (`EF BF BD`). The check built
 without warnings or errors. No change to the admin command decoder.
+
+### Phase 10 task 5 — Exchange in the test harness
+
+**What runs in the core.** `GamePlayers.Roster` supplies a service id and
+an optional live position for each connected human. `SignalScan` reads
+once per due sample and finishes discovery before any selection. With
+no delivery component in `ScrapyardSession`, the empty-table shortcut
+still applies, and no handler for 21338 is registered. Discovery runs
+independently of the switch. No live signal traffic or HUD drawing yet.
+
+**What runs in the harness.** `SignalClient` generates a connection GUID.
+`SignalServer` answers registration in either switch state and, when
+enabled, shares the scan's roster. On an empty table any registration,
+including a pending one, still requires a sample. Unregistered players
+can discover a site before a registered player receives it. An observed
+death clears even an empty set. A respawn sends a fresh set. Both sides
+count rejected messages without logging the payload or GUID.
+
+The [binary format](plans/2026-12-13-phase-10-signals.md#binary-messages)
+uses strict UTF-8. Invalid local data leaves the previous result intact
+and triggers a warning and a retry. Overflow sends a 30-byte status
+instead and hides the old set. The server limits repeated warnings of
+each kind to one per 3600 ticks. The client logs overflow once per
+incident. Its highest accepted sequence survives incomplete transfers
+and their expiry. It holds at most 64 packet copies plus decoded data
+for one transfer, in addition to the last complete result.
+
+**Measured in memory.** In `SignalDeliveryTests`, 2560 maximum-size
+markers used 258576 bytes in 64 messages. The client applied the whole
+set on the first scan tick, synchronously. Marker 2561 caused overflow.
+Removing it restored the same 2560 markers. The unchanged and overflow
+cases stayed silent for 14 samples and refreshed on the 15th. This
+measures packet bytes and test ticks only. The probe's loopback result
+remains the only network evidence. Check real latency, load, host
+readiness and roster timing during live integration.
+
+**Read in the installed dedicated server, 2026-12-14.** On EOS,
+`MyEOSServerDiscovery` writes the numeric service user id to
+`MEMBER_SERVICE_ID`. `MyEOSPeer2Peer` maps that id to the EOS
+`ProductUserId` for sending and back when reading. The player request
+checks the id against the sender. The roster's `IMyPlayer.SteamUserId`
+and the secure handler's sender both expose the numeric service id.
+Use it directly when targeting a reply. This checks the id path only.
+No live EOS client joined.
+
+**After independent review.** Reject a zero sender on the host path
+as well as on remote requests. `MyPlayer.PlayerId.IsValid` requires a
+nonzero id. Added checks for a well-formed 4097-byte part, replacing
+a pending registration before eviction and reconnecting mid-batch.
+Task 6 must hide markers without a live body even if the death clear
+is lost, and check roster continuity during respawn. Use 64-bit ticks
+for the HUD cycle. A valid connection GUID does not protect against a
+corrupted sequence number that still passes validation.
+
+**Final run on 2026-12-14.** The solution built with zero warnings and errors.
+All 2862 unit tests and 37 Torch cases passed (32 before restart and
+5 after). The final report began with `RUN 2026-12-14T08:25:42.4593225Z`.
+Keen recorded one first discovery scan per start, at 09:23:03.3409
+and 09:25:42.4558 local. The playerless `signal-exchange` case created
+a GUID in the game and used synthetic players and a local byte transport.
+It checked both registration states, strict UTF-8 rejection, a two-part
+set received out of order and the clear when the last marker disappeared.
+The real roster was empty in `table-saved-first`. The Farm and half-cluster
+restart checks still passed.
 
 ## Game setup
 

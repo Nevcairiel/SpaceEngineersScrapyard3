@@ -1829,10 +1829,11 @@ grid by its id.
 
 ## 8a. Signals (HUD markers)
 
-Phase 10 tasks 2–4 implement settings, saved discovery, the server's
-proximity check and selection of eligible markers. Only the standalone
-probe has sent and drawn markers so far. The sync and display sections
-below are proposals for tasks 5 and 6.
+Phase 10 tasks 2–5 implement settings, saved discovery, marker selection
+and the exchange below. The core session runs discovery alone. The tests
+connect the two ends of the exchange in memory. Task 6 will connect them
+to the game's message handlers and draw the result. Only the standalone
+probe has sent markers to a real client and drawn them so far.
 
 **Model**
 - A signal has a position, label and colour. It needs no marker grid, beacon
@@ -1866,31 +1867,37 @@ below are proposals for tasks 5 and 6.
   whether world signals are enabled, even before a character exists. The
   client tries at 0, 2, 6, 14 and 30 simulation seconds from the first
   attempt. A valid acknowledgement, complete set or overflow report
-  stops retries.
+  stops retries. A late reply still counts after the fifth attempt.
   Reconnecting starts a fresh registration.
 - **Connection.** The client sends a fresh GUID to the server alone and
   reuses it on retries. The server associates it with the sender's Steam
   id while signals are enabled. Every remote reply, including each part
   and overflow report, must carry the current GUID and arrive with
-  `fromServer` set.
-  The flag alone can also be set on forwarded messages. Only the server
+  `fromServer` set. Forwarded messages can carry the flag. Only the server
   determines positions and discovery.
 - **World switch off.** The acknowledgement is the only reply. The server
   keeps no signal registration, builds no per-player sets and sends no
   markers, empty sets or refreshes. Discovery continues. The game still
   transfers the saved table in the world checkpoint on join.
-- **World switch on.** The server sends the first set, even if empty, once
-  the player has a live character. Death clears the markers and keeps the
-  registration. Respawning brings a fresh set.
-- **What is sent.** Each registered client gets the signals within about
-  twice the visible range of its player. The server recomputes the set
-  every few seconds to account for movement. The client checks visible
-  range itself. The server needs no knowledge of the player's planet.
+- **World switch on.** Each new connection starts pending. The server
+  keeps up to 256 requests from players it has yet to see in the roster.
+  At capacity it warns and evicts the oldest pending request. A client
+  that already received an acknowledgement then needs to reconnect.
+  Once listed, the registration survives any wait for a character and
+  ends when a successful sample no longer lists the player.
+- **What is sent.** The first live sample sends a set, even if empty.
+  Each set contains the eligible centres within twice the visible range
+  (16 km by default, inclusive in 3D). A sampled death sends one empty
+  set. Respawning brings a fresh one. The client checks visible range.
 - **Batching.** Collect changes into at most one set per player per
   120-tick sample (two seconds at normal speed).
   Send it in one reliable message if it fits in 4096 bytes. Otherwise send
   numbered parts of at most 4096 bytes each. The client replaces its set
-  only when the new one is complete.
+  only when the new one is complete. A newer sequence supersedes older
+  parts. An incomplete transfer expires after 600 client ticks and late
+  parts cannot revive it. The server refreshes an unchanged live set
+  after 1800 ticks. A send that throws or reports failure gets a fresh
+  attempt with current data at the next sample.
 - **Overflow.** A player's set can span up to 64 parts (256 KiB of packet
   data). If it would need more, the server sends an unavailable reply
   without sending any part of the set. Both sides log the overflow.
@@ -2103,6 +2110,7 @@ file (phase 11), which is planned as follows.
 | Prefab parsing | once at session load, then again in the background per spawn (§6.1) |
 | Loot filling | 25 units per tick over all clusters (`ContainersPerTick`; 0 turns loot off): a unit is a piece begun (its blocks listed and rolled) or a block the roll picked (§7) |
 | Signal discovery | every 120 simulation ticks, at most one distance check per live player and undiscovered cluster pair (§8a) |
+| Signal delivery when connected | share the discovery sample, select once and filter by range per registered live player. Up to 64 × 4096 bytes per set, refresh after 1800 ticks (§8a) |
 
 The engine runs nothing per grid per tick after spawning, but for the first ticks of a loose
 piece that waits for its ground (§6.1); there's no AI and there are no

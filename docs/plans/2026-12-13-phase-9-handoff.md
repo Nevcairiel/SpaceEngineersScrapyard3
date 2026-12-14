@@ -1,20 +1,19 @@
-# Scrapyard handoff — Phase 10 through Task 4
+# Scrapyard handoff — Phase 10 through Task 5
 
-## Resume with Task 5
+## Resume with Task 6
 
-**Checkpoint on 2026-12-13.** Phase 10 Tasks 1–4 are reviewed, approved
-and committed on `master`. The last task ended at `3bf0789`. At that
-point the tree was clean and 19 commits ahead of the local `origin/master`
-at `2011ddf`. No push was requested. Check `git status -sb` and
-`git log -5 --oneline` when resuming.
+**Checkpoint on 2026-12-14.** The Task 5 plan (`16d1142`) covers the
+signal exchange. It runs in the test harness. The live core session
+still runs discovery alone. Check `git status -sb` and
+`git log -5 --oneline` on `master` when resuming. No push was requested.
 
-**Task 5 planning resumed 2026-12-14.**
-Read [the Task 5 plan](2026-12-13-phase-10-signals.md#task-5--server-to-client-signal-sync)
-and [the probe findings](../Scrapyard-Implementation-Notes.md#phase-10-task-1--standalone-signal-probe).
-Fable reviewed the plan and re-checked the revisions. Hendrik approved
-the plan on 2026-12-14. Next implement and test the protocol.
-Tasks 6 and 7 remain outlines. Planning requires no server start or
-Workshop upload.
+**Next, plan Task 6.** Read the
+[Task 6 outline](2026-12-13-phase-10-signals.md#later-tasks-in-outline),
+[probe findings](../Scrapyard-Implementation-Notes.md#phase-10-task-1--standalone-signal-probe)
+and [Task 5 exchange](../Scrapyard-Implementation-Notes.md#phase-10-task-5--exchange-in-the-test-harness).
+Finish the outstanding stock-client probe checks with Hendrik before
+integrating the session and HUD. Tasks 6 and 7 remain outlines.
+Planning requires no server start or Workshop upload.
 
 ### What is already working
 
@@ -24,12 +23,13 @@ Workshop upload.
 | 2 | `8ed4733` | `a2a0e4a` | Theme fields, validation, inheritance and world defaults. |
 | 3 | `5d43b5b` | `be6e493` | Shared `Discovered` flag on live clusters, persisted in table v2. |
 | 4 | `ff7df49` | `3bf0789` | Server proximity scan and on-demand selection of eligible markers. |
+| 5 | `27b5913` | [Task 5 notes](../Scrapyard-Implementation-Notes.md#phase-10-task-5--exchange-in-the-test-harness) | Registration, per-player sets, multipart delivery and recovery in memory. |
 
 **The core records visits now. It sends and draws no markers yet.**
 The following decisions carry forward from the [Phase 10 plan](2026-12-13-phase-10-signals.md)
 and [design §8a](../Scrapyard-Reimplementation-Design.md#8a-signals-hud-markers).
 
-- World signals default **off**. Task 5 will acknowledge registration
+- World signals default **off**. The protocol acknowledges registration
   with the switch state even when off. When off, keep no registration
   and build or send no marker sets, including empty sets and refreshes.
   The game's checkpoint still includes the saved table.
@@ -64,10 +64,10 @@ and [design §8a](../Scrapyard-Reimplementation-Design.md#8a-signals-hud-markers
 2. **Registration agreed.** Acknowledge immediately in both switch
    states. Try at 0, 2, 6, 14 and 30 simulation seconds until a valid
    acknowledgement, complete set or overflow report arrives. When enabled,
-   wait for a live character to send the first set. Clear markers on death, refresh on
-   respawn and register anew on reconnect.
+   wait for a live character to send the first set. Clear markers on
+   death, refresh on respawn and register anew on reconnect.
 3. **Sender and session agreed.** Leave admin `CommandWire` on 21337.
-   Use a separate signal channel. Generate one GUID per connection and
+   Use 21338 for signals. Generate one GUID per connection and
    check it alongside `fromServer` on every remote reply and part.
    See the [runtime and analyzer checks](../Scrapyard-Implementation-Notes.md#phase-10-task-5--registration-and-delivery-checks).
    The server alone determines positions and discovery.
@@ -76,23 +76,29 @@ and [design §8a](../Scrapyard-Reimplementation-Design.md#8a-signals-hud-markers
 `mods/ScrapyardCore/Data/Scripts/Scrapyard/`.
 
 - `Game/ScrapyardSession.cs` owns the scan and updates it after `UpdateEngine`.
-  `Game/GamePlayers.cs` returns live positions only. Task 5 needs a Steam
-  id per player and a way to handle connected players without characters.
+  `Game/GamePlayers.cs` returns connected humans with `SteamUserId` and
+  optional live position. On EOS this field holds the numeric service id.
+  EOS delivery was not tested. The core session constructs the scan
+  without delivery.
 - `Engine/Signals/SignalScan.cs` finishes discovery for everyone before
   selection. `Select` fills a caller-owned list of `SignalMarker` values
-  in live order. It has no session caller yet. `Update` skips the player
-  query on an empty table. Delivery must still be able to clear a previous
-  set. See `projects/ScrapyardUnitTests/Signals/SignalScanTests.cs`.
+  in live order. With delivery connected, pending and listed registrations
+  keep the player query running even on an empty table.
+- `Engine/Signals/SignalServer.cs`, `SignalClient.cs` and `SignalWire.cs`
+  implement the exchange. See `projects/ScrapyardUnitTests/Signals/` and
+  `SignalExchangeTest.cs` for the supplied send operations. Task 6 supplies
+  the real handler, client clock, host path and display. The player tests
+  must still check delivery, disconnect and respawn timing.
 - `mods/ScrapyardSignalProbe/` is an isolated experiment. Read the
   [marker sync notes](../Scrapyard-Implementation-Notes.md#marker-sync-design-8a)
   and Task 1 results before borrowing any behaviour.
 
 ### Evidence and player testing
 
-The [Task 4 notes](../Scrapyard-Implementation-Notes.md#phase-10-task-4--server-discovery-and-signal-eligibility)
-record a clean build, 2,789 unit tests and 36 Torch cases (31 + 5),
-`RUN 2026-12-13T21:53:09.7193581Z`. Raw evidence is in
-`D:\Modding\SpaceEngineers\SY-Phase10-Work\Task4-Suite-20261213-224942`.
+The [Task 5 notes](../Scrapyard-Implementation-Notes.md#phase-10-task-5--exchange-in-the-test-harness)
+record a clean build, 2,862 unit tests and 37 Torch cases (32 + 5),
+`RUN 2026-12-14T08:25:42.4593225Z`. Raw evidence is in
+`D:\Modding\SpaceEngineers\SY-Phase10-Work\Task5-Suite-20261214-092215`.
 Each start logged its first completed scan once. The playerless Farm test supplied
 a position to the production distance check. The discovered Farm and
 undiscovered half cluster survived restart. A real player's approach
