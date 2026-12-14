@@ -318,6 +318,96 @@ namespace Scrapyard.UnitTests.Signals
         }
 
         [Fact]
+        public void DroneSeesDeliveredMarkersWithoutChangingDiscoveryOrDelivery()
+        {
+            Body();
+            var client = Join();
+            var close = Place(3500);
+            var far = Place(8500);
+            var beyondDelivery = Place(16001);
+            Sample();
+            Assert.Equal(new[] { close.Id, far.Id }, client.Markers.Select(marker => marker.Id));
+
+            var view = new SignalView();
+            var frame = new SignalFrame { Forward = Vector3D.Right, Right = Vector3D.Backward,
+                Up = Vector3D.Up, Size = new Vector2(1920, 1080) };
+            var distances = new List<string>();
+            void At(double cameraX, long tick)
+            {
+                frame.Camera.X = cameraX;
+                distances.Clear();
+                view.Draw(tick, 1, frame, client.Display, client.Markers,
+                    point => Vector3D.Zero, glyph => distances.Add(glyph.Distance));
+            }
+
+            At(0, 0);
+            Assert.Equal("3.5 km", Assert.Single(distances));
+            At(3000, 1);
+            Assert.Equal(new[] { "500 m", "5.5 km" }, distances);
+            Sample();
+            At(9000, 121);
+            Assert.Equal(new[] { "5.5 km", "500 m" }, distances);
+            Assert.False(close.Discovered);
+            Assert.False(far.Discovered);
+            Assert.False(beyondDelivery.Discovered);
+            Assert.Equal(1, client.Applied);
+            At(0, 122);
+            Assert.Equal("3.5 km", Assert.Single(distances));
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void LastCountingGridEndsTheSignalForBothClientsWithoutDiscovery(bool removeLast)
+        {
+            Body(1);
+            Body(2, 500);
+            var a = Join();
+            var b = Join(2);
+            var target = _table.Open(_table.TakeId(), new ClusterPlan
+            {
+                Theme = _theme, Centre = new Vector3D(5000, 0, 0), Radius = 70
+            });
+            _table.Add(target.Id, new TrackedGrid { EntityId = 101, Ownable = true });
+            _table.Add(target.Id, new TrackedGrid { EntityId = 102, Ownable = true });
+            _table.Placed(target.Id);
+            var control = Place(-4000);
+            Sample();
+            Assert.Equal(new[] { target.Id, control.Id }, a.Markers.Select(marker => marker.Id));
+            Assert.Equal(a.Markers, b.Markers);
+
+            _table.SetClaimed(101, true);
+            Sample();
+            Assert.Empty(_table.Ended);
+            Assert.Equal(new[] { target.Id, control.Id }, a.Markers.Select(marker => marker.Id));
+            Assert.Equal(a.Markers, b.Markers);
+            Assert.False(target.Discovered);
+
+            if (removeLast)
+                _table.Remove(102);
+            else
+                _table.SetClaimed(102, true);
+            Assert.False(target.Discovered);
+            Assert.Same(control, Assert.Single(_table.Live));
+            var ended = Assert.Single(_table.Ended);
+            Assert.Equal(target.Centre, ended.Centre);
+            Assert.Equal(target.Radius, ended.Radius);
+            Sample();
+            Assert.Equal(control.Id, Assert.Single(a.Markers).Id);
+            Assert.Equal(control.Id, Assert.Single(b.Markers).Id);
+
+            long before = a.Applied;
+            Sample(15);
+            Assert.True(a.Applied > before);
+            Assert.Equal(control.Id, Assert.Single(a.Markers).Id);
+            Assert.Equal(control.Id, Assert.Single(b.Markers).Id);
+            var rejoined = Join(2);
+            Sample();
+            Assert.Equal(control.Id, Assert.Single(rejoined.Markers).Id);
+            Assert.False(control.Discovered);
+        }
+
+        [Fact]
         public void RepeatedSteamIdUsesFirstLivePositionForDeliveryAndAllForDiscovery()
         {
             _roster.Add(new SignalPlayer(1, new Vector3D(double.NaN)));

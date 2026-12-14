@@ -107,15 +107,38 @@ namespace Scrapyard.UnitTests.Signals
         [InlineData(double.NaN, false)]
         [InlineData(double.NegativeInfinity, false)]
         [InlineData(double.MaxValue, false)]
-        public void RangeIsFromBodyAndDepthIsFromCamera(double metres, bool expected)
+        public void VisibleRangeIsInclusiveFromTheCamera(double metres, bool expected)
         {
-            _frame.Camera = new Vector3D(0, 0, 20000);
+            _frame.Body = new Vector3D(0, 0, 1000);
             _markers = new[] { Marker(metres) };
             Assert.Equal(expected, Draw(0));
             Assert.Equal(expected ? 1 : 0, _projections);
-            _frame.Camera = new Vector3D(0, 0, -8000);
-            Assert.Equal(expected && metres != 8000, Draw(1));
+        }
+
+        [Fact]
+        public void SwitchingToADroneUpdatesDotsAndArrowsWithinTheSamePulse()
+        {
+            _markers = new[] { Marker(3500), Marker(8500) };
+            Assert.True(Draw(0));
+            Assert.Equal("3.5 km", Assert.Single(_drawn));
+            _frame.Camera.Z = -4000;
+            Assert.True(Draw(1));
+            Assert.Equal(new[] { "500 m", "4.5 km" }, _drawn);
+            Assert.Equal(1, _projections);
+            Assert.Null(_glyph.Angle);
+
+            _frame.Camera.Z = -12000;
+            Assert.True(Draw(2));
+            Assert.Equal("3.5 km", Assert.Single(_drawn));
+            Assert.NotNull(_glyph.Angle);
             Assert.Equal(0, _projections);
+            _frame.Camera = _markers[0].Centre;
+            Assert.True(Draw(3));
+            Assert.Equal("5 km", Assert.Single(_drawn));
+            _frame.Camera = _frame.Body;
+            Assert.False(Draw(180));
+            Assert.True(Draw(900));
+            Assert.Equal("3.5 km", Assert.Single(_drawn));
         }
 
         [Theory]
@@ -176,6 +199,9 @@ namespace Scrapyard.UnitTests.Signals
             Assert.Equal("5 km", Assert.Single(_drawn));
             _frame.Body.Z = 55;
             Assert.True(Draw(3));
+            Assert.Same(text, _drawn.Single());
+            _frame.Camera.Z = 55;
+            Assert.True(Draw(4));
             Assert.Equal("5.1 km", Assert.Single(_drawn));
         }
 

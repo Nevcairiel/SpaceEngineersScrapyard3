@@ -4,7 +4,7 @@ using VRageMath;
 
 namespace Scrapyard.Engine.Signals
 {
-    /// <summary>One snapshot of the view. Range follows the body, even when the camera is elsewhere.</summary>
+    /// <summary>A live body is required. The active camera determines visibility and displayed distance.</summary>
     public struct SignalFrame
     {
         public Vector3D Body, Camera, Forward, Right, Up;
@@ -86,7 +86,7 @@ namespace Scrapyard.Engine.Signals
             for (int i = 0; i < markers.Length; i++)
             {
                 SignalMarker marker = markers[i];
-                double distanceSquared = Vector3D.DistanceSquared(view.Body, marker.Centre);
+                double distanceSquared = Vector3D.DistanceSquared(view.Camera, marker.Centre);
                 if (!(distanceSquared <= rangeSquared))
                     continue;
 
