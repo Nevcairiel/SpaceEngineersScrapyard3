@@ -845,9 +845,24 @@ a silently ignored value. Inside a recognised `Signal`, unknown attributes,
 child elements and unexpected text give warnings and leave valid fields intact.
 Malformed XML still fails at file read.
 
-**Editor grammar.** If possible, an XML grammar (an XSD file) is generated from the schema and
-shipped with the engine and the sample content mod. Editors then validate content files and offer
-completion while the author types, before the game ever loads them.
+The loader builds its name index from the content schema on first use.
+Each routine scalar has a [typed field](../mods/ScrapyardCore/Data/Scripts/Scrapyard/Engine/Content/Schema/Fields.cs)
+shared by its reader and the editor catalogue. It defines the name,
+conversion, expected input, omission and response to invalid input.
+A profile candidate stays unset on omission so explicit zero, false
+and empty overrides survive resolution. The enclosing definition
+decides whether it can survive an error. For example, an invalid boolean on a signal
+warns and inherits, while the same input on ForceStatic rejects the
+structure. Resolve profiles before checking placement rules.
+
+**Editor grammar.** The core and sample mod each include an identical
+[`Scrapyard.xsd`](../mods/ScrapyardExample/Scrapyard/Scrapyard.xsd).
+The [editor guide](Content-XML.md) covers both roots, schema association,
+examples and regeneration. Generate XSD 1.0 offline from the same
+context descriptions and tested examples used for reference documentation.
+Keep arbitrary child order and allow inherited fields to remain absent.
+The loader checks resolved combinations, references, limits and game data.
+It never reads the XSD. World settings use a separate catalogue.
 
 ### 4.3 Conditions
 
@@ -1970,7 +1985,7 @@ can change them through the world file (§9).
 
 ## 9. Configuration and admin
 
-**Available through Phase 11 Task 5.** The server checks game setup,
+**Available through Phase 11 Task 5a.** The server checks game setup,
 reads world settings, loads content and writes to the game log.
 The current commands are `/sy help`, `/sy theme`, `/sy structure`,
 `/sy clusters`, `/sy repeat`, `/sy settings` and `/sy director`.
@@ -2126,7 +2141,7 @@ a bad word. Content IDs are subject only to the message limit.
   site or centre is not a finite number is refused with a line that says so, wherever it
   is to be placed. A theme or structure the content no longer has gets the lookup's own
   error.
-- **`/sy director` through Phase 11 Task 5** says what the director (§5.1) is doing: whether it is on and, when
+- **`/sy director` through Phase 11 Task 5a** says what the director (§5.1) is doing: whether it is on and, when
   it is, how many placements are in flight (switched off, the header says only that, also
   while a spawn finishes); a line for each job with its player, theme, seed and state
   (queued, how many candidates tried, spawning); a line for each of up to eight players,

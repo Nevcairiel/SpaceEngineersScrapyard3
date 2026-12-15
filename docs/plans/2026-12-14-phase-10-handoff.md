@@ -8,7 +8,12 @@ Both independent reviews found no blockers. The work is local on
 `master`. Check `git status -sb` and `git log -5 --oneline` before
 resuming. Push only on request.
 
-**Phase 11 is complete through Task 5.** Next is Task 5a, content schema metadata.
+**Phase 11 Task 5a is complete.** The code, tests and generated schemas
+are in `5d8a1d0`. Next, plan [Task 5b](2026-12-14-phase-11-authoring-and-settings.md#task-5b--valid-content-regression-coverage)
+before Task 6. Extend the complete registry checks to the valid schema
+examples and verify value origins. The current reader correctly loads
+`Workshop/Station.MaxHeightVariation` as a direct `3`. The tests missed
+a simulated fallback to the profile's `2`.
 Task 1 [probe results](../Scrapyard-Implementation-Notes.md#phase-11-task-1-probe)
 are in `ff57255` and `6cb0225`. Both probes live under `tests/probes/`.
 The [Task 2 plan](2026-12-14-phase-11-task-2-settings.md) is in `215ca4f`.
@@ -39,8 +44,8 @@ are in `620596d`.
 
 The [Task 5 plan](2026-12-14-phase-11-task-5-live-signals.md) is in
 `3cdeafd`. The code and tests are in `11075d8`.
-Read the [live signal results](../Scrapyard-Implementation-Notes.md#phase-11-task-5-live-signals)
-before planning [Task 5a](2026-12-14-phase-11-authoring-and-settings.md#task-5a--content-schema-metadata).
+The [live signal results](../Scrapyard-Implementation-Notes.md#phase-11-task-5-live-signals)
+are in `e4955ce`.
 Fable approved the result. The final suite passed 3266 unit tests
 and 41 Torch cases (35 + 6). Unlisted item `3856055120` retains
 the 159-file `Signals-01` build used in both player runs. The local
@@ -49,14 +54,38 @@ The example and probe were unchanged. Both test worlds ended with
 signals off. The player server is stopped and its configuration restored.
 Keep the command form and example tests in sync with each syntax change.
 
+The [Task 5a plan](2026-12-15-phase-11-task-5a-content-schema.md) is in
+`e06957e`, with shared validation in `1d205d9` and the field-driven
+reader amendment in `f91d93c` (both plan commits).
+Read the [schema results](../Scrapyard-Implementation-Notes.md#phase-11-task-5a-content-schema)
+and [editor guide](../Content-XML.md). For Task 6, use `ContentSchema.Find`
+for declared field meanings and `ValueOrigins` for actual sources.
+Keep the schema, examples and generated XSDs current with XML changes.
+The live name scan now derives its index from the catalogue.
+Use the same typed `Fields` for routine reads and descriptions.
+`SchemaValue.Binding` gives the expected input where a field is bound.
+Keep context-specific constraints and actual origins separate.
+Astra and Fable found no loader regression. Astra approved the combined
+fixes after 3347 unit tests and 41 Torch cases passed. The final loader matched
+the pre-migration build on 2283 exact registry comparisons and 3843
+German-locale comparisons. All 232 clean inputs in the schema probe
+passed. Editor checks now cover required fields, exclusive profile
+placements and the direct anchor line restriction on FaceParent.
+The core and example each gained a local XSD. Neither Workshop item
+was updated for Task 5a.
+
+Hendrik requested a [Task 7 follow-up](2026-12-14-phase-11-authoring-and-settings.md#task-7--measure-relative-placement-and-export-xml)
+to allow `Yaw` on fixed `Pinned` slots when convenient. Keep existing
+placements stable. Task 5a preserves the current ground-only rule for
+pinned yaw.
+
 For the Phase 11 non-admin check, try a command twice, reconnect to
 the same running server and try again. Only the first attempt should
 show the refusal. After promotion the next command should work.
 Task 3a covered these rules in code. The player runs used admin access.
 
 Task 2 covers world settings metadata and Task 3b covers existing
-commands. [Task 5a](2026-12-14-phase-11-authoring-and-settings.md#task-5a--content-schema-metadata)
-will cover the content XML schema. The wiki generator belongs to Phase 13.
+commands. Task 5a covers content XML. The wiki generator belongs to Phase 13.
 
 Hendrik approved the Phase 11 plan (`ec9c2a6`) with a checkpoint after Task 10.
 Hendrik reserved all world settings for admins. Content mods control

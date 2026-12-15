@@ -95,6 +95,7 @@ Code paths below are relative to the
 | 4 | Chat editing | Save, reset and restart with the expected overrides. |
 | 5 | Connected-player switch | Toggle signals without a reconnect, including a visit while off. |
 | 5a | Content schema metadata | Cover every manifest and content XML element and attribute, including context-specific rules. |
+| 5b | Valid content regression coverage | Compare the complete resolved values and their sources for both sets of valid XML examples. |
 | 6 | Diagnostics | Check personal director status in chat, copy a runtime report and trace validation errors to their sources. |
 | 7–10 | Authoring checkpoint | Reproduce the car in the hangar from chat and verify settings independently of the handheld item. |
 | 11 | Batch measurement | Copy several complete slots for one parent in selection order. |
@@ -627,6 +628,14 @@ See the [detailed plan](2026-12-15-phase-11-task-5a-content-schema.md)
 for context-specific rules, examples and compatibility checks. At
 Hendrik's request, generate an editor XSD from the same metadata and
 include it with the core and example as described in design §4.2.
+The [validation amendment](2026-12-15-phase-11-task-5a-content-schema.md#4-amendment--share-validation-with-the-live-loader)
+derives the scanner's index from the catalogue and uses common rules
+for input values and defaults. The [second amendment](2026-12-15-phase-11-task-5a-content-schema.md#5-second-amendment--field-definitions-drive-routine-reads-and-diagnostics)
+binds routine parsing, defaults and diagnostics to the same fields
+used by the editor. Keep the existing validators for resolved
+combinations and references.
+See the [editor guide](../Content-XML.md) and
+[verification results](../Scrapyard-Implementation-Notes.md#phase-11-task-5a-content-schema).
 
 Cover the full existing version 1 `ScrapyardManifest` and
 `ScrapyardContent` syntax. Keep world settings in Task 2's catalogue.
@@ -651,6 +660,28 @@ Preserve accepted content, validation behaviour and load order.
 **Done when** every supported XML element and attribute has a tested
 description in each applicable context. Adding syntax without metadata
 fails the suite. Existing valid content resolves as before.
+
+### Task 5b — Valid content regression coverage
+
+Schedule this test work immediately after the Task 5a migration and
+before Task 6. Extend `CompleteContentTests` so a valid override lost
+in just one XML context fails the suite.
+
+- Preserve the original `Complete/Expected.txt` baseline. Reuse its
+  registry dump for a separate, reviewed snapshot of the valid
+  `SchemaExamples/Scrapyard` documents loaded together. Keep the
+  deliberately invalid examples separate.
+- Check the recorded origins of resolved values for both fixture sets,
+  including direct and inherited values that happen to be equal.
+  Keep the existing XML name and field coverage checks.
+- Pin `Workshop/Station.MaxHeightVariation` to the inline entry's
+  direct value of `3`. Its `Low` profile supplies `2` if omitted.
+  The current loader resolves this correctly. In a scratch run,
+  deliberately ignoring the override left all six tests green.
+
+**Done when** both valid fixture sets load cleanly and match the
+reviewed expectations. Demonstrate that losing the Station override
+fails the test, as does changing only the source of a value.
 
 ### Task 6 — Diagnostics and logging
 
@@ -782,6 +813,18 @@ Build the geometry and formatter in `Engine` without game state. Test
 against `PieceMeasurer`, `PlanJob.Pinned`, `Headings` and the real XML
 reader. Follow the game's row-vector convention and retain double
 precision until converting to the existing content types.
+
+**Follow-up requested by Hendrik.** When it fits without disrupting
+measurement, allow `Yaw` on a fixed `Pinned`
+with `OnGround="false"` or omitted. Reuse the prefab shorthand to
+derive `Up` and `Forward` in the parent's frame. A clockwise 90° turn
+gives up (0, 1, 0) and forward (1, 0, 0). Reject mixing `Yaw` with
+either explicit axis. Keep the full offset, omitted rotation, explicit
+axes and ground placement working as before. Check equivalence through
+the planner with a tilted parent. Update the design, field help,
+generated XSDs, editor guide and the existing plain-pin rejection test
+together. Fixed export can keep writing vectors for arbitrary rotations.
+Defer this if needed. The current loader rejects `Yaw` on fixed pins.
 
 - Given a reliable reference grid, recover the piece transform with
   `inverse(grid.ToPiece) * gridWorld`. Compute
