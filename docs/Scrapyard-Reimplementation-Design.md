@@ -1,6 +1,6 @@
 # Scrapyard rebuild without MES: design
 
-**Status, 2026-12-15.** Phase 11 is complete through Task 5b. This document also
+**Status, 2026-12-15.** Phase 11 is complete through Task 6. This document also
 describes intended features for later phases. The
 [current handoff](plans/2026-12-15-phase-11-handoff.md) records the
 tested baseline and the [roadmap](plans/2026-12-09-roadmap.md#phase-11-planning-inputs)
@@ -286,7 +286,7 @@ element and attribute.
   pool ids share one namespace, and a clash is a validation error. Another mod's definition
   is named with that mod's id in front: `Ref="Scrapyard/Sheds"` (§4.1).
 - Mistakes are reported, not silently ignored. Validation names the mod, file, id and the
-  offending value. Phase 11 calls for a private notice when an admin
+  offending value. A private notice appears when an admin
   joins a world with errors, including on a dedicated server (§9).
 
 **Structure.** One placeable piece. It wraps a vanilla prefab and says how to put it on the
@@ -1985,16 +1985,12 @@ can change them through the world file (§9).
 
 ## 9. Configuration and admin
 
-**Available through Phase 11 Task 5a.** The server checks game setup,
-reads world settings, loads content and writes to the game log.
-The current commands are `/sy help`, `/sy theme`, `/sy structure`,
-`/sy clusters`, `/sy repeat`, `/sy settings` and `/sy director`.
-The last command changes the running director temporarily. On restart the server uses
-`Director.Enabled` again. The world signal switch defaults to off.
-
-**Later Phase 11 tasks** cover measurement, debug drawing,
-content inspection and the dedicated log. Manual settings changes
-apply when the world loads. Content reload is discussed in
+**Phase 11 Task 6.** The server checks game setup, reads world settings,
+validates content and writes both the game and world logs. Admins can
+inspect resolved definitions, request reports and change settings.
+The world signal switch defaults to off. Manual edits to settings
+and content take effect on world load. Later tasks cover measurement
+and debug drawing. See the discussion of live reload in
 [§12](#12-left-to-the-builder).
 
 **Game setup.** Four world settings matter, and the engine logs a warning at load, on the
@@ -2065,9 +2061,10 @@ synopses for chat. Add descriptions, defaults, effects and tested
 examples alongside any new form. Errors quote at most 40 UTF-16 units of
 a bad word. Content IDs are subject only to the message limit.
 
-- **`/sy settings [group] [page]`** lists six world settings per page.
-  Try `/sy settings Director 2` or `/sy settings 2`. Group names and
-  full keys ignore case in chat. XML spelling remains exact.
+- **`/sy settings [group]`** copies all 32 world settings or just the
+  named group. For example, `/sy settings Director` includes the trigger,
+  its units and when a change takes effect. Page numbers are invalid.
+  Group names and full keys ignore case in chat. XML spelling remains exact.
 - **`/sy settings <key> [value]`** shows the value, source and limits.
   Supplying a value writes an explicit override, even for the default.
   **`/sy settings reset <key>`** removes it. For example,
@@ -2082,8 +2079,9 @@ a bad word. Content IDs are subject only to the message limit.
     players. Use `false` to disable them or `/sy settings reset Signals.Enabled`
     to remove the override and return to off. A server confirmation
     reports its own state. A client may still be waiting for a retry.
-  - Edit `Logging.Debug` in the XML while stopped until Task 6. All
-    other fields take effect on world load.
+  - `/sy debug on` and `/sy debug off` save `Logging.Debug`. They take
+    effect immediately after verification, as does `/sy settings reset Logging.Debug`.
+    The reply flags a failed or full world log. Other fields take effect on world load.
 - **`/sy theme <id> [seed <n>] [here | at <place>]`** spawns a given theme a few metres ahead
   of the admin, clear of its anchor, or at a place given with the command. An
   optional seed repeats an earlier spawn (§5.2): theme, seed and the exact site, as the log
@@ -2141,18 +2139,10 @@ a bad word. Content IDs are subject only to the message limit.
   site or centre is not a finite number is refused with a line that says so, wherever it
   is to be placed. A theme or structure the content no longer has gets the lookup's own
   error.
-- **`/sy director` through Phase 11 Task 5a** says what the director (§5.1) is doing: whether it is on and, when
-  it is, how many placements are in flight (switched off, the header says only that, also
-  while a spawn finishes); a line for each job with its player, theme, seed and state
-  (queued, how many candidates tried, spawning); a line for each of up to eight players,
-  the one who typed first, with what holds for them: dead, off a planet or in a safe zone,
-  how far they are from their travel point against the trigger, whether the first attempt
-  is still free or an attempt open, a job in flight, a wait for a slot, the seconds of a
-  retry delay or cooldown left, and how the last attempt ended; and the themes of this
-  session. `Themes (spawns/attempts)` counts successful anchor
-  placements against all director selections, including attempts in
-  progress. Manual spawns are excluded. Asking changes nothing in the
-  director. **`/sy director off`** and **`/sy director on`** switch it
+- **`/sy director`** gives the current switch and job count in private
+  chat. A second line gives your own status when available, including
+  travel and wait times. Distance rounds down until the trigger is met.
+  **`/sy director off`** and **`/sy director on`** switch it
   (§5.1) and answer with just `Director off` or `Director on`. Restarting
   restores the saved world setting. In a session whose director did not start, all three answer
   that it is not running.
@@ -2176,8 +2166,32 @@ before a reply gives one local `Could not send command.` with no retry.
 The game's `/timestamp off` and `/timestamp on` control the global
 preference. Scrapyard leaves it alone.
 
-**Proposed authoring and diagnostic commands.** The names and syntax
-below are provisional.
+**Clipboard reports.** Reports are private. Joining, reading or editing a
+single setting, checking director status and failed lookups leave the
+clipboard alone. One short HUD message follows the clipboard call.
+Paste to verify the result. A new copy command supersedes any pending
+copy. Repeat the command to retry after an error or timeout. A report
+over 240 KiB is refused in full.
+
+- `/sy diagnostics` includes active jobs, connected and remembered
+  players, theme totals, clusters, pending work, signal delivery,
+  per-tick budgets, log health and recent runtime warnings. Theme totals
+  count director anchor landings against all selected attempts, including
+  jobs in progress. Manual spawns are excluded.
+- `/sy content` inventories the final registry, skipped mods, rejected
+  definitions and extensions. `/sy errors` groups load errors before
+  warnings and stays in chat when both lists are empty. An admin joining
+  a world with startup errors gets a single private hint after validation
+  and registration. Warnings alone stay silent. Signals may be off.
+- `/sy show theme Farm` includes the anchor and all surviving slots.
+  `/sy show structure <id>` includes its placement, processing, loot and
+  slots. `/sy show pool <id>` lists entries and weights. Use
+  `/sy show slot theme Farm anchor` or `/sy show slot structure <id> 1`
+  to isolate a slot. Numbers start at one in resolved order. Qualify
+  ambiguous IDs with the mod ID and quote IDs containing spaces.
+  See [inspecting XML](Content-XML.md#inspect-a-loaded-world).
+
+**Proposed authoring commands.** The following syntax is provisional.
 
 - **SY Authoring Tool.** An admin requests one non-craftable handheld
   item with `/sy tool`. Hide it in the toolbar menu and search for
@@ -2240,40 +2254,20 @@ below are provisional.
 - **Processing preview.** Show which blocks would be removed or have
   their inventories cleared. Inspect an unprocessed paste to see
   helper blocks that would already be gone from a spawned piece.
-- **Runtime diagnostics (Phase 11 Task 6).** Keep `/sy director` to
-  the current state, active job count and requesting player's own
-  status in at most two private lines. Leave the temporary switches
-  unchanged. A separate `/sy diagnostics` request copies a server
-  snapshot with all jobs, players and theme statistics, cluster counts,
-  spawn and loot queues, signal registration and delivery statistics,
-  runtime warnings and performance counters. Use the
-  [shared clipboard delivery](plans/2026-12-14-phase-11-authoring-and-settings.md#task-6--diagnostics-and-logging)
-  without the chat display limits. Checking status never writes to the
-  clipboard.
-- **Content and error reports.** `/sy content` copies the loaded content
-  list and `/sy errors` copies errors and warnings to the requesting
-  admin's clipboard. One brief local HUD notification confirms each
-  clipboard handoff. On join, only
-  admins in a world with errors receive a single private notice pointing
-  to both commands. Joining leaves the clipboard unchanged.
-- reload content without restarting the session, if the builder provides it (§12)
-- toggle debug logging
+- Reload content without restarting the session if supported (§12).
 
-**Logging.** As built, everything goes to the game's log: the load summary, warnings,
-errors, and for each of the director's jobs a line with its theme and seed, a line with the
-site in full precision when it spawns, and a line with how it ended (the cluster's id, or
-why it failed). Every cluster whose loot was taken up gets one line when it is through:
-`Scrapyard: loot: cluster 7: 5 filled, 1 left, 1 datapads`, with `, 1 datapads left out`
-and `, ended before its loot was done` when they apply; a block that threw, or a fill that
-failed, has an error line of its own. How much of that stays in the game's log is settled with the engine's own
-file (phase 11), which is planned as follows.
-- **The engine's own log file** in world storage: content load summary, validation errors, and
-  (optionally) placement decisions and rejections with reasons, each job with its theme, its
-  seed and its site in full precision, and placement attempts and successes per theme (§5.2). Off by default except errors.
-- **The game's log** (the server log on a dedicated server, the game log in single-player) also
-  gets every error and validation problem, plus the one-line load summary. Server admins find
-  them where they look first, without knowing about the engine's own file. Debug output stays
-  out of the game's log.
+**Logging.** The game log retains startup information, validation
+problems, operational warnings and errors. The server keeps this load
+and the preceding load in world storage, alternating `Scrapyard-A.log`
+and `Scrapyard-B.log`. Each file has a 4 MiB limit with 512 KiB reserved
+for errors. A failure disables the sink and warns in the game log.
+The saved debug preference survives a logging failure.
+
+Enable debug before a placement to trace the player, job, theme, seed,
+rejection counts, chosen site and outcome in the world log. Debug is
+off by default. Check `/sy diagnostics` for the active file, bytes used
+and omitted lines. Headers and errors flush immediately. Routine
+messages flush every 300 simulation ticks and on graceful unload.
 
 ## 10. Performance budgets
 

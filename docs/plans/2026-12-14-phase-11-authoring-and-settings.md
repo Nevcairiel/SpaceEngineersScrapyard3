@@ -688,7 +688,10 @@ fails the test, as does changing only the source of a value.
 
 ### Task 6 — Diagnostics and logging
 
-See the [detailed plan](2026-12-15-phase-11-task-6-diagnostics-and-logging.md).
+See the [approved plan](2026-12-15-phase-11-task-6-diagnostics-and-logging.md)
+and [verification notes](../Scrapyard-Implementation-Notes.md#phase-11-task-6-diagnostics-and-logging).
+The implementation passed independent review. All inspections and settings
+lists use the clipboard. Single-key operations stay in chat.
 Hendrik chose complete clipboard reports for all `/sy show` commands
 and settings lists. Remove paging. Keep single-key reads, writes,
 resets, debug switches and request errors in private chat.

@@ -1,35 +1,36 @@
 # Scrapyard handoff — Phase 11
 
-**Checkpoint on 2026-12-15.** Task 5b added regression tests for
-valid XML and its resolved sources. The runtime is unchanged since
-Task 5a. Next, plan Task 6.
+**Checkpoint on 2026-12-15.** Task 6 is approved. Next, plan the
+geometry and XML export for Task 7.
 
 [Baseline](#tested-baseline) · [Commit history](#completed-work) ·
 [Decisions](#decisions-to-carry-forward) · [Testing](#evidence-and-player-testing) ·
 [Code guide](#code-and-game-constraints)
 
-## Resume with Task 6
+## Resume with Task 7
 
 Start with `git status -sb` and `git log -5 --oneline`. Read the
-[working agreement](#working-agreement) and the approved
-[Task 6 scope](2026-12-14-phase-11-authoring-and-settings.md#task-6--diagnostics-and-logging).
-Write the detailed diagnostics and logging plan before implementation.
-
-1. Trace the existing command catalogue, `DirectorStatus` and the
-   client and server command handlers. Preserve private replies and
-   the temporary director switches. Keep the short status and full
-   reports consistent when read from the same simulation state.
-2. Plan the join notice around validation and confirmed signal
-   registration, in either order. Include local hosts, renewals,
-   reconnects and signals off.
-3. Define bounded clipboard delivery shared with later authoring tools.
-   Check direction, permissions, request identity, parts, timeouts and
-   retry. Include stock-client paste verification.
-4. Plan bounded world logs, live `Logging.Debug` writes, the director
-   rounding fix and the scatter warning threshold. Preserve automated
-   detection of errors and unexpected director activity.
+[working agreement](#working-agreement) and the [Task 7 scope](2026-12-14-phase-11-authoring-and-settings.md#task-7--measure-relative-placement-and-export-xml).
+Use the hangar, truck and wheelbarrow as a round-trip test. Check
+the planner's actual frame and heading conventions before choosing
+the inverse. Keep live selection in Task 8 and delivery in Task 9.
+The [Task 6 results](../Scrapyard-Implementation-Notes.md#phase-11-task-6-diagnostics-and-logging)
+record the player checks and remaining observations.
 
 ## Tested baseline
+
+The [Task 6 results](../Scrapyard-Implementation-Notes.md#phase-11-task-6-diagnostics-and-logging)
+record 3,473 unit tests and 42 Torch cases (36 + 6). The latest evidence
+is under `..\SY-Phase11-Work\Task6\Suite-20261215-113645`. All three
+disposable offline worlds now use the verified `Reports-05` core and
+the existing 21-file example. Hendrik confirmed the Farm, slot and
+settings pastes in `SY11 Reports Local` and the notice and error in
+`SY11 Reports Errors` before the wording changes. The Warnings world
+only has an empty pool extension. Hendrik approved uploading
+`Reports-05` to Unlisted core test item `3856055120`. The server
+and client downloads matched all 175 files. Hendrik confirmed the
+full settings, diagnostics and Farm pastes on the dedicated server.
+The debug toggle and reset were verified against the files.
 
 The [Task 5b results](../Scrapyard-Implementation-Notes.md#phase-11-task-5b-valid-content)
 record a clean build, **3,350 unit tests and 41 Torch cases** (35 + 6),
@@ -39,7 +40,7 @@ The parent folder holds the two scratch runs. Dropping Station's
 height changed the value and source. Dropping Hut's equal override
 changed only its source. Both were caught.
 
-For Task 6, use [the valid examples](../../projects/ScrapyardUnitTests/Content/SchemaExamples/Scrapyard/Manifest.xml)
+Use [the valid examples](../../projects/ScrapyardUnitTests/Content/SchemaExamples/Scrapyard/Manifest.xml)
 and [their origins](../../projects/ScrapyardUnitTests/Content/SchemaExamples/Origins.txt)
 to check explanations of direct and inherited values. Station states
 `Processing="Clean"` directly. Bay inherits the same rule from Low.
@@ -64,7 +65,8 @@ sets the order and includes the checkpoint after Task 10.
 | [4 Chat settings](../Scrapyard-Implementation-Notes.md#phase-11-task-4-chat-settings) | `3ce1274` | `237d444` | `620596d` |
 | [5 Live signals](../Scrapyard-Implementation-Notes.md#phase-11-task-5-live-signals) | `3cdeafd` | `11075d8` | `e4955ce` |
 | [5a Content schema](../Scrapyard-Implementation-Notes.md#phase-11-task-5a-content-schema) | `e06957e` | `5d8a1d0` | `bd37670` |
-| [5b Valid content](../Scrapyard-Implementation-Notes.md#phase-11-task-5b-valid-content) | [`db8fd09`](2026-12-15-phase-11-task-5b-valid-content.md) | `1a07937` | [Task 5b notes](../Scrapyard-Implementation-Notes.md#phase-11-task-5b-valid-content) |
+| [5b Valid content](../Scrapyard-Implementation-Notes.md#phase-11-task-5b-valid-content) | [`db8fd09`](2026-12-15-phase-11-task-5b-valid-content.md) | `1a07937` | `3eb34c5` |
+| [6 Diagnostics and logging](../Scrapyard-Implementation-Notes.md#phase-11-task-6-diagnostics-and-logging) | [`98b9135`](2026-12-15-phase-11-task-6-diagnostics-and-logging.md) | `5f7e0b8` | [Task 6 notes](../Scrapyard-Implementation-Notes.md#phase-11-task-6-diagnostics-and-logging) |
 
 The [Task 5a plan](2026-12-15-phase-11-task-5a-content-schema.md)
 includes amendments `1d205d9` and `f91d93c` for shared validation and
@@ -94,13 +96,12 @@ field-driven reads.
   renews every 30 simulation seconds without sending markers. Range and
   timer edits apply together at the next scan. The active camera controls
   HUD distance and visibility. The body controls delivery and discovery.
-- **[Task 6](2026-12-14-phase-11-authoring-and-settings.md#task-6--diagnostics-and-logging).**
-  Enable `Logging.Debug` chat writes with their implementation. Notify
-  admins of errors once per new confirmed connection. Renewals and switch
-  confirmations must stay silent. Send long reports to the clipboard.
-  Keep `/sy errors`, `/sy content` and `/sy diagnostics` separate. Shorten
-  `/sy director` to state, active jobs and the requester's status. Preserve
-  its temporary switches and read-only content inspection.
+- **[Task 6](2026-12-15-phase-11-task-6-diagnostics-and-logging.md).**
+  `/sy debug on` and `off` control the saved debug preference. Notify
+  admins of startup errors once per connection. Renewals and signal
+  switches stay silent. Copy full reports and grouped settings,
+  including all `/sy show` forms. Keep key operations and the short
+  `/sy director` status in chat. Preserve temporary director switches.
 - **[Measurement](2026-12-14-phase-11-authoring-and-settings.md#task-7--measure-relative-placement-and-export-xml).**
   Reproduce a car's pose inside a hangar from exported XML. A child group
   containing any static grid requires `ground`. Detect support and allow
@@ -154,21 +155,32 @@ review the whole phase and refresh the design, notes, roadmap and handoff.
   The forced stop does not test graceful unload. See the
   [runner notes](../Scrapyard-Implementation-Notes.md#running-the-tests).
 - **Player tests.** Use `SY-Torch-Player` separately on `127.0.0.1:27017`
-  without `-testplugin`. Never run both servers together. Restore the
-  configuration and stop both after testing. Use disposable worlds.
-  Task 5 ended with signals off in both test worlds and the player
-  server stopped with its original configuration restored.
+  without `-testplugin`. Hendrik prefers no password on loopback.
+  Check the bind address before clearing the password in the temporary
+  test configuration. Verify the listening endpoint and include the
+  password requirement with the address when inviting him to join.
+  Never run both servers together. Restore the configuration and stop
+  both after testing. Use disposable worlds. For admin checks, verify the
+  test admin in the temporary dedicated configuration. An autosaved
+  world can lose the template promotion on restart. Keep Steam IDs
+  out of the repository.
+  Task 6 testing ended with both Torch servers stopped. The original
+  player configuration matched its backup. The disposable dedicated
+  world had no debug or signal override.
 - **Workshop.** Follow the [upload procedure](2026-12-13-phase-10-signals.md#workshop-access)
   and [test item registry](../../tools/WorkshopTestItems.json). Confirm
   staged files and targets before each upload. Verify downloads and record
   hashes. Test items may retain tested builds. Unlisted core `3856055120`
-  last held Task 5's 159-file `Signals-01` build, predating the renewal log
-  fix and Task 5a. Example `3856055153` and probe `3855806580` were unchanged.
+  holds Task 6's 175-file `Reports-05` build. Example `3856055153` and
+  probe `3855806580` were unchanged.
 
 ### Open player checks
 
-- Test non-admin refusal once, silence on repeat and reconnect to the
-  same server, then immediate access after promotion.
+- A visitor refusal was observed before the test admin was added on
+  restart. Check silence on repeat and reconnect to the same server,
+  then immediate access after promotion without a restart.
+- For Task 6, see the remaining observations in the verification notes,
+  including the revised issue wording and live placement trace.
 - Two-player discovery, remote play on a player-hosted world, live EOS
   and multi-user load remain open. Repeat respawn with two players.
 - Light HUD and third person were never recorded separately for the

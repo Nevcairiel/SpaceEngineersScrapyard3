@@ -90,6 +90,36 @@ XSD 1.0 allows some combinations the loader rejects.
 Conversely, an editor error can identify a value that the game
 warns about and ignores, such as a malformed marker colour.
 
+## Inspect a loaded world
+
+After the world loads, use `/sy content` to find the accepted mod and
+qualified ID. Run `/sy errors` for rejected definitions, warnings and
+invalid values. Both commands require admin access. Paste the result
+into an editor. If there are no issues, the command says so in chat.
+
+Read the mod and file under each numbered issue to find the XML to
+edit. For example, a warning about an extension for `ScrapyardExample/Clutter`
+can come from a different mod. The mod named under the warning tried
+to add choices to that pool. If its `<Pool Mode="Extend">` has no
+`<Entry>` children, add the missing choices or remove the empty extension.
+
+Use `/sy show theme Farm` to see the resolved theme with all its slots.
+Use `/sy show slot theme Farm anchor` for just its anchor. Numbered
+slots start at one and follow the surviving slots in the loaded world.
+Discarded slots can therefore change the numbers. A structure report
+also includes its child slots. Pool reports list weights and conditions.
+Quote IDs containing spaces and qualify ambiguous IDs with `Mod/Id`.
+
+The [Station example](../projects/ScrapyardUnitTests/Reports/Expected/Station.txt)
+shows why the source matters. Station explicitly sets the same processing
+rules as its profile. It also replaces the profile's height variation of
+2 m with 3 m. Editing the profile alone will leave both overrides intact.
+
+`Scatter Distance` is clearance between footprints in metres. A maximum
+above 10,000 m warns once per declaration, including a declaration in
+a slot profile. The loader keeps the value. Check the units if pieces
+appear unexpectedly far apart.
+
 ## Regenerate after changing the format
 
 From the repository root, with the normal solution prerequisites,

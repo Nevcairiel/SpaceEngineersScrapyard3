@@ -3003,6 +3003,215 @@ all 2915 unit tests. Both reviewers checked the retained Torch evidence.
 
 ## Admin commands (design §9)
 
+### Phase 11 Task 6 diagnostics and logging
+
+The [Task 6 plan](plans/2026-12-15-phase-11-task-6-diagnostics-and-logging.md)
+was committed as `98b9135`. See [the command reference](Scrapyard-Reimplementation-Design.md#9-configuration-and-admin)
+and [editor guide](Content-XML.md#inspect-a-loaded-world). Task 6 replaces
+the Task 4 list pages and the long director chat display.
+
+**Chat and reports.** The matched command form determines the destination.
+Single-key reads, edits and resets stay in private chat. A numeric value
+following a key still edits that key. The server rechecks group names,
+IDs and indices. The report channel has no write operation.
+
+- `/sy director` shares its progress calculation with `/sy diagnostics`.
+  Progress rounds down below the configured trigger. A fractional
+  trigger remains visible. Reads skip closing planets without removing
+  them. The diagnostics count includes a successfully placed anchor
+  even during the tick before the director records it.
+- `/sy content` uses the registry after faction checks. `/sy errors`
+  includes field inputs where retained and separates startup issues
+  from runtime warnings. Exception details stay on the server.
+  `/sy show` uses resolved objects, selected profiles and typed origin
+  metadata. Presence flags distinguish explicit defaults from omitted
+  attributes. See the [Station snapshot](../projects/ScrapyardUnitTests/Reports/Expected/Station.txt)
+  and its [five companion reports](../projects/ScrapyardUnitTests/Reports/Expected).
+- The report protocol uses secure channel 21341. The first signal
+  confirmation establishes the report peer even with markers off.
+  A matching early readiness message can wait on a candidate. The
+  admin notice decision is cached independently of signal revisions.
+  A reconnect starts a new exchange. The server shares the once-per-sender
+  refusal with chat and checks access again before rendering and sending.
+- Each copy has a connection key, fresh request ID, increasing number
+  and operation. An incoming transfer must match the pending request.
+  The server queues up to eight, renders one per update and sends up
+  to eight parts per update. The client joins at most 64 parts of
+  3,840 bytes before strict UTF-8 decoding. Pending state expires after
+  600 simulation ticks. The local clipboard call returns no confirmation
+  of the OS contents. A HUD notification asks the admin to paste to verify.
+
+**Storage.** The two 4 MiB logs rotate on load using bounded generation
+headers in binary world storage. Normal entries leave 512 KiB for
+errors. Lines are limited to 8 KiB. Header and error writes flush at
+once, other dirty writes within 300 updates. Graceful shutdown closes
+the writer. Worker build failures reach the logger on the game thread.
+`Logging.Debug` applies only after a verified save. A failed sink leaves
+the preference intact. A scatter maximum above 10,000 m warns once per
+declaration. Both generated schemas describe the warning.
+
+**Automated evidence.** The evidence root is `..\SY-Phase11-Work\Task6`.
+The development server used the disposable `SYTest` world.
+
+- `Suite-20261215-113645` built without warnings or errors. All
+  **3,473 unit tests and 42 Torch cases** passed. First run
+  `2026-12-15T10:37:17.2623633Z` ended with `NEXT passed=36 failed=0`.
+  Final run `2026-12-15T10:40:18.1120784Z` ended with
+  `DONE passed=42 failed=0` and `RESULT: passed`. Both starts logged
+  one director start and zero actual session jobs. The test world
+  warned about trash removal on each start. The first run also logged
+  the two expected abandoned placeholder spawns. No Scrapyard errors
+  were logged. All 175 core file hashes held across both starts.
+- The second start wrote generation 2 to B. Generation 1 in A still
+  contained the debug toggle and reset. The main and backup settings
+  hashes survived the restart. The dedicated report case exercised
+  sender zero refusal and real session data with a private test sink.
+  The synthetic maximum of 240 KiB took 4.91 ms to build and deliver
+  in eight updates executed consecutively in a single test call. This
+  includes the test loop and local reassembly and excludes networking
+  and the system clipboard.
+- Compared the Task 5b loader at `3eb34c5` with this build under `de-DE`.
+  The three input sets contained 3,843, 191 and 2,283 cases, including
+  invalid inputs. The first set was byte-identical. Four and six cases
+  respectively gained the intended scatter warning and summary count.
+  All other output, including message order, matched. See `Comparison`
+  and `compare-verification.txt`. The XSD check passed for both copies.
+- `Regression-113743` contains four separate scratch changes. Removing
+  Station's height override failed four tests. Allowing a visitor past
+  the first admin check and raising the limit to 65 parts each failed
+  the targeted protocol test. Weakening the runner to accept a nonzero
+  job count failed [the runner checks](../tools/Test-RunChecks.ps1).
+  The intact checker accepted a clean pair and rejected twelve bad pairs.
+
+**Independent review.** Astra checked the earlier `Suite-20261215-110511`
+build. The revised build separates exception details from spawn replies,
+aborts oversized matching transfers, normalizes validated file paths
+and covers hidden separators. It records blocked settings recovery at
+startup, distinguishes skipped extensions from accepted empty ones,
+shows inherited signal fallbacks and preserves tiny probabilities.
+The same synthetic handoff previously took 36.46 ms. A single pass
+over the report text replaces repeated regular expression matching.
+
+A fresh recheck found a path in manual spawn lookup errors and
+additional invisible separators. The next changes share lookup
+redaction, normalize relative paths and retain Unicode folder names.
+They affect only `ContentLookup.cs` and `ReportText.cs` in the core.
+
+**Offline player checks.** Hendrik loaded `SY11 Reports Local` with the
+`Reports-02` core and the 21-file example. The client logged 14 structures,
+five pools, two themes and no issues at 11:19:36. He confirmed the Farm
+paste, then its third slot, Director settings and the complete list.
+The game log records `/sy director` at 11:21:03. The world log retained
+the command after exit. No clipboard payload appears in either log.
+
+`SY11 Reports Warnings` and `SY11 Reports Errors` used the separate
+`Reports-03` core during the initial player checks. Each world
+adds a disposable fixture alongside the same example. The first
+warning fixture lacked a `Data` directory. Keen's definition manager
+reported six critical errors while the Scrapyard loader still read
+the XML. Both fixtures now include a minimal definitions file.
+The 11:23:54 reload had no engine load errors and one Scrapyard
+warning about an empty extension. After another reload, both generation
+2 and 3 logs remained. The error world loaded at 11:25:54. Scrapyard
+logged one error, one warning and one disabled structure. Hendrik
+confirmed the join notice and retrieval of the error.
+
+**Readability follow-up.** The empty pool warning did not explain
+which mod was trying to change what. `Reports-04` gives errors and
+warnings the same numbered layout. An empty extension now identifies
+the target, explains why it has no effect and suggests a fix. For the
+rejected `Café` structure the report shows `MaxSlope = "fünf"` once
+and gives the valid range in degrees. The original loader log remains
+unchanged. See `Errors-report.txt` and `Warnings-report.txt` under the
+evidence root for output from the formatter with test fixtures.
+The next review verified the formatting and runner changes. It found
+that some invisible Unicode characters could disguise a rooted path
+and that scanning a complete row again could hide legitimate filenames.
+`Reports-05` handles validated file fields separately from free text.
+Tests cover punctuation, combining characters, emoji and invisible
+separators. The sample report stayed byte-identical across this change.
+Both local core copies use all 175 files from the latest suite. The
+earlier player confirmations predate the wording changes.
+
+Astra passed the final scoped recheck using the built assemblies.
+It verified the hidden-separator cases and the valid XML paths, the
+three changed core files, both manifests and the suite evidence.
+An authored relative folder name can still contain a blank-looking
+character such as U+2800. It is a legal mod-relative path. In free
+text the same character before a rooted path triggers redaction.
+
+An intermediate run (`Suite-20261215-112626`) failed. The new warning
+fixture also triggered an unused pool warning. A theme now uses that
+pool. The first server had written its result before Torch flushed its
+job count. The runner now waits up to five seconds for each final log
+summary within the existing timeout. The checker still requires one
+zero job count per session.
+
+The Torch suite uses a presentation sink. Its forced stops exercise
+log retention. Unit tests cover disposal and storage failures.
+
+**Dedicated player check.** Hendrik approved the exact `Reports-05`
+package. On 2026-12-15 at 11:44 local time the publisher updated only
+the existing Unlisted [core test item](https://steamcommunity.com/sharedfiles/filedetails/?id=3856055120).
+It verified the owner, app, ID, visibility and mod tag before and
+after submission. The example and probe were unchanged. The SHA-256
+of the 175-file core manifest is
+`874DB9DC4734CAEEDB0F92BFDF7EFF68AA5556AEEBA3CD14F8F74141D14AD6FA`.
+The disposable `SY11 Reports` world used the player server on
+`127.0.0.1:27017`. Its download finished at 11:44:40 and matched
+175/175 core and 21/21 example files. The server reported no content
+errors or warnings at 11:44:48. See `update-Reports-114413.txt`,
+`verify-Reports-114414.txt` and `Reports-05-01-Server-hashes.txt`.
+
+The first connection stopped at a password prompt. The temporary
+server configuration now uses no password on loopback. After restart,
+the active UDP endpoint was `127.0.0.1:27017`. The server recorded the
+connection at 11:51:24. Steam completed the client download at 11:51:30.
+The client loaded `3856055120.sbm_Scrapyard` at 11:51:34. Both sides
+matched all 175 core and 21 example files. See the `Reports-05-02`
+hashes and client events under the evidence root.
+
+Hendrik received the visitor refusal at 11:51:57. The autosaved
+test world no longer contained the template's promotion after the
+password restart. The temporary server configuration had an empty
+admin list. After disconnect, the connecting Steam ID was matched
+to the template's sole admin and added to that temporary list.
+The original configuration stayed backed up outside the repository.
+The installed `MyConfigDedicatedData` serializes each administrator as
+`unsignedLong`. After restart the stock client connected at 11:53:56
+and the server accepted `/sy director` at 11:54:20. This checks a
+visitor refusal and admin access after restart. Promotion within
+the same running session remains unobserved.
+
+Hendrik confirmed successful stock-client pastes of all 32 settings,
+the diagnostics and the complete Farm theme on the dedicated server.
+The server accepted `/sy debug on` at 11:55:30 and
+`/sy settings reset Logging.Debug` at 11:55:37. The backup retained
+`true`. The active file had no debug or signal override and no pending
+file remained. See `Reports-05-03-events.txt` and
+`Reports-05-03-settings.txt`. After the disconnect at 11:56:48 the
+player server was stopped. Both Torch servers were down and the
+original dedicated configuration matched the backup byte for byte.
+The retained world logs were generations 2 and 3. Generation 3
+contained both debug commands. The Unlisted core retains the tested
+build. Neither the example nor the probe was uploaded.
+
+Astra checked the player evidence against the recorded runs,
+package hashes, server events and Hendrik's paste confirmations.
+
+**Remaining observations.** The updated issue wording was checked
+with the formatter and fixtures. The following stock-client cases
+remain unconfirmed in the [player checklist](plans/2026-12-15-phase-11-task-6-diagnostics-and-logging.md#6-verification-and-delivery).
+
+- Paste the revised issue text, `/sy content`, a structure and a pool.
+  Verify known clipboard contents after joining, invalid pages, lookup
+  failures, key operations and status checks. Exercise clipboard
+  failure and explicit retry, plus normal and minimal HUD.
+- Check notice behaviour with signals on and off, through renewals and
+  switches and on a fresh connection. Compare a live placement to its trace.
+- Check repeat refusal across reconnect, promotion during play and
+  simultaneous admins.
+
 ### Phase 11 Task 5b valid content
 
 The [Task 5b plan](plans/2026-12-15-phase-11-task-5b-valid-content.md)
