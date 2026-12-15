@@ -11,10 +11,6 @@ namespace Scrapyard.UnitTests.Authoring
     public class SupportTests : ISupportRays
     {
         private readonly LiveGroup _group = Grid(5);
-        private Func<int, (SurfaceKind kind, double gap)[]> _contacts;
-        private int _column;
-        private bool _missingBottom;
-
         internal static LiveGroup Grid(long id, int width = 4)
         {
             var group = new LiveGroup { Hit = id, Cell = Vector3I.Zero, Block = "Armor" };
@@ -26,162 +22,384 @@ namespace Scrapyard.UnitTests.Authoring
             return group;
         }
 
+        private SupportArea _area = new SupportArea { Grids = { 9 } };
+        private Func<Vector3D, double?> _bottom = p => -0.25;
+        private Func<Vector3D, (SurfaceKind kind, long id, double y)[]> _external =
+            p => new[] { (SurfaceKind.Grid, 9L, -0.25) };
+        private Vector3D _normal = Vector3D.Up;
+        private Vector3D _underside = Vector3D.Down;
+        private Vector3D? _otherFace, _repeat;
+        private bool _reverse, _loseConfirmation;
+        private int _downCasts;
+        private readonly List<Vector3D> _points = new List<Vector3D>();
+
+        public SupportArea Nearby(LiveGroup child, BoundingBoxD bounds, Vector3D down, SurfaceHit floor) => _area;
+
         void ISupportRays.Cast(Vector3D start, Vector3D end, List<SurfaceHit> hits)
         {
-            void Add(SurfaceKind kind, double gap, long id)
+            void Add(SurfaceKind kind, long id, double y, Vector3D? normal = null)
             {
-                double f = (-0.25 - gap - start.Y) / (end.Y - start.Y);
-                hits.Add(new SurfaceHit { Point = start + f * (end - start), Kind = kind, Id = id, Fraction = f });
+                double f = (y - start.Y) / (end.Y - start.Y);
+                if (f < 0 || f > 1) return;
+                hits.Add(new SurfaceHit { Point = start + f * (end - start), Kind = kind, Id = id,
+                    Fraction = f, Normal = normal ?? _normal });
             }
             if (start.Y < end.Y)
             {
-                if (!_missingBottom) Add(SurfaceKind.Grid, 0, _group.Hit);
+                _points.Add(start);
+                _downCasts = 0;
+                var y = _bottom(start);
+                if (y.HasValue) Add(SurfaceKind.Grid, _group.Hit, y.Value, _underside);
                 return;
             }
-            Add(SurfaceKind.Grid, -0.07, _group.Hit);
-            foreach (var hit in _contacts(_column++)) Add(hit.kind, hit.gap, hit.kind == SurfaceKind.Terrain ? 7 : 9);
+            if (++_downCasts == 2 && _loseConfirmation) return;
+            Add(SurfaceKind.Grid, _group.Hit, -0.18);
+            foreach (var hit in _external(start))
+            {
+                Add(hit.kind, hit.id, hit.y, _downCasts == 2 ? _repeat : null);
+                if (_otherFace.HasValue) Add(hit.kind, hit.id, hit.y, _otherFace);
+            }
+            if (_reverse) hits.Reverse();
         }
 
-        private Support Read() => Support.Read(_group, Vector3D.Down, this);
+        private Support Read()
+        {
+            _points.Clear();
+            var s = Support.Read(_group, Vector3D.Down, this);
+            Assert.InRange(s.Samples, 0, 24);
+            Assert.InRange(s.Casts, 0, 72);
+            if (s.Kind != SupportKind.Floor) Assert.Null(s.SupportingGrid);
+            return s;
+        }
 
         [Theory]
-        [InlineData(-114, 0)]
-        [InlineData(-102, 0)]
-        [InlineData(-101, 0)]
-        [InlineData(-100, 0)]
-        [InlineData(-99, 0)]
-        [InlineData(-85, 16)]
-        [InlineData(0, 16)]
-        [InlineData(51, 16)]
-        [InlineData(85, 16)]
-        [InlineData(99, 0)]
-        [InlineData(100, 0)]
-        [InlineData(101, 0)]
-        [InlineData(114, 0)]
-        public void SignedContactBand(int mm, int expected)
+        [InlineData(SurfaceKind.Grid, -114, false)]
+        [InlineData(SurfaceKind.Grid, -95, false)]
+        [InlineData(SurfaceKind.Grid, -31, false)]
+        [InlineData(SurfaceKind.Grid, -27, true)]
+        [InlineData(SurfaceKind.Grid, -9, true)]
+        [InlineData(SurfaceKind.Grid, 0, true)]
+        [InlineData(SurfaceKind.Grid, 6, true)]
+        [InlineData(SurfaceKind.Grid, 10, false)]
+        [InlineData(SurfaceKind.Grid, 32, false)]
+        [InlineData(SurfaceKind.Grid, 125, false)]
+        [InlineData(SurfaceKind.Grid, 129, false)]
+        [InlineData(SurfaceKind.Terrain, 0, false)]
+        [InlineData(SurfaceKind.Terrain, 31, true)]
+        [InlineData(SurfaceKind.Terrain, 50, true)]
+        [InlineData(SurfaceKind.Terrain, 55, true)]
+        [InlineData(SurfaceKind.Terrain, 60, false)]
+        [InlineData(SurfaceKind.Terrain, 90, false)]
+        public void NormalGapIsRelativeToTheRestingSurface(SurfaceKind kind, int mm, bool resting)
         {
-            _contacts = _ => new[] { (SurfaceKind.Terrain, mm / 1000d) };
-            var result = Read();
-            Assert.Equal(16, result.Samples);
-            Assert.Equal(expected, result.Terrain);
-            Assert.Equal(expected == 0 ? SupportKind.Uncertain : SupportKind.Terrain, result.Kind);
+            _area = kind == SurfaceKind.Grid ? _area : new SupportArea { Terrain = { 9 } };
+            _external = _ => new[] { (kind, 9L, -0.25 - mm / 1000d) };
+            var s = Read();
+            Assert.Equal(resting ? kind == SurfaceKind.Grid ? SupportKind.Floor : SupportKind.Terrain
+                : SupportKind.Uncertain, s.Kind);
+            if (resting) Assert.Equal(72, s.Casts);
         }
 
         [Theory]
         [InlineData(false)]
         [InlineData(true)]
-        public void HighHitCannotMaskFloorAndTerrainBehindIt(bool reverse)
+        public void SettledInvertedPlateAllowsObservedPenetrationButNotDeeperOverlap(bool reverse)
         {
-            var contacts = new[] { (SurfaceKind.Other, -0.14), (SurfaceKind.Grid, 0.01), (SurfaceKind.Terrain, 0.06) };
-            if (reverse) Array.Reverse(contacts);
-            _contacts = _ => contacts;
-            var result = Read();
-            Assert.Equal(SupportKind.Floor, result.Kind);
-            Assert.Equal(16, result.Floor);
-            Assert.Equal(0, result.Terrain);
+            _reverse = reverse;
+            _group.Grids[0].World = MatrixD.CreateRotationZ(Math.PI);
+            _external = p => new[] { (SurfaceKind.Grid, 9L, -0.25 + (p.X < -0.6 ? 0.026421 : 0.024761)) };
+            Assert.Equal(9L, Read().SupportingGrid);
+            _external = p => new[] { (SurfaceKind.Grid, 9L, -0.25 + (p.X < -0.6 ? 0.031 : 0.024761)) };
+            Assert.Contains("overlap", Read().Failure);
         }
 
         [Theory]
-        [InlineData(-95, SupportKind.Floor)]
-        [InlineData(-100, SupportKind.Uncertain)]
-        [InlineData(-104, SupportKind.Uncertain)]
-        [InlineData(-114, SupportKind.Uncertain)]
-        [InlineData(-150, SupportKind.Uncertain)]
-        public void DeckAboveTerrainCannotFlipToGround(int deckMm, SupportKind expected)
+        [InlineData(-95)]
+        [InlineData(-100)]
+        [InlineData(-104)]
+        [InlineData(-114)]
+        [InlineData(-150)]
+        public void OverlapCannotRevealTerrainThroughADeck(int mm)
         {
-            var contacts = new[] { (SurfaceKind.Grid, deckMm / 1000d), (SurfaceKind.Terrain, 0.085) };
-            _contacts = _ => contacts;
-            for (int order = 0; order < 2; order++)
+            _external = _ => new[] { (SurfaceKind.Grid, 9L, -0.25 - mm / 1000d), (SurfaceKind.Terrain, 7L, -0.30) };
+            _area = new SupportArea { Terrain = { 7 } };
+            foreach (bool reverse in new[] { true, false })
             {
-                var survey = Read();
-                Assert.Equal(expected, survey.Kind);
-                Assert.Equal(0, survey.Terrain);
-                Assert.Equal(expected == SupportKind.Floor ? 16 : 0, survey.Floor);
-                Array.Reverse(contacts);
+                _reverse = reverse;
+                var s = Read();
+                Assert.Equal(SupportKind.Uncertain, s.Kind);
+                Assert.Equal(0, s.Terrain);
             }
         }
 
         [Theory]
-        [InlineData(SurfaceKind.Grid, SurfaceKind.Terrain, 0.085)]
-        [InlineData(SurfaceKind.Terrain, SurfaceKind.Grid, 0.01)]
-        [InlineData(SurfaceKind.Grid, SurfaceKind.Grid, 0.21)]
-        public void OneOverlappingSurfacePreventsAutomaticPlacement(SurfaceKind high, SurfaceKind below, double gap)
+        [InlineData(false)]
+        [InlineData(true)]
+        public void NearbyTerrainRequiresIndependentClearance(bool reverse)
         {
-            _contacts = j => j == 0 ? new[] { (high, -0.114), (below, gap) } : new[] { (below, 0.01) };
-            var survey = Read();
-            Assert.Equal(SupportKind.Uncertain, survey.Kind);
-            Assert.Contains("overlap", survey.Failure);
-            Assert.Equal(15, survey.Floor + survey.Terrain);
+            _reverse = reverse;
+            _external = _ => new[] { (SurfaceKind.Other, 11L, -0.11), (SurfaceKind.Grid, 9L, -0.25), (SurfaceKind.Terrain, 7L, -0.32) };
+            _area.Terrain.Add(7);
+            Assert.Equal(SupportKind.Uncertain, Read().Kind);
+            _area.TerrainClear = true;
+            var result = Read();
+            Assert.Equal(SupportKind.Floor, result.Kind);
+            Assert.Equal(9L, result.SupportingGrid);
+            Assert.Equal(0, result.Terrain);
+            _area.Terrain.Add(8);
+            Assert.Equal(SupportKind.Uncertain, Read().Kind);
         }
 
         [Fact]
-        public void HighChildMemberCannotObscureTerrain()
+        public void OnlyOneOverlappingColumnIsEnoughToPreventAutomaticPlacement()
+        {
+            _external = _ => _points.Count == 24 ? new[] { (SurfaceKind.Grid, 9L, -0.136) }
+                : new[] { (SurfaceKind.Grid, 9L, -0.25) };
+            var s = Read();
+            Assert.True(s.Floor > 0);
+            Assert.Equal(SupportKind.Uncertain, s.Kind);
+            Assert.Contains("overlap", s.Failure);
+        }
+
+        [Fact]
+        public void ChildMembersNeverCountAsSupport()
         {
             _group.Grids.Add(Grid(9, 1).Grids[0]);
-            _contacts = _ => new[] { (SurfaceKind.Grid, -0.114), (SurfaceKind.Terrain, 0.085) };
+            _external = _ => new[] { (SurfaceKind.Grid, 9L, -0.136), (SurfaceKind.Terrain, 7L, -0.30) };
+            _area = new SupportArea { Terrain = { 7 } };
+            var s = Read();
+            Assert.Equal(SupportKind.Terrain, s.Kind);
+            Assert.Equal(7, s.Body);
+            Assert.Equal(GridSupport.Absent, s.GridEvidence);
+        }
+
+        [Fact]
+        public void IncompleteCoverageWithNineMissesOrHiddenDeckRequiresAChoice()
+        {
+            _external = _ => _points.Count <= 9 ? Array.Empty<(SurfaceKind, long, double)>()
+                : new[] { (SurfaceKind.Terrain, 7L, -0.30) };
+            _area.Terrain.Add(7);
+            var s = Read();
+            Assert.True(s.Terrain > 0);
+            Assert.Equal(9, s.Misses);
+            Assert.Equal(SupportKind.Uncertain, s.Kind);
+            _external = _ => new[] { (SurfaceKind.Terrain, 7L, -0.30) };
+            Assert.Equal(SupportKind.Uncertain, Read().Kind);
+            _area.Grids.Clear();
             Assert.Equal(SupportKind.Terrain, Read().Kind);
+            _area.Terrain.Add(8);
+            Assert.Equal(SupportKind.Uncertain, Read().Kind);
+            _area = null;
+            Assert.Equal(SupportKind.Uncertain, Read().Kind);
+        }
+
+        [Fact]
+        public void MissingLowerFootCanHideTerrainUnderAnOtherwiseClearHull()
+        {
+            _bottom = p => p.X < 0.4 ? 0.25 : -0.25;
+            _external = p => p.X < 0.4 ? new[] { (SurfaceKind.Terrain, 7L, -0.30) } : new[] { (SurfaceKind.Grid, 9L, -0.25) };
+            _area.Terrain.Add(7);
+            Assert.Equal(SupportKind.Uncertain, Read().Kind);
+            _area.Terrain.Clear();
+            _external = p => new[] { (SurfaceKind.Grid, 9L, -0.25) };
+            Assert.Equal(SupportKind.Floor, Read().Kind);
         }
 
         [Theory]
-        [InlineData(SurfaceKind.Grid)]
-        [InlineData(SurfaceKind.Terrain)]
-        public void NineMissingRaysNeverBecomeAVote(SurfaceKind kind)
+        [InlineData(false, 0.5)]
+        [InlineData(true, 0.5)]
+        [InlineData(false, 0.77)]
+        [InlineData(true, 0.77)]
+        public void FlushStripNeverBecomesSingleSupport(bool invert, double centre)
         {
-            double[] mm = { 51, 0, 0, 50, 51, 0, 0, 51, 52, 0, 0, 0, 53, 0, 0, 50 };
-            _contacts = j => mm[j] == 0 ? Array.Empty<(SurfaceKind, double)>() : new[] { (kind, mm[j] / 1000) };
-            var result = Read();
-            Assert.Equal(7, result.Floor + result.Terrain);
-            Assert.Equal(SupportKind.Uncertain, result.Kind);
-            Assert.Contains("no surface within 1 m", result.Failure);
+            _group.Grids[0] = Grid(5, 5).Grids[0];
+            _area.Terrain.Add(7);
+            _external = p => (Math.Abs(p.X - centre) <= 0.125) != invert
+                ? new[] { (SurfaceKind.Terrain, 7L, -0.30) } : new[] { (SurfaceKind.Grid, 9L, -0.25) };
+            Assert.Equal(SupportKind.Uncertain, Read().Kind);
+            var first = _points.ToArray();
+            _group.Grids[0].Data.Blocks.Reverse();
+            Assert.Equal(SupportKind.Uncertain, Read().Kind);
+            Assert.Equal(first, _points);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void NarrowFootNeedsCrossingConfirmation(bool terrain)
+        {
+            _bottom = p => Math.Abs(p.X) < 0.035 && Math.Abs(p.Z) < 0.035 ? -0.25 : (double?)null;
+            _group.Grids[0] = Grid(5, 1).Grids[0];
+            if (terrain)
+            {
+                _area = new SupportArea { Terrain = { 7 } };
+                _external = _ => new[] { (SurfaceKind.Terrain, 7L, -0.30) };
+            }
+            var s = Read();
+            Assert.Equal(1, s.Floor + s.Terrain);
+            Assert.Equal(terrain ? SupportKind.Terrain : SupportKind.Floor, s.Kind);
+            _loseConfirmation = true;
+            Assert.Equal(SupportKind.Uncertain, Read().Kind);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void MoreThanOnePossibleGridWithholdsIdentityButKeepsFixed(bool reverse)
+        {
+            _area.ExtraGrids = true;
+            var unknown = Read();
+            Assert.Equal(SupportKind.Floor, unknown.Kind);
+            Assert.Null(unknown.SupportingGrid);
+            Assert.Equal(GridSupport.Unresolved, unknown.GridEvidence);
+            _area.ExtraGrids = false;
+            _area.Grids.Add(10);
+            Assert.Null(Read().SupportingGrid);
+            _reverse = reverse;
+            _external = _ => new[] { (SurfaceKind.Grid, 9L, -0.25), (SurfaceKind.Grid, 10L, -0.25) };
+            Assert.Null(Read().SupportingGrid);
+            _external = p => new[] { (SurfaceKind.Grid, p.X < 0.5 ? 9L : 10L, -0.25) };
+            var two = Read();
+            Assert.Equal(SupportKind.Floor, two.Kind);
+            Assert.Equal(GridSupport.Multiple, two.GridEvidence);
+            Assert.Null(two.SupportingGrid);
+            _area.Grids.Remove(10);
+            _area.ExtraGrids = true;
+            Assert.Equal(GridSupport.Multiple, Read().GridEvidence);
         }
 
         [Fact]
         public void UnknownMixedTiedOrAbsentEvidenceCannotDecide()
         {
-            _contacts = j => new[] { (j < 8 ? SurfaceKind.Grid : SurfaceKind.Terrain, 0.05) };
-            Assert.Equal(SupportKind.Uncertain, Read().Kind);
-            _contacts = _ => new[] { (SurfaceKind.Other, 0.05) };
-            Assert.Equal(SupportKind.Uncertain, Read().Kind);
-            _contacts = _ => new[] { (SurfaceKind.Terrain, 0.05), (SurfaceKind.Grid, 0.051) };
+            _external = p => p.X < 0.5 ? new[] { (SurfaceKind.Terrain, 7L, -0.30) } : new[] { (SurfaceKind.Grid, 9L, -0.25) };
+            Assert.Contains("Both", Read().Failure);
+            _external = _ => new[] { (SurfaceKind.Other, 11L, -0.25) };
+            Assert.Contains("Unknown", Read().Failure);
+            _external = _ => new[] { (SurfaceKind.Terrain, 7L, -0.30), (SurfaceKind.Grid, 9L, -0.301) };
             Assert.Contains("Tied", Read().Failure);
-            _contacts = _ => new[] { (SurfaceKind.Grid, double.NaN) };
+            _external = _ => new[] { (SurfaceKind.Grid, 9L, double.NaN) };
             Assert.Contains("Invalid", Read().Failure);
-            _missingBottom = true;
-            Assert.Contains("underside", Read().Failure);
+            _bottom = _ => null;
+            Assert.Equal(SupportKind.Uncertain, Read().Kind);
             Assert.Equal(0, Support.Read(_group, Vector3D.Zero, this).Samples);
         }
 
-        [Theory]
-        [InlineData(1, SupportKind.Uncertain)]
-        [InlineData(2, SupportKind.Floor)]
-        [InlineData(6, SupportKind.Floor)]
-        public void MeasuredChassisGapsAreDistinctFromMissingReadings(int n, SupportKind kind)
+        [Fact]
+        public void FloodedCastEvenOnLastConfirmationStopsTheSurvey()
         {
-            _contacts = j => new[] { (SurfaceKind.Grid, j < n ? 0.004 : 0.21) };
-            Assert.Equal(kind, Read().Kind);
+            _external = _ => Enumerable.Repeat((SurfaceKind.Grid, 9L, -0.25),
+                _points.Count == 24 && _downCasts == 2 ? SelectionRay.MaxHits : 1).ToArray();
+            var s = Read();
+            Assert.Equal(72, s.Casts);
+            Assert.True(s.Floor > 0);
+            Assert.Contains("Invalid", s.Failure);
+            Assert.Equal(SupportKind.Uncertain, s.Kind);
+        }
+
+        [Fact]
+        public void DistinctTerrainBodiesAndNearbyDifferentPatchesCannotBeCollapsed()
+        {
+            _area = new SupportArea { Terrain = { 7, 8 } };
+            _external = p => new[] { (SurfaceKind.Terrain, p.X < 0.5 ? 7L : 8L, -0.30) };
+            Assert.Contains("Different terrain", Read().Failure);
+            _group.Grids[0] = Grid(5, 1).Grids[0];
+            _bottom = p => Math.Abs(p.X - 0.2) < 0.06 && Math.Abs(p.Z) < 0.01 ? -0.25 : (double?)null;
+            _external = p => p.X < 0.2 ? new[] { (SurfaceKind.Terrain, 7L, -0.30) } : new[] { (SurfaceKind.Grid, 9L, -0.25) };
+            Assert.Contains("Both", Read().Failure);
+        }
+
+        [Fact]
+        public void TiltedPartialModelsRetainCentreProbesAfterThinning()
+        {
+            var grid = _group.Grids[0] = Grid(5, 24).Grids[0];
+            grid.World = MatrixD.CreateRotationZ(0.035);
+            // Narrow strips at the centres of the low row. All the cell
+            // corners and edges are empty, as on a tapered foot.
+            _bottom = p => Math.Abs(p.X) < 0.03 && Math.Abs(p.Z - Math.Round(p.Z * 2) / 2) < 0.03
+                ? -0.25 : (double?)null;
+            Assert.Equal(9L, Read().SupportingGrid);
+            grid.Data.Blocks.Reverse();
+            Assert.Equal(9L, Read().SupportingGrid);
+        }
+
+        [Fact]
+        public void SolidFootSurvivesThinningAmongLowerEmptySlopeCorners()
+        {
+            var grid = _group.Grids[0] = Grid(5, 30).Grids[0];
+            var foot = new Vector3I(17, 0, 17);
+            grid.SolidCells.Add(foot);
+            grid.World = MatrixD.CreateRotationZ(0.001);
+            _bottom = p => Math.Abs(p.X - 8.5) < 0.24 && Math.Abs(p.Z - 8.5) < 0.24 ? -0.25 : -0.125;
+            Assert.Equal(9L, Read().SupportingGrid);
+            grid.Data.Blocks.Reverse();
+            Assert.Equal(9L, Read().SupportingGrid);
+        }
+
+        [Fact]
+        public void SupportBoundsIncludeProtrudingModelsWithoutChangingCells()
+        {
+            var grid = _group.Grids[0];
+            grid.Models = new BoundingBoxD(new Vector3D(0, -0.6, 0), new Vector3D(0.5, 0.5, 2.2));
+            var bounds = grid.SupportBounds().Value;
+            Assert.Equal(new Vector3D(-0.25, -0.6, -0.25), bounds.Min);
+            Assert.Equal(new Vector3D(1.75, 0.5, 2.2), bounds.Max);
+            Assert.Equal(-0.25f, GridBoxes.Of(grid.Data, null).Value.Min.Y);
+        }
+
+        [Fact]
+        public void SingleRemotePatchOnLargeHullSurvivesMemberAndBlockReordering()
+        {
+            _group.Grids[0] = Grid(5, 89).Grids[0];
+            var foot = Grid(6, 1).Grids[0];
+            foot.World = MatrixD.CreateTranslation(44, -2, 44);
+            _group.Grids.Add(foot);
+            _bottom = p => p.X >= 43.75 && p.Z >= 43.75 ? -2.25 : -0.25;
+            _external = _ => new[] { (SurfaceKind.Grid, 9L, -2.25) };
+            Assert.Equal(9L, Read().SupportingGrid);
+            var points = _points.ToArray();
+            _group.Grids[0].Data.Blocks.Reverse();
+            _group.Grids.Reverse();
+            _group.Hit = foot.Id;
+            Assert.Equal(9L, Read().SupportingGrid);
+            Assert.Equal(points, _points);
+        }
+
+        [Fact]
+        public void InvalidUndersideCannotSupportASinglePatch()
+        {
+            _group.Grids[0] = Grid(5, 1).Grids[0];
+            _bottom = p => Math.Abs(p.X) < 0.035 && Math.Abs(p.Z) < 0.035 ? -0.25 : (double?)null;
+            _underside = new Vector3D(double.NaN);
+            Assert.Contains("Invalid underside", Read().Failure);
+            _underside = Vector3D.Zero;
+            Assert.Equal(SupportKind.Uncertain, Read().Kind);
         }
 
         [Theory]
-        [InlineData(false)]
         [InlineData(true)]
-        public void LowerBlockOverlappingTwoWheelColumnsCountsOnce(bool reverse)
+        [InlineData(false)]
+        public void SameGridFacesAndBothApproachesMustAgreeOnRestingGap(bool reverse)
         {
-            _group.Grids.Clear();
-            _group.Hit = 3;
-            double[] x = { 0, 0.15, 0.09 };
-            for (int j = 0; j < x.Length; j++)
-            {
-                var member = Grid(j + 1, 1).Grids[0];
-                member.World = MatrixD.CreateTranslation(x[j], 1 - 0.5 * j, 0);
-                if (j < 2) member.Wheels.Add(Vector3I.Zero);
-                _group.Grids.Add(member);
-            }
-            if (reverse) _group.Grids.Reverse();
-            _contacts = _ => new[] { (SurfaceKind.Grid, 0d) };
-            var survey = Read();
-            Assert.Equal(1, survey.Samples);
-            Assert.Equal(1, survey.Floor);
-            Assert.Equal(SupportKind.Uncertain, survey.Kind);
+            _reverse = reverse;
+            _group.Grids[0] = Grid(5, 1).Grids[0];
+            _bottom = p => Math.Abs(p.X) < 0.035 && Math.Abs(p.Z) < 0.035 ? -0.25 : (double?)null;
+            _external = _ => new[] { (SurfaceKind.Grid, 9L, -0.265) };
+            _normal = new Vector3D(Math.Sqrt(0.84), 0.4, 0);
+            Assert.Equal(SupportKind.Floor, Read().Kind);
+            _otherFace = Vector3D.Up;
+            Assert.Contains("Conflicting", Read().Failure);
+            _otherFace = null;
+            _repeat = Vector3D.Up;
+            Assert.Equal(SupportKind.Uncertain, Read().Kind);
+        }
+
+        [Fact]
+        public void WallAndNonFiniteNormalsCannotConfirmAFloor()
+        {
+            _normal = Vector3D.Right;
+            Assert.Equal(SupportKind.Uncertain, Read().Kind);
+            _normal = new Vector3D(double.NaN);
+            Assert.Equal(SupportKind.Uncertain, Read().Kind);
         }
 
         [Fact]
@@ -189,8 +407,9 @@ namespace Scrapyard.UnitTests.Authoring
         {
             var grid = _group.Grids[0];
             foreach (var block in grid.Data.Blocks.Take(8)) grid.Wheels.Add(block.Min);
-            _contacts = _ => new[] { (SurfaceKind.Grid, 0d) };
-            Assert.Equal(16, Read().Samples);
+            Assert.Equal(24, Read().Samples);
+            foreach (var wheel in grid.Wheels)
+                Assert.Contains(_points, p => p.X == wheel.X * 0.5 && p.Z == wheel.Z * 0.5);
             grid.Wheels.Add(grid.Data.Blocks.Last().Min);
             Assert.Contains("eight wheels", Read().Failure);
         }

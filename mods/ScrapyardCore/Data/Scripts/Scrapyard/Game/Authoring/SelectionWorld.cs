@@ -62,7 +62,7 @@ namespace Scrapyard.Game.Authoring
             {
                 if (hits.Count > SelectionRay.MaxHits) break;
                 IMyEntity entity = h.HitEntity;
-                var hit = new SurfaceHit { Fraction = h.Fraction, Point = h.Position };
+                var hit = new SurfaceHit { Fraction = h.Fraction, Point = h.Position, Normal = h.Normal };
                 if (entity != null && !entity.Closed && !entity.MarkedForClose)
                 {
                     var grid = GridOf(entity);

@@ -280,6 +280,8 @@ namespace Scrapyard.Engine.Authoring
             {
                 var map = _world.Map(parent.World.Translation, child.World.Translation, survey == null ? 0 : survey.Body);
                 error = Measurement.Ground(parent.World, child.World, map, out values);
+                if (error != null && survey != null)
+                    error = "Terrain support found. " + error + "\nUse /sy measure fixed to keep this pose.";
             }
             if (!Allowed(owner) || !saved.Watch.Current)
             {

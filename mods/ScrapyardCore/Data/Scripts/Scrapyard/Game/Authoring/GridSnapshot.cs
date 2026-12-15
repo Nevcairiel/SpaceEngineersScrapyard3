@@ -71,12 +71,48 @@ namespace Scrapyard.Game.Authoring
                     var data = ReadBlock(block);
                     if (data == null) return "Unsupported live block geometry on grid " + grid.EntityId + ".";
                     item.Data.Blocks.Add(data);
-                    if (block.FatBlock is IMyWheel) item.Wheels.Add(block.Min);
+                    if (SolidCube(block)) item.SolidCells.Add(block.Min);
+                    if (block.FatBlock is IMyWheel)
+                    {
+                        item.Wheels.Add(block.Min);
+                        // Custom wheels can have arbitrary collision shapes.
+                        // Keep their boxes. Stock tyres can extend beyond their
+                        // cells, so retain the individual model around each hub.
+                        var definition = (MyCubeBlockDefinition)block.BlockDefinition;
+                        if (definition.Context != null && definition.Context.IsBaseGame && data.Size.X == data.Size.Z)
+                        {
+                            var model = BoundingBoxD.CreateInvalid();
+                            IncludeModel(ref model, block.FatBlock);
+                            item.RoundWheels.Add(block.Min, model);
+                            continue;
+                        }
+                    }
+                    if (block.FatBlock != null)
+                    {
+                        var models = item.Models ?? BoundingBoxD.CreateInvalid();
+                        IncludeModel(ref models, block.FatBlock);
+                        item.Models = models;
+                    }
                 }
                 group.Grids.Add(item);
             }
             result = group;
             return null;
+        }
+
+        private static bool SolidCube(IMySlimBlock block)
+        {
+            var definition = block.BlockDefinition as MyCubeBlockDefinition;
+            return definition != null && definition.HasPhysics && definition.BlockTopology == MyBlockTopology.Cube &&
+                definition.CubeDefinition != null && definition.CubeDefinition.CubeTopology == MyCubeTopology.Box;
+        }
+
+        private static void IncludeModel(ref BoundingBoxD bounds, IMyCubeBlock block)
+        {
+            var model = block.LocalAABB;
+            var local = new BoundingBoxD(model.Min, model.Max);
+            MatrixD transform = block.LocalMatrix;
+            for (int i = 0; i < 8; i++) bounds.Include(Vector3D.Transform(local.GetCorner(i), transform));
         }
 
         private static IMySlimBlock BlockAt(IMyCubeGrid grid, List<IMySlimBlock> blocks, IHitInfo hit, Vector3D start, Vector3D end)

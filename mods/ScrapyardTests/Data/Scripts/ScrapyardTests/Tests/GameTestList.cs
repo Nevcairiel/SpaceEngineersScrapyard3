@@ -34,6 +34,7 @@ namespace Scrapyard.Tests
                 new ClusterPlansTest(),
                 new PinExportTest(),
                 new LiveSelectionTest(),
+                new FarmSupportTest(),
                 new ClustersStandTest(),
                 new LoosePiecesRestTest(),
                 new HeldParentTest(),

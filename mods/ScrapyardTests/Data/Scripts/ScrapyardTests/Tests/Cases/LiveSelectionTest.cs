@@ -48,7 +48,11 @@ namespace Scrapyard.Tests.Cases
                 if (context.Tick > 10 && context.Tick < 120 && !_gear.IsLocked && _gear.LockMode == SpaceEngineers.Game.ModAPI.Ingame.LandingGearMode.ReadyToLock)
                     _gear.Lock();
                 if (context.Tick == 120 || context.Tick == 300) Check();
-                if (context.Tick == 300) CheckDelivery();
+                if (context.Tick == 300)
+                {
+                    CheckDelivery();
+                    CheckSupportShapes();
+                }
                 if (context.Tick == 301) Split();
                 if (context.Tick == 306) Merge();
                 if (context.Tick == 310)
@@ -106,6 +110,26 @@ namespace Scrapyard.Tests.Cases
             return new SelectionRay(p + side * 2, -side);
         }
 
+        private void CheckSupportShapes()
+        {
+            var world = new SelectionWorld(null, _planets);
+            LiveGroup group;
+            var ray = Aim(_grids["bed"], new Vector3I(2, 0, 2));
+            Require(world.Pick(_owner, ray.Origin, ray.Origin + ray.Direction * 4, out group) == null &&
+                group.Hit == _grids["bed"].EntityId, "Missing test floor");
+            var cells = group.Grids.Find(g => g.Id == group.Hit).SolidCells;
+            var half = new Vector3I(-4, 0, -4);
+            var slab = _grids["bed"].GetCubeBlock(half);
+            Require(slab != null && slab.BlockDefinition.Id.SubtypeName == "HalfArmorBlock", "Missing half cube");
+            Require(cells.Contains(new Vector3I(2, 0, 2)) && !cells.Contains(half),
+                "The floor proof must distinguish full and half cubes");
+            ray = Wheel("cart");
+            Require(world.Pick(_owner, ray.Origin, ray.Origin + ray.Direction * 4, out group) == null, "Missing cart");
+            int tyres = 0;
+            foreach (var member in group.Grids) tyres += member.RoundWheels.Count;
+            Require(tyres == 6, "Expected six round wheel models");
+        }
+
         private void Select(SelectionRay ray)
         {
             var result = _service.From(_owner, ray);
@@ -150,7 +174,8 @@ namespace Scrapyard.Tests.Cases
             foreach (var name in new[] { "air", "mixed" })
             {
                 var unclear = _service.Measure(_owner, Aim(_grids[name], Vector3I.Zero));
-                Require(unclear.Survey != null && unclear.Survey.Kind == SupportKind.Uncertain && unclear.Pin == null,
+                Require(unclear.Survey != null && unclear.Survey.Kind == SupportKind.Uncertain &&
+                    !unclear.Survey.SupportingGrid.HasValue && unclear.Pin == null,
                     name + " should be uncertain: " + unclear.Failure);
                 MyLog.Default.WriteLineAndConsole("ScrapyardTests: live-selection " + name + " " + Evidence(unclear.Survey) + " " + unclear.Failure);
                 if (name == "mixed") Require(unclear.Survey.Floor > 0 && unclear.Survey.Terrain > 0, "Mixed contacts missing");
@@ -216,7 +241,8 @@ namespace Scrapyard.Tests.Cases
 
         private static string Evidence(Support s)
         {
-            return "samples=" + s.Samples + " grid=" + s.Floor + " terrain=" + s.Terrain +
+            return "samples=" + s.Samples + " casts=" + s.Casts + " misses=" + s.Misses +
+                " grid=" + s.Floor + " terrain=" + s.Terrain + " identity=" + s.GridEvidence + " " + s.SupportingGrid +
                 " gap(m)=" + s.MinGap + ".." + s.MaxGap;
         }
 
@@ -229,6 +255,13 @@ namespace Scrapyard.Tests.Cases
                 (r.Child == null ? "" : " hit=" + r.Child.Hit + " block=" + r.Child.Block + " grids=" + r.Child.Count));
             Require(r.Failure == null && r.Pin.Placement.OnGround == ground && r.Generation == _generation &&
                 r.Child.Count == count && r.Child.Reference == _grids[name].EntityId && (s == null) == (name == "station"), detail);
+            if (s == null) return;
+            Require(s.Samples <= 24 && s.Casts <= 72, detail);
+            if (ground) Require(s.GridEvidence == GridSupport.Absent && !s.SupportingGrid.HasValue, detail);
+            else Require(s.GridEvidence == GridSupport.Unique && s.SupportingGrid == _grids["station"].EntityId &&
+                r.Parent.Reference == _grids["parent"].EntityId, detail);
+            var manual = _service.Measure(_owner, ray, ground ? PinMode.Ground : PinMode.Fixed);
+            Require(manual.Survey == null && manual.Pin != null && manual.Pin.Xml == r.Pin.Xml, detail);
         }
 
         // Use the tracking case's real spawned Farm before it starts removing grids.
@@ -371,6 +404,7 @@ namespace Scrapyard.Tests.Cases
             for (int x = name == "half" ? 0 : -n; x <= n; x++)
                 for (int z = -n; z <= n; z++)
                     grid.CubeBlocks.Add(Armour(x, 0, z));
+            if (name == "bed") grid.CubeBlocks[0].SubtypeName = "HalfArmorBlock";
             if (name == "gear")
             {
                 grid.CubeBlocks.Clear();

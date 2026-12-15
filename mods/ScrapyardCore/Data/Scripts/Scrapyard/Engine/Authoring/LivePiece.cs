@@ -19,6 +19,21 @@ namespace Scrapyard.Engine.Authoring
         public Vector3D Linear, Angular;
         public readonly GridData Data = new GridData();
         public readonly HashSet<Vector3I> Wheels = new HashSet<Vector3I>();
+        public readonly HashSet<Vector3I> SolidCells = new HashSet<Vector3I>();
+        public readonly Dictionary<Vector3I, BoundingBoxD> RoundWheels = new Dictionary<Vector3I, BoundingBoxD>();
+        // Model bounds in grid coordinates supplement the occupied cells for
+        // contact checks only. They never change the exported frame.
+        public BoundingBoxD? Models;
+
+        public BoundingBoxD? SupportBounds()
+        {
+            var cells = GridBoxes.Of(Data, null);
+            if (!cells.HasValue) return null;
+            var box = new BoundingBoxD(cells.Value.Min, cells.Value.Max);
+            if (Models.HasValue) box.Include(Models.Value);
+            foreach (var model in RoundWheels.Values) box.Include(model);
+            return box;
+        }
     }
 
     public sealed class LiveGroup

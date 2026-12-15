@@ -23,6 +23,7 @@ pieces-stand
 example-clusters-planned
 pin-export
 live-selection
+farm-support
 example-clusters-stand
 loose-pieces-rest
 held-parent

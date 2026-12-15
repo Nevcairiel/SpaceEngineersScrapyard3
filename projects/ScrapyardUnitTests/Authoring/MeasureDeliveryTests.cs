@@ -219,6 +219,44 @@ namespace Scrapyard.UnitTests.Authoring
             if (!export) Assert.Contains("spawns with T/Shed", _lines.Last());
         }
 
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void UnresolvedOverhangAndMissingMapPreserveFromAndClipboard(bool local)
+        {
+            StartDelivery(local);
+            Action<string> run = local ? Type : Deliver;
+            run("measure from");
+            _world.Target = SupportTests.Grid(2);
+            _copies.Add("marker");
+            _world.Overhang = true;
+            run("measure");
+            Assert.Contains("Terrain may also support", _lines.Last());
+            Assert.Contains("/sy measure fixed", _lines.Last());
+            _world.Overhang = false;
+            _world.SupportType = SurfaceKind.Terrain;
+            _world.NoMap = true;
+            run("measure");
+            Assert.Contains("Terrain support found", _lines.Last());
+            Assert.Contains("/sy measure fixed", _lines.Last());
+            Assert.Equal("marker", Assert.Single(_copies));
+            Assert.NotNull(_client.From);
+            _world.NoMap = false;
+            _world.Target.Grids[0].World = MatrixD.CreateRotationX(Math.PI / 2);
+            run("measure");
+            Assert.Contains("Terrain support found", _lines.Last());
+            Assert.Contains("nearly vertical", _lines.Last());
+            Assert.Equal("marker", Assert.Single(_copies));
+            _world.Target.Grids[0].World = MatrixD.CreateRotationZ(Math.PI);
+            run("measure");
+            Assert.Contains("Ground resets pitch and roll.", _lines.Last());
+            Assert.Contains("/sy measure fixed", _lines.Last());
+            Assert.Contains("OnGround", _copies.Last());
+            run("measure ground");
+            Assert.Equal(3, _copies.Count);
+            Assert.Equal(_copies[1], _copies[2]);
+        }
+
         [Fact]
         public void UncertainSupportGivesContactsAndAUsefulRemedy()
         {
@@ -228,7 +266,7 @@ namespace Scrapyard.UnitTests.Authoring
             _world.OverlappingDeck = true;
             Deliver("measure");
             Assert.Contains("overlap", _lines.Last());
-            Assert.Contains("Contacts on grids 0, on terrain 0 (16 samples)", _lines.Last());
+            Assert.Contains("Contacts on grids 0, on terrain 0 (24 samples)", _lines.Last());
             Assert.Contains("On a deck use /sy measure fixed", _lines.Last());
             Assert.Empty(_copies);
             Deliver("measure fixed");

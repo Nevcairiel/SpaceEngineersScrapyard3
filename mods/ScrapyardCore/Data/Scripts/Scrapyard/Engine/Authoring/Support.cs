@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using Scrapyard.Engine.Prefabs;
 using VRageMath;
 
 namespace Scrapyard.Engine.Authoring
@@ -8,39 +7,41 @@ namespace Scrapyard.Engine.Authoring
     public interface ISupportRays
     {
         void Cast(Vector3D start, Vector3D end, List<SurfaceHit> hits);
+        SupportArea Nearby(LiveGroup child, BoundingBoxD bounds, Vector3D down, SurfaceHit floor);
+    }
+
+    // Independent coverage check. Empty means the search excluded that kind.
+    public sealed class SupportArea
+    {
+        public readonly HashSet<long> Grids = new HashSet<long>();
+        public readonly HashSet<long> Terrain = new HashSet<long>();
+        public bool ExtraGrids, TerrainClear;
     }
 
     public enum SupportKind { Uncertain, Floor, Terrain }
+    public enum GridSupport { Unresolved, Absent, Unique, Multiple }
 
-    /// <summary>One survey of the current child. Every column is distinct, including the wheels.</summary>
     public sealed class Support
     {
-        // Measured terrain gaps up to 85 mm. The controlled deck differed from the
-        // requested gap by about 2 mm. Keep a dead band on both sides of 100 mm.
-        public const double Reach = 0.1, Noise = 0.003;
-        private const int Minimum = 2;
-        public int Samples, Floor, Terrain;
+        public const int MaxColumns = 24, MaxCasts = 72;
+        private const double Tie = 0.003, TerrainOffset = 0.05;
+        // A settled inverted plate penetrated a deck by 26.4 mm after a drop.
+        // Include 3 mm scatter on that side only. Air gaps still stop at 8 mm.
+        private const double DeckOverlap = 0.030, TerrainOverlap = 0.026;
+        public int Samples, Casts, Floor, Terrain, Misses;
         public long Body;
         public double? MinGap, MaxGap;
         public string Failure;
         public bool NoGravity;
-        public SupportKind Kind
-        {
-            get
-            {
-                if (Failure != null || Floor + Terrain < Minimum || (Floor != 0 && Terrain != 0)) return SupportKind.Uncertain;
-                return Floor != 0 ? SupportKind.Floor : SupportKind.Terrain;
-            }
-        }
-
-        private struct Column
-        {
-            public Vector3D Centre;
-            public double Half, Depth;
-        }
+        public SupportKind Kind { get; private set; }
+        public GridSupport GridEvidence { get; private set; }
+        public long? SupportingGrid { get; private set; }
 
         private readonly List<SurfaceHit> _hits = new List<SurfaceHit>();
-        private readonly List<Column> _columns = new List<Column>();
+        private readonly List<Vector3D> _patches = new List<Vector3D>();
+        private readonly HashSet<long> _floors = new HashSet<long>();
+        private SurfaceHit _floor;
+        private Vector3D _down, _tilt;
 
         public static Support Read(LiveGroup group, Vector3D down, ISupportRays rays)
         {
@@ -56,91 +57,52 @@ namespace Scrapyard.Engine.Authoring
 
         private void Survey(LiveGroup group, Vector3D down, ISupportRays rays)
         {
-            var main = group.Grids[0];
-            foreach (var grid in group.Grids)
-                if (grid.Data.Blocks.Count > main.Data.Blocks.Count) main = grid;
-            var basis = main.World;
-            Vector3D right = Vector3D.Cross(basis.Forward, down);
-            if (right.LengthSquared() < 0.01) right = Vector3D.Cross(basis.Up, down);
-            right.Normalize();
-            Vector3D along = Vector3D.Cross(down, right);
-            var extent = BoundingBoxD.CreateInvalid();
-            foreach (var grid in group.Grids)
-            {
-                foreach (var block in grid.Data.Blocks)
-                {
-                    var box = GridBoxes.OfBlock(grid.Data, block);
-                    Vector3D p = Vector3D.Transform((Vector3D)box.Center, grid.World) - basis.Translation;
-                    var centre = new Vector3D(Vector3D.Dot(p, right), 0, Vector3D.Dot(p, along));
-                    Vector3D size = box.Size;
-                    var half = new Vector3D(Half(size, grid.World, right), 0, Half(size, grid.World, along));
-                    extent.Include(centre - half);
-                    extent.Include(centre + half);
-                }
-            }
-
-            var bins = new Column[16];
-            int wheels = 0;
-            foreach (var grid in group.Grids)
-            {
-                foreach (var block in grid.Data.Blocks)
-                {
-                    var box = GridBoxes.OfBlock(grid.Data, block);
-                    Vector3D p = Vector3D.Transform((Vector3D)box.Center, grid.World);
-                    Vector3D delta = p - basis.Translation;
-                    double half = Half(box.Size, grid.World, down);
-                    var column = new Column { Centre = p, Half = half, Depth = Vector3D.Dot(delta, down) + half };
-                    if (grid.Wheels.Contains(block.Min))
-                    {
-                        if (++wheels > 8) { Failure = "More than eight wheels."; return; }
-                        _columns.Add(column);
-                    }
-                    int index = Bin(Vector3D.Dot(delta, right), extent.Min.X, extent.Size.X)
-                        + 4 * Bin(Vector3D.Dot(delta, along), extent.Min.Z, extent.Size.Z);
-                    if (bins[index].Half == 0 || column.Depth > bins[index].Depth) bins[index] = column;
-                }
-            }
-            foreach (var bin in bins) if (bin.Half > 0) _columns.Add(bin);
-            SeparateColumns(down);
-            foreach (var c in _columns) Sample(group, c, down, rays);
+            _down = down;
+            var side = Vector3D.Normalize(Vector3D.Cross(down, Math.Abs(down.Y) < 0.9 ? Vector3D.Up : Vector3D.Right));
+            // Rays parallel to a world axis can miss whole rows on the terrain.
+            _tilt = Vector3D.Normalize(down + (side + Vector3D.Cross(down, side)) * 0.01234);
+            var columns = new SupportColumns(group, down);
+            if (columns.Failure != null) { Failure = columns.Failure; return; }
+            Vector3D point;
+            SupportColumns.Tyre wheel;
+            while (Samples < MaxColumns && columns.Next(out point, out wheel)) Sample(group, point, rays, wheel);
             if (Floor > 0 && Terrain > 0) Failure = "Both grid and terrain support.";
-            else if (Failure == null && Floor + Terrain < Minimum) Failure = "Too few independent contacts.";
-        }
-
-        private static int Bin(double value, double min, double size)
-        {
-            return Math.Max(0, Math.Min(3, (int)(4 * (value - min) / size)));
-        }
-
-        private static double Half(Vector3D size, MatrixD world, Vector3D axis)
-        {
-            return 0.5 * (size.X * Math.Abs(Vector3D.Dot(world.Right, axis))
-                + size.Y * Math.Abs(Vector3D.Dot(world.Up, axis)) + size.Z * Math.Abs(Vector3D.Dot(world.Backward, axis)));
-        }
-
-        // A low block may overlap two wheel columns which do not overlap one
-        // another. Choose lowest first, keeping wheel priority on equal depths.
-        private void SeparateColumns(Vector3D down)
-        {
-            for (int j = 0; j < _columns.Count; j++)
+            if (Failure != null) return;
+            if (Floor + Terrain == 0)
             {
-                int lowest = j;
-                for (int k = j + 1; k < _columns.Count; k++)
-                    if (_columns[k].Depth > _columns[lowest].Depth) lowest = k;
-                var column = _columns[lowest];
-                _columns.RemoveAt(lowest);
-                _columns.Insert(j, column);
-                for (int k = _columns.Count - 1; k > j; k--)
-                {
-                    var delta = _columns[k].Centre - column.Centre;
-                    var horizontal = delta - down * Vector3D.Dot(delta, down);
-                    if (horizontal.LengthSquared() < 0.01) _columns.RemoveAt(k);
-                }
+                Failure = "No resting contact found.";
+                return;
+            }
+            var area = rays.Nearby(group, columns.Bounds, down, _floor);
+            if (area == null) { Failure = "Could not check nearby surfaces."; return; }
+            if (Terrain > 0)
+            {
+                if (area.Grids.Count != 0 || area.ExtraGrids)
+                { Failure = "A nearby grid may also support this build."; return; }
+                if (area.Terrain.Count != 1 || !area.Terrain.Contains(Body))
+                { Failure = "Could not verify the terrain body."; return; }
+                Kind = SupportKind.Terrain;
+                GridEvidence = GridSupport.Absent;
+                return;
+            }
+            if (area.Terrain.Count != 0 && (area.Terrain.Count != 1 || !area.TerrainClear))
+            { Failure = "Terrain may also support this build."; return; }
+            foreach (long id in _floors)
+                if (!area.Grids.Contains(id) && (id == _floor.Id || !area.ExtraGrids))
+                { Failure = "Could not verify the supporting grid."; return; }
+            Kind = SupportKind.Floor;
+            if (_floors.Count > 1) GridEvidence = GridSupport.Multiple;
+            else if (!_tied && !area.ExtraGrids && area.Grids.Count == 1)
+            {
+                GridEvidence = GridSupport.Unique;
+                SupportingGrid = _floor.Id;
             }
         }
 
         private bool Cast(ISupportRays rays, Vector3D start, Vector3D end)
         {
+            if (Casts >= MaxCasts) return false;
+            Casts++;
             _hits.Clear();
             rays.Cast(start, end, _hits);
             if (_hits.Count > SelectionRay.MaxHits) return false;
@@ -149,64 +111,135 @@ namespace Scrapyard.Engine.Authoring
             return true;
         }
 
-        private void Sample(LiveGroup group, Column c, Vector3D down, ISupportRays rays)
+        private void Sample(LiveGroup group, Vector3D p, ISupportRays rays, SupportColumns.Tyre wheel)
         {
             Samples++;
-            Vector3D low = c.Centre + down * (c.Half + 0.65);
-            if (!Cast(rays, low, c.Centre - down * 0.1)) { Failure = "Invalid underside cast."; return; }
+            if (!Cast(rays, p + _down * 2, p - _down * 4)) { Failure = "Invalid underside cast."; return; }
             SurfaceHit bottom = default(SurfaceHit);
             foreach (var hit in _hits)
-                if (hit.Kind == SurfaceKind.Grid && group.Contains(hit.Id) && (bottom.Id == 0 || hit.Fraction < bottom.Fraction))
-                    bottom = hit;
-            if (bottom.Id == 0) { Failure = "A sample missed the underside of this build."; return; }
-
-            // Start above the contact window so we can detect a deck overlapping
-            // the underside. Seeing terrain through that deck cannot prove ground support.
-            if (!Cast(rays, bottom.Point - down * 0.15, bottom.Point + down)) { Failure = "Invalid support cast."; return; }
-            double best = double.MaxValue;
-            SurfaceHit support = default(SurfaceHit);
-            bool measuredGap = false;
-            foreach (var hit in _hits)
             {
-                if (hit.Kind == SurfaceKind.Grid && group.Contains(hit.Id)) continue;
-                double gap = Vector3D.Dot(hit.Point - bottom.Point, down);
-                if (gap > Reach + Noise) { measuredGap = true; continue; }
-                if (gap < -Reach - Noise)
-                {
-                    if (hit.Kind != SurfaceKind.Grid && hit.Kind != SurfaceKind.Terrain) continue;
-                    Failure = "A grid or terrain overlaps the underside beyond the contact limit.";
-                    return;
-                }
-                if (gap >= best) continue;
-                best = gap;
-                support = hit;
+                if (hit.Kind != SurfaceKind.Grid || !group.Contains(hit.Id)) continue;
+                if (!PiecePose.Unit(hit.Normal)) { Failure = "Invalid underside surface."; return; }
+                if (bottom.Id == 0 || hit.Fraction < bottom.Fraction) bottom = hit;
             }
-            if (best == double.MaxValue)
+            if (bottom.Id == 0) { Misses++; return; }
+
+            SurfaceHit hit1;
+            if (!First(group, rays, bottom.Point, _tilt, bottom.Point, out hit1, wheel != null))
             {
-                if (!measuredGap) Failure = "A sample found no surface within 1 m below this build.";
+                if (wheel != null && Samples < MaxColumns && Failure == null && hit1.Id != 0 &&
+                    PiecePose.Unit(hit1.Normal) && Vector3D.Dot(hit1.Normal, -_down) > 0.2)
+                    Tread(group, rays, wheel, bottom.Point, hit1.Normal);
                 return;
             }
-            if (!MinGap.HasValue || best < MinGap.Value) MinGap = best;
-            if (!MaxGap.HasValue || best > MaxGap.Value) MaxGap = best;
-            if (Math.Abs(best) >= Reach - Noise) { Failure = "Contact at the measurement limit."; return; }
-            foreach (var hit in _hits)
+            double gap = Vector3D.Dot(bottom.Point - hit1.Point, hit1.Normal);
+
+            // Check the patch with another approach, aimed through the same external
+            // point. The nearer surface must agree, even for an isolated small foot.
+            var reverse = Vector3D.Normalize(_down * 2 - _tilt);
+            var through = hit1.Point - reverse * (Vector3D.Dot(hit1.Point - bottom.Point, _down) / Vector3D.Dot(reverse, _down));
+            SurfaceHit hit2;
+            if (!First(group, rays, through, reverse, bottom.Point, out hit2)) return;
+            if (hit2.Id != hit1.Id || hit2.Kind != hit1.Kind ||
+                (hit1.Point - hit2.Point).LengthSquared() > 0.000025) return;
+            if (hit1.Kind == SurfaceKind.Grid)
             {
-                if (hit.Kind == SurfaceKind.Grid && group.Contains(hit.Id)) continue;
-                if (Math.Abs(Vector3D.Dot(hit.Point - bottom.Point, down) - best) > Noise) continue;
-                if (support.Kind != hit.Kind || (hit.Kind == SurfaceKind.Terrain && support.Id != hit.Id))
+                _floors.Add(hit1.Id);
+                if (_floor.Id == 0 || hit1.Id < _floor.Id) _floor = hit1;
+            }
+            else
+            {
+                if (Body != 0 && Body != hit1.Id) { Failure = "Different terrain bodies."; return; }
+                Body = hit1.Id;
+            }
+            foreach (var patch in _patches)
+            {
+                var delta = bottom.Point - patch;
+                if ((delta - _down * Vector3D.Dot(delta, _down)).LengthSquared() < 0.01)
                 {
-                    Failure = "Tied support surfaces.";
+                    if (Body != 0 && _floors.Count != 0) Failure = "Both grid and terrain support.";
                     return;
                 }
             }
-            if (support.Kind == SurfaceKind.Grid && support.Id != 0) Floor++;
-            else if (support.Kind == SurfaceKind.Terrain && support.Id != 0)
-            {
-                if (Body != 0 && Body != support.Id) Failure = "Different terrain bodies.";
-                Body = support.Id;
-                Terrain++;
-            }
-            else Failure = "Unknown support surface.";
+            _patches.Add(bottom.Point);
+            if (hit1.Kind == SurfaceKind.Grid) Floor++;
+            else Terrain++;
+            if (!MinGap.HasValue || gap < MinGap.Value) MinGap = gap;
+            if (!MaxGap.HasValue || gap > MaxGap.Value) MaxGap = gap;
         }
+
+        // A wheel on a slope touches away from the hub. Measure its radius
+        // from the collision surface, then aim in the rolling plane. A wide
+        // tyre can also have a recessed centre between the tread bands.
+        private void Tread(LiveGroup group, ISupportRays rays, SupportColumns.Tyre wheel,
+            Vector3D bottom, Vector3D normal)
+        {
+            var axis = Vector3D.Normalize(wheel.Axle);
+            var radial = normal - axis * Vector3D.Dot(normal, axis);
+            if (radial.LengthSquared() < 0.04) return;
+            double radius = Vector3D.Cross(bottom - wheel.Hub, axis).Length();
+            var aim = wheel.Hub - Vector3D.Normalize(radial) * radius;
+            var shift = aim - bottom;
+            int before = _patches.Count;
+            if (Vector3D.Cross(shift, _down).LengthSquared() >= 0.0004)
+                Sample(group, aim, rays, null);
+            if (Samples < MaxColumns && Failure == null && before == _patches.Count && wheel.Axle.Length() > 0.5)
+                Sample(group, aim - wheel.Axle * 0.19, rays, null);
+        }
+
+        private bool Resting(SurfaceHit hit, Vector3D bottom)
+        {
+            if (hit.Id == 0 || !PiecePose.Unit(hit.Normal)) { Failure = "Invalid support surface."; return false; }
+            if (Vector3D.Dot(hit.Normal, -_down) <= 0.2) return false;
+            bool terrain = hit.Kind == SurfaceKind.Terrain;
+            double residual = Vector3D.Dot(bottom - hit.Point, hit.Normal) - (terrain ? TerrainOffset : 0);
+            if (residual < -(terrain ? TerrainOverlap : DeckOverlap))
+            { Failure = "A surface overlaps the underside."; return false; }
+            return residual <= 0.008;
+        }
+
+        private bool First(LiveGroup group, ISupportRays rays, Vector3D p, Vector3D direction,
+            Vector3D bottom, out SurfaceHit first, bool wheel = false)
+        {
+            first = default(SurfaceHit);
+            // Leave the entire 150 mm overlap check inside the tilted segment.
+            if (!Cast(rays, p - direction * (0.1501 / Vector3D.Dot(direction, _down)), p + direction))
+            { Failure = "Invalid support cast."; return false; }
+            double best = double.MaxValue;
+            foreach (var hit in _hits)
+            {
+                if (hit.Kind == SurfaceKind.Grid && group.Contains(hit.Id)) continue;
+                double gap = Vector3D.Dot(hit.Point - p, direction);
+                if (gap > (wheel ? 0.5 : 0.105)) continue;
+                if (hit.Kind != SurfaceKind.Grid && hit.Kind != SurfaceKind.Terrain)
+                {
+                    if (gap >= -0.105 && gap <= 0.105) Failure = "Unknown support surface.";
+                    continue;
+                }
+                if (gap < -DeckOverlap) { Failure = "A surface overlaps the underside."; return false; }
+                if (gap < best || (gap == best && (hit.Id < first.Id || (hit.Id == first.Id &&
+                    Vector3D.Dot(hit.Normal, _down) < Vector3D.Dot(first.Normal, _down)))))
+                { best = gap; first = hit; }
+            }
+            if (best == double.MaxValue) { Misses++; return false; }
+            // More distant hits may guide a tyre probe, never decide the mode.
+            if (best > 0.105) return false;
+            bool resting = Resting(first, bottom);
+            foreach (var hit in _hits)
+            {
+                if (hit.Kind == SurfaceKind.Grid && group.Contains(hit.Id)) continue;
+                if (Math.Abs(Vector3D.Dot(hit.Point - p, direction) - best) > Tie) continue;
+                if (hit.Kind != first.Kind || (first.Kind == SurfaceKind.Terrain && hit.Id != first.Id))
+                { Failure = "Tied support surfaces."; return false; }
+                if (first.Kind == SurfaceKind.Grid && hit.Id != first.Id) _tied = true;
+                // At a seam even two faces of one grid can disagree about
+                // the gap. Never use list order to turn clearance into contact.
+                if (Resting(hit, bottom) != resting)
+                { Failure = "Conflicting support readings."; return false; }
+            }
+            return resting;
+        }
+
+        private bool _tied;
     }
 }

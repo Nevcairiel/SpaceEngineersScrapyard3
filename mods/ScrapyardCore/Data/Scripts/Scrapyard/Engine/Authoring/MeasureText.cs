@@ -86,6 +86,11 @@ namespace Scrapyard.Engine.Authoring
                     lines.Add("XZ  " + Number(m.OffsetMetres.X) + ", " + Number(m.OffsetMetres.Z) + " m");
                     lines.Add("Yaw  " + Number(m.YawRadians * 180 / Math.PI) + "\u00b0");
                     lines.Add(m.Note);
+                    if (!child.RequiresGround)
+                    {
+                        lines.Add("Ground resets pitch and roll.");
+                        lines.Add("Keep this pose with /sy measure fixed.");
+                    }
                 }
             }
             if (result.From.Warning != null) lines.Add(ReportText.Safe(result.From.Warning));

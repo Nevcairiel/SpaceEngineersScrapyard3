@@ -49,7 +49,7 @@ namespace Scrapyard.UnitTests.Authoring
             public LiveGroup Parent = SupportTests.Grid(1);
             public Vector3D DownAxis = Vector3D.Down;
             public SurfaceKind SupportType = SurfaceKind.Grid;
-            public bool OverlappingDeck;
+            public bool OverlappingDeck, Overhang;
             public World(SelectionAccess access = null)
             {
                 Access = access ?? new SelectionAccess(() => Host, () => Online, id => id == 7 ? Player : Visitor,
@@ -61,20 +61,29 @@ namespace Scrapyard.UnitTests.Authoring
             {
                 return NoMap ? null : GroundMap.Current(Vector3D.Zero, Vector3D.Up, null);
             }
+            public SupportArea Nearby(LiveGroup child, BoundingBoxD bounds, Vector3D down, SurfaceHit floor)
+            {
+                var area = new SupportArea();
+                if (SupportType == SurfaceKind.Grid) area.Grids.Add(999);
+                else area.Terrain.Add(999);
+                if (Overhang) area.Terrain.Add(998);
+                return area;
+            }
+
             public void Cast(Vector3D start, Vector3D end, List<SurfaceHit> hits)
             {
                 Casts++;
                 bool own = start.Y < end.Y;
                 if (!own && OverlappingDeck)
                 {
-                    double deck = (0.15 - 0.114) / 1.15;
+                    double deck = (0.1501 - 0.114) / (start.Y - end.Y);
                     hits.Add(new SurfaceHit { Fraction = deck, Point = start + (end - start) * deck,
-                        Id = 998, Kind = SurfaceKind.Grid });
+                        Id = 998, Kind = SurfaceKind.Grid, Normal = Vector3D.Up });
                 }
-                double gap = OverlappingDeck ? 0.085 : 0;
-                double f = own ? 0.6 : (0.15 + gap) / 1.15;
+                double gap = OverlappingDeck ? 0.085 : SupportType == SurfaceKind.Terrain ? 0.05 : 0;
+                double f = own ? 0.6 : (0.1501 + gap) / (start.Y - end.Y);
                 hits.Add(new SurfaceHit { Fraction = f, Point = start + (end - start) * f,
-                    Id = own ? Target.Hit : 999, Kind = own ? SurfaceKind.Grid : SupportType });
+                    Id = own ? Target.Hit : 999, Kind = own ? SurfaceKind.Grid : SupportType, Normal = Vector3D.Up });
             }
             public string Pick(SelectionOwner owner, Vector3D start, Vector3D end, out LiveGroup group)
             {
@@ -313,12 +322,13 @@ namespace Scrapyard.UnitTests.Authoring
             var floor = _service.Measure(_local, _ray);
             Assert.False(floor.Pin.Placement.OnGround);
             Assert.Equal(1, floor.Parent.Reference);
+            Assert.Equal(999, floor.Survey.SupportingGrid);
             _world.SupportType = SurfaceKind.Terrain;
             var terrain = _service.Measure(_local, _ray);
             Assert.True(terrain.Pin.Placement.OnGround);
             Assert.Contains("current pivots", terrain.Pin.Note);
             Assert.Equal(generation, terrain.Generation);
-            Assert.Equal(64, _world.Casts);
+            Assert.Equal(2 * Support.MaxCasts, _world.Casts);
             _world.NoMap = true;
             _world.DownAxis = Vector3D.Zero;
             var advice = _service.Measure(_local, _ray).Failure;
@@ -326,7 +336,7 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.DoesNotContain("/sy measure ground", advice);
             Assert.NotNull(_service.Measure(_local, _ray, PinMode.Fixed).Pin);
             Assert.Null(_service.Measure(_local, _ray, PinMode.Ground).Pin);
-            Assert.Equal(64, _world.Casts);
+            Assert.Equal(2 * Support.MaxCasts, _world.Casts);
             Assert.Equal(1, _service.Count);
         }
 

@@ -10,7 +10,7 @@ namespace Scrapyard.Engine.Authoring
     {
         public SurfaceKind Kind;
         public long Id;
-        public Vector3D Point;
+        public Vector3D Point, Normal;
         public double Fraction;
     }
 
@@ -63,7 +63,7 @@ namespace Scrapyard.Engine.Authoring
             if (first.Kind != SurfaceKind.Grid || first.Id == 0) return "Another object blocks the target.";
             foreach (var hit in hits)
                 if (hit.Kind != SurfaceKind.Self && (hit.Id != first.Id || hit.Kind != first.Kind)
-                    && (hit.Fraction - first.Fraction) * 150 <= Support.Noise)
+                    && (hit.Fraction - first.Fraction) * 150 <= 0.003)
                     return "Two surfaces meet under the crosshair. Aim farther from the edge.";
             return null;
         }
