@@ -98,7 +98,7 @@ Code paths below are relative to the
 | 5a | Content schema metadata | Cover every manifest and content XML element and attribute, including context-specific rules. |
 | 5b | Valid content regression coverage | Compare the complete resolved values and their sources for both sets of valid XML examples. |
 | 6 | Diagnostics | Check personal director status in chat, copy a runtime report and trace validation errors to their sources. |
-| 7–10 | Authoring checkpoint | Reproduce the car in the hangar from chat and verify settings independently of the handheld item. |
+| 7–10, including 8a | Authoring checkpoint | Reproduce the car in the hangar from chat and verify settings independently of the handheld item. |
 | 11 | Batch measurement | Copy several complete slots for one parent in selection order. |
 | 12 | Handheld authoring tool | Grant and equip one item, measure and export, then re-equip with the last choices intact. |
 | 13 | Ground contact | Compare terrain samples and preview a change to `GroundOffset`. |
@@ -863,7 +863,9 @@ Compare transforms before physics settles the grids.
 
 ### Task 8 — Select live pieces and retain the parent
 
-[Detailed Task 8 plan](2026-12-15-phase-11-task-8-live-selection.md)
+[Approved Task 8 plan](2026-12-15-phase-11-task-8-live-selection.md) and
+[results](../Scrapyard-Implementation-Notes.md#phase-11-task-8-live-selection).
+Task 9 connects these world operations to the active camera and chat.
 
 **Primary workflow.** Measure nearby pieces directly when the local
 player hosts the world, whether offline or online. Only remote players
@@ -916,8 +918,10 @@ Before choosing the contact tolerance and minimum count, repeat the
 resting plate test at the original site and at nearby offsets. Explain
 the nine missing terrain hits out of sixteen, or treat readings that
 could hide mixed support as uncertain. Test gaps just inside and
-outside 0.10 m on either side of the underside. A hit far above the
-underside must not mask a valid contact below it. Include a multi-block
+outside 0.10 m on either side of the underside. Ignore unrelated
+objects above the window. A detected external grid or terrain surface
+overlapping the underside beyond the window makes the column uncertain.
+Do not infer ground from terrain behind that deck. Include a multi-block
 subgrid whose collision shape extends beyond its occupied cells.
 Resolve the exact block or report ambiguity without guessing.
 
@@ -939,6 +943,22 @@ ray order, self hits, missing contacts, mixed support and both overrides.
 Test a static station selected through its moving subgrid, refusal of
 an explicit fixed pin, and a separate dynamic vehicle parked on the
 same station floor. Only the vehicle should use fixed placement.
+
+### Task 8a — Prefer a static grid for measurement
+
+Separate subtask after Task 8 and before chat delivery. Give it its
+own plan, review, approval and commits. Keep Keen's spawn reference
+and the authored pivot unchanged. Use a surviving static grid as the
+measurement reference when available. Picking the static bridge in
+Rail Bridge 1A should recover the structure frame even after a separate
+cart moves. Picking the cart should measure the cart alone.
+
+Distinguish groups that were separate in the processed prefab from
+damage to a group. Verify the original group against tracking and live
+mechanical membership. Require the reference group to remain intact
+for an authored result. Check selection lifetime, the exported pin
+and unchanged spawning on the real bridge. Keep support calibration
+and chat delivery separate.
 
 ### Task 9 — Deliver the measurement to the requesting client
 

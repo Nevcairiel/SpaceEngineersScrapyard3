@@ -1,6 +1,6 @@
 # Scrapyard rebuild without MES: design
 
-**Status, 2026-12-15.** Phase 11 is complete through Task 7. This document also
+**Status, 2026-12-15.** Phase 11 is complete through Task 8. This document also
 describes intended features for later phases. The
 [current handoff](plans/2026-12-15-phase-11-handoff.md) records the
 tested baseline and the [roadmap](plans/2026-12-09-roadmap.md#phase-11-planning-inputs)
@@ -2211,8 +2211,11 @@ over 240 KiB is refused in full.
   `Pinned` element. Fixed placement uses `Offset`, `Forward` and `Up`.
   Ground placement uses `OnGround="true"`, horizontal `Offset` and `Yaw`.
   The [geometry and XML export](Scrapyard-Implementation-Notes.md#phase-11-task-7-relative-placement)
-  are implemented. The live selection and chat workflow below follow
-  in Tasks 8 and 9. A ground measurement of current pivots describes a
+  and [live selection](Scrapyard-Implementation-Notes.md#phase-11-task-8-live-selection)
+  are implemented. The local host can call the same world service
+  directly in offline and online worlds. Guests need a current session
+  on the server. Task 9 adds chat, the active camera and clipboard.
+  A ground measurement of current pivots describes a
   new layout. A previous standing displacement or a fixed ancestor's
   frame can change the original map offset.
   - *Handheld selection.* Cycle From, Measure, Add and Export.
@@ -2227,9 +2230,14 @@ over 240 KiB is refused in full.
     ground placement immediately and explains why. Reject explicit
     `fixed` for that child. A station qualifies even when the selected
     block is on a moving subgrid. For a fully dynamic child the server
-    checks support using several short downward rays, ignoring its own
-    mechanical group. Terrain support selects ground-relative placement. A grid
-    floor or vehicle bed selects exact placement relative to the chosen
+    checks up to 24 separate columns. Each samples the underside from
+    below and looks down for external support, ignoring the whole child.
+    Require two independent contacts and no unresolved columns. The
+    contact limit is 100 mm with 3 mm of uncertainty on either side.
+    A detected grid or terrain overlap deeper than that band makes
+    the column uncertain even when a lower surface is in range.
+    Terrain support selects ground-relative placement. A grid floor or
+    vehicle bed selects exact placement relative to the chosen
     parent. Chat explains the choice. Mixed or uncertain support keeps
     the parent and clipboard intact and prompts the author to use
     `/sy measure ground` or `/sy measure fixed`.

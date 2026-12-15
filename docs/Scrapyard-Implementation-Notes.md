@@ -3,7 +3,7 @@
 These notes distinguish findings from the installed game code, automated
 test results and player observations. For the current baseline, start with
 the [current handoff](plans/2026-12-15-phase-11-handoff.md) and
-[Task 7 results](#phase-11-task-7-relative-placement). The [design](Scrapyard-Reimplementation-Design.md)
+[Task 8 results](#phase-11-task-8-live-selection). The [design](Scrapyard-Reimplementation-Design.md)
 also includes proposals for later phases.
 
 ## HUD markers: screen-space ModAPI (WF3)
@@ -5610,6 +5610,147 @@ from a fixed inverse for ground and accepting yaw with explicit axes.
 independent .NET Framework probe also passed 2,000 nested placements
 on a tilted radial map at world coordinates of 10⁸ m. Task 8 must
 establish that both pieces share the supplied map.
+
+### Phase 11 Task 8 live selection
+
+**World operations, 2026-12-15.** The [approved plan](plans/2026-12-15-phase-11-task-8-live-selection.md)
+is commit `2d3f604`. `SelectionService` keeps one parent per admin.
+The local player hosting an offline or online world can call it directly
+without a signal peer. A guest needs a verified player instance, sender
+and peer. Changing worlds, disconnects, a replaced peer or lost permissions
+end the selection when observed. A failed pick leaves a valid parent
+alone. Only selected parents have event handlers. A split, merge,
+mechanical membership change or close invalidates the watch immediately.
+The 60-tick sweep checks ownership and event flags. Measurements verify
+the actual member instances and rebuild both poses. There is no idle
+world scan. Startup requires successfully loaded tracking.
+
+**Picking and frames.** A supplied unit ray reaches 150 m from the
+camera. The nearest obstruction wins, apart from the requesting
+character. Ambiguous hits require aiming at a clearer face. A sole block
+can own a hit beyond its cells. With multiple blocks the game can give
+two matching cell answers for the wrong block. The adapter checks the
+intersection distance and possible competing model bounds, allowing
+an extra cell around a wheel. In the real two-block wheel test it
+refused both the occupied neighbour and the empty one. From inside the
+bed the game returned an obstruction. The service never looks through it.
+
+Mechanical links define the piece. A locked gear on a separate bed
+remained independent. A tracked piece must account for every surviving
+original grid exactly once. The first surviving builder with the
+most blocks supplies the reference. Unknown blocks left in the file
+count. The selection matched the actual builder index and transform
+on the Farm pieces and on Rail Bridge 1A (index 8 of 18 grids). The stored
+key cannot prove historical geometry after a content change. A live
+piece uses the current blocks in stable order and the loader's frame
+calculation, including any requested overrides. Helpers still affect
+its box. Motion above 0.1 m/s or 0.01 rad/s on any member sets a warning.
+Ground requires one shared natural gravity provider and a valid radial
+surface map for the current pivots. A static child always needs ground
+and skips the survey. A fully dynamic child can use explicit fixed in
+space. See [Task 7](#phase-11-task-7-relative-placement) for XML limits.
+
+**Calibration.** Scratch copies of the [Task 1 probe](#phase-11-task-1-probe)
+on EarthLike repeated the 0.148 m rise over 4 m. The 5 × 5 resting plate
+had all undersides, seven terrain contacts at 50–53 mm and nine missing
+external hits at both 120 and 300 ticks. Longer, reversed and shorter
+window casts gave the same seven. A 6 cm offset gave eleven. Eight
+nearby positions gave 15, 14, 14, 14, 12, 12, 16 and 12 of 16. The
+cause remains unresolved. A displaced ray samples another point.
+A missing ray therefore prevents an automatic choice.
+
+The controlled deck readings were about 2 mm above the requested gaps.
+For −101, −100 and −99 mm we read −98.98, −97.99 and −96.99 mm.
+For +99, +100 and +101 mm we read +101.01, +102.02 and +103.01 mm.
+Use a 100 mm limit with 3 mm of uncertainty on either side, including
+the boundaries. Require at least two contacts. Prioritize up to eight
+wheels and the lowest blocks in a 4 × 4 partition. Select the lowest
+candidate first and discard every other candidate closer than 10 cm
+horizontally. Break depth ties in favour of wheels. Each column gets
+one upward underside cast and at most one downward cast. The latter
+starts 150 mm above the underside and ends one metre below it. Ignore
+the entire child group. If an external grid or terrain overlaps the
+underside by more than 103 mm within that cast, the column is unresolved.
+Other objects above the window still cannot mask a floor. Otherwise
+take the first eligible support. An observed gap below the window is
+distinct from a missing return. Conflicts, missing
+evidence or excess wheels require an explicit choice. Thin supports
+between samples can still escape detection.
+
+**In game.** At both readings the station's moving wheel and deck
+selected the same seven grids and gave ground without probes. The
+separate seven-grid cart on that deck gave fixed through its wheel
+and chassis, with six grid contacts in thirteen columns. The terrain
+cart gave six terrain contacts and the slope gave sixteen. The
+airborne plate and half floor both required a choice. The latter had
+ten grid contacts and six terrain contacts. The independent parent
+remained selected. The cases also exercised a falling parent, two owners, split, merge, close, the
+real tracked Farm hangar pivot and two children. An extra expected
+member in a private copy of the Farm record caused refusal. The cases
+use injected callers and supplied rays. Task 9 still needs actual
+camera, host, guest and paste checks.
+
+**Cost.** Limits per piece are 64 grids, 8,192 slim blocks and one
+million bounding cells summed over members. Refuse more than 256 hits
+per cast. The game can visit more entries internally. A .NET Framework
+probe averaged 50 shuffled reads of prepared snapshots with synthetic
+hits after five warmups. Resolving and surveying 8,192 blocks took
+9.3 ms and about 334 kB for one grid, 8.3 ms and 374 kB for 64 grids.
+The 8,193-block and 65-grid inputs failed before sampling. The numbers
+exclude game enumeration, physics, the second piece and delivery.
+Retain request limits in Task 9 and check real large builds before
+raising these ceilings.
+
+**Verification.** The build produced zero warnings and errors. Both
+generated schemas matched. All 3,583 unit tests passed. The two
+Torch starts passed 38 and 6 cases. The reports are `2026-12-15T12:57:05.6676187Z`
+and `2026-12-15T13:00:13.7146100Z`. The before and after manifests matched for 188 core
+files and 231 additional files.
+See `..\SY-Phase11-Work\Task8\Suite-20261215-135631` for the reports,
+Keen logs and hashes. The sibling folders contain calibration logs,
+`Bench` and `Regression-135651`. Seven scratch changes each failed their
+targeted tests. They used the wrong reference, followed connector
+links in the adapter, reused a stale parent, probed a static child,
+masked a floor, ignored an overlapping deck and accepted missing rays.
+The connector check reads the adapter source. The gear check uses a real locked pair.
+Both starts loaded content without errors or warnings and recorded
+zero session jobs. The logs show the expected trash-removal and
+cancelled truck warnings and Keen's missing DemoComponent definition.
+Torch stopped after the run. There were no player or Workshop changes.
+
+**Review fixes.** Astra found that replacing one sample could leave
+two columns just 6 cm apart. The new regression failed in both input
+orders before the fix. The original reproduction now reports one
+contact and uncertain support. Astra also found that failed startup
+could release tracking while leaving selection accessible. The shared
+engine teardown now stops selection first. A scratch Torch run threw
+immediately after selection started and verified that selection, access
+and tracking all cleared. See `Bench\vote.txt`, `overlap-before.txt`
+and `Smoke-Live8Start\Keen-1.txt`. The results above include both fixes.
+A fresh independent Astra review passed both fixes and verified the
+earlier run (`Suite-20261215-132101`) and all 419 file hashes.
+
+**Further review.** Fable passed Task 8 with no blockers. The builder
+comparison on Rail Bridge 1A verifies how Keen places the grids.
+Selection has a separate limitation. The
+tracked bridge and three carts form four mechanical groups. Task 8
+requires all surviving prefab grids in one group, so every pick of
+this tracked structure fails. [Task 8a](plans/2026-12-14-phase-11-authoring-and-settings.md#task-8a--prefer-a-static-grid-for-measurement)
+will address this separately.
+
+**Overlapping deck.** Fable reproduced a synthetic deck 114 mm above
+the underside with terrain 85 mm below. The old filter discarded the
+deck and exported a ground pin. Seven new test cases failed before
+the fix. Either hit order now gives uncertainty and no pin. With the
+same terrain, a 95 mm overlap gives fixed and a 100 mm overlap stays
+uncertain. One unresolved column among fifteen clear contacts prevents
+automatic placement. The author can retry with either explicit mode
+on the same parent. The cast length and contact tolerance are unchanged.
+Clearance beyond one metre can still give an unresolved ray. See
+`Support-BEFORE.txt` and the final suite above. Astra independently
+verified the fix and all 419 hashes from that run. The exact overlap
+uses synthetic rays. The Torch fixtures cover the usual deck, terrain,
+mixed and airborne cases.
 
 ### Live selection and delivery
 

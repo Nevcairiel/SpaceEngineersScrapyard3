@@ -1,24 +1,43 @@
 # Scrapyard handoff — Phase 11
 
-**Checkpoint on 2026-12-15.** Task 7 is committed. Next, review the
-[Task 8 plan](2026-12-15-phase-11-task-8-live-selection.md) for live selection and support checks.
+**Checkpoint on 2026-12-15.** Task 8 is committed. It implements live selection and support.
+See the [results](../Scrapyard-Implementation-Notes.md#phase-11-task-8-live-selection).
+Task 8a covers static measurement references separately, before Task 9.
 
 [Baseline](#tested-baseline) · [Commit history](#completed-work) ·
 [Decisions](#decisions-to-carry-forward) · [Testing](#evidence-and-player-testing) ·
 [Code guide](#code-and-game-constraints)
 
-## Resume with Task 8
+## Resume with Task 8a
 
 Start with `git status -sb` and `git log -5 --oneline`. Read the
-[working agreement](#working-agreement) and the [Task 8 scope](2026-12-14-phase-11-authoring-and-settings.md#task-8--select-live-pieces-and-retain-the-parent).
-Use [Task 7's geometry](../Scrapyard-Implementation-Notes.md#phase-11-task-7-relative-placement)
-after verifying each original reference and the full mechanical group.
-Measure nearby pieces directly when the local player hosts the world,
-offline or online. Only remote guests need the network path.
-Revisit the Task 1 support probes before setting a contact threshold.
-Task 9 owns delivery to the requesting admin.
+[working agreement](#working-agreement) and [Task 8a scope](2026-12-14-phase-11-authoring-and-settings.md#task-8a--prefer-a-static-grid-for-measurement).
+Astra reviewed the separate Task 8a plan. Obtain approval and commit
+the plan before changing selection.
+
+Rail Bridge 1A is the acceptance case. The bridge is grid 0, while Keen
+places the prefab using a cart at index 8. Task 8 currently refuses
+this tracked prefab because its 18 grids form four mechanical groups.
+
+### Next comes Task 9
+
+Read the [Task 9 scope](2026-12-14-phase-11-authoring-and-settings.md#task-9--deliver-the-measurement-to-the-requesting-client).
+Plan the active-camera and private clipboard workflow. Use
+`ScrapyardSession.LocalAuthor()` when the local player hosts the world,
+offline or online. Invoke `Selection.From`, `Measure` and `Clear` directly.
+Only a remote guest sends a ray. Authenticate with `GuestAuthor` using
+the transport sender and current peer key. Bound requests before world
+work. Test a host and guest together. Keep the current-pivot note,
+motion and helper warnings, placement reason and uncertainty guidance.
 
 ## Tested baseline
+
+Task 8 passed 3,583 unit tests and 44 Torch cases (38 + 6). Evidence
+is under `..\SY-Phase11-Work\Task8\Suite-20261215-135631`. The sibling
+`Smoke-GroundT8A` and `Smoke-GroundT8B` directories contain calibration
+logs. `Regression-135651` holds the seven deliberate failures. The headless
+cases supply rays and callers. Test the actual camera, host roles, guest
+delivery and clipboard in Task 9. Workshop still has `Reports-05`.
 
 Task 7 passed 3,514 unit tests and 43 Torch cases (37 + 6). Evidence
 is under `..\SY-Phase11-Work\Task7\Suite-20261215-122211`. No player
@@ -73,6 +92,7 @@ sets the order and includes the checkpoint after Task 10.
 | [5b Valid content](../Scrapyard-Implementation-Notes.md#phase-11-task-5b-valid-content) | [`db8fd09`](2026-12-15-phase-11-task-5b-valid-content.md) | `1a07937` | `3eb34c5` |
 | [6 Diagnostics and logging](../Scrapyard-Implementation-Notes.md#phase-11-task-6-diagnostics-and-logging) | [`98b9135`](2026-12-15-phase-11-task-6-diagnostics-and-logging.md) | `5f7e0b8` | [`e9abcd0`](../Scrapyard-Implementation-Notes.md#phase-11-task-6-diagnostics-and-logging) |
 | [7 Relative placement](../Scrapyard-Implementation-Notes.md#phase-11-task-7-relative-placement) | [`37d4521`](2026-12-15-phase-11-task-7-relative-placement.md) | `0d37619` | [`6eb0279`](../Scrapyard-Implementation-Notes.md#phase-11-task-7-relative-placement) |
+| [8 Live selection](../Scrapyard-Implementation-Notes.md#phase-11-task-8-live-selection) | [`2d3f604`](2026-12-15-phase-11-task-8-live-selection.md) | `e332392` | [Results](../Scrapyard-Implementation-Notes.md#phase-11-task-8-live-selection) |
 
 The [Task 5a plan](2026-12-15-phase-11-task-5a-content-schema.md)
 includes amendments `1d205d9` and `f91d93c` for shared validation and
