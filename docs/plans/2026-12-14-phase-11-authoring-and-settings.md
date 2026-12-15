@@ -139,14 +139,14 @@ in place.
 
 | Command | Effect |
 | --- | --- |
-| `/sy settings [group] [page]` | List keys, effective values, units and when changes apply. |
+| `/sy settings [group]` | From Task 6, copy the complete settings list or one group, including values, sources, units and timing. |
 | `/sy settings Director.SpawnChancePerTrigger` | Show effective value, source, any saved override and next-load value if different. |
 | `/sy settings Director.SpawnChancePerTrigger 0.4` | Validate and persist one world override. Report old value, new value and application time. |
 | `/sy settings Signals.Enabled` | Show the current switch state without changing it. |
 | `/sy settings Signals.Enabled true` | Persist and switch connected players on. The default remains off. |
 | `/sy settings reset Signals.Enabled` | Remove the world override. The world switch falls back to off and applies immediately. |
-| `/sy show theme ScrapyardExample/Farm` | Inspect the theme, including the inherited signal label and colour. |
-| `/sy show structure "(NPC-SY) Hangar #01"` | Show final values and their sources. Support themes, pools and slots as well. |
+| `/sy show theme ScrapyardExample/Farm` | Copy the theme with its anchor, slots, inherited signal label and colour. |
+| `/sy show structure "(NPC-SY) Hangar #01"` | Copy resolved values, sources, profile overrides and slots. Pools and individual slots also support inspection. |
 | `/sy director` | Show the director state, active job count and your own status in private chat. |
 | `/sy director on`, `/sy director off` | Switch temporarily and confirm the state in one line. |
 | `/sy diagnostics` | Copy the full runtime report to the requesting admin's clipboard. |
@@ -510,8 +510,9 @@ even when the reader falls back to defaults. Reads remain available.
 Ordinary tuning warnings alone allow edits. Test that refusals leave
 the file, backup and running state unchanged.
 
-1. Check admin rights, then resolve the world key. A group name
-   lists settings and may take a page number. A full key with no value
+1. Check admin rights, then resolve the world key. Task 4 lists
+   settings by page until Task 6 replaces paging with clipboard
+   reports for the full list and individual groups. A full key with no value
    reads the setting without writing the file or notifying clients.
    One value after a key requests a write, including `0`, `false` or
    a quoted string. Only `reset` before the key removes an override.
@@ -687,6 +688,11 @@ fails the test, as does changing only the source of a value.
 
 ### Task 6 — Diagnostics and logging
 
+See the [detailed plan](2026-12-15-phase-11-task-6-diagnostics-and-logging.md).
+Hendrik chose complete clipboard reports for all `/sy show` commands
+and settings lists. Remove paging. Keep single-key reads, writes,
+resets, debug switches and request errors in private chat.
+
 **Quick status.** Keep `/sy director` read-only and private. Give the
 current state and active job count in the first row. Use at most one
 more row for the requesting player's travel progress and any current
@@ -746,10 +752,11 @@ and exception messages for server paths before including them.
   file, definition, field, offending value and remedy where available.
   Keep diagnostics for rejected definitions. If there are no messages,
   say so in chat and leave the clipboard alone.
-- Keep `/sy show` read-only. Use Task 5a's field descriptions and
-  Task 2's recorded sources to explain resolved content values,
-  including inherited defaults and replacements. Use
-  `/sy settings <key>` for the source of a world setting.
+- `/sy show` copies a read-only inspection using Task 5a's field
+  descriptions and Task 2's recorded sources. Include overridden
+  profile values and complete slot details in parent reports.
+- `/sy settings` copies all world settings. A group name filters the
+  report. A full key still shows that setting and its source in chat.
 
 **Clipboard delivery shared with Tasks 9 and 11–14.** Keep chat on 21337,
 signals on 21338 and the probe on 21339. Use a separate versioned
@@ -1229,8 +1236,9 @@ physics or grid splits. Verify no real blocks or items change.
    on next load, persistence, invalid input and a conflicting manual
    edit. Check the join notice with a known validation error. Verify
    the previous clipboard survives joining and `/sy director`. Check
-   that `/sy diagnostics`, `/sy content` and `/sy errors` each copy
-   the requested report only to the requesting admin. Test a real non-admin
+   that `/sy diagnostics`, `/sy content`, `/sy errors`, `/sy show` and
+   settings lists each copy the report only to the requesting admin.
+   Check that key queries and edits leave the clipboard alone. Test a real non-admin
    connection in this phase. With one account, use the disposable
    player server with temporary admin access removed, check effective
    permissions on rejoin and restore the original configuration after
