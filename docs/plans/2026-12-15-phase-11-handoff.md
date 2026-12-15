@@ -9,9 +9,38 @@ clipboard delivery. See the [results](../Scrapyard-Implementation-Notes.md#phase
 
 ## Resume with Task 9a
 
-Review the [irregular support investigation](2026-12-14-phase-11-authoring-and-settings.md#task-9a--recognize-support-under-irregular-builds)
-before starting selection previews. The separate Task 9a draft is
-pending review and approval.
+Task 9 is committed on `master` through `ced281a`. The approved
+[Task 9a plan](2026-12-15-phase-11-task-9a-irregular-support.md)
+requires paired grid and terrain cases for a single small contact,
+wing edges, landing gear, connectors, wheels and plain hulls on their
+side, roof or at an angle. The plan incorporates Astra's and Fable's
+findings. Task 9a also retains the unique supporting grid ID in the
+server survey for [optional From in Task 12](2026-12-14-phase-11-authoring-and-settings.md#optional-from-for-a-single-handheld-measurement).
+Only the equipped tool can propose a temporary parent for confirmation.
+Explicit From always wins. Chat and batches still require it.
+Astra passed the amended Task 9a investigation plan on recheck.
+Calibrate actual resting gaps and account for competing
+surfaces across the child. The acceptance test requires all
+base cases, 9 of 10 unseen poses per family and surface and no wrong
+automatic choices. Record the evidence and decision before production edits.
+
+See `..\SY-Phase11-Work\Task9a\PlanChecks` for the synthetic baseline.
+Changing only the block order can hide a narrow strip of mixed support.
+Dropping a nearer return while keeping a plausible farther hit can
+also produce a wrong automatic choice even with no empty rays. These
+are supplied inputs to the existing survey, separate from game evidence.
+
+Start by varying ray direction around a fixed terrain point. In the
+Task 8 logs, 278 of 1,728 near-axis casts and zero of 1,200 farther
+off axis missed terrain. The sites and fixtures also differed.
+See `PlanChecks/angles.py` for the count. Then reproduce automatic
+mode on the three parked ships. Grid picking
+and explicit `/sy measure fixed` worked. Automatic mode still refused
+the ships when samples missed the hull or deck. Reproduce the
+[support findings](../Scrapyard-Implementation-Notes.md#phase-11-task-9-measurement-delivery)
+using `..\SY-Phase11-Work\Task9\Smoke-Author9C` through `Smoke-Author9F`.
+Keep explicit modes available and preserve the refusal when grid and
+terrain both support the child. Saved wheel clearance stays in Task 10a.
 
 **Dedicated check complete for fixed placement.** Hendrik connected
 to `SY11 Measure` on the stock client, measured a separate ship and
@@ -66,16 +95,15 @@ Task 8a passed 3,613 unit tests and 44 Torch cases (38 + 6) with
 `..\SY-Phase11-Work\Task8a\Suite-20261215-151947`. The sibling
 `Regression-151329` holds the six deliberate failures. The bridge
 uses measurement index 0 and spawn index 8. Its processing split
-leaves 133 blocks on the original and 67 on a fragment. Check the
-real camera, identification of both grids and untouched clipboard
-for measurement-only results in Task 9.
+leaves 133 blocks on the original and 67 on a fragment. The bridge
+and wagon passed the automated delivery checks in Task 9.
 
 Task 8 passed 3,583 unit tests and 44 Torch cases (38 + 6). Evidence
 is under `..\SY-Phase11-Work\Task8\Suite-20261215-135631`. The sibling
 `Smoke-GroundT8A` and `Smoke-GroundT8B` directories contain calibration
 logs. `Regression-135651` holds the seven deliberate failures. The headless
-cases supply rays and callers. Test the actual camera, host roles, guest
-delivery and clipboard in Task 9.
+cases supply rays and callers. See [open player checks](#open-player-checks)
+for the remaining camera and multiplayer coverage.
 
 Task 7 passed 3,514 unit tests and 43 Torch cases (37 + 6). Evidence
 is under `..\SY-Phase11-Work\Task7\Suite-20261215-122211`. No player
@@ -132,7 +160,7 @@ sets the order and includes the checkpoint after Task 10.
 | [7 Relative placement](../Scrapyard-Implementation-Notes.md#phase-11-task-7-relative-placement) | [`37d4521`](2026-12-15-phase-11-task-7-relative-placement.md) | `0d37619` | [`6eb0279`](../Scrapyard-Implementation-Notes.md#phase-11-task-7-relative-placement) |
 | [8 Live selection](../Scrapyard-Implementation-Notes.md#phase-11-task-8-live-selection) | [`2d3f604`](2026-12-15-phase-11-task-8-live-selection.md) | `e332392` | [`d039b07`](../Scrapyard-Implementation-Notes.md#phase-11-task-8-live-selection) |
 | [8a Static references](../Scrapyard-Implementation-Notes.md#phase-11-task-8a-static-measurement-references) | [`91a6a5c`](2026-12-15-phase-11-task-8a-static-reference.md) | `e10a2b9` | [`e215520`](../Scrapyard-Implementation-Notes.md#phase-11-task-8a-static-measurement-references) |
-| [9 Measurement delivery](../Scrapyard-Implementation-Notes.md#phase-11-task-9-measurement-delivery) | [`24d1d4d`](2026-12-15-phase-11-task-9-measurement-delivery.md) | `2b63533` | This commit |
+| [9 Measurement delivery](../Scrapyard-Implementation-Notes.md#phase-11-task-9-measurement-delivery) | [`24d1d4d`](2026-12-15-phase-11-task-9-measurement-delivery.md) | `2b63533` | `ced281a` |
 
 The [Task 5a plan](2026-12-15-phase-11-task-5a-content-schema.md)
 includes amendments `1d205d9` and `f91d93c` for shared validation and
@@ -244,6 +272,10 @@ review the whole phase and refresh the design, notes, roadmap and handoff.
 
 ### Open player checks
 
+- For measurement, verify a dedicated-client ground paste, positive
+  hits from a cockpit and a camera block, and separate selections
+  for an online host and guest. Check the bridge and its included
+  wagon in both roles with a seeded clipboard on a stock client.
 - A visitor refusal was observed before the test admin was added on
   restart. Check silence on repeat and reconnect to the same server,
   then immediate access after promotion without a restart.

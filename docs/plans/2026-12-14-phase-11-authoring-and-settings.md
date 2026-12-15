@@ -1039,6 +1039,9 @@ Use the [Task 9 player findings](../Scrapyard-Implementation-Notes.md#phase-11-t
 to calibrate support detection on ships, rovers and plain hulls.
 Preserve explicit fixed and ground placement. Treat the choice of
 mode separately from Task 10a's saved wheel clearance.
+Retain the [supporting grid identity](2026-12-15-phase-11-task-9a-irregular-support.md#preserve-the-supporting-grid-for-the-handheld-tool)
+in the server survey for Task 12. Keep chat's explicit From requirement
+and leave the selected parent unchanged.
 
 ### Task 10 — Draw selections and preview structures
 
@@ -1243,7 +1246,7 @@ the tool away. Verify the hint and actual input after each change.
 
 | Tool | Modes in right-click order | Left-click actions in the same order |
 | --- | --- | --- |
-| Measure | From, Measure, Add, Export | Select a parent, measure and copy if exportable, append a child, copy the batch. |
+| Measure | From, Measure, Add, Export | Select a parent, measure with the selected parent or preview and confirm an automatic parent, append a child, copy the batch. |
 | Loot | Inspect, Preview, Overlaps | Copy a block selector, highlight rule matches, isolate blocks matching multiple rules. |
 | Ground | Inspect, Lower, Raise, Copy | Sample the aimed piece, decrease or increase its trial offset, copy the resulting attribute. |
 | Processing | All, Removals, Clears | Preview both effects on the aimed piece or show only removals or inventory clears. |
@@ -1278,6 +1281,74 @@ Test switching items with a button held, cancellation, loss of admin
 rights, death, respawn, reconnect and a non-admin holding the item.
 Record whether creative tools are enabled during the Survival grant
 and verify inventory and equip behaviour with them disabled.
+
+#### Optional From for a single handheld measurement
+
+In Measure mode a selected **From** always wins. Label it `selected`
+and keep the existing single press to measure and copy an exportable
+pin. A crate on a truck can be measured relative to the hangar the
+author chose. Losing or failing to refresh that selection must stop
+the action. Never retry it with an automatic parent.
+
+With no From, the author can switch directly to Measure. The first
+press asks the server to inspect the aimed dynamic child. Only a
+[unique supporting grid](2026-12-15-phase-11-task-9a-irregular-support.md#preserve-the-supporting-grid-for-the-handheld-tool)
+can supply a temporary parent. Resolve that grid just as an explicit
+From on it would, including its whole mechanical group, tracked
+reference, live frame and export restrictions. Keep the physical
+support distinct from the reference. Never infer a structure override
+or promote an embedded part to its owner. Reject an invalid parent,
+terrain, mixed, ambiguous or unknown support, static children and
+multiple supporting grids with a short reason and a From hint.
+
+Show both proposed roles on the private panel before confirmation.
+For example, with the default binding and an exportable pair
+
+```text
+SY   Measure / Measure
+From      Truck (automatic)
+Measured  Crate
+LMB Confirm fixed and copy   RMB Mode
+```
+
+Keep the preview distinct from confirmed measurements. For a part
+in either role say `Measure only` and omit the copy promise. Preview
+never writes to the clipboard or updates the retained From, confirmed
+values or batch. No survey on aim or draw. Require a visible, current
+panel and a second deliberate press on the same child to confirm.
+Use the existing explicit From workflow if the panel is unavailable.
+
+Bind the proposal to the admin, session, request and both identities
+with a short expiry. Design separate preview and confirmation requests
+in Task 12. Preserve the existing chat generation checks. Both presses
+require the server and client to agree there is no explicit From.
+Pending or unacknowledged selection changes block this path until
+resolved. At confirmation recheck access, aim, support identity,
+both groups and frame mappings on the server. Measure the fresh pose.
+If anything invalidates the proposal, discard it without copying or
+silently switching parents. Consume confirmation once. Cancel on
+Clear, a new selection, changed mode or tool, hidden HUD, unequip or
+session loss. Ignore stale replies. Keep only the normal short-lived
+result preview. The next measurement needs a fresh proposal. Chat,
+manual overrides and batches still require an explicit parent.
+
+Use Task 9's shared clipboard permission for confirmation. A preview
+cannot authorize a copy. Race delayed confirmations against reports,
+chat measurements and batch exports in both orders. Only the latest
+authorized copy may write. Test lost From and Clear acknowledgements,
+a pending selection and an explicit From invalidated during a request.
+None may start or complete automatic measurement. Check that the
+confirmed preview expires even with no retained From.
+
+Test a car on a hangar deck and a crate on a truck inside the hangar
+on host and guest. Compare confirmed XML with explicit From on the
+same support. Select the hangar explicitly and verify the crate now
+uses the hangar. Check both subgrid and tracked references, multiple
+platforms, terrain, restricted parts, a changed support between
+presses, cancellation, stale replies and a held click. Seed the
+clipboard and verify no premature copy, persistent From or batch entry.
+
+#### Tool acceptance
 
 **Done when** an admin can grant and equip the item, measure a vehicle,
 add several children and export the batch without further chat commands
