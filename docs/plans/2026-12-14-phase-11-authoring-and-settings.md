@@ -664,9 +664,10 @@ fails the suite. Existing valid content resolves as before.
 
 ### Task 5b — Valid content regression coverage
 
-Schedule this test work immediately after the Task 5a migration and
-before Task 6. Extend `CompleteContentTests` so a valid override lost
-in just one XML context fails the suite.
+The [detailed plan](2026-12-15-phase-11-task-5b-valid-content.md) and
+[verification results](../Scrapyard-Implementation-Notes.md#phase-11-task-5b-valid-content)
+cover the gap found after the Task 5a migration. `CompleteContentTests`
+now catches a lost override in a single XML context.
 
 - Preserve the original `Complete/Expected.txt` baseline. Reuse its
   registry dump for a separate, reviewed snapshot of the valid

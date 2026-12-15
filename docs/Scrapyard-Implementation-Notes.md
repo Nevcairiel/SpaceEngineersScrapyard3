@@ -3,7 +3,7 @@
 These notes distinguish findings from the installed game code, automated
 test results and player observations. For the current baseline, start with
 the [current handoff](plans/2026-12-15-phase-11-handoff.md) and
-[Task 5a results](#phase-11-task-5a-content-schema). The [design](Scrapyard-Reimplementation-Design.md)
+[Task 5b results](#phase-11-task-5b-valid-content). The [design](Scrapyard-Reimplementation-Design.md)
 also includes proposals for later phases.
 
 ## HUD markers: screen-space ModAPI (WF3)
@@ -3003,6 +3003,51 @@ all 2915 unit tests. Both reviewers checked the retained Torch evidence.
 
 ## Admin commands (design §9)
 
+### Phase 11 Task 5b valid content
+
+The [Task 5b plan](plans/2026-12-15-phase-11-task-5b-valid-content.md)
+is in `db8fd09`. [CompleteContentTests](../projects/ScrapyardUnitTests/Content/CompleteContentTests.cs)
+loads each fixture set through the real loader with fake game data.
+The [schema example snapshot](../projects/ScrapyardUnitTests/Content/SchemaExamples/Expected.txt)
+covers the manifest and its included file together. `Restricted.xml`
+stays outside that load. The original Complete snapshot, XML inputs,
+name coverage and field coverage remain unchanged.
+
+The public field dump skips `Origins` properties. Separate comparisons
+cover declarations and resolved fields for every structure, theme,
+anchor and slot, including extensions. Each record identifies the
+object, field, source kind and nullable location. The
+[Complete set](../projects/ScrapyardUnitTests/Content/Complete/Origins.txt)
+has 143 rows and the [schema examples](../projects/ScrapyardUnitTests/Content/SchemaExamples/Origins.txt)
+have 85. When adding an inherited field, update the keys in `OriginsOf`
+alongside `ValueResolver`. Review the affected rows against the XML.
+These fixtures cannot detect a change that leaves both the dumped
+fields and recorded sources unchanged.
+
+**Deliberate regressions.** Under `..\SY-Phase11-Work\Task5b`,
+`Check.py` checked all 228 rows against independently transcribed
+sources and recalculated the five schema example boxes. `Mutate.py`
+rebuilt two scratch copies. Each dropped one parsed height override
+in `DefinitionBuilder.AddStructure`. Both loads remained clean.
+
+| Scratch change | Observed result among nine focused tests |
+| --- | --- |
+| Drop Station's `MaxHeightVariation` | Three failures. The registry and focused assertion saw 2 instead of 3. The source changed from Station to profile Low. |
+| Drop Hut's `MaxHeightVariation` | One failure. Only the Hut origin row changed to profile Low. Both registry snapshots still matched, including Hut's 2. |
+
+**Clean run.** All nine focused tests passed on the intended sources.
+The build had zero warnings and errors. All 3,350 unit tests and
+41 Torch cases passed on game 01_211_019. Both starts loaded `SYTest`.
+The Keen log recorded 35 passes at 10:17:53 and six at 10:18:19 local,
+with no Scrapyard errors. The final report has run ID
+`2026-12-15T09:18:11.8119194Z`. See `Suite-20261215-101409` in the
+Task 5b evidence folder for output, report, excerpts and hashes.
+All 167 core hashes matched Task 5a before and after the run. The
+content tests and their inputs stayed unchanged throughout. Astra
+approved the results after independently reconstructing all 228 rows
+from the XML and reviewing the snapshots, scratch changes and suite
+evidence. No player test or Workshop update.
+
 ### Phase 11 Task 5a content schema
 
 The [Task 5a plan](plans/2026-12-15-phase-11-task-5a-content-schema.md)
@@ -3247,9 +3292,8 @@ See `Comparisons`, `Independent-comparisons.txt`, `Java-corpus.txt` and
 `Shape-check.txt`. Astra approved the combined fixes after reviewing
 the tested files, the suite results and the six separate mutation runs.
 These runs use supplied game data. No stock client, editor UI or
-Workshop package was tested. [Task 5b](plans/2026-12-14-phase-11-authoring-and-settings.md#task-5b--valid-content-regression-coverage)
-will retain full registry and source expectations for the additional
-valid fixture set.
+Workshop package was tested. [Task 5b](#phase-11-task-5b-valid-content)
+added registry and source expectations for the additional valid fixture set.
 
 ### Phase 11 Task 5 live signals
 

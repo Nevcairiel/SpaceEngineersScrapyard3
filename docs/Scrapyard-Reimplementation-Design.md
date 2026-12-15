@@ -1,6 +1,6 @@
 # Scrapyard rebuild without MES: design
 
-**Status, 2026-12-15.** Phase 11 is complete through Task 5a. This document also
+**Status, 2026-12-15.** Phase 11 is complete through Task 5b. This document also
 describes intended features for later phases. The
 [current handoff](plans/2026-12-15-phase-11-handoff.md) records the
 tested baseline and the [roadmap](plans/2026-12-09-roadmap.md#phase-11-planning-inputs)

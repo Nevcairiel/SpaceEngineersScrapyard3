@@ -1,56 +1,53 @@
 # Scrapyard handoff — Phase 11
 
-**Checkpoint on 2026-12-15.** Task 5a is complete on `master`. Hendrik
-approved both result commits, `5d8a1d0` and `bd37670`. No Task 5a review
-or implementation work remains. Next, plan Task 5b.
+**Checkpoint on 2026-12-15.** Task 5b added regression tests for
+valid XML and its resolved sources. The runtime is unchanged since
+Task 5a. Next, plan Task 6.
 
 [Baseline](#tested-baseline) · [Commit history](#completed-work) ·
 [Decisions](#decisions-to-carry-forward) · [Testing](#evidence-and-player-testing) ·
 [Code guide](#code-and-game-constraints)
 
-## Resume with Task 5b
+## Resume with Task 6
 
 Start with `git status -sb` and `git log -5 --oneline`. Read the
 [working agreement](#working-agreement) and the approved
-[Task 5b scope](2026-12-14-phase-11-authoring-and-settings.md#task-5b--valid-content-regression-coverage).
-**Write the Task 5b plan before starting Task 6.** The priority is to
-catch any valid XML field that the loader silently stops reading.
+[Task 6 scope](2026-12-14-phase-11-authoring-and-settings.md#task-6--diagnostics-and-logging).
+Write the detailed diagnostics and logging plan before implementation.
 
-The loader currently gets `Workshop/Station.MaxHeightVariation` right.
-The [inline entry](../../projects/ScrapyardUnitTests/Content/SchemaExamples/Scrapyard/Manifest.xml)
-sets `3` directly. The [Low profile](../../projects/ScrapyardUnitTests/Content/SchemaExamples/Scrapyard/More.xml)
-would supply `2`. In a scratch build, ignoring just that override changed
-the result to `2` from the profile and all six existing complete-content
-tests still passed. That experiment exposed a gap in the tests.
-
-1. Start in [CompleteContentTests.cs](../../projects/ScrapyardUnitTests/Content/CompleteContentTests.cs).
-   Keep [Complete/Expected.txt](../../projects/ScrapyardUnitTests/Content/Complete/Expected.txt)
-   unchanged and retain the XML name and field coverage checks.
-2. Load the two valid `SchemaExamples/Scrapyard` files together through
-   `ContentLoader.Load`. Review a separate full registry snapshot. Keep
-   `SchemaExamples/Restricted.xml` out of the positive fixture.
-3. Check origins explicitly for both fixture sets. The existing field
-   dump misses origin properties. For example, Station sets `Processing`
-   to `Clean` directly and Bay inherits the same value from Low.
-4. Demonstrate two independent failures in scratch copies. Drop the
-   Station override in one. In the other, change only an origin while
-   preserving the value. Run the clean suite against the intended tree.
+1. Trace the existing command catalogue, `DirectorStatus` and the
+   client and server command handlers. Preserve private replies and
+   the temporary director switches. Keep the short status and full
+   reports consistent when read from the same simulation state.
+2. Plan the join notice around validation and confirmed signal
+   registration, in either order. Include local hosts, renewals,
+   reconnects and signals off.
+3. Define bounded clipboard delivery shared with later authoring tools.
+   Check direction, permissions, request identity, parts, timeouts and
+   retry. Include stock-client paste verification.
+4. Plan bounded world logs, live `Logging.Debug` writes, the director
+   rounding fix and the scatter warning threshold. Preserve automated
+   detection of errors and unexpected director activity.
 
 ## Tested baseline
 
-The [Task 5a results](../Scrapyard-Implementation-Notes.md#phase-11-task-5a-content-schema)
-record a clean build, **3,347 unit tests and 41 Torch cases** (35 + 6),
-run `2026-12-15T02:33:24.1941669Z`. All 167 core files matched the
-manifest. Evidence is under `..\SY-Phase11-Work\Task5a\Suite-20261215-032945`.
-The `Comparisons` folder contains the scratch comparison code.
+The [Task 5b results](../Scrapyard-Implementation-Notes.md#phase-11-task-5b-valid-content)
+record a clean build, **3,350 unit tests and 41 Torch cases** (35 + 6),
+run `2026-12-15T09:18:11.8119194Z`. All 167 core files matched Task 5a.
+Evidence is under `..\SY-Phase11-Work\Task5b\Suite-20261215-101409`.
+The parent folder holds the two scratch runs. Dropping Station's
+height changed the value and source. Dropping Hut's equal override
+changed only its source. Both were caught.
 
-Astra and Fable found no loader regression. The final build matched
-2,283 exact comparisons and 3,843 German-locale comparisons against
-the pre-migration loader. The sets can overlap. All six deliberate
-regressions in the final review checks were caught. Astra cleared the
-combined fixes. Both generated XSDs matched, and .NET and Java accepted
-all 232 clean cases in the schema comparison. Task 5a had no stock-client,
-editor UI or Workshop run. See the [editor guide](../Content-XML.md).
+For Task 6, use [the valid examples](../../projects/ScrapyardUnitTests/Content/SchemaExamples/Scrapyard/Manifest.xml)
+and [their origins](../../projects/ScrapyardUnitTests/Content/SchemaExamples/Origins.txt)
+to check explanations of direct and inherited values. Station states
+`Processing="Clean"` directly. Bay inherits the same rule from Low.
+
+The [Task 5a results](../Scrapyard-Implementation-Notes.md#phase-11-task-5a-content-schema)
+retain the loader comparisons, XSD validation and review evidence.
+Neither task included a stock-client, editor UI or Workshop run.
+See the [editor guide](../Content-XML.md).
 
 ## Completed work
 
@@ -67,6 +64,7 @@ sets the order and includes the checkpoint after Task 10.
 | [4 Chat settings](../Scrapyard-Implementation-Notes.md#phase-11-task-4-chat-settings) | `3ce1274` | `237d444` | `620596d` |
 | [5 Live signals](../Scrapyard-Implementation-Notes.md#phase-11-task-5-live-signals) | `3cdeafd` | `11075d8` | `e4955ce` |
 | [5a Content schema](../Scrapyard-Implementation-Notes.md#phase-11-task-5a-content-schema) | `e06957e` | `5d8a1d0` | `bd37670` |
+| [5b Valid content](../Scrapyard-Implementation-Notes.md#phase-11-task-5b-valid-content) | [`db8fd09`](2026-12-15-phase-11-task-5b-valid-content.md) | `1a07937` | [Task 5b notes](../Scrapyard-Implementation-Notes.md#phase-11-task-5b-valid-content) |
 
 The [Task 5a plan](2026-12-15-phase-11-task-5a-content-schema.md)
 includes amendments `1d205d9` and `f91d93c` for shared validation and
