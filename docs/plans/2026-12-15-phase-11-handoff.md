@@ -1,26 +1,29 @@
 # Scrapyard handoff — Phase 11
 
-**Checkpoint on 2026-12-15.** Task 6 is committed. Next, review the
-[Task 7 plan](2026-12-15-phase-11-task-7-relative-placement.md) for relative placement and XML export.
+**Checkpoint on 2026-12-15.** Task 7 is approved. Next, plan live
+selection and support checks for Task 8.
 
 [Baseline](#tested-baseline) · [Commit history](#completed-work) ·
 [Decisions](#decisions-to-carry-forward) · [Testing](#evidence-and-player-testing) ·
 [Code guide](#code-and-game-constraints)
 
-## Resume with Task 7
+## Resume with Task 8
 
 Start with `git status -sb` and `git log -5 --oneline`. Read the
-[working agreement](#working-agreement) and the [Task 7 scope](2026-12-14-phase-11-authoring-and-settings.md#task-7--measure-relative-placement-and-export-xml).
-Use the hangar, truck and wheelbarrow as a round-trip test. Check
-the planner's actual frame and heading conventions before choosing
-the inverse. Keep live selection in Task 8 and delivery in Task 9.
-The [Task 6 results](../Scrapyard-Implementation-Notes.md#phase-11-task-6-diagnostics-and-logging)
-record the player checks and remaining observations.
+[working agreement](#working-agreement) and the [Task 8 scope](2026-12-14-phase-11-authoring-and-settings.md#task-8--select-live-pieces-and-retain-the-parent).
+Use [Task 7's geometry](../Scrapyard-Implementation-Notes.md#phase-11-task-7-relative-placement)
+after verifying each original reference and the full mechanical group.
+Revisit the Task 1 support probes before setting a contact threshold.
+Task 9 owns delivery to the requesting admin.
 
 ## Tested baseline
 
+Task 7 passed 3,514 unit tests and 43 Torch cases (37 + 6). Evidence
+is under `..\SY-Phase11-Work\Task7\Suite-20261215-122211`. No player
+test or Workshop change was made for Task 7.
+
 The [Task 6 results](../Scrapyard-Implementation-Notes.md#phase-11-task-6-diagnostics-and-logging)
-record 3,473 unit tests and 42 Torch cases (36 + 6). The latest evidence
+record 3,473 unit tests and 42 Torch cases (36 + 6). That evidence
 is under `..\SY-Phase11-Work\Task6\Suite-20261215-113645`. All three
 disposable offline worlds now use the verified `Reports-05` core and
 the existing 21-file example. Hendrik confirmed the Farm, slot and
@@ -67,6 +70,7 @@ sets the order and includes the checkpoint after Task 10.
 | [5a Content schema](../Scrapyard-Implementation-Notes.md#phase-11-task-5a-content-schema) | `e06957e` | `5d8a1d0` | `bd37670` |
 | [5b Valid content](../Scrapyard-Implementation-Notes.md#phase-11-task-5b-valid-content) | [`db8fd09`](2026-12-15-phase-11-task-5b-valid-content.md) | `1a07937` | `3eb34c5` |
 | [6 Diagnostics and logging](../Scrapyard-Implementation-Notes.md#phase-11-task-6-diagnostics-and-logging) | [`98b9135`](2026-12-15-phase-11-task-6-diagnostics-and-logging.md) | `5f7e0b8` | [`e9abcd0`](../Scrapyard-Implementation-Notes.md#phase-11-task-6-diagnostics-and-logging) |
+| [7 Relative placement](../Scrapyard-Implementation-Notes.md#phase-11-task-7-relative-placement) | [`37d4521`](2026-12-15-phase-11-task-7-relative-placement.md) | `0d37619` | [Task 7 notes](../Scrapyard-Implementation-Notes.md#phase-11-task-7-relative-placement) |
 
 The [Task 5a plan](2026-12-15-phase-11-task-5a-content-schema.md)
 includes amendments `1d205d9` and `f91d93c` for shared validation and
@@ -105,9 +109,9 @@ field-driven reads.
 - **[Measurement](2026-12-14-phase-11-authoring-and-settings.md#task-7--measure-relative-placement-and-export-xml).**
   Reproduce a car's pose inside a hangar from exported XML. A child group
   containing any static grid requires `ground`. Detect support and allow
-  overrides on fully dynamic children. Consider fixed-pin `Yaw` in Task 7
-  only if existing placements stay stable. Pinned yaw currently requires
-  `OnGround=true`. See the [piece frames](../Scrapyard-Implementation-Notes.md#piece-frame-footprint-and-ground-height-design-42)
+  overrides on fully dynamic children. Fixed pins accept `Yaw` or both
+  axes. Preserve the current-pivot qualification for ground measurements.
+  See the [piece frames](../Scrapyard-Implementation-Notes.md#piece-frame-footprint-and-ground-height-design-42)
   and [measurement notes](../Scrapyard-Implementation-Notes.md#measure-command-design-9).
 - **Authoring tool.** Keep both development probes in `tests/probes/`.
   The planned admin-granted tool remembers the selected tool and each
@@ -115,7 +119,9 @@ field-driven reads.
   Right-click cycles modes. Keep the item non-craftable and hidden from
   non-admin menus. Check permissions again for every action.
   From Task 12 require Text HUD API for the persistent equipped display,
-  with no fallback. Revisit binding hints, hand pose and permissions.
+  with no fallback. The probe datapad and hand pose are temporary.
+  Review the model, grip and equip animation in first and third person
+  during Task 12. Revisit binding hints and permissions.
 
 ## Working agreement
 

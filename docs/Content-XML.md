@@ -79,9 +79,15 @@ XSD 1.0 allows some combinations the loader rejects.
   unless placed on the ground. The effective count and placement
   must work together.
 - On a prefab structure or inline entry, `Yaw` is shorthand for
-  `Up` and `Forward`. On a `Pinned` slot, `Yaw` requires
-  `OnGround="true"`. Otherwise use the two vectors in the parent's
-  frame or omit both to follow its axes.
+  `Up` and `Forward`. A fixed `Pinned` slot also accepts `Yaw` in the
+  parent's frame. Give either the angle or both axes. Omit rotation
+  to follow the parent. Use degrees from −360 to 360, clockwise from
+  above. A positive quarter turn points right even on a tilted parent.
+- With `OnGround="true"`, use `Yaw` for a turn from the parent's level
+  heading. You can omit `y` from `Offset` because ground placement
+  ignores it. Terrain sets height and tilt. Ground pins reject
+  `Forward` and `Up`. Every target of a fixed pin must be fully
+  dynamic, including targets reached through pools.
 - A range like `5-2` has the right shape but its ends are reversed.
   Check numeric bounds and byte limits in the documentation.
 - A container with repeatable and singleton children accepts them
@@ -89,6 +95,31 @@ XSD 1.0 allows some combinations the loader rejects.
 
 Conversely, an editor error can identify a value that the game
 warns about and ignores, such as a malformed marker colour.
+
+## Choose the pin for a slot
+
+Inside a hangar, turn the wheelbarrow to the right while keeping it
+3 m above the hangar pivot and 5 m towards the rear.
+
+```xml
+<Pinned Yaw="90">
+  <Offset x="0" y="3" z="5" />
+</Pinned>
+```
+
+This is equivalent to `Forward` (1, 0, 0) and `Up` (0, 1, 0).
+Use the pair for pitch or roll. For a dumpster on the terrain
+22 m to the left and 3 m ahead, use a ground pin instead.
+
+```xml
+<Pinned OnGround="true" Yaw="90">
+  <Offset x="-22" z="-3" />
+</Pinned>
+```
+
+Replace the placement element inside the existing slot. Keep its
+reference, chance and other slot attributes. Use plain decimals
+with a dot, such as `0.0000001`. The reader rejects exponent notation.
 
 ## Inspect a loaded world
 

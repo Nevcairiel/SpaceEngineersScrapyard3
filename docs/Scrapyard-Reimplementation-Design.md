@@ -1,6 +1,6 @@
 # Scrapyard rebuild without MES: design
 
-**Status, 2026-12-15.** Phase 11 is complete through Task 6. This document also
+**Status, 2026-12-15.** Phase 11 is complete through Task 7. This document also
 describes intended features for later phases. The
 [current handoff](plans/2026-12-15-phase-11-handoff.md) records the
 tested baseline and the [roadmap](plans/2026-12-09-roadmap.md#phase-11-planning-inputs)
@@ -193,11 +193,12 @@ The rebuild replaces MES with a purpose-built spawning engine. The reasons:
    *Directions and placement*
    - a `Forward` and `Up` pair, on a pinned slot or a structure, isn't zero-length and is
      perpendicular. Vectors that are slightly off length are normalised without a message.
-   - a structure has `Yaw` or the `Forward` and `Up` pair, not both.
+   - a structure or fixed pin accepts either `Yaw` or the `Forward` and `Up` pair.
+     Writing either axis together with `Yaw` is an error, even at zero degrees.
    - a slot ends up with exactly one placement. Its own placement replaces its profile's; a
      slot with none from either is an error, and so is one that writes two itself.
    - settings that don't belong to the chosen placement are errors, not ignored: `Forward` and
-     `Up` with `OnGround`, `Yaw` on a plain pinned slot, `Yaw` or `FaceParent` on an anchor, `Direction`
+     `Up` with `OnGround="true"`, `Yaw` or `FaceParent` on an anchor, `Direction`
      or `Gap` outside a line,
      a line with neither a ring nor an `Offset` (except on an anchor) or with both, any placement other than a line on an anchor, a `Chance` below 1 on an anchor
    - a plain pinned slot (without `OnGround`) that can place a structure with a static grid,
@@ -517,10 +518,13 @@ owns the slot.
     with a static grid stands upright by gravity at its own spot; a fully dynamic one lies on
     the slope there (*Ground height* above). A piece gets 8 tries, each with a new direction,
     distance and heading, and is left out when none of them fits.
-  - **Pinned:** an exact `Offset` and rotation (`Forward` and `Up`) in the parent's piece frame,
-    placing the child's own pivot there. Without `Forward` and `Up` the piece faces the way its
-    parent does. It follows the parent's orientation, also where the parent lies tilted on a
-    slope, and ignores terrain checks for its own footprint and the child's `GroundOffset`.
+  - **Pinned.** Place the child's pivot at the full `Offset` in its parent's
+    piece frame. Write `Forward` and `Up` for any rotation, or use `Yaw` as
+    shorthand for a clockwise turn around the parent's local Up. The
+    angle ranges from −360 to 360 degrees. At 90° the child faces the
+    parent's right. Omit rotation to follow both parent axes. A fixed
+    pin follows the parent's orientation on slopes. It ignores terrain
+    checks for its own footprint and the child's `GroundOffset`.
     Use it for pieces inside or on a structure, such as a car in a
     garage or a car on a highway deck. It places fully dynamic pieces only: a piece with a
     static grid would touch no terrain there, and the game doesn't keep such a grid static. A
@@ -536,9 +540,9 @@ owns the slot.
     spot beside its parent, at the height of the terrain there. Use it for outdoor pieces next
     to a structure, such as a dumpster beside a service station, so they're neither buried nor
     floating when the parent stands on a slope.
-    - *Where:* `Offset` (x, y, z) in the parent's piece frame, the same numbers the **measure**
-      command (§9) prints. Only the horizontal part (x, z) is used; the height is ignored
-      and `y` may be left out.
+    - *Where.* Measure `Offset` from the parent's pivot on the level map.
+      Positive x is right and negative z is forward along its heading.
+      The reader ignores height and allows `y` to be omitted.
     - *Height:* from the terrain under its footprint at that spot and the piece's
       `GroundOffset`, by the same rule as any other piece (*Ground height* above).
     - *Orientation:* by the ground at its own spot, not tilted with the parent: upright by
@@ -2206,6 +2210,11 @@ over 240 KiB is refused in full.
 - **Measure** one piece relative to another and return a paste-ready
   `Pinned` element. Fixed placement uses `Offset`, `Forward` and `Up`.
   Ground placement uses `OnGround="true"`, horizontal `Offset` and `Yaw`.
+  The [geometry and XML export](Scrapyard-Implementation-Notes.md#phase-11-task-7-relative-placement)
+  are implemented. The live selection and chat workflow below follow
+  in Tasks 8 and 9. A ground measurement of current pivots describes a
+  new layout. A previous standing displacement or a fixed ancestor's
+  frame can change the original map offset.
   - *Handheld selection.* Cycle From, Measure, Add and Export.
     Select the hangar in From, then the car in Measure. The parent
     stays selected for subsequent children.

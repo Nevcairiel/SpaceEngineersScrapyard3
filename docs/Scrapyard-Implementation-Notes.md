@@ -3,7 +3,7 @@
 These notes distinguish findings from the installed game code, automated
 test results and player observations. For the current baseline, start with
 the [current handoff](plans/2026-12-15-phase-11-handoff.md) and
-[Task 5b results](#phase-11-task-5b-valid-content). The [design](Scrapyard-Reimplementation-Design.md)
+[Task 7 results](#phase-11-task-7-relative-placement). The [design](Scrapyard-Reimplementation-Design.md)
 also includes proposals for later phases.
 
 ## HUD markers: screen-space ModAPI (WF3)
@@ -5519,6 +5519,99 @@ additional checks.
   `example-clusters-stand`: the harvester's six grids and the bridge's 18 stay one group).
 
 ## Measure command (design §9)
+
+### Phase 11 Task 7 relative placement
+
+The [Task 7 plan](plans/2026-12-15-phase-11-task-7-relative-placement.md)
+was committed as `37d4521`. The [editor examples](Content-XML.md#choose-the-pin-for-a-slot)
+show both frames. `Engine/Authoring` has no session, selection, terrain
+query, storage or clipboard access. Task 8 supplies live snapshots.
+Task 9 will expose the chat workflow.
+
+**Caller contract.** Construct a `PiecePose` with the resolved measure,
+original prefab index and current world matrix of a verified reference.
+For a built prefab, map `BuiltPiece.Reference` through `PrefabIndex` on
+the result of `PieceBuilder.Build`. The first largest surviving builder wins, including
+unknown blocks still present. A removed grid changes the builder indices.
+The orientation source may differ. Task 8 must verify identity and
+freshness, reject an ambiguous reference and include static requirements
+from the full group or definition. `RequiresGround` also covers
+`PieceMeasure.HasStatic`. A static parent can carry a dynamic fixed child.
+
+**Frames.** The installed VRage.Math uses row vectors. `PiecePose`
+recovers `inverse(ToPiece) * gridWorld` by inverting the rigid rotation
+and subtracting the rotated pivot offset. `MeasuredPin.Fixed` takes the
+difference between nearby world pivots before rotating to parent axes.
+The basis checks reject non-finite, non-affine, reflected, scaled and
+skewed transforms outside 1e−5 tolerance. Small drift is corrected with
+Up taking precedence as in `PlanJob.Local`. A vertical Forward is legal.
+With a known nearest standing ancestor, supply it as the third argument.
+After conversion to floats a Forward XZ length just below 0.05 can reach
+the threshold where the planner switches axes. The exporter checks the
+accumulated turn before and after reload and refuses a material change.
+Without that context the guarantee covers the immediate fixed pose.
+
+**Ground.** `MeasuredPin.Ground` needs one map shared by both pieces.
+The caller must verify the same body, usable gravity and either radial
+projection (supply the planet centre) or parallel verticals (null centre).
+`GroundMap.Standing` uses a known level plane and lifts, each
+`Bottom − Box.Min.Y`. Undo the lift along each piece's Up before
+projecting its ground point and direction along the local vertical
+onto the common plane. For a fixed parent, supply the nearest standing
+ancestor and that ancestor's lift. Use the accumulated fixed transform
+for the parent's map position and `PlanJob.PinnedTurn` for its heading.
+
+`GroundMap.Current` defines a new map on the surface beneath the parent.
+It uses the two current pivots. A slope can move a dynamic pivot sideways
+when the planner lifts it. The cluster table lacks each piece's lift and
+ancestry. Carry the returned `Note` to the author. A missing map, unusable
+vertical, projection too close to parallel with the map or ambiguous
+ground heading fails. The exporter never chooses support or retries
+another mode. Terrain will set height and tilt again and may refuse a site.
+
+**Reader and writer.** Either method returns a placement with complete
+XML or a reason with neither. `PinXml` expands exponent notation and
+checks the reader's decimal conversion before building XML from the
+same tokens. It rejects offset loss above 1 mm per component and checks
+direction or turn differences to 1e−5. Fixed output includes both axes.
+`DefinitionBuilder.Pinned` also accepts fixed `Yaw` with full XYZ and
+neither axis. The loader reuses the prefab's rounded sine and cosine.
+Inspection preserves explicitly written yaw, including zero. Ground pins
+keep their existing heading and optional height rules.
+
+**Automated checks, 2026-12-15.** The build and both generated schema
+checks passed. The two-start suite ran 3,514 unit tests and 43 Torch
+cases (37 + 6), with first run `2026-12-15T11:23:05.6757976Z` and final run
+`2026-12-15T11:26:18.0478704Z`. Evidence is under
+`..\SY-Phase11-Work\Task7\Suite-20261215-122211`. The `pin-export` case
+uses Farm seed 110 and the real hangar, truck, both wheelbarrow placements
+and dumpster. It builds their reference grids, exports placements and
+loads an in-memory copy of the slot XML through the game reader. It
+plans again on a plane and the test planet. The measured dumpster
+offset differed by 0.635 mm on the planet. The comparison there uses
+map spot and heading for the dumpster because terrain is sampled again.
+The flat run also compares full standing poses and fixed yaw shorthand.
+Both starts reported zero content errors and zero session jobs. The
+trash-removal warning and the truck spawn warnings from the unload
+exercise remain visible. The 179 core and 227 additional file hashes
+matched before and after the run. The server stopped.
+This case uses pre-physics transforms. No live picks, player tests or
+Workshop update were part of Task 7.
+
+Against `e9abcd0`, 6,307 of 6,317 loader records matched. Every changed
+record previously reported that fixed yaw was forbidden. Valid fixed
+pins are accepted, anchors still reject pins, out-of-range angles get
+the bounds error and incomplete fixed offsets still fail. In separate
+scratch copies the targeted tests caught reversed rotation order,
+using the orientation source as reference, reversed yaw, dropping height
+from a fixed inverse for ground and accepting yaw with explicit axes.
+
+**Independent review.** Astra passed the result on 2026-12-15. An
+independent .NET Framework probe also passed 2,000 nested placements
+on a tilted radial map at world coordinates of 10⁸ m. Task 8 must
+establish that both pieces share the supplied map.
+
+### Live selection and delivery
 
 **Planning inputs for Phase 11.** No measurement command has been
 implemented. The observations below identify code and reference uses

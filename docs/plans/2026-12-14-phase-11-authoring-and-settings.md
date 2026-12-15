@@ -821,24 +821,19 @@ Debug logging explains a placement without flooding the game log.
 
 ### Task 7 — Measure relative placement and export XML
 
-[Detailed Task 7 plan](2026-12-15-phase-11-task-7-relative-placement.md)
+See the [approved plan](2026-12-15-phase-11-task-7-relative-placement.md)
+and [verification notes](../Scrapyard-Implementation-Notes.md#phase-11-task-7-relative-placement).
+Fixed yaw is included. Live selection follows in Task 8.
 
 Build the geometry and formatter in `Engine` without game state. Test
 against `PieceMeasurer`, `PlanJob.Pinned`, `Headings` and the real XML
 reader. Follow the game's row-vector convention and retain double
 precision until converting to the existing content types.
 
-**Follow-up requested by Hendrik.** When it fits without disrupting
-measurement, allow `Yaw` on a fixed `Pinned`
-with `OnGround="false"` or omitted. Reuse the prefab shorthand to
-derive `Up` and `Forward` in the parent's frame. A clockwise 90° turn
-gives up (0, 1, 0) and forward (1, 0, 0). Reject mixing `Yaw` with
-either explicit axis. Keep the full offset, omitted rotation, explicit
-axes and ground placement working as before. Check equivalence through
-the planner with a tilted parent. Update the design, field help,
-generated XSDs, editor guide and the existing plain-pin rejection test
-together. Fixed export can keep writing vectors for arbitrary rotations.
-Defer this if needed. The current loader rejects `Yaw` on fixed pins.
+**Hendrik's fixed yaw request.** With `OnGround="false"` or omitted,
+`Yaw` turns about the parent's local Up. A clockwise 90° turn gives
+Up (0, 1, 0) and Forward (1, 0, 0). Either explicit axis conflicts
+with yaw. Fixed export writes both axes to preserve arbitrary rotation.
 
 - Given a reliable reference grid, recover the piece transform with
   `inverse(grid.ToPiece) * gridWorld`. Compute
