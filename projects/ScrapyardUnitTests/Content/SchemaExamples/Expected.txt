@@ -1,0 +1,478 @@
+Scrapyard content: 1 mod, 5 structures, 1 pool, 2 themes, 1 loot rule set, 0 datapad sets, 1 processing rule set; 0 errors, 0 warnings, 0 disabled
+
+Structure Workshop/Bay
+  Id: "Bay"
+  Mod: "Workshop"
+  File: "Scrapyard/More.xml"
+  ExtendedFrom: (none)
+  Prefab: "Garage"
+  ForceStatic: False
+  Footprint: (null)
+  Up: (null)
+  Forward: (null)
+  Pivot: (null)
+  GroundOffset: 0.1
+  GroundOffsetIsOwn: True
+  MaxSlope: 10
+  MaxHeightVariation: 3
+  Processing:
+    - "Workshop/Clean"
+  ProcessingFrom: at Workshop: Scrapyard/More.xml: StructureProfile 'Low'
+  LootFrom: at Workshop: Scrapyard/More.xml: StructureProfile 'Low'
+  Loot: "Workshop/Tools"
+  DefaultLoot: (null)
+  Piece: PieceMeasure
+    Source: MainGrid
+    SourceGrid: 0
+    SourceBlock: (null)
+    Box: (-2.5, 0, -1.25) to (2.5, 2.5, 1.25)
+    MeasuredBox: (-2.5, 0, -1.25) to (2.5, 2.5, 1.25)
+    Grids:
+      - GridMeasure
+          Large: True
+          Static: False
+          Parent: -1
+          ToPiece: forward (0, 0, -1) up (0, 1, 0) at (-1.25, 1.25, 0)
+          LocalBox: (-1.25, -1.25, -1.25) to (3.75, 1.25, 1.25)
+          Box: (-2.5, 0, -1.25) to (2.5, 2.5, 1.25)
+          Blocks: 2
+          BlocksInFile: 2
+          Ownable: False
+          Removed: (none)
+          Cleared:
+            - 0
+            - 1
+    Blocks: 2
+    HasStatic: False
+    BlockTypes:
+      - "CargoContainer/"
+      - "CubeBlock/LargeBlockArmorBlock"
+  Slots: (none)
+
+Structure Workshop/Bench
+  Id: "Bench"
+  Mod: "Workshop"
+  File: "Scrapyard/Manifest.xml"
+  ExtendedFrom: (none)
+  Prefab: "Bench"
+  ForceStatic: False
+  Footprint: (null)
+  Up: (0, 1, 0)
+  Forward: (0.258819, 0, -0.9659259)
+  Pivot: (null)
+  GroundOffset: 0
+  GroundOffsetIsOwn: False
+  MaxSlope: 25
+  MaxHeightVariation: 3
+  Processing: (none)
+  ProcessingFrom: at Workshop: Scrapyard/Manifest.xml: Defaults ''
+  LootFrom: (null)
+  Loot: (null)
+  DefaultLoot: (null)
+  Piece: PieceMeasure
+    Source: Override
+    SourceGrid: 0
+    SourceBlock: (null)
+    Box: (-2.738, 0, -1.854) to (2.738, 2.5, 1.854)
+    MeasuredBox: (-2.738, 0, -1.854) to (2.738, 2.5, 1.854)
+    Grids:
+      - GridMeasure
+          Large: True
+          Static: False
+          Parent: -1
+          ToPiece: forward (-0.259, 0, -0.966) up (0, 1, 0) at (-1.207, 1.25, 0.324)
+          LocalBox: (-1.25, -1.25, -1.25) to (3.75, 1.25, 1.25)
+          Box: (-2.738, 0, -1.854) to (2.738, 2.5, 1.854)
+          Blocks: 2
+          BlocksInFile: 2
+          Ownable: False
+          Removed: (none)
+          Cleared: (none)
+    Blocks: 2
+    HasStatic: False
+    BlockTypes:
+      - "CargoContainer/"
+      - "CubeBlock/LargeBlockArmorBlock"
+  Slots: (none)
+
+Structure Workshop/Cabin
+  Id: "Cabin"
+  Mod: "Workshop"
+  File: "Scrapyard/More.xml"
+  ExtendedFrom: (none)
+  Prefab: "Cabin"
+  ForceStatic: False
+  Footprint: (null)
+  Up: (0, 1, 0)
+  Forward: (1, 0, 0)
+  Pivot: (null)
+  GroundOffset: 0
+  GroundOffsetIsOwn: False
+  MaxSlope: 25
+  MaxHeightVariation: 3
+  Processing: (none)
+  ProcessingFrom: at Workshop: Scrapyard/Manifest.xml: Defaults ''
+  LootFrom: (null)
+  Loot: (null)
+  DefaultLoot: (null)
+  Piece: PieceMeasure
+    Source: Override
+    SourceGrid: 0
+    SourceBlock: (null)
+    Box: (-1.25, 0, -2.5) to (1.25, 2.5, 2.5)
+    MeasuredBox: (-1.25, 0, -2.5) to (1.25, 2.5, 2.5)
+    Grids:
+      - GridMeasure
+          Large: True
+          Static: False
+          Parent: -1
+          ToPiece: forward (-1, 0, 0) up (0, 1, 0) at (0, 1.25, 1.25)
+          LocalBox: (-1.25, -1.25, -1.25) to (3.75, 1.25, 1.25)
+          Box: (-1.25, 0, -2.5) to (1.25, 2.5, 2.5)
+          Blocks: 2
+          BlocksInFile: 2
+          Ownable: False
+          Removed: (none)
+          Cleared: (none)
+    Blocks: 2
+    HasStatic: False
+    BlockTypes:
+      - "CargoContainer/"
+      - "CubeBlock/LargeBlockArmorBlock"
+  Slots: (none)
+
+Structure Workshop/Hut
+  Id: "Hut"
+  Mod: "Workshop"
+  File: "Scrapyard/Manifest.xml"
+  ExtendedFrom: (none)
+  Prefab: "Hut"
+  ForceStatic: False
+  Footprint: (null)
+  Up: (null)
+  Forward: (null)
+  Pivot: (null)
+  GroundOffset: 0.2
+  GroundOffsetIsOwn: True
+  MaxSlope: 20
+  MaxHeightVariation: 2
+  Processing:
+    - "Workshop/Clean"
+  ProcessingFrom: (null)
+  LootFrom: (null)
+  Loot: "Workshop/Tools"
+  DefaultLoot: (null)
+  Piece: PieceMeasure
+    Source: MainGrid
+    SourceGrid: 0
+    SourceBlock: (null)
+    Box: (-2.5, 0, -1.25) to (2.5, 2.5, 1.25)
+    MeasuredBox: (-2.5, 0, -1.25) to (2.5, 2.5, 1.25)
+    Grids:
+      - GridMeasure
+          Large: True
+          Static: False
+          Parent: -1
+          ToPiece: forward (0, 0, -1) up (0, 1, 0) at (-1.25, 1.25, 0)
+          LocalBox: (-1.25, -1.25, -1.25) to (3.75, 1.25, 1.25)
+          Box: (-2.5, 0, -1.25) to (2.5, 2.5, 1.25)
+          Blocks: 2
+          BlocksInFile: 2
+          Ownable: False
+          Removed: (none)
+          Cleared:
+            - 0
+            - 1
+    Blocks: 2
+    HasStatic: False
+    BlockTypes:
+      - "CargoContainer/"
+      - "CubeBlock/LargeBlockArmorBlock"
+  Slots: (none)
+
+Structure Workshop/Station
+  Id: "Station"
+  Mod: "Workshop"
+  File: "Scrapyard/Manifest.xml"
+  ExtendedFrom: (none)
+  Prefab: "Office"
+  ForceStatic: False
+  Footprint: (null)
+  Up: (0, 1, 0)
+  Forward: (0.7071068, 0, -0.7071068)
+  Pivot: (null)
+  GroundOffset: 0.5
+  GroundOffsetIsOwn: True
+  MaxSlope: 20
+  MaxHeightVariation: 3
+  Processing:
+    - "Workshop/Clean"
+  ProcessingFrom: (null)
+  LootFrom: (null)
+  Loot: "Workshop/Tools"
+  DefaultLoot: (null)
+  Piece: PieceMeasure
+    Source: Override
+    SourceGrid: 0
+    SourceBlock: (null)
+    Box: (-2.652, 0, -2.652) to (2.652, 2.5, 2.652)
+    MeasuredBox: (-2.652, 0, -2.652) to (2.652, 2.5, 2.652)
+    Grids:
+      - GridMeasure
+          Large: True
+          Static: False
+          Parent: -1
+          ToPiece: forward (-0.707, 0, -0.707) up (0, 1, 0) at (-0.884, 1.25, 0.884)
+          LocalBox: (-1.25, -1.25, -1.25) to (3.75, 1.25, 1.25)
+          Box: (-2.652, 0, -2.652) to (2.652, 2.5, 2.652)
+          Blocks: 2
+          BlocksInFile: 2
+          Ownable: False
+          Removed: (none)
+          Cleared:
+            - 0
+            - 1
+    Blocks: 2
+    HasStatic: False
+    BlockTypes:
+      - "CargoContainer/"
+      - "CubeBlock/LargeBlockArmorBlock"
+  Slots:
+    - SlotDef
+        Mod: "Workshop"
+        File: "Scrapyard/Manifest.xml"
+        Ref: "Workshop/Bench"
+        Extension: (null)
+        OwnPool: (null)
+        Count: 1 to 1
+        Chance: 0.7
+        Required: True
+        Spacing: 2
+        Conditions: (null)
+        Placement: ScatterPlacement
+          Distance: 6 to 6
+          Yaw: 45
+          FaceParent: False
+
+Pool Workshop/Sheds
+  Id: "Sheds"
+  Mod: "Workshop"
+  File: "Scrapyard/More.xml"
+  ExtendedFrom: (none)
+  NothingWeight: 1
+  SlotLabel: (null)
+  OwnerKind: (null)
+  OwnerId: (null)
+  LostEntries: False
+  Entries:
+    - PoolEntry
+        Ref: "Workshop/Cabin"
+        Mod: "Workshop"
+        File: "Scrapyard/More.xml"
+        Extension: False
+        Inline: True
+        Weight: 1
+        Conditions: (null)
+    - PoolEntry
+        Ref: "Workshop/Bay"
+        Mod: "Workshop"
+        File: "Scrapyard/More.xml"
+        Extension: False
+        Inline: False
+        Weight: 1
+        Conditions: (null)
+
+Pool Workshop/Yard/#theme-anchor
+  Id: "Yard/#theme-anchor"
+  Mod: "Workshop"
+  File: "Scrapyard/Manifest.xml"
+  ExtendedFrom: (none)
+  NothingWeight: 0
+  SlotLabel: "anchor"
+  OwnerKind: "Theme"
+  OwnerId: "Yard"
+  LostEntries: False
+  Entries:
+    - PoolEntry
+        Ref: "Workshop/Station"
+        Mod: "Workshop"
+        File: "Scrapyard/Manifest.xml"
+        Extension: False
+        Inline: True
+        Weight: 2
+        Conditions: (null)
+    - PoolEntry
+        Ref: "Workshop/Bench"
+        Mod: "Workshop"
+        File: "Scrapyard/Manifest.xml"
+        Extension: False
+        Inline: False
+        Weight: 1
+        Conditions: (null)
+
+Pool Workshop/Yard/#theme-slot2
+  Id: "Yard/#theme-slot2"
+  Mod: "Workshop"
+  File: "Scrapyard/Manifest.xml"
+  ExtendedFrom: (none)
+  NothingWeight: 0
+  SlotLabel: "slot 2"
+  OwnerKind: "Theme"
+  OwnerId: "Yard"
+  LostEntries: False
+  Entries:
+    - PoolEntry
+        Ref: "Workshop/Hut"
+        Mod: "Workshop"
+        File: "Scrapyard/Manifest.xml"
+        Extension: False
+        Inline: True
+        Weight: 1
+        Conditions: (null)
+
+Theme Workshop/Depot
+  Id: "Depot"
+  Mod: "Workshop"
+  File: "Scrapyard/More.xml"
+  ExtendedFrom: (none)
+  Weight: 2
+  Anchor: SlotDef
+    Mod: "Workshop"
+    File: "Scrapyard/More.xml"
+    Ref: "Workshop/Bay"
+    Extension: (null)
+    OwnPool: (null)
+    Count: 1 to 1
+    Chance: 1
+    Required: False
+    Spacing: 0
+    Conditions: (null)
+    Placement: (null)
+  Slots:
+    - SlotDef
+        Mod: "Workshop"
+        File: "Scrapyard/More.xml"
+        Ref: "Workshop/Sheds"
+        Extension: (null)
+        OwnPool: (null)
+        Count: 1 to 1
+        Chance: 1
+        Required: False
+        Spacing: 0
+        Conditions: (null)
+        Placement: LinePlacement
+          Distance: 10 to 10
+          Offset: (null)
+          Yaw: 45
+          FaceParent: True
+          Direction: 0
+          Gap: 4 to 4
+  Conditions: (null)
+  Owner: "SCRAP"
+  Loot: "Workshop/Tools"
+  LootFrom: (null)
+  Signal: SignalDef
+    Enabled: True
+    Label: "Salvage"
+    Colour: 16761665
+
+Theme Workshop/Yard
+  Id: "Yard"
+  Mod: "Workshop"
+  File: "Scrapyard/Manifest.xml"
+  ExtendedFrom: (none)
+  Weight: 1
+  Anchor: SlotDef
+    Mod: "Workshop"
+    File: "Scrapyard/Manifest.xml"
+    Ref: "Workshop/Yard/#theme-anchor"
+    Extension: (null)
+    OwnPool: -> Workshop/Yard/#theme-anchor
+    Count: 1 to 1
+    Chance: 1
+    Required: False
+    Spacing: 0
+    Conditions: (null)
+    Placement: LinePlacement
+      Distance: (null)
+      Offset: (null)
+      Yaw: (null)
+      FaceParent: False
+      Direction: 90
+      Gap: 5 to 5
+  Slots:
+    - SlotDef
+        Mod: "Workshop"
+        File: "Scrapyard/Manifest.xml"
+        Ref: "Workshop/Bench"
+        Extension: (null)
+        OwnPool: (null)
+        Count: 1 to 1
+        Chance: 1
+        Required: True
+        Spacing: 0
+        Conditions: (null)
+        Placement: PinnedPlacement
+          Offset: (2, 0, 5)
+          Forward: (null)
+          Up: (null)
+          OnGround: True
+          Yaw: 0
+    - SlotDef
+        Mod: "Workshop"
+        File: "Scrapyard/Manifest.xml"
+        Ref: "Workshop/Yard/#theme-slot2"
+        Extension: (null)
+        OwnPool: -> Workshop/Yard/#theme-slot2
+        Count: 1 to 1
+        Chance: 1
+        Required: False
+        Spacing: 0
+        Conditions: (null)
+        Placement: LinePlacement
+          Distance: (null)
+          Offset: (4, 0, 6)
+          Yaw: (null)
+          FaceParent: False
+          Direction: 0
+          Gap: 0 to 0
+  Conditions: ConditionSet
+    Atmosphere: Required
+    AllowedPlanets: (none)
+    BlockedPlanets: (none)
+  Owner: "SCRAP"
+  Loot: (null)
+  LootFrom: at Workshop: Scrapyard/Manifest.xml: Defaults ''
+  Signal: SignalDef
+    Enabled: True
+    Label: "Salvage"
+    Colour: 11211469
+
+LootRules Workshop/Tools
+  Id: "Tools"
+  Mod: "Workshop"
+  File: "Scrapyard/More.xml"
+  ExtendedFrom: (none)
+  Rules:
+    - LootRule
+        Number: 1
+        Container: "ToolsBox"
+        Blocks:
+          - BlockMatch
+              Type: "CargoContainer"
+              Subtype: (null)
+        Count: 1 to 1
+        Fraction: (null)
+        Datapads: (null)
+
+ProcessingRules Workshop/Clean
+  Id: "Clean"
+  Mod: "Workshop"
+  File: "Scrapyard/More.xml"
+  ExtendedFrom: (none)
+  RemoveBlocks: (none)
+  ClearInventories:
+    - ClearInventoriesRule
+        Name: (null)
+        Type: (null)
+        Subtype: (null)

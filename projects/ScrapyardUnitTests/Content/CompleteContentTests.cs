@@ -20,15 +20,15 @@ using Xunit;
 namespace Scrapyard.UnitTests.Content
 {
     /// <summary>
-    /// Loads content that writes everything the schema has, and compares all that is in
-    /// the registry afterwards with Complete/Expected.txt. Two further checks keep the
-    /// content complete: it uses every name of the schema, and every field of the
-    /// definitions gets a value from it somewhere. So a new attribute, or a new field,
-    /// fails here until the content and the expected text cover it.
+    /// Compares the registry and the sources of resolved values for both sets of valid
+    /// content. Complete also has to use every schema name and give every definition
+    /// field a value somewhere.
     /// </summary>
     public class CompleteContentTests
     {
-        private static readonly string Folder = Path.Combine(RepositoryPaths.Root, "projects", "ScrapyardUnitTests", "Content", "Complete");
+        private static readonly string Content = Path.Combine(RepositoryPaths.Root, "projects", "ScrapyardUnitTests", "Content");
+        private static readonly string Folder = Path.Combine(Content, "Complete");
+        private static readonly string Examples = Path.Combine(Content, "SchemaExamples");
         private static readonly string[] ModFolders = { "Complete", "CompleteAddOn" };
 
         // Known names that no content can use without a message: an anchor is a slot, but
@@ -44,6 +44,15 @@ namespace Scrapyard.UnitTests.Content
             foreach (string mod in ModFolders)
                 files.AddMod(Path.Combine(Folder, mod));
             return ContentLoader.Load(files, Prefabs());
+        }
+
+        private static ContentRegistry LoadSchemaExamples()
+        {
+            var files = new FolderContentFiles();
+            files.AddMod(Examples);
+            return ContentLoader.Load(files, FakeGameData.For(
+                File.ReadAllText(Path.Combine(Examples, ContentFileReader.ManifestPath)),
+                File.ReadAllText(Path.Combine(Examples, "Scrapyard", "More.xml"))));
         }
 
         // Three prefabs built by hand, so that every part of a measure has a value somewhere;
@@ -81,21 +90,45 @@ namespace Scrapyard.UnitTests.Content
         [Fact]
         public void TheRegistryHoldsWhatTheFilesSay()
         {
-            var dump = new Dump();
-            string actual = dump.Of(Load());
-            string expectedPath = Path.Combine(Folder, "Expected.txt");
-            string expected = File.Exists(expectedPath) ? File.ReadAllText(expectedPath).Replace("\r\n", "\n") : "";
-            if (actual == expected)
+            Compare(Folder, "Expected", new Dump().Of(Load()));
+        }
+
+        [Fact]
+        public void TheRegistryHoldsWhatTheSchemaExamplesSay()
+        {
+            Compare(Examples, "Expected", new Dump().Of(LoadSchemaExamples()));
+        }
+
+        [Fact]
+        public void CompleteValuesKeepTheirSources()
+        {
+            Compare(Folder, "Origins", OriginsOf(Load()));
+        }
+
+        [Fact]
+        public void SchemaExampleValuesKeepTheirSources()
+        {
+            Compare(Examples, "Origins", OriginsOf(LoadSchemaExamples()));
+        }
+
+        private static void Compare(string folder, string name, string actual)
+        {
+            string expectedPath = Path.Combine(folder, name + ".txt");
+            string expected = File.Exists(expectedPath) ? File.ReadAllText(expectedPath).Replace("\r\n", "\n") : null;
+            if (expected == actual)
                 return;
 
-            string actualPath = Path.Combine(AppContext.BaseDirectory, "Complete.Actual.txt");
+            string actualPath = Path.Combine(AppContext.BaseDirectory, Path.GetFileName(folder) + "." + name + ".Actual.txt");
             File.WriteAllText(actualPath, actual);
+            if (expected == null)
+                Assert.Fail("Missing " + expectedPath + ". Check the actual text in " + actualPath + " against the content files.");
+
             string[] expectedLines = expected.Split('\n');
             string[] actualLines = actual.Split('\n');
             int line = 0;
             while (line < expectedLines.Length && line < actualLines.Length && expectedLines[line] == actualLines[line])
                 line++;
-            Assert.Fail("The registry is not what Complete/Expected.txt says. First difference at line " + (line + 1) + ":\n  expected: "
+            Assert.Fail(expectedPath + " differs at line " + (line + 1) + ":\n  expected: "
                 + (line < expectedLines.Length ? expectedLines[line] : "(end)") + "\n  actual:   " + (line < actualLines.Length ? actualLines[line] : "(end)")
                 + "\nThe whole actual text is in " + actualPath + ". Check every changed line against the content files before copying it over the expected text.");
         }
@@ -145,12 +178,9 @@ namespace Scrapyard.UnitTests.Content
         [Fact]
         public void SchemaExamplesLoadWithHintsAndResolveTheDocumentedOverrides()
         {
-            string path = Path.Combine(RepositoryPaths.Root, "projects", "ScrapyardUnitTests", "Content", "SchemaExamples");
-            var files = new FolderContentFiles();
-            files.AddMod(path);
-            var registry = ContentLoader.Load(files, FakeGameData.For(Directory.GetFiles(Path.Combine(path, "Scrapyard"), "*.xml")
-                .Select(File.ReadAllText).ToArray()));
+            var registry = LoadSchemaExamples();
             Assert.Empty(registry.Log.Messages.Select(m => m.ToString()));
+            Assert.Equal(0, registry.Disabled);
             var yard = registry.Themes["Workshop/Yard"];
             Assert.Equal(AtmosphereRule.Required, yard.Conditions.Atmosphere);
             Assert.False(Assert.IsType<LinePlacement>(yard.Anchor.Placement).FaceParent);
@@ -161,6 +191,8 @@ namespace Scrapyard.UnitTests.Content
             var station = registry.Structures["Workshop/Station"];
             Assert.Equal(20, station.MaxSlope);
             Assert.Equal(OriginKind.Direct, station.Origins["MaxSlope"].Kind);
+            Assert.Equal(3f, station.MaxHeightVariation);
+            Assert.Equal(OriginKind.Direct, station.Origins["MaxHeightVariation"].Kind);
             Assert.Equal(OriginKind.Direct, station.Origins["Processing"].Kind);
             var bay = registry.Structures["Workshop/Bay"];
             Assert.Equal(OriginKind.Profile, bay.Origins["Processing"].Kind);
@@ -193,6 +225,68 @@ namespace Scrapyard.UnitTests.Content
             dump.Of(Load());
 
             Assert.Empty(dump.Fields.Where(f => !f.Value && !OnlySetOnMistakes.Contains(f.Key)).Select(f => f.Key).OrderBy(n => n, StringComparer.Ordinal));
+        }
+
+        // Origins are properties, outside the field dump. Check each choice made in
+        // ValueResolver, including explicit values equal to the inherited ones.
+        private static string OriginsOf(ContentRegistry registry)
+        {
+            var text = new StringBuilder();
+            foreach (var pair in registry.Structures.OrderBy(p => p.Key, StringComparer.Ordinal))
+            {
+                string path = "Structure " + pair.Key;
+                Write(path, pair.Value.Origins, "GroundOffset", "MaxSlope", "MaxHeightVariation", "Processing", "Loot", "DefaultLoot");
+                WriteSlots(path, pair.Value.Slots);
+            }
+            foreach (var pair in registry.Themes.OrderBy(p => p.Key, StringComparer.Ordinal))
+            {
+                string path = "Theme " + pair.Key;
+                Write(path, pair.Value.Origins, "Owner", "Conditions", "Signal.Enabled", "Signal.Label", "Signal.Colour", "Loot");
+                WriteSlot(path + ".Anchor", pair.Value.Anchor);
+                WriteSlots(path, pair.Value.Slots);
+            }
+            return text.ToString();
+
+            void WriteSlots(string path, List<SlotDef> slots)
+            {
+                for (int i = 0; i < slots.Count; i++)
+                    WriteSlot(path + ".Slots[" + i + "]", slots[i]);
+            }
+
+            void WriteSlot(string path, SlotDef slot)
+            {
+                Write(path, slot.Origins, "Required", "Count", "Chance", "Spacing", "Placement");
+            }
+
+            void Write(string path, ValueOrigins origins, params string[] fields)
+            {
+                Assert.True(origins != null, "Missing origins for " + path);
+                Row(path + ".Declaration", origins.Declaration);
+                foreach (string field in fields)
+                {
+                    try
+                    {
+                        Row(path + "." + field, origins[field]);
+                    }
+                    catch (KeyNotFoundException)
+                    {
+                        Assert.Fail("Missing origin for " + path + "." + field);
+                    }
+                }
+            }
+
+            void Row(string path, ValueOrigin origin)
+            {
+                text.Append(path).Append(" = ").Append(origin.Kind);
+                if (origin.Location is Where at)
+                    text.Append(" at ").Append(Quoted(at.Mod)).Append(' ').Append(Quoted(at.File))
+                        .Append(' ').Append(Quoted(at.Kind)).Append(' ').Append(Quoted(at.Id));
+                else
+                    text.Append(" at (null)");
+                text.Append('\n');
+            }
+
+            string Quoted(string value) => value == null ? "(null)" : "\"" + value.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
         }
 
         // Writes out every public field of everything in the registry, and notes for each
