@@ -1,7 +1,7 @@
 # Scrapyard handoff — Phase 11
 
-**Checkpoint on 2026-12-15.** Task 6 is approved. Next, plan the
-geometry and XML export for Task 7.
+**Checkpoint on 2026-12-15.** Task 6 is committed. Next, review the
+[Task 7 plan](2026-12-15-phase-11-task-7-relative-placement.md) for relative placement and XML export.
 
 [Baseline](#tested-baseline) · [Commit history](#completed-work) ·
 [Decisions](#decisions-to-carry-forward) · [Testing](#evidence-and-player-testing) ·
@@ -66,7 +66,7 @@ sets the order and includes the checkpoint after Task 10.
 | [5 Live signals](../Scrapyard-Implementation-Notes.md#phase-11-task-5-live-signals) | `3cdeafd` | `11075d8` | `e4955ce` |
 | [5a Content schema](../Scrapyard-Implementation-Notes.md#phase-11-task-5a-content-schema) | `e06957e` | `5d8a1d0` | `bd37670` |
 | [5b Valid content](../Scrapyard-Implementation-Notes.md#phase-11-task-5b-valid-content) | [`db8fd09`](2026-12-15-phase-11-task-5b-valid-content.md) | `1a07937` | `3eb34c5` |
-| [6 Diagnostics and logging](../Scrapyard-Implementation-Notes.md#phase-11-task-6-diagnostics-and-logging) | [`98b9135`](2026-12-15-phase-11-task-6-diagnostics-and-logging.md) | `5f7e0b8` | [Task 6 notes](../Scrapyard-Implementation-Notes.md#phase-11-task-6-diagnostics-and-logging) |
+| [6 Diagnostics and logging](../Scrapyard-Implementation-Notes.md#phase-11-task-6-diagnostics-and-logging) | [`98b9135`](2026-12-15-phase-11-task-6-diagnostics-and-logging.md) | `5f7e0b8` | [`e9abcd0`](../Scrapyard-Implementation-Notes.md#phase-11-task-6-diagnostics-and-logging) |
 
 The [Task 5a plan](2026-12-15-phase-11-task-5a-content-schema.md)
 includes amendments `1d205d9` and `f91d93c` for shared validation and

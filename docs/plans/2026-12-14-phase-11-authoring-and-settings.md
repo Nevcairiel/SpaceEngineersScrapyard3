@@ -821,6 +821,8 @@ Debug logging explains a placement without flooding the game log.
 
 ### Task 7 — Measure relative placement and export XML
 
+[Detailed Task 7 plan](2026-12-15-phase-11-task-7-relative-placement.md)
+
 Build the geometry and formatter in `Engine` without game state. Test
 against `PieceMeasurer`, `PlanJob.Pinned`, `Headings` and the real XML
 reader. Follow the game's row-vector convention and retain double
