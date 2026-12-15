@@ -976,6 +976,9 @@ and chat delivery separate.
 
 ### Task 9 — Deliver the measurement to the requesting client
 
+See the [Task 9 plan](2026-12-15-phase-11-task-9-measurement-delivery.md)
+for command forms, selection lifetime, clipboard ownership and player checks.
+
 Run the hangar workflow as a local host both offline and online.
 Pass the active camera ray directly to the Task 8 operation. Exercise
 this with signal registration unavailable. Keep any remote guests’

@@ -23,8 +23,9 @@ vehicle in the same pose for the baseline. Investigate mismatches in
 [Task 10a](2026-12-14-phase-11-authoring-and-settings.md#task-10a--investigate-wheel-clearance-on-fixed-pins)
 after the Task 10 chat and drawing checkpoint.
 
-Read the [Task 9 scope](2026-12-14-phase-11-authoring-and-settings.md#task-9--deliver-the-measurement-to-the-requesting-client).
-Plan the active-camera and private clipboard workflow. Use
+Read the [Task 9 plan](2026-12-15-phase-11-task-9-measurement-delivery.md)
+and [phase scope](2026-12-14-phase-11-authoring-and-settings.md#task-9--deliver-the-measurement-to-the-requesting-client).
+Check approval and commit the reviewed plan before implementation. Use
 `ScrapyardSession.LocalAuthor()` when the local player hosts the world,
 offline or online. Invoke `Selection.From`, `Measure` and `Clear` directly.
 Only a remote guest sends a ray. Authenticate with `GuestAuthor` using
@@ -106,7 +107,7 @@ sets the order and includes the checkpoint after Task 10.
 | [6 Diagnostics and logging](../Scrapyard-Implementation-Notes.md#phase-11-task-6-diagnostics-and-logging) | [`98b9135`](2026-12-15-phase-11-task-6-diagnostics-and-logging.md) | `5f7e0b8` | [`e9abcd0`](../Scrapyard-Implementation-Notes.md#phase-11-task-6-diagnostics-and-logging) |
 | [7 Relative placement](../Scrapyard-Implementation-Notes.md#phase-11-task-7-relative-placement) | [`37d4521`](2026-12-15-phase-11-task-7-relative-placement.md) | `0d37619` | [`6eb0279`](../Scrapyard-Implementation-Notes.md#phase-11-task-7-relative-placement) |
 | [8 Live selection](../Scrapyard-Implementation-Notes.md#phase-11-task-8-live-selection) | [`2d3f604`](2026-12-15-phase-11-task-8-live-selection.md) | `e332392` | [`d039b07`](../Scrapyard-Implementation-Notes.md#phase-11-task-8-live-selection) |
-| [8a Static references](../Scrapyard-Implementation-Notes.md#phase-11-task-8a-static-measurement-references) | [`91a6a5c`](2026-12-15-phase-11-task-8a-static-reference.md) | `e10a2b9` | This commit |
+| [8a Static references](../Scrapyard-Implementation-Notes.md#phase-11-task-8a-static-measurement-references) | [`91a6a5c`](2026-12-15-phase-11-task-8a-static-reference.md) | `e10a2b9` | [`e215520`](../Scrapyard-Implementation-Notes.md#phase-11-task-8a-static-measurement-references) |
 
 The [Task 5a plan](2026-12-15-phase-11-task-5a-content-schema.md)
 includes amendments `1d205d9` and `f91d93c` for shared validation and
