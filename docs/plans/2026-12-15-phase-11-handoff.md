@@ -12,8 +12,10 @@ Task 8a covers static measurement references separately, before Task 9.
 
 Start with `git status -sb` and `git log -5 --oneline`. Read the
 [working agreement](#working-agreement) and [Task 8a scope](2026-12-14-phase-11-authoring-and-settings.md#task-8a--prefer-a-static-grid-for-measurement).
-Astra reviewed the separate Task 8a plan. Obtain approval and commit
-the plan before changing selection.
+Read the [revised Task 8a plan](2026-12-15-phase-11-task-8a-static-reference.md).
+Hendrik chose measurement only when either side is an independent
+prefab group. Supply both HUD roles and the reason XML is unavailable.
+The revised plan is approved. Implement it before starting Task 9.
 
 Rail Bridge 1A is the acceptance case. The bridge is grid 0, while Keen
 places the prefab using a cart at index 8. Task 8 currently refuses
@@ -28,7 +30,10 @@ offline or online. Invoke `Selection.From`, `Measure` and `Clear` directly.
 Only a remote guest sends a ray. Authenticate with `GuestAuthor` using
 the transport sender and current peer key. Bound requests before world
 work. Test a host and guest together. Keep the current-pivot note,
-motion and helper warnings, placement reason and uncertainty guidance.
+motion and processing warnings, placement reason and uncertainty guidance.
+Only exportable results can touch the clipboard. Carry both selection
+descriptions through Task 9 for the From and Measured HUD rows in
+Tasks 10 and 12. Do not duplicate the equipped panel in chat.
 
 ## Tested baseline
 
@@ -92,7 +97,7 @@ sets the order and includes the checkpoint after Task 10.
 | [5b Valid content](../Scrapyard-Implementation-Notes.md#phase-11-task-5b-valid-content) | [`db8fd09`](2026-12-15-phase-11-task-5b-valid-content.md) | `1a07937` | `3eb34c5` |
 | [6 Diagnostics and logging](../Scrapyard-Implementation-Notes.md#phase-11-task-6-diagnostics-and-logging) | [`98b9135`](2026-12-15-phase-11-task-6-diagnostics-and-logging.md) | `5f7e0b8` | [`e9abcd0`](../Scrapyard-Implementation-Notes.md#phase-11-task-6-diagnostics-and-logging) |
 | [7 Relative placement](../Scrapyard-Implementation-Notes.md#phase-11-task-7-relative-placement) | [`37d4521`](2026-12-15-phase-11-task-7-relative-placement.md) | `0d37619` | [`6eb0279`](../Scrapyard-Implementation-Notes.md#phase-11-task-7-relative-placement) |
-| [8 Live selection](../Scrapyard-Implementation-Notes.md#phase-11-task-8-live-selection) | [`2d3f604`](2026-12-15-phase-11-task-8-live-selection.md) | `e332392` | [Results](../Scrapyard-Implementation-Notes.md#phase-11-task-8-live-selection) |
+| [8 Live selection](../Scrapyard-Implementation-Notes.md#phase-11-task-8-live-selection) | [`2d3f604`](2026-12-15-phase-11-task-8-live-selection.md) | `e332392` | [`d039b07`](../Scrapyard-Implementation-Notes.md#phase-11-task-8-live-selection) |
 
 The [Task 5a plan](2026-12-15-phase-11-task-5a-content-schema.md)
 includes amendments `1d205d9` and `f91d93c` for shared validation and

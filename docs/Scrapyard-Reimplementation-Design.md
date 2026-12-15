@@ -2207,8 +2207,8 @@ over 240 KiB is refused in full.
   same session. Retain valid selections and batches. Restoring a choice
   never repeats an action or changes the clipboard. Handheld and chat
   actions share the server-side permission and selection checks.
-- **Measure** one piece relative to another and return a paste-ready
-  `Pinned` element. Fixed placement uses `Offset`, `Forward` and `Up`.
+- **Measure** one piece relative to another. Exportable pairs return
+  a paste-ready `Pinned` element. Fixed placement uses `Offset`, `Forward` and `Up`.
   Ground placement uses `OnGround="true"`, horizontal `Offset` and `Yaw`.
   The [geometry and XML export](Scrapyard-Implementation-Notes.md#phase-11-task-7-relative-placement)
   and [live selection](Scrapyard-Implementation-Notes.md#phase-11-task-8-live-selection)
@@ -2250,10 +2250,22 @@ over 240 KiB is refused in full.
     apply. A pasted prefab
     still has the helper blocks that processing removes, which can shift its box a little, so
     spawning both pieces with the spawn-structure command is the normal way.
-  - *Feedback.* A selected piece's footprint box and frame axes are drawn, parent and child in
-    different colours, with a short HUD message naming the piece and its grid count. The
-    parent's box stays drawn while it is selected.
-  - *Output.* Copy one valid placement to the requesting admin's clipboard.
+  - *Independent prefab groups.* [Task 8a](plans/2026-12-15-phase-11-task-8a-static-reference.md)
+    will recover a tracked building's authored frame from its static
+    base. Warn that its other groups return to their prefab positions
+    on spawn, even if the author has driven them away. A wagon included
+    in the prefab can be measured separately. It has no slot of its own.
+    If either side is such a group, show values only and leave the
+    clipboard untouched. To export, split the prefab into structures,
+    reload, spawn and measure again. A separately spawned vehicle parked
+    inside the building remains exportable.
+  - *Feedback.* Draw both boxes and axes in distinct colours. Label
+    **From** and **Measured** on screen. Show the grid hit and, when
+    different, the grid supplying the frame. Keep the parent visible
+    while selected. The measured target and values expire together.
+    Prefer the equipped HUD panel for feedback, including the owning
+    structure and reason for a measurement-only result.
+  - *Output.* Copy one valid placement for an exportable pair to the requesting admin's clipboard.
     Measure the child at rest. Fixed mode preserves its full relative
     pose. Ground mode preserves horizontal offset and yaw while the
     terrain determines height and tilt.
@@ -2261,7 +2273,8 @@ over 240 KiB is refused in full.
   or engine default)
 - **Batch measurement.** Keep several measured placements under one
   selected parent and copy complete sibling slots in selection order.
-  Permit undo before export. A single measurement still copies just
+  Permit undo before export. Independent prefab groups cannot be batch
+  parents or children. A single exportable measurement copies just
   the placement. For a line, measure the first panel and specify
   `Direction` and the edge gap using the existing line rules (§4.2).
 - **Ground contact.** Draw terrain samples and preview the standing

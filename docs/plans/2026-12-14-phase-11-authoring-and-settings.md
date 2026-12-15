@@ -155,7 +155,7 @@ in place.
 | `/sy debug on`, `/sy debug off` | Convenience forms of the persistent logging setting. |
 | `/sy tool` | Give the requesting admin one non-craftable SY Authoring Tool to equip from their toolbar. |
 | `/sy measure from [as <structure>]` | Select or replace the parent under the crosshair. |
-| `/sy measure [as <structure>]` | Check for static grids, then support if needed. Explain the mode and copy one placement element on success. |
+| `/sy measure [as <structure>]` | Check for static grids, then support if needed. Explain the mode, show the measurement and copy a pin only for an exportable pair. |
 | `/sy measure ground [as <structure>]` | Force terrain-relative placement with horizontal offset and yaw. |
 | `/sy measure fixed [as <structure>]` | Force a fully dynamic child's exact position and orientation relative to the selected parent. |
 | `/sy measure add [ground\|fixed] [as <structure>]` | Append a child to the current parent's batch without copying. |
@@ -168,6 +168,11 @@ in place.
 | `/sy loot preview [<rules>]` | Highlight matching and unmatched inventory blocks on the aimed piece. |
 | `/sy processing [<rules>]` | Highlight blocks that the processing rules would remove or empty. |
 | `/sy structure <id> [seed <n>] [here \| at <place>] draw` | Spawn through the existing path and preview the resulting piece frame, box and bottom. |
+
+If either selection is an independent group inside a tracked prefab,
+all measurement modes give values only. Keep the clipboard and any
+existing batch intact. Reject `as` on the group. A vehicle spawned by
+a separate slot remains a separate structure.
 
 For a setting that changes on next load, an example response is
 `Director.SpawnChancePerTrigger saved as 0.4. Active 0.6 until next world load.`
@@ -933,8 +938,8 @@ Resolve the exact block or report ambiguity without guessing.
 
 Support determines only the mode. Never replace the selected parent
 with the supporting grid. Explicit modes bypass support detection
-and still require valid selections, frames and placement XML. Reject
-conflicting mode arguments. Run probes only on request, never per frame.
+and still require valid selections and frames. Validate placement XML
+only for exportable pairs. Reject conflicting mode arguments. Run probes only on request, never per frame.
 
 **Done when** Torch covers real multi-grid pieces, an overridden tracked
 hangar, a hand-built fallback, mechanical grouping, a missing grid and
@@ -946,12 +951,17 @@ same station floor. Only the vehicle should use fixed placement.
 
 ### Task 8a — Prefer a static grid for measurement
 
-Separate subtask after Task 8 and before chat delivery. Give it its
-own plan, review, approval and commits. Keep Keen's spawn reference
+See the [Task 8a plan](2026-12-15-phase-11-task-8a-static-reference.md).
+This subtask precedes chat delivery. Keep Keen's spawn reference
 and the authored pivot unchanged. Use a surviving static grid as the
 measurement reference when available. Picking the static bridge in
 Rail Bridge 1A should recover the structure frame even after a separate
-cart moves. Picking the cart should measure the cart alone.
+cart moves. Picking the cart measures the cart and its attached
+wheels. When either role is an independent prefab group, return the
+values and the owning structure with a measurement-only status.
+Never produce XML for that pair. Warn that other groups spawn in
+their authored positions when measuring the complete structure.
+Provide typed facts for both HUD rows and preserve motion warnings.
 
 Distinguish groups that were separate in the processed prefab from
 damage to a group. Verify the original group against tracking and live
@@ -985,17 +995,26 @@ report response cannot satisfy a measurement request or vice versa.
   Send only validated placement data and format XML on the client
   with the tested formatter. Reject replayed or unsolicited replies.
   Clear pending state on cancel, timeout, disconnect or unload.
-- Report piece names, grid counts, measurement source, chosen mode,
-  its reason or explicit override and motion warnings in private chat.
-  Use Task 6's feedback for copy status. An ambiguous result sends
-  no clipboard payload.
+- Distinguish an exportable measurement, a measurement-only result and
+  a failure in local and remote replies. Report both roles, hit and
+  reference grids, frame sources, counts, mode, reason and warnings.
+  A measurement-only reply includes numeric values and why the part
+  spawns with its owner. Reject an inconsistent export flag or payload.
+  Only an exportable pair may reach XML formatting or clipboard retry.
+  An ambiguous result sends no clipboard payload.
+- Give private command feedback until the HUD is available. Prefer
+  on-screen selection feedback when visible. Keep detailed remedies
+  available in command replies without echoing the panel. Use Task 6
+  copy feedback only after a real clipboard call.
   Follow Task 6 for observable clipboard failures and retry. Never
   submit an error or partial XML to the clipboard.
 
 **Done when** the same workflow works offline, as the local host of
 an online world and on a stock client connected to a dedicated server.
 Cover non-admin denial, malformed requests, late replies, clipboard
-failure and repeated requests with supplied transports.
+failure and repeated requests with supplied transports. Seed the
+clipboard and verify it survives an independent group in either role,
+including a late reply from an earlier exportable measurement.
 On the stock client, aim from a cockpit and then through a camera block
 at distinct known targets within range. Verify a positive hit from each
 view against the server's grid and block ids. Also start a ray inside
@@ -1006,17 +1025,25 @@ self-hit rule before accepting a target beyond it.
 
 Draw only for the requesting admin. Use distinct parent and child
 colours, axes, the oriented footprint box and a marked bottom face.
-Show the name and grid count. Keep the parent visible until clear or
-invalidation. Use a short-lived child or structure preview. Follow a
-moving reference grid where available. Remove stale graphics if the
-grid leaves replication range. Keep selection independent of the
-signal switch and pulse clock.
+Pair the drawings with short on-screen labels for **From** and
+**Measured**. Identify the grid hit and show which grid defines the
+frame when different. Show group count, source, placement mode and
+any measurement-only or respawn warning. Keep From until cleared or
+invalidated. Show Measured only for the confirmed, short-lived preview.
+Clear old values on the next attempt. Follow the measurement reference,
+including the bridge when the spawn cart moves. Distinguish the
+authored box from a live part's bounds. Hide stale graphics when
+replication is lost. Keep the preview independent of signal settings.
+The persistent Text HUD API panel arrives with Task 12.
 
 **Done when** the player can visually distinguish a shifted pivot from
 the measured bounds, change parents, clear, leave and rejoin without
 stale drawings. Verify missing camera, moving grids, partial startup,
 two resolutions and no drawing on a dedicated server. Measure drawing
-cost with no selection and with both pieces visible.
+cost with no selection and with both pieces visible. Check both roles
+on the bridge and a wagon, a hit on a wheel with the chassis as its
+reference, and two wagons with the same name. The correct labels and
+restriction must be understandable without relying on colour.
 
 **Acceptance checkpoint after Task 10.** Use the chat path for the
 car-in-hangar round trip from Task 16 steps 1–2. Verify its settings,
@@ -1041,6 +1068,10 @@ gameplay random draws alone.
   support detection or a manual override. Retain the measured values
   in selection order. For a chat command, show the index, structure
   and mode on one line. For a tool action, update the panel once.
+- Refuse a batch under an independent prefab group and refuse one as
+  a child. Explain that it spawns with its owning structure. Never
+  substitute the owner key. Leave the existing batch and clipboard
+  intact on refusal. Revalidate the parent before exporting.
 - A complete slot needs a resolvable structure reference. Use the
   tracked definition or an explicit `as` for an unidentified build.
   Allow distinct instances of the same structure. Reject duplicate
@@ -1087,14 +1118,35 @@ it from scope on the strength of the chat tests.
 player has the tool equipped, keep one small private panel visible
 during gameplay, even with no target. Update it in place on a tool,
 mode, binding or selection change. No chat or timed notification for
-cycling modes. Put the current tool and mode first, then one short
-context row and the relevant controls. For example, with default bindings:
+cycling modes. Put the tool and mode first. In Measure, give the two
+roles separate rows in the same panel. Keep the retained **From**
+visible. Show **Measured** for the last confirmed target while its
+preview is current. With no measurement, show the next action. Use
+one context row for other tools when sufficient.
+
+Example after hitting a wagon wheel, with illustrative grid labels
+and default bindings
 
 ```text
-SY   Measure / Add
-Parent  Hangar     Batch  2
-LMB Add   RMB Mode   R Tool
+SY   Measure / Measure
+From      Rail Bridge 1A · static bridge
+Measured  Hopper Wagon #2 · wheel → chassis
+Fixed     X +3.0 m   Y +1.2 m   Z −4.0 m
+Measure only · Wagon spawns with Rail Bridge 1A
+LMB Measure   RMB Mode   R Tool
 ```
+
+Show the hit grid first and the measurement reference when different.
+Use the same role names and colours as the preview. Integrate the
+Task 10 labels into this panel while equipped. Keep both world boxes.
+Distinguish identical names with stable short IDs. Give a clear
+reason when either role prevents export, with a split and remeasure
+hint. When the complete structure has other groups, warn that they
+respawn at their original positions. Use the actual result values
+and units. Keep the restriction visible ahead of optional detail.
+Aiming alone must never replace a confirmed selection or update the
+measured values. Hide old numbers when the preview expires or a new
+attempt starts. In Add mode keep the batch count visible.
 
 Use the actual bindings. Show the next action or missing selection
 when no parent is set. Ground shows the trial offset with units.
@@ -1147,7 +1199,7 @@ the tool away. Verify the hint and actual input after each change.
 
 | Tool | Modes in right-click order | Left-click actions in the same order |
 | --- | --- | --- |
-| Measure | From, Measure, Add, Export | Select a parent, copy one placement, append a child, copy the batch. |
+| Measure | From, Measure, Add, Export | Select a parent, measure and copy if exportable, append a child, copy the batch. |
 | Loot | Inspect, Preview, Overlaps | Copy a block selector, highlight rule matches, isolate blocks matching multiple rules. |
 | Ground | Inspect, Lower, Raise, Copy | Sample the aimed piece, decrease or increase its trial offset, copy the resulting attribute. |
 | Processing | All, Removals, Clears | Preview both effects on the aimed piece or show only removals or inventory clears. |
@@ -1188,6 +1240,10 @@ add several children and export the batch without further chat commands
 on a host and a stock dedicated client. Check the same targets give
 the same XML through chat. Verify no repeated action on a held click.
 Confirm the panel persists during use and disappears on unequip.
+Verify both role rows, the group owner, measured values and the
+restriction when only one side is exportable. Swap the roles. Confirm
+no false copy status, clipboard write, batch addition or duplicate
+chat output. Check that long names cannot hide the warning.
 Test per-tool mode recall with supplied inputs, including two admins,
 an item transfer and a target invalidated while the tool is put away.
 
@@ -1266,7 +1322,10 @@ physics or grid splits. Verify no real blocks or items change.
    prompts for a choice without altering the
    clipboard. Retry with each valid manual mode using the same parent.
    Confirm the parent persists until cleared and only the requesting
-   client receives the result.
+   client receives the result. Inspect a wagon against its bridge and
+   then reverse the roles. Check both HUD rows and a measurement-only
+   result with unchanged clipboard. Repeat with a separately spawned
+   truck in a hangar to verify ordinary export remains available.
 3. On a dedicated server verify registration while signals are off,
    live switch changes, reset to built-in defaults, an edit that takes effect
    on next load, persistence, invalid input and a conflicting manual
