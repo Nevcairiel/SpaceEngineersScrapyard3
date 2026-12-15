@@ -195,9 +195,11 @@ assignment and a second interpreter for the entire content format.
 
 Keep parsing and reporting separate. For example, invalid booleans
 are errors on ordinary fields but warnings with field inheritance on
-signals. Keep decisions about dropping a field, slot, set, extension
-or mod in the current builders and validators. Preserve exactly the
-existing error order, severity, wording and source locations.
+signals. The second amendment below assigns routine reporting and
+field recovery to the field definitions. Builders and validators
+retain the decisions about dropping a slot, set, extension or mod.
+Preserve exactly the existing error order, severity, wording and
+source locations.
 
 Distinguish raw input bounds from constraints after resolution.
 An anchor's Chance and Count still parse like those of any slot.
@@ -241,7 +243,141 @@ loader's supported language even where XSD 1.0 is less expressive.
    review of the revised result before requesting the two result
    commits. No push or Workshop upload.
 
-## 5. Verification and delivery
+## 5. Second amendment — field definitions drive routine reads and diagnostics
+
+Hendrik held the result commits after the shared validation review.
+He requested another pass so field definitions own routine parsing,
+validation, expected-value descriptions, defaults and error handling.
+The first amendment in `1d205d9` shared rules but still let builders
+select parsers, repeat messages and decide simple fallback independently
+of the catalogue. This section supersedes that split. The uncommitted
+result tested in `Suite-20261215-015909` is the starting point.
+Preserve the accepted version 1 format, including existing diagnostics.
+Astra approved this amendment after a fresh review on 2026-12-15.
+The revisions cover multiple failures per field, missing versus
+empty input and how to measure the work removed from each reader.
+
+### Single field binding
+
+1. Extend the existing types in `Engine/Content/Schema`. Give each
+   migrated field one named typed definition shared by the reader and
+   its catalogue entries. Bind its XML name, input rule, conversion,
+   omission and invalid-input behaviour once. Share the binding across
+   contexts with the same behaviour. Keep purpose, units, examples,
+   context constraints and precise effective bounds available to
+   diagnostics and the offline renderer. Use explicit variants where
+   behaviour differs, such as a pool's Profile versus a slot's Profile.
+   The reader supplies the raw DTO value, source and optional prefix.
+   It should not also pass a field-name literal, choose an independent
+   rule, reconstruct the allowed values or specify the default.
+2. Keep the pure converters for numbers, choices, ranges, names and
+   text. A failure supplies a reason, without logging twice. Use a
+   common formatter for a missing field, a quoted value and a text
+   element. Build expectations from the ordered choices, bounds and
+   grammar where they determine the wording. Give ID and reference
+   syntax, specific missing-field remedies and special suffixes a
+   single owner. Share the facts with XSD annotations. Keep prose
+   for editorial explanations and domain-specific remedies.
+3. Keep the three states distinct. Missing optional input leaves a
+   nullable candidate unset or retains a typed default. Report each
+   failed check exactly as before, including several on a single field.
+   Validate all Processing tokens in written order. Keep the staged
+   datapad checks in their current order across Title and body, including
+   blank, cleaned text, lengths, combined bytes and surrogate errors.
+   Do not stop at the first error or group the messages by field. Invalid
+   signal input warns and inherits that field alone. Preserve the raw
+   presence information needed by the slot's Required and profile
+   uncertainty checks. Never fill inheritable fields early. Feed the
+   resolver's final fallback and the editor's omission text from the
+   same typed default where one exists. Reuse shared defaults across
+   definitions. Preserve explicit zero, false and empty overrides.
+   Keep element presence separate from its text policy. An absent
+   Atmosphere element skips the read. A present one needs text. Trim
+   for parsing and quote the original text on failure. Keep the
+   optional local structure Id and its prefab fallback distinct from
+   required definition IDs and potentially qualified extension targets.
+4. Keep C# 6 and the ModAPI whitelist. Use static typed bindings and
+   direct member access. No reflection in the mod, dynamic dispatch
+   by XML path, boxing-based setters, whole-file pre-validation or
+   game dependency in the offline tool. Do not retain logs, DTOs or
+   session state in the catalogue. Keep construction acyclic and keep
+   the scanner projection from §4. Remove obsolete overloads, delegates
+   and forwarding code when callers migrate. Retain pure entry points
+   still needed by other consumers. Migrate tests of obsolete logging
+   wrappers in `ValueParserTests.cs` to equivalent typed reads. Retain
+   every input, assertion on results, exact diagnostic and location.
+
+### Scope and boundaries
+
+| Reader | Move into the shared field path | Keep with the caller |
+| --- | --- | --- |
+| `DefinitionBuilder.Profiles` and `DefinitionBuilder` | Surface values, Count, Chance, Spacing, Required, ForceStatic, Yaw, weights, owner tag, profile, loot and processing references. Replace the parallel Number and Stated flows. Share the pool's reference expectation and preserve its extra explanation. | Qualification, inline definitions, profile selection, invalid pool profile sentinel, typo suppression and Ref versus Prefab. |
+| `DefinitionBuilder.Slots` | Ref and Profile syntax, placement distances, heading fields, OnGround, Direction, Gap, theme fields and Mode. | Keep the order and guards around conditional fields. Bad Mode still takes the extension error path. Bad OnGround stops that placement immediately. Keep post-inheritance anchor rules. |
+| `DefinitionBuilder.Sets` | Atmosphere, rule Container, Block Type, Count and Fraction, datapad From, Chance, Count, Title and Weight. Share repeated surrogate messages and field-specific missing remedies. | Selector combinations, choosing Count or Fraction, failing just the drop, datapad cleaning and combined limits, all-errors ordering and processing-set integrity. |
+| `DefinitionBuilder.Signals` | Enabled, Label and Colour. Drive all three warnings and inheritance from their definitions. Use one Boolean expectation for both warning and error cases. | Duplicate or unreadable Signal elements, unknown-name warnings and the existing label check used on the wire. |
+| `ContentFileReader`, IDs and geometry | Bind manifest version, mod ID and file text to their rules and expected forms. Share ID/reference wording and vector component syntax where used. | File access, paths, mod identity, name-scan locations, duplicate IDs, reference context and vector-level errors. Keep the special message when a possible typo already explains a missing input. |
+
+Keep the structure-level validators, including reference graphs,
+prefab checks, profile resolution, processing and gameplay restrictions.
+Do not deduplicate emitted messages by filtering the log. Two invalid
+inputs must still produce two messages if they did before. Preserve
+the exact locations, severity, order, wording, counts and surviving
+definitions through the existing scanner and `ContentLog`.
+
+### Evidence for deduplication
+
+- Before implementation retain a snapshot outside the repository of
+  the held content sources, renderer, tests, generated files and
+  compatible assemblies. Compare against this snapshot as well as
+  the earlier baseline. In the held `Engine/Content` tree there are
+  7518 C# lines, including 691 schema lines. The five DefinitionBuilder
+  files have 1486 lines and 49 direct Error or Warning call sites.
+  The whole tree has 127 such sites. Count the same files plus new
+  ones, including untracked work, after the change. Report builder,
+  shared infrastructure and total changes separately. Exclude generated
+  files and tests from runtime counts. Do not hide moved calls.
+- Retain a before-and-after inventory by reader. For each of the
+  five builders, ContentFileReader and ValueParser, identify the
+  manual presence guards, parser selections, fallback decisions
+  and reporting branches for each migrated group in the table.
+  Classify what disappeared, what moved into one shared operation
+  and what remains at the call site and why. Include new shared
+  code. A forwarded logging call with the original guard, choice
+  and wording still in the builder counts as a retained branch.
+- Require fewer repeated parse/guard/report sequences in the builders
+  and fewer direct logging sites overall. Remove duplicated Boolean,
+  atmosphere and reference expectations. Audit the remaining custom
+  diagnostics with reasons for keeping them. A lower call count alone
+  is insufficient. Prefer a small typed reader to a parallel catalogue
+  or general validation framework. Explain any net growth.
+- Add unit tests that vary a field's bounds, choices, presence,
+  typed fallback and failure policy in isolated definitions. Prove the
+  actual read path and its description respond together. Check the
+  production bindings in both the reader and the catalogue. Exercise
+  the same wrong boolean as an error and a signal warning. Cover a
+  missing required value, a blank, a typo, an explicit empty override,
+  inherited and direct values, a zero default, and multiple failures
+  in one definition. Pin the diagnostic text independently of the
+  formatter. Include multiple invalid Processing tokens, a blank
+  overlong Title with a bad body and Atmosphere absent, empty, blank,
+  padded valid and padded invalid. Test structure Id omission and both
+  local and qualified extension targets. Preserve existing coverage
+  and the registry snapshot.
+- Rerun the 1829-input differential with the saved harness and the
+  scanner shape comparison. Replay the 454 supplemental inputs from
+  `Task5a/Fields/Extra` against the held build and revised one.
+  Add focused cases for any migrated paths
+  the corpus misses, including malformed choices, non-ASCII labels,
+  broken pool profiles, illegal counts and datapad limits. Compare
+  diagnoses and resolved output, including loss of entries and fields.
+  Compare actual sources with dedicated origin tests. Regenerate and
+  check both XSDs, validate the examples again and verify editor
+  constraints have not drifted. Follow §6 for the full offline suite,
+  evidence, documentation and a fresh independent Astra result review.
+  Only the reviewed plan amendment is eligible for a plan commit.
+  Both result commits stay on hold for Hendrik's separate approval.
+
+## 6. Verification and delivery
 
 1. Extend `KnownNamesTests`. Walk both `XmlRoot` declarations, inherited
    fields, child and list types, attributes and text by reflection.
