@@ -3,7 +3,7 @@
 These notes distinguish findings from the installed game code, automated
 test results and player observations. For the current baseline, start with
 the [current handoff](plans/2026-12-15-phase-11-handoff.md) and
-[Task 8 results](#phase-11-task-8-live-selection). The [design](Scrapyard-Reimplementation-Design.md)
+[Task 8a results](#phase-11-task-8a-static-measurement-references). The [design](Scrapyard-Reimplementation-Design.md)
 also includes proposals for later phases.
 
 ## HUD markers: screen-space ModAPI (WF3)
@@ -5736,7 +5736,7 @@ Selection has a separate limitation. The
 tracked bridge and three carts form four mechanical groups. Task 8
 requires all surviving prefab grids in one group, so every pick of
 this tracked structure fails. [Task 8a](plans/2026-12-14-phase-11-authoring-and-settings.md#task-8a--prefer-a-static-grid-for-measurement)
-will address this separately.
+addresses this separately.
 
 **Overlapping deck.** Fable reproduced a synthetic deck 114 mm above
 the underside with terrain 85 mm below. The old filter discarded the
@@ -5751,6 +5751,146 @@ Clearance beyond one metre can still give an unresolved ray. See
 verified the fix and all 419 hashes from that run. The exact overlap
 uses synthetic rays. The Torch fixtures cover the usual deck, terrain,
 mixed and airborne cases.
+
+### Phase 11 Task 8a static measurement references
+
+**Author workflow.** [Task 8a](plans/2026-12-15-phase-11-task-8a-static-reference.md)
+was planned in `91a6a5c`. A building and a truck spawned from separate
+slots still give a pin. A vehicle included in the building's
+prefab is available for inspection.
+A measurement involving that group on either side returns offsets and
+orientation with `SelectionOutcome.MeasuredOnly`. It has no pin, XML
+or standalone key. An explicit mode cannot make it exportable and
+`as` cannot turn it into a slot. Split the source into two structures,
+reload, spawn and measure again. Processing can change the vehicle's
+axes and removing it can shift the building's pivot.
+
+The host returns the hit and reference grid names and IDs, frame
+source, owner key, group index, warning and motion state. Fixed values
+carry metres and axes. Ground values carry horizontal metres, yaw in
+radians and the current-pivot qualification. Both use the same poses
+as export. Only exportable pairs reach `PinXml` and its precision
+checks. A successful inspection keeps From. A failed pick cannot
+replace a valid parent or revive a prior pin. An invalidation carries
+the owner, old generation and cause. Losing tracking requires a fresh
+pick, which can use a different live frame. Client delivery, drawing,
+batch commands and the equipped panel follow in Tasks 9–12.
+
+**Before creating definitions.** Two hand-built or pasted groups can
+produce a single pin with no registered structure on either side.
+Keep them mechanically separate. The live box includes any helper
+blocks. An optional `as` applies loaded frame overrides and static
+requirements without processing the live grid. Recheck the measurement
+if the final prefabs change their orientation, footprint or pivot.
+A slot still needs its own reference when the author assembles the XML.
+
+A separate scratch test used an empty registry, two untracked grid
+snapshots and supplied support hits. After measuring the rotated shed
+and rover it registered matching prefabs, loaded the resulting fixed
+pin into the rover slot and planned at a second site. The relative
+offset (3, 2.5, 5) m matched within 1 mm and the rover faced right.
+See `ManualWorkflow` and `manual-workflow.log` in the evidence folder.
+This is additional to the suite and uses no player or clipboard.
+
+**Open wheel clearance issue.** A separate scratch check in
+`ManualWorkflow` varied the roll of a 3 × 3 small-grid wheel while
+holding its axle fixed. The default live pivot uses the bottom of
+the rotated block bounds. The contact rays choose a mode and never
+correct a fixed offset. The planner permits overlap with the parent.
+With an ideal 0.75 m tyre radius, measuring at 45 degrees and loading
+a prefab saved at 0 degrees placed the tyre 0.311 m into the deck.
+Reversing the angles left a gap of the same size. Matching angles
+gave zero gap within rounding. See `wheel-positions.log` for the
+synthetic loader and planner test.
+
+A separate Torch probe measured the attached offroad wheel on the
+cart parked on the station deck. At ticks 120 and 300, 24 radial
+casts at 15-degree intervals in the wheel plane gave 0.670 m from
+the occupied-cell centre to the collision surface. The centre was
+0.669 m above the nominal deck face. The 1.5 m square around the
+block extends 0.750 m along a face normal and 1.061 m towards a
+corner. Its vertical reach varies with wheel roll even when the
+circular contact radius stays constant. The 0.311 m spread agrees
+with the synthetic example. This is one wheel subtype. The probe
+did not spawn a deliberately intersecting vehicle or test ejection.
+See `Smoke-WheelRoll8aA/Keen-1.txt`. Preserve the same vehicle pose
+when saving and measuring. Check wheel and suspension clearance
+before relying on live measurements for other prefab poses.
+
+**Three distinct choices.** The loader still determines orientation.
+Keen places the prefab by its first largest surviving builder. For
+measurement use the static grid with the largest known block count
+after processing, with ties in original file order. Apply its own
+`ToPiece` to recover the authored frame. Never elect another grid after
+damage. Without a static grid, retain the original builder choice and
+require a complete mechanical group. Disconnected all-dynamic pieces
+remain unsupported. Pasted and hand-built groups retain live rules.
+
+For static prefabs `GridLinks.Components` joins all surviving mechanical
+links independently of the parent tree, which can omit a second holder.
+The lowest original index identifies each component. Cycles are safe.
+Ambiguous endpoints leave separation unproven and require the complete
+piece. Only the picked group needs live reads and watches. Missing
+attached members, joined groups and mixed tracking are refused.
+For a whole structure the box and pivot always include the original
+layout. Other groups return to their prefab positions on spawn. The
+warning follows from the loaded definition without scanning siblings.
+
+**Rail Bridge 1A.** The loader finds four components across 18 prefab
+grids. Original index 0 is static and index 8 supplies Keen's spawn
+transform. In the first Torch trial the tracker actually had 19 rows.
+After processing removed ten helper blocks from the bridge, the game
+split its remaining 200 blocks into two static grids of 133 and 67.
+Both had the original transform. See the diagnostic run in
+`Smoke-Bridge8aB` for their cells and matrices.
+
+The tracker records an early split as index −1 only for a builder
+that lost blocks. Here the static reference is the sole possible
+source. Allow those extra rows only for a proven multi-group prefab,
+with the original row present, valid identities and room for the
+fragments in its block count. Never select a −1 row. A hit on the
+67-block section asks the author to aim at the original section.
+If multiple surviving builders lost blocks, the origin is ambiguous
+and the selection fails. Neither tracking nor its save format changed.
+
+The `clusters-tracked` case now spawns the bridge, checks the authored
+pose against the plan, and measures against a separate static target.
+Magnetic plates can lock the carts to the deck. A diagnostic teleport
+moved the whole bridge by 25 m. The final fixture releases its plates
+and checks exactly the five wagon grids are in the physical group
+before moving it. The bridge selection, generation and exported pin
+survived the move and removal of that wagon. The test confirmed the
+other wagon still counted towards keeping the cluster active. The bridge as a ground
+child also kept its pin. The wheel and chassis resolved to one wagon
+and neither role produced XML. Closing one wheel on the other wagon
+caused refusal. These are supplied rays with test owners. The camera
+and real clipboard have not been tested for measurement.
+
+**Verification.** A rotated, shifted nine-grid fixture round-tripped
+ground and fixed pins through the content loader and planner at a
+second site. Two registry snapshots gained only component metadata.
+The forced-static hangar has one entry and the linked silo has two
+entries in the same group. All other example entries are dynamic.
+The recorded placement plans and shipped content stayed unchanged.
+
+Six scratch mutations failed their targeted tests. They used Keen's
+reference for measurement, allowed a damaged subset, exported a group
+as parent or child, and suppressed each of the two new warnings.
+See `..\SY-Phase11-Work\Task8a\Regression-151329` and
+`mutations-final.log`. The final build, schema checks and both server starts
+are recorded below.
+
+Both generated schemas matched and the build reported zero warnings
+and errors. All 3,613 unit tests passed. The two Torch starts passed
+38 and 6 cases. The reports start with `2026-12-15T14:20:21.1192056Z`
+and `2026-12-15T14:23:30.6999943Z`. Before and after hashes matched
+for 188 core files and 234 additional files. The logs show zero
+content errors, content warnings and session jobs. Torch stopped.
+See `..\SY-Phase11-Work\Task8a\Suite-20261215-151947` for the
+output, both reports, manifests and matching Keen excerpts.
+Astra passed the implementation review and the final recheck of
+the remaining cart assertion and test evidence. The additional wheel
+radius probe followed that review.
 
 ### Live selection and delivery
 

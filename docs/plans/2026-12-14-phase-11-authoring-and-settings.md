@@ -99,6 +99,7 @@ Code paths below are relative to the
 | 5b | Valid content regression coverage | Compare the complete resolved values and their sources for both sets of valid XML examples. |
 | 6 | Diagnostics | Check personal director status in chat, copy a runtime report and trace validation errors to their sources. |
 | 7–10, including 8a | Authoring checkpoint | Reproduce the car in the hangar from chat and verify settings independently of the handheld item. |
+| 10a | Wheel clearance investigation | Establish when a measured vehicle spawns above or inside a deck and recommend how to handle it. |
 | 11 | Batch measurement | Copy several complete slots for one parent in selection order. |
 | 12 | Handheld authoring tool | Grant and equip one item, measure and export, then re-equip with the last choices intact. |
 | 13 | Ground contact | Compare terrain samples and preview a change to `GroundOffset`. |
@@ -951,7 +952,10 @@ same station floor. Only the vehicle should use fixed placement.
 
 ### Task 8a — Prefer a static grid for measurement
 
-See the [Task 8a plan](2026-12-15-phase-11-task-8a-static-reference.md).
+See the [Task 8a plan](2026-12-15-phase-11-task-8a-static-reference.md)
+and [results](../Scrapyard-Implementation-Notes.md#phase-11-task-8a-static-measurement-references).
+The real bridge split into two static sections during processing.
+Aim at the original section. A detached fragment has no prefab index.
 This subtask precedes chat delivery. Keep Keen's spawn reference
 and the authored pivot unchanged. Use a surviving static grid as the
 measurement reference when available. Picking the static bridge in
@@ -1050,6 +1054,31 @@ car-in-hangar round trip from Task 16 steps 1–2. Verify its settings,
 signal, diagnostics and non-admin checks in step 3. Record the results
 and review this milestone independently of the handheld item. Keep
 Tasks 11–16 in scope and repeat affected checks at closeout.
+
+### Task 10a — Investigate wheel clearance on fixed pins
+
+After the Task 10 checkpoint, reuse the hangar test and visible pivot
+before Task 11 starts exporting several pins at once. The
+[Task 8a findings](../Scrapyard-Implementation-Notes.md#phase-11-task-8a-static-measurement-references)
+show a 311 mm difference in planned axle height in a controlled case.
+The in-game probe measured one tyre. Actual clipping or ejection on
+respawn remains unverified.
+
+- In a disposable world, measure a manually placed vehicle on a
+  hand-built deck. Save it as a separate prefab, reload the fixed pin
+  and spawn the pair elsewhere. Check which wheel poses survive saving
+  and loading. Compare matching poses with both directions of the
+  0° and 45° mismatch. Keep suspension travel separate from wheel roll.
+- Compare a second wheel size and a tracked vehicle. Record the pivot,
+  axle height and tyre clearance relative to the deck when measured,
+  as planned, at spawn and after settling. Distinguish a box below the
+  deck from a tyre penetrating it. Record any jump, damage or ejection.
+
+**Done when** the evidence shows which ordinary authoring steps can
+produce a gap or overlap and how reliably. Recommend author guidance,
+a warning or a separately planned change to live and prefab measurement.
+Flag implications for batch export and Task 13's terrain preview.
+Leave pivot and spawn behaviour unchanged during the investigation.
 
 ### Additional authoring tools
 

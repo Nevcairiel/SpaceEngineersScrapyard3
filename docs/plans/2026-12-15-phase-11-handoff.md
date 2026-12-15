@@ -1,27 +1,27 @@
 # Scrapyard handoff — Phase 11
 
-**Checkpoint on 2026-12-15.** Task 8 is committed. It implements live selection and support.
-See the [results](../Scrapyard-Implementation-Notes.md#phase-11-task-8-live-selection).
-Task 8a covers static measurement references separately, before Task 9.
+**Checkpoint on 2026-12-15.** Task 8a implements static measurement
+references and inspection of independent groups. See the
+[results](../Scrapyard-Implementation-Notes.md#phase-11-task-8a-static-measurement-references).
 
 [Baseline](#tested-baseline) · [Commit history](#completed-work) ·
 [Decisions](#decisions-to-carry-forward) · [Testing](#evidence-and-player-testing) ·
 [Code guide](#code-and-game-constraints)
 
-## Resume with Task 8a
+## Resume with Task 9
 
-Start with `git status -sb` and `git log -5 --oneline`. Read the
-[working agreement](#working-agreement) and [Task 8a scope](2026-12-14-phase-11-authoring-and-settings.md#task-8a--prefer-a-static-grid-for-measurement).
-Read the [revised Task 8a plan](2026-12-15-phase-11-task-8a-static-reference.md).
-Hendrik chose measurement only when either side is an independent
-prefab group. Supply both HUD roles and the reason XML is unavailable.
-The revised plan is approved. Implement it before starting Task 9.
-
-Rail Bridge 1A is the acceptance case. The bridge is grid 0, while Keen
-places the prefab using a cart at index 8. Task 8 currently refuses
-this tracked prefab because its 18 grids form four mechanical groups.
-
-### Next comes Task 9
+Start with `git status -sb` and `git log -5 --oneline`. Check the
+[working agreement](#working-agreement). Only `SelectionOutcome.Exportable`
+has a pin. `MeasuredOnly` returns numbers, processing warnings and
+both roles without XML. Keep `OwnerKey` separate from the optional
+slot key. Use owner, request and generation to discard stale feedback.
+A hit on the unindexed section of Rail Bridge requires another aim.
+Review the [wheel clearance findings](../Scrapyard-Implementation-Notes.md#phase-11-task-8a-static-measurement-references)
+before testing fixed pins for hand-built vehicles. A change in wheel
+roll between measuring and saving can shift the live pivot. Keep the
+vehicle in the same pose for the baseline. Investigate mismatches in
+[Task 10a](2026-12-14-phase-11-authoring-and-settings.md#task-10a--investigate-wheel-clearance-on-fixed-pins)
+after the Task 10 chat and drawing checkpoint.
 
 Read the [Task 9 scope](2026-12-14-phase-11-authoring-and-settings.md#task-9--deliver-the-measurement-to-the-requesting-client).
 Plan the active-camera and private clipboard workflow. Use
@@ -36,6 +36,14 @@ descriptions through Task 9 for the From and Measured HUD rows in
 Tasks 10 and 12. Do not duplicate the equipped panel in chat.
 
 ## Tested baseline
+
+Task 8a passed 3,613 unit tests and 44 Torch cases (38 + 6) with
+`..\SY-Phase11-Work\Task8a\Suite-20261215-151947`. The sibling
+`Regression-151329` holds the six deliberate failures. The bridge
+uses measurement index 0 and spawn index 8. Its processing split
+leaves 133 blocks on the original and 67 on a fragment. Check the
+real camera, identification of both grids and untouched clipboard
+for measurement-only results in Task 9.
 
 Task 8 passed 3,583 unit tests and 44 Torch cases (38 + 6). Evidence
 is under `..\SY-Phase11-Work\Task8\Suite-20261215-135631`. The sibling
@@ -98,6 +106,7 @@ sets the order and includes the checkpoint after Task 10.
 | [6 Diagnostics and logging](../Scrapyard-Implementation-Notes.md#phase-11-task-6-diagnostics-and-logging) | [`98b9135`](2026-12-15-phase-11-task-6-diagnostics-and-logging.md) | `5f7e0b8` | [`e9abcd0`](../Scrapyard-Implementation-Notes.md#phase-11-task-6-diagnostics-and-logging) |
 | [7 Relative placement](../Scrapyard-Implementation-Notes.md#phase-11-task-7-relative-placement) | [`37d4521`](2026-12-15-phase-11-task-7-relative-placement.md) | `0d37619` | [`6eb0279`](../Scrapyard-Implementation-Notes.md#phase-11-task-7-relative-placement) |
 | [8 Live selection](../Scrapyard-Implementation-Notes.md#phase-11-task-8-live-selection) | [`2d3f604`](2026-12-15-phase-11-task-8-live-selection.md) | `e332392` | [`d039b07`](../Scrapyard-Implementation-Notes.md#phase-11-task-8-live-selection) |
+| [8a Static references](../Scrapyard-Implementation-Notes.md#phase-11-task-8a-static-measurement-references) | [`91a6a5c`](2026-12-15-phase-11-task-8a-static-reference.md) | `e10a2b9` | This commit |
 
 The [Task 5a plan](2026-12-15-phase-11-task-5a-content-schema.md)
 includes amendments `1d205d9` and `f91d93c` for shared validation and

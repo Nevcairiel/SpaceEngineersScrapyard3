@@ -1,6 +1,6 @@
 # Scrapyard rebuild without MES: design
 
-**Status, 2026-12-15.** Phase 11 is complete through Task 8. This document also
+**Status, 2026-12-15.** Phase 11 is complete through Task 8a. This document also
 describes intended features for later phases. The
 [current handoff](plans/2026-12-15-phase-11-handoff.md) records the
 tested baseline and the [roadmap](plans/2026-12-09-roadmap.md#phase-11-planning-inputs)
@@ -2243,16 +2243,19 @@ over 240 KiB is refused in full.
     `/sy measure ground` or `/sy measure fixed`.
   - *Each piece's frame* (§4.2). A piece the engine spawned and still tracks is found in the
     cluster table by its grids' entity ids (§8): the entry names its structure and each
-    grid's index in the prefab, so the prefab's reference grid is known, and the definition's
+    grid's index in the prefab, so the measurement reference can be verified and the definition's
     frame is used, overrides included. A piece that was pasted or built by hand, or one the
     engine no longer tracks (§8), is measured as it stands, by the same rules the loader
     uses, and the output says so; an optional argument names a structure whose overrides to
     apply. A pasted prefab
     still has the helper blocks that processing removes, which can shift its box a little, so
     spawning both pieces with the spawn-structure command is the normal way.
-  - *Independent prefab groups.* [Task 8a](plans/2026-12-15-phase-11-task-8a-static-reference.md)
-    will recover a tracked building's authored frame from its static
-    base. Warn that its other groups return to their prefab positions
+  - *Independent prefab groups.* [Task 8a](Scrapyard-Implementation-Notes.md#phase-11-task-8a-static-measurement-references)
+    recovers a tracked building's authored frame from the surviving
+    static grid with the most known blocks after processing. Ties
+    keep prefab order. The planner still uses the original pivot
+    and box. A detached fragment with no original grid index cannot
+    supply the frame. Aim at the original section of the bridge. Warn that its other groups return to their prefab positions
     on spawn, even if the author has driven them away. A wagon included
     in the prefab can be measured separately. It has no slot of its own.
     If either side is such a group, show values only and leave the
