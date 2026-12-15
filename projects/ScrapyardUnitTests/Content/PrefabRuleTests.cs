@@ -58,10 +58,12 @@ namespace Scrapyard.UnitTests.Content
             Assert.Single(registry.Themes);
         }
 
-        [Fact]
-        public void ThroughAPoolAndAPoolInAPoolToo()
+        [Theory]
+        [InlineData("<Pinned>")]
+        [InlineData("<Pinned Yaw='90'>")]
+        public void ThroughAPoolAndAPoolInAPoolToo(string start)
         {
-            ContentRegistry registry = Load(Hall("P") + Structures + Theme
+            ContentRegistry registry = Load(Hall("P", pin: Pin().Replace("<Pinned>", start)) + Structures + Theme
                 + "<Pool Id=\"P\"><Entry Ref=\"Cart\" /><Entry Ref=\"Q\" /></Pool><Pool Id=\"Q\"><Entry Ref=\"Shed\" /></Pool>");
 
             Assert.Equal(new[] { "E A Structure 'Hall': the pinned slot for 'P' can place structure 'Shed', which has a static grid. " + Why + ". The slot is not used" }, Said());

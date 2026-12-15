@@ -214,7 +214,7 @@ namespace Scrapyard.Engine.Reports
             var pin = placement as PinnedPlacement;
             if (pin == null) return "central";
             return "Pinned " + Vector(pin.Offset) + ", OnGround " + Flag(pin.OnGround) + Written(pin.HasOnGround)
-                + (pin.OnGround ? ", Yaw " + N(pin.Yaw) + " deg" + Written(pin.HasYaw) : ", Forward " + Vector(pin.Forward) + ", Up " + Vector(pin.Up));
+                + (pin.OnGround || pin.HasYaw ? ", Yaw " + N(pin.Yaw) + " deg" + Written(pin.HasYaw) : ", Forward " + Vector(pin.Forward) + ", Up " + Vector(pin.Up));
         }
     }
 }

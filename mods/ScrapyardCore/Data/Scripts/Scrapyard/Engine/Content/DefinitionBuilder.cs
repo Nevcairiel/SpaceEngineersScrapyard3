@@ -77,6 +77,15 @@ namespace Scrapyard.Engine.Content
             return content;
         }
 
+        // A clockwise turn from -Z about local Up. Keep the prefab convention for
+        // exact quarter turns, including plain zero instead of a signed zero.
+        private static Vector3 YawForward(float yaw)
+        {
+            double radians = yaw * Math.PI / 180;
+            return Vector3.Normalize(new Vector3((float)Math.Round(Math.Sin(radians), 6) + 0f, 0,
+                (float)-Math.Round(Math.Cos(radians), 6) + 0f));
+        }
+
         // Returns the structure's id, also when the structure was rejected; null when it has none.
         // path: where the element is in its file, for names the schema doesn't have.
         private static string AddStructure(ModContent content, StructureXml xml, string file, string poolProfile, string inlineIn, string path, ContentLog log)
@@ -142,14 +151,9 @@ namespace Scrapyard.Engine.Content
                 float yaw;
                 if (Fields.Yaw.TryRead(xml.Yaw, at, log, out yaw))
                 {
-                    // Clockwise seen from above, from the grid's forward (-z): a quarter
-                    // turn looks along its right (+x). Rounded, since the sine of 180° is
-                    // not quite 0 and a quarter turn should give whole numbers. Adding 0
-                    // makes a zero with a minus sign a plain one.
                     def.AuthoredYaw = yaw;
-                    double radians = yaw * Math.PI / 180;
                     def.Up = Vector3.Up;
-                    def.Forward = Vector3.Normalize(new Vector3((float)Math.Round(Math.Sin(radians), 6) + 0f, 0, (float)-Math.Round(Math.Cos(radians), 6) + 0f));
+                    def.Forward = YawForward(yaw);
                 }
                 else
                 {

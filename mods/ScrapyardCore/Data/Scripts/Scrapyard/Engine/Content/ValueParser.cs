@@ -157,7 +157,7 @@ namespace Scrapyard.Engine.Content
         internal const float MaxDirectionDot = 0.02f;
 
         // Plain decimal notation only: no spaces, no exponent, no thousands separator.
-        private static bool Number(string text, out double number)
+        internal static bool Number(string text, out double number)
         {
             return double.TryParse(text, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out number)
                 && !double.IsNaN(number) && !double.IsInfinity(number);

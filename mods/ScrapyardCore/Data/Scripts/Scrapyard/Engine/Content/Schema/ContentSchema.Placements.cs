@@ -65,8 +65,9 @@ namespace Scrapyard.Engine.Content.Schema
                     OnePlacement + " Unless OnGround is true, every selectable target must be fully dynamic, even through nested pools. A foreign pool extension that adds a static target loses the offending entry.");
                 pinned.Field(Fields.OnGround, "Places the piece on terrain at the given horizontal offset. Required for pieces with a static grid.",
                     BooleanText(Fields.OnGround.Fallback) + ". Use all three offset components and the parent's frame.");
-                pinned.Field(Fields.Yaw, "Turns a ground placement from the parent's heading.", NumberText(Fields.Yaw.Fallback) + ".",
-                    Presence.Conditional, Rotation + " Only with OnGround true.", units: "degrees");
+                pinned.Field(Fields.Yaw, "Turns clockwise around the parent's local Up for a fixed pin, or from the parent's level heading on ground.",
+                    "Follow the parent unless fixed axes are given.", Presence.Conditional,
+                    "Use Yaw or the pair Forward and Up. Ground placement allows only Yaw. A right turn is 90.", units: "degrees");
 
                 var line = Element(parent, "Line", "Places a row from the first piece in its own frame.",
                     missing, loss, constraints: OnePlacement + (central
@@ -113,10 +114,10 @@ namespace Scrapyard.Engine.Content.Schema
                 string frame = pinned ? "the parent piece's frame" : "the prefab main grid's block axes";
                 string pair = "Give both Up and Forward. Minimum length " + NumberText(ValueParser.MinDirectionLength)
                     + ", maximum absolute normalized dot product " + NumberText(ValueParser.MaxDirectionDot) + ". "
-                    + (pinned ? "Forbidden with OnGround true." : "Excludes Yaw. Requires a prefab.");
+                    + (pinned ? "Forbidden with Yaw or OnGround true." : "Excludes Yaw. Requires a prefab.");
                 foreach (string name in new[] { "Up", "Forward" })
                     Vector(parent, name, name + " direction in " + frame + ".",
-                        pinned ? "Follow the parent's axes." : "Use Yaw or the prefab's orientation.", loss, ContentRules.Direction, pair, true);
+                        pinned ? "Use Yaw or follow the parent's axes." : "Use Yaw or the prefab's orientation.", loss, ContentRules.Direction, pair, true);
                 if (pinned) continue;
                 Element(parent, "Footprint", "Overrides the measured box with two opposite corners.",
                     "Measure the prefab.", loss, parent == "Entry" ? Presence.Conditional : Presence.Optional,
@@ -128,7 +129,7 @@ namespace Scrapyard.Engine.Content.Schema
                 Vector("Footprint", corner, corner + " corner of the footprint box.", "Required.", PieceLost,
                     ContentRules.Corner, "Measured in the piece frame.");
             Vector("Pinned", "Offset", "Position in the parent piece's frame.", "Required.",
-                "The pinned placement is invalid.", ContentRules.PinnedOffset, "On ground the height is ignored.");
+                "The pinned placement is invalid.", ContentRules.PinnedOffset, "Use x, y and z for a fixed pin. On ground use level x and z. Height is ignored.");
             Vector("Line", "Offset", "Horizontal position of the first piece in the parent's frame.",
                 "Supply Distance unless this is an anchor.", "The line is invalid.",
                 ContentRules.LineOffset, "Excludes Distance. Forbidden on anchors. Height is ignored.");

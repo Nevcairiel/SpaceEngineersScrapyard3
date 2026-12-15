@@ -56,11 +56,7 @@ namespace Scrapyard.Engine.Planning
             PlannedPiece standing = _plan.Pieces[standingIndex];
             Vector2D spot = Beside(standing, local.Translation);
 
-            // Its forward seen from above; its up where forward points straight up or down.
-            var ahead = new Vector2D(local.Forward.X, local.Forward.Z);
-            if (ahead.Length() < NoHeadingLength)
-                ahead = new Vector2D(local.Up.X, local.Up.Z);
-            double turned = Headings.Of(ahead);
+            double turned = PinnedTurn(local);
             double heading = standing.Heading + turned;
 
             // The rectangle with that heading around its box's corners, seen from above.
@@ -98,9 +94,19 @@ namespace Scrapyard.Engine.Planning
             return _reason != null ? -1 : Add(structure, slot, PieceKind.PinnedToGround, parentIndex, spot, heading, standing);
         }
 
+        // A fixed piece seen from above in its nearest standing ancestor's frame.
+        // Measurement also checks this turn after the axes pass through content floats.
+        internal static double PinnedTurn(MatrixD local)
+        {
+            var ahead = new Vector2D(local.Forward.X, local.Forward.Z);
+            if (ahead.Length() < NoHeadingLength)
+                ahead = new Vector2D(local.Up.X, local.Up.Z);
+            return Headings.Of(ahead);
+        }
+
         // A pinned slot's frame in its parent's. Up stays as written and forward gives way
         // where the two are not quite square; CreateWorld would keep forward and bend up.
-        private static MatrixD Local(PinnedPlacement pinned)
+        internal static MatrixD Local(PinnedPlacement pinned)
         {
             Vector3D up = Vector3D.Normalize(pinned.Up ?? Vector3.Up);
             Vector3D forward = pinned.Forward ?? Vector3.Forward;

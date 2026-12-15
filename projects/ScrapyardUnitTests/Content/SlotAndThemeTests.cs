@@ -310,10 +310,49 @@ namespace Scrapyard.UnitTests.Content
             BadSlot("<Slot Ref=\"A\"><Pinned OnGround=\"true\"><Offset x=\"1\" z=\"2\" />" + directions + "</Pinned></Slot>", "<Forward> and <Up> don't apply");
         }
 
-        [Fact]
-        public void YawOnAPlainPinnedSlotIsAnError()
+        [Theory]
+        [InlineData("", "90", 1, 0)]
+        [InlineData(" OnGround='false'", "-90", -1, 0)]
+        [InlineData("", "0", 0, -1)]
+        [InlineData("", "360", 0, -1)]
+        [InlineData("", "-360", 0, -1)]
+        [InlineData("", "22.5", 0.382683f, -0.92388f)]
+        public void FixedYawUsesThePrefabShorthandInTheParentFrame(string mode, string yaw, float x, float z)
         {
-            BadSlot("<Slot Ref=\"A\"><Pinned Yaw=\"90\"><Offset x=\"1\" y=\"0\" z=\"2\" /></Pinned></Slot>", "Yaw applies with OnGround only");
+            var slot = Slot($"<Slot Ref='A'><Pinned{mode} Yaw='{yaw}'><Offset x='1' y='3' z='2'/></Pinned></Slot>");
+            var pin = Assert.IsType<PinnedPlacement>(slot.Values.Placement);
+            Assert.Empty(_log.Messages);
+            Assert.False(pin.OnGround);
+            Assert.Equal(new Vector3(1, 3, 2), pin.Offset);
+            Assert.Equal(Vector3.Up, pin.Up);
+            Assert.Equal(Vector3.Normalize(new Vector3(x, 0, z)), pin.Forward);
+            Assert.Equal(float.Parse(yaw, System.Globalization.CultureInfo.InvariantCulture), pin.Yaw);
+        }
+
+        [Theory]
+        [InlineData("<Up x='0' y='1' z='0'/>")]
+        [InlineData("<Forward x='1' y='0' z='0'/>")]
+        [InlineData("<Up x='0' y='1' z='0'/><Forward x='1' y='0' z='0'/>")]
+        public void FixedYawRejectsEvenOneExplicitAxis(string axes)
+        {
+            BadSlot($"<Slot Ref='A'><Pinned Yaw='0'><Offset x='1' y='0' z='2'/>{axes}</Pinned></Slot>", "either Yaw");
+        }
+
+        [Theory]
+        [InlineData("360.1")]
+        [InlineData("-360.1")]
+        [InlineData("1E1")]
+        [InlineData("")]
+        [InlineData("90,5")]
+        public void FixedYawUsesTheAngleField(string yaw)
+        {
+            BadSlot($"<Slot Ref='A'><Pinned Yaw='{yaw}'><Offset x='1' y='0' z='2'/></Pinned></Slot>", "from -360 to 360");
+        }
+
+        [Fact]
+        public void FixedYawStillNeedsHeight()
+        {
+            BadSlot("<Slot Ref='A'><Pinned Yaw='90'><Offset x='1' z='2'/></Pinned></Slot>", "expected x, y and z");
         }
 
         [Theory]

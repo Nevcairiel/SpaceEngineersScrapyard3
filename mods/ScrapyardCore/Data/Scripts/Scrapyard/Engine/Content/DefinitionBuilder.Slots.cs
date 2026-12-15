@@ -115,7 +115,7 @@ namespace Scrapyard.Engine.Content
             return ok ? scatter : null;
         }
 
-        private static PinnedPlacement Pinned(PinnedXml xml, string which, Where at, ContentLog log)
+        internal static PinnedPlacement Pinned(PinnedXml xml, string which, Where at, ContentLog log)
         {
             var pinned = new PinnedPlacement { HasOnGround = xml.OnGround != null, HasYaw = xml.Yaw != null };
             bool ok = true;
@@ -138,14 +138,20 @@ namespace Scrapyard.Engine.Content
 
                 pinned.Yaw = Fields.Yaw.Read(xml.Yaw, at, log, ref ok, which);
             }
+            else if (xml.Yaw != null)
+            {
+                if (xml.Forward != null || xml.Up != null)
+                {
+                    log.Error(at, which + "use either Yaw or the pair <Forward> and <Up>. Remove one form of rotation");
+                    return null;
+                }
+                if (!Fields.Yaw.TryRead(xml.Yaw, at, log, out pinned.Yaw, which))
+                    return null;
+                pinned.Up = Vector3.Up;
+                pinned.Forward = YawForward(pinned.Yaw);
+            }
             else
             {
-                if (xml.Yaw != null)
-                {
-                    log.Error(at, which + "Yaw applies with OnGround only; turn a pinned piece with <Forward> and <Up>");
-                    ok = false;
-                }
-
                 ok &= ValueParser.Directions(xml.Up, xml.Forward, at, log, out pinned.Up, out pinned.Forward, which);
             }
 

@@ -463,7 +463,7 @@ namespace Scrapyard.Tests.Cases
             return null;
         }
 
-        private static MyPlanet FindPlanet()
+        internal static MyPlanet FindPlanet()
         {
             var entities = new HashSet<IMyEntity>();
             MyAPIGateway.Entities.GetEntities(entities, entity => entity is MyPlanet);

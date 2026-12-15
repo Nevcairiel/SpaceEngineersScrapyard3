@@ -36,7 +36,7 @@ namespace Scrapyard.Engine.Content.Definitions
 
         public bool OnGround;
 
-        /// <summary>With OnGround: degrees from the parent's heading, clockwise from above.</summary>
+        /// <summary>Clockwise degrees from the parent's heading on ground. Fixed yaw is expanded into axes at load.</summary>
         public float Yaw;
     }
 

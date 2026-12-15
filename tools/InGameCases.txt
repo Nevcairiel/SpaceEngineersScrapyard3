@@ -21,6 +21,7 @@ placeholders-hold
 director-measured
 pieces-stand
 example-clusters-planned
+pin-export
 example-clusters-stand
 loose-pieces-rest
 held-parent

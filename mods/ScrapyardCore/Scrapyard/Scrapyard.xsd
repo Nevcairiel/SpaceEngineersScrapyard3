@@ -2023,17 +2023,17 @@
     <xs:all>
       <xs:element name="Up" type="Pinned_UpType" minOccurs="0">
         <xs:annotation>
-          <xs:documentation>Up direction in the parent piece's frame. Give both Up and Forward. Minimum length 0.001, maximum absolute normalized dot product 0.02. Forbidden with OnGround true. Omission — Follow the parent's axes. Invalid input — The pinned placement is invalid. Example &lt;Up x="0" y="1" z="0" /&gt;</xs:documentation>
+          <xs:documentation>Up direction in the parent piece's frame. Give both Up and Forward. Minimum length 0.001, maximum absolute normalized dot product 0.02. Forbidden with Yaw or OnGround true. Omission — Use Yaw or follow the parent's axes. Invalid input — The pinned placement is invalid. Example &lt;Up x="0" y="1" z="0" /&gt;</xs:documentation>
         </xs:annotation>
       </xs:element>
       <xs:element name="Forward" type="Pinned_ForwardType" minOccurs="0">
         <xs:annotation>
-          <xs:documentation>Forward direction in the parent piece's frame. Give both Up and Forward. Minimum length 0.001, maximum absolute normalized dot product 0.02. Forbidden with OnGround true. Omission — Follow the parent's axes. Invalid input — The pinned placement is invalid. Example &lt;Forward x="0" y="0" z="-1" /&gt;</xs:documentation>
+          <xs:documentation>Forward direction in the parent piece's frame. Give both Up and Forward. Minimum length 0.001, maximum absolute normalized dot product 0.02. Forbidden with Yaw or OnGround true. Omission — Use Yaw or follow the parent's axes. Invalid input — The pinned placement is invalid. Example &lt;Forward x="0" y="0" z="-1" /&gt;</xs:documentation>
         </xs:annotation>
       </xs:element>
       <xs:element name="Offset" type="Pinned_OffsetType">
         <xs:annotation>
-          <xs:documentation>Position in the parent piece's frame. On ground the height is ignored. Omission — Required. Invalid input — The pinned placement is invalid. Example &lt;Offset x="2" z="5" /&gt;</xs:documentation>
+          <xs:documentation>Position in the parent piece's frame. Use x, y and z for a fixed pin. On ground use level x and z. Height is ignored. Omission — Required. Invalid input — The pinned placement is invalid. Example &lt;Offset x="2" z="5" /&gt;</xs:documentation>
         </xs:annotation>
       </xs:element>
     </xs:all>
@@ -2050,7 +2050,7 @@
     </xs:attribute>
     <xs:attribute name="Yaw">
       <xs:annotation>
-        <xs:documentation>Turns a ground placement from the parent's heading. Input — a number from -360 to 360. Clockwise as seen from above. Only with OnGround true. Unit degrees. Omission — 0. Invalid input — An invalid optional slot is dropped. A failed required slot removes its owner, including a theme extended by its own mod. In another mod's extension it removes that extension's slots together. Example Yaw="0".</xs:documentation>
+        <xs:documentation>Turns clockwise around the parent's local Up for a fixed pin, or from the parent's level heading on ground. Input — a number from -360 to 360. Use Yaw or the pair Forward and Up. Ground placement allows only Yaw. A right turn is 90. Unit degrees. Omission — Follow the parent unless fixed axes are given. Invalid input — An invalid optional slot is dropped. A failed required slot removes its owner, including a theme extended by its own mod. In another mod's extension it removes that extension's slots together. Example Yaw="0".</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
         <xs:restriction base="xs:string">
@@ -2156,17 +2156,17 @@
     <xs:all>
       <xs:element name="Up" type="Pinned_UpType" minOccurs="0">
         <xs:annotation>
-          <xs:documentation>Up direction in the parent piece's frame. Give both Up and Forward. Minimum length 0.001, maximum absolute normalized dot product 0.02. Forbidden with OnGround true. Omission — Follow the parent's axes. Invalid input — The pinned placement is invalid. Example &lt;Up x="0" y="1" z="0" /&gt;</xs:documentation>
+          <xs:documentation>Up direction in the parent piece's frame. Give both Up and Forward. Minimum length 0.001, maximum absolute normalized dot product 0.02. Forbidden with Yaw or OnGround true. Omission — Use Yaw or follow the parent's axes. Invalid input — The pinned placement is invalid. Example &lt;Up x="0" y="1" z="0" /&gt;</xs:documentation>
         </xs:annotation>
       </xs:element>
       <xs:element name="Forward" type="Pinned_ForwardType" minOccurs="0">
         <xs:annotation>
-          <xs:documentation>Forward direction in the parent piece's frame. Give both Up and Forward. Minimum length 0.001, maximum absolute normalized dot product 0.02. Forbidden with OnGround true. Omission — Follow the parent's axes. Invalid input — The pinned placement is invalid. Example &lt;Forward x="0" y="0" z="-1" /&gt;</xs:documentation>
+          <xs:documentation>Forward direction in the parent piece's frame. Give both Up and Forward. Minimum length 0.001, maximum absolute normalized dot product 0.02. Forbidden with Yaw or OnGround true. Omission — Use Yaw or follow the parent's axes. Invalid input — The pinned placement is invalid. Example &lt;Forward x="0" y="0" z="-1" /&gt;</xs:documentation>
         </xs:annotation>
       </xs:element>
       <xs:element name="Offset" type="Pinned_OffsetType">
         <xs:annotation>
-          <xs:documentation>Position in the parent piece's frame. On ground the height is ignored. Omission — Required. Invalid input — The pinned placement is invalid. Example &lt;Offset x="2" z="5" /&gt;</xs:documentation>
+          <xs:documentation>Position in the parent piece's frame. Use x, y and z for a fixed pin. On ground use level x and z. Height is ignored. Omission — Required. Invalid input — The pinned placement is invalid. Example &lt;Offset x="2" z="5" /&gt;</xs:documentation>
         </xs:annotation>
       </xs:element>
     </xs:all>
@@ -2183,7 +2183,7 @@
     </xs:attribute>
     <xs:attribute name="Yaw">
       <xs:annotation>
-        <xs:documentation>Turns a ground placement from the parent's heading. Input — a number from -360 to 360. Clockwise as seen from above. Only with OnGround true. Unit degrees. Omission — 0. Invalid input — An invalid profile cannot supply values to its users. Example Yaw="90".</xs:documentation>
+        <xs:documentation>Turns clockwise around the parent's local Up for a fixed pin, or from the parent's level heading on ground. Input — a number from -360 to 360. Use Yaw or the pair Forward and Up. Ground placement allows only Yaw. A right turn is 90. Unit degrees. Omission — Follow the parent unless fixed axes are given. Invalid input — An invalid profile cannot supply values to its users. Example Yaw="90".</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
         <xs:restriction base="xs:string">

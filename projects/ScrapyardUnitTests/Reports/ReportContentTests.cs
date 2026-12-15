@@ -31,6 +31,17 @@ namespace Scrapyard.UnitTests.Reports
         }
 
         [Theory]
+        [InlineData("0")]
+        [InlineData("-90")]
+        public void ExplicitFixedYawIsReportedAsAuthored(string yaw)
+        {
+            var registry = Example("OnGround=\"true\" Yaw=\"0\"><Offset x=\"2\"", $"Yaw=\"{yaw}\"><Offset x=\"2\" y=\"3\"");
+            string report = Inspection.Show(registry, CommandField.Theme, "Yard", 1).Text;
+            Assert.Contains("OnGround false [default], Yaw " + yaw + " deg [direct]", report);
+            Assert.DoesNotContain("Forward ", report);
+        }
+
+        [Theory]
         [InlineData(CommandField.Structure, "Station")]
         [InlineData(CommandField.Structure, "Hut")]
         [InlineData(CommandField.Structure, "Bay")]

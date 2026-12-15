@@ -32,6 +32,7 @@ namespace Scrapyard.Tests
                 new DirectorMeasuredTest(),
                 new PiecesStandTest(),
                 new ClusterPlansTest(),
+                new PinExportTest(),
                 new ClustersStandTest(),
                 new LoosePiecesRestTest(),
                 new HeldParentTest(),
