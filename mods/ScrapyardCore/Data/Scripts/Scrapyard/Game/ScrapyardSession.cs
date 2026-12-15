@@ -28,7 +28,7 @@ namespace Scrapyard.Game
 {
     /// <summary>The core mod's entry point in a game session.</summary>
     [MySessionComponentDescriptor(MyUpdateOrder.BeforeSimulation)]
-    public class ScrapyardSession : MySessionComponentBase
+    public partial class ScrapyardSession : MySessionComponentBase
     {
         private const string LogPrefix = "Scrapyard: ";
 
@@ -49,6 +49,8 @@ namespace Scrapyard.Game
                 _what = what;
             }
 
+            public Action<string> Write;
+
             public void Caught(Exception e, long update)
             {
                 _caught++;
@@ -56,7 +58,7 @@ namespace Scrapyard.Game
                 if (text == _last && update - _loggedAt < RelogUpdates)
                     return;
 
-                MyLog.Default.WriteLineAndConsole(LogPrefix + "error: " + _what + " failed" + (_caught > 1 ? " " + _caught + " times since: " : ": ") + e);
+                Write(LogPrefix + "error: " + _what + " failed" + (_caught > 1 ? " " + _caught + " times since: " : ": ") + e);
                 _last = text;
                 _loggedAt = update;
                 _caught = 0;
@@ -150,6 +152,9 @@ namespace Scrapyard.Game
 
         public ScrapyardSession()
         {
+            foreach (var guard in new[] { _trackerGuard, _spawnsGuard, _directorGuard, _lootGuard, _signalGuard,
+                _linkGuard, _receiveGuard, _drawGuard, _listenGuard, _reportsGuard })
+                guard.Write = Important;
             _trackerCaught = e => _trackerGuard.Caught(e, _updates);
             _directorCaught = e => _directorGuard.Caught(e, _updates);
             _spawnsCaught = e => _spawnsGuard.Caught(e, _updates);
@@ -158,7 +163,7 @@ namespace Scrapyard.Game
 
         public override void LoadData()
         {
-            MyLog.Default.WriteLineAndConsole(LogPrefix + "core loaded");
+            Important(LogPrefix + "core loaded");
 
             if (!MyAPIGateway.Utilities.IsDedicated)
                 _client = new CommandClient();
@@ -166,41 +171,51 @@ namespace Scrapyard.Game
             // Only the server decides what is spawned, so only it needs the content.
             if (!MyAPIGateway.Session.IsServer)
             {
+                StartReports();
                 StartSignals(null);
                 return;
             }
 
             _server = true;
+            OpenLog();
+            StartReports();
             SettingsService = new SettingsService(
-                GameSettingsFile.Load(line => MyLog.Default.WriteLineAndConsole(LogPrefix + line)),
+                GameSettingsFile.Load(line => Important(LogPrefix + line)),
                 () => Director == null ? (bool?)null : Director.Enabled, enabled => Director.Enabled = enabled,
                 () => _link?.Server?.Enabled, enabled => _link.Server.SetEnabled(enabled));
+            _log.Debug = World.Debug;
+            SettingsService.LogStatus = () => _log.Problem == null ? "" : ". " + _log.Problem;
+            SettingsService.DebugChanged = enabled => _log.Debug = enabled;
             string action = Settings.Created ? "created" : Settings.Bytes == null ? "failed to load" : "read";
-            MyLog.Default.WriteLineAndConsole(LogPrefix + "settings: " + action + " " + SettingsResolution.FileName
+            Important(LogPrefix + "settings: " + action + " " + SettingsResolution.FileName
                 + ", world overrides=" + Settings.Overrides + (Settings.ExceptionType == null ? "" : " (" + Settings.ExceptionType + ")"));
             foreach (ContentMessage message in Settings.Resolution.Log.Messages)
-                MyLog.Default.WriteLineAndConsole(LogPrefix + "settings: " + message);
+                Important(LogPrefix + "settings: " + message);
 
             DateTime start = DateTime.UtcNow;
             Prefabs = new PrefabLoader();
             Content = ContentLoader.Load(new GameContentFiles(), new GameData(Prefabs), World.StaticBurial);
             double seconds = (DateTime.UtcNow - start).TotalSeconds;
             foreach (ContentMessage message in Content.Log.Messages)
-                MyLog.Default.WriteLineAndConsole(LogPrefix + message);
-            MyLog.Default.WriteLineAndConsole(Content.Summary);
-            MyLog.Default.WriteLineAndConsole(LogPrefix + "content loaded in " + seconds.ToString("0.0", CultureInfo.InvariantCulture) + " s, " + Content.PrefabsRead + " prefabs read");
+                Important(LogPrefix + message);
+            Important(Content.Summary);
+            Important(LogPrefix + "content loaded in " + seconds.ToString("0.0", CultureInfo.InvariantCulture) + " s, " + Content.PrefabsRead + " prefabs read");
 
             _placeholders = new PlaceholderPool();
             if (_placeholders.Missing > 0)
             {
-                MyLog.Default.WriteLineAndConsole(LogPrefix + "error: " + _placeholders.Missing + " of the engine's " + PlaceholderPool.Count
+                _startup.Error("Scrapyard", null, "Prefabs", null, "Missing placeholder prefabs. Check the core mod.");
+                Important(LogPrefix + "error: " + _placeholders.Missing + " of the engine's " + PlaceholderPool.Count
                     + " placeholder prefabs are missing (Data/Prefabs/ScrapyardPlaceholders.sbc of the core mod). "
                     + (_placeholders.Missing == PlaceholderPool.Count ? "Nothing can be spawned" : "Fewer pieces can be spawned at once"));
             }
 
             MyObjectBuilder_SessionSettings settings = MyAPIGateway.Session.SessionSettings;
             foreach (string warning in GameSetup.Warnings(settings.TrashRemovalEnabled, settings.StationVoxelSupport, settings.ResetOwnership, settings.EnableSelectivePhysicsUpdates))
-                MyLog.Default.WriteLineAndConsole(LogPrefix + "warning: " + warning);
+            {
+                _startup.Warning("Scrapyard", null, "Game settings", null, warning);
+                Important(LogPrefix + "warning: " + warning);
+            }
         }
 
         // A command from a client on the server, or a line of the server's answer on a
@@ -222,7 +237,7 @@ namespace Scrapyard.Game
             }
             catch (Exception e)
             {
-                MyLog.Default.WriteLineAndConsole(LogPrefix + "error: a command failed: " + e);
+                Important(LogPrefix + "error: a command failed: " + e);
             }
         }
 
@@ -263,10 +278,10 @@ namespace Scrapyard.Game
             if (Content.Log.Messages.Count != before)
             {
                 for (int i = before; i < Content.Log.Messages.Count; i++)
-                    MyLog.Default.WriteLineAndConsole(LogPrefix + Content.Log.Messages[i]);
+                    Important(LogPrefix + Content.Log.Messages[i]);
 
                 // The summary written at load no longer holds.
-                MyLog.Default.WriteLineAndConsole(Content.Summary);
+                Important(Content.Summary);
             }
 
             // Not in LoadData either: the saved grids are in the world from here on, and the
@@ -283,7 +298,7 @@ namespace Scrapyard.Game
                 tableRead = saved == null || text != null;
                 if (!tableRead)
                 {
-                    MyLog.Default.WriteLineAndConsole(LogPrefix + "error: the saved cluster table " + ClusterTracker.Variable + " is no text but a " + saved.GetType().Name
+                    Important(LogPrefix + "error: the saved cluster table " + ClusterTracker.Variable + " is no text but a " + saved.GetType().Name
                         + ". The engine starts with no clusters");
                 }
 
@@ -291,25 +306,32 @@ namespace Scrapyard.Game
 
                 // Asked only of a grid that InWorld found.
                 Func<long, bool> claimed = id => ClusterTracker.Claimed((IMyCubeGrid)MyAPIGateway.Entities.GetEntityById(id), isPlayer);
-                ClusterTable table = ClusterTracker.Load(text, InWorld, claimed, line => MyLog.Default.WriteLineAndConsole(line), out _unread);
+                ClusterTable table = ClusterTracker.Load(text, InWorld, claimed, line => Important(line), out _unread);
                 Tracking = new ClusterTracker(table, isPlayer, World.EndedClusterMemoryTicks, World.OwnSplitFrames);
+                Tracking.Write = Important;
+                if (!tableRead || _unread != null) _startup.Error("Scrapyard", null, "Tracking", null, "Cannot read the saved cluster table. Check the server log.");
                 StartSignals(table);
 
                 // The loot of every cluster the runner spawns; nothing of it is saved.
-                Action<string> log = line => MyLog.Default.WriteLineAndConsole(line);
+                Action<string> log = Service;
                 Loot = new LootQueue(Content, Tracking.Table, new GameLootWorld(isPlayer, log), World.Loot, log, World.OwnSplitFrames);
-                Spawns = new SpawnRunner(new PieceFactory(Prefabs, _placeholders, Tracking), Tracking, Loot, World);
+                var factory = new PieceFactory(Prefabs, _placeholders, Tracking);
+                Spawns = new SpawnRunner(factory, factory, Tracking, Service, Loot, World);
 
                 // The director before the command server, which answers for it; in a guard of
                 // its own, so that one that cannot start leaves the commands without it.
                 StartDirector(tableRead && _unread == null);
                 Commands = new CommandServer(Content, new GameFactions(), Spawns, Tracking, MyAPIGateway.Session.IsUserAdmin, Director, _world, Loot.IsPending, SettingsService);
+                Commands.Write = Important;
+                _validated = true;
+                if (_link == null) Important(LogPrefix + "warning: join notices unavailable without signal registration");
             }
             catch (Exception e)
             {
                 // Without a tracker nothing is saved over the world's table, which stays as it was.
                 // The director goes first, as at unload: nothing hands the runner a plan after it.
-                MyLog.Default.WriteLineAndConsole(LogPrefix + "error: the engine could not start; it spawns and tracks nothing in this session: " + e);
+                Important(LogPrefix + "error: the engine could not start; it spawns and tracks nothing in this session: " + e);
+                Important(LogPrefix + "warning: join notices unavailable because startup failed");
                 Commands = null;
                 UnloadEngine();
                 _unread = null;
@@ -322,7 +344,8 @@ namespace Scrapyard.Game
             try
             {
                 _link = new SignalLink(settings, Content, MyAPIGateway.Utilities.IsDedicated, new GameSignalTransport(),
-                    line => MyLog.Default.WriteLineAndConsole(line), e => _receiveGuard.Caught(e, _updates));
+                    Service, e => _receiveGuard.Caught(e, _updates));
+                if (_reportServer != null) _link.Server?.ConnectReports(_reportServer);
             }
             catch (Exception e)
             {
@@ -342,25 +365,27 @@ namespace Scrapyard.Game
 
             if (!tableRead)
             {
-                MyLog.Default.WriteLineAndConsole(LogPrefix + "director: not started, as the saved cluster table could not be read");
+                Important(LogPrefix + "director: not started, as the saved cluster table could not be read");
                 return;
             }
 
             try
             {
-                Action<string> log = line => MyLog.Default.WriteLineAndConsole(line);
+                Action<string> log = Service;
                 var settings = World.Director;
                 GridClearance = new GridsCheck(settings.MinGridClearance);
-                _world = new GameDirectorWorld(log);
+                _world = new GameDirectorWorld(Important);
                 var checks = new List<ISiteCheck> { GridClearance, new SafeZonesCheck() };
                 Director = new Director(Content, Tracking.Table, _world, new GameFactions(), checks, Spawns.Spawn, settings, new Random(), log);
                 Director.Enabled = World.DirectorEnabled;
+                Director.TraceEnabled = () => World.Debug;
                 _directorUpdate = Director.Update;
-                MyLog.Default.WriteLineAndConsole(LogPrefix + "director: started, " + (Director.Enabled ? "on" : "off") + ", " + _world.PlanetCount + " planets");
+                Important(LogPrefix + "director: started, " + (Director.Enabled ? "on" : "off") + ", " + _world.PlanetCount + " planets");
             }
             catch (Exception e)
             {
-                MyLog.Default.WriteLineAndConsole(LogPrefix + "error: the director could not start; the engine runs without it in this session: " + e);
+                _startup.Error("Scrapyard", null, "Director", null, "Director unavailable. Check the server log.");
+                Important(LogPrefix + "error: the director could not start; the engine runs without it in this session: " + e);
                 UnloadDirector();
             }
         }
@@ -375,7 +400,7 @@ namespace Scrapyard.Game
             }
             catch (Exception e)
             {
-                MyLog.Default.WriteLineAndConsole(LogPrefix + "error: the director could not be unloaded: " + e);
+                Important(LogPrefix + "error: the director could not be unloaded: " + e);
             }
 
             Director = null;
@@ -388,7 +413,7 @@ namespace Scrapyard.Game
             }
             catch (Exception e)
             {
-                MyLog.Default.WriteLineAndConsole(LogPrefix + "error: the director's world could not be unloaded: " + e);
+                Important(LogPrefix + "error: the director's world could not be unloaded: " + e);
             }
 
             _world = null;
@@ -408,7 +433,7 @@ namespace Scrapyard.Game
             }
             catch (Exception e)
             {
-                MyLog.Default.WriteLineAndConsole(LogPrefix + "error: unloading signals failed: " + e);
+                Important(LogPrefix + "error: unloading signals failed: " + e);
             }
             _link = null;
             _hud = null;
@@ -423,7 +448,7 @@ namespace Scrapyard.Game
             }
             catch (Exception e)
             {
-                MyLog.Default.WriteLineAndConsole(LogPrefix + "error: the tracker could not be unloaded: " + e);
+                Important(LogPrefix + "error: the tracker could not be unloaded: " + e);
             }
 
             Tracking = null;
@@ -434,7 +459,7 @@ namespace Scrapyard.Game
             }
             catch (Exception e)
             {
-                MyLog.Default.WriteLineAndConsole(LogPrefix + "error: the spawns could not be unloaded: " + e);
+                Important(LogPrefix + "error: the spawns could not be unloaded: " + e);
             }
 
             Spawns = null;
@@ -447,7 +472,7 @@ namespace Scrapyard.Game
             }
             catch (Exception e)
             {
-                MyLog.Default.WriteLineAndConsole(LogPrefix + "error: the loot could not be unloaded: " + e);
+                Important(LogPrefix + "error: the loot could not be unloaded: " + e);
             }
 
             Loot = null;
@@ -481,7 +506,7 @@ namespace Scrapyard.Game
             }
             catch (Exception e)
             {
-                MyLog.Default.WriteLineAndConsole(LogPrefix + "error: saving the cluster table failed; this save holds the table of the one before it: " + e);
+                Important(LogPrefix + "error: saving the cluster table failed; this save holds the table of the one before it: " + e);
             }
         }
 
@@ -490,6 +515,8 @@ namespace Scrapyard.Game
             if (_unloaded)
                 return;
             _updates++;
+            _log?.Update(_updates);
+            ListenForReports();
             // The game takes message handlers only on its update thread. An update is on it for certain.
             if (!_listening)
             {
@@ -514,6 +541,7 @@ namespace Scrapyard.Game
                 _linkGuard.Caught(e, _updates);
             }
 
+            UpdateReports();
             UpdateEngine(Tracking, _directorUpdate, Spawns, _trackerCaught, _directorCaught, _spawnsCaught, Loot, _lootCaught);
 
             if (_signals == null)
@@ -523,7 +551,7 @@ namespace Scrapyard.Game
                 if (_signals.Update() && !_scanLogged)
                 {
                     _scanLogged = true;
-                    MyLog.Default.WriteLineAndConsole(LogPrefix + "signals: first discovery scan complete");
+                    Important(LogPrefix + "signals: first discovery scan complete");
                 }
             }
             catch (Exception e)
@@ -617,6 +645,7 @@ namespace Scrapyard.Game
         protected override void UnloadData()
         {
             _unloaded = true;
+            StopReports();
             // The game keeps the world variables in one dictionary for the whole process, and
             // a new world, or a save without variables, starts with the one of the world
             // before (read, MyScriptManager.Init). Taken out here, the next world does not
@@ -635,7 +664,7 @@ namespace Scrapyard.Game
             }
             catch (Exception e)
             {
-                MyLog.Default.WriteLineAndConsole(LogPrefix + "error: the cluster table could not be taken out of the world's variables: " + e);
+                Important(LogPrefix + "error: the cluster table could not be taken out of the world's variables: " + e);
             }
 
             _server = false;
@@ -646,7 +675,7 @@ namespace Scrapyard.Game
             }
             catch (Exception e)
             {
-                MyLog.Default.WriteLineAndConsole(LogPrefix + "error: unloading the command client failed: " + e);
+                Important(LogPrefix + "error: unloading the command client failed: " + e);
             }
             _client = null;
             Commands = null;
@@ -665,10 +694,11 @@ namespace Scrapyard.Game
             }
             catch (Exception e)
             {
-                MyLog.Default.WriteLineAndConsole(LogPrefix + "error: the message handler could not be taken out: " + e);
+                Important(LogPrefix + "error: the message handler could not be taken out: " + e);
             }
 
             _listening = false;
+            _log?.Dispose();
         }
     }
 }

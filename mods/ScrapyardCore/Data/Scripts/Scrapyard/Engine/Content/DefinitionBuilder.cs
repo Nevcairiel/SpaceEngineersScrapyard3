@@ -111,6 +111,14 @@ namespace Scrapyard.Engine.Content
             var def = new StructureDef { Id = at.Id, Mod = content.Id, File = file, Prefab = prefab };
             bool ok = !noPrefab & !HasUnknownName(content, file, path, inlineIn != null ? OnTheirOwnInAnEntry : null);
 
+            def.InlineIn = inlineIn;
+            if (inlineIn != null)
+            {
+                string[] parts = path.Split('/');
+                string parent = parts[parts.Length - 2];
+                def.EntryParent = parent.Substring(0, parent.IndexOf('['));
+            }
+            def.ExplicitStatic = xml.ForceStatic != null;
             def.ForceStatic = Fields.ForceStatic.Read(xml.ForceStatic, at, log, ref ok);
 
             // A part with a name the schema doesn't have is not read: the unknown name is the
@@ -138,6 +146,7 @@ namespace Scrapyard.Engine.Content
                     // turn looks along its right (+x). Rounded, since the sine of 180° is
                     // not quite 0 and a quarter turn should give whole numbers. Adding 0
                     // makes a zero with a minus sign a plain one.
+                    def.AuthoredYaw = yaw;
                     double radians = yaw * Math.PI / 180;
                     def.Up = Vector3.Up;
                     def.Forward = Vector3.Normalize(new Vector3((float)Math.Round(Math.Sin(radians), 6) + 0f, 0, (float)-Math.Round(Math.Cos(radians), 6) + 0f));
@@ -234,6 +243,8 @@ namespace Scrapyard.Engine.Content
 
             var def = new PoolDef { Id = xml.Id, Mod = content.Id, File = file };
 
+            if (extend) content.Extensions.Add(def);
+
             // What a mod adds to its own pool counts as written in the pool.
             bool addsToAnotherMod = extend && ContentIds.ModOf(ContentIds.Qualify(xml.Id, content.Id)) != content.Id;
             bool ok = !HasUnknownName(content, file, path);
@@ -249,6 +260,8 @@ namespace Scrapyard.Engine.Content
                 ok = false;
             }
 
+            def.ExplicitNothing = xml.NothingWeight != null;
+            def.Profile = profile == null ? null : ContentIds.Qualify(profile, content.Id);
             if (!extend)
                 def.NothingWeight = Fields.NothingWeight.Read(xml.NothingWeight, at, log, ref ok);
             else if (xml.NothingWeight != null)
@@ -265,7 +278,12 @@ namespace Scrapyard.Engine.Content
                 entry.Extension = addsToAnotherMod;
 
             if (ok && extend && xml.Entries.Count == 0)
-                log.Warning(at, "this extension has no entries, so it adds nothing");
+            {
+                var warning = log.Warning(at, "this extension has no entries, so it adds nothing");
+                warning.EmptyExtension = true;
+                warning.Detail = "This extension leaves the pool unchanged because it has no <Entry> elements.";
+                warning.Remedy = "Add an <Entry> inside the <Pool> element or remove the empty extension.";
+            }
 
             if (!ok)
             {
@@ -287,6 +305,11 @@ namespace Scrapyard.Engine.Content
             for (int i = 0; i < entries.Count; i++)
             {
                 PoolEntry entry = Entry(content, entries[i], which + "entry " + (i + 1) + ": ", poolProfile, inlineIn, at, path + "/Entry[" + i + "]", log);
+                content.Entries.Add(new ModContent.EntryRecord
+                {
+                    Pool = pool.Generated ? pool.Key : ContentIds.Qualify(pool.Id, content.Id), File = at.File,
+                    Index = i + 1, Target = entries[i].Ref ?? entries[i].Id ?? entries[i].Prefab, Entry = entry
+                });
                 if (entry == null)
                 {
                     pool.LostEntries = true;
@@ -318,7 +341,7 @@ namespace Scrapyard.Engine.Content
                 return null;
             }
 
-            var entry = new PoolEntry { Mod = content.Id, File = at.File, Inline = xml.Ref == null };
+            var entry = new PoolEntry { ExplicitWeight = xml.Weight != null, Mod = content.Id, File = at.File, Inline = xml.Ref == null };
             bool ok = Fields.Weight.TryRead(xml.Weight, at, log, out entry.Weight, which);
             ok &= Conditions(xml.Conditions, which, at, log, out entry.Conditions);
             ok &= !HasUnknownName(content, at.File, path + "/Conditions[0]");

@@ -1,0 +1,32 @@
+Structure Workshop/Station
+  Prefab  Office
+  Inline in anchor of theme 'Yard'
+  Profile  Workshop/Low
+Placement
+  ForceStatic  false [direct]
+  Yaw  45 deg [direct]
+  Forward (0.7071068, 0, -0.7071068)  Up (0, 1, 0)  Pivot automatic
+  Frame  Override, grid 0
+  Effective footprint (m)  (-2.65165043, 0, -2.65165043) to (2.65165043, 2.5, 2.65165043)
+  GroundOffset  0.5 m  [Direct Workshop/Station]  replaces 0.1 m  Adjusts height from the highest ground below the footprint.
+  MaxSlope  20 deg  [Direct Workshop/Station]  replaces 10 deg  Steepest fitted ground plane allowed.
+  MaxHeightVariation  3 m  [Direct Workshop/Station]  replaces 2 m  Largest allowed difference in ground height.
+Processing and loot
+  Processing  Workshop/Clean  [Direct Workshop/Station]  explicit, same as profile
+  Loot  Workshop/Tools  [Direct Workshop/Station]  explicit, same as profile
+  DefaultLoot  none  [built-in]
+
+Slot 1  Workshop/Bench
+  Declared by Direct Workshop/Station  Scrapyard/Manifest.xml
+  Profile  Workshop/Nearby
+  Required  true  [Direct Workshop/Station]  replaces false
+  Count  1  [Direct Workshop/Station]  replaces 1-2
+  Chance  70%  [Direct Workshop/Station]  replaces 50%
+  Spacing  2 m  [Direct Workshop/Station]  replaces 1 m
+  Placement  Scatter 6 m, Yaw 45 deg, FaceParent false [default]  [Direct Workshop/Station]  replaces Scatter 5 m, FaceParent true [direct]
+  Conditions  none
+
+Sources
+  Workshop/Station  Scrapyard/Manifest.xml
+  Workshop/Low  Scrapyard/More.xml
+  Workshop/Nearby  Scrapyard/More.xml

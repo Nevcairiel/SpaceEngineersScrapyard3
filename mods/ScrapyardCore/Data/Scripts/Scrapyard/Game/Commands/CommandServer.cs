@@ -12,6 +12,7 @@ using Scrapyard.Engine.Settings;
 using Scrapyard.Engine.Spawning;
 using Scrapyard.Engine.Tracking;
 using Scrapyard.Game.Planning;
+using Scrapyard.Game.Directing;
 using Scrapyard.Game.Spawning;
 using Scrapyard.Game.Tracking;
 using VRage.Game.ModAPI;
@@ -46,6 +47,8 @@ namespace Scrapyard.Game.Commands
 
         private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
 
+        internal Action<string> Write = line => MyLog.Default.WriteLineAndConsole(line);
+
         private readonly ContentRegistry _content;
         private readonly IFactions _factions;
         private readonly SpawnRunner _spawns;
@@ -79,6 +82,13 @@ namespace Scrapyard.Game.Commands
             _settings = settings;
         }
 
+        internal bool FirstRefusal(ulong sender)
+        {
+            if (!_refused.Add(sender)) return false;
+            Write("Scrapyard: refused a command from " + sender + ", who is no admin. Further ones are refused without a word");
+            return true;
+        }
+
         /// <summary>
         /// A message from a client (see <see cref="CommandWire"/>). Whoever is no admin is
         /// told so, once in a session, and nothing of the message is read.
@@ -89,10 +99,8 @@ namespace Scrapyard.Game.Commands
         {
             if (!_isAdmin(sender))
             {
-                if (!_refused.Add(sender))
+                if (!FirstRefusal(sender))
                     return;
-
-                MyLog.Default.WriteLineAndConsole("Scrapyard: refused a command from " + sender + ", who is no admin. Further ones are refused without a word");
 
                 // No ticket was read: the line goes out with none, and the client shows this one line as it is.
                 reply(null, AdminsOnly);
@@ -103,7 +111,7 @@ namespace Scrapyard.Game.Commands
             if (CommandWire.TryUnpack(data, out ticket, out text))
                 Run(text, sender, line => reply(ticket, line));
             else
-                MyLog.Default.WriteLineAndConsole("Scrapyard: a message from " + sender + " is no command as the engine's client sends it (" + (data == null ? 0 : data.Length) + " bytes); dropped");
+                Write("Scrapyard: a message from " + sender + " is no command as the engine's client sends it (" + (data == null ? 0 : data.Length) + " bytes); dropped");
         }
 
         /// <summary>
@@ -129,7 +137,7 @@ namespace Scrapyard.Game.Commands
                 return;
             }
 
-            MyLog.Default.WriteLineAndConsole("Scrapyard: command from " + sender + ": " + text.Trim());
+            Write("Scrapyard: command from " + sender + ": " + text.Trim());
             if (command.Kind == CommandKind.Help)
             {
                 var catalogue = CommandCatalogue.Default;
@@ -139,7 +147,9 @@ namespace Scrapyard.Game.Commands
 
             try
             {
-                if (command.Kind == CommandKind.Settings)
+                if (command.Copy)
+                    error = "Clipboard service unavailable. Retry the command on a current client.";
+                else if (command.Kind == CommandKind.Settings || command.Kind == CommandKind.Debug)
                 {
                     if (_settings == null) error = "Settings unavailable this session.";
                     else CommandWire.SendLines(_settings.Execute(command), "Settings", reply);
@@ -150,13 +160,14 @@ namespace Scrapyard.Game.Commands
                     error = Repeat(command, sender, reply);
                 else if (command.Kind == CommandKind.Director)
                     error = DirectorCommand(command, sender, reply);
-                else
+                else if (command.Kind == CommandKind.Theme || command.Kind == CommandKind.Structure)
                     error = Spawn(command, sender, reply);
+                else error = "Unsupported command.";
             }
             catch (Exception e)
             {
-                MyLog.Default.WriteLineAndConsole("Scrapyard: error: a command failed: " + e);
-                error = command.Kind == CommandKind.Settings ? "Check settings and the server log." : "that failed with an error, which is in the server's log: " + e.Message;
+                Write("Scrapyard: error: a command failed: " + e);
+                error = "Command failed. Check the server log.";
             }
 
             if (error != null)
@@ -207,16 +218,15 @@ namespace Scrapyard.Game.Commands
             }
 
             var places = new List<PlayerState>();
-            Func<long, PlanetGround> planet = id => null;
-            if (_world != null)
-            {
-                _world.Players(places);
-                planet = _world.Planet;
-            }
-
-            // 0 for the server itself, and for a Steam id the game knows no identity of.
+            var game = _world as GameDirectorWorld;
+            Func<long, PlanetGround> planet = id => game == null ? _world?.Planet(id) : game.ReadPlanet(id, false);
             long requester = sender == 0 ? 0 : MyAPIGateway.Players.TryGetIdentityId(sender);
-            CommandWire.SendLines(DirectorStatus.Lines(_director, _tracker.Table, places, planet, requester), "Director", reply);
+            if (requester != 0)
+            {
+                if (game != null) game.ReadPlayers(places, false);
+                else _world?.Players(places);
+            }
+            reply(DirectorStatus.Summary(_director, _tracker.Table.Now, places, planet, requester));
             return null;
         }
 
@@ -331,15 +341,15 @@ namespace Scrapyard.Game.Commands
             }
             catch (Exception e)
             {
-                MyLog.Default.WriteLineAndConsole("Scrapyard: error: a command could not be started: " + e);
-                return "that failed with an error, which is in the server's log: " + e.Message;
+                Write("Scrapyard: error: a command could not be started: " + e);
+                return "Could not start the spawn. Check the server log.";
             }
 
             return null;
         }
 
         // The runner's callback. Whatever goes wrong in a reply must not reach the runner.
-        private static void Ended(ClusterPlan plan, SpawnJob job, string rejection, Action<string> reply)
+        private void Ended(ClusterPlan plan, SpawnJob job, string rejection, Action<string> reply)
         {
             try
             {
@@ -347,7 +357,7 @@ namespace Scrapyard.Game.Commands
             }
             catch (Exception e)
             {
-                MyLog.Default.WriteLineAndConsole("Scrapyard: error: a command's reply failed: " + e);
+                Write("Scrapyard: error: a command's reply failed: " + e);
             }
         }
 

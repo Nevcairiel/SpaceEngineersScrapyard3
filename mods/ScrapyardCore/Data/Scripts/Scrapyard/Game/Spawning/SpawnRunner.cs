@@ -47,6 +47,10 @@ namespace Scrapyard.Game.Spawning
         private readonly List<Run> _ended = new List<Run>();
         private int _unloads;
         private readonly int _pieceTimeout;
+        internal int PlanningCount => _plans.Count;
+        internal int RunningCount => _runs.Count;
+        internal long LastSamples, PeakSamples, LastBlocks, PeakBlocks;
+
         internal int SamplesPerTick { get; }
         internal int BlocksPerTick { get; }
 
@@ -152,12 +156,15 @@ namespace Scrapyard.Game.Spawning
                 {
                     // The terrain is the game's. Whatever threw, the plan has ended as not
                     // planned, and the plans after it go on.
-                    planning.Failure = "planning failed unexpectedly: " + e.GetType().Name + ": " + e.Message;
+                    planning.Failure = "planning failed. Check the server log.";
                     state = PlanState.Rejected;
                     Log("Scrapyard: error: planning " + planning.What + " failed: " + e);
                 }
 
-                budget -= (int)Math.Min(int.MaxValue, Math.Max(planning.Job.StepCost, 1));
+                int charged = (int)Math.Min(int.MaxValue, Math.Max(planning.Job.StepCost, 1));
+                budget -= charged;
+                LastSamples += charged;
+                PeakSamples = Math.Max(PeakSamples, LastSamples);
                 if (state == PlanState.Running)
                 {
                     i++;
@@ -198,7 +205,7 @@ namespace Scrapyard.Game.Spawning
                 catch (Exception e)
                 {
                     error = e;
-                    reason = "starting the job of the plan failed unexpectedly: " + e.GetType().Name + ": " + e.Message;
+                    reason = "starting the job of the plan failed. Check the server log.";
                 }
             }
             else
@@ -221,6 +228,9 @@ namespace Scrapyard.Game.Spawning
         /// </summary>
         public void Update(int workDone = 0)
         {
+            LastBlocks = 0;
+            LastSamples = workDone;
+            PeakSamples = Math.Max(PeakSamples, LastSamples);
             StepPlans(workDone);
             _factory.Update(Log);
 
@@ -241,7 +251,7 @@ namespace Scrapyard.Game.Spawning
                     Exception again = null;
                     try
                     {
-                        run.Job.Cancel("a step failed unexpectedly: " + e.GetType().Name + ": " + e.Message);
+                        run.Job.Cancel("a step failed. Check the server log.");
                     }
                     catch (Exception cancel)
                     {
@@ -255,6 +265,8 @@ namespace Scrapyard.Game.Spawning
                 }
 
                 budget -= run.Job.StartedBlocks;
+                LastBlocks += run.Job.StartedBlocks;
+                PeakBlocks = Math.Max(PeakBlocks, LastBlocks);
                 if (state == SpawnState.Running)
                 {
                     i++;

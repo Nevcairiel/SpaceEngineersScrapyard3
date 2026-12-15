@@ -13,6 +13,8 @@ namespace Scrapyard.Engine.Content.Definitions
 
         public string File;
 
+        internal bool ExtensionMerged;
+
         /// <summary>"ModId/Id": what the registry and every reference know it by.</summary>
         public string Key
         {

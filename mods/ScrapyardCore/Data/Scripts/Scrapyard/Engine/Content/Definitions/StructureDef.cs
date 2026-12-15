@@ -11,6 +11,11 @@ namespace Scrapyard.Engine.Content.Definitions
         {
             get { return Kinds.Structure; }
         }
+        internal Profile<StructureValues> Profile;
+        internal bool PoolProfile, ExplicitStatic;
+        internal float? AuthoredYaw;
+        internal string InlineIn, EntryParent;
+
         public string Prefab;
 
         public ValueOrigins Origins { get; internal set; }

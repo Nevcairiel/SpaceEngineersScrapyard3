@@ -39,7 +39,11 @@ namespace Scrapyard.Engine.Commands
 
         // A missing Setting denotes a listing. A key alone is a read.
         public string SettingsGroup, SettingValue;
-        public int? Page;
+        public CommandForm Form;
+        public bool Copy => Form != null && Form.Copy;
+        public CommandField Inspect;
+        // null for a whole definition, zero for an anchor, otherwise one-based.
+        public int? Slot;
         public Setting Setting;
         public bool Reset;
     }
@@ -171,13 +175,26 @@ namespace Scrapyard.Engine.Commands
                 return null;
             }
 
-            var command = new AdminCommand { Kind = definition.Kind };
+            var command = new AdminCommand { Kind = definition.Kind, Form = definition.Form(0) };
             switch (definition.Kind)
             {
                 case CommandKind.Help:
                     if (words.Count > 1)
                         error = "'" + Echo(words[1].Text) + "' after " + definition.Name + " is not understood";
                     return command;
+                case CommandKind.Content:
+                case CommandKind.Diagnostics:
+                case CommandKind.Errors:
+                    if (words.Count != 1) error = "Use " + definition.FirstSyntax;
+                    return command;
+                case CommandKind.Debug:
+                    var state = words.Count == 2 ? words[1].Option(definition) : CommandField.None;
+                    if (state != CommandField.On && state != CommandField.Off) error = "Use " + definition.FirstSyntax;
+                    command.Setting = SettingsCatalogue.Find("Logging.Debug");
+                    command.SettingValue = state == CommandField.On ? "true" : "false";
+                    return command;
+                case CommandKind.Show:
+                    return Inspect(definition, words, command, out error);
                 case CommandKind.Settings:
                     return SettingsCommand(definition, words, command, out error);
                 case CommandKind.Clusters:
@@ -268,6 +285,7 @@ namespace Scrapyard.Engine.Commands
             command.Setting = SettingsCatalogue.Find(name, true);
             if (command.Setting != null)
             {
+                command.Form = definition.Form(command.Reset ? 2 : 1);
                 if (words.Count > 3)
                     error = "Give one setting value";
                 else if (!command.Reset && words.Count == 3)
@@ -291,15 +309,36 @@ namespace Scrapyard.Engine.Commands
                 }
             }
 
-            int index = command.SettingsGroup == null ? 1 : 2;
-            if (words.Count == index) return command;
-            int page;
-            if (words.Count > index + 1 || words[index].Text.IndexOf('\0') >= 0
-                || !int.TryParse(words[index].Text, NumberStyles.None, CultureInfo.InvariantCulture, out page)
-                || page < 1)
-                error = index == 1 ? "Use a world key, group or positive page number" : "Give one positive page number";
-            else
-                command.Page = page;
+            if (command.SettingsGroup == null || words.Count != 2)
+                error = "Use /sy settings [group] to copy a list, or give a full key";
+            return command;
+        }
+
+        private static AdminCommand Inspect(CommandDefinition definition, List<Word> words, AdminCommand command, out string error)
+        {
+            error = "Use " + definition.FirstSyntax + " or /sy show slot theme|structure <id> <number>";
+            bool slot = words.Count > 1 && words[1].Option(definition) == CommandField.Slot;
+            if (words.Count != (slot ? 5 : 3)) return command;
+            command.Inspect = words[slot ? 2 : 1].Option(definition);
+            bool theme = command.Inspect == CommandField.Theme;
+            if (!theme && command.Inspect != CommandField.Structure && (slot || command.Inspect != CommandField.Pool))
+                return command;
+            command.Id = words[slot ? 3 : 2].Text;
+            if (string.IsNullOrWhiteSpace(command.Id) || command.Id.IndexOf('\0') >= 0) return command;
+            if (slot)
+            {
+                command.Form = definition.Form(theme ? 1 : 2);
+                int number;
+                if (theme && words[4].Option(definition) == CommandField.Anchor) command.Slot = 0;
+                else if (words[4].Quoted || words[4].Text.IndexOf('\0') >= 0 ||
+                    !int.TryParse(words[4].Text, NumberStyles.None, CultureInfo.InvariantCulture, out number) || number < 1)
+                {
+                    error = "Give a positive slot number" + (theme ? " or anchor" : "");
+                    return command;
+                }
+                else command.Slot = number;
+            }
+            error = null;
             return command;
         }
 

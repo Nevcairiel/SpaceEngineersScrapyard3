@@ -14,7 +14,7 @@ namespace Scrapyard.Engine.Spawning
     {
         PieceProgress Progress { get; }
 
-        /// <summary>Why, when it is Failed; in words that follow the structure's key and a colon. Never null then.</summary>
+        /// <summary>Player-facing reason when Failed. Log exceptions separately on the game thread.</summary>
         string Failure { get; }
 
         /// <summary>Closes the piece's grids, now or when they arrive. Safe in any state.</summary>

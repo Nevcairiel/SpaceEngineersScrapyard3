@@ -31,6 +31,10 @@ namespace Scrapyard.Engine.Spawning
                 else
                     continue;
 
+                var issue = registry.Log.Messages[registry.Log.Messages.Count - 1];
+                issue.OwnerCheck = true;
+                issue.Field = "Owner";
+                issue.Input = theme.Owner;
                 disabled.Add(theme);
             }
 

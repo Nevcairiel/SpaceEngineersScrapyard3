@@ -151,7 +151,7 @@ namespace Scrapyard.Engine.Spawning
         /// line about the job, after those of the pieces. Null: as <see cref="Cancel()"/>.
         /// <para>
         /// A handle that throws, as it is asked or discarded, keeps no other piece from being
-        /// discarded: its piece fails with "; discarding it failed unexpectedly: …" after its
+        /// discarded: its piece fails with "; discarding it failed. …" after its
         /// reason, the job is cancelled as a whole, and then the first exception leaves.
         /// </para>
         /// </summary>
@@ -193,9 +193,9 @@ namespace Scrapyard.Engine.Spawning
                     failure = handle.Failure;
                 handle.Discard();
             }
-            catch (Exception e)
+            catch (Exception)
             {
-                Fail(index, failure + "; discarding it failed unexpectedly: " + e.GetType().Name + ": " + e.Message);
+                Fail(index, failure + "; discarding it failed. Check the server log.");
                 throw;
             }
 

@@ -36,7 +36,7 @@ namespace Scrapyard.UnitTests.Commands
         {
             Assert.Empty(Catalogue.Problems());
             Assert.Equal(Enum.GetValues(typeof(CommandKind)).Cast<CommandKind>(), Catalogue.All.Select(d => d.Kind).OrderBy(k => k));
-            Assert.Equal("theme, structure, clusters, repeat, director, settings or help", Catalogue.Names());
+            Assert.Equal("theme, structure, clusters, repeat, director, settings, diagnostics, content, errors, show, debug or help", Catalogue.Names());
             Assert.Equal(CommandKind.Help, Catalogue.Find(null).Kind);
             Assert.Equal("Commands (/sy [help])", Catalogue.HelpTopic);
             Assert.Null(Catalogue.Find(""));
@@ -105,10 +105,19 @@ namespace Scrapyard.UnitTests.Commands
             var site = new Vector3D(1, 2, 3);
             var expected = new Dictionary<string, AdminCommand>
             {
+                { "/sy diagnostics", new AdminCommand { Kind = CommandKind.Diagnostics } },
+                { "/sy content", new AdminCommand { Kind = CommandKind.Content } },
+                { "/sy errors", new AdminCommand { Kind = CommandKind.Errors } },
+                { "/sy show theme Farm", new AdminCommand { Kind = CommandKind.Show, Inspect = CommandField.Theme, Id = "Farm" } },
+                { "/sy show slot theme Farm 1", new AdminCommand { Kind = CommandKind.Show, Inspect = CommandField.Theme, Id = "Farm", Slot = 1 } },
+                { "/sy show slot theme Farm anchor", new AdminCommand { Kind = CommandKind.Show, Inspect = CommandField.Theme, Id = "Farm", Slot = 0 } },
+                { "/sy show structure Shed", new AdminCommand { Kind = CommandKind.Show, Inspect = CommandField.Structure, Id = "Shed" } },
+                { "/sy show slot structure Shed 1", new AdminCommand { Kind = CommandKind.Show, Inspect = CommandField.Structure, Id = "Shed", Slot = 1 } },
+                { "/sy show pool Clutter", new AdminCommand { Kind = CommandKind.Show, Inspect = CommandField.Pool, Id = "Clutter" } },
+                { "/sy debug on", new AdminCommand { Kind = CommandKind.Debug, Setting = SettingsCatalogue.Find("Logging.Debug"), SettingValue = "true" } },
+                { "/sy debug off", new AdminCommand { Kind = CommandKind.Debug, Setting = SettingsCatalogue.Find("Logging.Debug"), SettingValue = "false" } },
                 { "/sy settings", new AdminCommand { Kind = CommandKind.Settings } },
-                { "/sy settings 2", new AdminCommand { Kind = CommandKind.Settings, Page = 2 } },
                 { "/sy settings Director", new AdminCommand { Kind = CommandKind.Settings, SettingsGroup = "Director" } },
-                { "/sy settings Director 2", new AdminCommand { Kind = CommandKind.Settings, SettingsGroup = "Director", Page = 2 } },
                 { "/sy settings Director.Enabled", new AdminCommand { Kind = CommandKind.Settings, Setting = SettingsCatalogue.Find("Director.Enabled") } },
                 { "/sy settings reset Director.Enabled", new AdminCommand { Kind = CommandKind.Settings, Setting = SettingsCatalogue.Find("Director.Enabled"), Reset = true } },
                 { "/sy settings Spawn.SamplesPerTick 497", new AdminCommand { Kind = CommandKind.Settings, Setting = SettingsCatalogue.Find("Spawn.SamplesPerTick"), SettingValue = "497" } },
@@ -152,7 +161,10 @@ namespace Scrapyard.UnitTests.Commands
             Assert.Equal(wanted.Within, actual.Within);
             Assert.Equal(wanted.Switch, actual.Switch);
             Assert.Same(wanted.Setting, actual.Setting);
-            Assert.Equal(wanted.Page, actual.Page);
+            Assert.Equal(wanted.Inspect, actual.Inspect);
+            Assert.Equal(wanted.Slot, actual.Slot);
+            Assert.Equal(wanted.Kind == CommandKind.Show || wanted.Kind == CommandKind.Content || wanted.Kind == CommandKind.Errors ||
+                wanted.Kind == CommandKind.Diagnostics || wanted.Kind == CommandKind.Settings && wanted.Setting == null, actual.Copy);
             Assert.Equal(wanted.SettingsGroup, actual.SettingsGroup);
             Assert.Equal(wanted.SettingValue, actual.SettingValue);
             Assert.Equal(wanted.Reset, actual.Reset);
@@ -169,7 +181,7 @@ namespace Scrapyard.UnitTests.Commands
                 switch (type)
                 {
                     case CommandValue.SettingsGroup: yield return word + " Director"; break;
-                    case CommandValue.Page: yield return word + " 2"; break;
+                    case CommandValue.SlotNumber: yield return word + " 1"; break;
                     case CommandValue.SettingKey: yield return word + " Director.Enabled"; break;
                     case CommandValue.SettingValue: yield return word + " false"; break;
                     case CommandValue.Int32: yield return word + " -1"; break;
@@ -218,10 +230,19 @@ namespace Scrapyard.UnitTests.Commands
         {
             var expected = new Dictionary<string, AdminCommand>
             {
+                { "/sy diagnostics", new AdminCommand { Kind = CommandKind.Diagnostics } },
+                { "/sy content", new AdminCommand { Kind = CommandKind.Content } },
+                { "/sy errors", new AdminCommand { Kind = CommandKind.Errors } },
+                { "/sy show theme A/B", new AdminCommand { Kind = CommandKind.Show, Inspect = CommandField.Theme, Id = "A/B" } },
+                { "/sy show slot theme A/B 1", new AdminCommand { Kind = CommandKind.Show, Inspect = CommandField.Theme, Id = "A/B", Slot = 1 } },
+                { "/sy show slot theme A/B anchor", new AdminCommand { Kind = CommandKind.Show, Inspect = CommandField.Theme, Id = "A/B", Slot = 0 } },
+                { "/sy show structure A/B", new AdminCommand { Kind = CommandKind.Show, Inspect = CommandField.Structure, Id = "A/B" } },
+                { "/sy show slot structure A/B 1", new AdminCommand { Kind = CommandKind.Show, Inspect = CommandField.Structure, Id = "A/B", Slot = 1 } },
+                { "/sy show pool A/B", new AdminCommand { Kind = CommandKind.Show, Inspect = CommandField.Pool, Id = "A/B" } },
+                { "/sy debug on", new AdminCommand { Kind = CommandKind.Debug, Setting = SettingsCatalogue.Find("Logging.Debug"), SettingValue = "true" } },
+                { "/sy debug off", new AdminCommand { Kind = CommandKind.Debug, Setting = SettingsCatalogue.Find("Logging.Debug"), SettingValue = "false" } },
                 { "/sy settings", new AdminCommand { Kind = CommandKind.Settings } },
-                { "/sy settings 2", new AdminCommand { Kind = CommandKind.Settings, Page = 2 } },
                 { "/sy settings Director", new AdminCommand { Kind = CommandKind.Settings, SettingsGroup = "Director" } },
-                { "/sy settings Director 2", new AdminCommand { Kind = CommandKind.Settings, SettingsGroup = "Director", Page = 2 } },
                 { "/sy settings Director.Enabled", new AdminCommand { Kind = CommandKind.Settings, Setting = SettingsCatalogue.Find("Director.Enabled") } },
                 { "/sy settings reset Director.Enabled", new AdminCommand { Kind = CommandKind.Settings, Setting = SettingsCatalogue.Find("Director.Enabled"), Reset = true } },
                 { "/sy settings Director.Enabled false", new AdminCommand { Kind = CommandKind.Settings, Setting = SettingsCatalogue.Find("Director.Enabled"), SettingValue = "false" } },
@@ -307,7 +328,14 @@ namespace Scrapyard.UnitTests.Commands
         [InlineData("/sy theme a at gps:Site:1:1:0:")]
         [InlineData("/sy theme a at +1 2 3 here")]
         [InlineData("/sy theme a at 1 2 3 seed 1 seed 2")]
-        [InlineData("/sy diagnostics")]
+        [InlineData("/sy diagnostics x")]
+        [InlineData("/sy settings 2")]
+        [InlineData("/sy settings Director 2")]
+        [InlineData("/sy show structure Shed page 1")]
+        [InlineData("/sy show slot structure Shed anchor")]
+        [InlineData("/sy show slot theme Farm 0")]
+        [InlineData("/sy show slot pool Clutter 1")]
+        [InlineData("/sy debug true")]
         [InlineData("/sy director copy")]
         public void UndeclaredAndConflictingFormsAreErrors(string input)
         {

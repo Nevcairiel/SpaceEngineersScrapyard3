@@ -54,7 +54,7 @@ namespace Scrapyard.Engine.Content
             }
             catch (Exception e)
             {
-                log.Error(mod.Name, ManifestPath, null, null, "can't be looked up: " + e.Message);
+                log.Error(mod.Name, ManifestPath, null, null, "can't be looked up: " + e.Message).Explanation = "Could not load content. Check the server log.";
                 return new ModFiles { Unusable = true };
             }
 
@@ -112,7 +112,7 @@ namespace Scrapyard.Engine.Content
                 }
                 catch (Exception e)
                 {
-                    log.Error(manifest.Id, path, null, null, "can't be looked up: " + e.Message);
+                    log.Error(manifest.Id, path, null, null, "can't be looked up: " + e.Message).Explanation = "Could not load content. Check the server log.";
                     continue;
                 }
 
@@ -144,7 +144,7 @@ namespace Scrapyard.Engine.Content
             }
             catch (Exception e)
             {
-                log.Error(modName, path, null, null, "can't be read: " + e.Message);
+                log.Error(modName, path, null, null, "can't be read: " + e.Message).Explanation = "Could not load content. Check the server log.";
                 return null;
             }
 
@@ -174,7 +174,7 @@ namespace Scrapyard.Engine.Content
             {
                 string message = e.Message + (e.InnerException != null ? " " + e.InnerException.Message : "");
                 Match line = LineInMessage.Match(e.Message);
-                log.Error(modName, path, null, null, "not valid XML: " + message, line.Success ? int.Parse(line.Groups[1].Value) : 0);
+                log.Error(modName, path, null, null, "not valid XML: " + message, line.Success ? int.Parse(line.Groups[1].Value) : 0).Explanation = "Could not load content. Check the server log.";
                 return null;
             }
         }
@@ -186,7 +186,7 @@ namespace Scrapyard.Engine.Content
         }
 
         // The game refuses such paths as well; said here so the message is about the path.
-        private static bool LeavesTheMod(string path)
+        internal static bool LeavesTheMod(string path)
         {
             if (path.IndexOf(':') >= 0 || path[0] == '/' || path[0] == '\\')
                 return true;

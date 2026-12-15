@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Scrapyard.Engine.Content;
+using Scrapyard.Engine.Reports;
 using VRageMath;
 
 namespace Scrapyard.Engine.Signals
@@ -27,7 +28,8 @@ namespace Scrapyard.Engine.Signals
             public ulong Id;
             public Guid Key;
             public long Revision, Contact, Next;
-            public bool Confirmed;
+            public bool Confirmed, AwaitingNotice;
+            public ReportPeer Reports;
             public int Attempt;
             public Delivery Batch;
         }
@@ -68,6 +70,35 @@ namespace Scrapyard.Engine.Signals
             _send = send;
             _log = log;
         }
+
+        private Action<ulong> NoticeReady;
+
+        public void ConnectReports(ReportServer server)
+        {
+            server.DeferNotice = DeferNotice;
+            NoticeReady = server.Ready;
+        }
+
+        // Only a matching signal Confirm can promote this candidate. Replacing
+        // or expiring it discards the bit with it, without a second peer table.
+        private bool DeferNotice(ulong sender, byte[] bytes)
+        {
+            Slot slot;
+            if (!_slots.TryGetValue(sender, out slot) || slot.Candidate == null ||
+                !ReportWire.ControlMatches(bytes, ReportPacket.Ready, slot.Candidate.Key)) return false;
+            slot.Candidate.AwaitingNotice = true;
+            return true;
+        }
+
+        public ReportPeer ReportsFor(ulong sender)
+        {
+            Slot slot;
+            return _slots.TryGetValue(sender, out slot) ? slot.Current?.Reports : null;
+        }
+
+        public long SentSets { get; private set; }
+        public long FailedSets { get; private set; }
+        public long Overflows { get; private set; }
 
         public int Registrations { get; private set; }
         public int Senders => _slots.Count;
@@ -214,8 +245,14 @@ namespace Scrapyard.Engine.Signals
             }
             bool first = !peer.Confirmed;
             peer.Confirmed = true;
+            if (peer.Reports == null) peer.Reports = new ReportPeer(key);
             Confirmations++;
             Contact(peer);
+            if (peer.AwaitingNotice)
+            {
+                peer.AwaitingNotice = false;
+                NoticeReady?.Invoke(id);
+            }
             return first ? (long?)revision : null;
         }
 
@@ -345,6 +382,7 @@ namespace Scrapyard.Engine.Signals
             {
                 if (!force && batch.Unavailable)
                     return;
+                Overflows++;
                 Warn(ref _overflowWarning, "signal set exceeds 64 messages, hiding markers until it fits");
             }
 
@@ -353,10 +391,13 @@ namespace Scrapyard.Engine.Signals
             batch.Sequence++;
             batch.Retry = true;
             foreach (byte[] packet in packets)
-                if (!Current(peer) || peer.Batch != batch || !Send(peer.Id, packet))
-                    return;
+            {
+                if (!Current(peer) || peer.Batch != batch) return;
+                if (!Send(peer.Id, packet)) { FailedSets++; return; }
+            }
 
             if (!Current(peer) || peer.Batch != batch) return;
+            if (!unavailable) SentSets++;
             batch.Retry = false;
             batch.RefreshAt = _tick + RefreshTicks;
             batch.Display = display;

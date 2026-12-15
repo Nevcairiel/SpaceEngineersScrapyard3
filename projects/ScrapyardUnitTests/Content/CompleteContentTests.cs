@@ -38,7 +38,7 @@ namespace Scrapyard.UnitTests.Content
         // Fields that are only set when something is wrong with the content.
         private static readonly string[] OnlySetOnMistakes = { "PoolDef.LostEntries" };
 
-        private static ContentRegistry Load()
+        internal static ContentRegistry Load()
         {
             var files = new FolderContentFiles();
             foreach (string mod in ModFolders)
@@ -46,7 +46,7 @@ namespace Scrapyard.UnitTests.Content
             return ContentLoader.Load(files, Prefabs());
         }
 
-        private static ContentRegistry LoadSchemaExamples()
+        internal static ContentRegistry LoadSchemaExamples()
         {
             var files = new FolderContentFiles();
             files.AddMod(Examples);

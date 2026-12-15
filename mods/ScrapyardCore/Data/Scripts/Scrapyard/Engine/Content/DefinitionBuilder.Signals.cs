@@ -15,11 +15,18 @@ namespace Scrapyard.Engine.Content
             if (xml == null || HasUnknownName(content, at.File, path + "/Signal[0]"))
                 return result;
 
+            int first = log.Messages.Count;
             const string prefix = "<Signal> ";
             bool ok = true;
             result.Enabled = Fields.Enabled.Read(xml.Enabled, at, log, ref ok, prefix);
             result.Label = Fields.Label.Read(xml.Label, at, log, ref ok, prefix);
             result.Colour = Fields.Colour.Read(xml.Colour, at, log, ref ok, prefix);
+            if (first < log.Messages.Count)
+            {
+                result.Issues = new System.Collections.Generic.List<ContentMessage>();
+                for (int i = first; i < log.Messages.Count; i++) result.Issues.Add(log.Messages[i]);
+                if (at.Kind == Kinds.Defaults) result.DescribeFallback(new Definitions.SignalDef(), null);
+            }
             return result;
         }
 

@@ -42,6 +42,7 @@ namespace Scrapyard.Game.Spawning
         private readonly PieceTag _tag;
         private readonly ClusterTracker _tracker;
         private readonly Action<string> _log;
+        private Exception _buildError;
         private readonly Action<PieceHandle> _reopen;
         private readonly List<IMyCubeGrid> _grids = new List<IMyCubeGrid>();
         private Stage _stage = Stage.Building;
@@ -162,7 +163,7 @@ namespace Scrapyard.Game.Spawning
                 }
                 else if (_heldTicks > MostHoldTicks)
                 {
-                    MyLog.Default.WriteLineAndConsole("Scrapyard: let go of '" + _piece.Structure.Prefab + "' after " + MostHoldTicks
+                    Log("Scrapyard: warning: let go of '" + _piece.Structure.Prefab + "' after " + MostHoldTicks
                         + " ticks, though no ground was found under all of it. It may sink into the ground");
                     _groundWait = false;
                 }
@@ -244,14 +245,15 @@ namespace Scrapyard.Game.Spawning
                     _loader.Release(prefab);
                 }
             }
-            catch (PrefabUnreadable e)
-            {
-                _failure = "the file of the prefab '" + prefab + "' could not be read: " + e.Message;
-            }
             catch (Exception e)
             {
-                MyLog.Default.WriteLineAndConsole("Scrapyard: error: making the grids of the prefab '" + prefab + "' failed: " + e);
-                _failure = "making its grids from the prefab '" + prefab + "' failed unexpectedly: " + e.GetType().Name + ": " + e.Message;
+                // Transport the exception to the game thread. Only the fixed
+                // explanation may reach the job, chat or player history.
+                _buildError = e;
+                _failure = e is PrefabUnreadable
+                    ? "the prefab could not be read. Check the server log."
+                    : "building the prefab failed. Check the server log.";
+                _built = null;
             }
         }
 
@@ -260,6 +262,10 @@ namespace Scrapyard.Game.Spawning
         {
             try
             {
+                var error = _buildError;
+                _buildError = null;
+                if (error != null)
+                    Log("Scrapyard: error: making the grids of the prefab '" + _piece.Structure.Prefab + "' failed: " + error);
                 if (_stage != Stage.Building)
                 {
                     // Discarded meanwhile.
@@ -307,8 +313,9 @@ namespace Scrapyard.Game.Spawning
                 if (_stage == Stage.Spawning)
                 {
                     _placeholders.Return(_placeholder);
-                    Fail("the game could not spawn it: " + e.GetType().Name + ": " + e.Message);
+                    Fail("the game could not spawn it. Check the server log.");
                 }
+                Log("Scrapyard: error: spawning a piece of " + Structure + " failed: " + e);
             }
 
             return true;
@@ -420,7 +427,7 @@ namespace Scrapyard.Game.Spawning
         // goes on: when anything the game calls before it throws, the game ends.
         private void GiveUpOnSpawn()
         {
-            MyLog.Default.WriteLineAndConsole("Scrapyard: gave up on the spawn of '" + _piece.Structure.Prefab + "' from '" + _placeholder
+            Log("Scrapyard: warning: gave up on the spawn of '" + _piece.Structure.Prefab + "' from '" + _placeholder
                 + "'. The placeholder stays taken until the game has created the grids; they are closed when they come");
         }
 
@@ -455,7 +462,7 @@ namespace Scrapyard.Game.Spawning
             Exception again = null;
             try
             {
-                Broke("failed unexpectedly: " + e.GetType().Name + ": " + e.Message);
+                Broke("piece creation failed. Check the server log.");
             }
             catch (Exception letGo)
             {

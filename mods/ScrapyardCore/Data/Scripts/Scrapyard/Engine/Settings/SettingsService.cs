@@ -12,9 +12,11 @@ namespace Scrapyard.Engine.Settings
         private const string DirectorKey = "Director.Enabled";
         private const string Manual = "edit XML while stopped";
         private const string Unavailable = "Director unavailable this session.";
-        private const int PageSize = 6;
+        public Func<string> LogStatus;
+        public Action<bool> DebugChanged;
         private readonly SettingsStore _store;
         private readonly SettingsResolution _startup;
+        public readonly Content.ContentLog StartupIssues = new Content.ContentLog();
         private readonly Func<bool?> _director;
         private readonly Action<bool> _switch;
         private readonly Func<bool?> _signals;
@@ -29,6 +31,9 @@ namespace Scrapyard.Engine.Settings
         {
             _store = store;
             _startup = File.Resolution;
+            StartupIssues.Add(_startup.Log);
+            if (store.Blocked)
+                StartupIssues.Error(Content.ContentLoader.EngineName, SettingsResolution.FileName, "Recovery", null, SettingsStore.Inspect);
             foreach (var field in SettingsCatalogue.All)
                 field.Restore(Active, _startup.Values);
             _director = director;
@@ -45,7 +50,7 @@ namespace Scrapyard.Engine.Settings
         public List<string> Execute(AdminCommand command)
         {
             Setting field = command.Setting;
-            if (field == null) return Page(command.SettingsGroup, command.Page ?? 1);
+            if (field == null) return Listing(command.SettingsGroup);
             if (!command.Reset && command.SettingValue == null) return Detail(field);
             if (!field.ChatWritable) return One(field.Key + " is read-only here. Please " + Manual + ".");
             if (_editing) return One("Settings busy. Try again.");
@@ -100,6 +105,12 @@ namespace Scrapyard.Engine.Settings
                     else result += state == saved.Signals.Enabled ? ", active now" :
                         ", switch failed. Active " + BooleanText(state.Value) + ". Retry to apply.";
                 }
+                else if (field.Key == "Logging.Debug")
+                {
+                    field.Restore(Active, saved);
+                    DebugChanged?.Invoke(Active.Debug);
+                    result += ", active now" + (LogStatus?.Invoke() ?? "");
+                }
                 else if (field.Timing == SettingTiming.WorldLoad)
                     result += ", saved for next world load (active " + field.Format(Active) + ")";
                 else
@@ -132,6 +143,7 @@ namespace Scrapyard.Engine.Settings
         private static string Timing(Setting field)
         {
             if (!field.ChatWritable) return Manual;
+            if (field.Timing == SettingTiming.Immediate) return "applies immediately";
             return field.Timing == SettingTiming.NextScan ? "next scan" : "next world load";
         }
 
@@ -163,6 +175,7 @@ namespace Scrapyard.Engine.Settings
                 return (live == File.Resolution.Values.Signals.Enabled ? "active " + saved :
                     "active " + BooleanText(live.Value) + ", saved " + saved) + ", applies immediately";
             }
+            if (field.Key == "Logging.Debug") return saved + (LogStatus?.Invoke() ?? "");
             string running = field.Format(Active);
             if (field.Timing == SettingTiming.WorldLoad &&
                 (running != field.Format(File.Resolution.Values) || _startup.SourceOf(field) != File.Resolution.SourceOf(field)))
@@ -176,17 +189,25 @@ namespace Scrapyard.Engine.Settings
             return field.Key + " " + State(field, detail) + units + (field.Key == DirectorKey || field.Key == SignalKey ? "" : ", " + Timing(field));
         }
 
-        private List<string> Page(string group, int page)
+        public List<string> Listing(string group)
         {
-            var fields = new List<Setting>();
+            var lines = new List<string>();
+            string section = null;
             foreach (var field in SettingsCatalogue.All)
-                if (group == null || group == field.Group) fields.Add(field);
-            int pages = (fields.Count + PageSize - 1) / PageSize;
-            if (page < 1 || page > pages) return One("Choose a settings page from 1 to " + pages + ".");
-            var lines = One("Settings " + (group ?? "all") + " " + page + "/" + pages);
-            int start = (page - 1) * PageSize;
-            for (int i = start; i < fields.Count && i < start + PageSize; i++)
-                lines.Add(Row(fields[i], false));
+            {
+                if (group != null && !string.Equals(group, field.Group, StringComparison.OrdinalIgnoreCase)) continue;
+                if (section != field.Group)
+                {
+                    section = field.Group;
+                    lines.Add("[" + section + "]");
+                }
+                string row = Row(field, true) + ", default " + field.Default + ", " + field.Allowed;
+                if (!string.IsNullOrEmpty(field.RelatedKey)) row += ", related " + field.RelatedKey;
+                lines.Add(row);
+            }
+            if (lines.Count == 0) return lines;
+            if (_store.Blocked) lines.Add("Writes blocked. Check recovery files while stopped and restart.");
+            if (!File.Resolution.Editable) lines.Add(SettingsEditor.FixFile);
             return lines;
         }
 

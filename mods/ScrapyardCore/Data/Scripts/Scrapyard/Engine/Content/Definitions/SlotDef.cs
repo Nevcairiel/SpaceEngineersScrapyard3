@@ -5,6 +5,8 @@ namespace Scrapyard.Engine.Content.Definitions
     /// <summary>Something to place relative to a parent: a theme's anchor, or the structure that owns the slot.</summary>
     public sealed class SlotDef
     {
+        internal Profile<SlotValues> Profile;
+
         /// <summary>The manifest id of the mod that wrote the slot.</summary>
         public string Mod;
 

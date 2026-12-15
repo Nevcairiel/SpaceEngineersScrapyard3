@@ -14,6 +14,7 @@ namespace Scrapyard.Engine.Commands
         private readonly Action<string, string> _display;
         private readonly Action<Exception> _failed;
         private bool _asked;
+        public Action<AdminCommand> Copy;
 
         public CommandChat(Func<byte[], bool> send, Action<string, string> display, Action<Exception> failed)
         {
@@ -30,6 +31,11 @@ namespace Scrapyard.Engine.Commands
                 return;
 
             sendToOthers = false;
+            if (command != null && command.Copy && Copy != null)
+            {
+                Copy(command);
+                return;
+            }
             bool pending = _asked;
             _asked = true;
             Exception failure = null;

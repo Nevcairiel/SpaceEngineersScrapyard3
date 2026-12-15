@@ -106,6 +106,8 @@ namespace Scrapyard.Game.Tracking
             }
         }
 
+        internal Action<string> Write = line => MyLog.Default.WriteLineAndConsole(line);
+
         public ClusterTable Table { get; private set; }
 
         /// <summary>
@@ -250,7 +252,7 @@ namespace Scrapyard.Game.Tracking
             }
             catch (Exception e)
             {
-                MyLog.Default.WriteLineAndConsole(LogPrefix + "error: tracking the grids of a piece that arrived failed: " + e);
+                Write(LogPrefix + "error: tracking the grids of a piece that arrived failed: " + e);
             }
         }
 
@@ -324,7 +326,7 @@ namespace Scrapyard.Game.Tracking
                     }
                     catch (Exception e)
                     {
-                        MyLog.Default.WriteLineAndConsole(LogPrefix + "error: asking a grid for its owners failed: " + e);
+                        Write(LogPrefix + "error: asking a grid for its owners failed: " + e);
                     }
                 }
             }
@@ -357,7 +359,7 @@ namespace Scrapyard.Game.Tracking
             }
             catch (Exception e)
             {
-                MyLog.Default.WriteLineAndConsole(LogPrefix + "error: ending the clusters left without a grid that counts failed: " + e);
+                Write(LogPrefix + "error: ending the clusters left without a grid that counts failed: " + e);
             }
         }
 
@@ -416,7 +418,7 @@ namespace Scrapyard.Game.Tracking
             }
             catch (Exception e)
             {
-                MyLog.Default.WriteLineAndConsole(LogPrefix + "error: tracking the close of a grid failed: " + e);
+                Write(LogPrefix + "error: tracking the close of a grid failed: " + e);
             }
         }
 
@@ -476,7 +478,7 @@ namespace Scrapyard.Game.Tracking
             }
             catch (Exception e)
             {
-                MyLog.Default.WriteLineAndConsole(LogPrefix + "error: tracking the split of a grid failed: " + e);
+                Write(LogPrefix + "error: tracking the split of a grid failed: " + e);
             }
         }
 
@@ -505,7 +507,7 @@ namespace Scrapyard.Game.Tracking
             }
             catch (Exception e)
             {
-                MyLog.Default.WriteLineAndConsole(LogPrefix + "error: noting an ownership change failed: " + e);
+                Write(LogPrefix + "error: noting an ownership change failed: " + e);
             }
         }
 

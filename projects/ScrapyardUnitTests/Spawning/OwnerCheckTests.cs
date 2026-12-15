@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Scrapyard.Engine.Content;
 using Scrapyard.Engine.Spawning;
+using Scrapyard.Engine.Reports;
 using Scrapyard.UnitTests.Content;
 using Xunit;
 
@@ -57,6 +58,13 @@ namespace Scrapyard.UnitTests.Spawning
             Assert.Equal("its Owner faction 'NOPE' does not exist in this world. A content mod ships its faction as a faction definition with IsDefault (Data/Factions.sbc). The theme is disabled", error.Text);
             Assert.Equal(1, Log.ErrorCount);
             Assert.Equal(1, registry.Disabled);
+            var inventory = ContentReports.Inventory(registry).Text;
+            Assert.Contains("REJECTED  A/Works", inventory);
+            Assert.DoesNotContain("REJECTED  A/Farm", inventory);
+            var errors = ContentReports.Errors(Log, null, null).Text;
+            Assert.Contains("[Owner] Theme Works", errors);
+            Assert.Contains("Mod    A", errors);
+            Assert.Contains("Owner = \"NOPE\"", errors);
         }
 
         [Fact]

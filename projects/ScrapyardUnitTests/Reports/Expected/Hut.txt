@@ -1,0 +1,20 @@
+Structure Workshop/Hut
+  Prefab  Hut
+  Inline in slot 2 of theme 'Yard'
+  Profile  Workshop/Low
+Placement
+  ForceStatic  false [direct]
+  Forward automatic  Up automatic  Pivot automatic
+  Frame  MainGrid, grid 0
+  Effective footprint (m)  (-2.5, 0, -1.25) to (2.5, 2.5, 1.25)
+  GroundOffset  0.2 m  [Direct Workshop/Hut]  replaces 0.1 m  Adjusts height from the highest ground below the footprint.
+  MaxSlope  20 deg  [Direct Workshop/Hut]  replaces 10 deg  Steepest fitted ground plane allowed.
+  MaxHeightVariation  2 m  [Direct Workshop/Hut]  explicit, same as profile  Largest allowed difference in ground height.
+Processing and loot
+  Processing  Workshop/Clean  [Direct Workshop/Hut]  explicit, same as profile
+  Loot  Workshop/Tools  [Direct Workshop/Hut]  explicit, same as profile
+  DefaultLoot  none  [built-in]
+
+Sources
+  Workshop/Hut  Scrapyard/Manifest.xml
+  Workshop/Low  Scrapyard/More.xml

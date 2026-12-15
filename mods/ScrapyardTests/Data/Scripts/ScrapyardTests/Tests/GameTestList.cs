@@ -20,6 +20,7 @@ namespace Scrapyard.Tests
                 new CoreIsLinkedTest(),
                 new SignalSessionTest(),
                 new SettingsTest(false),
+                new ReportTest(),
                 new PlanetSurfaceTest(),
                 new ContentFilesTest(),
                 new ExampleContentTest(),

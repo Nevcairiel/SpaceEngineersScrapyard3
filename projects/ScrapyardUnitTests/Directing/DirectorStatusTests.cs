@@ -710,7 +710,7 @@ namespace Scrapyard.UnitTests.Directing
                 On1,
                 "job 1 for P7, Camp (T), seed " + Seed + ", spawned, finishing",
                 "P7: no travel point, first attempt free, attempt open, job 1 in flight",
-                "Themes (spawns/attempts): Camp (T) 0 of 1",
+                "Themes (spawns/attempts): Camp (T) 1 of 1",
             }, Status());
 
             Tick();
@@ -744,7 +744,7 @@ namespace Scrapyard.UnitTests.Directing
             Assert.Equal(new[]
             {
                 On0,
-                "P7: no travel point, first attempt free, attempt open, retry not before 60 s, last: " + job.Failure,
+                "P7: no travel point, first attempt free, attempt open, retry not before 60 s, last: T/Hut: it broke",
                 "Themes (spawns/attempts): Camp (T) 0 of 1",
             }, Status());
         }
@@ -767,12 +767,13 @@ namespace Scrapyard.UnitTests.Directing
             var expected = new List<string> { On1, "job 1 for P9, seed " + Seed + ", queued" };
             for (long id = 1; id <= 8; id++)
                 expected.Add("P" + id + New);
-            expected.Add("and 1 more");
+            expected.Add("P9: no travel point, first attempt free, attempt open, job 1 in flight");
             expected.Add(NoThemes);
             Assert.Equal(expected, Status());
 
             // Not connected: by identity id.
             _world.States.RemoveAll(s => s.Id == 9);
+            expected[10] = "9, offline: no travel point, first attempt free, attempt open, job 1 in flight";
             expected[1] = "job 1 for 9, seed " + Seed + ", queued";
             Assert.Equal(expected, Status());
         }
@@ -795,9 +796,8 @@ namespace Scrapyard.UnitTests.Directing
             NinePlayers();
 
             var expected = new List<string> { On0, "P9" + New };
-            for (long id = 1; id <= 7; id++)
+            for (long id = 1; id <= 8; id++)
                 expected.Add("P" + id + New);
-            expected.Add("and 1 more");
             expected.Add(NoThemes);
             Assert.Equal(expected, Status(9));
         }
@@ -807,7 +807,7 @@ namespace Scrapyard.UnitTests.Directing
         {
             NinePlayers(3, 1, 4, 9, 5, 2, 6, 8, 7);
 
-            Assert.Equal(new[] { On0, "P7" + New, "P1" + New, "P2" + New, "P3" + New, "P4" + New, "P5" + New, "P6" + New, "P8" + New, "and 1 more", NoThemes }, Status(7));
+            Assert.Equal(new[] { On0, "P7" + New, "P1" + New, "P2" + New, "P3" + New, "P4" + New, "P5" + New, "P6" + New, "P8" + New, "P9" + New, NoThemes }, Status(7));
         }
 
         [Fact]
@@ -870,7 +870,7 @@ namespace Scrapyard.UnitTests.Directing
             var expected = new List<string> { On0 };
             for (long id = 1; id <= 8; id++)
                 expected.Add("P" + id + New);
-            expected.Add("and 1 more");
+            expected.Add("P9" + New);
             expected.Add(NoThemes);
             Assert.Equal(expected, Status(requester));
             Assert.Empty(D.Players);
@@ -1025,14 +1025,14 @@ namespace Scrapyard.UnitTests.Directing
         }
 
         [Fact]
-        public void AtMostTwentyLinesOfThemes()
+        public void IncludeThemesBeyondTwentyLines()
         {
             List<string> items = ManyThemes(365);
 
             List<string> lines = Status();
             Assert.Equal(2 + 20 + 1, lines.Count);
             Assert.Equal("Themes (spawns/attempts): " + string.Join(", ", items.GetRange(342, 18)), lines[21]);
-            Assert.Equal("and 5 more themes", lines[22]);
+            Assert.Equal("Themes (spawns/attempts): " + string.Join(", ", items.GetRange(360, 5)), lines[22]);
             Assert.True(lines.All(line => Bytes(line) <= 1900));
         }
 
@@ -1113,23 +1113,23 @@ namespace Scrapyard.UnitTests.Directing
         }
 
         [Fact]
-        public void ATooLongThemeLineThatIsNotTheLastIsCutToo()
+        public void KeepLongThemeBeforeAnotherTheme()
         {
             D.Themes["M/" + new string('y', 2000)] = new ThemeCount { Attempts = 1 };
             D.Themes["N/z"] = new ThemeCount { Attempts = 1 };
 
-            Assert.Equal(new[] { On0, "No players", "Themes (spawns/attempts): " + new string('y', 1871) + "\u2026", "Themes (spawns/attempts): z (N) 0 of 1" }, Status());
+            Assert.Equal(new[] { On0, "No players", "Themes (spawns/attempts): " + new string('y', 2000) + " (M) 0 of 1", "Themes (spawns/attempts): z (N) 0 of 1" }, Status());
         }
 
         [Fact]
-        public void ATooLongJobLineIsCut()
+        public void LongNamesInJobsAreKept()
         {
             QueuedJob(7);
             Put(Player(7, OnA(0), name: new string('a', 2000)));
 
             List<string> lines = Status();
-            Assert.Equal("job 1 for " + new string('a', 1887) + "\u2026", lines[1]);
-            Assert.Equal(new string('a', 1897) + "\u2026", lines[2]);
+            Assert.StartsWith("job 1 for " + new string('a', 2000), lines[1]);
+            Assert.StartsWith(new string('a', 2000), lines[2]);
         }
 
         [Fact]
@@ -1145,14 +1145,13 @@ namespace Scrapyard.UnitTests.Directing
         }
 
         [Fact]
-        public void AThemeLongerThanALineIsCut()
+        public void KeepEntireLongTheme()
         {
             string id = new string('y', 2000);
             D.Themes["M/" + id] = new ThemeCount { Attempts = 1 };
 
             string line = Status().Last();
-            Assert.Equal("Themes (spawns/attempts): " + new string('y', 1900 - 26 - 3) + "…", line);
-            Assert.Equal(1900, Bytes(line));
+            Assert.Equal("Themes (spawns/attempts): " + id + " (M) 0 of 1", line);
         }
 
         // --- the size of a line, and what a name holds ---------------------------------------
@@ -1178,27 +1177,29 @@ namespace Scrapyard.UnitTests.Directing
             Assert.Equal(1900, Bytes(Status()[1]));
         }
 
-        [Fact]
-        public void ALongerLineIsCutBeforeACharacterOfTwoUnitsNotWithinIt()
+        [Theory]
+        [InlineData(6000.003, 6000.004, "6000/6000.004 m")]
+        [InlineData(6000.004, 6000.004, "6000.004/6000.004 m")]
+        [InlineData(6000.005, 6000.004, "6000.004/6000.004 m")]
+        [InlineData(0.1, 0.2, "0/0.2 m")]
+        [InlineData(0.2, 0.2, "0.2/0.2 m")]
+        public void NeverShowEarlyArrival(double distance, double trigger, string expected)
         {
-            // 1894 bytes and the ellipsis's three are 1897: the emoji's four would be 1901, and
-            // its first unit alone, which UTF-8 writes as three bytes, would fit and be half a character.
-            Put(Player(7, OnA(0), name: new string('a', 1894) + "\U0001F600b"));
-
-            string line = Status()[1];
-            Assert.Equal(new string('a', 1894) + "…", line);
-            Assert.Equal(1897, Bytes(line));
+            Assert.Equal(expected, DirectorStatus.Progress(distance, trigger, true));
         }
 
         [Fact]
-        public void ALongerLineIsCutAtTheLastWholeCharacterThatFits()
+        public void StatusOnlyShowsTheRequester()
         {
-            // "é" is two bytes: the "a" and 948 of them are 1897, and the ellipsis's three 1900.
-            Put(Player(7, OnA(0), name: new string('a', 1) + new string('é', 1000)));
-
-            string line = Status()[1];
-            Assert.Equal("a" + new string('é', 948) + "…", line);
-            Assert.Equal(1900, Bytes(line));
+            QueuedJob(7);
+            Put(Player(8, OnA(0), name: "Other"));
+            string Ask(long id) => DirectorStatus.Summary(D, _table.Now, _world.States, _world.Planet, id);
+            Assert.Equal("Director on, 1 active job", Ask(0));
+            Assert.Equal(Ask(0), Ask(9));
+            Assert.Contains("placing", Ask(7));
+            Assert.DoesNotContain("placing", Ask(8));
+            Assert.DoesNotContain("Other", Ask(7));
+            Assert.Equal(2, Ask(8).Split('\n').Length);
         }
 
         [Fact]

@@ -40,6 +40,7 @@ namespace Scrapyard.Engine.Directing
 
         /// <summary>Gets every line whole, with the "Scrapyard: " prefix. Null: the lines are lost.</summary>
         public Action<string> Log;
+        internal Func<bool> Trace;
     }
 
     /// <summary>
@@ -133,6 +134,9 @@ namespace Scrapyard.Engine.Directing
 
         /// <summary>When Failed: why, in one line. Null otherwise.</summary>
         public string Failure { get; private set; }
+        private bool _privateFailure;
+        public string ReportFailure => _privateFailure ? "Spawn failed. Check the server log." : Failure;
+        private bool Trace => _parts.Trace == null || _parts.Trace();
 
         /// <summary>The theme picked, whose content was rolled. Null until then, and for a job that found none.</summary>
         public ThemeDef Theme { get; private set; }
@@ -273,7 +277,7 @@ namespace Scrapyard.Engine.Directing
                     Theme = theme;
             }
 
-            Log("Scrapyard: " + Who() + ": the theme '" + Theme.Key + "' with seed " + Seed.ToString(CultureInfo.InvariantCulture));
+            if (Trace) Log("Scrapyard: " + Who() + ": the theme '" + Theme.Key + "' with seed " + Seed.ToString(CultureInfo.InvariantCulture));
             if (Over)
                 return;
 
@@ -466,7 +470,9 @@ namespace Scrapyard.Engine.Directing
             // nothing, and the callback may come before Spawn has returned.
             _stage = Stage.Spawning;
             CultureInfo invariant = CultureInfo.InvariantCulture;
-            Log("Scrapyard: " + Who() + ": spawning the theme '" + Theme.Key + "' with seed " + Seed.ToString(invariant) + " at " + plan.Site.X.ToString("G17", invariant) + " "
+            if (Trace && Candidates > 1)
+                Log("Scrapyard: " + Who() + ": earlier rejections: " + Rejections());
+            if (Trace) Log("Scrapyard: " + Who() + ": spawning the theme '" + Theme.Key + "' with seed " + Seed.ToString(invariant) + " at " + plan.Site.X.ToString("G17", invariant) + " "
                 + plan.Site.Y.ToString("G17", invariant) + " " + plan.Site.Z.ToString("G17", invariant));
 
             SpawnJob job = _parts.Spawn(plan, _founder, Done);
@@ -498,7 +504,9 @@ namespace Scrapyard.Engine.Directing
                 if (ended != null && ended.Outcomes.Count > 0 && ended.Outcomes[0] == PieceOutcome.Added)
                     End(PlacementState.Spawned, null);
                 else if (ended != null && ended.Failures.Count > 0)
+                {
                     End(PlacementState.Failed, ended.Failures[0]);
+                }
                 else
                     End(PlacementState.Failed, "the cluster's anchor did not come into the world");
             }
@@ -511,8 +519,13 @@ namespace Scrapyard.Engine.Directing
         // "no site in 24 candidates: players 2, grids 5, the ground 16"
         private string NoSite()
         {
+            return "no site in " + Candidates.ToString(CultureInfo.InvariantCulture) + " candidates: " + Rejections();
+        }
+
+        private string Rejections()
+        {
             CultureInfo invariant = CultureInfo.InvariantCulture;
-            var text = new StringBuilder("no site in ").Append(Candidates.ToString(invariant)).Append(" candidates: ");
+            var text = new StringBuilder();
             IList<ISiteCheck> checks = _parts.Checks;
             for (int i = 0; i < checks.Count; i++)
                 text.Append(checks[i].Name).Append(' ').Append((i < _refused.Length ? _refused[i] : 0).ToString(invariant)).Append(", ");
@@ -542,6 +555,7 @@ namespace Scrapyard.Engine.Directing
                 // Ended before the line is written: whatever the log does finds a job that has ended.
                 if (State == PlacementState.Running)
                 {
+                    _privateFailure = true;
                     End(PlacementState.Failed, "failed unexpectedly: " + message);
                     Log("Scrapyard: error: " + Who() + " failed unexpectedly: " + TextOf(e));
                 }
@@ -597,6 +611,7 @@ namespace Scrapyard.Engine.Directing
                 Log("Scrapyard: error: " + Who() + ": releasing its reservation failed: " + TextOf(e));
             }
 
+            if (!Trace) return;
             if (state == PlacementState.Spawned)
                 Log("Scrapyard: " + Who() + ": spawned as cluster " + (Job != null ? Job.Cluster.ToString(CultureInfo.InvariantCulture) : "?"));
             else

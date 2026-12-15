@@ -236,6 +236,8 @@ namespace Scrapyard.Engine.Content
                     }
 
                     found.Used = true;
+                    structure.Def.Profile = found;
+                    structure.Def.PoolProfile = fromPool;
                     profile = found.Values;
                     fromProfile = new Where(found.Mod, found.File, Kinds.StructureProfile, found.Id);
                 }
@@ -295,6 +297,7 @@ namespace Scrapyard.Engine.Content
                     def.Signal.Enabled = origins.Pick("Signal.Enabled", theme.Signal.Enabled, defaults: defaults.Enabled) ?? def.Signal.Enabled;
                     def.Signal.Label = origins.Pick("Signal.Label", theme.Signal.Label, defaults: defaults.Label) ?? def.Signal.Label;
                     def.Signal.Colour = origins.Pick("Signal.Colour", theme.Signal.Colour, defaults: defaults.Colour) ?? def.Signal.Colour;
+                    theme.Signal.DescribeFallback(def.Signal, origins);
 
                     string loot = origins.Pick("Loot", theme.Loot, defaults: _mod.Defaults.Structure.Loot);
                     def.Loot = string.IsNullOrEmpty(loot) ? null : ContentIds.Qualify(loot, _mod.Id);
@@ -379,6 +382,7 @@ namespace Scrapyard.Engine.Content
                     else
                     {
                         found.Used = true;
+                        slot.Def.Profile = found;
                         profile = found.Values;
                         fromProfile = new Where(found.Mod, found.File, Kinds.SlotProfile, found.Id);
                     }

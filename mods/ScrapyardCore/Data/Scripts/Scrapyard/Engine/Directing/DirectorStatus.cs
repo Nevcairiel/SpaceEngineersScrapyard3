@@ -8,26 +8,11 @@ using VRageMath;
 
 namespace Scrapyard.Engine.Directing
 {
-    /// <summary>
-    /// The answer to /sy director: what the director is doing, in lines of the chat. It only
-    /// reads: it makes no record, draws nothing, logs nothing and calls nothing of the
-    /// director but its properties.
-    /// </summary>
+    /// <summary>Read-only views for the requester's chat and the admin's full report.</summary>
     public static class DirectorStatus
     {
-        /// <summary>Players listed at most; one line says how many more there are.</summary>
-        public const int MostPlayers = 8;
-
-        /// <summary>Lines of themes at most; one line says how many more there are.</summary>
-        public const int MostThemeLines = 20;
-
-        /// <summary>
-        /// The most bytes of UTF-8 in a line. A message on the wire carries
-        /// <see cref="CommandWire.MostBytes"/> with its ticket, and a client drops a longer
-        /// one without a word; this leaves room for the ticket, and is where the status
-        /// breaks its lines of themes.
-        /// </summary>
-        public const int MostLineBytes = 1900;
+        // Wrap lists for readability, without truncating individual items.
+        private const int MostLineBytes = 1900;
 
         private const string ThemesStart = "Themes (spawns/attempts): ";
 
@@ -39,10 +24,24 @@ namespace Scrapyard.Engine.Directing
             return director.Enabled ? "Director on, " + Whole(director.Jobs.Count) + " in flight" : "Director off";
         }
 
-        /// <summary>
-        /// The lines of /sy director: the header, a line for each job in flight, a line for
-        /// each player, at most <see cref="MostPlayers"/>, and the themes of this session.
-        /// </summary>
+        public static string Summary(Director director, long now, IList<PlayerState> places, Func<long, PlanetGround> planet, long requester)
+        {
+            int count = director.Jobs.Count;
+            string header = (director.Enabled ? "Director on, " : "Director off, ") + Whole(count)
+                + (count == 1 ? " active job" : " active jobs");
+            if (requester == 0) return header;
+            foreach (var state in places)
+            {
+                if (state.Id != requester) continue;
+                PlayerTravel record = null;
+                foreach (var r in director.Players)
+                    if (r.Id == requester) { record = r; break; }
+                return header + "\n" + PlayerLine(director, now, requester, true, state, record, planet, true);
+            }
+            return header;
+        }
+
+        /// <summary>All jobs, players and themes. No chat limits.</summary>
         /// <param name="table">Whose clock the director's ticks are on.</param>
         /// <param name="places">The world's players as of now. Of an identity listed twice the first counts.</param>
         /// <param name="planet">The world's planet of an entity id, null for none: asked only for the planet of a player who is alive on it and has a travel point there.</param>
@@ -73,7 +72,7 @@ namespace Scrapyard.Engine.Directing
             }
 
             foreach (PlacementJob job in director.Jobs)
-                lines.Add(CommandWire.Fit(JobLine(job, connected, director.Settings), MostLineBytes));
+                lines.Add(JobLine(job, connected, director.Settings));
 
             // The one who asked first, when they have a line at all; then the connected
             // players by id, then the records of those not connected by id.
@@ -95,18 +94,15 @@ namespace Scrapyard.Engine.Directing
                     order.Add(id);
             }
 
-            for (int i = 0; i < order.Count && i < MostPlayers; i++)
+            for (int i = 0; i < order.Count; i++)
             {
                 long id = order[i];
                 PlayerState state;
                 bool isConnected = connected.TryGetValue(id, out state);
                 PlayerTravel record;
                 records.TryGetValue(id, out record);
-                lines.Add(CommandWire.Fit(PlayerLine(director, now, id, isConnected, state, record, planet), MostLineBytes));
+                lines.Add(PlayerLine(director, now, id, isConnected, state, record, planet));
             }
-
-            if (order.Count > MostPlayers)
-                lines.Add("and " + Whole(order.Count - MostPlayers) + " more");
 
             Themes(director, lines, order.Count == 0);
             return lines;
@@ -149,10 +145,10 @@ namespace Scrapyard.Engine.Directing
         }
 
         // "Sam: in a safe zone, 4210 of 6000 m from the travel point, attempt open, retry not before 42 s"
-        private static string PlayerLine(Director director, long now, long id, bool isConnected, PlayerState state, PlayerTravel record, Func<long, PlanetGround> planet)
+        private static string PlayerLine(Director director, long now, long id, bool isConnected, PlayerState state, PlayerTravel record, Func<long, PlanetGround> planet, bool brief = false)
         {
             var facts = new List<string>();
-            string who = isConnected ? Name(state) : Whole(id) + ", offline";
+            string who = brief ? "You" : isConnected ? Name(state) : Whole(id) + ", offline";
 
             // Where they are.
             if (isConnected && !state.Alive)
@@ -177,7 +173,7 @@ namespace Scrapyard.Engine.Directing
             if (!record.HasPoint)
                 facts.Add("no travel point");
             else if (isConnected && state.Alive && state.Planet != 0)
-                facts.Add(Way(record, state, planet, director.Settings.TravelDistanceTrigger));
+                facts.Add(Way(record, state, planet, director.Settings.TravelDistanceTrigger, brief));
 
             if (!record.FirstUsed)
                 facts.Add("first attempt free");
@@ -187,7 +183,7 @@ namespace Scrapyard.Engine.Directing
             {
                 if (job.Player == id)
                 {
-                    facts.Add("job " + Whole(job.Id) + " in flight");
+                    facts.Add(brief ? (job.Spawning ? "spawning" : "placing") : "job " + Whole(job.Id) + " in flight");
                     break;
                 }
             }
@@ -198,8 +194,8 @@ namespace Scrapyard.Engine.Directing
                 facts.Add("retry not before " + Seconds(record.RetryAt - now) + " s");
             if (record.CooldownUntil > now)
                 facts.Add("cooldown " + Seconds(record.CooldownUntil - now) + " s");
-            if (record.Outcome != null)
-                facts.Add("last: " + Clean(record.Outcome));
+            if (!brief && record.Outcome != null)
+                facts.Add("last: " + Clean(record.ReportOutcome));
 
             return facts.Count == 0 ? who : who + ": " + string.Join(", ", facts);
         }
@@ -207,7 +203,7 @@ namespace Scrapyard.Engine.Directing
         // How far the player is from their travel point now, along the surface, as the
         // director measures it (Travel.FarEnough); rounded down, so that it does not read as
         // the trigger before it is.
-        private static string Way(PlayerTravel record, PlayerState state, Func<long, PlanetGround> planet, double trigger)
+        private static string Way(PlayerTravel record, PlayerState state, Func<long, PlanetGround> planet, double trigger, bool brief)
         {
             if (record.Planet != state.Planet)
                 return "travel point on another planet";
@@ -225,7 +221,15 @@ namespace Scrapyard.Engine.Directing
             double distance = Travel.AlongSurface(record.Point, state.Position, ground.Centre, ground.Radius);
             if (double.IsNaN(distance) || double.IsInfinity(distance))
                 return NotKnown;
-            return Math.Floor(distance).ToString("0", Invariant) + " of " + trigger.ToString("0.##", Invariant) + " m from the travel point";
+            return Progress(distance, trigger, brief);
+        }
+
+        public static string Progress(double distance, double trigger, bool brief)
+        {
+            double progress = Math.Floor(distance);
+            if (distance >= trigger && progress < trigger) progress = trigger;
+            return progress.ToString("R", Invariant) + (brief ? "/" : " of ") + trigger.ToString("R", Invariant)
+                + (brief ? " m" : " m from the travel point");
         }
 
         // "Themes (spawns/attempts): Camp (T) 1 of 2, Farm (ScrapyardExample) 0 of 1", over as
@@ -251,6 +255,7 @@ namespace Scrapyard.Engine.Directing
                 picked[job.Theme.Key] = count + 1;
                 if (!landed.ContainsKey(job.Theme.Key))
                     landed[job.Theme.Key] = 0;
+                if (director.LandingPending(job)) landed[job.Theme.Key]++;
             }
 
             if (picked.Count == 0)
@@ -267,22 +272,14 @@ namespace Scrapyard.Engine.Directing
 
             var line = new StringBuilder();
             int lineBytes = 0;
-            int themeLines = 0;
             for (int i = 0; i < keys.Count; i++)
             {
                 string item = Clean(ClusterList.Named(keys[i])) + " " + Whole(landed[keys[i]]) + " of " + Whole(picked[keys[i]]);
                 int itemBytes = Encoding.UTF8.GetByteCount(item);
                 if (line.Length > 0 && lineBytes + 2 + itemBytes > MostLineBytes)
                 {
-                    lines.Add(CommandWire.Fit(line.ToString(), MostLineBytes));
+                    lines.Add(line.ToString());
                     line.Clear();
-                    themeLines++;
-                }
-
-                if (themeLines == MostThemeLines)
-                {
-                    lines.Add("and " + Whole(keys.Count - i) + " more themes");
-                    return;
                 }
 
                 if (line.Length == 0)
@@ -297,7 +294,7 @@ namespace Scrapyard.Engine.Directing
                 }
             }
 
-            lines.Add(CommandWire.Fit(line.ToString(), MostLineBytes));
+            lines.Add(line.ToString());
         }
 
         // Line breaks and other control characters, which a name may hold, become spaces: the

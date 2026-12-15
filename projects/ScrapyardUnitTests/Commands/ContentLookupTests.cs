@@ -20,6 +20,20 @@ namespace Scrapyard.UnitTests.Commands
             return ContentLookup.Key(_items, typed, "theme", out error);
         }
 
+        [Theory]
+        [InlineData("theme", "Theme")]
+        [InlineData("structure", "Structure")]
+        public void SpawnLookupWithholdsTheRejectedInput(string label, string kind)
+        {
+            var log = new ContentLog();
+            log.Error("A", "Scrapyard/Manifest.xml", kind, "Bad", @"MaxSlope=""C:\private\server""");
+            Assert.Null(ContentLookup.Key(_items, "Bad", label, out string error, log, kind));
+            Assert.Contains("written but not used", error);
+            Assert.Contains("[path withheld]", error);
+            Assert.DoesNotContain("private", error);
+            Assert.Contains("private", log.Messages[0].Text);
+        }
+
         [Fact]
         public void TheFullKey()
         {

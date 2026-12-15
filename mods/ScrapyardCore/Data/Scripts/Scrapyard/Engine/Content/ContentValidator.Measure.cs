@@ -41,6 +41,7 @@ namespace Scrapyard.Engine.Content
                     {
                         string name = structure.Prefab;
                         var problems = new List<PieceProblem>();
+                        bool exception = false;
                         try
                         {
                             PrefabData prefab;
@@ -69,6 +70,7 @@ namespace Scrapyard.Engine.Content
                         catch (Exception e)
                         {
                             // One prefab the code can't cope with costs its structures, not all content.
+                            exception = true;
                             structure.Piece = null;
                             problems.Add(new PieceProblem { IsError = true, Text = "Prefab=\"" + name + "\": measuring the prefab failed unexpectedly: " + e });
                         }
@@ -76,7 +78,11 @@ namespace Scrapyard.Engine.Content
                         foreach (PieceProblem problem in problems)
                         {
                             if (problem.IsError)
-                                _log.Error(structure.At, problem.Text + ". The structure is not used, and neither is a pool entry for it");
+                            {
+                                var issue = _log.Error(structure.At, problem.Text + ". The structure is not used, and neither is a pool entry for it");
+                                if (exception || unreadable.ContainsKey(name))
+                                    issue.Explanation = "Prefab could not be measured. Check the file and server log.";
+                            }
                             else
                                 _structureWarnings.Add(new KeyValuePair<StructureDef, string>(structure, problem.Text));
                         }

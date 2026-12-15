@@ -6,6 +6,14 @@ namespace Scrapyard.Engine.Content
     /// <summary>The content of all mods as one set, by id, with the messages from loading it.</summary>
     public sealed class ContentRegistry
     {
+        internal sealed class LoadEntry
+        {
+            public string Name, Id;
+            public ModContent Accepted;
+        }
+
+        internal readonly List<LoadEntry> LoadOrder = new List<LoadEntry>();
+
         public ContentRegistry(ContentLog log)
         {
             Log = log;

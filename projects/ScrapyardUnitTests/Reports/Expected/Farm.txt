@@ -1,0 +1,61 @@
+Theme Complete/Farm
+  Weight  2.5 [direct]
+  Owner  FARM  [Direct Complete/Farm]
+  Loot  Complete/ThemeLoot  [Direct Complete/Farm]
+  Conditions  atmosphere Any, block Triton, Titan  [Direct Complete/Farm]
+  Signal.Enabled  true  [ModDefaults Complete/Defaults]  Allows a marker for this theme.
+  Signal.Label  Farm wreckage  [Direct Complete/Farm]  Name shown near the crosshair.
+  Signal.Colour  #42B0EF  [ModDefaults Complete/Defaults]  Marker colour.
+
+Anchor  Complete/Anchors
+  Declared by Direct Complete/Farm  Scrapyard/Manifest.xml
+  Required  false  [built-in]
+  Count  1  [built-in]
+  Chance  100%  [built-in]
+  Spacing  2.5 m  [ModDefaults Complete/Defaults]
+  Placement  central  [built-in]
+  Conditions  none
+
+Slot 1  Complete/Clutter
+  Declared by Direct Complete/Farm  Scrapyard/Manifest.xml
+  Profile  Complete/Fixed
+  Required  false  [built-in]
+  Count  1  [built-in]
+  Chance  100%  [built-in]
+  Spacing  2.5 m  [ModDefaults Complete/Defaults]
+  Placement  Pinned (14, 0, -3), OnGround true [direct], Yaw 90 deg [direct]  [Profile Complete/Fixed]
+  Conditions  none
+
+Slot 2  Complete/Fence
+  Declared by Direct Complete/Farm  Scrapyard/Manifest.xml
+  Required  false  [built-in]
+  Count  4-6  [Direct Complete/Farm]
+  Chance  100%  [built-in]
+  Spacing  2.5 m  [ModDefaults Complete/Defaults]
+  Placement  Line 20-30 m, Yaw 15 deg, FaceParent false [default], Direction 270 deg [direct], Gap 1-2 m [direct]  [Direct Complete/Farm]
+  Conditions  none
+
+Slot 3  Complete/Barrow
+  Declared by Extension Complete/Farm  Scrapyard/More.xml
+  Required  false  [built-in]
+  Count  1  [built-in]
+  Chance  40%  [Extension Complete/Farm]
+  Spacing  2.5 m  [ModDefaults Complete/Defaults]
+  Placement  Scatter 12 m, FaceParent false [default]  [Extension Complete/Farm]
+  Conditions  none
+
+Slot 4  Complete/Barrow
+  Declared by Extension CompleteAddOn extending Complete/Farm  Scrapyard/Manifest.xml
+  Required  false  [built-in]
+  Count  1  [built-in]
+  Chance  100%  [built-in]
+  Spacing  7 m  [Extension CompleteAddOn extending Complete/Farm]
+  Placement  Scatter 40 m, FaceParent false [default]  [Extension CompleteAddOn extending Complete/Farm]
+  Conditions  none
+
+Sources
+  Complete/Farm  Scrapyard/Manifest.xml
+  Complete/Defaults  Scrapyard/Manifest.xml
+  Complete/Fixed  Scrapyard/More.xml
+  Complete/Farm  Scrapyard/More.xml
+  CompleteAddOn extending Complete/Farm  Scrapyard/Manifest.xml

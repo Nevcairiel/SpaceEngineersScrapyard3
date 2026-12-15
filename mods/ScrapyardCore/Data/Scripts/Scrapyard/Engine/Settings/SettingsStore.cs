@@ -7,7 +7,7 @@ namespace Scrapyard.Engine.Settings
     public sealed class SettingsStore
     {
         private const string Changed = "Settings file changed. Reload the world to adopt it or restore the previous file and retry.";
-        private const string Inspect = "Settings writes blocked. Stop the world, copy all three files, fix or restore the XML, remove .pending and restart.";
+        internal const string Inspect = "Settings writes blocked. Stop the world, copy all three files, fix or restore the XML, remove .pending and restart.";
         private readonly string _main, _backup, _pending;
         private readonly Func<string, bool> _exists;
         private readonly Func<string, BinaryReader> _open;

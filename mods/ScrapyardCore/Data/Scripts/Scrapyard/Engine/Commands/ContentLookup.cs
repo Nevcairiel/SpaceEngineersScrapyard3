@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Scrapyard.Engine.Content;
+using Scrapyard.Engine.Reports;
 
 namespace Scrapyard.Engine.Commands
 {
@@ -20,6 +21,13 @@ namespace Scrapyard.Engine.Commands
         /// not used (see <see cref="WhyUnused"/>). That is then the error.
         /// </param>
         public static string Key<T>(IDictionary<string, T> items, string typed, string kind, out string error, ContentLog log = null, string logKind = null)
+        {
+            string key = Find(items, typed, kind, out error, log, logKind);
+            if (error != null) error = ReportText.Safe(error);
+            return key;
+        }
+
+        private static string Find<T>(IDictionary<string, T> items, string typed, string kind, out string error, ContentLog log, string logKind)
         {
             error = null;
             bool full = typed.IndexOf(ContentIds.Separator) >= 0;
@@ -90,7 +98,7 @@ namespace Scrapyard.Engine.Commands
                     if (message.Severity != ContentSeverity.Error || message.Kind != kind || message.Id == null)
                         continue;
                     if (pass == 0 ? ContentIds.Key(message.Mod, message.Id) == typed : message.Id == typed)
-                        return "'" + message.Id + "' of mod '" + message.Mod + "' is written but not used: " + message.Text;
+                        return "'" + message.Id + "' of mod '" + message.Mod + "' is written but not used: " + ReportText.Safe(message.ReportText);
                 }
             }
 

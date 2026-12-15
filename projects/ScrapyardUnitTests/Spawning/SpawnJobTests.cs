@@ -487,8 +487,8 @@ namespace Scrapyard.UnitTests.Spawning
             Assert.Equal(new[] { Added, Failed, Skipped, Failed }, _job.Outcomes);
             Assert.Equal(new[]
             {
-                "A/Truck: why; discarding it failed unexpectedly: InvalidOperationException: discarding Truck throws",
-                "A/Fence: why; discarding it failed unexpectedly: InvalidOperationException: discarding Fence throws",
+                "A/Truck: why; discarding it failed. Check the server log.",
+                "A/Fence: why; discarding it failed. Check the server log.",
                 "why",
             }, _job.Failures);
 

@@ -16,6 +16,7 @@ namespace Scrapyard.Engine.Content
         public static ContentRegistry Load(IContentFiles files, IGameData game, float staticBurial = ContentValidator.StaticBurial)
         {
             var log = new ContentLog();
+            var order = new List<ContentRegistry.LoadEntry>();
             try
             {
                 var mods = new List<ModContent>();
@@ -31,6 +32,7 @@ namespace Scrapyard.Engine.Content
                 foreach (ContentMod mod in files.Mods)
                 {
                     string id = null;
+                    var entry = new ContentRegistry.LoadEntry();
                     try
                     {
                         // What reading has to say is held back until the mod is known to be
@@ -40,6 +42,10 @@ namespace Scrapyard.Engine.Content
                         ModFiles read = ContentFileReader.Read(files, mod, whileReading);
                         if (read == null)
                             continue;
+
+                        entry.Name = mod.Name;
+                        entry.Id = read.Id;
+                        order.Add(entry);
 
                         // Said under the mod's name: the id is the first mod's, which has done nothing wrong.
                         ContentMod first;
@@ -68,14 +74,20 @@ namespace Scrapyard.Engine.Content
                         if (content == null)
                             continue;
 
+                        entry.Accepted = content;
                         mods.Add(content);
                         byId[id] = content;
                     }
                     catch (Exception e)
                     {
+                        if (!order.Contains(entry))
+                        {
+                            entry.Name = mod?.Name;
+                            order.Add(entry);
+                        }
                         if (id == null)
                             leftOutWithoutId++;
-                        log.Error(id ?? (mod == null ? EngineName : mod.Name), null, null, null, "this mod's content is not used, because reading it failed unexpectedly: " + e);
+                        log.Error(id ?? (mod == null ? EngineName : mod.Name), null, null, null, "this mod's content is not used, because reading it failed unexpectedly: " + e).Explanation = "Could not load content. Check the server log.";
                     }
                 }
 
@@ -90,19 +102,22 @@ namespace Scrapyard.Engine.Content
                     catch (Exception e)
                     {
                         byId[content.Id] = null;
-                        log.Error(content.Id, null, null, null, "this mod's content is not used, because working it out failed unexpectedly: " + e);
+                        log.Error(content.Id, null, null, null, "this mod's content is not used, because working it out failed unexpectedly: " + e).Explanation = "Could not load content. Check the server log.";
                     }
                 }
 
                 ContentRegistry registry = RegistryMerger.Merge(resolved, log, byId);
+                registry.LoadOrder.AddRange(order);
                 registry.LeftOutWithoutId = leftOutWithoutId;
                 ContentValidator.Run(registry, game, staticBurial);
                 return registry;
             }
             catch (Exception e)
             {
-                log.Error(EngineName, null, null, null, "no content is used, because loading it failed unexpectedly: " + e);
-                return new ContentRegistry(log);
+                log.Error(EngineName, null, null, null, "no content is used, because loading it failed unexpectedly: " + e).Explanation = "Could not load content. Check the server log.";
+                var failed = new ContentRegistry(log);
+                failed.LoadOrder.AddRange(order);
+                return failed;
             }
         }
     }

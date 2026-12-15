@@ -57,7 +57,7 @@ namespace Scrapyard.Engine.Content.Schema
                 var scatter = Element(parent, "Scatter", "Places a piece in a ring around its parent.",
                     missing, loss, central ? Presence.Forbidden : Presence.Optional, OnePlacement);
                 scatter.Field(Fields.ScatterDistance, "Clearance between footprints.", "Required.",
-                    constraints: Ring, units: "m");
+                    constraints: Ring + " Above " + ContentRules.ScatterWarning + " m the loader warns but accepts the distance.", units: "m");
                 Heading(scatter, false);
 
                 var pinned = Element(parent, "Pinned", "Places a single piece in the parent's frame.",

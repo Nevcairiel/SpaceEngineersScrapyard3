@@ -72,7 +72,7 @@ namespace Scrapyard.Game.Spawning
                     Exception again = null;
                     try
                     {
-                        handle.Broke("failed unexpectedly: " + e.GetType().Name + ": " + e.Message);
+                        handle.Broke("piece creation failed. Check the server log.");
                     }
                     catch (Exception letGo)
                     {

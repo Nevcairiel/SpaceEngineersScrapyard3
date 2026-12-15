@@ -22,6 +22,7 @@ namespace Scrapyard.Engine.Signals
             _log = log;
         }
 
+        public Guid Connection => Enabled.HasValue ? _key : Guid.Empty;
         public long Revision { get; private set; }
         public bool? Enabled { get; private set; }
         public bool Unavailable { get; private set; }

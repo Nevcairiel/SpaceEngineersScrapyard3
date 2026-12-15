@@ -30,6 +30,13 @@ namespace Scrapyard.Engine.Content
 
         public string Text;
 
+        // Leave the original diagnostic in the server log. Reports can carry a
+        // safer explanation and the field data lost in a fallback message.
+        internal string Explanation, Field, Input;
+        internal bool OwnerCheck, EmptyExtension;
+        internal string Detail, Remedy;
+        public string ReportText => Explanation ?? Text;
+
         /// <summary>For example: ERROR Scrapyard: Scrapyard/Themes.xml(12): Theme 'Farm': no anchor</summary>
         public override string ToString()
         {
@@ -62,20 +69,20 @@ namespace Scrapyard.Engine.Content
             return Add(ContentSeverity.Error, mod, file, kind, id, text, line);
         }
 
-        public void Warning(string mod, string file, string kind, string id, string text, int line = 0)
+        public ContentMessage Warning(string mod, string file, string kind, string id, string text, int line = 0)
         {
-            Add(ContentSeverity.Warning, mod, file, kind, id, text, line);
             WarningCount++;
+            return Add(ContentSeverity.Warning, mod, file, kind, id, text, line);
         }
 
-        public void Error(Where at, string text)
+        public ContentMessage Error(Where at, string text)
         {
-            Error(at.Mod, at.File, at.Kind, at.Id, text);
+            return Error(at.Mod, at.File, at.Kind, at.Id, text);
         }
 
-        public void Warning(Where at, string text)
+        public ContentMessage Warning(Where at, string text)
         {
-            Warning(at.Mod, at.File, at.Kind, at.Id, text);
+            return Warning(at.Mod, at.File, at.Kind, at.Id, text);
         }
 
         /// <summary>Takes over the messages of another log, in their order.</summary>

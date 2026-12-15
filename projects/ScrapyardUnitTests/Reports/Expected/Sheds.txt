@@ -1,0 +1,7 @@
+Pool Workshop/Sheds
+  NothingWeight  1 [direct]
+    Workshop/Cabin (inline)  Weight 1 [default]  Conditions none  Workshop Scrapyard/More.xml
+    Workshop/Bay  Weight 1 [default]  Conditions none  Workshop Scrapyard/More.xml
+
+Sources
+  Workshop/Sheds  Scrapyard/More.xml

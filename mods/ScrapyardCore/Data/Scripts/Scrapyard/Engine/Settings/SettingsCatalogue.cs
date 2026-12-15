@@ -129,7 +129,7 @@ namespace Scrapyard.Engine.Settings
                 s => s.Signals.VisibleSeconds, (s, v) => s.Signals.VisibleSeconds = v, 1, int.MaxValue, related: "Signals.IntervalSeconds", timing: SettingTiming.NextScan));
             fields.Add(Field<bool>(defaults, "Logging.Debug", "", SettingType.Boolean,
                 "Enable detailed diagnostic logging.",
-                s => s.Debug, (s, v) => s.Debug = v, 0, 1, timing: SettingTiming.Immediate, chatWritable: false));
+                s => s.Debug, (s, v) => s.Debug = v, 0, 1, timing: SettingTiming.Immediate));
             return fields;
         }
     }

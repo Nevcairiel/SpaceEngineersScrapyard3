@@ -5,6 +5,7 @@ namespace Scrapyard.Engine.Content.Definitions
     /// <summary>How a slot's pieces are placed relative to the parent.</summary>
     public abstract class Placement
     {
+        internal bool HasFaceParent, HasDirection, HasGap, HasOnGround, HasYaw;
     }
 
     /// <summary>A random spot in a ring around the parent.</summary>

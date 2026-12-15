@@ -30,7 +30,9 @@ namespace Scrapyard.Engine.Content.Schema
         {
             if (Inherit != null)
             {
-                log.Warning(at, prefix + Name + ": expected " + Expected + ". The " + Inherit + " is inherited");
+                var warning = log.Warning(at, prefix + Name + ": expected " + Expected + ". The " + Inherit + " is inherited");
+                warning.Field = Name;
+                warning.Input = raw;
                 return;
             }
 
@@ -38,7 +40,19 @@ namespace Scrapyard.Engine.Content.Schema
                 : raw == null ? Name + " is missing" : Name + "=\"" + raw + "\"";
             string message = (raw == null ? _missing : _remedy)
                 ?? (written + ": " + (reason ?? _failure ?? "expected " + Expected) + _suffix);
-            log.Error(at, prefix + message + extra);
+            var issue = log.Error(at, prefix + message + extra);
+            issue.Field = Name;
+            issue.Input = raw;
+            if (string.IsNullOrEmpty(prefix) && string.IsNullOrEmpty(extra) && raw != null &&
+                _remedy == null && _failure == null && reason == null && _suffix == null)
+            {
+                issue.Detail = "Expected " + Expected + ".";
+                if (at.Kind != Kinds.Structure) return;
+                var field = ContentSchema.Find("ScrapyardContent", "Structure").Attribute(Name);
+                if (field == null || field.Binding != this) return;
+                issue.Detail = "Scrapyard skipped this structure because " + Name + " is invalid.";
+                issue.Remedy = "Set " + Name + " to " + Expected + (string.IsNullOrEmpty(field.Units) ? "" : " " + field.Units) + ".";
+            }
         }
     }
 

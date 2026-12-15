@@ -106,15 +106,18 @@ namespace Scrapyard.Engine.Content
 
         private static ScatterPlacement Scatter(ScatterXml xml, string which, Where at, ContentLog log)
         {
-            var scatter = new ScatterPlacement();
+            var scatter = new ScatterPlacement { HasFaceParent = xml.FaceParent != null };
             bool ok = Fields.ScatterDistance.TryRead(xml.Distance, at, log, out scatter.Distance, which);
             ok &= Heading(xml.Yaw, xml.FaceParent, which, at, log, out scatter.Yaw, out scatter.FaceParent);
+            if (ok && scatter.Distance.Max > ContentRules.ScatterWarning)
+                log.Warning(at, which + "Distance=\"" + xml.Distance + "\" exceeds " + ContentRules.ScatterWarning
+                    + " m between footprints. Check the units. The value is used as written.");
             return ok ? scatter : null;
         }
 
         private static PinnedPlacement Pinned(PinnedXml xml, string which, Where at, ContentLog log)
         {
-            var pinned = new PinnedPlacement();
+            var pinned = new PinnedPlacement { HasOnGround = xml.OnGround != null, HasYaw = xml.Yaw != null };
             bool ok = true;
 
             // Everything else is read by it, so with OnGround unreadable nothing more can be said.
@@ -151,7 +154,8 @@ namespace Scrapyard.Engine.Content
 
         private static LinePlacement Line(LineXml xml, string which, Where at, ContentLog log)
         {
-            var line = new LinePlacement();
+            var line = new LinePlacement { HasDirection = xml.Direction != null, HasGap = xml.Gap != null,
+                HasFaceParent = xml.FaceParent != null };
             bool ok = true;
 
             if (xml.Distance != null && xml.Offset != null)
@@ -202,6 +206,7 @@ namespace Scrapyard.Engine.Content
             }
 
             var theme = new RawTheme { Id = xml.Id, File = file, Extend = extend, Def = new ThemeDef { Id = xml.Id, Mod = content.Id, File = file } };
+            if (extend) content.Extensions.Add(theme.Def);
             bool ok = modeRead;
             if (!theme.Extend)
                 content.Wrote(Kinds.Theme, xml.Id, file);
@@ -234,11 +239,15 @@ namespace Scrapyard.Engine.Content
                 }
                 else if (ok && xml.Slots.Count == 0)
                 {
-                    log.Warning(at, "this extension has no slots, so it adds nothing");
+                    var warning = log.Warning(at, "this extension has no slots, so it adds nothing");
+                    warning.EmptyExtension = true;
+                    warning.Detail = "This extension leaves the theme unchanged because it has no <Slot> elements.";
+                    warning.Remedy = "Add a <Slot> inside the <Theme> element or remove the empty extension.";
                 }
             }
             else
             {
+                theme.Def.ExplicitWeight = xml.Weight != null;
                 theme.Def.Weight = Fields.Weight.Read(xml.Weight, at, log, ref ok);
                 theme.Owner = Fields.Owner.Read(xml.Owner, at, log, ref ok);
                 theme.Loot = Fields.Loot.Read(xml.Loot, at, log, ref ok);

@@ -105,7 +105,9 @@ namespace Scrapyard.Game.Directing
         /// position is the character's, also in a seat or while they control a grid
         /// elsewhere.
         /// </summary>
-        public void Players(List<PlayerState> into)
+        public void Players(List<PlayerState> into) => ReadPlayers(into, true);
+
+        public void ReadPlayers(List<PlayerState> into, bool prune)
         {
             _players.Clear();
             try
@@ -122,7 +124,7 @@ namespace Scrapyard.Game.Directing
                     {
                         state.Alive = true;
                         state.Position = position;
-                        state.Planet = PlanetAt(position);
+                        state.Planet = PlanetAt(position, prune);
                         state.InSafeZone = SafeZonesCheck.InEnabledZone(position, _zones);
                     }
 
@@ -136,14 +138,16 @@ namespace Scrapyard.Game.Directing
         }
 
         /// <summary>The kept planet of the entity id; null for any other id, and for a planet that is closing.</summary>
-        public PlanetGround Planet(long id)
+        public PlanetGround Planet(long id) => ReadPlanet(id, true);
+
+        public PlanetGround ReadPlanet(long id, bool prune)
         {
             Kept kept;
             if (!_planets.TryGetValue(id, out kept))
                 return null;
             if (kept.Planet.MarkedForClose)
             {
-                _planets.Remove(id);
+                if (prune) _planets.Remove(id);
                 return null;
             }
 
@@ -166,7 +170,9 @@ namespace Scrapyard.Game.Directing
         /// (see the class): of the kept planets whose gravity reaches the point, the one
         /// nearest by its average ground. 0: none.
         /// </summary>
-        public long PlanetAt(Vector3D position)
+        public long PlanetAt(Vector3D position) => PlanetAt(position, true);
+
+        private long PlanetAt(Vector3D position, bool prune)
         {
             long best = 0;
             double nearest = double.MaxValue;
@@ -192,7 +198,7 @@ namespace Scrapyard.Game.Directing
             }
 
             foreach (long id in _closing)
-                _planets.Remove(id);
+                if (prune) _planets.Remove(id);
             _closing.Clear();
             return best;
         }

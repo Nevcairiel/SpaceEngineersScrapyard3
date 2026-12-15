@@ -272,7 +272,18 @@ function Wait-Server([string[]] $words, [string] $notOf = '') {
             if (Test-Path -LiteralPath $resultFile) {
                 $text = Read-FileFrom $resultFile 0
                 $found = [regex]::Match($text, $pattern)
-                if ($found.Success) { return $found.Groups[1].Value }
+                if ($found.Success) {
+                    # The game writes the result before Torch flushes its last log lines.
+                    # Give that session's summary time to reach disk before the forced stop.
+                    # The normal log checks still reject missing or nonzero job counts.
+                    $until = [Math]::Min([double]$TimeoutSeconds, $stopwatch.Elapsed.TotalSeconds + 5.0)
+                    while (!$script:server.HasExited -and $stopwatch.Elapsed.TotalSeconds -lt $until) {
+                        $summaries = [regex]::Matches((Get-RunLog), 'Keen:\s+Scrapyard tests: passed=\d+ failed=\d+')
+                        if ($summaries.Count -ge $script:sessions) { break }
+                        Start-Sleep -Milliseconds 100
+                    }
+                    return $found.Groups[1].Value
+                }
                 if ($notOf -and ($text -match '(?m)^NEXT ') -and ((Get-RunLine $text) -ne $notOf)) { return 'first again' }
             }
             if ($script:server.HasExited) { return 'exited' }
@@ -301,6 +312,9 @@ Start-Server
 $outcome = Wait-Server 'DONE', 'NEXT'
 if (Test-Path -LiteralPath $resultFile) { $firstText = Read-FileFrom $resultFile 0 }
 if ($outcome -eq 'NEXT') {
+    Write-Host "--- FIRST REPORT ---"
+    Write-Host $firstText.Trim()
+    Write-Host "--- FIRST REPORT ---"
     Write-Host ("the first session ended after {0:n0} s" -f $stopwatch.Elapsed.TotalSeconds)
     # The second session is to load what the first saved. A world file as old as the copy,
     # or none at all, would let it run on the fresh world and prove nothing.

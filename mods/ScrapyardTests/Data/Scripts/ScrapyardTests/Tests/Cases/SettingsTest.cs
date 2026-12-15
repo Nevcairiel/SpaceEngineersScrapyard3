@@ -92,6 +92,9 @@ namespace Scrapyard.Tests.Cases
                     !run("settings reset Director.Enabled").Contains("already") || !director.Enabled ||
                     !Stored(SettingsResolution.FileName, session.Settings, pristine, false))
                     return "temporary switch or same-value saved reset failed";
+                if (!run("debug on").Contains("active now") || !session.SettingsService.Active.Debug ||
+                    !run("settings reset Logging.Debug").Contains("active now") || session.SettingsService.Active.Debug)
+                    return "debug did not activate and reset immediately";
                 foreach (string edit in new[] { "Director.MinGridClearance 321", "Spawn.SamplesPerTick 497",
                     "Director.MinPlayerDistance 2400", "reset Director.MinPlayerDistance" })
                 {

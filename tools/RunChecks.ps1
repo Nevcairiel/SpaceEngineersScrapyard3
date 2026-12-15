@@ -193,6 +193,10 @@ function Get-DirectorProblems([string[]] $logLines, [int] $sessions) {
     for ($s = 0; $s -lt $sessionStarts.Count; $s++) {
         $from = $sessionStarts[$s]
         $last = if ($s + 1 -lt $sessionStarts.Count) { $sessionStarts[$s + 1] - 1 } else { $logLines.Count - 1 }
+        $activity = @($logLines[$from..$last] | Where-Object { $_ -match 'Keen:\s+Scrapyard tests: session jobs started=' })
+        if ($activity.Count -ne 1 -or $activity[0] -notmatch 'session jobs started=0\s*$') {
+            $problems += "session $($s + 1): expected one zero job count, got $($activity.Count) lines: $activity"
+        }
         $own = @($logLines[$from..$last] | Where-Object { $_ -match $ownPattern })
         $starts = @($own | Where-Object { $_ -match 'Keen:\s+Scrapyard: director: started, on, [1-9]\d* planets\s*$' })
         if ($starts.Count -ne 1 -or $own.Count -ne 1) {

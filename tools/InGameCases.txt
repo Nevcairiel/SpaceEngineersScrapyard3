@@ -9,6 +9,7 @@
 core-is-linked
 signal-session
 settings-first
+report-delivery
 planet-surface-query
 content-files-readable
 example-content-loads

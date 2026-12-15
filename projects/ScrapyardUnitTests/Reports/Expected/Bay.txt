@@ -1,0 +1,19 @@
+Structure Workshop/Bay
+  Prefab  Garage
+  Profile  Workshop/Low
+Placement
+  ForceStatic  false [direct]
+  Forward automatic  Up automatic  Pivot automatic
+  Frame  MainGrid, grid 0
+  Effective footprint (m)  (-2.5, 0, -1.25) to (2.5, 2.5, 1.25)
+  GroundOffset  0.1 m  [Direct Workshop/Bay]  explicit, same as profile  Adjusts height from the highest ground below the footprint.
+  MaxSlope  10 deg  [Direct Workshop/Bay]  explicit, same as profile  Steepest fitted ground plane allowed.
+  MaxHeightVariation  3 m  [Direct Workshop/Bay]  replaces 2 m  Largest allowed difference in ground height.
+Processing and loot
+  Processing  Workshop/Clean  [Profile Workshop/Low]
+  Loot  Workshop/Tools  [Profile Workshop/Low]
+  DefaultLoot  none  [built-in]
+
+Sources
+  Workshop/Bay  Scrapyard/More.xml
+  Workshop/Low  Scrapyard/More.xml

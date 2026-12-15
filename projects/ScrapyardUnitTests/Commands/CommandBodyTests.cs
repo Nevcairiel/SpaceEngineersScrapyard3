@@ -47,9 +47,16 @@ namespace Scrapyard.UnitTests.Commands
                 + "/sy repeat <cluster id> [here | at <place>]\n"
                 + "/sy clusters [within <metres>] (default 10000 m)\n"
                 + "/sy director [on | off] (until restart)\n"
-                + "/sy settings [group] [page]\n"
+                + "/sy settings [group] (clipboard)\n"
                 + "/sy settings <key> [value]\n"
                 + "/sy settings reset <key>\n"
+                + "/sy diagnostics (clipboard)\n"
+                + "/sy content (clipboard)\n"
+                + "/sy errors (clipboard)\n"
+                + "/sy show (theme | structure | pool) <id> (clipboard)\n"
+                + "/sy show slot theme <id> (anchor | <number>) (clipboard)\n"
+                + "/sy show slot structure <id> <number> (clipboard)\n"
+                + "/sy debug (on | off) (saved)\n"
                 + "Spawn ahead. Repeat defaults to original site.\n"
                 + "Quote IDs with spaces. Mod/Id for duplicates.\n"
                 + "Place = x y z or pasted GPS.";
@@ -65,7 +72,7 @@ namespace Scrapyard.UnitTests.Commands
                 Assert.Equal(expected, body);
                 byte[] packet = CommandWire.Pack("0123456789abcdef", body);
                 Assert.Equal(17 + Encoding.UTF8.GetByteCount(expected), packet.Length);
-                Assert.InRange(packet.Length - 17, 1, 496);
+                Assert.InRange(packet.Length - 17, 1, 1983);
                 string ticket, text;
                 Assert.True(CommandWire.TryUnpack(packet, out ticket, out text));
                 Assert.Equal("0123456789abcdef", ticket);

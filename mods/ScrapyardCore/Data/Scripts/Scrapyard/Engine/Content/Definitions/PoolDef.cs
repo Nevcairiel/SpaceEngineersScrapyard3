@@ -11,6 +11,9 @@ namespace Scrapyard.Engine.Content.Definitions
             get { return Kinds.Pool; }
         }
 
+        internal bool ExplicitNothing;
+        internal string Profile;
+
         /// <summary>The weight of placing nothing. 0: the pool always gives a piece.</summary>
         public float NothingWeight = ContentDefaults.NothingWeight;
 
@@ -45,6 +48,8 @@ namespace Scrapyard.Engine.Content.Definitions
         /// its own pool that way counts as written in the pool.
         /// </summary>
         public bool Extension;
+
+        internal bool ExplicitWeight;
 
         /// <summary>Whether the entry is a structure written in place (Prefab), not a reference (Ref).</summary>
         public bool Inline;

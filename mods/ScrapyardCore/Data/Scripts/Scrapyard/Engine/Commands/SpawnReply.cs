@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Globalization;
 using Scrapyard.Engine.Planning;
+using Scrapyard.Engine.Reports;
 using Scrapyard.Engine.Spawning;
 
 namespace Scrapyard.Engine.Commands
@@ -20,7 +21,7 @@ namespace Scrapyard.Engine.Commands
         public static List<string> Lines(ClusterPlan plan, SpawnJob job, string rejection)
         {
             if (plan == null)
-                return new List<string> { "not placed: " + rejection };
+                return new List<string> { "not placed: " + ReportText.Safe(rejection) };
 
             int added = 0;
             foreach (PieceOutcome outcome in job.Outcomes)
@@ -36,7 +37,7 @@ namespace Scrapyard.Engine.Commands
             if (plan.Dropped.Count > 0)
                 lines.Add(plan.Dropped.Count + " left out");
             if (added < planned && job.Failures.Count > 0)
-                lines.Add(job.Failures[0]);
+                lines.Add(ReportText.Safe(job.Failures[0]));
             return lines;
         }
 

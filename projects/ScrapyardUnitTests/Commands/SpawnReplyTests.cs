@@ -48,6 +48,15 @@ namespace Scrapyard.UnitTests.Commands
         }
 
         [Fact]
+        public void FileLocationsStayOutOfBothFailureReplies()
+        {
+            Pieces("Hangar");
+            _factory.Fails("Hangar", "failed at C:\\private\\file");
+            Assert.DoesNotContain("private", SpawnReply.Lines(_plan, Run(), null)[1]);
+            Assert.DoesNotContain("private", SpawnReply.Lines(null, null, "failed at /private/file")[0]);
+        }
+
+        [Fact]
         public void AllPiecesNameTheCluster()
         {
             Pieces("Hangar", "Shed", "Fence");

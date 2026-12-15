@@ -276,18 +276,25 @@ namespace Scrapyard.Tests.Cases
             var catalogue = CommandCatalogue.Default;
             string help = catalogue.HelpTopic + "\n" + string.Join("\n", catalogue.HelpLines());
             string[] helpRows = help.Split('\n');
-            if (helpRows.Length != 12 || helpRows[0] != "Commands (/sy [help])"
+            if (helpRows.Length != 19 || helpRows[0] != "Commands (/sy [help])"
                 || helpRows[1] != "/sy theme <id> [seed <n>] [here | at <place>]"
                 || helpRows[2] != "/sy structure <id> [seed <n>] [here | at <place>]"
                 || helpRows[3] != "/sy repeat <cluster id> [here | at <place>]"
                 || helpRows[4] != "/sy clusters [within <metres>] (default 10000 m)"
                 || helpRows[5] != "/sy director [on | off] (until restart)"
-                || helpRows[6] != "/sy settings [group] [page]"
+                || helpRows[6] != "/sy settings [group] (clipboard)"
                 || helpRows[7] != "/sy settings <key> [value]"
                 || helpRows[8] != "/sy settings reset <key>"
-                || helpRows[9] != "Spawn ahead. Repeat defaults to original site."
-                || helpRows[10] != "Quote IDs with spaces. Mod/Id for duplicates."
-                || helpRows[11] != "Place = x y z or pasted GPS.")
+                || helpRows[9] != "/sy diagnostics (clipboard)"
+                || helpRows[10] != "/sy content (clipboard)"
+                || helpRows[11] != "/sy errors (clipboard)"
+                || helpRows[12] != "/sy show (theme | structure | pool) <id> (clipboard)"
+                || helpRows[13] != "/sy show slot theme <id> (anchor | <number>) (clipboard)"
+                || helpRows[14] != "/sy show slot structure <id> <number> (clipboard)"
+                || helpRows[15] != "/sy debug (on | off) (saved)"
+                || helpRows[16] != "Spawn ahead. Repeat defaults to original site."
+                || helpRows[17] != "Quote IDs with spaces. Mod/Id for duplicates."
+                || helpRows[18] != "Place = x y z or pasted GPS.")
             {
                 yield return "unexpected command reference: " + help;
                 yield break;
@@ -310,7 +317,7 @@ namespace Scrapyard.Tests.Cases
             ScrapyardSession.Commands.Run("/sy director", 0, _replies.Add);
             MyLog.Default.WriteLineAndConsole(LogPrefix + "/sy director of the session answered " + Replies());
             // The test server has no player and its director so no job and no theme.
-            if (_replies.Count != 1 || _replies[0] != "Director on, 0 in flight\nNo players or theme attempts")
+            if (_replies.Count != 1 || _replies[0] != "Director on, 0 active jobs")
             {
                 yield return "the session's server gave for /sy director " + Replies() + "; expected one message with the idle director and no players or theme attempts";
                 yield break;
@@ -749,12 +756,24 @@ namespace Scrapyard.Tests.Cases
 
             _replies.Clear();
             guarded.Receive(CommandWire.Pack("t7", "/sy settings Spawn.SamplesPerTick"), 7, ticketed);
-            guarded.Receive(CommandWire.Pack("t7", "/sy settings Logging.Debug true"), 7, ticketed);
+            guarded.Receive(CommandWire.Pack("t7", "/sy settings Logging.Debug"), 7, ticketed);
             if (_replies.Count != 2 || !_replies[0].StartsWith("t7|Spawn.SamplesPerTick active 500")
-                || !_replies[0].Contains("pending 497") || !_replies[1].Contains("edit XML while stopped")
+                || !_replies[0].Contains("pending 497") || !_replies[1].Contains("applies immediately")
                 || session.Settings != accepted || session.SignalsEnabled || !ScrapyardSession.Director.Enabled)
             {
                 yield return "guarded settings changed state or lost ticket: " + Replies();
+                yield break;
+            }
+            // A real write here would replace the backup verified after restart.
+            var isolated = new Scrapyard.Engine.Settings.SettingsService(
+                Scrapyard.Game.Settings.GameSettingsFile.Load(line => { }, "CommandsTest.xml"), () => null, null);
+            var editor = new CommandServer(content, new GameFactions(), _runner, _tracker, id => id == 7, settings: isolated);
+            _replies.Clear();
+            editor.Receive(CommandWire.Pack(LongTicket, "/sy debug on"), 7, ticketed);
+            if (_replies.Count != 1 || !_replies[0].StartsWith(LongTicket + "|") || !_replies[0].Contains("active now")
+                || !isolated.Active.Debug || session.SettingsService.Active.Debug)
+            {
+                yield return "isolated debug edit failed or lost its ticket: " + Replies();
                 yield break;
             }
             promoted = true;
@@ -783,7 +802,7 @@ namespace Scrapyard.Tests.Cases
                 wired.Add(data.Length <= CommandWire.MostBytes && CommandWire.TryUnpack(data, out back, out text) ? back + "|" + text : "not unpacked: " + line);
             });
             MyLog.Default.WriteLineAndConsole(LogPrefix + "/sy director through the wire answered ['" + string.Join("', '", wired) + "']");
-            if (wired.Count != 1 || wired[0] != "t7|Director on, 0 in flight\nNo players or theme attempts")
+            if (wired.Count != 1 || wired[0] != "t7|Director on, 0 active jobs")
             {
                 yield return "/sy director from an admin through the wire gave ['" + string.Join("', '", wired) + "']";
                 yield break;
@@ -813,7 +832,7 @@ namespace Scrapyard.Tests.Cases
             // The world's players: none on a dedicated server with nobody connected.
             var players = new List<PlayerState>();
             _world.Players(players);
-            const string On = "Director on, 0 in flight", Off = "Director off";
+            const string On = "Director on, 0 active jobs", Off = "Director off";
             // The line, the first line of its answer, the director's state after it, and whether
             // it is the status, which has more lines, or a switch, whose answer is that line alone.
             var steps = new[]
@@ -821,7 +840,7 @@ namespace Scrapyard.Tests.Cases
                 new[] { "/sy director", On, "on", "status" },
                 new[] { "/sy director off", Off, "off", "switch" },
                 new[] { "/sy director off", Off, "off", "switch" },
-                new[] { "/sy DIRECTOR", Off, "off", "status" },
+                new[] { "/sy DIRECTOR", "Director off, 0 active jobs", "off", "status" },
                 new[] { "/sy director on", "Director on", "on", "switch" },
                 new[] { "/sy director On", "Director on", "on", "switch" },
                 new[] { "/sy director", On, "on", "status" },
@@ -836,23 +855,9 @@ namespace Scrapyard.Tests.Cases
                 string state = director.Enabled ? "on" : "off";
                 bool status = step[3] == "status";
 
-                // The status reads the players once, the switch not at all.
-                read = counting.PlayersRead - read;
-                if (read != (status ? 1 : 0))
-                    return "'" + step[0] + "' read the world's players " + read + " times; expected " + (status ? 1 : 0);
-
-                var rows = Rows();
-                bool right = state == step[2] && rows.Count > 0 && rows[0] == step[1];
-                if (right && status && players.Count == 0)
-                    right = _replies.Count == 1 && _replies[0] == step[1] + "\nNo players or theme attempts";
-                else if (right && status)
-                    right = rows.Count >= 3 && rows[rows.Count - 1] == "No themes tried";
-                else if (right)
-                    right = rows.Count == 1;
-
-
-
-
+                // Sender zero never asks for any player's position.
+                bool right = state == step[2] && counting.PlayersRead == read &&
+                    _replies.Count == 1 && _replies[0] == step[1];
                 if (!right)
                 {
                     return "'" + step[0] + "' on a server with a director gave " + Replies() + " and left it " + state + "; expected '" + step[1] + "'" + (status ? " and the rest of the status" : " alone")
@@ -887,16 +892,14 @@ namespace Scrapyard.Tests.Cases
             _replies.Clear();
             server.Run("/sy director", 0, _replies.Add);
             MyLog.Default.WriteLineAndConsole(LogPrefix + "'/sy director' with a player of the case's own answered " + Replies());
-            const string Probe = "Probe: 0 of 6000 m from the travel point";
-            bool probeRight = players.Count == 0
-                ? _replies.Count == 1 && _replies[0] == "Director on, 0 in flight\n" + Probe + "\nNo themes tried"
-                : Rows().Contains(Probe);
+            if (_replies.Count != 1 || _replies[0] != On || counting.PlayersRead != before || counting.PlanetsAsked.Count != 0)
+                return "server status included another player or read the world: " + Replies();
 
-            if (!probeRight || counting.PlayersRead - before != 1 || counting.PlanetsAsked.Count != 1 || counting.PlanetsAsked[0] != _planet.EntityId)
-            {
-                return "'/sy director' with a player of the case's own on the planet gave " + Replies() + ", read the players " + (counting.PlayersRead - before) + " times and asked for the planets ["
-                    + string.Join(", ", counting.PlanetsAsked) + "]; expected '" + Probe + "', one read and the planet " + _planet.EntityId;
-            }
+            var roster = new List<PlayerState>();
+            counting.Players(roster);
+            string personal = DirectorStatus.Summary(director, _tracker.Table.Now, roster, counting.Planet, 1);
+            if (personal != On + "\nYou: 0/6000 m" || counting.PlanetsAsked.Count != 1 || counting.PlanetsAsked[0] != _planet.EntityId)
+                return "wrong private travel status: " + personal;
 
             foreach (string line in new[] { "/sy director", "/sy director on", "/sy director off" })
             {

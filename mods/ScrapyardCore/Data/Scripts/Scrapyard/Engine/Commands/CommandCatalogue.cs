@@ -72,7 +72,7 @@ namespace Scrapyard.Engine.Commands
                     continue;
                 foreach (var form in command.Forms)
                 {
-                    yield return command.Syntax(form) + (command.HelpNote == null ? "" : " (" + command.HelpNote + ")");
+                    yield return command.Syntax(form) + (form.Copy ? " (clipboard)" : command.HelpNote == null ? "" : " (" + command.HelpNote + ")");
                     foreach (var group in form.Groups)
                         foreach (var choice in group.Choices)
                         {
@@ -149,6 +149,16 @@ namespace Scrapyard.Engine.Commands
             return true;
         }
 
+        private static CommandArgument Keyword(CommandField field, string word, string description)
+        {
+            return new CommandArgument(field, word, null, description, null, CommandValue.Flag);
+        }
+
+        private static CommandDefinition Report(CommandKind kind, string name, int rank, string purpose)
+        {
+            return new CommandDefinition(kind, name, rank, purpose, purpose, new CommandGroup[0], new[] { Prefix + " " + name }, copy: true);
+        }
+
         private static IEnumerable<CommandDefinition> Definitions()
         {
             var id = new CommandGroup("content ID", null,
@@ -184,7 +194,7 @@ namespace Scrapyard.Engine.Commands
                     new CommandGroup("placement", "Original site", here, at) },
                 new[] { "/sy repeat 7", "/sy repeat 7 here", "/sy repeat 7 at 1 2 3", "/sy repeat 7 at GPS:Site:1:2:3:" });
             yield return new CommandDefinition(CommandKind.Director, "director", 5, "Inspect or switch automatic placement.",
-                "Shows active jobs, player status and theme statistics. Switching leaves the saved world setting unchanged.",
+                "Shows the job count and your own status. Switching leaves the saved world setting unchanged.",
                 new[] { new CommandGroup("state", "Show status",
                     new CommandArgument(CommandField.On, "on", null, "Enable the director until restart.", null, CommandValue.Flag),
                     new CommandArgument(CommandField.Off, "off", null, "Disable the director until restart.", null, CommandValue.Flag)) },
@@ -193,18 +203,36 @@ namespace Scrapyard.Engine.Commands
                 "Full world setting key, case insensitive.", null, CommandValue.SettingKey));
             var group = new CommandGroup("group", "All groups", new CommandArgument(CommandField.Group, null, "group",
                 "World settings group, case insensitive.", null, CommandValue.SettingsGroup));
-            var page = new CommandGroup("page", "1", new CommandArgument(CommandField.Page, null, "page",
-                "Positive decimal page number.", null, CommandValue.Page));
             var value = new CommandGroup("value", "Show setting", new CommandArgument(CommandField.Value, null, "value",
                 "Use the key's XML type, units and limits from SettingsCatalogue.", null, CommandValue.SettingValue));
             var reset = new CommandGroup("reset", null, new CommandArgument(CommandField.Reset, "reset", null,
                 "Remove the explicit world override.", null, CommandValue.Flag));
             yield return new CommandDefinition(CommandKind.Settings, "settings", 6, "List or edit admin world settings.",
                 "List and query read current values. A value saves an override. Reset restores the built-in default.",
-                new[] { group, page }, new[] { "/sy settings", "/sy settings 2", "/sy settings Director",
-                    "/sy settings Director 2", "/sy settings Director.Enabled", "/sy settings Spawn.SamplesPerTick 497",
-                    "/sy settings reset Director.Enabled" },
-                alternatives: new[] { new CommandForm(key, value), new CommandForm(reset, key) });
+                new[] { group }, new[] { "/sy settings", "/sy settings Director", "/sy settings Director.Enabled",
+                    "/sy settings Spawn.SamplesPerTick 497", "/sy settings reset Director.Enabled" },
+                alternatives: new[] { new CommandForm(key, value), new CommandForm(reset, key) }, copy: true);
+            yield return Report(CommandKind.Diagnostics, "diagnostics", 7, "Copy a snapshot of the running server.");
+            yield return Report(CommandKind.Content, "content", 8, "Copy loaded and rejected content in load order.");
+            yield return Report(CommandKind.Errors, "errors", 9, "Copy load errors and warnings when present.");
+            var theme = Keyword(CommandField.Theme, "theme", "A theme.");
+            var structure = Keyword(CommandField.Structure, "structure", "A structure.");
+            var slot = new CommandGroup("slot", null, Keyword(CommandField.Slot, "slot", "Inspect a slot of its owner."));
+            var number = new CommandArgument(CommandField.Number, null, "number", "One-based resolved slot number.", null, CommandValue.SlotNumber);
+            yield return new CommandDefinition(CommandKind.Show, "show", 10, "Inspect a definition or slot.",
+                "Copy resolved values, sources, overrides and owned slots.",
+                new[] { new CommandGroup("kind", null, theme, structure, Keyword(CommandField.Pool, "pool", "A named pool.")), id },
+                new[] { "/sy show theme Farm", "/sy show structure Shed", "/sy show pool Clutter",
+                    "/sy show slot theme Farm anchor", "/sy show slot theme Farm 1", "/sy show slot structure Shed 1" },
+                alternatives: new[] {
+                    new CommandForm(true, slot, new CommandGroup("owner", null, theme), id,
+                        new CommandGroup("index", null, Keyword(CommandField.Anchor, "anchor", "The theme anchor."), number)),
+                    new CommandForm(true, slot, new CommandGroup("owner", null, structure), id, new CommandGroup("index", null, number))
+                }, copy: true);
+            yield return new CommandDefinition(CommandKind.Debug, "debug", 11, "Switch detailed logging.",
+                "Saves Logging.Debug and applies immediately.", new[] { new CommandGroup("state", null,
+                    Keyword(CommandField.On, "on", "Enable detailed logging."), Keyword(CommandField.Off, "off", "Disable detailed logging.")) },
+                new[] { "/sy debug on", "/sy debug off" }, "saved");
             yield return new CommandDefinition(CommandKind.Help, "help", 0, "List command syntax.",
                 "Shows the private command reference.", new CommandGroup[0], new[] { "/sy", "/sy help" }, bare: true);
         }

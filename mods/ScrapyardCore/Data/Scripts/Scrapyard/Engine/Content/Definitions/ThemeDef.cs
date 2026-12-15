@@ -11,6 +11,8 @@ namespace Scrapyard.Engine.Content.Definitions
             get { return Kinds.Theme; }
         }
 
+        internal bool ExplicitWeight;
+
         /// <summary>Relative chance among the themes that may appear at a site.</summary>
         public float Weight = ContentDefaults.Weight;
 

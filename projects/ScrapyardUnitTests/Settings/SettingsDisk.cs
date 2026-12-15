@@ -86,6 +86,7 @@ namespace Scrapyard.UnitTests.Settings
         public string Run(string tail)
         {
             Assert.True(AdminCommands.TryParse("/sy settings " + tail, out var command, out var error), error);
+            if (command.Copy) return string.Join("\n", Service.Listing(command.SettingsGroup));
             var bodies = new List<string>();
             CommandWire.SendLines(Service.Execute(command), "Settings", bodies.Add);
             var body = Assert.Single(bodies);

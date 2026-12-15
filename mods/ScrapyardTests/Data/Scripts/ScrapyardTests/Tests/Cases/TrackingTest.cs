@@ -556,7 +556,7 @@ namespace Scrapyard.Tests.Cases
             for (int i = 0; i < 10; i++)
                 yield return null;
 
-            const string expected = "planning failed unexpectedly: InvalidOperationException:";
+            const string expected = "planning failed. Check the server log.";
             if (failedCalls != 1 || failedGotMore || reason == null || !reason.StartsWith(expected, StringComparison.Ordinal))
             {
                 yield return "the callback of the plan whose terrain throws was called " + failedCalls + " times" + (failedGotMore ? ", with a plan or a job" : "")
@@ -621,7 +621,7 @@ namespace Scrapyard.Tests.Cases
                 yield break;
             }
 
-            const string expected = "planning failed unexpectedly: InvalidOperationException: " + TerrainThrows;
+            const string expected = "planning failed. Check the server log.";
             for (int i = 0; i < 2; i++)
             {
                 if (calls[i] != 1 || more[i] || reasons[i] != expected)
@@ -699,7 +699,7 @@ namespace Scrapyard.Tests.Cases
                 yield break;
             }
 
-            const string failed = "failed unexpectedly: NullReferenceException: ";
+            const string failed = "piece creation failed. Check the server log.";
             if (calls != 1 || job.State != SpawnState.Failed || job.Failures.Count != 1 || !job.Failures[0].StartsWith(truck.Key + ": " + failed, StringComparison.Ordinal))
             {
                 yield return "a job whose piece's arrival threw is " + job.State + " with the failures '" + string.Join("; ", job.Failures) + "', its callback called " + calls
@@ -763,7 +763,7 @@ namespace Scrapyard.Tests.Cases
             }
 
             _starts.ThrowFor = -1;
-            string why = "a step failed unexpectedly: InvalidOperationException: " + StartThrows;
+            string why = "a step failed. Check the server log.";
             if (calls != 1 || given != job || job.State != SpawnState.Failed)
             {
                 yield return "a job whose third piece's start throws is " + job.State + ", and its callback was called " + calls + " times" + (given == job ? "" : " with another job");
@@ -875,7 +875,7 @@ namespace Scrapyard.Tests.Cases
                 yield break;
             }
 
-            const string failed = "failed unexpectedly: NullReferenceException: ";
+            const string failed = "piece creation failed. Check the server log.";
             if (calls != 1 || job.State != SpawnState.Failed || job.Failures.Count != 1 || !job.Failures[0].StartsWith(truck.Key + ": " + failed, StringComparison.Ordinal))
             {
                 yield return "a job whose piece's update threw is " + job.State + " with the failures '" + string.Join("; ", job.Failures) + "', its callback called " + calls

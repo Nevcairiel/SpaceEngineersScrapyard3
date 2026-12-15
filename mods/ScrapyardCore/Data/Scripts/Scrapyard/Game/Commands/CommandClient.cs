@@ -19,6 +19,11 @@ namespace Scrapyard.Game.Commands
             (author, body) => MyAPIGateway.Utilities.ShowMessage(author, body),
             e => MyLog.Default.WriteLineAndConsole("Scrapyard: error: sending command failed" + (e == null ? "" : ": " + e)));
 
+        public Action<AdminCommand> Copy
+        {
+            set { _chat.Copy = value; }
+        }
+
         public CommandClient()
         {
             MyAPIGateway.Utilities.MessageEntered += Entered;

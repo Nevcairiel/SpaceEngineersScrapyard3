@@ -1989,7 +1989,7 @@
   <xs:complexType name="Slot_ScatterType">
     <xs:attribute name="Distance" use="required">
       <xs:annotation>
-        <xs:documentation>Clearance between footprints. Input — a number or a range such as 5-10, without spaces. Distances are edge to edge. Ranges include both ends. Unit m. Minimum 0. Omission — Required. Invalid input — An invalid optional slot is dropped. A failed required slot removes its owner, including a theme extended by its own mod. In another mod's extension it removes that extension's slots together. Example Distance="15-30".</xs:documentation>
+        <xs:documentation>Clearance between footprints. Input — a number or a range such as 5-10, without spaces. Distances are edge to edge. Ranges include both ends. Above 10000 m the loader warns but accepts the distance. Unit m. Minimum 0. Omission — Required. Invalid input — An invalid optional slot is dropped. A failed required slot removes its owner, including a theme extended by its own mod. In another mod's extension it removes that extension's slots together. Example Distance="15-30".</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
         <xs:restriction base="xs:string">
@@ -2122,7 +2122,7 @@
   <xs:complexType name="SlotProfile_ScatterType">
     <xs:attribute name="Distance" use="required">
       <xs:annotation>
-        <xs:documentation>Clearance between footprints. Input — a number or a range such as 5-10, without spaces. Distances are edge to edge. Ranges include both ends. Unit m. Minimum 0. Omission — Required. Invalid input — An invalid profile cannot supply values to its users. Example Distance="5-10".</xs:documentation>
+        <xs:documentation>Clearance between footprints. Input — a number or a range such as 5-10, without spaces. Distances are edge to edge. Ranges include both ends. Above 10000 m the loader warns but accepts the distance. Unit m. Minimum 0. Omission — Required. Invalid input — An invalid profile cannot supply values to its users. Example Distance="5-10".</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
         <xs:restriction base="xs:string">

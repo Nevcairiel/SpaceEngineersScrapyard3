@@ -56,6 +56,16 @@ namespace Scrapyard.Engine.Content
         /// Every definition the mod wrote with a usable id, also those that were rejected:
         /// two definitions with one id clash even when one of them has another error.
         /// </summary>
+        internal readonly List<Definition> Extensions = new List<Definition>();
+        internal readonly List<EntryRecord> Entries = new List<EntryRecord>();
+
+        internal sealed class EntryRecord
+        {
+            public string Pool, File, Target;
+            public int Index;
+            public PoolEntry Entry;
+        }
+
         public List<WrittenDef> Written = new List<WrittenDef>();
 
         public void Wrote(string kind, string id, string file, string inlineIn = null)

@@ -33,6 +33,20 @@ namespace Scrapyard.Engine.Content
     /// <summary>Each omitted or invalid signal field inherits independently.</summary>
     public struct SignalValues
     {
+        internal List<ContentMessage> Issues;
+
+        internal void DescribeFallback(SignalDef signal, ValueOrigins origins)
+        {
+            if (Issues == null) return;
+            foreach (var issue in Issues)
+            {
+                string value = issue.Field == "Enabled" ? (signal.Enabled ? "true" : "false") :
+                    issue.Field == "Colour" ? "#" + signal.Colour.ToString("X6") : signal.Label;
+                var source = origins == null ? OriginKind.BuiltIn : origins["Signal." + issue.Field].Kind;
+                issue.Explanation = issue.Text + ". Using " + value + " (" + source + ").";
+            }
+        }
+
         public bool? Enabled;
         public string Label;
         public int? Colour;

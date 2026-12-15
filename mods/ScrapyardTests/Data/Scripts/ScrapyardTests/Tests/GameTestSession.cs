@@ -50,7 +50,17 @@ namespace Scrapyard.Tests
 
             // Written after every test, so a crash or hang shows how far the run got.
             if (_runner.Finished != finishedBefore)
+            {
+                if (_runner.IsDone)
+                {
+                    Scrapyard.Game.ScrapyardSession session;
+                    if (MyAPIGateway.Session.TryGetComponentByInterfaceType(out session)) session.WorldLog?.Flush();
+                    var director = Scrapyard.Game.ScrapyardSession.Director;
+                    MyLog.Default.WriteLineAndConsole("Scrapyard tests: session jobs started=" +
+                        (director == null ? "missing" : director.JobsStarted.ToString(CultureInfo.InvariantCulture)));
+                }
                 WriteReport();
+            }
 
             if (_runner.IsDone)
             {

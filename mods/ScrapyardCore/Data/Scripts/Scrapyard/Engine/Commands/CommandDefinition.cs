@@ -3,12 +3,12 @@ using System.Collections.Generic;
 
 namespace Scrapyard.Engine.Commands
 {
-    public enum CommandKind { Help, Theme, Structure, Clusters, Repeat, Director, Settings }
+    public enum CommandKind { Help, Theme, Structure, Clusters, Repeat, Director, Settings, Diagnostics, Content, Errors, Show, Debug }
 
     /// <summary>How the parser reads an argument, independently of its spelling.</summary>
-    public enum CommandField { None, ContentId, ClusterId, Seed, Here, At, Within, On, Off, Group, Page, Key, Value, Reset }
+    public enum CommandField { None, ContentId, ClusterId, Seed, Here, At, Within, On, Off, Group, Theme, Structure, Pool, Slot, Number, Anchor, Key, Value, Reset }
 
-    public enum CommandValue { Flag, ContentId, Int32, Int64, Double, Coordinates, Gps, SettingsGroup, Page, SettingKey, SettingValue }
+    public enum CommandValue { Flag, ContentId, Int32, Int64, Double, Coordinates, Gps, SettingsGroup, SlotNumber, SettingKey, SettingValue }
 
     /// <summary>A positional value (no keyword), flag (no value), or keyword with a value.</summary>
     public sealed class CommandArgument
@@ -81,10 +81,10 @@ namespace Scrapyard.Engine.Commands
                 foreach (var choice in _choices)
                     parts.Add(choice.Syntax);
                 string text = string.Join(" | ", parts);
-                // Optional standalone values already have brackets, e.g. [page].
+                // Optional standalone values already have brackets, e.g. [group].
                 if (Optional && parts.Count == 1 && text.StartsWith("<", StringComparison.Ordinal))
                     text = text.Substring(1, text.Length - 2);
-                return Optional ? "[" + text + "]" : text;
+                return Optional ? "[" + text + "]" : parts.Count > 1 ? "(" + text + ")" : text;
             }
         }
     }
@@ -94,8 +94,13 @@ namespace Scrapyard.Engine.Commands
     {
         private readonly List<CommandGroup> _groups;
 
-        public CommandForm(params CommandGroup[] groups)
+        public readonly bool Copy;
+
+        public CommandForm(params CommandGroup[] groups) : this(false, groups) { }
+
+        public CommandForm(bool copy, params CommandGroup[] groups)
         {
+            Copy = copy;
             _groups = new List<CommandGroup>(groups);
         }
 
@@ -117,14 +122,14 @@ namespace Scrapyard.Engine.Commands
 
         public CommandDefinition(CommandKind kind, string name, int helpRank, string purpose, string effect,
             CommandGroup[] groups, string[] examples, string helpNote = null, bool bare = false, bool anyOptionOrder = false,
-            CommandForm[] alternatives = null)
+            CommandForm[] alternatives = null, bool copy = false)
         {
             Kind = kind;
             Name = name;
             HelpRank = helpRank;
             Purpose = purpose;
             Effect = effect;
-            _forms = new List<CommandForm> { new CommandForm(groups) };
+            _forms = new List<CommandForm> { new CommandForm(copy, groups) };
             if (alternatives != null) _forms.AddRange(alternatives);
             _examples = new List<string>(examples);
             HelpNote = helpNote;
@@ -133,6 +138,8 @@ namespace Scrapyard.Engine.Commands
         }
 
         public string Permission { get { return "Server admin"; } }
+
+        public CommandForm Form(int index) => _forms[index];
 
         public IEnumerable<CommandForm> Forms
         {

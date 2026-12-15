@@ -41,23 +41,18 @@ namespace Scrapyard.UnitTests.Settings
         }
 
         [Fact]
-        public void PagesAndDetailsReadOnlyMemory()
+        public void CompleteListsAndDetailsReadOnlyMemory()
         {
             var disk = new SettingsDisk();
-            string[] rows = Enumerable.Range(1, 6).SelectMany(page =>
-            {
-                string[] lines = disk.Run(page == 1 ? "" : page.ToString()).Split('\n');
-                Assert.Equal("Settings all " + page + "/6", lines[0]);
-                Assert.Equal(page == 6 ? 3 : 7, lines.Length);
-                return lines.Skip(1);
-            }).ToArray();
+            string[] rows = disk.Run("").Split('\n').Where(l => !l.StartsWith("[")).ToArray();
             Assert.Equal(SettingsCatalogue.All.Select(f => f.Key), rows.Select(r => r.Split(' ')[0]));
-            Assert.StartsWith("Settings Director 4/4\n", disk.Run("dIrecTor 04"));
+            foreach (var section in SettingsCatalogue.All.GroupBy(f => f.Group))
+            {
+                var lines = disk.Run(section.Key.ToLowerInvariant()).Split('\n');
+                Assert.Equal("[" + section.Key + "]", lines[0]);
+                Assert.Equal(rows.Where(r => r.StartsWith(section.Key + ".")), lines.Skip(1));
+            }
             Assert.Contains("applies immediately", disk.Run("Director"));
-            Assert.Contains("applies immediately", disk.Run(Switch));
-            Assert.Contains("1 to 4", disk.Run("Director 5"));
-            Assert.Contains("1 to 6", disk.Run("2147483647"));
-            Assert.Contains("1 to 1", disk.Run("Signals 2"));
             foreach (var f in SettingsCatalogue.All)
             {
                 string detail = disk.Run(f.Key.ToUpperInvariant());
@@ -73,30 +68,21 @@ namespace Scrapyard.UnitTests.Settings
         public void EveryKeyHasOneTimingAndExplicitDefaultsRoundTripExactly()
         {
             var disk = new SettingsDisk();
-            int delayed = 0, scan = 0, immediate = 0, manual = 0;
+            int delayed = 0, scan = 0, immediate = 0;
             foreach (var f in SettingsCatalogue.All)
             {
                 disk.Calls.Clear();
                 string reply = disk.Run(f.Key + " " + f.Default);
-                if (f.Key == "Logging.Debug")
-                {
-                    Assert.Contains("edit XML while stopped", reply);
-                    Assert.Contains("edit XML while stopped", disk.Run(f.Key));
-                    Assert.Contains("edit XML while stopped", disk.Run("reset " + f.Key));
-                    Assert.Empty(disk.Calls);
-                    manual++;
-                    continue;
-                }
                 Assert.Equal(SettingSource.WorldFile, disk.Service.File.Resolution.SourceOf(f));
                 Assert.Contains("(world)", reply);
-                if (f.Key == Switch || f.Key == "Signals.Enabled") { Assert.Contains("active now", reply); immediate++; }
+                if (f.Timing == SettingTiming.Immediate) { Assert.Contains("active now", reply); immediate++; }
                 else if (f.Timing == SettingTiming.NextScan) { Assert.Contains("next scan", reply); scan++; }
                 else { Assert.Contains("saved for next world load", reply); delayed++; }
                 Assert.Contains("(default)", disk.Run("reset " + f.Key));
                 Assert.Equal(SettingsTemplate.Render(), disk.Text);
                 Assert.False(disk.Files.ContainsKey(Pending));
             }
-            Assert.Equal(new[] { 25, 4, 2, 1 }, new[] { delayed, scan, immediate, manual });
+            Assert.Equal(new[] { 25, 4, 3 }, new[] { delayed, scan, immediate });
         }
 
         [Fact]

@@ -218,6 +218,7 @@ namespace Scrapyard.Engine.Directing
                 Factions = factions,
                 Spawn = Spawn,
                 Log = JobLog,
+                Trace = () => TraceEnabled == null || TraceEnabled(),
             };
         }
 
@@ -432,6 +433,23 @@ namespace Scrapyard.Engine.Directing
         }
 
         // Whether the job's cluster has its anchor in the world. A job that spawned has it.
+        internal Func<bool> TraceEnabled;
+        private void TraceTheme(string key)
+        {
+            if (TraceEnabled == null || !TraceEnabled()) return;
+            var count = Count(key);
+            Log("Scrapyard: director: " + key + " session anchors " + count.Spawned + ", completed attempts " + count.Attempts);
+        }
+
+        public long JobsStarted => _nextJob - 1;
+
+        // The runner can add the anchor between two director updates.
+        internal bool LandingPending(PlacementJob job)
+        {
+            Flight flight;
+            return _flights.TryGetValue(job, out flight) && !flight.Landed && HasLanded(job);
+        }
+
         private bool HasLanded(PlacementJob job)
         {
             SpawnJob spawnJob = job.Job;
@@ -467,6 +485,7 @@ namespace Scrapyard.Engine.Directing
         {
             PlacementJob job = flight.Job;
             Count(job.Theme.Key).Spawned++;
+            TraceTheme(job.Theme.Key);
 
             PlayerTravel record = Record(job.Player);
             record.FirstUsed = true;
@@ -514,7 +533,10 @@ namespace Scrapyard.Engine.Directing
             try
             {
                 if (job.Theme != null)
+                {
                     Count(job.Theme.Key).Attempts++;
+                    TraceTheme(job.Theme.Key);
+                }
 
                 // A landed attempt is used, however the job ended.
                 if (landed)
@@ -523,6 +545,7 @@ namespace Scrapyard.Engine.Directing
                 if (!cancelled)
                     record.RetryAt = _table.Now + _settings.RetryDelayTicks;
                 record.Outcome = job.Failure;
+                record.PrivateOutcome = job.Failure == job.ReportFailure ? null : job.Failure;
             }
             catch (Exception e)
             {

@@ -97,6 +97,7 @@ namespace Scrapyard.Engine.Content
                 {
                     // The entries keep the extending mod as theirs.
                     target.Entries.AddRange(raw.Def.Entries);
+                    raw.Def.ExtensionMerged = true;
                     // Its own extension counts as written in the pool.
                     if (target.Mod == mod.Id)
                         target.LostEntries |= raw.Def.LostEntries;
@@ -124,6 +125,7 @@ namespace Scrapyard.Engine.Content
                 if (registry.Themes.TryGetValue(key, out target))
                 {
                     target.Slots.AddRange(raw.Def.Slots);
+                    raw.Def.ExtensionMerged = true;
                     if (target.Mod != mod.Id)
                         target.ExtendedFrom.Add(new Where(mod.Id, raw.File, Kinds.Theme, raw.Id));
                     continue;

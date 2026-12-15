@@ -80,6 +80,8 @@ namespace Scrapyard.Engine.Directing
 
         /// <summary>How the last attempt ended, in words for the status. Null: none ended yet.</summary>
         public string Outcome;
+        internal string PrivateOutcome;
+        internal string ReportOutcome => PrivateOutcome == Outcome && Outcome != null ? "Spawn failed. Check the server log." : Outcome;
     }
 
     /// <summary>How far a player has travelled, and which way.</summary>

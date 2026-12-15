@@ -138,6 +138,7 @@ namespace Scrapyard.Engine.Content.Schema
         public static readonly ValueRule Weight = new ValueRule(ValueKind.Weight, min: 0);
         public static readonly ValueRule Count = new ValueRule(ValueKind.Count, min: 0);
         public static readonly ValueRule Distance = new ValueRule(ValueKind.Distance, min: 0);
+        public const int ScatterWarning = 10000;
         public static readonly ValueRule ScatterDistance = new ValueRule(ValueKind.Distance, Presence.Required, min: 0);
 
         public const int MinimumBlocks = 1;
