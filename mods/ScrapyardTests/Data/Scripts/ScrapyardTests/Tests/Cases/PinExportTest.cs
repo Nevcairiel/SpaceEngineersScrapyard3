@@ -124,7 +124,7 @@ namespace Scrapyard.Tests.Cases
                     BuiltPiece built = PieceBuilder.Build(def, grids);
                     if (built.Failure != null) return built.Failure;
                     int index = built.PrefabIndex[built.Reference];
-                    if (def.Piece.Grids[index].ToPiece != built.ReferenceToPiece) return "Reference mismatch for " + names[j];
+                    if (LivePiece.SpawnReference(def.Piece) != index || def.Piece.Grids[index].ToPiece != built.ReferenceToPiece) return "Reference mismatch for " + names[j];
                     poses[j] = new PiecePose(def.Piece, index, built.ReferenceToPiece * p.World);
                 }
                 finally { ScrapyardSession.Prefabs.Release(def.Prefab); }

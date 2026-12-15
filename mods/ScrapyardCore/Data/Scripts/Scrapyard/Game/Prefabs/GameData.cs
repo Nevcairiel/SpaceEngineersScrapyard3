@@ -91,7 +91,7 @@ namespace Scrapyard.Game.Prefabs
             return _blockTypes.Contains((type == null ? "" : TypeName(type)) + (subtype == null ? "" : "/" + subtype));
         }
 
-        private static string TypeName(string type)
+        internal static string TypeName(string type)
         {
             return type.StartsWith(TypePrefix, StringComparison.Ordinal) ? type.Substring(TypePrefix.Length) : type;
         }

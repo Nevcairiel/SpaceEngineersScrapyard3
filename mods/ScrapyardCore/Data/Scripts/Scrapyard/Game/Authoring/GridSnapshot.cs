@@ -1,0 +1,134 @@
+using System;
+using System.Collections.Generic;
+using Sandbox.Common.ObjectBuilders;
+using Sandbox.Definitions;
+using Sandbox.ModAPI;
+using Scrapyard.Engine.Authoring;
+using Scrapyard.Engine.Prefabs;
+using Scrapyard.Game.Prefabs;
+using VRage.Game;
+using VRage.Game.ModAPI;
+using VRageMath;
+
+namespace Scrapyard.Game.Authoring
+{
+    internal sealed partial class SelectionWorld
+    {
+        // GetGrids visits every member. Retain one overflow entry to reject the whole read.
+        private sealed class Members : List<IMyCubeGrid>, ICollection<IMyCubeGrid>
+        {
+            void ICollection<IMyCubeGrid>.Add(IMyCubeGrid grid)
+            {
+                if (Count <= LivePiece.MaxGrids) Add(grid);
+            }
+        }
+
+        private static string Snapshot(IMyCubeGrid picked, IHitInfo hit, Vector3D start, Vector3D end, Vector3I cell, out LiveGroup result)
+        {
+            result = null;
+            if (picked == null || picked.MarkedForClose || picked.Closed) return "The selected grid is gone.";
+            var link = picked.GetGridGroup(GridLinkTypeEnum.Mechanical);
+            if (link == null) return "No mechanical group.";
+            var members = link.GetGrids(new Members());
+            if (members.Count > LivePiece.MaxGrids || !members.Contains(picked)) return "Missing group or more than 64 grids.";
+            var group = new LiveGroup { Hit = picked.EntityId };
+            var blocks = new List<IMySlimBlock>();
+            int remaining = LivePiece.MaxBlocks;
+            long cells = 1000000;
+            foreach (var grid in members)
+            {
+                if (grid == null || grid.Closed || grid.MarkedForClose || !grid.InScene || grid.Physics == null
+                    || !grid.Physics.Enabled || grid.GetGridGroup(GridLinkTypeEnum.Mechanical) != link)
+                    return "An unavailable grid is part of the selection.";
+                long x = (long)grid.Max.X - grid.Min.X + 1, y = (long)grid.Max.Y - grid.Min.Y + 1, z = (long)grid.Max.Z - grid.Min.Z + 1;
+                if (x <= 0 || y <= 0 || z <= 0 || x > cells || y > cells / x || z > cells / (x * y))
+                    return "The group spans more than one million cells.";
+                cells -= x * y * z;
+                blocks.Clear();
+                grid.GetBlocks(blocks, b => blocks.Count <= remaining);
+                if (blocks.Count == 0 || blocks.Count > remaining) return "Empty grid or more than 8192 blocks.";
+                remaining -= blocks.Count;
+                if (grid == picked)
+                {
+                    var selected = hit == null ? grid.GetCubeBlock(cell) : BlockAt(grid, blocks, hit, start, end);
+                    if (selected == null || selected.CubeGrid != grid || (hit == null && selected.Min != cell))
+                        return "Ambiguous or missing block on grid " + grid.EntityId + ". Aim at a clear face.";
+                    group.Cell = selected.Min;
+                    group.Block = selected.BlockDefinition.Id.ToString();
+                }
+                var item = new LiveGrid
+                {
+                    Id = grid.EntityId, World = grid.WorldMatrix, Name = grid.DisplayName,
+                    Linear = grid.Physics.LinearVelocity, Angular = grid.Physics.AngularVelocity
+                };
+                item.Data.Large = grid.GridSizeEnum == MyCubeSize.Large;
+                item.Data.Static = grid.IsStatic;
+                foreach (var block in blocks)
+                {
+                    var data = ReadBlock(block);
+                    if (data == null) return "Unsupported live block geometry on grid " + grid.EntityId + ".";
+                    item.Data.Blocks.Add(data);
+                    if (block.FatBlock is IMyWheel) item.Wheels.Add(block.Min);
+                }
+                group.Grids.Add(item);
+            }
+            result = group;
+            return null;
+        }
+
+        private static IMySlimBlock BlockAt(IMyCubeGrid grid, List<IMySlimBlock> blocks, IHitInfo hit, Vector3D start, Vector3D end)
+        {
+            var direct = hit.HitEntity as IMyCubeBlock;
+            if (direct != null) return direct.CubeGrid == grid ? direct.SlimBlock : null;
+            if (blocks.Count == 1) return blocks[0];
+            var candidate = grid.GetCubeBlock(grid.WorldToGridInteger(hit.Position - hit.Normal * 0.01f));
+            if (candidate == null) return null;
+            var line = new LineD(start, end);
+            IMySlimBlock exact;
+            double distance;
+            if (!grid.GetLineIntersectionExactAll(ref line, out distance, out exact).HasValue || exact != candidate
+                || !(Math.Abs(distance - (hit.Position - start).Length()) <= 0.02)) return null;
+
+            // Both lookups can use the same nudged cell. A nearby model, especially
+            // a wheel projecting into a neighbouring block, makes that insufficient.
+            foreach (var block in blocks)
+            {
+                if (block == candidate || block.FatBlock == null) continue;
+                if (SelectionRay.Competes(block.FatBlock.WorldAABB, hit.Position,
+                    block.FatBlock is IMyWheel ? grid.GridSize : 0)) return null;
+            }
+            return candidate;
+        }
+
+        private static BlockData ReadBlock(IMySlimBlock block)
+        {
+            var definition = block.BlockDefinition as MyCubeBlockDefinition;
+            if (definition == null) return null;
+            var data = new BlockData
+            {
+                Min = block.Min, Size = definition.Size,
+                Forward = block.Orientation.Forward, Up = block.Orientation.Up,
+                Type = GameData.TypeName(definition.Id.TypeId.ToString()), Subtype = definition.Id.SubtypeName ?? ""
+            };
+            if (GridBoxes.CellsAsTurned(data) != block.Max - block.Min + Vector3I.One) return null;
+            var fat = block.FatBlock;
+            if (fat is IMyRemoteControl)
+            {
+                var remote = block.GetObjectBuilder(true) as MyObjectBuilder_RemoteControl;
+                if (remote == null) return null;
+                data.Role = BlockRole.RemoteControl;
+                data.Main = remote.IsMainRemoteControl;
+            }
+            else if (fat is IMyCockpit)
+            {
+                data.Role = BlockRole.Cockpit;
+                data.Functional = fat.IsFunctional;
+                data.Main = ((IMyCockpit)fat).IsMainCockpit;
+                var controller = definition as MyShipControllerDefinition;
+                data.ShipControl = controller != null && controller.EnableShipControl;
+            }
+            else if (fat is IMyFlightMovementBlock) data.Role = BlockRole.FlightMovement;
+            return data;
+        }
+    }
+}

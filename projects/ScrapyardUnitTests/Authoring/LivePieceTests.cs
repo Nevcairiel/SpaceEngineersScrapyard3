@@ -1,0 +1,148 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Scrapyard.Engine.Authoring;
+using Scrapyard.Engine.Content;
+using Scrapyard.Engine.Content.Definitions;
+using Scrapyard.Engine.Prefabs;
+using Scrapyard.Engine.Tracking;
+using Scrapyard.UnitTests.Prefabs;
+using VRageMath;
+using Xunit;
+
+namespace Scrapyard.UnitTests.Authoring
+{
+    public class LivePieceTests
+    {
+        private readonly ContentRegistry _content = new ContentRegistry(new ContentLog());
+        private readonly ClusterRecord _record = new ClusterRecord { Id = 9 };
+        private readonly StructureDef _structure = new StructureDef { Mod = "T", Id = "Truck" };
+        private readonly LiveGroup _group = SupportTests.Grid(10);
+        private ClusterTable Table() => new ClusterTable(0, 10, new[] { _record }, new EndedCluster[0]);
+
+        public LivePieceTests()
+        {
+            _content.Structures.Add(_structure.Key, _structure);
+            _structure.Piece = new PieceMeasure { SourceGrid = 2 };
+            _structure.Piece.Grids.Add(new GridMeasure { BlocksInFile = 12 });
+            _structure.Piece.Grids.Add(new GridMeasure
+            {
+                Blocks = 3, BlocksInFile = 7, Removed = new List<int> { 2 }, ToPiece = MatrixD.CreateTranslation(1, 2, 3)
+            });
+            _structure.Piece.Grids.Add(new GridMeasure { Blocks = 5, BlocksInFile = 5, ToPiece = MatrixD.Identity });
+            _group.Grids.Add(SupportTests.Grid(20).Grids[0]);
+            _group.Grids[1].World = MatrixD.CreateTranslation(20, 0, 0);
+            _record.Grids.Add(new TrackedGrid { EntityId = 10, Structure = _structure.Key, Grid = 2 });
+            _record.Grids.Add(new TrackedGrid { EntityId = 20, Structure = _structure.Key, Grid = 1 });
+        }
+
+        [Theory]
+        [InlineData(5)]
+        [InlineData(6)]
+        public void ReferenceUsesBuilderCountEvenWhenSourceAndMostKnownBlocksDiffer(int count)
+        {
+            _structure.Piece.Grids[2].BlocksInFile = count;
+            Assert.Null(LivePiece.Resolve(_group, "Truck", _content, Table(), out var initial));
+            Assert.Equal(20, initial.Reference);
+            Assert.Equal(new Vector3D(19, -2, -3), initial.World.Translation);
+            _group.Grids[0].World = MatrixD.CreateRotationY(1.7);
+            _group.Grids.Reverse();
+            Assert.Null(LivePiece.Resolve(_group, null, _content, Table(), out var moved));
+            Assert.Equal(initial.World, moved.World);
+            Assert.Equal(FrameSource.Tracked, moved.Source);
+            _content.Structures.Add("T/Other", new StructureDef { Mod = "T", Id = "Other" });
+            Assert.Contains("belongs", LivePiece.Resolve(_group, "Other", _content, Table(), out _));
+        }
+
+        [Theory]
+        [InlineData(0, "Detached")]
+        [InlineData(1, "Missing prefab")]
+        [InlineData(2, "Mixed")]
+        [InlineData(3, "different")]
+        [InlineData(4, "different")]
+        [InlineData(5, "index")]
+        [InlineData(6, "index")]
+        [InlineData(7, "index")]
+        [InlineData(8, "Missing tracked")]
+        [InlineData(9, "outside")]
+        [InlineData(10, "finish")]
+        [InlineData(11, "index")]
+        public void IncompleteOrConflictingTrackedPiecesCannotFallBackToLive(int change, string expected)
+        {
+            switch (change)
+            {
+                case 0: _record.Grids[1].Grid = -1; break;
+                case 1: _group.Grids.RemoveAt(1); break;
+                case 2: _record.Grids.RemoveAt(1); break;
+                case 3: _record.Grids[1].Piece++; break;
+                case 4: _record.Grids[1].Structure = "T/Other"; break;
+                case 5: _record.Grids[1].Grid = 3; break;
+                case 6: _record.Grids[1].Grid = 2; break;
+                case 7: _record.Grids[1].Grid = 0; break;
+                case 8: _content.Structures.Clear(); break;
+                case 9: _record.Grids.Add(new TrackedGrid { EntityId = 30, Grid = -1 }); break;
+                case 11: _group.Grids[1].Data.Large = true; break;
+            }
+            var table = Table();
+            if (change == 10) _record.Placing = true;
+            Assert.Contains(expected, LivePiece.Resolve(_group, null, _content, table, out var result));
+            Assert.Null(result);
+        }
+
+        [Fact]
+        public void StableLiveOrderAndFrameMatchIndependentPrefabAtLargeCoordinates()
+        {
+            var a = _group.Grids[0];
+            var b = _group.Grids[1];
+            var tilt = MatrixD.CreateRotationX(0.35);
+            var position = new Vector3D(10000000, -20000000, 30000000);
+            a.World = tilt * MatrixD.CreateTranslation(position);
+            b.World = MatrixD.CreateTranslation(20, 0, 0) * a.World;
+            foreach (var grid in _group.Grids)
+            {
+                grid.Data.Blocks.Clear();
+                grid.Data.Blocks.Add(new BlockData { Type = "RemoteControl", Min = Vector3I.One, Role = BlockRole.RemoteControl, Forward = Base6Directions.Direction.Left });
+                grid.Data.Blocks.Add(new BlockData { Type = "RemoteControl", Min = Vector3I.Zero, Role = BlockRole.RemoteControl });
+            }
+            var expected = new PrefabBuilder("Truck").Grid(large: false).Remote(0, 0, 0).Remote(1, 1, 1)
+                .Grid(large: false, saved: MatrixD.CreateTranslation(20, 0, 0)).Remote(0, 0, 0).Remote(1, 1, 1).Build();
+            var measure = PieceMeasurer.Measure(expected, new StructureDef(), null, null, new List<PieceProblem>());
+            Assert.Null(LivePiece.Resolve(_group, null, _content, new ClusterTable(), out var first));
+            Assert.Equal(10, first.Reference);
+            Assert.Contains("equally good", first.Warning);
+            Assert.True((first.World.Translation - (MatrixD.Invert(measure.Grids[0].ToPiece) * a.World).Translation).Length() < 1e-6);
+            _group.Grids.Reverse();
+            _group.Hit = 20;
+            foreach (var grid in _group.Grids) grid.Data.Blocks.Reverse();
+            Assert.Null(LivePiece.Resolve(_group, null, _content, new ClusterTable(), out var second));
+            Assert.Equal(first.World, second.World);
+            Assert.Equal(first.Reference, second.Reference);
+        }
+
+        [Fact]
+        public void LiveStaticSmallDeckDoesNotRelaxPrefabRules()
+        {
+            _group.Grids[1].Data.Static = true;
+            Assert.Null(LivePiece.Resolve(_group, null, _content, new ClusterTable(), out var live));
+            Assert.True(live.Pose.RequiresGround);
+            Assert.Equal(20, live.Reference);
+            var problems = new List<PieceProblem>();
+            var prefab = new PrefabData { Grids = _group.Grids.Select(g => g.Data).ToList() };
+            Assert.Null(PieceMeasurer.Measure(prefab, new StructureDef(), null, null, problems));
+            Assert.Contains(problems, p => p.IsError && p.Text.Contains("small grid"));
+        }
+
+        [Fact]
+        public void RefuseOverflowAndInvalidFrames()
+        {
+            var over = SupportTests.Grid(20, 91);
+            Assert.Contains("8192", LivePiece.Resolve(over, null, _content, new ClusterTable(), out _));
+            var many = SupportTests.Grid(1);
+            for (int j = 0; j < 64; j++) many.Grids.Add(SupportTests.Grid(j + 2).Grids[0]);
+            Assert.Contains("oversized", LivePiece.Resolve(many, null, _content, new ClusterTable(), out _));
+            _group.Grids[0].World = default;
+            Assert.Contains("Invalid", LivePiece.Resolve(_group, null, _content, Table(), out _));
+            Assert.Contains("tracking", LivePiece.Resolve(_group, null, _content, null, out _));
+        }
+    }
+}

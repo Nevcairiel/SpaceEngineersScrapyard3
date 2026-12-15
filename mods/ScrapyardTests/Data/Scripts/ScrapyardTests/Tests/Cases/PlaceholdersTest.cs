@@ -92,6 +92,10 @@ namespace Scrapyard.Tests.Cases
                 return "the build failed: " + built.Failure;
 
             PieceMeasure measure = structure.Piece;
+            int original = built.PrefabIndex[built.Reference];
+            if (Scrapyard.Engine.Authoring.LivePiece.SpawnReference(measure) != original ||
+                built.ReferenceToPiece != measure.Grids[original].ToPiece)
+                return "live selection disagrees with the builder's reference";
             int next = 0, reference = -1, most = 0;
             for (int g = 0; g < measure.Grids.Count; g++)
             {
@@ -233,6 +237,10 @@ namespace Scrapyard.Tests.Cases
                 return "the changed build failed: " + built.Failure;
 
             // The grids with blocks left, in order; with the last one gone the reference is counted anew.
+            int original = built.PrefabIndex[built.Reference];
+            if (Scrapyard.Engine.Authoring.LivePiece.SpawnReference(measure) != original ||
+                built.ReferenceToPiece != measure.Grids[original].ToPiece)
+                return "live selection disagrees with the builder's reference";
             int next = 0, reference = -1, most = 0;
             for (int g = 0; g < measure.Grids.Count; g++)
             {

@@ -21,6 +21,19 @@ namespace Scrapyard.Engine.Prefabs
         public static PieceMeasure Measure(PrefabData prefab, StructureDef structure, IList<ICollection<int>> removed, IList<ICollection<int>> cleared,
             List<PieceProblem> problems)
         {
+            return MeasureCore(prefab, structure, removed, cleared, problems, false);
+        }
+
+        // A live group is already in the world. Keep its actual static flags (including
+        // small static decks) and all blocks, independent of the named prefab's processing.
+        public static PieceMeasure Live(PrefabData group, StructureDef frame, List<PieceProblem> problems)
+        {
+            return MeasureCore(group, frame, null, null, problems, true);
+        }
+
+        private static PieceMeasure MeasureCore(PrefabData prefab, StructureDef structure, IList<ICollection<int>> removed,
+            IList<ICollection<int>> cleared, List<PieceProblem> problems, bool live)
+        {
             if (prefab.Grids.Count == 0)
                 return Error(problems, "the prefab has no grid");
 
@@ -105,7 +118,11 @@ namespace Scrapyard.Engine.Prefabs
                     + firstUnknown + "'); they are left out. A block mod may be missing");
             }
 
-            if (!SetStatics(prefab, structure, removed, piece, problems))
+            if (live)
+            {
+                foreach (GridMeasure grid in piece.Grids) piece.HasStatic |= grid.Static;
+            }
+            else if (!SetStatics(prefab, structure, removed, piece, problems))
                 return null;
 
             MatrixD rotation = Rotation(prefab, structure, piece, problems);

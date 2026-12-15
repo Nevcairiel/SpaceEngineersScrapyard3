@@ -298,6 +298,7 @@ namespace Scrapyard.Tests.Cases
 
             ClusterRecord record = _table.Live[0];
             yield return Named(record, job, plan, site) ?? HasItsGrids(record, job, plan);
+            yield return LiveSelectionTest.Farm(_table, record, plan);
 
             // Review Focus 4: an ownership change on a grid that closes in the same tick. The
             // game raises the event in its after-simulation update, which a grid marked for

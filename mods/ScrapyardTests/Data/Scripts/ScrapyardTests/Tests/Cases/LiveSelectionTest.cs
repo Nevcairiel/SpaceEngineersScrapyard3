@@ -1,0 +1,406 @@
+using System;
+using System.Collections.Generic;
+using Sandbox.Common.ObjectBuilders;
+using Sandbox.Definitions;
+using Sandbox.Game.Entities;
+using Sandbox.ModAPI;
+using Scrapyard.Engine.Authoring;
+using Scrapyard.Engine.Tracking;
+using Scrapyard.Engine.Planning;
+using Scrapyard.Game;
+using Scrapyard.Game.Authoring;
+using Scrapyard.Game.Directing;
+using SpaceEngineers.Game.ModAPI;
+using VRage;
+using VRage.Game;
+using VRage.Game.ModAPI;
+using VRage.ModAPI;
+using VRage.ObjectBuilders;
+using VRage.Utils;
+using VRageMath;
+
+namespace Scrapyard.Tests.Cases
+{
+    // Test-owned grids on the Task 1 EarthLike sites. Only caller authentication
+    // is supplied. Ray casts, block reads, gravity, links and watches are real.
+    public sealed class LiveSelectionTest : IGameTest
+    {
+        public string Name => "live-selection";
+        public int TimeoutTicks => 340;
+        private readonly List<IMyCubeGrid> _owned = new List<IMyCubeGrid>();
+        private readonly Dictionary<string, IMyCubeGrid> _grids = new Dictionary<string, IMyCubeGrid>();
+        private GameDirectorWorld _planets;
+        private SelectionService _service;
+        private SelectionOwner _owner;
+        private MyPlanet _planet;
+        private IMyLandingGear _gear;
+        private IMyCubeGrid _part;
+        private long _generation;
+        private SelectionOwner _second;
+        private SelectionResult _moving;
+        private Vector3D _spoke;
+
+        public GameTestStatus Update(GameTestContext context)
+        {
+            try
+            {
+                if (context.Tick == 0) Start();
+                if (context.Tick > 10 && context.Tick < 120 && !_gear.IsLocked && _gear.LockMode == SpaceEngineers.Game.ModAPI.Ingame.LandingGearMode.ReadyToLock)
+                    _gear.Lock();
+                if (context.Tick == 120 || context.Tick == 300) Check();
+                if (context.Tick == 301) Split();
+                if (context.Tick == 306) Merge();
+                if (context.Tick == 310)
+                {
+                    _service.Sweep();
+                    Require(_service.Count == 0, "Merge survivor retained");
+                    var grid = _grids["parent"];
+                    Select(Aim(grid, Vector3I.Zero));
+                    Require(_service.From(_second, Aim(grid, Vector3I.Zero)).Failure == null && _service.Count == 2,
+                        "Shared parent lacked independent watches");
+                    grid.Close();
+                    _service.Sweep();
+                    Require(_service.Count == 0, "Closed parent retained");
+                    Cleanup();
+                }
+                if (context.Tick < 315) return GameTestStatus.Running;
+                foreach (var grid in _owned) Require(grid.Closed || grid.MarkedForClose, "Fixture grid survived");
+                return GameTestStatus.Passed;
+            }
+            catch (Exception ex)
+            {
+                context.Message = ex.Message;
+                MyLog.Default.WriteLineAndConsole("ScrapyardTests: live-selection failed " + ex);
+                Cleanup();
+                return GameTestStatus.Failed;
+            }
+        }
+
+        private void Cleanup()
+        {
+            _service?.Unload();
+            _planets?.Unload();
+            foreach (var grid in _owned)
+                if (!grid.Closed && !grid.MarkedForClose) grid.Close();
+        }
+
+        private static void Require(bool ok, string error)
+        {
+            if (!ok) throw new InvalidOperationException(error);
+        }
+
+        private static SelectionRay Aim(IMyCubeGrid grid, Vector3I cell)
+        {
+            var up = grid.WorldMatrix.Up;
+            return new SelectionRay(grid.GridIntegerToWorld(cell) + up * 2, -up);
+        }
+
+        private SelectionRay Wheel(string name)
+        {
+            var wheel = _grids[name + "-wheel0"];
+            var main = _grids[name];
+            var p = Vector3D.Transform(((Vector3D)wheel.Min + wheel.Max) * (wheel.GridSize * 0.5), wheel.WorldMatrix);
+            var side = main.WorldMatrix.Right;
+            if (Vector3D.Dot(side, p - main.WorldMatrix.Translation) < 0) side = -side;
+            return new SelectionRay(p + side * 2, -side);
+        }
+
+        private void Select(SelectionRay ray)
+        {
+            var result = _service.From(_owner, ray);
+            Require(result.Failure == null, "Parent: " + result.Failure);
+            _generation = result.Generation;
+        }
+
+        private void Check()
+        {
+            if (_generation == 0) Select(Aim(_grids["parent"], Vector3I.Zero));
+            // The airborne plate falls between observations. Do not select again.
+            if (_moving == null)
+            {
+                _moving = _service.From(_second, Aim(_grids["air"], Vector3I.Zero));
+                Require(_moving.Failure == null, "Airborne parent: " + _moving.Failure);
+                var miss = _service.From(_second, new SelectionRay(_grids["air"].WorldMatrix.Translation + Vector3D.Right * 3, Vector3D.Right));
+                Require(miss.Failure != null, "Expected a miss");
+            }
+            else
+            {
+                var again = _service.Measure(_second, Wheel("cart"), PinMode.Fixed);
+                Require(again.Failure == null && again.Generation == _moving.Generation && again.Parent.Moving &&
+                    (again.Parent.World.Translation - _moving.Parent.World.Translation).Length() > 5, "Moving parent: " + again.Failure);
+                _service.Clear(_second);
+            }
+            CheckPin("station", Wheel("station"), true, 7);
+            CheckPin("station", Aim(_grids["station"], new Vector3I(6, 4, 20)), true, 7);
+            CheckNeighbour();
+            var wheel = _grids["station-wheel0"];
+            if (_spoke == Vector3D.Zero)
+            {
+                _spoke = wheel.WorldMatrix.Forward;
+                wheel.Physics.AngularVelocity = (Vector3)wheel.WorldMatrix.Up * 1.5f;
+            }
+            else Require((_spoke - wheel.WorldMatrix.Forward).Length() > 0.01, "Station wheel never turned");
+            var refused = _service.Measure(_owner, Wheel("station"), PinMode.Fixed);
+            Require(refused.Failure != null && refused.Survey == null && refused.Pin == null, "Static wheel allowed fixed");
+            CheckPin("cart", Wheel("cart"), false, 7);
+            CheckPin("cart", Aim(_grids["cart"], new Vector3I(0, 7, 4)), false, 7);
+            CheckPin("slope", Aim(_grids["slope"], Vector3I.Zero), true, 1);
+            CheckPin("dirt", Wheel("dirt"), true, 7);
+            foreach (var name in new[] { "air", "mixed" })
+            {
+                var unclear = _service.Measure(_owner, Aim(_grids[name], Vector3I.Zero));
+                Require(unclear.Survey != null && unclear.Survey.Kind == SupportKind.Uncertain && unclear.Pin == null,
+                    name + " should be uncertain: " + unclear.Failure);
+                MyLog.Default.WriteLineAndConsole("ScrapyardTests: live-selection " + name + " " + Evidence(unclear.Survey) + " " + unclear.Failure);
+                if (name == "mixed") Require(unclear.Survey.Floor > 0 && unclear.Survey.Terrain > 0, "Mixed contacts missing");
+            }
+            Require(_gear.IsLocked && _gear.GetAttachedEntity() == _grids["bed"], "Gear did not lock onto its bed");
+            var inside = _service.Measure(_owner, new SelectionRay(_grids["bed"].WorldMatrix.Translation, -_grids["bed"].WorldMatrix.Up));
+            Require(inside.Pin == null, "Ray inside the bed passed through the terrain");
+            MyLog.Default.WriteLineAndConsole("ScrapyardTests: live-selection inside bed " + inside.Failure);
+            var parked = _service.Measure(_owner, Aim(_grids["gear"], Vector3I.Up), PinMode.Fixed);
+            Require(parked.Pin != null && parked.Child.Count == 1, "Locked gear joined its bed: " + parked.Failure);
+            var named = _service.Measure(_owner, Wheel("cart"), PinMode.Ground, "(NPC-SY) Hangar #01");
+            Require(named.Pin != null && named.Child.Source == FrameSource.LiveOverride && named.Child.Pose.RequiresGround,
+                "Live named override: " + named.Failure);
+        }
+
+        private void CheckNeighbour()
+        {
+            var wheel = _grids["station-wheel5"];
+            var side = wheel.WorldMatrix.Up;
+            var centre = wheel.GridIntegerToWorld(new Vector3I(1, 0, 1));
+            foreach (double x in new[] { 0.0, 0.45 })
+            {
+                var ray = new SelectionRay(centre + side * 2 + wheel.WorldMatrix.Right * x, -side);
+                IHitInfo hit;
+                Require(MyAPIGateway.Physics.CastRay(ray.Origin, centre + wheel.WorldMatrix.Right * x, out hit), "No side hit");
+                var pin = _service.Measure(_owner, ray);
+                var cell = wheel.WorldToGridInteger(hit.Position);
+                bool occupied = wheel.GetCubeBlock(cell) != null;
+                Require(hit.HitEntity == wheel && cell.Y == 1 && occupied == (x == 0), "Wheel fixture missed its neighbour");
+                Require(pin.Pin == null && pin.Failure != null && pin.Failure.StartsWith("Ambiguous or missing block"),
+                    "Unproven block accepted on the wheel: " + pin.Failure);
+                MyLog.Default.WriteLineAndConsole("ScrapyardTests: live-selection wheel neighbour " + cell +
+                    " occupied=" + occupied + " " + pin.Failure);
+            }
+        }
+
+        private static string Evidence(Support s)
+        {
+            return "samples=" + s.Samples + " grid=" + s.Floor + " terrain=" + s.Terrain +
+                " gap(m)=" + s.MinGap + ".." + s.MaxGap;
+        }
+
+        private void CheckPin(string name, SelectionRay ray, bool ground, int count)
+        {
+            var r = _service.Measure(_owner, ray);
+            var s = r.Survey;
+            string detail = name + " " + (r.Failure ?? r.Reason) + (s == null ? " no survey" : " " + Evidence(s));
+            MyLog.Default.WriteLineAndConsole("ScrapyardTests: live-selection " + detail +
+                (r.Child == null ? "" : " hit=" + r.Child.Hit + " block=" + r.Child.Block + " grids=" + r.Child.Count));
+            Require(r.Failure == null && r.Pin.Placement.OnGround == ground && r.Generation == _generation &&
+                r.Child.Count == count && r.Child.Reference == _grids[name].EntityId && (s == null) == (name == "station"), detail);
+        }
+
+        // Use the tracking case's real spawned Farm before it starts removing grids.
+        // Aim at the centres of occupied cells just outside the face of the nearest layer.
+        internal static string Farm(ClusterTable table, ClusterRecord record, ClusterPlan plan)
+        {
+            var player = new object();
+            var access = new SelectionAccess(() => 1, () => false, id => player, id => true, id => null);
+            var world = new SelectionWorld(access, null);
+            var service = new SelectionService(world, ScrapyardSession.Content, table);
+            var owner = access.Local();
+            try
+            {
+                long generation = 0;
+                foreach (int piece in new[] { 0, 1, 3 })
+                {
+                    var structure = plan.Pieces[piece].Structure;
+                    var row = record.Grids.Find(x => x.Piece == piece && x.Grid == LivePiece.SpawnReference(structure.Piece));
+                    if (row == null) return "Missing tracked reference " + structure.Id;
+                    var grid = (IMyCubeGrid)MyAPIGateway.Entities.GetEntityById(row.EntityId);
+                    var blocks = new List<IMySlimBlock>();
+                    grid.GetBlocks(blocks);
+                    SelectionResult result = null;
+                    var ray = default(SelectionRay);
+                    var up = plan.Pieces[piece].World.Up;
+                    blocks.Sort((a, b) => Vector3D.Dot(grid.GridIntegerToWorld(b.Min) - grid.GridIntegerToWorld(a.Min), up).CompareTo(0.0));
+                    for (int j = 0; j < Math.Min(16, blocks.Count); j++)
+                    {
+                        Vector3D point = grid.GridIntegerToWorld(blocks[j].Min);
+                        ray = new SelectionRay(point + up * (grid.GridSize * 0.8), -up);
+                        result = piece == 0 ? service.From(owner, ray) : service.Measure(owner, ray, PinMode.Fixed);
+                        if (result.Failure == null && (piece == 0 ? result.Parent : result.Child).Reference == row.EntityId) break;
+                    }
+                    if (result == null || result.Failure != null) return "Tracked " + structure.Id + ": " + result?.Failure;
+                    var selected = piece == 0 ? result.Parent : result.Child;
+                    if (selected.Source != FrameSource.Tracked || selected.Reference != row.EntityId || selected.Key != structure.Key
+                        || selected.Pose.Measure != structure.Piece || result.Parent.Key != plan.Pieces[0].Structure.Key)
+                        return "Wrong tracked frame for " + structure.Id;
+                    if (piece == 0)
+                    {
+                        // A stale row for a lost member must invalidate even an otherwise valid real pick.
+                        var stale = new ClusterRecord { Id = record.Id, Grids = new List<TrackedGrid>(record.Grids) };
+                        stale.Grids.Add(new TrackedGrid { Piece = piece, Grid = structure.Piece.Grids.Count, Structure = row.Structure, EntityId = -1 });
+                        var partial = new ClusterTable(0, record.Id + 1, new[] { stale }, new EndedCluster[0]);
+                        LiveGroup snapshot;
+                        LivePiece invalid;
+                        Vector3D end;
+                        if (!ray.End(out end) || world.Pick(owner, ray.Origin, end, out snapshot) != null ||
+                            LivePiece.Resolve(snapshot, null, ScrapyardSession.Content, partial, out invalid) == null)
+                            return "Lost tracked member was accepted";
+                        generation = result.Generation;
+                        if ((selected.World.Translation - plan.Pieces[0].World.Translation).Length() > 0.02)
+                            return "Shifted hangar pivot lost";
+                    }
+                    else if (result.Generation != generation || result.Pin == null) return "Lost tracked parent.";
+                }
+                MyLog.Default.WriteLineAndConsole("ScrapyardTests: live-selection tracked Farm pivot and two children passed");
+                return null;
+            }
+            finally { service.Unload(); }
+        }
+
+        private void Split()
+        {
+            var grid = _grids["parent"];
+            var remove = new List<IMySlimBlock>();
+            for (int z = -2; z <= 2; z++) remove.Add(grid.GetCubeBlock(new Vector3I(2, 0, z)));
+            _part = grid.Split(remove);
+            Require(_part != null, "Split failed");
+            _owned.Add(_part);
+            _service.Sweep();
+            Require(_service.Count == 0, "Split retained the original");
+        }
+
+        private void Merge()
+        {
+            var grid = _grids["parent"];
+            Select(Aim(grid, Vector3I.Zero));
+            Vector3I offset = grid.WorldToGridInteger(_part.WorldMatrix.Translation);
+            Require(grid.CanMergeCubes(_part, offset) && grid.MergeGrid_MergeBlock(_part, offset) == grid, "Merge failed");
+        }
+
+        private void Start()
+        {
+            _planet = ClusterPlansTest.FindPlanet();
+            _planets = new GameDirectorWorld(null);
+            var player = new object();
+            var guest = new Scrapyard.Engine.Reports.ReportPeer(Guid.NewGuid());
+            var access = new SelectionAccess(() => 1, () => true, id => player, id => id == 1 || id == 2, id => guest);
+            _second = access.Guest(2, guest.Key);
+            _owner = access.Local();
+            _service = new SelectionService(new SelectionWorld(access, _planets), ScrapyardSession.Content, new ClusterTable());
+            MatrixD site = Site(0);
+            Plate("parent", site, 35, 2, true);
+            Plate("air", site, 225, 1, false);
+            Plate("bed", site, 10, 4, true);
+            Plate("gear", site, 10.55, 0, false);
+            _gear = (IMyLandingGear)_grids["gear"].GetCubeBlock(Vector3I.Zero).FatBlock;
+            _gear.AutoLock = true;
+            MatrixD station = Site(2);
+            Vehicle(station, "station");
+            station.Translation -= station.Forward * 8;
+            Vehicle(station, "cart");
+            Plate("slope", Site(3), 1.05, 2, false);
+            Vehicle(Site(27), "dirt");
+            Plate("half", Site(28), -0.20, 6, true);
+            Plate("mixed", Site(28), 1.05, 2, false);
+        }
+
+        private MatrixD Site(int i)
+        {
+            var centre = _planet.WorldMatrix.Translation;
+            var p = centre + Vector3D.Normalize(new Vector3D(1, Math.Sin(0.06 * i) * 0.07, 0.003 * i)) * _planet.AverageRadius;
+            p = _planet.GetClosestSurfacePointGlobal(ref p);
+            var up = Vector3D.Normalize(p - centre);
+            return MatrixD.CreateWorld(p, Vector3D.Normalize(Vector3D.Cross(up, Vector3D.Up)), up);
+        }
+
+        private void Keep(string name, IMyCubeGrid grid)
+        {
+            _owned.Add(grid);
+            _grids.Add(name, grid);
+        }
+
+        private void Plate(string name, MatrixD pose, double height, int n, bool stationary)
+        {
+            var grid = new MyObjectBuilder_CubeGrid {
+                GridSizeEnum = MyCubeSize.Small,
+                DisplayName = name,
+                IsStatic = stationary,
+                CreatePhysics = true,
+                PersistentFlags = MyPersistentEntityFlags2.InScene | MyPersistentEntityFlags2.CastShadows,
+                PositionAndOrientation = new MyPositionAndOrientation(pose.Translation + pose.Up * height, pose.Forward, pose.Up)
+            };
+            for (int x = name == "half" ? 0 : -n; x <= n; x++)
+                for (int z = -n; z <= n; z++)
+                    grid.CubeBlocks.Add(Armour(x, 0, z));
+            if (name == "gear")
+            {
+                grid.CubeBlocks.Clear();
+                grid.CubeBlocks.Add(new MyObjectBuilder_LandingGear { SubtypeName = "SmallBlockSmallMagneticPlate",
+                    BlockOrientation = new SerializableBlockOrientation(Base6Directions.Direction.Forward, Base6Directions.Direction.Up) });
+                grid.CubeBlocks.Add(Armour(0, 1, 0));
+            }
+            MyAPIGateway.Entities.RemapObjectBuilder(grid);
+            Keep(name, (IMyCubeGrid)MyAPIGateway.Entities.CreateFromObjectBuilderAndAdd(grid));
+        }
+
+        private MyObjectBuilder_CubeBlock Armour(int x, int y, int z)
+        {
+            var b = new MyObjectBuilder_CubeBlock { SubtypeName = "SmallBlockArmorBlock", Min = new Vector3I(x,y,z) };
+            b.BlockOrientation = new SerializableBlockOrientation(Base6Directions.Direction.Forward, Base6Directions.Direction.Up);
+            return b;
+        }
+
+        private void Vehicle(MatrixD pose, string name)
+        {
+            var source = MyDefinitionManager.Static.GetPrefabDefinition("(NPC-SY) Rail Bridge 1A").CubeGrids;
+            var builders = new List<MyObjectBuilder_EntityBase>();
+            var baseGrid = (MyObjectBuilder_CubeGrid)source[1].Clone();
+            baseGrid.CubeBlocks.RemoveAll(b => b.SubtypeName == null || !b.SubtypeName.StartsWith("OffroadSmallShortSuspension"));
+            baseGrid.ConveyorLines = null;
+            baseGrid.DisplayName = name;
+            baseGrid.Name = null;
+            baseGrid.IsStatic = name == "station";
+            if (baseGrid.IsStatic)
+            {
+                // A thin driving deck attached to the same chassis as the live wheel subgrids.
+                for (int y = 2; y <= 6; y++) baseGrid.CubeBlocks.Add(Armour(0, y, 4));
+                for (int z = 5; z < 12; z++) baseGrid.CubeBlocks.Add(Armour(0, 4, z));
+                for (int x = -8; x <= 8; x++)
+                    for (int z = 12; z <= 28; z++) baseGrid.CubeBlocks.Add(Armour(x, 4, z));
+                pose.Translation -= pose.Up * 0.35;
+            }
+            baseGrid.LinearVelocity = Vector3.Zero;
+            baseGrid.AngularVelocity = Vector3.Zero;
+            for (int z=0;z<=8;z++) baseGrid.CubeBlocks.Add(Armour(0,7,z));
+            var origin = pose.Translation + pose.Up * (1.9 - 3.5) + pose.Forward * 2;
+            baseGrid.PositionAndOrientation = new MyPositionAndOrientation(origin, pose.Forward, pose.Up);
+            builders.Add(baseGrid);
+            for (int i=0;i<6;i++)
+            {
+                var wheel = (MyObjectBuilder_CubeGrid)source[i+2].Clone();
+                var sign = i%2 == 0 ? -1 : 1;
+                double z = i < 2 ? 0 : (i == 2 || i == 4) ? 2 : 4;
+                var point = origin + pose.Right * (sign * 1.165) + pose.Up * 3.18 - pose.Forward * z;
+                wheel.PositionAndOrientation = new MyPositionAndOrientation(point, -pose.Up, pose.Right * sign);
+                if (name == "station" && i == 5) wheel.CubeBlocks.Add(Armour(1, 1, 1));
+                wheel.Name = null;
+                wheel.DisplayName = "wheel" + i;
+                wheel.LinearVelocity = Vector3.Zero;
+                wheel.AngularVelocity = Vector3.Zero;
+                builders.Add(wheel);
+            }
+            MyAPIGateway.Entities.RemapObjectBuilderCollection(builders);
+            foreach (var builder in builders)
+            {
+                var grid = (IMyCubeGrid)MyAPIGateway.Entities.CreateFromObjectBuilderAndAdd(builder);
+                Keep(builder == baseGrid ? name : name + "-" + grid.DisplayName, grid);
+            }
+        }
+    }
+}

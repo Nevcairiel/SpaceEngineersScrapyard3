@@ -22,6 +22,7 @@ director-measured
 pieces-stand
 example-clusters-planned
 pin-export
+live-selection
 example-clusters-stand
 loose-pieces-rest
 held-parent

@@ -172,6 +172,19 @@ namespace Scrapyard.Game.Directing
         /// </summary>
         public long PlanetAt(Vector3D position) => PlanetAt(position, true);
 
+        // Authoring cannot choose between overlapping gravity providers by distance.
+        internal PlanetGround OnlyPlanet(Vector3D position)
+        {
+            PlanetGround found = null;
+            foreach (var kept in _planets.Values)
+            {
+                if (!kept.Gravity.IsPositionInRange(position)) continue;
+                if (found != null || kept.Planet.MarkedForClose) return null;
+                found = kept.Ground;
+            }
+            return found;
+        }
+
         private long PlanetAt(Vector3D position, bool prune)
         {
             long best = 0;

@@ -153,7 +153,7 @@ namespace Scrapyard.Game
         public ScrapyardSession()
         {
             foreach (var guard in new[] { _trackerGuard, _spawnsGuard, _directorGuard, _lootGuard, _signalGuard,
-                _linkGuard, _receiveGuard, _drawGuard, _listenGuard, _reportsGuard })
+                _linkGuard, _receiveGuard, _drawGuard, _listenGuard, _reportsGuard, _selectionGuard })
                 guard.Write = Important;
             _trackerCaught = e => _trackerGuard.Caught(e, _updates);
             _directorCaught = e => _directorGuard.Caught(e, _updates);
@@ -321,6 +321,11 @@ namespace Scrapyard.Game
                 // The director before the command server, which answers for it; in a guard of
                 // its own, so that one that cannot start leaves the commands without it.
                 StartDirector(tableRead && _unread == null);
+                if (tableRead && _unread == null)
+                {
+                    try { StartSelection(); }
+                    catch (Exception e) { _selectionGuard.Caught(e, _updates); StopSelection(); }
+                }
                 Commands = new CommandServer(Content, new GameFactions(), Spawns, Tracking, MyAPIGateway.Session.IsUserAdmin, Director, _world, Loot.IsPending, SettingsService);
                 Commands.Write = Important;
                 _validated = true;
@@ -329,7 +334,6 @@ namespace Scrapyard.Game
             catch (Exception e)
             {
                 // Without a tracker nothing is saved over the world's table, which stays as it was.
-                // The director goes first, as at unload: nothing hands the runner a plan after it.
                 Important(LogPrefix + "error: the engine could not start; it spawns and tracks nothing in this session: " + e);
                 Important(LogPrefix + "warning: join notices unavailable because startup failed");
                 Commands = null;
@@ -423,7 +427,8 @@ namespace Scrapyard.Game
         // own and its static cleared whatever the one before did.
         private void UnloadEngine()
         {
-            // The director and its world first: nothing hands the runner a plan after this.
+            // Selection borrows the director's world and tracking table, including during startup.
+            StopSelection();
             UnloadDirector();
 
             try
@@ -542,6 +547,11 @@ namespace Scrapyard.Game
             }
 
             UpdateReports();
+            if (_selection != null && _selection.Count != 0 && _updates % 60 == 0)
+            {
+                try { _selection.Sweep(); }
+                catch (Exception e) { _selectionGuard.Caught(e, _updates); }
+            }
             UpdateEngine(Tracking, _directorUpdate, Spawns, _trackerCaught, _directorCaught, _spawnsCaught, Loot, _lootCaught);
 
             if (_signals == null)

@@ -61,7 +61,7 @@ namespace Scrapyard.Engine.Authoring
 
         // Check the whole basis before repairing small drift. CreateWorld alone would
         // discard a reflected Right and silently accept scaled or skewed frames.
-        private static bool Rigid(MatrixD value, out MatrixD frame)
+        internal static bool Rigid(MatrixD value, out MatrixD frame)
         {
             frame = default(MatrixD);
             if (!value.IsValid() || value.M14 != 0 || value.M24 != 0 || value.M34 != 0 || value.M44 != 1)
