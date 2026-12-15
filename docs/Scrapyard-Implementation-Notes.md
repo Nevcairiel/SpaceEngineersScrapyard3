@@ -3,7 +3,7 @@
 These notes distinguish findings from the installed game code, automated
 test results and player observations. For the current baseline, start with
 the [current handoff](plans/2026-12-15-phase-11-handoff.md) and
-[Task 8a results](#phase-11-task-8a-static-measurement-references). The [design](Scrapyard-Reimplementation-Design.md)
+[Task 9 results](#phase-11-task-9-measurement-delivery). The [design](Scrapyard-Reimplementation-Design.md)
 also includes proposals for later phases.
 
 ## HUD markers: screen-space ModAPI (WF3)
@@ -5892,32 +5892,211 @@ Astra passed the implementation review and the final recheck of
 the remaining cart assertion and test evidence. The additional wheel
 radius probe followed that review.
 
-### Live selection and delivery
+### Phase 11 Task 9 measurement delivery
 
-**Planning inputs for Phase 11.** No measurement command has been
-implemented. The observations below identify code and reference uses
-to check when planning the client and server parts. The signal HUD
-reads the active camera locally. Its protocol does not send the
-camera to the server or return clipboard text.
+[Task 9 plan](plans/2026-12-15-phase-11-task-9-measurement-delivery.md)
+approved in `24d1d4d`. The active view now drives a private measurement.
+Aim at a solid face of a parent and enter `/sy measure from`. Aim at
+a separate child and enter `/sy measure`. Re-aim and repeat without
+selecting the parent again. Automatic mode explains the support it
+found. An uncertain result leaves the clipboard alone. For a dynamic
+child, `/sy measure fixed` preserves the full relative pose and
+`/sy measure ground` keeps horizontal offset and heading on a shared
+ground map. With no natural gravity the hint offers fixed only.
+Use `/sy measure clear` even without a camera.
 
-- Clipboard: `VRage.Utils.MyClipboardHelper.SetClipboard(string)` is usable from a mod; MES
-  calls it in several places (`Sync/ChatManager.cs`, `Sync/ChatMessage.cs`). It must run on the
-  admin's client. On a dedicated server the server computes the result and sends the text to
-  that client, as MES does with its `ClipboardPayload`.
-  The installed helper returns `void` and assigns the platform clipboard
-  property. A normal return alone cannot confirm the exact text arrived.
-  Hendrik verified the [Phase 11 probe](#phase-11-task-1-probe)
-  by pasting on both a local host and a stock dedicated client.
-- A spawned piece's grids are found through the cluster table (`ClusterTable.Find` by
-  entity id). Each grid's entry holds its piece, its structure and its index within its
-  prefab (`TrackedGrid.Grid`; -1 for a part that came loose), so the measure command can
-  find the prefab's reference grid among a piece's live grids. A grid the table does not
-  know (pasted, split, or of a cluster that has ended) is measured as it stands.
-- The server has no camera of a client: the view's position and direction (also in
-  spectator) must come with the command, as MES sends `Session.Camera.WorldMatrix`.
-  `CommandWire` carries a ticket and text only so far.
-- Grid selection: a ray from the camera, then the mechanical group of the hit grid (not the
-  logical or physical group, which would include connectors and landing gear).
+A hand-built pair needs no content IDs for a single pin. The optional
+`as "Mod/Structure ID"` applies loaded overrides to a live frame. It
+does not run prefab processing on the live build. A tracked piece
+can only confirm its own ID. An included wagon in either role gives
+values, the owning structure and a remedy, without XML. Its original
+bridge can still export against a separate structure. The session
+debug log can record the hit grid, block cell, definition and
+reference grid. Clipboard contents stay private.
+
+**Grid selection after the player check.** Hendrik could measure
+the drill ship in `SY11 Measure Local`. The Constructor and the
+other parked ship returned “Ambiguous or missing block”. The picker
+had already identified the grid. For most refused test rays it
+could not exclude the enlarged world bounds of a neighbouring block.
+The message did not indicate actual damage or missing blocks.
+
+Hendrik approved grid selection without requiring an exact block for
+measurement. Keep both identity fields absent when the two block
+lookups disagree or another model may own the point. Cell zero remains
+a valid known location. The From receipt remembers the original pick.
+Refresh the full mechanical group and frame without requiring the
+original block to remain. Do not infer a block from that receipt for
+loot or processing tools. A tie between distinct surfaces still
+requires a new aim.
+
+In `Smoke-Author9A` and `Smoke-Author9B`, replayed the same 100
+aims per grid in disposable copies of the creative template. Used
+20 block centres from each of five directions. Of 188 original block
+refusals, 154 came from competing model bounds and 34 from the
+intersection cross-check. The constructor went from 37 intended
+grid hits to 93. The drill ship went from 30 to 95 and the third ship
+from 33 to 98. Eight rays hit another grid first and six were refused
+in the revised run. The game still resolved 100 exact blocks. No new
+block identity was attributed to the other 186 successful picks.
+These samples are scripted rays, separate from the player's aims.
+
+**Execution.** In the installed game (01_211_019),
+`MySandboxGame` processes network traffic and GUI input in the update
+path. `MyAPIUtilities` invokes the chat delegate directly.
+`MyModAPIHelper.MyMultiplayer.HandleMessage` derives the secure sender
+and server direction from the event context. The authoring probe
+and the game HUD both read the active camera. Capture its world
+translation and forward once per pick, with the same 150 m reach.
+A server cannot independently confirm a guest's view. It verifies
+the caller and resolves all obstructions, hits and frames itself.
+
+Local hosts call the selection service directly, including online
+with guests. They need no signal registration or packet loopback.
+Guests use `SYME` v2 on reliable channel 21341. The `SYRP` report
+format is unchanged. Check the current peer, player, access and
+sequence on the server. A visibility change alone leaves the peer
+current. One queued operation per peer, eight in total and one
+guest operation per update. Allow one guest pick per 15 updates.
+Clear can supersede a queued pick. Server work expires after 60
+updates and client requests after 600. Deadlines use simulation
+updates, including when a world runs slowly.
+
+A request number, GUID, operation and connection or local session
+identify an answer. The From receipt adds its own request GUID,
+generation and stable parent identity. Losing From or Clear replies
+requires reselection. A failed replacement with the same generation
+keeps From. A stale selection, expired reply, changed mapping or
+wrong message family cannot grant a copy. Both paths use the same
+typed values and validate the role combination. Guest packets are
+limited to 4,096 bytes and carry numbers instead of markup. Format
+one pin locally with Task 7 precision checks. A newer report or
+child command cancels the previous copy. Repeat the command to retry
+an observable clipboard failure. A normal return from the game's
+void clipboard helper still requires a paste to verify.
+
+**Automated evidence.** Under `..\SY-Phase11-Work\Task9` see
+`Suite-20261215-162041`. Both schemas matched and the build had no
+warnings or errors. 3,665 x64 unit tests passed. The two Torch starts
+passed 38 and 6 cases at `2026-12-15T15:21:39.5577483Z` and
+`2026-12-15T15:24:53.0052650Z`. Both had zero content errors,
+warnings and session jobs. All 193 core and 237 additional file
+hashes matched after the run. The server stopped. The injected
+clients exercised the actual selection adapter on parked and
+terrain-supported carts, mixed support and the bridge. Both wagon
+roles kept the clipboard marker through a late export. See
+`Regression-162127` and `mutations-access.log` for twelve deliberate
+regressions covering sender, generation, eligibility, ticket, parent,
+copy ownership, overlapping grids, duplicate primary groups, access
+loss, failed previews, absent hit cells and a queued replacement during a sweep.
+
+The first review found missing consistency checks across grid roles,
+an observed demotion that could leave work alive until the next sweep
+and a stale preview after a clipboard exception. Those paths now
+reject overlapping hit/reference IDs or two primary groups of one
+piece, retire the denied owner's queue and selection immediately,
+and clear only the failed preview. The next review found that a
+queued From could survive a demotion first observed in a sweep.
+A lost owner now also loses pending work, including when a report
+check observes loss of access. The replay counter stays with the
+peer. The tests cover promotion before the next update.
+
+In the separate `ManualFinal` fixture the hand-built shed and rover had no
+registered definitions at measurement. Direct and guest paths returned
+byte-identical fixed pins. Loading them into matching structures at a
+second site reproduced the offset (3, 2.5, 5) m within 1 mm and the
+right-facing rotation. The fixture supplied camera, support and
+clipboard. Fifty guest commands using prepared snapshots of a
+7,921-block parent and 16-block child averaged 348,154 allocated bytes
+and 4.36 ms including the test harness. This excludes game enumeration.
+
+In `Smoke-Delivery9A/Keen-1.txt` eight supplied guests queued picks on
+a real 7,921-block plate. A simulated queue drained in eight server
+updates. This scratch probe invoked the updates consecutively within
+one test tick. Initial selection peaked at 14.35 ms. The two passes
+refreshing that parent and automatically measuring a wheeled cart
+peaked at 6.58 and 5.89 ms per operation. These timings do not include
+network latency or measure a full simulation tick.
+
+**Automatic support on irregular builds.** In `SY11 Measure Local`
+Hendrik found the revised picker more reliable with explicit fixed
+placement. Automatic mode still refused parked ships. In a separate
+copy of the template, `Smoke-Author9C` found five grid contacts of 12
+samples on the drill ship, one of 16 on the Constructor and three of
+14 on the other ship. No terrain contacts. The upward ray sometimes
+missed the sampled block's collision surface. On the third ship seven
+downward rays missed the one-metre range, then found the deck at
+1.04–1.98 m in a longer diagnostic cast. These samples were under
+high sections of the hull.
+
+All seven landing gears were unlocked. Prioritizing their centres
+and looking three metres down in `Smoke-Author9D` still missed some
+undersides. Two off-centre samples on each gear and connector in
+`Smoke-Author9E` found nine clear contacts each on two ships, still
+only one on the Constructor. A diagnostic 9 × 9 sweep around each
+of its two landing gear centres in `Smoke-Author9F` found minimum
+gaps of 125 and 129 mm respectively. This exceeds the current
+100 mm window. The diagnostic probes did not change production
+contact tolerance or bypass uncertainty. Task 9 now explains the
+miss, counts grid and terrain contacts and gives the manual modes.
+Use `/sy measure fixed` for a parked dynamic ship on a platform.
+
+**Player checks.** The disposable creative world `SY11 Measure Local`
+uses local copies of all 193 core and 21 example files. The stock
+client loaded 14 structures, five pools and two themes with zero
+content errors or warnings. Hendrik tested `Measure-01` and
+`Measure-03` offline. The revised picker worked better with explicit
+fixed mode. The automatic support issue is assigned to the separate
+[Task 9a investigation](plans/2026-12-14-phase-11-authoring-and-settings.md#task-9a--recognize-support-under-irregular-builds).
+The offline package was subsequently refreshed to `Measure-04`.
+The final review passed after the sweep and report access changes.
+
+**Workshop and pause.** With Hendrik's approval, after the suite
+and independent recheck, updated only the existing Unlisted core
+item `3856055120` to `Measure-04`. Its manifest SHA-256 begins
+`933ECD93ADBC`. See `update-Measure-162612.txt` and
+`verify-Measure-162613.txt`. The dedicated test instance downloaded
+all 193 core and 21 unchanged example files with matching hashes.
+Hendrik requested a pause during startup. Stopped the player server
+before a client joined. The original configuration hash matched,
+both servers were stopped and UDP port 27017 was free.
+
+**Dedicated client, Measure-04.** At Hendrik's request the player
+server resumed on loopback with an admin entry and no password.
+The server and stock client both matched all 193 core and 21 example
+files, with no extras. See `Measure-04-02-Server-hashes.txt`,
+`Measure-04-02-Client-hashes.txt` and `Measure-04-02-server.txt`.
+Hendrik selected EarthEasyStation, measured Deterrent mk.1 with
+`/sy measure fixed` and confirmed the pin pasted correctly. After
+disconnect and autosave the player server stopped and its configuration
+matched the original. The dedicated client ground paste, positive
+cockpit and camera block hits, and online host and guest checks
+remain separate observations.
+
+**Chat cleanup, Measure-05.** The screenshot of that session showed
+long numeric entity IDs crowding out the grid count and the two
+rotation vectors running together. Keep those IDs in identity checks
+and debug logging. Chat now uses names, numbering duplicates only
+within the reply. A distinct reference gets its own row. From and
+Measured precede the values. Forward, Up and ground yaw start on
+separate lines. The helper warning appears once for identical warnings.
+The XML formatter and numeric precision are unchanged.
+
+The compiled formatter with the screenshot values yielded seven
+rows. Using the installed font metrics normalized to the original
+XYZ row, the longest line was about 445 pixels. See `ChatPreview`.
+Hendrik confirmed in `SY11 Measure Local` that the revised
+`Measure-05` output was readable and fit without wrapping at his
+current UI scale. The Workshop item remains on `Measure-04`.
+
+Both schemas matched. The analyzer build was clean and all 3,668
+unit tests passed. The two Torch starts at `2026-12-15T17:06:05.6510016Z`
+and `2026-12-15T17:09:24.7012122Z` passed 38 and 6 cases.
+See `Suite-20261215-180506` for both reports, logs and before/after
+hashes. The three deliberate regressions in `Regression-180637`
+restored raw IDs, put both axes on one line or removed the first
+duplicate label. Each failed its targeted test. Astra passed the
+chat recheck against the tested files and the sample output.
 
 ## Testing and tooling (design §13a)
 

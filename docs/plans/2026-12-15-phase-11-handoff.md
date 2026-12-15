@@ -1,14 +1,28 @@
 # Scrapyard handoff — Phase 11
 
-**Checkpoint on 2026-12-15.** Task 8a implements static measurement
-references and inspection of independent groups. See the
-[results](../Scrapyard-Implementation-Notes.md#phase-11-task-8a-static-measurement-references).
+**Checkpoint on 2026-12-15.** Task 9 connects chat to selection and
+clipboard delivery. See the [results](../Scrapyard-Implementation-Notes.md#phase-11-task-9-measurement-delivery).
 
 [Baseline](#tested-baseline) · [Commit history](#completed-work) ·
 [Decisions](#decisions-to-carry-forward) · [Testing](#evidence-and-player-testing) ·
 [Code guide](#code-and-game-constraints)
 
-## Resume with Task 9
+## Resume with Task 9a
+
+Review the [irregular support investigation](2026-12-14-phase-11-authoring-and-settings.md#task-9a--recognize-support-under-irregular-builds)
+before starting selection previews. The separate Task 9a draft is
+pending review and approval.
+
+**Dedicated check complete for fixed placement.** Hendrik connected
+to `SY11 Measure` on the stock client, measured a separate ship and
+confirmed the fixed pin pasted correctly. All 193 core and 21 example
+files matched on the client and server. After disconnect the player
+server stopped, the original configuration matched its backup and
+port 27017 was free. Workshop remains on `Measure-04`.
+
+**Local chat layout verified.** Hendrik confirmed that the revised
+`Measure-05` output fit without wrapping in `SY11 Measure Local`.
+Confirm the package separately before any later Workshop update.
 
 Start with `git status -sb` and `git log -5 --oneline`. Check the
 [working agreement](#working-agreement). Only `SelectionOutcome.Exportable`
@@ -23,20 +37,30 @@ vehicle in the same pose for the baseline. Investigate mismatches in
 [Task 10a](2026-12-14-phase-11-authoring-and-settings.md#task-10a--investigate-wheel-clearance-on-fixed-pins)
 after the Task 10 chat and drawing checkpoint.
 
-Read the [Task 9 plan](2026-12-15-phase-11-task-9-measurement-delivery.md)
-and [phase scope](2026-12-14-phase-11-authoring-and-settings.md#task-9--deliver-the-measurement-to-the-requesting-client).
-Check approval and commit the reviewed plan before implementation. Use
-`ScrapyardSession.LocalAuthor()` when the local player hosts the world,
-offline or online. Invoke `Selection.From`, `Measure` and `Clear` directly.
-Only a remote guest sends a ray. Authenticate with `GuestAuthor` using
-the transport sender and current peer key. Bound requests before world
-work. Test a host and guest together. Keep the current-pivot note,
-motion and processing warnings, placement reason and uncertainty guidance.
-Only exportable results can touch the clipboard. Carry both selection
-descriptions through Task 9 for the From and Measured HUD rows in
-Tasks 10 and 12. Do not duplicate the equipped panel in chat.
+For remaining [Task 9](2026-12-15-phase-11-task-9-measurement-delivery.md)
+player checks, keep the report and measurement clipboard tests
+separate. For each host and guest check, record the camera view,
+hit grid, optional block cell, reference, reason and actual paste.
+A definite grid hit now suffices for measurement. An unknown block
+remains absent, including on the wire. Exact block tools must not
+treat a grid-only hit as a block.
+`/sy debug on` enables the hit trace. Restore the original setting
+afterwards. Only an explicit exportable measurement copies XML.
+
+For [Task 10](2026-12-14-phase-11-authoring-and-settings.md#task-10--draw-selections-and-preview-structures),
+use `MeasureClient.From` and `Last` for the two confirmed roles.
+Keep the hit grid separate from the reference. Add drawing geometry,
+follow the measurement reference, and hide stale frames. Leave the
+equipped panel to Task 12.
 
 ## Tested baseline
+
+After chat cleanup Task 9 passed 3,668 unit tests and 44 Torch cases
+(38 + 6) in `..\SY-Phase11-Work\Task9\Suite-20261215-180506`.
+The original `Measure-04` passed 3,665 unit tests and 44 Torch cases in
+`..\SY-Phase11-Work\Task9\Suite-20261215-162041`. See `Regression-162127`
+for the twelve mutations. `Measure-04` contains 193 core files. The
+disposable offline world is `SY11 Measure Local`.
 
 Task 8a passed 3,613 unit tests and 44 Torch cases (38 + 6) with
 `..\SY-Phase11-Work\Task8a\Suite-20261215-151947`. The sibling
@@ -51,7 +75,7 @@ is under `..\SY-Phase11-Work\Task8\Suite-20261215-135631`. The sibling
 `Smoke-GroundT8A` and `Smoke-GroundT8B` directories contain calibration
 logs. `Regression-135651` holds the seven deliberate failures. The headless
 cases supply rays and callers. Test the actual camera, host roles, guest
-delivery and clipboard in Task 9. Workshop still has `Reports-05`.
+delivery and clipboard in Task 9.
 
 Task 7 passed 3,514 unit tests and 43 Torch cases (37 + 6). Evidence
 is under `..\SY-Phase11-Work\Task7\Suite-20261215-122211`. No player
@@ -108,6 +132,7 @@ sets the order and includes the checkpoint after Task 10.
 | [7 Relative placement](../Scrapyard-Implementation-Notes.md#phase-11-task-7-relative-placement) | [`37d4521`](2026-12-15-phase-11-task-7-relative-placement.md) | `0d37619` | [`6eb0279`](../Scrapyard-Implementation-Notes.md#phase-11-task-7-relative-placement) |
 | [8 Live selection](../Scrapyard-Implementation-Notes.md#phase-11-task-8-live-selection) | [`2d3f604`](2026-12-15-phase-11-task-8-live-selection.md) | `e332392` | [`d039b07`](../Scrapyard-Implementation-Notes.md#phase-11-task-8-live-selection) |
 | [8a Static references](../Scrapyard-Implementation-Notes.md#phase-11-task-8a-static-measurement-references) | [`91a6a5c`](2026-12-15-phase-11-task-8a-static-reference.md) | `e10a2b9` | [`e215520`](../Scrapyard-Implementation-Notes.md#phase-11-task-8a-static-measurement-references) |
+| [9 Measurement delivery](../Scrapyard-Implementation-Notes.md#phase-11-task-9-measurement-delivery) | [`24d1d4d`](2026-12-15-phase-11-task-9-measurement-delivery.md) | `2b63533` | This commit |
 
 The [Task 5a plan](2026-12-15-phase-11-task-5a-content-schema.md)
 includes amendments `1d205d9` and `f91d93c` for shared validation and
@@ -214,7 +239,7 @@ review the whole phase and refresh the design, notes, roadmap and handoff.
   and [test item registry](../../tools/WorkshopTestItems.json). Confirm
   staged files and targets before each upload. Verify downloads and record
   hashes. Test items may retain tested builds. Unlisted core `3856055120`
-  holds Task 6's 175-file `Reports-05` build. Example `3856055153` and
+  holds Task 9's 193-file `Measure-04` build. Example `3856055153` and
   probe `3855806580` were unchanged.
 
 ### Open player checks

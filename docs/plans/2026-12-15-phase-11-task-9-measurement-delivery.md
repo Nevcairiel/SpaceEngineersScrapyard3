@@ -9,6 +9,13 @@ and placement decisions. This task connects [the authoring commands](2026-12-14-
 to the actual camera, private feedback and clipboard. Follow the
 [working agreement](2026-12-15-phase-11-handoff.md#working-agreement).
 
+**Player-test amendment, 2026-12-15.** Hendrik approved a definite
+grid hit for measurement when the game cannot prove the exact block.
+Keep the first-obstruction and competing-grid checks. Treat cell
+and block as optional evidence of the original pick. Never substitute
+a guessed cell. Future block-specific tools still require a confirmed
+block. This supersedes Task 8's refusal for ambiguity within one grid.
+
 ## Author workflow
 
 Build a shed and park a vehicle inside it in creative mode. They can
@@ -142,7 +149,7 @@ Stay silent on supersession or lost access. Ignore all later replies.
   indices. On both clients compare the returned parent to the confirmed
   From before displaying values or exporting. Require identical source,
   owner and optional slot keys, cluster, piece, component, selected
-  count, hit grid and cell, and reference grid. Use exact identities,
+  count, hit grid, any confirmed cell and block, and reference grid. Use exact identities,
   never shortened display labels. Motion and display names may change.
   A matching ticket and generation cannot override a mismatch. Discard
   the result without repainting or copying and require reselection.
@@ -195,7 +202,7 @@ Fit the worst case in tests or return a small correlated failure.
   Failures and uncertainty carry no placement. Reject unknown or
   contradictory outcomes rather than downgrading them.
 - Project `LivePiece` to compact role data. Carry hit and reference grid
-  IDs and labels, hit cell and block, source, owner and component
+  IDs and labels, optional hit cell and block, source, owner and component
   identity, optional slot identity, selected and prefab counts where
   known, static requirement, motion, typed notice and relevant warning.
   Preserve the distinction between owner and key. Use these same

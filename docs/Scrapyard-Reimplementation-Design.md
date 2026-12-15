@@ -1,6 +1,6 @@
 # Scrapyard rebuild without MES: design
 
-**Status, 2026-12-15.** Phase 11 is complete through Task 8a. This document also
+**Status, 2026-12-15.** Phase 11 Task 9 has passed automated checks. This document also
 describes intended features for later phases. The
 [current handoff](plans/2026-12-15-phase-11-handoff.md) records the
 tested baseline and the [roadmap](plans/2026-12-09-roadmap.md#phase-11-planning-inputs)
@@ -2214,14 +2214,24 @@ over 240 KiB is refused in full.
   and [live selection](Scrapyard-Implementation-Notes.md#phase-11-task-8-live-selection)
   are implemented. The local host can call the same world service
   directly in offline and online worlds. Guests need a current session
-  on the server. Task 9 adds chat, the active camera and clipboard.
+  on the server. [Task 9](Scrapyard-Implementation-Notes.md#phase-11-task-9-measurement-delivery)
+  uses the active camera for each chat pick. Use `/sy measure from`,
+  `/sy measure [ground | fixed]` and `/sy measure clear`. Both picked
+  roles support `as <structure>`. Hand-built groups can supply one pin
+  before either structure exists in content. Each client validates
+  the returned roles and placement, then formats eligible XML locally.
+  Only the latest copy request across reports and measurements can
+  write to that client's clipboard.
   A ground measurement of current pivots describes a
   new layout. A previous standing displacement or a fixed ancestor's
   frame can change the original map offset.
   - *Handheld selection.* Cycle From, Measure, Add and Export.
     Select the hangar in From, then the car in Measure. The parent
     stays selected for subsequent children.
-  - *From a grid to a piece.* A ray from the admin's view picks a grid. It is extended to
+  - *From a grid to a piece.* The nearest unambiguous grid hit is
+    enough for measurement. If the exact block is uncertain, omit its
+    identity. Never look past a closer obstruction. Block-specific tools
+    still need a confirmed block. A grid selection is extended to
     every grid mechanically joined to it (rotors, pistons, hinges, wheels). Connectors and
     locked landing gear don't join pieces, so a car parked with its gear locked to the floor
     is its own piece.

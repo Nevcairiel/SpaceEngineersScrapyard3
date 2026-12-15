@@ -98,7 +98,7 @@ Code paths below are relative to the
 | 5a | Content schema metadata | Cover every manifest and content XML element and attribute, including context-specific rules. |
 | 5b | Valid content regression coverage | Compare the complete resolved values and their sources for both sets of valid XML examples. |
 | 6 | Diagnostics | Check personal director status in chat, copy a runtime report and trace validation errors to their sources. |
-| 7–10, including 8a | Authoring checkpoint | Reproduce the car in the hangar from chat and verify settings independently of the handheld item. |
+| 7–10, including 8a and 9a | Authoring checkpoint | Reproduce the car in the hangar from chat and verify settings independently of the handheld item. |
 | 10a | Wheel clearance investigation | Establish when a measured vehicle spawns above or inside a deck and recommend how to handle it. |
 | 11 | Batch measurement | Copy several complete slots for one parent in selection order. |
 | 12 | Handheld authoring tool | Grant and equip one item, measure and export, then re-equip with the last choices intact. |
@@ -978,6 +978,8 @@ and chat delivery separate.
 
 See the [Task 9 plan](2026-12-15-phase-11-task-9-measurement-delivery.md)
 for command forms, selection lifetime, clipboard ownership and player checks.
+[Task 9 results](../Scrapyard-Implementation-Notes.md#phase-11-task-9-measurement-delivery)
+separate automated evidence from stock-client observations.
 
 Run the hangar workflow as a local host both offline and online.
 Pass the active camera ray directly to the Task 8 operation. Exercise
@@ -1024,9 +1026,19 @@ clipboard and verify it survives an independent group in either role,
 including a late reply from an earlier exportable measurement.
 On the stock client, aim from a cockpit and then through a camera block
 at distinct known targets within range. Verify a positive hit from each
-view against the server's grid and block ids. Also start a ray inside
+view against the server's grid ID and, when confirmed, the block cell.
+Accept a definite grid hit for measurement even if the exact block
+cannot be identified. Keep refusing ties between grids and preserve
+the first obstruction. Also start a ray inside
 the viewer's own grid. Record the first obstruction and check the
 self-hit rule before accepting a target beyond it.
+
+### Task 9a — Recognize support under irregular builds
+
+Use the [Task 9 player findings](../Scrapyard-Implementation-Notes.md#phase-11-task-9-measurement-delivery)
+to calibrate support detection on ships, rovers and plain hulls.
+Preserve explicit fixed and ground placement. Treat the choice of
+mode separately from Task 10a's saved wheel clearance.
 
 ### Task 10 — Draw selections and preview structures
 
