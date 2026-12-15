@@ -863,9 +863,16 @@ Compare transforms before physics settles the grids.
 
 ### Task 8 — Select live pieces and retain the parent
 
-- Accept a supplied camera origin and direction at the server boundary.
-  Use known rays in unit and Torch tests. Task 9 transports the actual
-  client's ray. Never infer a remote camera from the server's view.
+[Detailed Task 8 plan](2026-12-15-phase-11-task-8-live-selection.md)
+
+**Primary workflow.** Measure nearby pieces directly when the local
+player hosts the world, whether offline or online. Only remote players
+need a network request. Distant targets are outside Measure acceptance.
+
+- Accept a supplied camera origin and direction on the world host.
+  Use known rays in unit and Torch tests. Task 9 passes the host’s
+  active camera ray directly and sends a guest’s ray to the same
+  service. Never infer a remote camera from the server’s view.
 - Cast from the requesting admin's active camera with a finite,
   bounded ray. Resolve the first valid hit on the server. Check misses,
   obstructions, self hits, unavailable entities and range. Collect
@@ -935,18 +942,26 @@ same station floor. Only the vehicle should use fixed placement.
 
 ### Task 9 — Deliver the measurement to the requesting client
 
-Use the existing command parser and admin checks. Extend the Task 6
-request and clipboard path with distinct message kinds for camera
-requests and structured measurement results. A report response cannot
-satisfy a measurement request or vice versa.
+Run the hangar workflow as a local host both offline and online.
+Pass the active camera ray directly to the Task 8 operation. Exercise
+this with signal registration unavailable. Keep any remote guests’
+requests and results separate from the host’s.
 
-- Correlate requests to a connection and a fresh, single-use request
-  id. Install pending state before a synchronous host reply can arrive.
-  Check permissions on the server before doing work. Bound message
-  lengths, numbers, text, outstanding requests and timeout. Treat camera
-  input as untrusted. No stateful work on a worker thread.
-- Accept clipboard output only for the originating admin's explicit
-  pending measurement. Require server direction and a matching request.
+Use the existing command parser and admin checks. For remote guests,
+extend the Task 6 request and clipboard path with distinct message
+kinds for camera requests and structured measurement results. A
+report response cannot satisfy a measurement request or vice versa.
+
+- Correlate requests to a local session or remote connection and a
+  fresh, single-use request id. Install pending state before a
+  synchronous host reply can arrive. Check permissions on the world
+  host before doing work. Bound message lengths, numbers, text,
+  outstanding requests and timeout. Treat camera input as untrusted.
+  No stateful work on a worker thread.
+- Accept clipboard output only for the originating admin’s explicit
+  pending measurement. Match the request and its delivery path. A
+  direct host request accepts only its local result. A remote request
+  requires a reply from the server.
   Send only validated placement data and format XML on the client
   with the tested formatter. Reject replayed or unsolicited replies.
   Clear pending state on cancel, timeout, disconnect or unload.
@@ -957,9 +972,10 @@ satisfy a measurement request or vice versa.
   Follow Task 6 for observable clipboard failures and retry. Never
   submit an error or partial XML to the clipboard.
 
-**Done when** the same workflow works in single player and on a stock
-dedicated client. Cover non-admin denial, malformed requests, late
-replies, clipboard failure and repeated requests with supplied transports.
+**Done when** the same workflow works offline, as the local host of
+an online world and on a stock client connected to a dedicated server.
+Cover non-admin denial, malformed requests, late replies, clipboard
+failure and repeated requests with supplied transports.
 On the stock client, aim from a cockpit and then through a camera block
 at distinct known targets within range. Verify a positive hit from each
 view against the server's grid and block ids. Also start a ray inside

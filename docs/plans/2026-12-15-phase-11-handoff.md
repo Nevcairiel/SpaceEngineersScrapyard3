@@ -1,7 +1,7 @@
 # Scrapyard handoff — Phase 11
 
-**Checkpoint on 2026-12-15.** Task 7 is approved. Next, plan live
-selection and support checks for Task 8.
+**Checkpoint on 2026-12-15.** Task 7 is committed. Next, review the
+[Task 8 plan](2026-12-15-phase-11-task-8-live-selection.md) for live selection and support checks.
 
 [Baseline](#tested-baseline) · [Commit history](#completed-work) ·
 [Decisions](#decisions-to-carry-forward) · [Testing](#evidence-and-player-testing) ·
@@ -13,6 +13,8 @@ Start with `git status -sb` and `git log -5 --oneline`. Read the
 [working agreement](#working-agreement) and the [Task 8 scope](2026-12-14-phase-11-authoring-and-settings.md#task-8--select-live-pieces-and-retain-the-parent).
 Use [Task 7's geometry](../Scrapyard-Implementation-Notes.md#phase-11-task-7-relative-placement)
 after verifying each original reference and the full mechanical group.
+Measure nearby pieces directly when the local player hosts the world,
+offline or online. Only remote guests need the network path.
 Revisit the Task 1 support probes before setting a contact threshold.
 Task 9 owns delivery to the requesting admin.
 
@@ -70,7 +72,7 @@ sets the order and includes the checkpoint after Task 10.
 | [5a Content schema](../Scrapyard-Implementation-Notes.md#phase-11-task-5a-content-schema) | `e06957e` | `5d8a1d0` | `bd37670` |
 | [5b Valid content](../Scrapyard-Implementation-Notes.md#phase-11-task-5b-valid-content) | [`db8fd09`](2026-12-15-phase-11-task-5b-valid-content.md) | `1a07937` | `3eb34c5` |
 | [6 Diagnostics and logging](../Scrapyard-Implementation-Notes.md#phase-11-task-6-diagnostics-and-logging) | [`98b9135`](2026-12-15-phase-11-task-6-diagnostics-and-logging.md) | `5f7e0b8` | [`e9abcd0`](../Scrapyard-Implementation-Notes.md#phase-11-task-6-diagnostics-and-logging) |
-| [7 Relative placement](../Scrapyard-Implementation-Notes.md#phase-11-task-7-relative-placement) | [`37d4521`](2026-12-15-phase-11-task-7-relative-placement.md) | `0d37619` | [Task 7 notes](../Scrapyard-Implementation-Notes.md#phase-11-task-7-relative-placement) |
+| [7 Relative placement](../Scrapyard-Implementation-Notes.md#phase-11-task-7-relative-placement) | [`37d4521`](2026-12-15-phase-11-task-7-relative-placement.md) | `0d37619` | [`6eb0279`](../Scrapyard-Implementation-Notes.md#phase-11-task-7-relative-placement) |
 
 The [Task 5a plan](2026-12-15-phase-11-task-5a-content-schema.md)
 includes amendments `1d205d9` and `f91d93c` for shared validation and
