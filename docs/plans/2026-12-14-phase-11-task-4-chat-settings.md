@@ -5,7 +5,7 @@ Base `9ef16ab`. This plan
 includes the recovery and test clarifications from the re-check.
 Follow the
 [phase contract](2026-12-14-phase-11-authoring-and-settings.md#task-4--edit-admin-world-settings-from-chat)
-and [working agreement](2026-12-14-phase-10-handoff.md#working-agreement).
+and [working agreement](2026-12-15-phase-11-handoff.md#working-agreement).
 Read the [command catalogue](../Scrapyard-Implementation-Notes.md#phase-11-task-3b-command-metadata)
 and [world storage](../Scrapyard-Implementation-Notes.md#phase-11-task-3-world-storage)
 results. Paths below are relative to the core script folder unless stated.

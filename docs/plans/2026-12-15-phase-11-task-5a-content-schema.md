@@ -4,7 +4,7 @@
 the editor schema during planning and assigned independent reviews to
 Astra until further notice. See the [phase contract](2026-12-14-phase-11-authoring-and-settings.md#task-5a--content-schema-metadata),
 [design §4.2](../Scrapyard-Reimplementation-Design.md) and
-[handoff](2026-12-14-phase-10-handoff.md#working-agreement).
+[handoff](2026-12-15-phase-11-handoff.md#working-agreement).
 
 ## Outcome
 

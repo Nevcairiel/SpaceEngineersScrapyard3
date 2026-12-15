@@ -2,9 +2,9 @@
 
 > **Written 2026-12-13.** Task 1, the spike, is done; its findings are below and in the
 > notes (*Loot*). Tasks 2 to 7 were written out after it and after Hendrik's answers, and
-> rewritten after Astra's review of the plan (19 findings). All tasks are done and the phase is closed (handoff:
-> `2026-12-13-phase-9-handoff.md`). No
-> question is open. Task 6 was cut in two after Astra's review of its text (tasks 6 and 7;
+> rewritten after Astra's review of the plan (19 findings). All tasks are done and the phase is closed.
+> See the [current handoff](2026-12-15-phase-11-handoff.md#loot-and-processing).
+> Task 6 was cut in two after Astra's review of its text (tasks 6 and 7;
 > the run by hand and the documents are task 11). After Astra's review of the whole phase
 > Hendrik decided (2026-12-13) that loot no longer clears an inventory: clearing becomes
 > a processing rule, applied to the prefab before it is spawned (task 8), and loot only

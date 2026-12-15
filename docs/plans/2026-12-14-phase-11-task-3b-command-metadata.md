@@ -4,7 +4,7 @@
 no blockers. This revision incorporates the review clarifications.
 Follow the
 [phase plan](2026-12-14-phase-11-authoring-and-settings.md#task-3b--command-metadata)
-and [working agreement](2026-12-14-phase-10-handoff.md#working-agreement).
+and [working agreement](2026-12-15-phase-11-handoff.md#working-agreement).
 Read the [Task 3a results](../Scrapyard-Implementation-Notes.md#phase-11-task-3a-compact-chat)
 for the private chat behaviour and stock-client evidence.
 

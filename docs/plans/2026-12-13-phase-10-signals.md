@@ -7,8 +7,9 @@ and approved the reviewed result on 2026-12-14. After the Task 7 and
 whole-phase reviews, Hendrik approved the camera amendment, Task 7
 result and Phase 10 closeout on 2026-12-14.
 
-The [handoff after Task 7](2026-12-14-phase-10-handoff.md#resume-with-phase-11)
-summarises the local commits, verified results and remaining player checks.
+The [solo results](../Scrapyard-Implementation-Notes.md#phase-10-task-7--solo-acceptance)
+and [current handoff](2026-12-15-phase-11-handoff.md#open-player-checks)
+record the player checks and remaining gaps.
 
 **Goal.** A player joins a dedicated server, sees a signal at the centre of a
 cluster, approaches it and discovers it for everyone. It stays gone through a
@@ -18,7 +19,8 @@ and distance without touching the player's GPS list.
 
 Read the design §4.2, §5.1–2, §8, §8a, §9, §10 and §13a, the implementation notes
 under *HUD markers*, *Marker sync*, *Admin commands*, *Persistence* and *Testing
-and tooling*, the roadmap's phase 10 points and the phase 9 handoff §3–7.
+and tooling*, the roadmap's phase 10 points and the
+[code and game constraints](2026-12-15-phase-11-handoff.md#code-and-game-constraints).
 
 ## How we work
 

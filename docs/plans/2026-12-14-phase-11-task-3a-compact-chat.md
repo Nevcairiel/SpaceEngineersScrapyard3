@@ -9,7 +9,7 @@ steps 2 and 5. Restore the original player server configuration.
 5.2 cleared the revised plan. Hendrik asked to proceed with concise replies,
 headings only for multiline answers and no duplicate confirmations.
 Follow the [phase plan](2026-12-14-phase-11-authoring-and-settings.md#task-3a--compact-chat-for-existing-and-new-commands)
-and the [working agreement](2026-12-14-phase-10-handoff.md#working-agreement).
+and the [working agreement](2026-12-15-phase-11-handoff.md#working-agreement).
 
 ## Player contract
 

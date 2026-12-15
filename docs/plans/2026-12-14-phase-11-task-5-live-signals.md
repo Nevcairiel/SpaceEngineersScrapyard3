@@ -2,7 +2,7 @@
 
 **Reviewed by Fable 5.2 and approved by Hendrik, 2026-12-14.** Base `620596d`. Read the
 [phase contract](2026-12-14-phase-11-authoring-and-settings.md#task-5--switch-signals-during-play),
-[handoff](2026-12-14-phase-10-handoff.md#working-agreement),
+[handoff](2026-12-15-phase-11-handoff.md#working-agreement),
 [settings results](../Scrapyard-Implementation-Notes.md#phase-11-task-4-chat-settings)
 and [signal protocol](../Scrapyard-Implementation-Notes.md#phase-10-task-5--registration-and-delivery-checks).
 Core paths below start in `mods/ScrapyardCore/Data/Scripts/Scrapyard`.
@@ -298,7 +298,7 @@ Task 1 tried the same interval with the authoring probe.
 ## 6. Stock client with Hendrik
 
 1. Follow the [Workshop procedure](2026-12-13-phase-10-signals.md#workshop-access)
-   and [handoff](2026-12-14-phase-10-handoff.md#evidence-and-player-testing).
+   and [handoff](2026-12-15-phase-11-handoff.md#evidence-and-player-testing).
    After automated checks stage one clean core from the tested tree.
    Present the manifest and target for separate approval before updating
    Unlisted core **3856055120**. Verify visibility, ownership, downloads

@@ -1,8 +1,9 @@
 # Phase 11 — Authoring tools and world settings
 
 **Approved by Hendrik, 2026-12-14.** Phase 10 closed with
-code `984da0a`, results `8bedc7c` and [handoff](2026-12-14-phase-10-handoff.md)
-`7ff4ed8`. Fable 5.2 reviewed the first draft on 2026-12-14 and found
+code `984da0a` and results `8bedc7c`. See the
+[current handoff](2026-12-15-phase-11-handoff.md) for progress.
+Fable 5.2 reviewed the first draft on 2026-12-14 and found
 no blocker. Hendrik approved the revised plan, including documented
 XML elements and portable settings, and asked to start Task 1.
 
@@ -1268,7 +1269,7 @@ physics or grid splits. Verify no real blocks or items change.
   until Hendrik changes the assignment, and Hendrik approves
   commits. Detail each task's files, tests, limits
   and unresolved decisions before implementation. Follow
-  [CLAUDE.md](../../CLAUDE.md) and the [handoff](2026-12-14-phase-10-handoff.md#working-agreement).
+  [CLAUDE.md](../../CLAUDE.md) and the [handoff](2026-12-15-phase-11-handoff.md#working-agreement).
   Review the plan before implementation. Obtain approval for the plan
   commit and for the reviewed results. Keep code and documentation
   commits separate. No push without a request.

@@ -2,8 +2,8 @@
 
 These notes distinguish findings from the installed game code, automated
 test results and player observations. For the current baseline, start with
-the [Phase 10 handoff](plans/2026-12-14-phase-10-handoff.md) and
-[review findings](#phase-10-review). The [design](Scrapyard-Reimplementation-Design.md)
+the [current handoff](plans/2026-12-15-phase-11-handoff.md) and
+[Task 5a results](#phase-11-task-5a-content-schema). The [design](Scrapyard-Reimplementation-Design.md)
 also includes proposals for later phases.
 
 ## HUD markers: screen-space ModAPI (WF3)
@@ -5315,7 +5315,7 @@ camera to the server or return clipboard text.
 - The Mod SDK with VRageEditor is at `F:\Games\Steam\steamapps\common\SpaceEngineersModSDK`.
 - The unattended suite uses `D:\Modding\SpaceEngineers\SY-Torch-DevServer`.
   The separate `SY-Torch-Player` instance is reserved for hands-on tests.
-  See the [handoff](plans/2026-12-14-phase-10-handoff.md#evidence-and-player-testing)
+  See the [handoff](plans/2026-12-15-phase-11-handoff.md#evidence-and-player-testing)
   before running either.
 - Confirmed in the game (2026-12-09): the script loader follows a directory junction inside a
   mod's `Data\Scripts` folder. The testing mod links the core's source this way, and the game

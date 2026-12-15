@@ -11,9 +11,7 @@
 - **Hendrik approves each step.** A task is committed on `master` only after he has approved
   it, without attribution lines. Pushes only when he asks.
 
-These roles and checks replace the phase 9 handoff §7 assignments for planning,
-implementation, independent review and documentation, including the duplicate runs.
-Its other rules still apply. Commit the reviewed and approved plan before
-implementation. After review and approval, commit the code and then the documents
-separately. Codex owns the documents under `docs/`. See the latest handoff under
-`docs/plans/` for the remaining rules.
+Commit the reviewed and approved plan before implementation. After review
+and approval, commit the code and then the documents separately. Codex
+owns the documents under `docs/`. See the [current handoff](docs/plans/2026-12-15-phase-11-handoff.md#working-agreement)
+for the remaining working and testing rules.
