@@ -25,7 +25,7 @@ namespace Scrapyard.Engine.Authoring
     {
         public readonly List<LiveGrid> Grids = new List<LiveGrid>();
         public long Hit;
-        public Vector3I Cell;
+        public Vector3I? Cell;
         public string Block;
 
         public bool Contains(long id)
@@ -63,7 +63,7 @@ namespace Scrapyard.Engine.Authoring
         public long Cluster { get; private set; }
         public int Piece { get; private set; }
         public long Hit { get; private set; }
-        public Vector3I Cell { get; private set; }
+        public Vector3I? Cell { get; private set; }
         public string Block { get; private set; }
         public int Count => _ids.Length;
         private long[] _ids;
@@ -113,7 +113,7 @@ namespace Scrapyard.Engine.Authoring
             if (content == null || table == null) return "Content or tracking unavailable.";
             if (group == null || group.Grids.Count == 0 || group.Grids.Count > MaxGrids || group.Hit == 0)
                 return "Missing or oversized mechanical group.";
-            var piece = new LivePiece { Hit = group.Hit, Cell = group.Cell, Block = Label(group.Block) };
+            var piece = new LivePiece { Hit = group.Hit, Cell = group.Cell, Block = group.Cell.HasValue ? Label(group.Block) : null };
             string failure = piece.Read(group, use, content, table);
             if (failure != null) return failure;
             MatrixD world;
@@ -221,7 +221,7 @@ namespace Scrapyard.Engine.Authoring
             {
                 Source = Key == null ? FrameSource.Live : FrameSource.LiveOverride;
                 Notice = FrameNotice.LiveHelpers;
-                Warning = "Live frame includes helper blocks. They can shift the box.";
+                Warning = "Helper blocks can shift the live bounds.";
             }
             if (problems.Count != 0) Warning += " " + Label(problems[0].Text);
             Reference = grids[main].Id;

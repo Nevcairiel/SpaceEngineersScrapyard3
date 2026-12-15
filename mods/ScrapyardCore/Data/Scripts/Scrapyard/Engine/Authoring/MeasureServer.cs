@@ -1,0 +1,201 @@
+using System;
+using System.Collections.Generic;
+using Scrapyard.Engine.Reports;
+
+namespace Scrapyard.Engine.Authoring
+{
+    // One world service for direct host calls and authenticated guest work.
+    public sealed class MeasureServer
+    {
+        private sealed class Work
+        {
+            public SelectionOwner Owner;
+            public MeasureRequest Request;
+            public long Deadline;
+        }
+
+        private sealed class Receipt
+        {
+            public SelectionOwner Owner;
+            public Guid From;
+            public long Generation;
+        }
+
+        private readonly SelectionService _selection;
+        private readonly Func<ulong, ReportPeer> _peer;
+        private readonly Func<ulong, bool> _admin, _refuse;
+        private readonly Func<ulong, Guid, SelectionOwner> _guest;
+        private readonly Func<ulong, byte[], bool> _send;
+        private readonly Action<Exception> _fault;
+        private readonly List<Work> _queue = new List<Work>();
+        private readonly Dictionary<ulong, Receipt> _receipts = new Dictionary<ulong, Receipt>();
+        private long _tick, _localNumber;
+        private ulong _executing;
+        private bool _closed;
+        public Action<Guid, long, SelectionLoss> LocalLoss;
+        public Action<MeasureAction, MeasureRole> TraceHit;
+        public int Waiting => _queue.Count;
+
+        public MeasureServer(SelectionService selection, Func<ulong, ReportPeer> peer, Func<ulong, bool> admin,
+            Func<ulong, bool> refuse, Func<ulong, Guid, SelectionOwner> guest, Func<ulong, byte[], bool> send,
+            Action<Exception> fault)
+        {
+            _selection = selection;
+            _peer = peer;
+            _admin = admin;
+            _refuse = refuse;
+            _guest = guest;
+            _send = send;
+            _fault = fault;
+            if (selection != null) selection.Invalidated += Lost;
+        }
+
+        private void Lost(ulong id, long generation, SelectionLoss cause)
+        {
+            // Sweep can observe a demotion between two queued guests. A replacement
+            // from that owner must not survive it, even if they are promoted next tick.
+            if (cause == SelectionLoss.Access)
+                _queue.RemoveAll(item => item.Owner.Id == id && !item.Owner.Same(_guest(id, item.Request.Connection)));
+            Receipt receipt;
+            if (!_receipts.TryGetValue(id, out receipt) || receipt.Generation != generation) return;
+            _receipts.Remove(id);
+            // Within a request the correlated reply reports the change, including a failure
+            // that leaves no parent. Do not send a second message for replacement or clear.
+            if (_closed || _executing == id || cause == SelectionLoss.Unloaded) return;
+            try
+            {
+                var peer = receipt.Owner.Session as ReportPeer;
+                if (peer == null) LocalLoss?.Invoke(receipt.From, generation, cause);
+                else if (peer == _peer(id) && receipt.Owner.Same(_guest(id, peer.Key)))
+                    _send(id, MeasureWire.Loss(peer.Key, receipt.From, generation, cause));
+            }
+            catch (Exception ex) { _fault(ex); }
+        }
+
+        public MeasureResult Local(SelectionOwner owner, MeasureRequest request)
+        {
+            if (_closed || owner == null || owner.Session is ReportPeer || request.Connection != Guid.Empty ||
+                !request.Valid() || request.Number <= _localNumber)
+                return MeasureResult.Failed("Measurement unavailable. Check admin access.");
+            _localNumber = request.Number;
+            return Execute(owner, request);
+        }
+
+        private MeasureResult Execute(SelectionOwner owner, MeasureRequest request)
+        {
+            if (_selection == null) return MeasureResult.Failed("Measurement needs active tracking.");
+            _executing = owner.Id;
+            try
+            {
+                SelectionResult result;
+                if (request.Action == MeasureAction.Clear) result = _selection.Clear(owner);
+                else if (request.Action == MeasureAction.From) result = _selection.From(owner, request.Ray, request.Use);
+                else
+                {
+                    if (_selection.CurrentGeneration(owner) != request.Generation)
+                        return MeasureResult.Failed("The parent changed. Use /sy measure from again.");
+                    var mode = request.Action == MeasureAction.Auto ? PinMode.Auto :
+                        request.Action == MeasureAction.Ground ? PinMode.Ground : PinMode.Fixed;
+                    result = _selection.Measure(owner, request.Ray, mode, request.Use);
+                }
+                var answer = MeasureResult.Capture(result);
+                if (!answer.Valid(request)) return MeasureResult.Failed("Invalid or oversized measurement. Use /sy measure from again.");
+                if (answer.Outcome == SelectionOutcome.Selected)
+                    _receipts[owner.Id] = new Receipt { Owner = owner, Generation = answer.Generation, From = request.Id };
+                if (answer.From != null) TraceHit?.Invoke(request.Action, answer.Measured ?? answer.From);
+                return answer;
+            }
+            catch (Exception ex)
+            {
+                _fault(ex);
+                return MeasureResult.Failed("Measurement failed. Check the world log and select From again.");
+            }
+            finally { _executing = 0; }
+        }
+
+        public void Revoke(ulong id)
+        {
+            if (_closed) return;
+            _queue.RemoveAll(item => item.Owner.Id == id);
+            _receipts.Remove(id);
+            _selection?.Revoke(id);
+        }
+
+        public void Receive(ulong sender, bool fromServer, ulong host, byte[] data)
+        {
+            if (_closed || fromServer || sender == 0 || sender == host) return;
+            var peer = _peer(sender);
+            if (peer == null || !(MeasureWire.IsRequest(data, peer.Key) || MeasureWire.CheckingAccess(data, peer.Key))) return;
+            if (!_admin(sender))
+            {
+                Revoke(sender);
+                if (_refuse(sender)) _send(sender, MeasureWire.Deny(peer.Key));
+                return;
+            }
+            var request = MeasureWire.Read(data, peer.Key);
+            if (request == null || request.Number <= peer.LastMeasure) return;
+            peer.LastMeasure = request.Number;
+            _queue.RemoveAll(item => item.Owner.Id == sender);
+            var owner = _guest(sender, peer.Key);
+            if (owner == null || owner.Session != peer) return;
+            if (_queue.Count >= 8 || request.Action != MeasureAction.Clear && _tick < peer.NextPick)
+            {
+                if (_tick >= peer.NextBusy)
+                {
+                    peer.NextBusy = _tick + 15;
+                    long generation = _selection?.CurrentGeneration(owner) ?? 0;
+                    Send(owner, request, MeasureResult.Failed("Measurement busy. Try again.", generation));
+                }
+                return;
+            }
+            if (request.Action != MeasureAction.Clear) peer.NextPick = _tick + 15;
+            _queue.Add(new Work { Owner = owner, Request = request, Deadline = _tick + 60 });
+        }
+
+        private bool Current(SelectionOwner owner, MeasureRequest q)
+        {
+            var peer = owner.Session as ReportPeer;
+            if (_closed || peer == null || peer.LastMeasure != q.Number || peer != _peer(owner.Id)) return false;
+            if (!_admin(owner.Id))
+            {
+                Revoke(owner.Id);
+                return false;
+            }
+            return owner.Same(_guest(owner.Id, q.Connection));
+        }
+
+        private void Send(SelectionOwner owner, MeasureRequest q, MeasureResult result)
+        {
+            if (!Current(owner, q)) return;
+            var bytes = MeasureWire.Reply(q, result) ?? MeasureWire.Reply(q,
+                MeasureResult.Failed("Measurement too long. Shorten grid names and select From again."));
+            _send(owner.Id, bytes);
+        }
+
+        public void Update()
+        {
+            if (_closed) return;
+            _tick++;
+            if (_queue.Count == 0) return;
+            var work = _queue[0];
+            _queue.RemoveAt(0);
+            try
+            {
+                if (_tick >= work.Deadline || !Current(work.Owner, work.Request)) return;
+                var result = Execute(work.Owner, work.Request);
+                if (_tick < work.Deadline) Send(work.Owner, work.Request, result);
+            }
+            catch (Exception ex) { _fault(ex); }
+        }
+
+        public void Unload()
+        {
+            _closed = true;
+            if (_selection != null) _selection.Invalidated -= Lost;
+            LocalLoss = null;
+            TraceHit = null;
+            _queue.Clear();
+            _receipts.Clear();
+        }
+    }
+}

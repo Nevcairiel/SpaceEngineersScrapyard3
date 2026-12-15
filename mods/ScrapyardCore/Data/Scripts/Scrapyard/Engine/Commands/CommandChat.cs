@@ -15,6 +15,7 @@ namespace Scrapyard.Engine.Commands
         private readonly Action<Exception> _failed;
         private bool _asked;
         public Action<AdminCommand> Copy;
+        public Action<AdminCommand, string> Measure;
 
         public CommandChat(Func<byte[], bool> send, Action<string, string> display, Action<Exception> failed)
         {
@@ -27,11 +28,17 @@ namespace Scrapyard.Engine.Commands
         {
             AdminCommand command;
             string error;
-            if (!AdminCommands.TryParse(text, out command, out error) && error == null)
+            bool measure;
+            if (!AdminCommands.TryParse(CommandCatalogue.Default, text, out command, out error, out measure) && error == null)
                 return;
 
             sendToOthers = false;
-            if (command != null && command.Copy && Copy != null)
+            if (measure && Measure != null)
+            {
+                Measure(command, error);
+                return;
+            }
+            if (!measure && command != null && command.Copy && Copy != null)
             {
                 Copy(command);
                 return;

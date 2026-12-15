@@ -98,17 +98,17 @@ namespace Scrapyard.Game.Authoring
                 if (error != null) return error;
                 var hit = _physics[index];
                 var grid = GridOf(hit.HitEntity);
-                return Snapshot(grid, hit, start, end, Vector3I.Zero, out group);
+                return Snapshot(grid, hit, start, end, out group);
             }
             finally { _physics.Clear(); }
         }
 
-        public string Refresh(IParentWatch watch, long hit, Vector3I cell, out LiveGroup group)
+        public string Refresh(IParentWatch watch, long hit, out LiveGroup group)
         {
             group = null;
             IMyEntity entity;
             if (!((ParentWatch)watch).Verify() || !MyAPIGateway.Entities.TryGetEntityById(hit, out entity)) return "The selected grid is gone.";
-            return Snapshot(entity as IMyCubeGrid, null, Vector3D.Zero, Vector3D.Zero, cell, out group);
+            return Snapshot(entity as IMyCubeGrid, null, Vector3D.Zero, Vector3D.Zero, out group);
         }
 
         public IParentWatch Watch(LiveGroup group)

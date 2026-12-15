@@ -24,6 +24,11 @@ namespace Scrapyard.Game.Commands
             set { _chat.Copy = value; }
         }
 
+        public Action<AdminCommand, string> Measure
+        {
+            set { _chat.Measure = value; }
+        }
+
         public CommandClient()
         {
             MyAPIGateway.Utilities.MessageEntered += Entered;

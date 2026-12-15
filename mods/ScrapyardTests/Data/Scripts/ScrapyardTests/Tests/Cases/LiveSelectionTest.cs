@@ -48,6 +48,7 @@ namespace Scrapyard.Tests.Cases
                 if (context.Tick > 10 && context.Tick < 120 && !_gear.IsLocked && _gear.LockMode == SpaceEngineers.Game.ModAPI.Ingame.LandingGearMode.ReadyToLock)
                     _gear.Lock();
                 if (context.Tick == 120 || context.Tick == 300) Check();
+                if (context.Tick == 300) CheckDelivery();
                 if (context.Tick == 301) Split();
                 if (context.Tick == 306) Merge();
                 if (context.Tick == 310)
@@ -165,6 +166,32 @@ namespace Scrapyard.Tests.Cases
                 "Live named override: " + named.Failure);
         }
 
+        private void CheckDelivery()
+        {
+            var parent = Aim(_grids["parent"], Vector3I.Zero);
+            var fixedRay = Wheel("cart");
+            var groundRay = Wheel("dirt");
+            var fixedPin = _service.Measure(_owner, fixedRay).Pin.Xml;
+            var groundPin = _service.Measure(_owner, groundRay).Pin.Xml;
+            foreach (bool guest in new[] { false, true })
+            using (var probe = new MeasureDelivery(new ClusterTable(), _planets, guest))
+            {
+                probe.Check("", fixedRay, SelectionOutcome.Failed, "parent");
+                probe.Check(" from", parent, SelectionOutcome.Selected);
+                probe.Check("", fixedRay, SelectionOutcome.Exportable, fixedPin);
+                probe.Check("", groundRay, SelectionOutcome.Exportable, groundPin);
+                probe.Check("", Aim(_grids["mixed"], Vector3I.Zero), SelectionOutcome.Failed, "support");
+                var wheel = _grids["station-wheel5"];
+                var side = wheel.WorldMatrix.Up;
+                var point = wheel.GridIntegerToWorld(new Vector3I(1, 0, 1));
+                var gridOnly = new SelectionRay(point + side * 2, -side);
+                probe.Check(" from", gridOnly, SelectionOutcome.Selected);
+                probe.Check(" fixed", fixedRay, SelectionOutcome.Exportable);
+                probe.Check(" clear", default(SelectionRay), SelectionOutcome.Cleared);
+            }
+            MyLog.Default.WriteLineAndConsole("ScrapyardTests: live-selection measurement delivery host and guest fixed, ground, mixed, clear passed");
+        }
+
         private void CheckNeighbour()
         {
             var wheel = _grids["station-wheel5"];
@@ -179,10 +206,11 @@ namespace Scrapyard.Tests.Cases
                 var cell = wheel.WorldToGridInteger(hit.Position);
                 bool occupied = wheel.GetCubeBlock(cell) != null;
                 Require(hit.HitEntity == wheel && cell.Y == 1 && occupied == (x == 0), "Wheel fixture missed its neighbour");
-                Require(pin.Pin == null && pin.Failure != null && pin.Failure.StartsWith("Ambiguous or missing block"),
-                    "Unproven block accepted on the wheel: " + pin.Failure);
+                Require(pin.Pin != null && pin.Child.Hit == wheel.EntityId && !pin.Child.Cell.HasValue &&
+                    pin.Child.Block == null && pin.Child.Reference == _grids["station"].EntityId,
+                    "Expected the wheel grid without attributing a block: " + pin.Failure);
                 MyLog.Default.WriteLineAndConsole("ScrapyardTests: live-selection wheel neighbour " + cell +
-                    " occupied=" + occupied + " " + pin.Failure);
+                    " occupied=" + occupied + " grid only, no block claimed");
             }
         }
 

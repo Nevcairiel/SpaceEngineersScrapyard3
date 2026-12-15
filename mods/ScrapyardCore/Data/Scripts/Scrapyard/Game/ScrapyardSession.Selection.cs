@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using Sandbox.ModAPI;
 using Scrapyard.Engine.Authoring;
+using Scrapyard.Engine.Reports;
+using VRage.Utils;
 using Scrapyard.Game.Authoring;
 using VRage.Game;
 using VRage.Game.ModAPI;
@@ -35,16 +37,73 @@ namespace Scrapyard.Game
             return players.Count == 1 ? players[0] : null;
         }
 
-        private void StartSelection()
+        private void StartSelectionAccess()
         {
             _selectionAccess = new SelectionAccess(HostPlayer,
                 () => MyAPIGateway.Session.IsServer && MyAPIGateway.Session.OnlineMode != MyOnlineModeEnum.OFFLINE,
                 LivePlayer, MyAPIGateway.Session.IsUserAdmin, sender => _link?.Server?.ReportsFor(sender));
+        }
+
+        private void StartSelection()
+        {
+            StartSelectionAccess();
             _selection = new SelectionService(new SelectionWorld(_selectionAccess, _world), Content, Tracking.Table);
+        }
+
+        private MeasureClient _measureClient;
+        private MeasureServer _measureServer;
+
+        private static SelectionRay? CameraRay()
+        {
+            var camera = MyAPIGateway.Session.Camera;
+            if (camera == null) return null;
+            var view = camera.WorldMatrix;
+            return new SelectionRay(view.Translation, view.Forward);
+        }
+
+        private MeasureResult DirectMeasurement(MeasureRequest request)
+        {
+            if (_unloaded || !_server || _measureServer == null || _selection == null)
+                return MeasureResult.Failed("Measurement needs active tracking.");
+            return _measureServer.Local(LocalAuthor(), request);
+        }
+
+        private void StartMeasureClient()
+        {
+            _measureClient = new MeasureClient(_server ? (Func<MeasureRequest, MeasureResult>)DirectMeasurement : null,
+                () => _reportsListening ? _link?.Client?.Connection ?? Guid.Empty : Guid.Empty,
+                () => MyAPIGateway.Session.LocalHumanPlayer,
+                () => _local.LocalPlayerId != 0 && MyAPIGateway.Session.IsUserAdmin(_local.LocalPlayerId),
+                CameraRay, bytes => MyAPIGateway.Multiplayer.SendMessageToServer(ReportWire.Channel, bytes, true),
+                text => MyAPIGateway.Utilities.ShowMessage("SY", text), MyClipboardHelper.SetClipboard,
+                text => MyAPIGateway.Utilities.ShowNotification(text, 5000, "White"), _reportClient.Cancel);
+            _client.Measure = _measureClient.Request;
+        }
+
+        private void StartMeasureServer()
+        {
+            // Even a server without tracking can authenticate a guest and explain why it cannot measure.
+            if (_selectionAccess == null) StartSelectionAccess();
+            _measureServer = new MeasureServer(_selection, id => _link?.Server?.ReportsFor(id),
+                MyAPIGateway.Session.IsUserAdmin, id => Commands != null && Commands.FirstRefusal(id), GuestAuthor,
+                (id, bytes) => !_unloaded && _reportsListening &&
+                    MyAPIGateway.Multiplayer.SendMessageTo(ReportWire.Channel, bytes, id, true),
+                ex => _selectionGuard.Caught(ex, _updates));
+            Commands.AccessLost = _measureServer.Revoke;
+            _measureServer.TraceHit = (action, role) =>
+            {
+                if (_log != null && _log.Debug)
+                    Service("Scrapyard: measure " + action + " hit grid " + role.Hit +
+                        (role.Cell.HasValue ? " cell " + role.Cell + " block " + role.Block : " (grid only)") +
+                        " reference " + role.Reference);
+            };
+            if (_measureClient != null) _measureServer.LocalLoss = _measureClient.Lost;
         }
 
         private void StopSelection()
         {
+            _measureServer?.Unload();
+            _measureServer = null;
             try { _selection?.Unload(); }
             catch (Exception e) { _selectionGuard.Caught(e, _updates); }
             _selection = null;

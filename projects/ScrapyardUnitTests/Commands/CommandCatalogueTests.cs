@@ -1,3 +1,4 @@
+using Scrapyard.Engine.Authoring;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -36,7 +37,7 @@ namespace Scrapyard.UnitTests.Commands
         {
             Assert.Empty(Catalogue.Problems());
             Assert.Equal(Enum.GetValues(typeof(CommandKind)).Cast<CommandKind>(), Catalogue.All.Select(d => d.Kind).OrderBy(k => k));
-            Assert.Equal("theme, structure, clusters, repeat, director, settings, diagnostics, content, errors, show, debug or help", Catalogue.Names());
+            Assert.Equal("theme, structure, clusters, repeat, director, settings, diagnostics, content, errors, show, debug, measure or help", Catalogue.Names());
             Assert.Equal(CommandKind.Help, Catalogue.Find(null).Kind);
             Assert.Equal("Commands (/sy [help])", Catalogue.HelpTopic);
             Assert.Null(Catalogue.Find(""));
@@ -114,6 +115,11 @@ namespace Scrapyard.UnitTests.Commands
                 { "/sy show structure Shed", new AdminCommand { Kind = CommandKind.Show, Inspect = CommandField.Structure, Id = "Shed" } },
                 { "/sy show slot structure Shed 1", new AdminCommand { Kind = CommandKind.Show, Inspect = CommandField.Structure, Id = "Shed", Slot = 1 } },
                 { "/sy show pool Clutter", new AdminCommand { Kind = CommandKind.Show, Inspect = CommandField.Pool, Id = "Clutter" } },
+                { "/sy measure from", new AdminCommand { Kind = CommandKind.Measure, Measure = MeasureAction.From } },
+                { "/sy measure fixed as A/B", new AdminCommand { Kind = CommandKind.Measure, Measure = MeasureAction.Fixed, Id = "A/B" } },
+                { "/sy measure ground", new AdminCommand { Kind = CommandKind.Measure, Measure = MeasureAction.Ground } },
+                { "/sy measure", new AdminCommand { Kind = CommandKind.Measure, Measure = MeasureAction.Auto } },
+                { "/sy measure clear", new AdminCommand { Kind = CommandKind.Measure, Measure = MeasureAction.Clear } },
                 { "/sy debug on", new AdminCommand { Kind = CommandKind.Debug, Setting = SettingsCatalogue.Find("Logging.Debug"), SettingValue = "true" } },
                 { "/sy debug off", new AdminCommand { Kind = CommandKind.Debug, Setting = SettingsCatalogue.Find("Logging.Debug"), SettingValue = "false" } },
                 { "/sy settings", new AdminCommand { Kind = CommandKind.Settings } },
@@ -162,8 +168,10 @@ namespace Scrapyard.UnitTests.Commands
             Assert.Equal(wanted.Switch, actual.Switch);
             Assert.Same(wanted.Setting, actual.Setting);
             Assert.Equal(wanted.Inspect, actual.Inspect);
+            Assert.Equal(wanted.Measure, actual.Measure);
             Assert.Equal(wanted.Slot, actual.Slot);
             Assert.Equal(wanted.Kind == CommandKind.Show || wanted.Kind == CommandKind.Content || wanted.Kind == CommandKind.Errors ||
+                wanted.Kind == CommandKind.Measure && wanted.Measure != MeasureAction.From && wanted.Measure != MeasureAction.Clear ||
                 wanted.Kind == CommandKind.Diagnostics || wanted.Kind == CommandKind.Settings && wanted.Setting == null, actual.Copy);
             Assert.Equal(wanted.SettingsGroup, actual.SettingsGroup);
             Assert.Equal(wanted.SettingValue, actual.SettingValue);
@@ -239,6 +247,15 @@ namespace Scrapyard.UnitTests.Commands
                 { "/sy show structure A/B", new AdminCommand { Kind = CommandKind.Show, Inspect = CommandField.Structure, Id = "A/B" } },
                 { "/sy show slot structure A/B 1", new AdminCommand { Kind = CommandKind.Show, Inspect = CommandField.Structure, Id = "A/B", Slot = 1 } },
                 { "/sy show pool A/B", new AdminCommand { Kind = CommandKind.Show, Inspect = CommandField.Pool, Id = "A/B" } },
+                { "/sy measure from", new AdminCommand { Kind = CommandKind.Measure, Measure = MeasureAction.From } },
+                { "/sy measure from as A/B", new AdminCommand { Kind = CommandKind.Measure, Measure = MeasureAction.From, Id = "A/B" } },
+                { "/sy measure fixed", new AdminCommand { Kind = CommandKind.Measure, Measure = MeasureAction.Fixed } },
+                { "/sy measure fixed as A/B", new AdminCommand { Kind = CommandKind.Measure, Measure = MeasureAction.Fixed, Id = "A/B" } },
+                { "/sy measure ground", new AdminCommand { Kind = CommandKind.Measure, Measure = MeasureAction.Ground } },
+                { "/sy measure ground as A/B", new AdminCommand { Kind = CommandKind.Measure, Measure = MeasureAction.Ground, Id = "A/B" } },
+                { "/sy measure", new AdminCommand { Kind = CommandKind.Measure, Measure = MeasureAction.Auto } },
+                { "/sy measure as A/B", new AdminCommand { Kind = CommandKind.Measure, Measure = MeasureAction.Auto, Id = "A/B" } },
+                { "/sy measure clear", new AdminCommand { Kind = CommandKind.Measure, Measure = MeasureAction.Clear } },
                 { "/sy debug on", new AdminCommand { Kind = CommandKind.Debug, Setting = SettingsCatalogue.Find("Logging.Debug"), SettingValue = "true" } },
                 { "/sy debug off", new AdminCommand { Kind = CommandKind.Debug, Setting = SettingsCatalogue.Find("Logging.Debug"), SettingValue = "false" } },
                 { "/sy settings", new AdminCommand { Kind = CommandKind.Settings } },

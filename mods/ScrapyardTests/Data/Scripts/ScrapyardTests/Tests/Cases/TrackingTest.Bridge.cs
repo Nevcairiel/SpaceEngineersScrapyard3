@@ -153,6 +153,18 @@ namespace Scrapyard.Tests.Cases
             CheckBridge(reverse.Outcome == SelectionOutcome.MeasuredOnly && reverse.Values.Mode == PinMode.Ground &&
                 reverse.Pin == null, "reverse " + reverse.Failure);
 
+            using (var delivery = new MeasureDelivery(_table, _bridgeWorld, true))
+            {
+                if (loose != null)
+                    delivery.Check(" from", BridgeRay(world, host, loose, expected.Up), SelectionOutcome.Failed, "Detached");
+                delivery.Check(" from", from, SelectionOutcome.Selected);
+                delivery.Check("", target, SelectionOutcome.Exportable, initial.Pin.Xml);
+                delivery.Check(" fixed", tire, SelectionOutcome.MeasuredOnly);
+                delivery.Check(" from", tire, SelectionOutcome.Selected);
+                delivery.Check("", from, SelectionOutcome.MeasuredOnly);
+            }
+            MyLog.Default.WriteLineAndConsole("ScrapyardTests: bridge delivery kept the clipboard for both wagon roles and late replies");
+
             // Teleport moves every physically attached grid, including a deck
             // locked by a magnetic plate. Release the fixture's plates first.
             foreach (var row in record.Grids)

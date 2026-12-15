@@ -137,6 +137,8 @@ namespace Scrapyard.Engine.Reports
             if (!_closed && _admin()) _chat(reason);
         }
 
+        public void Cancel() => Clear();
+
         private void Clear()
         {
             _body = null;

@@ -1,0 +1,96 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using Scrapyard.Engine.Commands;
+using Scrapyard.Engine.Reports;
+using VRageMath;
+
+namespace Scrapyard.Engine.Authoring
+{
+    internal static class MeasureText
+    {
+        private static string Number(double n) => n.ToString("0.######", CultureInfo.InvariantCulture);
+        private static string Vector(Vector3D v) => Number(v.X) + ", " + Number(v.Y) + ", " + Number(v.Z);
+
+        // Leave room for the chat timestamp and sender on the first row.
+        private static void Detail(List<string> lines, string text, string detail)
+        {
+            string combined = text + " \u00b7 " + detail;
+            if (combined.Length <= (lines.Count == 0 ? 28 : 42)) lines.Add(combined);
+            else
+            {
+                lines.Add(text);
+                lines.Add(detail);
+            }
+        }
+
+        private static string Name(string name) => CommandWire.Fit(ReportText.Safe(name), 30);
+
+        private static string[] Names(MeasureRole from, MeasureRole child)
+        {
+            var names = new[] { Name(from.HitName), from.Hit == from.Reference ? null : Name(from.ReferenceName),
+                child == null ? null : Name(child.HitName),
+                child == null || child.Hit == child.Reference ? null : Name(child.ReferenceName) };
+            // Distinguish only names that actually collide in this reply, including clipped names.
+            for (int i = 0; i < names.Length; i++)
+            {
+                if (names[i] == null) continue;
+                int count = 1;
+                for (int j = i + 1; j < names.Length; j++)
+                    if (names[i] == names[j]) names[j] += " (" + (++count) + ")";
+                if (count > 1) names[i] += " (1)";
+            }
+            return names;
+        }
+
+        private static void Role(List<string> lines, string title, MeasureRole role, string hit, string frame)
+        {
+            string source = role.Part ? "prefab group" : role.Source == FrameSource.Tracked ? "tracked" : "live";
+            string grids = role.Count + (role.Count == 1 ? " grid" : " grids");
+            if (role.Grids > role.Count) grids += " of " + role.Grids;
+            if (role.Groups > 1) grids += ", " + role.Groups + " groups";
+            Detail(lines, title + "  " + hit, source + ", " + grids + (role.Moving ? ", moving" : ""));
+            if (frame != null) lines.Add("Reference  " + frame);
+            if (role.Source == FrameSource.LiveOverride) lines.Add("Live as  " + LivePiece.Label(role.Key));
+            if (role.Source == FrameSource.Tracked) lines.Add("Definition  " + LivePiece.Label(role.Owner));
+        }
+
+        public static void Show(MeasureResult result, Action<string> display)
+        {
+            var lines = new List<string>();
+            var child = result.Measured;
+            if (child != null)
+            {
+                if (result.Outcome == SelectionOutcome.MeasuredOnly)
+                    lines.Add("Measure only (" + (result.From.Part ? child.Part ? "both parts" : "From part" : "Measured part") + ")");
+                var m = result.Values;
+                string reason = result.Reason == MeasureReason.Explicit ? "manual" :
+                    result.Reason == MeasureReason.Floor ? "grid support" :
+                    result.Reason == MeasureReason.Static ? "static child" : "terrain support";
+                lines.Add(m.Mode + " \u00b7 " + reason);
+            }
+            var names = Names(result.From, child);
+            Role(lines, "From", result.From, names[0], names[1]);
+            if (child != null)
+            {
+                Role(lines, "Measured", child, names[2], names[3]);
+                var m = result.Values;
+                if (m.Mode == PinMode.Fixed)
+                {
+                    lines.Add("XYZ  " + Vector(m.OffsetMetres) + " m");
+                    lines.Add("Forward  " + Vector(m.Forward));
+                    lines.Add("Up  " + Vector(m.Up));
+                }
+                else
+                {
+                    lines.Add("XZ  " + Number(m.OffsetMetres.X) + ", " + Number(m.OffsetMetres.Z) + " m");
+                    lines.Add("Yaw  " + Number(m.YawRadians * 180 / Math.PI) + "\u00b0");
+                    lines.Add(m.Note);
+                }
+            }
+            if (result.From.Warning != null) lines.Add(ReportText.Safe(result.From.Warning));
+            if (child?.Warning != null && child.Warning != result.From.Warning) lines.Add(ReportText.Safe(child.Warning));
+            CommandWire.SendLines(lines, "Measurement", display);
+        }
+    }
+}

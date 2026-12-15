@@ -42,7 +42,7 @@ namespace Scrapyard.Engine.Authoring
         bool Allowed(SelectionOwner owner);
         string Pick(SelectionOwner owner, Vector3D start, Vector3D end, out LiveGroup group);
         IParentWatch Watch(LiveGroup group);
-        string Refresh(IParentWatch watch, long hit, Vector3I cell, out LiveGroup group);
+        string Refresh(IParentWatch watch, long hit, out LiveGroup group);
         Vector3D Down(Vector3D point);
         GroundMap Map(Vector3D parent, Vector3D child, long supportBody);
     }
@@ -134,18 +134,37 @@ namespace Scrapyard.Engine.Authoring
         public void Sweep()
         {
             if (_parents.Count == 0) return;
+            Exception first = null;
             foreach (var saved in new List<Parent>(_parents.Values))
             {
-                if (!Allowed(saved.Owner)) Drop(saved, _closed ? SelectionLoss.Unloaded : SelectionLoss.Access);
-                else if (!saved.Watch.Current) Drop(saved, saved.Watch.Cause);
+                try
+                {
+                    if (!Allowed(saved.Owner)) Drop(saved, _closed ? SelectionLoss.Unloaded : SelectionLoss.Access);
+                    else if (!saved.Watch.Current) Drop(saved, saved.Watch.Cause);
+                }
+                catch (Exception ex) { if (first == null) first = ex; }
             }
+            if (first != null) throw first;
         }
 
         public void Unload()
         {
             _closed = true;
-            Sweep();
-            Invalidated = null;
+            try { Sweep(); }
+            finally { Invalidated = null; }
+        }
+
+        // A confirmed denial is authoritative immediately, even if promotion follows before Sweep.
+        internal void Revoke(ulong id)
+        {
+            Parent saved;
+            if (_parents.TryGetValue(id, out saved)) Drop(saved, SelectionLoss.Access);
+        }
+
+        internal long CurrentGeneration(SelectionOwner owner)
+        {
+            Parent saved;
+            return Access(owner, out saved) == null && saved != null ? saved.Generation : 0;
         }
 
         public SelectionResult Clear(SelectionOwner owner)
@@ -205,8 +224,19 @@ namespace Scrapyard.Engine.Authoring
             var id = saved.Identity;
             LiveGroup group;
             LivePiece parent = null, child;
-            error = _world.Refresh(saved.Watch, id.Hit, id.Cell, out group)
-                ?? LivePiece.Resolve(group, id.Source == FrameSource.LiveOverride ? id.Key : null, _content, _table, out parent);
+            error = _world.Refresh(saved.Watch, id.Hit, out group);
+            if (error == null)
+            {
+                // From describes the original pick. Re-read all geometry and membership,
+                // without making the picked block a dependency of the whole grid.
+                if (group.Hit != id.Hit) error = "The selected grid changed.";
+                else
+                {
+                    group.Cell = id.Cell;
+                    group.Block = id.Block;
+                    error = LivePiece.Resolve(group, id.Source == FrameSource.LiveOverride ? id.Key : null, _content, _table, out parent);
+                }
+            }
             if (error != null || !id.SameMapping(parent))
             {
                 bool lostTracking = parent != null && id.OwnerKey != null && parent.OwnerKey == null;
@@ -232,7 +262,12 @@ namespace Scrapyard.Engine.Authoring
             {
                 survey = Support.Read(group, _world.Down(child.World.Translation), _world);
                 if (survey.Kind == SupportKind.Uncertain)
-                    return new SelectionResult(survey.Failure + " Choose /sy measure ground or /sy measure fixed.", saved.Generation, survey: survey);
+                {
+                    string detail = survey.NoGravity ? " Use /sy measure fixed." :
+                        "\nContacts on grids " + survey.Floor + ", on terrain " + survey.Terrain + " (" + survey.Samples + " samples)." +
+                        "\nOn a deck use /sy measure fixed. On terrain use /sy measure ground.";
+                    return new SelectionResult("Could not choose placement. " + survey.Failure + detail, saved.Generation, survey: survey);
+                }
                 mode = survey.Kind == SupportKind.Floor ? PinMode.Fixed : PinMode.Ground;
                 reason = mode == PinMode.Fixed ? "Supported by a grid." : "Supported by terrain.";
             }

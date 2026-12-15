@@ -121,9 +121,14 @@ namespace Scrapyard.Engine.Reports
 
         internal static bool HasPrefix(byte[] bytes, ReportPacket kind)
         {
+            return Family(bytes) && bytes[5] == (byte)kind;
+        }
+
+        public static bool Family(byte[] bytes)
+        {
             return bytes != null && bytes.Length >= Prefix &&
                 bytes[0] == 'S' && bytes[1] == 'Y' && bytes[2] == 'R' && bytes[3] == 'P' &&
-                bytes[4] == 1 && bytes[5] == (byte)kind;
+                bytes[4] == 1;
         }
 
         public static bool ControlMatches(byte[] data, ReportPacket kind, Guid key)

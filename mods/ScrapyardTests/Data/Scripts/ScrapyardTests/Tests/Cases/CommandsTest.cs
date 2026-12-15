@@ -276,7 +276,7 @@ namespace Scrapyard.Tests.Cases
             var catalogue = CommandCatalogue.Default;
             string help = catalogue.HelpTopic + "\n" + string.Join("\n", catalogue.HelpLines());
             string[] helpRows = help.Split('\n');
-            if (helpRows.Length != 19 || helpRows[0] != "Commands (/sy [help])"
+            if (helpRows.Length != 22 || helpRows[0] != "Commands (/sy [help])"
                 || helpRows[1] != "/sy theme <id> [seed <n>] [here | at <place>]"
                 || helpRows[2] != "/sy structure <id> [seed <n>] [here | at <place>]"
                 || helpRows[3] != "/sy repeat <cluster id> [here | at <place>]"
@@ -292,9 +292,12 @@ namespace Scrapyard.Tests.Cases
                 || helpRows[13] != "/sy show slot theme <id> (anchor | <number>) (clipboard)"
                 || helpRows[14] != "/sy show slot structure <id> <number> (clipboard)"
                 || helpRows[15] != "/sy debug (on | off) (saved)"
-                || helpRows[16] != "Spawn ahead. Repeat defaults to original site."
-                || helpRows[17] != "Quote IDs with spaces. Mod/Id for duplicates."
-                || helpRows[18] != "Place = x y z or pasted GPS.")
+                || helpRows[16] != "/sy measure from [as <structure>]"
+                || helpRows[17] != "/sy measure [ground | fixed] [as <structure>] (clipboard if exportable)"
+                || helpRows[18] != "/sy measure clear"
+                || helpRows[19] != "Spawn ahead. Repeat defaults to original site."
+                || helpRows[20] != "Quote IDs with spaces. Mod/Id for duplicates."
+                || helpRows[21] != "Place = x y z or pasted GPS.")
             {
                 yield return "unexpected command reference: " + help;
                 yield break;

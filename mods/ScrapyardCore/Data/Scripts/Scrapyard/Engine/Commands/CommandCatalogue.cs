@@ -72,7 +72,8 @@ namespace Scrapyard.Engine.Commands
                     continue;
                 foreach (var form in command.Forms)
                 {
-                    yield return command.Syntax(form) + (form.Copy ? " (clipboard)" : command.HelpNote == null ? "" : " (" + command.HelpNote + ")");
+                    yield return command.Syntax(form) + (form.Copy ? (command.Kind == CommandKind.Measure
+                            ? " (clipboard if exportable)" : " (clipboard)") : command.HelpNote == null ? "" : " (" + command.HelpNote + ")");
                     foreach (var group in form.Groups)
                         foreach (var choice in group.Choices)
                         {
@@ -233,6 +234,17 @@ namespace Scrapyard.Engine.Commands
                 "Saves Logging.Debug and applies immediately.", new[] { new CommandGroup("state", null,
                     Keyword(CommandField.On, "on", "Enable detailed logging."), Keyword(CommandField.Off, "off", "Disable detailed logging.")) },
                 new[] { "/sy debug on", "/sy debug off" }, "saved");
+            var use = new CommandGroup("frame", "Use the tracked definition or the live build",
+                new CommandArgument(CommandField.As, "as", "structure", "Apply this structure's frame overrides.", null, CommandValue.ContentId));
+            var mode = new CommandGroup("placement", "Check static grids and support",
+                Keyword(CommandField.Ground, "ground", "Measure on the ground map."),
+                Keyword(CommandField.Fixed, "fixed", "Keep the exact relative pose."));
+            yield return new CommandDefinition(CommandKind.Measure, "measure", 12, "Measure from a selected parent.",
+                "Select a parent, measure a child or clear. Copy one pin only when both roles are exportable.",
+                new[] { new CommandGroup("select", null, Keyword(CommandField.From, "from", "Select the parent.")), use },
+                new[] { "/sy measure from", "/sy measure", "/sy measure fixed as A/B", "/sy measure ground", "/sy measure clear" },
+                alternatives: new[] { new CommandForm(true, mode, use),
+                    new CommandForm(new CommandGroup("clear", null, Keyword(CommandField.Clear, "clear", "Forget the parent."))) });
             yield return new CommandDefinition(CommandKind.Help, "help", 0, "List command syntax.",
                 "Shows the private command reference.", new CommandGroup[0], new[] { "/sy", "/sy help" }, bare: true);
         }

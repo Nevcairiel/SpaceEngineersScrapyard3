@@ -57,6 +57,9 @@ namespace Scrapyard.UnitTests.Commands
                 + "/sy show slot theme <id> (anchor | <number>) (clipboard)\n"
                 + "/sy show slot structure <id> <number> (clipboard)\n"
                 + "/sy debug (on | off) (saved)\n"
+                + "/sy measure from [as <structure>]\n"
+                + "/sy measure [ground | fixed] [as <structure>] (clipboard if exportable)\n"
+                + "/sy measure clear\n"
                 + "Spawn ahead. Repeat defaults to original site.\n"
                 + "Quote IDs with spaces. Mod/Id for duplicates.\n"
                 + "Place = x y z or pasted GPS.";

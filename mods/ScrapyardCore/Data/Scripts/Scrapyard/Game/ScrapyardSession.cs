@@ -328,6 +328,7 @@ namespace Scrapyard.Game
                 }
                 Commands = new CommandServer(Content, new GameFactions(), Spawns, Tracking, MyAPIGateway.Session.IsUserAdmin, Director, _world, Loot.IsPending, SettingsService);
                 Commands.Write = Important;
+                StartMeasureServer();
                 _validated = true;
                 if (_link == null) Important(LogPrefix + "warning: join notices unavailable without signal registration");
             }
@@ -547,6 +548,13 @@ namespace Scrapyard.Game
             }
 
             UpdateReports();
+            // The local host is independent of report and signal registration.
+            try
+            {
+                _measureClient?.Update();
+                _measureServer?.Update();
+            }
+            catch (Exception e) { _selectionGuard.Caught(e, _updates); }
             if (_selection != null && _selection.Count != 0 && _updates % 60 == 0)
             {
                 try { _selection.Sweep(); }

@@ -82,8 +82,11 @@ namespace Scrapyard.Game.Commands
             _settings = settings;
         }
 
+        internal Action<ulong> AccessLost;
+
         internal bool FirstRefusal(ulong sender)
         {
+            AccessLost?.Invoke(sender);
             if (!_refused.Add(sender)) return false;
             Write("Scrapyard: refused a command from " + sender + ", who is no admin. Further ones are refused without a word");
             return true;
@@ -147,7 +150,9 @@ namespace Scrapyard.Game.Commands
 
             try
             {
-                if (command.Copy)
+                if (command.Kind == CommandKind.Measure)
+                    error = "Measure needs the active camera. Retry on a current client.";
+                else if (command.Copy)
                     error = "Clipboard service unavailable. Retry the command on a current client.";
                 else if (command.Kind == CommandKind.Settings || command.Kind == CommandKind.Debug)
                 {

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Globalization;
 using Scrapyard.Engine.Settings;
+using Scrapyard.Engine.Authoring;
 using VRageMath;
 
 namespace Scrapyard.Engine.Commands
@@ -41,6 +42,7 @@ namespace Scrapyard.Engine.Commands
         public string SettingsGroup, SettingValue;
         public CommandForm Form;
         public bool Copy => Form != null && Form.Copy;
+        public MeasureAction Measure;
         public CommandField Inspect;
         // null for a whole definition, zero for an anchor, otherwise one-based.
         public int? Slot;
@@ -80,6 +82,13 @@ namespace Scrapyard.Engine.Commands
 
         public static bool TryParse(CommandCatalogue catalogue, string text, out AdminCommand command, out string error)
         {
+            bool measure;
+            return TryParse(catalogue, text, out command, out error, out measure);
+        }
+
+        internal static bool TryParse(CommandCatalogue catalogue, string text, out AdminCommand command, out string error, out bool measure)
+        {
+            measure = false;
             command = null;
             error = null;
             if (text == null)
@@ -94,6 +103,7 @@ namespace Scrapyard.Engine.Commands
             }
 
             List<Word> words = Words(trimmed.Substring(Prefix.Length), out error);
+            measure = words.Count != 0 && !words[0].Quoted && catalogue.Find(words[0].Text)?.Kind == CommandKind.Measure;
             if (error == null)
                 command = Read(catalogue, words, out error);
             if (error == null)
@@ -163,6 +173,36 @@ namespace Scrapyard.Engine.Commands
             }
         }
 
+        private static AdminCommand ReadMeasure(CommandDefinition definition, List<Word> words, AdminCommand command, out string error)
+        {
+            error = null;
+            int i = 1;
+            var option = words.Count > 1 ? words[1].Option(definition) : CommandField.None;
+            command.Form = definition.Form(1);
+            command.Measure = MeasureAction.Auto;
+            switch (option)
+            {
+                case CommandField.Clear:
+                    command.Form = definition.Form(2);
+                    command.Measure = MeasureAction.Clear;
+                    i++;
+                    break;
+                case CommandField.From:
+                    command.Form = definition.Form(0);
+                    command.Measure = MeasureAction.From;
+                    i++;
+                    break;
+                case CommandField.Fixed: command.Measure = MeasureAction.Fixed; i++; break;
+                case CommandField.Ground: command.Measure = MeasureAction.Ground; i++; break;
+            }
+            if (i == words.Count) return command;
+            if (command.Measure != MeasureAction.Clear && words.Count == i + 2 && words[i].Option(definition) == CommandField.As &&
+                words[i + 1].Option(definition) == CommandField.None && !string.IsNullOrWhiteSpace(words[i + 1].Text))
+                command.Id = words[i + 1].Text;
+            else error = "Use " + definition.Syntax(command.Form);
+            return command;
+        }
+
         private static AdminCommand Read(CommandCatalogue catalogue, List<Word> words, out string error)
         {
             error = null;
@@ -193,6 +233,8 @@ namespace Scrapyard.Engine.Commands
                     command.Setting = SettingsCatalogue.Find("Logging.Debug");
                     command.SettingValue = state == CommandField.On ? "true" : "false";
                     return command;
+                case CommandKind.Measure:
+                    return ReadMeasure(definition, words, command, out error);
                 case CommandKind.Show:
                     return Inspect(definition, words, command, out error);
                 case CommandKind.Settings:

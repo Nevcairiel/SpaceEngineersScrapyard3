@@ -1,0 +1,174 @@
+using System;
+using Scrapyard.Engine.Reports;
+using VRageMath;
+
+namespace Scrapyard.Engine.Authoring
+{
+    public enum MeasureAction : byte { From = 1, Auto, Fixed, Ground, Clear }
+    public enum MeasureReason : byte { None, Explicit, Static, Floor, Terrain }
+
+    public sealed class MeasureRequest
+    {
+        public Guid Connection, Id;
+        public long Number, Generation;
+        public MeasureAction Action;
+        public SelectionRay Ray;
+        public string Use;
+        public bool Child => Action == MeasureAction.Auto || Action == MeasureAction.Ground || Action == MeasureAction.Fixed;
+
+        public bool Valid()
+        {
+            if (Id == Guid.Empty || Number <= 0 || (Child ? Generation <= 0 : Generation != 0)) return false;
+            if (Action == MeasureAction.Clear)
+                return Use == null && Ray.Origin == Vector3D.Zero && Ray.Direction == Vector3D.Zero;
+            Vector3D end;
+            return (Child || Action == MeasureAction.From) && Ray.End(out end) &&
+                (Use == null || Text(Use, 1024));
+        }
+
+        internal static bool Text(string value, int bytes)
+        {
+            if (string.IsNullOrWhiteSpace(value) || value.Length > bytes || value.IndexOf('\0') >= 0) return false;
+            try { return ReportWire.Utf8.GetByteCount(value) <= bytes; }
+            catch (ArgumentException) { return false; }
+        }
+    }
+
+    // Only the confirmed identities and display data survive a request. No world objects.
+    public sealed class MeasureRole
+    {
+        public long Hit, Reference, Cluster;
+        public Vector3I? Cell;
+        public int Piece, Component, Count, Grids, Groups;
+        public string Owner, Key, HitName, ReferenceName, Block, Warning;
+        public FrameSource Source;
+        public FrameNotice Notice;
+        public bool Moving, RequiresGround;
+        public bool Part => Source == FrameSource.PrefabGroup;
+
+        public static MeasureRole Capture(LivePiece piece)
+        {
+            return new MeasureRole
+            {
+                Hit = piece.Hit, Reference = piece.Reference, Cell = piece.Cell, Cluster = piece.Cluster,
+                Piece = piece.Piece, Component = piece.Component, Count = piece.Count,
+                Grids = piece.PrefabGrids, Groups = piece.PrefabGroups, Owner = piece.OwnerKey, Key = piece.Key,
+                HitName = Label(piece.HitName), ReferenceName = Label(piece.ReferenceName), Block = piece.Block,
+                Source = piece.Source, Notice = piece.Notice, Moving = piece.Moving,
+                RequiresGround = piece.Pose.RequiresGround, Warning = piece.Warning
+            };
+        }
+
+        private static string Label(string text) => string.IsNullOrWhiteSpace(text) ? "(unnamed)" : text;
+
+        public bool Same(MeasureRole other)
+        {
+            return other != null && Hit == other.Hit && Reference == other.Reference && Cell == other.Cell && Block == other.Block &&
+                Cluster == other.Cluster && Piece == other.Piece && Component == other.Component &&
+                Count == other.Count && Source == other.Source && Owner == other.Owner && Key == other.Key &&
+                Grids == other.Grids && Groups == other.Groups;
+        }
+
+        // A pick and its frame can be on different grids of the same group.
+        // Two components of one tracked piece can be inspected, but at most one is its base.
+        public bool SeparateFrom(MeasureRole other)
+        {
+            if (Hit == other.Hit || Hit == other.Reference || Reference == other.Hit || Reference == other.Reference)
+                return false;
+            if (Cluster == 0 || Cluster != other.Cluster || Piece != other.Piece) return true;
+            return (Part || other.Part) && Owner == other.Owner && Component != other.Component &&
+                Groups == other.Groups && Grids == other.Grids && Count + other.Count <= Grids;
+        }
+
+        public bool Valid()
+        {
+            if (Hit == 0 || Reference == 0 || Count < 1 || Count > LivePiece.MaxGrids ||
+                (Hit != Reference && Count == 1) || !MeasureRequest.Text(HitName, 512) ||
+                !MeasureRequest.Text(ReferenceName, 512) ||
+                (Cell.HasValue ? !MeasureRequest.Text(Block, 512) : Block != null) ||
+                (Key != null && !MeasureRequest.Text(Key, 1024)) ||
+                (Notice == FrameNotice.None ? Warning != null : !MeasureRequest.Text(Warning, 1024))) return false;
+            if (Source == FrameSource.Live || Source == FrameSource.LiveOverride)
+                return Owner == null && (Key != null) == (Source == FrameSource.LiveOverride) &&
+                    Cluster == 0 && Piece == 0 && Grids == 0 && Groups == 0 && Component == -1 &&
+                    Notice == FrameNotice.LiveHelpers;
+            if (!MeasureRequest.Text(Owner, 1024) || Cluster <= 0 || Piece < 0 || Grids < Count ||
+                Groups < 0 || Groups > Grids || (Groups == 0 ? Component != -1 : Component < 0)) return false;
+            if (Part) return Key == null && Notice == FrameNotice.ProcessedGroup && Groups > 1 && Grids > Count;
+            return Source == FrameSource.Tracked && Key == Owner &&
+                Notice == (Groups > 1 ? FrameNotice.OtherGroupsRespawn : FrameNotice.None);
+        }
+    }
+
+    public sealed class MeasureResult
+    {
+        public SelectionOutcome Outcome;
+        public long Generation;
+        public string Error;
+        public MeasureRole From, Measured;
+        public MeasureReason Reason;
+        public Measurement Values;
+
+        public static MeasureResult Failed(string error, long generation = 0)
+        {
+            return new MeasureResult { Error = error, Generation = generation };
+        }
+
+        public static MeasureResult Capture(SelectionResult result)
+        {
+            if (result.Failure != null)
+                return Failed(result.Failure, result.Generation);
+            var reply = new MeasureResult { Outcome = result.Outcome, Generation = result.Generation };
+            if (result.Parent != null) reply.From = MeasureRole.Capture(result.Parent);
+            if (result.Child != null)
+            {
+                reply.Measured = MeasureRole.Capture(result.Child);
+                reply.Values = result.Values;
+                reply.Reason = reply.Measured.RequiresGround ? MeasureReason.Static :
+                    result.Survey == null ? MeasureReason.Explicit :
+                    result.Survey.Kind == SupportKind.Floor ? MeasureReason.Floor : MeasureReason.Terrain;
+            }
+            return reply;
+        }
+
+        public bool Valid(MeasureRequest request)
+        {
+            if (Generation < 0) return false;
+            if (Outcome == SelectionOutcome.Failed)
+                return From == null && Measured == null && Values == null && Reason == MeasureReason.None &&
+                    MeasureRequest.Text(Error, 1983);
+            if (Error != null) return false;
+            if (Outcome == SelectionOutcome.Cleared)
+                return request.Action == MeasureAction.Clear && Generation == 0 && From == null &&
+                    Measured == null && Values == null && Reason == MeasureReason.None;
+            if (From == null || Generation <= 0 || !From.Valid()) return false;
+            if (Outcome == SelectionOutcome.Selected)
+                return request.Action == MeasureAction.From && Measured == null && Values == null &&
+                    Reason == MeasureReason.None && MatchesOverride(From, request.Use);
+            if (!request.Child || Generation != request.Generation || Measured == null || !Measured.Valid() ||
+                !MatchesOverride(Measured, request.Use) || Values == null ||
+                !From.SeparateFrom(Measured) ||
+                Outcome != (From.Part || Measured.Part ? SelectionOutcome.MeasuredOnly : SelectionOutcome.Exportable))
+                return false;
+
+            var fixedMode = Values.Mode == PinMode.Fixed;
+            if (request.Action == MeasureAction.Ground && fixedMode || request.Action == MeasureAction.Fixed && !fixedMode ||
+                fixedMode && Measured.RequiresGround) return false;
+            var expected = Measured.RequiresGround ? MeasureReason.Static : request.Action != MeasureAction.Auto ?
+                MeasureReason.Explicit : fixedMode ? MeasureReason.Floor : MeasureReason.Terrain;
+            if (Reason != expected || !(Values.OffsetMetres.LengthSquared() < 1e20)) return false;
+            if (fixedMode)
+                return PiecePose.Unit(Values.Forward) && PiecePose.Unit(Values.Up) &&
+                    Math.Abs(Vector3D.Dot(Values.Forward, Values.Up)) <= 1e-5 && Values.Note == null;
+            return Values.Mode == PinMode.Ground && Values.OffsetMetres.Y == 0 && Values.YawRadians >= 0 &&
+                Values.YawRadians < 2 * Math.PI && Values.Note == GroundMap.CurrentNote;
+        }
+
+        private static bool MatchesOverride(MeasureRole role, string use)
+        {
+            if (use == null) return role.Source != FrameSource.LiveOverride;
+            return role.Key != null && (role.Key == use ||
+                use.IndexOf('/') < 0 && role.Key.EndsWith("/" + use, StringComparison.Ordinal));
+        }
+    }
+}

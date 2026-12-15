@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Sandbox.ModAPI;
 using Scrapyard.Engine.Commands;
+using Scrapyard.Engine.Authoring;
 using Scrapyard.Engine.Content;
 using Scrapyard.Engine.Directing;
 using Scrapyard.Engine.Reports;
@@ -57,12 +58,25 @@ namespace Scrapyard.Game
                     () => _local.LocalPlayerId != 0 && MyAPIGateway.Session.IsUserAdmin(_local.LocalPlayerId),
                     text => MyAPIGateway.Utilities.ShowMessage("SY", text), MyClipboardHelper.SetClipboard,
                     text => MyAPIGateway.Utilities.ShowNotification(text, 5000, "White"));
-                _client.Copy = command => _reportClient.Request(command);
+                StartMeasureClient();
+                _client.Copy = command =>
+                {
+                    _measureClient.CancelCopy();
+                    _reportClient.Request(command);
+                };
             }
             if (_server)
                 _reportServer = new ReportServer(id => _link?.Server?.ReportsFor(id),
-                    id => MyAPIGateway.Session.IsUserAdmin(id), id => Commands != null && Commands.FirstRefusal(id),
+                    ReportAdmin, id => Commands != null && Commands.FirstRefusal(id),
                     StartupErrors, RenderReport, SendReport);
+        }
+
+        // Ready and queued report delivery can observe access loss without a chat refusal.
+        private bool ReportAdmin(ulong id)
+        {
+            if (MyAPIGateway.Session.IsUserAdmin(id)) return true;
+            _measureServer?.Revoke(id);
+            return false;
         }
 
         private bool? StartupErrors()
@@ -88,6 +102,13 @@ namespace Scrapyard.Game
             if (_server && sender == 0) { ZeroReportRefusals++; return; }
             try
             {
+                if (MeasureWire.Family(bytes))
+                {
+                    if (_server) _measureServer?.Receive(sender, fromServer, HostPlayer(), bytes);
+                    else _measureClient?.Receive(bytes, fromServer);
+                    return;
+                }
+                if (!ReportWire.Family(bytes)) return;
                 if (_server) _reportServer?.Receive(sender, fromServer, _reportClient == null ? 0 : _local.LocalPlayerId, bytes);
                 else _reportClient?.Receive(bytes, fromServer);
             }
@@ -118,6 +139,7 @@ namespace Scrapyard.Game
 
         private void StopReports()
         {
+            _measureClient?.Unload();
             _reportClient?.Unload();
             _reportServer?.Unload();
             if (!_reportsListening) return;

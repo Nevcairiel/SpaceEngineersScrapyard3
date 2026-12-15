@@ -10,6 +10,7 @@ namespace Scrapyard.Engine.Authoring
     /// </summary>
     public sealed class GroundMap
     {
+        internal const string CurrentNote = "Measured current pivots. Terrain will set height and tilt again.";
         private readonly Vector3D _origin, _up;
         private readonly Vector3D? _centre;
         private readonly double _parentLift, _childLift;
@@ -80,7 +81,7 @@ namespace Scrapyard.Engine.Authoring
             var offset = new Vector3D(Vector3D.Dot(delta, right), 0, -Vector3D.Dot(delta, forward));
             double yaw = Headings.Of(new Vector2D(Vector3D.Dot(facing, right), -Vector3D.Dot(facing, forward)));
             value = new Measurement(offset, yaw, _current
-                ? "Measured current pivots. Terrain will set height and tilt again." : null);
+                ? CurrentNote : null);
             return null;
         }
 

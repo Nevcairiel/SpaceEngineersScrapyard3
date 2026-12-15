@@ -54,7 +54,7 @@ namespace Scrapyard.Engine.Authoring
             for (int j = 0; j < hits.Count; j++)
             {
                 var hit = hits[j];
-                if (!Valid(hit, start, end)) return "Unresolved camera obstruction.";
+                if (!Valid(hit, start, end)) return "Could not identify the first object in view. Try a different angle.";
                 if (hit.Kind == SurfaceKind.Self) continue;
                 if (index < 0 || hit.Fraction < hits[index].Fraction) index = j;
             }
@@ -64,7 +64,7 @@ namespace Scrapyard.Engine.Authoring
             foreach (var hit in hits)
                 if (hit.Kind != SurfaceKind.Self && (hit.Id != first.Id || hit.Kind != first.Kind)
                     && (hit.Fraction - first.Fraction) * 150 <= Support.Noise)
-                    return "Ambiguous camera hit.";
+                    return "Two surfaces meet under the crosshair. Aim farther from the edge.";
             return null;
         }
     }

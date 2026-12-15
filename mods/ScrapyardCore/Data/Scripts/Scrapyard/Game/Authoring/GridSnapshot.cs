@@ -23,7 +23,7 @@ namespace Scrapyard.Game.Authoring
             }
         }
 
-        private static string Snapshot(IMyCubeGrid picked, IHitInfo hit, Vector3D start, Vector3D end, Vector3I cell, out LiveGroup result)
+        private static string Snapshot(IMyCubeGrid picked, IHitInfo hit, Vector3D start, Vector3D end, out LiveGroup result)
         {
             result = null;
             if (picked == null || picked.MarkedForClose || picked.Closed) return "The selected grid is gone.";
@@ -48,14 +48,16 @@ namespace Scrapyard.Game.Authoring
                 grid.GetBlocks(blocks, b => blocks.Count <= remaining);
                 if (blocks.Count == 0 || blocks.Count > remaining) return "Empty grid or more than 8192 blocks.";
                 remaining -= blocks.Count;
-                if (grid == picked)
+                // The first physics hit has already identified this grid. The exact block
+                // is optional evidence for measurement, never a guess at block ownership.
+                if (grid == picked && hit != null)
                 {
-                    var selected = hit == null ? grid.GetCubeBlock(cell) : BlockAt(grid, blocks, hit, start, end);
-                    if (selected == null || selected.CubeGrid != grid || (hit == null && selected.Min != cell))
-                        return hit == null ? "The original selection block is gone."
-                            : "Ambiguous or missing block on grid " + grid.EntityId + ". Aim at a clear face.";
-                    group.Cell = selected.Min;
-                    group.Block = selected.BlockDefinition.Id.ToString();
+                    var selected = BlockAt(grid, blocks, hit, start, end);
+                    if (selected != null && selected.CubeGrid == grid)
+                    {
+                        group.Cell = selected.Min;
+                        group.Block = selected.BlockDefinition.Id.ToString();
+                    }
                 }
                 var item = new LiveGrid
                 {

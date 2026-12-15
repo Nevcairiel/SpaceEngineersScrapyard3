@@ -50,9 +50,9 @@ namespace Scrapyard.UnitTests.Authoring
             public Vector3D DownAxis = Vector3D.Down;
             public SurfaceKind SupportType = SurfaceKind.Grid;
             public bool OverlappingDeck;
-            public World()
+            public World(SelectionAccess access = null)
             {
-                Access = new SelectionAccess(() => Host, () => Online, id => id == 7 ? Player : Visitor,
+                Access = access ?? new SelectionAccess(() => Host, () => Online, id => id == 7 ? Player : Visitor,
                     id => !Denied, id => { Peers++; return Peer; });
             }
             public bool Allowed(SelectionOwner owner) => Access.Current(owner);
@@ -88,7 +88,7 @@ namespace Scrapyard.UnitTests.Authoring
                 Watches.Add(watch);
                 return watch;
             }
-            public string Refresh(IParentWatch watch, long hit, Vector3I cell, out LiveGroup group)
+            public string Refresh(IParentWatch watch, long hit, out LiveGroup group)
             {
                 Reads++;
                 group = Parent;
@@ -321,7 +321,9 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Equal(64, _world.Casts);
             _world.NoMap = true;
             _world.DownAxis = Vector3D.Zero;
-            Assert.Contains("Choose", _service.Measure(_local, _ray).Failure);
+            var advice = _service.Measure(_local, _ray).Failure;
+            Assert.Contains("/sy measure fixed", advice);
+            Assert.DoesNotContain("/sy measure ground", advice);
             Assert.NotNull(_service.Measure(_local, _ray, PinMode.Fixed).Pin);
             Assert.Null(_service.Measure(_local, _ray, PinMode.Ground).Pin);
             Assert.Equal(64, _world.Casts);

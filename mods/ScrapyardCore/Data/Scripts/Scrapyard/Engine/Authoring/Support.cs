@@ -23,6 +23,7 @@ namespace Scrapyard.Engine.Authoring
         public long Body;
         public double? MinGap, MaxGap;
         public string Failure;
+        public bool NoGravity;
         public SupportKind Kind
         {
             get
@@ -44,7 +45,11 @@ namespace Scrapyard.Engine.Authoring
         public static Support Read(LiveGroup group, Vector3D down, ISupportRays rays)
         {
             var result = new Support();
-            if (!PiecePose.Unit(down)) result.Failure = "No usable natural gravity.";
+            if (!PiecePose.Unit(down))
+            {
+                result.NoGravity = true;
+                result.Failure = "No usable natural gravity.";
+            }
             else result.Survey(group, down, rays);
             return result;
         }
@@ -153,7 +158,7 @@ namespace Scrapyard.Engine.Authoring
             foreach (var hit in _hits)
                 if (hit.Kind == SurfaceKind.Grid && group.Contains(hit.Id) && (bottom.Id == 0 || hit.Fraction < bottom.Fraction))
                     bottom = hit;
-            if (bottom.Id == 0) { Failure = "Missing underside."; return; }
+            if (bottom.Id == 0) { Failure = "A sample missed the underside of this build."; return; }
 
             // Start above the contact window so we can detect a deck overlapping
             // the underside. Seeing terrain through that deck cannot prove ground support.
@@ -178,7 +183,7 @@ namespace Scrapyard.Engine.Authoring
             }
             if (best == double.MaxValue)
             {
-                if (!measuredGap) Failure = "Unresolved support ray.";
+                if (!measuredGap) Failure = "A sample found no surface within 1 m below this build.";
                 return;
             }
             if (!MinGap.HasValue || best < MinGap.Value) MinGap = best;

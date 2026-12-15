@@ -17,7 +17,7 @@ namespace Scrapyard.UnitTests.Authoring
 
         internal static LiveGroup Grid(long id, int width = 4)
         {
-            var group = new LiveGroup { Hit = id, Block = "Armor" };
+            var group = new LiveGroup { Hit = id, Cell = Vector3I.Zero, Block = "Armor" };
             var grid = new LiveGrid { Id = id, Name = "grid" + id, World = MatrixD.Identity };
             group.Grids.Add(grid);
             for (int x = 0; x < width; x++)
@@ -132,7 +132,7 @@ namespace Scrapyard.UnitTests.Authoring
             var result = Read();
             Assert.Equal(7, result.Floor + result.Terrain);
             Assert.Equal(SupportKind.Uncertain, result.Kind);
-            Assert.Contains("Unresolved", result.Failure);
+            Assert.Contains("no surface within 1 m", result.Failure);
         }
 
         [Fact]
@@ -217,7 +217,7 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Null(SelectionRay.First(hits, start, end, out index));
             Assert.Equal(2, index);
             hits.Add(Hit(0.4, SurfaceKind.Grid, 4));
-            Assert.Contains("Ambiguous", SelectionRay.First(hits, start, end, out _));
+            Assert.Contains("Aim farther from the edge", SelectionRay.First(hits, start, end, out _));
             hits.Add(Hit(0.3, SurfaceKind.Terrain, 1));
             Assert.Contains("blocks", SelectionRay.First(hits, start, end, out _));
             hits.Reverse();

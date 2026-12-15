@@ -1,0 +1,282 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Scrapyard.Engine.Authoring;
+using Scrapyard.Engine.Commands;
+using Scrapyard.Engine.Reports;
+using Scrapyard.Engine.Tracking;
+using VRageMath;
+using Xunit;
+
+namespace Scrapyard.UnitTests.Authoring
+{
+    public partial class SelectionTests
+    {
+        private MeasureRequest Ticket(MeasureAction action, long generation = 0)
+        {
+            return new MeasureRequest { Connection = Guid.NewGuid(), Id = Guid.NewGuid(), Number = 1,
+                Generation = generation, Ray = _ray, Action = action };
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void MeasureWireUncertainBlockStillUsesConfirmedGrid(bool local)
+        {
+            StartDelivery(local);
+            _world.Target.Cell = null;
+            _world.Target.Block = null;
+            if (local) Type("measure from"); else Deliver("measure from");
+            Assert.Equal(1, _client.From.Hit);
+            Assert.Null(_client.From.Cell);
+            Assert.Null(_client.From.Block);
+            _world.Target = SupportTests.Grid(2);
+            _world.Target.Cell = null;
+            _world.Target.Block = null;
+            if (local) Type("measure fixed"); else Deliver("measure fixed");
+            Assert.Single(_copies);
+            Assert.Null(_client.Last.From.Cell);
+            Assert.Null(_client.Last.Measured.Cell);
+            Assert.Null(_client.Last.Measured.Block);
+            Assert.Contains("grid2", _lines.Last());
+            _client.Last.Measured.Block = "Invented";
+            Assert.False(_client.Last.Measured.Valid());
+            _client.Last.Measured.Block = null;
+            _client.Last.Measured.Cell = Vector3I.Zero;
+            Assert.False(_client.Last.Measured.Valid());
+        }
+
+        [Fact]
+        public void MeasureWireRequestHasOneBoundedShape()
+        {
+            var q = Ticket(MeasureAction.From);
+            q.Use = "A/\u00c4";
+            var bytes = MeasureWire.Request(q);
+            Assert.Equal(q.Use, MeasureWire.Read(bytes, q.Connection).Use);
+            for (int i = 0; i < bytes.Length; i++)
+                Assert.Null(MeasureWire.Read(bytes.Take(i).ToArray(), q.Connection));
+            Assert.Null(MeasureWire.Read(bytes.Concat(new byte[] { 0 }).ToArray(), q.Connection));
+            Assert.Null(MeasureWire.Read(bytes, Guid.NewGuid()));
+            bytes[bytes.Length - 1] = 0xff;
+            Assert.Null(MeasureWire.Read(bytes, q.Connection));
+            q.Use = new string('\u00c4', 512);
+            Assert.NotNull(MeasureWire.Request(q));
+            q.Use += "a";
+            Assert.Null(MeasureWire.Request(q));
+            q.Use = null;
+            q.Ray = new SelectionRay(Vector3D.Zero, new Vector3D(0, double.NaN, 0));
+            Assert.Null(MeasureWire.Request(q));
+            q.Ray = _ray;
+            q.Action = MeasureAction.Clear;
+            Assert.Null(MeasureWire.Request(q));
+            q.Ray = default;
+            var clear = MeasureWire.Request(q);
+            Assert.NotNull(MeasureWire.Read(clear, q.Connection));
+            clear[clear.Length - 1] = 253;
+            Assert.Null(MeasureWire.Read(clear, q.Connection));
+        }
+
+        [Theory]
+        [InlineData(PinMode.Fixed)]
+        [InlineData(PinMode.Ground)]
+        public void MeasureWireValidatesEveryFieldBeforeCopy(PinMode mode)
+        {
+            var q = Ticket(mode == PinMode.Fixed ? MeasureAction.Fixed : MeasureAction.Ground, Select().Generation);
+            var result = MeasureResult.Capture(_service.Measure(_local, _ray, mode));
+            var b = MeasureWire.Reply(q, result);
+            Assert.NotNull(MeasureWire.ReadReply(b, q));
+            Assert.False(ReportWire.Family(b));
+            for (int i = 0; i < b.Length; i++)
+                Assert.Null(MeasureWire.ReadReply(b.Take(i).ToArray(), q));
+            for (int i = 0; i < 47; i++)
+            {
+                b[i] ^= 0x7f;
+                Assert.False(MeasureWire.Matches(b, q));
+                b[i] ^= 0x7f;
+            }
+            Assert.Null(MeasureWire.ReadReply(b.Concat(new byte[1]).ToArray(), q));
+            foreach (double value in new[] { double.NaN, double.PositiveInfinity, -23.2, 7.0 })
+            {
+                Buffer.BlockCopy(BitConverter.GetBytes(value), 0, b, b.Length - 8, 8);
+                Assert.Null(MeasureWire.ReadReply(b, q));
+            }
+            result.Measured.Warning = "foo\0bar";
+            Assert.Null(MeasureWire.Reply(q, result));
+            result.Measured.Warning = new string('x', 1024);
+            foreach (var role in new[] { result.From, result.Measured })
+            {
+                role.HitName = role.ReferenceName = role.Block = new string('a', 512);
+                role.Warning = new string('z', 1024);
+            }
+            Assert.True(result.Valid(q));
+            Assert.Null(MeasureWire.Reply(q, result));
+        }
+
+        [Theory]
+        [InlineData("hit")]
+        [InlineData("reference")]
+        [InlineData("two bases")]
+        public void MeasureWireContradictoryRolesNeverReachClipboard(string change)
+        {
+            StartDelivery(true, Warehouse());
+            _world.Parent = _world.Target = Member(10);
+            // Give the confirmed parent a distinct hit and reference for both cross-grid cases.
+            Action<MeasureResult> prepare = result =>
+            {
+                if (change == "two bases") return;
+                result.From.Hit = 15;
+                result.From.Count = 2;
+                result.From.Grids = 3;
+            };
+            _changing = prepare;
+            Type("measure from");
+            _world.Target = Member(20);
+            _changing = result =>
+            {
+                prepare(result);
+                var other = result.Measured;
+                if (change == "two bases")
+                {
+                    other.Piece = result.From.Piece;
+                    other.Key = other.Owner = result.From.Owner;
+                    other.Component = 1;
+                    other.Grids = other.Groups = 2;
+                    other.RequiresGround = true;
+                    other.Notice = FrameNotice.OtherGroupsRespawn;
+                    other.Warning = result.From.Warning;
+                    result.Reason = MeasureReason.Static;
+                }
+                else
+                {
+                    other.Count = other.Grids = 2;
+                    if (change == "hit") other.Hit = result.From.Reference;
+                    else other.Reference = result.From.Hit;
+                }
+                Assert.True(other.Valid());
+                Assert.True(result.From.Same(_client.From));
+            };
+            Type("measure ground");
+            Assert.Contains("Invalid measurement", _lines.Last());
+            Assert.Null(_client.Last);
+            Assert.Empty(_copies);
+            Assert.Empty(_notifications);
+        }
+
+        [Fact]
+        public void MeasureWireRejectsChangedOutcomeAndRole()
+        {
+            var service = Warehouse();
+            _world.Target = _world.Parent = Member(10);
+            var selected = service.From(_local, _ray);
+            _world.Target = Member(11);
+            var q = Ticket(MeasureAction.Auto, selected.Generation);
+            var result = MeasureResult.Capture(service.Measure(_local, _ray));
+            var data = MeasureWire.Reply(q, result);
+            Assert.NotNull(MeasureWire.ReadReply(data, q));
+            data[47] = (byte)SelectionOutcome.Exportable;
+            Assert.Null(MeasureWire.ReadReply(data, q));
+            result.Measured.Key = "T/Truck";
+            Assert.False(result.Valid(q));
+        }
+
+        [Fact]
+        public void MeasureWireMalformedMatchingReplyConsumesOnlyItsTicket()
+        {
+            StartDelivery();
+            Deliver("measure from");
+            _world.Target = SupportTests.Grid(2);
+            var data = ReplyTo("measure fixed");
+            _client.Receive(data.Concat(new byte[4096]).ToArray(), true);
+            _client.Receive(data, true);
+            Assert.Empty(_copies);
+            Assert.Null(_client.From);
+            _world.Target = _world.Parent;
+            Deliver("measure from");
+            _world.Target = SupportTests.Grid(2);
+            var current = ReplyTo("measure fixed");
+            _client.Receive(data, true);
+            Assert.Empty(_copies);
+            _client.Receive(current, true);
+            Assert.Single(_copies);
+        }
+
+        [Fact]
+        public void MeasureWireGuestQueueIsBoundedAndFair()
+        {
+            var peers = Enumerable.Range(1, 9).ToDictionary(n => (ulong)n, n => new ReportPeer(Guid.NewGuid()));
+            var access = new SelectionAccess(() => 0, () => true, id => peers[id], id => true, id => peers[id]);
+            var sent = new List<ulong>();
+            var server = new MeasureServer(null, id => peers[id], id => true, id => false, access.Guest,
+                (id, b) => { sent.Add(id); return true; }, ex => throw ex);
+            for (ulong id = 1; id <= 9; id++)
+            {
+                var q = Ticket(MeasureAction.From);
+                q.Connection = peers[id].Key;
+                server.Receive(id, false, 0, MeasureWire.Request(q));
+            }
+            Assert.Equal(8, server.Waiting);
+            Assert.Equal(9UL, Assert.Single(sent));
+            for (int i = 1; i <= 8; i++)
+            {
+                server.Update();
+                Assert.Equal(8 - i, server.Waiting);
+                Assert.Equal((ulong)i, sent.Last());
+            }
+        }
+
+        [Fact]
+        public void MeasureWireRejectsUnconfirmedGenerationBeforeRefreshingParent()
+        {
+            StartDelivery();
+            Deliver("measure from");
+            var q = Ticket(MeasureAction.Fixed, _client.Generation + 1);
+            q.Connection = Connection;
+            q.Number = 2;
+            int reads = _world.Reads;
+            _server.Receive(9, false, 7, MeasureWire.Request(q));
+            _server.Update();
+            Assert.Equal(reads, _world.Reads);
+            Assert.Equal(SelectionOutcome.Failed, MeasureWire.ReadReply(_answers.Last(), q).Outcome);
+        }
+
+        [Fact]
+        public void MeasureWireQuotedOverridesAndAutomaticGroundRetainNumbers()
+        {
+            StartDelivery(false, Warehouse());
+            _world.Parent = _world.Target = Member(10);
+            Deliver("MeAsUrE FrOm As \"T/Shed\"");
+            Assert.Equal("T/Shed", _client.From.Owner);
+            _world.Target = Member(20);
+            _world.SupportType = SurfaceKind.Terrain;
+            Deliver("measure as Truck");
+            Assert.Equal(PinMode.Ground, _client.Last.Values.Mode);
+            Assert.Contains("Yaw", Assert.Single(_copies));
+            _world.Target = Member(11);
+            Deliver("measure from as Truck");
+            Assert.Equal("T/Shed", _client.From.Owner);
+            Assert.Contains("Split", _lines.Last());
+        }
+
+        [Fact]
+        public void MeasureWireHostReentryAndUnloadCannotDeliverStaleData()
+        {
+            StartDelivery(true);
+            Type("measure from");
+            _world.Target = SupportTests.Grid(2);
+            _changing = r => { _changing = null; Type("measure clear"); };
+            Type("measure fixed");
+            Assert.Null(_client.From);
+            Assert.Empty(_copies);
+            StartDelivery();
+            _world.Target = _world.Parent;
+            Deliver("measure from");
+            _world.Target = SupportTests.Grid(2);
+            var bytes = ReplyTo("measure fixed");
+            _client.Unload();
+            _server.Unload();
+            _client.Receive(bytes, true);
+            Assert.Null(_client.From);
+            Assert.Empty(_copies);
+        }
+    }
+}
