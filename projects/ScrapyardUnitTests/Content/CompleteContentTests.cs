@@ -10,6 +10,7 @@ using System.Xml.Linq;
 using Scrapyard.Engine;
 using Scrapyard.Engine.Content;
 using Scrapyard.Engine.Content.Definitions;
+using Scrapyard.Engine.Content.Schema;
 using Scrapyard.Engine.Content.Xml;
 using Scrapyard.Engine.Prefabs;
 using Scrapyard.UnitTests.Prefabs;
@@ -128,7 +129,7 @@ namespace Scrapyard.UnitTests.Content
                 }
             }
 
-            var known = (Dictionary<string, KnownElement>)typeof(KnownNames).GetField("Elements", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
+            var known = KnownNames.Names.ToDictionary(name => name, KnownNames.Find);
             var unused = new List<string>();
             foreach (var element in known)
             {
@@ -139,6 +140,50 @@ namespace Scrapyard.UnitTests.Content
             }
 
             Assert.Empty(unused);
+        }
+
+        [Fact]
+        public void SchemaExamplesLoadWithHintsAndResolveTheDocumentedOverrides()
+        {
+            string path = Path.Combine(RepositoryPaths.Root, "projects", "ScrapyardUnitTests", "Content", "SchemaExamples");
+            var files = new FolderContentFiles();
+            files.AddMod(path);
+            var registry = ContentLoader.Load(files, FakeGameData.For(Directory.GetFiles(Path.Combine(path, "Scrapyard"), "*.xml")
+                .Select(File.ReadAllText).ToArray()));
+            Assert.Empty(registry.Log.Messages.Select(m => m.ToString()));
+            var yard = registry.Themes["Workshop/Yard"];
+            Assert.Equal(AtmosphereRule.Required, yard.Conditions.Atmosphere);
+            Assert.False(Assert.IsType<LinePlacement>(yard.Anchor.Placement).FaceParent);
+            Assert.Equal(0xAB12CD, yard.Signal.Colour);
+            Assert.Equal(OriginKind.Direct, yard.Origins["Signal.Colour"].Kind);
+            Assert.Equal(OriginKind.BuiltIn, yard.Origins["Signal.Label"].Kind);
+            Assert.Contains(yard.Signal.Label, ContentSchema.Find("Theme", "Signal").Attribute("Label").Omission);
+            var station = registry.Structures["Workshop/Station"];
+            Assert.Equal(20, station.MaxSlope);
+            Assert.Equal(OriginKind.Direct, station.Origins["MaxSlope"].Kind);
+            Assert.Equal(OriginKind.Direct, station.Origins["Processing"].Kind);
+            var bay = registry.Structures["Workshop/Bay"];
+            Assert.Equal(OriginKind.Profile, bay.Origins["Processing"].Kind);
+            Assert.Equal(station.Processing, bay.Processing);
+            var bench = station.Slots.Single();
+            Assert.Equal(0.7f, bench.Chance);
+            Assert.Equal(OriginKind.Direct, bench.Origins["Placement"].Kind);
+            Assert.Equal(OriginKind.Profile, registry.Themes["Workshop/Depot"].Slots.Single().Origins["Placement"].Kind);
+        }
+
+        [Fact]
+        public void CompleteExamplesDistinguishDeclaredFallbacksFromActualSources()
+        {
+            var registry = Load();
+            var farm = registry.Themes["Complete/Farm"];
+            Assert.Equal(OriginKind.Extension, farm.Slots.Last().Origins.Declaration.Kind);
+            Assert.Equal(OriginKind.Direct, farm.Origins["Signal.Label"].Kind);
+            Assert.Equal(OriginKind.ModDefaults, farm.Origins["Signal.Colour"].Kind);
+            Assert.Equal(OriginKind.ModDefaults, registry.Structures["Complete/Hangar"].Origins["DefaultLoot"].Kind);
+            Assert.Equal(OriginKind.PoolProfile, registry.Structures["Complete/Tank"].Origins["MaxSlope"].Kind);
+            Assert.Equal(0.6f, registry.Structures["Complete/Hangar"].Slots[1].Chance);
+            Assert.Contains("Defaults.Signal", ContentSchema.Find("Theme", "Signal").Attribute("Colour").Omission);
+            Assert.Contains("profile", ContentSchema.Find("Pool", "Entry").Attribute("MaxSlope").Omission);
         }
 
         [Fact]

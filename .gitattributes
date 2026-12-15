@@ -1,3 +1,4 @@
+mods/*/Scrapyard/*.xsd text eol=lf
 # Test worlds are stored byte for byte; git must not touch their line endings.
 tests/worlds/** -text
 # The settings fixture includes a UTF-8 BOM and exact line endings.

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Scrapyard.Engine.Content.Schema;
 
 namespace Scrapyard.Engine.Content.Definitions
 {
@@ -11,7 +12,7 @@ namespace Scrapyard.Engine.Content.Definitions
         }
 
         /// <summary>Relative chance among the themes that may appear at a site.</summary>
-        public float Weight = 1;
+        public float Weight = ContentDefaults.Weight;
 
         public ValueOrigins Origins { get; internal set; }
 

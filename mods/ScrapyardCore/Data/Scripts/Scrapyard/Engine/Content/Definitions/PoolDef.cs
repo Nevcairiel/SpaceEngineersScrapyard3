@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Scrapyard.Engine.Content.Schema;
 
 namespace Scrapyard.Engine.Content.Definitions
 {
@@ -11,7 +12,7 @@ namespace Scrapyard.Engine.Content.Definitions
         }
 
         /// <summary>The weight of placing nothing. 0: the pool always gives a piece.</summary>
-        public float NothingWeight;
+        public float NothingWeight = ContentDefaults.NothingWeight;
 
         /// <summary>Made from the entries written in a slot; no author named it.</summary>
         public bool Generated
@@ -48,7 +49,7 @@ namespace Scrapyard.Engine.Content.Definitions
         /// <summary>Whether the entry is a structure written in place (Prefab), not a reference (Ref).</summary>
         public bool Inline;
 
-        public float Weight = 1;
+        public float Weight = ContentDefaults.Weight;
 
         /// <summary>Null: the entry may always be picked.</summary>
         public ConditionSet Conditions;

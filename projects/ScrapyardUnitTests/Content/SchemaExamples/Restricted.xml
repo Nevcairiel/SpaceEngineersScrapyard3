@@ -1,0 +1,10 @@
+<ScrapyardManifest Id="Limits" SchemaVersion="1">
+  <Defaults Owner="SCRAP" />
+  <Structure Prefab="Bench" />
+  <Theme Id="Warning"><Anchor Ref="Bench" Required="false" /></Theme>
+  <Theme Id="Scatter"><Anchor Ref="Bench"><Scatter Distance="5" Yaw="15" FaceParent="true" /></Anchor></Theme>
+  <Theme Id="Pinned"><Anchor Ref="Bench"><Pinned OnGround="true" Yaw="15"><Offset x="2" z="1" /></Pinned></Anchor></Theme>
+  <Theme Id="Distance"><Anchor Ref="Bench"><Line Distance="10" /></Anchor></Theme>
+  <Theme Id="Yaw"><Anchor Ref="Bench"><Line Yaw="15" /></Anchor></Theme>
+  <Theme Id="Offset"><Anchor Ref="Bench"><Line><Offset x="1" z="1" /></Line></Anchor></Theme>
+</ScrapyardManifest>

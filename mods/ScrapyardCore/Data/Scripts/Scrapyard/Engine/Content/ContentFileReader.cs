@@ -1,6 +1,7 @@
-using System;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
+using System;
+using Scrapyard.Engine.Content.Schema;
 using Scrapyard.Engine.Content.Xml;
 
 namespace Scrapyard.Engine.Content
@@ -35,10 +36,6 @@ namespace Scrapyard.Engine.Content
         public const string ManifestPath = "Scrapyard/Manifest.xml";
         public const string SchemaVersion = "1";
 
-        private const string ManifestRoot = "ScrapyardManifest";
-        private const string ContentRoot = "ScrapyardContent";
-
-        private static readonly Regex ModId = new Regex(@"^[A-Za-z0-9_\-]+\z");
         private static readonly Regex NotAnElement = new Regex(@"<!--.*?-->|<\?.*?\?>|<![^>]*>", RegexOptions.Singleline);
         private static readonly Regex FirstElement = new Regex(@"<([\w:.\-]+)");
         private static readonly Regex LineInMessage = new Regex(@"\((\d+), \d+\)");
@@ -62,28 +59,24 @@ namespace Scrapyard.Engine.Content
             }
 
             string text;
-            var manifest = ReadFile<ManifestXml>(files, mod, mod.Name, ManifestPath, ManifestRoot, log, out text);
+            var manifest = ReadFile<ManifestXml>(files, mod, mod.Name, ManifestPath, ContentRules.Manifest, log, out text);
             if (manifest == null)
                 return new ModFiles { Unusable = true };
 
-            // Scanned before the two checks below, so that a mistyped "SchemaVersoin" or "id"
-            // is named as such next to the check's own message.
-            bool hasId = manifest.Id != null && ModId.IsMatch(manifest.Id);
-            HashSet<string> unknown = UnknownNameScan.Run(text, hasId ? manifest.Id : mod.Name, ManifestPath, log);
-
+            // Establish the name first, but let the scan report typos before the field diagnostics.
+            string id, reason;
+            bool hasId = Fields.ModId.Parse(manifest.Id, out id, out reason);
+            var at = new Where(id ?? mod.Name, ManifestPath, null, null);
+            HashSet<string> unknown = UnknownNameScan.Run(text, at.Mod, ManifestPath, log);
             if (!hasId)
             {
-                log.Error(mod.Name, ManifestPath, null, null,
-                    (manifest.Id == null ? "Id is missing" : "Id=\"" + manifest.Id + "\"") + ": the manifest needs an Id made of letters, digits, '_' and '-'");
+                Fields.ModId.Report(manifest.Id, at, log, "", reason);
                 return new ModFiles { Unusable = true };
             }
 
-            if (manifest.SchemaVersion != SchemaVersion)
-            {
-                log.Error(manifest.Id, ManifestPath, null, null,
-                    (manifest.SchemaVersion == null ? "SchemaVersion is missing" : "SchemaVersion=\"" + manifest.SchemaVersion + "\"") + ": this engine reads SchemaVersion=\"" + SchemaVersion + "\" only. This mod's content is not used");
-                return new ModFiles { Id = manifest.Id, Unusable = true };
-            }
+            string version;
+            if (!Fields.Version.TryRead(manifest.SchemaVersion, at, log, out version))
+                return new ModFiles { Id = id, Unusable = true };
 
             var result = new ModFiles { Id = manifest.Id, Manifest = manifest };
             result.Files.Add(new KeyValuePair<string, ContentXml>(ManifestPath, manifest));
@@ -96,12 +89,8 @@ namespace Scrapyard.Engine.Content
                 if (unknown.Contains("File[" + i + "]"))
                     continue;
 
-                string path = (manifest.Files[i] ?? "").Trim();
-                if (path.Length == 0)
-                {
-                    log.Error(manifest.Id, ManifestPath, null, null, "an empty <File> entry");
-                    continue;
-                }
+                string path;
+                if (!Fields.File.TryRead(manifest.Files[i], at, log, out path)) continue;
 
                 if (!seen.Add(Key(path)))
                 {
@@ -133,7 +122,7 @@ namespace Scrapyard.Engine.Content
                     continue;
                 }
 
-                var content = ReadFile<ContentXml>(files, mod, manifest.Id, path, ContentRoot, log, out text);
+                var content = ReadFile<ContentXml>(files, mod, manifest.Id, path, ContentRules.Content, log, out text);
                 if (content == null)
                     continue;
 

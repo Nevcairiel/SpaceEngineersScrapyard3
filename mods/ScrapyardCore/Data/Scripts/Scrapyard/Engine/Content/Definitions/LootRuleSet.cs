@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Scrapyard.Engine.Content.Schema;
 
 namespace Scrapyard.Engine.Content.Definitions
 {
@@ -48,8 +49,8 @@ namespace Scrapyard.Engine.Content.Definitions
         public string From;
 
         /// <summary>The chance, per structure, that the rule adds datapads at all.</summary>
-        public float Chance = 1;
+        public float Chance = ContentDefaults.Chance;
 
-        public IntRange Count = new IntRange(1, 1);
+        public IntRange Count = ContentDefaults.SinglePiece;
     }
 }

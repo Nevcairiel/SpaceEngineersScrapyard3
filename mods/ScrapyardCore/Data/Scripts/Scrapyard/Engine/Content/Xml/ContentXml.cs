@@ -4,8 +4,8 @@ using System.Xml.Serialization;
 namespace Scrapyard.Engine.Content.Xml
 {
     // The classes in this folder mirror the content files as written. Every attribute is
-    // text, null when it is absent; nothing is parsed or checked here. KnownNames.cs lists
-    // the same names for the unknown-name scan, and a unit test keeps the two equal.
+    // text, null when it is absent; nothing is parsed or checked here. The scanner takes its names
+    // from ContentSchema. Unit tests compare every declaration with these serializer bindings.
 
     /// <summary>A content file. Also the part a manifest shares with it.</summary>
     [XmlRoot("ScrapyardContent")]

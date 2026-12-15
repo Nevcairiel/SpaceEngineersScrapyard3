@@ -1,5 +1,6 @@
 using Scrapyard.Engine.Content;
 using Scrapyard.Engine.Content.Definitions;
+using Scrapyard.Engine.Content.Schema;
 using Scrapyard.Game;
 using Scrapyard.Game.Content;
 using Scrapyard.Game.Prefabs;
@@ -28,6 +29,13 @@ namespace Scrapyard.Tests.Cases
 
         public GameTestStatus Update(GameTestContext context)
         {
+            var label = ContentSchema.Find("Theme", "Signal")?.Attribute("Label");
+            if (label == null || label.Kind != ValueKind.Label || label.Maximum != DefinitionBuilder.MaxLabelBytes ||
+                ContentSchema.Find("Anchor", "Scatter")?.Use != Presence.Forbidden)
+            {
+                context.Message = "Missing signal label or anchor restriction in the content schema";
+                return GameTestStatus.Failed;
+            }
             context.Message = Check(ContentLoader.Load(new GameContentFiles(), new GameData(ScrapyardSession.Prefabs)), "a fresh load")
                 ?? Check(ScrapyardSession.Content, "the session's content");
             return context.Message == null ? GameTestStatus.Passed : GameTestStatus.Failed;

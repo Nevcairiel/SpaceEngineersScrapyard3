@@ -1,80 +1,46 @@
 using System.Collections.Generic;
 using System.Globalization;
+using Scrapyard.Engine.Content.Schema;
 using Scrapyard.Engine.Content.Xml;
 using VRageMath;
 
 namespace Scrapyard.Engine.Content
 {
-    /// <summary>
-    /// Turns attribute text into values. Each method returns false and logs one error naming
-    /// the attribute and the text when the text is wrong; it never substitutes a default.
-    /// Callers decide what an absent attribute (null) means before calling.
-    /// </summary>
+    /// <summary>Pure scalar syntax and the geometry checks that need several components together.</summary>
     public static class ValueParser
     {
-        /// <summary>A number from min to max. Use float.MinValue or float.MaxValue for "no limit".</summary>
-        public static bool Float(string text, string name, float min, float max, Where at, ContentLog log, out float value)
+        internal static bool Float(string text, ValueRule rule, out float value)
         {
             double number;
-            if (!Number(text, out number) || number < min || number > max)
-            {
-                value = 0;
-                return Fail(text, name, "expected " + Describe(min, max), at, log);
-            }
-
+            value = 0;
+            if (!Number(text, out number) || number < (rule.Minimum ?? float.MinValue)
+                || number > (rule.Maximum ?? float.MaxValue)) return false;
             value = (float)number;
             return true;
         }
 
-        /// <summary>A chance from 0 to 1.</summary>
-        public static bool Chance(string text, string name, Where at, ContentLog log, out float value)
+        internal static bool Count(string text, out IntRange value, out string reason)
         {
-            return Float(text, name, 0, 1, at, log, out value);
+            if (!HasSpace(text)) return IntRange.TryParse(text, out value, out reason);
+            value = default(IntRange);
+            reason = null;
+            return false;
         }
 
-        /// <summary>A weight: 0 or more.</summary>
-        public static bool Weight(string text, string name, Where at, ContentLog log, out float value)
+        internal static bool Distance(string text, out FloatRange value, out string reason)
         {
-            return Float(text, name, 0, float.MaxValue, at, log, out value);
+            if (!HasSpace(text)) return FloatRange.TryParse(text, out value, out reason);
+            value = default(FloatRange);
+            reason = null;
+            return false;
         }
 
-        public static bool Bool(string text, string name, Where at, ContentLog log, out bool value)
-        {
-            value = text == "true";
-            return value || text == "false" || Fail(text, name, "expected true or false", at, log);
-        }
-
-        /// <summary>A whole number or a range such as 3-4.</summary>
-        public static bool Count(string text, string name, Where at, ContentLog log, out IntRange value)
-        {
-            string error;
-            if (HasSpace(text))
-            {
-                value = default(IntRange);
-                return Fail(text, name, "expected a whole number or a range such as 3-4, without spaces", at, log);
-            }
-            return IntRange.TryParse(text, out value, out error) || Fail(text, name, error, at, log);
-        }
-
-        /// <summary>A distance in metres or a range such as 5-10.</summary>
-        public static bool Distance(string text, string name, Where at, ContentLog log, out FloatRange value)
-        {
-            string error;
-            if (HasSpace(text))
-            {
-                value = default(FloatRange);
-                return Fail(text, name, "expected a number or a range such as 5-10, without spaces", at, log);
-            }
-            return FloatRange.TryParse(text, out value, out error) || Fail(text, name, error, at, log);
-        }
-
-        /// <summary>
-        /// A vector element with x, y and z, such as an Offset. With heightOptional, y may be
-        /// left out and is then 0: for offsets of which only the horizontal part is used.
-        /// </summary>
-        public static bool Vector(VectorXml xml, string name, Where at, ContentLog log, out Vector3 value, bool heightOptional = false)
+        // Callers decide when a conditional vector is needed. Once requested it must be complete.
+        public static bool Vector(VectorRule shape, VectorXml xml, string name, Where at, ContentLog log, out Vector3 value, bool onGround = false)
         {
             value = Vector3.Zero;
+            if (xml == null && shape.Use == Presence.Optional) return true;
+            bool heightOptional = shape.Height == Presence.Optional || (shape.Height == Presence.Conditional && onGround);
             // The name may carry a prefix saying where the element is, such as "slot 2: <Pinned> Offset".
             int split = name.LastIndexOf(' ') + 1;
             string element = name.Substring(0, split) + "<" + name.Substring(split) + "> is ";
@@ -107,7 +73,7 @@ namespace Scrapyard.Engine.Content
         /// The ids of a comma-separated list. Null for an absent attribute, an empty list for
         /// an empty one ("none here").
         /// </summary>
-        public static IList<string> IdList(string text)
+        public static List<string> IdList(string text)
         {
             if (text == null)
                 return null;
@@ -120,12 +86,6 @@ namespace Scrapyard.Engine.Content
                     ids.Add(id);
             }
             return ids;
-        }
-
-        /// <summary>A reference to a definition: an id of this mod, or "ModId/Id" for another mod's.</summary>
-        public static bool Reference(string text, string name, Where at, ContentLog log)
-        {
-            return IsReference(text) || Fail(text, name, "expected an id, or ModId/Id for another mod's, without ',' and without spaces around it", at, log);
         }
 
         public static bool IsReference(string text)
@@ -144,22 +104,23 @@ namespace Scrapyard.Engine.Content
         }
 
         /// <summary>
-        /// An Up and Forward pair: both given, neither zero-length, at a right angle. Lengths
+        /// Up and Forward can be omitted together. If supplied, both are nonzero and at a right angle. Lengths
         /// slightly off 1 are normalised without a message.
         /// </summary>
         /// <param name="which">Said before each message, such as "slot 2: &lt;Pinned&gt; ".</param>
-        public static bool Directions(VectorXml upXml, VectorXml forwardXml, Where at, ContentLog log, out Vector3 up, out Vector3 forward, string which = "")
+        public static bool Directions(VectorXml upXml, VectorXml forwardXml, Where at, ContentLog log, out Vector3? vertical, out Vector3? facing, string which = "")
         {
-            up = Vector3.Zero;
-            forward = Vector3.Zero;
+            vertical = facing = null;
+            if (upXml == null && forwardXml == null) return true;
             if (upXml == null || forwardXml == null)
             {
                 log.Error(at, which + "<Up> and <Forward> go together; only <" + (upXml == null ? "Forward" : "Up") + "> is given");
                 return false;
             }
 
-            bool ok = Vector(upXml, which + "Up", at, log, out up);
-            ok &= Vector(forwardXml, which + "Forward", at, log, out forward);
+            Vector3 up, forward;
+            bool ok = Vector(ContentRules.Direction, upXml, which + "Up", at, log, out up);
+            ok &= Vector(ContentRules.Direction, forwardXml, which + "Forward", at, log, out forward);
             if (!ok)
                 return false;
 
@@ -177,26 +138,23 @@ namespace Scrapyard.Engine.Content
                 return false;
             }
 
+            vertical = up;
+            facing = forward;
             return true;
         }
 
         // The range types themselves allow spaces; content files don't, as for plain numbers.
         private static bool HasSpace(string text)
         {
-            if (text == null)
-                return false;
             foreach (char c in text)
-            {
-                if (char.IsWhiteSpace(c))
-                    return true;
-            }
+                if (char.IsWhiteSpace(c)) return true;
             return false;
         }
 
-        private const float MinDirectionLength = 0.001f;
+        internal const float MinDirectionLength = 0.001f;
 
         // About one degree off a right angle.
-        private const float MaxDirectionDot = 0.02f;
+        internal const float MaxDirectionDot = 0.02f;
 
         // Plain decimal notation only: no spaces, no exponent, no thousands separator.
         private static bool Number(string text, out double number)
@@ -205,34 +163,18 @@ namespace Scrapyard.Engine.Content
                 && !double.IsNaN(number) && !double.IsInfinity(number);
         }
 
-        private static string Describe(float min, float max)
+        internal static string Describe(ValueRule rule)
         {
-            bool hasMin = min > float.MinValue;
-            bool hasMax = max < float.MaxValue;
-            if (hasMin && hasMax)
-                return "a number from " + Text(min) + " to " + Text(max);
-            if (hasMin)
-                return "a number of " + Text(min) + " or more";
-            if (hasMax)
-                return "a number of " + Text(max) + " or less";
-            return "a number";
-        }
-
-        private static string Text(float value)
-        {
-            return value.ToString(CultureInfo.InvariantCulture);
+            string min = rule.Minimum?.ToString(CultureInfo.InvariantCulture);
+            string max = rule.Maximum?.ToString(CultureInfo.InvariantCulture);
+            if (min != null && max != null) return "a number from " + min + " to " + max;
+            if (min != null) return "a number of " + min + " or more";
+            return max == null ? "a number" : "a number of " + max + " or less";
         }
 
         private static string Written(string name, string text)
         {
             return text == null ? "without " + name : name + "=\"" + text + "\"";
-        }
-
-        private static bool Fail(string text, string name, string expected, Where at, ContentLog log)
-        {
-            // An attribute that isn't there is not the same mistake as an empty one.
-            log.Error(at, (text == null ? name + " is missing: " : name + "=\"" + text + "\": ") + expected);
-            return false;
         }
     }
 }

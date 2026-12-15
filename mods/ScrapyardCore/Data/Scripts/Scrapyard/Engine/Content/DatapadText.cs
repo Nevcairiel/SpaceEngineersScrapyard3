@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Text;
+using Scrapyard.Engine.Content.Schema;
 
 namespace Scrapyard.Engine.Content
 {
@@ -46,7 +47,13 @@ namespace Scrapyard.Engine.Content
             text = null;
             problem = null;
 
-            var lines = new List<string>((written ?? "").Replace("\r\n", "\n").Replace('\r', '\n').Split('\n'));
+            if (!ContentRules.Body.Accepts(written))
+            {
+                problem = "the datapad has no text";
+                return false;
+            }
+
+            var lines = new List<string>(written.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n'));
             for (int i = 0; i < lines.Count; i++)
                 lines[i] = lines[i].TrimEnd();
 
@@ -59,12 +66,6 @@ namespace Scrapyard.Engine.Content
                 lines.RemoveAt(0);
             while (lines.Count > 0 && lines[lines.Count - 1].Length == 0)
                 lines.RemoveAt(lines.Count - 1);
-
-            if (lines.Count == 0)
-            {
-                problem = "the datapad has no text";
-                return false;
-            }
 
             int indent = int.MaxValue;
             for (int i = startsOnTagLine ? 1 : 0; i < lines.Count; i++)

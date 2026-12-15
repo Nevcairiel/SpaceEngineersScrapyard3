@@ -1,0 +1,24 @@
+<ScrapyardContent xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:noNamespaceSchemaLocation="Scrapyard.xsd">
+  <StructureProfile Id="Low" MaxSlope="10" MaxHeightVariation="2" GroundOffset="0.1" Processing="Clean" Loot="Tools" />
+  <SlotProfile Id="Nearby" Count="1-2" Chance="0.5" Required="false" Spacing="1">
+    <Scatter Distance="5" FaceParent="true" />
+  </SlotProfile>
+  <SlotProfile Id="Row">
+    <Line Distance="10" FaceParent="true" Yaw="45" Gap="4" />
+  </SlotProfile>
+  <ProcessingRules Id="Clean"><ClearInventories /></ProcessingRules>
+  <LootRules Id="Tools">
+    <Rule Count="1" Container="ToolsBox"><Block Type="CargoContainer" /></Rule>
+  </LootRules>
+  <Structure Prefab="Garage" Id="Bay" ForceStatic="false" GroundOffset="0.1" MaxSlope="10"
+             MaxHeightVariation="3" Profile="Low" />
+  <Pool Id="Sheds" NothingWeight="1">
+    <Entry Prefab="Cabin" Yaw="90" />
+    <Entry Ref="Bay" />
+  </Pool>
+  <Theme Id="Depot" Owner="SCRAP" Weight="2" Loot="Tools">
+    <Slot Ref="Sheds" Profile="Row" />
+    <Anchor Ref="Bay" />
+  </Theme>
+</ScrapyardContent>

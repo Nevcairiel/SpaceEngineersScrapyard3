@@ -1,3 +1,5 @@
+using Scrapyard.Engine.Content.Schema;
+
 namespace Scrapyard.Engine.Content.Definitions
 {
     /// <summary>Something to place relative to a parent: a theme's anchor, or the structure that owns the slot.</summary>
@@ -23,19 +25,19 @@ namespace Scrapyard.Engine.Content.Definitions
         /// <summary>The pool made from entries written in the slot itself; Ref is its id. Null when the slot names a pool or structure.</summary>
         public PoolDef OwnPool;
 
-        public IntRange Count = new IntRange(1, 1);
+        public IntRange Count = ContentDefaults.SinglePiece;
 
         /// <summary>The chance the slot is used at all, 0 to 1.</summary>
-        public float Chance = 1;
+        public float Chance = ContentDefaults.Chance;
 
         /// <summary>
         /// When the slot can't be placed, the piece that owns it can't stand where it was
         /// put. A slot of the theme or of the anchor rejects the cluster's site.
         /// </summary>
-        public bool Required;
+        public bool Required = ContentDefaults.Required;
 
         /// <summary>Minimum open ground to the cluster's other pieces, in metres.</summary>
-        public float Spacing;
+        public float Spacing = ContentDefaults.Spacing;
 
         /// <summary>Null: the slot is used wherever its owner is.</summary>
         public ConditionSet Conditions;

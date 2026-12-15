@@ -8,6 +8,9 @@ namespace Scrapyard.Engine.Content
     /// </summary>
     public static class SlotRules
     {
+        internal const int AnchorCount = 1;
+        internal const float AnchorChance = 1;
+
         /// <summary>What is wrong with the slot, or null.</summary>
         public static string Check(SlotDef slot, bool isAnchor)
         {
@@ -17,9 +20,9 @@ namespace Scrapyard.Engine.Content
             {
                 if (slot.Placement != null && line == null)
                     return "an anchor has no parent, so it takes no placement except a <Line>";
-                if (slot.Chance < 1)
+                if (slot.Chance < AnchorChance)
                     return "an anchor is always placed, so it can't have a Chance below 1";
-                if (slot.Count.Min < 1)
+                if (slot.Count.Min < AnchorCount)
                     return "an anchor is always placed, so its Count can't start at 0";
                 if (line == null && slot.Count.Max > 1)
                     return "an anchor is one piece; a Count above 1 needs a <Line>";

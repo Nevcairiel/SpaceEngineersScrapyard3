@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Scrapyard.Engine.Content.Schema;
 
 namespace Scrapyard.Engine.Content.Definitions
 {
@@ -20,7 +21,7 @@ namespace Scrapyard.Engine.Content.Definitions
         /// <summary>The text, with lines separated by "\n" and the file's indentation removed.</summary>
         public string Body;
 
-        public float Weight = 1;
+        public float Weight = ContentDefaults.Weight;
 
         /// <summary>Its place in the set as written, from 1, also when entries before it were left out.</summary>
         public int Number;

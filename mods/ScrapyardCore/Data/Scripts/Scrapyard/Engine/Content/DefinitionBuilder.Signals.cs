@@ -1,4 +1,5 @@
 using System.Text;
+using Scrapyard.Engine.Content.Schema;
 using Scrapyard.Engine.Content.Xml;
 
 namespace Scrapyard.Engine.Content
@@ -14,25 +15,11 @@ namespace Scrapyard.Engine.Content
             if (xml == null || HasUnknownName(content, at.File, path + "/Signal[0]"))
                 return result;
 
-            if (xml.Enabled == "true" || xml.Enabled == "false")
-                result.Enabled = xml.Enabled == "true";
-            else if (xml.Enabled != null)
-                log.Warning(at, "<Signal> Enabled: expected true or false. The setting is inherited");
-
-            if (xml.Label != null)
-            {
-                result.Label = SignalLabel(xml.Label);
-                if (result.Label == null)
-                    log.Warning(at, "<Signal> Label: expected one nonblank line without controls, zero-width spaces or direction overrides, at most "
-                        + MaxLabelBytes + " UTF-8 bytes. The label is inherited");
-            }
-
-            if (xml.Colour != null)
-            {
-                result.Colour = SignalColour(xml.Colour);
-                if (!result.Colour.HasValue)
-                    log.Warning(at, "<Signal> Colour: expected #RRGGBB in hexadecimal. The colour is inherited");
-            }
+            const string prefix = "<Signal> ";
+            bool ok = true;
+            result.Enabled = Fields.Enabled.Read(xml.Enabled, at, log, ref ok, prefix);
+            result.Label = Fields.Label.Read(xml.Label, at, log, ref ok, prefix);
+            result.Colour = Fields.Colour.Read(xml.Colour, at, log, ref ok, prefix);
             return result;
         }
 
@@ -45,29 +32,7 @@ namespace Scrapyard.Engine.Content
                     return null;
             }
             string label = text.Trim();
-            return label.Length == 0 || Encoding.UTF8.GetByteCount(label) > MaxLabelBytes ? null : label;
-        }
-
-        private static int? SignalColour(string text)
-        {
-            if (text.Length != 7 || text[0] != '#')
-                return null;
-            int rgb = 0;
-            for (int i = 1; i < text.Length; i++)
-            {
-                char c = text[i];
-                int digit;
-                if (c >= '0' && c <= '9')
-                    digit = c - '0';
-                else if (c >= 'A' && c <= 'F')
-                    digit = c - 'A' + 10;
-                else if (c >= 'a' && c <= 'f')
-                    digit = c - 'a' + 10;
-                else
-                    return null;
-                rgb = rgb * 16 + digit;
-            }
-            return rgb;
+            return label.Length == 0 || ContentRules.Label.ExceedsLimit(Encoding.UTF8.GetByteCount(label)) ? null : label;
         }
     }
 }

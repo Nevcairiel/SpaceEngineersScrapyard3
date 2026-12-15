@@ -10,6 +10,7 @@
     <!-- ScrapyardTests holds the core's code and the in-game test runner in one assembly,
          as the testing mod does in the game. -->
     <ProjectReference Include="..\ScrapyardTests\ScrapyardTests.csproj" />
+    <Compile Include="..\ContentSchema\*.cs" Exclude="..\ContentSchema\Program.cs" LinkBase="ContentSchema" />
     <!-- The standalone probe's wire format has no game dependencies beyond VRage.Math. -->
     <Compile Include="..\..\tests\probes\ScrapyardSignalProbe\Data\Scripts\ScrapyardSignalProbe\ProbePacket.cs" Link="SignalProbe\ProbePacket.cs" />
     <Compile Include="..\..\tests\probes\ScrapyardAuthoringProbe\Data\Scripts\ScrapyardAuthoringProbe\HelloSchedule.cs" Link="AuthoringProbe\HelloSchedule.cs" />

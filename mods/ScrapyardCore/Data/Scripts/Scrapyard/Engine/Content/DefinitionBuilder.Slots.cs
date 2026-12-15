@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Scrapyard.Engine.Content.Definitions;
+using Scrapyard.Engine.Content.Schema;
 using Scrapyard.Engine.Content.Xml;
 using VRageMath;
 
@@ -8,8 +9,6 @@ namespace Scrapyard.Engine.Content
     // Slots, their placements, and themes.
     public static partial class DefinitionBuilder
     {
-        private const float MaxAngle = 360;
-
         // Always returns the slot. One that is written wrongly is marked Invalid, after an
         // error: whether its owner can do without it depends on Required, which may come
         // from a profile.
@@ -20,11 +19,12 @@ namespace Scrapyard.Engine.Content
             // A name the schema doesn't have, on the slot or in its placement or conditions.
             bool ok = !HasUnknownName(content, owner.File, path);
 
-            bool profileRead = xml.Profile == null || ValueParser.Reference(xml.Profile, which + "Profile", owner, log);
+            string profile;
+            bool profileRead = Fields.Profile.TryRead(xml.Profile, owner, log, out profile, which);
             ok &= profileRead;
             var slot = new RawSlot
             {
-                Profile = profileRead ? xml.Profile : null,
+                Profile = profile,
                 Label = label,
                 IsAnchor = isAnchor,
                 Def = new SlotDef { Mod = content.Id, File = owner.File },
@@ -38,10 +38,8 @@ namespace Scrapyard.Engine.Content
             }
             else if (xml.Ref != null)
             {
-                if (ValueParser.Reference(xml.Ref, which + "Ref", owner, log))
-                    slot.Def.Ref = ContentIds.Qualify(xml.Ref, content.Id);
-                else
-                    ok = false;
+                string reference = Fields.Ref.Read(xml.Ref, owner, log, ref ok, which);
+                if (reference != null) slot.Def.Ref = ContentIds.Qualify(reference, content.Id);
             }
             else if (xml.Entries.Count > 0)
             {
@@ -109,18 +107,7 @@ namespace Scrapyard.Engine.Content
         private static ScatterPlacement Scatter(ScatterXml xml, string which, Where at, ContentLog log)
         {
             var scatter = new ScatterPlacement();
-            bool ok = true;
-
-            if (xml.Distance == null)
-            {
-                log.Error(at, which + "needs a Distance, such as Distance=\"5-10\"");
-                ok = false;
-            }
-            else
-            {
-                ok &= ValueParser.Distance(xml.Distance, which + "Distance", at, log, out scatter.Distance);
-            }
-
+            bool ok = Fields.ScatterDistance.TryRead(xml.Distance, at, log, out scatter.Distance, which);
             ok &= Heading(xml.Yaw, xml.FaceParent, which, at, log, out scatter.Yaw, out scatter.FaceParent);
             return ok ? scatter : null;
         }
@@ -131,25 +118,22 @@ namespace Scrapyard.Engine.Content
             bool ok = true;
 
             // Everything else is read by it, so with OnGround unreadable nothing more can be said.
-            if (xml.OnGround != null && !ValueParser.Bool(xml.OnGround, which + "OnGround", at, log, out pinned.OnGround))
+            if (!Fields.OnGround.TryRead(xml.OnGround, at, log, out pinned.OnGround, which))
                 return null;
 
             // On the ground only the horizontal part is used, so y may be left out. One that
             // is written is dropped here, so that nothing later can use it by accident.
-            ok &= ValueParser.Vector(xml.Offset, which + "Offset", at, log, out pinned.Offset, pinned.OnGround);
-            if (pinned.OnGround)
-                pinned.Offset.Y = 0;
-
+            ok &= ValueParser.Vector(ContentRules.PinnedOffset, xml.Offset, which + "Offset", at, log, out pinned.Offset, pinned.OnGround);
             if (pinned.OnGround)
             {
+                pinned.Offset.Y = 0;
                 if (xml.Forward != null || xml.Up != null)
                 {
                     log.Error(at, which + "with OnGround the piece stands upright by gravity, so <Forward> and <Up> don't apply; turn it with Yaw");
                     ok = false;
                 }
 
-                if (xml.Yaw != null)
-                    ok &= ValueParser.Float(xml.Yaw, which + "Yaw", -MaxAngle, MaxAngle, at, log, out pinned.Yaw);
+                pinned.Yaw = Fields.Yaw.Read(xml.Yaw, at, log, ref ok, which);
             }
             else
             {
@@ -159,20 +143,7 @@ namespace Scrapyard.Engine.Content
                     ok = false;
                 }
 
-                if (xml.Forward != null || xml.Up != null)
-                {
-                    Vector3 up;
-                    Vector3 forward;
-                    if (ValueParser.Directions(xml.Up, xml.Forward, at, log, out up, out forward, which))
-                    {
-                        pinned.Up = up;
-                        pinned.Forward = forward;
-                    }
-                    else
-                    {
-                        ok = false;
-                    }
-                }
+                ok &= ValueParser.Directions(xml.Up, xml.Forward, at, log, out pinned.Up, out pinned.Forward, which);
             }
 
             return ok ? pinned : null;
@@ -190,12 +161,12 @@ namespace Scrapyard.Engine.Content
             }
             else if (xml.Distance != null)
             {
-                line.Distance = Stated<FloatRange>(ValueParser.Distance, xml.Distance, which + "Distance", at, log, ref ok);
+                line.Distance = Fields.Distance.Read(xml.Distance, at, log, ref ok, which);
             }
             else if (xml.Offset != null)
             {
                 Vector3 offset;
-                if (ValueParser.Vector(xml.Offset, which + "Offset", at, log, out offset, true))
+                if (ValueParser.Vector(ContentRules.LineOffset, xml.Offset, which + "Offset", at, log, out offset))
                     line.Offset = new Vector3(offset.X, 0, offset.Z);
                 else
                     ok = false;
@@ -203,25 +174,17 @@ namespace Scrapyard.Engine.Content
 
             ok &= Heading(xml.Yaw, xml.FaceParent, which, at, log, out line.Yaw, out line.FaceParent);
 
-            if (xml.Direction != null)
-                ok &= ValueParser.Float(xml.Direction, which + "Direction", -MaxAngle, MaxAngle, at, log, out line.Direction);
-
-            if (xml.Gap != null)
-                ok &= ValueParser.Distance(xml.Gap, which + "Gap", at, log, out line.Gap);
-
+            line.Direction = Fields.Direction.Read(xml.Direction, at, log, ref ok, which);
+            line.Gap = Fields.Gap.Read(xml.Gap, at, log, ref ok, which);
             return ok ? line : null;
         }
 
         // Yaw and FaceParent. With both the piece faces its parent and is turned by the yaw from there.
         private static bool Heading(string yawText, string faceParentText, string which, Where at, ContentLog log, out float? yaw, out bool faceParent)
         {
-            faceParent = false;
             bool ok = true;
-            yaw = Number(yawText, which + "Yaw", -MaxAngle, MaxAngle, at, log, ref ok);
-
-            if (faceParentText != null)
-                ok &= ValueParser.Bool(faceParentText, which + "FaceParent", at, log, out faceParent);
-
+            yaw = Fields.HeadingYaw.Read(yawText, at, log, ref ok, which);
+            faceParent = Fields.FaceParent.Read(faceParentText, at, log, ref ok, which);
             return ok;
         }
 
@@ -229,8 +192,8 @@ namespace Scrapyard.Engine.Content
         {
             var at = new Where(content.Id, file, Kinds.Theme, xml.Id);
             bool extend;
-            bool modeRead = Mode(xml.Mode, at, log, out extend);
-            if (!HasId(content, xml.Id, at, path, log, extend))
+            bool modeRead = Fields.Mode.TryRead(xml.Mode, at, log, out extend);
+            if (!HasId(content, xml.Id, at, path, log, extend ? Fields.Target : Fields.Id))
             {
                 if (xml.Anchor != null)
                     DefineStructuresIn(content, xml.Anchor.Entries, null, "the anchor of a theme without an id", file, path + "/Anchor[0]", log);
@@ -276,24 +239,9 @@ namespace Scrapyard.Engine.Content
             }
             else
             {
-                if (xml.Weight != null)
-                    ok &= ValueParser.Weight(xml.Weight, "Weight", at, log, out theme.Def.Weight);
-
-                if (xml.Owner != null)
-                {
-                    theme.Owner = Owner(xml.Owner, at, log);
-                    ok &= theme.Owner != null;
-                }
-
-                if (xml.Loot != null)
-                {
-                    // An empty text states "no loot in this theme".
-                    if (xml.Loot.Length == 0 || ValueParser.Reference(xml.Loot, "Loot", at, log))
-                        theme.Loot = xml.Loot;
-                    else
-                        ok = false;
-                }
-
+                theme.Def.Weight = Fields.Weight.Read(xml.Weight, at, log, ref ok);
+                theme.Owner = Fields.Owner.Read(xml.Owner, at, log, ref ok);
+                theme.Loot = Fields.Loot.Read(xml.Loot, at, log, ref ok);
                 theme.Signal = ReadSignal(content, xml.Signal, at, path, log);
                 ok &= Conditions(xml.Conditions, "", at, log, out theme.Conditions);
 
@@ -334,19 +282,6 @@ namespace Scrapyard.Engine.Content
             }
 
             content.Themes.Add(theme);
-        }
-
-        private static bool Mode(string text, Where at, ContentLog log, out bool extend)
-        {
-            extend = text == "Extend";
-            if (text == null || extend)
-                return true;
-
-            // Mode is only ever written to extend, so that is what the rest is read as:
-            // no message about an anchor the element was never meant to have.
-            extend = true;
-            log.Error(at, "Mode=\"" + text + "\": the only Mode is Extend, which adds to another definition; without a Mode this is a definition of its own. As written it is not used");
-            return false;
         }
     }
 }

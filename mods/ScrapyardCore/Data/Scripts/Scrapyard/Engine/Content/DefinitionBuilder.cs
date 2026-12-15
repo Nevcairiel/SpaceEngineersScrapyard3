@@ -1,6 +1,7 @@
-using System;
 using System.Collections.Generic;
+using System;
 using Scrapyard.Engine.Content.Definitions;
+using Scrapyard.Engine.Content.Schema;
 using Scrapyard.Engine.Content.Xml;
 using VRageMath;
 
@@ -80,26 +81,20 @@ namespace Scrapyard.Engine.Content
         // path: where the element is in its file, for names the schema doesn't have.
         private static string AddStructure(ModContent content, StructureXml xml, string file, string poolProfile, string inlineIn, string path, ContentLog log)
         {
-            var at = new Where(content.Id, file, Kinds.Structure, xml.Id ?? (string.IsNullOrEmpty(xml.Prefab) ? null : xml.Prefab));
+            string prefab, reason;
+            bool noPrefab = !Fields.Prefab.Parse(xml.Prefab, out prefab, out reason);
+            var at = new Where(content.Id, file, Kinds.Structure, xml.Id ?? prefab);
 
             // With an Id of its own the structure is still known by it: it can clash with
             // another of that id, and what is written in its slots is read.
-            bool noPrefab = string.IsNullOrEmpty(xml.Prefab);
-            if (noPrefab)
-            {
-                // A mistyped Prefab is reported as the unknown name it is.
-                if (xml.Prefab != null || !MistypedAt(content, file, path))
-                    log.Error(at, (at.Id == null ? Place(path) + ": " : "") + "a structure needs a Prefab");
-            }
+            // A mistyped Prefab is already reported by the scan.
+            if (noPrefab && (xml.Prefab != null || !MistypedAt(content, file, path)))
+                Fields.Prefab.Report(xml.Prefab, at, log, at.Id == null ? Place(path) + ": " : "", reason);
 
-            bool usableId;
-            if (xml.Id != null)
+            bool usableId = HasId(content, xml.Id, at, path, log, Fields.StructureId);
+            if (usableId && xml.Id == null)
             {
-                usableId = HasId(content, xml.Id, at, path, log);
-            }
-            else
-            {
-                usableId = !noPrefab && ValueParser.IsId(xml.Prefab);
+                usableId = !noPrefab && ContentRules.Id.Accepts(xml.Prefab);
                 if (!noPrefab && !usableId)
                     log.Error(at, "Prefab=\"" + xml.Prefab + "\": this name can't serve as the structure's id (it has '/' or ',' or spaces around it); give the structure an Id");
                 if (!usableId)
@@ -113,11 +108,10 @@ namespace Scrapyard.Engine.Content
             }
 
             content.Wrote(Kinds.Structure, at.Id, file, inlineIn);
-            var def = new StructureDef { Id = at.Id, Mod = content.Id, File = file, Prefab = xml.Prefab };
+            var def = new StructureDef { Id = at.Id, Mod = content.Id, File = file, Prefab = prefab };
             bool ok = !noPrefab & !HasUnknownName(content, file, path, inlineIn != null ? OnTheirOwnInAnEntry : null);
 
-            if (xml.ForceStatic != null)
-                ok &= ValueParser.Bool(xml.ForceStatic, "ForceStatic", at, log, out def.ForceStatic);
+            def.ForceStatic = Fields.ForceStatic.Read(xml.ForceStatic, at, log, ref ok);
 
             // A part with a name the schema doesn't have is not read: the unknown name is the
             // error, and what seems to be missing in it may be there under that name.
@@ -138,7 +132,7 @@ namespace Scrapyard.Engine.Content
             else if (xml.Yaw != null)
             {
                 float yaw;
-                if (ValueParser.Float(xml.Yaw, "Yaw", -MaxAngle, MaxAngle, at, log, out yaw))
+                if (Fields.Yaw.TryRead(xml.Yaw, at, log, out yaw))
                 {
                     // Clockwise seen from above, from the grid's forward (-z): a quarter
                     // turn looks along its right (+x). Rounded, since the sine of 180° is
@@ -153,25 +147,13 @@ namespace Scrapyard.Engine.Content
                     ok = false;
                 }
             }
-            else if (xml.Up != null || xml.Forward != null)
-            {
-                Vector3 up;
-                Vector3 forward;
-                if (ValueParser.Directions(xml.Up, xml.Forward, at, log, out up, out forward))
-                {
-                    def.Up = up;
-                    def.Forward = forward;
-                }
-                else
-                {
-                    ok = false;
-                }
-            }
+            else
+                ok &= ValueParser.Directions(xml.Up, xml.Forward, at, log, out def.Up, out def.Forward);
 
             if (xml.Pivot != null)
             {
                 Vector3 pivot;
-                if (ValueParser.Vector(xml.Pivot, "Pivot", at, log, out pivot))
+                if (ValueParser.Vector(ContentRules.Pivot, xml.Pivot, "Pivot", at, log, out pivot))
                     def.Pivot = pivot;
                 else
                     ok = false;
@@ -185,15 +167,14 @@ namespace Scrapyard.Engine.Content
 
             StructureValues values;
             ok &= StructureValues(xml, at, log, out values);
-            if (xml.Profile != null)
-                ok &= ValueParser.Reference(xml.Profile, "Profile", at, log);
+            string profile = Fields.Profile.Read(xml.Profile, at, log, ref ok);
 
             // The pool's error has said that these structures go with its Profile.
             ok &= xml.Profile != null || poolProfile != UnreadableProfile;
 
             // Read also when the structure is rejected: a structure written in one of its
             // slots is a structure in its own right.
-            var structure = new RawStructure { Id = def.Id, File = file, Profile = xml.Profile, PoolProfile = poolProfile, InlineIn = inlineIn, Values = values, Def = def };
+            var structure = new RawStructure { Id = def.Id, File = file, Profile = profile, PoolProfile = poolProfile, InlineIn = inlineIn, Values = values, Def = def };
             for (int i = 0; i < xml.Slots.Count; i++)
                 structure.Slots.Add(Slot(content, xml.Slots[i], at, "slot " + (i + 1), GeneratedPoolId(def.Id, StructureSlotMark) + (i + 1), false,
                     path + "/Slot[" + i + "]", log));
@@ -226,8 +207,8 @@ namespace Scrapyard.Engine.Content
         private static BoxOverride Footprint(FootprintXml xml, Where at, ContentLog log)
         {
             var box = new BoxOverride();
-            bool ok = ValueParser.Vector(xml.Min, "Footprint/Min", at, log, out box.Min);
-            ok &= ValueParser.Vector(xml.Max, "Footprint/Max", at, log, out box.Max);
+            bool ok = ValueParser.Vector(ContentRules.Corner, xml.Min, "Footprint/Min", at, log, out box.Min);
+            ok &= ValueParser.Vector(ContentRules.Corner, xml.Max, "Footprint/Max", at, log, out box.Max);
             if (!ok)
                 return null;
 
@@ -244,8 +225,8 @@ namespace Scrapyard.Engine.Content
         {
             var at = new Where(content.Id, file, Kinds.Pool, xml.Id);
             bool extend;
-            bool modeRead = Mode(xml.Mode, at, log, out extend);
-            if (!HasId(content, xml.Id, at, path, log, extend))
+            bool modeRead = Fields.Mode.TryRead(xml.Mode, at, log, out extend);
+            if (!HasId(content, xml.Id, at, path, log, extend ? Fields.Target : Fields.Id))
             {
                 DefineStructuresIn(content, xml.Entries, xml.Profile, "a pool without an id", file, path, log);
                 return;
@@ -261,27 +242,20 @@ namespace Scrapyard.Engine.Content
             if (!extend)
                 content.Wrote(Kinds.Pool, xml.Id, file);
 
-            string profile = xml.Profile;
-            if (profile != null && !ValueParser.IsReference(profile))
+            string profile;
+            if (!Fields.PoolProfile.TryRead(xml.Profile, at, log, out profile))
             {
-                log.Error(at, "Profile=\"" + profile + "\": expected an id, or ModId/Id for another mod's, without ',' and without spaces around it. "
-                    + "The structures written in this pool without a Profile of their own are not used");
                 profile = UnreadableProfile;
                 ok = false;
             }
 
-            if (xml.NothingWeight != null)
+            if (!extend)
+                def.NothingWeight = Fields.NothingWeight.Read(xml.NothingWeight, at, log, ref ok);
+            else if (xml.NothingWeight != null)
             {
-                if (extend)
-                {
-                    if (modeRead)
-                        log.Error(at, "NothingWeight can't be set by an extension; it belongs to the pool that is extended. This extension is not used");
-                    ok = false;
-                }
-                else
-                {
-                    ok &= ValueParser.Weight(xml.NothingWeight, "NothingWeight", at, log, out def.NothingWeight);
-                }
+                if (modeRead)
+                    log.Error(at, "NothingWeight can't be set by an extension; it belongs to the pool that is extended. This extension is not used");
+                ok = false;
             }
 
             // Inline structures are defined even when their pool is rejected: a structure
@@ -345,7 +319,7 @@ namespace Scrapyard.Engine.Content
             }
 
             var entry = new PoolEntry { Mod = content.Id, File = at.File, Inline = xml.Ref == null };
-            bool ok = xml.Weight == null || ValueParser.Weight(xml.Weight, which + "Weight", at, log, out entry.Weight);
+            bool ok = Fields.Weight.TryRead(xml.Weight, at, log, out entry.Weight, which);
             ok &= Conditions(xml.Conditions, which, at, log, out entry.Conditions);
             ok &= !HasUnknownName(content, at.File, path + "/Conditions[0]");
 
@@ -357,7 +331,8 @@ namespace Scrapyard.Engine.Content
                 // The scan has said which name is unknown. A reference has no parts of its own.
                 if (HasUnknownName(content, at.File, path, Nothing))
                     return null;
-                if (!ValueParser.Reference(xml.Ref, which + "Ref", at, log))
+                string reference;
+                if (!Fields.Ref.TryRead(xml.Ref, at, log, out reference, which))
                     return null;
 
                 string setting = StructureSettingOn(xml);
@@ -368,7 +343,7 @@ namespace Scrapyard.Engine.Content
                     return null;
                 }
 
-                entry.Ref = ContentIds.Qualify(xml.Ref, content.Id);
+                entry.Ref = ContentIds.Qualify(reference, content.Id);
                 return entry;
             }
 
@@ -385,15 +360,15 @@ namespace Scrapyard.Engine.Content
         // The first structure setting written on an entry, or null.
         private static string StructureSettingOn(EntryXml xml)
         {
-            if (xml.Id != null) return "Id";
-            if (xml.Profile != null) return "Profile";
-            if (xml.ForceStatic != null) return "ForceStatic";
-            if (xml.Yaw != null) return "Yaw";
-            if (xml.GroundOffset != null) return "GroundOffset";
-            if (xml.MaxSlope != null) return "MaxSlope";
-            if (xml.MaxHeightVariation != null) return "MaxHeightVariation";
-            if (xml.Processing != null) return "Processing";
-            if (xml.Loot != null) return "Loot";
+            if (xml.Id != null) return Fields.StructureId.Name;
+            if (xml.Profile != null) return Fields.Profile.Name;
+            if (xml.ForceStatic != null) return Fields.ForceStatic.Name;
+            if (xml.Yaw != null) return Fields.Yaw.Name;
+            if (xml.GroundOffset != null) return Fields.GroundOffset.Name;
+            if (xml.MaxSlope != null) return Fields.MaxSlope.Name;
+            if (xml.MaxHeightVariation != null) return Fields.MaxHeightVariation.Name;
+            if (xml.Processing != null) return Fields.Processing.Name;
+            if (xml.Loot != null) return Fields.Loot.Name;
             if (xml.Footprint != null) return "<Footprint>";
             if (xml.Up != null) return "<Up>";
             if (xml.Forward != null) return "<Forward>";
@@ -413,19 +388,19 @@ namespace Scrapyard.Engine.Content
         // A definition without a usable id can only be pointed at by its place in the file,
         // and is counted here as one that can't be used.
         // An extension names what it adds to, which may be another mod's: "ModId/Id".
-        private static bool HasId(ModContent content, string id, Where at, string path, ContentLog log, bool extension = false)
+        private static bool HasId(ModContent content, string id, Where at, string path, ContentLog log, Field<string> field = null)
         {
-            if (extension ? ValueParser.IsReference(id) : ValueParser.IsId(id))
-                return true;
+            field = field ?? Fields.Id;
+            string parsed, reason;
+            if (field.Parse(id, out parsed, out reason)) return true;
 
             content.RejectedUnnamed++;
-
             if (id != null || !MistypedAt(content, at.File, path))
-                log.Error(at.Mod, at.File, at.Kind, null, Place(path) + ": " + (id == null ? "Id is missing" : "Id=\"" + id + "\"")
-                    + (extension
-                        ? ": expected the id of what to add to, or ModId/Id for another mod's, without ',' and without spaces around it"
-                        : ": expected an id without '/' or ',' and without spaces around it")
-                    + (!extension && ValueParser.IsReference(id) ? WithAModId(content, id, at.Kind) : ""));
+            {
+                at.Id = null;
+                field.Report(id, at, log, Place(path) + ": ", reason,
+                    ValueParser.IsReference(id) ? WithAModId(content, id, at.Kind) : "");
+            }
             return false;
         }
 

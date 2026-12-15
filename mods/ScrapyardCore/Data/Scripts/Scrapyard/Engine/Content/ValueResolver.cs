@@ -1,6 +1,7 @@
-using System;
 using System.Collections.Generic;
+using System;
 using Scrapyard.Engine.Content.Definitions;
+using Scrapyard.Engine.Content.Schema;
 
 namespace Scrapyard.Engine.Content
 {
@@ -11,9 +12,6 @@ namespace Scrapyard.Engine.Content
     /// </summary>
     public static class ValueResolver
     {
-        public const float BuiltInMaxSlope = 25;
-        public const float BuiltInMaxHeightVariation = 3;
-
         /// <summary>
         /// Fills the definitions of this mod. An item that can't get its values is taken out,
         /// with an error. mods: every mod that was read, this one too, by manifest id, with
@@ -245,9 +243,9 @@ namespace Scrapyard.Engine.Content
                 StructureDef def = structure.Def;
                 var origins = def.Origins = new ValueOrigins(at, fromProfile, fromPool);
                 def.GroundOffsetIsOwn = own.GroundOffset != null;
-                def.GroundOffset = origins.Pick("GroundOffset", own.GroundOffset, profile?.GroundOffset, defaults.GroundOffset) ?? 0;
-                def.MaxSlope = origins.Pick("MaxSlope", own.MaxSlope, profile?.MaxSlope, defaults.MaxSlope) ?? BuiltInMaxSlope;
-                def.MaxHeightVariation = origins.Pick("MaxHeightVariation", own.MaxHeightVariation, profile?.MaxHeightVariation, defaults.MaxHeightVariation) ?? BuiltInMaxHeightVariation;
+                def.GroundOffset = origins.Pick("GroundOffset", own.GroundOffset, profile?.GroundOffset, defaults.GroundOffset) ?? ContentDefaults.GroundOffset;
+                def.MaxSlope = origins.Pick("MaxSlope", own.MaxSlope, profile?.MaxSlope, defaults.MaxSlope) ?? ContentDefaults.MaxSlope;
+                def.MaxHeightVariation = origins.Pick("MaxHeightVariation", own.MaxHeightVariation, profile?.MaxHeightVariation, defaults.MaxHeightVariation) ?? ContentDefaults.MaxHeightVariation;
 
                 Where? fromDefaults = DefaultsOf(_mod.Id);
 
@@ -391,15 +389,15 @@ namespace Scrapyard.Engine.Content
                 // do without, not as an optional one.
                 slot.RequiredUnsure |= own.Required == null && profileUnknown;
                 var origins = new ValueOrigins(owner, fromProfile, extension: extension);
-                required = slot.RequiredUnsure || (origins.Pick("Required", own.Required, profile?.Required) ?? false);
+                required = slot.RequiredUnsure || (origins.Pick("Required", own.Required, profile?.Required) ?? ContentDefaults.Required);
                 if (!ok)
                     return false;
 
                 SlotDef def = slot.Def;
                 def.Origins = origins;
-                def.Count = origins.Pick("Count", own.Count, profile?.Count) ?? new IntRange(1, 1);
-                def.Chance = origins.Pick("Chance", own.Chance, profile?.Chance) ?? 1;
-                def.Spacing = origins.Pick("Spacing", own.Spacing, profile?.Spacing, _mod.Defaults.Spacing) ?? 0;
+                def.Count = origins.Pick("Count", own.Count, profile?.Count) ?? Fields.Count.Fallback;
+                def.Chance = origins.Pick("Chance", own.Chance, profile?.Chance) ?? Fields.Chance.Fallback;
+                def.Spacing = origins.Pick("Spacing", own.Spacing, profile?.Spacing, _mod.Defaults.Spacing) ?? ContentDefaults.Spacing;
                 def.Required = required;
 
                 // The slot's own placement replaces its profile's as a whole.

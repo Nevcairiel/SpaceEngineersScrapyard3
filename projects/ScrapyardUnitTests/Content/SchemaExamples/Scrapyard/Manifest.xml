@@ -1,0 +1,28 @@
+<ScrapyardManifest xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:noNamespaceSchemaLocation="Scrapyard.xsd" SchemaVersion="1" Id="Workshop">
+  <File>Scrapyard/More.xml</File>
+  <Defaults Owner="SCRAP" />
+  <Structure Prefab="Bench" Yaw="15" />
+  <Theme Id="Yard">
+    <Anchor>
+      <Entry Prefab="Office" Id="Station" Profile="Low" ForceStatic="false" Yaw="45" GroundOffset="0.5"
+             MaxSlope="20" MaxHeightVariation="3" Loot="Tools" Processing="Clean" Weight="2">
+        <Slot Ref="Bench" Profile="Nearby" Required="true" Count="1" Spacing="2" Chance="0.7">
+          <Scatter Distance="6" Yaw="45" />
+        </Slot>
+      </Entry>
+      <Entry Ref="Bench" />
+      <Line Direction="90" FaceParent="false" Gap="5" />
+    </Anchor>
+    <Slot Ref="Bench" Required="true">
+      <Pinned OnGround="true" Yaw="0"><Offset x="2" z="5" /></Pinned>
+    </Slot>
+    <Slot>
+      <Entry Id="Hut" Prefab="Hut" Profile="Low" ForceStatic="false" GroundOffset="0.2"
+             MaxSlope="20" MaxHeightVariation="2" Loot="Tools" Processing="Clean" />
+      <Line Direction="0"><Offset x="4" y="0" z="6" /></Line>
+    </Slot>
+    <Conditions><Atmosphere>  Required&#xA0;</Atmosphere></Conditions>
+    <Signal Colour="#AB12CD" />
+  </Theme>
+</ScrapyardManifest>

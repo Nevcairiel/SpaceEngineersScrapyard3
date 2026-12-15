@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Text;
 using Scrapyard.Engine.Content.Definitions;
+using Scrapyard.Engine.Content.Schema;
 using Scrapyard.Engine.Content.Xml;
 
 namespace Scrapyard.Engine.Content
@@ -17,24 +18,8 @@ namespace Scrapyard.Engine.Content
                 return true;
 
             var result = new ConditionSet();
-            if (xml.Atmosphere != null)
-            {
-                switch (xml.Atmosphere.Trim())
-                {
-                    case "Required":
-                        result.Atmosphere = AtmosphereRule.Required;
-                        break;
-                    case "Forbidden":
-                        result.Atmosphere = AtmosphereRule.Forbidden;
-                        break;
-                    case "Any":
-                        result.Atmosphere = AtmosphereRule.Any;
-                        break;
-                    default:
-                        log.Error(at, which + "<Atmosphere>" + xml.Atmosphere + "</Atmosphere>: expected Required, Forbidden or Any");
-                        return false;
-                }
-            }
+            if (xml.Atmosphere != null && !Fields.Atmosphere.TryRead(xml.Atmosphere, at, log, out result.Atmosphere, which))
+                return false;
 
             if (xml.Planets != null)
             {
@@ -96,16 +81,10 @@ namespace Scrapyard.Engine.Content
         // Null, after an error, when the rule can't be used.
         private static LootRule LootRule(LootRuleXml xml, string which, Where at, ContentLog log)
         {
-            var rule = new LootRule { Container = xml.Container };
-            bool ok = true;
+            var rule = new LootRule();
+            bool ok = Fields.Container.TryRead(xml.Container, at, log, out rule.Container, which);
 
-            if (string.IsNullOrEmpty(xml.Container))
-            {
-                log.Error(at, which + "needs a Container: the id of a container type definition");
-                ok = false;
-            }
-
-            if (xml.Blocks.Count == 0)
+            if (xml.Blocks.Count < ContentRules.MinimumBlocks)
             {
                 log.Error(at, which + "needs at least one <Block>, or it fills nothing");
                 ok = false;
@@ -113,15 +92,11 @@ namespace Scrapyard.Engine.Content
 
             foreach (BlockXml block in xml.Blocks)
             {
-                if (string.IsNullOrEmpty(block.Type))
-                {
-                    log.Error(at, which + "a <Block> needs a Type, such as CargoContainer");
-                    ok = false;
-                    continue;
-                }
+                string type = Fields.BlockType.Read(block.Type, at, log, ref ok, which);
+                if (type == null) continue;
 
                 // Without Subtype, or with an empty one, every subtype matches.
-                rule.Blocks.Add(new BlockMatch { Type = block.Type, Subtype = string.IsNullOrEmpty(block.Subtype) ? null : block.Subtype });
+                rule.Blocks.Add(new BlockMatch { Type = type, Subtype = string.IsNullOrEmpty(block.Subtype) ? null : block.Subtype });
             }
 
             if (xml.Count != null && xml.Fraction != null)
@@ -130,21 +105,9 @@ namespace Scrapyard.Engine.Content
                 ok = false;
             }
             else if (xml.Count != null)
-            {
-                IntRange count;
-                if (ValueParser.Count(xml.Count, which + "Count", at, log, out count))
-                    rule.Count = count;
-                else
-                    ok = false;
-            }
+                rule.Count = Fields.OptionalCount.Read(xml.Count, at, log, ref ok, which);
             else if (xml.Fraction != null)
-            {
-                float fraction;
-                if (ValueParser.Chance(xml.Fraction, which + "Fraction", at, log, out fraction))
-                    rule.Fraction = fraction;
-                else
-                    ok = false;
-            }
+                rule.Fraction = Fields.Fraction.Read(xml.Fraction, at, log, ref ok, which);
             else
             {
                 log.Error(at, which + "needs a Count or a Fraction: how many of the matching blocks get filled");
@@ -163,27 +126,13 @@ namespace Scrapyard.Engine.Content
 
         private static DatapadDrop DatapadDrop(DatapadsXml xml, string which, Where at, ContentLog log)
         {
-            var drop = new DatapadDrop { From = xml.From };
-            bool ok = true;
-
-            if (xml.From == null)
-            {
-                log.Error(at, which + "needs From: the id of a datapad set");
-                ok = false;
-            }
-            else
-            {
-                ok &= ValueParser.Reference(xml.From, which + "From", at, log);
-            }
-
-            if (xml.Chance != null)
-                ok &= ValueParser.Chance(xml.Chance, which + "Chance", at, log, out drop.Chance);
-            if (xml.Count != null)
-                ok &= ValueParser.Count(xml.Count, which + "Count", at, log, out drop.Count);
-
+            var drop = new DatapadDrop();
+            bool ok = Fields.From.TryRead(xml.From, at, log, out drop.From, which);
+            drop.Chance = Fields.Chance.Read(xml.Chance, at, log, ref ok, which);
+            drop.Count = Fields.Count.Read(xml.Count, at, log, ref ok, which);
             if (!ok)
                 return null;
-            drop.From = ContentIds.Qualify(xml.From, at.Mod);
+            drop.From = ContentIds.Qualify(drop.From, at.Mod);
             return drop;
         }
 
@@ -209,14 +158,8 @@ namespace Scrapyard.Engine.Content
 
                 DatapadXml datapad = xml.Datapads[i];
                 string which = "datapad " + (i + 1) + (string.IsNullOrEmpty(datapad.Title) ? "" : " '" + datapad.Title + "'") + ": ";
-                var entry = new DatapadEntry { Title = datapad.Title };
-                bool ok = true;
-
-                if (string.IsNullOrWhiteSpace(datapad.Title))
-                {
-                    log.Error(at, which + "needs a Title: the datapad's name in the inventory");
-                    ok = false;
-                }
+                var entry = new DatapadEntry();
+                bool ok = Fields.Title.TryRead(datapad.Title, at, log, out entry.Title, which);
 
                 string problem;
                 if (!DatapadText.Clean(datapad.Body, out entry.Body, out problem))
@@ -230,14 +173,14 @@ namespace Scrapyard.Engine.Content
                 // written, also a blank one: an entry without a title is left out all the same,
                 // and the author learns every other limit it breaks.
                 string title = datapad.Title ?? "";
-                if (title.Length > DatapadText.MaxTitleLength)
+                if (ContentRules.Title.ExceedsLimit(title.Length))
                 {
                     log.Error(at, which + "its Title is " + title.Length + " UTF-16 units long (most characters are one unit, an emoji two), and the game keeps only the first "
                         + DatapadText.MaxTitleLength + ". The datapad is left out");
                     ok = false;
                 }
 
-                if (entry.Body != null && entry.Body.Length > DatapadText.MaxBodyLength)
+                if (entry.Body != null && ContentRules.Body.ExceedsLimit(entry.Body.Length))
                 {
                     log.Error(at, which + "its text is " + entry.Body.Length + " UTF-16 units long once its indentation is removed (most characters are one unit, a line break too), and a datapad may have at most "
                         + DatapadText.MaxBodyLength + ": the game keeps " + (DatapadText.MaxBodyLength + 1) + ", but its datapad screen cuts the last one off when a player opens the datapad and saves it. The datapad is left out");
@@ -259,22 +202,9 @@ namespace Scrapyard.Engine.Content
                 // sector file loses it (DatapadText.HasSurrogate). The text as written: cleaning
                 // only takes out spaces, tabs, line ends and doubled braces, and a text it refuses
                 // is checked all the same.
-                if (DatapadText.HasSurrogate(title))
-                {
-                    log.Error(at, which + "its Title holds a character outside the Basic Multilingual Plane, such as an emoji. The game can't send such a character to a client safely, "
-                        + "and a world loaded from its XML sector file loses it. The datapad is left out");
-                    ok = false;
-                }
-
-                if (datapad.Body != null && DatapadText.HasSurrogate(datapad.Body))
-                {
-                    log.Error(at, which + "its text holds a character outside the Basic Multilingual Plane, such as an emoji. The game can't send such a character to a client safely, "
-                        + "and a world loaded from its XML sector file loses it. The datapad is left out");
-                    ok = false;
-                }
-
-                if (datapad.Weight != null)
-                    ok &= ValueParser.Weight(datapad.Weight, which + "Weight", at, log, out entry.Weight);
+                ok &= CheckCharacters(title, "Title", which, at, log);
+                ok &= CheckCharacters(datapad.Body, "text", which, at, log);
+                entry.Weight = Fields.Weight.Read(datapad.Weight, at, log, ref ok, which);
 
                 if (!ok)
                     continue;
@@ -285,6 +215,14 @@ namespace Scrapyard.Engine.Content
             }
 
             content.DatapadSets.Add(set);
+        }
+
+        private static bool CheckCharacters(string text, string part, string which, Where at, ContentLog log)
+        {
+            if (text == null || !DatapadText.HasSurrogate(text)) return true;
+            log.Error(at, which + "its " + part + " holds a character outside the Basic Multilingual Plane, such as an emoji. The game can't send such a character to a client safely, "
+                + "and a world loaded from its XML sector file loses it. The datapad is left out");
+            return false;
         }
 
         private static void AddProcessingRules(ModContent content, ProcessingRulesXml xml, string file, string path, ContentLog log)

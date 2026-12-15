@@ -1,3 +1,4 @@
+using Scrapyard.Engine.Content.Schema;
 using Scrapyard.Engine;
 using Scrapyard.Engine.Content;
 using Scrapyard.Engine.Content.Xml;
@@ -37,9 +38,9 @@ namespace Scrapyard.UnitTests.Content
         public void FloatAcceptsPlainDecimals(string text, float expected)
         {
             var log = new ContentLog();
-            float value;
+            float? value;
 
-            Assert.True(ValueParser.Float(text, "GroundOffset", float.MinValue, float.MaxValue, At, log, out value));
+            Assert.True(Fields.GroundOffset.TryRead(text, At, log, out value));
             Assert.Equal(expected, value);
             Assert.Empty(log.Messages);
         }
@@ -49,9 +50,9 @@ namespace Scrapyard.UnitTests.Content
         public void FloatRejectsEverythingElse(string text)
         {
             var log = new ContentLog();
-            float value;
+            float? value;
 
-            Assert.False(ValueParser.Float(text, "MaxSlope", 0, 90, At, log, out value));
+            Assert.False(Fields.MaxSlope.TryRead(text, At, log, out value));
             AssertOneError(log, "MaxSlope", text);
         }
 
@@ -61,7 +62,7 @@ namespace Scrapyard.UnitTests.Content
             var log = new ContentLog();
             float value;
 
-            Assert.False(ValueParser.Float(null, "MaxSlope", 0, 90, At, log, out value));
+            Assert.False(Fields.Number("MaxSlope", ContentRules.Slope, use: Presence.Required).TryRead(null, At, log, out value));
             Assert.Single(log.Messages);
         }
 
@@ -71,9 +72,9 @@ namespace Scrapyard.UnitTests.Content
         public void FloatOutOfRangeSaysTheRange(string text)
         {
             var log = new ContentLog();
-            float value;
+            float? value;
 
-            Assert.False(ValueParser.Float(text, "MaxSlope", 0, 90, At, log, out value));
+            Assert.False(Fields.MaxSlope.TryRead(text, At, log, out value));
             AssertOneError(log, "MaxSlope", text);
             Assert.Contains("from 0 to 90", log.Messages[0].Text);
         }
@@ -82,10 +83,10 @@ namespace Scrapyard.UnitTests.Content
         public void FloatAcceptsBothEndsOfTheRange()
         {
             var log = new ContentLog();
-            float value;
+            float? value;
 
-            Assert.True(ValueParser.Float("0", "MaxSlope", 0, 90, At, log, out value));
-            Assert.True(ValueParser.Float("90", "MaxSlope", 0, 90, At, log, out value));
+            Assert.True(Fields.MaxSlope.TryRead("0", At, log, out value));
+            Assert.True(Fields.MaxSlope.TryRead("90", At, log, out value));
         }
 
         [Theory]
@@ -100,7 +101,7 @@ namespace Scrapyard.UnitTests.Content
             var log = new ContentLog();
             float value;
 
-            Assert.Equal(ok, ValueParser.Chance(text, "Chance", At, log, out value));
+            Assert.Equal(ok, Fields.Chance.TryRead(text, At, log, out value));
             Assert.Equal(ok ? 0 : 1, log.Messages.Count);
         }
 
@@ -114,7 +115,7 @@ namespace Scrapyard.UnitTests.Content
             var log = new ContentLog();
             float value;
 
-            Assert.Equal(ok, ValueParser.Weight(text, "Weight", At, log, out value));
+            Assert.Equal(ok, Fields.Weight.TryRead(text, At, log, out value));
             if (!ok)
                 Assert.Contains("0 or more", log.Messages[0].Text);
         }
@@ -123,11 +124,11 @@ namespace Scrapyard.UnitTests.Content
         public void BoolAcceptsTrueAndFalse()
         {
             var log = new ContentLog();
-            bool value;
+            bool? value;
 
-            Assert.True(ValueParser.Bool("true", "Required", At, log, out value));
+            Assert.True(Fields.Required.TryRead("true", At, log, out value));
             Assert.True(value);
-            Assert.True(ValueParser.Bool("false", "Required", At, log, out value));
+            Assert.True(Fields.Required.TryRead("false", At, log, out value));
             Assert.False(value);
             Assert.Empty(log.Messages);
         }
@@ -143,8 +144,13 @@ namespace Scrapyard.UnitTests.Content
             var log = new ContentLog();
             bool value;
 
-            Assert.False(ValueParser.Bool(text, "Required", At, log, out value));
+            Assert.False(Fields.Choice("Required", ContentRules.Boolean).TryRead(text, At, log, out value));
             Assert.False(value);
+            AssertOneError(log, "Required", text);
+
+            log = new ContentLog();
+            Assert.False(Fields.Required.TryRead(text, At, log, out var candidate));
+            Assert.Null(candidate);
             AssertOneError(log, "Required", text);
         }
 
@@ -154,10 +160,10 @@ namespace Scrapyard.UnitTests.Content
             var log = new ContentLog();
             IntRange value;
 
-            Assert.True(ValueParser.Count("3", "Count", At, log, out value));
+            Assert.True(Fields.Count.TryRead("3", At, log, out value));
             Assert.Equal(3, value.Min);
             Assert.Equal(3, value.Max);
-            Assert.True(ValueParser.Count("3-4", "Count", At, log, out value));
+            Assert.True(Fields.Count.TryRead("3-4", At, log, out value));
             Assert.Equal(4, value.Max);
             Assert.Empty(log.Messages);
         }
@@ -173,7 +179,7 @@ namespace Scrapyard.UnitTests.Content
             var log = new ContentLog();
             IntRange value;
 
-            Assert.False(ValueParser.Count(text, "Count", At, log, out value));
+            Assert.False(Fields.Count.TryRead(text, At, log, out value));
             AssertOneError(log, "Count", text);
         }
 
@@ -183,10 +189,10 @@ namespace Scrapyard.UnitTests.Content
             var log = new ContentLog();
             FloatRange value;
 
-            Assert.True(ValueParser.Distance("2.5-4", "Gap", At, log, out value));
+            Assert.True(Fields.Gap.TryRead("2.5-4", At, log, out value));
             Assert.Equal(2.5, value.Min);
             Assert.Equal(4, value.Max);
-            Assert.True(ValueParser.Distance("0", "Gap", At, log, out value));
+            Assert.True(Fields.Gap.TryRead("0", At, log, out value));
             Assert.Empty(log.Messages);
         }
 
@@ -200,7 +206,7 @@ namespace Scrapyard.UnitTests.Content
             var log = new ContentLog();
             FloatRange value;
 
-            Assert.False(ValueParser.Distance(text, "Gap", At, log, out value));
+            Assert.False(Fields.Gap.TryRead(text, At, log, out value));
             AssertOneError(log, "Gap", text);
         }
 
@@ -210,7 +216,7 @@ namespace Scrapyard.UnitTests.Content
             var log = new ContentLog();
             Vector3 value;
 
-            Assert.True(ValueParser.Vector(new VectorXml { x = "14", y = "0", z = "-3.5" }, "Offset", At, log, out value));
+            Assert.True(ValueParser.Vector(ContentRules.PinnedOffset, new VectorXml { x = "14", y = "0", z = "-3.5" }, "Offset", At, log, out value));
             Assert.Equal(new Vector3(14, 0, -3.5f), value);
             Assert.Empty(log.Messages);
         }
@@ -221,7 +227,7 @@ namespace Scrapyard.UnitTests.Content
             var log = new ContentLog();
             Vector3 value;
 
-            Assert.False(ValueParser.Vector(new VectorXml { x = "14", y = "0" }, "Offset", At, log, out value));
+            Assert.False(ValueParser.Vector(ContentRules.PinnedOffset, new VectorXml { x = "14", y = "0" }, "Offset", At, log, out value));
             var message = Assert.Single(log.Messages);
             Assert.Contains("<Offset>", message.Text);
             Assert.Contains("x=\"14\"", message.Text);
@@ -233,9 +239,9 @@ namespace Scrapyard.UnitTests.Content
             var log = new ContentLog();
             Vector3 value;
 
-            Assert.True(ValueParser.Vector(new VectorXml { x = "14", z = "-3" }, "Offset", At, log, out value, heightOptional: true));
+            Assert.True(ValueParser.Vector(ContentRules.PinnedOffset, new VectorXml { x = "14", z = "-3" }, "Offset", At, log, out value, onGround: true));
             Assert.Equal(new Vector3(14, 0, -3), value);
-            Assert.True(ValueParser.Vector(new VectorXml { x = "14", y = "2", z = "-3" }, "Offset", At, log, out value, heightOptional: true));
+            Assert.True(ValueParser.Vector(ContentRules.PinnedOffset, new VectorXml { x = "14", y = "2", z = "-3" }, "Offset", At, log, out value, onGround: true));
             Assert.Equal(2f, value.Y);
             Assert.Empty(log.Messages);
         }
@@ -246,9 +252,9 @@ namespace Scrapyard.UnitTests.Content
             var log = new ContentLog();
             Vector3 value;
 
-            Assert.False(ValueParser.Vector(new VectorXml { x = "14" }, "Offset", At, log, out value, heightOptional: true));
-            Assert.False(ValueParser.Vector(new VectorXml { x = "14", y = "", z = "0" }, "Offset", At, log, out value, heightOptional: true));
-            Assert.False(ValueParser.Vector(new VectorXml { x = "14", y = "up", z = "0" }, "Offset", At, log, out value, heightOptional: true));
+            Assert.False(ValueParser.Vector(ContentRules.PinnedOffset, new VectorXml { x = "14" }, "Offset", At, log, out value, onGround: true));
+            Assert.False(ValueParser.Vector(ContentRules.PinnedOffset, new VectorXml { x = "14", y = "", z = "0" }, "Offset", At, log, out value, onGround: true));
+            Assert.False(ValueParser.Vector(ContentRules.PinnedOffset, new VectorXml { x = "14", y = "up", z = "0" }, "Offset", At, log, out value, onGround: true));
             Assert.Equal(3, log.ErrorCount);
             Assert.Contains("optionally y", log.Messages[0].Text);
         }
@@ -259,8 +265,8 @@ namespace Scrapyard.UnitTests.Content
             var log = new ContentLog();
             Vector3 value;
 
-            Assert.False(ValueParser.Vector(new VectorXml { x = "1,5", y = "0", z = "0" }, "Up", At, log, out value));
-            Assert.False(ValueParser.Vector(null, "Up", At, log, out value));
+            Assert.False(ValueParser.Vector(ContentRules.Direction, new VectorXml { x = "1,5", y = "0", z = "0" }, "Up", At, log, out value));
+            Assert.False(ValueParser.Vector(ContentRules.Direction, null, "Up", At, log, out value));
             Assert.Equal(2, log.ErrorCount);
             Assert.Contains("missing", log.Messages[1].Text);
         }
@@ -309,10 +315,10 @@ namespace Scrapyard.UnitTests.Content
             var log = new ContentLog();
             var at = new Where("Mod", "File.xml", "Pool", "P");
             IntRange count;
-            FloatRange distance;
+            FloatRange? distance;
 
-            Assert.False(ValueParser.Count(text, "Count", at, log, out count));
-            Assert.False(ValueParser.Distance(text, "Distance", at, log, out distance));
+            Assert.False(Fields.Count.TryRead(text, at, log, out count));
+            Assert.False(Fields.Distance.TryRead(text, at, log, out distance));
             Assert.Equal(2, log.ErrorCount);
             Assert.StartsWith("Count=\"" + text + "\": ", log.Messages[0].Text);
             Assert.StartsWith("Distance=\"" + text + "\": ", log.Messages[1].Text);
@@ -325,7 +331,7 @@ namespace Scrapyard.UnitTests.Content
             Vector3 value;
             var xml = new VectorXml { x = "0", y = "1" + new string('0', 44), z = "0" };
 
-            Assert.False(ValueParser.Vector(xml, "Up", new Where("Mod", "File.xml", "Structure", "S"), log, out value));
+            Assert.False(ValueParser.Vector(ContentRules.Direction, xml, "Up", new Where("Mod", "File.xml", "Structure", "S"), log, out value));
             Assert.EndsWith("a number is too large", TestContent.OnlyError(log).Text);
         }
 
@@ -336,8 +342,8 @@ namespace Scrapyard.UnitTests.Content
             var at = new Where("Mod", "File.xml", "Pool", null);
             Vector3 value;
 
-            Assert.False(ValueParser.Reference(null, "Id", at, log));
-            Assert.False(ValueParser.Vector(new VectorXml { x = "1", z = "2" }, "Offset", at, log, out value));
+            Assert.False(Fields.Target.TryRead(null, at, log, out _));
+            Assert.False(ValueParser.Vector(ContentRules.PinnedOffset, new VectorXml { x = "1", z = "2" }, "Offset", at, log, out value));
             Assert.StartsWith("Id is missing: ", log.Messages[0].Text);
             Assert.StartsWith("<Offset> is x=\"1\" without y z=\"2\": ", log.Messages[1].Text);
         }
