@@ -1,6 +1,6 @@
 # Phase 11 Task 5a — Content schema metadata and editor XSD
 
-**Reviewed by Astra, 2026-12-15.** Start at `e4955ce`. Hendrik requested
+**Original plan reviewed by Astra, 2026-12-15.** Start at `e4955ce`. Hendrik requested
 the editor schema during planning and assigned independent reviews to
 Astra until further notice. See the [phase contract](2026-12-14-phase-11-authoring-and-settings.md#task-5a--content-schema-metadata),
 [design §4.2](../Scrapyard-Reimplementation-Design.md) and
@@ -12,6 +12,7 @@ An author can associate one local XSD with either version 1 document,
 get descriptions and completion in a schema-aware editor and catch
 structural mistakes before loading a world. Task 6 can query the same
 facts by XML context. Phase 13 can enumerate them without a game session.
+The loader uses the same structural and value rules as the catalogue.
 Content still goes through the existing reader, resolver and validators.
 Keep acceptance, ordering, qualification, diagnostics and the registry
 unchanged. No version bump, in-game XSD validation, world settings
@@ -29,15 +30,13 @@ uses by owning element, 63 parent-child pairs (28 repeatable) and three text hol
 63 immediate parent contexts there are 225 attribute uses. Compute
 coverage from the declarations so the counts can change with the format.
 
-- Keep `Xml/KnownNames.cs` as the structural source for the live name
-  scan. Expose read-only enumeration of its keys. Preserve `Find` and
-  the scan's small startup cost. Put rich descriptions in a separate
-  lazy `ContentSchema` in `Engine/Content/Schema`. The loader and
-  scanner never build the descriptions.
+- Derive the live name scan's `Xml/KnownNames.cs` index from
+  `ContentSchema` as described in the amendment below. Keep `Find`
+  and enumeration of its keys. Build once when first used.
 - Provide stable enumeration and exact lookup by (parent, element),
   with a distinct root context, then by attribute or text. Return no
   match for unknown or mis-cased paths. Join structural facts to
-  independently authored descriptions. Share common rules across
+  their descriptions. Share common rules across
   contexts and give explicit overrides for different meanings. Model
   recursion as links so `Slot/Entry/Slot` does not expand forever.
   Keep the data read-only to callers, deterministic across cultures
@@ -56,7 +55,7 @@ coverage from the declarations so the counts can change with the format.
   variation, signal label byte limit and direction tolerances.
   Where needed, expose a constant internally or factor an existing
   literal into one shared constant without changing its value or type.
-  Keep parsing in the existing readers. Use invariant formatting.
+  Keep typed readers and share the rules they apply. Use invariant formatting.
   The catalogue describes what happens when a field is omitted.
   `ValueOrigins` records what supplied a loaded value. Check mappings
   including `Signal.Label`, `DefaultLoot` and the slot's `Placement`.
@@ -143,7 +142,106 @@ or stale output and never write. Builds and tests never update tracked files.
   can flag typos or invalid values the loader tolerates with warnings.
   No XSD rule is allowed to reject a clean supported example.
 
-## 4. Verification and delivery
+## 4. Amendment — share validation with the live loader
+
+Hendrik held the result commits after the first implementation and
+asked to unify validation with the metadata. The first reviewed result
+is the compatibility baseline, still uncommitted on top of `e06957e`.
+Keep its 3296 passing unit tests, 41 Torch cases, editor examples and
+complete fixture. The earlier acceptance of a reference-only catalogue
+is superseded. Only this plan amendment precedes the revised code.
+Astra approved the amendment on 2026-12-15. The checks below include
+the conversion, inheritance and damaged-content cases raised in review.
+
+### One structural declaration
+
+- Declare each parent-child relationship and repeatability in the
+  catalogue alongside its description. Keep both roots distinct.
+  Derive children by immediate parent name. Do not expand recursive
+  slots or consult `KnownNames` while building `ContentSchema`.
+- Replace the second hand-maintained `KnownNames.Build` table with a
+  projection into the existing scan shape. Preserve its exact names,
+  text support and multiplicities for all 35 names. XML DTOs remain
+  the serializer bindings, independently compared by reflection.
+  Assert identical structural shape across uses of the same XML name.
+  Keep restricted syntax visible to the scanner. In particular,
+  `Anchor/Scatter` is a recognized placement with a semantic error.
+  The editor may exclude it. Do not turn it into an unknown name.
+- Accept the one-time cost of constructing the fixed schema on first
+  content scan. No per-document schema construction, reflection,
+  per-value searches through the description list or separate XML
+  validation pass. No XSD or fixture reads in the game. Keep the
+  scan's existing handling of namespaces, duplicates, paths and
+  unknown names, including the dedicated manifest Settings error.
+
+### Shared value rules
+
+Use small named, immutable rule definitions under `Engine/Content/Schema`.
+Reference the same rules in the catalogue and in typed parsing code.
+Keep the field's location, documentation and context-specific
+constraints separate from its reusable input rule. A rule holds the
+kind, allowed choices, bounds and simple presence or blank policy
+where applicable. It can expose a typed operation or be passed to
+one. Avoid reflection, parsing documentation strings, generic object
+assignment and a second interpreter for the entire content format.
+
+| Area | Single source and consumers |
+| --- | --- |
+| Numeric values | Give plain signed numbers, nonnegative spacing and variation, slope, angle, probability and weight shared parser bounds. Route the current builders and `ValueParser` helpers through them. Keep float conversion, double comparisons, diagnostic formatting and inclusive endpoints. Use existing integer and distance range readers. |
+| Discrete choices | Use one spelling and mapping for booleans, version, extension mode and atmosphere in the readers and XSD choices. Keep whitespace rules per field. Reuse the boolean parse for the warning-only Signal.Enabled path. |
+| Identifiers and strings | Share mod ID syntax, existing local ID and reference checks, label and colour rules, and datapad limits with catalogue consumers. Keep empty Loot and Processing overrides distinct from absence. Preserve byte versus UTF-16 limits. |
+| Required inputs | Use shared required rules for the manifest, named definition IDs, file text, structure prefab, scatter distance, coordinates, container and block type, datapad source, title and body, and required child shapes such as pinned offset, footprint corners and rule blocks. Preserve missing, empty, whitespace and mistyped distinctions at each caller. Never add duplicate error messages. |
+| Omission and source | Share typed scalar defaults for slope, variation, ground offset, count, chance, spacing, Required, weights and signal settings with the relevant declarations and fallback descriptions. Reuse existing defaults where available. Keep `ValueOrigins.Pick` and its source ordering authoritative. Test the documented chains against actual values and origins. |
+
+Keep parsing and reporting separate. For example, invalid booleans
+are errors on ordinary fields but warnings with field inheritance on
+signals. Keep decisions about dropping a field, slot, set, extension
+or mod in the current builders and validators. Preserve exactly the
+existing error order, severity, wording and source locations.
+
+Distinguish raw input bounds from constraints after resolution.
+An anchor's Chance and Count still parse like those of any slot.
+Apply its stricter rules in `SlotRules` after profile resolution.
+Keep the effective minima of one in the editor documentation.
+Preserve the vector reader's cast before its infinity check and
+its one diagnostic per vector. Ordinary scalars compare before casting.
+Keep cross-field and graph logic in code, including Ref versus Prefab,
+paired vectors, conditional y, Extend restrictions, duplicate IDs,
+cycle handling, owner lookup, prefab checks and pinned targets.
+Reference these rules from descriptions and tests. The editor uses
+the shared declarations plus XSD-specific syntax for representable
+constraints. Keep XSD approximations explicit. Preserve the existing
+loader's supported language even where XSD 1.0 is less expressive.
+
+### Compatibility checks for the amendment
+
+1. Retain the proven pre-change binaries and manifests outside the
+   checkout before rebuilding. Differentially load the same clean
+   fixtures and a deterministic corpus of valid and damaged XML
+   through both versions in separate processes. Include omissions,
+   typos, empty and blank values, boundaries, invalid choices,
+   inherited values, extensions, signals and anchors. Include malformed
+   Mode, duplicate Signal, misspelled placement and vector versus scalar
+   inputs just above float.MaxValue and far beyond it. Compare ordered
+   diagnostics and the surviving registry and resolved values on every
+   input, including damaged documents. Use the complete fixture's dump
+   with supplied game data. Record counts and investigate every difference.
+2. Extend the normal tests for shared rule identity or behaviour.
+   Exercise boundary acceptance and rejection through the reader,
+   mixed warning and error policies, source fallback and semantic
+   restrictions after inheritance. Prove a wrong rule, changed bound
+   or missing required declaration is caught. Keep independent
+   assertions for the intended grammar and scalar semantics, including
+   explicit false, zero, signs, Unicode trimming and case.
+3. Exercise the real load path in the existing Torch case. Regenerate
+   and check both XSDs, revalidate examples and run the complete
+   two-start suite again. Record results separately from the original
+   reference-only run. Update the design, notes, guide and handoff
+   to explain what the live mod now consumes. Obtain a fresh Astra
+   review of the revised result before requesting the two result
+   commits. No push or Workshop upload.
+
+## 5. Verification and delivery
 
 1. Extend `KnownNamesTests`. Walk both `XmlRoot` declarations, inherited
    fields, child and list types, attributes and text by reflection.
