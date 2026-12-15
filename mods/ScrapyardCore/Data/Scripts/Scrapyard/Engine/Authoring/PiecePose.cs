@@ -4,7 +4,7 @@ using VRageMath;
 
 namespace Scrapyard.Engine.Authoring
 {
-    /// <summary>A snapshot using the original prefab index of the verified spawn reference.</summary>
+    /// <summary>A grid pose paired with its index in the authored or live measure.</summary>
     public sealed class PiecePose
     {
         public readonly PieceMeasure Measure;

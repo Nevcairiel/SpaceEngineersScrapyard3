@@ -44,6 +44,7 @@ Structure Workshop/Bay
             - 1
     Blocks: 2
     HasStatic: False
+    Components: (null)
     BlockTypes:
       - "CargoContainer/"
       - "CubeBlock/LargeBlockArmorBlock"
@@ -90,6 +91,7 @@ Structure Workshop/Bench
           Cleared: (none)
     Blocks: 2
     HasStatic: False
+    Components: (null)
     BlockTypes:
       - "CargoContainer/"
       - "CubeBlock/LargeBlockArmorBlock"
@@ -136,6 +138,7 @@ Structure Workshop/Cabin
           Cleared: (none)
     Blocks: 2
     HasStatic: False
+    Components: (null)
     BlockTypes:
       - "CargoContainer/"
       - "CubeBlock/LargeBlockArmorBlock"
@@ -185,6 +188,7 @@ Structure Workshop/Hut
             - 1
     Blocks: 2
     HasStatic: False
+    Components: (null)
     BlockTypes:
       - "CargoContainer/"
       - "CubeBlock/LargeBlockArmorBlock"
@@ -234,6 +238,7 @@ Structure Workshop/Station
             - 1
     Blocks: 2
     HasStatic: False
+    Components: (null)
     BlockTypes:
       - "CargoContainer/"
       - "CubeBlock/LargeBlockArmorBlock"

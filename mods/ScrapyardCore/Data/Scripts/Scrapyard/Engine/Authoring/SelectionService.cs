@@ -27,9 +27,13 @@ namespace Scrapyard.Engine.Authoring
         }
     }
 
+    public enum SelectionLoss { None, Closed, Split, Merged, Membership, Access, TrackingEnded, Changed, Cleared, Replaced, Unloaded }
+    public enum SelectionOutcome { Failed, Cleared, Selected, MeasuredOnly, Exportable }
+
     public interface IParentWatch
     {
         bool Current { get; }
+        SelectionLoss Cause { get; }
         void Stop();
     }
 
@@ -48,17 +52,23 @@ namespace Scrapyard.Engine.Authoring
         public readonly long Generation;
         public readonly LivePiece Parent, Child;
         public readonly MeasuredPin Pin;
+        public readonly Measurement Values;
+        public SelectionOutcome Outcome => Failure != null ? SelectionOutcome.Failed
+            : Parent == null ? SelectionOutcome.Cleared
+            : Child == null ? SelectionOutcome.Selected
+            : Pin == null ? SelectionOutcome.MeasuredOnly : SelectionOutcome.Exportable;
         public readonly string Failure, Reason;
         public readonly Support Survey;
 
         internal SelectionResult(string failure = null, long generation = 0, LivePiece parent = null,
-            LivePiece child = null, MeasuredPin pin = null, string reason = null, Support survey = null)
+            LivePiece child = null, MeasuredPin pin = null, string reason = null, Support survey = null, Measurement values = null)
         {
             Failure = failure;
             Generation = generation;
             Parent = parent;
             Child = child;
             Pin = pin;
+            Values = values;
             Reason = reason;
             Survey = survey;
         }
@@ -82,7 +92,7 @@ namespace Scrapyard.Engine.Authoring
         private long _generation;
         private bool _closed;
         public int Count => _parents.Count;
-        public Action<ulong, long> Invalidated;
+        public Action<ulong, long, SelectionLoss> Invalidated;
 
         public SelectionService(ISelectionWorld world, ContentRegistry content, ClusterTable table)
         {
@@ -104,27 +114,31 @@ namespace Scrapyard.Engine.Authoring
             Parent saved;
             if (owner != null && _parents.TryGetValue(owner.Id, out saved))
             {
-                if (!Allowed(saved.Owner) || !saved.Watch.Current) Drop(saved);
+                if (!Allowed(saved.Owner)) Drop(saved, SelectionLoss.Access);
+                else if (!saved.Watch.Current) Drop(saved, saved.Watch.Cause);
                 else if (saved.Owner.Same(owner)) parent = saved;
                 else return "This session is no longer current.";
             }
             return allowed ? null : "Measurement needs a current admin session and tracking.";
         }
 
-        private void Drop(Parent saved)
+        private void Drop(Parent saved, SelectionLoss cause)
         {
             Parent current;
             if (!_parents.TryGetValue(saved.Owner.Id, out current) || current != saved) return;
             _parents.Remove(saved.Owner.Id);
             saved.Watch.Stop();
-            Invalidated?.Invoke(saved.Owner.Id, saved.Generation);
+            Invalidated?.Invoke(saved.Owner.Id, saved.Generation, cause);
         }
 
         public void Sweep()
         {
             if (_parents.Count == 0) return;
             foreach (var saved in new List<Parent>(_parents.Values))
-                if (!Allowed(saved.Owner) || !saved.Watch.Current) Drop(saved);
+            {
+                if (!Allowed(saved.Owner)) Drop(saved, _closed ? SelectionLoss.Unloaded : SelectionLoss.Access);
+                else if (!saved.Watch.Current) Drop(saved, saved.Watch.Cause);
+            }
         }
 
         public void Unload()
@@ -138,7 +152,7 @@ namespace Scrapyard.Engine.Authoring
         {
             Parent saved;
             string error = Access(owner, out saved);
-            if (error == null && saved != null) Drop(saved);
+            if (error == null && saved != null) Drop(saved, SelectionLoss.Cleared);
             return new SelectionResult(error);
         }
 
@@ -159,20 +173,21 @@ namespace Scrapyard.Engine.Authoring
             LiveGroup group;
             LivePiece piece;
             error = Pick(owner, ray, use, out group, out piece);
-            if (error != null) return new SelectionResult(error);
+            if (error != null) return new SelectionResult(error, old?.Generation ?? 0);
             var watch = _world.Watch(group);
-            if (watch == null) return new SelectionResult("Could not watch the selected group.");
+            if (watch == null) return new SelectionResult("Could not watch the selected group.", old?.Generation ?? 0);
             bool installed = false;
             try
             {
-                if (!Allowed(owner) || !watch.Current) return new SelectionResult("The selection changed. Try again.");
+                if (!Allowed(owner)) return new SelectionResult("The selection or access changed.");
+                if (!watch.Current) return new SelectionResult("The selection changed. Try again.", old?.Generation ?? 0);
                 var next = new Parent { Owner = owner, Identity = piece.Identity(), Watch = watch, Generation = ++_generation };
                 _parents[owner.Id] = next;
                 installed = true;
                 if (old != null)
                 {
                     old.Watch.Stop();
-                    Invalidated?.Invoke(old.Owner.Id, old.Generation);
+                    Invalidated?.Invoke(old.Owner.Id, old.Generation, SelectionLoss.Replaced);
                 }
                 return new SelectionResult(null, next.Generation, piece);
             }
@@ -186,7 +201,7 @@ namespace Scrapyard.Engine.Authoring
             if (error != null) return new SelectionResult(error);
             if (saved == null) return new SelectionResult("Select the parent again with /sy measure from.");
             if (mode != PinMode.Auto && mode != PinMode.Fixed && mode != PinMode.Ground)
-                return new SelectionResult("Choose one placement mode.");
+                return new SelectionResult("Choose one placement mode.", saved.Generation);
             var id = saved.Identity;
             LiveGroup group;
             LivePiece parent = null, child;
@@ -194,19 +209,22 @@ namespace Scrapyard.Engine.Authoring
                 ?? LivePiece.Resolve(group, id.Source == FrameSource.LiveOverride ? id.Key : null, _content, _table, out parent);
             if (error != null || !id.SameMapping(parent))
             {
-                Drop(saved);
-                return new SelectionResult((error ?? "The parent changed.") + " Select the parent again.");
+                bool lostTracking = parent != null && id.OwnerKey != null && parent.OwnerKey == null;
+                Drop(saved, lostTracking ? SelectionLoss.TrackingEnded : SelectionLoss.Changed);
+                return new SelectionResult(lostTracking
+                    ? "Tracking ended. Select the parent again. Its live frame may differ from the definition."
+                    : (error ?? "The parent changed.") + " Select the parent again.");
             }
             error = Pick(owner, ray, use, out group, out child);
-            if (error != null) return new SelectionResult(error);
+            if (error != null) return new SelectionResult(error, saved.Generation);
             for (int j = 0; j < parent.Count; j++)
-                if (group.Contains(parent.Member(j))) return new SelectionResult("Choose a child outside the parent's mechanical group.");
+                if (group.Contains(parent.Member(j))) return new SelectionResult("Choose a child outside the parent's mechanical group.", saved.Generation);
 
             Support survey = null;
             string reason;
             if (child.Pose.RequiresGround)
             {
-                if (mode == PinMode.Fixed) return new SelectionResult("Static pieces require ground placement.");
+                if (mode == PinMode.Fixed) return new SelectionResult("Static pieces require ground placement.", saved.Generation);
                 mode = PinMode.Ground;
                 reason = "Static pieces require ground placement.";
             }
@@ -214,21 +232,33 @@ namespace Scrapyard.Engine.Authoring
             {
                 survey = Support.Read(group, _world.Down(child.World.Translation), _world);
                 if (survey.Kind == SupportKind.Uncertain)
-                    return new SelectionResult(survey.Failure + " Choose /sy measure ground or /sy measure fixed.", survey: survey);
+                    return new SelectionResult(survey.Failure + " Choose /sy measure ground or /sy measure fixed.", saved.Generation, survey: survey);
                 mode = survey.Kind == SupportKind.Floor ? PinMode.Fixed : PinMode.Ground;
                 reason = mode == PinMode.Fixed ? "Supported by a grid." : "Supported by terrain.";
             }
             else reason = "Explicit placement mode.";
 
-            var pin = mode == PinMode.Fixed ? MeasuredPin.Fixed(parent.Pose, child.Pose)
-                : MeasuredPin.Ground(parent.Pose, child.Pose, _world.Map(parent.World.Translation, child.World.Translation, survey == null ? 0 : survey.Body));
+            Measurement values;
+            if (mode == PinMode.Fixed)
+                values = new Measurement(PiecePose.Relative(parent.World, child.World));
+            else
+            {
+                var map = _world.Map(parent.World.Translation, child.World.Translation, survey == null ? 0 : survey.Body);
+                error = Measurement.Ground(parent.World, child.World, map, out values);
+            }
             if (!Allowed(owner) || !saved.Watch.Current)
             {
-                Drop(saved);
+                Drop(saved, saved.Watch.Current ? SelectionLoss.Access : saved.Watch.Cause);
                 return new SelectionResult("The selection or access changed.");
             }
-            if (pin.Failure != null) return new SelectionResult(pin.Failure, survey: survey);
-            return new SelectionResult(null, saved.Generation, parent, child, pin, reason, survey);
+            if (error != null) return new SelectionResult(error, saved.Generation, survey: survey);
+
+            // A part is already included when its owner spawns. Never manufacture
+            // a pasteable pin or a slot for either side of such a measurement.
+            MeasuredPin pin = parent.IsPart || child.IsPart ? null : values.Export();
+            if (pin != null && pin.Failure != null)
+                return new SelectionResult(pin.Failure, saved.Generation, survey: survey);
+            return new SelectionResult(null, saved.Generation, parent, child, pin, reason, survey, values);
         }
     }
 }

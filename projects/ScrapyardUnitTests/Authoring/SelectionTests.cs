@@ -14,7 +14,7 @@ using Xunit;
 
 namespace Scrapyard.UnitTests.Authoring
 {
-    public class SelectionTests
+    public partial class SelectionTests
     {
         // Group expansion belongs to the game API. Guard all three reads (pick, watch and refresh)
         // against logical connector links and physical gear links without loading the game.
@@ -31,6 +31,7 @@ namespace Scrapyard.UnitTests.Authoring
         private class Watch : IParentWatch
         {
             public bool Current { get; set; } = true;
+            public SelectionLoss Cause { get; set; } = SelectionLoss.Membership;
             public int Stops;
             public void Stop() { Current = false; Stops++; }
         }

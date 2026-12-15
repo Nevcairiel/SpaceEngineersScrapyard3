@@ -125,6 +125,8 @@ namespace Scrapyard.Engine.Prefabs
             else if (!SetStatics(prefab, structure, removed, piece, problems))
                 return null;
 
+            if (!live && piece.HasStatic)
+                piece.Components = GridLinks.Components(prefab, removed);
             MatrixD rotation = Rotation(prefab, structure, piece, problems);
             SetBoxesAndFrame(prefab, structure, removed, piece, rotation, problems);
             return piece;

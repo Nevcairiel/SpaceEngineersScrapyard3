@@ -26,14 +26,22 @@ namespace Scrapyard.Game.Authoring
                 foreach (var grid in members)
                 {
                     grid.OnMarkForClose += Closing;
-                    grid.OnGridSplit += Broken;
-                    grid.OnGridMerge += Broken;
+                    grid.OnGridSplit += Split;
+                    grid.OnGridMerge += Merged;
                 }
             }
             catch { Stop(); throw; }
         }
 
         public bool Current => !_stopped;
+        public SelectionLoss Cause { get; private set; }
+
+        private void Lost(SelectionLoss cause)
+        {
+            if (_stopped) return;
+            Cause = cause;
+            Stop();
+        }
 
         // Only on a request. The idle sweep needs only the event flag and owner.
         public bool Verify()
@@ -59,15 +67,16 @@ namespace Scrapyard.Game.Authoring
             foreach (var grid in _members)
             {
                 grid.OnMarkForClose -= Closing;
-                grid.OnGridSplit -= Broken;
-                grid.OnGridMerge -= Broken;
+                grid.OnGridSplit -= Split;
+                grid.OnGridMerge -= Merged;
             }
             _members.Clear();
         }
 
-        private void Released(IMyGridGroupData group) { Stop(); }
-        private void Changed(IMyGridGroupData group, IMyCubeGrid grid, IMyGridGroupData other) { Stop(); }
-        private void Closing(IMyEntity entity) { Stop(); }
-        private void Broken(IMyCubeGrid first, IMyCubeGrid second) { Stop(); }
+        private void Released(IMyGridGroupData group) { Lost(SelectionLoss.Membership); }
+        private void Changed(IMyGridGroupData group, IMyCubeGrid grid, IMyGridGroupData other) { Lost(SelectionLoss.Membership); }
+        private void Closing(IMyEntity entity) { Lost(SelectionLoss.Closed); }
+        private void Split(IMyCubeGrid first, IMyCubeGrid second) { Lost(SelectionLoss.Split); }
+        private void Merged(IMyCubeGrid first, IMyCubeGrid second) { Lost(SelectionLoss.Merged); }
     }
 }

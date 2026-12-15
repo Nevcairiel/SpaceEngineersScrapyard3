@@ -1,5 +1,8 @@
 using System;
 using Scrapyard.Engine.Authoring;
+using Scrapyard.Engine.Content;
+using Scrapyard.Engine.Tracking;
+using Scrapyard.UnitTests.Prefabs;
 using Scrapyard.Engine.Planning;
 using Scrapyard.UnitTests.Content;
 using Scrapyard.UnitTests.Planning;
@@ -86,6 +89,66 @@ namespace Scrapyard.UnitTests.Authoring
                 var known = MeasuredPin.Ground(root, child, GroundMap.Standing(plan.Centre, plan.Up, null, Lift(plan.Pieces[0]), Lift(plan.Pieces[2])));
                 Assert.True((known.Placement.Offset - current.Placement.Offset).Length() > 0.5);
             }
+        }
+
+        [Fact]
+        public void StaticBridgeRoundTripsThroughANewSiteRegardlessOfCartPosition()
+        {
+            // Nine original indices. The largest builder is the independent cart at 8.
+            var prefab = new PrefabBuilder("Bridge").Grid(isStatic: true).Armor(0, 0, 0);
+            for (int j = 1; j < 8; j++)
+                prefab.Grid(saved: MatrixD.CreateTranslation(j * 3, 0, 0)).Armor(0, 0, 0);
+            var cart = MatrixD.CreateRotationY(0.7) * MatrixD.CreateTranslation(-5, 3, 1);
+            Game = new FakeGameData { AnyPrefab = true }.With(prefab.Grid(saved: cart).Armor(0, 0, 0).Armor(1, 0, 0).Build());
+
+            ContentRegistry LoadPins(string ground, string fixedPin) => Load(
+                "<Structure Prefab='Base'><Slot Ref='Bridge' Required='true'>" + ground +
+                "</Slot></Structure><Structure Prefab='Bridge'><Pivot x='1' y='0' z='-0.5'/>" +
+                "<Slot Ref='Car' Required='true'>" + fixedPin + "</Slot></Structure>" +
+                "<Structure Prefab='Car'/><Theme Id='Test' Owner='A'><Anchor Ref='Base'/></Theme>");
+            ClusterPlan Layout(ContentRegistry registry, Vector3D site)
+            {
+                Assert.Empty(Errors);
+                var roll = ClusterRoll.Roll(registry, registry.Themes["A/Test"], PlanContent.EarthLike, 15);
+                var job = PlanRun.ToEnd(roll, new FlatTerrain(), site);
+                Assert.True(job.State == PlanState.Planned, job.Rejection);
+                return job.Plan;
+            }
+
+            var registry = LoadPins(Ground, Turn);
+            var first = Layout(registry, Vector3D.Zero);
+            var bridge = first.Pieces[1];
+            var m = bridge.Structure.Piece;
+            Assert.Equal(8, LivePiece.SpawnReference(m));
+            var record = new ClusterRecord { Id = 1 };
+            for (int j = 0; j < 9; j++)
+                record.Grids.Add(new TrackedGrid { EntityId = j + 1, Structure = bridge.Structure.Key, Grid = j });
+            var table = new ClusterTable(0, 2, new[] { record }, new EndedCluster[0]);
+            var group = SupportTests.Grid(1);
+            group.Grids[0].Data.Static = group.Grids[0].Data.Large = true;
+            group.Grids[0].World = m.Grids[0].ToPiece * bridge.World;
+            Assert.Null(LivePiece.Resolve(group, null, registry, table, out var selected));
+            Assert.Equal(0, selected.Pose.Reference);
+            var groundPin = MeasuredPin.Ground(Pose(first.Pieces[0]), selected.Pose,
+                GroundMap.Current(first.Centre, first.Up, null));
+            var fixedPin = MeasuredPin.Fixed(selected.Pose, Pose(first.Pieces[2]));
+            Assert.Null(groundPin.Failure);
+            Assert.Null(fixedPin.Failure);
+            Assert.Equal(new Vector3(23, 0, -17), groundPin.Placement.Offset);
+            Assert.Equal(324.5f, groundPin.Placement.Yaw);
+            Assert.Equal(new Vector3(2, 6, -1), fixedPin.Placement.Offset);
+
+            var site = new Vector3D(2300, 0, -760);
+            var after = Layout(LoadPins(groundPin.Xml, fixedPin.Xml), site);
+            var expected = Layout(LoadPins(Ground, Turn), site);
+            Compare(expected, after);
+            var placed = after.Pieces[1];
+            var grid8 = placed.Structure.Piece.Grids[8].ToPiece * placed.World;
+            var grid0 = m.Grids[0].ToPiece * expected.Pieces[1].World;
+            var predicted = cart * grid0;
+            Assert.True((grid8.Translation - predicted.Translation).Length() < 0.001);
+            Assert.True((grid8.Forward - predicted.Forward).Length() < 1e-5);
+            Assert.True((after.Pieces[2].World.Translation - first.Pieces[2].World.Translation - site).Length() < 0.001);
         }
 
         [Fact]

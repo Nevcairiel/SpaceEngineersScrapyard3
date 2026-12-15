@@ -44,25 +44,26 @@ namespace Scrapyard.Engine.Authoring
             return new GroundMap(origin, up, centre, false, parentLift, childLift, parentAncestor);
         }
 
-        internal MeasuredPin Measure(MatrixD parent, MatrixD child)
+        internal string Measure(MatrixD parent, MatrixD child, out Measurement value)
         {
+            value = null;
             if (!_origin.IsValid() || !PiecePose.Unit(_up))
-                return MeasuredPin.Fail("Ground placement needs a valid level plane and gravity.");
+                return "Ground placement needs a valid level plane and gravity.";
             Vector3D normal = Vector3D.Normalize(_up);
             if (_centre.HasValue && !MatchesOrigin(normal))
-                return MeasuredPin.Fail("The level plane and planet centre disagree.");
+                return "The level plane and planet centre disagree.";
 
             MatrixD standing = parent;
             if (_ancestor != null)
             {
                 string failure = PiecePose.Recover(_ancestor, "Standing ancestor", out standing);
-                if (failure != null) return MeasuredPin.Fail(failure);
+                if (failure != null) return failure;
             }
             Vector3D from, forward, to, facing;
             string error = Project(standing, _parentLift, normal, out from, out forward);
-            if (error != null) return MeasuredPin.Fail("Parent: " + error);
+            if (error != null) return "Parent: " + error;
             error = Project(child, _childLift, normal, out to, out facing);
-            if (error != null) return MeasuredPin.Fail("Child: " + error);
+            if (error != null) return "Child: " + error;
 
             Vector3D right = Vector3D.Cross(forward, normal);
             if (_ancestor != null)
@@ -78,8 +79,9 @@ namespace Scrapyard.Engine.Authoring
             Vector3D delta = to - from;
             var offset = new Vector3D(Vector3D.Dot(delta, right), 0, -Vector3D.Dot(delta, forward));
             double yaw = Headings.Of(new Vector2D(Vector3D.Dot(facing, right), -Vector3D.Dot(facing, forward)));
-            return PinXml.Ground(offset, yaw, _current
+            value = new Measurement(offset, yaw, _current
                 ? "Measured current pivots. Terrain will set height and tilt again." : null);
+            return null;
         }
 
         private bool MatchesOrigin(Vector3D normal)

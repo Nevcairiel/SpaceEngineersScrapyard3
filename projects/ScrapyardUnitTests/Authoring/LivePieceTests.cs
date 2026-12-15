@@ -80,7 +80,7 @@ namespace Scrapyard.UnitTests.Authoring
                 case 6: _record.Grids[1].Grid = 2; break;
                 case 7: _record.Grids[1].Grid = 0; break;
                 case 8: _content.Structures.Clear(); break;
-                case 9: _record.Grids.Add(new TrackedGrid { EntityId = 30, Grid = -1 }); break;
+                case 9: _record.Grids.Add(new TrackedGrid { EntityId = 30, Grid = -1, Structure = _structure.Key }); break;
                 case 11: _group.Grids[1].Data.Large = true; break;
             }
             var table = Table();

@@ -44,6 +44,7 @@ Structure Complete/Barrow
             - 5
     Blocks: 7
     HasStatic: False
+    Components: (null)
     BlockTypes:
       - "Assembler/"
       - "CargoContainer/Small"
@@ -98,6 +99,7 @@ Structure Complete/Crate Prefab
             - 5
     Blocks: 7
     HasStatic: False
+    Components: (null)
     BlockTypes:
       - "Assembler/"
       - "CargoContainer/Small"
@@ -152,6 +154,7 @@ Structure Complete/Dumpster Prefab
             - 5
     Blocks: 7
     HasStatic: False
+    Components: (null)
     BlockTypes:
       - "Assembler/"
       - "CargoContainer/Small"
@@ -203,6 +206,7 @@ Structure Complete/Fence
           Cleared: (none)
     Blocks: 7
     HasStatic: False
+    Components: (null)
     BlockTypes:
       - "Assembler/"
       - "CargoContainer/Small"
@@ -259,6 +263,8 @@ Structure Complete/Hangar
             - 1
     Blocks: 3
     HasStatic: True
+    Components:
+      - 0
     BlockTypes:
       - "CubeBlock/LargeBlockArmorBlock"
       - "Reactor/LargeReactor"
@@ -374,6 +380,9 @@ Structure Complete/Silo
           Cleared: (none)
     Blocks: 5
     HasStatic: True
+    Components:
+      - 0
+      - 0
     BlockTypes:
       - "CubeBlock/SmallBlockArmorBlock"
       - "Locker/"
@@ -455,6 +464,7 @@ Structure Complete/Tank
           Cleared: (none)
     Blocks: 3
     HasStatic: False
+    Components: (null)
     BlockTypes:
       - "CubeBlock/LargeBlockArmorBlock"
       - "CubeBlock/SmallBlockArmorBlock"
@@ -502,6 +512,7 @@ Structure CompleteAddOn/Tower
           Cleared: (none)
     Blocks: 7
     HasStatic: False
+    Components: (null)
     BlockTypes:
       - "Assembler/"
       - "CargoContainer/Small"

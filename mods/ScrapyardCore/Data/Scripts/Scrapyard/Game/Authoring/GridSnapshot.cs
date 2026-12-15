@@ -52,7 +52,8 @@ namespace Scrapyard.Game.Authoring
                 {
                     var selected = hit == null ? grid.GetCubeBlock(cell) : BlockAt(grid, blocks, hit, start, end);
                     if (selected == null || selected.CubeGrid != grid || (hit == null && selected.Min != cell))
-                        return "Ambiguous or missing block on grid " + grid.EntityId + ". Aim at a clear face.";
+                        return hit == null ? "The original selection block is gone."
+                            : "Ambiguous or missing block on grid " + grid.EntityId + ". Aim at a clear face.";
                     group.Cell = selected.Min;
                     group.Block = selected.BlockDefinition.Id.ToString();
                 }

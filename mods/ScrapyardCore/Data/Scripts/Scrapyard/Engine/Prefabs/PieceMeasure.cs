@@ -93,6 +93,10 @@ namespace Scrapyard.Engine.Prefabs
 
         public bool HasStatic;
 
+        /// <summary>Lowest original grid index in each surviving mechanical group.
+        /// Null for live snapshots or when the prefab cannot prove separation.</summary>
+        public int[] Components;
+
         /// <summary>"Type/Subtype" of the blocks left after processing, each once, in ordinal order.</summary>
         public List<string> BlockTypes = new List<string>();
     }

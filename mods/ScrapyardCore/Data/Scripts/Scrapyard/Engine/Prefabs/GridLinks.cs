@@ -71,6 +71,56 @@ namespace Scrapyard.Engine.Prefabs
             return found;
         }
 
+        // A parent tree deliberately drops extra holders. For authoring we need
+        // every surviving edge, even if it would close a ring in that tree.
+        internal static int[] Components(PrefabData prefab, IList<ICollection<int>> removed)
+        {
+            var endpoints = new Dictionary<long, int>();
+            var components = new int[prefab.Grids.Count];
+            for (int g = 0; g < components.Length; g++)
+            {
+                components[g] = g;
+                var blocks = prefab.Grids[g].Blocks;
+                for (int b = 0; b < blocks.Count; b++)
+                {
+                    long id = blocks[b].EntityId;
+                    if (id == 0) continue;
+                    if (endpoints.ContainsKey(id)) return null;
+                    // Distinguish a known removal from an unresolvable endpoint.
+                    endpoints.Add(id, Stays(blocks[b], b, removed, g) ? g : -1);
+                }
+            }
+
+            for (int g = 0; g < components.Length; g++)
+            {
+                var blocks = prefab.Grids[g].Blocks;
+                for (int b = 0; b < blocks.Count; b++)
+                {
+                    var block = blocks[b];
+                    long top = block.TopBlockId.GetValueOrDefault();
+                    if (top == 0 || !Stays(block, b, removed, g)) continue;
+                    int held;
+                    if (!endpoints.TryGetValue(top, out held)) return null;
+                    if (held < 0) continue;
+                    int first = Root(components, g), second = Root(components, held);
+                    if (first < second) components[second] = first;
+                    else components[first] = second;
+                }
+            }
+            for (int g = 0; g < components.Length; g++) components[g] = Root(components, g);
+            return components;
+        }
+
+        private static int Root(int[] components, int g)
+        {
+            while (components[g] != g)
+            {
+                components[g] = components[components[g]];
+                g = components[g];
+            }
+            return g;
+        }
+
         private static bool Stays(BlockData block, int index, IList<ICollection<int>> removed, int grid)
         {
             return block.Known && (removed == null || !removed[grid].Contains(index));

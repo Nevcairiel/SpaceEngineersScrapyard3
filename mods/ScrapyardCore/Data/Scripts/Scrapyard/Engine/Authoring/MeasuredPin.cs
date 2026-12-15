@@ -3,6 +3,45 @@ using VRageMath;
 
 namespace Scrapyard.Engine.Authoring
 {
+    /// <summary>Numeric result before XML rounding. Fixed uses axes, ground uses yaw.</summary>
+    public sealed class Measurement
+    {
+        public readonly PinMode Mode;
+        public readonly Vector3D OffsetMetres;
+        private readonly MatrixD _local;
+        public Vector3D Forward => _local.Forward;
+        public Vector3D Up => _local.Up;
+        public readonly double YawRadians;
+        public readonly string Note;
+
+        internal Measurement(MatrixD local)
+        {
+            Mode = PinMode.Fixed;
+            OffsetMetres = local.Translation;
+            _local = local;
+        }
+
+        internal Measurement(Vector3D offset, double yaw, string note)
+        {
+            Mode = PinMode.Ground;
+            OffsetMetres = offset;
+            YawRadians = yaw;
+            Note = note;
+        }
+
+        internal static string Ground(MatrixD parent, MatrixD child, GroundMap map, out Measurement value)
+        {
+            value = null;
+            return map == null ? "Ground placement needs a shared ground map and gravity." : map.Measure(parent, child, out value);
+        }
+
+        internal MeasuredPin Export(MatrixD? parentLocal = null)
+        {
+            return Mode == PinMode.Fixed ? PinXml.Fixed(_local, parentLocal)
+                : PinXml.Ground(OffsetMetres, YawRadians, Note);
+        }
+    }
+
     /// <summary>A complete placement and its pasteable text, or a failure with neither.</summary>
     public sealed class MeasuredPin
     {
@@ -47,7 +86,7 @@ namespace Scrapyard.Engine.Authoring
                 if (error != null) return Fail(error);
                 parentLocal = parent == standingAncestor ? MatrixD.Identity : PiecePose.Relative(standing, from);
             }
-            return PinXml.Fixed(PiecePose.Relative(from, to), parentLocal);
+            return new Measurement(PiecePose.Relative(from, to)).Export(parentLocal);
         }
 
         public static MeasuredPin Ground(PiecePose parent, PiecePose child, GroundMap map)
@@ -57,7 +96,10 @@ namespace Scrapyard.Engine.Authoring
             string error = PiecePose.Recover(parent, "Parent", out from);
             if (error != null) return Fail(error);
             error = PiecePose.Recover(child, "Child", out to);
-            return error == null ? map.Measure(from, to) : Fail(error);
+            if (error != null) return Fail(error);
+            Measurement value;
+            error = Measurement.Ground(from, to, map, out value);
+            return error == null ? value.Export() : Fail(error);
         }
     }
 }

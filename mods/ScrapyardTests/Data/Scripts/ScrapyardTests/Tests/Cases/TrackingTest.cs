@@ -33,7 +33,7 @@ namespace Scrapyard.Tests.Cases
     /// for the errors it made the runner log, and fails on any other, and at the end the
     /// case fails on an error line no part looked at. Every grid it made is removed again.
     /// </summary>
-    public sealed class TrackingTest : IGameTest
+    public sealed partial class TrackingTest : IGameTest
     {
         private const string Truck = "(NPC-SY) KCLang Truck #03";
         private const string FarmTheme = "ScrapyardExample/Farm";
@@ -92,7 +92,7 @@ namespace Scrapyard.Tests.Cases
 
         public int TimeoutTicks
         {
-            get { return MostTicksForFarm + 10 * MostTicksPerSpawn + 1000; }
+            get { return MostTicksForFarm + 11 * MostTicksPerSpawn + 1200; }
         }
 
         public GameTestStatus Update(GameTestContext context)
@@ -144,7 +144,7 @@ namespace Scrapyard.Tests.Cases
             // the runner last.
             var parts = new Func<IEnumerable<string>>[]
             {
-                FarmPart, CancelledWhileSpawningPart, CancelledOnArrivalPart, ThrowingDonePart, ThrowingTerrainPart, ThrowingPlanEndPart, ThrowingStartPart, ThrowingHandlePart,
+                FarmPart, BridgePart, CancelledWhileSpawningPart, CancelledOnArrivalPart, ThrowingDonePart, ThrowingTerrainPart, ThrowingPlanEndPart, ThrowingStartPart, ThrowingHandlePart,
                 ThrowingArrivalPart, UnloadedPart, ThrowingDiscardAtUnloadPart,
             };
             foreach (Func<IEnumerable<string>> part in parts)
@@ -1216,6 +1216,7 @@ namespace Scrapyard.Tests.Cases
         private int CleanUp()
         {
             _afterRunner = null;
+            EndBridge();
             foreach (SpawnJob job in _jobs)
                 job.Cancel();
             if (_tracker != null)

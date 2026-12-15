@@ -327,6 +327,11 @@ namespace Scrapyard.Tests.Cases
 
         private void Plate(string name, MatrixD pose, double height, int n, bool stationary)
         {
+            Keep(name, CreatePlate(name, pose, height, n, stationary));
+        }
+
+        internal static IMyCubeGrid CreatePlate(string name, MatrixD pose, double height, int n, bool stationary)
+        {
             var grid = new MyObjectBuilder_CubeGrid {
                 GridSizeEnum = MyCubeSize.Small,
                 DisplayName = name,
@@ -346,10 +351,10 @@ namespace Scrapyard.Tests.Cases
                 grid.CubeBlocks.Add(Armour(0, 1, 0));
             }
             MyAPIGateway.Entities.RemapObjectBuilder(grid);
-            Keep(name, (IMyCubeGrid)MyAPIGateway.Entities.CreateFromObjectBuilderAndAdd(grid));
+            return (IMyCubeGrid)MyAPIGateway.Entities.CreateFromObjectBuilderAndAdd(grid);
         }
 
-        private MyObjectBuilder_CubeBlock Armour(int x, int y, int z)
+        private static MyObjectBuilder_CubeBlock Armour(int x, int y, int z)
         {
             var b = new MyObjectBuilder_CubeBlock { SubtypeName = "SmallBlockArmorBlock", Min = new Vector3I(x,y,z) };
             b.BlockOrientation = new SerializableBlockOrientation(Base6Directions.Direction.Forward, Base6Directions.Direction.Up);
