@@ -1,7 +1,12 @@
 # Phase 11 Task 11 — Batch measurement
 
-**Approved by Hendrik · 2026-12-16.** Baseline `fd117a4`.
-[Phase scope](2026-12-14-phase-11-authoring-and-settings.md#task-11--batch-measurement) ·
+**Retired after the prototype.** Hendrik dropped batch mode and kept
+the single-measurement fixes. The [current Task 11 scope](2026-12-14-phase-11-authoring-and-settings.md#task-11--single-measurements-with-helper-blocks)
+supersedes the original plan below. Its batch commands, draft and
+handheld controls are no longer part of Phase 11.
+
+**Original plan approved 2026-12-16 · archived for context.** Baseline `fd117a4`.
+[Phase scope](2026-12-14-phase-11-authoring-and-settings.md#task-11--single-measurements-with-helper-blocks) ·
 [Working agreement](2026-12-15-phase-11-handoff.md#working-agreement) ·
 [Handheld tool](2026-12-14-phase-11-authoring-and-settings.md#task-12--equip-the-sy-authoring-tool)
 

@@ -5774,13 +5774,13 @@ checks. A successful inspection keeps From. A failed pick cannot
 replace a valid parent or revive a prior pin. An invalidation carries
 the owner, old generation and cause. Losing tracking requires a fresh
 pick, which can use a different live frame. Client delivery, drawing,
-batch commands and the equipped panel follow in Tasks 9–12.
+helper-aware measurements and the equipped panel follow in Tasks 9–12.
 
 **Before creating definitions.** Two hand-built or pasted groups can
 produce a single pin with no registered structure on either side.
-Keep them mechanically separate. The live box includes any helper
-blocks. An optional `as` applies loaded frame overrides and static
-requirements without processing the live grid. Recheck the measurement
+Keep them mechanically separate. The plain live box includes any helper
+blocks. Task 11 extends `as` to apply the definition’s frame overrides,
+static requirements and virtual removal rules. Recheck the measurement
 if the final prefabs change their orientation, footprint or pivot.
 A slot still needs its own reference when the author assembles the XML.
 
@@ -7153,6 +7153,84 @@ on `2026-12-16T17:28:28.4488002Z` and 45 cumulative on
 `2026-12-16T17:31:44.9785679Z`. The output, run reports, Keen excerpts
 and manifests cover 204 runtime files and 246 other files. Torch
 stopped. No player session or Workshop update was needed.
+
+### Task 11 single measurements with helper blocks
+
+[Phase scope](plans/2026-12-14-phase-11-authoring-and-settings.md#task-11--single-measurements-with-helper-blocks)
+and [author workflow](Content-XML.md#measure-an-original-build).
+Hendrik retired the batch prototype after the original plan commit
+`0012311`. The client retains one From and copies one eligible pin per
+measurement. The author supplies the slot reference. The command set,
+help and clipboard permissions are unchanged from Task 10b.
+
+For a live `as` in either role, determine orientation on the original
+group. Pass the structure's removal rules through `BlockRemoval.For`
+before calculating the pivot and bounds. Read the stored terminal name
+from its builder with `copy = false`. In the installed game,
+`MyTerminalBlock` provides the saved custom name on either path.
+`MyProjectorBase` clones and remaps loaded projections during a copy.
+The ordinary read avoids that work. Keep the physical support survey
+on the original blocks. Only an automatic child survey after virtual
+removal needs a second measurement for the original gravity point.
+Tracked pieces continue to use the stored prefab frame.
+
+Plain From can suggest an explicit definition after an exact unique
+match on the main grid name, including qualified IDs and prefab names.
+Chat offers a command only if the parser reads back the exact ID.
+For unrepresentable quoting it recommends a tracked copy.
+The suggestion compares two views of the same grid directly, even
+when filtering changes the block count. The comparison with a separate
+saved prefab checks grid size, block count and local bounds first.
+These checks flag differences but cannot prove identity. The two
+roles carry warnings and comparison data over measurement protocol 5.
+The host still uses direct calls. A recoverable oversized child reply
+keeps the verified parent available for retry.
+
+The comparison allows 20 mm for pivot and lift differences. Task 10b
+saw up to 16.5 mm of movement in matched live rover trials. This is
+a warning threshold. The exported numbers retain full precision.
+A fixed result ignores lift on both sides, including automatic fixed.
+A later ground measurement refreshes both frames. A static flag by
+itself no longer suggests From. Skip suggestions over 1,024 UTF-8 bytes.
+A control conflict now tells the author to set Up and Forward.
+
+**Evidence.** Under `..\SY-Phase11-Work\Task11`, `Single3` matches
+`Suite-20261216-234517` across 205 runtime files and 248 other files.
+Clean build, both schema checks and 3,863 unit tests passed.
+The game reports give 39 cases on `2026-12-16T22:46:20.6603691Z`
+and 45 cumulative on `2026-12-16T22:50:15.8474566Z`. The Keen excerpts
+show 39 and 6 passes. The dev server stopped.
+
+- The original Water Tower #01, Feed Trough and Hangar #01 each
+  showed 1.25 m horizontal displacement with a plain live frame.
+  Naming the definition with `as` reproduced the processed main grid
+  pose within rounding error. Already stripped Tower and Trough inputs
+  also went through the comparison. A named landing gear stayed locked
+  while its block was excluded from placement.
+- Four single measurements were inserted into test slots and reloaded
+  on a flat Farm. The plain Fence #01 pin reproduced the quarter-turn
+  error. The keyed fence, tower and trough were within 0.001 mm of
+  their intended horizontal grid positions and matched the planned
+  heading. This checks planning, not the physics after spawning.
+  Rail Bridge without the loose groups still differed by 0.298 m
+  and reported four groups.
+- Ten picks of a small grid with 144 named magnetic plates and 169
+  armour blocks recovered all 144 names. Median time was 0.351 ms,
+  maximum 0.565 ms on the dev server. The timer covered the ray and
+  group snapshot. No loaded projector or full command was timed.
+- The six-wheel cart measured with `fixed as` against the Wheelbarrow
+  definition returned a pin and a mismatch warning. Matched rover
+  spin and suspension comparisons used synthetic unit fixtures.
+- Fourteen deliberate changes in `MutateSingle3.py` failed targeted tests.
+  They covered removals, gravity, From advice, ambiguity, orientation,
+  cockpit warnings, preserving From on an oversized result and quoting
+  IDs in chat. The additional checks cover lift on fixed pins, automatic
+  From advice, suspension travel, the orientation instruction, static
+  flags and long IDs. All 184 selection tests passed after restoring
+  the code.
+
+Stock-client checks remain deferred. The old batch prototype is
+archived outside the checkout. Its player checklist no longer applies.
 
 ## Testing and tooling (design §13a)
 

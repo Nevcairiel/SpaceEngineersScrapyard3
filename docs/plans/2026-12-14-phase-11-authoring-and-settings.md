@@ -21,7 +21,7 @@ XML elements and portable settings, and asked to start Task 1.
    both pieces and their bounds.
 4. An admin can diagnose a content error, inspect resolved values and
    enable detailed logging without filling every player's chat.
-5. An author can export several children together, check terrain
+5. An author can measure one child at a time, check terrain
    contact, copy a loot selector and see which blocks processing would
    remove or empty before committing those choices to content XML.
 
@@ -101,7 +101,7 @@ Code paths below are relative to the
 | 7–10, including 8a and 9a | Authoring checkpoint | Reproduce the car in the hangar from chat and verify settings independently of the handheld item. |
 | 10a | Wheel clearance investigation | Establish when a measured vehicle spawns above or inside a deck and recommend how to handle it. |
 | 10b | Wheel roll and placement | Test whether a parked rover can be measured and saved at different wheel angles without shifting its placement. |
-| 11 | Batch measurement | Copy ordered slots for one parent, marking references that need editing. |
+| 11 | Single measurements with helper blocks | Apply removal rules virtually when measuring with `as`. |
 | 12 | Handheld authoring tool | Grant and equip one item, measure and export, then re-equip with the last choices intact. |
 | 13 | Ground contact | Compare terrain samples and preview a change to `GroundOffset`. |
 | 14 | Loot rule authoring | Copy a block selector and see which blocks match each rule. |
@@ -160,10 +160,7 @@ in place.
 | `/sy measure [as <structure>]` | Check for static grids, then support if needed. Explain the mode, show the measurement and copy a pin only for an exportable pair. |
 | `/sy measure ground [as <structure>]` | Force terrain-relative placement with horizontal offset and yaw. |
 | `/sy measure fixed [as <structure>]` | Force a fully dynamic child's exact position and orientation relative to the selected parent. |
-| `/sy measure add [ground\|fixed] [as <structure>]` | Append a child to the current parent's batch without copying. |
-| `/sy measure undo` | Remove the last child from the batch. |
-| `/sy measure export` | Copy sibling `<Slot>` elements and report how many references need editing. |
-| `/sy measure clear` | Clear the parent, batch and drawing. |
+| `/sy measure clear` | Clear the parent and drawing. |
 | `/sy ground [metres]` | Preview terrain contact for the aimed piece with its effective or a trial ground offset. |
 | `/sy ground copy` | Copy the previewed `GroundOffset` attribute. |
 | `/sy loot inspect` | Copy the aimed block's loot selector. |
@@ -171,8 +168,8 @@ in place.
 | `/sy processing [<rules>]` | Highlight blocks that the processing rules would remove or empty. |
 
 If either selection is an independent group inside a tracked prefab,
-all measurement modes give values only. Keep the clipboard and any
-existing batch intact. Reject `as` on the group. A vehicle spawned by
+all measurement modes give values only. Keep the clipboard
+intact. Reject `as` on the group. A vehicle spawned by
 a separate slot remains a separate structure.
 
 For a setting that changes on next load, an example response is
@@ -910,7 +907,7 @@ is static, choose `ground` and explain that static pieces require
 ground placement. This also applies when the author hits a moving
 subgrid of a station or the resolved structure requires static
 placement. Skip support rays. Reject explicit `fixed` for this child
-without changing the parent, batch or clipboard. Ground placement
+without changing the parent or clipboard. Ground placement
 still requires valid gravity, heading and frames. The separate Ground
 preview in Task 13 still samples terrain for static pieces.
 
@@ -1129,8 +1126,8 @@ Check the example mod, an extended definition and a rejected entry.
 
 ### Task 10a — Investigate wheel clearance on fixed pins
 
-After the Task 10 checkpoint, reuse the hangar test before Task 11
-starts exporting several pins at once. Compare pivot coordinates
+After the Task 10 checkpoint, reuse the hangar test for wheel
+clearance. Compare pivot coordinates
 from the test records without requiring a visual marker. The
 [Task 8a findings](../Scrapyard-Implementation-Notes.md#phase-11-task-8a-static-measurement-references)
 show a 311 mm difference in planned axle height in a controlled case.
@@ -1177,7 +1174,7 @@ experiment out of production placement and validation.
 **Done when** the evidence shows which ordinary authoring steps can
 produce a gap or overlap and how reliably. Recommend author guidance,
 a warning or a separately planned change to live and prefab measurement.
-Flag implications for batch export and Task 13's terrain preview.
+Flag implications for Task 13's terrain preview.
 Leave pivot and spawn behaviour unchanged during the investigation.
 
 ### Task 10b — Wheel roll and placement
@@ -1213,43 +1210,31 @@ and cap overlay size. Explain incomplete previews. Apart from explicitly
 granting the tool, leave live grids, inventories, content files and
 gameplay random draws alone.
 
-### Task 11 — Batch measurement
+### Task 11 — Single measurements with helper blocks
 
-See the [detailed plan](2026-12-16-phase-11-task-11-batch-measurement.md).
+Hendrik dropped batch mode after the prototype. Keep one selected
+parent and measure one child per action. Each eligible measurement
+sends just its `Pinned` element to the clipboard. The author supplies
+the slot reference. Preserve the existing clear and expiry rules.
 
-- Keep single-pin commands and explicit From. With a parent selected, `add`
-  captures one child's current relative placement using Task 8's
-  support detection or a manual override. Retain the measured values
-  in selection order. For a chat command, show the index, structure
-  and mode on one line. For a tool action, update the panel once.
-- Refuse a batch under an independent prefab group and refuse one as
-  a child. Explain that it spawns with its owning structure. Never
-  substitute the owner key. Leave the existing batch and clipboard
-  intact on refusal. Revalidate the parent before exporting.
-- Use the tracked definition or an optional explicit `as`. For an
-  untracked child without `as`, apply a unique exact structure or
-  prefab name match before measuring. Show the choice on the HUD.
-  Otherwise keep the live frame and mark the reference with an
-  editable grid-name placeholder that cannot resolve accidentally.
-  Include a fixed XML reminder and explain when to remeasure. Warn
-  about a matching parent definition that would change a plain From.
-  Allow distinct instances of the same structure. Reject duplicate
-  selections of the same piece. Failed additions leave the batch intact.
-- For explicit `as` in either role and matched children, derive
-  orientation from the original build, then apply removal rules
-  virtually for placement bounds and pivot. Compare with the saved
-  frame and warn about remaining differences and extra prefab groups.
-  Check planned poses against original builds with helpers attached.
-- Export one direct `<Slot Ref="…">` per child with its `<Pinned>`
-  placement. Escape and qualify ids as needed. Do not infer pools,
-  probabilities or nested slots. Support undo and repeat export.
-  Refuse a parent change with a nonempty batch until explicitly
-  cleared. With the same valid parent, frame drift beyond tolerance
-  blocks further additions but allows undo and unchanged export with
-  a warning. Invalidate the batch if its parent becomes invalid.
-- Bound batch count and bytes. Never copy a partial export. Test
-  failed adds, undo, selection changes, separate admins and XML
-  round trips. Reproduce the hangar's truck and wheelbarrow together.
+- A manual From can suggest `from as` if its main grid name uniquely
+  matches a loaded structure ID or prefab name and the definition
+  changes placement. Never apply the suggestion automatically.
+  Skip IDs that exceed the command limit. A static flag alone
+  does not change the From frame.
+- For explicit `as` in either role, determine orientation on the
+  original group. Exclude blocks matched by the structure's removal
+  rules when measuring bounds and pivot. Leave the live grid,
+  physical support survey and group membership intact.
+- Compare the resulting frame with the processed definition. Show
+  pivot differences over 20 mm, competing orientations and other
+  groups that respawn. Check ground lift only when relevant. Retain
+  the structured warnings for Task 12. Keep tracked and
+  measurement-only rules unchanged.
+- Verify helper removal and From advice on host and guest paths.
+  Reload single pins in the example Farm and compare planned poses.
+  Cover Water Tower #01, Feed Trough, the hangar, Fence #01 and
+  the loose groups in Rail Bridge 1A.
 
 **Lines.** No separate line tool proposed. Measure the first panel
 relative to the parent in ground mode. Reuse its horizontal offset
@@ -1316,7 +1301,7 @@ respawn at their original positions. Use the actual result values
 and units. Keep the restriction visible ahead of optional detail.
 Aiming alone must never replace a confirmed selection or update the
 measured values. Hide old numbers when the preview expires or a new
-attempt starts. In Add mode keep the batch count visible.
+attempt starts.
 
 Use the actual bindings. Show the next action or missing selection
 when no parent is set. Ground shows the trial offset with units.
@@ -1369,7 +1354,7 @@ the tool away. Verify the hint and actual input after each change.
 
 | Tool | Modes in right-click order | Left-click actions in the same order |
 | --- | --- | --- |
-| Measure | From, Measure, Add, Export | Select a parent, measure with the selected parent or preview and confirm an automatic parent, append a child, copy the batch. |
+| Measure | From, Measure | Select a parent or confirm a proposed parent. Measure one child and copy its pin when eligible. |
 | Loot | Inspect, Preview, Overlaps | Copy a block selector, highlight rule matches, isolate blocks matching multiple rules. |
 | Ground | Inspect, Lower, Raise, Copy | Sample the aimed piece, decrease or increase its trial offset, copy the resulting attribute. |
 | Processing | All, Removals, Clears | Preview both effects on the aimed piece or show only removals or inventory clears. |
@@ -1377,16 +1362,15 @@ the tool away. Verify the hint and actual input after each change.
 Implement switching, recall and Measure in Task 12. Each of Tasks
 13–15 adds its tool to the cycle when functional. Skip unavailable
 tools. Keep chat access to the underlying operations, including
-manual placement overrides, named rule sets, exact offsets, undo
-and clear.
+manual placement overrides, named rule sets, exact offsets and clear.
 
 **Remember choices per admin for the current world session.** First
 equip starts in Measure / From. A successful From switches to Measure.
-Add stays active for repeated selections. Export needs no target and
-preserves the batch. Switching tools restores the last mode of the
+Measure stays active for subsequent children.
+Switching tools restores the last mode of the
 destination tool. Re-equipping restores the last tool and its mode.
 Keep this state per player, independent of the item instance. Retain
-the parent, batch and trial offset while their references remain valid.
+the parent and trial offset while their references remain valid.
 Revalidate before acting. If a target is missing, keep the chosen mode
 and explain which selection is needed. Never silently retarget. Clear
 state on lost access, disconnect or world unload.
@@ -1400,8 +1384,8 @@ Keep command parsing and chat formatting at the chat boundary.
   `SelectionService` for each session. Preserve direct host calls and
   authenticated guest requests. Use the same access checks, group and
   frame resolution, support survey, pin generation and XML export.
-- Keep one confirmed From, Measured result, batch and clipboard
-  authorization per author. Reuse Task 11's batch operations. Extend
+- Keep one confirmed From, Measured result and clipboard
+  authorization per author. Reuse Task 11's frame warnings. Extend
   the existing request and result handling for the temporary parent
   proposal below. Keep unconfirmed proposals separate.
 - Feed the equipped panel from the same typed roles, notices and
@@ -1456,7 +1440,7 @@ LMB Confirm fixed and copy   RMB Mode
 Keep the preview distinct from confirmed measurements. For a part
 in either role say `Measure only` and omit the copy promise. Preview
 never writes to the clipboard or updates the retained From, confirmed
-values or batch. No survey on aim or draw. Require a visible, current
+values. No survey on aim or draw. Require a visible, current
 panel and a second deliberate press on the same child to confirm.
 Use the existing explicit From workflow if the panel is unavailable.
 
@@ -1471,12 +1455,12 @@ If anything invalidates the proposal, discard it without copying or
 silently switching parents. Consume confirmation once. Cancel on
 Clear, a new selection, changed mode or tool, hidden HUD, unequip or
 session loss. Ignore stale replies. Keep only the normal short-lived
-result preview. The next measurement needs a fresh proposal. Chat,
-manual overrides and batches still require an explicit parent.
+result preview. The next measurement needs a fresh proposal. Chat and
+manual overrides still require an explicit parent.
 
 Use Task 9's shared clipboard permission for confirmation. A preview
-cannot authorize a copy. Race delayed confirmations against reports,
-chat measurements and batch exports in both orders. Only the latest
+cannot authorize a copy. Race delayed confirmations against reports and
+chat measurements in both orders. Only the latest
 authorized copy may write. Test lost From and Clear acknowledgements,
 a pending selection and an explicit From invalidated during a request.
 None may start or complete automatic measurement. Check that the
@@ -1488,12 +1472,12 @@ same support. Select the hangar explicitly and verify the crate now
 uses the hangar. Check both subgrid and tracked references, multiple
 platforms, terrain, restricted parts, a changed support between
 presses, cancellation, stale replies and a held click. Seed the
-clipboard and verify no premature copy, persistent From or batch entry.
+clipboard and verify no premature copy or persistent From.
 
 #### Tool acceptance
 
 On host and guest, select From in chat and measure with the tool,
-then reverse the inputs. Add in one interface and export in the other.
+then reverse the inputs.
 For unchanged poses, verify identical XML and one copy per export.
 Check that clear and invalidation reach both interfaces. Equip and
 unequip during a preview. From stays current and Measured expires at
@@ -1501,13 +1485,13 @@ its original deadline. Verify no extra pick, request or clipboard write
 from switching displays and no network loopback for the host.
 
 **Done when** an admin can grant and equip the item, measure a vehicle,
-add several children and export the batch without further chat commands
+then measure a second child against the same parent without chat
 on a host and a stock dedicated client. Check the same targets give
 the same XML through chat. Verify no repeated action on a held click.
 Confirm the panel persists during use and disappears on unequip.
 Verify both role rows, the group owner, measured values and the
 restriction when only one side is exportable. Swap the roles. Confirm
-no false copy status, clipboard write, batch addition or duplicate
+no false copy status, clipboard write or duplicate
 chat output. Check that long names cannot hide the warning.
 Test per-tool mode recall with supplied inputs, including two admins,
 an item transfer and a target invalidated while the tool is put away.
@@ -1614,11 +1598,11 @@ the game checks for disconnected parts after spawning.
    clipboard write or admin command access. After Task 12 also verify
    denied tool grants and actions. Record simultaneous-player gaps
    separately.
-4. Leave Measure in Add with one child collected. Switch to Loot /
+4. Select a parent and measure one child. Switch to Loot /
    Overlaps, put the item away and re-equip. Verify Loot / Overlaps
-   returns. Switch back to Measure and verify Add, the same parent and
-   one child. Add another and export without reopening chat. Reload
-   the pasted slots and compare placements. Try the Ground controls,
+   returns. Switch back and verify Measure mode and the same parent.
+   Measure another child without reopening chat. Paste its pin into a
+   slot and verify placement on reload. Try the Ground controls,
    copy a loot selector and check all Processing filters on a raw paste.
    Repeat switching with a remapped Reload key. Verify private display,
    cleanup and unchanged live grids, inventories and clipboard except

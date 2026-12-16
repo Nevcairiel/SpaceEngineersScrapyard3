@@ -1,35 +1,33 @@
 # Scrapyard handoff — Phase 11
 
-**2026-12-16 · Task 10b complete.** The
-[approved plan](2026-12-16-phase-11-task-10b-wheel-roll.md) is committed
-as `e4c2b64`, the code and tests as `5c17a15`. The
-[implementation and test results](../Scrapyard-Implementation-Notes.md#task-10b-wheel-roll-and-placement)
-compare that build with `18e4dc7`. The clean build, both schema
-checks, 3,836 unit tests and 45 game cases passed. Astra passed the
-code and the follow-up checks on 270 tracked groups and 4,000 flat
-stands. Fable also passed the implementation and verified all 249
-fixed-pin spawns.
+**2026-12-16 · Task 11 narrowed to single measurements.**
+Hendrik dropped batch mode after the prototype and retained the
+[single-measurement fixes](../Content-XML.md#measure-an-original-build).
+The [current scope](2026-12-14-phase-11-authoring-and-settings.md#task-11--single-measurements-with-helper-blocks)
+supersedes the plan in `0012311`. After Fable's review we reduced
+frame warnings, limited extra gravity work to automatic support
+and stopped copying projector contents. Astra passed the revised
+implementation and verified the test evidence. Code, tests and
+docs await approval for separate commits. See the [results](../Scrapyard-Implementation-Notes.md#task-11-single-measurements-with-helper-blocks).
+Evidence is in `..\SY-Phase11-Work\Task11` under `Single3` and
+`Suite-20261216-234517`. The previous uncommitted changes are
+preserved in `Batch-Reviewed-Archive`.
 
-**Next up is [Task 11 batch measurement](2026-12-16-phase-11-task-11-batch-measurement.md).**
-The draft keeps `as` optional. For manual children, `add` uses a unique
-exact structure or prefab name match, otherwise it exports an editable
-grid-name placeholder with a remeasurement reminder. Keep From
-explicit. Warn about a matching definition that would change it.
-Following Fable's review, account for helper removal virtually for
-matched children and live `as` in either role, including single pins.
-Compare with the saved frame and check the resulting planned poses.
-On frame drift with a valid From, block additions and permit undo
-and unchanged export with a warning. Confirmed loss still clears
-the draft. Use 1 mm total displacement and a separate 1 mm lift
-change for ground pins. Astra passed the revised plan in
-`Task11\Review4`. Implementation is next.
+**Player checks are deferred.** The disposable `SY11 Batch Local`
+still contains the retired prototype. Skip its checklist. Use the
+current single-pin build for future checks of the From suggestion,
+the hangar pivot, live helper removal and real clipboard paste.
+No Workshop or player server changes.
 
-The existing loader kept the example's truck and dropped the invalid
-trailer slot with an error. Replacing just the trailer reference let
-both slots load. The XSD accepted both fragments inside a structure.
-Include Astra's late-reply case in the tests. Clear during an add,
-select a new From, then deliver the old success. The new From should
-remain selected with an empty batch.
+**Next planned task is [Task 12](2026-12-14-phase-11-authoring-and-settings.md#task-12--equip-the-sy-authoring-tool).**
+Use From and Measure. Share selection, frame checks, previews and
+clipboard permission with chat. Task 15 should investigate potential
+splits without changing the placement pivot.
+
+**Task 10b complete.** The [approved plan](2026-12-16-phase-11-task-10b-wheel-roll.md)
+is committed as `e4c2b64`, the code as `5c17a15` and the
+[results](../Scrapyard-Implementation-Notes.md#task-10b-wheel-roll-and-placement)
+as `fd117a4`. Astra and Fable passed the implementation.
 
 - Live and saved pivots use the same cell cylinder for known wheels,
   including modded and airborne wheels. Other blocks keep their corners.
@@ -63,7 +61,6 @@ No production or Workshop changes. Keep the raw blueprints outside
 the checkout. `SY11 Wheel Local` has the trace build with `SY11WheelCore`
 and `SY11WheelExample`. Use the normal core for unrelated playtests.
 
-For Task 11, preserve each frame source, warnings and exact pin.
 The physical support survey does not predict whether a different saved pose fits.
 For Task 13 distinguish planned ground placement from observed support
 and actual clearance after the vehicle settles. The corrected ground
@@ -143,7 +140,7 @@ host and guest selections. Actual client rendering cost remains unmeasured.
   Keep rotation values in chat and the pin. Leave any pivot and
   rotation-axis highlights to a possible later equipped-tool feature.
 - **Task 12.** Connect the tool to the same operations, selection,
-  batch, previews and clipboard authorization as chat. Run the
+  previews and clipboard authorization as chat. Run the
   [cross-interface checks](2026-12-14-phase-11-authoring-and-settings.md#tool-acceptance)
   on host and guest. Feed the equipped tool's Text HUD API panel from
   the confirmed roles and measurement reason. Use a translucent dark backing,
@@ -185,7 +182,7 @@ configuration restored.
   ray to the server. A definite grid hit suffices. Keep an unknown
   block absent on the wire and require exact hits for block tools.
 - Keep the selected parent, physical support and reference distinct.
-  Chat and batches require an explicit From. Only the planned
+  Chat requires an explicit From. Only the planned
   [single handheld measurement](2026-12-14-phase-11-authoring-and-settings.md#optional-from-for-a-single-handheld-measurement)
   can propose a unique supporting grid for confirmation when no From
   is selected. Never replace a chosen or invalidated parent automatically.

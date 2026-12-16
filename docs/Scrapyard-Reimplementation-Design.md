@@ -2227,7 +2227,7 @@ over 240 KiB is refused in full.
   modes and left-click applies the displayed action. While equipped,
   show the current tool and mode privately. Remember the last tool
   and each tool's mode per admin across switches and re-equips in the
-  same session. Retain valid selections and batches. Restoring a choice
+  same session. Retain the selected parent while valid. Restoring a choice
   never repeats an action or changes the clipboard. Handheld and chat
   actions share the server-side permission and selection checks.
 - **Measure** one piece relative to another. Exportable pairs return
@@ -2252,7 +2252,7 @@ over 240 KiB is refused in full.
   vertical pivot offset. A known standing layout already supplies the
   full lift. A previous terrain fit, burial, ground offset or fixed
   ancestor's frame can still change the original map offset.
-  - *Handheld selection.* Cycle From, Measure, Add and Export.
+  - *Handheld selection.* Cycle between From and Measure.
     Select the hangar in From, then the car in Measure. The parent
     stays selected for subsequent children.
   - *From a grid to a piece.* The nearest unambiguous grid hit is
@@ -2282,11 +2282,11 @@ over 240 KiB is refused in full.
     cluster table by its grids' entity ids (§8): the entry names its structure and each
     grid's index in the prefab, so the measurement reference can be verified and the definition's
     frame is used, overrides included. A piece that was pasted or built by hand, or one the
-    engine no longer tracks (§8), is measured as it stands, by the same rules the loader
-    uses, and the output says so; an optional argument names a structure whose overrides to
-    apply. A pasted prefab
-    still has the helper blocks that processing removes, which can shift its box a little, so
-    spawning both pieces with the spawn-structure command is the normal way.
+    engine no longer tracks (§8), supplies live geometry. With a
+    named structure, use its overrides and determine orientation
+    before excluding helpers from the bounds and pivot. Keep physical
+    support and grid membership intact. Warn about differences from
+    the processed prefab. A direct From name match is advisory only.
   - *Independent prefab groups.* [Task 8a](Scrapyard-Implementation-Notes.md#phase-11-task-8a-static-measurement-references)
     recovers a tracked building's authored frame from the surviving
     static grid with the most known blocks after processing. Ties
@@ -2312,12 +2312,10 @@ over 240 KiB is refused in full.
     terrain determines height and tilt.
 - **show:** print an item's final values and where each came from (item, profile, mod defaults
   or engine default)
-- **Batch measurement.** Keep several measured placements under one
-  selected parent and copy complete sibling slots in selection order.
-  Permit undo before export. Independent prefab groups cannot be batch
-  parents or children. A single exportable measurement copies just
-  the placement. For a line, measure the first panel and specify
-  `Direction` and the edge gap using the existing line rules (§4.2).
+- **[Single measurements](Content-XML.md#measure-an-original-build).**
+  Paste one pin into the intended slot before measuring another child.
+  For a line, measure the first panel and specify `Direction` and the
+  edge gap using the existing line rules (§4.2).
 - **Ground contact.** Draw terrain samples and preview the standing
   height for a trial `GroundOffset` without moving the piece.
 - **Loot authoring.** Copy a selector for the aimed block. Highlight

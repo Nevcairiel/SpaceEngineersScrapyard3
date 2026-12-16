@@ -121,12 +121,47 @@ Replace the placement element inside the existing slot. Keep its
 reference, chance and other slot attributes. Use plain decimals
 with a dot, such as `0.0000001`. The reader rejects exponent notation.
 
+## Measure an original build
+
+You can measure hand-built or pasted grids in creative before either
+prefab exists. Aim at the parent and run `/sy measure from`. Aim at
+the child and use `/sy measure`, or specify `fixed` or `ground`.
+Paste the resulting `<Pinned>` into the intended slot. The same parent
+stays selected for the next measurement. Use `/sy measure clear`
+when finished.
+
+If a loaded definition supplies a pivot, orientation, footprint or
+helper removal rules, name it with `as`. Quote IDs with spaces.
+If an ID contains both spaces and a double quote, measure a tracked
+copy instead.
+
+- `/sy measure from as "ScrapyardExample/(NPC-SY) Hangar #01"`
+  includes the hangar's 1.25 m pivot adjustment.
+- `/sy measure ground as "ScrapyardExample/(NPC-SY) Fence #01"`
+  includes the fence's quarter turn.
+
+A plain From can suggest a matching definition by the main grid's
+name. A difference in static status alone needs no correction. If you
+change From after copying a pin, measure the child again. A plain child
+measurement uses the live build unless the mod tracks it.
+
+With `as`, the original controls can determine orientation. The box
+and pivot exclude blocks that processing removes. Nothing is deleted
+from your build. A helper can still hold up the live grid. Check a
+tracked copy if the saved frame differs or a helper supports the build.
+Other groups in the prefab return at their saved positions. Avoid
+adding the same vehicle again as a separate slot.
+
 ## Measure a wheeled vehicle
 
 Park the vehicle and let the suspension settle. Select the platform
 with `/sy measure from`, then aim at the vehicle and run
 `/sy measure fixed`. Save the blueprint at the same stop. Either
 order works. A hand-built vehicle needs no prior Scrapyard spawn.
+
+Small differences in suspension height are normal. The saved frame
+comparison warns about pivot shifts over 20 mm. It also checks ground
+lift for ground placement. These warnings do not round the pin values.
 
 With a fixed pin, spinning a wheel about the same axle and hub leaves
 the chassis in place. This also applies when you select a truck as
