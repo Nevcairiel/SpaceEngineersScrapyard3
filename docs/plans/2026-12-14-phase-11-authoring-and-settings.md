@@ -1115,6 +1115,23 @@ respawn remains unverified.
   both clearance checks and placement. Use the measured tread radius
   in that comparison and identify the limits for custom wheels.
 
+**Experiment — Can we detect a fixed pin clipping into its parent?**
+Reuse the hangar and deck in the disposable world. Compare whole-piece
+boxes with occupied cells and simple shapes for wheels, slopes and
+half blocks at the planned pose. Where the parent is already in the
+world, try bounded physics raycasts against its collision surfaces.
+Record which checks work before either grid spawns, which need a live
+parent and which can only diagnose a placement after spawning.
+
+Use a truck parked inside the hangar and tyres resting on the deck as
+controls. Deliberately lower a tyre into the deck and move a wing into
+a pillar by known amounts. Compare predictions with observed clearance
+and motion at spawn and after settling. Count false alarms, missed
+penetrations and uncertain results separately. Record cost and ray
+counts. A clear sample alone cannot prove the whole vehicle fits.
+Report whether the checks could support an author warning. Keep the
+experiment out of production placement and validation.
+
 **Done when** the evidence shows which ordinary authoring steps can
 produce a gap or overlap and how reliably. Recommend author guidance,
 a warning or a separately planned change to live and prefab measurement.

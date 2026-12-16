@@ -6593,14 +6593,17 @@ no preview renderer. `Check4.log` verified 201 core and 242 other file
 hashes. All nine changes in `Regression-014657` failed their targeted
 tests. The 201-file `Preview-02` package (manifest SHA-256 starts
 `A878C883CFE3`) was installed and verified in the disposable offline
-core. No Workshop update was made.
+core. After Hendrik approved the package, only Unlisted core item
+`3856055120` was updated. `verify-Preview-021042.txt` records 201 files
+and Unlisted visibility. Compare both downloaded manifests when the
+dedicated player session runs.
 
 **Fable review.** Passed on `d4ffb48`. With single-grid selections the
 probe measured 128 extra bytes per role and no traffic over 1,100
 drawing ticks. The host used direct calls. The bridge game capture
 checks segment counts and finite nonzero edges. Exact corners are
-covered by unit tests. Exercise real topology changes and client
-replication separately. From can blink for one frame on a new attempt.
+covered by unit tests. The offline checks below cover real topology
+changes. Guest replication remains open. From can blink for one frame on a new attempt.
 When the drawing payload exceeds the packet limit, From stays selected
 but its box stays hidden until a fresh result supplies geometry.
 
@@ -6617,10 +6620,141 @@ actual grid lookups, fonts, game rendering and GPU cost.
 | From | 0 / 0.9 | 0.4 / 12.6 | 14 | 3 | 3 |
 | Both | 0 / 0.1 | 0.8 / 66.7 | 28 | 7 | 7 |
 
-A distinct footprint override adds 12 lines per role. The stock-client
-hangar round trip, revised layout, reconnect, dedicated privacy and
-[remaining checkpoint](plans/2026-12-16-phase-11-task-10-drawing-previews.md#5-chat-and-drawing-checkpoint)
-still need player verification.
+A distinct footprint override adds 12 lines per role. The
+[dedicated checkpoint](plans/2026-12-16-phase-11-task-10-drawing-previews.md#5-chat-and-drawing-checkpoint)
+still needs a real guest. A solo reconnect cannot establish privacy
+with a second player.
+
+### Hangar B clearance on tilted builds
+
+Hendrik moved and rolled KCLang Truck #03 in Hangar A. The second
+fixed pin placed it about 104° from upright. Reloading that pin and
+spawning Hangar B changed the player's measured offset by 0.66 mm.
+Forward and up differed by less than 0.007° each. Fixed placement worked.
+Automatic measurement refused because terrain might also support it.
+
+The isolated replay recorded two grid contacts and zero terrain contacts.
+The lowest corner of the truck's combined box projected 121 mm below
+the occupied geometry. This left 42 mm of conservative terrain clearance
+against a 100 mm requirement. Projecting each block's occupied cells
+separately gave about 102 mm. Keeping protruding model bounds separate
+as well gave 163 mm. These estimates use the same voxel data and
+margin. They bound clearance conservatively. They do not measure the collision mesh.
+
+**Geometry.** `BoxProjection` converts one world axis to grid coordinates
+once. Projecting the extreme corners gives the interval of any local
+box along that axis. Use the same axis and origin when comparing grids.
+`SupportEnvelope.Lowest` takes the lowest projection across all members,
+blocks, protruding model bounds and the existing stock tyre cylinders.
+A model completely inside its block's cell box adds nothing. Unknown
+wheels retain conservative box bounds. The neighbourhood search, voxel
+read, intact deck check, ray budget, pivot, XML and preview stay unchanged.
+
+**Reuse in Task 10a.** Compare intervals for individual truck and hangar
+blocks in the planned poses. A gap on one axis rules out contact between
+those boxes. An overlap is a candidate for a closer check. Ramps and
+half blocks still occupy full cell boxes for this calculation. A live
+model box can cover a protrusion. It cannot describe an opening, and
+its data may be unavailable before spawning. Test simple shapes and
+actual collision surfaces separately before recommending a fit warning.
+
+**Evidence.** See `..\SY-Phase11-Work\Task10\Checkpoint` for both player
+pins and `Hangar-B-Support.txt` for the diagnostic runs. `Smoke-Pin10G`
+used the production scripts and a disposable copy of the second pin.
+At ticks 30, 90, 240 and 600 after the command, automatic fixed matched
+explicit fixed XML with 24 positions and 49 casts. Filling the empty
+corner with a synthetic model in the detached snapshot restored the
+terrain refusal at all four checks. The permanent Farm test also
+projects a detached snapshot of the real truck at the recorded tilt.
+
+`Smoke-Pin10H` repeated the check. The hangar supplied the contact.
+A nearby wheelbarrow remained a second candidate, so automatic fixed
+worked with the selected From while the survey withheld a unique ID.
+`Smoke-Pin10F` had incorrectly required a unique ID as well. The repeat
+checks permit withholding it and reject an incorrect ID.
+
+**Verification.** Under `..\SY-Phase11-Work\Task10\Clearance`,
+`Suite-20261216-023125` built without warnings or errors. Both editor
+schemas matched and 3,758 unit tests passed. The first run
+`2026-12-16T01:31:55.8707738Z` passed 39 game cases. The restart
+`2026-12-16T01:35:13.1177522Z` reached 45 cumulative. The mixed
+fixture still refused with two grid and three terrain contacts.
+`CheckSuite1.txt` matched 202 core and 243 other hashes. All five
+deliberate changes in `Regression-023234` failed their focused tests.
+`CheckReplay1.txt` and `CheckReplay2.txt` match all 199 runtime
+scripts to the isolated replays.
+
+**Inclined deck check.** Astra reproduced a case with a 4 mm gap on
+a continuous sloping deck. The occupied boxes were above the hit while
+the broad box extended below it. Uphill terrain prevented horizontal
+clearance. Preserve the original broad-box condition for trying the
+deck plane. When the tighter height is nonnegative, recheck the broad
+minimum only after horizontal clearance has failed. The permanent
+test exercises the fallback on a real grid with a synthetic rolled
+child and tilted gravity. An intact deck qualifies. A half block,
+a damaged cube or a missing cell prevents this proof.
+
+**Final recheck.** Astra passed the corrected fallback. In
+`Suite-20261216-023837` the clean build, both schema checks, 3,758 unit
+tests and 39 + 6 game cases passed. The run IDs were
+`2026-12-16T01:39:10.3934563Z` and `2026-12-16T01:42:23.6343849Z`.
+`CheckSuite2.txt` verifies all 445 hashes and the floor and truck
+fixtures. `Smoke-Pin10I` repeated the four Hangar B checks with the
+final 199 scripts. `CheckReplay3.txt` confirms identical fixed XML,
+continued refusal with the artificial protrusion and no inferred
+parent. Hendrik reported that the stock-client retest looked good in
+`SY11 Preview Local` with `Clearance-02`. The client log
+`SpaceEngineers_20261216_024428562.log` confirms the two hangar spawn
+commands and the Rail Bridge command. The XML comparison above comes
+from the automated replay. The Workshop item retains `Preview-02`.
+
+**Cost.** The Release microbenchmark in `Task10\Clearance` used 250 timed
+calls after warmup on the initial fix. With 509 synthetic blocks and 149 protruding models,
+median height calculation took 18.4 µs, versus 21.4 µs previously. The broad
+projection rose from 21.3 to 27.5 µs. Both projections ran without
+allocating. Retaining individual model boxes increased median snapshot
+construction from 6.2 to 12.1 µs and allocated about 24 KiB more in this
+fixture. With a protrusion on every one of 8,192 blocks the additional
+allocation reached 768 KiB. These timings exclude game lookups, physics
+casts and voxel reads. All work remains on demand.
+
+### Task 10 offline checkpoint
+
+Hendrik completed the 22-step walkthrough in `SY11 Preview Local` on
+2026-12-16. The hangar round trip and its clearance retest are above.
+The installed `Clearance-02` core matched all 202 manifest entries.
+These observations come from the player, with the mixed support
+readings taken from the chat screenshot.
+
+| Steps | Observed result |
+| --- | --- |
+| 1–2 | The wheelbarrow in the truck bed gave a fixed pin. The static hangar refused fixed without replacing the clipboard. Automatic measurement gave a ground pin with yaw. |
+| 3 | Automatic measurement preserved the clipboard and requested a choice. Both manual modes worked with the same From. The survey found three terrain contacts, zero grid contacts and a possible nearby grid in 24 samples. Only the automated fixture demonstrated contacts on both surfaces. |
+| 4–7 | Bridge and wagon in either order gave Measure only and preserved the clipboard. A wheel hit showed `Small Grid > Hopper Wagon`. The bridge box stayed put as the wagon moved. See the separate damage case below. |
+| 8–10 | Duplicate wagon names were distinguishable. Replacing From removed Measured immediately. Clear removed both boxes and all measurement labels. |
+| 11–15 | Full and light HUD retained the previews. Hidden HUD suppressed them. Third person, cockpit, camera and the second resolution were readable. These were view changes with an existing selection. |
+| 16 | At about 200 m the label remained readable and the outline nearly vanished. The ordinary and lower edges use fixed 25 mm and 45 mm widths. No distance scaling was added. |
+| 17–19 | Splitting From, adding a rotor with a head and merging two grids each invalidated From and removed the cyan outline. |
+| 20 | Enabling signals, measuring and resetting signals preserved the previews. The disposable world returned to the default off setting. |
+| 21–22 | The wheelbarrow showed both boxes and the Footprint override label. Reload cleared the previews and required a new From. |
+
+The temporary footprint doubled the measured 2.5 × 1.5 × 2 m box on
+each axis about the same bottom centre. Only the isolated example was
+changed. The restored structures file matched the pre-test bytes
+(`D17819C47AEC…`), passed the core XSD and retained the second truck pin.
+See `..\SY-Phase11-Work\Task10\Checkpoint\Playtest.md` for the fixtures.
+
+**Damaged wagon.** After parts fell off, the player saw “Mixed tracking”.
+A split can remove the original grid from tracking while other connected
+grids remain tracked. The exact split was not logged. Keep the refusal
+so a prefab part cannot silently become an exportable live selection.
+Commit `384fd85` explains partial tracking, suggests an intact copy and
+gives separate advice for grids connected across different spawns. It
+omits the entity ID. The Release build was clean and the freshly built
+`bin\x64\Release\net48` test assembly passed 3,760 tests, including
+both orders of partial tracking and the separate-spawn case. The last
+Torch run and the offline session predate this wording. Only
+`LivePiece.cs` differs among the 202 files in the local core manifest.
 
 ## Testing and tooling (design §13a)
 

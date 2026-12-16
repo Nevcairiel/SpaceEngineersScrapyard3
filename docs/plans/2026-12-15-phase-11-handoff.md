@@ -1,11 +1,33 @@
 # Scrapyard handoff — Phase 11
 
-**2026-12-16 · Task 10 drawing previews.** The
-[approved plan](2026-12-16-phase-11-task-10-drawing-previews.md)
-is `2bf1265` and the implementation is `d4ffb48` on `master`.
-See the [implementation and checks](../Scrapyard-Implementation-Notes.md#phase-11-task-10-measurement-previews).
-Astra and Fable passed the implementation. The chat and drawing checkpoint
-remains open before Task 10a.
+**2026-12-16 · Resume with the dedicated Task 10 checkpoint.** Hendrik
+finished the [22 offline steps](../Scrapyard-Implementation-Notes.md#task-10-offline-checkpoint)
+and deferred the dedicated tests until the next session. Wait for him
+to be ready before starting the server. Walk through one test at a time.
+The chat and drawing checkpoint remains open before Task 10a.
+
+**Server stopped.** No Torch process was running at handoff. The active
+player configuration matched its original backup. The disposable world
+`SY11 Checkpoint` is already staged with one temporary admin, a one-minute
+autosave and only the Unlisted test core and example. Its temporary
+configuration uses `127.0.0.1:27017` with **no password**.
+
+**Builds at handoff.** Astra and Fable passed the preview implementation
+in `d4ffb48`. The follow-up in `384fd85` is on local `master`.
+The dedicated test target still uses the earlier preview build.
+
+| Where | What is present |
+| --- | --- |
+| Workshop and dedicated test target | `Preview-02`, 201 core files, manifest `A878C883CFE3…`. The tilted Hangar B truck can still refuse automatic measurement here. No new upload is approved. |
+| `SY11 Preview Local` | `Clearance-02`, 202/202 hashes verified. Astra passed the [clearance fix](../Scrapyard-Implementation-Notes.md#hangar-b-clearance-on-tilted-builds) and Hendrik confirmed the retest. The temporary wheelbarrow override was removed. The second truck pin remains. |
+| Local `master` | `384fd85` includes the clearance fix, clearer tracking messages and regression tests. The Task 10a clipping experiment is documented in the phase plan. |
+
+The clearance run passed 3,758 unit tests and 39 + 6 game cases.
+The later wording change passed all 3,760 unit tests. Only
+`LivePiece.cs` changed in the runtime package after that game run.
+Include it in the next verification and independent review. Use the
+freshly built x64 test DLL when building the solution. A project-level
+`--no-build` run can select an older assembly outside the x64 folder.
 
 [Baseline](#tested-baseline) · [Open checks](#open-player-checks) ·
 [Working agreement](#working-agreement) · [Testing](#evidence-and-player-testing) ·
@@ -13,18 +35,44 @@ remains open before Task 10a.
 
 ## Task 10 drawing previews
 
-Check `git status -sb` and `git log -5 --oneline`. See
-[Draw measurement selections](2026-12-14-phase-11-authoring-and-settings.md#task-10--draw-measurement-selections).
+### Dedicated walkthrough
 
-- **Offline.** In `SY11 Support Local` with `Preview-01`, Hendrik saw
-  both roles, confirmed that Measured expired and From stayed, and
-  pasted fixed and ground pins. The screenshot showed question marks
-  between details and the cyan outline crossing the From label.
-  The revised HUD uses middle dots and leaves the helper warning in
-  chat. `Preview-02` is installed in the disposable offline core.
-  Verify the revised presentation on a stock client.
-  Evidence is under `..\SY-Phase11-Work\Task10`. See `Check4.log`,
-  `Suite-20261216-014655` and `Preview-Playtest.txt`.
+Use the [approved checkpoint](2026-12-16-phase-11-task-10-drawing-previews.md#5-chat-and-drawing-checkpoint)
+and [Task 16 step 3](2026-12-14-phase-11-authoring-and-settings.md#task-16--stock-client-acceptance-and-closeout).
+The five groups below form a suggested 16-step walkthrough. All are pending.
+The working checklist and evidence are in `..\SY-Phase11-Work\Task10\Checkpoint\Playtest.md`.
+
+| Steps | Check with Hendrik |
+| --- | --- |
+| 1–2 | Seed a clipboard marker, join with signals off and run `/sy director`. Verify registration, marker preservation and the admin notice for a controlled error in a separate disposable configuration. |
+| 3–6 | Query, enable, disable and reset `Signals.Enabled`. Verify invalid input, persistence and a next-load change across restart, then a conflicting manual edit. Keep the marker through key queries and changes. |
+| 7–11 | Paste each report once from `/sy settings`, `/sy diagnostics`, `/sy content`, `/sy errors` and `/sy show theme Farm`. |
+| 12–15 | Verify real guest fixed and ground pastes, private previews while switching signals, streaming out and back, and selection cleanup on reconnect or access loss. |
+| 16 | Rejoin without temporary admin access. Check that admin commands are denied and no admin notice, file change, signal switch, report or clipboard write occurs. Restore permissions and configuration. |
+
+From the repository root, dot-source `..\SY-Phase11-Work\Task10\CheckpointServer.ps1`
+in PowerShell. Use `Start-SoloTest 'SY11 Checkpoint' 'Remote-01'` for
+the first run and a fresh tag for each restart. Use `Read-SoloLog` for
+this run. Confirm the listening endpoint, mod load and effective admin
+before inviting Hendrik. From the repository root, run
+`..\SY-Phase11-Work\Task10\Check-Preview.ps1` with `-Side Server` after
+download and `-Side Client` after joining. Use `-Label` for the run tag.
+Check both manifests and extras. After disconnect and the end of any
+save, use `Stop-SoloTest 'Remote-01'` with the run's tag. Verify the
+original config again. See [player testing](#evidence-and-player-testing).
+
+Record second-player privacy and independent host/guest selections
+separately if only one account is available. Actual client rendering
+cost remains unmeasured. Review the milestone before Task 10a.
+
+### Offline results and design decisions
+
+- **Offline.** The sideways truck round trip reproduced the measured
+  offset within 0.66 mm. Both wagon roles preserved the clipboard.
+  At 200 m the label stayed readable but the outline nearly vanished.
+  The mixed scene safely asked for a choice. Only the automated case
+  established contacts on both surfaces. See the [walkthrough results](../Scrapyard-Implementation-Notes.md#task-10-offline-checkpoint).
+  `SY11 Support Local` retains `Preview-02`.
 - **Scope.** Keep Task 10 simple. From lasts while valid. Measured
   expires after 1,200 simulation ticks and clears on the next attempt.
   The outline follows the reference using the last measured shape.
@@ -37,23 +85,15 @@ Check `git status -sb` and `git log -5 --oneline`. See
   the confirmed roles and measurement reason. Use a translucent dark backing,
   cyan and amber headings and aligned details to keep text readable
   against the world and box edges. Keep part warnings visible.
-- **Open player checks.** Check a custom footprint, bridge and wagon
-  in both roles, duplicate names, wheel hit with a chassis reference,
-  moving grids, parent changes, clear and reconnect. Include cockpit,
-  camera, third person, hidden and light HUD, signals off and on and
-  two resolutions. Check visibility at a distance, split, merge,
-  attachment and grids leaving and returning to replication range.
-  Measure actual client rendering cost separately.
-- **Checkpoint after Task 10.** Use chat for the hangar round trip in
-  [Task 16 steps 1–2](2026-12-14-phase-11-authoring-and-settings.md#task-16--stock-client-acceptance-and-closeout).
-  Run step 3 for settings, signals, diagnostics and non-admin access.
-  Review this milestone independently before moving on.
 
 [Task 10a](2026-12-14-phase-11-authoring-and-settings.md#task-10a--investigate-wheel-clearance-on-fixed-pins)
 then investigates wheel clearance before Task 11 batch export. Keep
 wheel roll fixed for the baseline. Compare 0° and 45° across measurement,
 saving, planning and respawn. Separate suspension travel from roll.
-Include both grid sizes and measure actual tread reach. Task 9a left
+Include both grid sizes and measure actual tread reach. Reuse
+`BoxProjection` to compare individual boxes along common axes in
+the clipping experiment. Overlap alone cannot prove penetration
+through a slope or a partial block. The clearance change leaves the
 exported pivots and spawning unchanged.
 
 ## Tested baseline
@@ -78,8 +118,7 @@ Separately, `Smoke-LocalPlay9aA` produced all six pins twice.
 
 **Dedicated client.** Hendrik confirmed a fixed paste on `SY11 Measure`
 using Task 9’s `Measure-04`. He checked the shorter `Measure-05` chat
-layout locally. The [Workshop build](#evidence-and-player-testing)
-still predates Task 9a. The player server was stopped and its original
+layout locally. The player server was stopped and its original
 configuration restored.
 
 ## Decisions to carry forward
@@ -113,9 +152,9 @@ configuration restored.
   the clipboard on uncertainty. Use `/sy measure fixed` on a deck or
   `/sy measure ground` on terrain.
 - Any physical surface can supply a hit. Only a continuous layer of
-  intact physical full cubes can prove the floor is closed. Next time
-  that check changes, add a permanent game test for a hole, a damaged
-  cube and a half block. Only terrain clearance uses round bounds for
+  intact physical full cubes can prove the floor is closed. The tilted
+  deck game test covers a hole, a damaged cube and a half block.
+  Only terrain clearance uses round bounds for
   stock wheels. Nearby grids still use boxes. Fable measured tread
   corners up to 28.4 mm outside the cylinder. Account for that reach
   before reducing the 100 mm clearance margin.
@@ -197,7 +236,8 @@ review the whole phase and refresh the design, notes, roadmap and handoff.
   and [test item registry](../../tools/WorkshopTestItems.json). Confirm
   staged files and targets before each upload. Verify downloads and record
   hashes. Test items may retain tested builds. Unlisted core `3856055120`
-  holds Task 9's 193-file `Measure-04` build. Example `3856055153` and
+  holds Task 10's 201-file `Preview-02` build. The clearance and
+  wording changes are local only. Example `3856055153` and
   probe `3855806580` were unchanged.
 
 ### Open player checks
@@ -205,8 +245,9 @@ review the whole phase and refresh the design, notes, roadmap and handoff.
 - For [measurement](2026-12-15-phase-11-task-9-measurement-delivery.md),
   verify a dedicated-client ground paste, positive
   hits from a cockpit and a camera block, and separate selections
-  for an online host and guest. Check the bridge and its included
-  wagon in both roles with a seeded clipboard on a stock client.
+  for an online host and guest. The offline bridge and wagon checks
+  passed in both roles. Changing views with From already selected
+  did not test a new pick from a cockpit or camera.
   Record the view, hit grid, optional block cell, reference, reason and
   actual paste separately from report tests. Use `/sy debug on` for
   the hit trace and restore the previous setting afterwards.
@@ -243,6 +284,7 @@ sets the order and includes the checkpoint after Task 10.
 | [8a Static references](../Scrapyard-Implementation-Notes.md#phase-11-task-8a-static-measurement-references) | [`91a6a5c`](2026-12-15-phase-11-task-8a-static-reference.md) | `e10a2b9` | `e215520` |
 | [9 Measurement delivery](../Scrapyard-Implementation-Notes.md#phase-11-task-9-measurement-delivery) | [`24d1d4d`](2026-12-15-phase-11-task-9-measurement-delivery.md) | `2b63533` | `ced281a` |
 | [9a Irregular support](../Scrapyard-Implementation-Notes.md#phase-11-task-9a-irregular-support) | [`ddb0bb3`](2026-12-15-phase-11-task-9a-irregular-support.md) | `d0a3f5d` | [`bdbeb3b`](#tested-baseline) |
+| [10 Drawing previews](../Scrapyard-Implementation-Notes.md#phase-11-task-10-measurement-previews) | [`2bf1265`](2026-12-16-phase-11-task-10-drawing-previews.md) | `d4ffb48` | `5803ebc` |
 
 The [Task 5a plan](2026-12-15-phase-11-task-5a-content-schema.md)
 includes amendments `1d205d9` and `f91d93c` for shared validation and
