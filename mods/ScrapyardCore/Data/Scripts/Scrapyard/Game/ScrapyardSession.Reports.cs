@@ -56,7 +56,7 @@ namespace Scrapyard.Game
                 _reportClient = new ReportClient(
                     data => MyAPIGateway.Multiplayer.SendMessageToServer(ReportWire.Channel, data, true),
                     () => _local.LocalPlayerId != 0 && MyAPIGateway.Session.IsUserAdmin(_local.LocalPlayerId),
-                    text => MyAPIGateway.Utilities.ShowMessage("SY", text), MyClipboardHelper.SetClipboard,
+                    _client.Display, MyClipboardHelper.SetClipboard,
                     text => MyAPIGateway.Utilities.ShowNotification(text, 5000, "White"));
                 StartMeasureClient();
                 _client.Copy = command =>

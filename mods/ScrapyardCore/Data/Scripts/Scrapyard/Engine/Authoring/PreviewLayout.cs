@@ -88,11 +88,14 @@ namespace Scrapyard.Engine.Authoring
     {
         private Vector2 _size, _offset, _first, _firstSize;
         private float _top, _width;
-        public bool Begin(Vector2 size, Vector2 offset)
+        private RectangleF _alert;
+
+        public bool Begin(Vector2 size, Vector2 offset, RectangleF alert)
         {
             if (!(size.X >= 320 && size.Y >= 200 && size.X <= 65536 && size.Y <= 65536 &&
                 Math.Abs(offset.X) <= 65536 && Math.Abs(offset.Y) <= 65536)) return false;
             _size = size;
+            _alert = alert;
             _offset = offset;
             _width = size.X * 0.45f;
             _top = 12;
@@ -107,7 +110,10 @@ namespace Scrapyard.Engine.Authoring
             float left = _size.X - _width - 10;
             foreach (var line in labels.Lines)
             {
-                if (line == null || _top + labels.Height > _size.Y - 4) continue;
+                if (line == null) continue;
+                if (left < _alert.Right && _top < _alert.Bottom && _top + labels.Height > _alert.Y)
+                    _top = _alert.Bottom;
+                if (_top + labels.Height > _size.Y - 4) continue;
                 canvas.Text(child, line, _offset + new Vector2(left, _top));
                 _top += labels.Height;
             }
@@ -119,7 +125,10 @@ namespace Scrapyard.Engine.Authoring
             float x = (float)((1 + p.X) * _size.X - size.X) * 0.5f;
             float y = (float)((1 - p.Y) * _size.Y) * 0.5f - size.Y - 8;
             // Keep the tags clear of the whole reserved stack, including the second role.
-            if (x + size.X > left - 6 && y < labels.Height * 8 + 36) return;
+            float stackBottom = labels.Height * 8 + 36;
+            if (left < _alert.Right && _alert.Y < stackBottom)
+                stackBottom += _alert.Height + labels.Height;
+            if (x + size.X > left - 6 && y < stackBottom) return;
             bool centreColumn = x < _size.X / 2 + 28 && x + size.X > _size.X / 2 - 28;
             if (centreColumn && y < _size.Y / 2 + 28 && y + size.Y > _size.Y / 2 - 28)
                 y = _size.Y / 2 - size.Y - 32;
@@ -131,7 +140,9 @@ namespace Scrapyard.Engine.Authoring
                     y = _size.Y / 2 - size.Y - 32;
             }
             if (x < 4 || y < 4 || x + size.X > _size.X - 4 || y + size.Y > _size.Y - 4 ||
-                x + size.X > left - 6 && y < labels.Height * 8 + 36) return;
+                x + size.X > left - 6 && y < stackBottom) return;
+            // The detail stack still identifies this role while its projected tag is obscured.
+            if (x < _alert.Right && x + size.X > _alert.X && y < _alert.Bottom && y + size.Y > _alert.Y) return;
             _first = new Vector2(x, y);
             _firstSize = size;
             canvas.Text(child, labels.Tag, _offset + _first);

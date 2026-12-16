@@ -104,13 +104,15 @@ namespace Scrapyard.Engine.Authoring
             if (_pending != null && _pending.Child) _pending = null;
         }
 
+        private void Error(string text) => _chat(CommandWire.Error(text));
+
         private void Fail(string reason)
         {
             if (_pending == null) return;
             if (!_pending.Child) Forget();
             _pending = null;
             Last = null;
-            if (Refresh()) _chat(reason + (From == null ? " " + Again : " Repeat the command."));
+            if (Refresh()) Error(reason + (From == null ? " " + Again : " Repeat the command."));
         }
 
         public void Request(AdminCommand command, string syntax)
@@ -126,14 +128,14 @@ namespace Scrapyard.Engine.Authoring
             if (q.Child) _cancelReport();
             if (_current == null || _local == null && _key == Guid.Empty)
             {
-                if (admin) _chat("Measurement unavailable. Retry once connected.");
+                if (admin) Error("Measurement unavailable. Retry once connected.");
                 return;
             }
             if (!admin)
             {
                 if (_local != null)
                 {
-                    if (!_denied) _chat(CommandChat.AdminsOnly);
+                    if (!_denied) Error(CommandChat.AdminsOnly);
                     _denied = true;
                 }
                 else
@@ -144,17 +146,17 @@ namespace Scrapyard.Engine.Authoring
                 }
                 return;
             }
-            if (syntax != null || command == null) { _chat(syntax ?? "Invalid measurement."); return; }
-            if (q.Child && From == null) { _chat(Again); return; }
+            if (syntax != null || command == null) { Error(syntax ?? "Invalid measurement."); return; }
+            if (q.Child && From == null) { Error(Again); return; }
             if (q.Child) q.Generation = Generation;
             if (q.Action != MeasureAction.Clear)
             {
                 var ray = _camera();
                 Vector3D end;
-                if (!ray.HasValue || !ray.Value.End(out end)) { _chat("No usable camera. Check the active view."); return; }
+                if (!ray.HasValue || !ray.Value.End(out end)) { Error("No usable camera. Check the active view."); return; }
                 q.Ray = ray.Value;
             }
-            if (!q.Valid()) { _chat("Check the structure ID. Use at most 1024 UTF-8 bytes."); return; }
+            if (!q.Valid()) { Error("Check the structure ID. Use at most 1024 UTF-8 bytes."); return; }
             _pending = q;
             _deadline = _tick + 600;
             if (_local == null) TrySend(q, MeasureWire.Request(q));
@@ -186,7 +188,7 @@ namespace Scrapyard.Engine.Authoring
                 if (_tick < _accessUntil && !_denied && MeasureWire.Denied(bytes, _key))
                 {
                     _denied = true;
-                    _chat(CommandChat.AdminsOnly);
+                    Error(CommandChat.AdminsOnly);
                 }
                 return;
             }
@@ -213,9 +215,9 @@ namespace Scrapyard.Engine.Authoring
                 if (_pending != null && _pending.Child) _pending = null;
             }
             else return;
-            _chat(cause == SelectionLoss.TrackingEnded
+            _chat(CommandWire.FirstRow(cause == SelectionLoss.TrackingEnded
                 ? "Tracking ended. The live frame may differ from the definition. " + Again
-                : "Parent lost (" + cause + "). " + Again);
+                : "Parent lost (" + cause + "). " + Again, ReplySeverity.Warning));
         }
 
         private bool MatchesParent(MeasureResult result)
@@ -244,7 +246,7 @@ namespace Scrapyard.Engine.Authoring
                 bool retained = result.Generation == Generation && From != null;
                 if (!retained) Forget();
                 string hint = retained && q.Action == MeasureAction.From ? " Previous parent kept." : "";
-                _chat(CommandWire.Fit(ReportText.Safe(result.Error) + hint, CommandWire.MostLineBytes));
+                _chat(CommandWire.Error(ReportText.Safe(result.Error), hint));
                 return;
             }
             if (result.Outcome == SelectionOutcome.Cleared)
@@ -269,23 +271,20 @@ namespace Scrapyard.Engine.Authoring
             if (result.Outcome == SelectionOutcome.Exportable)
             {
                 var pin = result.Values.Export();
-                if (pin.Failure != null) { Last = null; _chat(pin.Failure); return; }
+                if (pin.Failure != null) { Last = null; Error(pin.Failure); return; }
                 if (!Refresh() || Last != result || _number != q.Number) return;
                 try { _copy(pin.Xml); }
                 catch (Exception)
                 {
                     if (Last != result) return;
                     Last = null;
-                    _chat("Clipboard failed. Repeat the command to measure again.");
+                    Error("Clipboard failed. Repeat the command to measure again.");
                     return;
                 }
                 _notify(ReportClient.Sent);
             }
             if (!_closed && _number == q.Number && From == result.From)
-            {
-                if (From.Drawing == null) _chat("Preview unavailable for this measurement.");
-                if (!_closed && _number == q.Number && From == result.From) MeasureText.Show(result, _chat);
-            }
+                MeasureText.Show(result, _chat);
         }
 
         public void Unload()

@@ -223,6 +223,7 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Equal(export, _notifications.Any());
             Assert.Contains("From", _lines.Last());
             Assert.Contains("Measured", _lines.Last());
+            Assert.Equal(export ? ReplySeverity.Normal : ReplySeverity.Warning, CommandWire.Severity(_lines.Last()));
             Assert.Contains(export ? "original prefab positions" : "Measure only", _lines.Last());
             if (!export) Assert.Contains("spawns with T/Shed", _lines.Last());
         }
@@ -368,12 +369,34 @@ namespace Scrapyard.UnitTests.Authoring
         }
 
         [Fact]
+        public void LongReasonKeepsBothErrorTagAndRetentionHint()
+        {
+            StartDelivery(true);
+            Type("measure from");
+            var from = _client.From;
+            _changing = result =>
+            {
+                result.From = null;
+                result.Outcome = SelectionOutcome.Failed;
+                result.Generation = _client.Generation;
+                result.Error = new string('\u20ac', 661);
+            };
+            Type("measure from");
+            Assert.Same(from, _client.From);
+            string body = _lines.Last();
+            Assert.StartsWith("ERROR  \u20ac", body);
+            Assert.EndsWith("\u2026 Previous parent kept.", body);
+            Assert.InRange(Encoding.UTF8.GetByteCount(body), 1981, 1983);
+            Assert.Empty(_copies);
+        }
+
+        [Fact]
         public void AccessAndLossAreBoundToOneSession()
         {
             StartDelivery();
             _world.Denied = true;
             Deliver("measure from");
-            Assert.Equal(CommandChat.AdminsOnly, Assert.Single(_lines));
+            Assert.Equal("ERROR  " + CommandChat.AdminsOnly, Assert.Single(_lines));
             Type("measure");
             _server.Receive(9, false, 7, _sent.Last());
             Assert.Single(_answers);

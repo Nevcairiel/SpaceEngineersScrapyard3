@@ -4,6 +4,7 @@ using Sandbox.ModAPI;
 using Scrapyard.Engine.Authoring;
 using Scrapyard.Engine.Reports;
 using VRage.Utils;
+using VRageMath;
 using Scrapyard.Game.Authoring;
 using VRage.Game;
 using VRage.Game.ModAPI;
@@ -61,7 +62,7 @@ namespace Scrapyard.Game
         {
             if (_measureView == null || MyAPIGateway.Session == null || !_measureView.Active) return;
             if (_measureHud == null) _measureHud = new MeasureHud();
-            _measureHud.Draw(_measureView);
+            _measureHud.Draw(_measureView, _client?.AlertBounds ?? default(RectangleF));
         }
 
         private void StopMeasurementView()
@@ -94,7 +95,7 @@ namespace Scrapyard.Game
                 () => MyAPIGateway.Session.LocalHumanPlayer,
                 () => _local.LocalPlayerId != 0 && MyAPIGateway.Session.IsUserAdmin(_local.LocalPlayerId),
                 CameraRay, bytes => MyAPIGateway.Multiplayer.SendMessageToServer(ReportWire.Channel, bytes, true),
-                text => MyAPIGateway.Utilities.ShowMessage("SY", text), MyClipboardHelper.SetClipboard,
+                _client.Display, MyClipboardHelper.SetClipboard,
                 text => MyAPIGateway.Utilities.ShowNotification(text, 5000, "White"), _reportClient.Cancel);
             _client.Measure = _measureClient.Request;
             _measureView = new MeasureView(_measureClient, PreviewBinding.Bind);

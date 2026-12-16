@@ -99,7 +99,11 @@ namespace Scrapyard.Engine.Authoring
             }
             if (result.From.Warning != null) lines.Add(ReportText.Safe(result.From.Warning));
             if (child?.Warning != null && child.Warning != result.From.Warning) lines.Add(ReportText.Safe(child.Warning));
-            CommandWire.SendLines(lines, "Measurement", display);
+            bool missing = result.From.Drawing == null;
+            if (missing) lines.Add("Preview unavailable for this measurement.");
+            bool limited = missing || result.From.Part || result.Outcome == SelectionOutcome.MeasuredOnly;
+            CommandWire.SendLines(lines, "Measurement", display,
+                severity: limited ? ReplySeverity.Warning : ReplySeverity.Normal);
         }
     }
 }

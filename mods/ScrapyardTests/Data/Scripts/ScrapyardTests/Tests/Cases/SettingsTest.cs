@@ -88,13 +88,17 @@ namespace Scrapyard.Tests.Cases
                     !Stored(SettingsResolution.FileName, session.Settings, pristine, false))
                     return "director write/reset did not restore the director and pristine file";
                 run("director off");
-                if (director.Enabled || !run("settings Director.Enabled").Contains("temporary false") ||
+                if (director.Enabled || !run("settings Director.Enabled").Contains("= false (temporary, saved true from default)") ||
                     !run("settings reset Director.Enabled").Contains("already") || !director.Enabled ||
                     !Stored(SettingsResolution.FileName, session.Settings, pristine, false))
                     return "temporary switch or same-value saved reset failed";
                 if (!run("debug on").Contains("active now") || !session.SettingsService.Active.Debug ||
                     !run("settings reset Logging.Debug").Contains("active now") || session.SettingsService.Active.Debug)
                     return "debug did not activate and reset immediately";
+                if (!run("settings Director.MaxClustersPerArea 0").StartsWith("WARNING  ", StringComparison.Ordinal) ||
+                    !run("settings reset Director.MaxClustersPerArea").Contains("saved for next world load") ||
+                    !Stored(SettingsResolution.FileName, session.Settings, pristine, false))
+                    return "warning or restoration after zero area limit failed";
                 foreach (string edit in new[] { "Director.MinGridClearance 321", "Spawn.SamplesPerTick 497",
                     "Director.MinPlayerDistance 2400", "reset Director.MinPlayerDistance" })
                 {
@@ -160,6 +164,8 @@ namespace Scrapyard.Tests.Cases
                 file.Resolution.SourceOf(SettingsCatalogue.Find("Spawn.SamplesPerTick")) != SettingSource.WorldFile ||
                 service.Active.Director.MinGridClearance != 321 || service.Active.SamplesPerTick != 497)
                 return "wrong BOM fixture or sources";
+            // A second editor changes only the isolated fixture. The original must refuse stale writes.
+            var stale = new SettingsService(GameSettingsFile.Load(log.Add, name), () => null, null);
             string[] edits = { "Spawn.SamplesPerTick 498", "reset Spawn.SamplesPerTick", "Spawn.SamplesPerTick 497" };
             string[] replacements = { "<SamplesPerTick>498</SamplesPerTick>", "<!-- <SamplesPerTick>500</SamplesPerTick> -->",
                 "<SamplesPerTick>497</SamplesPerTick>" };
@@ -169,6 +175,15 @@ namespace Scrapyard.Tests.Cases
                 string error;
                 if (!AdminCommands.TryParse("/sy settings " + edits[i], out command, out error)) return error;
                 var reply = service.Execute(command);
+                if (i == 0)
+                {
+                    AdminCommand conflicting;
+                    if (!AdminCommands.TryParse("/sy settings Spawn.SamplesPerTick 499", out conflicting, out error)) return error;
+                    ReplySeverity severity;
+                    var refusal = stale.Execute(conflicting, out severity);
+                    if (severity != ReplySeverity.Error || !refusal[0].Contains("changed"))
+                        return "external edit did not raise a conflict error";
+                }
                 string expected = original.Replace(replacements[2], replacements[i]);
                 if (!Stored(name, service.File, expected, true) || log.Count != 0)
                     return "BOM edit " + edits[i] + " failed: " + reply[0];

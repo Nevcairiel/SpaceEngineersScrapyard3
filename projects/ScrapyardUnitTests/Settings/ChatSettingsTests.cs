@@ -95,13 +95,73 @@ namespace Scrapyard.UnitTests.Settings
             Assert.NotSame(initial.Values.Loot, disk.Service.Active.Loot);
             Assert.Contains("500 -> 497", disk.Run("spawn.samplespertick \" 497 \""));
             Assert.Contains("497 -> 498", disk.Run(Budget + " 498"));
-            Assert.Contains("active 500 (default), pending 498 (world)", disk.Run(Budget));
+            Assert.Contains("= 500 samples (default, pending 498 from world)", disk.Run(Budget));
             Assert.Equal(500, disk.Service.Active.SamplesPerTick);
             Assert.Equal(500, initial.Values.SamplesPerTick);
             Assert.Contains("<SamplesPerTick>497</SamplesPerTick>", System.Text.Encoding.UTF8.GetString(disk.Files[Backup]));
             disk.Load();
             Assert.Equal(498, disk.Service.Active.SamplesPerTick);
             Assert.DoesNotContain("pending", disk.Run(Budget));
+        }
+
+        [Fact]
+        public void RelatedDistanceLabelsTheSavedValueBeforeReload()
+        {
+            var disk = new SettingsDisk();
+            disk.Run("Director.MaxSpawnDistance 9000");
+            Assert.StartsWith("Director.MaxSpawnDistance = 10000 metres (default, pending 9000 from world)",
+                disk.Run("Director.MaxSpawnDistance"));
+            Assert.Contains("Director.MaxSpawnDistance saved 9000 (world)", disk.Run("Director.MinSpawnDistance"));
+
+            disk.Load();
+            Assert.StartsWith("Director.MaxSpawnDistance = 9000 metres (world)", disk.Run("Director.MaxSpawnDistance"));
+            disk.Run("reset Director.MaxSpawnDistance");
+            Assert.Contains("Director.MaxSpawnDistance saved 10000 (default)", disk.Run("Director.MinSpawnDistance"));
+        }
+
+        [Fact]
+        public void QueryDistinguishesValueAndSourceChangesAndTemporarySwitches()
+        {
+            var disk = new SettingsDisk();
+            Assert.StartsWith("Signals.Enabled = false (default), applies immediately", disk.Run("Signals.Enabled"));
+            disk.Run("Signals.Enabled true");
+            Assert.StartsWith("Signals.Enabled = true (world), applies immediately", disk.Run("Signals.Enabled"));
+            disk.Run("Director.RunIntervalTicks 60");
+            Assert.StartsWith("Director.RunIntervalTicks = 60 ticks (default, pending source world)", disk.Run("Director.RunIntervalTicks"));
+            disk.Load();
+            Assert.StartsWith("Director.RunIntervalTicks = 60 ticks (world)", disk.Run("Director.RunIntervalTicks"));
+            disk.Run("reset Director.RunIntervalTicks");
+            Assert.Contains("(world, pending source default)", disk.Run("Director.RunIntervalTicks"));
+            disk.Run("Director.Enabled true");
+            disk.Service.NoteTemporarySwitch();
+            Assert.StartsWith("Director.Enabled = true (temporary, matches world)", disk.Run(Switch));
+            disk.Director = false;
+            Assert.StartsWith("Director.Enabled = false (temporary, saved true from world)", disk.Run(Switch));
+            disk.Load();
+            Assert.DoesNotContain("pending", disk.Run("Director.RunIntervalTicks"));
+        }
+
+        [Fact]
+        public void AlertLevelFollowsTheActualOutcome()
+        {
+            var disk = new SettingsDisk();
+            Assert.Equal(ReplySeverity.Normal, CommandWire.Severity(disk.Run(Budget + " 499")));
+            Assert.StartsWith("WARNING  ", disk.Run("Director.MaxClustersPerArea 0"));
+            Assert.StartsWith("WARNING  ", disk.Run("Director.MaxClustersPerArea"));
+            Assert.StartsWith("WARNING  ", disk.Run("Signals.DiscoveryRange 2100"));
+            disk.Service.LogStatus = () => ". No space";
+            Assert.StartsWith("WARNING  ", disk.Run("Logging.Debug true"));
+            Assert.StartsWith("WARNING  ", disk.Run("Logging.Debug"));
+            disk.Switch = value => { };
+            Assert.StartsWith("ERROR  ", disk.Run(Switch + " false"));
+            Assert.StartsWith("WARNING  Director.Enabled = true (saved false from world)", disk.Run(Switch));
+            disk.Director = null;
+            Assert.StartsWith("WARNING  Director.Enabled = unavailable", disk.Run(Switch));
+            Assert.StartsWith("ERROR  ", disk.Run("reset " + Switch));
+            disk.Files[Main] = Bytes(disk.Text + "\n");
+            Assert.StartsWith("ERROR  Settings file changed.", disk.Run("Signals.Enabled true"));
+            var invalid = new SettingsDisk(Root + "<Director><RunIntervalTicks>0</RunIntervalTicks></Director>" + End);
+            Assert.StartsWith("WARNING  Director.RunIntervalTicks = 60 ticks (default, invalid override)", invalid.Run("Director.RunIntervalTicks"));
         }
 
         [Fact]
@@ -123,10 +183,10 @@ namespace Scrapyard.UnitTests.Settings
         {
             var disk = new SettingsDisk();
             disk.Service.NoteTemporarySwitch();
-            Assert.Contains("temporary true", disk.Run(Switch));
+            Assert.Contains("= true (temporary, matches default)", disk.Run(Switch));
             disk.Director = false;
             disk.Run(Budget + " 497");
-            Assert.Contains("temporary false", disk.Run(Switch));
+            Assert.Contains("= false (temporary, saved true from default)", disk.Run(Switch));
             disk.Calls.Clear();
             Assert.Contains("already true (default), active now", disk.Run("ReSet " + Switch));
             Assert.True(disk.Director);

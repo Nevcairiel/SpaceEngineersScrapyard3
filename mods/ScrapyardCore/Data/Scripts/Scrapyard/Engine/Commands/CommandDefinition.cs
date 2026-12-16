@@ -114,7 +114,7 @@ namespace Scrapyard.Engine.Commands
     public sealed class CommandDefinition
     {
         public readonly CommandKind Kind;
-        public readonly string Name, Purpose, Effect, HelpNote;
+        public readonly string Name, Purpose, Effect, HelpNote, Alias;
         public readonly int HelpRank;
         public readonly bool Bare, AnyOptionOrder;
         private readonly List<CommandForm> _forms;
@@ -122,10 +122,11 @@ namespace Scrapyard.Engine.Commands
 
         public CommandDefinition(CommandKind kind, string name, int helpRank, string purpose, string effect,
             CommandGroup[] groups, string[] examples, string helpNote = null, bool bare = false, bool anyOptionOrder = false,
-            CommandForm[] alternatives = null, bool copy = false)
+            CommandForm[] alternatives = null, bool copy = false, string alias = null)
         {
             Kind = kind;
             Name = name;
+            Alias = alias;
             HelpRank = helpRank;
             Purpose = purpose;
             Effect = effect;

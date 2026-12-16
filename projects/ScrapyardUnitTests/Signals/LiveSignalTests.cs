@@ -137,7 +137,7 @@ namespace Scrapyard.UnitTests.Signals
             _disk.ReadSignals = () => _server.Enabled;
             _disk.SetSignals = enabled => throw new IOException();
             Assert.Contains("switch failed", _disk.Run(On));
-            Assert.Contains("active false, saved true", _disk.Run("Signals.Enabled"));
+            Assert.Contains("Signals.Enabled = false (saved true from world)", _disk.Run("Signals.Enabled"));
             _disk.SetSignals = _server.SetEnabled;
             _disk.Calls.Clear();
             Assert.Contains("active now", _disk.Run(On));

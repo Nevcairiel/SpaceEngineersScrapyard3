@@ -62,7 +62,7 @@ namespace Scrapyard.Engine.Commands
                 _asked = pending;
             _failed(failure);
             if (unanswered)
-                _display(Author, "Could not send command.");
+                _display(Author, CommandWire.Error("Could not send command."));
         }
 
         public void Received(byte[] data)
@@ -70,12 +70,16 @@ namespace Scrapyard.Engine.Commands
             string ticket, text;
             if (!CommandWire.TryUnpack(data, out ticket, out text))
                 return;
-            if (ticket == _ticket || _asked && ticket == NoTicket && text == AdminsOnly)
-                Show(text);
+            Accept(ticket, text);
         }
 
-        public void Show(string body)
+        public void Accept(string ticket, string body)
         {
+            if (ticket != _ticket)
+            {
+                if (!_asked || ticket != NoTicket || body != AdminsOnly) return;
+                body = CommandWire.Error(body);
+            }
             _asked = false;
             _display(Author, body);
         }

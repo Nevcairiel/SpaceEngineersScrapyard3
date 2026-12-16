@@ -280,6 +280,47 @@ namespace Scrapyard.UnitTests.Reports
             Assert.Equal("Scrapyard/Files/More.xml", ReportText.File(@".\Scrapyard\Files\\More.xml"));
         }
 
+        [Theory]
+        [InlineData(false, 4, 3)]
+        [InlineData(true, 5, 4)]
+        public void InventoryCountsResolvedMembersOnTheirOwner(bool addon, int entries, int slots)
+        {
+            var registry = Planning.ExampleContent.Load(addon);
+            var report = ContentReports.Inventory(registry).Text;
+            Assert.StartsWith(registry.Summary + "\n", report);
+            Assert.Contains("ScrapyardExample/BasicLoot  3 rules, 5 block selectors  Scrapyard/Loot.xml", report);
+            Assert.Contains("ScrapyardExample/StripLegacyHelpers  3 rules (2 remove, 1 clear)  Scrapyard/Manifest.xml", report);
+            Assert.Contains("ScrapyardExample/SettlerStories  2 datapads  Scrapyard/Stories.xml", report);
+            Assert.Contains($"ScrapyardExample/FarmAnchors  {entries} entries  Scrapyard/Structures.xml", report);
+            Assert.Contains($"ScrapyardExample/Farm  1 anchor, {slots} slots  Scrapyard/Themes.xml", report);
+            Assert.Contains("ScrapyardExample/Dumpsters  1 entry  ", report);
+            if (!addon) return;
+            Assert.Contains("ScrapyardExampleAddOn/DumpsterLoot  1 rule, 1 block selector", report);
+            Assert.Contains("ScrapyardExampleAddOn/Clutter  3 entries", report);
+            Assert.Contains("Extension  ScrapyardExample/Farm  Scrapyard/Manifest.xml  applied", report);
+            Assert.Contains("  1 entry  ", Assert.Single(report.Split('\n'), line => line.Contains("Generated pool")));
+        }
+
+        [Fact]
+        public void RejectedPoolEntryAndRemovedLootRuleDoNotCount()
+        {
+            var files = new FakeContentFiles();
+            var folder = files.AddMod("A");
+            const string name = "Scrapyard/Caf\u00e9.xml";
+            files.AddFile(folder, ContentFileReader.ManifestPath,
+                "<ScrapyardManifest Id=\"A\" SchemaVersion=\"1\"><File>" + name + "</File></ScrapyardManifest>");
+            files.AddFile(folder, name, @"<ScrapyardContent>
+                <Pool Id=""P""><Entry Prefab=""S""/><Entry Ref=""Missing""/></Pool>
+                <LootRules Id=""L""><Rule Container=""Bad"" Count=""1""><Block Type=""CargoContainer""/></Rule></LootRules>
+                </ScrapyardContent>");
+            var game = new FakeGameData { AnyPrefab = true }.WithEmptyContainer("Bad");
+            var r = ContentLoader.Load(files, game);
+            var text = ContentReports.Inventory(r).Text;
+            Assert.Contains("A/P  1 entry  " + name, text);
+            Assert.Contains("Rejected entry  A/P #2", text);
+            Assert.Contains("A/L  0 rules, 0 block selectors  " + name, text);
+        }
+
         [Fact]
         public void AllAndFilteredSettingsReflectVerifiedMemory()
         {
@@ -287,13 +328,14 @@ namespace Scrapyard.UnitTests.Reports
             disk.Run("Spawn.SamplesPerTick 497");
             disk.Calls.Clear();
             string all = ContentReports.Settings(disk.Service, null).Text;
-            Assert.Contains("active 500", all);
+            Assert.Contains("Spawn.SamplesPerTick = 500 samples (default, pending 497 from world)", all);
             Assert.Contains("pending 497", all);
             foreach (var field in SettingsCatalogue.All)
             {
                 var group = ContentReports.Settings(disk.Service, field.Group).Text;
                 var row = Assert.Single(group.Split('\n'), line => line.StartsWith(field.Key + " ", StringComparison.Ordinal));
                 Assert.Contains(row, all);
+                Assert.StartsWith(disk.Run(field.Key).Split('\n')[0] + ", default ", row);
             }
             Assert.Null(ContentReports.Settings(disk.Service, "bad").Text);
             Assert.Empty(disk.Calls);

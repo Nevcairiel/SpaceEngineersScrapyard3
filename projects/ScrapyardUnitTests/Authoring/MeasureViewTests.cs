@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Scrapyard.Engine.Authoring;
+using Scrapyard.Engine.Commands;
 using Scrapyard.Engine.Content.Definitions;
 using Scrapyard.Engine.Prefabs;
 using Scrapyard.UnitTests.Planning;
@@ -258,6 +259,40 @@ namespace Scrapyard.UnitTests.Authoring
             view.Update(2);
             Assert.Null(_client.From);
             Assert.All(_bound.Values, b => Assert.Equal(1, b.Stops));
+        }
+
+        [Theory]
+        [InlineData(1280, 720, 0.75f)]
+        [InlineData(1920, 1080, 0.75f)]
+        [InlineData(800, 360, 0.75f)]
+        [InlineData(800, 360, 0.32f)] // Also force a collision with the detail stack.
+        public void PreviewLabelsAvoidVisibleAlertUntilExpiry(int width, int height, float alertY)
+        {
+            var view = Pair();
+            // The tag sits 8 pixels above the projected point and is 17 pixels tall.
+            double projectedY = 1 - 2 * (alertY + 16.5 / height);
+            var canvas = new Canvas { Point = new Vector3D(width == 800 ? -0.15 : 0, projectedY, 0) };
+            var alert = new CommandAlert();
+            alert.Observe("ERROR  test", 0);
+            var offset = new Vector2(33, 75);
+            var bounds = new RectangleF(width / 2f - 115, height * alertY - 16, 230, 32);
+            void Paint(int tick)
+            {
+                canvas.Labels.Clear();
+                view.Draw(canvas, 1, new Vector2(width, height), offset, new Vector3D(0, 0, 100),
+                    Vector3D.Forward, alert.Visible(tick, 1) == ReplySeverity.Error ? bounds : default);
+            }
+            Paint(179);
+            Assert.NotEmpty(canvas.Lines);
+            Assert.Contains(canvas.Labels, l => l.Text.StartsWith("[F] From  "));
+            Assert.All(canvas.Labels, label =>
+            {
+                var p = label.At - offset;
+                Assert.True(p.X >= bounds.Right || p.X + label.Text.Length * 9 <= bounds.X ||
+                    p.Y >= bounds.Bottom || p.Y + 17 <= bounds.Y);
+            });
+            Paint(180);
+            Assert.Contains(canvas.Labels, l => l.Text == "[F] From");
         }
 
         [Fact]

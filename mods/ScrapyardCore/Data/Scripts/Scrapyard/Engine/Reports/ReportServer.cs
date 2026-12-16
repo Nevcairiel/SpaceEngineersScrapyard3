@@ -121,6 +121,11 @@ namespace Scrapyard.Engine.Reports
                     try { result = _render(work.Request); }
                     catch (Exception) { result = ReportResult.Problem("Report failed. Check the server log."); }
                     if (!Current(work)) continue;
+                    if (result == ReportResult.EmptyErrors && work.Request.Operation == ReportOperation.Errors)
+                    {
+                        Send(work.Sender, ReportWire.Empty(work.Request));
+                        continue;
+                    }
                     if (result == null || string.IsNullOrEmpty(result.Text))
                     {
                         Send(work.Sender, ReportWire.Problem(work.Request, result?.Error ?? "No report available."));

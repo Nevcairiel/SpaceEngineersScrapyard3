@@ -55,7 +55,7 @@ namespace Scrapyard.Tests.Cases
         // What a theme or a structure without a place, or with here, gets from the server
         // itself; and a repeat with here, which needs no place.
         private const string NoPlace = "you have no place in the world, so the command needs one: at <x> <y> <z> or at <GPS entry>";
-        private const string NoPlaceHere = "you have no place in the world, so here has no place for you: give at <x> <y> <z> or at <GPS entry>, or no place for the cluster's own site";
+        private const string NoPlaceHere = "ERROR  you have no place in the world, so here has no place for you: give at <x> <y> <z> or at <GPS entry>, or no place for the cluster's own site";
 
         // How far a grid of the repeated truck may stand and be turned from the first's, both
         // in the update after their job ended. Measured over four runs: the truck on the map
@@ -285,7 +285,7 @@ namespace Scrapyard.Tests.Cases
                 || helpRows[6] != "/sy settings [group] (clipboard)"
                 || helpRows[7] != "/sy settings <key> [value]"
                 || helpRows[8] != "/sy settings reset <key>"
-                || helpRows[9] != "/sy diagnostics (clipboard)"
+                || helpRows[9] != "/sy diagnostics (clipboard, alias /sy diag)"
                 || helpRows[10] != "/sy content (clipboard)"
                 || helpRows[11] != "/sy errors (clipboard)"
                 || helpRows[12] != "/sy show (theme | structure | pool) <id> (clipboard)"
@@ -402,7 +402,7 @@ namespace Scrapyard.Tests.Cases
                     yield break;
                 }
 
-                expected[1] = Spawned(plan.Pieces.Count, made) + (plan.Dropped.Count > 0 ? "\n" + plan.Dropped.Count + " left out" : "");
+                expected[1] = (plan.Dropped.Count > 0 ? "WARNING  " : "") + Spawned(plan.Pieces.Count, made) + (plan.Dropped.Count > 0 ? "\n" + plan.Dropped.Count + " left out" : "");
                 if (_replies.Count != expected.Length)
                 {
                     yield return "Expected progress and completion. Got " + Replies();
@@ -498,7 +498,7 @@ namespace Scrapyard.Tests.Cases
                     yield break;
                 }
 
-                if (_replies[1].StartsWith("not placed: ", StringComparison.Ordinal))
+                if (_replies[1].StartsWith("ERROR  not placed: ", StringComparison.Ordinal))
                     continue;
 
                 List<IMyCubeGrid> grids = Mine();
@@ -576,7 +576,7 @@ namespace Scrapyard.Tests.Cases
                 for (int i = 0; i < QuietTicks; i++)
                     yield return null;
 
-                if (_replies.Count != 1 || _replies[0].IndexOf(refusal.Says, StringComparison.Ordinal) < 0)
+                if (_replies.Count != 1 || CommandWire.Severity(_replies[0]) != ReplySeverity.Error || _replies[0].IndexOf(refusal.Says, StringComparison.Ordinal) < 0)
                 {
                     yield return "'" + refusal.Line + "' should give one line with '" + refusal.Says + "' and gave " + Replies();
                     yield break;
@@ -617,8 +617,7 @@ namespace Scrapyard.Tests.Cases
                 yield break;
             }
 
-            // The two of 1900 letters are 2009 and 2356 bytes with the keys listed after them,
-            // and are cut; 200 characters of three bytes are 1056, and come whole.
+            // The two long errors with listed keys are cut. The multibyte case fits.
             var longIds = new[]
             {
                 new { Kind = "theme", Id = new string('w', 1900), Name = "<1900 w>", Cut = true },
@@ -631,7 +630,7 @@ namespace Scrapyard.Tests.Cases
                 server.Receive(CommandWire.Pack(LongTicket, "/sy " + longId.Kind + " " + longId.Id + at), 0, wire(answers));
 
                 // Up to ten keys follow: "There are: ..." or "There are 17, among them: ...".
-                string says = "there is no " + longId.Kind + " '" + longId.Id + "'. There are";
+                string says = "ERROR  there is no " + longId.Kind + " '" + longId.Id + "'. There are";
                 if (answers.Count != 1 || !allSent(answers) || !answers[0].StartsWith(says, StringComparison.Ordinal)
                     || answers[0].EndsWith("\u2026", StringComparison.Ordinal) != longId.Cut
                     || longId.Cut && Encoding.UTF8.GetByteCount(answers[0]) != CommandWire.MostLineBytes)
@@ -656,8 +655,8 @@ namespace Scrapyard.Tests.Cases
             // --- per path a line that would not fit: from the server itself and from an admin
             // who plays, of a theme and of a structure, and a line that comes ticks later ---
 
-            // Two mods of 73 bytes with the same id of 201 units: the theme's line would be 1985
-            // bytes, 2002 with the ticket, the structure's 1989 and 2006. The theme comes from
+            // Two mods of 73 bytes with the same id of 201 units. Include the
+            // error tag in the exact truncation check. The theme comes from
             // the server itself, the structure from an admin who plays.
             string longKeyId = new string('\u20ac', 200) + "x";
             string firstMod = "A" + new string('m', 72), secondMod = "B" + new string('m', 72);
@@ -671,12 +670,12 @@ namespace Scrapyard.Tests.Cases
 
             var twoLongMods = new[]
             {
-                new { Kind = "theme", Sender = 0UL, Kept = 198 },
-                new { Kind = "structure", Sender = 5UL, Kept = 197 },
+                new { Kind = "theme", Sender = 0UL, Kept = 196 },
+                new { Kind = "structure", Sender = 5UL, Kept = 195 },
             };
             foreach (var both in twoLongMods)
             {
-                string fitted = "2 mods have a " + both.Kind + " '" + longKeyId + "': write " + firstMod + "/" + longKeyId + " or " + secondMod + "/"
+                string fitted = "ERROR  2 mods have a " + both.Kind + " '" + longKeyId + "': write " + firstMod + "/" + longKeyId + " or " + secondMod + "/"
                     + new string('\u20ac', both.Kept) + "\u2026";
                 var answers = new List<string>();
                 with(longKeys).Receive(CommandWire.Pack(LongTicket, "/sy " + both.Kind + " " + longKeyId + at), both.Sender, wire(answers));
@@ -713,7 +712,7 @@ namespace Scrapyard.Tests.Cases
             for (int i = 0; i < MostTicks && late.Count < 2; i++)
                 yield return null;
 
-            string notPlaced = "not placed: the anchor " + standing.Key + " can't stand here: ";
+            string notPlaced = "ERROR  not placed: the anchor " + standing.Key + " can't stand here: ";
             // The key and the words around it are some 1950 bytes: the cut is in the reason.
             if (other.Count != 1 || late.Count != 2 || !allSent(late) || !late[0].StartsWith(standing.Id + " (ScrapyardExample), seed 5, at ", StringComparison.Ordinal)
                 || !late[0].EndsWith("\u2026", StringComparison.Ordinal) || !late[1].StartsWith(notPlaced, StringComparison.Ordinal) || !late[1].EndsWith("\u2026", StringComparison.Ordinal) || Mine().Count != gridsBefore)
@@ -760,7 +759,7 @@ namespace Scrapyard.Tests.Cases
             _replies.Clear();
             guarded.Receive(CommandWire.Pack("t7", "/sy settings Spawn.SamplesPerTick"), 7, ticketed);
             guarded.Receive(CommandWire.Pack("t7", "/sy settings Logging.Debug"), 7, ticketed);
-            if (_replies.Count != 2 || !_replies[0].StartsWith("t7|Spawn.SamplesPerTick active 500")
+            if (_replies.Count != 2 || !_replies[0].StartsWith("t7|Spawn.SamplesPerTick = 500 samples")
                 || !_replies[0].Contains("pending 497") || !_replies[1].Contains("applies immediately")
                 || session.Settings != accepted || session.SignalsEnabled || !ScrapyardSession.Director.Enabled)
             {
@@ -908,13 +907,13 @@ namespace Scrapyard.Tests.Cases
             {
                 _replies.Clear();
                 without.Run(line, 0, _replies.Add);
-                if (_replies.Count != 1 || _replies[0] != "the director is not running in this session")
+                if (_replies.Count != 1 || _replies[0] != "ERROR  the director is not running in this session")
                     return "'" + line + "' on a server without a director gave " + Replies() + "; expected 'the director is not running in this session'";
             }
 
             _replies.Clear();
             server.Run("/sy director now", 0, _replies.Add);
-            const string Forms = "'now' is invalid. Use /sy director [on | off]. /sy help";
+            const string Forms = "ERROR  'now' is invalid. Use /sy director [on | off]. /sy help";
             if (_replies.Count != 1 || _replies[0] != Forms || !director.Enabled)
                 return "'/sy director now' gave " + Replies() + "; expected '" + Forms + "'";
 
@@ -977,7 +976,7 @@ namespace Scrapyard.Tests.Cases
                     yield break;
                 }
 
-                if (_replies[1].StartsWith("not placed: ", StringComparison.Ordinal))
+                if (_replies[1].StartsWith("ERROR  not placed: ", StringComparison.Ordinal))
                     continue;
 
                 ClusterRecord made = MadeSince(liveBefore);
@@ -1038,7 +1037,7 @@ namespace Scrapyard.Tests.Cases
                     yield break;
                 }
 
-                if (_replies[1].StartsWith("not placed: ", StringComparison.Ordinal))
+                if (_replies[1].StartsWith("ERROR  not placed: ", StringComparison.Ordinal))
                     continue;
 
                 ClusterRecord made = MadeSince(liveBefore);
@@ -1067,7 +1066,7 @@ namespace Scrapyard.Tests.Cases
 
             // An id no live cluster has.
             List<IMyCubeGrid> before = Mine();
-            const string NoSuch = "no live cluster has the id 999999. /sy clusters lists them; a cluster that has ended can only be repeated from the seed and place in the server's log";
+            const string NoSuch = "ERROR  no live cluster has the id 999999. /sy clusters lists them; a cluster that has ended can only be repeated from the seed and place in the server's log";
             _replies.Clear();
             server.Run("/sy repeat 999999", 0, _replies.Add);
             for (int i = 0; i < QuietTicks; i++)
@@ -1088,7 +1087,7 @@ namespace Scrapyard.Tests.Cases
             for (int i = 0; i < QuietTicks; i++)
                 yield return null;
             MyLog.Default.WriteLineAndConsole(LogPrefix + "/sy repeat " + first.Id + " without its structure answered " + Replies());
-            if (_replies.Count != 1 || !_replies[0].StartsWith("there is no structure '" + TruckKey + "'. There are ", StringComparison.Ordinal) || Mine().Count != before.Count)
+            if (_replies.Count != 1 || !_replies[0].StartsWith("ERROR  there is no structure '" + TruckKey + "'. There are ", StringComparison.Ordinal) || Mine().Count != before.Count)
             {
                 yield return "a repeat of a structure the content no longer has gave " + Replies() + " and " + (Mine().Count - before.Count) + " grids";
                 yield break;
@@ -1098,7 +1097,7 @@ namespace Scrapyard.Tests.Cases
             // save gives one: a plan without theme and pieces opens one. The answer is a line
             // of its own, not the error of a command that failed.
             ClusterRecord empty = _table.Open(_table.TakeId(), new ClusterPlan());
-            string noKeys = "the record of cluster " + empty.Id + " names no theme and no structure, so it can't be repeated";
+            string noKeys = "ERROR  the record of cluster " + empty.Id + " names no theme and no structure, so it can't be repeated";
             _replies.Clear();
             server.Run("/sy repeat " + empty.Id, 0, _replies.Add);
             for (int i = 0; i < QuietTicks; i++)
@@ -1116,7 +1115,7 @@ namespace Scrapyard.Tests.Cases
             var nowherePlan = new ClusterPlan { Site = new Vector3D(double.NaN, 0, 0), Centre = new Vector3D(0, double.PositiveInfinity, 0) };
             nowherePlan.Pieces.Add(new PlannedPiece { Structure = ScrapyardSession.Content.Structures[TruckKey] });
             ClusterRecord nowhere = _table.Open(_table.TakeId(), nowherePlan);
-            string noSite = "the record of cluster " + nowhere.Id + " has a site or a centre that is not a finite number, so it can't be repeated";
+            string noSite = "ERROR  the record of cluster " + nowhere.Id + " has a site or a centre that is not a finite number, so it can't be repeated";
             _replies.Clear();
             server.Run("/sy repeat " + nowhere.Id, 0, _replies.Add);
             for (int i = 0; i < QuietTicks; i++)

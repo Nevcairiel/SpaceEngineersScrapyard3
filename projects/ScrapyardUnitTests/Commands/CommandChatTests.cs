@@ -40,6 +40,28 @@ namespace Scrapyard.UnitTests.Commands
             Assert.False(_forward);
         }
 
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void HostAndGuestValidateBeforeLabeling(bool local)
+        {
+            void Receive(string ticket, string body)
+            {
+                if (local) _chat.Accept(ticket, body);
+                else _chat.Received(CommandWire.Pack(ticket, body));
+            }
+            Receive("-", CommandChat.AdminsOnly);
+            Enter("/sy director");
+            Receive("-", "ERROR  " + CommandChat.AdminsOnly);
+            Receive("wrong", "WARNING  wrong");
+            Assert.Empty(_shown);
+            Receive("-", CommandChat.AdminsOnly);
+            Receive("-", CommandChat.AdminsOnly);
+            Assert.Equal("SY|ERROR  " + CommandChat.AdminsOnly, Assert.Single(_shown));
+            Receive(_ticket, "WARNING  late");
+            Assert.Equal("SY|WARNING  late", _shown[1]);
+        }
+
         private void Refuse()
         {
             _chat.Received(CommandWire.Pack("-", CommandChat.AdminsOnly));
@@ -89,7 +111,7 @@ namespace Scrapyard.UnitTests.Commands
             Refuse();
             Enter("/sy");
             Assert.Equal(2, _sent.Count);
-            Assert.Equal(new[] { "SY|" + CommandChat.AdminsOnly }, _shown);
+            Assert.Equal(new[] { "SY|ERROR  " + CommandChat.AdminsOnly }, _shown);
             _chat.Received(CommandWire.Pack(_ticket, "promoted"));
             Assert.Equal("SY|promoted", _shown[1]);
         }
@@ -113,11 +135,11 @@ namespace Scrapyard.UnitTests.Commands
             Enter("/sy clusters");
             Assert.Equal(prior ? 2 : 1, _sent.Count);
             Assert.Same(throws ? fault : null, Assert.Single(_faults));
-            Assert.Equal(new[] { "SY|Could not send command." }, _shown);
+            Assert.Equal(new[] { "SY|ERROR  Could not send command." }, _shown);
             Refuse();
             Assert.Equal(prior ? 2 : 1, _shown.Count);
             if (prior)
-                Assert.Equal("SY|" + CommandChat.AdminsOnly, _shown[1]);
+                Assert.Equal("SY|ERROR  " + CommandChat.AdminsOnly, _shown[1]);
         }
 
         [Theory]
@@ -128,7 +150,7 @@ namespace Scrapyard.UnitTests.Commands
             _result = () =>
             {
                 if (host)
-                    _chat.Show("first\nsecond");
+                    _chat.Accept(_ticket, "first\nsecond");
                 else
                     _chat.Received(CommandWire.Pack(_ticket, "first\nsecond"));
                 if (throws)
@@ -147,7 +169,7 @@ namespace Scrapyard.UnitTests.Commands
             _result = () => { Refuse(); return true; };
             Enter("/sy");
             Refuse();
-            Assert.Equal(new[] { "SY|" + CommandChat.AdminsOnly }, _shown);
+            Assert.Equal(new[] { "SY|ERROR  " + CommandChat.AdminsOnly }, _shown);
         }
     }
 }

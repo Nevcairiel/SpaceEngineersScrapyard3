@@ -124,10 +124,11 @@ namespace Scrapyard.Engine.Authoring
             if (_child.Role != null) _child.Labels = new PreviewLabels(_child.Role, names[2], names[3], _client.Last);
         }
 
-        public void Draw(IPreviewCanvas canvas, int hud, Vector2 size, Vector2 offset, Vector3D camera, Vector3D forward)
+        public void Draw(IPreviewCanvas canvas, int hud, Vector2 size, Vector2 offset, Vector3D camera, Vector3D forward,
+            RectangleF alert = default(RectangleF))
         {
             if (!Active || canvas == null || hud != 1 && hud != 2 || !camera.IsValid() ||
-                !forward.IsValid() || !PiecePose.Unit(forward) || !_layout.Begin(size, offset)) return;
+                !forward.IsValid() || !PiecePose.Unit(forward) || !_layout.Begin(size, offset, alert)) return;
             _from.Prepare();
             _child.Prepare();
             DrawRole(_from, false, canvas, camera, forward);

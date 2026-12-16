@@ -35,7 +35,7 @@ namespace Scrapyard.Tests.Cases
                 session.RenderReport, (id, bytes) => { if (id != 7) return false; client.Receive(bytes, true); return true; });
             client.Update(key);
 
-            foreach (var command in new[] { "diagnostics", "content", "errors", "show theme Farm", "show slot theme Farm anchor", "settings", "settings Director" })
+            foreach (var command in new[] { "diagnostics", "diag", "content", "errors", "show theme Farm", "show slot theme Farm anchor", "settings", "settings Director" })
             {
                 AdminCommand parsed;
                 string problem;
@@ -51,9 +51,16 @@ namespace Scrapyard.Tests.Cases
                 }
                 if (error != null || copies != before + 1 || notices != copies || string.IsNullOrEmpty(text))
                     return Fail(context, command + " failed: " + error);
-                if (command == "diagnostics" && (!text.Contains("Session jobs started  0") || !text.Contains("Samples charged")
+                if ((command == "diagnostics" || command == "diag") && (!text.Contains("Session jobs started  0") || !text.Contains("Samples charged")
                     || !text.Contains("Blocks started") || text.Contains("[path withheld]")))
                     return Fail(context, "missing session director or work budgets");
+                if (command == "content" && (!text.Contains("ScrapyardExample/BasicLoot  3 rules, 5 block selectors") ||
+                    !text.Contains("ScrapyardExample/SettlerStories  2 datapads") ||
+                    !text.Contains("ScrapyardExample/StripLegacyHelpers  3 rules (2 remove, 1 clear)") ||
+                    !text.Contains("ScrapyardExample/FarmAnchors  5 entries") ||
+                    !text.Contains("ScrapyardExample/Farm  1 anchor, 4 slots") ||
+                    !text.Contains("ScrapyardExampleAddOn/DumpsterLoot  1 rule, 1 block selector")))
+                    return Fail(context, "wrong resolved inventory counts");
                 if (command == "settings Director" && (!text.Contains("Director.Enabled") || text.Contains("Spawn.SamplesPerTick")))
                     return Fail(context, "settings filter failed");
             }

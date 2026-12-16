@@ -104,6 +104,7 @@ namespace Scrapyard.Engine.Reports
 
     public sealed class ReportResult
     {
+        public static readonly ReportResult EmptyErrors = new ReportResult(null, null);
         public readonly string Text, Error;
 
         private ReportResult(string text, string error)

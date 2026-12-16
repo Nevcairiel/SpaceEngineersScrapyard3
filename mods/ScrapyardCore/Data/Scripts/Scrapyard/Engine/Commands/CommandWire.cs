@@ -4,6 +4,8 @@ using System.Text;
 
 namespace Scrapyard.Engine.Commands
 {
+    public enum ReplySeverity { Normal, Warning, Error }
+
     /// <summary>
     /// What a command and its replies look like on the way between a client and the
     /// server: a ticket, a line break, the text, as UTF-8.
@@ -87,46 +89,73 @@ namespace Scrapyard.Engine.Commands
             return line.Substring(0, end) + Cut;
         }
 
-        /// <summary>
-        /// Pack just this answer. Its first row is normally a summary. For help and
-        /// continuations a topic may be added after packing, without displacing any detail.
-        /// </summary>
-        public static void SendLines(IEnumerable<string> lines, string topic, Action<string> send, bool addTopic = false)
+        private const string ErrorTag = "ERROR  ";
+        private const string WarningTag = "WARNING  ";
+
+        // Only decode a validated reply, never a request, a chat input or a report body.
+        public static ReplySeverity Severity(string body)
+        {
+            if (body.StartsWith(ErrorTag, StringComparison.Ordinal)) return ReplySeverity.Error;
+            if (body.StartsWith(WarningTag, StringComparison.Ordinal)) return ReplySeverity.Warning;
+            return ReplySeverity.Normal;
+        }
+
+        public static string Error(string text, string hint = "")
+        {
+            return ErrorTag + Fit(text, MostLineBytes - ErrorTag.Length - Encoding.UTF8.GetByteCount(hint)) + hint;
+        }
+
+        // A data-derived first row (including on a continuation) cannot set the alert.
+        public static string FirstRow(string text, ReplySeverity severity = ReplySeverity.Normal)
+        {
+            string tag = severity == ReplySeverity.Error ? ErrorTag : severity == ReplySeverity.Warning ? WarningTag :
+                Severity(text) == ReplySeverity.Normal ? "" : "Info  ";
+            return tag + Fit(text, MostLineBytes - tag.Length);
+        }
+
+        // Pack whole rows. Only the first packet carries the severity. Optional
+        // headings fit in spare space and never displace a detail or the label.
+        public static void SendLines(IEnumerable<string> lines, string topic, Action<string> send, bool addTopic = false,
+            ReplySeverity severity = ReplySeverity.Normal)
         {
             var body = new StringBuilder();
             int rows = 0;
             int bytes = 0;
             foreach (string line in lines)
             {
-                string fitted = Fit(line, MostLineBytes);
-                int size = Encoding.UTF8.GetByteCount(fitted);
-                if (rows > 0 && bytes + 1 + size > MostLineBytes)
+                int size = Encoding.UTF8.GetByteCount(line);
+                if (rows > 0 && size > MostLineBytes - bytes - 1)
                 {
                     Emit(body, bytes, rows, addTopic ? topic : null, send);
                     body.Clear();
                     rows = bytes = 0;
+                    severity = ReplySeverity.Normal;
                     addTopic = true;
                 }
-                if (rows > 0)
+                if (rows == 0)
                 {
-                    body.Append(Break);
-                    bytes++;
+                    string first = FirstRow(line, severity);
+                    bytes = Encoding.UTF8.GetByteCount(first);
+                    body.Append(first);
                 }
-                body.Append(fitted);
+                else
+                {
+                    body.Append(Break).Append(line);
+                    bytes += 1 + size;
+                }
                 rows++;
-                bytes += size;
             }
             Emit(body, bytes, rows, addTopic ? topic : null, send);
         }
 
         private static void Emit(StringBuilder body, int bytes, int rows, string topic, Action<string> send)
         {
-            if (bytes == 0)
-                return;
-            if (topic != null && rows > 1 && bytes + 1 + Encoding.UTF8.GetByteCount(topic) <= MostLineBytes)
-                send(topic + Break + body.ToString());
-            else
-                send(body.ToString());
+            if (bytes == 0) return;
+            string text = body.ToString();
+            if (topic != null && rows > 1 && Severity(text) == ReplySeverity.Normal &&
+                Severity(topic) == ReplySeverity.Normal && Encoding.UTF8.GetByteCount(topic) <= MostLineBytes - bytes - 1)
+                text = topic + Break + text;
+            send(text);
         }
 
         /// <summary>A ticket nobody else is likely to guess.</summary>

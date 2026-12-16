@@ -349,7 +349,7 @@ namespace Scrapyard.UnitTests.Settings
             {
                 if (file == Main && op == "read" && ++reads == failAt) throw new IOException("private");
             };
-            Assert.Equal("Could not read settings. Check the server log and retry.", disk.Run(Edit));
+            Assert.Equal("ERROR  Could not read settings. Check the server log and retry.", disk.Run(Edit));
             Assert.DoesNotContain("open " + Main, disk.Calls);
             Assert.False(disk.Files.ContainsKey(Pending));
             Assert.Equal(Old, disk.Text);

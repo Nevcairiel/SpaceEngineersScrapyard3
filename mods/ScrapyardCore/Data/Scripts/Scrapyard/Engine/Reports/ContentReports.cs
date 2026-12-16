@@ -54,6 +54,42 @@ namespace Scrapyard.Engine.Reports
             }
         }
 
+        private static string Count(int n, string noun)
+        {
+            return n.ToString(System.Globalization.CultureInfo.InvariantCulture) + " " + noun + (n == 1 ? "" : "s");
+        }
+
+        // Count surviving members once on their owner, after merging and validation.
+        private static string Members(ContentRegistry r, string kind, string key)
+        {
+            switch (kind)
+            {
+                case Kinds.LootRules:
+                    var rules = r.LootRuleSets[key].Rules;
+                    int selectors = 0;
+                    foreach (var rule in rules) selectors += rule.Blocks.Count;
+                    return Count(rules.Count, "rule") + ", " + Count(selectors, "block selector") + "  ";
+                case Kinds.ProcessingRules:
+                    var set = r.ProcessingRuleSets[key];
+                    int remove = set.RemoveBlocks.Count, clear = set.ClearInventories.Count;
+                    return Count(remove + clear, "rule") + " (" + remove + " remove, " + clear + " clear)  ";
+                case Kinds.DatapadSet:
+                    return Count(r.DatapadSets[key].Entries.Count, "datapad") + "  ";
+                case Kinds.Theme:
+                    var theme = r.Themes[key];
+                    return Count(theme.Anchor == null ? 0 : 1, "anchor") + ", " + Count(theme.Slots.Count, "slot") + "  ";
+                case Kinds.Pool:
+                    return Entries(r.Pools[key]) + "  ";
+                default: return "";
+            }
+        }
+
+        private static string Entries(PoolDef pool)
+        {
+            int count = pool.Entries.Count;
+            return count == 1 ? "1 entry" : count + " entries";
+        }
+
         private static void Mod(ReportText text, ContentRegistry r, ModContent mod)
         {
             text.Line();
@@ -75,7 +111,7 @@ namespace Scrapyard.Engine.Reports
                     var def = defs[j];
                     string key = ContentIds.Key(mod.Id, def.Id);
                     bool active = Active(r, mod, def, key);
-                    text.FileLine("    " + (active ? "" : "REJECTED  ") + key + "  ", def.File,
+                    text.FileLine("    " + (active ? "" : "REJECTED  ") + key + "  " + (active ? Members(r, kind, key) : ""), def.File,
                         def.InlineIn == null ? "" : "  in " + def.InlineIn);
                     if (!active)
                     {
@@ -105,7 +141,7 @@ namespace Scrapyard.Engine.Reports
                 PoolDef pool;
                 bool present = r.Pools.TryGetValue(entry.Pool, out pool);
                 if (present && pool.Generated && generated.Add(pool.Key))
-                    text.Line("  Generated pool  " + pool.Key + "  " + pool.OwnerKind + " " + pool.OwnerId + " " + pool.SlotLabel);
+                    text.Line("  Generated pool  " + pool.Key + "  " + Entries(pool) + "  " + pool.OwnerKind + " " + pool.OwnerId + " " + pool.SlotLabel);
                 HashSet<PoolEntry> entries = null;
                 if (present && !accepted.TryGetValue(entry.Pool, out entries))
                     accepted[entry.Pool] = entries = new HashSet<PoolEntry>(pool.Entries);
@@ -152,7 +188,7 @@ namespace Scrapyard.Engine.Reports
                     }
                 }
             }
-            return any ? ReportResult.Done(text) : ReportResult.Problem("No errors or warnings.");
+            return any ? ReportResult.Done(text) : ReportResult.EmptyErrors;
         }
     }
 }

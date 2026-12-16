@@ -39,7 +39,8 @@ namespace Scrapyard.Engine.Commands
         public CommandDefinition Find(string name)
         {
             foreach (var command in _commands)
-                if (name == null ? command.Bare : string.Equals(command.Name, name, StringComparison.OrdinalIgnoreCase))
+                if (name == null ? command.Bare : string.Equals(command.Name, name, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(command.Alias, name, StringComparison.OrdinalIgnoreCase))
                     return command;
             return null;
         }
@@ -72,8 +73,11 @@ namespace Scrapyard.Engine.Commands
                     continue;
                 foreach (var form in command.Forms)
                 {
-                    yield return command.Syntax(form) + (form.Copy ? (command.Kind == CommandKind.Measure
-                            ? " (clipboard if exportable)" : " (clipboard)") : command.HelpNote == null ? "" : " (" + command.HelpNote + ")");
+                    string note = form.Copy ? (command.Kind == CommandKind.Measure
+                        ? "clipboard if exportable" : "clipboard") : command.HelpNote;
+                    if (command.Alias != null)
+                        note = (note == null ? "" : note + ", ") + "alias " + Prefix + " " + command.Alias;
+                    yield return command.Syntax(form) + (note == null ? "" : " (" + note + ")");
                     foreach (var group in form.Groups)
                         foreach (var choice in group.Choices)
                         {
@@ -103,6 +107,8 @@ namespace Scrapyard.Engine.Commands
             {
                 if (!ValidWord(command.Name) || !names.Add(command.Name))
                     yield return "Invalid or duplicate name: " + command.Name;
+                if (command.Alias != null && (!ValidWord(command.Alias) || !names.Add(command.Alias)))
+                    yield return "Invalid or duplicate alias: " + command.Alias;
                 if (!kinds.Add(command.Kind))
                     yield return "Duplicate kind: " + command.Name;
                 if (!ranks.Add(command.HelpRank))
@@ -155,9 +161,11 @@ namespace Scrapyard.Engine.Commands
             return new CommandArgument(field, word, null, description, null, CommandValue.Flag);
         }
 
-        private static CommandDefinition Report(CommandKind kind, string name, int rank, string purpose)
+        private static CommandDefinition Report(CommandKind kind, string name, int rank, string purpose, string alias = null)
         {
-            return new CommandDefinition(kind, name, rank, purpose, purpose, new CommandGroup[0], new[] { Prefix + " " + name }, copy: true);
+            string example = Prefix + " " + name;
+            var examples = alias == null ? new[] { example } : new[] { example, Prefix + " " + alias };
+            return new CommandDefinition(kind, name, rank, purpose, purpose, new CommandGroup[0], examples, copy: true, alias: alias);
         }
 
         private static IEnumerable<CommandDefinition> Definitions()
@@ -213,7 +221,7 @@ namespace Scrapyard.Engine.Commands
                 new[] { group }, new[] { "/sy settings", "/sy settings Director", "/sy settings Director.Enabled",
                     "/sy settings Spawn.SamplesPerTick 497", "/sy settings reset Director.Enabled" },
                 alternatives: new[] { new CommandForm(key, value), new CommandForm(reset, key) }, copy: true);
-            yield return Report(CommandKind.Diagnostics, "diagnostics", 7, "Copy a snapshot of the running server.");
+            yield return Report(CommandKind.Diagnostics, "diagnostics", 7, "Copy a snapshot of the running server.", "diag");
             yield return Report(CommandKind.Content, "content", 8, "Copy loaded and rejected content in load order.");
             yield return Report(CommandKind.Errors, "errors", 9, "Copy load errors and warnings when present.");
             var theme = Keyword(CommandField.Theme, "theme", "A theme.");

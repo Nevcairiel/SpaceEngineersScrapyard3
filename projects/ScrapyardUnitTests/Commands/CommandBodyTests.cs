@@ -50,7 +50,7 @@ namespace Scrapyard.UnitTests.Commands
                 + "/sy settings [group] (clipboard)\n"
                 + "/sy settings <key> [value]\n"
                 + "/sy settings reset <key>\n"
-                + "/sy diagnostics (clipboard)\n"
+                + "/sy diagnostics (clipboard, alias /sy diag)\n"
                 + "/sy content (clipboard)\n"
                 + "/sy errors (clipboard)\n"
                 + "/sy show (theme | structure | pool) <id> (clipboard)\n"

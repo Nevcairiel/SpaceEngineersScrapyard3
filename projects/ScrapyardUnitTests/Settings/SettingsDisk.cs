@@ -88,7 +88,8 @@ namespace Scrapyard.UnitTests.Settings
             Assert.True(AdminCommands.TryParse("/sy settings " + tail, out var command, out var error), error);
             if (command.Copy) return string.Join("\n", Service.Listing(command.SettingsGroup));
             var bodies = new List<string>();
-            CommandWire.SendLines(Service.Execute(command), "Settings", bodies.Add);
+            var rows = Service.Execute(command, out var severity);
+            CommandWire.SendLines(rows, "Settings", bodies.Add, severity: severity);
             var body = Assert.Single(bodies);
             Assert.InRange(Bytes(body).Length, 1, 1983);
             return body;

@@ -107,6 +107,9 @@ namespace Scrapyard.Tests.Cases
                 else valid &= _client.Last == null && _last.Contains(xml);
             }
             var from = _client.From;
+            var severity = expected == SelectionOutcome.Failed ? ReplySeverity.Error :
+                expected == SelectionOutcome.MeasuredOnly || from?.Part == true ? ReplySeverity.Warning : ReplySeverity.Normal;
+            valid &= _last != null && CommandWire.Severity(_last) == severity;
             var child = _client.Last?.Measured;
             _view.Update(++_tick);
             var capture = new Capture();

@@ -44,6 +44,7 @@ namespace Scrapyard.UnitTests.Reports
         [Theory]
         [InlineData("content", ReportOperation.Content, null, 0)]
         [InlineData("errors", ReportOperation.Errors, null, 0)]
+        [InlineData("DiAg", ReportOperation.Diagnostics, null, 0)]
         [InlineData("diagnostics", ReportOperation.Diagnostics, null, 0)]
         [InlineData("settings", ReportOperation.Settings, null, 0)]
         [InlineData("settings DiReCtOr", ReportOperation.Settings, "Director", 0)]
@@ -167,6 +168,93 @@ namespace Scrapyard.UnitTests.Reports
         }
 
         [Fact]
+        public void EmptyResultOnlyCompletesTheMatchingCleanErrorsRequest()
+        {
+            var stale = ReportWire.Empty(Ask("errors"));
+            var now = ReportWire.Empty(Ask("errors"));
+            _client.Receive(stale, true);
+            _client.Receive(now, false);
+            Assert.Empty(_chat);
+            _client.Receive(now, true);
+            _client.Receive(now, true);
+            Ticks(600);
+            Assert.Equal("No errors or warnings.", Assert.Single(_chat));
+            Assert.Empty(_copies);
+            Assert.Empty(_hud);
+        }
+
+        [Theory]
+        [InlineData("content")]
+        [InlineData("payload")]
+        [InlineData("partial")]
+        [InlineData("revoked")]
+        public void RejectMisplacedEmptyEnvelope(string fault)
+        {
+            var request = Ask(fault == "content" ? "content" : "errors");
+            byte[] empty = ReportWire.Empty(request);
+            if (fault == "partial") _client.Receive(ReportWire.Part(request, new byte[4000], 0), true);
+            if (fault == "payload") Array.Resize(ref empty, empty.Length + 1);
+            if (fault == "revoked") _admin = false;
+            _client.Receive(empty, true);
+            _admin = true;
+            _client.Receive(ReportWire.Part(request, new byte[] { 65 }, 0), true);
+            if (fault == "revoked") Assert.Empty(_chat);
+            else Assert.StartsWith("ERROR  Invalid report.", Assert.Single(_chat));
+            Assert.Empty(_copies);
+            Assert.Empty(_hud);
+        }
+
+        [Theory]
+        [InlineData(true, true)]
+        [InlineData(true, false)]
+        [InlineData(false, false)]
+        public void DenialConsumesOnlyTheRefusedRequestBeforeCallbacks(bool reenter, bool promote)
+        {
+            _admin = false;
+            ReportClient client = null;
+            client = new ReportClient(data => { _out.Add(data); return true; }, () => _admin, line =>
+            {
+                _chat.Add(line);
+                if (reenter)
+                {
+                    _admin = promote;
+                    client.Request(Parse("diag"));
+                }
+            }, _copies.Add, _hud.Add);
+            client.Update(_key);
+            client.Request(Parse("content"));
+            var denial = ReportWire.Control(ReportPacket.Denied, _key);
+            client.Receive(denial, true);
+            client.Receive(denial, true);
+            _admin = true;
+            if (reenter)
+            {
+                var current = ReportWire.Read(_out.Last(), _key);
+                client.Receive(ReportWire.Part(current, new byte[] { 65 }, 0), true);
+                Assert.Equal("A", Assert.Single(_copies));
+            }
+            for (int i = 0; i < 601; i++) client.Update(_key);
+            Assert.Equal("ERROR  " + CommandChat.AdminsOnly, Assert.Single(_chat));
+        }
+
+        [Fact]
+        public void DenialAppliesOncePerConnection()
+        {
+            _admin = false;
+            foreach (var key in new[] { _key, Guid.NewGuid() })
+            {
+                _client.Update(key);
+                _client.Request(Parse("diag"));
+                var denial = ReportWire.Control(ReportPacket.Denied, key);
+                _client.Receive(denial, true);
+                _client.Request(Parse("content"));
+                _client.Receive(denial, true);
+            }
+            Assert.Equal(2, _chat.Count);
+            Assert.All(_chat, line => Assert.Equal("ERROR  " + CommandChat.AdminsOnly, line));
+        }
+
+        [Fact]
         public void TimeoutDoesNotAnnounceARefusalAndPromotionIsImmediate()
         {
             _admin = false;
@@ -194,7 +282,7 @@ namespace Scrapyard.UnitTests.Reports
             _client.Receive(ReportWire.Problem(now, "missing"), true);
             _client.Receive(ReportWire.Part(now, bytes, 0), true);
             Assert.Empty(_copies);
-            Assert.Equal("missing", Assert.Single(_chat));
+            Assert.Equal("ERROR  missing", Assert.Single(_chat));
         }
 
         [Fact]
@@ -251,7 +339,7 @@ namespace Scrapyard.UnitTests.Reports
             Assert.Equal(2, sent);
             _client.Receive(ReportWire.Control(ReportPacket.Notice, _key), true);
             _client.Update(Guid.NewGuid());
-            Assert.Equal(ReportClient.Notice, Assert.Single(_chat));
+            Assert.Equal("ERROR  " + ReportClient.Notice, Assert.Single(_chat));
             Assert.Empty(_copies);
         }
 
@@ -339,7 +427,7 @@ namespace Scrapyard.UnitTests.Reports
             signals.Receive(SignalWire.Channel, SignalWire.Confirm(_key, 1), 1, false);
             signals.Receive(SignalWire.Channel, SignalWire.Confirm(_key, 1), 1, false);
             Assert.Equal(1, sent);
-            Assert.Equal(ReportClient.Notice, Assert.Single(_chat));
+            Assert.Equal("ERROR  " + ReportClient.Notice, Assert.Single(_chat));
         }
 
         [Theory]

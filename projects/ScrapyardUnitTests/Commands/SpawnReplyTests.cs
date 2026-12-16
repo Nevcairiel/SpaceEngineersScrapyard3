@@ -42,6 +42,27 @@ namespace Scrapyard.UnitTests.Commands
         }
 
         [Fact]
+        public void SeverityReflectsWhatAppeared()
+        {
+            SpawnReply.Lines(null, null, "failed", out var severity);
+            Assert.Equal(ReplySeverity.Error, severity);
+            Pieces("Hangar", "Truck");
+            var job = Run();
+            SpawnReply.Lines(_plan, job, null, out severity);
+            Assert.Equal(ReplySeverity.Normal, severity);
+            _plan.Dropped.Add(new DroppedPiece());
+            SpawnReply.Lines(_plan, job, null, out severity);
+            Assert.Equal(ReplySeverity.Warning, severity);
+            _plan.Dropped.Clear();
+            _factory.Fails("Truck", "lost");
+            SpawnReply.Lines(_plan, Run(), null, out severity);
+            Assert.Equal(ReplySeverity.Warning, severity);
+            _factory.Fails("Hangar", "lost");
+            SpawnReply.Lines(_plan, Run(), null, out severity);
+            Assert.Equal(ReplySeverity.Error, severity);
+        }
+
+        [Fact]
         public void APlanThatIsNoneSaysWhyAlone()
         {
             Assert.Equal(new[] { "not placed: the ground is too steep" }, SpawnReply.Lines(null, null, "the ground is too steep"));

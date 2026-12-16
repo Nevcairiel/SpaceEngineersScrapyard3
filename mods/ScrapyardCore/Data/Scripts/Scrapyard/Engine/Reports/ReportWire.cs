@@ -6,7 +6,7 @@ using Scrapyard.Engine.Settings;
 namespace Scrapyard.Engine.Reports
 {
     public enum ReportOperation : byte { Diagnostics = 1, Content, Errors, Settings, Theme, Structure, Pool, ThemeSlot, StructureSlot }
-    public enum ReportPacket : byte { Ready = 1, Silent, Notice, Denied, Request, Part, Problem }
+    public enum ReportPacket : byte { Ready = 1, Silent, Notice, Denied, Request, Part, Problem, Empty }
 
     public sealed class ReportRequest
     {
@@ -179,6 +179,8 @@ namespace Scrapyard.Engine.Reports
             return data.Length >= Ticket && Key(data, 6) == r.Connection && Key(data, Prefix) == r.Id &&
                 Get(data, Prefix + 16, 8) == r.Number && data[Ticket - 1] == (byte)r.Operation;
         }
+
+        public static byte[] Empty(ReportRequest request) => Envelope(ReportPacket.Empty, request, Ticket);
 
         public static byte[] Problem(ReportRequest request, string text)
         {

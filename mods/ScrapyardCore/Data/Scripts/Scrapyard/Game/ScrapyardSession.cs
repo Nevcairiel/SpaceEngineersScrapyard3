@@ -138,6 +138,7 @@ namespace Scrapyard.Game
         private readonly Guard _signalGuard = new Guard("the signal discovery scan");
         private readonly Guard _linkGuard = new Guard("signal registration and delivery");
         private readonly Guard _receiveGuard = new Guard("receiving signals");
+        private readonly Guard _alertGuard = new Guard("command alert");
         private readonly Guard _drawGuard = new Guard("drawing signals");
         private readonly Guard _listenGuard = new Guard("registering the command handler");
 
@@ -153,7 +154,7 @@ namespace Scrapyard.Game
         public ScrapyardSession()
         {
             foreach (var guard in new[] { _trackerGuard, _spawnsGuard, _directorGuard, _lootGuard, _signalGuard,
-                _linkGuard, _receiveGuard, _drawGuard, _listenGuard, _reportsGuard, _selectionGuard, _previewGuard })
+                _linkGuard, _receiveGuard, _drawGuard, _listenGuard, _reportsGuard, _selectionGuard, _previewGuard, _alertGuard })
                 guard.Write = Important;
             _trackerCaught = e => _trackerGuard.Caught(e, _updates);
             _directorCaught = e => _directorGuard.Caught(e, _updates);
@@ -166,7 +167,7 @@ namespace Scrapyard.Game
             Important(LogPrefix + "core loaded");
 
             if (!MyAPIGateway.Utilities.IsDedicated)
-                _client = new CommandClient();
+                _client = new CommandClient(() => _updates);
 
             // Only the server decides what is spawned, so only it needs the content.
             if (!MyAPIGateway.Session.IsServer)
@@ -252,7 +253,7 @@ namespace Scrapyard.Game
             string ticket, text;
             if (!CommandWire.TryUnpack(data, out ticket, out text))
                 ticket = null;
-            Reply(sender, ticket, NotRunning);
+            Reply(sender, ticket, CommandWire.Error(NotRunning));
         }
 
         // May be called ticks after the command, and after the one who gave it has left.
@@ -261,7 +262,7 @@ namespace Scrapyard.Game
             if (to == 0 && ticket == null && line == CommandServer.AdminsOnly)
                 LocalRefusals++;
             if (_client != null && to == MyAPIGateway.Multiplayer.MyId)
-                _client.Show(line);
+                _client.Accept(ticket ?? CommandClient.NoTicket, line);
             // Never to this machine itself: the game would hand the line to the handler above as a command.
             else if (to != 0 && to != MyAPIGateway.Multiplayer.MyId)
                 MyAPIGateway.Multiplayer.SendMessageTo(CommandServer.Channel, CommandWire.Pack(ticket ?? CommandClient.NoTicket, line), to);
@@ -583,6 +584,8 @@ namespace Scrapyard.Game
         public override void Draw()
         {
             if (_unloaded) return;
+            try { _client?.DrawAlert(_updates); }
+            catch (Exception e) { _alertGuard.Caught(e, _updates); }
             try { DrawMeasurement(); }
             catch (Exception e) { _previewGuard.Caught(e, _updates); }
 

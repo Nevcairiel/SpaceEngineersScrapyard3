@@ -15,7 +15,7 @@ namespace Scrapyard.Engine.Reports
         private Guid _key;
         private long _now, _next, _number, _deadline;
         private int _attempt, _count;
-        private bool _decided, _closed, _ready;
+        private bool _decided, _closed, _ready, _denied;
         private ReportRequest _pending;
         private byte[] _body;
         private ulong _received;
@@ -39,6 +39,7 @@ namespace Scrapyard.Engine.Reports
                 _attempt = 0;
                 _next = _now;
                 _ready = false;
+                _denied = false;
                 if (_pending != null) Fail("Connection changed. Repeat the command.");
             }
             if (_pending != null && _now >= _deadline) Fail("Report timed out. Repeat the command.");
@@ -76,20 +77,38 @@ namespace Scrapyard.Engine.Reports
                 ReportWire.ControlMatches(data, ReportPacket.Notice, _key)))
             {
                 _decided = true;
-                if (ReportWire.Is(data, ReportPacket.Notice) && _admin()) _chat(Notice);
+                if (ReportWire.Is(data, ReportPacket.Notice) && _admin()) _chat(CommandWire.Error(Notice));
                 return;
             }
             var request = _pending;
             if (request == null) return;
             if (ReportWire.ControlMatches(data, ReportPacket.Denied, _key))
             {
-                if (!_admin()) _chat(CommandChat.AdminsOnly);
+                // One unticketed denial per connection. A callback can start another request.
+                if (!_denied && !_admin())
+                {
+                    _denied = true;
+                    Clear();
+                    _chat(CommandWire.Error(CommandChat.AdminsOnly));
+                }
                 return;
             }
             bool problem = ReportWire.HasPrefix(data, ReportPacket.Problem);
-            if ((!problem && !ReportWire.HasPrefix(data, ReportPacket.Part)) || !ReportWire.Matches(data, request)) return;
+            bool empty = ReportWire.HasPrefix(data, ReportPacket.Empty);
+            if ((!problem && !empty && !ReportWire.HasPrefix(data, ReportPacket.Part)) || !ReportWire.Matches(data, request)) return;
             if (!_admin()) { Clear(); return; }
             if (data.Length > ReportWire.MaxPacket) { Fail(Invalid); return; }
+            if (empty)
+            {
+                if (request.Operation != ReportOperation.Errors || data.Length != ReportWire.Ticket || _body != null)
+                {
+                    Fail(Invalid);
+                    return;
+                }
+                Clear();
+                _chat("No errors or warnings.");
+                return;
+            }
             string text;
             try
             {
@@ -107,7 +126,7 @@ namespace Scrapyard.Engine.Reports
             if (string.IsNullOrWhiteSpace(text) || text.IndexOf('\0') >= 0) { Fail(Invalid); return; }
             Clear();
             try { _copy(text); }
-            catch (Exception) { _chat("Clipboard failed. Repeat the command to retry."); return; }
+            catch (Exception) { _chat(CommandWire.Error("Clipboard failed. Repeat the command to retry.")); return; }
             _notify(Sent);
         }
 
@@ -134,7 +153,7 @@ namespace Scrapyard.Engine.Reports
         private void Fail(string reason)
         {
             Clear();
-            if (!_closed && _admin()) _chat(reason);
+            if (!_closed && _admin()) _chat(CommandWire.Error(reason));
         }
 
         public void Cancel() => Clear();

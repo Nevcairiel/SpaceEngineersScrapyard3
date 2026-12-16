@@ -106,6 +106,7 @@ namespace Scrapyard.UnitTests.Commands
             var site = new Vector3D(1, 2, 3);
             var expected = new Dictionary<string, AdminCommand>
             {
+                { "/sy diag", new AdminCommand { Kind = CommandKind.Diagnostics } },
                 { "/sy diagnostics", new AdminCommand { Kind = CommandKind.Diagnostics } },
                 { "/sy content", new AdminCommand { Kind = CommandKind.Content } },
                 { "/sy errors", new AdminCommand { Kind = CommandKind.Errors } },
@@ -225,7 +226,8 @@ namespace Scrapyard.UnitTests.Commands
             }
             foreach (var sequence in sequences)
             {
-                IEnumerable<string> inputs = new[] { CommandCatalogue.Prefix + " " + command.Name };
+                IEnumerable<string> inputs = new[] { command.Name, command.Alias }.Where(name => name != null)
+                    .Select(name => CommandCatalogue.Prefix + " " + name);
                 foreach (var group in sequence)
                     inputs = inputs.SelectMany(start => Alternatives(group), (start, suffix) => start + suffix);
                 foreach (var input in inputs)
@@ -238,6 +240,7 @@ namespace Scrapyard.UnitTests.Commands
         {
             var expected = new Dictionary<string, AdminCommand>
             {
+                { "/sy diag", new AdminCommand { Kind = CommandKind.Diagnostics } },
                 { "/sy diagnostics", new AdminCommand { Kind = CommandKind.Diagnostics } },
                 { "/sy content", new AdminCommand { Kind = CommandKind.Content } },
                 { "/sy errors", new AdminCommand { Kind = CommandKind.Errors } },
@@ -345,6 +348,9 @@ namespace Scrapyard.UnitTests.Commands
         [InlineData("/sy theme a at gps:Site:1:1:0:")]
         [InlineData("/sy theme a at +1 2 3 here")]
         [InlineData("/sy theme a at 1 2 3 seed 1 seed 2")]
+        [InlineData("/sy diag x")]
+        [InlineData("/sy \"diag\"")]
+        [InlineData("/sy dia")]
         [InlineData("/sy diagnostics x")]
         [InlineData("/sy settings 2")]
         [InlineData("/sy settings Director 2")]
@@ -399,6 +405,22 @@ namespace Scrapyard.UnitTests.Commands
             Reject("/sy director on", variant);
             Assert.True(Parse("/sy director on").Switch);
             Reject("/sy placement enable");
+        }
+
+        [Theory]
+        [InlineData("")]
+        [InlineData("two words")]
+        [InlineData("DiAgNoStIcS")]
+        [InlineData("HELP")]
+        [InlineData("bad\"quote")]
+        public void AliasHasOneOwnerAndMustBeAWord(string alias)
+        {
+            var def = new CommandDefinition(CommandKind.Diagnostics, "diagnostics", 1, "Copy", "Copy",
+                Array.Empty<CommandGroup>(), new[] { "/sy diagnostics" }, copy: true, alias: alias);
+            Assert.NotEmpty(new CommandCatalogue(new[] { Catalogue.Find(null), def }).Problems());
+            Assert.NotEmpty(new CommandCatalogue(new[] { def, Catalogue.Find(null) }).Problems());
+            Assert.Same(Catalogue.Find("diagnostics"), Catalogue.Find("DiAg"));
+            Assert.Single(Catalogue.HelpLines(), line => line.Contains("alias /sy diag"));
         }
 
         [Fact]

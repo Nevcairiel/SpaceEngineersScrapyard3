@@ -20,6 +20,13 @@ namespace Scrapyard.Engine.Commands
         /// <param name="job">The plan's job; not read when there is no plan.</param>
         public static List<string> Lines(ClusterPlan plan, SpawnJob job, string rejection)
         {
+            ReplySeverity severity;
+            return Lines(plan, job, rejection, out severity);
+        }
+
+        public static List<string> Lines(ClusterPlan plan, SpawnJob job, string rejection, out ReplySeverity severity)
+        {
+            severity = ReplySeverity.Error;
             if (plan == null)
                 return new List<string> { "not placed: " + ReportText.Safe(rejection) };
 
@@ -31,6 +38,8 @@ namespace Scrapyard.Engine.Commands
             }
 
             int planned = plan.Pieces.Count;
+            if (added > 0)
+                severity = added < planned || plan.Dropped.Count > 0 ? ReplySeverity.Warning : ReplySeverity.Normal;
             string count = added == planned ? Pieces(added) : added + " of " + Pieces(planned);
             var lines = new List<string>();
             lines.Add(added == 0 ? "Spawned " + count : "Cluster #" + job.Cluster.ToString(Invariant) + " spawned (" + count + ")");

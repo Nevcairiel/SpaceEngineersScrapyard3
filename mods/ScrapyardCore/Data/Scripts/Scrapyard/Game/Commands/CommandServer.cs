@@ -127,16 +127,11 @@ namespace Scrapyard.Game.Commands
         /// </summary>
         public void Run(string text, ulong sender, Action<string> reply)
         {
-            Answer(text, sender, line => reply(CommandWire.Fit(line, CommandWire.MostLineBytes)));
-        }
-
-        private void Answer(string text, ulong sender, Action<string> reply)
-        {
             AdminCommand command;
             string error;
             if (!AdminCommands.TryParse(text, out command, out error))
             {
-                reply(error ?? "that is no Scrapyard command. /sy help shows them");
+                reply(CommandWire.Error(error ?? "that is no Scrapyard command. /sy help shows them"));
                 return;
             }
 
@@ -157,7 +152,12 @@ namespace Scrapyard.Game.Commands
                 else if (command.Kind == CommandKind.Settings || command.Kind == CommandKind.Debug)
                 {
                     if (_settings == null) error = "Settings unavailable this session.";
-                    else CommandWire.SendLines(_settings.Execute(command), "Settings", reply);
+                    else
+                    {
+                        ReplySeverity severity;
+                        var rows = _settings.Execute(command, out severity);
+                        CommandWire.SendLines(rows, "Settings", reply, severity: severity);
+                    }
                 }
                 else if (command.Kind == CommandKind.Clusters)
                     error = Clusters(command, sender, reply);
@@ -176,7 +176,7 @@ namespace Scrapyard.Game.Commands
             }
 
             if (error != null)
-                reply(error);
+                reply(CommandWire.Error(error));
         }
 
         // The live clusters near the one who typed. The server itself or a test gets every
@@ -231,7 +231,7 @@ namespace Scrapyard.Game.Commands
                 if (game != null) game.ReadPlayers(places, false);
                 else _world?.Players(places);
             }
-            reply(DirectorStatus.Summary(_director, _tracker.Table.Now, places, planet, requester));
+            reply(CommandWire.FirstRow(DirectorStatus.Summary(_director, _tracker.Table.Now, places, planet, requester)));
             return null;
         }
 
@@ -338,8 +338,8 @@ namespace Scrapyard.Game.Commands
 
             Definition what = theme ?? (Definition)structure;
             // 17 digits: with fewer a number does not always come back as it was.
-            reply(what.Id + " (" + what.Mod + "), seed " + seed.ToString(Invariant) + ", at " + site.X.ToString("G17", Invariant) + " " + site.Y.ToString("G17", Invariant) + " "
-                + site.Z.ToString("G17", Invariant));
+            reply(CommandWire.FirstRow(what.Id + " (" + what.Mod + "), seed " + seed.ToString(Invariant) + ", at " + site.X.ToString("G17", Invariant) + " " + site.Y.ToString("G17", Invariant) + " "
+                + site.Z.ToString("G17", Invariant)));
             try
             {
                 _spawns.PlanAndSpawn(rolled, planet, site, founder.Value, (plan, job, rejection) => Ended(plan, job, rejection, reply));
@@ -358,7 +358,9 @@ namespace Scrapyard.Game.Commands
         {
             try
             {
-                CommandWire.SendLines(SpawnReply.Lines(plan, job, rejection), "Spawn", reply);
+                ReplySeverity severity;
+                var rows = SpawnReply.Lines(plan, job, rejection, out severity);
+                CommandWire.SendLines(rows, "Spawn", reply, severity: severity);
             }
             catch (Exception e)
             {

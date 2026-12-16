@@ -49,9 +49,17 @@ namespace Scrapyard.Engine.Settings
 
         public List<string> Execute(AdminCommand command)
         {
+            ReplySeverity severity;
+            return Execute(command, out severity);
+        }
+
+        public List<string> Execute(AdminCommand command, out ReplySeverity severity)
+        {
+            severity = ReplySeverity.Normal;
             Setting field = command.Setting;
             if (field == null) return Listing(command.SettingsGroup);
-            if (!command.Reset && command.SettingValue == null) return Detail(field);
+            if (!command.Reset && command.SettingValue == null) return Detail(field, out severity);
+            severity = ReplySeverity.Error;
             if (!field.ChatWritable) return One(field.Key + " is read-only here. Please " + Manual + ".");
             if (_editing) return One("Settings busy. Try again.");
             _editing = true;
@@ -61,6 +69,7 @@ namespace Scrapyard.Engine.Settings
                 string error = _store.Save(field, command.Reset ? null : command.SettingValue);
                 if (error != null) return One(error);
 
+                severity = ReplySeverity.Normal;
                 var saved = File.Resolution.Values;
                 if (field.Timing == SettingTiming.NextScan)
                 {
@@ -81,35 +90,34 @@ namespace Scrapyard.Engine.Settings
 
                 string change = old == File ? " already " : " " + field.Format(old.Resolution.Values) + " -> ";
                 string result = field.Key + change + Saved(field);
-                if (field.Key == DirectorKey)
+                if (field.Key == DirectorKey || field.Key == SignalKey)
                 {
-                    bool? state = DirectorState();
-                    if (state.HasValue)
+                    bool director = field.Key == DirectorKey;
+                    bool wanted = director ? saved.DirectorEnabled : saved.Signals.Enabled;
+                    bool? state = director ? DirectorState() : SignalState();
+                    if (!director && state.HasValue && state != wanted)
                     {
-                        Active.DirectorEnabled = state.Value;
-                        result += state == saved.DirectorEnabled ? ", active now" :
-                            ", switch failed. Active " + BooleanText(state.Value) + ". Retry to apply.";
-                    }
-                    else result += ", saved for next world load. " + Unavailable;
-                }
-                else if (field.Key == SignalKey)
-                {
-                    bool? state = SignalState();
-                    if (state.HasValue && state != saved.Signals.Enabled)
-                    {
-                        try { _setSignals(saved.Signals.Enabled); }
+                        try { _setSignals(wanted); }
                         catch (Exception) { } // Read back the live switch even if a callback failed.
                         state = SignalState();
                     }
-                    if (!state.HasValue) result += ", saved for next world load. " + SignalsUnavailable;
-                    else result += state == saved.Signals.Enabled ? ", active now" :
-                        ", switch failed. Active " + BooleanText(state.Value) + ". Retry to apply.";
+                    if (director && state.HasValue) Active.DirectorEnabled = state.Value;
+                    if (state == wanted) result += ", active now";
+                    else
+                    {
+                        severity = ReplySeverity.Error;
+                        result += state.HasValue
+                            ? ", switch failed. Active " + BooleanText(state.Value) + ". Retry to apply."
+                            : ", saved for next world load. " + (director ? Unavailable : SignalsUnavailable);
+                    }
                 }
                 else if (field.Key == "Logging.Debug")
                 {
                     field.Restore(Active, saved);
                     DebugChanged?.Invoke(Active.Debug);
-                    result += ", active now" + (LogStatus?.Invoke() ?? "");
+                    string problem = LogStatus?.Invoke();
+                    if (!string.IsNullOrEmpty(problem)) severity = ReplySeverity.Warning;
+                    result += ", active now" + problem;
                 }
                 else if (field.Timing == SettingTiming.WorldLoad)
                     result += ", saved for next world load (active " + field.Format(Active) + ")";
@@ -119,6 +127,7 @@ namespace Scrapyard.Engine.Settings
                 var lines = One(result);
                 if (_store.Blocked) lines.Add("Saved, but pending-file cleanup failed.");
                 Warnings(field, lines, saved.Signals.DiscoveryRange > old.Resolution.Values.Signals.DiscoveryRange);
+                if (lines.Count > 1 && severity == ReplySeverity.Normal) severity = ReplySeverity.Warning;
                 return lines;
             }
             finally { _editing = false; }
@@ -158,35 +167,45 @@ namespace Scrapyard.Engine.Settings
             return field.Format(File.Resolution.Values) + " (" + Source(File.Resolution, field) + ")";
         }
 
-        private string State(Setting field, bool detail)
+        private string Row(Setting field, out ReplySeverity severity)
         {
-            string saved = Saved(field);
-            if (field.Key == DirectorKey)
+            var data = File.Resolution;
+            string source = Source(data, field);
+            string saved = field.Format(data.Values);
+            string label = field.Key + " = ";
+            string timing = ", " + Timing(field);
+            severity = data.FellBack(field) ? ReplySeverity.Warning : ReplySeverity.Normal;
+            if (field.Key == DirectorKey || field.Key == SignalKey)
             {
-                bool? live = DirectorState();
-                if (!live.HasValue) return Unavailable + " Saved " + saved + " for next world load";
-                return (_temporary ? "temporary " : "active ") + BooleanText(live.Value) + ", startup " + saved + ", applies immediately";
+                bool director = field.Key == DirectorKey;
+                bool? live = director ? DirectorState() : SignalState();
+                if (!live.HasValue)
+                {
+                    severity = ReplySeverity.Warning;
+                    return label + "unavailable this session (saved " + saved + " from " + source + " for next world load)";
+                }
+                string current = BooleanText(live.Value);
+                bool temporary = director && _temporary;
+                if (current != saved)
+                {
+                    if (!temporary) severity = ReplySeverity.Warning;
+                    source = (temporary ? "temporary, " : "") + "saved " + saved + " from " + source;
+                }
+                else if (temporary) source = "temporary, matches " + source;
+                return label + current + " (" + source + ")" + timing;
             }
 
-            if (field.Key == SignalKey)
-            {
-                bool? live = SignalState();
-                if (!live.HasValue) return SignalsUnavailable + " Saved " + saved + " for next world load";
-                return (live == File.Resolution.Values.Signals.Enabled ? "active " + saved :
-                    "active " + BooleanText(live.Value) + ", saved " + saved) + ", applies immediately";
-            }
-            if (field.Key == "Logging.Debug") return saved + (LogStatus?.Invoke() ?? "");
             string running = field.Format(Active);
-            if (field.Timing == SettingTiming.WorldLoad &&
-                (running != field.Format(File.Resolution.Values) || _startup.SourceOf(field) != File.Resolution.SourceOf(field)))
-                return "active " + running + (detail ? " (" + Source(_startup, field) + ")" : "") + ", pending " + saved;
-            return saved;
-        }
-
-        private string Row(Setting field, bool detail)
-        {
+            if (field.Timing == SettingTiming.WorldLoad)
+            {
+                string original = Source(_startup, field);
+                if (running != saved) source = original + ", pending " + saved + " from " + source;
+                else if (original != source) source = original + ", pending source " + source;
+            }
+            string health = field.Key == "Logging.Debug" ? LogStatus?.Invoke() : null;
+            if (!string.IsNullOrEmpty(health)) severity = ReplySeverity.Warning;
             string units = string.IsNullOrEmpty(field.Units) ? "" : " " + field.Units;
-            return field.Key + " " + State(field, detail) + units + (field.Key == DirectorKey || field.Key == SignalKey ? "" : ", " + Timing(field));
+            return label + running + units + " (" + source + ")" + timing + health;
         }
 
         public List<string> Listing(string group)
@@ -201,7 +220,8 @@ namespace Scrapyard.Engine.Settings
                     section = field.Group;
                     lines.Add("[" + section + "]");
                 }
-                string row = Row(field, true) + ", default " + field.Default + ", " + field.Allowed;
+                ReplySeverity severity;
+                string row = Row(field, out severity) + ", default " + field.Default + ", " + field.Allowed;
                 if (!string.IsNullOrEmpty(field.RelatedKey)) row += ", related " + field.RelatedKey;
                 lines.Add(row);
             }
@@ -211,15 +231,17 @@ namespace Scrapyard.Engine.Settings
             return lines;
         }
 
-        private List<string> Detail(Setting field)
+        private List<string> Detail(Setting field, out ReplySeverity severity)
         {
-            var lines = One(Row(field, true));
+            var lines = One(Row(field, out severity));
             lines.Add(field.Description);
             string rule = field.Allowed + ", default " + field.Default;
             if (!string.IsNullOrEmpty(field.RelatedKey))
-                rule += ", " + field.RelatedKey + " " + Saved(SettingsCatalogue.Find(field.RelatedKey));
+                rule += ", " + field.RelatedKey + " saved " + Saved(SettingsCatalogue.Find(field.RelatedKey));
             lines.Add(rule);
+            int before = lines.Count;
             Warnings(field, lines, false);
+            if (lines.Count > before) severity = ReplySeverity.Warning;
             return lines;
         }
 
