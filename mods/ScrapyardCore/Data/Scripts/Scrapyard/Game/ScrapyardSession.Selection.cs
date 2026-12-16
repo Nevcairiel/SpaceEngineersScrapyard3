@@ -52,6 +52,25 @@ namespace Scrapyard.Game
 
         private MeasureClient _measureClient;
         private MeasureServer _measureServer;
+        private MeasureView _measureView;
+        private MeasureHud _measureHud;
+        private readonly Guard _previewGuard = new Guard("drawing measurements");
+        internal bool HasMeasureView => _measureView != null || _measureHud != null;
+
+        private void DrawMeasurement()
+        {
+            if (_measureView == null || MyAPIGateway.Session == null || !_measureView.Active) return;
+            if (_measureHud == null) _measureHud = new MeasureHud();
+            _measureHud.Draw(_measureView);
+        }
+
+        private void StopMeasurementView()
+        {
+            try { _measureView?.Unload(); }
+            catch (Exception e) { _previewGuard.Caught(e, _updates); }
+            _measureView = null;
+            _measureHud = null;
+        }
 
         private static SelectionRay? CameraRay()
         {
@@ -78,6 +97,7 @@ namespace Scrapyard.Game
                 text => MyAPIGateway.Utilities.ShowMessage("SY", text), MyClipboardHelper.SetClipboard,
                 text => MyAPIGateway.Utilities.ShowNotification(text, 5000, "White"), _reportClient.Cancel);
             _client.Measure = _measureClient.Request;
+            _measureView = new MeasureView(_measureClient, PreviewBinding.Bind);
         }
 
         private void StartMeasureServer()
@@ -97,7 +117,11 @@ namespace Scrapyard.Game
                         (role.Cell.HasValue ? " cell " + role.Cell + " block " + role.Block : " (grid only)") +
                         " reference " + role.Reference);
             };
-            if (_measureClient != null) _measureServer.LocalLoss = _measureClient.Lost;
+            if (_measureClient != null)
+            {
+                _measureServer.LocalLoss = _measureClient.Lost;
+                _measureClient.AfterLocal = _measureServer.FlushLoss;
+            }
         }
 
         private void StopSelection()

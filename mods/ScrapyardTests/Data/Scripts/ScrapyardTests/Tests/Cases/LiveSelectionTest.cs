@@ -214,7 +214,7 @@ namespace Scrapyard.Tests.Cases
                 probe.Check(" fixed", fixedRay, SelectionOutcome.Exportable);
                 probe.Check(" clear", default(SelectionRay), SelectionOutcome.Cleared);
             }
-            MyLog.Default.WriteLineAndConsole("ScrapyardTests: live-selection measurement delivery host and guest fixed, ground, mixed, clear passed");
+            MyLog.Default.WriteLineAndConsole("ScrapyardTests: live-selection measurement delivery host and guest fixed, ground, mixed, clear passed with captured previews");
         }
 
         private void CheckNeighbour()

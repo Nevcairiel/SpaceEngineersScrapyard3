@@ -230,7 +230,7 @@ namespace Scrapyard.Engine.Authoring
             {
                 Notice = FrameNotice.ProcessedGroup;
                 Warning = "This group spawns with " + Label(OwnerKey) +
-                    ". Processing can change its orientation and bounds. Split the prefab, reload, spawn and measure again to export.";
+                    " at its prefab position. Processing can change its orientation and bounds. Split the prefab, reload, spawn and measure again to export.";
             }
             else
             {
@@ -364,6 +364,24 @@ namespace Scrapyard.Engine.Authoring
                 Key = Key, OwnerKey = OwnerKey, Component = Component, Reference = Reference,
                 Cluster = Cluster, Piece = Piece, Source = Source
             };
+        }
+
+        // Consult only the retained group's rows. Other prefab groups may have moved or gone.
+        internal SelectionLoss MappingLoss(ClusterTable table)
+        {
+            for (int i = 0; i < Count; i++)
+            {
+                TrackedGrid row;
+                var record = table.Find(_ids[i], out row);
+                if (record == null)
+                {
+                    if (OwnerKey != null) return SelectionLoss.TrackingEnded;
+                }
+                else if (record.Id != Cluster || record.Placing || row.Grid != _indices[i] ||
+                    row.Piece != Piece || row.Structure != OwnerKey)
+                    return SelectionLoss.Changed;
+            }
+            return SelectionLoss.None;
         }
 
         internal bool SameMapping(LivePiece other)

@@ -46,7 +46,11 @@ namespace Scrapyard.UnitTests.Authoring
                 bytes => { _sent.Add(bytes); return true; }, _lines.Add,
                 xml => { _beforeCopy?.Invoke(); if (_clipboardError) throw new Exception(); _copies.Add(xml); },
                 _notifications.Add, _reports.Cancel);
-            if (local) _server.LocalLoss = _client.Lost;
+            if (local)
+            {
+                _server.LocalLoss = _client.Lost;
+                _client.AfterLocal = _server.FlushLoss;
+            }
             _chat = new CommandChat(_ => throw new Exception("text channel"), (_, line) => _lines.Add(line), ex => throw ex)
             {
                 Measure = _client.Request, Copy = q => { _client.CancelCopy(); _reports.Request(q); }
@@ -180,13 +184,17 @@ namespace Scrapyard.UnitTests.Authoring
         {
             StartDelivery(true, Warehouse(true));
             _world.Parent = _world.Target = Member(11);
+            _changing = result => result.From.Grids = 4;
             Type("measure from");
             _world.Target = Member(12);
             _changing = result =>
             {
+                result.From.Grids = result.Measured.Grids = 4;
                 result.Measured.Count = 2;
                 result.Measured.Hit = 99999;
                 result.Measured.HitName = "Rear wheel";
+                var d = result.Measured.Drawing;
+                result.Measured.Drawing = new MeasureDrawing(d.ToPiece, d.Box, d.MeasuredBox, new long[] { 12, 99999 });
             };
             Type("measure fixed");
             string text = _lines.Last();

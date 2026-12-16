@@ -18,6 +18,26 @@ namespace Scrapyard.Engine.Authoring
         private readonly Action<string> _chat, _copy, _notify;
         private readonly Action _cancelReport;
         private MeasureRequest _pending;
+        private MeasureDrawing _members;
+        public Action AfterLocal;
+        // Refresh can replace one admin with another and clear the previous selection.
+        public bool CanDraw
+        {
+            get
+            {
+                if (From == null || !Refresh()) return false;
+                return From != null;
+            }
+        }
+
+        // Local topology evidence retires visuals only. The server owns the selection.
+        public void Retire(MeasureRole role)
+        {
+            if (role == null || role != From && role != Last?.Measured) return;
+            role.Drawing = null;
+            Last = null;
+        }
+
         private object _current;
         private Guid _key, _from;
         private long _number, _tick, _deadline, _preview, _accessUntil;
@@ -47,6 +67,7 @@ namespace Scrapyard.Engine.Authoring
             Generation = 0;
             _from = Guid.Empty;
             From = null;
+            _members = null;
             Last = null;
         }
 
@@ -142,7 +163,8 @@ namespace Scrapyard.Engine.Authoring
                 MeasureResult answer;
                 try { answer = _local(q); }
                 catch (Exception) { if (_pending == q) Fail("Measurement failed."); return; }
-                Complete(q, answer);
+                try { Complete(q, answer); }
+                finally { AfterLocal?.Invoke(); }
             }
         }
 
@@ -196,11 +218,21 @@ namespace Scrapyard.Engine.Authoring
                 : "Parent lost (" + cause + "). " + Again);
         }
 
+        private bool MatchesParent(MeasureResult result)
+        {
+            if (result.From == null) return true; // A failure has no roles.
+            if (!From.Same(result.From)) return false;
+            if (_members == null) return true;
+            if (result.From.Drawing != null) return _members.SameMembers(result.From.Drawing);
+            // Even the short answer must respect every known member of the parent.
+            return !_members.Contains(result.Measured.Hit) && !_members.Contains(result.Measured.Reference);
+        }
+
         private void Complete(MeasureRequest q, MeasureResult result)
         {
             if (!Refresh() || _pending != q) return;
             if (result == null || !result.Valid(q) || q.Child && (q.Generation != Generation || From == null ||
-                result.From != null && !From.Same(result.From)))
+                !MatchesParent(result)))
             {
                 Forget();
                 Fail("Invalid measurement reply.");
@@ -226,11 +258,12 @@ namespace Scrapyard.Engine.Authoring
                 _from = q.Id;
                 Generation = result.Generation;
             }
+            if (!q.Child || result.From.Drawing != null) _members = result.From.Drawing;
             From = result.From;
             if (q.Child)
             {
                 Last = result;
-                _preview = _tick + 600;
+                _preview = _tick + 1200;
             }
             // Consume pending state before any callbacks. Formatting is local, with no wire XML.
             if (result.Outcome == SelectionOutcome.Exportable)
@@ -248,12 +281,17 @@ namespace Scrapyard.Engine.Authoring
                 }
                 _notify(ReportClient.Sent);
             }
-            if (!_closed && _number == q.Number && From == result.From) MeasureText.Show(result, _chat);
+            if (!_closed && _number == q.Number && From == result.From)
+            {
+                if (From.Drawing == null) _chat("Preview unavailable for this measurement.");
+                if (!_closed && _number == q.Number && From == result.From) MeasureText.Show(result, _chat);
+            }
         }
 
         public void Unload()
         {
             _closed = true;
+            AfterLocal = null;
             _pending = null;
             _current = null;
             Forget();

@@ -7,6 +7,7 @@ using Scrapyard.Engine.Tracking;
 using Scrapyard.Game;
 using Scrapyard.Game.Authoring;
 using Scrapyard.Game.Directing;
+using VRageMath;
 
 namespace Scrapyard.Tests.Cases
 {
@@ -19,6 +20,35 @@ namespace Scrapyard.Tests.Cases
         private readonly SelectionService _selection;
         private readonly MeasureServer _server;
         private readonly MeasureClient _client;
+        private readonly MeasureView _view;
+        private long _tick;
+
+        // Capture immediate calls without asking the dedicated server for a camera or fonts.
+        private sealed class Capture : IPreviewCanvas
+        {
+            public readonly int[] Lines = new int[2], Labels = new int[2], Bottom = new int[2];
+            public bool Part;
+            public Vector3D Project(Vector3D world) => Vector3D.Zero;
+            public Vector2 Measure(string text) => new Vector2(text.Length * 9, 18);
+            public void Line(bool child, PreviewLine style, Vector3D start, Vector3D end)
+            {
+                if (!start.IsValid() || !end.IsValid() || start == end) throw new InvalidOperationException("Bad preview edge");
+                Lines[child ? 1 : 0]++;
+                if (style == PreviewLine.Bottom) Bottom[child ? 1 : 0]++;
+            }
+            public void Text(bool child, string text, Vector2 position)
+            {
+                Labels[child ? 1 : 0]++;
+                if (text.Contains("Measure only")) Part = true;
+            }
+            public bool Matches(int index, MeasureRole role)
+            {
+                if (role == null) return Lines[index] == 0 && Labels[index] == 0;
+                var d = role.Drawing;
+                return d != null && Lines[index] == (d.Box == d.MeasuredBox ? 14 : 26) &&
+                    Bottom[index] == 6 && Labels[index] >= 2 && Labels[index] <= 5;
+            }
+        }
         private readonly CommandChat _chat;
         private readonly List<string> _errors = new List<string>();
         private SelectionRay _ray;
@@ -48,6 +78,8 @@ namespace Scrapyard.Tests.Cases
                 },
                 text => _last = text, xml => { _copies++; _clipboard = xml; }, text => _notifications++, () => { });
             _server.LocalLoss = _client.Lost;
+            _client.AfterLocal = _server.FlushLoss;
+            _view = new MeasureView(_client, PreviewBinding.Bind);
             _chat = new CommandChat(_ => false, (_, text) => _errors.Add(text), ex => _errors.Add("text route"));
             _chat.Measure = _client.Request;
         }
@@ -74,12 +106,22 @@ namespace Scrapyard.Tests.Cases
                 else if (expected == SelectionOutcome.Cleared) valid &= _client.From == null && _client.Last == null;
                 else valid &= _client.Last == null && _last.Contains(xml);
             }
+            var from = _client.From;
+            var child = _client.Last?.Measured;
+            _view.Update(++_tick);
+            var capture = new Capture();
+            _view.Draw(capture, 2, new Vector2(1920, 1080), Vector2.Zero, Vector3D.Zero, Vector3D.Forward);
+            if (!capture.Matches(0, from) || !capture.Matches(1, child) ||
+                capture.Part != (from?.Part == true || child?.Part == true))
+                throw new InvalidOperationException("Preview " + suffix + " lines " + capture.Lines[0] + "/" +
+                    capture.Lines[1] + ", labels " + capture.Labels[0] + "/" + capture.Labels[1]);
             if (!valid) throw new InvalidOperationException("Measurement delivery " + suffix + " expected " + expected +
                 ", got " + _last + " " + string.Join(" ", _errors));
         }
 
         public void Dispose()
         {
+            _view.Unload();
             _client.Unload();
             _server.Unload();
             _selection.Unload();

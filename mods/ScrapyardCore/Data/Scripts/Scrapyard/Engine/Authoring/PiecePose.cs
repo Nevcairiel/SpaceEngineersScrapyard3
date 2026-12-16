@@ -32,10 +32,16 @@ namespace Scrapyard.Engine.Authoring
             if (grid == null || grid.Blocks <= 0)
                 return name + " reference grid is missing or empty.";
 
+            return Recover(grid.ToPiece, pose.GridWorld, name, out world);
+        }
+
+        internal static string Recover(MatrixD local, MatrixD current, string name, out MatrixD world)
+        {
+            world = default(MatrixD);
             MatrixD toPiece, gridWorld;
-            if (!Rigid(grid.ToPiece, out toPiece))
+            if (!Rigid(local, out toPiece))
                 return name + " reference has an invalid transform into its piece.";
-            if (!Rigid(pose.GridWorld, out gridWorld))
+            if (!Rigid(current, out gridWorld))
                 return name + " reference has an invalid world transform.";
 
             // gridWorld = toPiece * world. Rotate the small pivot offset before subtracting.

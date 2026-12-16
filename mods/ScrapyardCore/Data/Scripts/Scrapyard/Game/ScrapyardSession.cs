@@ -153,7 +153,7 @@ namespace Scrapyard.Game
         public ScrapyardSession()
         {
             foreach (var guard in new[] { _trackerGuard, _spawnsGuard, _directorGuard, _lootGuard, _signalGuard,
-                _linkGuard, _receiveGuard, _drawGuard, _listenGuard, _reportsGuard, _selectionGuard })
+                _linkGuard, _receiveGuard, _drawGuard, _listenGuard, _reportsGuard, _selectionGuard, _previewGuard })
                 guard.Write = Important;
             _trackerCaught = e => _trackerGuard.Caught(e, _updates);
             _directorCaught = e => _directorGuard.Caught(e, _updates);
@@ -560,6 +560,8 @@ namespace Scrapyard.Game
                 try { _selection.Sweep(); }
                 catch (Exception e) { _selectionGuard.Caught(e, _updates); }
             }
+            try { _measureView?.Update(_updates); }
+            catch (Exception e) { _previewGuard.Caught(e, _updates); }
             UpdateEngine(Tracking, _directorUpdate, Spawns, _trackerCaught, _directorCaught, _spawnsCaught, Loot, _lootCaught);
 
             if (_signals == null)
@@ -580,7 +582,11 @@ namespace Scrapyard.Game
 
         public override void Draw()
         {
-            if (_unloaded || _link == null || _link.Client == null || _link.Client.Enabled != true)
+            if (_unloaded) return;
+            try { DrawMeasurement(); }
+            catch (Exception e) { _previewGuard.Caught(e, _updates); }
+
+            if (_link == null || _link.Client == null || _link.Client.Enabled != true)
                 return;
             try
             {
@@ -663,6 +669,7 @@ namespace Scrapyard.Game
         protected override void UnloadData()
         {
             _unloaded = true;
+            StopMeasurementView();
             StopReports();
             // The game keeps the world variables in one dictionary for the whole process, and
             // a new world, or a save without variables, starts with the one of the world

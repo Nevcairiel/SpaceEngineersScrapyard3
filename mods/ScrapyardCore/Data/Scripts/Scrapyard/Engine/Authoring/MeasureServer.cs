@@ -18,6 +18,7 @@ namespace Scrapyard.Engine.Authoring
         {
             public SelectionOwner Owner;
             public Guid From;
+            public SelectionLoss Cause;
             public long Generation;
         }
 
@@ -31,6 +32,7 @@ namespace Scrapyard.Engine.Authoring
         private readonly Dictionary<ulong, Receipt> _receipts = new Dictionary<ulong, Receipt>();
         private long _tick, _localNumber;
         private ulong _executing;
+        private Receipt _deferred;
         private bool _closed;
         public Action<Guid, long, SelectionLoss> LocalLoss;
         public Action<MeasureAction, MeasureRole> TraceHit;
@@ -59,14 +61,32 @@ namespace Scrapyard.Engine.Authoring
             Receipt receipt;
             if (!_receipts.TryGetValue(id, out receipt) || receipt.Generation != generation) return;
             _receipts.Remove(id);
-            // Within a request the correlated reply reports the change, including a failure
-            // that leaves no parent. Do not send a second message for replacement or clear.
-            if (_closed || _executing == id || cause == SelectionLoss.Unloaded) return;
+            if (_closed || cause == SelectionLoss.Unloaded || cause == SelectionLoss.Replaced ||
+                cause == SelectionLoss.Cleared) return;
+            receipt.Cause = cause;
+            // A cancelled or timed-out child may never consume the correlated reply.
+            if (_executing == id) _deferred = receipt;
+            else NotifyLoss(receipt);
+        }
+
+        public void FlushLoss()
+        {
+            if (_deferred == null || _executing != 0 || _closed) return;
+            var receipt = _deferred;
+            _deferred = null;
+            NotifyLoss(receipt);
+        }
+
+        private void NotifyLoss(Receipt receipt)
+        {
+            var id = receipt.Owner.Id;
+            var generation = receipt.Generation;
+            var cause = receipt.Cause;
             try
             {
                 var peer = receipt.Owner.Session as ReportPeer;
                 if (peer == null) LocalLoss?.Invoke(receipt.From, generation, cause);
-                else if (peer == _peer(id) && receipt.Owner.Same(_guest(id, peer.Key)))
+                else if (peer == _peer(id) && (cause == SelectionLoss.Access || receipt.Owner.Same(_guest(id, peer.Key))))
                     _send(id, MeasureWire.Loss(peer.Key, receipt.From, generation, cause));
             }
             catch (Exception ex) { _fault(ex); }
@@ -117,8 +137,8 @@ namespace Scrapyard.Engine.Authoring
         {
             if (_closed) return;
             _queue.RemoveAll(item => item.Owner.Id == id);
-            _receipts.Remove(id);
             _selection?.Revoke(id);
+            _receipts.Remove(id);
         }
 
         public void Receive(ulong sender, bool fromServer, ulong host, byte[] data)
@@ -175,6 +195,7 @@ namespace Scrapyard.Engine.Authoring
         public void Update()
         {
             if (_closed) return;
+            FlushLoss();
             _tick++;
             if (_queue.Count == 0) return;
             var work = _queue[0];
@@ -186,6 +207,7 @@ namespace Scrapyard.Engine.Authoring
                 if (_tick < work.Deadline) Send(work.Owner, work.Request, result);
             }
             catch (Exception ex) { _fault(ex); }
+            finally { FlushLoss(); }
         }
 
         public void Unload()
@@ -196,6 +218,7 @@ namespace Scrapyard.Engine.Authoring
             TraceHit = null;
             _queue.Clear();
             _receipts.Clear();
+            _deferred = null;
         }
     }
 }

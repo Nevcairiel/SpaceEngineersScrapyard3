@@ -97,7 +97,7 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Null(MeasureWire.ReadReply(b.Concat(new byte[1]).ToArray(), q));
             foreach (double value in new[] { double.NaN, double.PositiveInfinity, -23.2, 7.0 })
             {
-                Buffer.BlockCopy(BitConverter.GetBytes(value), 0, b, b.Length - 8, 8);
+                Buffer.BlockCopy(BitConverter.GetBytes(value), 0, b, b.Length - 2 * 128 - 8, 8);
                 Assert.Null(MeasureWire.ReadReply(b, q));
             }
             result.Measured.Warning = "foo\0bar";
@@ -124,6 +124,9 @@ namespace Scrapyard.UnitTests.Authoring
             Action<MeasureResult> prepare = result =>
             {
                 if (change == "two bases") return;
+                // Exercise the base reply independently of drawing membership checks.
+                result.From.Drawing = null;
+                if (result.Measured != null) result.Measured.Drawing = null;
                 result.From.Hit = 15;
                 result.From.Count = 2;
                 result.From.Grids = 3;

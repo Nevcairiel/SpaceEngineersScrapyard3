@@ -163,7 +163,7 @@ namespace Scrapyard.Tests.Cases
                 delivery.Check(" from", tire, SelectionOutcome.Selected);
                 delivery.Check("", from, SelectionOutcome.MeasuredOnly);
             }
-            MyLog.Default.WriteLineAndConsole("ScrapyardTests: bridge delivery kept the clipboard for both wagon roles and late replies");
+            MyLog.Default.WriteLineAndConsole("ScrapyardTests: bridge delivery kept the clipboard for both wagon roles and late replies, checked preview bounds and part labels");
 
             // Teleport moves every physically attached grid, including a deck
             // locked by a magnetic plate. Release the fixture's plates first.

@@ -37,6 +37,7 @@ namespace Scrapyard.Engine.Authoring
     // Only the confirmed identities and display data survive a request. No world objects.
     public sealed class MeasureRole
     {
+        public MeasureDrawing Drawing;
         public long Hit, Reference, Cluster;
         public Vector3I? Cell;
         public int Piece, Component, Count, Grids, Groups;
@@ -50,6 +51,7 @@ namespace Scrapyard.Engine.Authoring
         {
             return new MeasureRole
             {
+                Drawing = MeasureDrawing.Capture(piece),
                 Hit = piece.Hit, Reference = piece.Reference, Cell = piece.Cell, Cluster = piece.Cluster,
                 Piece = piece.Piece, Component = piece.Component, Count = piece.Count,
                 Grids = piece.PrefabGrids, Groups = piece.PrefabGroups, Owner = piece.OwnerKey, Key = piece.Key,
@@ -76,8 +78,11 @@ namespace Scrapyard.Engine.Authoring
             if (Hit == other.Hit || Hit == other.Reference || Reference == other.Hit || Reference == other.Reference)
                 return false;
             if (Cluster == 0 || Cluster != other.Cluster || Piece != other.Piece) return true;
-            return (Part || other.Part) && Owner == other.Owner && Component != other.Component &&
-                Groups == other.Groups && Grids == other.Grids && Count + other.Count <= Grids;
+            if ((!Part && !other.Part) || Owner != other.Owner || Component == other.Component ||
+                Groups != other.Groups || Grids != other.Grids || Groups < 2) return false;
+            // Each component has at least one surviving grid. Two parts still need a base.
+            int remaining = Grids - Count - other.Count;
+            return Groups == 2 ? remaining == 0 && !(Part && other.Part) : remaining >= Groups - 2;
         }
 
         public bool Valid()
@@ -94,8 +99,10 @@ namespace Scrapyard.Engine.Authoring
                     Notice == FrameNotice.LiveHelpers;
             if (!MeasureRequest.Text(Owner, 1024) || Cluster <= 0 || Piece < 0 || Grids < Count ||
                 Groups < 0 || Groups > Grids || (Groups == 0 ? Component != -1 : Component < 0)) return false;
+            if (Groups <= 1 ? Grids != Count : Grids - Count < Groups - 1) return false;
             if (Part) return Key == null && Notice == FrameNotice.ProcessedGroup && Groups > 1 && Grids > Count;
-            return Source == FrameSource.Tracked && Key == Owner &&
+            // Tracked splits into prefab groups only when its base reference is static.
+            return Source == FrameSource.Tracked && Key == Owner && (Groups == 0 || RequiresGround) &&
                 Notice == (Groups > 1 ? FrameNotice.OtherGroupsRespawn : FrameNotice.None);
         }
     }
@@ -128,7 +135,20 @@ namespace Scrapyard.Engine.Authoring
                     result.Survey == null ? MeasureReason.Explicit :
                     result.Survey.Kind == SupportKind.Floor ? MeasureReason.Floor : MeasureReason.Terrain;
             }
+            // A bad local drawing cannot turn a usable measurement into an error.
+            if (!reply.DrawingsValid())
+            {
+                reply.From.Drawing = null;
+                if (reply.Measured != null) reply.Measured.Drawing = null;
+            }
             return reply;
+        }
+
+        private bool DrawingsValid()
+        {
+            if (From?.Drawing == null) return Measured?.Drawing == null;
+            return From.Drawing.Valid(From) && (Measured == null ||
+                Measured.Drawing != null && Measured.Drawing.Valid(Measured, From.Drawing));
         }
 
         public bool Valid(MeasureRequest request)
@@ -141,7 +161,7 @@ namespace Scrapyard.Engine.Authoring
             if (Outcome == SelectionOutcome.Cleared)
                 return request.Action == MeasureAction.Clear && Generation == 0 && From == null &&
                     Measured == null && Values == null && Reason == MeasureReason.None;
-            if (From == null || Generation <= 0 || !From.Valid()) return false;
+            if (From == null || Generation <= 0 || !From.Valid() || !DrawingsValid()) return false;
             if (Outcome == SelectionOutcome.Selected)
                 return request.Action == MeasureAction.From && Measured == null && Values == null &&
                     Reason == MeasureReason.None && MatchesOverride(From, request.Use);

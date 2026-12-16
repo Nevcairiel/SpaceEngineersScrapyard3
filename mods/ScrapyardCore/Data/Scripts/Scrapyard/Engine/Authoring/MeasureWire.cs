@@ -8,13 +8,13 @@ namespace Scrapyard.Engine.Authoring
     // The local host never enters this codec.
     public static class MeasureWire
     {
-        private const byte Ask = 1, Answer = 2, Lost = 3, Denial = 4, Access = 5;
+        private const byte Ask = 1, Answer = 2, Lost = 3, Denial = 4, Access = 5, Preview = 6, Version = 3;
         private const int Prefix = 22, Ticket = Prefix + 25;
         private const int Limit = ReportWire.MaxPacket;
 
         public static bool Family(byte[] b)
         {
-            return b != null && b.Length >= 6 && b[0] == 'S' && b[1] == 'Y' && b[2] == 'M' && b[3] == 'E' && b[4] == 2;
+            return b != null && b.Length >= 6 && b[0] == 'S' && b[1] == 'Y' && b[2] == 'M' && b[3] == 'E' && b[4] == Version;
         }
 
         private static bool At(byte[] b, int at, Guid id)
@@ -93,7 +93,7 @@ namespace Scrapyard.Engine.Authoring
 
         public static bool Matches(byte[] b, MeasureRequest q)
         {
-            return Kind(b, Answer, q.Connection) && b.Length >= Ticket && At(b, Prefix, q.Id) &&
+            return (Kind(b, Answer, q.Connection) || Kind(b, Preview, q.Connection)) && b.Length >= Ticket && At(b, Prefix, q.Id) &&
                 ReportWire.Get(b, Prefix + 16, 8) == q.Number && b[Ticket - 1] == (byte)q.Action;
         }
 
@@ -120,6 +120,7 @@ namespace Scrapyard.Engine.Authoring
                 }
                 else w.Real(m.YawRadians);
             }
+            if (result.From?.Drawing != null) w.Drawings(result.From.Drawing, result.Measured?.Drawing);
             return w.Finish();
         }
 
@@ -156,6 +157,12 @@ namespace Scrapyard.Engine.Authoring
                         break;
                     default: return null;
                 }
+                if (b[5] == Preview)
+                {
+                    if (result.From == null) return null;
+                    result.From.Drawing = r.Drawing(result.From.Count);
+                    if (result.Measured != null) result.Measured.Drawing = r.Drawing(result.Measured.Count);
+                }
                 return r.Done && result.Valid(q) ? result : null;
             }
             catch (ArgumentException) { return null; }
@@ -168,7 +175,7 @@ namespace Scrapyard.Engine.Authoring
             public Writer(byte kind, Guid key)
             {
                 _b[0] = (byte)'S'; _b[1] = (byte)'Y'; _b[2] = (byte)'M'; _b[3] = (byte)'E';
-                _b[4] = 2; _b[5] = kind;
+                _b[4] = Version; _b[5] = kind;
                 _at = 6;
                 GuidBytes(key);
             }
@@ -215,6 +222,29 @@ namespace Scrapyard.Engine.Authoring
                 if (v.Hit != v.Reference) Text(v.ReferenceName);
                 Text(v.Block); Text(v.Warning);
             }
+            public void Drawings(MeasureDrawing from, MeasureDrawing measured)
+            {
+                // Both or neither. An intact base answer is still an exportable result.
+                if (_at + 120 + 8 * from.Count + (measured == null ? 0 : 120 + 8 * measured.Count) > Limit) return;
+                _b[5] = Preview;
+                Drawing(from);
+                if (measured != null) Drawing(measured);
+            }
+            private void Drawing(MeasureDrawing d)
+            {
+                Vector(d.ToPiece.Translation); Vector(d.ToPiece.Forward); Vector(d.ToPiece.Up);
+                Point(d.Box.Min); Point(d.Box.Max); Point(d.MeasuredBox.Min); Point(d.MeasuredBox.Max);
+                for (int i = 0; i < d.Count; i++) Put(d.Member(i));
+            }
+            private void Point(Vector3 v)
+            {
+                Single(v.X); Single(v.Y); Single(v.Z);
+            }
+            private void Single(float value)
+            {
+                BitConverter.GetBytes(value).CopyTo(_b, _at);
+                _at += 4;
+            }
             public byte[] Finish()
             {
                 if (_at > Limit) return null;
@@ -250,6 +280,22 @@ namespace Scrapyard.Engine.Authoring
                 int size = (int)Get(2);
                 if (size > limit) throw new ArgumentException();
                 return size == 0 ? null : ReportWire.Utf8.GetString(_b, Take(size), size);
+            }
+            private float Single() => BitConverter.ToSingle(_b, Take(4));
+            private Vector3 Point() => new Vector3(Single(), Single(), Single());
+            public MeasureDrawing Drawing(int count)
+            {
+                if (count < 1 || count > LivePiece.MaxGrids) throw new ArgumentException();
+                var local = MatrixD.Identity;
+                local.Translation = Vector();
+                local.Forward = Vector();
+                local.Up = Vector();
+                local.Right = Vector3D.Cross(local.Forward, local.Up);
+                var box = new BoundingBox(Point(), Point());
+                var measured = new BoundingBox(Point(), Point());
+                var ids = new long[count];
+                for (int i = 0; i < count; i++) ids[i] = Get();
+                return new MeasureDrawing(local, box, measured, ids);
             }
             public MeasureRole Role()
             {

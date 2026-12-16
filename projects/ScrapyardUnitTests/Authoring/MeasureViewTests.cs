@@ -1,0 +1,333 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Scrapyard.Engine.Authoring;
+using Scrapyard.Engine.Content.Definitions;
+using Scrapyard.Engine.Prefabs;
+using Scrapyard.UnitTests.Planning;
+using VRageMath;
+using Xunit;
+
+namespace Scrapyard.UnitTests.Authoring
+{
+    public partial class SelectionTests
+    {
+        private sealed class Binding : IPreviewBinding
+        {
+            public bool Live = true;
+            public bool Changed { get; set; }
+            public int Stops;
+            public MatrixD World = MatrixD.Identity;
+            public bool TryWorld(out MatrixD reference) { reference = World; return Live; }
+            public bool Verify() => Live;
+            public void Stop() { Live = false; Stops++; }
+        }
+
+        private sealed class Canvas : IPreviewCanvas
+        {
+            public readonly List<(bool Child, PreviewLine Style, Vector3D A, Vector3D B)> Lines = new();
+            public readonly List<(bool Child, string Text, Vector2 At)> Labels = new();
+            public readonly List<Vector3D> Projected = new();
+            public int Measures;
+            public bool MissingFont, Fault;
+            public Vector3D Point = Vector3D.Zero;
+            public Vector3D Project(Vector3D world) { Projected.Add(world); return Point; }
+            public Vector2 Measure(string text)
+            {
+                Measures++;
+                return MissingFont ? Vector2.Zero : new Vector2(text.Length * 9, 17);
+            }
+            public void Text(bool child, string text, Vector2 position) => Labels.Add((child, text, position));
+            public void Line(bool child, PreviewLine style, Vector3D start, Vector3D end)
+            {
+                if (Fault) throw new InvalidOperationException();
+                Lines.Add((child, style, start, end));
+            }
+            public void Paint(MeasureView view, int hud = 1, int width = 1280)
+            {
+                Lines.Clear();
+                Labels.Clear();
+                Projected.Clear();
+                view.Draw(this, hud, new Vector2(width, 720), new Vector2(33, 75),
+                    new Vector3D(0, 0, 100), Vector3D.Forward);
+            }
+        }
+
+        private readonly Dictionary<long, Binding> _bound = new();
+        private int _attempts;
+        private long _missingId, _extra;
+        private IPreviewBinding Bind(MeasureRole role, out bool changed)
+        {
+            _attempts++;
+            changed = role.Reference == _extra;
+            if (changed || role.Reference == _missingId) return null;
+            return _bound[role.Reference] = new Binding();
+        }
+
+        private MeasureView Pair(string mode = "fixed")
+        {
+            StartDelivery();
+            Deliver("measure from");
+            _world.Target = SupportTests.Grid(2);
+            Deliver("measure " + mode);
+            var view = new MeasureView(_client, Bind);
+            view.Update(1);
+            return view;
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void PreviewFollowsReferenceAndActualBottomAcrossWire(bool upsideDown)
+        {
+            var def = PlanBuilder.Box(3, 5, 6).Static().Build();
+            def.Mod = "A";
+            def.Id = "Frame";
+            def.Pivot = new Vector3(20, 4, 3);
+            def.Up = Vector3.Up;
+            def.Forward = Vector3.Right;
+            def.Footprint = new BoxOverride { Min = new Vector3(-2, 0, -3), Max = new Vector3(4, 3, 5) };
+            _content.Structures.Add(def.Key, def);
+            var group = SupportTests.Grid(1);
+            group.Grids.Add(SupportTests.Grid(9, 1).Grids[0]);
+            group.Hit = 9;
+            group.Grids[1].Name = "Wheel";
+            var pose = MatrixD.CreateRotationY(0.76) * MatrixD.CreateRotationX(upsideDown ? Math.PI : 0.4);
+            pose.Translation = new Vector3D(8e7, -6e7, 3e7);
+            group.Grids[0].World = pose;
+            group.Grids[1].World = MatrixD.CreateTranslation(1, -2, 0) * pose;
+            _world.Target = _world.Parent = group;
+            var expected = _service.From(_local, _ray, def.Key).Parent;
+            StartDelivery();
+            Deliver("measure from as A/Frame");
+            var role = _client.From;
+            Assert.Equal(1, role.Reference);
+            Assert.Equal(9, role.Hit);
+            Assert.Equal(FrameSource.LiveOverride, role.Source);
+            var d = role.Drawing;
+            Assert.Equal(expected.Pose.Measure.Box, d.Box);
+            Assert.Equal(expected.Pose.Measure.MeasuredBox, d.MeasuredBox);
+            Assert.NotEqual(0, d.Box.Min.Y);
+            var view = new MeasureView(_client, Bind);
+            view.Update(1);
+            var canvas = new Canvas();
+            var delta = new Vector3D(3, 2, -15);
+            foreach (var shift in new[] { Vector3D.Zero, delta })
+            {
+                _bound[1].World = pose * MatrixD.CreateTranslation(shift);
+                canvas.Paint(view);
+                Assert.Equal(26, canvas.Lines.Count);
+                Assert.Equal(6, canvas.Lines.Count(x => x.Style == PreviewLine.Bottom));
+                Assert.Contains(canvas.Labels, x => x.Text.Contains("Footprint override"));
+                Assert.Contains(canvas.Labels, x => x.Text.Contains("Wheel > grid1"));
+                foreach (var box in new[] { d.Box, d.MeasuredBox })
+                {
+                    var vertices = canvas.Lines.Where(x => (x.Style == PreviewLine.Blocks) == (box == d.MeasuredBox))
+                        .SelectMany(x => new[] { x.A, x.B }).Distinct().ToList();
+                    Assert.Equal(8, vertices.Count);
+                    foreach (var corner in box.GetCorners())
+                    {
+                        var world = Vector3D.Transform(corner, expected.World) + shift;
+                        Assert.Contains(vertices, p => (world - p).Length() < 1e-6);
+                    }
+                }
+                Assert.True((canvas.Lines[0].A - Vector3D.Transform(d.Box.Min, expected.World) - shift).Length() < 1e-6);
+            }
+        }
+
+        [Theory]
+        [InlineData(10, 11)]
+        [InlineData(11, 10)]
+        [InlineData(11, 12)]
+        public void PartWarningsAndIndependentFrames(int parent, int measured)
+        {
+            StartDelivery(false, Warehouse(true));
+            _world.Target = _world.Parent = Member(parent);
+            Deliver("measure from");
+            _world.Target = Member(measured);
+            Deliver("measure");
+            var view = new MeasureView(_client, Bind);
+            view.Update(1);
+            var canvas = new Canvas();
+            canvas.Paint(view);
+            Assert.Equal(28, canvas.Lines.Count);
+            Assert.Contains(canvas.Labels, x => x.Text.Contains("Measure only") && x.Text.Contains("T/Shed"));
+            if (measured == 12)
+            {
+                Assert.Contains(_lines, line => line.Contains("prefab position"));
+                Assert.Contains(canvas.Labels, x => x.Text.Contains("Truck (1)"));
+                Assert.Contains(canvas.Labels, x => x.Text.Contains("Truck (2)"));
+            }
+            else Assert.Contains(canvas.Labels, x => x.Text.Contains("respawn"));
+            var old = canvas.Lines.ToArray();
+            _bound[11].World = MatrixD.CreateTranslation(30, 0, 0);
+            canvas.Paint(view);
+            for (int i = 0; i < old.Length; i++)
+                Assert.Equal(old[i].Child == (measured == 11) ? 30 : 0, canvas.Lines[i].A.X - old[i].A.X, 6);
+            Assert.Empty(_copies);
+        }
+
+        [Fact]
+        public void BindingRetriesOnlyOnUpdateAndNeverUsesTheLastPose()
+        {
+            _missingId = 1;
+            var view = Pair("ground");
+            var canvas = new Canvas();
+            canvas.Paint(view);
+            Assert.Equal(14, canvas.Lines.Count);
+            Assert.DoesNotContain(canvas.Labels, x => x.Text.Contains("yaw"));
+            Assert.Contains(canvas.Labels, x => x.Text.Contains("unavailable"));
+            _missingId = 0;
+            for (int i = 2; i < 31; i++) view.Update(i);
+            Assert.Equal(2, _attempts);
+            view.Update(31);
+            _bound[2].World = MatrixD.CreateRotationX(0.6);
+            canvas.Paint(view);
+            Assert.Equal(28, canvas.Lines.Count);
+            Assert.Contains(canvas.Labels, x => x.Text.Contains("Ground \u00b7 XZ and yaw") && x.Text.Contains("pitch/roll"));
+            Assert.Contains(canvas.Lines, x => x.Child && x.Style == PreviewLine.Bottom && x.A.Y != x.B.Y);
+            var parent = _bound[1];
+            parent.Live = false;
+            canvas.Paint(view);
+            Assert.DoesNotContain(canvas.Lines, x => !x.Child);
+            view.Update(32);
+            Assert.Equal(1, parent.Stops);
+            Assert.Equal(3, _attempts);
+            view.Update(61);
+            Assert.NotSame(parent, _bound[1]);
+            _bound[1].Changed = true;
+            _bound[1].Live = false;
+            view.Update(62);
+            Assert.Null(_client.Last);
+            Assert.NotNull(_client.From);
+            Assert.Null(_client.From.Drawing);
+            Assert.Equal(1, _bound[2].Stops);
+            Assert.Single(_copies);
+            canvas.Paint(view);
+            Assert.Empty(canvas.Lines);
+            Deliver("measure fixed");
+            view.Update(63);
+            Assert.True(view.Active);
+            view.Unload();
+            view.Unload();
+            Assert.All(_bound.Values, b => Assert.Equal(1, b.Stops));
+        }
+
+        [Fact]
+        public void ExtraChildNeverBindsOrChangesParentOrClipboard()
+        {
+            _extra = 2;
+            var view = Pair();
+            Assert.Null(_client.Last);
+            Assert.NotNull(_client.From.Drawing);
+            Assert.Single(_bound);
+            Assert.Single(_copies);
+            Assert.True(view.Active);
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void ReplacingAnAdminBetweenUpdateAndDrawHidesBothRoles(bool connection)
+        {
+            var view = Pair();
+            var canvas = new Canvas();
+            canvas.Paint(view);
+            Assert.NotEmpty(canvas.Lines);
+            if (connection) _world.Peer = new Scrapyard.Engine.Reports.ReportPeer(Guid.NewGuid());
+            else _world.Visitor = new object();
+            canvas.Paint(view);
+            Assert.Empty(canvas.Lines);
+            Assert.Empty(canvas.Labels);
+            Assert.Null(_client.From);
+        }
+
+        [Fact]
+        public void AccessIsRecheckedEvenWhilePaused()
+        {
+            var view = Pair();
+            var canvas = new Canvas();
+            canvas.Paint(view);
+            Assert.NotEmpty(canvas.Lines);
+            _world.Denied = true;
+            canvas.Paint(view);
+            Assert.Empty(canvas.Lines);
+            Assert.Empty(canvas.Labels);
+            _world.Denied = false;
+            view.Update(2);
+            Assert.Null(_client.From);
+            Assert.All(_bound.Values, b => Assert.Equal(1, b.Stops));
+        }
+
+        [Fact]
+        public void LayoutProtectsReticleAndCachesWidthsWithoutExtendingTime()
+        {
+            var view = Pair();
+            var canvas = new Canvas();
+            canvas.Paint(view, 0);
+            Assert.Empty(canvas.Lines);
+            canvas.Paint(view, 1, 0);
+            Assert.Empty(canvas.Labels);
+            view.Draw(null, 1, new Vector2(1280, 720), Vector2.Zero, Vector3D.Zero, Vector3D.Forward);
+            canvas.MissingFont = true;
+            canvas.Paint(view);
+            Assert.Empty(canvas.Labels);
+            canvas.MissingFont = false;
+            canvas.Paint(view);
+            Assert.DoesNotContain(canvas.Labels, x => x.Text.Contains("Helper blocks"));
+            Assert.Contains(_lines, line => line.Contains("Helper blocks"));
+            var tags = canvas.Labels.Where(x => x.Text == "[F] From" || x.Text == "[M] Measured").ToArray();
+            Assert.Equal(2, tags.Length);
+            Assert.True(Math.Abs(tags[0].At.Y - tags[1].At.Y) >= 17);
+            Assert.All(tags, x => Assert.True(x.At.Y + 17 <= 75 + 360 - 28));
+            canvas.Point = new Vector3D(0, -55.0 / 360, 0);
+            canvas.Paint(view);
+            Assert.Contains(canvas.Labels, x => x.Text == "[M] Measured");
+            Assert.DoesNotContain(canvas.Labels, x => x.Text == "[M] Measured" &&
+                x.At.Y < 75 + 360 + 28 && x.At.Y + 17 > 75 + 360 - 28);
+            int measures = canvas.Measures;
+            canvas.Paint(view, 2);
+            Assert.Equal(measures, canvas.Measures);
+            view.Draw(canvas, 1, new Vector2(1280, 1024), new Vector2(33, 75), Vector3D.Zero, Vector3D.Forward);
+            Assert.True(canvas.Measures > measures);
+            measures = canvas.Measures;
+            canvas.Paint(view, 1, 800);
+            Assert.True(canvas.Measures > measures);
+            Assert.All(canvas.Labels, x =>
+            {
+                Assert.InRange(x.At.X, 33, 833 - x.Text.Length * 9);
+                Assert.InRange(x.At.Y, 75, 795 - 17);
+            });
+            Assert.All(canvas.Labels.GroupBy(x => x.Child), group => Assert.InRange(group.Count(), 1, 5));
+            _bound[1].World = _bound[2].World = MatrixD.CreateTranslation(0, 0, 200);
+            canvas.Paint(view);
+            Assert.Empty(canvas.Projected);
+            Assert.NotEmpty(canvas.Labels);
+            _bound[2].World = MatrixD.Identity;
+            canvas.Point = new Vector3D(double.NaN);
+            canvas.Paint(view);
+            Assert.DoesNotContain(canvas.Labels, x => x.Text == "[M] Measured");
+            canvas.Fault = true;
+            Assert.Throws<InvalidOperationException>(() => canvas.Paint(view));
+            Assert.NotNull(_client.Last);
+            for (int i = 0; i < 1200; i++) { _client.Update(); view.Update(i + 2); }
+            Assert.Null(_client.Last);
+            Assert.NotNull(_client.From);
+            Assert.Single(_copies);
+        }
+
+        [Fact]
+        public void MeasurementDrawingIsIndependentOfSignalSettings()
+        {
+            string code = File.ReadAllText(Path.Combine(RepositoryPaths.EngineSource, "..", "Game", "ScrapyardSession.cs"));
+            string draw = code.Substring(code.IndexOf("public override void Draw()", StringComparison.Ordinal));
+            Assert.True(draw.IndexOf("try { DrawMeasurement(); }", StringComparison.Ordinal) <
+                draw.IndexOf("if (_link == null", StringComparison.Ordinal));
+            Assert.Contains("try { DrawMeasurement(); }", draw);
+            Assert.Contains("_previewGuard.Caught", draw);
+            Assert.Contains("_drawGuard.Caught", draw);
+            Assert.Contains("StopMeasurementView();", code);
+        }
+    }
+}

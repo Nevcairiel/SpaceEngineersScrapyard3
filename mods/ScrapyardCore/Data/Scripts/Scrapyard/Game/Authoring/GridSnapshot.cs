@@ -15,7 +15,7 @@ namespace Scrapyard.Game.Authoring
     internal sealed partial class SelectionWorld
     {
         // GetGrids visits every member. Retain one overflow entry to reject the whole read.
-        private sealed class Members : List<IMyCubeGrid>, ICollection<IMyCubeGrid>
+        internal sealed class Members : List<IMyCubeGrid>, ICollection<IMyCubeGrid>
         {
             void ICollection<IMyCubeGrid>.Add(IMyCubeGrid grid)
             {

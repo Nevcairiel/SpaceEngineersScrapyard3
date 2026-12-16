@@ -26,7 +26,7 @@ namespace Scrapyard.Engine.Authoring
 
         private static string Name(string name) => CommandWire.Fit(ReportText.Safe(name), 30);
 
-        private static string[] Names(MeasureRole from, MeasureRole child)
+        internal static string[] Names(MeasureRole from, MeasureRole child)
         {
             var names = new[] { Name(from.HitName), from.Hit == from.Reference ? null : Name(from.ReferenceName),
                 child == null ? null : Name(child.HitName),
@@ -55,6 +55,12 @@ namespace Scrapyard.Engine.Authoring
             if (role.Source == FrameSource.Tracked) lines.Add("Definition  " + LivePiece.Label(role.Owner));
         }
 
+        internal static string Reason(MeasureReason reason)
+        {
+            return reason == MeasureReason.Explicit ? "manual" : reason == MeasureReason.Floor ? "grid support" :
+                reason == MeasureReason.Static ? "static child" : "terrain support";
+        }
+
         public static void Show(MeasureResult result, Action<string> display)
         {
             var lines = new List<string>();
@@ -64,9 +70,7 @@ namespace Scrapyard.Engine.Authoring
                 if (result.Outcome == SelectionOutcome.MeasuredOnly)
                     lines.Add("Measure only (" + (result.From.Part ? child.Part ? "both parts" : "From part" : "Measured part") + ")");
                 var m = result.Values;
-                string reason = result.Reason == MeasureReason.Explicit ? "manual" :
-                    result.Reason == MeasureReason.Floor ? "grid support" :
-                    result.Reason == MeasureReason.Static ? "static child" : "terrain support";
+                string reason = Reason(result.Reason);
                 lines.Add(m.Mode + " \u00b7 " + reason);
             }
             var names = Names(result.From, child);

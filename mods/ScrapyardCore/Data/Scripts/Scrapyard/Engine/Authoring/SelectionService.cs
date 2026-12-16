@@ -141,6 +141,11 @@ namespace Scrapyard.Engine.Authoring
                 {
                     if (!Allowed(saved.Owner)) Drop(saved, _closed ? SelectionLoss.Unloaded : SelectionLoss.Access);
                     else if (!saved.Watch.Current) Drop(saved, saved.Watch.Cause);
+                    else
+                    {
+                        var loss = saved.Identity.MappingLoss(_table);
+                        if (loss != SelectionLoss.None) Drop(saved, loss);
+                    }
                 }
                 catch (Exception ex) { if (first == null) first = ex; }
             }

@@ -21,7 +21,7 @@ namespace Scrapyard.Game.Authoring
             try
             {
                 group.OnReleased += Released;
-                group.OnGridAdded += Changed;
+                group.OnGridAdded += Added;
                 group.OnGridRemoved += Changed;
                 foreach (var grid in members)
                 {
@@ -43,14 +43,14 @@ namespace Scrapyard.Game.Authoring
             Stop();
         }
 
-        // Only on a request. The idle sweep needs only the event flag and owner.
+        // Verify on server requests and on client binding updates. The server sweep uses event flags.
         public bool Verify()
         {
             if (_stopped) return false;
             foreach (var grid in _members)
             {
                 IMyEntity found;
-                if (grid.MarkedForClose || grid.Closed || !MyAPIGateway.Entities.TryGetEntityById(grid.EntityId, out found)
+                if (grid.MarkedForClose || grid.Closed || !grid.InScene || !MyAPIGateway.Entities.TryGetEntityById(grid.EntityId, out found)
                     || found != grid || grid.GetGridGroup(GridLinkTypeEnum.Mechanical) != _group) return false;
             }
             return true;
@@ -61,7 +61,7 @@ namespace Scrapyard.Game.Authoring
             if (_stopped) return;
             _stopped = true;
             _group.OnReleased -= Released;
-            _group.OnGridAdded -= Changed;
+            _group.OnGridAdded -= Added;
             _group.OnGridRemoved -= Changed;
             _group = null;
             foreach (var grid in _members)
@@ -74,6 +74,13 @@ namespace Scrapyard.Game.Authoring
         }
 
         private void Released(IMyGridGroupData group) { Lost(SelectionLoss.Membership); }
+        public bool ExtraMember { get; private set; }
+        private void Added(IMyGridGroupData group, IMyCubeGrid grid, IMyGridGroupData other)
+        {
+            ExtraMember = grid != null && !_members.Contains(grid);
+            Lost(SelectionLoss.Membership);
+        }
+
         private void Changed(IMyGridGroupData group, IMyCubeGrid grid, IMyGridGroupData other) { Lost(SelectionLoss.Membership); }
         private void Closing(IMyEntity entity) { Lost(SelectionLoss.Closed); }
         private void Split(IMyCubeGrid first, IMyCubeGrid second) { Lost(SelectionLoss.Split); }

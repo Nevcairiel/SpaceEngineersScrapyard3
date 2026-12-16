@@ -17,8 +17,8 @@ namespace Scrapyard.Tests.Cases
         {
             ScrapyardSession session;
             if (!MyAPIGateway.Session.TryGetComponentByInterfaceType(out session) ||
-                !session.CommandsListening || !session.SignalsListening || session.HasSignalClient)
-                return Fail(context, "expected both handlers and no signal client or display");
+                !session.CommandsListening || !session.SignalsListening || session.HasSignalClient || session.HasMeasureView)
+                return Fail(context, "expected both handlers and no signal or measurement display");
 
             var multiplayer = MyAPIGateway.Multiplayer;
             long rejected = session.SignalRejections;
