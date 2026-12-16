@@ -65,6 +65,7 @@ namespace Scrapyard.UnitTests.Authoring
                 grid.World = MatrixD.CreateRotationY(spin * Math.PI / 180) * MatrixD.CreateRotationZ(Math.PI / 2 - tilt);
                 grid.World.Translation = origin;
                 var b = SupportEnvelope.Project(group, origin, Vector3D.Right, Vector3D.Up, Vector3D.Backward);
+                Assert.Equal(b.Min.Y, SupportEnvelope.Lowest(group, origin, Vector3D.Up), 8);
                 Assert.Equal(-half * (diameter * Math.Cos(tilt) + Math.Sin(tilt)), b.Min.Y, 8);
                 Assert.Equal(half * (diameter * Math.Sin(tilt) + Math.Cos(tilt)), b.Max.X, 8);
                 Assert.Equal(half * diameter, b.Max.Z, 8);
@@ -82,6 +83,7 @@ namespace Scrapyard.UnitTests.Authoring
             grid.Wheels.Add(grid.Data.Blocks[0].Min);
             var box = SupportEnvelope.Project(group, Vector3D.Zero, Vector3D.Right, Vector3D.Up, Vector3D.Backward);
             Assert.Equal(-0.75 * Math.Sqrt(2), box.Min.Y, 8);
+            Assert.Equal(box.Min.Y, SupportEnvelope.Lowest(group, Vector3D.Zero, Vector3D.Up), 8);
             grid.RoundWheels.Add(grid.Data.Blocks[0].Min,
                 new BoundingBoxD(new Vector3D(-0.8, -0.5, -0.7), new Vector3D(0.7, 0.3, 0.7)));
             box = SupportEnvelope.Project(group, Vector3D.Zero, Vector3D.Right, Vector3D.Up, Vector3D.Backward);
@@ -89,7 +91,7 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Equal(0.5, box.Max.X, 8);
             Assert.Equal(-0.8, grid.SupportBounds().Value.Min.X, 8);
             grid.Data.Blocks.Add(new BlockData { Min = new Vector3I(-4, 0, -4) });
-            grid.Models = new BoundingBoxD(Vector3D.Zero, new Vector3D(1, 5, 1));
+            grid.AddModel(grid.Data.Blocks[1], new BoundingBoxD(Vector3D.Zero, new Vector3D(1, 5, 1)));
             box = SupportEnvelope.Project(group, Vector3D.Zero, Vector3D.Right, Vector3D.Up, Vector3D.Backward);
             Assert.Equal(-5, box.Min.X, 8);
             Assert.Equal(-2.25 * Math.Sqrt(2), box.Min.Y, 8);

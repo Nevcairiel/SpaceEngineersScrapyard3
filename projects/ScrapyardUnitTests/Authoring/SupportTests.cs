@@ -339,7 +339,7 @@ namespace Scrapyard.UnitTests.Authoring
         public void SupportBoundsIncludeProtrudingModelsWithoutChangingCells()
         {
             var grid = _group.Grids[0];
-            grid.Models = new BoundingBoxD(new Vector3D(0, -0.6, 0), new Vector3D(0.5, 0.5, 2.2));
+            grid.AddModel(grid.Data.Blocks[0], new BoundingBoxD(new Vector3D(0, -0.6, 0), new Vector3D(0.5, 0.5, 2.2)));
             var bounds = grid.SupportBounds().Value;
             Assert.Equal(new Vector3D(-0.25, -0.6, -0.25), bounds.Min);
             Assert.Equal(new Vector3D(1.75, 0.5, 2.2), bounds.Max);

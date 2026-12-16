@@ -150,11 +150,35 @@ namespace Scrapyard.Tests.Cases
                     }
                     if (result.Pin == null || result.Pin.Placement.OnGround != terrain)
                         throw new InvalidOperationException(detail);
+                    if (tracked && !terrain && age == 360)
+                        CheckTippedTruck(world, owner, ray, result.Child.Pose);
                     var manual = service.Measure(owner, ray, terrain ? PinMode.Ground : PinMode.Fixed);
                     if (manual.Pin == null || manual.Pin.Xml != result.Pin.Xml) throw new InvalidOperationException(detail);
                 }
             }
             finally { service.Unload(); planets.Unload(); }
+        }
+
+        // Replay the Hangar B roll on a detached snapshot of the real processed truck.
+        // Leave the actual fixture upright for the normal support and export checks.
+        private static void CheckTippedTruck(SelectionWorld world, SelectionOwner owner, SelectionRay ray, PiecePose pose)
+        {
+            Vector3D end;
+            LiveGroup truck;
+            if (!ray.End(out end) || world.Pick(owner, ray.Origin, end, out truck) != null || truck.Grids.Count != 1)
+                throw new InvalidOperationException("Missing truck snapshot");
+            var tipped = MatrixD.CreateWorld(Vector3D.Zero,
+                new Vector3D(0.004257233, -0.0000000708138046, -0.99999094),
+                new Vector3D(-0.9703225, -0.241779238, -0.004130909));
+            var grid = truck.Grids[0];
+            grid.World = pose.Measure.Grids[pose.Reference].ToPiece * tipped;
+            double low = SupportEnvelope.Lowest(truck, Vector3D.Zero, Vector3D.Up);
+            var broad = SupportEnvelope.Project(truck, Vector3D.Zero, Vector3D.Right, Vector3D.Up, Vector3D.Backward);
+            double difference = low - broad.Min.Y;
+            MyLog.Default.WriteLineAndConsole("ScrapyardTests: farm-support tipped truck models=" +
+                grid.Models.Count + " empty corner (m)=" + difference);
+            if (grid.Models.Count < 2 || !(difference > 0.11 && difference < 0.13))
+                throw new InvalidOperationException("Expected 121 mm of empty space below the tipped truck");
         }
 
         private void Cleanup()

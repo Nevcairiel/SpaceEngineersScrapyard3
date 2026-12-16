@@ -72,6 +72,9 @@ namespace Scrapyard.Game.Authoring
                     if (data == null) return "Unsupported live block geometry on grid " + grid.EntityId + ".";
                     item.Data.Blocks.Add(data);
                     if (SolidCube(block)) item.SolidCells.Add(block.Min);
+                    if (block.FatBlock == null) continue;
+                    var model = BoundingBoxD.CreateInvalid();
+                    IncludeModel(ref model, block.FatBlock);
                     if (block.FatBlock is IMyWheel)
                     {
                         item.Wheels.Add(block.Min);
@@ -81,18 +84,11 @@ namespace Scrapyard.Game.Authoring
                         var definition = (MyCubeBlockDefinition)block.BlockDefinition;
                         if (definition.Context != null && definition.Context.IsBaseGame && data.Size.X == data.Size.Z)
                         {
-                            var model = BoundingBoxD.CreateInvalid();
-                            IncludeModel(ref model, block.FatBlock);
                             item.RoundWheels.Add(block.Min, model);
                             continue;
                         }
                     }
-                    if (block.FatBlock != null)
-                    {
-                        var models = item.Models ?? BoundingBoxD.CreateInvalid();
-                        IncludeModel(ref models, block.FatBlock);
-                        item.Models = models;
-                    }
+                    item.AddModel(data, model);
                 }
                 group.Grids.Add(item);
             }

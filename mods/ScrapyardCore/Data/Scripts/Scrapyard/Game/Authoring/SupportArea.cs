@@ -108,7 +108,8 @@ namespace Scrapyard.Game.Authoring
             // Clearance below the whole build is sufficient even on half blocks,
             // ramps and damaged floors. Include all actual corners on tilted decks.
             var up = -down;
-            double low = SupportEnvelope.Project(child, hit.Point, Vector3D.Zero, up, Vector3D.Zero).Min.Y;
+            double low = SupportEnvelope.Lowest(child, hit.Point, up);
+            if (double.IsNaN(low) || double.IsInfinity(low)) return false;
             var plane = hit.Point + up * low;
             var bounds = SupportEnvelope.Project(child, Vector3D.Zero, Vector3D.UnitX, Vector3D.UnitY, Vector3D.UnitZ);
             var voxel = (IMyVoxelBase)terrain;
@@ -126,15 +127,19 @@ namespace Scrapyard.Game.Authoring
             if (ClearAbove(data, size, start - plane, up)) return true;
             // Only a continuous, intact layer can substitute for whole-build clearance.
             Vector3D face, normal;
-            return low < 0 && Layer(child, deck, hit, down, out face, out normal) &&
+            return Layer(child, deck, hit, down, low, out face, out normal) &&
                 ClearAbove(data, size, start - face, normal);
         }
 
-        private static bool Layer(LiveGroup child, IMyCubeGrid deck, SurfaceHit hit, Vector3D down,
-            out Vector3D plane, out Vector3D up)
+        internal static bool Layer(LiveGroup child, IMyCubeGrid deck, SurfaceHit hit, Vector3D down,
+            double low, out Vector3D plane, out Vector3D up)
         {
             plane = up = Vector3D.Zero;
             if (Vector3D.Dot(hit.Normal, -down) < 0.96) return false;
+            // Keep the original broad-box gate. A tilted deck can still separate the
+            // build from uphill terrain even when every occupied box clears the hit.
+            if (low >= 0 && SupportEnvelope.Project(child, hit.Point, Vector3D.Zero, -down, Vector3D.Zero).Min.Y >= 0)
+                return false;
             var cell = deck.WorldToGridInteger(hit.Point - hit.Normal * 0.04);
             var centre = deck.GridIntegerToWorld(cell);
             var matrix = deck.WorldMatrix;

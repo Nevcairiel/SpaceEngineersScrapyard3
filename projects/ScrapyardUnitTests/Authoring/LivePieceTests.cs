@@ -57,7 +57,7 @@ namespace Scrapyard.UnitTests.Authoring
         [Theory]
         [InlineData(0, "Detached")]
         [InlineData(1, "Missing prefab")]
-        [InlineData(2, "Mixed")]
+        [InlineData(2, "tracks only part of this build")]
         [InlineData(3, "different")]
         [InlineData(4, "different")]
         [InlineData(5, "index")]
@@ -86,6 +86,28 @@ namespace Scrapyard.UnitTests.Authoring
             var table = Table();
             if (change == 10) _record.Placing = true;
             Assert.Contains(expected, LivePiece.Resolve(_group, null, _content, table, out var result));
+            Assert.Null(result);
+        }
+
+        [Fact]
+        public void DamageToTheFirstGridExplainsPartialTrackingWithoutAnEntityId()
+        {
+            _record.Grids[1].Ownable = true; // Keep the remaining grid tracked after the split.
+            var table = Table();
+            table.Untrack(10);
+            Assert.Equal("Scrapyard tracks only part of this build. It may have been damaged or modified. Try measuring an intact copy.",
+                LivePiece.Resolve(_group, null, _content, table, out var result));
+            Assert.Null(result);
+        }
+
+        [Fact]
+        public void JoinedSpawnsExplainWhyTheGridsMustBeSeparated()
+        {
+            var other = new ClusterRecord { Id = 10 };
+            other.Grids.Add(_record.Grids[1]);
+            _record.Grids.RemoveAt(1);
+            var table = new ClusterTable(0, 11, new[] { _record, other }, new EndedCluster[0]);
+            Assert.Contains("separate Scrapyard spawns", LivePiece.Resolve(_group, null, _content, table, out var result));
             Assert.Null(result);
         }
 

@@ -6,6 +6,7 @@ using Sandbox.Game.Entities;
 using Sandbox.ModAPI;
 using Scrapyard.Engine.Authoring;
 using Scrapyard.Engine.Tracking;
+using Scrapyard.Engine.Prefabs;
 using Scrapyard.Engine.Planning;
 using Scrapyard.Game;
 using Scrapyard.Game.Authoring;
@@ -123,11 +124,41 @@ namespace Scrapyard.Tests.Cases
             Require(slab != null && slab.BlockDefinition.Id.SubtypeName == "HalfArmorBlock", "Missing half cube");
             Require(cells.Contains(new Vector3I(2, 0, 2)) && !cells.Contains(half),
                 "The floor proof must distinguish full and half cubes");
+            CheckDeckFallback(_grids["bed"]);
             ray = Wheel("cart");
             Require(world.Pick(_owner, ray.Origin, ray.Origin + ray.Direction * 4, out group) == null, "Missing cart");
             int tyres = 0;
             foreach (var member in group.Grids) tyres += member.RoundWheels.Count;
             Require(tyres == 6, "Expected six round wheel models");
+        }
+
+        private static void CheckDeckFallback(IMyCubeGrid deck)
+        {
+            // A rolled L section with a small gap on a sloping deck. Only the
+            // empty corner of its broad box projects below the contact point.
+            var child = new LiveGroup();
+            var grid = new LiveGrid();
+            child.Grids.Add(grid);
+            foreach (var cell in new[] { Vector3I.Up, Vector3I.Right, Vector3I.Up + Vector3I.Right })
+                grid.Data.Blocks.Add(new BlockData { Min = cell });
+            var frame = deck.WorldMatrix;
+            var up = Vector3D.Normalize(frame.Up + frame.Forward * 0.1);
+            var damaged = deck.GetCubeBlock(new Vector3I(4, 0, 4));
+            Require(damaged != null && !damaged.IsFullIntegrity, "Missing damaged cube");
+            foreach (var cell in new[] { Vector3I.Zero, new Vector3I(-2, 0, -3),
+                new Vector3I(2, 0, 3), new Vector3I(-3, 0, 2) })
+            {
+                var point = deck.GridIntegerToWorld(cell) + frame.Up * 0.25;
+                var hit = new SurfaceHit { Point = point, Normal = frame.Up, Id = deck.EntityId, Kind = SurfaceKind.Grid };
+                grid.World = MatrixD.CreateRotationZ(Math.PI / 4) * frame;
+                grid.World.Translation = point + frame.Up * 0.03;
+                double low = SupportEnvelope.Lowest(child, point, up);
+                Require(low > 0 && low < 0.008, "Expected a small positive gap");
+                Vector3D plane, normal;
+                bool covered = SelectionWorld.Layer(child, deck, hit, -up, low, out plane, out normal);
+                Require(covered == (cell == Vector3I.Zero), "Unexpected deck coverage at " + cell);
+            }
+            MyLog.Default.WriteLineAndConsole("ScrapyardTests: tilted deck fallback checked full, half, damaged and missing cells");
         }
 
         private void Select(SelectionRay ray)
@@ -404,7 +435,11 @@ namespace Scrapyard.Tests.Cases
             for (int x = name == "half" ? 0 : -n; x <= n; x++)
                 for (int z = -n; z <= n; z++)
                     grid.CubeBlocks.Add(Armour(x, 0, z));
-            if (name == "bed") grid.CubeBlocks[0].SubtypeName = "HalfArmorBlock";
+            if (name == "bed")
+            {
+                grid.CubeBlocks[0].SubtypeName = "HalfArmorBlock";
+                grid.CubeBlocks[grid.CubeBlocks.Count - 1].IntegrityPercent = 0.8f;
+            }
             if (name == "gear")
             {
                 grid.CubeBlocks.Clear();

@@ -21,16 +21,25 @@ namespace Scrapyard.Engine.Authoring
         public readonly HashSet<Vector3I> Wheels = new HashSet<Vector3I>();
         public readonly HashSet<Vector3I> SolidCells = new HashSet<Vector3I>();
         public readonly Dictionary<Vector3I, BoundingBoxD> RoundWheels = new Dictionary<Vector3I, BoundingBoxD>();
-        // Model bounds in grid coordinates supplement the occupied cells for
-        // contact checks only. They never change the exported frame.
-        public BoundingBoxD? Models;
+        // Retain protrusions separately. Joining them would invent empty
+        // corners on a tilted grid. These never change the exported frame.
+        public readonly List<BoundingBoxD> Models = new List<BoundingBoxD>();
+
+        public void AddModel(BlockData block, BoundingBoxD model)
+        {
+            var cells = GridBoxes.OfBlock(Data, block);
+            if (model.Min.X >= cells.Min.X && model.Max.X <= cells.Max.X &&
+                model.Min.Y >= cells.Min.Y && model.Max.Y <= cells.Max.Y &&
+                model.Min.Z >= cells.Min.Z && model.Max.Z <= cells.Max.Z) return;
+            Models.Add(model);
+        }
 
         public BoundingBoxD? SupportBounds()
         {
             var cells = GridBoxes.Of(Data, null);
             if (!cells.HasValue) return null;
             var box = new BoundingBoxD(cells.Value.Min, cells.Value.Max);
-            if (Models.HasValue) box.Include(Models.Value);
+            foreach (var model in Models) box.Include(model);
             foreach (var model in RoundWheels.Values) box.Include(model);
             return box;
         }
@@ -167,7 +176,10 @@ namespace Scrapyard.Engine.Authoring
                 TrackedGrid row;
                 var found = table.Find(grid.Id, out row);
                 if (j == 0) record = found;
-                if (found != record) return "Mixed tracking on grid " + grid.Id + ".";
+                if (found != record)
+                    return found == null || record == null
+                        ? "Scrapyard tracks only part of this build. It may have been damaged or modified. Try measuring an intact copy."
+                        : "These connected grids came from separate Scrapyard spawns. Disconnect them before measuring.";
                 if (found == null) continue;
                 if (row.Grid == -1) return "Detached grid. Aim at the original section of " + Label(row.Structure) + ".";
                 if (row.Grid < 0 || row.Piece < 0 || string.IsNullOrEmpty(row.Structure))
