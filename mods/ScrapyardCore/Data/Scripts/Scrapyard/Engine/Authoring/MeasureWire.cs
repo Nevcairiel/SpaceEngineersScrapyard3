@@ -8,7 +8,7 @@ namespace Scrapyard.Engine.Authoring
     // The local host never enters this codec.
     public static class MeasureWire
     {
-        private const byte Ask = 1, Answer = 2, Lost = 3, Denial = 4, Access = 5, Preview = 6, Version = 3;
+        private const byte Ask = 1, Answer = 2, Lost = 3, Denial = 4, Access = 5, Preview = 6, Version = 5;
         private const int Prefix = 22, Ticket = Prefix + 25;
         private const int Limit = ReportWire.MaxPacket;
 
@@ -208,7 +208,7 @@ namespace Scrapyard.Engine.Authoring
             public void Role(MeasureRole v)
             {
                 Put((int)v.Source, 1); Put((int)v.Notice, 1);
-                Put((v.Moving ? 1 : 0) | (v.RequiresGround ? 2 : 0) | (v.Cell.HasValue ? 4 : 0), 1);
+                Put((v.Moving ? 1 : 0) | (v.RequiresGround ? 2 : 0) | (v.Cell.HasValue ? 4 : 0) | (v.Check == null ? 0 : 8) | (v.FrameIssue ? 16 : 0), 1);
                 Put(v.Hit); Put(v.Reference); Put(v.Cluster);
                 if (v.Cell.HasValue)
                 {
@@ -221,6 +221,11 @@ namespace Scrapyard.Engine.Authoring
                 Text(v.HitName);
                 if (v.Hit != v.Reference) Text(v.ReferenceName);
                 Text(v.Block); Text(v.Warning);
+                var check = v.Check;
+                if (check == null) return;
+                Put(check.Suggestion ? 1 : 0, 1); Put(check.Unknown ? 1 : 0, 1);
+                Put(check.Groups, 4); Put(check.Excluded, 2);
+                Real(check.Metres); Real(check.Turn); Real(check.Lift); Text(check.Hint);
             }
             public void Drawings(MeasureDrawing from, MeasureDrawing measured)
             {
@@ -301,7 +306,8 @@ namespace Scrapyard.Engine.Authoring
             {
                 var v = new MeasureRole { Source = (FrameSource)Get(1), Notice = (FrameNotice)Get(1) };
                 int flags = (int)Get(1);
-                if (flags > 7) throw new ArgumentException();
+                if (flags > 31) throw new ArgumentException();
+                v.FrameIssue = (flags & 16) != 0;
                 v.Moving = (flags & 1) != 0; v.RequiresGround = (flags & 2) != 0;
                 v.Hit = Get(); v.Reference = Get(); v.Cluster = Get();
                 if ((flags & 4) != 0) v.Cell = new Vector3I((int)Get(4), (int)Get(4), (int)Get(4));
@@ -312,6 +318,14 @@ namespace Scrapyard.Engine.Authoring
                 v.HitName = Text(512);
                 v.ReferenceName = v.Hit == v.Reference ? v.HitName : Text(512);
                 v.Block = Text(512); v.Warning = Text(1024);
+                if ((flags & 8) != 0)
+                {
+                    long suggestion = Get(1);
+                    long unknown = Get(1);
+                    if (suggestion > 1 || unknown > 1) throw new ArgumentException();
+                    v.Check = new FrameCheck { Suggestion = suggestion == 1, Unknown = unknown == 1, Groups = (int)Get(4),
+                        Excluded = (int)Get(2), Metres = Real(), Turn = Real(), Lift = Real(), Hint = Text(1024) };
+                }
                 return v;
             }
         }

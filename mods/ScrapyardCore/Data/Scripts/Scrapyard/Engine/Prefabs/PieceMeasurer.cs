@@ -25,10 +25,11 @@ namespace Scrapyard.Engine.Prefabs
         }
 
         // A live group is already in the world. Keep its actual static flags (including
-        // small static decks) and all blocks, independent of the named prefab's processing.
-        public static PieceMeasure Live(PrefabData group, StructureDef frame, List<PieceProblem> problems)
+        // small static decks). Only the placement bounds exclude helpers.
+        public static PieceMeasure Live(PrefabData group, StructureDef frame, List<PieceProblem> problems,
+            IList<ICollection<int>> removed = null)
         {
-            return MeasureCore(group, frame, null, null, problems, true);
+            return MeasureCore(group, frame, removed, null, problems, true);
         }
 
         private static PieceMeasure MeasureCore(PrefabData prefab, StructureDef structure, IList<ICollection<int>> removed,
@@ -125,9 +126,20 @@ namespace Scrapyard.Engine.Prefabs
             else if (!SetStatics(prefab, structure, removed, piece, problems))
                 return null;
 
-            if (!live && piece.HasStatic)
-                piece.Components = GridLinks.Components(prefab, removed);
-            MatrixD rotation = Rotation(prefab, structure, piece, problems);
+            if (!live)
+            {
+                piece.FileMain = OrientationPick.MainGrid(prefab);
+                var components = GridLinks.Components(prefab, removed);
+                if (piece.HasStatic) piece.Components = components;
+                if (components != null)
+                {
+                    var surviving = new HashSet<int>();
+                    for (int i = 0; i < components.Length; i++)
+                        if (piece.Grids[i].Blocks > 0) surviving.Add(components[i]);
+                    piece.FileGroups = surviving.Count;
+                }
+            }
+            MatrixD rotation = Rotation(prefab, structure, piece, problems, live);
             SetBoxesAndFrame(prefab, structure, removed, piece, rotation, problems);
             return piece;
         }
@@ -179,7 +191,7 @@ namespace Scrapyard.Engine.Prefabs
         }
 
         // The piece's orientation in the prefab file's coordinates.
-        private static MatrixD Rotation(PrefabData prefab, StructureDef structure, PieceMeasure piece, List<PieceProblem> problems)
+        private static MatrixD Rotation(PrefabData prefab, StructureDef structure, PieceMeasure piece, List<PieceProblem> problems, bool live)
         {
             if (structure.Up != null && structure.Forward != null)
             {
@@ -204,7 +216,9 @@ namespace Scrapyard.Engine.Prefabs
 
             if (pick.Ambiguous)
             {
-                Warning(problems, "the prefab has several blocks that are equally good to take its orientation from, and they face different ways. The first is used ("
+                Warning(problems, live
+                    ? "Several equally good controls face different ways. Using the first. Set Up and Forward on the structure to choose."
+                    : "the prefab has several blocks that are equally good to take its orientation from, and they face different ways. The first is used ("
                     + piece.SourceBlock + "). Set Up and Forward on the structure to choose");
             }
 

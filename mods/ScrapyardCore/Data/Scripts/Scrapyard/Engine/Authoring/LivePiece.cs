@@ -95,9 +95,12 @@ namespace Scrapyard.Engine.Authoring
 
         public long Member(int index) => _ids[index];
 
+        public bool FrameIssue { get; private set; }
+        public FrameCheck Check { get; private set; }
         internal static string Label(string text)
         {
-            return ReportText.Safe(text == null || text.Length <= 128 ? text : text.Substring(0, char.IsHighSurrogate(text[126]) ? 126 : 127) + "\u2026");
+            if (text == null) return "(unnamed)";
+            return ReportText.Safe(text.Length <= 128 ? text : text.Substring(0, char.IsHighSurrogate(text[126]) ? 126 : 127) + "\u2026");
         }
 
         // Match the first strictly largest surviving builder, including unknown blocks.
@@ -131,14 +134,14 @@ namespace Scrapyard.Engine.Authoring
             return best < 0 ? SpawnReference(measure) : best;
         }
 
-        public static string Resolve(LiveGroup group, string use, ContentRegistry content, ClusterTable table, out LivePiece result)
+        public static string Resolve(LiveGroup group, string use, ContentRegistry content, ClusterTable table, out LivePiece result, bool suggestParent = false)
         {
             result = null;
             if (content == null || table == null) return "Content or tracking unavailable.";
             if (group == null || group.Grids.Count == 0 || group.Grids.Count > MaxGrids || group.Hit == 0)
                 return "Missing or oversized mechanical group.";
             var piece = new LivePiece { Hit = group.Hit, Cell = group.Cell, Block = group.Cell.HasValue ? Label(group.Block) : null };
-            string failure = piece.Read(group, use, content, table);
+            string failure = piece.Read(group, use, content, table, suggestParent);
             if (failure != null) return failure;
             MatrixD world;
             failure = PiecePose.Recover(piece.Pose, "Piece", out world);
@@ -148,7 +151,34 @@ namespace Scrapyard.Engine.Authoring
             return null;
         }
 
-        private string Read(LiveGroup group, string use, ContentRegistry content, ClusterTable table)
+        // Only automatic support needs the gravity point before helper removal.
+        internal string SupportPoint(LiveGroup group, ContentRegistry content, out Vector3D point)
+        {
+            var measure = Pose.Measure;
+            var world = World;
+            if (Source == FrameSource.LiveOverride && Check.Excluded > 0)
+            {
+                var original = new PrefabData();
+                foreach (var grid in group.Grids) original.Grids.Add(grid.Data);
+                measure = PieceMeasurer.Live(original, content.Structures[Key], new List<PieceProblem>());
+                point = Vector3D.Zero;
+                if (measure == null) return "Cannot measure the original build for support.";
+                string error = PiecePose.Recover(measure.Grids[Pose.Reference].ToPiece, Pose.GridWorld, "Live support", out world);
+                if (error != null) return error;
+            }
+            point = world.Translation - Vector3D.TransformNormal(measure.PivotShift, world);
+            return null;
+        }
+
+        // The freshly read pair is used only for this measurement.
+        internal void IgnoreGroundLift()
+        {
+            if (Check == null) return;
+            Check.Lift = 0;
+            if (Check.Suggestion && !Check.Different && Check.Groups <= 1) Check = null;
+        }
+
+        private string Read(LiveGroup group, string use, ContentRegistry content, ClusterTable table, bool suggestParent)
         {
             var grids = group.Grids;
             _ids = new long[grids.Count];
@@ -212,13 +242,11 @@ namespace Scrapyard.Engine.Authoring
                 Key = requested;
             }
             if (record != null && !IsPart) return null;
-            return Live(grids, content, anyStatic);
+            return Live(grids, content, anyStatic, suggestParent);
         }
 
-        private string Live(List<LiveGrid> grids, ContentRegistry content, bool anyStatic)
+        private string Live(List<LiveGrid> grids, ContentRegistry content, bool anyStatic, bool suggestParent)
         {
-            var frame = Key == null ? new StructureDef() : content.Structures[Key];
-            if (Key != null && frame.Piece == null) return "No measure for " + Label(Key) + ".";
             var data = new PrefabData();
             foreach (var grid in grids)
             {
@@ -234,9 +262,24 @@ namespace Scrapyard.Engine.Authoring
                 data.Grids.Add(snapshot);
             }
             var problems = new List<PieceProblem>();
-            var live = PieceMeasurer.Live(data, frame, problems);
-            if (live == null) return "Cannot measure this live group.";
             int main = OrientationPick.MainGrid(data);
+            if (Key != null) Check = new FrameCheck();
+            string candidate = Key == null && !IsPart && suggestParent ? FrameCheck.Match(content, grids[main].Name) : null;
+            var frame = Key == null ? new StructureDef() : content.Structures[Key];
+            if (Key != null && frame.Piece == null) return "No measure for " + Label(Key) + ".";
+            var live = Key == null ? PieceMeasurer.Live(data, frame, problems)
+                : FrameCheck.Process(data, main, frame, content, problems, Check);
+            if (live == null) return "Cannot measure this group. Check removal rules and the main grid.";
+            if (candidate != null && MeasureRequest.Text(candidate, 1024))
+            {
+                var proposed = content.Structures[candidate];
+                var advice = new FrameCheck { Suggestion = true, Hint = candidate };
+                var corrected = proposed.Piece == null ? null :
+                    FrameCheck.Process(data, main, proposed, content, new List<PieceProblem>(), advice);
+                advice.CompareOverride(live, corrected, main);
+                if (advice.Different || advice.Groups > 1)
+                    Check = advice;
+            }
             Name = ReferenceName = Label(grids[main].Name);
             if (IsPart)
             {
@@ -248,9 +291,12 @@ namespace Scrapyard.Engine.Authoring
             {
                 Source = Key == null ? FrameSource.Live : FrameSource.LiveOverride;
                 Notice = FrameNotice.LiveHelpers;
-                Warning = "Helper blocks can shift the live bounds.";
+                Warning = Key == null ? "Helper blocks can shift the live bounds." :
+                    Check.Excluded > 0 ? "Support uses the original build, including excluded blocks." :
+                    "Live placement uses the named structure's rules.";
             }
-            if (problems.Count != 0) Warning += " " + Label(problems[0].Text);
+            FrameIssue = problems.Count != 0;
+            if (FrameIssue) Warning += " " + Label(problems[0].Text);
             Reference = grids[main].Id;
             Pose = new PiecePose(live, main, grids[main].World, anyStatic || frame.ForceStatic || (frame.Piece != null && frame.Piece.HasStatic));
             return null;

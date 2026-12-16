@@ -119,7 +119,7 @@ namespace Scrapyard.Engine.Authoring
                     result = _selection.Measure(owner, request.Ray, mode, request.Use);
                 }
                 var answer = MeasureResult.Capture(result);
-                if (!answer.Valid(request)) return MeasureResult.Failed("Invalid or oversized measurement. Use /sy measure from again.");
+                if (!answer.Valid(request)) return Failure(owner, request, "Invalid or oversized measurement.");
                 if (answer.Outcome == SelectionOutcome.Selected)
                     _receipts[owner.Id] = new Receipt { Owner = owner, Generation = answer.Generation, From = request.Id };
                 if (answer.From != null) TraceHit?.Invoke(request.Action, answer.Measured ?? answer.From);
@@ -128,9 +128,14 @@ namespace Scrapyard.Engine.Authoring
             catch (Exception ex)
             {
                 _fault(ex);
-                return MeasureResult.Failed("Measurement failed. Check the world log and select From again.");
+                return Failure(owner, request, "Measurement failed. Check the world log.");
             }
             finally { _executing = 0; }
+        }
+
+        private MeasureResult Failure(SelectionOwner owner, MeasureRequest request, string error)
+        {
+            return MeasureResult.Failed(error, request.Child ? _selection.CurrentGeneration(owner) : 0);
         }
 
         public void Revoke(ulong id)
@@ -188,7 +193,7 @@ namespace Scrapyard.Engine.Authoring
         {
             if (!Current(owner, q)) return;
             var bytes = MeasureWire.Reply(q, result) ?? MeasureWire.Reply(q,
-                MeasureResult.Failed("Measurement too long. Shorten grid names and select From again."));
+                Failure(owner, q, "Measurement too long. Shorten grid names."));
             _send(owner.Id, bytes);
         }
 

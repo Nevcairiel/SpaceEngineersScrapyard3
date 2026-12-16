@@ -30,6 +30,8 @@ namespace Scrapyard.Engine.Authoring
                 _warning = "Measure only \u00b7 spawns with " + LivePiece.Label(role.Owner) + " \u00b7 no slot";
             else if (role.Notice == FrameNotice.OtherGroupsRespawn)
                 _warning = "Other groups respawn at prefab positions";
+            else if (role.FrameIssue) _warning = "Check live frame warning in chat";
+            else if (role.Check != null) _warning = role.Check.Summary();
             if (pair != null)
             {
                 bool ground = pair.Values.Mode == PinMode.Ground;

@@ -180,13 +180,13 @@ namespace Scrapyard.Engine.Authoring
             return new SelectionResult(error);
         }
 
-        private string Pick(SelectionOwner owner, SelectionRay ray, string use, out LiveGroup group, out LivePiece piece)
+        private string Pick(SelectionOwner owner, SelectionRay ray, string use, out LiveGroup group, out LivePiece piece, bool suggestParent = false)
         {
             piece = null;
             group = null;
             Vector3D end;
             if (!ray.End(out end)) return "Invalid camera ray.";
-            return _world.Pick(owner, ray.Origin, end, out group) ?? LivePiece.Resolve(group, use, _content, _table, out piece);
+            return _world.Pick(owner, ray.Origin, end, out group) ?? LivePiece.Resolve(group, use, _content, _table, out piece, suggestParent);
         }
 
         public SelectionResult From(SelectionOwner owner, SelectionRay ray, string use = null)
@@ -196,7 +196,7 @@ namespace Scrapyard.Engine.Authoring
             if (error != null) return new SelectionResult(error);
             LiveGroup group;
             LivePiece piece;
-            error = Pick(owner, ray, use, out group, out piece);
+            error = Pick(owner, ray, use, out group, out piece, suggestParent: true);
             if (error != null) return new SelectionResult(error, old?.Generation ?? 0);
             var watch = _world.Watch(group);
             if (watch == null) return new SelectionResult("Could not watch the selected group.", old?.Generation ?? 0);
@@ -239,7 +239,7 @@ namespace Scrapyard.Engine.Authoring
                 {
                     group.Cell = id.Cell;
                     group.Block = id.Block;
-                    error = LivePiece.Resolve(group, id.Source == FrameSource.LiveOverride ? id.Key : null, _content, _table, out parent);
+                    error = LivePiece.Resolve(group, id.Source == FrameSource.LiveOverride ? id.Key : null, _content, _table, out parent, suggestParent: true);
                 }
             }
             if (error != null || !id.SameMapping(parent))
@@ -265,7 +265,9 @@ namespace Scrapyard.Engine.Authoring
             }
             else if (mode == PinMode.Auto)
             {
-                var sample = child.World.Translation - Vector3D.TransformNormal(child.Pose.Measure.PivotShift, child.World);
+                Vector3D sample;
+                error = child.SupportPoint(group, _content, out sample);
+                if (error != null) return new SelectionResult(error, saved.Generation);
                 survey = Support.Read(group, _world.Down(sample), _world);
                 if (survey.Kind == SupportKind.Uncertain)
                 {
@@ -281,7 +283,11 @@ namespace Scrapyard.Engine.Authoring
 
             Measurement values;
             if (mode == PinMode.Fixed)
+            {
+                parent.IgnoreGroundLift();
+                child.IgnoreGroundLift();
                 values = new Measurement(PiecePose.Relative(parent.World, child.World));
+            }
             else
             {
                 var from = GroundMap.CurrentPose(parent.Pose, parent.World);

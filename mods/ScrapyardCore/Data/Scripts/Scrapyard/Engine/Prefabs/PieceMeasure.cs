@@ -101,6 +101,10 @@ namespace Scrapyard.Engine.Prefabs
         /// Null for live snapshots or when the prefab cannot prove separation.</summary>
         public int[] Components;
 
+        // Original main grid and surviving groups for comparing a manual build with this file.
+        internal int FileMain = -1;
+        internal int FileGroups;
+
         /// <summary>"Type/Subtype" of the blocks left after processing, each once, in ordinal order.</summary>
         public List<string> BlockTypes = new List<string>();
     }

@@ -52,7 +52,9 @@ namespace Scrapyard.Tests.Cases
                 if (context.Tick == 300)
                 {
                     CheckDelivery();
+                    OriginalFrames.Check();
                     CheckSupportShapes();
+                    CheckTerminalReads();
                 }
                 if (context.Tick == 301) Split();
                 if (context.Tick == 306) Merge();
@@ -130,6 +132,27 @@ namespace Scrapyard.Tests.Cases
             int tyres = 0;
             foreach (var member in group.Grids) tyres += member.RoundWheels.Count;
             Require(tyres == 6, "Expected six round wheel models");
+        }
+
+        private void CheckTerminalReads()
+        {
+            var world = new SelectionWorld(null, _planets);
+            var ray = Aim(_grids["terminals"], Vector3I.Zero);
+            var times = new List<double>();
+            for (int i = 0; i < 10; i++)
+            {
+                LiveGroup group;
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                string error = world.Pick(_owner, ray.Origin, ray.Origin + ray.Direction * 4, out group);
+                clock.Stop();
+                Require(error == null && group.Grids.Count == 1 &&
+                    group.Grids[0].Data.Blocks.FindAll(b => b.Name == "Read me").Count == 144,
+                    "Lost saved terminal names: " + error);
+                times.Add(clock.Elapsed.TotalMilliseconds);
+            }
+            times.Sort();
+            MyLog.Default.WriteLineAndConsole("ScrapyardTests: live-selection 144 terminals, 10 picks ms median=" +
+                ((times[4] + times[5]) * 0.5) + " max=" + times[9]);
         }
 
         private static void CheckDeckFallback(IMyCubeGrid deck)
@@ -217,6 +240,12 @@ namespace Scrapyard.Tests.Cases
             MyLog.Default.WriteLineAndConsole("ScrapyardTests: live-selection inside bed " + inside.Failure);
             var parked = _service.Measure(_owner, Aim(_grids["gear"], Vector3I.Up), PinMode.Fixed);
             Require(parked.Pin != null && parked.Child.Count == 1, "Locked gear joined its bed: " + parked.Failure);
+            var trimmed = _service.Measure(_owner, Aim(_grids["gear"], Vector3I.Up), PinMode.Fixed, "(NPC-SY) Wheelbarrow");
+            Require(trimmed.Pin != null && trimmed.Child.Check.Excluded == 1 && trimmed.Child.Pose.Measure.Blocks == 1
+                && _gear.IsLocked && parked.Child.Pose.Measure.Blocks == 2, "Named helper removal was not virtual: " + trimmed.Failure);
+            var mismatch = _service.Measure(_owner, Wheel("cart"), PinMode.Fixed, "(NPC-SY) Wheelbarrow");
+            Require(mismatch.Pin != null && mismatch.Child.Check.Unknown && mismatch.Child.Check.Warn,
+                "A fixed pin must still warn when the cart and saved chassis differ: " + mismatch.Failure);
             var named = _service.Measure(_owner, Wheel("cart"), PinMode.Ground, "(NPC-SY) Hangar #01");
             Require(named.Pin != null && named.Child.Source == FrameSource.LiveOverride && named.Child.Pose.RequiresGround,
                 "Live named override: " + named.Failure);
@@ -388,6 +417,7 @@ namespace Scrapyard.Tests.Cases
             MatrixD site = Site(0);
             Plate("parent", site, 35, 2, true);
             Plate("air", site, 225, 1, false);
+            Plate("terminals", Site(4), 35, 6, true);
             Plate("bed", site, 10, 4, true);
             Plate("gear", site, 10.55, 0, false);
             _gear = (IMyLandingGear)_grids["gear"].GetCubeBlock(Vector3I.Zero).FatBlock;
@@ -440,10 +470,19 @@ namespace Scrapyard.Tests.Cases
                 grid.CubeBlocks[0].SubtypeName = "HalfArmorBlock";
                 grid.CubeBlocks[grid.CubeBlocks.Count - 1].IntegrityPercent = 0.8f;
             }
+            if (name == "terminals")
+            {
+                for (int x = -6; x < 6; x++)
+                    for (int z = -6; z < 6; z++)
+                        grid.CubeBlocks.Add(new MyObjectBuilder_LandingGear {
+                            SubtypeName = "SmallBlockSmallMagneticPlate", CustomName = "Read me",
+                            Min = new Vector3I(x, -1, z),
+                            BlockOrientation = new SerializableBlockOrientation(Base6Directions.Direction.Forward, Base6Directions.Direction.Up) });
+            }
             if (name == "gear")
             {
                 grid.CubeBlocks.Clear();
-                grid.CubeBlocks.Add(new MyObjectBuilder_LandingGear { SubtypeName = "SmallBlockSmallMagneticPlate",
+                grid.CubeBlocks.Add(new MyObjectBuilder_LandingGear { SubtypeName = "SmallBlockSmallMagneticPlate", CustomName = "DeleteThisBlock",
                     BlockOrientation = new SerializableBlockOrientation(Base6Directions.Direction.Forward, Base6Directions.Direction.Up) });
                 grid.CubeBlocks.Add(Armour(0, 1, 0));
             }

@@ -1,12 +1,22 @@
 using System;
 using System.Collections.Generic;
 using Scrapyard.Engine.Content.Definitions;
+using Scrapyard.Engine.Content;
 
 namespace Scrapyard.Engine.Prefabs
 {
     /// <summary>Which blocks of a prefab a structure's processing rules remove, or clear: both kinds match alike.</summary>
     public static class BlockRemoval
     {
+        internal static List<BlockSelector> RulesOf(ContentRegistry registry, StructureDef structure,
+            Func<ProcessingRuleSet, IEnumerable<BlockSelector>> kind)
+        {
+            var rules = new List<BlockSelector>();
+            foreach (string id in structure.Processing)
+                rules.AddRange(kind(registry.ProcessingRuleSets[id]));
+            return rules;
+        }
+
         private const string BuilderPrefix = "MyObjectBuilder_";
 
         /// <summary>

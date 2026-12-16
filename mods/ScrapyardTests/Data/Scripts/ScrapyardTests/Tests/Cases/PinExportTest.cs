@@ -32,6 +32,7 @@ namespace Scrapyard.Tests.Cases
         private sealed class Overlay : IContentFiles
         {
             private readonly GameContentFiles _files = new GameContentFiles();
+            public string ExtraSlots;
             public readonly string[] Pins = new string[4];
             public bool Applied;
             public IList<ContentMod> Mods { get { return _files.Mods; } }
@@ -42,6 +43,12 @@ namespace Scrapyard.Tests.Cases
             {
                 string text = _files.Read(mod, path);
                 if (mod.Name != "ScrapyardExample" || path != "Scrapyard/Structures.xml") return text;
+                if (ExtraSlots != null)
+                {
+                    int end = text.IndexOf("</Structure>", StringComparison.Ordinal);
+                    Applied = true;
+                    return text.Insert(end, ExtraSlots);
+                }
                 int start = 0;
                 foreach (string pin in Pins)
                 {
@@ -75,7 +82,8 @@ namespace Scrapyard.Tests.Cases
             }
 
             // Flat, reloaded flat, shorthand flat, planet, reloaded planet.
-            bool planetRun = _pass >= 3;
+            bool planetRun = _pass == 3 || _pass == 4;
+            if (_pass == 5 && _job == null) _overlay = new Overlay { ExtraSlots = OriginalFrames.Slots() };
             bool original = _pass == 0 || _pass == 3;
             if (_job == null)
             {
@@ -96,11 +104,12 @@ namespace Scrapyard.Tests.Cases
             if (_job.State != PlanState.Planned) return Fail(context, _job.Rejection);
             var plan = _job.Plan;
             if (plan.Pieces.Count < 5) return Fail(context, "Missing Farm pieces.");
-            string error = original ? Export(plan, planetRun) : Compare(plan, planetRun);
+            string error = _pass == 5 ? OriginalFrames.Replay(plan) :
+                original ? Export(plan, planetRun) : Compare(plan, planetRun);
             if (error != null) return Fail(context, error);
             _job = null;
             _pass++;
-            return _pass == 5 ? GameTestStatus.Passed : GameTestStatus.Running;
+            return _pass == 6 ? GameTestStatus.Passed : GameTestStatus.Running;
         }
 
         private string Export(ClusterPlan plan, bool planetRun)

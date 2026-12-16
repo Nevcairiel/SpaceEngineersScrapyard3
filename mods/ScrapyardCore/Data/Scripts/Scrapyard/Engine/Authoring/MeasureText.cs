@@ -61,6 +61,36 @@ namespace Scrapyard.Engine.Authoring
                 reason == MeasureReason.Static ? "static child" : "terrain support";
         }
 
+        // The command grammar has no escape for a quote inside a quoted ID.
+        // Show a command only when the exact displayed text selects the same key.
+        private static string Suggest(string key, bool measured)
+        {
+            string argument = key.Contains("\"") ? key : "\"" + key + "\"";
+            string command = "/sy measure from as " + ReportText.Safe(argument);
+            AdminCommand parsed;
+            string error;
+            if (AdminCommands.TryParse(command, out parsed, out error) && error == null && parsed != null && parsed.Id == key)
+                return (measured ? "Check From, then measure again. Try " : "Check From before measuring. Try ") + command;
+            return "Check From. Use a tracked copy to verify the saved frame.";
+        }
+
+        private static bool Advice(List<string> lines, MeasureRole role, bool parent, bool measured)
+        {
+            var check = role?.Check;
+            if (check == null) return false;
+            if (check.Suggestion)
+            {
+                if (check.HasDelta) lines.Add(check.Summary());
+                if (check.Unknown) lines.Add("Verify the saved frame on a tracked copy.");
+                lines.Add(Suggest(check.Hint, measured));
+            }
+            else if (check.Different)
+                lines.Add((parent ? "From: " : "Measured: ") + check.Summary() + ". Check a tracked copy.");
+            if (check.Groups > 1)
+                lines.Add("Other groups respawn at prefab positions. Avoid duplicate slots.");
+            return check.Warn;
+        }
+
         public static void Show(MeasureResult result, Action<string> display)
         {
             var lines = new List<string>();
@@ -101,7 +131,8 @@ namespace Scrapyard.Engine.Authoring
             if (child?.Warning != null && child.Warning != result.From.Warning) lines.Add(ReportText.Safe(child.Warning));
             bool missing = result.From.Drawing == null;
             if (missing) lines.Add("Preview unavailable for this measurement.");
-            bool limited = missing || result.From.Part || result.Outcome == SelectionOutcome.MeasuredOnly;
+            bool warning = Advice(lines, result.From, true, child != null) | Advice(lines, child, false, true);
+            bool limited = result.From.FrameIssue || child?.FrameIssue == true || warning || missing || result.From.Part || result.Outcome == SelectionOutcome.MeasuredOnly;
             CommandWire.SendLines(lines, "Measurement", display,
                 severity: limited ? ReplySeverity.Warning : ReplySeverity.Normal);
         }

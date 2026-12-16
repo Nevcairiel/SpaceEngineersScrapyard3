@@ -38,20 +38,21 @@ namespace Scrapyard.Engine.Authoring
     public sealed class MeasureRole
     {
         public MeasureDrawing Drawing;
+        public FrameCheck Check;
         public long Hit, Reference, Cluster;
         public Vector3I? Cell;
         public int Piece, Component, Count, Grids, Groups;
         public string Owner, Key, HitName, ReferenceName, Block, Warning;
         public FrameSource Source;
         public FrameNotice Notice;
-        public bool Moving, RequiresGround;
+        public bool Moving, RequiresGround, FrameIssue;
         public bool Part => Source == FrameSource.PrefabGroup;
 
         public static MeasureRole Capture(LivePiece piece)
         {
             return new MeasureRole
             {
-                Drawing = MeasureDrawing.Capture(piece),
+                Drawing = MeasureDrawing.Capture(piece), Check = piece.Check, FrameIssue = piece.FrameIssue,
                 Hit = piece.Hit, Reference = piece.Reference, Cell = piece.Cell, Cluster = piece.Cluster,
                 Piece = piece.Piece, Component = piece.Component, Count = piece.Count,
                 Grids = piece.PrefabGrids, Groups = piece.PrefabGroups, Owner = piece.OwnerKey, Key = piece.Key,
@@ -87,6 +88,8 @@ namespace Scrapyard.Engine.Authoring
 
         public bool Valid()
         {
+            if (Check != null && (!Check.Valid() || Source != (Check.Suggestion ? FrameSource.Live : FrameSource.LiveOverride)))
+                return false;
             if (Hit == 0 || Reference == 0 || Count < 1 || Count > LivePiece.MaxGrids ||
                 (Hit != Reference && Count == 1) || !MeasureRequest.Text(HitName, 512) ||
                 !MeasureRequest.Text(ReferenceName, 512) ||

@@ -147,9 +147,13 @@ namespace Scrapyard.Game.Authoring
             };
             if (GridBoxes.CellsAsTurned(data) != block.Max - block.Min + Vector3I.One) return null;
             var fat = block.FatBlock;
+            // The displayed name can be generated. Match the exact name a blueprint saves.
+            // Copying a loaded projector would also clone and remap its projected grids.
+            var terminal = fat is IMyTerminalBlock ? block.GetObjectBuilder(false) as MyObjectBuilder_TerminalBlock : null;
+            if (terminal != null && !string.IsNullOrEmpty(terminal.CustomName)) data.Name = terminal.CustomName;
             if (fat is IMyRemoteControl)
             {
-                var remote = block.GetObjectBuilder(true) as MyObjectBuilder_RemoteControl;
+                var remote = terminal as MyObjectBuilder_RemoteControl;
                 if (remote == null) return null;
                 data.Role = BlockRole.RemoteControl;
                 data.Main = remote.IsMainRemoteControl;

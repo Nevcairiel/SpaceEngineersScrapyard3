@@ -64,8 +64,8 @@ namespace Scrapyard.Engine.Content
                             else if (prefab == null)
                                 problems.Add(new PieceProblem { IsError = true, Text = "Prefab=\"" + name + "\": the game has no prefab with this name" });
                             else
-                                structure.Piece = PieceMeasurer.Measure(prefab, structure, BlockRemoval.For(prefab, RulesOf(structure, set => set.RemoveBlocks)),
-                                    BlockRemoval.For(prefab, RulesOf(structure, set => set.ClearInventories)), problems);
+                                structure.Piece = PieceMeasurer.Measure(prefab, structure, BlockRemoval.For(prefab, BlockRemoval.RulesOf(_registry, structure, set => set.RemoveBlocks)),
+                                    BlockRemoval.For(prefab, BlockRemoval.RulesOf(_registry, structure, set => set.ClearInventories)), problems);
                         }
                         catch (Exception e)
                         {
@@ -111,16 +111,6 @@ namespace Scrapyard.Engine.Content
                             game.FreePrefab(name);
                     }
                 }
-            }
-
-            // The rules of one kind of every set the structure names, which apply together.
-            // The sets are all there: a structure that names a missing one is out already.
-            private List<BlockSelector> RulesOf(StructureDef structure, Func<ProcessingRuleSet, IEnumerable<BlockSelector>> kind)
-            {
-                var rules = new List<BlockSelector>();
-                foreach (string id in structure.Processing)
-                    rules.AddRange(kind(_registry.ProcessingRuleSets[id]));
-                return rules;
             }
 
             // A static piece is sunk into the ground and can't be lifted off it; a piece
