@@ -3,7 +3,8 @@
 **2026-12-16 · Task 9a passed review and offline player testing.**
 The [approved plan](2026-12-15-phase-11-task-9a-irregular-support.md)
 is `ddb0bb3` and the implementation is `d0a3f5d` on `master`.
-Next, plan [Task 10 drawing previews](#task-10-drawing-previews).
+Hendrik approved the [Task 10 drawing plan](2026-12-16-phase-11-task-10-drawing-previews.md)
+after Astra’s final recheck. Next, implement previews for From and Measured only.
 
 [Baseline](#tested-baseline) · [Open checks](#open-player-checks) ·
 [Working agreement](#working-agreement) · [Testing](#evidence-and-player-testing) ·
@@ -12,9 +13,8 @@ Next, plan [Task 10 drawing previews](#task-10-drawing-previews).
 ## Task 10 drawing previews
 
 Check `git status -sb` and `git log -5 --oneline`, then read
-[Draw selections and preview structures](2026-12-14-phase-11-authoring-and-settings.md#task-10--draw-selections-and-preview-structures).
-The detailed Task 10 plan still needs drafting, independent review
-and approval.
+[Draw measurement selections](2026-12-14-phase-11-authoring-and-settings.md#task-10--draw-measurement-selections).
+Leave the structure spawn command unchanged.
 
 - [MeasureClient](../../mods/ScrapyardCore/Data/Scripts/Scrapyard/Engine/Authoring/MeasureClient.cs)
   keeps **From** without a timer while the selection is current and
@@ -22,14 +22,16 @@ and approval.
   `Last` from 600 to 1,200 simulation ticks (about 20 seconds). Clear it
   on the next attempt. Keep the request and access deadlines unchanged.
 - [MeasureRole](../../mods/ScrapyardCore/Data/Scripts/Scrapyard/Engine/Authoring/MeasureResult.cs)
-  carries identity and display data. Plan how drawing geometry reaches
-  the client and follows the measurement reference. Discard stale
+  carries identity and display data. Send drawing geometry to the
+  client and follow the measurement reference. Discard stale
   results by owner, request and generation. Hide drawings when the
   client loses the referenced grid.
 - Draw only for the requesting admin, independently of signal settings.
-  Mark axes, pivot, oriented bounds and bottom face. Label the hit grid,
+  Show oriented bounds and the bottom face. Label the hit grid,
   reference when different, source, groups, mode and restrictions. Make
   both roles clear without colour. Leave the persistent panel to Task 12.
+  Pivot and rotation-axis highlights are a possible later feature for
+  the equipped tool only. Keep them out of chat and Task 10.
 - Test the bridge and wagon in both roles, duplicate names, and a wheel
   hit with a chassis reference. Check moving grids, parent changes,
   clear, reconnect, missing camera, partial startup, two resolutions
@@ -232,7 +234,7 @@ sets the order and includes the checkpoint after Task 10.
 | [8 Live selection](../Scrapyard-Implementation-Notes.md#phase-11-task-8-live-selection) | [`2d3f604`](2026-12-15-phase-11-task-8-live-selection.md) | `e332392` | `d039b07` |
 | [8a Static references](../Scrapyard-Implementation-Notes.md#phase-11-task-8a-static-measurement-references) | [`91a6a5c`](2026-12-15-phase-11-task-8a-static-reference.md) | `e10a2b9` | `e215520` |
 | [9 Measurement delivery](../Scrapyard-Implementation-Notes.md#phase-11-task-9-measurement-delivery) | [`24d1d4d`](2026-12-15-phase-11-task-9-measurement-delivery.md) | `2b63533` | `ced281a` |
-| [9a Irregular support](../Scrapyard-Implementation-Notes.md#phase-11-task-9a-irregular-support) | [`ddb0bb3`](2026-12-15-phase-11-task-9a-irregular-support.md) | `d0a3f5d` | [This checkpoint](#tested-baseline) |
+| [9a Irregular support](../Scrapyard-Implementation-Notes.md#phase-11-task-9a-irregular-support) | [`ddb0bb3`](2026-12-15-phase-11-task-9a-irregular-support.md) | `d0a3f5d` | [`bdbeb3b`](#tested-baseline) |
 
 The [Task 5a plan](2026-12-15-phase-11-task-5a-content-schema.md)
 includes amendments `1d205d9` and `f91d93c` for shared validation and

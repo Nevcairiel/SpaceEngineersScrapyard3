@@ -2,7 +2,7 @@
 
 **Approved plan, 2026-12-15.** Start at `ced281a` after
 [Task 9](2026-12-15-phase-11-task-9-measurement-delivery.md), before
-[Task 10](2026-12-14-phase-11-authoring-and-settings.md#task-10--draw-selections-and-preview-structures).
+[Task 10](2026-12-14-phase-11-authoring-and-settings.md#task-10--draw-measurement-selections).
 Follow the [working agreement](2026-12-15-phase-11-handoff.md#working-agreement).
 First establish what the game can reliably tell us, then select and
 test a bounded method. This plan sets the acceptance cases. The

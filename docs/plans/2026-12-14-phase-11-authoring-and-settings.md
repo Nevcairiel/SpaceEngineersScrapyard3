@@ -17,8 +17,8 @@ XML elements and portable settings, and asked to start Task 1.
 3. In creative mode an admin can request an authoring tool, equip it,
    select a hangar and then a vehicle without reopening chat,
    copy a valid pinned placement and reproduce the pose with
-   the normal content loader and planner. The drawing shows which
-   pieces and axes were measured.
+   the normal content loader and planner. The drawing identifies
+   both pieces and their bounds.
 4. An admin can diagnose a content error, inspect resolved values and
    enable detailed logging without filling every player's chat.
 5. An author can export several children together, check terrain
@@ -168,7 +168,6 @@ in place.
 | `/sy loot inspect` | Copy the aimed block's loot selector. |
 | `/sy loot preview [<rules>]` | Highlight matching and unmatched inventory blocks on the aimed piece. |
 | `/sy processing [<rules>]` | Highlight blocks that the processing rules would remove or empty. |
-| `/sy structure <id> [seed <n>] [here \| at <place>] draw` | Spawn through the existing path and preview the resulting piece frame, box and bottom. |
 
 If either selection is an independent group inside a tracked prefab,
 all measurement modes give values only. Keep the clipboard and any
@@ -1049,10 +1048,14 @@ unresolved within 24 positions and 72 casts, ask for a mode. Keep
 From and the clipboard. Explain that ground recomputes pitch and roll.
 Keep the unique supporting grid separate from the chosen parent.
 
-### Task 10 — Draw selections and preview structures
+### Task 10 — Draw measurement selections
 
-Draw only for the requesting admin. Use distinct parent and child
-colours, axes, the oriented footprint box and a marked bottom face.
+See the [Task 10 plan](2026-12-16-phase-11-task-10-drawing-previews.md)
+for From and Measured, private delivery and the authoring checkpoint.
+Spawning does not create a drawing or change either selection.
+
+Draw only for the requesting admin. Give each selection a distinct
+colour, an oriented footprint box and a marked bottom face.
 Pair the drawings with short on-screen labels for **From** and
 **Measured**. Identify the grid hit and show which grid defines the
 frame when different. Show group count, source, placement mode and
@@ -1067,8 +1070,8 @@ authored box from a live part's bounds. Hide stale graphics when
 replication is lost. Keep the preview independent of signal settings.
 The persistent Text HUD API panel arrives with Task 12.
 
-**Done when** the player can visually distinguish a shifted pivot from
-the measured bounds, change parents, clear, leave and rejoin without
+**Done when** the player can identify both boxes and their bottom
+faces, change parents, clear, leave and rejoin without
 stale drawings. Verify missing camera, moving grids, partial startup,
 two resolutions and no drawing on a dedicated server. Measure drawing
 cost with no selection and with both pieces visible. Check both roles
@@ -1084,8 +1087,9 @@ Tasks 11–16 in scope and repeat affected checks at closeout.
 
 ### Task 10a — Investigate wheel clearance on fixed pins
 
-After the Task 10 checkpoint, reuse the hangar test and visible pivot
-before Task 11 starts exporting several pins at once. The
+After the Task 10 checkpoint, reuse the hangar test before Task 11
+starts exporting several pins at once. Compare pivot coordinates
+from the test records without requiring a visual marker. The
 [Task 8a findings](../Scrapyard-Implementation-Notes.md#phase-11-task-8a-static-measurement-references)
 show a 311 mm difference in planned axle height in a controlled case.
 The in-game probe measured one tyre. Actual clipping or ejection on
@@ -1160,6 +1164,10 @@ for both level footprints and their pivots. Set `Gap` in metres for
 extra space between successive footprints along the line.
 
 ### Task 12 — Equip the SY Authoring Tool
+
+**Possible later addition.** Consider highlighting the pivot and
+rotation axes while the authoring tool is equipped. This is outside
+the current phase commitments and would have no chat command.
 
 Ship a distinct, reusable **SY Authoring Tool** item in the core.
 No crafting recipe, loot entry or automatic grant. `/sy tool` checks

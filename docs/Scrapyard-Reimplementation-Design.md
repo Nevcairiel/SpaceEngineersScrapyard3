@@ -466,8 +466,8 @@ footprint. A piece can't stand where there is more than that.
   it, or `MaxHeightVariation` plus 0.5 m. The foundation shows on the low side and
   disappears into the ground on the high side. The deeper the foundation, the rougher the
   ground the building can stand on.
-- The spawn-structure command (§9) draws the footprint box and its bottom, so an author sees
-  how much foundation a prefab has.
+- Select the building with `/sy measure from` (§9) to see its footprint
+  box and bottom and check the depth of its foundation.
 
 *Limits.*
 - The bottom is measured in whole blocks, not block shapes. A static prefab whose lowest blocks
@@ -2094,8 +2094,7 @@ a bad word. Content IDs are subject only to the message limit.
   offsets), with the pieces its own slots bring. With no theme around it, it takes `Owner`
   and `Loot` (phase 9) from the defaults of its own mod; without an `Owner` there the
   command is refused. Its cluster is recorded like any other (§8), with the structure in
-  place of a theme. An option draws its piece frame, footprint box and bottom, so an author sees
-  what the engine measured (phase 11).
+  place of a theme.
 - For both:
   - `<id>` is `Mod/Id`, or the id alone when only one mod has it. Case counts, and an id
     with spaces is written in double quotes. An id nothing has is answered with the list of
@@ -2272,7 +2271,8 @@ over 240 KiB is refused in full.
     clipboard untouched. To export, split the prefab into structures,
     reload, spawn and measure again. A separately spawned vehicle parked
     inside the building remains exportable.
-  - *Feedback.* Draw both boxes and axes in distinct colours. Label
+  - *Feedback.* Draw both boxes in distinct colours and mark their
+    bottom faces. Label
     **From** and **Measured** on screen. Show the grid hit and, when
     different, the grid supplying the frame. Keep the parent visible
     while selected. The measured target and values expire together.

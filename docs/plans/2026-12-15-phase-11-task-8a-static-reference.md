@@ -235,7 +235,7 @@ an ordinary hand-built group can still supply a single pin.
 ### Feedback for both selections
 
 Task 8a supplies data only. Task 9 delivers the result privately.
-[Task 10](2026-12-14-phase-11-authoring-and-settings.md#task-10--draw-selections-and-preview-structures)
+[Task 10](2026-12-14-phase-11-authoring-and-settings.md#task-10--draw-measurement-selections)
 shows both roles with the world preview. [Task 12](2026-12-14-phase-11-authoring-and-settings.md#task-12--equip-the-sy-authoring-tool)
 uses the same facts in the persistent equipped panel. No consumer
 should parse chat text or infer export eligibility from a name.
