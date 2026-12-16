@@ -116,8 +116,9 @@ No Text HUD API dependency, font pack or new network traffic.
 
 Use one session-owned slot on machines with a local client. Display
 only a fixed short caption. Draw the White font with a black shadow,
-red (227, 65, 65) or amber (255, 207, 100), centered horizontally
-above the reticle, clear of the preview labels and paste reminder.
+red (227, 65, 65) or amber (255, 207, 100). Following the offline
+conflict test, center both captions in the lower half of the viewport
+(50% across, 75% down), clear of the preview labels and paste reminder.
 Fit to viewport size and offset. Check both resolutions in game.
 Use ASCII punctuation if a glyph is unreliable.
 

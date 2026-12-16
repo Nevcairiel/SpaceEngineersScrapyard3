@@ -150,8 +150,8 @@ in place.
 | `/sy show structure "(NPC-SY) Hangar #01"` | Copy resolved values, sources, profile overrides and slots. Pools and individual slots also support inspection. |
 | `/sy director` | Show the director state, active job count and your own status in private chat. |
 | `/sy director on`, `/sy director off` | Switch temporarily and confirm the state in one line. |
-| `/sy diagnostics` | Copy the full runtime report to the requesting admin's clipboard. |
-| `/sy content` | Copy the loaded mods, counts and content ids to the admin's clipboard. |
+| `/sy diagnostics` or `/sy diag` | Copy the full runtime report to the requesting admin's clipboard. |
+| `/sy content` | Copy the loaded mods, content IDs and counts per definition to the admin's clipboard. |
 | `/sy errors` | Copy validation errors and warnings, with their sources, to the admin's clipboard. |
 | `/sy debug on`, `/sy debug off` | Convenience forms of the persistent logging setting. |
 | `/sy tool` | Give the requesting admin one non-craftable SY Authoring Tool to equip from their toolbar. |
@@ -283,8 +283,8 @@ that newly discovered sites will stay discovered if the range is
 lowered. Include this warning in the setting's help and XML comments.
 Test a scan after an increase and after reversing it.
 
-`/sy settings Director.Enabled` reports both the saved startup value
-with its source and the actual running state. Identify a temporary
+`/sy settings Director.Enabled` shows the running value first, with
+the saved source and any difference. Identify a temporary
 `/sy director off` or `on` and any startup failure separately. A saved
 edit or reset of this key supersedes the temporary choice even when
 the saved value was already the same. Unrelated edits leave it alone.
@@ -1087,8 +1087,9 @@ Tasks 11–16 in scope and repeat affected checks at closeout.
 
 #### Queued follow-up — Private alerts and clearer settings
 
-After the dedicated checkpoint, plan a small feedback change before
-Task 10a. Prefix private chat replies with `ERROR` or `WARNING` and show
+See the [approved plan](2026-12-16-phase-11-task-10-feedback.md)
+and [verification notes](../Scrapyard-Implementation-Notes.md#task-10-private-alerts-and-clearer-reports).
+This work precedes Task 10a. Prefix private chat replies with `ERROR` or `WARNING` and show
 one short local HUD notification in red for errors or amber for warnings.
 Keep the explanation in chat so the player can read it after the notice
 expires. Keep success messages free of alerts and preserve clipboard behavior.
@@ -1105,8 +1106,8 @@ or full clipboard reports. When the running and saved values agree, show
 the value once with its source, such as `Signals.Enabled = true (world)`
 or `Signals.Enabled = false (default)`. Omit redundant `active` and
 `startup` labels. When values differ, lead with the running value and
-explain the difference, for example `Director.RunIntervalTicks = 60 (pending 120)`
-or `Director.Enabled = false (temporary, saved true)`. Preserve meaningful
+explain the difference, for example `Director.RunIntervalTicks = 60 ticks (default, pending 120 from world)`
+or `Director.Enabled = false (temporary, saved true from world)`. Preserve meaningful
 source changes, temporary overrides, invalid values that fell back to
 defaults and unavailable services. Verify both true and false, pending
 changes before and after reload, and reset to the default.

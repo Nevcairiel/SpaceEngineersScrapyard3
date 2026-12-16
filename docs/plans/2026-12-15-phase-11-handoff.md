@@ -1,38 +1,36 @@
 # Scrapyard handoff — Phase 11
 
-**2026-12-16 · Task 10 milestone reviewed.** Hendrik completed the
+**2026-12-16 · Task 10 feedback follow-up.** The
+[approved plan](2026-12-16-phase-11-task-10-feedback.md) is committed
+as `e1fea46`. The [implementation and checks](../Scrapyard-Implementation-Notes.md#task-10-private-alerts-and-clearer-reports)
+cover red and amber notices, simpler settings values, `/sy diag` and
+content counts. Hendrik passed seven offline and eight dedicated checks.
+Astra passed the implementation and checkpoint rechecks. Fable passed
+the checkpoint and identified a related setting that needed a clearer
+label. The local fix explicitly marks the saved value.
+The notices are centered in the lower half of the viewport. Code and
+tests are committed as `2777d4c`. Next, plan
+[Task 10a](2026-12-14-phase-11-authoring-and-settings.md#task-10a--investigate-wheel-clearance-on-fixed-pins).
+
+**The dedicated player server is stopped and its original configuration
+is restored.** Hendrik completed the previous
 [22 offline steps](../Scrapyard-Implementation-Notes.md#task-10-offline-checkpoint)
 and [16 dedicated steps](../Scrapyard-Implementation-Notes.md#task-10-dedicated-checkpoint).
-[Astra passed the one-player milestone](../Scrapyard-Implementation-Notes.md#task-10-milestone-review)
-with no blockers. Next, plan the queued feedback changes.
-
-**Server stopped.** After the non-admin rejoin, the original dedicated
-configuration matched its backup and the disposable world’s settings
-matched the clean file from the first run. The temporary admin template
-remains separate from the active configuration.
-
-Plan [private alerts and clearer settings](2026-12-14-phase-11-authoring-and-settings.md#queued-follow-up--private-alerts-and-clearer-settings)
-before Task 10a. Hendrik approved queuing explicit error and warning
-labels, short red and amber HUD notices, simpler settings values in
-chat and clipboard reports, `/sy diag` as an alias for `/sy diagnostics`
-and counts beside individual definitions in `/sy content`. Use the full
-diagnostics command on the current build.
-
-**Builds at handoff.** Astra and Fable passed the preview implementation
-in `d4ffb48`. The follow-up in `384fd85` is on local `master`.
-The dedicated test target still uses the earlier preview build.
+[Astra passed that milestone](../Scrapyard-Implementation-Notes.md#task-10-milestone-review).
+The test world's settings match the original file. No second player
+was available.
 
 | Where | What is present |
 | --- | --- |
-| Workshop and dedicated test target | `Preview-02`, 201 core files, manifest `A878C883CFE3…`. The tilted Hangar B truck can still refuse automatic measurement here. No new upload is approved. |
-| `SY11 Preview Local` | `Clearance-02`, 202/202 hashes verified. Astra passed the [clearance fix](../Scrapyard-Implementation-Notes.md#hangar-b-clearance-on-tilted-builds) and Hendrik confirmed the retest. The temporary wheelbarrow override was removed. The second truck pin remains. |
-| Local `master` | `384fd85` includes the clearance fix, clearer tracking messages and regression tests. The Task 10a clipping experiment is documented in the phase plan. |
+| `SY11 Feedback Local` | `Feedback-03`, 203 core and 21 example hashes verified. Separate offline creative copy of `SY11 Support Local` with fresh storage and autosave off. |
+| Workshop test item | `Feedback-03`, 203 core files, manifest `7463937AA420…`. Steam confirmed the update and Unlisted visibility for `3856055120`. |
+| Dedicated server and client caches | `Feedback-03` and the unchanged example matched all 203 and 21 files respectively on both sides in `Remote-06` and `Remote-07`. |
+| `SY11 Preview Local` | `Clearance-02`, 202/202 hashes verified. Hendrik confirmed the [clearance fix](../Scrapyard-Implementation-Notes.md#hangar-b-clearance-on-tilted-builds). The temporary wheelbarrow override was removed. The second truck pin remains. |
 
-The milestone run included the updated tracking messages and passed
-3,760 unit tests, 39 + 6 game cases and both schema checks. Only
-`LivePiece.cs` differs from the offline `Clearance-02` package. Use the
-freshly built x64 test DLL when building the solution. A project-level
-`--no-build` run can select an older assembly outside the x64 folder.
+The local build passed 3,795 unit tests, 39 + 6 game cases and
+both schema checks. Only `SettingsService.cs` differs in the core
+from `Feedback-03`. Use the freshly built x64 test DLL when building
+the solution. A project-level `--no-build` run can select an older assembly.
 
 [Baseline](#tested-baseline) · [Open checks](#open-player-checks) ·
 [Working agreement](#working-agreement) · [Testing](#evidence-and-player-testing) ·
@@ -49,10 +47,10 @@ result. `Playtest.md` in the same folder holds the reproduction steps.
 
 From the repository root, dot-source `..\SY-Phase11-Work\Task10\CheckpointServer.ps1`
 in PowerShell. Use a fresh tag for each restart, starting with
-`Start-SoloTest 'SY11 Checkpoint' 'Remote-06'` next. Use `Read-SoloLog` for
+`Start-SoloTest 'SY11 Checkpoint' 'Remote-08'` next. Use `Read-SoloLog` for
 this run. Confirm the listening endpoint, mod load and effective admin
 before inviting Hendrik. From the repository root, run
-`..\SY-Phase11-Work\Task10\Check-Preview.ps1` with `-Side Server` after
+`..\SY-Phase11-Work\Task10\Feedback\Check-Feedback03.ps1` with `-Side Server` after
 download and `-Side Client` after joining. Use `-Label` for the run tag.
 Check both manifests and extras. After disconnect and the end of any
 save, use `Stop-SoloTest` with the active run's tag. Verify the
@@ -183,9 +181,10 @@ configuration restored.
 
 ## Working agreement
 
-Follow [CLAUDE.md](../../CLAUDE.md). Codex implements. Use a fresh Astra
-reviewer for each plan, result, re-check and phase review until Hendrik
-changes this. Reviewers work in scratch copies without running the game
+Follow [CLAUDE.md](../../CLAUDE.md). Codex implements. Hendrik has given
+[standing approval](../../AGENTS.md) to start a fresh Astra reviewer for
+each plan, result, recheck and phase review without asking again.
+Reviewers work in scratch copies without running the game
 or publishing. Ask Hendrik one decision at a time with a recommendation.
 Obtain approval for the reviewed plan and commit it before implementation.
 After testing and independent result review, obtain separate approval for
@@ -232,12 +231,17 @@ review the whole phase and refresh the design, notes, roadmap and handoff.
   and [test item registry](../../tools/WorkshopTestItems.json). Confirm
   staged files and targets before each upload. Verify downloads and record
   hashes. Test items may retain tested builds. Unlisted core `3856055120`
-  holds Task 10's 201-file `Preview-02` build. The clearance and
-  wording changes are local only. Example `3856055153` and
+  holds the approved `Feedback-03` build. Example `3856055153` and
   probe `3855806580` were unchanged.
 
 ### Open player checks
 
+- At the next offline playtest, check the lower alert position at a
+  second resolution and a different UI scale. The client started at
+  3440 x 1440 with scale 1. The other sizes used a simulated renderer.
+  Check whether the startup error alert is visible after loading.
+  Check spawn, measurement and clipboard failure alerts when those
+  cases arise. The chat explanation remains available after expiry.
 - For [measurement](2026-12-15-phase-11-task-9-measurement-delivery.md),
   verify positive hits from a cockpit and a camera block, and separate selections
   for an online host and guest. The offline bridge and wagon checks

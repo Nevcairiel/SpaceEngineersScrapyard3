@@ -6806,6 +6806,161 @@ switches and reconnect. `Player-excerpts.txt` records the five server
 runs. `Verified.txt` compares the two player packages with the tested
 source and checks the ten download reports and Hangar B replay.
 
+### Task 10 private alerts and clearer reports
+
+The [feedback plan](plans/2026-12-16-phase-11-task-10-feedback.md)
+covers the four changes requested during the dedicated walkthrough.
+
+- A failed command starts with `ERROR` and a successful result with a
+  caution starts with `WARNING`. The client draws a brief red or amber
+  notice centered in the lower half of the viewport. Chat keeps the
+  reason and remedy. If a setting saves but the live switch fails,
+  the error reports both outcomes.
+- Single-key queries and the clipboard lists share `SettingsService.Row`.
+  It shows the running value first and compares both the startup source
+  and value for changes due on reload. For example, setting a world
+  override equal to the default can give `60 ticks (default, pending
+  source world)`. Resetting it before reload clears that pending change.
+- `/sy diag` and `/sy diagnostics` select the same private report. Help
+  lists both on one line. The catalogue checks alias collisions along
+  with canonical names.
+- `/sy content` counts surviving members on the owning definition after
+  extensions and validation. The game fixture checks five FarmAnchors
+  entries and four Farm slots plus the anchor with the add-on loaded.
+  The example alone has four entries and three slots plus the anchor.
+
+**Delivery.** The server chooses severity from the command outcome.
+Only the first packet of an ordinary reply carries the label. The
+1,983-byte body budget includes the label. Neutral first rows that
+look like a label receive an `Info` prefix. Host replies go directly
+through the same acceptance check as received replies. The exact
+unticketed refusal is labelled only after the pending-request check.
+
+Measurements and reports use their own validated results. A failed
+From replacement reserves room for the previous-parent hint when
+applicable. A missing preview in a successful reply gives one warning.
+A later replication gap changes the preview label without renewing the
+alert. An empty `/sy errors` uses the new ticketed `ReportPacket.Empty`
+and leaves the clipboard unchanged. A successful report copy keeps
+its ordinary paste reminder regardless of the report contents.
+
+**Review fixes.** Astra identified two gaps in the first version.
+An unticketed report denial now consumes the pending request and marks
+the connection before presenting the message. A duplicate cannot
+cancel a new request started during that callback. The alert also
+reserves its measured rectangle for the current frame. The preview
+details skip those rows and overlapping projected tags wait until
+the space clears. Tests cover a non-admin callback, a new connection,
+viewport offsets and alert expiry at 800 x 360, 1280 x 720 and 1920 x
+1080. The drawing tests use simulated text sizes. A fresh Astra
+review passed both fixes in `Feedback-02`.
+
+**Offline checkpoint.** Hendrik passed seven checks in `SY11 Feedback Local`.
+The first two used `Feedback-02`. The default signal query was neutral
+and the external edit produced a red conflict refusal. Both left the
+clipboard alone. The fixture added one XML comment. The original bytes
+were restored before the next test.
+
+Hendrik requested a lower position after seeing the conflict alert.
+`Feedback-03` changes only `CommandClient.cs` in the package. Both
+captions are now centered at 50% of viewport width and 75% of height.
+
+- Setting `Director.MaxClustersPerArea` to zero gave the amber notice.
+  It expired in about three seconds and preserved the clipboard.
+- With EarthEasyStation selected, a red syntax error remained clear of
+  From and the white reminder. The `/sy diag` report still pasted once.
+- With signals on, the alert appeared on light HUD and expired while
+  hidden. Returning to full HUD did not bring it back.
+- The Signals group paste and single-key query agreed on
+  `Signals.Enabled = true (world)`. After each setting reset the main
+  file matched the original byte for byte.
+- `/sy diagnostics` pasted once. The inventory showed four FarmAnchors
+  entries and three Farm slots plus the anchor.
+
+**Verification.** Evidence is under `..\SY-Phase11-Work\Task10\Feedback`.
+The build and mod analyzer reported no warnings or errors. Both XSDs
+matched. All 3,794 unit tests passed. `Suite-20261216-125712` passed
+39 game cases on the first start (`2026-12-16T11:58:00.3741874Z`) and six
+more on reload (`2026-12-16T12:01:21.8622531Z`). Both run IDs matched the
+reports and the timestamped Keen log. All 203 core and 244 other
+hashes matched `Review3`. All 203 core and 21 example files in the
+offline installation matched the staged manifests. Astra passed the
+position recheck, including the viewport offset, preview collision
+tests and the comparison against the earlier position.
+
+All ten deliberate regressions in `Regression3` failed the intended
+tests. The placement check also failed against the earlier position.
+`Cost3.txt` recorded zero managed allocation in 20,000 warmed draws
+each for idle, error, warning and hidden HUD. It checked the caption
+and reserved area with a viewport offset at four sizes up to 3440 x
+1440. The harness used the actual draw methods with a simulated game
+API. Actual client rendering cost remains unmeasured.
+`Offline-checks.txt` records player observations separately from the
+session and settings evidence in `Offline-final-log.txt`.
+
+**Workshop.** Hendrik approved updating only the existing Unlisted
+core test item `3856055120` with `Feedback-03`. The publisher checked
+all 203 files against the suite manifest (`7463937AA420…`). Steam
+reported the update at 2026-12-16 12:03:37 UTC and confirmed the
+item ID, owner, app, title, mod tag and Unlisted visibility. See
+`update-Feedback-130338.txt`, `verify-Feedback-130338.txt` and
+`Feedback-03-published.txt`. The example and probe were unchanged.
+
+**Dedicated checkpoint.** Hendrik passed all eight checks in
+`SY11 Checkpoint`. The server and stock client downloaded the new
+core during `Remote-06`. Both sides matched all 203 core files and
+21 example files with no extras on both runs.
+
+1. The default signal query gave a neutral answer and preserved the
+   clipboard marker.
+2. The external edit blocked a signal change. The red alert appeared,
+   signals stayed off and the marker survived. The settings file was
+   restored byte for byte before testing the warning.
+3. Setting the area limit to zero raised the amber warning. Reset
+   returned the main file to its original hash.
+4. The red validation error left From visible and the white reminder
+   readable. The `/sy diag` result pasted correctly.
+5. With signals enabled the alert appeared on light HUD and expired
+   while the HUD was hidden.
+6. The query and pasted group both showed `Signals.Enabled = true
+   (world)`. Reset restored the original settings.
+7. `/sy diagnostics` and `/sy content` pasted correctly, including
+   four FarmAnchors entries and one Farm anchor plus three slots.
+8. For `Remote-07`, the same account rejoined without admin rights.
+   The test instructions called for `/sy diag` first, then
+   `/sy settings Signals.Enabled true`. The server logged one refusal
+   at 13:15:08 without recording the command. Hendrik saw one refusal,
+   no timeout, no signal change and no clipboard change. The main and
+   backup files retained their hashes and timestamps.
+
+The `Remote-06` and `Remote-07` results record player observations.
+The corresponding server logs, hash reports and before/after records
+are in the feedback evidence folder. The final save completed before
+disconnect. The original dedicated configuration matched its backup
+after shutdown. No Torch process or UDP listener on 27017 remained.
+Astra passed the checkpoint recheck. The client startup log records
+3440 x 1440. The earlier preview checkpoint covered a second resolution,
+but a second in-game resolution for the new alerts remains unconfirmed.
+Privacy between two players and live rank changes also remain untested.
+
+**Fable review.** Fable passed the checkpoint and reproduced one
+ambiguity in the related setting shown below a single-key query.
+While a new maximum distance was pending, the minimum distance query
+showed the saved maximum without saying when it applied. The local
+fix labels that value `Director.MaxSpawnDistance saved 9000 (world)`.
+The maximum's own query still shows 10000 metres running until reload.
+The same label applies to the related signal timer. Clipboard lists
+continue to name only the related key.
+
+`Related-before.txt` records the failing regression test.
+`Related-after.txt` records all 42 chat settings tests passing, and
+`Related-output.txt` shows both distance and timer pairs. The local
+build passed 3,795 unit tests, both schema checks and all 45 game cases
+in `Suite-20261216-132426` (39 on `2026-12-16T12:25:01.0324462Z`
+and six on `2026-12-16T12:28:18.1016899Z`). Only `SettingsService.cs`
+differs in the core from the player-tested `Feedback-03` package.
+The label change has automated coverage only.
+
 ## Testing and tooling (design §13a)
 
 - The game's editor link: `VRage.Game.SessionComponents.MySessionComponentExtDebug` listens on

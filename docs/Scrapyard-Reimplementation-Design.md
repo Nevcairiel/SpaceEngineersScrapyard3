@@ -2065,10 +2065,25 @@ synopses for chat. Add descriptions, defaults, effects and tested
 examples alongside any new form. Errors quote at most 40 UTF-16 units of
 a bad word. Content IDs are subject only to the message limit.
 
+A failed command starts with `ERROR` in private chat. A successful
+command with a caution starts with `WARNING`. A red or amber notice
+centered in the lower half of the screen points back to chat for
+about three seconds. The latest alert replaces the previous
+one. Hiding the HUD leaves the chat explanation available and the timer
+running. A normal success leaves the timer alone. A successful copy
+still gets the white paste reminder, even if the report lists errors.
+
 - **`/sy settings [group]`** copies all 32 world settings or just the
   named group. For example, `/sy settings Director` includes the trigger,
   its units and when a change takes effect. Page numbers are invalid.
   Group names and full keys ignore case in chat. XML spelling remains exact.
+  Single-key queries and reports give the running value first. For
+  example, `Signals.Enabled = true (world)` means the saved switch
+  is on and running. `Director.RunIntervalTicks = 60 ticks (default,
+  pending 120 from world)` means 60 until reload. A source change
+  alone is marked `pending source`. Temporary director switches are
+  identified even when they match the saved value. If a service is
+  unavailable, only its saved choice is given.
 - **`/sy settings <key> [value]`** shows the value, source and limits.
   Supplying a value writes an explicit override, even for the default.
   **`/sy settings reset <key>`** removes it. For example,
@@ -2162,7 +2177,7 @@ the player's timestamp setting. Single-line answers stand alone. For
 multiline replies use a brief heading or useful summary beside the
 sender and start each detail on a fresh line. Send progress immediately
 and completion separately. Fit whole rows into 1983 UTF-8 bytes including
-headings and line breaks. The 16-byte ticket and separator bring the
+labels, headings and line breaks. The 16-byte ticket and separator bring the
 packet limit to 2000 bytes. Only an individually oversized row loses
 its end, on a character boundary with `…`. A detected send failure
 before a reply gives one local `Could not send command.` with no retry.
@@ -2176,13 +2191,15 @@ Paste to verify the result. A new copy command supersedes any pending
 copy. Repeat the command to retry after an error or timeout. A report
 over 240 KiB is refused in full.
 
-- `/sy diagnostics` includes active jobs, connected and remembered
+- `/sy diagnostics` (alias `/sy diag`) includes active jobs, connected and remembered
   players, theme totals, clusters, pending work, signal delivery,
   per-tick budgets, log health and recent runtime warnings. Theme totals
   count director anchor landings against all selected attempts, including
   jobs in progress. Manual spawns are excluded.
 - `/sy content` inventories the final registry, skipped mods, rejected
-  definitions and extensions. `/sy errors` groups load errors before
+  definitions and extensions. Counts beside active definitions reflect
+  the [resolved content](Content-XML.md#inspect-a-loaded-world).
+  `/sy errors` groups load errors before
   warnings and stays in chat when both lists are empty. An admin joining
   a world with startup errors gets a single private hint after validation
   and registration. Warnings alone stay silent. Signals may be off.

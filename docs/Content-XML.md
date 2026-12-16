@@ -128,6 +128,15 @@ qualified ID. Run `/sy errors` for rejected definitions, warnings and
 invalid values. Both commands require admin access. Paste the result
 into an editor. If there are no issues, the command says so in chat.
 
+The counts beside each active definition include accepted extensions.
+For example, loading the example alone gives `FarmAnchors` four entries
+and `Farm` one anchor and three slots. With the example add-on, the
+pool has five entries and the theme has four slots plus its anchor.
+The report counts a nested pool reference as one entry and a slot with
+a quantity range as one slot. Weights do not increase the count.
+Loot sets show rules and block selectors. Story sets show datapads.
+Processing sets separate block removal from inventory clearing.
+
 Read the mod and file under each numbered issue to find the XML to
 edit. For example, a warning about an extension for `ScrapyardExample/Clutter`
 can come from a different mod. The mod named under the warning tried
