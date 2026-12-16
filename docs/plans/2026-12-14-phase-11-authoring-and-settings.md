@@ -1043,6 +1043,12 @@ Retain the [supporting grid identity](2026-12-15-phase-11-task-9a-irregular-supp
 in the server survey for Task 12. Keep chat's explicit From requirement
 and leave the selected parent unchanged.
 
+Use the [calibrated survey](../Scrapyard-Implementation-Notes.md#phase-11-task-9a-irregular-support)
+for dynamic children. If competing terrain under an overhang remains
+unresolved within 24 positions and 72 casts, ask for a mode. Keep
+From and the clipboard. Explain that ground recomputes pitch and roll.
+Keep the unique supporting grid separate from the chosen parent.
+
 ### Task 10 — Draw selections and preview structures
 
 Draw only for the requesting admin. Use distinct parent and child
@@ -1050,9 +1056,12 @@ colours, axes, the oriented footprint box and a marked bottom face.
 Pair the drawings with short on-screen labels for **From** and
 **Measured**. Identify the grid hit and show which grid defines the
 frame when different. Show group count, source, placement mode and
-any measurement-only or respawn warning. Keep From until cleared or
-invalidated. Show Measured only for the confirmed, short-lived preview.
-Clear old values on the next attempt. Follow the measurement reference,
+any measurement-only or respawn warning. Keep From visible without
+a timer until cleared, replaced or invalidated. Show Measured for
+1,200 simulation ticks after confirmation (about 20 seconds at normal
+speed). Clear old values on the next attempt or invalidation. Expiring
+Measured must leave From intact. Keep the request and access deadlines
+unchanged. Follow the measurement reference,
 including the bridge when the spawn cart moves. Distinguish the
 authored box from a live part's bounds. Hide stale graphics when
 replication is lost. Keep the preview independent of signal settings.
@@ -1091,6 +1100,16 @@ respawn remains unverified.
   axle height and tyre clearance relative to the deck when measured,
   as planned, at spawn and after settling. Distinguish a box below the
   deck from a tyre penetrating it. Record any jump, damage or ejection.
+- Reuse [Task 9a's wheel checks](../Scrapyard-Implementation-Notes.md#phase-11-task-9a-irregular-support)
+  on half-block and full-cube floors near terrain. Include both grid
+  sizes and the large 3×3 tyre. At each wheel angle compare the
+  survey's cylindrical bounds with the outermost tread, the box used
+  for the pin and the respawned pose. Record the terrain clearance
+  bound, automatic mode and supporting grid before and after the
+  round trip. If they change, check whether wheel geometry, suspension
+  or nearby terrain explains the difference. Assess whether one wheel model could serve
+  both clearance checks and placement. Use the measured tread radius
+  in that comparison and identify the limits for custom wheels.
 
 **Done when** the evidence shows which ordinary authoring steps can
 produce a gap or overlap and how reliably. Recommend author guidance,

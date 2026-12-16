@@ -8,6 +8,12 @@ First establish what the game can reliably tell us, then select and
 test a bounded method. This plan sets the acceptance cases. The
 contact thresholds and sampling method are still open.
 
+**Approved amendment after calibration.** Hendrik accepts uncertainty
+for an overhang where competing terrain cannot be excluded within the
+existing budget. Preserve From and the clipboard and explain the
+manual choice. Keep the mandatory mixed refusals, continuous deck
+test and isolated positive cases. See the [investigation decision](#investigation-decision).
+
 ## What an author should see
 
 Select a building with `/sy measure from`. Aim anywhere on a separate
@@ -387,7 +393,7 @@ Also require the following checks.
 - Reproduce the three ships. Require fixed for each verified resting
   ship. If one is suspended or still moving, keep that observation and
   add a genuinely resting copy. Retain the Task 8 cart and slope cases.
-- Require grid detection on a deck with the vehicle overhanging
+- Test grid detection on a deck with the vehicle overhanging
   terrain by 20, 60 and 100 mm of verified clearance. Include a large
   ship with one remote contact, a vehicle beside From supported only
   by terrain and a vehicle supported by a third grid. For the latter
@@ -451,3 +457,69 @@ three ships, rover, thin edge and overturned vehicle on a stock
 client, including a terrain paste. Record actual pastes separately
 from injected tests. Obtain independent plan and result reviews and
 Hendrik's approval at each commit boundary.
+
+## Investigation decision
+
+Proceed with a bounded contact survey. Reserve a maximum of 24
+positions and 72 casts. Use the actual lower faces, corners, rims
+and wheel centres across the group. Confirm a candidate from another
+direction through the same patch. Use a separate search for grids and
+terrain. Only permit an exception for nearby terrain under a verified
+continuous armour layer with a separate voxel content check. Require
+an explicit choice if an overhang remains unresolved.
+
+In the disposable calibration worlds the resting separation along
+the supporting normal was near zero on armour and near 50 mm on
+terrain. Use a provisional residual range of −26 to +8 mm, including
+the scatter seen on angled contacts. Keep the camera tie rule separate.
+Treat this as a geometric estimate. A ray cannot measure contact force.
+
+Evidence is in `..\SY-Phase11-Work\Task9a`. The prototype refused all
+three powered ships, then recognized the deck under each after
+disabling thrust and connectors, lifting and settling them
+(`Smoke-Ships9aE`). On a partial deck a narrow terrain approach
+gave 45 mm clearance at the sampled positions and less than 1 mm
+in a dense scan (`Smoke-Ground9aM`). The independent search prevented
+a grid-only decision. The pole and cart checks and all 24 isolated
+calibration cases passed in `Smoke-World9a3`.
+
+The first held-out trial (`Smoke-Blind9a1`, seed 972421) gave
+119 correct, one uncertain and no wrong choices. All 60 decks gave
+the actual supporting grid. The unresolved landing gear had tipped
+over on terrain. These are small-grid fixtures using familiar models
+in new poses. Test additional shapes and scale separately. Keep the
+trial separate from the production suite and stock-client checks.
+
+**After the implementation review.** A separate inverted plate
+settled 26.4 mm into the deck and fell when the deck was removed.
+Use a 30 mm overlap limit on grids, keeping terrain and the 8 mm
+positive allowance unchanged. Check both approaches and require
+tied faces to agree on contact. The [results](../Scrapyard-Implementation-Notes.md#phase-11-task-9a-irregular-support)
+include the failed cases, fixes and fresh trials.
+
+**After Fable's review.** Hendrik requested fixes for the example
+hangar, wheels on inclines and terrain beside large buildings.
+Allow a voxel clearance check against the whole child's lower
+bounds regardless of deck material. Retain the intact layer check
+for rotating wheel boxes. Compare nearby blocks and child members
+in their actual orientations, including model bounds. A tilted
+surface can guide new tyre probes within the existing position and
+cast limits. Keep the same confirmation and gap rules. Verify the
+real Farm, rotated walls, both wheel sizes on both grid scales,
+inclines and a fresh set of the original poses.
+
+**After Fable's recheck.** Hendrik requested all three follow-ups.
+Keep low edges and vertices in the survey on tilted hulls above
+the 128-block thinning threshold. Test both scales and compound
+tilts on both surfaces. For terrain clearance, project round stock
+wheels around their current axles, including model protrusions.
+Keep conservative boxes for custom wheels. Leave exported frames
+and spawn clearance to Task 10a.
+
+Any physical floor can give a ray contact. Use the game's physical
+full-cube definition for probe preference and for the separate
+continuous-layer proof. The latter still requires a complete,
+undamaged floor. Check the whole build first and reuse the voxel
+read for the layer fallback. Compare turned and unturned tyres on
+half-block and full-cube floors near terrain, then repeat the Farm,
+wheel, wall and ordinary support checks.

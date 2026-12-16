@@ -6098,6 +6098,422 @@ restored raw IDs, put both axes on one line or removed the first
 duplicate label. Each failed its targeted test. Astra passed the
 chat recheck against the tested files and the sample output.
 
+### Phase 11 Task 9a irregular support
+
+The [plan](plans/2026-12-15-phase-11-task-9a-irregular-support.md)
+covers a dynamic child in its current pose. Chat still needs a From.
+Automatic fixed keeps all three axes relative to that selection, even
+if the child is on a third grid. Automatic ground requires a shared
+map and usable headings. The reply explains that the planner sets
+pitch and roll again. A missing heading after a terrain hit is an
+export failure. No automatic fallback copies a different pin. Static
+pieces and explicit modes still skip the survey.
+
+**Calibration.** Evidence below is under
+`..\SY-Phase11-Work\Task9a`. In `Smoke-Ground9aB`, the original pole
+plate again had only seven terrain returns from 16 columns. A diagonal
+one-degree tilt through an independently estimated surface point gave
+128 returns in 128 casts including repeats. Some directions still
+missed. On matching hits, the single-hit convex option moved the
+reported surface about 49–50 mm. The production list cast retains
+possible obstructions. It uses two opposite tilts of about one degree.
+
+The powered starter ships had thrust and unlocked feet. A 125 mm
+reading at a Constructor gear did not establish support. After
+disabling thrust and connectors in a disposable copy, lifting 250 mm
+and letting the ships settle, all three reported the correct station.
+At tick 390 in `Smoke-Ships9aF`, the drill ship, Constructor and
+Deterrent gave 2, 5 and 6 deck patches respectively. The original
+powered poses all required an explicit choice. For a hovering ship
+use `/sy measure fixed` or let it settle first.
+
+**Survey.** Use every mechanical member's current transform. The
+largest member by block count, with grid ID breaking ties, defines
+the horizontal sampling axes. Switch to its Up when Forward points
+along gravity. Generate positions from occupied cells, including low
+edges, corners, thin panels, wheels, gear shoulders and connector rims.
+For builds over 128 blocks retain two low ordinary blocks per bin in
+an 8 × 8 footprint plus up to eight wheels and 32 fittings. Too many
+wheels or fittings require a choice. Select up to 24 positions by
+depth, priority and spread. A candidate point can be in empty space.
+In a large hull, give a physical full cube a 50 mm preference when
+choosing between low blocks in the same bin. This keeps small feet
+among hollow slopes. Prefer full-cube centres only when the drop from
+the lowest face centre to the lowest vertex is at most 6 mm.
+Keep some centre coverage on partial models even when tilted.
+On a tilted full cube or a tilted region retained by binning,
+sample 3 mm inside the corners and favour the lowest ones.
+These preferences affect only where to look.
+
+On an incline the tread can touch away from the hub. Use the
+observed radius and the supporting normal projected into the wheel's
+rolling plane to aim another column. A reading up to 500 mm away
+can guide that search. It cannot establish contact. If a wide tyre
+has a recessed centre, also try a tread strip 19% of the occupied
+width from the centre. Each additional position consumes the same
+budget and requires a fresh child hit and two external readings.
+The offset is a sampling heuristic, calibrated on the small-grid
+5×5 tyre. It does not change the pivot or the gap tolerance.
+
+Cast upward from 2 m below each position to 4 m above. Ignore members
+of the child on the two external casts. Check from 150 mm above the
+actual underside to 1 m below. Check the nearest surface and overlap
+before considering the next one. Confirm a contact from another
+direction through that external point, allowing 5 mm of disagreement.
+Measure separation along the surface normal. The resting estimate
+is 0 mm for armour and 50 mm for terrain, with a residual of
+−30 to +8 mm on grids and −26 to +8 mm on terrain.
+The initial overlap check also rejects more than 30 mm along the
+tilted ray. On a slope this can be stricter than the normal limit.
+Astra calculated that 26.42 mm of normal penetration on a 30° deck
+can measure 30.30 mm along the ray. Such a pose can require manual
+fixed placement. This example is geometric, without a game replay.
+Group readings closer than 100 mm horizontally for
+the count while retaining conflicting identities. These are geometric
+estimates. Neither weight nor a small gap inside the tolerance can
+be established from these casts. The physics API builds the full
+hit list before the adapter can reject more than 256 hits.
+
+**Competing surfaces.** Check the neighbourhood once per request with
+a confirmed patch. Limit the search to a 64 m radius, 128 entities,
+four voxel roots, 16 grid queries and 8,192 block and member pairs.
+Allow one cell per side plus 100 mm in the initial grid search.
+The detailed search of a neighbouring grid has a separate 16 m
+radius limit including that padding. For two large grids this
+leaves 10.9 m for the child's world box half-diagonal. Exceeding
+it beside a building can prevent an automatic ground decision.
+Then compare each candidate block with each child member in their
+own orientations. Include the occupied cells and the local model
+bounds of blocks with entities. Retain a 100 mm margin. A large
+building within the initial search can be clear of the actual build.
+Record the actual external grid ID only if exactly one grid remains
+and there was no tie. Another possible grid or incomplete grid-only
+search can withhold the candidate while allowing fixed. Mixed
+support, missing coverage across surface kinds and a second possible
+terrain body require a choice. Keep this evidence on the server for
+Task 12. It never replaces the selected From.
+
+A planet near a deck needs a separate check. Use the lowest extent
+of all child members as a separating plane, regardless of the floor
+material. For stock wheels with equal radial dimensions, project
+a cylinder around the live axle. Use the larger of the occupied
+cells and the model reach on each axis, including off-centre
+models. A custom wheel keeps its box. The search for other grids,
+the measured pivot and the spawn calculation retain their boxes.
+
+If that first plane fails, a continuous layer of intact full cubes
+covering the projected group (up to 1,024 cells) can provide a
+second plane. Require physics, cube topology, a box shape, full
+integrity and no deformation. A half block, grate or slope can
+support a contact but cannot prove that the entire cell is closed.
+Both planes share one read of up to 16,384
+full-resolution voxel samples across the actual build bounds, including
+the unprojected corners on tilted decks and possible iso-surface
+crossings within each voxel cube. Require 100 mm of clearance below
+the chosen plane. Insufficient clearance or excessive work can
+require manual placement. The voxel estimate assumes an ordinary planet and
+the model margins assume conventional block geometry. Unusual modded
+collision shapes, terrain edits in progress and very dense scenes
+remain limitations.
+
+Hendrik accepted uncertainty for unresolved overhangs. In
+`Smoke-Ground9aM` one sampled clearance was 45 mm and a dense
+scan found less than 1 mm elsewhere. In `Smoke-World9a4` all
+12 overhangs required a choice, including the three with measured
+minimum clearances around 25, 60 and 100 mm. The continuous deck,
+pole plate and 24 isolated calibration examples resolved at ticks
+180 and 360. Terrain-supported vehicles beside a building can still
+need manual mode if its cells lie within the search margin.
+
+**Held-out trials.** Ten separately settled examples per family and
+surface, with speed, member count, independent scans and deck removal
+checks. Each trial used new poses of familiar small-grid models. The
+first trial gave 119 of 120. The second gave 117 and failed the
+landing gear minimum on terrain (8/10). After adding shoulder and
+mount samples on tipped gears, the next trial gave the following
+results on the same poses for both methods. `Smoke-Blind9a3` used
+seed 813045. See `HoldoutRules3.txt`, `ScoreBlind.py` and `Dataset.py`.
+
+| Correct out of ten | Old deck | New deck | Old terrain | New terrain |
+| --- | ---: | ---: | ---: | ---: |
+| Thin panels | 0 | 10 | 0 | 10 |
+| Landing gears | 0 | 10 | 3 | 10 |
+| Connectors | 0 | 10 | 0 | 9 |
+| Suspended wheels | 10 | 10 | 10 | 10 |
+| Side, roof and end poses | 7 | 10 | 8 | 10 |
+| Slopes and uneven ground | 10 | 10 | 10 | 10 |
+
+The old method refused 62 and the new one refused one connector on
+terrain. Neither chose a wrong mode. All 60 decks gave the correct
+grid identity. These results concern surface selection only. Poses
+can change while settling. Exact rotations of 20°, 90° and 180°,
+vertical forward and a combined tilt use synthetic solid geometry
+at both cell sizes. A separate game run checked large armour grids
+on both surfaces. A 120-pose sample cannot establish reliability
+for arbitrary vehicle designs.
+
+The full game fixture then exposed a false ambiguity. The station's
+other wheels lay inside the search sphere. Filtering nearby blocks
+against the padded child bounds recovered the correct deck from
+both wheel and chassis picks (`Smoke-Live9a1`). The first suite,
+`Suite-20261215-203421`, recorded the original failure.
+
+The fresh fourth set (`Smoke-Blind9a4`, seed 429513) used the
+revised coverage check. The baseline resolved 57, with two landing
+gears on terrain and the other counts as above. The new survey
+resolved 119 with all 60 deck IDs correct. One tipped landing
+gear on terrain required a choice. No wrong mode or identity was
+observed. These are separate trials. The one unresolved case
+counted against its family in each.
+
+**Review fixes.** Astra reproduced a false positive with a malformed
+underside normal and another with contradictory normals at the same
+point on one grid. The survey now checks the child normals and the
+normal gap on both approaches. Tied hits must agree on contact even
+on one grid. An isolated 70 mm pad with 15 mm clearance can give
+6 mm along one face normal. If the second face indicates clearance,
+the survey cannot count the patch.
+
+In `Smoke-Hard9a1` the inverted plate settled 24.8–26.4 mm into
+the deck after a 1.35 m drop. It fell when the deck was removed.
+The old 26 mm penetration limit refused this pose. In
+`Smoke-Hard9a2` a shorter drop left about 3 mm of penetration.
+Allow the observed grid penetration plus 3 mm of scatter, rounded
+to 30 mm. Keep the 8 mm clearance limit and terrain calibration.
+The same hard drop passed in `Smoke-Hard9a3`. The two-grid deck
+gave fixed with no candidate. The child beside the building gave
+terrain. The three controlled air gaps measured 22, 62 and 102 mm
+and all required a choice. The terrain roof case settled inverted
+(Up dot local vertical −0.994). The other terrain plates in this
+extra run toppled, so use the held-out poses and synthetic cases
+for the side and nose checks.
+
+After the review fixes `Smoke-Blind9a5` (seed 260837) resolved all
+120 new examples with all 60 deck IDs correct. The old survey
+resolved 57 and refused 63. Neither chose a wrong mode. This trial
+used the same fixture families in new locations and poses. It
+does not supersede the earlier refusals as evidence of limitations.
+
+**Cost.** On the third trial the median survey took 0.33 ms and the
+peak 0.79 ms at tick 360, compared with 0.04 and 0.18 ms before.
+On the fifth trial, during other build work, the median and peak
+were 0.51 and 2.57 ms. In
+`Smoke-Big9a1` both the parent and child had 7,921 blocks. The
+direct measurement took 15–27 ms. Two batches of eight guest
+measurements averaged about 16 ms each with a peak of 17.7 ms.
+The old run (`Smoke-Old9a1`) overlapped other build work and is
+unsuitable for a speed comparison. The out-of-game `Alloc` probe
+with shuffled blocks and supplied hits measured about 744 KB per
+resolve and survey at 7,921 blocks, up from 323 KB. It excludes
+game lists, snapshots and voxel reads. These costs apply to a
+command only. No idle survey or extra guest queue work was added.
+
+**Before Fable's review.** The first reviewed core repeated all 24 calibration examples,
+the cart, the pole and the 12 overhangs in `Smoke-World9a6`.
+`Smoke-Ships9aH` confirmed the three powered refusals and all three
+fixed results after settling. The same 192 scripts ran in these
+probes, `Smoke-Hard9a3` and `Smoke-Blind9a5`. See `FinalIntegrity.log`,
+`FinalCheck.py`, `FinalScore.log` and `FinalDataset.log`. Trial worlds
+and test mods were archived in `RetiredTrials`.
+
+Both schemas matched. The analyzer build had zero warnings and errors.
+All 3,690 unit tests and 44 Torch cases passed in
+`Suite-20261215-205019`. Run `2026-12-15T19:51:15.7468067Z` passed
+38 and `2026-12-15T19:54:32.2347150Z` passed six on reload.
+The cart reported the same station grid from the wheel and chassis.
+The mixed plate reported four deck and two terrain patches.
+Host and guest delivery ran with supplied cameras and clipboard sinks.
+All 195 runtime and 238 other source and tool hashes matched.
+All twelve deliberate changes in `Regression-204814` failed the
+targeted tests, including malformed underside data, conflicting
+faces, missing confirmation and the earlier inverted-plate refusal.
+Astra passed the recheck of all four findings, the source hashes,
+the final replays and the 120 held-out results.
+
+**Fable's review.** The earlier 120-pose trials used small grids and
+decks 12 m above the ground. They did not exercise the example floor
+near terrain, large wheels or close large-grid neighbours. Fable
+identified these gaps. In `Smoke-Farm9aA` the real processed truck
+returned no contacts and the dumpster beside the hangar found
+terrain but could not exclude the building. A dense pass in
+`Smoke-Farm9aC` found 190 truck contact readings on narrow strips.
+The truck has suspension blocks and no attached wheels. None of the
+537 source blocks in the hangar is one of the four full armour
+subtypes. Better sampling and the clearance test are both needed.
+
+The permanent `farm-support` case uses the planet plan from
+`pin-export`. It places the three processed single-grid builders
+and checks automatic measurement and explicit XML against each other
+at ticks 150 and 360 after creation. It exercises live frames and
+supplied tracking rows. The live dumpster lost the remote control
+that defines its heading. Its raw grid faces up. The survey must
+identify terrain and export must explain the missing heading. The
+tracked frame recovers the authored heading and exports ground.
+Both frames must export fixed on the truck and identify the hangar.
+
+In `Smoke-Wheels9aB`, sampling only along the middle of the tyre
+missed all four small-grid 5×5 cases. `Smoke-Wheels9aC` measured
+about 33 mm clearance at the centre and less than 1 mm at a strip
+281 mm across the tyre. `Smoke-Wheels9aD` resolved all sixteen
+settled four-wheel rigs on 5°, 10°, 12° and 15° decks using 3×3
+and 5×5 models at both grid sizes. These rigs use rigidly mounted
+wheel blocks. The original matrix also includes suspension subgrids.
+
+**Validation after Fable's findings.** The rules and fixture hashes
+are in `HoldoutRules6.txt` and `blind6.txt`. The sixth set
+(`Smoke-Blind9a6`, seed 812639) gave 120 correct, zero wrong and
+zero uncertain, including all 60 deck identities. The old survey
+gave 58 correct and 62 uncertain. This isolates the original six
+families. The new checks below are separate and do not inflate those
+counts. See `Score6.py` and the matching `Smoke-*` logs.
+
+- `Farm9a6` used a second planet site with the real processed
+  builders. Both readings identified the hangar under the truck
+  and terrain under the dumpster.
+- `Walls9a6` used ten small plates beside large-grid walls at
+  different headings with nominal edge gaps from 0.5 to 2.3 m.
+  All ten reported terrain. The initial 3.1 m search margin alone
+  previously kept the wall in contention.
+- `Wheels9a6` used 6°, 9°, 13° and 14° decks. All sixteen rigs
+  reported the correct supporting ID and moved on removing the
+  decks. In `Rovers9a6` all sixteen terrain rigs reported terrain
+  at actual tilts of 2.9–8.0°. An extra run, `Steep9aA`, selected
+  slopes before dropping the rigs. All sixteen settled at tilts of
+  4.8–15.3° and reported terrain. In the terrain runs the numeric
+  label identifies the intended test, and the logged tilt gives
+  the angle after physics.
+
+These are checks of familiar models. A different tread profile can
+still need an explicit mode. The search uses enclosing boxes, so it
+can also refuse when an open frame surrounds empty space. Builds
+with more than eight wheels still require a mode. The approved
+overhang exception remains in place. The survey never changes From.
+
+**Verification after the three fixes.** `Smoke-World9a8` repeated
+the 24 calibration examples, pole, cart and 12 overhangs.
+`Smoke-Ships9aI` confirmed the powered refusals and identified the
+station under each settled ship. `Smoke-Hard9a4` checked the inverted
+plates, multiple decks, one supporting ID and the raised controls.
+See `Replay6.log` and `Integrity6.log` for the replay and source checks.
+
+Both schemas matched and the build had no warnings or errors.
+All 3,699 unit tests and 45 game cases passed in
+`Suite-20261215-212913`. Run `2026-12-15T20:30:02.4970590Z` passed
+39 including `farm-support`. Run `2026-12-15T20:33:26.5194318Z` passed
+six on reload. All 195 core and 240 additional hashes matched.
+Each of the sixteen mutations in `Regression-212423` failed its test.
+They include removing the wheel correction, skipping the tread strip,
+dropping the solid foot and ignoring protruding model bounds.
+
+Astra passed the recheck of all three findings and identified five
+thin panels where the separate 40 mm diagnostic scan missed the
+contact band. A 7 mm diagnostic replay in `Smoke-Fine9aA` found
+all five contacts. The three deck gaps were within 0.002 mm of zero
+and both terrain gaps were within 0.11 mm of 50 mm. The logged
+positions and vertical components of Up and Forward matched the
+originals. See `Fine.log`. This repeat adds no new scored poses
+and the dense scan runs only in the disposable test harness.
+
+**After Fable's recheck.** The 260 mm centre preference crowded
+out the low edge on a tilted 240-block hull. Removing centre
+coverage on all tilted models then lost the drill ship in
+`Smoke-Ships9aJ`. In `Smoke-Ships9aK` five variants ran against the
+same settled ships. Keeping the 105 mm centre preference on
+partial models recovered two contacts on the drill ship. Limiting
+that preference to gears and connectors missed both. In
+`Smoke-Ships9aL` the final version identified the station under
+the drill ship, Constructor and Deterrent with 2, 4 and 6 patches.
+
+`Hull-Replay4.log` records Fable's synthetic box tests with
+full cubes marked as in the live snapshot. All 288 combinations
+resolved across four hull dimensions, two grid sizes, nine angles,
+edge and compound tilts and both surfaces. These are geometric
+checks. They do not establish contact rates on rough terrain.
+The permanent tests cover the 240-block hull, partial models,
+tilted axles, protruding models and unknown wheels. The game
+fixture checks full and half cubes and six real suspension wheels.
+
+The first loose tyre kept moving. Pairs of rigidly mounted stock
+small 5×5 wheels settled at zero speed. In `Smoke-Spin9aB` the
+model extended past its cells, so relying on cell size alone
+would have left the square box in use. In `Smoke-Spin9aD` the
+round bounds reached about 1.266 m below the axle at both spin
+angles. The box reached 1.790 m at 45°. All eight half-block
+decks gave the right ID. Repeating the survey with square bounds
+on the same builds refused all six turned cases. No half-block
+floor qualified as a complete layer.
+
+On the four lower full-cube decks the whole-build plane failed.
+The second plane resolved three. At the fourth site the voxel
+clearance bound was 64 mm. Both surveys refused that site and
+withheld the ID. This is a conservative bound over the read volume,
+not a measured terrain contact. All twelve rigs moved when the
+decks were removed. The round bounds apply only when excluding
+terrain. Task 10a will compare these bounds to the saved pivot
+and check the automatic result on respawn.
+
+**Final replay after the hull and wheel changes.** `Smoke-Blind9a7`
+(seed 470239) gave 120 correct, including all 60 deck IDs, on
+new poses in the original six families. The old survey gave 54
+correct and 66 uncertain. The new median and peak were 0.34 and
+0.85 ms at tick 360. The 40 mm independent scan missed the contact
+strips on G0-3 and G0-6. A 7 mm replay in `Smoke-Fine9aB` found
+both within 0.002 mm of the deck at the same recorded positions
+and vertical components of Up and Forward. See `Validation7.log`.
+
+`Replay8.log`, `Score8.log` and `ScoreSpin.log` cover the replays
+of the ships, 24 calibration examples, pole, cart, 12 unresolved
+overhangs, inverted and raised controls, Farm children, ten walls,
+48 inclined or terrain rigs and twelve pairs of wheels near terrain.
+`Smoke-Spin9aE` repeated the earlier clearance results.
+`Integrity8.log` records the source comparison for all eleven runs.
+
+The first suite used a nonexistent small-grid half block in the new
+test. The missing-cell check caught it. The fixture now verifies
+the actual `HalfArmorBlock` before checking its classification.
+Both schemas matched. The clean build and 3,714 unit tests passed
+in `Suite-20261215-222637`. Run `2026-12-15T21:27:09.7893839Z`
+passed 39 cases. Run `2026-12-15T21:30:31.0343444Z` added six on
+reload. All 196 runtime and 240 other hashes matched. Each of the
+20 deliberate regressions in `Regression-221412` failed its test.
+Astra independently matched all 436 hashes and passed the recheck
+of the three changes, hull and wheel evidence and held-out poses.
+The disposable trial worlds and mods are archived in `RetiredTrials`.
+
+**Fable's final review passed.** In Fable's synthetic contact tests,
+unresolved readings fell from 136 to 78 of 2,880 on mixed shapes
+and from 148 to 78 of 4,800 on solid hulls. One previously resolved
+566-block winged hull at 12° now required a choice. On a cross-slope,
+a raised downhill wing can lie lower along gravity than the belly
+that carries the weight. The survey can spend all 24 positions on
+the wing. At 12°, 20 of 152 readings on large-grid winged hulls over
+128 blocks were unresolved. No wrong mode appeared in these tests.
+The simulation supplied the true nearby surface, so it only tested
+sampling. This is a known reason to select a mode manually.
+
+Fable measured tread corners up to 28.4 mm beyond the estimated
+cylinder on the large `Wheel3x3` and 3.1 mm on the small 5×5.
+Allowing for the observed 50 mm terrain offset leaves about 22 mm
+of the 100 mm margin in the worst measured case. This is an estimate.
+Account for tread reach before reducing that margin. Nearby grids
+still use boxes and can cause a refusal or withhold the supporting ID.
+
+The permanent test distinguishes full and half cubes. When the
+layer proof next changes, exercise the entire fallback in game.
+Start with a floor where only the intact layer can exclude terrain.
+Verify that a hole, a damaged cube or a half block under the
+footprint each invalidates that proof.
+
+**Offline stock-client test, 2026-12-16.** Hendrik reported that
+the measurement and paste test worked in `SY11 Support Local` with
+the verified 196-file `Support-04` package (manifest SHA-256 starts
+`1D875A5322BC`). The checklist covered automatic fixed on the three
+starter ships and ground on the rover, thin feet and inverted build.
+`SpaceEngineers_20261216_004718585.log` confirms the world and core
+loaded. The clipboard result comes from Hendrik's report. Separately,
+the automated replay in `Smoke-LocalPlay9aA` produced all six expected
+pins at ticks 150 and 390. The Workshop item remains on `Measure-04`.
+
 ## Testing and tooling (design §13a)
 
 - The game's editor link: `VRage.Game.SessionComponents.MySessionComponentExtDebug` listens on
