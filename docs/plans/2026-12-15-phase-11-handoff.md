@@ -1,10 +1,11 @@
 # Scrapyard handoff — Phase 11
 
-**2026-12-16 · Task 9a passed review and offline player testing.**
-The [approved plan](2026-12-15-phase-11-task-9a-irregular-support.md)
-is `ddb0bb3` and the implementation is `d0a3f5d` on `master`.
-Hendrik approved the [Task 10 drawing plan](2026-12-16-phase-11-task-10-drawing-previews.md)
-after Astra’s final recheck. Next, implement previews for From and Measured only.
+**2026-12-16 · Task 10 drawing previews.** The
+[approved plan](2026-12-16-phase-11-task-10-drawing-previews.md)
+is `2bf1265` and the implementation is `d4ffb48` on `master`.
+See the [implementation and checks](../Scrapyard-Implementation-Notes.md#phase-11-task-10-measurement-previews).
+Astra and Fable passed the implementation. The chat and drawing checkpoint
+remains open before Task 10a.
 
 [Baseline](#tested-baseline) · [Open checks](#open-player-checks) ·
 [Working agreement](#working-agreement) · [Testing](#evidence-and-player-testing) ·
@@ -12,30 +13,37 @@ after Astra’s final recheck. Next, implement previews for From and Measured on
 
 ## Task 10 drawing previews
 
-Check `git status -sb` and `git log -5 --oneline`, then read
+Check `git status -sb` and `git log -5 --oneline`. See
 [Draw measurement selections](2026-12-14-phase-11-authoring-and-settings.md#task-10--draw-measurement-selections).
-Leave the structure spawn command unchanged.
 
-- [MeasureClient](../../mods/ScrapyardCore/Data/Scripts/Scrapyard/Engine/Authoring/MeasureClient.cs)
-  keeps **From** without a timer while the selection is current and
-  valid. For Task 10, extend the confirmed **Measured** preview in
-  `Last` from 600 to 1,200 simulation ticks (about 20 seconds). Clear it
-  on the next attempt. Keep the request and access deadlines unchanged.
-- [MeasureRole](../../mods/ScrapyardCore/Data/Scripts/Scrapyard/Engine/Authoring/MeasureResult.cs)
-  carries identity and display data. Send drawing geometry to the
-  client and follow the measurement reference. Discard stale
-  results by owner, request and generation. Hide drawings when the
-  client loses the referenced grid.
-- Draw only for the requesting admin, independently of signal settings.
-  Show oriented bounds and the bottom face. Label the hit grid,
-  reference when different, source, groups, mode and restrictions. Make
-  both roles clear without colour. Leave the persistent panel to Task 12.
-  Pivot and rotation-axis highlights are a possible later feature for
-  the equipped tool only. Keep them out of chat and Task 10.
-- Test the bridge and wagon in both roles, duplicate names, and a wheel
-  hit with a chassis reference. Check moving grids, parent changes,
-  clear, reconnect, missing camera, partial startup, two resolutions
-  and no drawing on a dedicated server. Time idle and active drawing.
+- **Offline.** In `SY11 Support Local` with `Preview-01`, Hendrik saw
+  both roles, confirmed that Measured expired and From stayed, and
+  pasted fixed and ground pins. The screenshot showed question marks
+  between details and the cyan outline crossing the From label.
+  The revised HUD uses middle dots and leaves the helper warning in
+  chat. `Preview-02` is installed in the disposable offline core.
+  Verify the revised presentation on a stock client.
+  Evidence is under `..\SY-Phase11-Work\Task10`. See `Check4.log`,
+  `Suite-20261216-014655` and `Preview-Playtest.txt`.
+- **Scope.** Keep Task 10 simple. From lasts while valid. Measured
+  expires after 1,200 simulation ticks and clears on the next attempt.
+  The outline follows the reference using the last measured shape.
+  Keep rotation values in chat and the pin. Leave any pivot and
+  rotation-axis highlights to a possible later equipped-tool feature.
+- **Task 12.** Connect the tool to the same operations, selection,
+  batch, previews and clipboard authorization as chat. Run the
+  [cross-interface checks](2026-12-14-phase-11-authoring-and-settings.md#tool-acceptance)
+  on host and guest. Feed the equipped tool's Text HUD API panel from
+  the confirmed roles and measurement reason. Use a translucent dark backing,
+  cyan and amber headings and aligned details to keep text readable
+  against the world and box edges. Keep part warnings visible.
+- **Open player checks.** Check a custom footprint, bridge and wagon
+  in both roles, duplicate names, wheel hit with a chassis reference,
+  moving grids, parent changes, clear and reconnect. Include cockpit,
+  camera, third person, hidden and light HUD, signals off and on and
+  two resolutions. Check visibility at a distance, split, merge,
+  attachment and grids leaving and returning to replication range.
+  Measure actual client rendering cost separately.
 - **Checkpoint after Task 10.** Use chat for the hangar round trip in
   [Task 16 steps 1–2](2026-12-14-phase-11-authoring-and-settings.md#task-16--stock-client-acceptance-and-closeout).
   Run step 3 for settings, signals, diagnostics and non-admin access.

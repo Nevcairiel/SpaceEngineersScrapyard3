@@ -1295,8 +1295,27 @@ Revalidate before acting. If a target is missing, keep the chosen mode
 and explain which selection is needed. Never silently retarget. Clear
 state on lost access, disconnect or world unload.
 
-Reuse the server hit checks, support detection and private requests
-from Tasks 8–11. Only an explicit copy action authorizes a clipboard
+**One authoring workflow for chat and the tool.** Wire button presses
+to the same typed operations as chat. Where an operation still lives
+inside a chat handler, extract it once and call it from both inputs.
+Keep command parsing and chat formatting at the chat boundary.
+
+- Share the existing `MeasureClient`, `MeasureServer` and
+  `SelectionService` for each session. Preserve direct host calls and
+  authenticated guest requests. Use the same access checks, group and
+  frame resolution, support survey, pin generation and XML export.
+- Keep one confirmed From, Measured result, batch and clipboard
+  authorization per author. Reuse Task 11's batch operations. Extend
+  the existing request and result handling for the temporary parent
+  proposal below. Keep unconfirmed proposals separate.
+- Feed the equipped panel from the same typed roles, notices and
+  measurement reason as chat and the Task 10 previews. Reuse
+  `MeasureView` for grid bindings, world boxes and visibility checks.
+  Replace the detail labels with the panel while equipped. Switching
+  displays must never repeat a survey, create a second drawing or
+  restart the Measured timer.
+
+Only an explicit copy action authorizes a clipboard
 response. Switching, aiming and re-equipping never select, repeat a
 request or copy. Cancel pending tool actions on unequip and ignore
 stale responses. Require a fresh press after returning to the tool.
@@ -1376,6 +1395,14 @@ presses, cancellation, stale replies and a held click. Seed the
 clipboard and verify no premature copy, persistent From or batch entry.
 
 #### Tool acceptance
+
+On host and guest, select From in chat and measure with the tool,
+then reverse the inputs. Add in one interface and export in the other.
+For unchanged poses, verify identical XML and one copy per export.
+Check that clear and invalidation reach both interfaces. Equip and
+unequip during a preview. From stays current and Measured expires at
+its original deadline. Verify no extra pick, request or clipboard write
+from switching displays and no network loopback for the host.
 
 **Done when** an admin can grant and equip the item, measure a vehicle,
 add several children and export the batch without further chat commands

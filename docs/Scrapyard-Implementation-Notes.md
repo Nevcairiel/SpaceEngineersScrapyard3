@@ -6514,6 +6514,114 @@ loaded. The clipboard result comes from Hendrik's report. Separately,
 the automated replay in `Smoke-LocalPlay9aA` produced all six expected
 pins at ticks 150 and 390. The Workshop item remains on `Measure-04`.
 
+### Phase 11 Task 10 measurement previews
+
+[Plan](plans/2026-12-16-phase-11-task-10-drawing-previews.md) at
+`2bf1265`. The client draws a cyan **From** while the selection remains
+current and an amber **Measured** for 1,200 simulation ticks from
+confirmation. Another attempt drops Measured immediately. Both request
+timeout and the window for access refusals remain 600 ticks. The
+drawing branch runs independently of signals. A dedicated session
+creates neither a measurement view nor drawing resources.
+
+**What follows the grid.** Each role retains the reference grid's
+transform into the measured frame, its sorted mechanical member IDs
+and two pairs of box endpoints relative to the pivot. The first box
+is the effective footprint. The second shows processed block bounds
+when different. The heavier bottom edges and diagonals lie at the
+footprint's minimum Y, even if a pivot override moves zero outside it.
+The reference moves the whole snapshot. Re-measure after editing,
+moving an articulated part or changing suspension. Ground still stores
+XZ and yaw. A tipped preview shows the observed pose.
+
+**Private delivery.** A host gets the result directly. A guest receives
+one authenticated `SYME` v3 answer. The optional drawing payload costs
+120 bytes plus eight per member per role. At 64 members each the two
+roles add 1,264 bytes. If that would exceed 4,096 bytes, both drawings
+are omitted and the complete base answer still reaches chat and the
+clipboard. An oversized base answer fails. Neither drawing code nor
+grid events can export XML. A prefab group remains measure-only in
+either role.
+
+**Lifetime.** The server checks selected rows on the 60-tick sweep
+without walking blocks. A lost parent has its own receipt tied to the
+original connection, From request and generation, even if a report
+cancelled the child copy. The client verifies actual mechanical members
+and follows the reference only. A replication gap hides the affected
+drawing and retries at most once in 30 ticks. A confirmed split, merge
+or extra member retires that view. Server selection remains authoritative.
+
+**Player observation.** Hendrik saw EarthEasyStation and Constructor
+in `SY11 Support Local` using `Preview-01` (201 files, manifest SHA-256
+starts `39714D3636B3`). Measured expired while From stayed. He confirmed
+real fixed and ground pastes. The screenshot showed a cyan box edge
+behind the first label and question marks where separators belonged.
+The revised build uses explicit middle dots, leaves the helper warning
+in chat and keeps numeric rotation in chat and the pin. Task 12 can
+reuse the role data in its equipped panel with a contrasting background.
+
+**Review and regression checks.** Evidence is under
+`..\SY-Phase11-Work\Task10`. The first run `Suite-20261216-012907`
+passed 3,745 unit tests and 39 + 6 game cases. Astra reproduced two
+invalid replies, a height-only resize issue, a tag over the reticle
+and a missing explanation when both roles were parts. The client now
+rejects impossible group sizes and child identities belonging to the
+known parent even on the short reply. The layout refits at either
+dimension change and rechecks the reticle after separating tags.
+The part message explains prefab positions. Switching between two
+admin identities also retires the old view before drawing.
+
+`Suite-20261216-013738` passed 3,752 unit tests and 39 + 6 game cases
+with those fixes. Astra's recheck found one further malformed result.
+Only a static base supports grouping in the tracked frame. A grouped
+base therefore requires ground. A fixed reply claiming otherwise now
+fails before a copy. `bench4.log` records all six original probes
+passing with the shorter HUD, plus an interrupted binding and the
+session's Draw body with throwing signal and preview adapters. Astra
+replayed the malformed fixed reply on both builds and passed the
+guard after confirming that the new build left the clipboard and
+preview untouched.
+
+**Final automated run.** `Suite-20261216-014655` built cleanly. The
+two editor schemas matched and 3,753 unit tests passed. The first
+start at `2026-12-16T00:47:25.6021520Z` passed 39 cases. The restart
+at `2026-12-16T00:50:43.2571274Z` reached 45 cumulative. Both sessions
+were free of mod errors and exceptions. The existing live selection
+and bridge fixtures captured line and label calls for real grids
+through simulated host and guest requests. The dedicated session had
+no preview renderer. `Check4.log` verified 201 core and 242 other file
+hashes. All nine changes in `Regression-014657` failed their targeted
+tests. The 201-file `Preview-02` package (manifest SHA-256 starts
+`A878C883CFE3`) was installed and verified in the disposable offline
+core. No Workshop update was made.
+
+**Fable review.** Passed on `d4ffb48`. With single-grid selections the
+probe measured 128 extra bytes per role and no traffic over 1,100
+drawing ticks. The host used direct calls. The bridge game capture
+checks segment counts and finite nonzero edges. Exact corners are
+covered by unit tests. Exercise real topology changes and client
+replication separately. From can blink for one frame on a new attempt.
+When the drawing payload exceeds the packet limit, From stays selected
+but its box stays hidden until a fresh result supplies geometry.
+
+**Cost.** `Cost4.txt` records 20,000 warmed calls per state on the pure
+view, with a stub binding and a counting canvas. Each build used 8,100
+blocks. The view and layout allocated zero bytes during the timed loops.
+Figures are microseconds per call. A zero median was below timer
+resolution. Peaks include scheduling delays. These figures exclude
+actual grid lookups, fonts, game rendering and GPU cost.
+
+| State | Update median / peak | Draw median / peak | Lines | Labels | Shadows |
+| --- | --- | --- | --- | --- | --- |
+| Idle | 0 / 6.9 | 0 / 0.1 | 0 | 0 | 0 |
+| From | 0 / 0.9 | 0.4 / 12.6 | 14 | 3 | 3 |
+| Both | 0 / 0.1 | 0.8 / 66.7 | 28 | 7 | 7 |
+
+A distinct footprint override adds 12 lines per role. The stock-client
+hangar round trip, revised layout, reconnect, dedicated privacy and
+[remaining checkpoint](plans/2026-12-16-phase-11-task-10-drawing-previews.md#5-chat-and-drawing-checkpoint)
+still need player verification.
+
 ## Testing and tooling (design §13a)
 
 - The game's editor link: `VRage.Game.SessionComponents.MySessionComponentExtDebug` listens on
