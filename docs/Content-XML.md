@@ -121,6 +121,34 @@ Replace the placement element inside the existing slot. Keep its
 reference, chance and other slot attributes. Use plain decimals
 with a dot, such as `0.0000001`. The reader rejects exponent notation.
 
+## Measure a wheeled vehicle
+
+Park the vehicle and let the suspension settle. Select the platform
+with `/sy measure from`, then aim at the vehicle and run
+`/sy measure fixed`. Save the blueprint at the same stop. Either
+order works. A hand-built vehicle needs no prior Scrapyard spawn.
+
+With a fixed pin, spinning a wheel about the same axle and hub leaves
+the chassis in place. This also applies when you select a truck as
+From and measure a load in its bed. The outline can still change as
+the wheels turn. It shows the full cell bounds used to reserve space.
+Steering, suspension travel, an off-centre axle or blocks attached to
+the spinning grid can still change the result. Even a correctly
+placed rover can bounce as the suspension settles. Check clearance
+above the vehicle as well as below it, especially under a low roof.
+
+For `OnGround`, the terrain sets height and tilt again. Different
+wheel angles in the saved and live builds can still shift the vehicle
+along a slope. Save and measure at the same pose here too.
+
+**Recheck older pins and overrides.** Remeasure either role if it
+contains wheels. Recheck ground pins on slopes with a vertical
+`Pivot` offset even without wheels. An explicit `Footprint` follows
+the new pivot. A positive minimum Y used to reduce hover can now
+place the tyres or body inside the ground. Check rectangular modded
+wheels even when unturned, since the pivot uses their shorter
+diameter. Scrapyard leaves existing XML unchanged.
+
 ## Inspect a loaded world
 
 After the world loads, use `/sy content` to find the accepted mod and

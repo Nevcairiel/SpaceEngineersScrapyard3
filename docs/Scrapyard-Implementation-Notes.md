@@ -6965,8 +6965,8 @@ The label change has automated coverage only.
 
 [Results, limitations and reproduction](plans/2026-12-16-phase-11-task-10a-results.md)
 for the [approved investigation](plans/2026-12-16-phase-11-task-10a-wheel-clearance.md)
-at `f993be3`. Preserve the production behaviour pending a separate
-decision. The first recommendation for authors is to save and measure
+at `f993be3`. Task 10b implements the follow-up pivot decision.
+The first recommendation for authors is to save and measure
 without moving the parked vehicle between those steps.
 
 Hendrik's two ordinary parking passes gave matching chassis poses when
@@ -6995,6 +6995,164 @@ recorded 39 game cases on `2026-12-16T14:01:31.7996351Z` and six more
 on `2026-12-16T14:05:00.9867998Z`. The two reports, matching Keen
 excerpts and output agree. `Verify.py Suite-20261216-150035 Base`
 checked 203 runtime and 244 other files against the snapshot.
+
+### Task 10b wheel roll and placement
+
+[Plan](plans/2026-12-16-phase-11-task-10b-wheel-roll.md) at `e4c2b64`.
+Compare with `18e4dc7`. Local evidence is under
+`..\SY-Phase11-Work\Task10b`. Keep the stock files and private logs
+outside the repository.
+
+**Geometry.** In the scratch sweep the zero-roll square changed its
+projected half-width by 0.414 radii at the vertical-axle fallback.
+The cylinder was continuous there. In 1,000 random directions the
+analytic extent agreed with a 4,096-point unit rim within 0.0000003.
+See `Run/geometry.py`. The cylinder only changes the default pivot.
+The eight corners of every surviving block still contribute to the
+measured and per-grid boxes. See the [author guidance](Content-XML.md#measure-a-wheeled-vehicle).
+
+An independent scratch check used Fable's 4,000 seeded assemblies
+with randomly oriented gear, connectors and four wheel grids. It
+projected the two radial basis vectors in chassis coordinates and
+compared the resulting pivot with the production transform. The
+largest discrepancy was under 0.000001 mm. After `PieceStand.At` on
+flat terrain, the lowest transformed cell corner was within 0.00003 mm
+of the surface in every case. See `Base/projects/ScrapyardUnitTests/Authoring/Oracle.cs`
+and `Run/OracleResult.txt`.
+
+**Gravity and ground.** The survey still reads live geometry. Its
+gravity query undoes the entire pivot shift in world axes. Current
+ground pins instead undo the signed box lift for each pose, before
+the planet lookup and projection. Known standing maps retain their own
+lifts. On 10° and 25° test planes a 0° versus 45° mismatch on one
+small 3×3 rover still moved the replay 55 and 145 mm along the slope.
+The large 3×3 moved 274 and 724 mm. Reversing the angles or switching
+roles reversed the direction. The unit tests check both directions,
+the XML round trip and the matched case.
+
+**Survey comparison.** `Run/Survey.cs` used the same synthetic solids
+and rays on both builds. `Run/Compare.py` checked 270 cases including
+belly, gear, connector, wingtip, airborne and custom wheels, side and
+roof poses, and mixed surfaces. Both builds returned 82 floor, 82
+terrain and 106 uncertain results. Contact and cast counts, supporting
+grid evidence, modes and refusals matched. A second comparison
+used 270 tracked groups, including vertical pivots and footprint
+overrides. The outcomes again matched and both comparisons kept the
+gravity query within 0.001 mm. See `Run/CompareTracked.py` and
+`Run/TrackedDiff.txt`. Both probes used constant gravity, fixed nearby
+surfaces and no `RoundWheels` entries. Gear, connector, wingtip, side
+and roof scenes were synthetic in Task 10b. Fable separately compared
+1,500 support envelopes, including cases with round wheels. The outputs
+were identical across builds. These checks do not establish a general
+success rate.
+
+**Scope of the game trials.** All 249 counted spawns used fixed pins.
+They comprised 69 saved rover, 24 repeat, 54 raised, 72 low-floor and
+30 tilted placements. The separate `ModsB` trial exported 20 ground
+pins without spawning them. Evidence for the ground correction comes
+from the planner and geometry tests. Physical replay on slopes remains
+open.
+
+**Saved rover.** `Service.py` rebuilt the groups from the private block
+lists, recorded world transforms and hubs. Running the previous service
+reproduced all five recorded pins exactly, including the automatic
+repeat. The changed service regenerated the fixed pins. The original
+23 combinations ran three times each on the isolated dev server in
+`AuthorB` through `AuthorD`. All 69 settled with five linked grids,
+49 blocks, no reported damage or deformation and the correct unique
+support grid. Planning and arrival agreed with the independent
+prediction within 0.002 mm. See `Run/stockCheck.txt`, `Expected.csv`
+and `Replays.csv`.
+
+| Earlier parked file paired with | Previous chassis height error | Fresh pin |
+| --- | ---: | ---: |
+| First drive | −227.2 mm | +7.1 mm |
+| Second drive | −263.4 mm | −3.5 mm |
+| Last stop | −280.1 mm | +6.5 mm |
+
+The three roll-only edits displaced the chassis by less than 0.001 mm.
+Changing hub positions still mattered. The opposite file pairings
+were also within 8 mm. Reusing the old XML with the changed pivot
+would move the four matched chassis by 15–312 mm in 3D
+(`Upgrade.csv`, calculated before physics). Remeasure existing pins.
+
+**Repeat pins and suspension.** `ComboB` through `ComboD` replayed
+the four settled poses with a tracked child and again with a live
+child. All 12 tracked replays kept chassis error below 0.001 mm.
+The 12 live replays gave errors of 6.4, 7.0, 16.5 and 6.5 mm across
+the four poses, each repeated three times. A matching
+`as` key kept the live result. No wheels were lost and no damage or
+deformation was reported.
+
+The second drive still matters. With tracking, the initial cylinder
+overlap was 41.6 mm and the chassis rose 58.34 mm. With live geometry
+the overlap was 25.1 mm and the rise was 57.60 mm. Clearance exceeded
+10 mm for 13 and 15 steps respectively. Both repeated three times.
+Only the tracked result cleared the old jump threshold of 57.70 mm
+(47.70 mm matched rise plus 10 mm). The live case is very close.
+Allow for suspension movement even with a good pin. These are geometric
+clearance estimates from the poses. See `Again.csv` and
+`Run/AirComboB.txt`.
+
+**Other decks.** `AxC–E` and `AxH–J` covered 54 raised spawns on
+small 3×3, small 5×5 and large 3×3 suspension wheels. The absolute
+initial hub gap against the nominal radius was at most 0.004 mm.
+The roll mismatch no longer caused the 311, 518 or 1,553 mm initial
+errors. Rebound still depended on the saved roll. With large 3×3
+wheels at 45° on raised decks, the chassis rose about 455 mm from
+its low point, as in the previous matched control.
+
+`LowD–F`, `HalfD–F` and `CrossA–C` covered 72 low-floor placements
+on full and half armour. At 45° the largest chassis rises in `low.csv`
+were 363 mm with small 5×5 wheels and 507 mm with large 3×3 wheels.
+Both matched the Task 10a maxima to 0.01 mm. The 30 tilted placements in
+`ComboB–D` included steering, belly and off-road controls. All 156
+settled with their wheels and no reported damage. At tick 600 the
+small rigs correctly identified their decks in all 90 raised and low
+cases. The 36 large rigs still required an explicit mode, consistent
+with Task 10a's terrain search limit.
+
+**Definition check.** `ModsB` compared both adapters on a stock top,
+a stock ID redefined by the test mod, a new 3×1×3 top and a new 5×1×3
+top. All 40 live wheels had the expected types and sizes. Only the
+four untouched stock wheels qualified for round terrain exclusion.
+Ten 0°/45° fixed pairs agreed within 0.001 mm. The planned chassis
+positions matched stock and all 20 current ground calls returned XML
+using the planet lookup. The largest chassis rise in this separate
+trial was 205 mm. Restoring a base-game restriction in `Gate`
+reintroduced a 311 mm chassis shift for the overridden 45° case.
+See `Run/Adapters.txt`. These custom definitions test identification
+and geometry. They do not establish collision shapes for other mods.
+
+**Expected content.** The Combine Harvester's off-road wheel on
+grid 2 raises the default pivot 1.040 mm. Projecting its two radial
+axes onto piece Up gives absolute components 0.99999884 and 0.00138711.
+Multiplying their sum minus their Euclidean length by 750 mm gives
+1.0396 mm. Only its Y values changed in the expected measures, by
+1 or 2 mm after rounding. `Smoke-Dump` recorded the new values.
+No shipped prefab or author XML changed. The previous and new suites
+passed the same cluster plan and pin export checks. Both logged the
+same planet offset error of 0.000635228 m.
+
+**Verification.** Exclude the early `AxB` calibration with a stale
+expected rig count and `ModsA` with a missing fixture icon and stubbed
+ground lookup. `AxB2` and `ModsB` replaced them. `RunCases.ps1`
+reuses the corresponding Task 10a observer sources. The trial mods
+use private tracing hooks. `Checks.py stock raised low combo hashes`
+scores the 21 replay logs and lists source differences. The matching
+input files, XML, scripts and logs stay in the local evidence folder.
+All 15 deliberate regressions failed targeted tests in a scratch copy.
+The restored authoring set passed 316 tests. See `Run/BreakFinal.txt`.
+Fable's independent probe and before-and-after results are preserved
+in `FableResultReview`. Across 3,000 synthetic fixed-pin round trips
+the worst position error fell from 4,784 mm to 0.003 mm.
+
+Clean build with zero warnings and errors, both schema checks and
+3,836 unit tests passed. `Suite-20261216-182755` recorded 39 cases
+on `2026-12-16T17:28:28.4488002Z` and 45 cumulative on
+`2026-12-16T17:31:44.9785679Z`. The output, run reports, Keen excerpts
+and manifests cover 204 runtime files and 246 other files. Torch
+stopped. No player session or Workshop update was needed.
 
 ## Testing and tooling (design §13a)
 

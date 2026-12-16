@@ -306,7 +306,7 @@ ground.
   distances to other pieces use. By default it is the box around all blocks of the prefab's grids,
   measured in the piece frame (below), so a tower crane's covers its jib as well as its tower.
   An override is a box in the piece's orientation, with its corners given relative to the
-  default pivot (the bottom centre of the default box). The pivot then becomes the bottom
+  default pivot (including the wheel rule below). The pivot then becomes the bottom
   centre of the override. The game's
   own planetary spawner works the same way: one box per prefab, used for the slope check and the
   free-space check.
@@ -397,12 +397,19 @@ forward direction and a pivot point. Ground height, the footprint, pinned offset
 - **`Up` / `Forward` on the structure, or its `Yaw`,** override both. A building with a
   decorative seat in it would otherwise be oriented by that seat.
 
-*The pivot is the same for every prefab:* the centre of the bottom face of the footprint box.
-- It is computed from the blocks, not taken from any one block. It doesn't depend on where a
-  seat or Remote Control sits, or on which block the author placed first.
-- It is the point that lands on the chosen spot on the map. Scatter distances and pinned
-  offsets are measured to it, so a piece sits centred on its spot. Its height comes from the
-  ground under the whole footprint (see *Ground height* below).
+*The default pivot* is the bottom centre of the bounds computed from
+all surviving blocks in piece axes. Live and saved builds use the same rule.
+- Use the eight cell corners of each ordinary block. For a known
+  `Wheel`, including a modded or airborne wheel, use a cylinder centred
+  on its cells, along its local Up. Its diameter is the shorter of the
+  unturned X and Z sizes and its width is the Y size. This keeps wheel
+  spin out of all three pivot coordinates at a fixed hub and axle.
+  Suspension blocks and any other blocks on a wheel grid keep their corners.
+- Keep all corners, including the wheels', for the measured box, the
+  default footprint and the grid bounds. The pivot can sit above the
+  box bottom. A fixed pin relates the two pivots. A ground placement
+  uses the effective box to set height, including any `Footprint`
+  override. See [wheel placement guidance](Content-XML.md#measure-a-wheeled-vehicle).
 - Example: a highway bridge on two pillars has its pivot midway between the pillars, at the
   level of their feet.
 - **`Pivot` on the structure** overrides it, as an offset from the computed point. It is meant
@@ -2238,9 +2245,13 @@ over 240 KiB is refused in full.
   the returned roles and placement, then formats eligible XML locally.
   Only the latest copy request across reports and measurements can
   write to that client's clipboard.
-  A ground measurement of current pivots describes a
-  new layout. A previous standing displacement or a fixed ancestor's
-  frame can change the original map offset.
+  A current ground measurement describes a new layout. For each pose,
+  add its signed effective box minimum Y along the piece's Up before
+  selecting the surface and projecting onto the map. This reverses
+  the box contribution to standing height, including an authored
+  vertical pivot offset. A known standing layout already supplies the
+  full lift. A previous terrain fit, burial, ground offset or fixed
+  ancestor's frame can still change the original map offset.
   - *Handheld selection.* Cycle From, Measure, Add and Export.
     Select the hangar in From, then the car in Measure. The parent
     stays selected for subsequent children.

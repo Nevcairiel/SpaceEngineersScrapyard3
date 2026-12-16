@@ -1,40 +1,36 @@
 # Scrapyard handoff — Phase 11
 
-**2026-12-16 · Next up is Task 10b implementation.** Hendrik approved
-the [wheel roll plan](2026-12-16-phase-11-task-10b-wheel-roll.md).
-Fable passed the recheck and Astra passed the final revision with
-Fable's suggestions. Implementation and game verification are still
-pending. Compare against `18e4dc7` on `master`. Finish 10b before
-[Task 11 batch export](2026-12-14-phase-11-authoring-and-settings.md#task-11--batch-measurement).
+**2026-12-16 · Task 10b complete.** The
+[approved plan](2026-12-16-phase-11-task-10b-wheel-roll.md) is committed
+as `e4c2b64`, the code and tests as `5c17a15`. The
+[implementation and test results](../Scrapyard-Implementation-Notes.md#task-10b-wheel-roll-and-placement)
+compare that build with `18e4dc7`. The clean build, both schema
+checks, 3,836 unit tests and 45 game cases passed. Astra passed the
+code and the follow-up checks on 270 tracked groups and 4,000 flat
+stands. Fable also passed the implementation and verified all 249
+fixed-pin spawns.
 
-**Start here.** [Compare the geometry](2026-12-16-phase-11-task-10b-wheel-roll.md#2-compare-the-geometry-before-changing-the-core)
-in scratch. Reproduce the signed fixed-pin errors in permanent tests
-before changing the core. Follow the [acceptance checks](2026-12-16-phase-11-task-10b-wheel-roll.md#4-evidence-required-before-approval-of-the-result)
-through the loader, measurement, XML and planner.
+**Next up is [Task 11 batch measurement](2026-12-14-phase-11-authoring-and-settings.md#task-11--batch-measurement).**
+Hendrik requested an outline before starting. Detailed planning and
+implementation are pending.
 
-- Use the same cell cylinder for the live and saved pivot of every
-  known `Wheel`, including modded and airborne wheels. Keep the real
-  corners of other blocks in the pivot and all blocks in the full
-  bounds. Compare the production support survey against baseline.
-  Keep the full pivot shift `D` internal for gravity sampling.
-- For current ground pins derive the signed lift from `−Box.Min.Y`
-  for From and Measured separately. This also fixes authored vertical
-  pivots without wheels. Known standing maps already have their lifts.
-  Check rectangular wheels with explicit footprints. Different saved
-  and live roll can still move a ground placement along a slope.
-- Under `..\SY-Phase11-Work\Task10b`, `Review5` is the reviewed
-  draft. Start with `Planning\Estimate.py`. In
-  `FablePlanRecheck\out2.txt` use the `-MinY` rows for the final rule.
-  The `plan` rows used the earlier wheel-only correction. These are
-  offline calculations. The production survey and physics replay
-  remain open.
-- Use private copies of the [Task 10a evidence](2026-12-16-phase-11-task-10a-results.md#evidence-and-limits)
-  under `..\SY-Phase11-Work\Task10a`. Regenerate pins for all 23
-  `Stock\Pairs.json` cases and the tracked and live repeats. Keep old
-  XML for comparison. Only request new manual captures if needed.
-  Use the isolated dev server. Leave Workshop and the player server
-  untouched. Follow the [working agreement](#working-agreement) for
-  checks, fresh Astra result review and separate commit approvals.
+- Live and saved pivots use the same cell cylinder for known wheels,
+  including modded and airborne wheels. Other blocks keep their corners.
+  The measured box, grid boxes and default footprint still include the
+  turned wheel corners. Keep the support survey independent.
+- For current ground pins use the signed box lift on both sides,
+  including authored vertical pivots without wheels. Known standing
+  maps already supply their lift. Different saved and live rolls can
+  still shift ground placement along a slope. See the
+  [author guidance](../Content-XML.md#measure-a-wheeled-vehicle) before
+  reusing pins or footprint overrides.
+- Private evidence is in `..\SY-Phase11-Work\Task10b`. The 23 stock
+  cases ran three times. All 69 settled with no reported damage.
+  The three earlier-file comparisons now placed the chassis within
+  8 mm. The tracked second drive still rose 58 mm as the suspension
+  settled. Keep the old XML for comparisons only. No new manual
+  captures were needed. Workshop and the dedicated player server
+  are unchanged. The dev server is stopped.
 
 **Task 10a investigation.** Read the [wheel and fixed-pin results](2026-12-16-phase-11-task-10a-results.md)
 and [evidence summary](../Scrapyard-Implementation-Notes.md#task-10a-wheel-clearance-and-fixed-pins).
@@ -50,12 +46,13 @@ No production or Workshop changes. Keep the raw blueprints outside
 the checkout. `SY11 Wheel Local` has the trace build with `SY11WheelCore`
 and `SY11WheelExample`. Use the normal core for unrelated playtests.
 
-Task 10a varied wheel poses with the original pivot calculation.
-Only scratch probes have compared the two proposed replacements.
 For Task 11, preserve each frame source, warnings and exact pin.
 The physical support survey does not predict whether a different saved pose fits.
 For Task 13 distinguish planned ground placement from observed support
-and actual clearance after the vehicle settles.
+and actual clearance after the vehicle settles. The corrected ground
+pins were exported and checked in the planner. Physical replay on a
+slope remains open. Allow for suspension rebound even with a correct
+fixed pin. The largest measured rise on a low floor was 507 mm.
 
 **Task 10 feedback follow-up.** The
 [approved plan](2026-12-16-phase-11-task-10-feedback.md) is committed
@@ -83,9 +80,9 @@ was available.
 | Dedicated server and client caches | `Feedback-03` and the unchanged example matched all 203 and 21 files respectively on both sides in `Remote-06` and `Remote-07`. |
 | `SY11 Preview Local` | `Clearance-02`, 202/202 hashes verified. Hendrik confirmed the [clearance fix](../Scrapyard-Implementation-Notes.md#hangar-b-clearance-on-tilted-builds). The temporary wheelbarrow override was removed. The second truck pin remains. |
 
-The local build passed 3,795 unit tests, 39 + 6 game cases and
-both schema checks. Only `SettingsService.cs` differs in the core
-from `Feedback-03`. Use the freshly built x64 test DLL when building
+The pre-10b build passed 3,795 unit tests, 39 + 6 game cases and
+both schema checks. Its core differed from `Feedback-03` only in
+`SettingsService.cs`. Use the freshly built x64 test DLL when building
 the solution. A project-level `--no-build` run can select an older assembly.
 
 [Baseline](#tested-baseline) · [Open checks](#open-player-checks) ·
