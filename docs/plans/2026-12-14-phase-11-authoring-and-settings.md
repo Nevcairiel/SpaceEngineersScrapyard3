@@ -1180,7 +1180,8 @@ Leave pivot and spawn behaviour unchanged during the investigation.
 
 ### Task 10b — Wheel roll and placement
 
-Queued before Task 11. Hendrik suggested treating a supporting wheel
+[Approved Task 10b plan](2026-12-16-phase-11-task-10b-wheel-roll.md) · Before Task 11.
+Hendrik suggested treating a supporting wheel
 as if its roll were 0° when calculating the pivot. Try the same rule
 for every recognized wheel in both live measurement and prefab loading.
 An unloaded wheel can also set an extreme of the box, and the loader
@@ -1188,10 +1189,17 @@ has no live contact evidence. Preserve the actual wheel transforms,
 hub positions, steering, axle tilt and suspension travel.
 
 Compare a zero-roll box with a cylinder derived from Task 9a's wheel
-geometry. Reuse the [Task 10a captures](2026-12-16-phase-11-task-10a-results.md)
+geometry. Use the resolved `Wheel` type for the pivot, including modded
+wheels. Retain all other blocks, the full occupied boxes and the
+separate live support checks. Account for `−Box.Min.Y` on both sides
+of current ground measurements, including authored vertical pivots
+on builds without wheels. Check matched and mismatched rolls on
+slopes. Document height changes with an explicit `Footprint`,
+including rectangular modded wheels.
+Reuse the [Task 10a captures](2026-12-16-phase-11-task-10a-results.md)
 to check vertical and horizontal shifts, including the case where
 the chassis sets the bottom. Keep physical clearance separate from
-pivot stability. Plan and review the change before implementation.
+pivot stability. Follow the approved plan for implementation and replay.
 
 ### Additional authoring tools
 

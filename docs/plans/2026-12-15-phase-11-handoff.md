@@ -1,7 +1,42 @@
 # Scrapyard handoff — Phase 11
 
-**2026-12-16 · Task 10a investigation.** The [approved plan](2026-12-16-phase-11-task-10a-wheel-clearance.md)
-is committed as `f993be3`. Read the [wheel and fixed-pin results](2026-12-16-phase-11-task-10a-results.md)
+**2026-12-16 · Next up is Task 10b implementation.** Hendrik approved
+the [wheel roll plan](2026-12-16-phase-11-task-10b-wheel-roll.md).
+Fable passed the recheck and Astra passed the final revision with
+Fable's suggestions. Implementation and game verification are still
+pending. Compare against `18e4dc7` on `master`. Finish 10b before
+[Task 11 batch export](2026-12-14-phase-11-authoring-and-settings.md#task-11--batch-measurement).
+
+**Start here.** [Compare the geometry](2026-12-16-phase-11-task-10b-wheel-roll.md#2-compare-the-geometry-before-changing-the-core)
+in scratch. Reproduce the signed fixed-pin errors in permanent tests
+before changing the core. Follow the [acceptance checks](2026-12-16-phase-11-task-10b-wheel-roll.md#4-evidence-required-before-approval-of-the-result)
+through the loader, measurement, XML and planner.
+
+- Use the same cell cylinder for the live and saved pivot of every
+  known `Wheel`, including modded and airborne wheels. Keep the real
+  corners of other blocks in the pivot and all blocks in the full
+  bounds. Compare the production support survey against baseline.
+  Keep the full pivot shift `D` internal for gravity sampling.
+- For current ground pins derive the signed lift from `−Box.Min.Y`
+  for From and Measured separately. This also fixes authored vertical
+  pivots without wheels. Known standing maps already have their lifts.
+  Check rectangular wheels with explicit footprints. Different saved
+  and live roll can still move a ground placement along a slope.
+- Under `..\SY-Phase11-Work\Task10b`, `Review5` is the reviewed
+  draft. Start with `Planning\Estimate.py`. In
+  `FablePlanRecheck\out2.txt` use the `-MinY` rows for the final rule.
+  The `plan` rows used the earlier wheel-only correction. These are
+  offline calculations. The production survey and physics replay
+  remain open.
+- Use private copies of the [Task 10a evidence](2026-12-16-phase-11-task-10a-results.md#evidence-and-limits)
+  under `..\SY-Phase11-Work\Task10a`. Regenerate pins for all 23
+  `Stock\Pairs.json` cases and the tracked and live repeats. Keep old
+  XML for comparison. Only request new manual captures if needed.
+  Use the isolated dev server. Leave Workshop and the player server
+  untouched. Follow the [working agreement](#working-agreement) for
+  checks, fresh Astra result review and separate commit approvals.
+
+**Task 10a investigation.** Read the [wheel and fixed-pin results](2026-12-16-phase-11-task-10a-results.md)
 and [evidence summary](../Scrapyard-Implementation-Notes.md#task-10a-wheel-clearance-and-fixed-pins).
 Hendrik completed the manual build, blueprint and measurement steps in
 `SY11 Wheel Local`. The two ordinary drives gave a 227 and 263 mm lower
@@ -11,18 +46,16 @@ suspension still put a tyre about 41 mm into the deck on one replay.
 It briefly jumped 58 mm in all three repeats. A live `as` key kept
 the live frame. Keep the same-pose author advice.
 Astra passed the corrected results on independent recheck.
-No production or Workshop changes.
+No production or Workshop changes. Keep the raw blueprints outside
+the checkout. `SY11 Wheel Local` has the trace build with `SY11WheelCore`
+and `SY11WheelExample`. Use the normal core for unrelated playtests.
 
-**Next decision.** Ask Hendrik about approving the investigation and
-its documentation commit. Then plan [Task 10b](2026-12-14-phase-11-authoring-and-settings.md#task-10b--wheel-roll-and-placement)
-before [Task 11 batch export](2026-12-14-phase-11-authoring-and-settings.md#task-11--batch-measurement).
-Hendrik suggested measuring wheel bounds at zero roll. Compare that
-with a cylinder on both sides of the round trip using the saved 10a
-cases. Task 10a varied actual wheel poses while keeping the existing
-pivot calculation. It did not test either replacement for that calculation.
-
+Task 10a varied wheel poses with the original pivot calculation.
+Only scratch probes have compared the two proposed replacements.
 For Task 11, preserve each frame source, warnings and exact pin.
 The physical support survey does not predict whether a different saved pose fits.
+For Task 13 distinguish planned ground placement from observed support
+and actual clearance after the vehicle settles.
 
 **Task 10 feedback follow-up.** The
 [approved plan](2026-12-16-phase-11-task-10-feedback.md) is committed
@@ -103,14 +136,6 @@ host and guest selections. Actual client rendering cost remains unmeasured.
   cyan and amber headings and aligned details to keep text readable
   against the world and box edges. Keep part warnings visible.
 
-[Task 10a results](2026-12-16-phase-11-task-10a-results.md) and
-the local evidence in `..\SY-Phase11-Work\Task10a` cover the wheel
-investigation. Keep the raw blueprints outside the checkout. The
-disposable local world has a trace build with `SY11WheelCore` and
-`SY11WheelExample`. Use the normal core for unrelated playtests.
-For Task 13 distinguish planned ground placement from observed support
-and actual clearance after the vehicle settles.
-
 ## Tested baseline
 
 Astra and Fable reviewed [Task 9a](../Scrapyard-Implementation-Notes.md#phase-11-task-9a-irregular-support)
@@ -169,7 +194,7 @@ configuration restored.
 - Any physical surface can supply a hit. Only a continuous layer of
   intact physical full cubes can prove the floor is closed. The tilted
   deck game test covers a hole, a damaged cube and a half block.
-  Only terrain clearance uses round bounds for
+  Within the survey, only terrain clearance uses round bounds for
   stock wheels. Nearby grids still use boxes. Fable measured tread
   corners up to 28.4 mm outside the cylinder. Account for that reach
   before reducing the 100 mm clearance margin.
@@ -304,6 +329,8 @@ sets the order and includes the checkpoint after Task 10.
 | [9 Measurement delivery](../Scrapyard-Implementation-Notes.md#phase-11-task-9-measurement-delivery) | [`24d1d4d`](2026-12-15-phase-11-task-9-measurement-delivery.md) | `2b63533` | `ced281a` |
 | [9a Irregular support](../Scrapyard-Implementation-Notes.md#phase-11-task-9a-irregular-support) | [`ddb0bb3`](2026-12-15-phase-11-task-9a-irregular-support.md) | `d0a3f5d` | [`bdbeb3b`](#tested-baseline) |
 | [10 Drawing previews](../Scrapyard-Implementation-Notes.md#phase-11-task-10-measurement-previews) | [`2bf1265`](2026-12-16-phase-11-task-10-drawing-previews.md) | `d4ffb48` | `5803ebc` |
+| [10 Feedback](../Scrapyard-Implementation-Notes.md#task-10-private-alerts-and-clearer-reports) | [`e1fea46`](2026-12-16-phase-11-task-10-feedback.md) | `2777d4c` | `30535df` |
+| [10a Wheel investigation](2026-12-16-phase-11-task-10a-results.md) | [`f993be3`](2026-12-16-phase-11-task-10a-wheel-clearance.md) | Scratch only | `18e4dc7` |
 
 The [Task 5a plan](2026-12-15-phase-11-task-5a-content-schema.md)
 includes amendments `1d205d9` and `f91d93c` for shared validation and
