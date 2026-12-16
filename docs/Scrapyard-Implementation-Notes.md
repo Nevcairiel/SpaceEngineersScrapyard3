@@ -6961,6 +6961,41 @@ and six on `2026-12-16T12:28:18.1016899Z`). Only `SettingsService.cs`
 differs in the core from the player-tested `Feedback-03` package.
 The label change has automated coverage only.
 
+### Task 10a wheel clearance and fixed pins
+
+[Results, limitations and reproduction](plans/2026-12-16-phase-11-task-10a-results.md)
+for the [approved investigation](plans/2026-12-16-phase-11-task-10a-wheel-clearance.md)
+at `f993be3`. Preserve the production behaviour pending a separate
+decision. The first recommendation for authors is to save and measure
+without moving the parked vehicle between those steps.
+
+Hendrik's two ordinary parking passes gave matching chassis poses when
+used with their own blueprints. Pairing those pins with the earlier
+parked blueprint placed the chassis 227 and 263 mm lower. A deliberate
+contrast gave 280 mm lower and the opposite pairing 280 mm higher.
+All 69 stock matrix replays settled without loss or damage. On settled
+copies the tracked frame reproduced the chassis, while the live frame
+could shift a later spawn by up to 318 mm. A matching `as` key kept
+the live geometry. Suspension can still change tyre height independently.
+On a separate tracked replay the chassis position was accurate but one
+tyre started about 41 mm into the deck. All three repeats showed a
+marginal jump of 58 mm with 13 airborne steps and no reported damage.
+Astra identified this case in the repeat-pin traces. The report
+separates it from the original 69 runs. A fresh Astra recheck confirmed
+the correction and passed the results.
+
+Keep automatic support, frame comparison and physical fit separate.
+Cell and model bounds overlapped the hangar floor on a parked truck.
+Do not warn or reject a pin on that evidence alone. Any new frame
+advisory needs a reliable chassis match and a plan of its own.
+
+**Unmodified baseline.** Clean solution build, zero warnings and errors,
+both schema checks and 3,795 unit tests passed. `Suite-20261216-150035`
+recorded 39 game cases on `2026-12-16T14:01:31.7996351Z` and six more
+on `2026-12-16T14:05:00.9867998Z`. The two reports, matching Keen
+excerpts and output agree. `Verify.py Suite-20261216-150035 Base`
+checked 203 runtime and 244 other files against the snapshot.
+
 ## Testing and tooling (design §13a)
 
 - The game's editor link: `VRage.Game.SessionComponents.MySessionComponentExtDebug` listens on

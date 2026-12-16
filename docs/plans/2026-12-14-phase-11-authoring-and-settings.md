@@ -100,6 +100,7 @@ Code paths below are relative to the
 | 6 | Diagnostics | Check personal director status in chat, copy a runtime report and trace validation errors to their sources. |
 | 7–10, including 8a and 9a | Authoring checkpoint | Reproduce the car in the hangar from chat and verify settings independently of the handheld item. |
 | 10a | Wheel clearance investigation | Establish when a measured vehicle spawns above or inside a deck and recommend how to handle it. |
+| 10b | Wheel roll and placement | Test whether a parked rover can be measured and saved at different wheel angles without shifting its placement. |
 | 11 | Batch measurement | Copy several complete slots for one parent in selection order. |
 | 12 | Handheld authoring tool | Grant and equip one item, measure and export, then re-equip with the last choices intact. |
 | 13 | Ground contact | Compare terrain samples and preview a change to `GroundOffset`. |
@@ -1176,6 +1177,21 @@ produce a gap or overlap and how reliably. Recommend author guidance,
 a warning or a separately planned change to live and prefab measurement.
 Flag implications for batch export and Task 13's terrain preview.
 Leave pivot and spawn behaviour unchanged during the investigation.
+
+### Task 10b — Wheel roll and placement
+
+Queued before Task 11. Hendrik suggested treating a supporting wheel
+as if its roll were 0° when calculating the pivot. Try the same rule
+for every recognized wheel in both live measurement and prefab loading.
+An unloaded wheel can also set an extreme of the box, and the loader
+has no live contact evidence. Preserve the actual wheel transforms,
+hub positions, steering, axle tilt and suspension travel.
+
+Compare a zero-roll box with a cylinder derived from Task 9a's wheel
+geometry. Reuse the [Task 10a captures](2026-12-16-phase-11-task-10a-results.md)
+to check vertical and horizontal shifts, including the case where
+the chassis sets the bottom. Keep physical clearance separate from
+pivot stability. Plan and review the change before implementation.
 
 ### Additional authoring tools
 

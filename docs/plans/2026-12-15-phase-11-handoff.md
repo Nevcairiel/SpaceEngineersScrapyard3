@@ -1,6 +1,30 @@
 # Scrapyard handoff — Phase 11
 
-**2026-12-16 · Task 10 feedback follow-up.** The
+**2026-12-16 · Task 10a investigation.** The [approved plan](2026-12-16-phase-11-task-10a-wheel-clearance.md)
+is committed as `f993be3`. Read the [wheel and fixed-pin results](2026-12-16-phase-11-task-10a-results.md)
+and [evidence summary](../Scrapyard-Implementation-Notes.md#task-10a-wheel-clearance-and-fixed-pins).
+Hendrik completed the manual build, blueprint and measurement steps in
+`SY11 Wheel Local`. The two ordinary drives gave a 227 and 263 mm lower
+chassis when paired with the earlier parked file. Matching saves worked
+in both orders. A tracked copy preserved chassis position. Changed
+suspension still put a tyre about 41 mm into the deck on one replay.
+It briefly jumped 58 mm in all three repeats. A live `as` key kept
+the live frame. Keep the same-pose author advice.
+Astra passed the corrected results on independent recheck.
+No production or Workshop changes.
+
+**Next decision.** Ask Hendrik about approving the investigation and
+its documentation commit. Then plan [Task 10b](2026-12-14-phase-11-authoring-and-settings.md#task-10b--wheel-roll-and-placement)
+before [Task 11 batch export](2026-12-14-phase-11-authoring-and-settings.md#task-11--batch-measurement).
+Hendrik suggested measuring wheel bounds at zero roll. Compare that
+with a cylinder on both sides of the round trip using the saved 10a
+cases. Task 10a varied actual wheel poses while keeping the existing
+pivot calculation. It did not test either replacement for that calculation.
+
+For Task 11, preserve each frame source, warnings and exact pin.
+The physical support survey does not predict whether a different saved pose fits.
+
+**Task 10 feedback follow-up.** The
 [approved plan](2026-12-16-phase-11-task-10-feedback.md) is committed
 as `e1fea46`. The [implementation and checks](../Scrapyard-Implementation-Notes.md#task-10-private-alerts-and-clearer-reports)
 cover red and amber notices, simpler settings values, `/sy diag` and
@@ -9,8 +33,7 @@ Astra passed the implementation and checkpoint rechecks. Fable passed
 the checkpoint and identified a related setting that needed a clearer
 label. The local fix explicitly marks the saved value.
 The notices are centered in the lower half of the viewport. Code and
-tests are committed as `2777d4c`. Next, plan
-[Task 10a](2026-12-14-phase-11-authoring-and-settings.md#task-10a--investigate-wheel-clearance-on-fixed-pins).
+tests are committed as `2777d4c` and the notes as `30535df`.
 
 **The dedicated player server is stopped and its original configuration
 is restored.** Hendrik completed the previous
@@ -80,15 +103,13 @@ host and guest selections. Actual client rendering cost remains unmeasured.
   cyan and amber headings and aligned details to keep text readable
   against the world and box edges. Keep part warnings visible.
 
-[Task 10a](2026-12-14-phase-11-authoring-and-settings.md#task-10a--investigate-wheel-clearance-on-fixed-pins)
-then investigates wheel clearance before Task 11 batch export. Keep
-wheel roll fixed for the baseline. Compare 0° and 45° across measurement,
-saving, planning and respawn. Separate suspension travel from roll.
-Include both grid sizes and measure actual tread reach. Reuse
-`BoxProjection` to compare individual boxes along common axes in
-the clipping experiment. Overlap alone cannot prove penetration
-through a slope or a partial block. The clearance change leaves the
-exported pivots and spawning unchanged.
+[Task 10a results](2026-12-16-phase-11-task-10a-results.md) and
+the local evidence in `..\SY-Phase11-Work\Task10a` cover the wheel
+investigation. Keep the raw blueprints outside the checkout. The
+disposable local world has a trace build with `SY11WheelCore` and
+`SY11WheelExample`. Use the normal core for unrelated playtests.
+For Task 13 distinguish planned ground placement from observed support
+and actual clearance after the vehicle settles.
 
 ## Tested baseline
 
