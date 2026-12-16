@@ -72,23 +72,19 @@ namespace Scrapyard.Engine.Authoring
         private struct Tyre
         {
             public readonly Vector3D Hub;
-            private readonly Vector3D _axle;
-            private readonly double _radius, _halfWidth;
+            private readonly WheelCylinder _cylinder;
 
             public Tyre(MatrixD world, Vector3D origin, BlockData block, BoundingBox cells, BoundingBoxD model)
             {
                 var local = (Vector3D)cells.Center;
                 Hub = Vector3D.Transform(local, world) - origin;
                 var axis = (Vector3D)Base6Directions.GetIntVector(block.Up);
-                _axle = Vector3D.Normalize(Vector3D.TransformNormal(axis, world));
                 var reach = Vector3D.Max((Vector3D)cells.HalfExtents, Vector3D.Max(local - model.Min, model.Max - local));
-                _halfWidth = Math.Abs(Vector3D.Dot(axis, reach));
-                _radius = (reach - axis * Vector3D.Dot(axis, reach)).Max();
+                double axial = Vector3D.Dot(axis, reach);
+                _cylinder = new WheelCylinder(world, axis, (reach - axis * axial).Max(), Math.Abs(axial));
             }
 
-            // The footprint axes on an inclined deck need not be unit vectors.
-            public double Extent(Vector3D axis) =>
-                _halfWidth * Math.Abs(Vector3D.Dot(axis, _axle)) + _radius * Vector3D.Cross(axis, _axle).Length();
+            public double Extent(Vector3D axis) => _cylinder.Extent(axis);
         }
     }
 }

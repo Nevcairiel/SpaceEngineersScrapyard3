@@ -265,7 +265,8 @@ namespace Scrapyard.Engine.Authoring
             }
             else if (mode == PinMode.Auto)
             {
-                survey = Support.Read(group, _world.Down(child.World.Translation), _world);
+                var sample = child.World.Translation - Vector3D.TransformNormal(child.Pose.Measure.PivotShift, child.World);
+                survey = Support.Read(group, _world.Down(sample), _world);
                 if (survey.Kind == SupportKind.Uncertain)
                 {
                     string detail = survey.NoGravity ? " Use /sy measure fixed." :
@@ -283,8 +284,10 @@ namespace Scrapyard.Engine.Authoring
                 values = new Measurement(PiecePose.Relative(parent.World, child.World));
             else
             {
-                var map = _world.Map(parent.World.Translation, child.World.Translation, survey == null ? 0 : survey.Body);
-                error = Measurement.Ground(parent.World, child.World, map, out values);
+                var from = GroundMap.CurrentPose(parent.Pose, parent.World);
+                var to = GroundMap.CurrentPose(child.Pose, child.World);
+                var map = _world.Map(from.Translation, to.Translation, survey == null ? 0 : survey.Body);
+                error = Measurement.Ground(from, to, map, out values);
                 if (error != null && survey != null)
                     error = "Terrain support found. " + error + "\nUse /sy measure fixed to keep this pose.";
             }

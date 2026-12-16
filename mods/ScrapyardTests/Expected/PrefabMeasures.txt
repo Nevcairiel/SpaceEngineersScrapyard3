@@ -1,20 +1,20 @@
 Structure ScrapyardExample/(NPC-SY) Combine Harvester 01
   oriented by: Block on grid 0, RemoteControl/SmallBlockRemoteControl
-  box: (-4.750, 0.000, -7.168) to (4.750, 6.222, 7.168)
-  measured: (-4.750, 0.000, -7.168) to (4.750, 6.222, 7.168)
+  box: (-4.750, -0.001, -7.168) to (4.750, 6.221, 7.168)
+  measured: (-4.750, -0.001, -7.168) to (4.750, 6.221, 7.168)
   blocks: 1030, static: no
-  grid 0: small, dynamic, parent none, blocks 633 of 637, ownable, lowest 0.290
-    forward (0.000, 0.000, -1.000), up (0.000, 1.000, 0.000), at (-0.500, 0.040, -7.082)
-  grid 1: small, dynamic, parent 0, blocks 50 of 50, ownable, lowest 1.367
-    forward (0.000, 0.973, 0.229), up (-1.000, 0.000, 0.000), at (0.500, 2.040, -0.582)
-  grid 2: small, dynamic, parent 0, blocks 1 of 1, not ownable, lowest 0.000
-    forward (0.000, -0.001, 1.000), up (-1.000, -0.001, 0.000), at (-2.125, 1.251, 5.418)
-  grid 3: small, dynamic, parent 1, blocks 169 of 169, ownable, lowest 1.290
-    forward (0.000, -0.992, -0.127), up (1.000, 0.000, 0.000), at (0.000, 2.498, -2.529)
-  grid 4: small, dynamic, parent 3, blocks 45 of 45, not ownable, lowest 1.415
-    forward (0.000, -0.148, 0.989), up (-1.000, 0.000, 0.000), at (4.000, 2.194, -4.081)
-  grid 5: small, dynamic, parent 3, blocks 132 of 132, not ownable, lowest 2.514
-    forward (0.000, -0.985, 0.174), up (-1.000, 0.000, 0.000), at (4.000, 4.368, -5.314)
+  grid 0: small, dynamic, parent none, blocks 633 of 637, ownable, lowest 0.289
+    forward (0.000, 0.000, -1.000), up (0.000, 1.000, 0.000), at (-0.500, 0.039, -7.082)
+  grid 1: small, dynamic, parent 0, blocks 50 of 50, ownable, lowest 1.366
+    forward (0.000, 0.973, 0.229), up (-1.000, 0.000, 0.000), at (0.500, 2.039, -0.582)
+  grid 2: small, dynamic, parent 0, blocks 1 of 1, not ownable, lowest -0.001
+    forward (0.000, -0.001, 1.000), up (-1.000, -0.001, 0.000), at (-2.125, 1.249, 5.418)
+  grid 3: small, dynamic, parent 1, blocks 169 of 169, ownable, lowest 1.289
+    forward (0.000, -0.992, -0.127), up (1.000, 0.000, 0.000), at (0.000, 2.497, -2.529)
+  grid 4: small, dynamic, parent 3, blocks 45 of 45, not ownable, lowest 1.414
+    forward (0.000, -0.148, 0.989), up (-1.000, 0.000, 0.000), at (4.000, 2.193, -4.081)
+  grid 5: small, dynamic, parent 3, blocks 132 of 132, not ownable, lowest 2.513
+    forward (0.000, -0.985, 0.174), up (-1.000, 0.000, 0.000), at (4.000, 4.367, -5.314)
 Structure ScrapyardExample/(NPC-SY) Dumpster #01
   oriented by: Block on grid 0, RemoteControl/SmallBlockRemoteControl
   box: (-1.750, 0.000, -1.000) to (1.750, 2.000, 1.000)

@@ -217,15 +217,17 @@ namespace Scrapyard.Engine.Prefabs
             // First in the piece's orientation with the file's origin; the pivot comes out of the box.
             MatrixD toOriented = MatrixD.Transpose(rotation);
             BoundingBoxD measured = BoundingBoxD.CreateInvalid();
+            BoundingBoxD pivotBounds = BoundingBoxD.CreateInvalid();
             var boxes = new BoundingBoxD[prefab.Grids.Count];
             for (int g = 0; g < prefab.Grids.Count; g++)
             {
-                BoundingBoxD blocks = BlocksBox(prefab.Grids[g], removed == null ? null : removed[g], Placed(prefab.Grids[g]) * toOriented);
+                BoundingBoxD blocks = BlocksBox(prefab.Grids[g], removed == null ? null : removed[g], Placed(prefab.Grids[g]) * toOriented, ref pivotBounds);
                 boxes[g] = blocks;
                 measured.Include(blocks);
             }
 
-            Vector3D pivot = BottomCentre(measured);
+            Vector3D pivot = BottomCentre(pivotBounds);
+            piece.PivotShift = pivot - BottomCentre(measured);
             BoundingBoxD box = measured;
             if (structure.Footprint != null)
             {
@@ -261,7 +263,7 @@ namespace Scrapyard.Engine.Prefabs
         // The box around a grid's blocks as the matrix places them; invalid when no block is
         // left. Every block's own corners are taken: the corners of the grid's box would
         // reach further than the blocks do wherever the grid is tilted.
-        private static BoundingBoxD BlocksBox(GridData grid, ICollection<int> gone, MatrixD matrix)
+        private static BoundingBoxD BlocksBox(GridData grid, ICollection<int> gone, MatrixD matrix, ref BoundingBoxD pivotBounds)
         {
             BoundingBoxD box = BoundingBoxD.CreateInvalid();
             var corners = new Vector3[8];
@@ -271,9 +273,15 @@ namespace Scrapyard.Engine.Prefabs
                 if (!block.Known || (gone != null && gone.Contains(b)))
                     continue;
 
-                GridBoxes.OfBlock(grid, block).GetCorners(corners);
+                var cells = GridBoxes.OfBlock(grid, block);
+                bool round = WheelCylinder.IncludePivot(block, grid.Large, cells, matrix, ref pivotBounds);
+                cells.GetCorners(corners);
                 foreach (Vector3 corner in corners)
-                    box.Include(Vector3D.Transform(corner, matrix));
+                {
+                    Vector3D point = Vector3D.Transform(corner, matrix);
+                    box.Include(point);
+                    if (!round) pivotBounds.Include(point);
+                }
             }
 
             return box;

@@ -48,6 +48,8 @@ namespace Scrapyard.UnitTests.Authoring
             public LiveGroup Target = SupportTests.Grid(1);
             public LiveGroup Parent = SupportTests.Grid(1);
             public Vector3D DownAxis = Vector3D.Down;
+            public Vector3D GravityPoint, MapFrom, MapTo;
+            public Vector3D? Centre;
             public SurfaceKind SupportType = SurfaceKind.Grid;
             public bool OverlappingDeck, Overhang;
             public World(SelectionAccess access = null)
@@ -56,10 +58,12 @@ namespace Scrapyard.UnitTests.Authoring
                     id => !Denied, id => { Peers++; return Peer; });
             }
             public bool Allowed(SelectionOwner owner) => Access.Current(owner);
-            public Vector3D Down(Vector3D point) { Gravity++; return DownAxis; }
+            public Vector3D Down(Vector3D point) { Gravity++; GravityPoint = point; return DownAxis; }
             public GroundMap Map(Vector3D parent, Vector3D child, long body)
             {
-                return NoMap ? null : GroundMap.Current(Vector3D.Zero, Vector3D.Up, null);
+                MapFrom = parent;
+                MapTo = child;
+                return NoMap ? null : GroundMap.Current(Vector3D.Zero, Vector3D.Up, Centre);
             }
             public SupportArea Nearby(LiveGroup child, BoundingBoxD bounds, Vector3D down, SurfaceHit floor)
             {

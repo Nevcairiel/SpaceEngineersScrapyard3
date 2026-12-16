@@ -98,6 +98,11 @@ namespace Scrapyard.Engine.Authoring
             error = PiecePose.Recover(child, "Child", out to);
             if (error != null) return Fail(error);
             Measurement value;
+            if (map.IsCurrent)
+            {
+                from = GroundMap.CurrentPose(parent, from);
+                to = GroundMap.CurrentPose(child, to);
+            }
             error = Measurement.Ground(from, to, map, out value);
             return error == null ? value.Export() : Fail(error);
         }

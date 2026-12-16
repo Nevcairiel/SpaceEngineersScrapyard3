@@ -45,6 +45,17 @@ namespace Scrapyard.Engine.Authoring
             return new GroundMap(origin, up, centre, false, parentLift, childLift, parentAncestor);
         }
 
+        // A current layout knows the box contribution to PieceStand's lift.
+        // Leave the unknown terrain fit to the new site. Standing maps already
+        // supply the entire lift, including the box, to Project.
+        internal static MatrixD CurrentPose(PiecePose pose, MatrixD world)
+        {
+            world.Translation += world.Up * pose.Measure.Box.Min.Y;
+            return world;
+        }
+
+        internal bool IsCurrent => _current;
+
         internal string Measure(MatrixD parent, MatrixD child, out Measurement value)
         {
             value = null;

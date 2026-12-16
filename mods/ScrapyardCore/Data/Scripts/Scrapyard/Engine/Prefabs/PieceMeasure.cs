@@ -86,6 +86,10 @@ namespace Scrapyard.Engine.Prefabs
         /// <summary>The box around every block left, over all grids.</summary>
         public BoundingBox MeasuredBox;
 
+        // Difference between the two bottom centres in piece axes. Keep the
+        // live support survey's original gravity query independent of wheel roll correction.
+        internal Vector3D PivotShift;
+
         public List<GridMeasure> Grids = new List<GridMeasure>();
 
         /// <summary>Blocks left after processing, over all grids.</summary>
