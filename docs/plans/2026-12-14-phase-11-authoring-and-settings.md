@@ -101,7 +101,7 @@ Code paths below are relative to the
 | 7–10, including 8a and 9a | Authoring checkpoint | Reproduce the car in the hangar from chat and verify settings independently of the handheld item. |
 | 10a | Wheel clearance investigation | Establish when a measured vehicle spawns above or inside a deck and recommend how to handle it. |
 | 10b | Wheel roll and placement | Test whether a parked rover can be measured and saved at different wheel angles without shifting its placement. |
-| 11 | Batch measurement | Copy several complete slots for one parent in selection order. |
+| 11 | Batch measurement | Copy ordered slots for one parent, marking references that need editing. |
 | 12 | Handheld authoring tool | Grant and equip one item, measure and export, then re-equip with the last choices intact. |
 | 13 | Ground contact | Compare terrain samples and preview a change to `GroundOffset`. |
 | 14 | Loot rule authoring | Copy a block selector and see which blocks match each rule. |
@@ -162,7 +162,7 @@ in place.
 | `/sy measure fixed [as <structure>]` | Force a fully dynamic child's exact position and orientation relative to the selected parent. |
 | `/sy measure add [ground\|fixed] [as <structure>]` | Append a child to the current parent's batch without copying. |
 | `/sy measure undo` | Remove the last child from the batch. |
-| `/sy measure export` | Copy the batch as complete sibling `<Slot>` elements. |
+| `/sy measure export` | Copy sibling `<Slot>` elements and report how many references need editing. |
 | `/sy measure clear` | Clear the parent, batch and drawing. |
 | `/sy ground [metres]` | Preview terrain contact for the aimed piece with its effective or a trial ground offset. |
 | `/sy ground copy` | Copy the previewed `GroundOffset` attribute. |
@@ -897,6 +897,8 @@ need a network request. Distant targets are outside Measure acceptance.
   result. The optional `as <structure>` argument reads an existing frame
   for that measurement only. It never edits the structure. Apply no
   spawn processing to the live grid. Explain when helper blocks affect the box.
+  Task 11 extends keyed measurements to account for removals in a
+  snapshot while leaving the world and physical support survey intact.
 - Keep one parent per admin connection. Resolve its current pose again
   when measuring a child. Reject self-measurement and invalidate a stale
   selection on close, split, merge, lost access or unload. Keep the
@@ -1213,7 +1215,9 @@ gameplay random draws alone.
 
 ### Task 11 — Batch measurement
 
-- Keep single measurements unchanged. With a parent selected, `add`
+See the [detailed plan](2026-12-16-phase-11-task-11-batch-measurement.md).
+
+- Keep single-pin commands and explicit From. With a parent selected, `add`
   captures one child's current relative placement using Task 8's
   support detection or a manual override. Retain the measured values
   in selection order. For a chat command, show the index, structure
@@ -1222,15 +1226,27 @@ gameplay random draws alone.
   a child. Explain that it spawns with its owning structure. Never
   substitute the owner key. Leave the existing batch and clipboard
   intact on refusal. Revalidate the parent before exporting.
-- A complete slot needs a resolvable structure reference. Use the
-  tracked definition or an explicit `as` for an unidentified build.
+- Use the tracked definition or an optional explicit `as`. For an
+  untracked child without `as`, apply a unique exact structure or
+  prefab name match before measuring. Show the choice on the HUD.
+  Otherwise keep the live frame and mark the reference with an
+  editable grid-name placeholder that cannot resolve accidentally.
+  Include a fixed XML reminder and explain when to remeasure. Warn
+  about a matching parent definition that would change a plain From.
   Allow distinct instances of the same structure. Reject duplicate
   selections of the same piece. Failed additions leave the batch intact.
+- For explicit `as` in either role and matched children, derive
+  orientation from the original build, then apply removal rules
+  virtually for placement bounds and pivot. Compare with the saved
+  frame and warn about remaining differences and extra prefab groups.
+  Check planned poses against original builds with helpers attached.
 - Export one direct `<Slot Ref="…">` per child with its `<Pinned>`
   placement. Escape and qualify ids as needed. Do not infer pools,
   probabilities or nested slots. Support undo and repeat export.
   Refuse a parent change with a nonempty batch until explicitly
-  cleared. Invalidate the batch if its parent becomes invalid.
+  cleared. With the same valid parent, frame drift beyond tolerance
+  blocks further additions but allows undo and unchanged export with
+  a warning. Invalidate the batch if its parent becomes invalid.
 - Bound batch count and bytes. Never copy a partial export. Test
   failed adds, undo, selection changes, separate admins and XML
   round trips. Reproduce the hangar's truck and wheelbarrow together.
@@ -1552,8 +1568,16 @@ blocks it has lost. Use an unprocessed paste for a before-spawn check.
 
 Compare predictions against processing a separate cloned prefab in
 tests. Cover `StripLegacyHelpers`, matching by custom name and type,
-overlapping rules and untouched blocks. Do not predict subsequent
-physics or grid splits. Verify no real blocks or items change.
+overlapping rules and untouched blocks. Verify no real blocks or items change.
+
+**Potential splits.** Investigate highlighting sections that may
+detach when virtual removal cuts their last connection within a grid.
+For example, a `DeleteThisBlock` helper might be the only link holding
+debris to a building. Compare the preview with the existing
+`Scrapyard Test Split` fixture and a hangar that stays connected.
+Flag the risk without predicting which parts will fall or settle.
+Keep all surviving sections in Task 11's pivot and bounds, since
+the game checks for disconnected parts after spawning.
 
 ### Task 16 — Stock-client acceptance and closeout
 

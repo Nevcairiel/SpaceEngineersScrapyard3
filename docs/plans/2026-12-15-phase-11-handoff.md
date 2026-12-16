@@ -10,9 +10,26 @@ code and the follow-up checks on 270 tracked groups and 4,000 flat
 stands. Fable also passed the implementation and verified all 249
 fixed-pin spawns.
 
-**Next up is [Task 11 batch measurement](2026-12-14-phase-11-authoring-and-settings.md#task-11--batch-measurement).**
-Hendrik requested an outline before starting. Detailed planning and
-implementation are pending.
+**Next up is [Task 11 batch measurement](2026-12-16-phase-11-task-11-batch-measurement.md).**
+The draft keeps `as` optional. For manual children, `add` uses a unique
+exact structure or prefab name match, otherwise it exports an editable
+grid-name placeholder with a remeasurement reminder. Keep From
+explicit. Warn about a matching definition that would change it.
+Following Fable's review, account for helper removal virtually for
+matched children and live `as` in either role, including single pins.
+Compare with the saved frame and check the resulting planned poses.
+On frame drift with a valid From, block additions and permit undo
+and unchanged export with a warning. Confirmed loss still clears
+the draft. Use 1 mm total displacement and a separate 1 mm lift
+change for ground pins. Astra passed the revised plan in
+`Task11\Review4`. Implementation is next.
+
+The existing loader kept the example's truck and dropped the invalid
+trailer slot with an error. Replacing just the trailer reference let
+both slots load. The XSD accepted both fragments inside a structure.
+Include Astra's late-reply case in the tests. Clear during an add,
+select a new From, then deliver the old success. The new From should
+remain selected with an empty batch.
 
 - Live and saved pivots use the same cell cylinder for known wheels,
   including modded and airborne wheels. Other blocks keep their corners.
