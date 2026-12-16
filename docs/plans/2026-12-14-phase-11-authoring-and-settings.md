@@ -1085,6 +1085,44 @@ signal, diagnostics and non-admin checks in step 3. Record the results
 and review this milestone independently of the handheld item. Keep
 Tasks 11–16 in scope and repeat affected checks at closeout.
 
+#### Queued follow-up — Private alerts and clearer settings
+
+After the dedicated checkpoint, plan a small feedback change before
+Task 10a. Prefix private chat replies with `ERROR` or `WARNING` and show
+one short local HUD notification in red for errors or amber for warnings.
+Keep the explanation in chat so the player can read it after the notice
+expires. Keep success messages free of alerts and preserve clipboard behavior.
+
+Use the same severity rules for settings, permission refusals, measurement
+and other commands. Keep delivery private. Keen's scripted colored chat
+broadcasts the payload before filtering by recipient. Verify available
+HUD colors in the stock client and keep the text meaningful without color.
+Check the conflicting settings edit, a warning and a normal success on
+host and guest. Preserve the existing once-per-connection join notice.
+
+Use the same value formatting for single-key chat queries and grouped
+or full clipboard reports. When the running and saved values agree, show
+the value once with its source, such as `Signals.Enabled = true (world)`
+or `Signals.Enabled = false (default)`. Omit redundant `active` and
+`startup` labels. When values differ, lead with the running value and
+explain the difference, for example `Director.RunIntervalTicks = 60 (pending 120)`
+or `Director.Enabled = false (temporary, saved true)`. Preserve meaningful
+source changes, temporary overrides, invalid values that fell back to
+defaults and unavailable services. Verify both true and false, pending
+changes before and after reload, and reset to the default.
+
+Add `/sy diag` as an alias for `/sy diagnostics`. Route both spellings
+through the same admin check and private report delivery. List the alias
+in help and test that each spelling copies one diagnostics report.
+
+In `/sy content`, keep the summary compact and add counts beside each
+active definition and its source file. Count accepted entries after
+validation and extension merging. Show loot rules and block selectors,
+datapads, processing rules split by operation, pool entries, and theme
+anchors and slots separately. Count each slot once regardless of how
+many pieces it can spawn. Keep rejected entries visible separately.
+Check the example mod, an extended definition and a rejected entry.
+
 ### Task 10a — Investigate wheel clearance on fixed pins
 
 After the Task 10 checkpoint, reuse the hangar test before Task 11

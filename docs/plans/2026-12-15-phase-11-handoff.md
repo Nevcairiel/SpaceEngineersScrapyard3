@@ -1,16 +1,22 @@
 # Scrapyard handoff — Phase 11
 
-**2026-12-16 · Resume with the dedicated Task 10 checkpoint.** Hendrik
-finished the [22 offline steps](../Scrapyard-Implementation-Notes.md#task-10-offline-checkpoint)
-and deferred the dedicated tests until the next session. Wait for him
-to be ready before starting the server. Walk through one test at a time.
-The chat and drawing checkpoint remains open before Task 10a.
+**2026-12-16 · Task 10 milestone reviewed.** Hendrik completed the
+[22 offline steps](../Scrapyard-Implementation-Notes.md#task-10-offline-checkpoint)
+and [16 dedicated steps](../Scrapyard-Implementation-Notes.md#task-10-dedicated-checkpoint).
+[Astra passed the one-player milestone](../Scrapyard-Implementation-Notes.md#task-10-milestone-review)
+with no blockers. Next, plan the queued feedback changes.
 
-**Server stopped.** No Torch process was running at handoff. The active
-player configuration matched its original backup. The disposable world
-`SY11 Checkpoint` is already staged with one temporary admin, a one-minute
-autosave and only the Unlisted test core and example. Its temporary
-configuration uses `127.0.0.1:27017` with **no password**.
+**Server stopped.** After the non-admin rejoin, the original dedicated
+configuration matched its backup and the disposable world’s settings
+matched the clean file from the first run. The temporary admin template
+remains separate from the active configuration.
+
+Plan [private alerts and clearer settings](2026-12-14-phase-11-authoring-and-settings.md#queued-follow-up--private-alerts-and-clearer-settings)
+before Task 10a. Hendrik approved queuing explicit error and warning
+labels, short red and amber HUD notices, simpler settings values in
+chat and clipboard reports, `/sy diag` as an alias for `/sy diagnostics`
+and counts beside individual definitions in `/sy content`. Use the full
+diagnostics command on the current build.
 
 **Builds at handoff.** Astra and Fable passed the preview implementation
 in `d4ffb48`. The follow-up in `384fd85` is on local `master`.
@@ -22,10 +28,9 @@ The dedicated test target still uses the earlier preview build.
 | `SY11 Preview Local` | `Clearance-02`, 202/202 hashes verified. Astra passed the [clearance fix](../Scrapyard-Implementation-Notes.md#hangar-b-clearance-on-tilted-builds) and Hendrik confirmed the retest. The temporary wheelbarrow override was removed. The second truck pin remains. |
 | Local `master` | `384fd85` includes the clearance fix, clearer tracking messages and regression tests. The Task 10a clipping experiment is documented in the phase plan. |
 
-The clearance run passed 3,758 unit tests and 39 + 6 game cases.
-The later wording change passed all 3,760 unit tests. Only
-`LivePiece.cs` changed in the runtime package after that game run.
-Include it in the next verification and independent review. Use the
+The milestone run included the updated tracking messages and passed
+3,760 unit tests, 39 + 6 game cases and both schema checks. Only
+`LivePiece.cs` differs from the offline `Clearance-02` package. Use the
 freshly built x64 test DLL when building the solution. A project-level
 `--no-build` run can select an older assembly outside the x64 folder.
 
@@ -37,33 +42,24 @@ freshly built x64 test DLL when building the solution. A project-level
 
 ### Dedicated walkthrough
 
-Use the [approved checkpoint](2026-12-16-phase-11-task-10-drawing-previews.md#5-chat-and-drawing-checkpoint)
+See the [approved checkpoint](2026-12-16-phase-11-task-10-drawing-previews.md#5-chat-and-drawing-checkpoint)
 and [Task 16 step 3](2026-12-14-phase-11-authoring-and-settings.md#task-16--stock-client-acceptance-and-closeout).
-The five groups below form a suggested 16-step walkthrough. All are pending.
-The working checklist and evidence are in `..\SY-Phase11-Work\Task10\Checkpoint\Playtest.md`.
-
-| Steps | Check with Hendrik |
-| --- | --- |
-| 1–2 | Seed a clipboard marker, join with signals off and run `/sy director`. Verify registration, marker preservation and the admin notice for a controlled error in a separate disposable configuration. |
-| 3–6 | Query, enable, disable and reset `Signals.Enabled`. Verify invalid input, persistence and a next-load change across restart, then a conflicting manual edit. Keep the marker through key queries and changes. |
-| 7–11 | Paste each report once from `/sy settings`, `/sy diagnostics`, `/sy content`, `/sy errors` and `/sy show theme Farm`. |
-| 12–15 | Verify real guest fixed and ground pastes, private previews while switching signals, streaming out and back, and selection cleanup on reconnect or access loss. |
-| 16 | Rejoin without temporary admin access. Check that admin commands are denied and no admin notice, file change, signal switch, report or clipboard write occurs. Restore permissions and configuration. |
+`..\SY-Phase11-Work\Task10\Checkpoint\Dedicated-results.md` records each
+result. `Playtest.md` in the same folder holds the reproduction steps.
 
 From the repository root, dot-source `..\SY-Phase11-Work\Task10\CheckpointServer.ps1`
-in PowerShell. Use `Start-SoloTest 'SY11 Checkpoint' 'Remote-01'` for
-the first run and a fresh tag for each restart. Use `Read-SoloLog` for
+in PowerShell. Use a fresh tag for each restart, starting with
+`Start-SoloTest 'SY11 Checkpoint' 'Remote-06'` next. Use `Read-SoloLog` for
 this run. Confirm the listening endpoint, mod load and effective admin
 before inviting Hendrik. From the repository root, run
 `..\SY-Phase11-Work\Task10\Check-Preview.ps1` with `-Side Server` after
 download and `-Side Client` after joining. Use `-Label` for the run tag.
 Check both manifests and extras. After disconnect and the end of any
-save, use `Stop-SoloTest 'Remote-01'` with the run's tag. Verify the
+save, use `Stop-SoloTest` with the active run's tag. Verify the
 original config again. See [player testing](#evidence-and-player-testing).
 
-Record second-player privacy and independent host/guest selections
-separately if only one account is available. Actual client rendering
-cost remains unmeasured. Review the milestone before Task 10a.
+One account could not establish second-player privacy or independent
+host and guest selections. Actual client rendering cost remains unmeasured.
 
 ### Offline results and design decisions
 
@@ -243,17 +239,15 @@ review the whole phase and refresh the design, notes, roadmap and handoff.
 ### Open player checks
 
 - For [measurement](2026-12-15-phase-11-task-9-measurement-delivery.md),
-  verify a dedicated-client ground paste, positive
-  hits from a cockpit and a camera block, and separate selections
+  verify positive hits from a cockpit and a camera block, and separate selections
   for an online host and guest. The offline bridge and wagon checks
   passed in both roles. Changing views with From already selected
   did not test a new pick from a cockpit or camera.
   Record the view, hit grid, optional block cell, reference, reason and
   actual paste separately from report tests. Use `/sy debug on` for
   the hit trace and restore the previous setting afterwards.
-- A visitor refusal was observed before the test admin was added on
-  restart. Check silence on repeat and reconnect to the same server,
-  then immediate access after promotion without a restart.
+- The non-admin rejoin passed after restart. Live demotion while
+  selected and promotion without a restart remain unverified.
 - For [Task 6](../Scrapyard-Implementation-Notes.md#phase-11-task-6-diagnostics-and-logging),
   see the remaining observations in the verification notes,
   including the revised issue wording and live placement trace.

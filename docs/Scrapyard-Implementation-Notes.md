@@ -6620,10 +6620,8 @@ actual grid lookups, fonts, game rendering and GPU cost.
 | From | 0 / 0.9 | 0.4 / 12.6 | 14 | 3 | 3 |
 | Both | 0 / 0.1 | 0.8 / 66.7 | 28 | 7 | 7 |
 
-A distinct footprint override adds 12 lines per role. The
-[dedicated checkpoint](plans/2026-12-16-phase-11-task-10-drawing-previews.md#5-chat-and-drawing-checkpoint)
-still needs a real guest. A solo reconnect cannot establish privacy
-with a second player.
+A distinct footprint override adds 12 lines per role. See the
+[dedicated checkpoint results](#task-10-dedicated-checkpoint) for the real guest checks.
 
 ### Hangar B clearance on tilted builds
 
@@ -6728,7 +6726,7 @@ readings taken from the chat screenshot.
 
 | Steps | Observed result |
 | --- | --- |
-| 1–2 | The wheelbarrow in the truck bed gave a fixed pin. The static hangar refused fixed without replacing the clipboard. Automatic measurement gave a ground pin with yaw. |
+| 1–2 | A truck spawned on terrain served as From. The wheelbarrow in its bed gave a fixed pin. The static hangar refused fixed without replacing the clipboard. Automatic measurement gave a ground pin with yaw. |
 | 3 | Automatic measurement preserved the clipboard and requested a choice. Both manual modes worked with the same From. The survey found three terrain contacts, zero grid contacts and a possible nearby grid in 24 samples. Only the automated fixture demonstrated contacts on both surfaces. |
 | 4–7 | Bridge and wagon in either order gave Measure only and preserved the clipboard. A wheel hit showed `Small Grid > Hopper Wagon`. The bridge box stayed put as the wagon moved. See the separate damage case below. |
 | 8–10 | Duplicate wagon names were distinguishable. Replacing From removed Measured immediately. Clear removed both boxes and all measurement labels. |
@@ -6752,9 +6750,61 @@ Commit `384fd85` explains partial tracking, suggests an intact copy and
 gives separate advice for grids connected across different spawns. It
 omits the entity ID. The Release build was clean and the freshly built
 `bin\x64\Release\net48` test assembly passed 3,760 tests, including
-both orders of partial tracking and the separate-spawn case. The last
-Torch run and the offline session predate this wording. Only
+both orders of partial tracking and the separate-spawn case. The
+clearance suite and the offline session predate this wording. Only
 `LivePiece.cs` differs among the 202 files in the local core manifest.
+
+### Task 10 dedicated checkpoint
+
+Hendrik completed all 16 steps with one stock client in `SY11 Checkpoint`
+on 2026-12-16. Across `Remote-01` through `Remote-05`, server and client
+matched all 201 core and 21 example files with no extras. The Workshop
+build was `Preview-02`, which predates the local tilted clearance and
+tracking message changes. Clipboard and HUD results are player observations.
+See `..\SY-Phase11-Work\Task10\Checkpoint\Dedicated-results.md` and the
+per-run hash reports one directory above it.
+
+| Steps | Result |
+| --- | --- |
+| 1–2 | Joined with signals off. The director query preserved the clipboard. Setting the interval to zero produced one admin notice and a logged fallback to 60 ticks. |
+| 3–6 | Signals switched live and reset to the original XML. Invalid input left both files untouched. After restart the interval was 120 and signals were on. A chat edit refused to overwrite the manual change to 180. Both files retained their hashes and timestamps. |
+| 7–11 | Settings, diagnostics, content, errors and Farm pasted successfully. The settings report included all 32 fields. The error report used the controlled error run. |
+| 12–13 | Fixed and ground pins pasted. Measured expired while From stayed. Switching signals off and on preserved previews and the clipboard. |
+| 14–15 | From reported preview unavailable outside replication range and returned automatically. Reconnecting cleared the selection. A fixed request then required a new parent and preserved the clipboard. |
+| 16 | The same account rejoined without admin access. The known error produced no admin notice. The server logged the refusal at 11:58:42. Hendrik saw no activation, report, preview or clipboard replacement. Both settings files retained their hashes and write times. |
+
+After disconnect and save completion, Torch stopped and the active
+configuration matched the original backup. The disposable world’s
+settings matched the first clean file. The test backup was archived
+outside world storage. Simultaneous observer privacy, independent host
+and guest selections, live permission changes and client rendering
+cost remain unverified.
+
+### Task 10 milestone review
+
+Astra passed the one-player milestone with no blockers. The hangar
+truck occupies its own structure slot, so the round trip verifies the
+[separate-slot export case](plans/2026-12-15-phase-11-task-8a-static-reference.md).
+The bridge wagons belong to the bridge prefab and remained measurement
+only. The earlier preview covered automatic ground on bare terrain.
+The six support fixtures were not all confirmed again on the latest
+stock-client build. Wheel clearance remains a Task 10a investigation.
+
+Evidence is under `..\SY-Phase11-Work\Task10\Milestone`. The current
+source, including the tracking messages, built without warnings or
+errors. Both schemas matched and 3,760 unit tests passed.
+`Suite-20261216-120508` passed 39 cases on the first start
+(`2026-12-16T11:05:53.8513727Z`) and six more after reload
+(`2026-12-16T11:09:11.4888666Z`). Astra checked the reports and
+timestamped logs against the 202 core and 243 other file hashes.
+In a separate copy, 267 focused tests passed. Restoring the previous
+`LivePiece.cs` reproduced three expected failures. The tests passed
+again with the reviewed version.
+
+`Stock-client.txt` confirms registration with signals disabled, live
+switches and reconnect. `Player-excerpts.txt` records the five server
+runs. `Verified.txt` compares the two player packages with the tested
+source and checks the ten download reports and Hangar B replay.
 
 ## Testing and tooling (design §13a)
 
