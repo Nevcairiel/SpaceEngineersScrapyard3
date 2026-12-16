@@ -66,8 +66,8 @@ Code paths below are relative to the
   admin command grants it. Switch between Measure, Loot, Ground and
   Processing, then select a mode within each tool. Remember the last
   tool and each tool's mode when switching or re-equipping.
-- From Task 12, require Text HUD API (Workshop `758597413`) for
-  Scrapyard Core. It is the only renderer for the persistent tool HUD.
+- **Revised by Hendrik, 2026-12-17.** Draw the persistent tool HUD
+  with a reusable native panel class. No additional Workshop item.
 
 **Proposed scope**
 
@@ -1068,7 +1068,7 @@ unchanged. Follow the measurement reference,
 including the bridge when the spawn cart moves. Distinguish the
 authored box from a live part's bounds. Hide stale graphics when
 replication is lost. Keep the preview independent of signal settings.
-The persistent Text HUD API panel arrives with Task 12.
+The persistent native tool panel arrives with Task 12.
 
 **Done when** the player can identify both boxes and their bottom
 faces, change parents, clear, leave and rejoin without
@@ -1246,6 +1246,8 @@ extra space between successive footprints along the line.
 
 ### Task 12 — Equip the SY Authoring Tool
 
+See the [detailed Task 12 plan](2026-12-16-phase-11-task-12-authoring-tool.md).
+
 **Possible later addition.** Consider highlighting the pivot and
 rotation axes while the authoring tool is equipped. This is outside
 the current phase commitments and would have no chat command.
@@ -1257,6 +1259,9 @@ character. Check capacity, confirm actual inventory insertion and
 avoid duplicates in the same inventory. Report a missing body, full
 inventory or existing tool privately. Possession never grants access.
 Check permissions on every action, including after an item transfer.
+The client checks the equipped item. The server verifies the
+requesting player, session and admin rights independently of
+equipment replication. Keep proposal identities on the server.
 Keep the item hidden from non-admins in the G menu, including search,
 Character Tools and the combined character category. Default to
 non-public in the definition. On a client expose only this item to
@@ -1269,95 +1274,70 @@ retain the chat workflows, document the exact effects and bring the
 item decision back to Hendrik. Do not mark the item accepted or drop
 it from scope on the strength of the chat tests.
 
-**Hendrik's decision — persistent tool HUD.** While an authorized
-player has the tool equipped, keep one small private panel visible
-during gameplay, even with no target. Update it in place on a tool,
-mode, binding or selection change. No chat or timed notification for
-cycling modes. Put the tool and mode first. In Measure, give the two
-roles separate rows in the same panel. Keep the retained **From**
-visible. Show **Measured** for the last confirmed target while its
-preview is current. With no measurement, show the next action. Use
-one context row for other tools when sufficient.
+**Hendrik's decision — two private panels, revised 2026-12-17.**
+Keep a small state strip visible during authorized gameplay while
+equipped, even with no target. Show the tool name and what each
+available button does. Below it, show a separate details panel only
+when the active tool has useful information. Keep the strip fixed
+when the other panel changes height or disappears.
 
-Example after hitting a wagon wheel, with illustrative grid labels
-and default bindings
+In Measure, lead with the grid names. Show cyan From and amber Measured
+with matching outlines. Give the placement and short signed offsets in
+metres. Leave numeric rotation in chat and the pin. Highlight actionable
+restrictions and distinguish temporary proposals from confirmed results.
+No empty rows, raw IDs or routine diagnostic details. Keep the selected
+From until it is lost or cleared. Remove old Measured values on expiry
+or a new attempt. Aiming alone changes neither role.
 
-```text
-SY   Measure / Measure
-From      Rail Bridge 1A · static bridge
-Measured  Hopper Wagon #2 · wheel → chassis
-Fixed     X +3.0 m   Y +1.2 m   Z −4.0 m
-Measure only · Wagon spawns with Rail Bridge 1A
-LMB Measure   RMB Mode   R Tool
-```
+**Feedback follows the input.** Handheld actions never print to chat.
+Show results and restrictions in the panels. Show `Sent to clipboard`
+only after a normal clipboard call. Verify by pasting. Report observable
+errors through the existing bottom-centred red alert with a short
+reason and action. Use the [failure table](2026-12-16-phase-11-task-12-authoring-tool.md#actionable-failures).
+Typed commands keep their normal private output even while equipped.
+Show the actual frame warning after unequip. For Ground on a mobile
+child, warn that pitch and roll reset and Fixed preserves them.
 
-Show the hit grid first and the measurement reference when different.
-Use the same role names and colours as the preview. Integrate the
-Task 10 labels into this panel while equipped. Keep both world boxes.
-Distinguish identical names with stable short IDs. Give a clear
-reason when either role prevents export, with a split and remeasure
-hint. When the complete structure has other groups, warn that they
-respawn at their original positions. Use the actual result values
-and units. Keep the restriction visible ahead of optional detail.
-Aiming alone must never replace a confirmed selection or update the
-measured values. Hide old numbers when the preview expires or a new
-attempt starts.
+Use the [shared native HudPanel class](2026-12-16-phase-11-task-12-authoring-tool.md#5-equipped-hud)
+twice. Anchor to the upper-right camera viewport with a 16-pixel
+inset and start near 500 pixels wide at 1080p. Check both 16:9 and
+21:9. Separate the controller from drawing and use one coherent
+display revision. Confirmation requires both panels to have drawn the
+current proposal. Hide both on unequip, menus, pause, hidden HUD,
+death, access loss or unload. Keep the existing chat alerts and
+signal display independent. Check contrast and fit on host and guest
+at 16:9 and ultrawide, in sunlight and with Build Info when available.
 
-Use the actual bindings. Show the next action or missing selection
-when no parent is set. Ground shows the trial offset with units.
-Keep names on one line, limit their width and display user text
-literally. Use a padded translucent background with readable contrast.
-Test a corner clear of the crosshair, toolbar, chat and Build Info's
-own boxes. Hide the panel on unequip, death, loss of access, hidden
-HUD and world unload. Refresh on return to gameplay or re-equip
-using the remembered choices. Keep hints and stored choices separate.
-
-**Required dependency.** Use [Text HUD API](https://steamcommunity.com/sharedfiles/filedetails/?id=758597413)
-for the equipped tool panel. [Build Info](https://steamcommunity.com/sharedfiles/filedetails/?id=514062285)
-is a reference only. In the installed Build Info sources,
-`Features/TextGeneration/TextGeneration.cs` measures the text and
-sizes the background. `Systems/TextAPIHandler.cs` pairs a reusable
-`HUDMessage` with a `BillBoardHUDMessage`. Use the library's own
-`HudAPIv2` client interface.
-
-- List Text HUD API as a required item on the core's Workshop page.
-  Include it in local and dedicated test worlds and document it in
-  the installation instructions. The interface file alone cannot
-  render the panel. Keep the Phase 10 signal HUD unchanged.
-- Register once per client session. Wait for the registration callback
-  and check `Heartbeat` before using API objects. Reuse the text and
-  background, set persistent lifetime, measure with `GetTextLength()`
-  and adjust padding for the viewport. Update visibility together.
-  Recalculate on screen changes. Handle late registration without
-  duplicate panels. Release messages and close the API on unload.
-  No renderer on a dedicated server.
-- If registration is delayed, wait for the API. If it fails, log a
-  clear diagnostic naming Text HUD API and its Workshop ID. Do not
-  draw a fallback panel or repeat tool state in chat or notifications.
-- Verify the dependency loads and the panel works on both host and
-  remote clients. Check 16:9 and ultrawide, HUD toggles,
-  long names, daylight and re-equipping. Leave the tool idle past
-  the notification timeout and confirm the panel remains visible.
-  Confirm rapid switching leaves a single current panel. Check
-  coexistence with Build Info when available.
-
-**Proposed controls.** Use the player's bound **Reload** action
+**Controls revised 2026-12-17.** Use the player's bound **Reload** action
 to cycle Measure → Loot → Ground → Processing → Measure. **Right-click**
 cycles modes within the current tool. **Left-click** performs one
-action per press. Show a binding hint if Reload is unassigned. Do
-not change the player's controls. Ignore conflicting presses instead
-of applying an action while changing tools.
-
-Refresh the displayed hint when returning from Controls with the item
-still equipped. Change Reload, clear it and restore it without putting
-the tool away. Verify the hint and actual input after each change.
+action per press. With only Measure available, omit the inactive
+Reload hint. When cycling is useful, display the actual binding or
+an unassigned hint. Remap, clear and restore Reload while equipped
+with two tools available. Test mode recall with supplied tools in
+Task 12 and verify in game when Task 13 adds Ground. Do not change
+bindings. Ignore conflicting presses.
 
 | Tool | Modes in right-click order | Left-click actions in the same order |
 | --- | --- | --- |
-| Measure | From, Measure | Select a parent or confirm a proposed parent. Measure one child and copy its pin when eligible. |
+| Measure | From, Measure | Select a parent. Measure a child against it, or propose and confirm temporary support when no parent is selected. |
 | Loot | Inspect, Preview, Overlaps | Copy a block selector, highlight rule matches, isolate blocks matching multiple rules. |
 | Ground | Inspect, Lower, Raise, Copy | Sample the aimed piece, decrease or increase its trial offset, copy the resulting attribute. |
 | Processing | All, Removals, Clears | Preview both effects on the aimed piece or show only removals or inventory clears. |
+
+**[Measure placement](2026-12-16-phase-11-task-12-authoring-tool.md#placement-controls).**
+Keep From one plain right-click away. In Measure with a selected
+From, Shift + RMB cycles Auto → Fixed → Ground → Auto. Show the
+next placement in the state strip. Use the existing typed actions.
+Keep the choice for subsequent children of the same selection.
+Reset to Auto on a successful new From, including through chat.
+Typed child overrides are one-shot. The no-From workflow remains
+a two-press fixed measurement against unique support.
+
+Show the last actual result in the details panel. A thin amber line
+shrinks along its bottom edge over the existing 1,200-tick Measured
+lifetime. No line on From alone or unconfirmed proposals. Changing
+placement never changes that result, triggers work or resets the line.
 
 Implement switching, recall and Measure in Task 12. Each of Tasks
 13–15 adds its tool to the cycle when functional. Skip unavailable
@@ -1365,7 +1345,8 @@ tools. Keep chat access to the underlying operations, including
 manual placement overrides, named rule sets, exact offsets and clear.
 
 **Remember choices per admin for the current world session.** First
-equip starts in Measure / From. A successful From switches to Measure.
+equip starts in Measure / From unless chat already selected a parent.
+A successful From switches to Measure with Auto placement.
 Measure stays active for subsequent children.
 Switching tools restores the last mode of the
 destination tool. Re-equipping restores the last tool and its mode.
@@ -1388,17 +1369,22 @@ Keep command parsing and chat formatting at the chat boundary.
   authorization per author. Reuse Task 11's frame warnings. Extend
   the existing request and result handling for the temporary parent
   proposal below. Keep unconfirmed proposals separate.
-- Feed the equipped panel from the same typed roles, notices and
+- Feed the equipped panels from the same typed roles, notices and
   measurement reason as chat and the Task 10 previews. Reuse
   `MeasureView` for grid bindings, world boxes and visibility checks.
-  Replace the detail labels with the panel while equipped. Switching
+  Replace the detail labels with the details panel while equipped. Switching
   displays must never repeat a survey, create a second drawing or
   restart the Measured timer.
 
 Only an explicit copy action authorizes a clipboard
 response. Switching, aiming and re-equipping never select, repeat a
-request or copy. Cancel pending tool actions on unequip and ignore
-stale responses. Require a fresh press after returning to the tool.
+request or copy. On unequip cancel handheld child, proposal and
+confirmation requests. A sent From may finish silently for the
+same authorized character and session. Ignore RMB while selecting
+From. RMB cancels a pending handheld child or proposal action.
+A lost or uncertain From offers only explicit selection or clear
+until resolved. Ignore stale responses and require a fresh press
+after returning to the tool.
 
 Ignore input while typing, in menus, paused, operating another
 device or holding another item. Hide tool hints immediately on
@@ -1410,9 +1396,9 @@ and verify inventory and equip behaviour with them disabled.
 
 #### Optional From for a single handheld measurement
 
-In Measure mode a selected **From** always wins. Label it `selected`
-and keep the existing single press to measure and copy an exportable
-pin. A crate on a truck can be measured relative to the hangar the
+In Measure mode a selected **From** always wins. The bare From
+name denotes that retained selection. Label temporary roles as
+proposed or automatic. One press measures and copies an eligible pin. A crate on a truck can be measured relative to the hangar the
 author chose. Losing or failing to refresh that selection must stop
 the action. Never retry it with an automatic parent.
 
@@ -1427,22 +1413,24 @@ or promote an embedded part to its owner. Reject an invalid parent,
 terrain, mixed, ambiguous or unknown support, static children and
 multiple supporting grids with a short reason and a From hint.
 
-Show both proposed roles on the private panel before confirmation.
-For example, with the default binding and an exportable pair
+Show the confirmation action in the state strip and both proposed
+roles in the details panel. Example with default bindings
 
 ```text
-SY   Measure / Measure
-From      Truck (automatic)
-Measured  Crate
-LMB Confirm fixed and copy   RMB Mode
+Measure   [LMB] Confirm & copy   [RMB] Cancel
+
+Proposed
+From       Truck (automatic)
+Measured   Crate
 ```
 
+Show both proposed outlines through the existing measurement view.
 Keep the preview distinct from confirmed measurements. For a part
 in either role say `Measure only` and omit the copy promise. Preview
-never writes to the clipboard or updates the retained From, confirmed
-values. No survey on aim or draw. Require a visible, current
-panel and a second deliberate press on the same child to confirm.
-Use the existing explicit From workflow if the panel is unavailable.
+never writes to the clipboard or changes the retained From or
+confirmed values. No survey on aim or draw. Require both current panels
+to be visible and a second deliberate press on the same child to confirm.
+Use the existing explicit From workflow if the panels are unavailable.
 
 Bind the proposal to the admin, session, request and both identities
 with a short expiry. Design separate preview and confirmation requests
@@ -1486,13 +1474,15 @@ from switching displays and no network loopback for the host.
 
 **Done when** an admin can grant and equip the item, measure a vehicle,
 then measure a second child against the same parent without chat
-on a host and a stock dedicated client. Check the same targets give
+on a host and a stock dedicated client. Verify all three placement
+choices, one-click return to From, reset on selection and expiry
+of the amber line with Measured. Check the same targets give
 the same XML through chat. Verify no repeated action on a held click.
-Confirm the panel persists during use and disappears on unequip.
+Confirm the strip persists while using the tool and both panels disappear on unequip.
 Verify both role rows, the group owner, measured values and the
 restriction when only one side is exportable. Swap the roles. Confirm
-no false copy status, clipboard write or duplicate
-chat output. Check that long names cannot hide the warning.
+no false copy status, unintended clipboard write or tool output in
+chat. Check the bottom-centred failure reason on host and guest. Check that long names cannot hide the warning.
 Test per-tool mode recall with supplied inputs, including two admins,
 an item transfer and a target invalidated while the tool is put away.
 

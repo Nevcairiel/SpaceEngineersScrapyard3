@@ -1,9 +1,9 @@
 # Scrapyard implementation notes
 
 These notes distinguish findings from the installed game code, automated
-test results and player observations. For the current baseline, start with
-the [current handoff](plans/2026-12-15-phase-11-handoff.md) and
-[Task 9 results](#phase-11-task-9-measurement-delivery). The [design](Scrapyard-Reimplementation-Design.md)
+test results and player observations. For the tested baseline
+and next step, see the [current handoff](plans/2026-12-15-phase-11-handoff.md).
+The [design](Scrapyard-Reimplementation-Design.md)
 also includes proposals for later phases.
 
 ## HUD markers: screen-space ModAPI (WF3)

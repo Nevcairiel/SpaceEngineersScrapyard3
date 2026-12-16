@@ -86,7 +86,7 @@ crosshair. Minimal HUD can suppress it. This is a source reading.
 disposable feedback such as a clipboard handoff (Task 6). Use a short
 white line for five seconds, once. Tool and mode changes update the
 [persistent tool HUD](2026-12-14-phase-11-authoring-and-settings.md#task-12--equip-the-sy-authoring-tool)
-in place using Task 12's required Text HUD API dependency. Do not
+in place using Task 12's native panel. Do not
 repeat mode changes in chat or notifications. Check normal and minimal
 HUD during the relevant task. Use private chat for errors, refusals, warnings, saved
 changes and facts a player may need to recover. Never infer the

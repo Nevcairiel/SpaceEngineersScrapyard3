@@ -1,7 +1,6 @@
 # Scrapyard rebuild without MES: design
 
-**Status, 2026-12-15.** Phase 11 Task 9 has passed automated checks. This document also
-describes intended features for later phases. The
+This design includes intended features for later phases. The
 [current handoff](plans/2026-12-15-phase-11-handoff.md) records the
 tested baseline and the [roadmap](plans/2026-12-09-roadmap.md#phase-11-planning-inputs)
 collects the planning inputs for Phase 11.
