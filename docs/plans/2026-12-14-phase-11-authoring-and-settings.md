@@ -1263,9 +1263,10 @@ The client checks the equipped item. The server verifies the
 requesting player, session and admin rights independently of
 equipment replication. Keep proposal identities on the server.
 Keep the item hidden from non-admins in the G menu, including search,
-Character Tools and the combined character category. Default to
-non-public in the definition. On a client expose only this item to
-the current admin and refresh on permission changes. Check the menu
+Character Tools and the combined character category. Keep the definition
+public for toolbar restoration and server replication. During play hide
+only this item on non-admin clients and refresh on permission changes.
+Restore its public default on unload. Check the menu
 after reopening it. Leave vanilla tools visible. Visibility does not
 revoke an existing shortcut or remove inventory items.
 Creative toolbar access may bypass an inventory grant. Treat the item

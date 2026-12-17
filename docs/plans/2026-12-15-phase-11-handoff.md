@@ -1,19 +1,70 @@
 # Scrapyard handoff — Phase 11
 
-**17 December 2026 · Resume with Task 12 implementation.** Hendrik approved
-the [SY Authoring Tool plan](2026-12-16-phase-11-task-12-authoring-tool.md)
-after Astra verified Fable’s final corrections. Implementation has yet to start.
+**17 December 2026 · Resume Task 12 at step 2.** The approved
+[SY Authoring Tool plan](2026-12-16-phase-11-task-12-authoring-tool.md)
+landed in `74d4a38`. Step 1 landed in `88ff30f` with the item, admin
+grant and native panels. The equipped strip lists chat commands until
+handheld input is connected.
 
 ## Next steps
 
-1. Follow the [build order](2026-12-16-phase-11-task-12-authoring-tool.md#6-build-and-verify-in-order).
-   Prove the survey meter, icon, grip in both views and native panels on
-   a disposable client. Add the admin grant `/sy tool` and package the
-   assets. The isolated `Task12\NativePanelCheck` proved compilation only.
-2. Connect explicit From and Measure to the existing services first.
-   Verify the pins, then add the temporary pair. Keep the two probes
-   separate. Use the [stock-client checklist](2026-12-16-phase-11-task-12-authoring-tool.md#stock-client-checkpoint)
-   when the build is ready.
+1. **Reuse `SY11 Motion Local` for tool testing.** Hendrik wants one client
+   save. Refresh the staged `SY11MotionCore` files between sessions, keeping
+   `SY11MotionExample` and the world intact. The test world is offline Creative
+   with autosave off. Restart the client for changed textures if needed.
+   Leave the earlier test saves alone.
+2. Follow the [build order](2026-12-16-phase-11-task-12-authoring-tool.md#6-build-and-verify-in-order).
+   Connect explicit From and Measure first, verify the pins, then add
+   temporary pairs. Keep both probes separate. Use the
+   [stock-client checklist](2026-12-16-phase-11-task-12-authoring-tool.md#stock-client-checkpoint)
+   for the complete handheld workflow.
+
+### Step 1 decisions
+
+- Creative admins can equip through G without `/sy tool`. The command
+  adds a physical item. Keep access independent of inventory. Hendrik
+  wants the panels visible while typing in chat. Chat still owns input.
+- The inert `HandToolBase` uses `myobjectbuilder_welder` as its subtype to
+  select the astronaut's one-handed movement clips. The toolbar strips the
+  mixed-case builder prefix even inside a subtype. Keep this one lower-case.
+  The original data pose alone left moving fingers loose and the original
+  animation-only variant lost the tool in first person.
+- Rebuild the meter, maps and inventory icon with
+  [Build.ps1](../../tools/AuthoringTool/Build.ps1). The rear scale is fixed
+  artwork. Keep the colour mask transparent on the visible surfaces.
+  Hendrik confirmed the position on build 03, colours on 05 and revised
+  appearance on 06. He confirmed that chat keeps the panels on 07.
+  `..\SY-Phase11-Work\Task12` holds the staged builds,
+  checks and server logs.
+- On build 08 Hendrik confirmed that a second `/sy tool` refuses the
+  duplicate and both the item and shortcut survive a save and reload in
+  `SY11 Motion Local`. The client log and saved inventory and toolbar
+  records agree. See `Client08.txt`. This world now has the tool already.
+- Keep the physical definition public on the dedicated server and during
+  world load. Each client hides it for non-admins while playing. The
+  game calls `LoadData()` before restoring toolbars, but the first update
+  is too late to make a hidden definition visible for that step. Keep
+  server access checks independent of menu visibility. The controller
+  block radial menu uses cube block variants. The D-pad tool switcher
+  filters physical items on refresh. Check the meter in its weapon cycle
+  (D-pad Down) when testing role changes with a controller.
+- Each restricted role gets an owner line. A shared measure-only warning
+  gives the remedy. Preserve warnings before offsets and extra reference
+  lines. The long Rail Bridge and Outpost examples fit with the installed
+  White font metrics at 1080p and 1440p. See `Widths08.txt`.
+- `Meter-08` matches `Suite-20261217-121335` across 217 runtime files.
+  The clean build, both schema checks, 3,895 units and 45 Torch cases
+  passed. The two reports record `11:14:29.0457182Z` and `11:17:49.4421180Z`
+  on 17 December. Seven deliberate regressions failed targeted tests
+  and all 28 focused tests passed after restoration. Three additional
+  non-admin grant cases brought the final unit count to 3,898. See
+  `NonAdmin08`. Runtime files and the in-game tests were unchanged.
+- Run the [non-admin checks](2026-12-16-phase-11-task-12-authoring-tool.md#non-admin-checks)
+  on the dedicated player server. These cover visitors with and without
+  the item, G search and categories, the controller weapon cycle, live
+  role changes, old shortcuts, reconnect and privacy. The Survival grant
+  and guest presentation still need a stock client. The Workshop test
+  items are unchanged.
 
 ### Tool decisions to preserve
 
@@ -39,7 +90,7 @@ after Astra verified Fable’s final corrections. Implementation has yet to star
 [Task 11 single measurements](../Scrapyard-Implementation-Notes.md#task-11-single-measurements-with-helper-blocks)
 landed in `66ce655` (code and tests) and `8d15676` (documentation).
 Batch mode was retired. Skip the prototype in `SY11 Batch Local` and
-the traced build in `SY11 Wheel Local`. Use a fresh disposable world.
+the traced build in `SY11 Wheel Local`. Use `SY11 Motion Local` for Task 12.
 
 Evidence lives outside the checkout under `..\SY-Phase11-Work`.
 `Task11\Single3` matches `Task11\Suite-20261216-234517` across 205 runtime

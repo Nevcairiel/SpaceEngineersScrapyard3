@@ -67,9 +67,13 @@ the clipboard alone. An automatic pair must respect the same restriction.
   `CanItemsBeAdded`, insert one and verify the resulting count before
   reporting success. Point to Character Tools in G. No retry on an uncertain insert. No clipboard access.
 - Extend both Character Tools and Character Items by the existing category
-  names. Set the physical item's `Public` false by default. Change only
-  that definition on the local client as admin status changes and reset
-  on unload. Verify search and categories after reopening G. Creative
+  names. **Revised with Hendrik's approval on 17 December 2026.** Leave
+  the physical item public during world load and on the dedicated server
+  so the game can restore and replicate saved toolbar slots. Hide just
+  this definition on non-admin clients during play, refresh on access
+  changes and restore the public default on unload. Check the shortcut
+  after saving and reloading, and after reconnecting to a dedicated
+  server. Verify search and categories after reopening G. Creative
   toolbar access, transfers and old shortcuts can bypass an inventory
   grant. Gate actions independently of menu visibility or ownership.
 - Check the live character and exact equipped subtype locally at
@@ -601,8 +605,12 @@ Hide that hint while the action is unavailable.
   other groups returning if it could duplicate a slot. For a meaningful
   frame difference show the size and correction. For uncertain support
   suggest Shift + RMB with a parent or explicit From without one. Never mask a
-  restriction with a lower-priority notice. A restriction on the last
-  result must not imply the next child is already known.
+  restriction with a lower-priority notice. Show the owner on a separate
+  line under the affected role. Fit its name independently of the shared
+  split-and-remeasure advice. Drop offsets first, then extra reference
+  lines, before sacrificing owner names, named frames or warnings.
+  A restriction on the last result must not imply the next child is
+  already known.
 - Fit actual names by measured width, retaining distinguishing ends.
   Start with `MeasureText.Names`. If labels still collide after fitting
   or glyph loss, reserve short, stable suffixes based on hit and
@@ -792,8 +800,8 @@ HUD scale and display were used. Seed the clipboard before refusals.
   equip recognition, prompt use immediately after equip, server admin
   enforcement and commands. Check all three placement choices,
   copy parity, expiry, silent tool feedback,
-  red error placement, reconnect, visitor G menu and actions
-  with an old shortcut. In Survival record creative tools disabled.
+  red error placement and reconnect. Run the [non-admin checks](#non-admin-checks)
+  below. In Survival record creative tools disabled.
   Check grant, inventory delta, duplicate and full inventory, equip,
   death and respawn. Stop and restore the player server after use.
 - **Presentation and privacy.** Check 16:9 and 21:9 ultrawide, daylight,
@@ -807,6 +815,39 @@ The build is ready for approval when the automated checks, fresh
 review and [tool acceptance](2026-12-14-phase-11-authoring-and-settings.md#tool-acceptance)
 are accounted for. Report pending player checks separately. A working
 chat command alone cannot close the handheld checkpoint.
+
+#### Non-admin checks
+
+Use a stock guest on a dedicated test server. When a second player is
+available, keep an admin connected to check privacy and independent
+access. Record the build, role, game mode, inventory count and input
+device for each pass. Mark unavailable hardware or players as untested.
+
+1. Start a fresh server session. Join as a non-admin with no item.
+   Run `/sy tool` as the first command. Expect a private refusal, no
+   inventory change and no message on the admin's client. Further
+   refusals for this sender are silent in the same server session.
+   Reopen G and check search, Character Tools and Character Items.
+   The meter must be absent and vanilla tools must remain available.
+2. Repeat after transferring a meter to the guest. In Survival disable
+   creative tools and verify the inventory count stays at one. With a
+   controller, cycle all weapons with D-pad Down. The meter must be
+   skipped even when owned. Check the circular block menu separately
+   for stray entries. The meter uses the weapon cycle on a controller.
+3. Promote without reconnecting. Reopen G, verify the meter appears,
+   equip it and assign a shortcut. Verify the controller can select it
+   when eligible. Aim at a grid and use `/sy measure from` so both
+   panels are visible. Demote while equipped. Both panels must disappear.
+   Reopen G and repeat the controller cycle. A connected admin must
+   retain access.
+4. Try the old shortcut and reconnect while still a non-admin. An
+   existing item or shortcut may remain. Neither may restore the HUD
+   or allow a grant. After handheld input is connected, try both clicks,
+   including a pending copy across demotion. Expect no selection,
+   proposal, XML or change to the seeded clipboard.
+5. Promote again and reconnect as admin. Check shortcut persistence,
+   normal access and a fresh selection. Confirm the guest's earlier
+   selection and pending actions have not returned.
 
 ## 7. Evidence behind the plan
 
