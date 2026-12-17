@@ -186,6 +186,9 @@ namespace Scrapyard.UnitTests.Authoring
             Equip(false);
             _tool.Sample(Left);
             Type("measure from");
+            _client.Update();
+            Assert.False(_tool.Child);
+            Assert.Single(_sent);
             Press(Right);
             Press(Left);
             Assert.False(_tool.Child);
@@ -667,6 +670,49 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.False(_tool.Child);
             Assert.Empty(_alerts);
             Assert.Empty(_lines);
+        }
+
+        [Theory]
+        [InlineData(true, false)]
+        [InlineData(false, false)]
+        [InlineData(true, true)]
+        [InlineData(false, true)]
+        public void HandheldNeedsAnExplicitParentBeforeMeasuring(bool direct, bool cleared)
+        {
+            Equip(direct);
+            if (cleared)
+            {
+                Parent();
+                if (direct) Type("measure clear"); else Deliver("measure clear");
+                _lines.Clear();
+            }
+            else Press(Right);
+            Assert.True(_tool.Child);
+            Assert.Null(_client.From);
+            int pictures = _pictures, requests = _sent.Count;
+            Press(ShiftRight);
+            Press(Left);
+            Advance(15);
+            Press(Left);
+            Assert.Equal(MeasureAction.Auto, _tool.Placement);
+            Assert.Equal(0, _client.Generation);
+            Assert.Equal(pictures, _pictures);
+            Assert.Equal(requests, _sent.Count);
+            Assert.Equal(0, _world.Casts);
+            Assert.Equal(ToolPending.None, _client.Pending);
+            Assert.Null(_client.From);
+            Assert.Null(_client.Last);
+            Assert.Empty(_copies);
+            Assert.Empty(_alerts);
+            Assert.Empty(_lines);
+            var strip = new PanelLayout(2, 36, (s, f) => new Vector2(s.Length * 13, 37) * f);
+            MeasurePanel.Strip(strip, _tool.Child, false, _tool.Placement, _client.Pending);
+            Assert.Equal("No parent", strip.Rows[1].Label);
+            Assert.Equal("[RMB] From", strip.Rows[1].Text);
+            MeasurePanel.Populate(strip, null, null, needsParent: true);
+            Assert.Equal("Select From first.", strip.Rows[0].Text);
+            Press(Right);
+            Assert.False(_tool.Child);
         }
 
         [Fact]

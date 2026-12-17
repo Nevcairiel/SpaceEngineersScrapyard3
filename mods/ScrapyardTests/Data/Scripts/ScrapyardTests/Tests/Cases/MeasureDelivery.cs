@@ -135,6 +135,15 @@ namespace Scrapyard.Tests.Cases
             tool.Presented(true);
             _last = null;
             int copies = _copies, notifications = _notifications;
+            // The child has a real floor. Contact alone must never select it as From.
+            long revision = _client.Revision;
+            string marker = _clipboard;
+            Toggle(tool);
+            Click(tool, fixedRay);
+            if (!tool.Child || _client.From != null || _client.Last != null || _client.Revision != revision ||
+                _client.Pending != ToolPending.None || _copies != copies || _clipboard != marker)
+                throw new InvalidOperationException("Measured without an explicit parent");
+            Toggle(tool);
             Click(tool, parent);
             Click(tool, fixedRay);
             if (_clipboard != fixedPin || !tool.Sent) throw new InvalidOperationException("Handheld Auto pin");
@@ -165,6 +174,14 @@ namespace Scrapyard.Tests.Cases
             if (caught != fault || _errors.Count != 0 || _server.Waiting != 0 || _last == null ||
                 _client.Pending != ToolPending.None || _client.From == null || _client.Last != null)
                 throw new InvalidOperationException("Host focus failure interrupted guest selection");
+        }
+
+        private void Toggle(ToolControls tool)
+        {
+            tool.Sample(default(ToolButtons));
+            tool.Sample(new ToolButtons { Right = true, NewRight = true });
+            _client.Update();
+            _server.Update();
         }
 
         private void Click(ToolControls tool, SelectionRay ray, bool placement = false)

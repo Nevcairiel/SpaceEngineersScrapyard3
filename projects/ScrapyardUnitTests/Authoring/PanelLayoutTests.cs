@@ -109,6 +109,11 @@ namespace Scrapyard.UnitTests.Authoring
                 Assert.Equal(text, panel.Rows[0].Fitted);
             }
             Assert.Equal(2, panel.Revision);
+            panel.Clear();
+            Assert.Equal(default, panel.Bounds);
+            Assert.Null(panel.Rows[0].Fitted);
+            Assert.False(panel.Prepare(size, 16, 500, default));
+            panel.Add("Bin", Color.White, "Tools", Color.White, 1);
             _size = float.NaN;
             Assert.False(panel.Prepare(size, 16, 500, default));
             Assert.Equal(default, panel.Bounds);

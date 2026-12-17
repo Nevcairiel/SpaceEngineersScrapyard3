@@ -277,7 +277,7 @@ namespace Scrapyard.Tests.Cases
                 if (guest) probe.CheckHostFocusFailure(parent);
             }
             MyLog.Default.WriteLineAndConsole("ScrapyardTests: live-selection guest From completed during host focus failure");
-            MyLog.Default.WriteLineAndConsole("ScrapyardTests: live-selection handheld host and guest Auto, Fixed and Ground match explicit pins, no chat or notifications");
+            MyLog.Default.WriteLineAndConsole("ScrapyardTests: live-selection handheld host and guest require From, Auto, Fixed and Ground match explicit pins, no chat or notifications");
             MyLog.Default.WriteLineAndConsole("ScrapyardTests: live-selection measurement delivery host and guest fixed, ground, mixed, clear passed with captured previews");
         }
 

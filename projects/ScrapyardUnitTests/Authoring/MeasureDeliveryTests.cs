@@ -368,6 +368,37 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Contains("Invalid measurement", _lines.Last());
         }
 
+        [Theory]
+        [InlineData(true, false)]
+        [InlineData(false, false)]
+        [InlineData(true, true)]
+        [InlineData(false, true)]
+        public void TypedMeasurementRequiresFromBeforeReadingTheCamera(bool local, bool cleared)
+        {
+            StartDelivery(local);
+            if (cleared)
+            {
+                if (local) { Type("measure from"); Type("measure clear"); }
+                else { Deliver("measure from"); Deliver("measure clear"); }
+                _lines.Clear();
+            }
+            int pictures = _pictures, requests = _sent.Count, reads = _world.Reads;
+            foreach (string command in new[] { "measure", "measure fixed", "measure ground" })
+            {
+                Type(command);
+                Assert.Equal("ERROR  Select the parent with /sy measure from.", Assert.Single(_lines));
+                _lines.Clear();
+                Assert.Null(_client.From);
+                Assert.Null(_client.Last);
+                Assert.Equal(ToolPending.None, _client.Pending);
+                Assert.Equal(pictures, _pictures);
+                Assert.Equal(requests, _sent.Count);
+                Assert.Equal(reads, _world.Reads);
+                Assert.Empty(_copies);
+                Assert.Empty(_notifications);
+            }
+        }
+
         [Fact]
         public void LongReasonKeepsBothErrorTagAndRetentionHint()
         {

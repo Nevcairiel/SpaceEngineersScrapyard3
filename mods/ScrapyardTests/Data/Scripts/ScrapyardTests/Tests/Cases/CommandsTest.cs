@@ -350,7 +350,7 @@ namespace Scrapyard.Tests.Cases
                 || helpRows[16] != "/sy measure from [as <structure>]"
                 || helpRows[17] != "/sy measure [ground | fixed] [as <structure>] (clipboard if exportable)"
                 || helpRows[18] != "/sy measure clear"
-                || helpRows[19] != "/sy tool (Character Tools in G)"
+                || helpRows[19] != "/sy tool (G > Character Tools. LMB parent then child. RMB switches modes. Shift + RMB cycles placement.)"
                 || helpRows[20] != "Spawn ahead. Repeat defaults to original site."
                 || helpRows[21] != "Quote IDs with spaces. Mod/Id for duplicates."
                 || helpRows[22] != "Place = x y z or pasted GPS.")

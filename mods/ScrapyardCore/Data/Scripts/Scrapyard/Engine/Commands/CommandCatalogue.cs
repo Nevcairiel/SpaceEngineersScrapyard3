@@ -254,7 +254,7 @@ namespace Scrapyard.Engine.Commands
                 alternatives: new[] { new CommandForm(true, mode, use),
                     new CommandForm(new CommandGroup("clear", null, Keyword(CommandField.Clear, "clear", "Forget the parent."))) });
             yield return new CommandDefinition(CommandKind.Tool, "tool", 13, "Get the SY Authoring Tool.",
-                "Add one tool to your character inventory.", new CommandGroup[0], new[] { "/sy tool" }, "Character Tools in G");
+                "Add one tool to your character inventory.", new CommandGroup[0], new[] { "/sy tool" }, "G > Character Tools. LMB parent then child. RMB switches modes. Shift + RMB cycles placement.");
             yield return new CommandDefinition(CommandKind.Help, "help", 0, "List command syntax.",
                 "Shows the private command reference.", new CommandGroup[0], new[] { "/sy", "/sy help" }, bare: true);
         }
