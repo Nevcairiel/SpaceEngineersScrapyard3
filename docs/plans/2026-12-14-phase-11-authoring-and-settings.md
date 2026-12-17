@@ -1038,8 +1038,8 @@ Use the [Task 9 player findings](../Scrapyard-Implementation-Notes.md#phase-11-t
 to calibrate support detection on ships, rovers and plain hulls.
 Preserve explicit fixed and ground placement. Treat the choice of
 mode separately from Task 10a's saved wheel clearance.
-Retain the [supporting grid identity](2026-12-15-phase-11-task-9a-irregular-support.md#preserve-the-supporting-grid-for-the-handheld-tool)
-in the server survey for Task 12. Keep chat's explicit From requirement
+Retain the [supporting grid identity](2026-12-15-phase-11-task-9a-irregular-support.md#supporting-grid-evidence)
+in the server survey as evidence. Require explicit From for both inputs
 and leave the selected parent unchanged.
 
 Use the [calibrated survey](../Scrapyard-Implementation-Notes.md#phase-11-task-9a-irregular-support)
@@ -1261,7 +1261,7 @@ inventory or existing tool privately. Possession never grants access.
 Check permissions on every action, including after an item transfer.
 The client checks the equipped item. The server verifies the
 requesting player, session and admin rights independently of
-equipment replication. Keep proposal identities on the server.
+equipment replication.
 Keep the item hidden from non-admins in the G menu, including search,
 Character Tools and the combined character category. Keep the definition
 public for toolbar restoration and server replication. During play hide
@@ -1285,7 +1285,7 @@ when the other panel changes height or disappears.
 In Measure, lead with the grid names. Show cyan From and amber Measured
 with matching outlines. Give the placement and short signed offsets in
 metres. Leave numeric rotation in chat and the pin. Highlight actionable
-restrictions and distinguish temporary proposals from confirmed results.
+restrictions and show the remedy for a measure-only result.
 No empty rows, raw IDs or routine diagnostic details. Keep the selected
 From until it is lost or cleared. Remove old Measured values on expiry
 or a new attempt. Aiming alone changes neither role.
@@ -1303,8 +1303,8 @@ Use the [shared native HudPanel class](2026-12-16-phase-11-task-12-authoring-too
 twice. Anchor to the upper-right camera viewport with a 16-pixel
 inset and start near 500 pixels wide at 1080p. Check both 16:9 and
 21:9. Separate the controller from drawing and use one coherent
-display revision. Confirmation requires both panels to have drawn the
-current proposal. Hide both on unequip, menus, pause, hidden HUD,
+display revision. Require visible controls for a pick. Keep the panels
+visible while typing. Hide both on unequip, menus, pause, hidden HUD,
 death, access loss or unload. Keep the existing chat alerts and
 signal display independent. Check contrast and fit on host and guest
 at 16:9 and ultrawide, in sunlight and with Build Info when available.
@@ -1321,7 +1321,7 @@ bindings. Ignore conflicting presses.
 
 | Tool | Modes in right-click order | Left-click actions in the same order |
 | --- | --- | --- |
-| Measure | From, Measure | Select a parent. Measure a child against it, or propose and confirm temporary support when no parent is selected. |
+| Measure | From, Measure | Select a parent. Measure each child against that parent. |
 | Loot | Inspect, Preview, Overlaps | Copy a block selector, highlight rule matches, isolate blocks matching multiple rules. |
 | Ground | Inspect, Lower, Raise, Copy | Sample the aimed piece, decrease or increase its trial offset, copy the resulting attribute. |
 | Processing | All, Removals, Clears | Preview both effects on the aimed piece or show only removals or inventory clears. |
@@ -1332,12 +1332,12 @@ From, Shift + RMB cycles Auto → Fixed → Ground → Auto. Show the
 next placement in the state strip. Use the existing typed actions.
 Keep the choice for subsequent children of the same selection.
 Reset to Auto on a successful new From, including through chat.
-Typed child overrides are one-shot. The no-From workflow remains
-a two-press fixed measurement against unique support.
+Typed child overrides are one-shot. With no parent, hide placement
+and prompt the author to select From.
 
 Show the last actual result in the details panel. A thin amber line
 shrinks along its bottom edge over the existing 1,200-tick Measured
-lifetime. No line on From alone or unconfirmed proposals. Changing
+lifetime. No line on From alone. Changing
 placement never changes that result, triggers work or resets the line.
 
 Implement switching, recall and Measure in Task 12. Each of Tasks
@@ -1367,9 +1367,7 @@ Keep command parsing and chat formatting at the chat boundary.
   authenticated guest requests. Use the same access checks, group and
   frame resolution, support survey, pin generation and XML export.
 - Keep one confirmed From, Measured result and clipboard
-  authorization per author. Reuse Task 11's frame warnings. Extend
-  the existing request and result handling for the temporary parent
-  proposal below. Keep unconfirmed proposals separate.
+  authorization per author. Reuse Task 11's frame warnings.
 - Feed the equipped panels from the same typed roles, notices and
   measurement reason as chat and the Task 10 previews. Reuse
   `MeasureView` for grid bindings, world boxes and visibility checks.
@@ -1379,10 +1377,10 @@ Keep command parsing and chat formatting at the chat boundary.
 
 Only an explicit copy action authorizes a clipboard
 response. Switching, aiming and re-equipping never select, repeat a
-request or copy. On unequip cancel handheld child, proposal and
-confirmation requests. A sent From may finish silently for the
+request or copy. On unequip cancel pending handheld child
+requests. A sent From may finish silently for the
 same authorized character and session. Ignore RMB while selecting
-From. RMB cancels a pending handheld child or proposal action.
+From. RMB cancels a pending handheld child.
 A lost or uncertain From offers only explicit selection or clear
 until resolved. Ignore stale responses and require a fresh press
 after returning to the tool.
@@ -1395,73 +1393,19 @@ rights, death, respawn, reconnect and a non-admin holding the item.
 Record whether creative tools are enabled during the Survival grant
 and verify inventory and equip behaviour with them disabled.
 
-#### Optional From for a single handheld measurement
+#### Explicit From for every measurement
 
-In Measure mode a selected **From** always wins. The bare From
-name denotes that retained selection. Label temporary roles as
-proposed or automatic. One press measures and copies an eligible pin. A crate on a truck can be measured relative to the hangar the
-author chose. Losing or failing to refresh that selection must stop
-the action. Never retry it with an automatic parent.
+**Hendrik dropped Task 12 step 3 on 17 December 2026.** The author
+selects a parent with the meter or `/sy measure from`. Auto can choose
+Fixed when a crate sits on a truck, but the pin is relative to the
+hangar if the author selected the hangar. To pin the crate to the
+truck, select the truck first. Reuse the parent for further children.
 
-With no From, the author can switch directly to Measure. The first
-press asks the server to inspect the aimed dynamic child. Only a
-[unique supporting grid](2026-12-15-phase-11-task-9a-irregular-support.md#preserve-the-supporting-grid-for-the-handheld-tool)
-can supply a temporary parent. Resolve that grid just as an explicit
-From on it would, including its whole mechanical group, tracked
-reference, live frame and export restrictions. Keep the physical
-support distinct from the reference. Never infer a structure override
-or promote an embedded part to its owner. Reject an invalid parent,
-terrain, mixed, ambiguous or unknown support, static children and
-multiple supporting grids with a short reason and a From hint.
-
-Show the confirmation action in the state strip and both proposed
-roles in the details panel. Example with default bindings
-
-```text
-Measure   [LMB] Confirm & copy   [RMB] Cancel
-
-Proposed
-From       Truck (automatic)
-Measured   Crate
-```
-
-Show both proposed outlines through the existing measurement view.
-Keep the preview distinct from confirmed measurements. For a part
-in either role say `Measure only` and omit the copy promise. Preview
-never writes to the clipboard or changes the retained From or
-confirmed values. No survey on aim or draw. Require both current panels
-to be visible and a second deliberate press on the same child to confirm.
-Use the existing explicit From workflow if the panels are unavailable.
-
-Bind the proposal to the admin, session, request and both identities
-with a short expiry. Design separate preview and confirmation requests
-in Task 12. Preserve the existing chat generation checks. Both presses
-require the server and client to agree there is no explicit From.
-Pending or unacknowledged selection changes block this path until
-resolved. At confirmation recheck access, aim, support identity,
-both groups and frame mappings on the server. Measure the fresh pose.
-If anything invalidates the proposal, discard it without copying or
-silently switching parents. Consume confirmation once. Cancel on
-Clear, a new selection, changed mode or tool, hidden HUD, unequip or
-session loss. Ignore stale replies. Keep only the normal short-lived
-result preview. The next measurement needs a fresh proposal. Chat and
-manual overrides still require an explicit parent.
-
-Use Task 9's shared clipboard permission for confirmation. A preview
-cannot authorize a copy. Race delayed confirmations against reports and
-chat measurements in both orders. Only the latest
-authorized copy may write. Test lost From and Clear acknowledgements,
-a pending selection and an explicit From invalidated during a request.
-None may start or complete automatic measurement. Check that the
-confirmed preview expires even with no retained From.
-
-Test a car on a hangar deck and a crate on a truck inside the hangar
-on host and guest. Compare confirmed XML with explicit From on the
-same support. Select the hangar explicitly and verify the crate now
-uses the hangar. Check both subgrid and tracked references, multiple
-platforms, terrain, restricted parts, a changed support between
-presses, cancellation, stale replies and a held click. Seed the
-clipboard and verify no premature copy or persistent From.
+After Clear or loss, check that Measure offers RMB to return to From.
+Aiming at a supported grid and left-clicking must leave the clipboard
+alone. Test lost From and Clear acknowledgements, a pending selection
+and invalidation during a request. Only the latest authorized child
+or report request can write to the clipboard.
 
 #### Tool acceptance
 

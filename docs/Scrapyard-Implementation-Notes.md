@@ -6190,8 +6190,9 @@ Record the actual external grid ID only if exactly one grid remains
 and there was no tie. Another possible grid or incomplete grid-only
 search can withhold the candidate while allowing fixed. Mixed
 support, missing coverage across surface kinds and a second possible
-terrain body require a choice. Keep this evidence on the server for
-Task 12. It never replaces the selected From.
+terrain body require a choice. Keep this evidence on the server.
+The meter and chat both use the selected From regardless of which
+grid provides support.
 
 A planet near a deck needs a separate check. Use the lowest extent
 of all child members as a separating plane, regardless of the floor
@@ -7231,6 +7232,63 @@ show 39 and 6 passes. The dev server stopped.
 
 Stock-client checks remain deferred. The old batch prototype is
 archived outside the checkout. Its player checklist no longer applies.
+
+## Phase 11 Task 12 — SY Authoring Tool
+
+### Install the SY Authoring Tool
+
+The meter ships in [ScrapyardCore](../mods/ScrapyardCore). For local
+play, copy that whole folder under `%AppData%\SpaceEngineers\Mods`
+or run [Link-Mods.ps1](../tools/Link-Mods.ps1) from a checkout.
+Enable one copy of the core in the world with the desired content
+mods. The meter needs no extra HUD mod, probe or world setting. Keep
+the core version consistent on server and clients. As of 17 December
+2026 the Workshop test items predate the meter. Dedicated stock-client
+testing needs a matching published core that includes the tool.
+
+Keep `Data/Authoring/SYAuthoringTool.sbc`, `Models/SYMeter.mwm` and
+all four `Textures/SYMeter*.dds` files at their original paths.
+A missing icon or pale model warrants checking the copied textures
+and restarting the client after an asset change. Sources and the
+[asset builder](../tools/AuthoringTool/Build.ps1) stay outside the mod.
+The automated world loads `ScrapyardTests` in place of the core.
+The link script supplies those same asset directories, scripts and
+placeholder prefabs to that test mod.
+
+Use [the meter guide](Content-XML.md#use-the-sy-authoring-tool)
+to equip and measure. In Creative the toolbar can supply the tool
+without a physical item. Keep the physical and hand subtypes identical
+and lower-case for the grip and saved shortcut. The public definition
+lets the game restore slots during load. During play each non-admin
+client hides it from G. Reopen G after a role change. Neither a saved
+shortcut nor a transferred meter grants permission.
+
+### Task 12 meter checks
+
+On 17 December 2026 the final build 16 run passed 4,004 units and
+45 Torch cases on 01_211_019. The game test used real grids with injected input,
+camera and clipboard callbacks. Before selecting From, aiming at a
+child on a grid deck and clicking produced no measurement. After
+selecting From, Auto, Fixed and Ground agreed with the expected XML
+through both the direct host and simulated guest paths.
+
+A separate scratch run used small synthetic grids. From and Auto
+requests took 97 and 105 bytes. The fixture replies took 298 and
+614 bytes. Nine simultaneous guests filled eight queue slots and
+received one immediate reply. Eight ticks drained the queue one
+pick at a time. Across 250 warmed host selections the median was
+0.015 ms and the 95th percentile 0.017 ms in that fixture.
+
+Over 100,000 simulated idle client ticks with a retained parent,
+two cached layouts performed one font sample each per tick. The
+test recorded zero managed bytes allocated on that thread and no
+picks, support casts, packets or copies. It excluded game adapters,
+the server sweep and rendering. From the two- and eight-row limits,
+`HudPanel.Draw` submits at most 20 text calls and 20 rectangles across
+both panels per frame, including the ruler, accents and expiry line.
+This bound excludes world previews and alerts. Stock-client frame
+cost, actual clipboard pastes and dedicated access checks remain separate
+[acceptance items](plans/2026-12-16-phase-11-task-12-authoring-tool.md#stock-client-checkpoint).
 
 ## Testing and tooling (design §13a)
 

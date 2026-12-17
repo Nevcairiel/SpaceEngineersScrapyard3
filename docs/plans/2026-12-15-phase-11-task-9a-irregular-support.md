@@ -55,11 +55,12 @@ Leave pivots, XML, spawning, protocol and scheduling unchanged.
 [Task 10a](2026-12-14-phase-11-authoring-and-settings.md#task-10a--investigate-wheel-clearance-on-fixed-pins)
 covers saved wheel clearance. Task 13 previews planned terrain placement.
 
-## Preserve the supporting grid for the handheld tool
+## Supporting grid evidence
 
-Task 9a records the evidence needed for [optional From in Task 12](2026-12-14-phase-11-authoring-and-settings.md#task-12--equip-the-sy-authoring-tool).
-Chat still requires an explicit From. Keep the existing request,
-wire format, selected parent and clipboard behaviour unchanged.
+The server records support as placement evidence. Both chat and
+the meter require an explicit From. Hendrik dropped automatic parent
+selection from [Task 12](2026-12-16-phase-11-task-12-authoring-tool.md)
+on 17 December 2026.
 
 Return a typed answer in the server's survey for this request. Keep
 the terrain root separate. Report whether grid support is absent,
@@ -70,7 +71,7 @@ contacts by physical grid ID across all patches. Include coincident
 hits on different grids even if they agree on the placement mode.
 Never choose the first, nearest or most frequently hit grid. Keep
 only value data and do no parent lookup, selection or ongoing watch
-for this future feature.
+for this evidence.
 
 Knowing that a grid supports the vehicle can suffice for fixed mode
 against an explicit From even when another grid might also support
@@ -81,15 +82,9 @@ before declaring uniqueness. Stay within the same survey budget.
 If only uniqueness remains unresolved, do not fail a valid explicit
 parent measurement to obtain it.
 
-In Task 12 the author can measure a single vehicle without first
-selecting From. Show the proposed supporting parent on the equipped
-HUD and require confirmation. Resolve it through the usual mechanical
-group and measurement frame rules. It applies to that measurement
-only. An explicit selection always wins, including a building chosen
-for a crate that rests on a truck. Terrain, several supporting grids,
-uncertainty or an unsuitable parent require the author to select From.
-The [handheld workflow](2026-12-14-phase-11-authoring-and-settings.md#optional-from-for-a-single-handheld-measurement)
-defines confirmation, invalidation and tests.
+For a crate on a truck, the survey can identify the truck and choose
+Fixed. If the author selected a hangar, measure relative to that hangar.
+The supporting grid never replaces the selected parent.
 
 ## Establish the baseline
 

@@ -27,7 +27,7 @@ and the [phase checkpoint](2026-12-14-phase-11-authoring-and-settings.md#task-10
 Both drawings are private to the requesting admin. They work on
 a local host offline or online and for a connected guest. No Text HUD
 API dependency, tool grant, new setting or persisted selection.
-Task 12 owns the equipped panel and optional From. Task 13 owns the
+Task 12 adds the meter and keeps explicit From. Task 13 owns the
 predicted terrain pose. Leave pin generation, placement, support
 classification, loot, tracking format and wheel clearance unchanged.
 

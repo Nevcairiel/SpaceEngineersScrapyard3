@@ -1,24 +1,134 @@
 # Scrapyard handoff — Phase 11
 
-**17 December 2026 · Task 12 step 2 is committed.** The approved
-[SY Authoring Tool plan](2026-12-16-phase-11-task-12-authoring-tool.md)
-landed in `74d4a38`. Step 1 landed in `88ff30f` with the item, admin
-grant and native panels. Step 2 landed in `ee3ef85`. The meter shares
-From, measurement and clipboard operations with chat. Temporary pairs
-are still open for step 3.
+**Resume Friday, 18 December 2026 · Phase 11, Task 12, step 4.**
+Start with Hendrik's offline stock-client check of **build 16**.
+Automated checks and independent review passed. Player observations
+cover earlier builds through 10. Step 4 help and tests landed in
+`6f85606` on `master`. Live client acceptance remains open.
 
 ## Next steps
 
-1. **Reuse `SY11 Motion Local` for tool testing.** Hendrik wants one client
-   save. Refresh the staged `SY11MotionCore` files between sessions, keeping
-   `SY11MotionExample` and the world intact. The test world is offline Creative
-   with autosave off. Restart the client for changed textures if needed.
-   Leave the earlier test saves alone.
-2. Follow the [build order](2026-12-16-phase-11-task-12-authoring-tool.md#6-build-and-verify-in-order).
-   Add temporary pairs when Hendrik asks to start step 3. Keep both
-   probes separate. Use the
-   [stock-client checklist](2026-12-16-phase-11-task-12-authoring-tool.md#stock-client-checkpoint)
-   for the complete handheld workflow.
+### Offline client first
+
+**First prompt for Hendrik.** Load **SY11 Motion Local**, equip the
+meter from the first toolbar slot and run `/sy help`. Check that the
+`/sy tool` row mentions LMB, RMB and Shift + RMB. Confirm the two-line
+strip is visible with chat open. Work through the checks below one at
+a time and record what Hendrik actually observes.
+
+- Reuse this one save. On 17 December both saved settings files
+  showed offline Creative, autosave off, `SY11MotionCore` and
+  `SY11MotionExample`. All 219 staged core files matched
+  `..\SY-Phase11-Work\Task12\Meter-16\ScrapyardCore.sha256`.
+  No refresh is needed unless the files change. Leave the world,
+  example, older saves and standalone probes alone.
+- The save already contains one meter and a shortcut at index 0.
+  A duplicate `/sy tool` refusal is expected. If needed, use
+  **G → Character Tools → SY Authoring Tool**. Check grip in both
+  views while moving, the coloured model and rear display.
+- The saved sector includes `EarthEasyStation` and nearby test grids
+  `SY Blue Thin Feet`, `SY Gold Rover` and `SY Red Inverted`.
+  Try the station as From and two separate mobile grids as children.
+  These are starting targets. Verify the names on screen and let
+  them settle before comparing pins.
+
+| Check | Expected result |
+| --- | --- |
+| [ ] Empty From | Type `/sy measure clear`. If the strip says From, press RMB to enter Measure. Aim at a supported child. LMB and Shift + RMB leave a seeded clipboard unchanged. Expect `No parent` and `Select From first.` Typed `/sy measure` asks for `/sy measure from`. |
+| [ ] Select and reuse | RMB returns to **From · Select Parent Grid**. LMB on the parent switches to Measure with Auto. Check cyan From, then left-click each child. Paste each eligible `<Pinned>` into an editor before the next pick. The parent stays selected. Handheld results stay out of chat. |
+| [ ] Compare placements | Shift + RMB cycles Auto → Fixed → Ground → Auto. Keep Shift held and left-click after changing placement. Compare each paste with `/sy measure`, `/sy measure fixed` or `/sy measure ground` on the same stationary target. If Auto is unclear, expect no copy and retry explicitly. Check the mobile Ground pitch and roll warning. |
+| [ ] Shared selection | Select From through chat and measure with the tool, then reverse the inputs. A new From resets placement to Auto. A typed child override leaves the next tool choice alone. One plain RMB returns to From. |
+| [ ] HUD and cancellation | Verify stable button positions, chat blocking clicks, no repeat while held, and no click on resuming from pause. Check the amber line halfway and at expiry (about 10 and 20 seconds). Unequip and re-equip without restarting it. From remains. A missed pick shows a red reason for about three seconds. |
+| [ ] Restrictions and warnings | With the relevant fixtures available, try the bridge and embedded wagon in both roles. Check owner, split advice, duplicate-slot warning and unchanged clipboard. Check named frames and warnings before and after unequip. |
+
+Seed a recognisable marker before refusals. Type commands by hand so
+copying a command cannot replace the marker. Verify by pasting into an
+editor. Record the build, role, mode, bindings, resolution, UI scale,
+targets, placement and actual paste or refusal. Mark each result passed,
+failed or untested. Keep the two-child workflow and pasted XML separate
+from the older [automated evidence](#step-4-evidence).
+
+See the [meter guide](../Content-XML.md#use-the-sy-authoring-tool),
+[installation notes](../Scrapyard-Implementation-Notes.md#install-the-sy-authoring-tool)
+and [full stock-client checklist](2026-12-16-phase-11-task-12-authoring-tool.md#stock-client-checkpoint)
+for the remaining cases, including hosted play, a second display scale,
+rendering cost and a different supporting grid from the selected parent.
+
+### Dedicated client after the offline pass
+
+The Unlisted Workshop core predates the meter. Before publishing, verify
+the intended package and obtain Hendrik's approval for the exact target
+and package. Follow the [player server and Workshop rules](#evidence-and-player-testing).
+Both servers were stopped at handoff. Verify matching downloads and
+effective role before testing.
+
+- Repeat the two-child paste and placement checks as a dedicated admin.
+  Check reconnect, cancelling a pending pick and old shortcuts. In
+  Survival disable creative tools and test grant, duplicate, full
+  inventory, equip, death and respawn.
+- In a fresh non-admin session, run `/sy tool` **first**. Follow the
+  [non-admin checklist](2026-12-16-phase-11-task-12-authoring-tool.md#non-admin-checks)
+  for G, search, controller cycling, transfers, role changes and privacy.
+  Record unavailable hardware or a missing second player as untested.
+- Stop the player server and restore its configuration after the pass.
+  Update this handoff with results and outstanding checks. Further
+  commits, publishing and starting Task 13 need Hendrik's go-ahead.
+
+## Task 12 background
+
+The [SY Authoring Tool plan](2026-12-16-phase-11-task-12-authoring-tool.md)
+landed in `74d4a38`. Step 1 landed in `88ff30f` and step 2 in `ee3ef85`.
+Hendrik dropped step 3 on 17 December. Both inputs require an explicit
+From. Auto chooses placement only.
+
+### Step 4 evidence
+
+- Build 16 updates the generated `/sy help` entry. The 219 staged core
+  files match `Meter-16` and the suite. Only `CommandCatalogue.cs`
+  differs in the runtime package from build 15. No wire change.
+- **Final automated run.** After Fable's review, added four host and
+  guest cases for typed measurements before From and after Clear.
+  Each checks Auto, Fixed and Ground, private recovery advice and zero
+  camera reads, world picks, sends or copies. Strengthened the pending
+  input and cleared panel tests. Runtime and in-game cases are unchanged.
+- Under `..\SY-Phase11-Work\Task12`, `Auto16\Final` matches
+  `Suite-20261217-164357`. Clean build, both schemas, 4,004 units
+  and all 45 Torch cases passed. The reports on 17 December record
+  `15:44:28.3755410Z` (39) and `15:47:50.9568734Z` (six more after
+  reload). The only Torch errors were the two known Steam metadata
+  HTTP 400s. Both servers are stopped.
+- See `Auto16\Coverage.md` for the supplemental runs. All 78
+  catalogue mutations and nine additional deliberate regressions
+  failed their targeted checks. All 480 authoring
+  cases passed after restoration. The 26 additional scratch simulations
+  covered bindings, no-parent guidance, panels, alerts, copy feedback
+  and grant visibility. They caught five deliberate changes. The
+  game interfaces in those simulations were test doubles.
+- Astra accepted the final automated results and verified all four
+  follow-ups from Fable. See `Auto16\Review` for the reviewed files
+  and `Auto16\AstraFinal16.md` for the verdict. The next step is
+  stock-client testing on 18 December.
+- **Initial build 16 run.** See `Review16`,
+  `Suite-20261217-162735`, `Mutate-Review16` and `Bench16.log`.
+  Clean build, both schema checks, 4,000 units and 45 Torch cases
+  passed on game version 01_211_019. Reports on 17 December record
+  `15:28:08.7537335Z` for 39 cases and `15:31:26.5384877Z` for
+  six more after reload. Help fit in one private message (966 bytes).
+  Host and simulated guest required an explicit From even over a
+  real deck. All three placements matched the expected pins.
+- Four deliberate regressions changed the help, allowed an empty
+  child pick, enabled placement without From or removed the guidance.
+  Each failed its targeted tests. All six focused tests passed after
+  restoration. The original Astra acceptance covered `Review16` and
+  its run evidence. See `Auto16\Astra16.md` for the review record.
+  Fable checked the subsequent wording, including the clarification
+  that a child timeout keeps From. Fable found no blockers. The plan
+  now limits support advice to selected parents and the installation
+  notes flag the unpublished meter.
+  See the [limits of the automated checks](../Scrapyard-Implementation-Notes.md#task-12-meter-checks).
+- Player observations cover earlier builds through 10. Dedicated,
+  Survival, controller, non-admin, verified paste, display cost and
+  two-player checks remain open.
 
 ### Step 2 decisions and checks
 
@@ -26,7 +136,7 @@ are still open for step 3.
   measure each child. RMB switches between From and Measure. With a
   confirmed parent in Measure, Shift + RMB cycles Auto, Fixed and
   Ground. A new From through either input resets placement to Auto.
-  Until step 3, Measure without a parent directs the author to From.
+  Without a parent, Measure directs the author to From.
 - Hendrik tried build 09 and asked for stable button positions and
   explicit headings. He confirmed build 10 worked. Keep
   `From · Select Parent Grid` and `Measure Child Grid` on line one and
@@ -64,14 +174,9 @@ are still open for step 3.
   errors keep their own advice. A focus exception cannot stall the
   600-tick timeout, the 1,200-tick preview expiry or a typed loss notice.
   The client invalidates the parent before checking tool visibility.
-- The test mod is staged at build 15. The stock-client observation
-  applies to build 10. Keep dedicated, Survival, controller, non-admin,
-  verified paste and two-player checks open.
 - Keep measurement wire version 6. Hendrik chose to send the same
   failure byte and bounded UTF-8 detail for fixed and dynamic errors.
   The high bit of the failure byte marks an explicit empty From miss.
-  Extend version 6 for the planned proposal, confirmation and
-  cancellation actions.
   Do not treat zero generation, timeout, lost selection or a malformed
   reply as proof of absence. A fresh From or acknowledged clear can
   recover an uncertain selection.
@@ -175,11 +280,10 @@ are still open for step 3.
 - Left-click acts. Right-click switches From and Measure. With From set,
   Shift + right-click in Measure cycles Auto, Fixed and Ground. A new
   From resets placement to Auto. Hide Reload until there is another tool.
-- A selected From always wins. Only a confirmed empty selection allows
-  the handheld to propose a unique supporting grid. Outline both grids.
-  A second press rechecks the pair before sending one eligible fixed pin.
-  The server owns proposal identity, session and access checks. The
-  client checks equip state. A sent From can finish silently after unequip.
+- Both interfaces require an explicit From. Never infer the parent
+  from support. A client checks equip state before handheld picks
+  and clipboard writes. The server independently checks session,
+  ownership and access. A sent From can finish silently after unequip.
 - Share measurement, previews and clipboard permission with chat.
   Handheld results stay on the panels, including frame and Ground warnings.
   Show actionable failures in the bottom-centred red alert. Typed commands

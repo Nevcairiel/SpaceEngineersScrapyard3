@@ -2217,18 +2217,19 @@ over 240 KiB is refused in full.
   ambiguous IDs with the mod ID and quote IDs containing spaces.
   See [inspecting XML](Content-XML.md#inspect-a-loaded-world).
 
-**Proposed authoring commands.** The following syntax is provisional.
+**Authoring commands.** The meter and chat support single measurements.
+Ground inspection, Loot and Processing remain planned.
 
-- **SY Authoring Tool.** An admin requests one non-craftable handheld
-  item with `/sy tool`. Hide it in the toolbar menu and search for
-  non-admins. Creative admins can equip it directly. The Reload binding cycles Measure,
-  Loot, Ground and Processing. Right-click cycles the current tool's
-  modes and left-click applies the displayed action. While equipped,
-  show the current tool and mode privately. Remember the last tool
-  and each tool's mode per admin across switches and re-equips in the
-  same session. Retain the selected parent while valid. Restoring a choice
-  never repeats an action or changes the clipboard. Handheld and chat
-  actions share the server-side permission and selection checks.
+- **[SY Authoring Tool](Content-XML.md#use-the-sy-authoring-tool).**
+  An admin can request one non-craftable meter with `/sy tool`.
+  Creative admins can equip it directly. Hide the menu entry from
+  non-admins and check permissions independently of possession.
+  Left-click the parent in From, then each child in Measure. Right-click
+  switches modes. Shift + RMB cycles Auto, Fixed and Ground for that
+  parent. Both inputs share one explicit From. Support determines
+  placement only. The strip shows the next action and the details
+  panel shows the result. Re-equipping restores the mode without
+  repeating an action. Reload stays hidden until a second tool ships.
 - **Measure** one piece relative to another. Exportable pairs return
   a paste-ready `Pinned` element. Fixed placement uses `Offset`, `Forward` and `Up`.
   Ground placement uses `OnGround="true"`, horizontal `Offset` and `Yaw`.
@@ -2544,8 +2545,9 @@ own project for whitelist checks and run in disposable worlds.
 - **The testing mod:** the core's script source plus in-game tests, compiled as one mod.
 
 Project files, the unit test project and tools sit outside the mod folders, so only what the
-game should see is linked in. The core provides `/sy structure`. The
-proposed measurement tool belongs with the authoring commands in §9.
+game should see is linked in. The core provides `/sy structure` and the
+[authoring tool](Scrapyard-Implementation-Notes.md#install-the-sy-authoring-tool).
+The test mod links its definitions, model and textures as well as scripts.
 
 **The testing mod is the core plus tests.** The game compiles every script file of a mod into
 one assembly, and mods can't call each other's code. So the testing mod's script folder holds

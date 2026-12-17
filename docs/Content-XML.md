@@ -123,12 +123,53 @@ with a dot, such as `0.0000001`. The reader rejects exponent notation.
 
 ## Measure an original build
 
-You can measure hand-built or pasted grids in creative before either
-prefab exists. Aim at the parent and run `/sy measure from`. Aim at
-the child and use `/sy measure`, or specify `fixed` or `ground`.
-Paste the resulting `<Pinned>` into the intended slot. The same parent
-stays selected for the next measurement. Use `/sy measure clear`
-when finished.
+You can measure hand-built or pasted grids in Creative before either
+prefab exists. Choose the grid that should own the slot as **From**.
+For example, a crate resting on a truck inside a hangar can be pinned
+to either the truck or the hangar. Select the truck to save the crate’s
+position relative to the truck bed. Select the hangar for a position
+relative to the building. A pin sets the spawn pose. It does not
+attach the grids. Auto chooses placement and keeps your chosen parent.
+
+### Use the SY Authoring Tool
+
+1. As an admin, run `/sy tool` with a live character and room in your
+   inventory. Open **G → Character Tools**, put **SY Authoring Tool**
+   on the toolbar and equip it. Creative admins can use the shortcut
+   directly. The command gives you one meter and refuses a duplicate.
+2. In **From · Select Parent Grid**, aim at the parent and left-click.
+   If the strip says **Measure Child Grid**, right-click to return to
+   From first. Check the cyan name and outline before continuing.
+3. Aim at a separate child and left-click. Check the amber name,
+   placement and offsets. For an exportable pair, paste the `<Pinned>`
+   XML into the intended slot and verify it before measuring again.
+   `Sent to clipboard` reports the copy attempt. A paste verifies it.
+4. Left-click another child to reuse From. The amber line counts down
+   the result preview over 1,200 simulation ticks (about 20 seconds).
+   From stays selected. Right-click to change parent or cancel a
+   pending child measurement. Use `/sy measure clear` to forget From.
+
+With a parent selected in Measure, **Shift + RMB** cycles the next
+placement. The details panel still shows the last result.
+
+| Placement | When to use it |
+| --- | --- |
+| Auto | Start here. A grid deck normally gives Fixed and terrain gives Ground. If support is unclear, choose a placement and click again. |
+| Fixed | Preserve the full relative pose of a mobile child, including pitch and roll. |
+| Ground | Recalculate height and tilt on the terrain. Required for a static child. Check the heading and horizontal offsets. |
+
+A new From resets placement to Auto. If you see **No parent**, right-click
+to From and select one. A red alert explains failed picks. **Measure only**
+means the pair cannot produce XML. Check the owner, split the embedded
+group into a separate prefab and remeasure before adding a slot.
+
+### Mix chat and tool measurements
+
+The meter and chat share From. Aim at the parent and run
+`/sy measure from`, then click children in Measure or use `/sy measure`.
+A typed `fixed` or `ground` applies to that command alone. Use chat
+for exact rotation values and named overrides. While typing you can
+still see the panels. Mouse clicks resume after closing chat.
 
 If a loaded definition supplies a pivot, orientation, footprint or
 helper removal rules, name it with `as`. Quote IDs with spaces.

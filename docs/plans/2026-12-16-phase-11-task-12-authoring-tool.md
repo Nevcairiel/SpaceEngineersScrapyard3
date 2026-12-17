@@ -3,15 +3,18 @@
 **Approved by Hendrik, 2026-12-17.** Baseline `66ce655` and `8d15676`.
 Astra verified the corrections from Fable’s final review.
 
-This plan covers the [handheld workflow](2026-12-14-phase-11-authoring-and-settings.md#task-12--equip-the-sy-authoring-tool)
-and its [temporary parent rule](2026-12-14-phase-11-authoring-and-settings.md#optional-from-for-a-single-handheld-measurement).
+**Scope change approved by Hendrik, 2026-12-17.** Step 3 was dropped.
+Selecting the parent directly takes the same two clicks as reviewing
+and confirming a suggested support, and keeps From for further children.
+Both [handheld and chat measurements](2026-12-14-phase-11-authoring-and-settings.md#task-12--equip-the-sy-authoring-tool)
+require an explicit parent. Auto chooses only the placement.
 The [single-pin author guide](../Content-XML.md#measure-an-original-build)
 still applies. Tasks 13–15 add Ground, Loot and Processing separately.
 
 ## 1. What an author does
 
 Run `/sy tool` once and equip **SY Authoring Tool** from the toolbar.
-The proposal for its appearance is a compact, one-handed survey meter
+The tool is a compact, one-handed survey meter
 with a worn yellow shell, dark rubber grip and a cyan sight mark.
 Give the author a clear sightline to the aimed grid.
 
@@ -22,8 +25,7 @@ Give the author a clear sightline to the aimed grid.
 | Override placement | In Measure with From selected, press Shift + RMB | Cycle Auto → Fixed → Ground → Auto. Left-click to measure with that choice. |
 | A second child | Aim at a crate on the truck, left-click | Still measure from the hangar. The truck does not replace the chosen origin. |
 | Change parent | Right-click to From, then left-click the truck | On success return to Measure with placement reset to Auto. |
-| No parent selected | Right-click to Measure, then left-click the crate | If the truck is its unique grid support, show a temporary pair for review. Nothing copied. |
-| Proposed pair visible | Release and left-click the same child again | Recheck both grids and measure the current fixed pose. Copy if eligible. Neither grid becomes a selection. |
+| No parent selected in Measure | Right-click to From and left-click the parent | Resume Measure with Auto placement. Until then, LMB does nothing. |
 | Use a definition | Use the existing chat commands | `/sy measure from as "…"` selects a keyed parent for subsequent clicks. Child `as` and `clear` remain in chat. Typed placement overrides still work. |
 
 The first equip rule applies when there is no selection. If chat already
@@ -32,13 +34,13 @@ Afterward recall the last mode. A successful From through either input
 chooses Measure. A failed replacement leaves the old selection only if the
 server confirms it remains current. A failed attempt never cycles modes.
 Clear removes the selection, leaving the chosen mode. Losing a parent
-requires an explicit new From or acknowledged clear before a proposal.
+requires a new From before measuring. Clear forgets the selection.
 
 Use the same rules for hand-built, pasted and tracked pieces. Show helper
 and frame warnings from Task 11. Never infer an override from a name.
 For an embedded group on either side give the owner, the reason and the
 split-and-remeasure advice. Show values with **Measure only** and leave
-the clipboard alone. An automatic pair must respect the same restriction.
+the clipboard alone.
 
 ## 2. Integrate the item and controls
 
@@ -110,11 +112,9 @@ is distinct from Task 13's Ground inspection tool.
   A typed child command uses its own arguments for that request only.
   Both inputs use the same validated actions, pin math and clipboard
   permission. Never retry a failed choice with another placement.
-- Without a confirmed parent, hide the placement control. Leave the
-  two-press workflow in §4 unchanged. It can only confirm a temporary
-  fixed pair with unique support. It never inherits a manual choice.
-  Shift + RMB in From, with no parent or during a proposal does
-  nothing. Plain RMB during a proposal cancels and returns to From.
+- Without a confirmed parent, hide placement and disable child picks.
+  In Measure show `No parent` and `[RMB] From`. Ignore Shift + RMB
+  while in From or without a parent.
 - Sample either Shift key at the new RMB edge. Consume the chord as
   one input. Releasing Shift while RMB is held cannot trigger From.
   Shift + LMB acts like plain LMB, including while sprinting or
@@ -166,8 +166,8 @@ is distinct from Task 13's Ground inspection tool.
   sample and require release before rearming. Hide and disarm on
   leaving gameplay, hiding the HUD or losing the item. Chat still
   works independently.
-  Cancel pending handheld child picks, proposals and confirmations
-  on unequip. Ignore late replies and revoke their copy permission.
+  Cancel pending handheld child picks on unequip. Ignore late replies
+  and revoke their copy permission.
   A sent From is the selection-only exception below. Leave unrelated
   chat requests alone. On revoked access, disconnect, replacement of
   the player or unload, invalidate all pending work and clear choices,
@@ -182,15 +182,14 @@ is distinct from Task 13's Ground inspection tool.
   copy, emit chat or replay a notification. Show the actual current
   selection on re-equip. A newer From or Clear supersedes that ticket.
   On timeout or ambiguity use §4. Discard unsent input on unequip.
-- Plain RMB cancels a pending handheld child, proposal or confirmation
-  and returns to From. Cancel locally before accepting another action.
+- Plain RMB cancels a pending handheld child pick and returns to From. Cancel locally before accepting another action.
   Keep a valid retained parent and its placement. No pending click,
   copy or late response survives cancellation. Never use RMB to cancel
   a typed command. Ignore tool actions during a typed selection change.
 - An uncertain selection permits explicit recovery only. In Measure,
   plain RMB returns to From. In From, LMB selects a parent. An
   acknowledged `/sy measure clear` also restores known empty state.
-  Never offer Find support while a selection is unresolved.
+  Measuring a child always requires a successful From.
 
 ## 3. Connect existing services
 
@@ -198,7 +197,7 @@ is distinct from Task 13's Ground inspection tool.
 | --- | --- |
 | `CommandChat` and `MeasureClient.Request` | Parse chat once. Expose one typed operation entry for chat and handheld. Keep the input origin with the local ticket. Pass the action and optional ID. No synthetic chat string. |
 | `ScrapyardSession.Selection` and `.Reports` | Keep one client, server, selection service, peer and clipboard path. Direct synchronous measurement for offline and online local hosts. Guests use the existing secure channel and connection. |
-| `MeasureServer` and `SelectionService` | Reuse owner authentication, queue, rate limits, ray and group checks, frame resolution, survey and pin creation. Factor the shared child read and pair calculation out of `Measure` once. |
+| `MeasureServer` and `SelectionService` | Reuse owner authentication, queue, rate limits, ray and group checks, frame resolution, survey and pin creation. Keep the same child read and pin calculation for both inputs. |
 | `MeasureResult`, `MeasureRole`, `FrameCheck` | Use the existing typed names, reference, reason, warnings, group counts, restrictions and values. Keep both fixed and ground formats unchanged. |
 | `MeasureView` and `PreviewBinding` | Keep one binding per role. Split box drawing from label drawing. Let the details panel replace the detail labels while equipped. Keep both outlines and their normal lifetime. |
 
@@ -222,7 +221,7 @@ Measured details as soon as the next attempt starts.
   the authorized clipboard call returns normally, briefly show
   `Sent to clipboard` beside the result. Only a paste can confirm
   delivery. Clear this note on a new attempt, replacement, expiry or
-  unequip. Omit it for proposals, restricted pairs, stale replies
+  unequip. Omit it for restricted pairs, stale replies
   and observable failures. Never inspect clipboard contents. Keep
   exact rotation in the pin and typed command output. No automatic
   chat fallback when a panel is unavailable.
@@ -278,179 +277,57 @@ caption locally using the pending action and confirmed selection.
 | SameGroup | Parent and child share a mechanical group | Pick a child outside the From group. |
 | StaticChild | Fixed requested for a child requiring ground | Static build. Choose Ground. |
 | Support | Auto survey lacks a reliable answer for a selected parent | Support unclear. Use Shift + RMB to choose placement. |
-| NoParent | Proposal lacks unique grid support, both outlines or a valid pair | No clear supporting grid. Select From. |
-| PairChanged | Confirmation finds expired or changed support or identities | Pair changed or expired. Check support again. |
-| Ground | Ground map or ground calculation fails | Ground unavailable. Try Fixed. |
+| NoGravity | Auto survey finds no usable gravity | No gravity. Choose Fixed. |
+| Ground | Ground map or ground calculation fails for a mobile child | Ground unavailable. Try Fixed. |
+| StaticGround | Ground calculation fails for a ground-required child | Ground unavailable. Check the planet and gravity. |
 | Clipboard | Client observes a clipboard exception | Copy failed. Measure again. |
 | Other | Unclassified failure at a shared boundary | Use the action-specific fallback below. |
 
-Use the most specific applicable code. For a known nearby competitor
-use `Another grid is touching or very close. Select From.` For missing
-outlines use `Preview unavailable. Select From.` Distinguish those
-cases with typed support evidence or local drawing state. For a
-static child without a parent say `Static build. Select From first.`
-For a ground-required child never suggest Fixed. Say `Ground unavailable.
-Check the planet and gravity.` For a selected mobile child with no
-gravity suggest Fixed directly. A failed or uncertain selection takes
-precedence over advice that requires an existing parent.
+Use the most specific applicable code. When a child failure loses
+From, preserve access and availability errors. Otherwise show ParentLost
+on the meter and include `/sy measure from` once in the private chat
+error for a typed request. Reserve room for recovery when clipping.
 
 For `Other`, offer the matching typed command for more detail when
 available. Use `/sy measure from` for a parent pick or `/sy measure`,
 `/sy measure fixed` or `/sy measure ground` for a child with a retained
 parent. For example, `Can't measure this grid. Try /sy measure fixed for details.`
-For a temporary pair use `Can't confirm support. Select From.`
 Never run a command on the author's behalf. Keep the existing once-only
 access refusal and ignore stale replies. A failure code alone never
 changes selection certainty, grants clipboard permission or bypasses
 reply validation.
 
-## 4. A temporary parent for one fixed pin
+## 4. Explicit parent and clipboard checks
 
-### Establish whether From is available
+An empty selection and an uncertain one both disable child picks.
+With no parent, switch to From and select the intended grid. After
+a From or Clear timeout, malformed reply or lost parent, show
+`Select From or use /sy measure clear`. A child timeout keeps the
+selected parent and allows a retry. Acknowledging Clear restores a
+known empty state. A miss cannot resolve earlier uncertainty. Only a matching
+reply can establish a parent. Never infer an empty selection from
+generation zero alone.
 
-Distinguish a known empty selection, a confirmed From, and pending or
-uncertain selection state. At a fresh session start the client can ask
-for a proposal with no From. The server independently verifies absence.
-A selected parent always wins, even if the child rests on another grid.
-Keep generation, receipt, loss and refresh checks. Never reinterpret
-an unsuccessful selected measurement as a proposal.
+Use version 6. Failed replies carry the code and bounded UTF-8 detail.
+The high bit marks a confirmed empty From miss. Reject malformed
+combinations, stale replies and mismatched generations. Require a
+current authorized session and a positive matching From generation
+for each child. Revalidate the selected group and its frame. Survey
+support only when needed for placement. A different supporting grid
+cannot replace the selected parent.
 
-A first From miss leaves a known empty selection empty only when the
-server explicitly confirms it. Return a distinct typed miss for a
-failed pick before installation with no prior or current parent,
-scoped to the matching From request. Never infer absence from a zero
-generation alone. A failure during reply packing or after installing
-a parent can also carry zero. Treat those failures as uncertain. A
-miss cannot resolve earlier uncertainty. Keep the independent server
-check on both automatic presses.
+Keep the 4,096-byte packet ceiling, eight queued guest picks, 15-tick
+pick interval, one guest execution per update, 60-tick queue deadline
+and 600-tick reply timeout. Keep the 64-grid, 8,192-block, one-million-cell
+and 24-position / 72-cast limits. Drawings may be omitted to fit a
+reply. Preserve mandatory roles and restrictions or refuse the result.
 
-Mark selection changes pending before dispatch, including synchronous
-host calls. A timeout, malformed reply, cancellation after sending From
-or Clear, unexpected generation or lost selection puts the client in
-the uncertain state. Show `Select From or use /sy measure clear`.
-Block proposals until a fresh From or Clear succeeds. A stale reply,
-failed replacement without an acknowledged parent or invalidation
-overtaking From cannot restore certainty. Keep explicit From and Clear
-available for recovery. A delayed older request cannot replace a newer
-one. Test losing the request as well as losing the acknowledgement.
-
-### First press
-
-1. Only a deliberate handheld Measure with known empty selection,
-   no pending selection change and a visible state strip can propose.
-   Use a new request ID, the active camera ray and no override. Record
-   the local input interval. This action cannot authorize a copy.
-2. On the server require a current authorized owner and no parent.
-   Check again after any access or watch cleanup. A request that
-   encounters a stale selection must fail even if cleanup drops it.
-   Pick and resolve the child normally. Refuse static children.
-   Run the automatic survey once using the live group and original
-   gravity point. Require floor support, `GridSupport.Unique` and
-   `SupportingGrid`. No guessing from proximity or the nearest hit.
-3. Add a bounded lookup to `ISelectionWorld` for the grid identified
-   by the server survey. Reuse `SelectionWorld.Snapshot` without a hit
-   block, as on refresh. Reject a closed, missing, oversized or
-   overlapping group. Resolve the physical support as From, including
-   its reference grid, tracking, live warnings and part restrictions.
-   Never take a candidate entity ID from the client. A connected
-   subgrid can supply contact while the static base supplies the frame.
-4. Return a distinct proposal outcome with both role descriptions,
-   physical support identity, fixed mode and copy eligibility. No pin,
-   confirmed values, persistent watch or selection generation. Show
-   both roles as proposed in the details panel. Reuse `MeasureView` for their
-   two outlines and mark the tags as proposed. Keep these out of the
-   confirmed selection and result. If either outline is unavailable,
-   explain why and require explicit From. Explain terrain, ambiguous
-   support and multiple decks. For a nearby competing grid say
-   `Another grid is touching or very close. Select From.`
-5. Keep at most one proposal per current owner. Use the first request
-   ID as a single-use token scoped to that connection and owner.
-   Keep compact identities, support ID, eligibility and expiry.
-   Only the server can recheck tracked prefab indices in `SameMapping`.
-   A full confirmation can also omit drawings and their member IDs.
-   Preserve this record even when the preview fits on the client.
-   No block lists or persistent world references. Proposed lifetime
-   is 600 simulation ticks from server creation, with a client
-   deadline no later than 600 ticks from sending. The server deadline
-   is authoritative. Drop expired records even when no one presses.
-   In `MeasureServer.Update` check active proposals for expiry, owner,
-   session and admin access on each simulation tick. Iterate only
-   live proposals, bounded by connected players, without reading grids.
-   Clear on any observed loss, including `Revoke`. Stay independent
-   of the selection sweep, which runs only with a retained parent.
-   Re-promotion never reinstates a cancelled token.
-
-### Second press
-
-- Require a released button, a proposal actually presented in the
-  current panels, the same input interval, no pending request and both
-  ends still without a selection. Allow confirmation only after the
-  existing guest pick cooldown. Never queue a held press for later.
-- Send a fresh ticket, fresh ray and the proposal token. Consume the
-  matching record once before doing world work. Recheck access,
-  owner, session, expiry and empty selection. Repeat the child pick,
-  survey and support resolution. Require the same child hit grid,
-  physical supporting grid, full membership and reference mappings
-  for both roles. Use `LivePiece.Identity` and `SameMapping` plus
-  explicit hit checks. A different block on the same grid is fine.
-  Check tracking, owner group, restrictions and displayed identity.
-  Reject a changed pair or changed copy eligibility. No silent retry.
-- Use current transforms and the same fixed pair calculation as an
-  explicit From. Movement alone need not invalidate the same pair.
-  Deliver the existing exportable or measurement-only result. Consume
-  the ticket before callbacks. Recheck access and current input before
-  writing the clipboard. Neither side installs a retained From.
-- Keep the two confirmed roles together for 1,200 simulation ticks.
-  Label the parent `automatic`. Treat this as one temporary result,
-  separate from `MeasureClient.From` and generation. Adapt the early
-  exits in `Update`, `CanDraw`, `Retire` and `MeasureView.Active` so
-  an empty From neither strands nor hides this result. Use its parent
-  for display only. Expiry, invalid topology or a new attempt clears
-  both temporary roles. The next child requires a new proposal.
-- Cancel on expiry, clear, selection change, invalidation, mode or
-  tool change, hidden panel, unload, lost access or item change. Drop
-  local authority immediately. Invalidate the server record on newer
-  actions, revoke, disconnect and expiry. Send a ticketed cancellation
-  for a pending or visible proposal on local-only exit, ordered with
-  requests. Never depend on its arrival for clipboard safety. A late
-  cancel cannot clear a newer proposal or a selected parent.
-
-### Protocol and clipboard checks
-
-Extend the existing measurement protocol once. Increment version 5
-to 6. Carry proposal, confirmation and cancellation actions, the
-token where applicable and the distinct proposal result. Include a
-bounded failure code on failed replies for both inputs. Use the same
-typed failures on the host. A valid but unmapped failure uses `Other`.
-Reject invalid encodings. Do not send an input origin or equip flag.
-Keep ordinary From, Clear and selected-child validation strict. In particular
-`Child` currently implies a positive generation and authorizes
-report cancellation. Separate these decisions. Only the two automatic
-actions may obtain a pair with generation zero. Only confirmation may
-produce a temporary fixed result. Reject impossible combinations,
-unknown actions, malformed lengths, stale tickets and replays.
-Require the same checks before accepting a direct host result.
-
-Use the existing 4,096-byte packet ceiling, eight queued guest picks,
-15-tick pick interval, one guest execution per update, 60-tick queue
-deadline and 600-tick reply timeout. Keep the 64-grid, 8,192-block,
-one-million-cell and 24-position / 72-cast limits. No extra survey
-on the same press. Preserve the current oversized drawing fallback for ordinary pins.
-A proposal needs both drawings to be confirmable.
-If mandatory roles or restrictions cannot fit, refuse the proposal
-or result privately. Never drop a warning to fit. No new per-frame
-network traffic. Treat a cancellation as cleanup, without a pick.
-
-One copy permission per author covers chat reports, chat measurement
-and handheld measurement. A selected child action or eligible
-confirmation supersedes an older copy request immediately. A newer
-report cancels a pending copy, including a confirmation. A proposal,
-mode change or equip can never authorize a write. A report during a
-proposal cancels the proposal, so a late preview cannot replace the
-current prompt. A proposal alone does not cancel an already requested
-report. Test both orders with delayed, duplicate and synchronous
-callbacks, including a callback starting a new operation. Neither
-side trusts a client assertion of exportability.
+One copy permission per author covers chat reports, chat measurements
+and handheld measurements. A child request supersedes an older copy
+request immediately. A newer report cancels a pending copy. Mode
+changes, aiming and equip never authorize a write. Test delayed,
+duplicate and synchronous callbacks in both orders, including a callback
+starting a new operation. Only a current exportable result may copy.
 
 ## 5. Equipped HUD
 
@@ -471,7 +348,7 @@ Reuse the existing alert renderer. Leave signals and world outlines intact.
   Own measurement, fitting, alignment, padding, backing and drawing.
   Return occupied bounds and whether all required content was submitted.
   Return empty bounds and failure for an unusable layout. The renderer
-  knows nothing about grids, players, commands, proposals or copying.
+  knows nothing about grids, players, commands or copying.
 - **Test boundary.** Keep the layout calculation testable with supplied
   text extents, viewport and reserved areas. Follow the existing
   Engine and Game split. Factor out only the pure sizing and fitting
@@ -569,14 +446,11 @@ Hide that hint while the action is unavailable.
 | Choosing a replacement | `[LMB] Set From   [RMB] Measure` | Keep the current From until the replacement succeeds. |
 | Fixed result | `[LMB] Pick child   [RMB] From` | From, Measured, then Fixed with X, Y and Z in metres. |
 | Ground result | Same controls | From, Measured, then Ground with X and Z in metres. Warn about pitch and roll for mobile children. |
-| Child mode with known empty From | `[LMB] Find support   [RMB] From` | Hidden until a proposal or actionable refusal. |
-| Proposed support | `[LMB] Confirm & copy   [RMB] Cancel` | Label the pair Proposed. Identify the automatic From and child, with no offsets. Cancel returns to From. |
-| Restricted proposal | `[LMB] Confirm only   [RMB] Cancel` | Both names, Measure only, the owning structure and remedy. Never promise a copy. |
-| Temporary result | `[LMB] Find support   [RMB] From` | Mark From as automatic so it cannot be mistaken for a retained selection. Both roles expire together. |
+| Measure with no parent | `No parent   [RMB] From` | `Select From first.` LMB and Shift + RMB do nothing. |
 | From pending | `Selecting...` | Ignore RMB. No placement or child action until resolved. |
-| Handheld child, proposal or confirmation pending | `Measuring...   [RMB] Cancel` | Keep valid context. Cancel returns to From. No stale values or copy claim. |
+| Handheld child pending | `Measuring...   [RMB] Cancel` | Keep valid context. Cancel returns to From. No stale values or copy claim. |
 | Typed measurement pending | `Waiting...` | Neither mouse button interferes with chat. |
-| From uncertain or lost, in Measure | `[RMB] From` | Select a parent or use `/sy measure clear`. Hide Find support and placement. |
+| From uncertain or lost, in Measure | `[RMB] From` | Select a parent or use `/sy measure clear`. Hide placement. |
 | From uncertain or lost, in From | `[LMB] Set From   [RMB] Measure` | Same recovery hint. RMB can return to Measure without resolving the loss. |
 
 - A regular result needs the placement mode and short offsets.
@@ -609,8 +483,8 @@ Hide that hint while the action is unavailable.
   the restricted role, owner and split-and-remeasure remedy. Explain
   other groups returning if it could duplicate a slot. For a meaningful
   frame difference show the size and correction. For uncertain support
-  suggest Shift + RMB with a parent or explicit From without one. Never mask a
-  restriction with a lower-priority notice. Show the owner on a separate
+  suggest Shift + RMB. Never mask a restriction with a lower-priority
+  notice. Show the owner on a separate
   line under the affected role. Fit its name independently of the shared
   split-and-remeasure advice. Drop offsets first, then extra reference
   lines, before sacrificing owner names, named frames or warnings.
@@ -620,9 +494,8 @@ Hide that hint while the action is unavailable.
   Start with `MeasureText.Names`. If labels still collide after fitting
   or glyph loss, reserve short, stable suffixes based on hit and
   reference IDs only where needed. Keep this decision in the caller.
-  Never expose a full entity ID. If the essential proposal cannot fit
-  or its identities cannot be distinguished, disable confirmation
-  and guide the author to explicit From.
+  Never expose a full entity ID. If required information cannot fit,
+  disarm handheld input and preserve chat access.
 - Ground, Loot and Processing will supply their own useful rows to
   the lower panel. For example, Ground needs the trial offset and
   clearance, Loot needs the chosen container and matching rules.
@@ -641,18 +514,18 @@ A retained From has no expiry.
   is current. Use the same duration constant as expiry. The presenter
   passes the normalized fraction and colour to the generic renderer.
   Change only the length of the sprite, with no text or layout rebuild.
-- Include current confirmed results from either input, including
-  measure-only and temporary pairs. No line for an empty selection,
-  From alone, pending attempts, proposals, failed or retired results.
+- Include current results from either input, including measure-only
+  pairs. No line for an empty selection, From alone, pending attempts,
+  failed or retired results.
   A new attempt or invalidation clears it with the result. At expiry
   discard Measured, offsets and line together. Leave a selected From
-  intact. For a temporary pair drop both roles.
+  intact.
 - Use simulation time. Pause freezes the line. Hiding the HUD,
   changing mode or placement, switching tools or unequipping never
   restarts the deadline. On return draw only the remaining fraction
   if the result is still current. No extra clock or network traffic.
 
-### Visibility and confirmation
+### Visibility and input
 
 - Run the state strip outside the active-box guard, including with
   no selection. Use actual `HudState` 1 or 2, gameplay, access and
@@ -668,15 +541,9 @@ A retained From has no expiry.
   first. If still blocked, offer a short recovery action in the strip
   when possible. Never leave a copy promise visible without the pair.
   Missing camera, font or material, invalid metrics or a failed draw
-  disarm handheld input and cancel any proposal. Retry on later frames
-  without repeating diagnostics. Preserve chat and normal previews.
-- Only the tool controller can arm a proposal. Require a completed
-  Draw for the same proposal and layout revision with the action in
-  the strip, both identities and restrictions in the details panel,
-  and both proposed outlines available. Recheck all gates before
-  confirmation. A changed layout needs another draw. Hiding either
-  required panel cancels the proposal. Returning requires a fresh
-  first press. Verify actual visibility on a stock client.
+  disarm handheld input. Retry on later frames without repeating
+  diagnostics. Preserve chat and normal previews. Require a fresh
+  press on return. Verify actual visibility on a stock client.
 
 ## 6. Build and verify in order
 
@@ -690,12 +557,11 @@ A retained From has no expiry.
    worlds without any HUD mod installed.
 2. **Selected parent first.** Wire From and Measure to the same
    operations as chat. Exercise both panels, view switching
-   and input cancellation. Verify correct pins before adding temporary
-   parents. Use an injected clock, input, display and clipboard for
+   and input cancellation. Verify correct pins for each placement.
+   Use an injected clock, input, display and clipboard for
    deterministic tests. Keep all game calls in Game.
-3. **Temporary pair.** Add proposal, confirm and cleanup to that path.
-   Keep the confirmation rule independent of how the panel is laid
-   out. Test the pair without any lasting selection or selection watch.
+3. **Dropped by Hendrik on 2026-12-17.** No automatic parent
+   selection. Keep the explicit From workflow from step 2.
 4. **Evidence and acceptance.** Update author instructions, generated
    help, installation notes and handoff. No new settings, schema,
    cluster format, batch mode, drawing command or example content.
@@ -708,15 +574,14 @@ A retained From has no expiry.
 | --- | --- |
 | Access and grant | Exact grammar and help. Admin and visitor, duplicate, no room, grant fails, dead or missing body, changed access, transfer, creative shortcut without inventory. Confirm only the caller's count changes. |
 | Input | Both keyboard bindings, modifiers, mouse Reload, unassigned, collisions, menu and chat, focus loss and held buttons, role switch, character change and re-equip. Double-click From and Measure eight ticks apart on host and guest. Pause and click on the same frame. Check no action on pause or resume until release and a fresh press. Two admins and two distinct tool instances must not share choices. |
-| Placement | Both Shift keys, modifier release order, held RMB, rapid cycling and binding conflicts. One plain click reaches From from any placement. No change during a request or proposal. Verify recall, failed replacement, fresh generation, clear and loss. |
+| Placement | Both Shift keys, modifier release order, held RMB, rapid cycling and binding conflicts. One plain click reaches From from any placement. No change during a request. Verify recall, failed replacement, fresh generation, clear and loss. |
 | Pin parity | Compare all three choices with typed commands on host and guest. Check survey counts, uncertain Auto then explicit retry, static Fixed refusal, invalid Ground, and unchanged XML for equal poses. Chat child overrides do not change the next tool choice. |
-| Expiry line | Verify full, half and absent at ticks 0, 600 and 1,200. Test pause, re-equip, temporary and restricted pairs, placement change, changed result and early invalidation. Check that the line alone causes no layout work. |
+| Expiry line | Verify full, half and absent at ticks 0, 600 and 1,200. Test pause, re-equip, exportable and restricted pairs, placement change, changed result and early invalidation. Check that the line alone causes no layout work. |
 | Interoperability | Both host and simulated guest. Chat From then handheld child, reverse, clear, invalidate, tracking ends, stale loss, named parent, helper blocks, moving parent and two successive children. Same unchanged poses give identical XML. No host measurement packets. |
 | Output routing | Count zero chat lines and zero paste notifications for every tool action, including denial, lost From, timeout, busy and failed copy. Verify a single red error with the reason, its position and expiry, no “See chat”, no stale handoff claim and no duplicate warning. Type commands while equipped. Interleave both origins, delayed replies, reentrant copy and display switches. |
-| Automatic pair | Real support survey and identity, cart on floor, crate on truck, explicit hangar wins, subgrid support, tracked base, parts in both roles, extra groups, static child, terrain, uncertainty, mixed, multiple grids and no gravity. Miss the first From and then propose. Check both proposed outlines and the missing-outline refusal. No proposal may grant copy permission. |
-| Confirmation | Expiry at both boundaries, held click, duplicate, different hit grid, new support, same reference with changed membership, split or merge, changed tracking, same pair moved, parent selected during flight, cancellation and reordering. No stale XML. |
+| Explicit parent | With no selection or after Clear, aim at a child with a known grid support. Neither LMB nor Shift + RMB may pick, survey or copy. Select a different grid as From and verify it remains the parent. |
 | Delivery | Failure after installing From, oversized From reply, explicit empty miss, lost From and Clear acknowledgements, demotion and re-promotion, player replacement, queue saturation, malformed or oversized packets, missing drawings, reply after unequip, report races in both orders, reentrancy, clipboard exception, reconnect and unload. Demote for a tick and re-promote with zero retained selections and no intervening commands. |
-| Panels | Long identical names, markup, equal-length edits, frame and part warnings, missing local grids, HUD modes, missing font or material, resize, missing glyphs, rapid switches and two presses before any Draw. Hide and restore the HUD between presses. Check 1,199 and 1,200 ticks for temporary and selected results. Ensure no permanent automatic From. |
+| Panels | Long identical names, markup, equal-length edits, frame and part warnings, missing local grids, HUD modes, missing font or material, resize, missing glyphs, rapid switches and two presses before any Draw. Hide and restore the HUD between presses. Check 1,199 and 1,200 ticks for Measured expiry. |
 
 - **Failure coverage.** Inventory every measurement failure branch,
   including adapter and local errors. Require an explicit code or
@@ -743,7 +608,7 @@ A retained From has no expiry.
   the 16-pixel inset with a nonzero viewport offset, increased UI
   scale and long bindings. Check no clipping or tag overlap.
 
-Check strip-only, From-only, confirmed, proposed, restricted and
+Check strip-only, From-only, confirmed, restricted and
 expired states. Verify the strip stays anchored when the details
 appear or collapse. No idle Reload hint or diagnostic filler.
 A mismatched revision or a missing required panel cannot arm a copy.
@@ -752,13 +617,12 @@ of sample rows. Verify layout with nonzero viewport offsets, a return
 from Options at constant resolution, empty and crowded states, long
 literal names, collisions after fitting, reserved rectangles and
 insufficient space. Assert that an
-unusable layout cannot arm confirmation or leave stale bounds.
+unusable layout cannot arm a pick or leave stale bounds.
 Count bounded draw calls, stable layout reuse and idle allocations.
 
 Exercise deliberate regressions in scratch. Include skipping the grant
-recheck, accepting held input, allowing an unconfirmed copy, ignoring
-the support ID or a pending selection change, reusing a token, leaking
-a temporary parent, copying after unequip, leaking tool output to chat
+recheck, accepting held input, allowing a pick with no From, ignoring
+a pending selection change, copying after unequip, leaking tool output to chat
 and keeping stale panel text.
 
 Clean build, both schema checks, all units and the two-start Torch
@@ -794,12 +658,12 @@ HUD scale and display were used. Seed the clipboard before refusals.
   held input, HUD toggles and hidden input. The strip outlasts notifications. At a
   glance the author should be able to name the next action, both
   targets, placement mode and any reason a pin cannot be copied.
-- **Temporary parent.** On host and guest confirm the car on a deck
-  and crate on a truck, compare with explicit From on the support,
-  then select the hangar explicitly. Change support between clicks,
-  wait past expiry and cancel via HUD, mode and item changes. Confirm
-  each refusal leaves the marker untouched. Inspect Rail Bridge and
-  an embedded wagon in both roles. Confirm no duplicate slot advice
+- **Explicit parent.** On host and guest, clear From and aim at a
+  crate on a truck. In Measure verify LMB cannot copy or pick the truck.
+  Select the truck and measure the crate. Then select the hangar
+  and measure the same crate. Compare each pin with the corresponding
+  chat result. Inspect Rail Bridge and an embedded wagon in both
+  roles. Confirm no duplicate slot advice
   is lost and no XML is copied for a restricted pair.
 - **Dedicated stock client.** Check the actual core download, local
   equip recognition, prompt use immediately after equip, server admin
@@ -847,9 +711,8 @@ device for each pass. Mark unavailable hardware or players as untested.
    retain access.
 4. Try the old shortcut and reconnect while still a non-admin. An
    existing item or shortcut may remain. Neither may restore the HUD
-   or allow a grant. After handheld input is connected, try both clicks,
-   including a pending copy across demotion. Expect no selection,
-   proposal, XML or change to the seeded clipboard.
+   or allow a grant. Try both clicks, including a pending copy across
+   demotion. Expect no selection, XML or change to the seeded clipboard.
 5. Promote again and reconnect as admin. Check shortcut persistence,
    normal access and a fresh selection. Confirm the guest's earlier
    selection and pending actions have not returned.
