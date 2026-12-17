@@ -117,9 +117,10 @@ is distinct from Task 13's Ground inspection tool.
   nothing. Plain RMB during a proposal cancels and returns to From.
 - Sample either Shift key at the new RMB edge. Consume the chord as
   one input. Releasing Shift while RMB is held cannot trigger From.
-  Ignore other conflicting modifiers and simultaneous actions.
-  Require a fresh mouse press for each step, including when holding
-  Shift across several clicks. Keep RMB available for cancellation.
+  Shift + LMB acts like plain LMB, including while sprinting or
+  holding Shift after changing placement. Ignore Ctrl, Alt and
+  simultaneous actions. Require a fresh mouse press for each step.
+  Keep RMB available for cancellation.
   Never modify a pending measurement. Changing placement locally
   never picks, copies, sends a request, or alters the last result.
   Capture the placement choice and From generation on the accepted
@@ -254,9 +255,10 @@ Measured details as soon as the next attempt starts.
 
 ### Actionable failures
 
-Assign a small `MeasureFailure` code at the branch that knows why
-the operation stopped. Keep the existing detailed string for typed
-commands. Pass both through the shared selection result and reply.
+Choose a named `MeasureError` at the branch that knows why the
+operation stopped. Define the `MeasureFailure` code and detailed
+chat explanation together in `MeasureFailure.cs`. Keep both in the
+selection result and the version 6 reply, even for fixed messages.
 Do not classify English strings. Keep failure codes separate from
 `MeasureReason`, which explains a successful placement. Resolve the
 caption locally using the pending action and confirmed selection.
@@ -506,7 +508,7 @@ tool name, current placement when applicable and available actions.
 For example, after selecting a parent and choosing Fixed
 
 ```text
-Measure                                FIXED
+Measure Child Grid                     FIXED
 [LMB] Pick child    [RMB] From    [Shift + RMB] Placement
 ```
 
@@ -529,8 +531,11 @@ when names, results or warnings change.
   Start near 500 pixels wide at 1080p with an 8-pixel gap.
   The normal controls row measured about 475 pixels in an offline
   font estimate. Measure the actual labels, keycaps and padding
-  before fitting. Keep the strip to one line when simple. Use a second
-  line for the controls when placement is available. Widen within the
+  before fitting. **Updated after Hendrik's client check on 17 December.**
+  Keep two lines in both modes. The first says `From · Select Parent Grid`
+  or `Measure Child Grid`, with the next placement at the right when
+  available. Keep the controls on the second line, with the same LMB
+  and RMB positions across mode changes. Widen within the
   viewport or shorten verbs before sacrificing a binding. Grow the
   details downward. Keep the centre and aiming sight clear.
 - Give the strip a short bright cyan top edge, a small ruler glyph
@@ -559,9 +564,9 @@ Hide that hint while the action is unavailable.
 
 | State | Main mouse actions | Details panel |
 | --- | --- | --- |
-| First equip, nothing selected | `[LMB] Set From   [RMB] Child` | Hidden. |
+| First equip, nothing selected | `[LMB] Set From   [RMB] Measure` | Hidden. |
 | From retained | `[LMB] Pick child   [RMB] From` | Cyan From name only. |
-| Choosing a replacement | `[LMB] Set From   [RMB] Child` | Keep the current From until the replacement succeeds. |
+| Choosing a replacement | `[LMB] Set From   [RMB] Measure` | Keep the current From until the replacement succeeds. |
 | Fixed result | `[LMB] Pick child   [RMB] From` | From, Measured, then Fixed with X, Y and Z in metres. |
 | Ground result | Same controls | From, Measured, then Ground with X and Z in metres. Warn about pitch and roll for mobile children. |
 | Child mode with known empty From | `[LMB] Find support   [RMB] From` | Hidden until a proposal or actionable refusal. |
@@ -572,7 +577,7 @@ Hide that hint while the action is unavailable.
 | Handheld child, proposal or confirmation pending | `Measuring...   [RMB] Cancel` | Keep valid context. Cancel returns to From. No stale values or copy claim. |
 | Typed measurement pending | `Waiting...` | Neither mouse button interferes with chat. |
 | From uncertain or lost, in Measure | `[RMB] From` | Select a parent or use `/sy measure clear`. Hide Find support and placement. |
-| From uncertain or lost, in From | `[LMB] Set From   [RMB] Child` | Same recovery hint. RMB can return to Measure without resolving the loss. |
+| From uncertain or lost, in From | `[LMB] Set From   [RMB] Measure` | Same recovery hint. RMB can return to Measure without resolving the loss. |
 
 - A regular result needs the placement mode and short offsets.
   Show metres once per group. Use two decimals for the example scale,

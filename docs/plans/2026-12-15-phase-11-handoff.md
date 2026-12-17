@@ -1,10 +1,11 @@
 # Scrapyard handoff — Phase 11
 
-**17 December 2026 · Resume Task 12 at step 2.** The approved
+**17 December 2026 · Task 12 step 2 is committed.** The approved
 [SY Authoring Tool plan](2026-12-16-phase-11-task-12-authoring-tool.md)
 landed in `74d4a38`. Step 1 landed in `88ff30f` with the item, admin
-grant and native panels. The equipped strip lists chat commands until
-handheld input is connected.
+grant and native panels. Step 2 landed in `ee3ef85`. The meter shares
+From, measurement and clipboard operations with chat. Temporary pairs
+are still open for step 3.
 
 ## Next steps
 
@@ -14,10 +15,109 @@ handheld input is connected.
    with autosave off. Restart the client for changed textures if needed.
    Leave the earlier test saves alone.
 2. Follow the [build order](2026-12-16-phase-11-task-12-authoring-tool.md#6-build-and-verify-in-order).
-   Connect explicit From and Measure first, verify the pins, then add
-   temporary pairs. Keep both probes separate. Use the
+   Add temporary pairs when Hendrik asks to start step 3. Keep both
+   probes separate. Use the
    [stock-client checklist](2026-12-16-phase-11-task-12-authoring-tool.md#stock-client-checkpoint)
    for the complete handheld workflow.
+
+### Step 2 decisions and checks
+
+- With the meter equipped, use LMB to select a parent and again to
+  measure each child. RMB switches between From and Measure. With a
+  confirmed parent in Measure, Shift + RMB cycles Auto, Fixed and
+  Ground. A new From through either input resets placement to Auto.
+  Until step 3, Measure without a parent directs the author to From.
+- Hendrik tried build 09 and asked for stable button positions and
+  explicit headings. He confirmed build 10 worked. Keep
+  `From · Select Parent Grid` and `Measure Child Grid` on line one and
+  the mouse actions on line two. The placement at the right describes
+  the next click. The details panel shows the last actual placement.
+  Keep chat visible. Typing blocks new clicks and lets a valid guest
+  reply finish. A clipboard handoff is not a verified paste.
+- Build 11 addresses the four Astra findings on build 10. A delayed
+  child reply can finish in chat. Frame corrections and group warnings
+  remain visible, including with a long embedded owner after unequip.
+  Record installed parents before reply validation so a one-tick
+  demotion also revokes a parent whose reply exceeded the limit.
+- Build 12 keeps the distinguishing (1) and (2) markers at the end of
+  same-named grids with combined warnings and a named override. Astra
+  cleared the fixes.
+- Build 13 addresses Fable's four findings. Shift can stay down
+  for the pick after changing placement. Ctrl, Alt and simultaneous
+  button presses still block picks. An invalid child reply now asks
+  for a fresh From. When the meter is away, both roles draw their
+  detail text before the projected tags use the remaining space.
+  The host runs client and server measurement updates under separate
+  guards. The Torch case injects a host focus failure and checks that
+  a queued guest From completes in the same tick. Astra cleared all
+  four fixes and verified the two-start evidence.
+- Build 14 collects the measurement failures in `MeasureFailure.cs`.
+  Use a named `MeasureError` for its code and private explanation.
+  The HUD uses only the code, selection state and local action. The
+  `MeasureDetail` strings cover lower-level diagnostics where context
+  determines the code. Keep successful placement reasons and ordinary
+  guidance separate. Missing and oversized groups, empty grids and
+  block limits get distinct explanations.
+- Build 15 addresses the three findings from Fable's recheck. If a
+  child measurement loses From, chat keeps the reason and includes
+  `/sy measure from` once, even on a clipped line. Access and availability
+  errors keep their own advice. A focus exception cannot stall the
+  600-tick timeout, the 1,200-tick preview expiry or a typed loss notice.
+  The client invalidates the parent before checking tool visibility.
+- The test mod is staged at build 15. The stock-client observation
+  applies to build 10. Keep dedicated, Survival, controller, non-admin,
+  verified paste and two-player checks open.
+- Keep measurement wire version 6. Hendrik chose to send the same
+  failure byte and bounded UTF-8 detail for fixed and dynamic errors.
+  The high bit of the failure byte marks an explicit empty From miss.
+  Extend version 6 for the planned proposal, confirmation and
+  cancellation actions.
+  Do not treat zero generation, timeout, lost selection or a malformed
+  reply as proof of absence. A fresh From or acknowledged clear can
+  recover an uncertain selection.
+- Build 15 evidence under `..\SY-Phase11-Work\Task12` includes
+  `Review15`, `Meter-15`, `Suite-20261217-144741`, `Mutate-Review15`
+  and `FailureInventory15.md`. The build, schemas, 3,996 units and
+  45 Torch cases passed. The reports record `13:48:13.7918065Z` and
+  `13:51:32.4558388Z` on 17 December. Nine new cases reproduced the
+  chat and focus defects on build 14. Tests now check all 53 named
+  errors through the wire, all captions and conditional remedies.
+  Tests caught all 78 catalogue regressions from Fable's review and
+  six more client regressions. All 472 authoring cases passed after
+  restoration. Astra cleared the three fixes and verified the logs.
+  Six additional reviewer cases passed in scratch, covering interrupted
+  picks, hidden or changed tools, repeated losses and late replies.
+- Build 14 evidence is in `Review14`, `Meter-14`, `Suite-20261217-140755`
+  and `Mutate-Review14` under `..\SY-Phase11-Work\Task12`. The build,
+  both schemas, 3,973 units and 45 Torch cases passed. The reports
+  record `13:08:53.8324848Z` and `13:12:13.5581906Z` on 17 December.
+  Both wire fixtures match the exact version 6 bytes, including a
+  non-ASCII owner. Each of the 11 deliberate regressions failed its
+  targeted test. All 449 authoring cases passed after restoration.
+  Astra cleared the catalogue and wire checks. Two additional tests
+  keep access and availability alerts when a child reply loses From.
+  Both caught their deliberate regressions. All 3,975 units passed
+  with the same runtime and game tests. See `Extra14` and
+  `Mutate-ExtraReview14`. See `FailureInventory14.md` for code assignments.
+- Build 13 evidence under `..\SY-Phase11-Work\Task12` includes
+  `Review13`, `Meter-13`, `Suite-20261217-133757` and `Mutate-Review13`.
+  The build, schemas, 3,969 units and 45 Torch cases passed. The two
+  reports record `12:38:53.8797173Z` and `12:42:25.3132053Z` on 17 December.
+  The usual Steam metadata HTTP 400 on both local-mod starts did not
+  prevent loading or running the tests.
+  Both direct host and simulated guest matched the expected XML on
+  real grids for Auto, Fixed and Ground without tool chat or paste
+  notifications. The live selection case used an injected camera,
+  controls and clipboard. The 144-terminal case took 0.893 ms median
+  and 1.176 ms maximum over ten picks. All 17 new deliberate regressions
+  failed their targeted checks. The restored code passed 265 focused
+  tests. Build 12's earlier 16 mutations remain in `Mutate-Review12`.
+- `FailureInventory13.md`, `Widths11.txt` and `Perf13/Result.txt` record
+  failure mapping, font estimates and a simulated idle check. Over
+  10,000 ticks after warmup the latter allocated zero bytes on the
+  calling thread with fake focus and text metrics. It did no new picks,
+  surveys, sends, copies, preview text measurements or refits. Measure
+  real rendering separately.
 
 ### Step 1 decisions
 
