@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <!-- The game merges category entries by Name. Keep the existing tools. -->
+  <CategoryClasses>
+    <Category xsi:type="MyObjectBuilder_GuiBlockCategoryDefinition">
+      <Id Type="MyObjectBuilder_GuiBlockCategoryDefinition" Subtype="SYAuthoringCharacterTools" />
+      <DisplayName>DisplayName_Category_CharacterTools</DisplayName>
+      <Name>Section0_Position2_CharacterTools</Name>
+      <SearchBlocks>false</SearchBlocks>
+      <IsToolCategory>true</IsToolCategory>
+      <ItemIds>
+        <string>PhysicalGunObject/myobjectbuilder_welder</string>
+      </ItemIds>
+    </Category>
+    <Category xsi:type="MyObjectBuilder_GuiBlockCategoryDefinition">
+      <Id Type="MyObjectBuilder_GuiBlockCategoryDefinition" Subtype="SYAuthoringCharacterItems" />
+      <DisplayName>DisplayName_Category_CharacterItems</DisplayName>
+      <Name>Section0_Position1_CharacterItems</Name>
+      <SearchBlocks>false</SearchBlocks>
+      <IsToolCategory>true</IsToolCategory>
+      <ItemIds>
+        <string>PhysicalGunObject/myobjectbuilder_welder</string>
+      </ItemIds>
+    </Category>
+  </CategoryClasses>
+  <!-- Survey meter. The generic tool has no built-in actions or crafting recipe. -->
+  <PhysicalItems>
+    <PhysicalItem xsi:type="MyObjectBuilder_ToolItemDefinition">
+      <Id Type="MyObjectBuilder_PhysicalGunObject" Subtype="myobjectbuilder_welder" />
+      <DisplayName>SY Authoring Tool</DisplayName>
+      <!-- The game rejects non-public toolbar slots during load and server replication.
+           Each client hides this entry from non-admins after loading. -->
+      <Public>true</Public>
+      <Icon>Textures\SYMeter.dds</Icon>
+      <Size><X>0.1</X><Y>0.254</Y><Z>0.178</Z></Size>
+      <Mass>0.2</Mass>
+      <Volume>0.4</Volume>
+      <Model>Models\SYMeter.mwm</Model>
+      <PhysicalMaterial>Metal</PhysicalMaterial>
+      <CanStack>false</CanStack>
+    </PhysicalItem>
+  </PhysicalItems>
+  <HandItems>
+    <HandItem xsi:type="MyObjectBuilder_HandItemDefinition">
+      <Id Type="MyObjectBuilder_HandToolBase" Subtype="myobjectbuilder_welder" />
+      <PhysicalItemId Type="MyObjectBuilder_PhysicalGunObject" Subtype="myobjectbuilder_welder" />
+      <!-- MyCharacter sets the lower-case subtype as an animation variable.
+           This selects the one-handed motion clips without equipping a welder.
+           Keep the subtype lowercase. The toolbar removes every occurrence of
+           the case-sensitive builder prefix when looking up a category. -->
+      <RightHandOrientation><X>-0.3654883</X><Y>-0.4869063</Y><Z>-0.5507982</Z><W>0.5709306</W></RightHandOrientation>
+      <RightHandPosition><X>0.021915</X><Y>-0.062458</Y><Z>0.120535</Z></RightHandPosition>
+      <SimulateLeftHand>false</SimulateLeftHand>
+      <SimulateRightHand>true</SimulateRightHand>
+      <FingersAnimation>HoldingTool</FingersAnimation>
+      <BlendTime>0.18</BlendTime>
+      <ShootBlend>0.15</ShootBlend>
+      <ItemOrientation><X>0</X><Y>0</Y><Z>0</Z><W>1</W></ItemOrientation>
+      <ItemPosition><X>0.16</X><Y>-0.17</Y><Z>-0.36</Z></ItemPosition>
+      <ItemOrientation3rd><X>0</X><Y>0</Y><Z>0</Z><W>1</W></ItemOrientation3rd>
+      <ItemPosition3rd><X>0.16</X><Y>-0.17</Y><Z>-0.36</Z></ItemPosition3rd>
+      <ItemWalkingOrientation><X>0</X><Y>0</Y><Z>0</Z><W>1</W></ItemWalkingOrientation>
+      <ItemWalkingPosition><X>0.16</X><Y>-0.2</Y><Z>-0.36</Z></ItemWalkingPosition>
+      <ItemWalkingOrientation3rd><X>0</X><Y>0</Y><Z>0</Z><W>1</W></ItemWalkingOrientation3rd>
+      <ItemWalkingPosition3rd><X>0.16</X><Y>-0.2</Y><Z>-0.36</Z></ItemWalkingPosition3rd>
+      <ItemShootOrientation><X>0</X><Y>0</Y><Z>0</Z><W>1</W></ItemShootOrientation>
+      <ItemShootPosition><X>0.16</X><Y>-0.17</Y><Z>-0.36</Z></ItemShootPosition>
+      <ItemShootOrientation3rd><X>0</X><Y>0</Y><Z>0</Z><W>1</W></ItemShootOrientation3rd>
+      <ItemShootPosition3rd><X>0.16</X><Y>-0.17</Y><Z>-0.36</Z></ItemShootPosition3rd>
+      <ItemIronsightOrientation><X>0</X><Y>0</Y><Z>0</Z><W>1</W></ItemIronsightOrientation>
+      <ItemIronsightPosition><X>0.16</X><Y>-0.17</Y><Z>-0.36</Z></ItemIronsightPosition>
+      <ItemPositioning>TransformFromData</ItemPositioning>
+      <ItemPositioning3rd>TransformFromAnim</ItemPositioning3rd>
+      <ItemPositioningWalk>TransformFromData</ItemPositioningWalk>
+      <ItemPositioningWalk3rd>TransformFromAnim</ItemPositioningWalk3rd>
+      <ItemPositioningShoot>TransformFromData</ItemPositioningShoot>
+      <ItemPositioningShoot3rd>TransformFromAnim</ItemPositioningShoot3rd>
+      <ItemPositioningIronsight>TransformFromData</ItemPositioningIronsight>
+      <ItemPositioningIronsight3rd>TransformFromAnim</ItemPositioningIronsight3rd>
+    </HandItem>
+  </HandItems>
+</Definitions>

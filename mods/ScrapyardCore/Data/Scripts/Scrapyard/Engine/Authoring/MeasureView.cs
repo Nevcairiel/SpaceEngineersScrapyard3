@@ -125,10 +125,10 @@ namespace Scrapyard.Engine.Authoring
         }
 
         public void Draw(IPreviewCanvas canvas, int hud, Vector2 size, Vector2 offset, Vector3D camera, Vector3D forward,
-            RectangleF alert = default(RectangleF))
+            RectangleF alert = default(RectangleF), RectangleF strip = default(RectangleF), RectangleF details = default(RectangleF))
         {
             if (!Active || canvas == null || hud != 1 && hud != 2 || !camera.IsValid() ||
-                !forward.IsValid() || !PiecePose.Unit(forward) || !_layout.Begin(size, offset, alert)) return;
+                !forward.IsValid() || !PiecePose.Unit(forward) || !_layout.Begin(size, offset, alert, strip, details)) return;
             _from.Prepare();
             _child.Prepare();
             DrawRole(_from, false, canvas, camera, forward);

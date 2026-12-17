@@ -16,7 +16,7 @@ namespace Scrapyard.Game.Authoring
         private readonly StringBuilder _text = new StringBuilder();
         private IMyCamera _camera;
 
-        public void Draw(MeasureView view, RectangleF alert)
+        public void Draw(MeasureView view, RectangleF alert, RectangleF strip, RectangleF details)
         {
             var session = MyAPIGateway.Session;
             var camera = session?.Camera;
@@ -26,7 +26,7 @@ namespace Scrapyard.Game.Authoring
             try
             {
                 view.Draw(this, session.Config.HudState, camera.ViewportSize, camera.ViewportOffset,
-                    camera.Position, camera.WorldMatrix.Forward, alert);
+                    camera.Position, camera.WorldMatrix.Forward, alert, strip, details);
             }
             finally { _camera = null; }
         }

@@ -15,6 +15,8 @@
     is not loaded next to the testing mod:
       mods\ScrapyardTests\Data\Prefabs\Core -> mods\ScrapyardCore\Data\Prefabs
 
+    The test mod also needs the authoring definitions, models and textures at runtime paths.
+
     A real folder or file in the way is never touched. Removing a link never deletes what
     it points to.
 
@@ -51,6 +53,12 @@ $links = @(
     @{ Link = Join-Path $GameModsPath 'ScrapyardTests';   Target = Join-Path $modsRoot 'ScrapyardTests' }
     @{ Link = Join-Path $modsRoot 'ScrapyardTests\Data\Scripts\ScrapyardTests\Core'
        Target = Join-Path $modsRoot 'ScrapyardCore\Data\Scripts\Scrapyard' }
+    @{ Link = Join-Path $modsRoot 'ScrapyardTests\Data\Authoring'
+       Target = Join-Path $modsRoot 'ScrapyardCore\Data\Authoring' }
+    @{ Link = Join-Path $modsRoot 'ScrapyardTests\Models'
+       Target = Join-Path $modsRoot 'ScrapyardCore\Models' }
+    @{ Link = Join-Path $modsRoot 'ScrapyardTests\Textures'
+       Target = Join-Path $modsRoot 'ScrapyardCore\Textures' }
     @{ Link = Join-Path $modsRoot 'ScrapyardTests\Data\Prefabs\Core'
        Target = Join-Path $modsRoot 'ScrapyardCore\Data\Prefabs' }
 )

@@ -169,6 +169,30 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Empty(_copies);
         }
 
+        [Theory]
+        [InlineData(900, 410, 30)]   // Strip extends left of the ordinary preview stack.
+        [InlineData(900, 410, 130)]  // Details do too.
+        [InlineData(1920, 1600, 255)] // Room for missing-grid labels below the panel.
+        public void ProjectedTagsRespectToolPanelsAndReservedLines(int width, int x, int y)
+        {
+            var view = Pair();
+            var canvas = new Canvas { Point = new Vector3D(2.0 * x / width - 1, 1 - 2.0 * (y + 25) / 720, 0) };
+            var size = new Vector2(width, 720);
+            var offset = new Vector2(33, 75);
+            var camera = new Vector3D(0, 0, 100);
+            var strip = new RectangleF(width - 516, 16, 500, 60);
+            var details = new RectangleF(width - 516, 84, 500, 160);
+            view.Draw(canvas, 1, size, offset, camera, Vector3D.Forward, default, strip, details);
+            Assert.Equal(2, canvas.Projected.Count);
+            Assert.Empty(canvas.Labels);
+            Assert.Equal(28, canvas.Lines.Count);
+
+            canvas.Point = new Vector3D(-.6, .35, 0);
+            view.Draw(canvas, 1, size, offset, camera, Vector3D.Forward, default, strip, details);
+            Assert.Contains(canvas.Labels, t => t.Text == "[F] From");
+            Assert.Contains(canvas.Labels, t => t.Text == "[M] Measured");
+        }
+
         [Fact]
         public void BindingRetriesOnlyOnUpdateAndNeverUsesTheLastPose()
         {
@@ -179,6 +203,14 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Equal(14, canvas.Lines.Count);
             Assert.DoesNotContain(canvas.Labels, x => x.Text.Contains("yaw"));
             Assert.Contains(canvas.Labels, x => x.Text.Contains("unavailable"));
+            var strip = new RectangleF(764, 16, 500, 60);
+            var details = new RectangleF(764, 84, 500, 160);
+            var offset = new Vector2(33, 75);
+            canvas.Labels.Clear();
+            view.Draw(canvas, 1, new Vector2(1280, 720), offset, new Vector3D(0, 0, 100),
+                Vector3D.Forward, default, strip, details);
+            var warning = Assert.Single(canvas.Labels, x => x.Text.Contains("unavailable"));
+            Assert.True(warning.At.Y >= offset.Y + details.Bottom);
             _missingId = 0;
             for (int i = 2; i < 31; i++) view.Update(i);
             Assert.Equal(2, _attempts);

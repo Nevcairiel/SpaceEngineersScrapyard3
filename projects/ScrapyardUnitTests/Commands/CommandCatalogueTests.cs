@@ -37,7 +37,7 @@ namespace Scrapyard.UnitTests.Commands
         {
             Assert.Empty(Catalogue.Problems());
             Assert.Equal(Enum.GetValues(typeof(CommandKind)).Cast<CommandKind>(), Catalogue.All.Select(d => d.Kind).OrderBy(k => k));
-            Assert.Equal("theme, structure, clusters, repeat, director, settings, diagnostics, content, errors, show, debug, measure or help", Catalogue.Names());
+            Assert.Equal("theme, structure, clusters, repeat, director, settings, diagnostics, content, errors, show, debug, measure, tool or help", Catalogue.Names());
             Assert.Equal(CommandKind.Help, Catalogue.Find(null).Kind);
             Assert.Equal("Commands (/sy [help])", Catalogue.HelpTopic);
             Assert.Null(Catalogue.Find(""));
@@ -120,6 +120,7 @@ namespace Scrapyard.UnitTests.Commands
                 { "/sy measure fixed as A/B", new AdminCommand { Kind = CommandKind.Measure, Measure = MeasureAction.Fixed, Id = "A/B" } },
                 { "/sy measure ground", new AdminCommand { Kind = CommandKind.Measure, Measure = MeasureAction.Ground } },
                 { "/sy measure", new AdminCommand { Kind = CommandKind.Measure, Measure = MeasureAction.Auto } },
+                { "/sy tool", new AdminCommand { Kind = CommandKind.Tool } },
                 { "/sy measure clear", new AdminCommand { Kind = CommandKind.Measure, Measure = MeasureAction.Clear } },
                 { "/sy debug on", new AdminCommand { Kind = CommandKind.Debug, Setting = SettingsCatalogue.Find("Logging.Debug"), SettingValue = "true" } },
                 { "/sy debug off", new AdminCommand { Kind = CommandKind.Debug, Setting = SettingsCatalogue.Find("Logging.Debug"), SettingValue = "false" } },
@@ -258,6 +259,7 @@ namespace Scrapyard.UnitTests.Commands
                 { "/sy measure ground as A/B", new AdminCommand { Kind = CommandKind.Measure, Measure = MeasureAction.Ground, Id = "A/B" } },
                 { "/sy measure", new AdminCommand { Kind = CommandKind.Measure, Measure = MeasureAction.Auto } },
                 { "/sy measure as A/B", new AdminCommand { Kind = CommandKind.Measure, Measure = MeasureAction.Auto, Id = "A/B" } },
+                { "/sy tool", new AdminCommand { Kind = CommandKind.Tool } },
                 { "/sy measure clear", new AdminCommand { Kind = CommandKind.Measure, Measure = MeasureAction.Clear } },
                 { "/sy debug on", new AdminCommand { Kind = CommandKind.Debug, Setting = SettingsCatalogue.Find("Logging.Debug"), SettingValue = "true" } },
                 { "/sy debug off", new AdminCommand { Kind = CommandKind.Debug, Setting = SettingsCatalogue.Find("Logging.Debug"), SettingValue = "false" } },
@@ -358,6 +360,10 @@ namespace Scrapyard.UnitTests.Commands
         [InlineData("/sy show slot structure Shed anchor")]
         [InlineData("/sy show slot theme Farm 0")]
         [InlineData("/sy show slot pool Clutter 1")]
+        [InlineData("/sy tool 2")]
+        [InlineData("/sy tool player")]
+        [InlineData("/sy tool \"\"")]
+        [InlineData("/sy \"tool\"")]
         [InlineData("/sy debug true")]
         [InlineData("/sy director copy")]
         public void UndeclaredAndConflictingFormsAreErrors(string input)

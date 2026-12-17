@@ -60,6 +60,7 @@ namespace Scrapyard.UnitTests.Commands
                 + "/sy measure from [as <structure>]\n"
                 + "/sy measure [ground | fixed] [as <structure>] (clipboard if exportable)\n"
                 + "/sy measure clear\n"
+                + "/sy tool (Character Tools in G)\n"
                 + "Spawn ahead. Repeat defaults to original site.\n"
                 + "Quote IDs with spaces. Mod/Id for duplicates.\n"
                 + "Place = x y z or pasted GPS.";

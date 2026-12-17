@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Globalization;
 using Sandbox.Game.Entities;
 using Sandbox.ModAPI;
+using Scrapyard.Engine.Authoring;
+using Scrapyard.Game.Authoring;
 using Scrapyard.Engine.Commands;
 using Scrapyard.Engine.Content;
 using Scrapyard.Engine.Content.Definitions;
@@ -83,6 +85,7 @@ namespace Scrapyard.Game.Commands
         }
 
         internal Action<ulong> AccessLost;
+        internal Func<ulong, IToolInventory> Inventory = id => new ToolInventory(ScrapyardSession.LivePlayer(id));
 
         internal bool FirstRefusal(ulong sender)
         {
@@ -145,7 +148,13 @@ namespace Scrapyard.Game.Commands
 
             try
             {
-                if (command.Kind == CommandKind.Measure)
+                if (command.Kind == CommandKind.Tool)
+                {
+                    error = ToolGrant.Try(sender, _isAdmin, Inventory);
+                    Write("Scrapyard: /sy tool: " + (error ?? ToolGrant.Granted));
+                    if (error == null) reply(ToolGrant.Granted);
+                }
+                else if (command.Kind == CommandKind.Measure)
                     error = "Measure needs the active camera. Retry on a current client.";
                 else if (command.Copy)
                     error = "Clipboard service unavailable. Retry the command on a current client.";

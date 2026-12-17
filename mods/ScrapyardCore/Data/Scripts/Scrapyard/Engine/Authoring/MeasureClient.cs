@@ -45,6 +45,9 @@ namespace Scrapyard.Engine.Authoring
         public long Generation { get; private set; }
         public MeasureRole From { get; private set; }
         public MeasureResult Last { get; private set; }
+        private const int PreviewTicks = 1200;
+        public float PreviewFraction => Last == null ? 0 :
+            (float)Math.Max(0, Math.Min(1, (_preview - _tick) / (double)PreviewTicks));
 
         public MeasureClient(Func<MeasureRequest, MeasureResult> local, Func<Guid> connection,
             Func<object> player, Func<bool> admin, Func<SelectionRay?> camera, Func<byte[], bool> send,
@@ -265,7 +268,7 @@ namespace Scrapyard.Engine.Authoring
             if (q.Child)
             {
                 Last = result;
-                _preview = _tick + 1200;
+                _preview = _tick + PreviewTicks;
             }
             // Consume pending state before any callbacks. Formatting is local, with no wire XML.
             if (result.Outcome == SelectionOutcome.Exportable)

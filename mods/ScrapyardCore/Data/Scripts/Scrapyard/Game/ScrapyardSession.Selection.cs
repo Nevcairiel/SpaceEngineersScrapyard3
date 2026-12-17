@@ -29,7 +29,7 @@ namespace Scrapyard.Game
             return player == null || player.IsBot ? 0 : player.SteamUserId;
         }
 
-        private static object LivePlayer(ulong id)
+        internal static IMyPlayer LivePlayer(ulong id)
         {
             var local = MyAPIGateway.Session.LocalHumanPlayer;
             if (id == HostPlayer()) return local;
@@ -62,7 +62,7 @@ namespace Scrapyard.Game
         {
             if (_measureView == null || MyAPIGateway.Session == null || !_measureView.Active) return;
             if (_measureHud == null) _measureHud = new MeasureHud();
-            _measureHud.Draw(_measureView, _client?.AlertBounds ?? default(RectangleF));
+            _measureHud.Draw(_measureView, _client.AlertBounds, _toolHud.Strip, _toolHud.Details);
         }
 
         private void StopMeasurementView()

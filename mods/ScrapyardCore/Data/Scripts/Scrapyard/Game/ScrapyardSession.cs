@@ -10,6 +10,7 @@ using Scrapyard.Engine.Signals;
 using Scrapyard.Engine.Settings;
 using Scrapyard.Engine.Spawning;
 using Scrapyard.Engine.Tracking;
+using Scrapyard.Game.Authoring;
 using Scrapyard.Game.Commands;
 using Scrapyard.Game.Content;
 using Scrapyard.Game.Directing;
@@ -125,6 +126,9 @@ namespace Scrapyard.Game
 
         // Where a player types; null on a dedicated server.
         private CommandClient _client;
+        private AuthoringTool _tool;
+        private ToolHud _toolHud;
+        private readonly Guard _toolGuard = new Guard("authoring tool");
         private bool _listening;
 
         // Set at unload. Should the game keep the handler all the same, it must do nothing in the next session.
@@ -154,7 +158,7 @@ namespace Scrapyard.Game
         public ScrapyardSession()
         {
             foreach (var guard in new[] { _trackerGuard, _spawnsGuard, _directorGuard, _lootGuard, _signalGuard,
-                _linkGuard, _receiveGuard, _drawGuard, _listenGuard, _reportsGuard, _selectionGuard, _previewGuard, _alertGuard })
+                _linkGuard, _receiveGuard, _drawGuard, _listenGuard, _reportsGuard, _selectionGuard, _previewGuard, _alertGuard, _toolGuard })
                 guard.Write = Important;
             _trackerCaught = e => _trackerGuard.Caught(e, _updates);
             _directorCaught = e => _directorGuard.Caught(e, _updates);
@@ -167,7 +171,11 @@ namespace Scrapyard.Game
             Important(LogPrefix + "core loaded");
 
             if (!MyAPIGateway.Utilities.IsDedicated)
+            {
                 _client = new CommandClient(() => _updates);
+                _tool = new AuthoringTool();
+                _toolHud = new ToolHud();
+            }
 
             // Only the server decides what is spawned, so only it needs the content.
             if (!MyAPIGateway.Session.IsServer)
@@ -523,6 +531,8 @@ namespace Scrapyard.Game
                 return;
             _updates++;
             _log?.Update(_updates);
+            try { _tool?.Update(); }
+            catch (Exception e) { _toolGuard.Caught(e, _updates); }
             ListenForReports();
             // The game takes message handlers only on its update thread. An update is on it for certain.
             if (!_listening)
@@ -586,6 +596,8 @@ namespace Scrapyard.Game
             if (_unloaded) return;
             try { _client?.DrawAlert(_updates); }
             catch (Exception e) { _alertGuard.Caught(e, _updates); }
+            try { _toolHud?.Draw(_tool, _measureClient, _client.AlertBounds); }
+            catch (Exception e) { _toolGuard.Caught(e, _updates); }
             try { DrawMeasurement(); }
             catch (Exception e) { _previewGuard.Caught(e, _updates); }
 
@@ -705,6 +717,10 @@ namespace Scrapyard.Game
             {
                 Important(LogPrefix + "error: unloading the command client failed: " + e);
             }
+            try { _tool?.Unload(); }
+            catch (Exception e) { _toolGuard.Caught(e, _updates); }
+            _tool = null;
+            _toolHud = null;
             _client = null;
             Commands = null;
             UnloadEngine();

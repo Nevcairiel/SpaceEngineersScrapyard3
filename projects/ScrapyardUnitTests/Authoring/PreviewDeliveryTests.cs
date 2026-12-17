@@ -220,10 +220,15 @@ namespace Scrapyard.UnitTests.Authoring
             if (local) Type("measure from"); else Deliver("measure from");
             _world.Target = SupportTests.Grid(2);
             if (local) Type("measure fixed"); else Deliver("measure fixed");
-            for (int i = 0; i < 1199; i++) _client.Update();
+            Assert.Equal(1f, _client.PreviewFraction);
+            for (int i = 0; i < 600; i++) _client.Update();
+            Assert.Equal(.5f, _client.PreviewFraction);
+            for (int i = 600; i < 1199; i++) _client.Update();
+            Assert.True(_client.PreviewFraction > 0);
             Assert.NotNull(_client.Last?.Measured.Drawing);
             _client.Update();
             Assert.Null(_client.Last);
+            Assert.Equal(0f, _client.PreviewFraction);
             for (int i = 0; i < 3000; i++) _client.Update();
             Assert.NotNull(_client.From.Drawing);
             Assert.Single(_copies);

@@ -90,9 +90,9 @@ namespace Scrapyard.Engine.Authoring
     {
         private Vector2 _size, _offset, _first, _firstSize;
         private float _top, _width;
-        private RectangleF _alert;
+        private RectangleF _alert, _strip, _details;
 
-        public bool Begin(Vector2 size, Vector2 offset, RectangleF alert)
+        public bool Begin(Vector2 size, Vector2 offset, RectangleF alert, RectangleF strip, RectangleF details)
         {
             if (!(size.X >= 320 && size.Y >= 200 && size.X <= 65536 && size.Y <= 65536 &&
                 Math.Abs(offset.X) <= 65536 && Math.Abs(offset.Y) <= 65536)) return false;
@@ -100,7 +100,9 @@ namespace Scrapyard.Engine.Authoring
             _alert = alert;
             _offset = offset;
             _width = size.X * 0.45f;
-            _top = 12;
+            _strip = strip;
+            _details = details;
+            _top = Math.Max(12, Math.Max(strip.Bottom, details.Bottom) + 8);
             _firstSize = Vector2.Zero;
             return true;
         }
@@ -110,8 +112,11 @@ namespace Scrapyard.Engine.Authoring
         {
             if (!labels.Fit(canvas, _width, _size.Y, ready, relative)) return;
             float left = _size.X - _width - 10;
-            foreach (var line in labels.Lines)
+            // The panel has the confirmed names, but only the local binding knows if a grid is missing.
+            int count = _details.Width == 0 ? labels.Lines.Length : ready ? 0 : 1;
+            for (int i = 0; i < count; i++)
             {
+                string line = labels.Lines[i];
                 if (line == null) continue;
                 if (left < _alert.Right && _top < _alert.Bottom && _top + labels.Height > _alert.Y)
                     _top = _alert.Bottom;
@@ -127,7 +132,7 @@ namespace Scrapyard.Engine.Authoring
             float x = (float)((1 + p.X) * _size.X - size.X) * 0.5f;
             float y = (float)((1 - p.Y) * _size.Y) * 0.5f - size.Y - 8;
             // Keep the tags clear of the whole reserved stack, including the second role.
-            float stackBottom = labels.Height * 8 + 36;
+            float stackBottom = _details.Width > 0 ? _details.Bottom + labels.Height * 2 + 28 : _strip.Bottom + labels.Height * 8 + 36;
             if (left < _alert.Right && _alert.Y < stackBottom)
                 stackBottom += _alert.Height + labels.Height;
             if (x + size.X > left - 6 && y < stackBottom) return;
@@ -145,6 +150,8 @@ namespace Scrapyard.Engine.Authoring
                 x + size.X > left - 6 && y < stackBottom) return;
             // The detail stack still identifies this role while its projected tag is obscured.
             if (x < _alert.Right && x + size.X > _alert.X && y < _alert.Bottom && y + size.Y > _alert.Y) return;
+            if (x + size.X > _strip.X && y < _strip.Bottom && y + size.Y > _strip.Y ||
+                x + size.X > _details.X && y < _details.Bottom && y + size.Y > _details.Y) return;
             _first = new Vector2(x, y);
             _firstSize = size;
             canvas.Text(child, labels.Tag, _offset + _first);

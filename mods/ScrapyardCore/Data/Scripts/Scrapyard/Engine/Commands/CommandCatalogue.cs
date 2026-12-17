@@ -253,6 +253,8 @@ namespace Scrapyard.Engine.Commands
                 new[] { "/sy measure from", "/sy measure", "/sy measure fixed as A/B", "/sy measure ground", "/sy measure clear" },
                 alternatives: new[] { new CommandForm(true, mode, use),
                     new CommandForm(new CommandGroup("clear", null, Keyword(CommandField.Clear, "clear", "Forget the parent."))) });
+            yield return new CommandDefinition(CommandKind.Tool, "tool", 13, "Get the SY Authoring Tool.",
+                "Add one tool to your character inventory.", new CommandGroup[0], new[] { "/sy tool" }, "Character Tools in G");
             yield return new CommandDefinition(CommandKind.Help, "help", 0, "List command syntax.",
                 "Shows the private command reference.", new CommandGroup[0], new[] { "/sy", "/sy help" }, bare: true);
         }

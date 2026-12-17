@@ -1,0 +1,9 @@
+<Model Name="SYMeter">
+  <Parameter Name="RescaleFactor">0.01</Parameter>
+  <Parameter Name="Centered">false</Parameter>
+  <Material Name="SYMeter">
+    <Parameter Name="ColorMetalTexture">Textures\SYMeter_cm.dds</Parameter>
+    <Parameter Name="NormalGlossTexture">Textures\SYMeter_ng.dds</Parameter>
+    <Parameter Name="AddMapsTexture">Textures\SYMeter_add.dds</Parameter>
+  </Material>
+</Model>
