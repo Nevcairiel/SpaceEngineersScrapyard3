@@ -43,6 +43,22 @@ namespace Scrapyard.Engine.Authoring
             return null;
         }
 
+        // Compact HUD advice. The full command, including a quoted ID when
+        // possible, still goes through MeasureText for a typed request.
+        internal string Advice()
+        {
+            string difference = null;
+            if (Turn > Direction)
+                difference = "Axes " + (360 * Math.Asin(Math.Min(1, Turn / 2)) / Math.PI).ToString("0.##", CultureInfo.InvariantCulture) + " deg";
+            else if (Metres > Distance) difference = "Pivot " + Metres.ToString("G4", CultureInfo.InvariantCulture) + " m";
+            else if (Lift > Distance) difference = "Lift " + Lift.ToString("G4", CultureInfo.InvariantCulture) + " m";
+            if (Suggestion)
+                return (difference == null ? "Check From" : difference) + ". Try /sy measure from as";
+            if (difference != null) return difference + " off. Check a tracked copy.";
+            if (Unknown) return "Frame unknown. Check a tracked copy.";
+            return Groups > 1 ? null : Summary();
+        }
+
         internal static string Match(ContentRegistry content, string name)
         {
             if (string.IsNullOrWhiteSpace(name)) return null;

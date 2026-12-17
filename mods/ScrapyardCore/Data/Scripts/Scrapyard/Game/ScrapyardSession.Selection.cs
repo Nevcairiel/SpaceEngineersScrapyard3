@@ -58,6 +58,16 @@ namespace Scrapyard.Game
         private readonly Guard _previewGuard = new Guard("drawing measurements");
         internal bool HasMeasureView => _measureView != null || _measureHud != null;
 
+        // Local input failures must not stall guest work or per-tick access revocation.
+        internal static void UpdateMeasurements(MeasureClient client, MeasureServer server,
+            Action<Exception> clientCaught, Action<Exception> serverCaught)
+        {
+            try { client?.Update(); }
+            catch (Exception e) { clientCaught(e); }
+            try { server?.Update(); }
+            catch (Exception e) { serverCaught(e); }
+        }
+
         private void DrawMeasurement()
         {
             if (_measureView == null || MyAPIGateway.Session == null || !_measureView.Active) return;
@@ -84,7 +94,7 @@ namespace Scrapyard.Game
         private MeasureResult DirectMeasurement(MeasureRequest request)
         {
             if (_unloaded || !_server || _measureServer == null || _selection == null)
-                return MeasureResult.Failed("Measurement needs active tracking.");
+                return MeasureResult.Failed(MeasureError.NoTracking);
             return _measureServer.Local(LocalAuthor(), request);
         }
 
@@ -97,6 +107,7 @@ namespace Scrapyard.Game
                 CameraRay, bytes => MyAPIGateway.Multiplayer.SendMessageToServer(ReportWire.Channel, bytes, true),
                 _client.Display, MyClipboardHelper.SetClipboard,
                 text => MyAPIGateway.Utilities.ShowNotification(text, 5000, "White"), _reportClient.Cancel);
+            _controls = new ToolControls(_measureClient, _tool.Focus, _client.ToolAlert);
             _client.Measure = _measureClient.Request;
             _measureView = new MeasureView(_measureClient, PreviewBinding.Bind);
         }

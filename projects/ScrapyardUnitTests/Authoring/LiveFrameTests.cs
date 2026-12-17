@@ -235,6 +235,24 @@ namespace Scrapyard.UnitTests.Authoring
         }
 
         [Fact]
+        public void HandheldCompactOverrideKeepsBothNameMarkers()
+        {
+            var cart = new PrefabBuilder("Cart").Grid().Cockpit(0, 0, 0)
+                .Cockpit(1, 0, 0, b => b.Forward = Base6Directions.Direction.Left).Build();
+            Register("Box", "Cart");
+            Equip(false);
+            _world.Target = _world.Parent = Vehicle(5, cart, MatrixD.Identity);
+            _world.Parent.Grids[0].Name = "Workshop Cargo Shuttle MK VIII";
+            Deliver("measure from as Box");
+            _world.Target = Vehicle(6, cart, MatrixD.CreateTranslation(1, 0, 0));
+            _world.Target.Grids[0].Name = _world.Parent.Grids[0].Name;
+            Deliver("measure fixed as Box");
+            var rows = FitMeasurement(1920, 1080).Rows.Where(r => r.Visible).ToList();
+            Assert.EndsWith("A/Box (1)", rows.Single(r => r.Label == "From").Fitted);
+            Assert.EndsWith("A/Box (2)", rows.Single(r => r.Label == "Measured").Fitted);
+        }
+
+        [Fact]
         public void ConflictingCockpitsRetainTheLiveWarning()
         {
             var cart = new PrefabBuilder("Cart").Grid().Cockpit(0,0,0)

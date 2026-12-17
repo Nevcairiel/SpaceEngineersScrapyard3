@@ -143,7 +143,7 @@ namespace Scrapyard.Tests.Cases
             {
                 LiveGroup group;
                 var clock = System.Diagnostics.Stopwatch.StartNew();
-                string error = world.Pick(_owner, ray.Origin, ray.Origin + ray.Direction * 4, out group);
+                string error = world.Pick(_owner, ray.Origin, ray.Origin + ray.Direction * 4, out group)?.Detail;
                 clock.Stop();
                 Require(error == null && group.Grids.Count == 1 &&
                     group.Grids[0].Data.Blocks.FindAll(b => b.Name == "Read me").Count == 144,
@@ -273,7 +273,11 @@ namespace Scrapyard.Tests.Cases
                 probe.Check(" from", gridOnly, SelectionOutcome.Selected);
                 probe.Check(" fixed", fixedRay, SelectionOutcome.Exportable);
                 probe.Check(" clear", default(SelectionRay), SelectionOutcome.Cleared);
+                probe.Handheld(parent, fixedRay, groundRay, fixedPin, groundPin);
+                if (guest) probe.CheckHostFocusFailure(parent);
             }
+            MyLog.Default.WriteLineAndConsole("ScrapyardTests: live-selection guest From completed during host focus failure");
+            MyLog.Default.WriteLineAndConsole("ScrapyardTests: live-selection handheld host and guest Auto, Fixed and Ground match explicit pins, no chat or notifications");
             MyLog.Default.WriteLineAndConsole("ScrapyardTests: live-selection measurement delivery host and guest fixed, ground, mixed, clear passed with captured previews");
         }
 

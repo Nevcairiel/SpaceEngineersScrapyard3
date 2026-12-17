@@ -6,9 +6,9 @@ namespace Scrapyard.Engine.Authoring
     internal sealed class PreviewLabels
     {
         public readonly string Tag, Waiting;
-        private readonly string _hit, _reference, _source, _warning, _mode;
+        private readonly string _hit, _reference, _source, _warning, _frame, _advice, _mode;
         private float _width, _height;
-        public readonly string[] Lines = new string[4];
+        public readonly string[] Lines = new string[6];
         public Vector2 TagSize;
         public float Height;
         private bool _missing, _relative;
@@ -28,10 +28,10 @@ namespace Scrapyard.Engine.Authoring
                 (role.Moving ? "Moving snapshot" : "Snapshot") + " \u00b7 " + count + " \u00b7 " + source;
             if (role.Part)
                 _warning = "Measure only \u00b7 spawns with " + LivePiece.Label(role.Owner) + " \u00b7 no slot";
-            else if (role.Notice == FrameNotice.OtherGroupsRespawn)
-                _warning = "Other groups respawn at prefab positions";
-            else if (role.FrameIssue) _warning = "Check live frame warning in chat";
-            else if (role.Check != null) _warning = role.Check.Summary();
+            else if (role.Notice == FrameNotice.OtherGroupsRespawn || role.Check?.Groups > 1)
+                _warning = "Other groups respawn. Avoid duplicate slots.";
+            _frame = role.FrameAdvice;
+            _advice = role.Check?.Advice();
             if (pair != null)
             {
                 bool ground = pair.Values.Mode == PinMode.Ground;
@@ -76,7 +76,9 @@ namespace Scrapyard.Engine.Authoring
             Lines[0] = Fit(canvas, title, width);
             Lines[1] = Fit(canvas, _source, width);
             Lines[2] = Fit(canvas, _warning, width);
-            Lines[3] = relative && ready ? Fit(canvas, _mode, width) : null;
+            Lines[3] = Fit(canvas, _frame, width);
+            Lines[4] = Fit(canvas, _advice, width);
+            Lines[5] = relative && ready ? Fit(canvas, _mode, width) : null;
             _width = width;
             _height = height;
             _missing = !ready;
@@ -107,10 +109,9 @@ namespace Scrapyard.Engine.Authoring
             return true;
         }
 
-        public void Draw(IPreviewCanvas canvas, PreviewLabels labels, bool child, bool ready, bool relative,
-            Vector3D centre, Vector3D camera, Vector3D forward)
+        public bool DrawDetails(IPreviewCanvas canvas, PreviewLabels labels, bool child, bool ready, bool relative)
         {
-            if (!labels.Fit(canvas, _width, _size.Y, ready, relative)) return;
+            if (!labels.Fit(canvas, _width, _size.Y, ready, relative)) return false;
             float left = _size.X - _width - 10;
             // The panel has the confirmed names, but only the local binding knows if a grid is missing.
             int count = _details.Width == 0 ? labels.Lines.Length : ready ? 0 : 1;
@@ -124,17 +125,23 @@ namespace Scrapyard.Engine.Authoring
                 canvas.Text(child, line, _offset + new Vector2(left, _top));
                 _top += labels.Height;
             }
-            _top += 10;
-            if (!ready || Vector3D.Dot(centre - camera, forward) <= 0) return;
+            if (count > 0) _top += 10;
+            return ready;
+        }
+
+        public void DrawTag(IPreviewCanvas canvas, PreviewLabels labels, bool child,
+            Vector3D centre, Vector3D camera, Vector3D forward)
+        {
+            if (Vector3D.Dot(centre - camera, forward) <= 0) return;
             var p = canvas.Project(centre);
             if (!p.IsValid() || Math.Abs(p.X) > 1 || Math.Abs(p.Y) > 1) return;
             var size = labels.TagSize;
             float x = (float)((1 + p.X) * _size.X - size.X) * 0.5f;
             float y = (float)((1 - p.Y) * _size.Y) * 0.5f - size.Y - 8;
-            // Keep the tags clear of the whole reserved stack, including the second role.
-            float stackBottom = _details.Width > 0 ? _details.Bottom + labels.Height * 2 + 28 : _strip.Bottom + labels.Height * 8 + 36;
-            if (left < _alert.Right && _alert.Y < stackBottom)
-                stackBottom += _alert.Height + labels.Height;
+            // Both roles have drawn their text, including any gap for the alert.
+            // Keep room for missing-grid notices beneath an equipped panel.
+            float left = _size.X - _width - 10;
+            float stackBottom = _details.Width > 0 ? Math.Max(_top, _details.Bottom + labels.Height * 2 + 28) : _top;
             if (x + size.X > left - 6 && y < stackBottom) return;
             bool centreColumn = x < _size.X / 2 + 28 && x + size.X > _size.X / 2 - 28;
             if (centreColumn && y < _size.Y / 2 + 28 && y + size.Y > _size.Y / 2 - 28)

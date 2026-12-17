@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using Sandbox.ModAPI;
 using Scrapyard.Engine.Commands;
+using Scrapyard.Engine.Authoring;
 using Scrapyard.Engine.Content;
 using Scrapyard.Engine.Directing;
 using Scrapyard.Engine.Loot;
@@ -28,7 +29,7 @@ using VRage.Utils;
 namespace Scrapyard.Game
 {
     /// <summary>The core mod's entry point in a game session.</summary>
-    [MySessionComponentDescriptor(MyUpdateOrder.BeforeSimulation)]
+    [MySessionComponentDescriptor(MyUpdateOrder.BeforeSimulation | MyUpdateOrder.AfterSimulation)]
     public partial class ScrapyardSession : MySessionComponentBase
     {
         private const string LogPrefix = "Scrapyard: ";
@@ -128,6 +129,7 @@ namespace Scrapyard.Game
         private CommandClient _client;
         private AuthoringTool _tool;
         private ToolHud _toolHud;
+        private ToolControls _controls;
         private readonly Guard _toolGuard = new Guard("authoring tool");
         private bool _listening;
 
@@ -151,6 +153,7 @@ namespace Scrapyard.Game
         private readonly Action<Exception> _directorCaught;
         private readonly Action<Exception> _spawnsCaught;
         private readonly Action<Exception> _lootCaught;
+        private readonly Action<Exception> _measureClientCaught, _measureServerCaught;
 
         // The director's update, while there is a director.
         private Func<int, int> _directorUpdate;
@@ -164,6 +167,12 @@ namespace Scrapyard.Game
             _directorCaught = e => _directorGuard.Caught(e, _updates);
             _spawnsCaught = e => _spawnsGuard.Caught(e, _updates);
             _lootCaught = e => _lootGuard.Caught(e, _updates);
+            _measureClientCaught = e =>
+            {
+                _controls?.Hide();
+                _toolGuard.Caught(e, _updates);
+            };
+            _measureServerCaught = e => _selectionGuard.Caught(e, _updates);
         }
 
         public override void LoadData()
@@ -525,6 +534,19 @@ namespace Scrapyard.Game
             }
         }
 
+        public override void HandleInput()
+        {
+            if (_unloaded || _controls == null) return;
+            try
+            {
+                if (_controls.Check(true)) _controls.Sample(AuthoringTool.Buttons(_controls.Switching));
+            }
+            catch (Exception e) { _controls.Hide(); _toolGuard.Caught(e, _updates); }
+        }
+
+        // The game can stop between HandleInput and UpdateBeforeSimulation.
+        public override void UpdatingStopped() => _controls?.Stop();
+
         public override void UpdateBeforeSimulation()
         {
             if (_unloaded)
@@ -560,12 +582,7 @@ namespace Scrapyard.Game
 
             UpdateReports();
             // The local host is independent of report and signal registration.
-            try
-            {
-                _measureClient?.Update();
-                _measureServer?.Update();
-            }
-            catch (Exception e) { _selectionGuard.Caught(e, _updates); }
+            UpdateMeasurements(_measureClient, _measureServer, _measureClientCaught, _measureServerCaught);
             if (_selection != null && _selection.Count != 0 && _updates % 60 == 0)
             {
                 try { _selection.Sweep(); }
@@ -596,8 +613,12 @@ namespace Scrapyard.Game
             if (_unloaded) return;
             try { _client?.DrawAlert(_updates); }
             catch (Exception e) { _alertGuard.Caught(e, _updates); }
-            try { _toolHud?.Draw(_tool, _measureClient, _client.AlertBounds); }
-            catch (Exception e) { _toolGuard.Caught(e, _updates); }
+            try
+            {
+                if (_controls != null)
+                    _controls.Presented(_toolHud.Draw(_controls, _measureClient, _client.AlertBounds));
+            }
+            catch (Exception e) { _controls?.Hide(); _toolGuard.Caught(e, _updates); }
             try { DrawMeasurement(); }
             catch (Exception e) { _previewGuard.Caught(e, _updates); }
 
@@ -721,6 +742,7 @@ namespace Scrapyard.Game
             catch (Exception e) { _toolGuard.Caught(e, _updates); }
             _tool = null;
             _toolHud = null;
+            _controls = null;
             _client = null;
             Commands = null;
             UnloadEngine();

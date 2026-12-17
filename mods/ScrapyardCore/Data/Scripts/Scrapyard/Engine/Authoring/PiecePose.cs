@@ -24,13 +24,13 @@ namespace Scrapyard.Engine.Authoring
         {
             world = default(MatrixD);
             if (pose == null || pose.Measure == null || pose.Measure.Grids == null)
-                return name + " has no piece measure.";
+                return MeasureDetail.MissingPose(name);
             var grids = pose.Measure.Grids;
             if (pose.Reference < 0 || pose.Reference >= grids.Count)
-                return name + " has no matching reference grid.";
+                return MeasureDetail.MissingReference(name);
             GridMeasure grid = grids[pose.Reference];
             if (grid == null || grid.Blocks <= 0)
-                return name + " reference grid is missing or empty.";
+                return MeasureDetail.EmptyReference(name);
 
             return Recover(grid.ToPiece, pose.GridWorld, name, out world);
         }
@@ -40,14 +40,14 @@ namespace Scrapyard.Engine.Authoring
             world = default(MatrixD);
             MatrixD toPiece, gridWorld;
             if (!Rigid(local, out toPiece))
-                return name + " reference has an invalid transform into its piece.";
+                return MeasureDetail.BadLocal(name);
             if (!Rigid(current, out gridWorld))
-                return name + " reference has an invalid world transform.";
+                return MeasureDetail.BadWorld(name);
 
             // gridWorld = toPiece * world. Rotate the small pivot offset before subtracting.
             world = MatrixD.Transpose(toPiece.GetOrientation()) * gridWorld.GetOrientation();
             world.Translation = gridWorld.Translation - Vector3D.TransformNormal(toPiece.Translation, world);
-            return world.IsValid() ? null : name + " pivot is outside the supported range.";
+            return world.IsValid() ? null : MeasureDetail.InvalidPivot(name);
         }
 
         internal static MatrixD Relative(MatrixD parent, MatrixD child)

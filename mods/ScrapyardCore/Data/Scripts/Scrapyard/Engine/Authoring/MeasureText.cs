@@ -24,7 +24,7 @@ namespace Scrapyard.Engine.Authoring
             }
         }
 
-        private static string Name(string name) => CommandWire.Fit(ReportText.Safe(name), 30);
+        internal static string Name(string name) => CommandWire.Fit(ReportText.Safe(name), 30);
 
         internal static string[] Names(MeasureRole from, MeasureRole child)
         {

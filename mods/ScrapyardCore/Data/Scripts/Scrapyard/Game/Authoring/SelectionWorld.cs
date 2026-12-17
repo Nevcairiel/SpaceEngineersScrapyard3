@@ -85,16 +85,16 @@ namespace Scrapyard.Game.Authoring
             }
         }
 
-        public string Pick(SelectionOwner owner, Vector3D start, Vector3D end, out LiveGroup group)
+        public MeasureError Pick(SelectionOwner owner, Vector3D start, Vector3D end, out LiveGroup group)
         {
             group = null;
-            if (!MyAPIGateway.Entities.IsInsideWorld(start)) return "Camera outside the world.";
+            if (!MyAPIGateway.Entities.IsInsideWorld(start)) return MeasureError.OutsideWorld;
             var hits = new List<SurfaceHit>();
             try
             {
                 Cast(start, end, hits, (owner.Player as IMyPlayer)?.Character);
                 int index;
-                string error = SelectionRay.First(hits, start, end, out index);
+                var error = SelectionRay.First(hits, start, end, out index);
                 if (error != null) return error;
                 var hit = _physics[index];
                 var grid = GridOf(hit.HitEntity);
@@ -103,11 +103,11 @@ namespace Scrapyard.Game.Authoring
             finally { _physics.Clear(); }
         }
 
-        public string Refresh(IParentWatch watch, long hit, out LiveGroup group)
+        public MeasureError Refresh(IParentWatch watch, long hit, out LiveGroup group)
         {
             group = null;
             IMyEntity entity;
-            if (!((ParentWatch)watch).Verify() || !MyAPIGateway.Entities.TryGetEntityById(hit, out entity)) return "The selected grid is gone.";
+            if (!((ParentWatch)watch).Verify() || !MyAPIGateway.Entities.TryGetEntityById(hit, out entity)) return MeasureError.GridGone;
             return Snapshot(entity as IMyCubeGrid, null, Vector3D.Zero, Vector3D.Zero, out group);
         }
 

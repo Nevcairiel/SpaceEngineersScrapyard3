@@ -32,7 +32,7 @@ namespace Scrapyard.Engine.Authoring
         internal static string Ground(MatrixD parent, MatrixD child, GroundMap map, out Measurement value)
         {
             value = null;
-            return map == null ? "Ground placement needs a shared ground map and gravity." : map.Measure(parent, child, out value);
+            return map == null ? MeasureDetail.NoGroundMap : map.Measure(parent, child, out value);
         }
 
         internal MeasuredPin Export(MatrixD? parentLocal = null)
@@ -76,7 +76,7 @@ namespace Scrapyard.Engine.Authoring
             error = PiecePose.Recover(child, "Child", out to);
             if (error != null) return Fail(error);
             if (child.RequiresGround)
-                return Fail("This child requires ground placement because it includes or requires a static grid.");
+                return Fail(MeasureDetail.RequiresGround);
 
             MatrixD? parentLocal = null;
             if (standingAncestor != null)
@@ -91,7 +91,7 @@ namespace Scrapyard.Engine.Authoring
 
         public static MeasuredPin Ground(PiecePose parent, PiecePose child, GroundMap map)
         {
-            if (map == null) return Fail("Ground placement needs a shared ground map and gravity.");
+            if (map == null) return Fail(MeasureDetail.NoGroundMap);
             MatrixD from, to;
             string error = PiecePose.Recover(parent, "Parent", out from);
             if (error != null) return Fail(error);

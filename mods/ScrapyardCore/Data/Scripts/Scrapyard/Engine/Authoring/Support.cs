@@ -49,7 +49,7 @@ namespace Scrapyard.Engine.Authoring
             if (!PiecePose.Unit(down))
             {
                 result.NoGravity = true;
-                result.Failure = "No usable natural gravity.";
+                result.Failure = MeasureDetail.NoGravity;
             }
             else result.Survey(group, down, rays);
             return result;
@@ -66,30 +66,30 @@ namespace Scrapyard.Engine.Authoring
             Vector3D point;
             SupportColumns.Tyre wheel;
             while (Samples < MaxColumns && columns.Next(out point, out wheel)) Sample(group, point, rays, wheel);
-            if (Floor > 0 && Terrain > 0) Failure = "Both grid and terrain support.";
+            if (Floor > 0 && Terrain > 0) Failure = MeasureDetail.MixedSupport;
             if (Failure != null) return;
             if (Floor + Terrain == 0)
             {
-                Failure = "No resting contact found.";
+                Failure = MeasureDetail.NoContact;
                 return;
             }
             var area = rays.Nearby(group, columns.Bounds, down, _floor);
-            if (area == null) { Failure = "Could not check nearby surfaces."; return; }
+            if (area == null) { Failure = MeasureDetail.MissingSurfaces; return; }
             if (Terrain > 0)
             {
                 if (area.Grids.Count != 0 || area.ExtraGrids)
-                { Failure = "A nearby grid may also support this build."; return; }
+                { Failure = MeasureDetail.NearbyGrid; return; }
                 if (area.Terrain.Count != 1 || !area.Terrain.Contains(Body))
-                { Failure = "Could not verify the terrain body."; return; }
+                { Failure = MeasureDetail.UnknownTerrain; return; }
                 Kind = SupportKind.Terrain;
                 GridEvidence = GridSupport.Absent;
                 return;
             }
             if (area.Terrain.Count != 0 && (area.Terrain.Count != 1 || !area.TerrainClear))
-            { Failure = "Terrain may also support this build."; return; }
+            { Failure = MeasureDetail.NearbyTerrain; return; }
             foreach (long id in _floors)
                 if (!area.Grids.Contains(id) && (id == _floor.Id || !area.ExtraGrids))
-                { Failure = "Could not verify the supporting grid."; return; }
+                { Failure = MeasureDetail.UnknownFloor; return; }
             Kind = SupportKind.Floor;
             if (_floors.Count > 1) GridEvidence = GridSupport.Multiple;
             else if (!_tied && !area.ExtraGrids && area.Grids.Count == 1)
@@ -114,12 +114,12 @@ namespace Scrapyard.Engine.Authoring
         private void Sample(LiveGroup group, Vector3D p, ISupportRays rays, SupportColumns.Tyre wheel)
         {
             Samples++;
-            if (!Cast(rays, p + _down * 2, p - _down * 4)) { Failure = "Invalid underside cast."; return; }
+            if (!Cast(rays, p + _down * 2, p - _down * 4)) { Failure = MeasureDetail.UndersideCast; return; }
             SurfaceHit bottom = default(SurfaceHit);
             foreach (var hit in _hits)
             {
                 if (hit.Kind != SurfaceKind.Grid || !group.Contains(hit.Id)) continue;
-                if (!PiecePose.Unit(hit.Normal)) { Failure = "Invalid underside surface."; return; }
+                if (!PiecePose.Unit(hit.Normal)) { Failure = MeasureDetail.UndersideSurface; return; }
                 if (bottom.Id == 0 || hit.Fraction < bottom.Fraction) bottom = hit;
             }
             if (bottom.Id == 0) { Misses++; return; }
@@ -149,7 +149,7 @@ namespace Scrapyard.Engine.Authoring
             }
             else
             {
-                if (Body != 0 && Body != hit1.Id) { Failure = "Different terrain bodies."; return; }
+                if (Body != 0 && Body != hit1.Id) { Failure = MeasureDetail.MultipleTerrain; return; }
                 Body = hit1.Id;
             }
             foreach (var patch in _patches)
@@ -157,7 +157,7 @@ namespace Scrapyard.Engine.Authoring
                 var delta = bottom.Point - patch;
                 if ((delta - _down * Vector3D.Dot(delta, _down)).LengthSquared() < 0.01)
                 {
-                    if (Body != 0 && _floors.Count != 0) Failure = "Both grid and terrain support.";
+                    if (Body != 0 && _floors.Count != 0) Failure = MeasureDetail.MixedSupport;
                     return;
                 }
             }
@@ -189,12 +189,12 @@ namespace Scrapyard.Engine.Authoring
 
         private bool Resting(SurfaceHit hit, Vector3D bottom)
         {
-            if (hit.Id == 0 || !PiecePose.Unit(hit.Normal)) { Failure = "Invalid support surface."; return false; }
+            if (hit.Id == 0 || !PiecePose.Unit(hit.Normal)) { Failure = MeasureDetail.InvalidSurface; return false; }
             if (Vector3D.Dot(hit.Normal, -_down) <= 0.2) return false;
             bool terrain = hit.Kind == SurfaceKind.Terrain;
             double residual = Vector3D.Dot(bottom - hit.Point, hit.Normal) - (terrain ? TerrainOffset : 0);
             if (residual < -(terrain ? TerrainOverlap : DeckOverlap))
-            { Failure = "A surface overlaps the underside."; return false; }
+            { Failure = MeasureDetail.Overlap; return false; }
             return residual <= 0.008;
         }
 
@@ -204,7 +204,7 @@ namespace Scrapyard.Engine.Authoring
             first = default(SurfaceHit);
             // Leave the entire 150 mm overlap check inside the tilted segment.
             if (!Cast(rays, p - direction * (0.1501 / Vector3D.Dot(direction, _down)), p + direction))
-            { Failure = "Invalid support cast."; return false; }
+            { Failure = MeasureDetail.InvalidCast; return false; }
             double best = double.MaxValue;
             foreach (var hit in _hits)
             {
@@ -213,10 +213,10 @@ namespace Scrapyard.Engine.Authoring
                 if (gap > (wheel ? 0.5 : 0.105)) continue;
                 if (hit.Kind != SurfaceKind.Grid && hit.Kind != SurfaceKind.Terrain)
                 {
-                    if (gap >= -0.105 && gap <= 0.105) Failure = "Unknown support surface.";
+                    if (gap >= -0.105 && gap <= 0.105) Failure = MeasureDetail.UnknownSurface;
                     continue;
                 }
-                if (gap < -DeckOverlap) { Failure = "A surface overlaps the underside."; return false; }
+                if (gap < -DeckOverlap) { Failure = MeasureDetail.Overlap; return false; }
                 if (gap < best || (gap == best && (hit.Id < first.Id || (hit.Id == first.Id &&
                     Vector3D.Dot(hit.Normal, _down) < Vector3D.Dot(first.Normal, _down)))))
                 { best = gap; first = hit; }
@@ -230,12 +230,12 @@ namespace Scrapyard.Engine.Authoring
                 if (hit.Kind == SurfaceKind.Grid && group.Contains(hit.Id)) continue;
                 if (Math.Abs(Vector3D.Dot(hit.Point - p, direction) - best) > Tie) continue;
                 if (hit.Kind != first.Kind || (first.Kind == SurfaceKind.Terrain && hit.Id != first.Id))
-                { Failure = "Tied support surfaces."; return false; }
+                { Failure = MeasureDetail.TiedSurfaces; return false; }
                 if (first.Kind == SurfaceKind.Grid && hit.Id != first.Id) _tied = true;
                 // At a seam even two faces of one grid can disagree about
                 // the gap. Never use list order to turn clearance into contact.
                 if (Resting(hit, bottom) != resting)
-                { Failure = "Conflicting support readings."; return false; }
+                { Failure = MeasureDetail.ConflictingSurfaces; return false; }
             }
             return resting;
         }

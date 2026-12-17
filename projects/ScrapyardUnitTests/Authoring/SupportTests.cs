@@ -436,17 +436,17 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Null(SelectionRay.First(hits, start, end, out index));
             Assert.Equal(2, index);
             hits.Add(Hit(0.4, SurfaceKind.Grid, 4));
-            Assert.Contains("Aim farther from the edge", SelectionRay.First(hits, start, end, out _));
+            Assert.Contains("Aim farther from the edge", SelectionRay.First(hits, start, end, out _).Detail);
             hits.Add(Hit(0.3, SurfaceKind.Terrain, 1));
-            Assert.Contains("blocks", SelectionRay.First(hits, start, end, out _));
+            Assert.Contains("blocks", SelectionRay.First(hits, start, end, out _).Detail);
             hits.Reverse();
-            Assert.Contains("blocks", SelectionRay.First(hits, start, end, out _));
+            Assert.Contains("blocks", SelectionRay.First(hits, start, end, out _).Detail);
             hits.Add(Hit(double.NaN, SurfaceKind.Grid, 12));
             Assert.NotNull(SelectionRay.First(hits, start, end, out _));
             hits.Clear();
             Assert.NotNull(SelectionRay.First(hits, start, end, out _));
             hits.AddRange(Enumerable.Repeat(Hit(1.001, SurfaceKind.Grid, 9), 257));
-            Assert.Contains("many", SelectionRay.First(hits, start, end, out _));
+            Assert.Contains("many", SelectionRay.First(hits, start, end, out _).Detail);
             hits.RemoveRange(1, 256);
             Assert.NotNull(SelectionRay.First(hits, start, end, out _));
         }

@@ -18,19 +18,19 @@ namespace Scrapyard.UnitTests.Authoring
         private CommandChat _chat;
         private readonly List<byte[]> _sent = new List<byte[]>(), _answers = new List<byte[]>(), _reportData = new List<byte[]>();
         private readonly List<string> _lines = new List<string>(), _copies = new List<string>(), _notifications = new List<string>();
-        private bool _missing, _clipboardError, _refused;
+        private bool _missing, _clipboardError, _refused, _sendFails;
         private int _pictures;
         private Action<MeasureResult> _changing;
         private Action _beforeCopy;
         private Guid Connection => _world.Peer.Key;
 
-        private void StartDelivery(bool local = false, SelectionService service = null)
+        private void StartDelivery(bool local = false, SelectionService service = null, Action<Exception> fault = null)
         {
             _world.Online = true;
             _world.Peer = new ReportPeer(Guid.NewGuid());
             _server = new MeasureServer(service ?? _service, id => _world.Peer, id => !_world.Denied,
                 id => !_refused && (_refused = true), _world.Access.Guest,
-                (id, bytes) => { Assert.Equal(9UL, id); _answers.Add(bytes); return true; }, ex => throw ex);
+                (id, bytes) => { Assert.Equal(9UL, id); _answers.Add(bytes); return true; }, fault ?? (ex => throw ex));
             _reports = new ReportClient(data => { _reportData.Add(data); return true; }, () => !_world.Denied,
                 _lines.Add, _copies.Add, _notifications.Add);
             _reports.Update(Connection);
@@ -43,7 +43,7 @@ namespace Scrapyard.UnitTests.Authoring
                 () => local ? throw new Exception("host consulted registration") : Connection,
                 () => local ? _world.Player : _world.Visitor, () => !_world.Denied,
                 () => { _pictures++; return _missing ? (SelectionRay?)null : _ray; },
-                bytes => { _sent.Add(bytes); return true; }, _lines.Add,
+                bytes => { _sent.Add(bytes); return !_sendFails; }, _lines.Add,
                 xml => { _beforeCopy?.Invoke(); if (_clipboardError) throw new Exception(); _copies.Add(xml); },
                 _notifications.Add, _reports.Cancel);
             if (local)
@@ -379,6 +379,7 @@ namespace Scrapyard.UnitTests.Authoring
                 result.From = null;
                 result.Outcome = SelectionOutcome.Failed;
                 result.Generation = _client.Generation;
+                result.Failure = MeasureFailure.Other;
                 result.Error = new string('\u20ac', 661);
             };
             Type("measure from");
@@ -388,6 +389,113 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.EndsWith("\u2026 Previous parent kept.", body);
             Assert.InRange(Encoding.UTF8.GetByteCount(body), 1981, 1983);
             Assert.Empty(_copies);
+        }
+
+        [Theory]
+        [InlineData(true, false)]
+        [InlineData(false, false)]
+        [InlineData(true, true)]
+        [InlineData(false, true)]
+        public void ChatExplainsParentLossDuringSurveyOnce(bool local, bool fault)
+        {
+            var faults = new List<Exception>();
+            StartDelivery(local, fault: faults.Add);
+            if (local) Type("measure from"); else Deliver("measure from");
+            _world.Target = SupportTests.Grid(2);
+            _lines.Clear();
+            _world.OnDown = () =>
+            {
+                _world.Watches.Last().Current = false;
+                if (fault) throw new InvalidOperationException("survey");
+            };
+            Type("measure");
+            if (!local)
+            {
+                _server.Receive(9, false, 7, _sent.Last());
+                Advance(15);
+                foreach (var reply in _answers.Skip(1)) _client.Receive(reply, true);
+            }
+            if (fault) Assert.Equal("survey", Assert.Single(faults).Message);
+            else Assert.Empty(faults);
+            string reason = fault ? "Measurement failed. Check the world log." : "The selection changed.";
+            Assert.Equal("ERROR  " + reason + " Select the parent with /sy measure from.", Assert.Single(_lines));
+            Assert.Null(_client.From);
+            Assert.Empty(_copies);
+        }
+
+        [Theory]
+        [InlineData(MeasureFailure.Access, false, "Access denied.")]
+        [InlineData(MeasureFailure.Unavailable, false, "Session closed.")]
+        [InlineData(MeasureFailure.Support, true, "Try Fixed.")]
+        [InlineData(MeasureFailure.ParentLost, false, "The parent changed. Use /sy measure from again.")]
+        public void ChatKeepsApplicableAdvice(MeasureFailure code, bool retained, string detail)
+        {
+            StartDelivery();
+            Deliver("measure from");
+            _lines.Clear();
+            Type("measure");
+            var q = MeasureWire.Read(_sent.Last(), Connection);
+            var failure = new MeasureResult { Error = detail, Failure = code, Generation = retained ? q.Generation : 0 };
+            _client.Receive(MeasureWire.Reply(q, failure), true);
+            Assert.Equal(retained, _client.From != null);
+            Assert.Equal("ERROR  " + detail, Assert.Single(_lines));
+        }
+
+        [Fact]
+        public void ChatReservesSpaceForParentRecovery()
+        {
+            StartDelivery();
+            Deliver("measure from");
+            _lines.Clear();
+            Type("measure");
+            var q = MeasureWire.Read(_sent.Last(), Connection);
+            var failure = new MeasureResult { Error = new string('€', 655) + " /sy measure from", Failure = MeasureFailure.Other };
+            _client.Receive(MeasureWire.Reply(q, failure), true);
+            string line = Assert.Single(_lines);
+            Assert.StartsWith("ERROR  €", line);
+            Assert.EndsWith("… Select the parent with /sy measure from.", line);
+            Assert.InRange(Encoding.UTF8.GetByteCount(line), 1981, 1983);
+        }
+
+        [Theory]
+        [InlineData(false, 600)]
+        [InlineData(true, 1200)]
+        public void BrokenFocusCannotStallChatDeadlines(bool preview, int ticks)
+        {
+            StartDelivery();
+            Deliver("measure from");
+            _world.Target = SupportTests.Grid(2);
+            if (preview) Deliver("measure fixed"); else Type("measure fixed");
+            _lines.Clear();
+            new ToolControls(_client, () => throw new InvalidOperationException("focus"), (_, __) => { });
+            for (int i = 0; i < ticks; i++)
+            {
+                Assert.Equal(preview, _client.Last != null);
+                Assert.Equal(preview ? ToolPending.None : ToolPending.Chat, _client.Pending);
+                Assert.Equal("focus", Assert.Throws<InvalidOperationException>(_client.Update).Message);
+            }
+            Assert.Null(_client.Last);
+            Assert.Equal(ToolPending.None, _client.Pending);
+            if (preview) Assert.Empty(_lines);
+            else Assert.Equal("ERROR  Measurement timed out. Repeat the command.", Assert.Single(_lines));
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void ChatLossDoesNotConsultToolFocus(bool pending)
+        {
+            StartDelivery();
+            Deliver("measure from");
+            var from = MeasureWire.Read(_sent.Single(), Connection);
+            if (pending) Type("measure");
+            _lines.Clear();
+            new ToolControls(_client, () => throw new InvalidOperationException("focus"), (_, __) => { });
+            _client.Receive(MeasureWire.Loss(Connection, from.Id, _client.Generation, SelectionLoss.Split), true);
+            Assert.Null(_client.From);
+            Assert.True(_client.Uncertain);
+            Assert.Equal(ToolPending.None, _client.Pending);
+            Assert.Contains("Parent lost (Split). Select the parent with /sy measure from.", Assert.Single(_lines));
         }
 
         [Fact]

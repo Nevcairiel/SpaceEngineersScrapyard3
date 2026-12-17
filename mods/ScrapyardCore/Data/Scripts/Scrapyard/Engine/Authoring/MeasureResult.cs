@@ -1,5 +1,6 @@
 using System;
 using Scrapyard.Engine.Reports;
+using Scrapyard.Engine.Prefabs;
 using VRageMath;
 
 namespace Scrapyard.Engine.Authoring
@@ -45,14 +46,19 @@ namespace Scrapyard.Engine.Authoring
         public string Owner, Key, HitName, ReferenceName, Block, Warning;
         public FrameSource Source;
         public FrameNotice Notice;
-        public bool Moving, RequiresGround, FrameIssue;
+        public bool Moving, RequiresGround;
+        public FrameProblem Problem;
+        public bool FrameIssue => Problem != FrameProblem.None;
+        public string FrameAdvice => Problem == FrameProblem.Controls ? "Controls disagree. Set Up and Forward." :
+            Problem == FrameProblem.Pivot ? "Pivot outside bounds. Check pivot axes." :
+            Problem == FrameProblem.Other ? "Check the live frame before exporting." : null;
         public bool Part => Source == FrameSource.PrefabGroup;
 
         public static MeasureRole Capture(LivePiece piece)
         {
             return new MeasureRole
             {
-                Drawing = MeasureDrawing.Capture(piece), Check = piece.Check, FrameIssue = piece.FrameIssue,
+                Drawing = MeasureDrawing.Capture(piece), Check = piece.Check, Problem = piece.Problem,
                 Hit = piece.Hit, Reference = piece.Reference, Cell = piece.Cell, Cluster = piece.Cluster,
                 Piece = piece.Piece, Component = piece.Component, Count = piece.Count,
                 Grids = piece.PrefabGrids, Groups = piece.PrefabGroups, Owner = piece.OwnerKey, Key = piece.Key,
@@ -88,6 +94,7 @@ namespace Scrapyard.Engine.Authoring
 
         public bool Valid()
         {
+            if (Problem > FrameProblem.Other || FrameIssue && Source == FrameSource.Tracked) return false;
             if (Check != null && (!Check.Valid() || Source != (Check.Suggestion ? FrameSource.Live : FrameSource.LiveOverride)))
                 return false;
             if (Hit == 0 || Reference == 0 || Count < 1 || Count > LivePiece.MaxGrids ||
@@ -115,19 +122,20 @@ namespace Scrapyard.Engine.Authoring
         public SelectionOutcome Outcome;
         public long Generation;
         public string Error;
+        public MeasureFailure Failure;
+        public bool EmptyMiss;
         public MeasureRole From, Measured;
         public MeasureReason Reason;
         public Measurement Values;
 
-        public static MeasureResult Failed(string error, long generation = 0)
+        public static MeasureResult Failed(MeasureError error, long generation = 0, bool emptyMiss = false)
         {
-            return new MeasureResult { Error = error, Generation = generation };
+            return new MeasureResult { Error = error.Detail, Generation = generation, Failure = error.Code, EmptyMiss = emptyMiss };
         }
 
         public static MeasureResult Capture(SelectionResult result)
         {
-            if (result.Failure != null)
-                return Failed(result.Failure, result.Generation);
+            if (result.Error != null) return Failed(result.Error, result.Generation, result.EmptyMiss);
             var reply = new MeasureResult { Outcome = result.Outcome, Generation = result.Generation };
             if (result.Parent != null) reply.From = MeasureRole.Capture(result.Parent);
             if (result.Child != null)
@@ -159,8 +167,10 @@ namespace Scrapyard.Engine.Authoring
             if (Generation < 0) return false;
             if (Outcome == SelectionOutcome.Failed)
                 return From == null && Measured == null && Values == null && Reason == MeasureReason.None &&
+                    Failure > MeasureFailure.None && Failure <= MeasureFailure.Other &&
+                    (!EmptyMiss || request.Action == MeasureAction.From && Generation == 0 && Failure == MeasureFailure.Aim) &&
                     MeasureRequest.Text(Error, 1983);
-            if (Error != null) return false;
+            if (Error != null || EmptyMiss || Failure != MeasureFailure.None) return false;
             if (Outcome == SelectionOutcome.Cleared)
                 return request.Action == MeasureAction.Clear && Generation == 0 && From == null &&
                     Measured == null && Values == null && Reason == MeasureReason.None;

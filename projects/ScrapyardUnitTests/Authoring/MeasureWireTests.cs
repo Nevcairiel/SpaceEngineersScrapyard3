@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 using Scrapyard.Engine.Authoring;
 using Scrapyard.Engine.Commands;
 using Scrapyard.Engine.Reports;
@@ -44,6 +45,86 @@ namespace Scrapyard.UnitTests.Authoring
             _client.Last.Measured.Block = null;
             _client.Last.Measured.Cell = Vector3I.Zero;
             Assert.False(_client.Last.Measured.Valid());
+        }
+
+        [Theory]
+        [InlineData(MeasureAction.From, 0, MeasureFailure.SizeLimit)]
+        [InlineData(MeasureAction.From, 1, MeasureFailure.Aim)]
+        [InlineData(MeasureAction.Fixed, 0, MeasureFailure.Aim)]
+        public void MeasureWireRejectsInvalidEmptyMiss(MeasureAction action, long generation, MeasureFailure code)
+        {
+            var q = Ticket(action, action == MeasureAction.Fixed ? 1 : 0);
+            var reply = MeasureWire.Reply(q, new MeasureResult { Error = "Failed", Generation = generation, Failure = code });
+            Assert.NotNull(MeasureWire.ReadReply(reply, q));
+            reply[56] |= 128; // Empty From miss on the failure byte.
+            Assert.Null(MeasureWire.ReadReply(reply, q));
+        }
+
+        [Theory]
+        [InlineData(false, 0x85, "No target within 150 m.", "No clear target. Aim at a grid.")]
+        [InlineData(true, 0x08, "Detached grid. Aim at the original section of T/M\u00fchle.", "Detached grid. Aim at the original section.")]
+        public void MeasureWireVersionSixCarriesCodeAndExactPrivateDetail(bool detached, int flags, string detail, string caption)
+        {
+            var service = detached ? Warehouse() : _service;
+            _world.Target = detached ? Member(20) : null;
+            if (detached)
+            {
+                _record.Grids[2].Grid = -1;
+                _record.Grids[2].Structure = "T/M\u00fchle";
+            }
+            var selection = service.From(_local, _ray);
+            var result = MeasureResult.Capture(selection);
+            var q = Ticket(MeasureAction.From);
+            var bytes = Encoding.UTF8.GetBytes(detail);
+            // Version 6 uses a one-byte failure (bit 7 is empty From), then
+            // the two-byte little-endian UTF-8 count and the private explanation.
+            var expected = Encoding.ASCII.GetBytes("SYME").Concat(new byte[] { 6, 2 })
+                .Concat(q.Connection.ToByteArray()).Concat(q.Id.ToByteArray())
+                .Concat(new byte[] { 1, 0, 0, 0, 0, 0, 0, 0, 1, 0 }) // ticket 1, From, failed
+                .Concat(new byte[8]) // no generation
+                .Concat(new byte[] { (byte)flags, (byte)bytes.Length, 0 }).Concat(bytes).ToArray();
+            Assert.Equal(expected, MeasureWire.Reply(q, result));
+            var decoded = MeasureWire.ReadReply(expected, q);
+            Assert.Equal(selection.Code, decoded.Failure);
+            Assert.Equal(detail, decoded.Error);
+            Assert.Equal(caption, MeasureError.Caption(decoded.Failure, q.Action));
+            Assert.Equal(!detached, decoded.EmptyMiss);
+        }
+
+        [Fact]
+        public void MeasureWireMissingTrackingMatchesLocalAndGuestFailures()
+        {
+            _world.Online = true;
+            _world.Peer = new ReportPeer(Guid.NewGuid());
+            var server = new MeasureServer(null, id => _world.Peer, id => true, id => false, _world.Access.Guest,
+                (id, reply) => { _answers.Add(reply); return true; }, ex => throw ex);
+            var q = Ticket(MeasureAction.From);
+            q.Connection = Guid.Empty;
+            var local = server.Local(_local, q);
+            q.Connection = Connection;
+            server.Receive(9, false, 7, MeasureWire.Request(q));
+            server.Update();
+            var guest = MeasureWire.ReadReply(Assert.Single(_answers), q);
+            Assert.Equal(MeasureFailure.Unavailable, local.Failure);
+            Assert.Equal("Measurement needs active tracking.", local.Error);
+            Assert.Equal(local.Failure, guest.Failure);
+            Assert.Equal(local.Error, guest.Error);
+            Assert.False(guest.EmptyMiss);
+        }
+
+        [Fact]
+        public void MeasureWireStaleWatchCannotBecomeAnEmptyMiss()
+        {
+            Equip(false);
+            Parent();
+            _world.Watches.Last().Current = false;
+            _world.Target = null;
+            Press(Right);
+            Press(Left);
+            var request = MeasureWire.Read(_sent.Last(), Connection);
+            var result = MeasureWire.ReadReply(Answer(), request);
+            Assert.Equal(MeasureFailure.Aim, result.Failure);
+            Assert.False(result.EmptyMiss);
         }
 
         [Fact]

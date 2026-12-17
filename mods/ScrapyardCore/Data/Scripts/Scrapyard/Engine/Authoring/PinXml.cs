@@ -12,7 +12,6 @@ namespace Scrapyard.Engine.Authoring
     internal static class PinXml
     {
         private const double AngleTolerance = 1e-5;
-        private const string BadOffset = "The offset cannot be stored to within 1 mm. Move the pieces closer together.";
 
         internal static MeasuredPin Fixed(MatrixD local, MatrixD? parentLocal)
         {
@@ -22,20 +21,20 @@ namespace Scrapyard.Engine.Authoring
                 Forward = Vector(local.Forward),
                 Up = Vector(local.Up)
             };
-            if (xml.Offset == null) return MeasuredPin.Fail(BadOffset);
+            if (xml.Offset == null) return MeasuredPin.Fail(MeasureDetail.BadOffset);
             if (xml.Forward == null || xml.Up == null)
-                return MeasuredPin.Fail("The fixed rotation cannot be stored.");
+                return MeasuredPin.Fail(MeasureDetail.BadRotation);
             PinnedPlacement pin = Read(xml);
-            if (pin == null || !Near(pin.Offset, local.Translation)) return MeasuredPin.Fail(BadOffset);
+            if (pin == null || !Near(pin.Offset, local.Translation)) return MeasuredPin.Fail(MeasureDetail.BadOffset);
             MatrixD read = PlanJob.Local(pin);
             if (!((read.Up - local.Up).Length() <= AngleTolerance && (read.Forward - local.Forward).Length() <= AngleTolerance))
-                return MeasuredPin.Fail("The fixed rotation loses precision in XML.");
+                return MeasuredPin.Fail(MeasureDetail.RotationPrecision);
 
             if (parentLocal.HasValue)
             {
                 MatrixD before = local * parentLocal.Value, after = read * parentLocal.Value;
                 if (!before.IsValid() || !after.IsValid() || !SameTurn(PlanJob.PinnedTurn(before), PlanJob.PinnedTurn(after)))
-                    return MeasuredPin.Fail("Rounding this nearly vertical rotation would turn dependent ground placements.");
+                    return MeasuredPin.Fail(MeasureDetail.VerticalRounding);
             }
 
             return new MeasuredPin(pin, "<Pinned>\n" + Element("Offset", xml.Offset)
@@ -51,12 +50,12 @@ namespace Scrapyard.Engine.Authoring
                 Yaw = Number(degrees == 360 ? 0 : degrees),
                 Offset = Vector(offset, true)
             };
-            if (xml.Offset == null) return MeasuredPin.Fail(BadOffset);
-            if (xml.Yaw == null) return MeasuredPin.Fail("The ground heading cannot be stored.");
+            if (xml.Offset == null) return MeasuredPin.Fail(MeasureDetail.BadOffset);
+            if (xml.Yaw == null) return MeasuredPin.Fail(MeasureDetail.BadYaw);
             PinnedPlacement pin = Read(xml);
-            if (pin == null || !Near(pin.Offset, offset)) return MeasuredPin.Fail(BadOffset);
+            if (pin == null || !Near(pin.Offset, offset)) return MeasuredPin.Fail(MeasureDetail.BadOffset);
             if (!SameTurn(radians, Headings.FromDegrees(pin.Yaw)))
-                return MeasuredPin.Fail("The ground heading loses precision in XML.");
+                return MeasuredPin.Fail(MeasureDetail.YawPrecision);
             return new MeasuredPin(pin, "<Pinned OnGround=\"true\" Yaw=\"" + xml.Yaw + "\">\n"
                 + Element("Offset", xml.Offset) + "</Pinned>", note);
         }

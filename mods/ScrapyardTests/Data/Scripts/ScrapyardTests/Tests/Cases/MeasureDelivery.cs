@@ -122,6 +122,64 @@ namespace Scrapyard.Tests.Cases
                 ", got " + _last + " " + string.Join(" ", _errors));
         }
 
+        // Drive the real pick and clipboard paths through the same press edges as
+        // a client. Host and guest both use the same stationary grid fixtures.
+        public void Handheld(SelectionRay parent, SelectionRay fixedRay, SelectionRay groundRay, string fixedPin, string groundPin)
+        {
+            var focus = new ToolFocus { Body = _player, Item = new object(), Visible = true };
+            var tool = new ToolControls(_client, () => focus, (code, action) =>
+            {
+                if (code != MeasureFailure.None) _errors.Add(MeasureError.Caption(code, action));
+            });
+            _client.Update();
+            tool.Presented(true);
+            _last = null;
+            int copies = _copies, notifications = _notifications;
+            Click(tool, parent);
+            Click(tool, fixedRay);
+            if (_clipboard != fixedPin || !tool.Sent) throw new InvalidOperationException("Handheld Auto pin");
+            Click(tool, default(SelectionRay), true);
+            Click(tool, fixedRay);
+            if (_clipboard != fixedPin || tool.Placement != MeasureAction.Fixed) throw new InvalidOperationException("Handheld Fixed pin");
+            Click(tool, default(SelectionRay), true);
+            Click(tool, groundRay);
+            if (_clipboard != groundPin || tool.Placement != MeasureAction.Ground || _copies != copies + 3 ||
+                _notifications != notifications || _last != null || _errors.Count != 0)
+                throw new InvalidOperationException("Handheld Ground pin or feedback: " + string.Join(" ", _errors));
+        }
+
+        public void CheckHostFocusFailure(SelectionRay parent)
+        {
+            _ray = parent;
+            bool broadcast = true;
+            _last = null;
+            _chat.Entered("/sy measure from", ref broadcast);
+            if (broadcast || _server.Waiting != 1) throw new InvalidOperationException("Guest From was not queued");
+
+            var fault = new InvalidOperationException("Unavailable host focus");
+            var host = new MeasureClient(q => null, null, () => _player, () => true, null, null, null, null, null, null);
+            new ToolControls(host, () => { throw fault; }, (code, action) => { });
+            Exception caught = null;
+            ScrapyardSession.UpdateMeasurements(host, _server, ex => caught = ex, ex => _errors.Add(ex.Message));
+            host.Unload();
+            if (caught != fault || _errors.Count != 0 || _server.Waiting != 0 || _last == null ||
+                _client.Pending != ToolPending.None || _client.From == null || _client.Last != null)
+                throw new InvalidOperationException("Host focus failure interrupted guest selection");
+        }
+
+        private void Click(ToolControls tool, SelectionRay ray, bool placement = false)
+        {
+            _ray = ray;
+            tool.Sample(default(ToolButtons));
+            tool.Sample(new ToolButtons { Left = !placement, NewLeft = !placement, Right = placement,
+                NewRight = placement, Shift = placement });
+            for (int i = 0; i < 15; i++)
+            {
+                _client.Update();
+                _server.Update();
+            }
+        }
+
         public void Dispose()
         {
             _view.Unload();

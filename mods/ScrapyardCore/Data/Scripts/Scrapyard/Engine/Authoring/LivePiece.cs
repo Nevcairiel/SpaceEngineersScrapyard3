@@ -95,7 +95,7 @@ namespace Scrapyard.Engine.Authoring
 
         public long Member(int index) => _ids[index];
 
-        public bool FrameIssue { get; private set; }
+        public FrameProblem Problem { get; private set; }
         public FrameCheck Check { get; private set; }
         internal static string Label(string text)
         {
@@ -136,16 +136,22 @@ namespace Scrapyard.Engine.Authoring
 
         public static string Resolve(LiveGroup group, string use, ContentRegistry content, ClusterTable table, out LivePiece result, bool suggestParent = false)
         {
+            return ResolveForSelection(group, use, content, table, out result, suggestParent)?.Detail;
+        }
+
+        internal static MeasureError ResolveForSelection(LiveGroup group, string use, ContentRegistry content,
+            ClusterTable table, out LivePiece result, bool suggestParent = false)
+        {
             result = null;
-            if (content == null || table == null) return "Content or tracking unavailable.";
-            if (group == null || group.Grids.Count == 0 || group.Grids.Count > MaxGrids || group.Hit == 0)
-                return "Missing or oversized mechanical group.";
+            if (content == null || table == null) return MeasureError.NoContent;
+            if (group != null && group.Grids.Count > MaxGrids) return MeasureError.GridLimit;
+            if (group == null || group.Grids.Count == 0 || group.Hit == 0) return MeasureError.NoGroup;
             var piece = new LivePiece { Hit = group.Hit, Cell = group.Cell, Block = group.Cell.HasValue ? Label(group.Block) : null };
-            string failure = piece.Read(group, use, content, table, suggestParent);
+            var failure = piece.Read(group, use, content, table, suggestParent);
             if (failure != null) return failure;
             MatrixD world;
-            failure = PiecePose.Recover(piece.Pose, "Piece", out world);
-            if (failure != null) return failure;
+            string poseError = PiecePose.Recover(piece.Pose, "Piece", out world);
+            if (poseError != null) return MeasureError.Other(poseError);
             piece.World = world;
             result = piece;
             return null;
@@ -162,7 +168,7 @@ namespace Scrapyard.Engine.Authoring
                 foreach (var grid in group.Grids) original.Grids.Add(grid.Data);
                 measure = PieceMeasurer.Live(original, content.Structures[Key], new List<PieceProblem>());
                 point = Vector3D.Zero;
-                if (measure == null) return "Cannot measure the original build for support.";
+                if (measure == null) return MeasureDetail.OriginalSupport;
                 string error = PiecePose.Recover(measure.Grids[Pose.Reference].ToPiece, Pose.GridWorld, "Live support", out world);
                 if (error != null) return error;
             }
@@ -178,12 +184,12 @@ namespace Scrapyard.Engine.Authoring
             if (Check.Suggestion && !Check.Different && Check.Groups <= 1) Check = null;
         }
 
-        private string Read(LiveGroup group, string use, ContentRegistry content, ClusterTable table, bool suggestParent)
+        private MeasureError Read(LiveGroup group, string use, ContentRegistry content, ClusterTable table, bool suggestParent)
         {
             var grids = group.Grids;
             _ids = new long[grids.Count];
             _indices = new int[grids.Count];
-            foreach (var grid in grids) if (grid == null) return "Missing grid.";
+            foreach (var grid in grids) if (grid == null) return MeasureError.MissingGrid;
             grids.Sort((a, b) => a.Id.CompareTo(b.Id));
             bool anyStatic = false;
             int blocks = 0;
@@ -191,15 +197,15 @@ namespace Scrapyard.Engine.Authoring
             for (int j = 0; j < grids.Count; j++)
             {
                 var grid = grids[j];
-                if (grid.Id == 0 || (j > 0 && _ids[j - 1] == grid.Id)) return "Invalid or duplicate grid ID.";
+                if (grid.Id == 0 || (j > 0 && _ids[j - 1] == grid.Id)) return MeasureError.DuplicateGrid;
                 _ids[j] = grid.Id;
                 if (grid.Id == Hit) HitName = Label(grid.Name);
                 MatrixD rigid;
                 if (!PiecePose.Rigid(grid.World, out rigid) || !grid.Linear.IsValid() || !grid.Angular.IsValid())
-                    return "Invalid pose or motion on grid " + grid.Id + ".";
+                    return MeasureError.InvalidMotion(grid.Id);
                 grid.World = rigid;
                 if (grid.Data.Blocks.Count == 0 || grid.Data.Blocks.Count > MaxBlocks - blocks)
-                    return "Empty grid or more than 8192 blocks at grid " + grid.Id + ".";
+                    return MeasureError.BlockCount(grid.Data.Blocks.Count == 0, grid.Id);
                 blocks += grid.Data.Blocks.Count;
                 anyStatic |= grid.Data.Static;
                 Moving |= grid.Linear.LengthSquared() > 0.01 || grid.Angular.LengthSquared() > 0.0001;
@@ -208,44 +214,44 @@ namespace Scrapyard.Engine.Authoring
                 if (j == 0) record = found;
                 if (found != record)
                     return found == null || record == null
-                        ? "Scrapyard tracks only part of this build. It may have been damaged or modified. Try measuring an intact copy."
-                        : "These connected grids came from separate Scrapyard spawns. Disconnect them before measuring.";
+                        ? MeasureError.PartialTracking
+                        : MeasureError.JoinedSpawns;
                 if (found == null) continue;
-                if (row.Grid == -1) return "Detached grid. Aim at the original section of " + Label(row.Structure) + ".";
+                if (row.Grid == -1) return MeasureError.Detached(row.Structure);
                 if (row.Grid < 0 || row.Piece < 0 || string.IsNullOrEmpty(row.Structure))
-                    return "Detached or unidentified tracked grid " + grid.Id + ".";
+                    return MeasureError.UnknownTrackedGrid(grid.Id);
                 if (j == 0) { Cluster = record.Id; Piece = row.Piece; OwnerKey = row.Structure; }
-                if (row.Piece != Piece || row.Structure != OwnerKey) return "Grid " + grid.Id + " belongs to a different tracked piece.";
+                if (row.Piece != Piece || row.Structure != OwnerKey) return MeasureError.DifferentPiece(grid.Id);
                 _indices[j] = row.Grid;
             }
-            if (!group.Contains(Hit)) return "The selected grid left the group.";
+            if (!group.Contains(Hit)) return MeasureError.HitLeft;
 
             if (record != null)
             {
-                if (record.Placing) return "Wait for the tracked cluster to finish spawning.";
+                if (record.Placing) return MeasureError.StillSpawning;
                 StructureDef structure;
                 if (!content.Structures.TryGetValue(OwnerKey, out structure) || structure.Piece == null)
-                    return "Missing tracked definition or measure for " + Label(OwnerKey) + ".";
-                string failure = Tracked(grids, record, structure, anyStatic);
+                    return MeasureError.MissingDefinition(OwnerKey);
+                var failure = Tracked(grids, record, structure, anyStatic);
                 if (failure != null) return failure;
                 if (IsPart && use != null)
-                    return "This group spawns with " + Label(OwnerKey) + ". Split the prefab, reload, spawn both structures and measure again.";
+                    return MeasureError.EmbeddedOverride(OwnerKey);
             }
 
             if (use != null)
             {
-                if (string.IsNullOrWhiteSpace(use)) return "Supply a structure ID.";
+                if (string.IsNullOrWhiteSpace(use)) return MeasureError.MissingId;
                 string error;
                 string requested = ContentLookup.Key(content.Structures, use, "structure", out error, content.Log, Kinds.Structure);
-                if (requested == null) return Label(error);
-                if (record != null && requested != OwnerKey) return "The tracked frame belongs to " + Label(OwnerKey) + ".";
+                if (requested == null) return MeasureError.Other(Label(error));
+                if (record != null && requested != OwnerKey) return MeasureError.WrongFrame(OwnerKey);
                 Key = requested;
             }
             if (record != null && !IsPart) return null;
             return Live(grids, content, anyStatic, suggestParent);
         }
 
-        private string Live(List<LiveGrid> grids, ContentRegistry content, bool anyStatic, bool suggestParent)
+        private MeasureError Live(List<LiveGrid> grids, ContentRegistry content, bool anyStatic, bool suggestParent)
         {
             var data = new PrefabData();
             foreach (var grid in grids)
@@ -257,7 +263,7 @@ namespace Scrapyard.Engine.Authoring
                 for (int j = 0; j < snapshot.Blocks.Count; j++)
                 {
                     if (!snapshot.Blocks[j].Known || (j > 0 && snapshot.Blocks[j - 1].Min == snapshot.Blocks[j].Min))
-                        return "Unknown or overlapping live block on grid " + grid.Id + ".";
+                        return MeasureError.InvalidBlock(grid.Id);
                 }
                 data.Grids.Add(snapshot);
             }
@@ -266,10 +272,10 @@ namespace Scrapyard.Engine.Authoring
             if (Key != null) Check = new FrameCheck();
             string candidate = Key == null && !IsPart && suggestParent ? FrameCheck.Match(content, grids[main].Name) : null;
             var frame = Key == null ? new StructureDef() : content.Structures[Key];
-            if (Key != null && frame.Piece == null) return "No measure for " + Label(Key) + ".";
+            if (Key != null && frame.Piece == null) return MeasureError.MissingMeasure(Key);
             var live = Key == null ? PieceMeasurer.Live(data, frame, problems)
                 : FrameCheck.Process(data, main, frame, content, problems, Check);
-            if (live == null) return "Cannot measure this group. Check removal rules and the main grid.";
+            if (live == null) return MeasureError.NoLiveMeasure;
             if (candidate != null && MeasureRequest.Text(candidate, 1024))
             {
                 var proposed = content.Structures[candidate];
@@ -295,20 +301,23 @@ namespace Scrapyard.Engine.Authoring
                     Check.Excluded > 0 ? "Support uses the original build, including excluded blocks." :
                     "Live placement uses the named structure's rules.";
             }
-            FrameIssue = problems.Count != 0;
-            if (FrameIssue) Warning += " " + Label(problems[0].Text);
+            if (problems.Count != 0)
+            {
+                Problem = problems[0].Frame;
+                Warning += " " + Label(problems[0].Text);
+            }
             Reference = grids[main].Id;
             Pose = new PiecePose(live, main, grids[main].World, anyStatic || frame.ForceStatic || (frame.Piece != null && frame.Piece.HasStatic));
             return null;
         }
 
-        private string Tracked(List<LiveGrid> grids, ClusterRecord record, StructureDef def, bool anyStatic)
+        private MeasureError Tracked(List<LiveGrid> grids, ClusterRecord record, StructureDef def, bool anyStatic)
         {
             var measure = def.Piece;
             int reference = MeasurementReference(measure);
-            if (reference < 0) return "Missing measurement reference for " + Label(OwnerKey) + ".";
+            if (reference < 0) return MeasureError.MissingReference(OwnerKey);
             var components = measure.Grids[reference].Static ? measure.Components : null;
-            if (components != null && components.Length != measure.Grids.Count) return "Invalid prefab group data.";
+            if (components != null && components.Length != measure.Grids.Count) return MeasureError.InvalidComponents;
 
             var seen = new HashSet<int>();
             for (int j = 0; j < grids.Count; j++)
@@ -317,13 +326,13 @@ namespace Scrapyard.Engine.Authoring
                 var grid = grids[j];
                 var original = index < measure.Grids.Count ? measure.Grids[index] : null;
                 if (original == null || original.Blocks <= 0 || original.Large != grid.Data.Large || !seen.Add(index))
-                    return "Grid " + grid.Id + " does not match " + Label(OwnerKey) + " at prefab index " + index + ".";
+                    return MeasureError.GridMismatch(grid.Id, OwnerKey, index);
                 if (original.Static && !grid.Data.Static)
-                    return "An authored static grid was converted to a ship. Restore it before measuring.";
+                    return MeasureError.ConvertedBase;
                 if (components != null)
                 {
                     if (j == 0) Component = components[index];
-                    if (Component != components[index]) return "Separate prefab groups have been joined.";
+                    if (Component != components[index]) return MeasureError.JoinedGroups;
                 }
                 if (index == reference)
                 {
@@ -341,23 +350,23 @@ namespace Scrapyard.Engine.Authoring
             for (int j = 0; j < measure.Grids.Count; j++)
             {
                 var original = measure.Grids[j];
-                if (original == null) return "Missing prefab grid " + j + " of " + Label(OwnerKey) + ".";
+                if (original == null) return MeasureError.MissingPrefabGrid(j, OwnerKey);
                 if (original.Blocks <= 0) continue;
                 if (j != reference && original.Blocks < original.BlocksInFile) onlyBaseLostBlocks = false;
                 PrefabGrids++;
                 if (components != null && components[j] == j) PrefabGroups++;
                 if ((components == null || components[j] == Component) && !seen.Contains(j))
-                    return "Missing prefab grid " + j + " of " + Label(OwnerKey) + ".";
+                    return MeasureError.MissingPrefabGrid(j, OwnerKey);
             }
 
-            string failure = CheckRecord(record, measure, reference, components, seen, onlyBaseLostBlocks, grids);
+            var failure = CheckRecord(record, measure, reference, components, seen, onlyBaseLostBlocks, grids);
             if (failure != null) return failure;
             if (components != null && components[reference] != Component)
             {
                 Source = FrameSource.PrefabGroup;
                 return null;
             }
-            if (Pose == null) return "Missing measurement reference for " + Label(OwnerKey) + ".";
+            if (Pose == null) return MeasureError.MissingReference(OwnerKey);
             Source = FrameSource.Tracked;
             Key = OwnerKey;
             Name = Label(Key);
@@ -369,7 +378,7 @@ namespace Scrapyard.Engine.Authoring
             return null;
         }
 
-        private string CheckRecord(ClusterRecord record, PieceMeasure measure, int reference, int[] components,
+        private MeasureError CheckRecord(ClusterRecord record, PieceMeasure measure, int reference, int[] components,
             HashSet<int> seen, bool onlyBaseLostBlocks, List<LiveGrid> grids)
         {
             var basis = measure.Grids[reference];
@@ -383,27 +392,27 @@ namespace Scrapyard.Engine.Authoring
                 if (row.Piece != Piece) continue;
                 int index = row.Grid;
                 if (row.Structure != OwnerKey || row.EntityId == 0 || !entities.Add(row.EntityId))
-                    return "Conflicting tracking row for grid " + row.EntityId + ".";
+                    return MeasureError.ConflictingRecord(row.EntityId);
                 if (index == -1)
                 {
                     fragments++;
                     if (!onlyBaseLostBlocks || PrefabGroups <= 1 || fragments >= basis.Blocks)
-                        return "Unidentified fragment outside the selected group.";
+                        return MeasureError.UnknownFragment;
                     continue;
                 }
                 if (index < 0 || index >= measure.Grids.Count || measure.Grids[index].Blocks <= 0 || !indices.Add(index))
-                    return "Invalid prefab index for tracked grid " + row.EntityId + ".";
+                    return MeasureError.InvalidIndex(row.EntityId);
                 if ((components == null || components[index] == Component) && Array.IndexOf(_ids, row.EntityId) < 0)
-                    return "Tracked grid " + row.EntityId + " is outside the mechanical group.";
+                    return MeasureError.OutsideGroup(row.EntityId);
             }
             if (fragments > 0)
             {
-                if (!indices.Contains(reference)) return "Missing original static grid for detached fragments.";
+                if (!indices.Contains(reference)) return MeasureError.MissingBase;
                 int position = Array.IndexOf(_indices, reference);
                 if (position >= 0 && grids[position].Data.Blocks.Count > basis.Blocks - fragments)
-                    return "The detached fragments do not match the static grid.";
+                    return MeasureError.MismatchedFragments;
             }
-            return seen.IsSubsetOf(indices) ? null : "The tracking record changed during selection.";
+            return seen.IsSubsetOf(indices) ? null : MeasureError.TrackingChanged;
         }
 
         private static int CompareBlocks(BlockData a, BlockData b)

@@ -14,46 +14,51 @@ namespace Scrapyard.Game.Authoring
         private MeasureResult _last;
         public RectangleF Strip, Details;
 
-        public ToolHud()
-        {
-            // The chat actions are available even before handheld input is connected.
-            _strip.Layout.Add(null, MeasurePanel.Cyan, "SY Authoring Tool", MeasurePanel.White, .88f);
-            _strip.Layout.Add(null, MeasurePanel.Cyan, "/sy measure from     /sy measure", MeasurePanel.Cyan, .7f);
-        }
+        private bool _child, _uncertain, _sent;
+        private ToolPending _pending;
+        private MeasureAction _placement;
 
-        public void Draw(AuthoringTool tool, MeasureClient client, RectangleF alert)
+        public bool Draw(ToolControls tool, MeasureClient client, RectangleF alert)
         {
             Strip = Details = default(RectangleF);
-            var session = MyAPIGateway.Session;
-            var camera = session?.Camera;
-            var gui = MyAPIGateway.Gui;
-            if (camera == null || !tool.Equipped() || gui == null ||
-                !MeasurePanel.Visible(session.Config.HudState, gui.ChatEntryVisible, gui.IsCursorVisible, gui.ActiveGamePlayScreen) ||
-                !HudPanel.Available)
+            var camera = MyAPIGateway.Session?.Camera;
+            if (camera == null || !client.Authorized() || !tool.Check(false) || !HudPanel.Available)
             {
                 _strip.Layout.Invalidate();
                 _details.Layout.Invalidate();
-                return;
+                return false;
             }
             var size = camera.ViewportSize;
             var offset = camera.ViewportOffset;
-            if (!size.IsValid() || !offset.IsValid()) return;
-            var from = client != null && client.CanDraw ? client.From : null;
-            var last = from != null ? client.Last : null;
-            if (from != _from || last != _last)
+            if (!size.IsValid() || !offset.IsValid()) return false;
+            var from = client.From;
+            var last = client.Last;
+            if (from != _from || last != _last || _child != tool.Child || _placement != tool.Placement ||
+                _pending != client.Pending || _sent != tool.Sent || _uncertain != client.Uncertain)
             {
-                MeasurePanel.Populate(_details.Layout, from, last);
+                MeasurePanel.Strip(_strip.Layout, tool.Child, from != null, tool.Placement, client.Pending);
+                MeasurePanel.Populate(_details.Layout, from, last, tool.Sent, client.Uncertain, tool.Child);
                 _from = from;
                 _last = last;
+                _child = tool.Child;
+                _placement = tool.Placement;
+                _pending = client.Pending;
+                _sent = tool.Sent;
+                _uncertain = client.Uncertain;
             }
-            float width = (float)Math.Min(size.X - 32, Math.Max(500, Math.Ceiling(size.Y * 500 / 1080)));
-            if (!_strip.Layout.Prepare(size, 16, width, alert)) return;
+            float width = (float)Math.Min(size.X - 32, Math.Max(520, Math.Ceiling(size.Y * 520 / 1080)));
+            if (!_strip.Layout.Prepare(size, 16, width, alert)) return false;
             var strip = _strip.Layout.Bounds;
-            bool details = from != null && _details.Layout.Prepare(size, strip.Bottom + 8, width, alert);
-            if (!_strip.Draw(offset, MeasurePanel.Cyan)) return;
+            bool details = _details.Layout.Count != 0;
+            if (details && !_details.Layout.Prepare(size, strip.Bottom + 8, width, alert)) return false;
+            if (!_strip.Draw(offset, MeasurePanel.Cyan)) return false;
             Strip = strip;
-            if (details && _details.Draw(offset, MeasurePanel.Amber, client.PreviewFraction))
+            if (details)
+            {
+                if (!_details.Draw(offset, MeasurePanel.Amber, client.PreviewFraction)) return false;
                 Details = _details.Layout.Bounds;
+            }
+            return true;
         }
     }
 }

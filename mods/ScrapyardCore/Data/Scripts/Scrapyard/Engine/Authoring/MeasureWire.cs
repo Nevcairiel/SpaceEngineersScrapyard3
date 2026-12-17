@@ -1,5 +1,6 @@
 using System;
 using Scrapyard.Engine.Reports;
+using Scrapyard.Engine.Prefabs;
 using VRageMath;
 
 namespace Scrapyard.Engine.Authoring
@@ -8,7 +9,7 @@ namespace Scrapyard.Engine.Authoring
     // The local host never enters this codec.
     public static class MeasureWire
     {
-        private const byte Ask = 1, Answer = 2, Lost = 3, Denial = 4, Access = 5, Preview = 6, Version = 5;
+        private const byte Ask = 1, Answer = 2, Lost = 3, Denial = 4, Access = 5, Preview = 6, Version = 6;
         private const int Prefix = 22, Ticket = Prefix + 25;
         private const int Limit = ReportWire.MaxPacket;
 
@@ -104,7 +105,11 @@ namespace Scrapyard.Engine.Authoring
             w.Header(q);
             w.Put((int)result.Outcome, 1);
             w.Put(result.Generation);
-            if (result.Error != null) w.Text(result.Error);
+            if (result.Error != null)
+            {
+                w.Put((int)result.Failure | (result.EmptyMiss ? 128 : 0), 1);
+                w.Text(result.Error);
+            }
             if (result.From != null) w.Role(result.From);
             if (result.Measured != null)
             {
@@ -133,7 +138,12 @@ namespace Scrapyard.Engine.Authoring
                 var result = new MeasureResult { Outcome = (SelectionOutcome)r.Get(1), Generation = r.Get() };
                 switch (result.Outcome)
                 {
-                    case SelectionOutcome.Failed: result.Error = r.Text(1983); break;
+                    case SelectionOutcome.Failed:
+                        int failure = (int)r.Get(1);
+                        result.EmptyMiss = (failure & 128) != 0;
+                        result.Failure = (MeasureFailure)(failure & 127);
+                        result.Error = r.Text(1983);
+                        break;
                     case SelectionOutcome.Cleared: break;
                     case SelectionOutcome.Selected: result.From = r.Role(); break;
                     case SelectionOutcome.MeasuredOnly:
@@ -208,7 +218,7 @@ namespace Scrapyard.Engine.Authoring
             public void Role(MeasureRole v)
             {
                 Put((int)v.Source, 1); Put((int)v.Notice, 1);
-                Put((v.Moving ? 1 : 0) | (v.RequiresGround ? 2 : 0) | (v.Cell.HasValue ? 4 : 0) | (v.Check == null ? 0 : 8) | (v.FrameIssue ? 16 : 0), 1);
+                Put((v.Moving ? 1 : 0) | (v.RequiresGround ? 2 : 0) | (v.Cell.HasValue ? 4 : 0) | (v.Check == null ? 0 : 8) | ((int)v.Problem << 4), 1);
                 Put(v.Hit); Put(v.Reference); Put(v.Cluster);
                 if (v.Cell.HasValue)
                 {
@@ -306,8 +316,7 @@ namespace Scrapyard.Engine.Authoring
             {
                 var v = new MeasureRole { Source = (FrameSource)Get(1), Notice = (FrameNotice)Get(1) };
                 int flags = (int)Get(1);
-                if (flags > 31) throw new ArgumentException();
-                v.FrameIssue = (flags & 16) != 0;
+                v.Problem = (FrameProblem)(flags >> 4);
                 v.Moving = (flags & 1) != 0; v.RequiresGround = (flags & 2) != 0;
                 v.Hit = Get(); v.Reference = Get(); v.Cluster = Get();
                 if ((flags & 4) != 0) v.Cell = new Vector3I((int)Get(4), (int)Get(4), (int)Get(4));

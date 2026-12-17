@@ -8,7 +8,8 @@ namespace Scrapyard.Engine.Hud
     {
         public struct Row
         {
-            public string Label, Text, Fitted;
+            public string Label, Text, Fitted, ColumnSample;
+            public float LabelSize => Right ? Scale : LabelScale;
             public Color Accent, Colour;
             public float Scale, Y, X, LabelY, Height;
             public bool Optional, Right, Visible;
@@ -50,7 +51,7 @@ namespace Scrapyard.Engine.Hud
         }
 
         public void Add(string label, Color accent, string text, Color colour, float scale,
-            bool optional = false, int suffix = -1, bool right = false)
+            bool optional = false, int suffix = -1, bool right = false, string columnSample = null)
         {
             Invalidate();
             if (Count == Rows.Length)
@@ -64,7 +65,7 @@ namespace Scrapyard.Engine.Hud
                 Count--;
             }
             Rows[Count++] = new Row { Label = Literal(label), Accent = accent, Text = Literal(text),
-                Colour = colour, Scale = scale, Optional = optional, Suffix = suffix, Right = right };
+                Colour = colour, Scale = scale, Optional = optional, Suffix = suffix, Right = right, ColumnSample = columnSample };
         }
 
         private static string Literal(string value)
@@ -86,7 +87,8 @@ namespace Scrapyard.Engine.Hud
         private bool Fit(ref Row row, float width, float column)
         {
             if (string.IsNullOrEmpty(row.Text) || !(row.Scale > 0 && row.Scale <= 4)) return false;
-            var label = row.Label == null ? Vector2.Zero : _measure(row.Label, LabelScale);
+            var label = row.Label == null ? Vector2.Zero : _measure(row.Label, row.LabelSize);
+            if (row.Right) column = label.X;
             if (row.Label != null && (!Good(label) || label.X > column)) return false;
             float start = Pad + _indent + (row.Label == null ? 0 : column + 14);
             float room = width - Pad - start;
@@ -133,9 +135,11 @@ namespace Scrapyard.Engine.Hud
                 bottom = Math.Min(bottom, reserved.Y - 4);
             float column = 0;
             for (int i = 0; i < Count; i++)
-                if (Rows[i].Label != null)
+                if (Rows[i].Label != null && !Rows[i].Right)
                 {
                     var extent = _measure(Rows[i].Label, LabelScale);
+                    if (Rows[i].ColumnSample != null)
+                        extent.X = Math.Max(extent.X, _measure(Rows[i].ColumnSample, LabelScale).X);
                     if (Rows[i].Optional && (!Good(extent) || extent.X > width / 3)) continue;
                     column = Math.Max(column, extent.X);
                 }

@@ -109,10 +109,13 @@ namespace Scrapyard.Engine.Prefabs
         public List<string> BlockTypes = new List<string>();
     }
 
+    public enum FrameProblem : byte { None, Controls, Pivot, Other }
+
     /// <summary>Something wrong with a structure's prefab. An error means it can't be measured.</summary>
     public struct PieceProblem
     {
         public bool IsError;
+        public FrameProblem Frame;
         public string Text;
     }
 }

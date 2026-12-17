@@ -30,6 +30,7 @@ namespace Scrapyard.Engine.Authoring
         private readonly Action<Exception> _fault;
         private readonly List<Work> _queue = new List<Work>();
         private readonly Dictionary<ulong, Receipt> _receipts = new Dictionary<ulong, Receipt>();
+        private readonly List<ulong> _revoked = new List<ulong>();
         private long _tick, _localNumber;
         private ulong _executing;
         private Receipt _deferred;
@@ -96,14 +97,14 @@ namespace Scrapyard.Engine.Authoring
         {
             if (_closed || owner == null || owner.Session is ReportPeer || request.Connection != Guid.Empty ||
                 !request.Valid() || request.Number <= _localNumber)
-                return MeasureResult.Failed("Measurement unavailable. Check admin access.");
+                return MeasureResult.Failed(MeasureError.InvalidOwner);
             _localNumber = request.Number;
             return Execute(owner, request);
         }
 
         private MeasureResult Execute(SelectionOwner owner, MeasureRequest request)
         {
-            if (_selection == null) return MeasureResult.Failed("Measurement needs active tracking.");
+            if (_selection == null) return MeasureResult.Failed(MeasureError.NoTracking);
             _executing = owner.Id;
             try
             {
@@ -113,27 +114,28 @@ namespace Scrapyard.Engine.Authoring
                 else
                 {
                     if (_selection.CurrentGeneration(owner) != request.Generation)
-                        return MeasureResult.Failed("The parent changed. Use /sy measure from again.");
+                        return MeasureResult.Failed(MeasureError.ParentChanged);
                     var mode = request.Action == MeasureAction.Auto ? PinMode.Auto :
                         request.Action == MeasureAction.Ground ? PinMode.Ground : PinMode.Fixed;
                     result = _selection.Measure(owner, request.Ray, mode, request.Use);
                 }
+                // Cover an installed watch even if capture or reply packing fails.
+                if (result.Outcome == SelectionOutcome.Selected)
+                    _receipts[owner.Id] = new Receipt { Owner = owner, Generation = result.Generation, From = request.Id };
                 var answer = MeasureResult.Capture(result);
-                if (!answer.Valid(request)) return Failure(owner, request, "Invalid or oversized measurement.");
-                if (answer.Outcome == SelectionOutcome.Selected)
-                    _receipts[owner.Id] = new Receipt { Owner = owner, Generation = answer.Generation, From = request.Id };
+                if (!answer.Valid(request)) return Failure(owner, request, MeasureError.InvalidResult);
                 if (answer.From != null) TraceHit?.Invoke(request.Action, answer.Measured ?? answer.From);
                 return answer;
             }
             catch (Exception ex)
             {
                 _fault(ex);
-                return Failure(owner, request, "Measurement failed. Check the world log.");
+                return Failure(owner, request, MeasureError.ServerFault);
             }
             finally { _executing = 0; }
         }
 
-        private MeasureResult Failure(SelectionOwner owner, MeasureRequest request, string error)
+        private MeasureResult Failure(SelectionOwner owner, MeasureRequest request, MeasureError error)
         {
             return MeasureResult.Failed(error, request.Child ? _selection.CurrentGeneration(owner) : 0);
         }
@@ -154,7 +156,12 @@ namespace Scrapyard.Engine.Authoring
             if (!_admin(sender))
             {
                 Revoke(sender);
-                if (_refuse(sender)) _send(sender, MeasureWire.Deny(peer.Key));
+                if (_refuse(sender))
+                {
+                    var denied = MeasureWire.Read(data, peer.Key);
+                    _send(sender, denied == null ? MeasureWire.Deny(peer.Key) : MeasureWire.Reply(denied,
+                        MeasureResult.Failed(MeasureError.AdminsOnly)));
+                }
                 return;
             }
             var request = MeasureWire.Read(data, peer.Key);
@@ -169,7 +176,7 @@ namespace Scrapyard.Engine.Authoring
                 {
                     peer.NextBusy = _tick + 15;
                     long generation = _selection?.CurrentGeneration(owner) ?? 0;
-                    Send(owner, request, MeasureResult.Failed("Measurement busy. Try again.", generation));
+                    Send(owner, request, MeasureResult.Failed(MeasureError.Busy, generation));
                 }
                 return;
             }
@@ -193,7 +200,7 @@ namespace Scrapyard.Engine.Authoring
         {
             if (!Current(owner, q)) return;
             var bytes = MeasureWire.Reply(q, result) ?? MeasureWire.Reply(q,
-                Failure(owner, q, "Measurement too long. Shorten grid names."));
+                Failure(owner, q, MeasureError.ReplyTooLong));
             _send(owner.Id, bytes);
         }
 
@@ -202,6 +209,14 @@ namespace Scrapyard.Engine.Authoring
             if (_closed) return;
             FlushLoss();
             _tick++;
+            // A one-tick demotion must invalidate selections and queued work even
+            // between topology sweeps. Do not enumerate players or read grids here.
+            _revoked.Clear();
+            foreach (var receipt in _receipts)
+                if (!_admin(receipt.Key)) _revoked.Add(receipt.Key);
+            foreach (var item in _queue)
+                if (!_admin(item.Owner.Id)) _revoked.Add(item.Owner.Id);
+            foreach (var id in _revoked) Revoke(id);
             if (_queue.Count == 0) return;
             var work = _queue[0];
             _queue.RemoveAt(0);

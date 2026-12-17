@@ -47,24 +47,24 @@ namespace Scrapyard.Engine.Authoring
         }
 
         // A non-grid in front blocks the view. Never skip past it looking for a grid.
-        public static string First(List<SurfaceHit> hits, Vector3D start, Vector3D end, out int index)
+        public static MeasureError First(List<SurfaceHit> hits, Vector3D start, Vector3D end, out int index)
         {
             index = -1;
-            if (hits.Count > MaxHits) return "Too many camera hits.";
+            if (hits.Count > MaxHits) return MeasureError.TooManyHits;
             for (int j = 0; j < hits.Count; j++)
             {
                 var hit = hits[j];
-                if (!Valid(hit, start, end)) return "Could not identify the first object in view. Try a different angle.";
+                if (!Valid(hit, start, end)) return MeasureError.InvalidHit;
                 if (hit.Kind == SurfaceKind.Self) continue;
                 if (index < 0 || hit.Fraction < hits[index].Fraction) index = j;
             }
-            if (index < 0) return "No target within 150 m.";
+            if (index < 0) return MeasureError.NoTarget;
             var first = hits[index];
-            if (first.Kind != SurfaceKind.Grid || first.Id == 0) return "Another object blocks the target.";
+            if (first.Kind != SurfaceKind.Grid || first.Id == 0) return MeasureError.Obstructed;
             foreach (var hit in hits)
                 if (hit.Kind != SurfaceKind.Self && (hit.Id != first.Id || hit.Kind != first.Kind)
                     && (hit.Fraction - first.Fraction) * 150 <= 0.003)
-                    return "Two surfaces meet under the crosshair. Aim farther from the edge.";
+                    return MeasureError.EdgeHit;
             return null;
         }
     }

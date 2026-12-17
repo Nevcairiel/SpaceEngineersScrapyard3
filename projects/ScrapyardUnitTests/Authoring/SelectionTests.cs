@@ -58,7 +58,14 @@ namespace Scrapyard.UnitTests.Authoring
                     id => !Denied, id => { Peers++; return Peer; });
             }
             public bool Allowed(SelectionOwner owner) => Access.Current(owner);
-            public Vector3D Down(Vector3D point) { Gravity++; GravityPoint = point; return DownAxis; }
+            public Action OnDown;
+            public Vector3D Down(Vector3D point)
+            {
+                OnDown?.Invoke();
+                Gravity++;
+                GravityPoint = point;
+                return DownAxis;
+            }
             public GroundMap Map(Vector3D parent, Vector3D child, long body)
             {
                 MapFrom = parent;
@@ -89,11 +96,11 @@ namespace Scrapyard.UnitTests.Authoring
                 hits.Add(new SurfaceHit { Fraction = f, Point = start + (end - start) * f,
                     Id = own ? Target.Hit : 999, Kind = own ? SurfaceKind.Grid : SupportType, Normal = Vector3D.Up });
             }
-            public string Pick(SelectionOwner owner, Vector3D start, Vector3D end, out LiveGroup group)
+            public MeasureError Pick(SelectionOwner owner, Vector3D start, Vector3D end, out LiveGroup group)
             {
                 Reads++;
                 group = Target;
-                return group == null ? "Miss" : null;
+                return group == null ? MeasureError.NoTarget : null;
             }
             public IParentWatch Watch(LiveGroup group)
             {
@@ -101,11 +108,11 @@ namespace Scrapyard.UnitTests.Authoring
                 Watches.Add(watch);
                 return watch;
             }
-            public string Refresh(IParentWatch watch, long hit, out LiveGroup group)
+            public MeasureError Refresh(IParentWatch watch, long hit, out LiveGroup group)
             {
                 Reads++;
                 group = Parent;
-                return group == null ? "Missing parent" : null;
+                return group == null ? MeasureError.GridGone : null;
             }
         }
 
@@ -150,6 +157,27 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Null(_service.Clear(_local).Failure);
             Assert.Null(_service.Clear(_local).Failure);
             Assert.Equal(1, _world.Watches.Single().Stops);
+        }
+
+        [Fact]
+        public void SelectionFailuresKeepContextWithoutChangingTheHudCategory()
+        {
+            var selected = Select();
+            _world.Target.Grids[0].Data.Blocks.Clear();
+            var empty = _service.Measure(_local, _ray);
+            Assert.Equal(MeasureFailure.Other, empty.Code);
+            Assert.Contains("empty", empty.Failure);
+            _world.Target = SupportTests.Grid(2, 91);
+            var oversized = _service.Measure(_local, _ray);
+            Assert.Equal(MeasureFailure.SizeLimit, oversized.Code);
+            Assert.Contains("8192 blocks at grid 2", oversized.Failure);
+            Assert.Equal(selected.Generation, oversized.Generation);
+            _world.Parent = null;
+            var lost = _service.Measure(_local, _ray);
+            Assert.Equal(MeasureFailure.ParentLost, lost.Code);
+            Assert.Contains("selected grid is gone", lost.Failure);
+            Assert.Contains("/sy measure from", lost.Failure);
+            Assert.Equal(0, lost.Generation);
         }
 
         [Fact]

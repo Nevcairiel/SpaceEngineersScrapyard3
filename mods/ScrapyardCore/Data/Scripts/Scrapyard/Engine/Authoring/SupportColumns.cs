@@ -56,7 +56,7 @@ namespace Scrapyard.Engine.Authoring
             foreach (var grid in group.Grids)
             {
                 var box = grid.SupportBounds();
-                if (!box.HasValue) { Failure = "Missing support geometry."; return; }
+                if (!box.HasValue) { Failure = MeasureDetail.MissingGeometry; return; }
                 var local = new BoundingBoxD(box.Value.Min, box.Value.Max);
                 for (int i = 0; i < 8; i++) Bounds.Include(Vector3D.Transform(local.GetCorner(i), grid.World));
             }
@@ -99,9 +99,9 @@ namespace Scrapyard.Engine.Authoring
                         item.EdgeB = Vector3D.TransformNormal((Vector3D)Base6Directions.GetIntVector(block.Up), grid.World) * cell;
                     }
                     item.Depth = Depth(item.Centre) + Half(item);
-                    if (item.Wheel && ++wheels > 8) { Failure = "More than eight wheels."; return; }
+                    if (item.Wheel && ++wheels > 8) { Failure = MeasureDetail.TooManyWheels; return; }
                     if ((item.Gear || item.Connector) && ++fittings > 32)
-                    { Failure = "Too many possible attachment points."; return; }
+                    { Failure = MeasureDetail.TooManyAttachments; return; }
                     if (!_binned || item.Wheel || item.Gear || item.Connector) Expand(item);
                     else
                     {

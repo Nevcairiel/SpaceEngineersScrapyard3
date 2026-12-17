@@ -219,7 +219,7 @@ namespace Scrapyard.Engine.Prefabs
                 Warning(problems, live
                     ? "Several equally good controls face different ways. Using the first. Set Up and Forward on the structure to choose."
                     : "the prefab has several blocks that are equally good to take its orientation from, and they face different ways. The first is used ("
-                    + piece.SourceBlock + "). Set Up and Forward on the structure to choose");
+                    + piece.SourceBlock + "). Set Up and Forward on the structure to choose", FrameProblem.Controls);
             }
 
             return pick.Rotation;
@@ -259,7 +259,7 @@ namespace Scrapyard.Engine.Prefabs
             if (structure.Pivot != null && piece.Box.Distance(Vector3.Zero) > PivotTolerance)
             {
                 Warning(problems, "Pivot: the pivot lies outside the footprint box. Check the signs and axes of Pivot"
-                    + (structure.Footprint == null ? "" : " and Footprint") + ": y is up and -z is forward");
+                    + (structure.Footprint == null ? "" : " and Footprint") + ": y is up and -z is forward", FrameProblem.Pivot);
             }
 
             MatrixD fromFile = toOriented;
@@ -321,9 +321,9 @@ namespace Scrapyard.Engine.Prefabs
             return null;
         }
 
-        private static void Warning(List<PieceProblem> problems, string text)
+        private static void Warning(List<PieceProblem> problems, string text, FrameProblem frame = FrameProblem.Other)
         {
-            problems.Add(new PieceProblem { Text = text });
+            problems.Add(new PieceProblem { Text = text, Frame = frame });
         }
     }
 }

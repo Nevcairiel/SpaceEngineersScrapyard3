@@ -8,7 +8,6 @@ namespace Scrapyard.Engine.Authoring
     // One session and one delivery path. A host never consults a peer or a network sender.
     public sealed class MeasureClient
     {
-        private const string Again = "Select the parent with /sy measure from.";
         private readonly Func<MeasureRequest, MeasureResult> _local;
         private readonly Func<Guid> _connection;
         private readonly Func<object> _player;
@@ -19,6 +18,28 @@ namespace Scrapyard.Engine.Authoring
         private readonly Action _cancelReport;
         private MeasureRequest _pending;
         private MeasureDrawing _members;
+        private bool _toolRequest, _toolParent, _quiet;
+        internal ToolControls Controls;
+        internal long Tick => _tick;
+        internal long Revision { get; private set; }
+        public bool Uncertain { get; private set; }
+        public ToolPending Pending => _pending == null ? ToolPending.None : !_toolRequest ?
+            ToolPending.Chat : _pending.Child ? ToolPending.Child : ToolPending.From;
+
+        internal bool Authorized() => Refresh();
+
+        internal void LeaveTool(bool lostBody)
+        {
+            if (_pending == null || !_toolRequest) return;
+            if (_pending.Child) CancelCopy();
+            else if (lostBody)
+            {
+                _pending = null;
+                Forget(true);
+            }
+            else _quiet = true;
+        }
+
         public Action AfterLocal;
         // Refresh can replace one admin with another and clear the previous selection.
         public bool CanDraw
@@ -65,8 +86,12 @@ namespace Scrapyard.Engine.Authoring
             _cancelReport = cancelReport;
         }
 
-        private void Forget()
+        private void Forget(bool uncertain)
         {
+            Revision++;
+            Uncertain = uncertain;
+            _toolParent = false;
+            Controls?.Forget();
             Generation = 0;
             _from = Guid.Empty;
             From = null;
@@ -83,7 +108,9 @@ namespace Scrapyard.Engine.Authoring
             if (player != _current || key != _key || (_wasAdmin && !admin))
             {
                 _pending = null;
-                Forget();
+                if (_wasAdmin) _cancelReport();
+                Forget(false);
+                Controls?.Reset();
                 _accessUntil = 0;
                 _current = player;
                 _key = key;
@@ -96,49 +123,80 @@ namespace Scrapyard.Engine.Authoring
         {
             if (_closed) return;
             _tick++;
-            if (_pending == null && From == null) return;
-            Refresh();
-            if (_pending != null && _tick >= _deadline) Fail("Measurement timed out.");
-            if (Last != null && _tick >= _preview) Last = null;
+            if (_pending == null && From == null && Controls == null) return;
+            if (!Refresh()) return;
+            // Input can cancel a pick on its deadline. A focus fault must still let the clocks run.
+            try { Controls?.Update(); }
+            finally
+            {
+                if (_pending != null && _tick >= _deadline) Fail(MeasureError.Timeout);
+                if (Last != null && _tick >= _preview) Last = null;
+            }
         }
 
         public void CancelCopy()
         {
+            Revision++;
             if (_pending != null && _pending.Child) _pending = null;
         }
 
         private void Error(string text) => _chat(CommandWire.Error(text));
 
-        private void Fail(string reason)
+        private void Reject(MeasureRequest q, bool tool, MeasureError error, bool retry = false)
         {
-            if (_pending == null) return;
-            if (!_pending.Child) Forget();
+            if (!tool) Error(retry ? error.WithRetry(From != null) : error.Detail);
+            else ToolError(q, error.Code);
+        }
+
+        private void ToolError(MeasureRequest q, MeasureFailure code)
+        {
+            if (MeasureError.NeedsParent(code, q.Child && From == null)) code = MeasureFailure.ParentLost;
+            if (!_quiet) Controls.Error(code, q.Action);
+        }
+
+        private void Fail(MeasureError error)
+        {
+            var q = _pending;
+            if (q == null) return;
+            if (!q.Child) Forget(true);
             _pending = null;
             Last = null;
-            if (Refresh()) Error(reason + (From == null ? " " + Again : " Repeat the command."));
+            if (Refresh()) Reject(q, _toolRequest, error, retry: true);
         }
 
         public void Request(AdminCommand command, string syntax)
         {
+            Begin(command == null ? 0 : command.Measure, command?.Id,
+                syntax ?? (command == null ? MeasureError.InvalidCommand : null), false);
+        }
+
+        internal void Pick(MeasureAction action) => Begin(action, null, null, true);
+
+        private void Begin(MeasureAction action, string use, string syntax, bool tool)
+        {
             if (_closed) return;
-            if (_pending != null && !_pending.Child) Forget();
+            bool admin = Refresh();
+            if (tool && (!admin || _pending != null || !Controls.Check(true))) return;
+            if (_pending != null && !_pending.Child) Forget(true);
             _pending = null;
             Last = null;
-            bool admin = Refresh();
+            Revision++;
+            Controls?.Attempt();
             _accessUntil = 0;
-            var q = new MeasureRequest { Action = command == null ? 0 : command.Measure, Use = command?.Id,
+            _quiet = false;
+            var q = new MeasureRequest { Action = action, Use = use,
                 Id = Guid.NewGuid(), Connection = _key, Number = ++_number };
             if (q.Child) _cancelReport();
             if (_current == null || _local == null && _key == Guid.Empty)
             {
-                if (admin) Error("Measurement unavailable. Retry once connected.");
+                if (admin) Reject(q, tool, MeasureError.Disconnected);
                 return;
             }
             if (!admin)
             {
                 if (_local != null)
                 {
-                    if (!_denied) Error(CommandChat.AdminsOnly);
+                    if (!_denied) Error(MeasureError.AdminsOnly.Detail);
                     _denied = true;
                 }
                 else
@@ -149,17 +207,26 @@ namespace Scrapyard.Engine.Authoring
                 }
                 return;
             }
-            if (syntax != null || command == null) { Error(syntax ?? "Invalid measurement."); return; }
-            if (q.Child && From == null) { Error(Again); return; }
+            if (syntax != null) { Error(syntax); return; }
+            if (q.Child && From == null) { Reject(q, tool, MeasureError.SelectParent); return; }
             if (q.Child) q.Generation = Generation;
             if (q.Action != MeasureAction.Clear)
             {
                 var ray = _camera();
                 Vector3D end;
-                if (!ray.HasValue || !ray.Value.End(out end)) { Error("No usable camera. Check the active view."); return; }
+                if (!ray.HasValue || !ray.Value.End(out end))
+                {
+                    Reject(q, tool, MeasureError.NoCamera);
+                    return;
+                }
                 q.Ray = ray.Value;
             }
-            if (!q.Valid()) { Error("Check the structure ID. Use at most 1024 UTF-8 bytes."); return; }
+            if (!q.Valid())
+            {
+                Reject(q, tool, MeasureError.InvalidId);
+                return;
+            }
+            _toolRequest = tool;
             _pending = q;
             _deadline = _tick + 600;
             if (_local == null) TrySend(q, MeasureWire.Request(q));
@@ -167,7 +234,7 @@ namespace Scrapyard.Engine.Authoring
             {
                 MeasureResult answer;
                 try { answer = _local(q); }
-                catch (Exception) { if (_pending == q) Fail("Measurement failed."); return; }
+                catch (Exception) { if (_pending == q) Fail(MeasureError.LocalFault); return; }
                 try { Complete(q, answer); }
                 finally { AfterLocal?.Invoke(); }
             }
@@ -178,7 +245,7 @@ namespace Scrapyard.Engine.Authoring
             bool ok;
             try { ok = bytes != null && _send(bytes); }
             catch (Exception) { ok = false; }
-            if (!ok && _pending == q) Fail("Could not request measurement.");
+            if (!ok && _pending == q) Fail(MeasureError.SendFailed);
         }
 
         public void Receive(byte[] bytes, bool fromServer)
@@ -191,7 +258,7 @@ namespace Scrapyard.Engine.Authoring
                 if (_tick < _accessUntil && !_denied && MeasureWire.Denied(bytes, _key))
                 {
                     _denied = true;
-                    Error(CommandChat.AdminsOnly);
+                    Error(MeasureError.AdminsOnly.Detail);
                 }
                 return;
             }
@@ -206,21 +273,19 @@ namespace Scrapyard.Engine.Authoring
         public void Lost(Guid from, long generation, SelectionLoss cause)
         {
             if (!Refresh()) return;
-            if (_pending != null && _pending.Action == MeasureAction.From && _pending.Id == from)
+            bool selecting = _pending != null && _pending.Action == MeasureAction.From && _pending.Id == from;
+            if (!selecting && (From == null || _from != from || generation != Generation)) return;
+            bool interrupted = selecting || _pending != null && _pending.Child;
+            bool tool = interrupted ? _toolRequest : _toolParent;
+            var action = interrupted ? _pending.Action : MeasureAction.From;
+            if (interrupted) _pending = null;
+            Forget(true);
+            if (tool)
             {
-                // Invalidation can overtake its From acknowledgement.
-                _pending = null;
-                Forget();
+                if (interrupted && !_quiet && Controls.Check(false)) Controls.Error(MeasureFailure.ParentLost, action);
+                return;
             }
-            else if (From != null && _from == from && generation == Generation)
-            {
-                Forget();
-                if (_pending != null && _pending.Child) _pending = null;
-            }
-            else return;
-            _chat(CommandWire.FirstRow(cause == SelectionLoss.TrackingEnded
-                ? "Tracking ended. The live frame may differ from the definition. " + Again
-                : "Parent lost (" + cause + "). " + Again, ReplySeverity.Warning));
+            _chat(CommandWire.FirstRow(MeasureError.Loss(cause), ReplySeverity.Warning));
         }
 
         private bool MatchesParent(MeasureResult result)
@@ -236,32 +301,48 @@ namespace Scrapyard.Engine.Authoring
         private void Complete(MeasureRequest q, MeasureResult result)
         {
             if (!Refresh() || _pending != q) return;
+            bool tool = _toolRequest;
+            if (tool) Controls.Check(false);
+            if (_pending != q) return;
             if (result == null || !result.Valid(q) || q.Child && (q.Generation != Generation || From == null ||
                 !MatchesParent(result)))
             {
-                Forget();
-                Fail("Invalid measurement reply.");
+                Forget(true);
+                Fail(MeasureError.InvalidReply);
                 return;
             }
             _pending = null;
+            Revision++;
             if (result.Outcome == SelectionOutcome.Failed)
             {
                 bool retained = result.Generation == Generation && From != null;
-                if (!retained) Forget();
-                string hint = retained && q.Action == MeasureAction.From ? " Previous parent kept." : "";
-                _chat(CommandWire.Error(ReportText.Safe(result.Error), hint));
+                if (!retained) Forget(Uncertain || From != null || !result.EmptyMiss);
+                if (tool) ToolError(q, result.Failure);
+                else
+                {
+                    string hint = retained && q.Action == MeasureAction.From ? MeasureError.PreviousKept : "";
+                    string detail = ReportText.Safe(result.Error);
+                    string line = CommandWire.Error(detail, hint);
+                    // Check the fitted line so a clipped command still gets a complete reminder.
+                    if (MeasureError.NeedsParent(result.Failure, q.Child && !retained) && !line.Contains(MeasureError.FromCommand))
+                        line = CommandWire.Error(detail, " " + MeasureError.SelectParent.Detail);
+                    _chat(line);
+                }
                 return;
             }
             if (result.Outcome == SelectionOutcome.Cleared)
             {
-                Forget();
+                Forget(false);
                 _chat("Parent cleared.");
                 return;
             }
             if (result.Outcome == SelectionOutcome.Selected)
             {
                 _from = q.Id;
+                _toolParent = tool;
+                Uncertain = false;
                 Generation = result.Generation;
+                Controls?.Selected();
             }
             if (!q.Child || result.From.Drawing != null) _members = result.From.Drawing;
             From = result.From;
@@ -274,19 +355,23 @@ namespace Scrapyard.Engine.Authoring
             if (result.Outcome == SelectionOutcome.Exportable)
             {
                 var pin = result.Values.Export();
-                if (pin.Failure != null) { Last = null; Error(pin.Failure); return; }
+                if (pin.Failure != null) { Last = null; Reject(q, tool, MeasureError.Other(pin.Failure)); return; }
                 if (!Refresh() || Last != result || _number != q.Number) return;
+                if (tool && !Controls.CanDeliver()) { Last = null; return; }
+                long revision = Revision;
                 try { _copy(pin.Xml); }
                 catch (Exception)
                 {
-                    if (Last != result) return;
+                    if (Last != result || revision != Revision || !Refresh()) return;
                     Last = null;
-                    Error("Clipboard failed. Repeat the command to measure again.");
+                    Reject(q, tool, MeasureError.Clipboard);
                     return;
                 }
-                _notify(ReportClient.Sent);
+                if (!Refresh() || Last != result || revision != Revision) return;
+                if (!tool) _notify(ReportClient.Sent);
+                else if (Controls.CanDeliver()) Controls.Copied();
             }
-            if (!_closed && _number == q.Number && From == result.From)
+            if (!tool && !_closed && _number == q.Number && From == result.From)
                 MeasureText.Show(result, _chat);
         }
 
@@ -296,7 +381,9 @@ namespace Scrapyard.Engine.Authoring
             AfterLocal = null;
             _pending = null;
             _current = null;
-            Forget();
+            Forget(false);
+            Controls?.Reset();
+            Controls = null;
         }
     }
 }

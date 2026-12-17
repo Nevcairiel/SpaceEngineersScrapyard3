@@ -54,7 +54,7 @@ namespace Scrapyard.UnitTests.Authoring
             {
                 role.Reference = role.Hit + 100;
                 role.ReferenceName = "Reference grid";
-                role.FrameIssue = true;
+                role.Problem = Scrapyard.Engine.Prefabs.FrameProblem.Controls;
                 role.Source = restricted ? FrameSource.PrefabGroup : FrameSource.LiveOverride;
                 if (restricted)
                 {
@@ -68,7 +68,7 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Contains(rows, r => r.Label == "From");
             Assert.Contains(rows, r => r.Label == "Measured");
             Assert.Equal(2, rows.Count(r => r.Label == (restricted ? "Owner" : "As")));
-            Assert.Equal(2, rows.Count(r => r.Fitted.Contains("frame warning")));
+            Assert.Equal(2, rows.Count(r => r.Fitted == "Controls disagree. Set Up and Forward."));
             Assert.Equal(restricted, rows.Any(r => r.Fitted.Contains("Measure only")));
             Assert.Contains(rows, r => r.Fitted == "Pitch and roll reset. Use Fixed to keep them.");
             Assert.DoesNotContain(rows, r => r.Label == "Ground");

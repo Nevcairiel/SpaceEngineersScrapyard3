@@ -194,6 +194,28 @@ namespace Scrapyard.UnitTests.Authoring
         }
 
         [Fact]
+        public void ChatPreviewTagsUseOnlyDrawnRowsOfBothRoles()
+        {
+            var view = Pair();
+            var canvas = new Canvas { Point = new Vector3D(.5, 1 - 2.0 * (240 + 25) / 720, 0) };
+            canvas.Paint(view);
+            Assert.Contains(canvas.Labels, l => l.Text == "[F] From");
+            Assert.Contains(canvas.Labels, l => l.Text == "[M] Measured");
+
+            // In the same right-hand column a tag may not cover the second role.
+            canvas.Point = new Vector3D(.5, 1 - 2.0 * (95 + 25) / 720, 0);
+            canvas.Paint(view);
+            Assert.Contains(canvas.Labels, l => l.Child && l.Text.StartsWith("[M] Measured  "));
+            Assert.DoesNotContain(canvas.Labels, l => l.Text == "[F] From" || l.Text == "[M] Measured");
+
+            // Removing the result frees that space immediately.
+            for (int i = 0; i < 1200; i++) _client.Update();
+            view.Update(1201);
+            canvas.Paint(view);
+            Assert.Contains(canvas.Labels, l => l.Text == "[F] From");
+        }
+
+        [Fact]
         public void BindingRetriesOnlyOnUpdateAndNeverUsesTheLastPose()
         {
             _missingId = 1;

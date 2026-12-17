@@ -57,7 +57,7 @@ namespace Scrapyard.Tests.Cases
                 LiveGroup snapshot;
                 Vector3D end;
                 if (!ray.End(out end)) continue;
-                error = world.Pick(owner, ray.Origin, end, out snapshot);
+                error = world.Pick(owner, ray.Origin, end, out snapshot)?.Detail;
                 if (error == null && snapshot.Hit == grid.EntityId)
                 {
                     MyLog.Default.WriteLineAndConsole("ScrapyardTests: bridge hit " + grid.DisplayName + " attempts=" + (j + 1));

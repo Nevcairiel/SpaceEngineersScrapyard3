@@ -60,10 +60,10 @@ namespace Scrapyard.Engine.Authoring
         {
             value = null;
             if (!_origin.IsValid() || !PiecePose.Unit(_up))
-                return "Ground placement needs a valid level plane and gravity.";
+                return MeasureDetail.InvalidPlane;
             Vector3D normal = Vector3D.Normalize(_up);
             if (_centre.HasValue && !MatchesOrigin(normal))
-                return "The level plane and planet centre disagree.";
+                return MeasureDetail.PlanetMismatch;
 
             MatrixD standing = parent;
             if (_ancestor != null)
@@ -73,9 +73,9 @@ namespace Scrapyard.Engine.Authoring
             }
             Vector3D from, forward, to, facing;
             string error = Project(standing, _parentLift, normal, out from, out forward);
-            if (error != null) return "Parent: " + error;
+            if (error != null) return MeasureDetail.ParentProjection(error);
             error = Project(child, _childLift, normal, out to, out facing);
-            if (error != null) return "Child: " + error;
+            if (error != null) return MeasureDetail.ChildProjection(error);
 
             Vector3D right = Vector3D.Cross(forward, normal);
             if (_ancestor != null)
@@ -109,7 +109,7 @@ namespace Scrapyard.Engine.Authoring
             Vector3D up = _centre.HasValue ? Vector3D.Normalize(ground - _centre.Value) : normal;
             double dot = Vector3D.Dot(up, normal);
             if (!ground.IsValid() || !PiecePose.Unit(up) || !(dot > 0.05))
-                return "cannot project this position onto the shared ground map.";
+                return MeasureDetail.OffMap;
 
             // Intersect the vertical with the site plane. PieceStand also adds a
             // multiple of the local vertical to Forward when fitting a slope.
@@ -117,9 +117,9 @@ namespace Scrapyard.Engine.Authoring
             point = v - up * (Vector3D.Dot(v, normal) / dot);
             Vector3D level = world.Forward - up * Vector3D.Dot(world.Forward, up);
             if (level.Length() < PlanJob.NoHeadingLength)
-                return "forward is nearly vertical. A ground heading is ambiguous.";
+                return MeasureDetail.Vertical;
             heading = Vector3D.Normalize(level - up * (Vector3D.Dot(level, normal) / dot));
-            return point.IsValid() && PiecePose.Unit(heading) ? null : "invalid ground projection.";
+            return point.IsValid() && PiecePose.Unit(heading) ? null : MeasureDetail.InvalidProjection;
         }
     }
 }

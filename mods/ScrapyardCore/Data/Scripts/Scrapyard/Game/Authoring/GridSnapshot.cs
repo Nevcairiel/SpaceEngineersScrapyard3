@@ -23,14 +23,15 @@ namespace Scrapyard.Game.Authoring
             }
         }
 
-        private static string Snapshot(IMyCubeGrid picked, IHitInfo hit, Vector3D start, Vector3D end, out LiveGroup result)
+        private static MeasureError Snapshot(IMyCubeGrid picked, IHitInfo hit, Vector3D start, Vector3D end, out LiveGroup result)
         {
             result = null;
-            if (picked == null || picked.MarkedForClose || picked.Closed) return "The selected grid is gone.";
+            if (picked == null || picked.MarkedForClose || picked.Closed) return MeasureError.GridGone;
             var link = picked.GetGridGroup(GridLinkTypeEnum.Mechanical);
-            if (link == null) return "No mechanical group.";
+            if (link == null) return MeasureError.NoGroup;
             var members = link.GetGrids(new Members());
-            if (members.Count > LivePiece.MaxGrids || !members.Contains(picked)) return "Missing group or more than 64 grids.";
+            if (members.Count > LivePiece.MaxGrids) return MeasureError.GridLimit;
+            if (!members.Contains(picked)) return MeasureError.NoGroup;
             var group = new LiveGroup { Hit = picked.EntityId };
             var blocks = new List<IMySlimBlock>();
             int remaining = LivePiece.MaxBlocks;
@@ -39,14 +40,15 @@ namespace Scrapyard.Game.Authoring
             {
                 if (grid == null || grid.Closed || grid.MarkedForClose || !grid.InScene || grid.Physics == null
                     || !grid.Physics.Enabled || grid.GetGridGroup(GridLinkTypeEnum.Mechanical) != link)
-                    return "An unavailable grid is part of the selection.";
+                    return MeasureError.UnavailableGrid;
                 long x = (long)grid.Max.X - grid.Min.X + 1, y = (long)grid.Max.Y - grid.Min.Y + 1, z = (long)grid.Max.Z - grid.Min.Z + 1;
                 if (x <= 0 || y <= 0 || z <= 0 || x > cells || y > cells / x || z > cells / (x * y))
-                    return "The group spans more than one million cells.";
+                    return MeasureError.CellLimit;
                 cells -= x * y * z;
                 blocks.Clear();
                 grid.GetBlocks(blocks, b => blocks.Count <= remaining);
-                if (blocks.Count == 0 || blocks.Count > remaining) return "Empty grid or more than 8192 blocks.";
+                if (blocks.Count == 0 || blocks.Count > remaining)
+                    return MeasureError.BlockCount(blocks.Count == 0);
                 remaining -= blocks.Count;
                 // The first physics hit has already identified this grid. The exact block
                 // is optional evidence for measurement, never a guess at block ownership.
@@ -69,7 +71,7 @@ namespace Scrapyard.Game.Authoring
                 foreach (var block in blocks)
                 {
                     var data = ReadBlock(block);
-                    if (data == null) return "Unsupported live block geometry on grid " + grid.EntityId + ".";
+                    if (data == null) return MeasureError.UnsupportedBlock(grid.EntityId);
                     item.Data.Blocks.Add(data);
                     if (SolidCube(block)) item.SolidCells.Add(block.Min);
                     if (block.FatBlock == null) continue;

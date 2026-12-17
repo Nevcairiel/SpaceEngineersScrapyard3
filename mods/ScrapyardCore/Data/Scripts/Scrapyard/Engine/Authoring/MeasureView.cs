@@ -131,14 +131,16 @@ namespace Scrapyard.Engine.Authoring
                 !forward.IsValid() || !PiecePose.Unit(forward) || !_layout.Begin(size, offset, alert, strip, details)) return;
             _from.Prepare();
             _child.Prepare();
-            DrawRole(_from, false, canvas, camera, forward);
-            if (_child.Role != null) DrawRole(_child, true, canvas, camera, forward);
+            bool fromTag = DrawRole(_from, false, canvas);
+            bool childTag = _child.Role != null && DrawRole(_child, true, canvas);
+            if (fromTag) _layout.DrawTag(canvas, _from.Labels, false, _from.Shape.Centre, camera, forward);
+            if (childTag) _layout.DrawTag(canvas, _child.Labels, true, _child.Shape.Centre, camera, forward);
         }
 
-        private void DrawRole(Slot slot, bool child, IPreviewCanvas canvas, Vector3D camera, Vector3D forward)
+        private bool DrawRole(Slot slot, bool child, IPreviewCanvas canvas)
         {
             if (slot.Ready) slot.Shape.Draw(canvas, child);
-            _layout.Draw(canvas, slot.Labels, child, slot.Ready, _from.Ready, slot.Shape.Centre, camera, forward);
+            return _layout.DrawDetails(canvas, slot.Labels, child, slot.Ready, _from.Ready);
         }
 
         private void Clear()
