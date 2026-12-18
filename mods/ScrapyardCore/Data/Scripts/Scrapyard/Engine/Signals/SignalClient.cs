@@ -7,7 +7,7 @@ namespace Scrapyard.Engine.Signals
     public sealed class SignalClient
     {
         private static readonly int[] Attempts = { 0, 120, 360, 840, 1800 };
-        private const int ExpireTicks = 600;
+        private const int AssemblyExpireTicks = 600;
         private readonly Func<byte[], bool> _request;
         private readonly Action<string> _log;
         private Guid _key = Guid.NewGuid();
@@ -112,7 +112,7 @@ namespace Scrapyard.Engine.Signals
                         _log("Scrapyard: warning: signals hidden because the set exceeds 64 messages");
                     return true;
                 }
-                _pending = new Assembly(reply, _tick + ExpireTicks);
+                _pending = new Assembly(reply, _tick + AssemblyExpireTicks);
             }
 
             if (_pending == null || reply.Kind != SignalKind.Part)

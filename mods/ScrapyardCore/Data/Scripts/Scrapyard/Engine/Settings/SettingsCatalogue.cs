@@ -24,9 +24,9 @@ namespace Scrapyard.Engine.Settings
 
         private static Setting Field<T>(WorldSettings defaults, string key, string units, SettingType type, string purpose,
             Func<WorldSettings, T> get, Action<WorldSettings, T> set, long min, long max,
-            bool positive = false, string related = null, SettingTiming timing = SettingTiming.WorldLoad, bool chatWritable = true)
+            bool positive = false, string related = null, SettingTiming timing = SettingTiming.WorldLoad)
         {
-            return new Setting(key, purpose, units, type, timing, min, max, positive, chatWritable, related, defaults,
+            return new Setting(key, purpose, units, type, timing, min, max, positive, related, defaults,
                 s => get(s), (s, value) => set(s, (T)value));
         }
 

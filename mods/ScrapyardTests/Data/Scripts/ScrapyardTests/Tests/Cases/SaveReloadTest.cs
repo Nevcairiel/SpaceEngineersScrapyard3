@@ -12,7 +12,6 @@ using Scrapyard.Engine.Tracking;
 using Scrapyard.Game;
 using Scrapyard.Game.Planning;
 using Scrapyard.Game.Spawning;
-using Scrapyard.Game.Tracking;
 using VRage.Game.ModAPI;
 using VRage.ModAPI;
 using VRageMath;
@@ -619,12 +618,12 @@ namespace Scrapyard.Tests.Cases
             return count;
         }
 
-        // ClusterTracker.Load with the Farm's text whole, cut in half, an old table, null, and a world that throws.
+        // SavedTable.Load with the Farm's text whole, cut in half, an old table, null, and a world that throws.
         private IEnumerable<string> Unreadable(string farmText, long farm)
         {
             var log = new List<string>();
             string unread;
-            ClusterTable whole = ClusterTracker.Load(farmText, id => true, id => false, log.Add, out unread);
+            ClusterTable whole = SavedTable.Load(farmText, id => true, id => false, log.Add, out unread);
             if (whole == null || whole.Cluster(farm) == null || log.Count != 0 || unread != null)
             {
                 yield return "Load of the Farm's text gave " + Described(whole, log, unread) + ", expected the Farm's record and nothing logged";
@@ -635,7 +634,7 @@ namespace Scrapyard.Tests.Cases
             string cut = farmText.Substring(0, farmText.Length / 2);
             if (cut.EndsWith("\n", StringComparison.Ordinal))
                 cut = cut.Substring(0, cut.Length - 1);
-            ClusterTable table = ClusterTracker.Load(cut, id => true, id => false, log.Add, out unread);
+            ClusterTable table = SavedTable.Load(cut, id => true, id => false, log.Add, out unread);
             if (!Empty(table) || log.Count != 1 || !log[0].StartsWith(ErrorLine, StringComparison.Ordinal)
                 || log[0].IndexOf(cut.Length.ToString(Invariant) + " characters", StringComparison.Ordinal) < 0 || unread != cut)
             {
@@ -645,7 +644,7 @@ namespace Scrapyard.Tests.Cases
 
             log.Clear();
             const string old = "scrapyard-table|1\nnow|100|8\ncluster|3|A/Farm|A/Barn|42|1|2|3|4|5|6|60|90|0\ngrid|10|0|0|A/Barn|1\n";
-            table = ClusterTracker.Load(old, id => true, id => false, log.Add, out unread);
+            table = SavedTable.Load(old, id => true, id => false, log.Add, out unread);
             if (!Empty(table) || table.NextId != 1 || log.Count != 1 || !log[0].StartsWith(ErrorLine, StringComparison.Ordinal)
                 || log[0].IndexOf("version 1, this engine reads version 2", StringComparison.Ordinal) < 0 || unread != old)
             {
@@ -654,7 +653,7 @@ namespace Scrapyard.Tests.Cases
             }
 
             log.Clear();
-            table = ClusterTracker.Load(null, id => true, id => false, log.Add, out unread);
+            table = SavedTable.Load(null, id => true, id => false, log.Add, out unread);
             if (!Empty(table) || log.Count != 0 || unread != null)
             {
                 yield return "Load of null gave " + Described(table, log, unread) + ", expected an empty table and nothing else";
@@ -664,7 +663,7 @@ namespace Scrapyard.Tests.Cases
             // The world's answers are game calls. A world that throws when asked for a grid
             // can't be matched: as a text that can't be read, in other words.
             log.Clear();
-            table = ClusterTracker.Load(farmText, id => { throw new InvalidOperationException("the case's world throws"); }, id => false, log.Add, out unread);
+            table = SavedTable.Load(farmText, id => { throw new InvalidOperationException("the case's world throws"); }, id => false, log.Add, out unread);
             if (!Empty(table) || log.Count != 1 || !log[0].StartsWith(UnmatchedLine, StringComparison.Ordinal) || log[0].IndexOf("the case's world throws", StringComparison.Ordinal) < 0
                 || unread != farmText)
             {
@@ -676,7 +675,7 @@ namespace Scrapyard.Tests.Cases
             // Owners that can't be asked of one grid: the grid counts as not claimed, and the table is kept.
             log.Clear();
             long asked = whole.Cluster(farm).Grids[0].EntityId;
-            table = ClusterTracker.Load(farmText, id => true, id =>
+            table = SavedTable.Load(farmText, id => true, id =>
             {
                 if (id == asked)
                     throw new InvalidOperationException("the case's owners throw");

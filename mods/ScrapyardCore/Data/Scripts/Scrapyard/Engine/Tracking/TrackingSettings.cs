@@ -1,6 +1,6 @@
 namespace Scrapyard.Engine.Tracking
 {
-    /// <summary>The numbers of cluster tracking that no content sets.</summary>
+    /// <summary>The defaults of the world settings Tracking.*, the numbers of cluster tracking that no content sets.</summary>
     public static class TrackingSettings
     {
         /// <summary>

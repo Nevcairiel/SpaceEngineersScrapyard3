@@ -78,7 +78,7 @@ namespace Scrapyard.Engine.Content
             if (!Fields.Version.TryRead(manifest.SchemaVersion, at, log, out version))
                 return new ModFiles { Id = id, Unusable = true };
 
-            var result = new ModFiles { Id = manifest.Id, Manifest = manifest };
+            var result = new ModFiles { Id = id, Manifest = manifest };
             result.Files.Add(new KeyValuePair<string, ContentXml>(ManifestPath, manifest));
             result.UnknownNames[ManifestPath] = unknown;
 
@@ -94,14 +94,14 @@ namespace Scrapyard.Engine.Content
 
                 if (!seen.Add(Key(path)))
                 {
-                    log.Warning(manifest.Id, ManifestPath, null, null,
+                    log.Warning(id, ManifestPath, null, null,
                         Key(path) == Key(ManifestPath) ? "<File>" + path + "</File> is the manifest itself" : "<File>" + path + "</File> is listed twice; it is read once");
                     continue;
                 }
 
                 if (LeavesTheMod(path))
                 {
-                    log.Error(manifest.Id, path, null, null, "a content file must be inside the mod's folder; write the path from the mod's root, such as Scrapyard/Themes.xml");
+                    log.Error(id, path, null, null, "a content file must be inside the mod's folder; write the path from the mod's root, such as Scrapyard/Themes.xml");
                     continue;
                 }
 
@@ -112,21 +112,21 @@ namespace Scrapyard.Engine.Content
                 }
                 catch (Exception e)
                 {
-                    log.Error(manifest.Id, path, null, null, "can't be looked up: " + e.Message).Explanation = "Could not load content. Check the server log.";
+                    log.Error(id, path, null, null, "can't be looked up: " + e.Message).Explanation = "Could not load content. Check the server log.";
                     continue;
                 }
 
                 if (!exists)
                 {
-                    log.Error(manifest.Id, path, null, null, "the file is listed in the manifest but not found in the mod. Write the path from the mod's root, such as Scrapyard/Loot.xml (files under Data/Scripts can't be read)");
+                    log.Error(id, path, null, null, "the file is listed in the manifest but not found in the mod. Write the path from the mod's root, such as Scrapyard/Loot.xml (files under Data/Scripts can't be read)");
                     continue;
                 }
 
-                var content = ReadFile<ContentXml>(files, mod, manifest.Id, path, ContentRules.Content, log, out text);
+                var content = ReadFile<ContentXml>(files, mod, id, path, ContentRules.Content, log, out text);
                 if (content == null)
                     continue;
 
-                result.UnknownNames[path] = UnknownNameScan.Run(text, manifest.Id, path, log);
+                result.UnknownNames[path] = UnknownNameScan.Run(text, id, path, log);
                 result.Files.Add(new KeyValuePair<string, ContentXml>(path, content));
             }
 

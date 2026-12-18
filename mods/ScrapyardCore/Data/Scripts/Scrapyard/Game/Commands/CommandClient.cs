@@ -93,7 +93,7 @@ namespace Scrapyard.Game.Commands
 
             bool error = severity == ReplySeverity.Error;
             string text = _alert.ToolCaption ?? (error ? "SY error \u00b7 See chat" : "SY warning \u00b7 See chat");
-            Color color = error ? new Color(227, 65, 65) : new Color(255, 207, 100);
+            Color color = error ? new Color(227, 65, 65) : MeasurePanel.Amber;
             Vector2 size = camera.ViewportSize;
             if (size.X < 320 || size.Y < 200) return;
             const float scale = 0.8f;

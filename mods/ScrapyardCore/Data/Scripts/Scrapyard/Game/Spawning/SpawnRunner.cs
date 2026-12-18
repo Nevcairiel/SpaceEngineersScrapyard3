@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using Sandbox.Game.Entities;
+using Scrapyard.Engine;
 using Scrapyard.Engine.Loot;
 using Scrapyard.Engine.Planning;
 using Scrapyard.Engine.Spawning;
@@ -64,15 +65,8 @@ namespace Scrapyard.Game.Spawning
         /// <summary>
         /// <paramref name="factory"/> is updated each tick; the jobs start their pieces
         /// through <paramref name="starts"/>, which may be one that wraps it.
-        /// </summary>
-        public SpawnRunner(PieceFactory factory, IPieceFactory starts, ClusterTracker tracker)
-            : this(factory, starts, tracker, line => MyLog.Default.WriteLineAndConsole(line))
-        {
-        }
-
-        /// <summary>
         /// <paramref name="log"/> gets every line the runner writes, each whole and with the
-        /// "Scrapyard: " prefix; the other constructors give the game log, and so does null.
+        /// "Scrapyard: " prefix; the other constructor gives the game log, and so does null.
         /// A case gives one of its own, to see the errors it provokes without them failing
         /// the run. The factory's update writes through it too. A line the log throws for
         /// is lost, and the runner goes on as if it had been written.
@@ -318,13 +312,7 @@ namespace Scrapyard.Game.Spawning
         // Every line goes through here: a log that throws loses the line and nothing else.
         private void Log(string line)
         {
-            try
-            {
-                _log(line);
-            }
-            catch (Exception)
-            {
-            }
+            Calls.Log(_log, line);
         }
 
         // A job has left the runner. Its cluster is placed, or thrown away when no step saw

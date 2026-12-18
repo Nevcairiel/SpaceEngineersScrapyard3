@@ -5,8 +5,8 @@ using System.Globalization;
 namespace Scrapyard.Engine.Directing
 {
     /// <summary>
-    /// The director's values. The defaults are first values, to be tuned in the game; tests
-    /// set their own, and the settings file is to fill the same object.
+    /// The director's values. The defaults are first values, to be tuned in the game; the
+    /// world settings fill the same object (Director.*), and tests set their own.
     /// </summary>
     public sealed class DirectorSettings
     {

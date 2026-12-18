@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Sandbox.Game.Entities;
 using Sandbox.ModAPI;
+using Scrapyard.Engine;
 using Scrapyard.Engine.Planning;
 using Scrapyard.Engine.Prefabs;
 using Scrapyard.Engine.Spawning;
@@ -42,11 +43,11 @@ namespace Scrapyard.Game.Spawning
         private readonly PieceTag _tag;
         private readonly ClusterTracker _tracker;
         private readonly Action<string> _log;
-        private Exception _buildError;
         private readonly Action<PieceHandle> _reopen;
         private readonly List<IMyCubeGrid> _grids = new List<IMyCubeGrid>();
         private Stage _stage = Stage.Building;
         private BuiltPiece _built;
+        private Exception _buildError;
         private string _placeholder;
         private string _failure;
         private bool _discarded;
@@ -477,13 +478,7 @@ namespace Scrapyard.Game.Spawning
         // The game's completions must throw nothing, so a line the log can't take is lost.
         private void Log(string line)
         {
-            try
-            {
-                _log(line);
-            }
-            catch (Exception)
-            {
-            }
+            Calls.Log(_log, line);
         }
 
         private void Fail(string why)

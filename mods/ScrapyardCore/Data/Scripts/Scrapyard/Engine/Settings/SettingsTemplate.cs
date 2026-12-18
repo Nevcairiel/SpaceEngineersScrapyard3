@@ -25,11 +25,8 @@ namespace Scrapyard.Engine.Settings
             if (field.Units.Length != 0) text.Append(' ').Append(field.Units);
             text.Append(". Accepts ").Append(field.Allowed).Append('.');
             if (field.RelatedKey != null) text.Append(" See ").Append(field.RelatedKey).Append('.');
-            if (field.ChatWritable)
-                text.Append(" Chat changes apply ").Append(field.Timing == SettingTiming.Immediate ? "immediately"
-                    : field.Timing == SettingTiming.NextScan ? "on the next scan" : "on next world load");
-            else
-                text.Append(" Edit XML while stopped and reload the world");
+            text.Append(" Chat changes apply ").Append(field.Timing == SettingTiming.Immediate ? "immediately"
+                : field.Timing == SettingTiming.NextScan ? "on the next scan" : "on next world load");
             return text.Append(". -->").ToString();
         }
 

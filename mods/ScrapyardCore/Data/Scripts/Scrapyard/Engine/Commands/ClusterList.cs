@@ -24,8 +24,8 @@ namespace Scrapyard.Engine.Commands
         /// 1469072169) puts its N there, and players read their bearings off it: its code
         /// names +Y north in a comment, but its two cross products give a ground direction
         /// away from +Y, which it shows as N, with E to the right of one who faces it (read,
-        /// its Client.Draw; seen by Hendrik on 2026-12-11, when the list said SE for a cluster
-        /// the compass put to the NW).
+        /// its Client.Draw; seen in the game, where the list said SE for a cluster the
+        /// compass put to the NW).
         /// </summary>
         public static readonly Vector3D North = new Vector3D(0, -1, 0);
 

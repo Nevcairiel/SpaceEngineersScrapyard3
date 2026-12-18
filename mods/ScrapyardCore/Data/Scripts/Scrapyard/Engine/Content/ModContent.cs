@@ -42,7 +42,7 @@ namespace Scrapyard.Engine.Content
         /// </summary>
         public int RejectedUnnamed;
 
-        /// <summary>Whether an extension of this mod found nothing to extend. What it wrote is then not referred to, through no mistake in it.</summary>
+        /// <summary>Whether an extension of this mod is not used. Its content may then be unreferenced through no mistake of its own.</summary>
         public bool ExtensionSkipped { get; private set; }
 
         /// <summary>An extension of this mod is not used, whatever the reason: it counts as disabled.</summary>

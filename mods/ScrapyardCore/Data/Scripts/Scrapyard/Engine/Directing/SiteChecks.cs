@@ -112,7 +112,8 @@ namespace Scrapyard.Engine.Directing
             }
         }
 
-        private static string Metres(double value)
+        // Whole metres, for the reasons of both checks.
+        internal static string Metres(double value)
         {
             return value.ToString("0", CultureInfo.InvariantCulture) + " m";
         }
@@ -152,7 +153,7 @@ namespace Scrapyard.Engine.Directing
                 EndedCluster entry = ended[i];
                 double distance;
                 if (Overlaps(candidate, entry.Centre, entry.Radius, out distance))
-                    return "an ended cluster has its centre " + Metres(distance) + " away, nearer than the two radii, " + Metres(candidate.Radius + entry.Radius);
+                    return "an ended cluster has its centre " + PlayersCheck.Metres(distance) + " away, nearer than the two radii, " + PlayersCheck.Metres(candidate.Radius + entry.Radius);
             }
 
             IList<Reservation> reserved = _reservations.All;
@@ -161,8 +162,8 @@ namespace Scrapyard.Engine.Directing
                 Reservation entry = reserved[i];
                 double distance;
                 if (entry.Job != candidate.Job && Overlaps(candidate, entry.Centre, entry.Radius, out distance))
-                    return "another placement's site (job " + entry.Job.ToString(CultureInfo.InvariantCulture) + ") has its centre " + Metres(distance)
-                        + " away, nearer than the two radii, " + Metres(candidate.Radius + entry.Radius);
+                    return "another placement's site (job " + entry.Job.ToString(CultureInfo.InvariantCulture) + ") has its centre " + PlayersCheck.Metres(distance)
+                        + " away, nearer than the two radii, " + PlayersCheck.Metres(candidate.Radius + entry.Radius);
             }
 
             IList<ClusterRecord> live = _table.Live;
@@ -171,8 +172,8 @@ namespace Scrapyard.Engine.Directing
                 ClusterRecord record = live[i];
                 double distance;
                 if (Overlaps(candidate, record.Centre, record.Radius + _minGridClearance, out distance))
-                    return "the live cluster " + record.Id.ToString(CultureInfo.InvariantCulture) + " has its centre " + Metres(distance)
-                        + " away, nearer than the two radii and the clearance, " + Metres(candidate.Radius + record.Radius + _minGridClearance);
+                    return "the live cluster " + record.Id.ToString(CultureInfo.InvariantCulture) + " has its centre " + PlayersCheck.Metres(distance)
+                        + " away, nearer than the two radii and the clearance, " + PlayersCheck.Metres(candidate.Radius + record.Radius + _minGridClearance);
             }
 
             return null;
@@ -188,11 +189,6 @@ namespace Scrapyard.Engine.Directing
 
             distance = Vector3D.Distance(centre, candidate.Centre);
             return distance < candidate.Radius + radius;
-        }
-
-        private static string Metres(double value)
-        {
-            return value.ToString("0", CultureInfo.InvariantCulture) + " m";
         }
     }
 }

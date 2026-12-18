@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using Scrapyard.Engine.Content;
 using Scrapyard.Engine.Planning;
 using Scrapyard.Engine.Spawning;
@@ -223,7 +222,8 @@ namespace Scrapyard.Engine.Directing
         }
 
         /// <summary>
-        /// On at the start. Switching it off applies the landings that are due, then cancels
+        /// On when the director is made; the session sets it from Director.Enabled right
+        /// after. Switching it off applies the landings that are due, then cancels
         /// every job that has not begun to spawn, without a retry delay and with the attempt
         /// left open, and applies the outcomes of the jobs that have ended at once; a job that
         /// spawns finishes through later updates. Every wait for a slot ends; the cooldowns
@@ -365,7 +365,7 @@ namespace Scrapyard.Engine.Directing
                     }
                     catch (Exception e)
                     {
-                        Error(Kind.Stepping, "stepping job " + Whole(job.Id) + " failed", e);
+                        Error(Kind.Stepping, "stepping job " + Wording.Whole(job.Id) + " failed", e);
                     }
                 }
 
@@ -414,7 +414,7 @@ namespace Scrapyard.Engine.Directing
                         }
                         catch (Exception e)
                         {
-                            Error(Kind.Cancelling, "cancelling job " + Whole(job.Id) + " failed", e);
+                            Error(Kind.Cancelling, "cancelling job " + Wording.Whole(job.Id) + " failed", e);
                         }
                     }
 
@@ -432,7 +432,7 @@ namespace Scrapyard.Engine.Directing
             }
         }
 
-        // Whether the job's cluster has its anchor in the world. A job that spawned has it.
+        // Whether the director writes its debug trace: the session gives Logging.Debug.
         internal Func<bool> TraceEnabled;
         private void TraceTheme(string key)
         {
@@ -450,6 +450,7 @@ namespace Scrapyard.Engine.Directing
             return _flights.TryGetValue(job, out flight) && !flight.Landed && HasLanded(job);
         }
 
+        // Whether the job's cluster has its anchor in the world. A job that spawned has it.
         private bool HasLanded(PlacementJob job)
         {
             SpawnJob spawnJob = job.Job;
@@ -473,7 +474,7 @@ namespace Scrapyard.Engine.Directing
             }
             catch (Exception e)
             {
-                Error(Kind.Landing, "applying the landing of job " + Whole(job.Id) + " for player " + Whole(job.Player) + " failed", e);
+                Error(Kind.Landing, "applying the landing of job " + Wording.Whole(job.Id) + " for player " + Wording.Whole(job.Player) + " failed", e);
             }
         }
 
@@ -493,7 +494,7 @@ namespace Scrapyard.Engine.Directing
             int cooldown = _settings.SpawnCooldownTicks;
             if (cooldown > 0)
                 record.CooldownUntil = _table.Now + cooldown;
-            record.Outcome = "spawned the theme '" + job.Theme.Key + "' as cluster " + Whole(job.Job.Cluster);
+            record.Outcome = "spawned the theme '" + job.Theme.Key + "' as cluster " + Wording.Whole(job.Job.Cluster);
 
             Vector3D point = flight.Kept;
             try
@@ -504,7 +505,7 @@ namespace Scrapyard.Engine.Directing
             }
             catch (Exception e)
             {
-                Error(Kind.Finding, "finding player " + Whole(job.Player) + " for the landing of job " + Whole(job.Id) + " failed", e);
+                Error(Kind.Finding, "finding player " + Wording.Whole(job.Player) + " for the landing of job " + Wording.Whole(job.Id) + " failed", e);
             }
 
             record.Planet = job.Planet.Id;
@@ -549,7 +550,7 @@ namespace Scrapyard.Engine.Directing
             }
             catch (Exception e)
             {
-                Error(Kind.Outcome, "applying the outcome of job " + Whole(job.Id) + " for player " + Whole(job.Player) + " failed", e);
+                Error(Kind.Outcome, "applying the outcome of job " + Wording.Whole(job.Id) + " for player " + Wording.Whole(job.Player) + " failed", e);
             }
         }
 
@@ -656,7 +657,7 @@ namespace Scrapyard.Engine.Directing
                     }
                     catch (Exception e)
                     {
-                        Error(Kind.Evaluating, "evaluating player " + Whole(record.Id) + " failed", e);
+                        Error(Kind.Evaluating, "evaluating player " + Wording.Whole(record.Id) + " failed", e);
                     }
 
                     // One who waits already keeps their tick.
@@ -758,7 +759,7 @@ namespace Scrapyard.Engine.Directing
             int clusters = Area(areaPoint);
             if (clusters >= _settings.MaxClustersPerArea)
             {
-                Failed(record, "the area is full (" + Whole(clusters) + " of " + Whole(_settings.MaxClustersPerArea) + ")");
+                Failed(record, "the area is full (" + Wording.Whole(clusters) + " of " + Wording.Whole(_settings.MaxClustersPerArea) + ")");
                 return false;
             }
 
@@ -930,25 +931,12 @@ namespace Scrapyard.Engine.Directing
             }
 
             int heldBack = _kindHeld[k];
-            string held = heldBack > 0 ? " (" + Whole(heldBack) + " more of this kind held back since its last line)" : "";
+            string held = heldBack > 0 ? " (" + Wording.Whole(heldBack) + " more of this kind held back since its last line)" : "";
             _errorWritten = true;
             _kindWritten[k] = true;
             _kindWrittenAt[k] = now;
             _kindHeld[k] = 0;
-            Log("Scrapyard: error: director: " + what + held + ": " + TextOf(e));
-        }
-
-        // An exception's whole text. Never throws.
-        private static string TextOf(Exception e)
-        {
-            try
-            {
-                return e.ToString();
-            }
-            catch (Exception)
-            {
-                return e.GetType().Name + " (its text could not be read)";
-            }
+            Log("Scrapyard: error: director: " + what + held + ": " + Wording.TextOf(e));
         }
 
         // The jobs' lines: nothing after Unload.
@@ -961,19 +949,7 @@ namespace Scrapyard.Engine.Directing
         // A log that is missing or throws loses the line and nothing else.
         private void Log(string line)
         {
-            try
-            {
-                if (_log != null)
-                    _log(line);
-            }
-            catch (Exception)
-            {
-            }
-        }
-
-        private static string Whole(long value)
-        {
-            return value.ToString(CultureInfo.InvariantCulture);
+            Calls.Log(_log, line);
         }
     }
 }

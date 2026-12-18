@@ -1,6 +1,9 @@
 namespace Scrapyard.Engine.Spawning
 {
-    /// <summary>How much work a tick is given. First values, corrected by what a whole cluster costs.</summary>
+    /// <summary>
+    /// The defaults of the world settings Spawn.*: how much work a tick is given. First
+    /// values, corrected by what a whole cluster costs.
+    /// </summary>
     public static class SpawnSettings
     {
         /// <summary>Blocks whose pieces are started in one tick, over all spawn jobs.</summary>

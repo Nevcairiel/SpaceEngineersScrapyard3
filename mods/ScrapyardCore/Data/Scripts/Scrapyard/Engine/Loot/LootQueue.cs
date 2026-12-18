@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using Scrapyard.Engine.Content;
 using Scrapyard.Engine.Content.Definitions;
 using Scrapyard.Engine.Planning;
@@ -183,7 +182,7 @@ namespace Scrapyard.Engine.Loot
             }
             catch (Exception e)
             {
-                Log("Scrapyard: error: loot: taking cluster " + Whole(cluster) + " failed: " + OneLine(TextOf(e)));
+                Log("Scrapyard: error: loot: taking cluster " + Wording.Whole(cluster) + " failed: " + Wording.OneLine(Wording.TextOf(e)));
             }
         }
 
@@ -205,7 +204,7 @@ namespace Scrapyard.Engine.Loot
             }
             catch (Exception e)
             {
-                Log("Scrapyard: error: loot: the update failed: " + OneLine(TextOf(e)));
+                Log("Scrapyard: error: loot: the update failed: " + Wording.OneLine(Wording.TextOf(e)));
             }
             finally
             {
@@ -327,7 +326,7 @@ namespace Scrapyard.Engine.Loot
                     // Unloaded from within the call: the cluster is dropped and nothing is said.
                     if (_unloaded)
                         return;
-                    Error(due, Where(piece.Index) + ", grid " + Whole(grid.EntityId), "listing its blocks: " + TextOf(e));
+                    Error(due, Where(piece.Index) + ", grid " + Wording.Whole(grid.EntityId), "listing its blocks: " + Wording.TextOf(e));
                     if (_unloaded)
                         return;
                     continue;
@@ -391,7 +390,7 @@ namespace Scrapyard.Engine.Loot
                 if (_unloaded)
                     return;
                 LeftAs(due, datapad);
-                Error(due, Where(due.Piece, block), tried + ": " + TextOf(e));
+                Error(due, Where(due.Piece, block), tried + ": " + Wording.TextOf(e));
                 return;
             }
 
@@ -415,7 +414,7 @@ namespace Scrapyard.Engine.Loot
                     LeftAs(due, datapad);
                     // Noted before the log is called, so that nothing the log does repeats it.
                     if (due.Reported.Add(loot.Container ?? ""))
-                        Log("Scrapyard: error: loot: cluster " + Whole(due.Id) + ": no usable container type '" + OneLine(loot.Container) + "'");
+                        Log("Scrapyard: error: loot: cluster " + Wording.Whole(due.Id) + ": no usable container type '" + Wording.OneLine(loot.Container) + "'");
                     return;
 
                 case LootOutcome.Failed:
@@ -450,7 +449,7 @@ namespace Scrapyard.Engine.Loot
                 if (_unloaded)
                     return;
                 due.DatapadsLeftOut++;
-                Error(due, Where(due.Piece, block), "adding the datapad '" + datapad.Title + "': " + TextOf(e));
+                Error(due, Where(due.Piece, block), "adding the datapad '" + datapad.Title + "': " + Wording.TextOf(e));
                 return;
             }
 
@@ -497,10 +496,10 @@ namespace Scrapyard.Engine.Loot
             if (!due.HadWork)
                 return;
 
-            string line = "Scrapyard: loot: cluster " + Whole(due.Id) + ": " + Whole(due.Filled) + " filled, " + Whole(due.Left) + " left, "
-                + Whole(due.Datapads) + " datapads";
+            string line = "Scrapyard: loot: cluster " + Wording.Whole(due.Id) + ": " + Wording.Whole(due.Filled) + " filled, " + Wording.Whole(due.Left) + " left, "
+                + Wording.Whole(due.Datapads) + " datapads";
             if (due.DatapadsLeftOut > 0)
-                line += ", " + Whole(due.DatapadsLeftOut) + " datapads left out";
+                line += ", " + Wording.Whole(due.DatapadsLeftOut) + " datapads left out";
             // Taken out only with work outstanding: a cluster that is done leaves as done first.
             if (ended)
                 line += ", ended before its loot was done";
@@ -510,59 +509,27 @@ namespace Scrapyard.Engine.Loot
         // "piece 3"
         private static string Where(int piece)
         {
-            return "piece " + Whole(piece);
+            return "piece " + Wording.Whole(piece);
         }
 
         // "piece 3, grid 10, block 1001"
         private static string Where(int piece, LootBlock block)
         {
-            return Where(piece) + ", grid " + Whole(block.Grid) + ", block " + Whole(block.Block);
+            return Where(piece) + ", grid " + Wording.Whole(block.Grid) + ", block " + Wording.Whole(block.Block);
         }
 
         // "Scrapyard: error: loot: cluster 5, piece 3, grid 10, block 1001: filling it from 'X': why", in one line.
         private void Error(Due due, string where, string what)
         {
-            Log("Scrapyard: error: loot: cluster " + Whole(due.Id) + ", " + where + ": " + OneLine(what));
+            Log("Scrapyard: error: loot: cluster " + Wording.Whole(due.Id) + ", " + where + ": " + Wording.OneLine(what));
         }
 
         // A log that is missing or throws loses the line and nothing else. Nothing is said
         // after Unload, also not by a call under way when it came.
         private void Log(string line)
         {
-            try
-            {
-                if (_log != null && !_unloaded)
-                    _log(line);
-            }
-            catch (Exception)
-            {
-            }
-        }
-
-        // An exception's whole text, for an error line. Never throws.
-        private static string TextOf(Exception e)
-        {
-            try
-            {
-                return e.ToString();
-            }
-            catch (Exception)
-            {
-                return e.GetType().Name + " (its text could not be read)";
-            }
-        }
-
-        // A text as one line: its line breaks become spaces.
-        private static string OneLine(string text)
-        {
-            if (text == null)
-                return null;
-            return text.Replace("\r\n", " ").Replace('\r', ' ').Replace('\n', ' ');
-        }
-
-        private static string Whole(long value)
-        {
-            return value.ToString(CultureInfo.InvariantCulture);
+            if (!_unloaded)
+                Calls.Log(_log, line);
         }
     }
 }

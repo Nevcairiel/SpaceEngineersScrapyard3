@@ -1,4 +1,6 @@
 using System;
+using Scrapyard.Engine.Commands;
+using Scrapyard.Engine.Content;
 using Scrapyard.Engine.Reports;
 using Scrapyard.Engine.Prefabs;
 using VRageMath;
@@ -169,7 +171,7 @@ namespace Scrapyard.Engine.Authoring
                 return From == null && Measured == null && Values == null && Reason == MeasureReason.None &&
                     Failure > MeasureFailure.None && Failure <= MeasureFailure.Other &&
                     (!EmptyMiss || request.Action == MeasureAction.From && Generation == 0 && Failure == MeasureFailure.Aim) &&
-                    MeasureRequest.Text(Error, 1983);
+                    MeasureRequest.Text(Error, CommandWire.MostLineBytes);
             if (Error != null || EmptyMiss || Failure != MeasureFailure.None) return false;
             if (Outcome == SelectionOutcome.Cleared)
                 return request.Action == MeasureAction.Clear && Generation == 0 && From == null &&
@@ -201,7 +203,7 @@ namespace Scrapyard.Engine.Authoring
         {
             if (use == null) return role.Source != FrameSource.LiveOverride;
             return role.Key != null && (role.Key == use ||
-                use.IndexOf('/') < 0 && role.Key.EndsWith("/" + use, StringComparison.Ordinal));
+                use.IndexOf(ContentIds.Separator) < 0 && role.Key.EndsWith(ContentIds.Separator + use, StringComparison.Ordinal));
         }
     }
 }

@@ -94,10 +94,10 @@ namespace Scrapyard.UnitTests.Directing
 
         // --- the test's means ------------------------------------------------------------
 
-        /// <summary>The status as the one with this identity id asks for it, of the world's players now.</summary>
-        private List<string> Status(long requester = 0)
+        /// <summary>The status of the world's players now.</summary>
+        private List<string> Status()
         {
-            return DirectorStatus.Lines(D, _table, new List<PlayerState>(_world.States), _world.Planet, requester);
+            return DirectorStatus.Lines(D, _table, new List<PlayerState>(_world.States), _world.Planet);
         }
 
         /// <summary>A point 2 m over planet A, this far east of its top along the surface.</summary>
@@ -330,7 +330,7 @@ namespace Scrapyard.UnitTests.Directing
         {
             Put(Player(7, OnA(0)));
 
-            Assert.Equal(new[] { On0, "P7" + New, NoThemes }, Status(7));
+            Assert.Equal(new[] { On0, "P7" + New, NoThemes }, Status());
             Assert.Empty(D.Players);
         }
 
@@ -780,36 +780,6 @@ namespace Scrapyard.UnitTests.Directing
 
         // --- which players --------------------------------------------------------------------
 
-        /// <summary>Nine new players, put into the world in this order of their ids.</summary>
-        private void NinePlayers(params long[] order)
-        {
-            if (order.Length == 0)
-                order = new long[] { 1, 2, 3, 4, 5, 6, 7, 8, 9 };
-            Assert.Equal(9, order.Length);
-            foreach (long id in order)
-                Put(Player(id, OnA(0)));
-        }
-
-        [Fact]
-        public void TheRequesterNinthInTheWorldAndBeyondTheCutComesFirst()
-        {
-            NinePlayers();
-
-            var expected = new List<string> { On0, "P9" + New };
-            for (long id = 1; id <= 8; id++)
-                expected.Add("P" + id + New);
-            expected.Add(NoThemes);
-            Assert.Equal(expected, Status(9));
-        }
-
-        [Fact]
-        public void TheRequesterNinthInTheWorldWithinTheCutComesFirst()
-        {
-            NinePlayers(3, 1, 4, 9, 5, 2, 6, 8, 7);
-
-            Assert.Equal(new[] { On0, "P7" + New, "P1" + New, "P2" + New, "P3" + New, "P4" + New, "P5" + New, "P6" + New, "P8" + New, "P9" + New, NoThemes }, Status(7));
-        }
-
         [Fact]
         public void ExactlyEightPlayersSayNoMore()
         {
@@ -858,33 +828,6 @@ namespace Scrapyard.UnitTests.Directing
             Tick();
             Assert.Equal(1, D.Themes["T/Camp"].Attempts);
             Assert.Equal("Themes (spawns/attempts): Camp (T) 1 of 2", Status().Last());
-        }
-
-        [Theory]
-        [InlineData(0L)]
-        [InlineData(99L)]
-        public void ARequesterWhoIsNotKnownChangesNothing(long requester)
-        {
-            NinePlayers();
-
-            var expected = new List<string> { On0 };
-            for (long id = 1; id <= 8; id++)
-                expected.Add("P" + id + New);
-            expected.Add("P9" + New);
-            expected.Add(NoThemes);
-            Assert.Equal(expected, Status(requester));
-            Assert.Empty(D.Players);
-        }
-
-        [Fact]
-        public void ARequesterWhoIsNotConnectedComesFirstByTheirRecord()
-        {
-            Meet(50, 3);
-            Put(Player(2, OnA(0)));
-            Put(Player(1, OnA(0)));
-
-            Assert.Equal(new[] { On0, "50, offline: no travel point, first attempt free", "P1" + New, "P2" + New, "3, offline: no travel point, first attempt free", NoThemes }, Status(50));
-            Assert.Equal(new[] { On0, "P1" + New, "P2" + New, "3, offline: no travel point, first attempt free", "50, offline: no travel point, first attempt free", NoThemes }, Status());
         }
 
         [Fact]
@@ -1237,8 +1180,7 @@ namespace Scrapyard.UnitTests.Directing
             string before = Everything();
             int records = D.Players.Count;
             Assert.Equal(2, records);
-            foreach (long requester in new long[] { 0, 5, 7, 8, 9, 99 })
-                Status(requester);
+            Status();
             DirectorStatus.Header(D);
 
             Assert.Equal(before, Everything());
@@ -1267,10 +1209,10 @@ namespace Scrapyard.UnitTests.Directing
                 if (tick > 0)
                     t._table.Tick();
                 if (asked)
-                    t.Status(7);
+                    t.Status();
                 t.D.Update(10000);
                 if (asked)
-                    t.Status(8);
+                    t.Status();
                 foreach (PlacementJob job in t.D.Jobs.ToList())
                 {
                     if (job.Spawning && job.Job != null && job.Job.State == SpawnState.Running)

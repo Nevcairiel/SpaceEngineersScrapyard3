@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using Sandbox.Game.Entities;
 using Sandbox.ModAPI;
+using Scrapyard.Engine;
 using Scrapyard.Engine.Directing;
 using Scrapyard.Game.Planning;
 using VRage.Game.ModAPI;
@@ -304,14 +305,7 @@ namespace Scrapyard.Game.Directing
         // A log that is missing or throws loses the line and nothing else.
         private void Log(string line)
         {
-            try
-            {
-                if (_log != null)
-                    _log(line);
-            }
-            catch (Exception)
-            {
-            }
+            Calls.Log(_log, line);
         }
     }
 }

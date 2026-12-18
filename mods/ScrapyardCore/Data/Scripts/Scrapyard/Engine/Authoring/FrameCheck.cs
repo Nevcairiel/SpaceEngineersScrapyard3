@@ -34,7 +34,7 @@ namespace Scrapyard.Engine.Authoring
         {
             if (Unknown && !Suggestion) return "Cannot verify saved frame";
             if (Turn > Direction)
-                return "Saved axes differ by " + (360 * Math.Asin(Math.Min(1, Turn / 2)) / Math.PI).ToString("0.###", CultureInfo.InvariantCulture) + " deg";
+                return "Saved axes differ by " + TurnDegrees().ToString("0.###", CultureInfo.InvariantCulture) + " deg";
             if (Metres > Distance) return (Suggestion ? "From pivot differs by " : "Saved pivot differs by ") + Metres.ToString("0.####", CultureInfo.InvariantCulture) + " m";
             if (Lift > Distance) return "Saved ground lift differs by " + Lift.ToString("0.####", CultureInfo.InvariantCulture) + " m";
             if (Suggestion) return "Check From with /sy measure from as";
@@ -43,13 +43,19 @@ namespace Scrapyard.Engine.Authoring
             return null;
         }
 
+        // The angle between the saved and the measured axes, from the chord Turn.
+        private double TurnDegrees()
+        {
+            return 360 * Math.Asin(Math.Min(1, Turn / 2)) / Math.PI;
+        }
+
         // Compact HUD advice. The full command, including a quoted ID when
         // possible, still goes through MeasureText for a typed request.
         internal string Advice()
         {
             string difference = null;
             if (Turn > Direction)
-                difference = "Axes " + (360 * Math.Asin(Math.Min(1, Turn / 2)) / Math.PI).ToString("0.##", CultureInfo.InvariantCulture) + " deg";
+                difference = "Axes " + TurnDegrees().ToString("0.##", CultureInfo.InvariantCulture) + " deg";
             else if (Metres > Distance) difference = "Pivot " + Metres.ToString("G4", CultureInfo.InvariantCulture) + " m";
             else if (Lift > Distance) difference = "Lift " + Lift.ToString("G4", CultureInfo.InvariantCulture) + " m";
             if (Suggestion)

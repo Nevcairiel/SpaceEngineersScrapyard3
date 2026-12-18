@@ -37,7 +37,6 @@
       <Volume>0.4</Volume>
       <Model>Models\SYMeter.mwm</Model>
       <PhysicalMaterial>Metal</PhysicalMaterial>
-      <CanStack>false</CanStack>
     </PhysicalItem>
   </PhysicalItems>
   <HandItems>

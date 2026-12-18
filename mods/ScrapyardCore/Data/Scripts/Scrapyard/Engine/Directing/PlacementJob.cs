@@ -134,8 +134,12 @@ namespace Scrapyard.Engine.Directing
 
         /// <summary>When Failed: why, in one line. Null otherwise.</summary>
         public string Failure { get; private set; }
+
+        // A private failure holds an exception's message, which must not leave the server:
+        // reports show a fixed sentence in its place.
         private bool _privateFailure;
         public string ReportFailure => _privateFailure ? "Spawn failed. Check the server log." : Failure;
+
         private bool Trace => _parts.Trace == null || _parts.Trace();
 
         /// <summary>The theme picked, whose content was rolled. Null until then, and for a job that found none.</summary>
@@ -557,29 +561,16 @@ namespace Scrapyard.Engine.Directing
                 {
                     _privateFailure = true;
                     End(PlacementState.Failed, "failed unexpectedly: " + message);
-                    Log("Scrapyard: error: " + Who() + " failed unexpectedly: " + TextOf(e));
+                    Log("Scrapyard: error: " + Who() + " failed unexpectedly: " + Wording.TextOf(e));
                 }
                 else
                 {
-                    Log("Scrapyard: error: " + Who() + ": something threw after the job had ended as " + State + ", and that outcome stands: " + TextOf(e));
+                    Log("Scrapyard: error: " + Who() + ": something threw after the job had ended as " + State + ", and that outcome stands: " + Wording.TextOf(e));
                 }
             }
             finally
             {
                 _handling = false;
-            }
-        }
-
-        // An exception's whole text, for an error line. Never throws.
-        private static string TextOf(Exception e)
-        {
-            try
-            {
-                return e.ToString();
-            }
-            catch (Exception)
-            {
-                return e.GetType().Name + " (its text could not be read)";
             }
         }
 
@@ -598,7 +589,7 @@ namespace Scrapyard.Engine.Directing
                 return;
 
             State = state;
-            Failure = state == PlacementState.Failed ? OneLine(failure) : null;
+            Failure = state == PlacementState.Failed ? Wording.OneLine(failure) : null;
             _stage = Stage.Ended;
             _planJob = null;
 
@@ -608,7 +599,7 @@ namespace Scrapyard.Engine.Directing
             }
             catch (Exception e)
             {
-                Log("Scrapyard: error: " + Who() + ": releasing its reservation failed: " + TextOf(e));
+                Log("Scrapyard: error: " + Who() + ": releasing its reservation failed: " + Wording.TextOf(e));
             }
 
             if (!Trace) return;
@@ -616,14 +607,6 @@ namespace Scrapyard.Engine.Directing
                 Log("Scrapyard: " + Who() + ": spawned as cluster " + (Job != null ? Job.Cluster.ToString(CultureInfo.InvariantCulture) : "?"));
             else
                 Log("Scrapyard: " + Who() + ": failed: " + Failure);
-        }
-
-        // A reason as one line: its line breaks become spaces.
-        private static string OneLine(string text)
-        {
-            if (text == null)
-                return null;
-            return text.Replace("\r\n", " ").Replace('\r', ' ').Replace('\n', ' ');
         }
 
         // "director: job 3 for player 7"

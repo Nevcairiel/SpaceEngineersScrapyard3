@@ -30,7 +30,7 @@ namespace Scrapyard.Game
 {
     /// <summary>The core mod's entry point in a game session.</summary>
     [MySessionComponentDescriptor(MyUpdateOrder.BeforeSimulation | MyUpdateOrder.AfterSimulation)]
-    public partial class ScrapyardSession : MySessionComponentBase
+    public sealed partial class ScrapyardSession : MySessionComponentBase
     {
         private const string LogPrefix = "Scrapyard: ";
 
@@ -303,20 +303,20 @@ namespace Scrapyard.Game
             }
 
             // Not in LoadData either: the saved grids are in the world from here on, and the
-            // table is matched to them (run, phase 7 task 1). Nothing uses the runner or the
+            // table is matched to them (run). Nothing uses the runner or the
             // commands before the first update.
             bool tableRead = false;
             try
             {
                 // As an object: GetVariable<string> says nothing of a value of another type.
                 object saved;
-                if (!MyAPIGateway.Utilities.GetVariable(ClusterTracker.Variable, out saved))
+                if (!MyAPIGateway.Utilities.GetVariable(SavedTable.Variable, out saved))
                     saved = null;
                 string text = saved as string;
                 tableRead = saved == null || text != null;
                 if (!tableRead)
                 {
-                    Important(LogPrefix + "error: the saved cluster table " + ClusterTracker.Variable + " is no text but a " + saved.GetType().Name
+                    Important(LogPrefix + "error: the saved cluster table " + SavedTable.Variable + " is no text but a " + saved.GetType().Name
                         + ". The engine starts with no clusters");
                 }
 
@@ -324,7 +324,7 @@ namespace Scrapyard.Game
 
                 // Asked only of a grid that InWorld found.
                 Func<long, bool> claimed = id => ClusterTracker.Claimed((IMyCubeGrid)MyAPIGateway.Entities.GetEntityById(id), isPlayer);
-                ClusterTable table = ClusterTracker.Load(text, InWorld, claimed, line => Important(line), out _unread);
+                ClusterTable table = SavedTable.Load(text, InWorld, claimed, line => Important(line), out _unread);
                 Tracking = new ClusterTracker(table, isPlayer, World.EndedClusterMemoryTicks, World.OwnSplitFrames);
                 Tracking.Write = Important;
                 if (!tableRead || _unread != null) _startup.Error("Scrapyard", null, "Tracking", null, "Cannot read the saved cluster table. Check the server log.");
@@ -524,9 +524,9 @@ namespace Scrapyard.Game
             // of the one before it.
             try
             {
-                MyAPIGateway.Utilities.SetVariable(ClusterTracker.Variable, Tracking.Text());
+                MyAPIGateway.Utilities.SetVariable(SavedTable.Variable, Tracking.Text());
                 if (_unread != null)
-                    MyAPIGateway.Utilities.SetVariable(ClusterTracker.UnreadVariable, _unread);
+                    MyAPIGateway.Utilities.SetVariable(SavedTable.UnreadVariable, _unread);
             }
             catch (Exception e)
             {
@@ -644,17 +644,12 @@ namespace Scrapyard.Game
         /// remaining budget. A part that is null is
         /// skipped. An exception out of the session's update ends the server, so each part is
         /// caught for itself and handed to its own <c>caught</c>, and one that throws does
-        /// not keep the others from their update. Without a loot queue.
+        /// not keep the others from their update. The loot queue goes last, after the runner,
+        /// caught for itself.
         /// </summary>
         public static void UpdateEngine(ClusterTracker tracker, Func<int, int> director, SpawnRunner runner,
-            Action<Exception> trackerCaught, Action<Exception> directorCaught, Action<Exception> runnerCaught)
-        {
-            UpdateEngine(tracker, director, runner, trackerCaught, directorCaught, runnerCaught, null, null);
-        }
-
-        /// <summary>As the six-argument form, and the loot queue last, after the runner, caught for itself.</summary>
-        public static void UpdateEngine(ClusterTracker tracker, Func<int, int> director, SpawnRunner runner,
-            Action<Exception> trackerCaught, Action<Exception> directorCaught, Action<Exception> runnerCaught, LootQueue loot, Action<Exception> lootCaught)
+            Action<Exception> trackerCaught, Action<Exception> directorCaught, Action<Exception> runnerCaught,
+            LootQueue loot = null, Action<Exception> lootCaught = null)
         {
             try
             {
@@ -720,8 +715,8 @@ namespace Scrapyard.Game
             // save, before the components unload (read, MySession.Unload).
             try
             {
-                MyAPIGateway.Utilities.RemoveVariable(ClusterTracker.Variable);
-                MyAPIGateway.Utilities.RemoveVariable(ClusterTracker.UnreadVariable);
+                MyAPIGateway.Utilities.RemoveVariable(SavedTable.Variable);
+                MyAPIGateway.Utilities.RemoveVariable(SavedTable.UnreadVariable);
             }
             catch (Exception e)
             {

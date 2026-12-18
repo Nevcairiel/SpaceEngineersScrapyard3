@@ -21,13 +21,13 @@ namespace Scrapyard.Engine.Directing
         /// <summary>The first line: "Director on, 2 in flight" or "Director off".</summary>
         public static string Header(Director director)
         {
-            return director.Enabled ? "Director on, " + Whole(director.Jobs.Count) + " in flight" : "Director off";
+            return director.Enabled ? "Director on, " + Wording.Whole(director.Jobs.Count) + " in flight" : "Director off";
         }
 
         public static string Summary(Director director, long now, IList<PlayerState> places, Func<long, PlanetGround> planet, long requester)
         {
             int count = director.Jobs.Count;
-            string header = (director.Enabled ? "Director on, " : "Director off, ") + Whole(count)
+            string header = (director.Enabled ? "Director on, " : "Director off, ") + Wording.Whole(count)
                 + (count == 1 ? " active job" : " active jobs");
             if (requester == 0) return header;
             foreach (var state in places)
@@ -45,8 +45,7 @@ namespace Scrapyard.Engine.Directing
         /// <param name="table">Whose clock the director's ticks are on.</param>
         /// <param name="places">The world's players as of now. Of an identity listed twice the first counts.</param>
         /// <param name="planet">The world's planet of an entity id, null for none: asked only for the planet of a player who is alive on it and has a travel point there.</param>
-        /// <param name="requester">The identity id of the one who asked, whose line comes first. 0: none or not known.</param>
-        public static List<string> Lines(Director director, ClusterTable table, IList<PlayerState> places, Func<long, PlanetGround> planet, long requester = 0)
+        public static List<string> Lines(Director director, ClusterTable table, IList<PlayerState> places, Func<long, PlanetGround> planet)
         {
             var lines = new List<string> { Header(director) };
             long now = table.Now;
@@ -74,25 +73,11 @@ namespace Scrapyard.Engine.Directing
             foreach (PlacementJob job in director.Jobs)
                 lines.Add(JobLine(job, connected, director.Settings));
 
-            // The one who asked first, when they have a line at all; then the connected
-            // players by id, then the records of those not connected by id.
+            // The connected players by id, then the records of those not connected by id.
             connectedIds.Sort();
             offlineIds.Sort();
-            bool requesterFirst = requester != 0 && (connected.ContainsKey(requester) || records.ContainsKey(requester));
-            var order = new List<long>();
-            if (requesterFirst)
-                order.Add(requester);
-            foreach (long id in connectedIds)
-            {
-                if (!requesterFirst || id != requester)
-                    order.Add(id);
-            }
-
-            foreach (long id in offlineIds)
-            {
-                if (!requesterFirst || id != requester)
-                    order.Add(id);
-            }
+            var order = new List<long>(connectedIds);
+            order.AddRange(offlineIds);
 
             for (int i = 0; i < order.Count; i++)
             {
@@ -111,7 +96,7 @@ namespace Scrapyard.Engine.Directing
         // "job 3 for Sam, Farm (ScrapyardExample), seed 123, 7 of 24 candidates tried"
         private static string JobLine(PlacementJob job, Dictionary<long, PlayerState> connected, DirectorSettings settings)
         {
-            var text = new StringBuilder("job ").Append(Whole(job.Id)).Append(" for ").Append(Who(job.Player, connected)).Append(", ");
+            var text = new StringBuilder("job ").Append(Wording.Whole(job.Id)).Append(" for ").Append(Who(job.Player, connected)).Append(", ");
             if (job.Theme != null)
                 text.Append(Clean(ClusterList.Named(job.Theme.Key))).Append(", ");
             text.Append("seed ").Append(job.Seed.ToString(Invariant)).Append(", ");
@@ -127,7 +112,7 @@ namespace Scrapyard.Engine.Directing
             else if (job.Theme == null)
                 text.Append("queued");
             else
-                text.Append(Whole(job.Candidates)).Append(" of ").Append(Whole(settings.MaxCandidatesPerJob)).Append(" candidates tried");
+                text.Append(Wording.Whole(job.Candidates)).Append(" of ").Append(Wording.Whole(settings.MaxCandidatesPerJob)).Append(" candidates tried");
             return text.ToString();
         }
 
@@ -135,20 +120,20 @@ namespace Scrapyard.Engine.Directing
         private static string Who(long id, Dictionary<long, PlayerState> connected)
         {
             PlayerState state;
-            return connected.TryGetValue(id, out state) ? Name(state) : Whole(id);
+            return connected.TryGetValue(id, out state) ? Name(state) : Wording.Whole(id);
         }
 
         // As the game shows them; by identity id when the game gives no name.
         private static string Name(PlayerState state)
         {
-            return string.IsNullOrEmpty(state.Name) ? Whole(state.Id) : Clean(state.Name);
+            return string.IsNullOrEmpty(state.Name) ? Wording.Whole(state.Id) : Clean(state.Name);
         }
 
         // "Sam: in a safe zone, 4210 of 6000 m from the travel point, attempt open, retry not before 42 s"
         private static string PlayerLine(Director director, long now, long id, bool isConnected, PlayerState state, PlayerTravel record, Func<long, PlanetGround> planet, bool brief = false)
         {
             var facts = new List<string>();
-            string who = brief ? "You" : isConnected ? Name(state) : Whole(id) + ", offline";
+            string who = brief ? "You" : isConnected ? Name(state) : Wording.Whole(id) + ", offline";
 
             // Where they are.
             if (isConnected && !state.Alive)
@@ -183,7 +168,7 @@ namespace Scrapyard.Engine.Directing
             {
                 if (job.Player == id)
                 {
-                    facts.Add(brief ? (job.Spawning ? "spawning" : "placing") : "job " + Whole(job.Id) + " in flight");
+                    facts.Add(brief ? (job.Spawning ? "spawning" : "placing") : "job " + Wording.Whole(job.Id) + " in flight");
                     break;
                 }
             }
@@ -274,7 +259,7 @@ namespace Scrapyard.Engine.Directing
             int lineBytes = 0;
             for (int i = 0; i < keys.Count; i++)
             {
-                string item = Clean(ClusterList.Named(keys[i])) + " " + Whole(landed[keys[i]]) + " of " + Whole(picked[keys[i]]);
+                string item = Clean(ClusterList.Named(keys[i])) + " " + Wording.Whole(landed[keys[i]]) + " of " + Wording.Whole(picked[keys[i]]);
                 int itemBytes = Encoding.UTF8.GetByteCount(item);
                 if (line.Length > 0 && lineBytes + 2 + itemBytes > MostLineBytes)
                 {
@@ -314,12 +299,7 @@ namespace Scrapyard.Engine.Directing
         // Ticks over 60, rounded up: one tick left is a second.
         private static string Seconds(long ticks)
         {
-            return Whole((ticks + 59) / 60);
-        }
-
-        private static string Whole(long value)
-        {
-            return value.ToString(Invariant);
+            return Wording.Whole((ticks + 59) / 60);
         }
     }
 }

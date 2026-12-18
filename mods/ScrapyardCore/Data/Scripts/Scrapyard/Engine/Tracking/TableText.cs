@@ -37,26 +37,26 @@ namespace Scrapyard.Engine.Tracking
         public static string Write(ClusterTable table)
         {
             var text = new StringBuilder();
-            text.Append(Header).Append('|').Append(Whole(Version)).Append('\n');
-            text.Append("now|").Append(Whole(table.Now)).Append('|').Append(Whole(table.NextId)).Append('\n');
+            text.Append(Header).Append('|').Append(Wording.Whole(Version)).Append('\n');
+            text.Append("now|").Append(Wording.Whole(table.Now)).Append('|').Append(Wording.Whole(table.NextId)).Append('\n');
             foreach (ClusterRecord record in table.Live)
             {
-                text.Append("cluster|").Append(Whole(record.Id))
+                text.Append("cluster|").Append(Wording.Whole(record.Id))
                     .Append('|').Append(Escape(record.Theme))
                     .Append('|').Append(Escape(record.Structure))
-                    .Append('|').Append(Whole(record.Seed))
+                    .Append('|').Append(Wording.Whole(record.Seed))
                     .Append('|').Append(Point(record.Site))
                     .Append('|').Append(Point(record.Centre))
                     .Append('|').Append(Number(record.Radius))
-                    .Append('|').Append(Whole(record.Spawned))
+                    .Append('|').Append(Wording.Whole(record.Spawned))
                     .Append('|').Append(record.OnlyUnownable ? '1' : '0')
                     .Append('|').Append(record.Discovered ? '1' : '0')
                     .Append('\n');
                 foreach (TrackedGrid grid in record.Grids)
                 {
-                    text.Append("grid|").Append(Whole(grid.EntityId))
-                        .Append('|').Append(Whole(grid.Piece))
-                        .Append('|').Append(Whole(grid.Grid))
+                    text.Append("grid|").Append(Wording.Whole(grid.EntityId))
+                        .Append('|').Append(Wording.Whole(grid.Piece))
+                        .Append('|').Append(Wording.Whole(grid.Grid))
                         .Append('|').Append(Escape(grid.Structure))
                         .Append('|').Append(grid.Ownable ? '1' : '0')
                         .Append('\n');
@@ -67,7 +67,7 @@ namespace Scrapyard.Engine.Tracking
             {
                 text.Append("ended|").Append(Point(ended.Centre))
                     .Append('|').Append(Number(ended.Radius))
-                    .Append('|').Append(Whole(ended.Ended))
+                    .Append('|').Append(Wording.Whole(ended.Ended))
                     .Append('\n');
             }
             return text.ToString();
@@ -104,7 +104,7 @@ namespace Scrapyard.Engine.Tracking
             if (version != Version)
             {
                 string source = version < Version ? "an older" : "a newer";
-                error = At(1, "the text is from " + source + " engine (version " + Whole(version) + ", this engine reads version " + Whole(Version) + ")");
+                error = At(1, "the text is from " + source + " engine (version " + Wording.Whole(version) + ", this engine reads version " + Wording.Whole(Version) + ")");
                 return null;
             }
 
@@ -154,7 +154,7 @@ namespace Scrapyard.Engine.Tracking
         private static string ReadCluster(string[] fields, List<ClusterRecord> records, HashSet<long> ids, long now)
         {
             if (fields.Length != 15)
-                return "a cluster line has 15 fields, this one has " + Whole(fields.Length);
+                return "a cluster line has 15 fields, this one has " + Wording.Whole(fields.Length);
 
             var record = new ClusterRecord();
             int onlyUnownable, discovered;
@@ -179,7 +179,7 @@ namespace Scrapyard.Engine.Tracking
             if (!Flag(fields[14], out discovered))
                 return "Discovered must be 0 or 1, got '" + Shown(fields[14]) + "'";
             if (!ids.Add(record.Id))
-                return "cluster " + Whole(record.Id) + " is in the text twice";
+                return "cluster " + Wording.Whole(record.Id) + " is in the text twice";
 
             record.OnlyUnownable = onlyUnownable == 1;
             record.Discovered = discovered == 1;
@@ -192,7 +192,7 @@ namespace Scrapyard.Engine.Tracking
             if (records.Count == 0)
                 return "a grid line before any cluster line";
             if (fields.Length != 6)
-                return "a grid line has 6 fields, this one has " + Whole(fields.Length);
+                return "a grid line has 6 fields, this one has " + Wording.Whole(fields.Length);
 
             var grid = new TrackedGrid();
             int ownable;
@@ -207,7 +207,7 @@ namespace Scrapyard.Engine.Tracking
             if (!Flag(fields[5], out ownable))
                 return "'" + Shown(fields[5]) + "' is neither 0 nor 1";
             if (!ids.Add(grid.EntityId))
-                return "grid " + Whole(grid.EntityId) + " is in the text twice";
+                return "grid " + Wording.Whole(grid.EntityId) + " is in the text twice";
 
             grid.Ownable = ownable == 1;
             records[records.Count - 1].Grids.Add(grid);
@@ -217,7 +217,7 @@ namespace Scrapyard.Engine.Tracking
         private static string ReadEnded(string[] fields, List<EndedCluster> ended, long now)
         {
             if (fields.Length != 6)
-                return "an ended line has 6 fields, this one has " + Whole(fields.Length);
+                return "an ended line has 6 fields, this one has " + Wording.Whole(fields.Length);
 
             var entry = new EndedCluster();
             if (!Point(fields, 1, out entry.Centre))
@@ -242,12 +242,7 @@ namespace Scrapyard.Engine.Tracking
 
         private static string At(int line, string problem)
         {
-            return "line " + Whole(line) + ": " + problem;
-        }
-
-        private static string Whole(long value)
-        {
-            return value.ToString(CultureInfo.InvariantCulture);
+            return "line " + Wording.Whole(line) + ": " + problem;
         }
 
         // G17 gives a double back bit for bit, and names what is not a number as Read knows it.

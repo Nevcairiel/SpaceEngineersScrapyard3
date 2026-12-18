@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Scrapyard.Engine;
 using Scrapyard.Engine.Planning;
 using Scrapyard.Engine.Spawning;
 using Scrapyard.Game.Prefabs;
@@ -103,13 +104,7 @@ namespace Scrapyard.Game.Spawning
         // can only lose its line.
         private void Log(string line)
         {
-            try
-            {
-                _log(line);
-            }
-            catch (Exception)
-            {
-            }
+            Calls.Log(_log, line);
         }
     }
 }

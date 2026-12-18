@@ -17,6 +17,10 @@ namespace Scrapyard.Engine.Authoring
     public struct SelectionRay
     {
         public const int MaxHits = 256;
+
+        // How far a selection reaches from the camera, in metres.
+        private const double Reach = 150;
+
         public readonly Vector3D Origin, Direction;
 
         public SelectionRay(Vector3D origin, Vector3D direction)
@@ -29,7 +33,7 @@ namespace Scrapyard.Engine.Authoring
         {
             end = Vector3D.Zero;
             if (!(Origin.LengthSquared() < 1e16 && Math.Abs(Direction.LengthSquared() - 1) < 0.0001)) return false;
-            end = Origin + Vector3D.Normalize(Direction) * 150;
+            end = Origin + Vector3D.Normalize(Direction) * Reach;
             return end.LengthSquared() < 1e16;
         }
 
@@ -63,7 +67,7 @@ namespace Scrapyard.Engine.Authoring
             if (first.Kind != SurfaceKind.Grid || first.Id == 0) return MeasureError.Obstructed;
             foreach (var hit in hits)
                 if (hit.Kind != SurfaceKind.Self && (hit.Id != first.Id || hit.Kind != first.Kind)
-                    && (hit.Fraction - first.Fraction) * 150 <= 0.003)
+                    && (hit.Fraction - first.Fraction) * Reach <= 0.003)
                     return MeasureError.EdgeHit;
             return null;
         }

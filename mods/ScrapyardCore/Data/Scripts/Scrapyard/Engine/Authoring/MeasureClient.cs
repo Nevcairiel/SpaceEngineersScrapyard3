@@ -8,6 +8,9 @@ namespace Scrapyard.Engine.Authoring
     // One session and one delivery path. A host never consults a peer or a network sender.
     public sealed class MeasureClient
     {
+        // How long a request or an access check waits for the server's answer.
+        private const int ReplyTicks = 600;
+
         private readonly Func<MeasureRequest, MeasureResult> _local;
         private readonly Func<Guid> _connection;
         private readonly Func<object> _player;
@@ -202,7 +205,7 @@ namespace Scrapyard.Engine.Authoring
                 else
                 {
                     // Ask only for the server's shared, once-per-session refusal. Never transmit a ray.
-                    _accessUntil = _tick + 600;
+                    _accessUntil = _tick + ReplyTicks;
                     TrySend(q, MeasureWire.AccessCheck(_key));
                 }
                 return;
@@ -228,7 +231,7 @@ namespace Scrapyard.Engine.Authoring
             }
             _toolRequest = tool;
             _pending = q;
-            _deadline = _tick + 600;
+            _deadline = _tick + ReplyTicks;
             if (_local == null) TrySend(q, MeasureWire.Request(q));
             else
             {

@@ -1,4 +1,5 @@
 using System;
+using Scrapyard.Engine.Commands;
 using Scrapyard.Engine.Reports;
 using Scrapyard.Engine.Prefabs;
 using VRageMath;
@@ -142,7 +143,7 @@ namespace Scrapyard.Engine.Authoring
                         int failure = (int)r.Get(1);
                         result.EmptyMiss = (failure & 128) != 0;
                         result.Failure = (MeasureFailure)(failure & 127);
-                        result.Error = r.Text(1983);
+                        result.Error = r.Text(CommandWire.MostLineBytes);
                         break;
                     case SelectionOutcome.Cleared: break;
                     case SelectionOutcome.Selected: result.From = r.Role(); break;

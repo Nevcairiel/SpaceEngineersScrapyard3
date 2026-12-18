@@ -5,7 +5,6 @@ using Sandbox.Definitions;
 using Sandbox.ModAPI;
 using Scrapyard.Engine.Authoring;
 using Scrapyard.Engine.Prefabs;
-using Scrapyard.Game.Prefabs;
 using VRage.Game;
 using VRage.Game.ModAPI;
 using VRageMath;
@@ -145,7 +144,7 @@ namespace Scrapyard.Game.Authoring
             {
                 Min = block.Min, Size = definition.Size,
                 Forward = block.Orientation.Forward, Up = block.Orientation.Up,
-                Type = GameData.TypeName(definition.Id.TypeId.ToString()), Subtype = definition.Id.SubtypeName ?? ""
+                Type = BlockRemoval.TypeName(definition.Id.TypeId.ToString()), Subtype = definition.Id.SubtypeName ?? ""
             };
             if (GridBoxes.CellsAsTurned(data) != block.Max - block.Min + Vector3I.One) return null;
             var fat = block.FatBlock;

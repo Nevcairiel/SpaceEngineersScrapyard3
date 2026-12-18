@@ -70,5 +70,35 @@ namespace Scrapyard.UnitTests
 
             Assert.Contains(nameof(CallsTests), thrown.StackTrace);
         }
+
+        [Fact]
+        public void AGoodLogGetsTheLine()
+        {
+            var lines = new List<string>();
+
+            Calls.Log(lines.Add, "Scrapyard: a line");
+
+            Assert.Equal(new[] { "Scrapyard: a line" }, lines);
+        }
+
+        [Fact]
+        public void AMissingLogLosesTheLineAndNothingElse()
+        {
+            Calls.Log(null, "Scrapyard: a line");
+        }
+
+        [Fact]
+        public void ALogThatThrowsLosesTheLineAndNothingElse()
+        {
+            var lines = new List<string>();
+
+            Calls.Log(line =>
+            {
+                lines.Add(line);
+                throw new InvalidOperationException("the log throws");
+            }, "Scrapyard: a line");
+
+            Assert.Equal(new[] { "Scrapyard: a line" }, lines);
+        }
     }
 }

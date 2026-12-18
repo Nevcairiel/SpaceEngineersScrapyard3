@@ -42,7 +42,7 @@ namespace Scrapyard.Game.Authoring
 
         public void Text(bool child, string text, Vector2 position)
         {
-            var colour = child ? new Color(255, 207, 100) : new Color(100, 243, 255);
+            var colour = child ? MeasurePanel.Amber : MeasurePanel.Cyan;
             MyScreenSpaceText.DrawPixels(Font, text, position + new Vector2(1, 1), Scale, Color.Black);
             MyScreenSpaceText.DrawPixels(Font, text, position, Scale, colour);
         }

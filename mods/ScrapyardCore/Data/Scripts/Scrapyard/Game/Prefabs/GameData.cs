@@ -12,8 +12,6 @@ namespace Scrapyard.Game.Prefabs
     /// <summary>Reads prefabs and definitions from the game's definition manager.</summary>
     public sealed class GameData : IGameData
     {
-        private const string TypePrefix = "MyObjectBuilder_";
-
         private readonly PrefabLoader _loader;
 
         // The prefabs this object read and has not freed.
@@ -80,7 +78,7 @@ namespace Scrapyard.Game.Prefabs
                     if (!(definition is MyCubeBlockDefinition))
                         continue;
 
-                    string blockType = TypeName(definition.Id.TypeId.ToString());
+                    string blockType = BlockRemoval.TypeName(definition.Id.TypeId.ToString());
                     string blockSubtype = definition.Id.SubtypeName ?? "";
                     _blockTypes.Add(blockType);
                     _blockTypes.Add("/" + blockSubtype);
@@ -88,12 +86,7 @@ namespace Scrapyard.Game.Prefabs
                 }
             }
 
-            return _blockTypes.Contains((type == null ? "" : TypeName(type)) + (subtype == null ? "" : "/" + subtype));
-        }
-
-        internal static string TypeName(string type)
-        {
-            return type.StartsWith(TypePrefix, StringComparison.Ordinal) ? type.Substring(TypePrefix.Length) : type;
+            return _blockTypes.Contains((type == null ? "" : BlockRemoval.TypeName(type)) + (subtype == null ? "" : "/" + subtype));
         }
 
         private static GridData Grid(MyObjectBuilder_CubeGrid grid)
@@ -116,7 +109,7 @@ namespace Scrapyard.Game.Prefabs
             MyBlockOrientation orientation = block.BlockOrientation;
             var data = new BlockData
             {
-                Type = TypeName(block.TypeId.ToString()),
+                Type = BlockRemoval.TypeName(block.TypeId.ToString()),
                 Subtype = block.SubtypeName ?? "",
                 Min = block.Min,
                 Forward = orientation.Forward,

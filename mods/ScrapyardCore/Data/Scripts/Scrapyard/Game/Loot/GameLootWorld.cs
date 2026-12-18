@@ -5,6 +5,7 @@ using Sandbox.Common.ObjectBuilders.Definitions;
 using Sandbox.Definitions;
 using Sandbox.Game;
 using Sandbox.ModAPI;
+using Scrapyard.Engine;
 using Scrapyard.Engine.Loot;
 using Scrapyard.Engine.Prefabs;
 using Scrapyard.Game.Tracking;
@@ -79,9 +80,9 @@ namespace Scrapyard.Game.Loot
                 catch (Exception e)
                 {
                     string where = min.HasValue
-                        ? "block at (" + Whole(min.Value.X) + "," + Whole(min.Value.Y) + "," + Whole(min.Value.Z) + ")"
-                        : "block " + Whole(i) + " of its listing";
-                    Log("Scrapyard: error: loot: grid " + Whole(grid) + ", " + where + ": reading it: " + OneLine(TextOf(e)));
+                        ? "block at (" + Wording.Whole(min.Value.X) + "," + Wording.Whole(min.Value.Y) + "," + Wording.Whole(min.Value.Z) + ")"
+                        : "block " + Wording.Whole(i) + " of its listing";
+                    Log("Scrapyard: error: loot: grid " + Wording.Whole(grid) + ", " + where + ": reading it: " + Wording.OneLine(Wording.TextOf(e)));
                 }
             }
 
@@ -132,14 +133,14 @@ namespace Scrapyard.Game.Loot
             {
                 // The game resets the type's selection at the end of a fill: one that threw
                 // half way would leave it half selected for every later fill of that type.
-                string text = "filling it failed, some items may have been added: " + TextOf(e);
+                string text = "filling it failed, some items may have been added: " + Wording.TextOf(e);
                 try
                 {
                     definition.DeselectAll();
                 }
                 catch (Exception reset)
                 {
-                    text += "; resetting the container type's selection failed too: " + TextOf(reset);
+                    text += "; resetting the container type's selection failed too: " + Wording.TextOf(reset);
                 }
 
                 return new LootResult(LootOutcome.Failed, text);
@@ -241,46 +242,13 @@ namespace Scrapyard.Game.Loot
 
         private static LootResult Failed(string what, Exception e)
         {
-            return new LootResult(LootOutcome.Failed, what + TextOf(e));
+            return new LootResult(LootOutcome.Failed, what + Wording.TextOf(e));
         }
 
         // A log that is missing or throws loses the line and nothing else.
         private void Log(string line)
         {
-            try
-            {
-                if (_log != null)
-                    _log(line);
-            }
-            catch (Exception)
-            {
-            }
-        }
-
-        // An exception's whole text. Never throws.
-        private static string TextOf(Exception e)
-        {
-            try
-            {
-                return e.ToString();
-            }
-            catch (Exception)
-            {
-                return e.GetType().Name + " (its text could not be read)";
-            }
-        }
-
-        // A text as one line: its line breaks become spaces.
-        private static string OneLine(string text)
-        {
-            if (text == null)
-                return null;
-            return text.Replace("\r\n", " ").Replace('\r', ' ').Replace('\n', ' ');
-        }
-
-        private static string Whole(long value)
-        {
-            return value.ToString(CultureInfo.InvariantCulture);
+            Calls.Log(_log, line);
         }
 
         private static string Whole(decimal value)

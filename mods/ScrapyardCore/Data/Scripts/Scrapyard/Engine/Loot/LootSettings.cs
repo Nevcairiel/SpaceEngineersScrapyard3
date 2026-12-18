@@ -1,8 +1,8 @@
 namespace Scrapyard.Engine.Loot
 {
     /// <summary>
-    /// The loot's values. The defaults are first values, to be tuned in the game; tests set
-    /// their own, and the settings file is to fill the same object.
+    /// The loot's values. The defaults are first values, to be tuned in the game; the world
+    /// settings fill the same object (Loot.*), and tests set their own.
     /// </summary>
     public sealed class LootSettings
     {

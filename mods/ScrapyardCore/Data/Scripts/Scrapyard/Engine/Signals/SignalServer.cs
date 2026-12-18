@@ -62,6 +62,7 @@ namespace Scrapyard.Engine.Signals
         private readonly List<SignalMarker> _near = new List<SignalMarker>();
         private long _tick, _overflowWarning, _invalidWarning;
         private bool _unloaded;
+        private Action<ulong> _noticeReady;
 
         public SignalServer(SignalSettings settings, ContentRegistry content, Func<ulong, byte[], bool> send, Action<string> log)
         {
@@ -71,12 +72,10 @@ namespace Scrapyard.Engine.Signals
             _log = log;
         }
 
-        private Action<ulong> NoticeReady;
-
         public void ConnectReports(ReportServer server)
         {
             server.DeferNotice = DeferNotice;
-            NoticeReady = server.Ready;
+            _noticeReady = server.Ready;
         }
 
         // Only a matching signal Confirm can promote this candidate. Replacing
@@ -251,7 +250,7 @@ namespace Scrapyard.Engine.Signals
             if (peer.AwaitingNotice)
             {
                 peer.AwaitingNotice = false;
-                NoticeReady?.Invoke(id);
+                _noticeReady?.Invoke(id);
             }
             return first ? (long?)revision : null;
         }

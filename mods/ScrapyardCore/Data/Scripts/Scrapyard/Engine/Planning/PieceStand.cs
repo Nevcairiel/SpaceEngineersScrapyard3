@@ -47,7 +47,7 @@ namespace Scrapyard.Engine.Planning
     /// </remarks>
     public static class PieceStand
     {
-        public const string Unreadable = "the ground could not be read";
+        private const string Unreadable = "the ground could not be read";
 
         /// <param name="quickLook">Five samples under the box instead of the grid, and no look at small grids.</param>
         public static Standing At(ITerrain terrain, MapFrame frame, StructureDef structure, Vector2D spot, double heading, bool quickLook)

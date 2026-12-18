@@ -131,7 +131,10 @@ namespace Scrapyard.Engine.Tracking
         /// <summary>Called with the entity id of a grid that is no longer tracked, for any reason.</summary>
         public Action<long> GridDropped;
 
-        /// <summary>Called with a cluster that has ended, after its ended entry was made.</summary>
+        /// <summary>
+        /// Called with a cluster that has ended, after its ended entry was made. Nothing in
+        /// the mod listens to it yet; the tests do.
+        /// </summary>
         public Action<ClusterRecord> ClusterEnded;
 
         /// <summary>
@@ -233,13 +236,19 @@ namespace Scrapyard.Engine.Tracking
             Close(record, false);
         }
 
-        /// <summary>The grid is gone from the world.</summary>
+        /// <summary>
+        /// The grid is gone from the world. <see cref="Untrack"/> does the same; the two
+        /// differ only in the caller's reason.
+        /// </summary>
         public void Remove(long entityId)
         {
             Drop(entityId);
         }
 
-        /// <summary>The grid is no longer the cluster's: it broke apart.</summary>
+        /// <summary>
+        /// The grid is no longer the cluster's: it broke apart. <see cref="Remove"/> does the
+        /// same; the two differ only in the caller's reason.
+        /// </summary>
         public void Untrack(long entityId)
         {
             Drop(entityId);
@@ -349,7 +358,7 @@ namespace Scrapyard.Engine.Tracking
             // read from a save before Loaded; and any handler called during Loaded, which
             // looks at the records one after the other (with three saved records whose
             // grids are gone, ClusterEnded for the first sees 3). The session never meets
-            // the last: ClusterTracker.Load runs Loaded before a handler is set. Such a
+            // the last: SavedTable.Load runs Loaded before a handler is set. Such a
             // cluster is counted once all the same, live here or by its ended entry later.
             foreach (ClusterRecord record in _live)
             {

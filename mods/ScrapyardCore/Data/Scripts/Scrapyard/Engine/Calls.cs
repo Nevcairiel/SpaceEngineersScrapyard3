@@ -2,7 +2,10 @@ using System;
 
 namespace Scrapyard.Engine
 {
-    /// <summary>Calls that are all made, whatever one of them throws.</summary>
+    /// <summary>
+    /// Calls that one that throws does not cut short: <see cref="Each"/> still makes the
+    /// others, and <see cref="Log"/> loses only the line.
+    /// </summary>
     public static class Calls
     {
         /// <summary>
@@ -33,6 +36,23 @@ namespace Scrapyard.Engine
                     {
                     }
                 }
+            }
+        }
+
+        /// <summary>
+        /// Writes <paramref name="line"/> to <paramref name="log"/>. A log that is missing
+        /// or throws loses the line and nothing else: whoever writes goes on as if it had
+        /// been written, so this never throws.
+        /// </summary>
+        public static void Log(Action<string> log, string line)
+        {
+            try
+            {
+                if (log != null)
+                    log(line);
+            }
+            catch (Exception)
+            {
             }
         }
     }

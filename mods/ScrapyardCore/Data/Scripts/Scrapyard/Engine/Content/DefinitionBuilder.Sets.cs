@@ -243,12 +243,8 @@ namespace Scrapyard.Engine.Content
             for (int i = 0; i < xml.RemoveBlocks.Count; i++)
             {
                 RemoveBlocksXml remove = xml.RemoveBlocks[i];
-                var rule = new RemoveBlocksRule
-                {
-                    Name = string.IsNullOrEmpty(remove.Name) ? null : remove.Name,
-                    Type = string.IsNullOrEmpty(remove.Type) ? null : remove.Type,
-                    Subtype = string.IsNullOrEmpty(remove.Subtype) ? null : remove.Subtype,
-                };
+                var rule = new RemoveBlocksRule();
+                Fill(rule, remove.Name, remove.Type, remove.Subtype);
 
                 if (rule.Name == null && rule.Type == null && rule.Subtype == null)
                 {
@@ -265,12 +261,8 @@ namespace Scrapyard.Engine.Content
             for (int i = 0; i < xml.ClearInventories.Count; i++)
             {
                 ClearInventoriesXml clear = xml.ClearInventories[i];
-                var rule = new ClearInventoriesRule
-                {
-                    Name = string.IsNullOrEmpty(clear.Name) ? null : clear.Name,
-                    Type = string.IsNullOrEmpty(clear.Type) ? null : clear.Type,
-                    Subtype = string.IsNullOrEmpty(clear.Subtype) ? null : clear.Subtype,
-                };
+                var rule = new ClearInventoriesRule();
+                Fill(rule, clear.Name, clear.Type, clear.Subtype);
 
                 // Without any of the three the rule is meant for every block. One that writes
                 // them and leaves them all empty may have lost its value by mistake.
@@ -294,6 +286,14 @@ namespace Scrapyard.Engine.Content
             }
 
             content.ProcessingRuleSets.Add(set);
+        }
+
+        // An attribute that is written empty selects as one that is not written.
+        private static void Fill(BlockSelector rule, string name, string type, string subtype)
+        {
+            rule.Name = string.IsNullOrEmpty(name) ? null : name;
+            rule.Type = string.IsNullOrEmpty(type) ? null : type;
+            rule.Subtype = string.IsNullOrEmpty(subtype) ? null : subtype;
         }
     }
 }

@@ -12,7 +12,7 @@ using VRage.Utils;
 
 namespace Scrapyard.Game
 {
-    public partial class ScrapyardSession
+    public sealed partial class ScrapyardSession
     {
         private readonly ContentLog _startup = new ContentLog();
         private readonly Guard _reportsGuard = new Guard("report delivery");

@@ -21,7 +21,7 @@ namespace Scrapyard.Game.Directing
     /// planet, voxel maps, characters and floating objects among them, which do not count. The
     /// box is the whole grid's and turned with it, so a long or diagonal grid keeps more
     /// ground free than it covers; it is cheap and the same every time. A grid closed in the
-    /// tick is still given by the query in that tick, marked for close (run, phase 8 task 1).
+    /// tick is still given by the query in that tick, marked for close (run).
     /// </remarks>
     public sealed class GridsCheck : ISiteCheck
     {

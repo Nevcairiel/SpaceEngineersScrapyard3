@@ -77,7 +77,8 @@ namespace Scrapyard.Engine.Reports
                     return Count(r.DatapadSets[key].Entries.Count, "datapad") + "  ";
                 case Kinds.Theme:
                     var theme = r.Themes[key];
-                    return Count(theme.Anchor == null ? 0 : 1, "anchor") + ", " + Count(theme.Slots.Count, "slot") + "  ";
+                    // A theme without its anchor is never registered.
+                    return Count(1, "anchor") + ", " + Count(theme.Slots.Count, "slot") + "  ";
                 case Kinds.Pool:
                     return Entries(r.Pools[key]) + "  ";
                 default: return "";

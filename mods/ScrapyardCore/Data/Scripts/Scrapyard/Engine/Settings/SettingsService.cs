@@ -10,7 +10,6 @@ namespace Scrapyard.Engine.Settings
         private const string SignalKey = "Signals.Enabled";
         private const string SignalsUnavailable = "Signal service unavailable this session.";
         private const string DirectorKey = "Director.Enabled";
-        private const string Manual = "edit XML while stopped";
         private const string Unavailable = "Director unavailable this session.";
         public Func<string> LogStatus;
         public Action<bool> DebugChanged;
@@ -60,7 +59,6 @@ namespace Scrapyard.Engine.Settings
             if (field == null) return Listing(command.SettingsGroup);
             if (!command.Reset && command.SettingValue == null) return Detail(field, out severity);
             severity = ReplySeverity.Error;
-            if (!field.ChatWritable) return One(field.Key + " is read-only here. Please " + Manual + ".");
             if (_editing) return One("Settings busy. Try again.");
             _editing = true;
             try
@@ -151,7 +149,6 @@ namespace Scrapyard.Engine.Settings
 
         private static string Timing(Setting field)
         {
-            if (!field.ChatWritable) return Manual;
             if (field.Timing == SettingTiming.Immediate) return "applies immediately";
             return field.Timing == SettingTiming.NextScan ? "next scan" : "next world load";
         }
