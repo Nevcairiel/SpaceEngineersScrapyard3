@@ -1,85 +1,305 @@
 # Scrapyard handoff — Phase 11
 
-**Resume Friday, 18 December 2026 · Phase 11, Task 12, step 4.**
-Start with Hendrik's offline stock-client check of **build 16**.
-Automated checks and independent review passed. Player observations
-cover earlier builds through 10. Step 4 help and tests landed in
-`6f85606` on `master`. Live client acceptance remains open.
+**18 December 2026 · Phase 11, Task 12, step 4.**
+The [Parent plan](2026-12-18-phase-11-task-12-parent.md) landed in
+`c701332`. The build 19 code and tests, including the debug trace
+correction, landed in `fcfd397`. All 28 committed files matched the
+final test snapshot.
+The Workshop still carries build 16. Both Torch servers are stopped.
+
+## Build 19 Parent checks
+
+The local `SY11MotionCore` matches all 222 files of
+`..\SY-Phase11-Work\Task12\Meter-19` (manifest SHA-256 begins
+`FAFFD1D6877A`). Use `/sy measure parent` or `/sy measure parent as`
+with a structure ID. The former keyword has no alias. Older test
+observations below use the terminology of the build tested.
+
+In **SY11 Motion Local**, Hendrik confirmed that selecting the Earth
+station in chat showed **Parent** and **[P] Parent**. With the named
+Hangar #01 frame, picking the station as its own child gave the red
+parent group warning and kept the definition visible. The old
+selector gave an ordinary syntax error and kept that selection.
+
+Under `..\SY-Phase11-Work\Task12`, `Suite-20261218-131355` records
+4,188 passing unit tests and 45 Torch cases. The first run
+`2026-12-18T12:14:41.1734786Z` ended with NEXT and 39 passes.
+The reload `2026-12-18T12:18:01.2781105Z` ended with DONE and six
+additional passes. Both schemas verified. The only logged errors
+were the two Steam metadata HTTP 400s. See `Parent19` for the
+snapshot, 25 simulated adapter cases, font checks at both resolutions
+and three detected regressions in scratch. The 1080p check for this
+build used font metrics. The last 1080p player check was on build 18.
+Astra cleared the implementation and test evidence on independent review.
+
+Fable found no remaining player-facing From labels. After that review,
+the debug trace changed to print Parent. The remaining source edits
+were comments and one test diagnostic. The local playtest package
+above still contains the original debug trace. The revised code
+passed 4,188 unit tests, 45 Torch cases and both schemas in
+`Suite-20261218-132504`. Run `2026-12-18T12:25:44.8677427Z` ended
+with NEXT and 39 passes. Run `2026-12-18T12:28:58.2522505Z` ended
+with DONE and six more passes. The only logged errors were the two
+known Steam metadata HTTP 400s. See `Parent19\PostReview` for the
+snapshot and 16 comparisons of the old and new trace callbacks.
+
+## Build 18 HUD check
+
+The [approved HUD plan](2026-12-18-phase-11-task-12-stable-hud.md)
+landed in `db84993` and the code and tests in `56ab570`.
+The local `SY11MotionCore` matched all 222 files of
+`..\SY-Phase11-Work\Task12\Meter-18` (manifest SHA-256 begins
+`215796D87DF1`). Only `ToolControls.cs` changed in the runtime package.
+Hendrik requested five seconds for handheld errors after trying build
+17. This supersedes the plan's 180 ticks for errors. Copy confirmations
+still use 180 ticks and the Measured preview still uses 1,200 ticks.
+Hendrik saved **SY11 Motion Local**. The meter, slot 1 and four test
+grids were still present. Keep using that save.
+
+Hendrik confirmed the five-second red error. When he put the meter
+away, From and Measured stayed visible. Measured cleared at expiry.
+With the bridge as From and the wagon as Measured, the owner, split
+and duplicate-slot warnings kept their position and style on unequip.
+Hendrik then used chat with the meter away to measure the bridge
+from the wagon. The details and warnings kept their position and
+style when he equipped the meter again.
+On the Earth station, the Hangar #01 definition and warning stayed
+visible in the same position and style through unequip and re-equip.
+With the ordinary station frame restored, Hendrik measured the Gold
+Rover and kept the meter equipped. The amber line and detail rows
+stayed in place when the cyan confirmation cleared. His clipboard
+paste contained a Ground pin with yaw 90.0062°, X 74.99414 m and
+Z −34.9900436 m. The client configuration showed 3440 × 1440 at 100%.
+Hendrik confirmed both panels were readable at 1920 × 1080 at 100%
+without clipping, overlap or unexpected movement as the confirmation
+expired and he put the meter away. The client configuration confirmed
+he restored 3440 × 1440 at 100%.
+
+Hendrik picked the Earth station as its own child. The red guidance
+appeared in the HUD and From stayed selected. Switching to Fixed and
+measuring the Gold Rover replaced the error with a cyan confirmation.
+
+The specific Support unclear caption and Fixed retry have automated
+coverage. Check them in the client if another target gives uncertain
+support. Leave the docked ships alone. Movement of extra notices about
+motion, footprints or missing grids remains unverified.
+
+Under `..\SY-Phase11-Work\Task12`, `Suite-20261218-125719` records
+4,185 passing unit tests and 45 Torch cases. The first run
+`2026-12-18T11:58:04.7227464Z` ended with NEXT and 39 passes.
+The reload `2026-12-18T12:01:24.6229809Z` ended with DONE and six
+additional passes. Both schemas verified. The only logged errors were
+the two Steam metadata HTTP 400s. See `Stable18` for the snapshot,
+25 passing simulated adapter cases and the deliberate copy timer
+regression caught in scratch. Astra cleared build 18 on independent
+review. No Workshop update is approved.
+
+## Build 17 HUD check
+
+The local `SY11MotionCore` matched all 222 files of
+`..\SY-Phase11-Work\Task12\Meter-17` (manifest SHA-256 begins
+`E52FB455FC30`). This build includes the 18 December review fixes.
+Hendrik confirmed one red error in the upper right after clicking
+empty sky in From. It cleared after about three seconds without a
+bottom alert or chat message.
+
+Under `..\SY-Phase11-Work\Task12`, `Suite-20261218-115818` records
+4,185 passing unit tests and 45 Torch cases. First run
+`2026-12-18T10:59:00.4921725Z` ended with NEXT and 39 passes.
+Second run `2026-12-18T11:02:19.3403728Z` ended with DONE and six
+additional passes. The two Steam metadata HTTP 400s were the only
+logged errors. Both schemas verified. See `Stable17` for the reviewed
+snapshot, 25 simulated adapter cases, four additional tests, White
+font metrics and five deliberate regressions detected. Astra cleared
+the result for stock-client testing. Keep code and document approvals
+separate. No Workshop update is approved for build 17.
+
+## Build 16 results
+
+Hendrik passed nine offline workflow checks on **build 16** and
+completed the display checks with one concern at reduced UI scale.
+Step 4 help and tests landed in `6f85606` on `master`. The client used
+the staged build, which predates the 18 December review fixes on
+`master`. Dedicated Creative and Survival tests covered admin access,
+guest restrictions and access restored after restart. See the
+[remaining checks](#next-steps) before closing Task 12.
+
+## Offline client results
+
+Hendrik tested **SY11 Motion Local** as the offline Creative host.
+Autosave was off. The client was configured for 3440 × 1440 at 100%
+UI scale with LMB and RMB. The save used `SY11MotionCore` and
+`SY11MotionExample`. All 219 core files matched
+`..\SY-Phase11-Work\Task12\Meter-16\ScrapyardCore.sha256`.
+Keep this save for local tests. Leave the example, older saves and
+standalone probes alone.
+
+The [automated evidence](#step-4-evidence) is separate. The twelve
+player pastes and observations are in
+`..\SY-Phase11-Work\Task12\Offline16\Player-checks.txt`.
+The client log `SpaceEngineers_20261218_101717489.log` records the core
+load and the Rail Bridge 1A spawn with seed 110.
+
+| Passed check | What Hendrik observed |
+| --- | --- |
+| 1. Help | With the meter in slot 1, the help row listed LMB, RMB and Shift + RMB. Both strip lines stayed visible in chat. |
+| 2. Empty From | LMB and Shift + RMB left the pasted marker unchanged. The tool showed the missing-parent guidance and chat suggested `/sy measure from`. |
+| 3. Two children | The station stayed selected and the tool stayed out of chat. The two Ground pins had Z offsets of -25.0010777 and -34.9883232 m. The requested targets were SY Blue Thin Feet and SY Gold Rover. Exact displayed names were not confirmed. |
+| 4. Placement | Each handheld paste matched its chat counterpart exactly. Auto and Ground matched the second child pin. Fixed preserved the full pose. Holding Shift worked and the Ground warning appeared. |
+| 5. Shared selection | Chat From reset placement to Auto and worked with the tool. A typed Fixed measurement used the tool-selected parent and left Auto selected. |
+| 6. HUD and input | Grip, model, rear display, button positions, hidden HUD, temporary keyboard binding, held input, chat and pause passed. The preview expired without restarting across unequip. From remained. The red miss alert cleared after about three seconds. |
+| 7. Restrictions | The wagon showed owner and split advice. Selecting the bridge added the duplicate-slot warning. Both directions preserved the clipboard. Using the Hangar #01 frame on the station showed the named definition and a warning that persisted after unequip. |
+| 8. Duplicate grant | `/sy tool` refused a duplicate and exactly one meter remained in inventory. |
+| 9. Explicit parent | Clicking the wheelbarrow on the truck with From empty gave `No parent`. Selecting the truck, then the hangar, yielded two distinct Fixed pins in Auto. Each handheld paste matched its chat counterpart exactly. |
+
+For check 9, `/sy structure "(NPC-SY) Hangar #01" seed 110 here`
+provided the truck and wheelbarrow. With the wheelbarrow still on the
+truck, switching From to the hangar changed the reported X, Y and Z
+offsets by approximately −4.001, +2.500 and +5.000 m respectively.
+
+**Build 16 usability concern.** Hendrik found it odd that warnings moved
+and changed style on unequip. The tool panel currently gives way to
+the ordinary preview labels in build 16. Build 17 addresses this.
+
+**10a.** At 70% UI scale and 3440 × 1440 (verified in the client configuration),
+Hendrik reported that the panels were readable and the labels floated
+“a bit oddly”. The observation is consistent with the known UI scale
+limitation. The direction and size of any offset were not measured.
+
+**10b passed.** For the 1920 × 1080 test at 100%, Hendrik confirmed
+that both panels were readable without clipping or overlap and the
+floating labels aligned again. The client configuration showed
+3440 × 1440 at 100% after the test.
 
 ## Next steps
 
-### Offline client first
-
-**First prompt for Hendrik.** Load **SY11 Motion Local**, equip the
-meter from the first toolbar slot and run `/sy help`. Check that the
-`/sy tool` row mentions LMB, RMB and Shift + RMB. Confirm the two-line
-strip is visible with chat open. Work through the checks below one at
-a time and record what Hendrik actually observes.
-
-- Reuse this one save. On 17 December both saved settings files
-  showed offline Creative, autosave off, `SY11MotionCore` and
-  `SY11MotionExample`. All 219 staged core files matched
-  `..\SY-Phase11-Work\Task12\Meter-16\ScrapyardCore.sha256`.
-  No refresh is needed unless the files change. Leave the world,
-  example, older saves and standalone probes alone.
-- The save already contains one meter and a shortcut at index 0.
-  A duplicate `/sy tool` refusal is expected. If needed, use
-  **G → Character Tools → SY Authoring Tool**. Check grip in both
-  views while moving, the coloured model and rear display.
-- The saved sector includes `EarthEasyStation` and nearby test grids
-  `SY Blue Thin Feet`, `SY Gold Rover` and `SY Red Inverted`.
-  Try the station as From and two separate mobile grids as children.
-  These are starting targets. Verify the names on screen and let
-  them settle before comparing pins.
-
-| Check | Expected result |
-| --- | --- |
-| [ ] Empty From | Type `/sy measure clear`. If the strip says From, press RMB to enter Measure. Aim at a supported child. LMB and Shift + RMB leave a seeded clipboard unchanged. Expect `No parent` and `Select From first.` Typed `/sy measure` asks for `/sy measure from`. |
-| [ ] Select and reuse | RMB returns to **From · Select Parent Grid**. LMB on the parent switches to Measure with Auto. Check cyan From, then left-click each child. Paste each eligible `<Pinned>` into an editor before the next pick. The parent stays selected. Handheld results stay out of chat. |
-| [ ] Compare placements | Shift + RMB cycles Auto → Fixed → Ground → Auto. Keep Shift held and left-click after changing placement. Compare each paste with `/sy measure`, `/sy measure fixed` or `/sy measure ground` on the same stationary target. If Auto is unclear, expect no copy and retry explicitly. Check the mobile Ground pitch and roll warning. |
-| [ ] Shared selection | Select From through chat and measure with the tool, then reverse the inputs. A new From resets placement to Auto. A typed child override leaves the next tool choice alone. One plain RMB returns to From. |
-| [ ] HUD and cancellation | Verify stable button positions, chat blocking clicks, no repeat while held, and no click on resuming from pause. Check the amber line halfway and at expiry (about 10 and 20 seconds). Unequip and re-equip without restarting it. From remains. A missed pick shows a red reason for about three seconds. |
-| [ ] Restrictions and warnings | With the relevant fixtures available, try the bridge and embedded wagon in both roles. Check owner, split advice, duplicate-slot warning and unchanged clipboard. Check named frames and warnings before and after unequip. |
-
-Seed a recognisable marker before refusals. Type commands by hand so
-copying a command cannot replace the marker. Verify by pasting into an
-editor. Record the build, role, mode, bindings, resolution, UI scale,
-targets, placement and actual paste or refusal. Mark each result passed,
-failed or untested. Keep the two-child workflow and pasted XML separate
-from the older [automated evidence](#step-4-evidence).
+- Retry cancellation when a pick stays pending long enough to observe.
+- Check hosted play, live promotion and demotion, a direct transfer
+  between players and privacy with a second client. The dedicated
+  session used one client, server restarts and a cargo container.
+- Controller tests require hardware that Hendrik does not have.
+  Rendering cost and the [other player checks](#open-player-checks)
+  are still open. Keep hosted and dedicated results separate.
+- Further commits, publishing and starting Task 13 need Hendrik's go-ahead.
 
 See the [meter guide](../Content-XML.md#use-the-sy-authoring-tool),
 [installation notes](../Scrapyard-Implementation-Notes.md#install-the-sy-authoring-tool)
 and [full stock-client checklist](2026-12-16-phase-11-task-12-authoring-tool.md#stock-client-checkpoint)
-for the remaining cases, including hosted play, a second display scale,
-rendering cost and a different supporting grid from the selected parent.
+for the remaining cases, including hosted play and rendering cost.
+When using the older checklist with build 19 or later, read **From**
+as **Parent** and select the parent with `/sy measure parent`.
+Use `/sy measure parent as <structure>` for a named frame.
 
 ### Dedicated client after the offline pass
 
-The Unlisted Workshop core predates the meter. Before publishing, verify
-the intended package and obtain Hendrik's approval for the exact target
-and package. Follow the [player server and Workshop rules](#evidence-and-player-testing).
-Both servers were stopped at handoff. Verify matching downloads and
-effective role before testing.
+On 18 December Hendrik approved the exact offline build 16 for Unlisted
+core `3856055120`. Steam confirmed the update and Unlisted visibility.
+The SHA-256 of `Meter-16\ScrapyardCore.sha256` is
+`D5F9FB69E5A2010FB4361C91FF7373A06D99BD82C67369325D90497D6A94CF55`.
+The player server downloaded the core. After a Steam refresh the client
+and server matched all 219 core and 21 example files. Neither the example
+nor the probe was published. See `..\SY-Phase11-Work\Task12\Dedicated16`.
 
-- Repeat the two-child paste and placement checks as a dedicated admin.
-  Check reconnect, cancelling a pending pick and old shortcuts. In
-  Survival disable creative tools and test grant, duplicate, full
-  inventory, equip, death and respawn.
-- In a fresh non-admin session, run `/sy tool` **first**. Follow the
-  [non-admin checklist](2026-12-16-phase-11-task-12-authoring-tool.md#non-admin-checks)
-  for G, search, controller cycling, transfers, role changes and privacy.
-  Record unavailable hardware or a missing second player as untested.
-- Stop the player server and restore its configuration after the pass.
-  Update this handoff with results and outstanding checks. Further
-  commits, publishing and starting Task 13 need Hendrik's go-ahead.
+**Admin16 stopped.** The player server ran the new
+Creative test copy `SY11 Meter 16`, autosave off. A password-protected
+start verified the loopback bind. After restart the game port was
+`127.0.0.1:27017`, no password. Keen recorded Game ready at 10:53:04.
+The client registered the Workshop script at 10:54:24. The server
+accepted `/sy tool` at 10:54:53 and Hendrik confirmed the grant.
+He confirmed the HUD appeared and RMB switched modes immediately after
+equip. The server refused a duplicate at 10:55:47.
+With Hangar #01 selected, Hendrik pasted distinct Fixed pins from Auto
+for the truck and the wheelbarrow on the floor. The hangar stayed
+selected and neither handheld measurement produced chat output.
+For the wheelbarrow, each handheld paste matched its chat counterpart
+exactly in Auto, Fixed and Ground. Shift-click worked in Fixed. Ground
+gave yaw 89.43362 and the pitch and roll warning appeared.
+Cancellation remains inconclusive. Hendrik pasted XML after immediate
+unequip on loopback. A pending request at unequip was not established.
+After reconnect, Hendrik confirmed that the existing shortcut worked,
+From was empty and a duplicate grant was refused. The server logged
+the refusal at 11:04:30.
+After disconnect at 11:05:21, Admin16 stopped and the original server
+configuration was restored and verified.
+
+**Survival16 admin checks passed.** The player server loaded a separate
+`SY11 Meter 16 Survival` world. The log confirmed Survival and Game ready
+at 11:06:14. The game port is `127.0.0.1:27017`, no password. Both sides
+matched all 219 core and 21 example files. Hendrik confirmed that
+`/sy tool` added exactly one meter with Creative Mode Tools disabled.
+The server logged the successful grant at 11:08:44.
+Hendrik confirmed equip and RMB worked and one meter remained after
+the duplicate refusal logged at 11:12:06.
+With the character inventory full, Hendrik confirmed the space warning
+and unchanged inventory. The server logged the refusal at 11:14:46.
+Hendrik confirmed the HUD disappeared on death and the meter worked
+again after respawn. The server logged a new grant at 11:16:54.
+From remained selected and usable across respawn, consistent with the
+[player and connection lifetime](2026-12-15-phase-11-task-8-live-selection.md#1-local-and-remote-callers-selection-lifetime).
+Hendrik saw `Support unclear` for all three starter ships at EarthEasyStation.
+The Survival save starts with thrust enabled and the landing gears unlocked.
+The prior [Task 9a tests](../Scrapyard-Implementation-Notes.md#phase-11-task-9a-irregular-support)
+found no resting contact in the powered poses and verified deck contact
+after settling. In Survival16 the Constructor chat refusal at 11:22:17
+reported zero grid and terrain contacts in 24 samples. Hendrik confirmed
+that powering down the Constructor resolved it. Thrust and connector
+effects were not isolated. See `Dedicated16\Survival16-112217-support.png`.
+Hendrik left the ship investigation there. After disconnect at 11:24:06
+the Survival server stopped and the original configuration was restored
+and verified.
+
+**Guest16 access restriction passed.** The new Creative world `SY11 Meter 16 Guest`
+has no saved promotions or configured administrators. The server reported
+Game ready at 11:25:17 on `127.0.0.1:27017`, no password. Both downloads
+matched the core and example manifests. Hendrik confirmed that the first
+`/sy tool` showed the admins-only refusal, no meter was granted and the
+second command was silent. The server logged one refusal at 11:27:04.
+Hendrik confirmed that G search, Character Tools and Character Items
+hid the meter while the standard welder, grinder and drill remained available.
+Guest16 stopped after disconnect at 11:28:56. The original configuration
+was restored and verified.
+
+**TransferAdmin16 stopped.** A separate Survival copy, `SY11 Meter 16 Transfer`,
+started with admin access, one-minute autosaves and no password on
+`127.0.0.1:27017`. The server reported Game ready at 11:29:41. Both
+downloads matched. The 11:32:29 autosave after disconnect had one meter
+in EarthEasyStation's Small Cargo Container 3 and a toolbar shortcut at
+index 0. Creative Mode Tools was off. The original configuration was
+restored and the saved world backed up under `BeforeTransferGuest16`.
+
+**TransferGuest16 possession check passed.** The same world restarted on `127.0.0.1:27017`
+without a password. Game ready at 11:33:37. No configured admins or
+promotions. The saved role is now None. Both downloads matched. After
+retrieval from cargo, Hendrik confirmed that `/sy tool` refused access,
+one meter remained in inventory and G hid it. The server logged the
+refusal at 11:34:55. The old shortcut equipped the meter but the controls
+had no effect, no authoring HUD appeared and the clipboard stayed unchanged.
+The 11:36:25 autosave retained the shortcut and meter with role None.
+After reconnect at 11:37:43, Hendrik confirmed no authoring HUD,
+measurement or additional meter. The repeated command stayed silent
+as expected. Build 16 sends one refusal per sender per server session.
+Controller cycling and the circular block menu are untested because
+Hendrik has no controller. Live demotion remains open.
+After disconnect at 11:40:13 the 11:40:25 autosave retained a single
+meter and slot 1. The server stopped and its configuration was restored.
+
+**RestoreAdmin16 passed.** The same Survival world restarted with the
+player's original Owner role and admin entry. Creative Mode Tools were
+off. Game ready at 11:40:47 on `127.0.0.1:27017`, no password. Both
+downloads matched. Hendrik confirmed that slot 1 equipped the meter,
+the HUD returned, From started empty and a new Fixed measurement worked.
+After disconnect at 11:46:03 the final autosave completed at 11:46:37.
+Both Torch servers are stopped, UDP port 27017 is free and the restored
+configuration matched both original backups. See
+`..\SY-Phase11-Work\Task12\Dedicated16\Player-checks.txt` for the
+dedicated results and `RestoreAdmin16-stop.txt` for shutdown verification.
 
 ## Task 12 background
 
 The [SY Authoring Tool plan](2026-12-16-phase-11-task-12-authoring-tool.md)
 landed in `74d4a38`. Step 1 landed in `88ff30f` and step 2 in `ee3ef85`.
 Hendrik dropped step 3 on 17 December. Both inputs require an explicit
-From. Auto chooses placement only.
+parent. Auto chooses placement only.
 
 ### Step 4 evidence
 
@@ -106,8 +326,7 @@ From. Auto chooses placement only.
   game interfaces in those simulations were test doubles.
 - Astra accepted the final automated results and verified all four
   follow-ups from Fable. See `Auto16\Review` for the reviewed files
-  and `Auto16\AstraFinal16.md` for the verdict. The next step is
-  stock-client testing on 18 December.
+  and `Auto16\AstraFinal16.md` for the verdict.
 - **Initial build 16 run.** See `Review16`,
   `Suite-20261217-162735`, `Mutate-Review16` and `Bench16.log`.
   Clean build, both schema checks, 4,000 units and 45 Torch cases
@@ -126,21 +345,21 @@ From. Auto chooses placement only.
   now limits support advice to selected parents and the installation
   notes flag the unpublished meter.
   See the [limits of the automated checks](../Scrapyard-Implementation-Notes.md#task-12-meter-checks).
-- Player observations cover earlier builds through 10. Dedicated,
-  Survival, controller, non-admin, verified paste, display cost and
-  two-player checks remain open.
+- Both the [offline results](#offline-client-results) and the
+  [dedicated results](#dedicated-client-after-the-offline-pass) include
+  verified pastes. The [next steps](#next-steps) list remaining checks.
 
 ### Step 2 decisions and checks
 
 - With the meter equipped, use LMB to select a parent and again to
-  measure each child. RMB switches between From and Measure. With a
+  measure each child. RMB switches between Parent and Measure. With a
   confirmed parent in Measure, Shift + RMB cycles Auto, Fixed and
-  Ground. A new From through either input resets placement to Auto.
-  Without a parent, Measure directs the author to From.
+  Ground. Selecting a new parent through either input resets placement
+  to Auto. Without a parent, Measure asks the author to select one.
 - Hendrik tried build 09 and asked for stable button positions and
-  explicit headings. He confirmed build 10 worked. Keep
-  `From · Select Parent Grid` and `Measure Child Grid` on line one and
-  the mouse actions on line two. The placement at the right describes
+  explicit headings. He confirmed build 10 worked. Build 19 uses
+  `Select Parent Grid` and `Measure Child Grid` on line one and the
+  mouse actions on line two. The placement at the right describes
   the next click. The details panel shows the last actual placement.
   Keep chat visible. Typing blocks new clicks and lets a valid guest
   reply finish. A clipboard handoff is not a verified paste.
@@ -176,9 +395,9 @@ From. Auto chooses placement only.
   The client invalidates the parent before checking tool visibility.
 - Keep measurement wire version 6. Hendrik chose to send the same
   failure byte and bounded UTF-8 detail for fixed and dynamic errors.
-  The high bit of the failure byte marks an explicit empty From miss.
+  The high bit of the failure byte marks a missed pick with no parent selected.
   Do not treat zero generation, timeout, lost selection or a malformed
-  reply as proof of absence. A fresh From or acknowledged clear can
+  reply as proof of absence. A new parent or acknowledged clear can
   recover an uncertain selection.
 - Build 15 evidence under `..\SY-Phase11-Work\Task12` includes
   `Review15`, `Meter-15`, `Suite-20261217-144741`, `Mutate-Review15`
@@ -264,29 +483,27 @@ From. Auto chooses placement only.
   and all 28 focused tests passed after restoration. Three additional
   non-admin grant cases brought the final unit count to 3,898. See
   `NonAdmin08`. Runtime files and the in-game tests were unchanged.
-- Run the [non-admin checks](2026-12-16-phase-11-task-12-authoring-tool.md#non-admin-checks)
-  on the dedicated player server. These cover visitors with and without
-  the item, G search and categories, the controller weapon cycle, live
-  role changes, old shortcuts, reconnect and privacy. The Survival grant
-  and guest presentation still need a stock client. The Workshop test
-  items are unchanged.
+- The [non-admin checklist](2026-12-16-phase-11-task-12-authoring-tool.md#non-admin-checks)
+  covers visitors with and without the item, G search and categories,
+  controller cycling, live role changes, old shortcuts, reconnect and
+  privacy. See the build 16 results above for the checks completed.
 
 ### Tool decisions to preserve
 
 - Use one reusable native `HudPanel` for a compact tool strip and a
   separate details panel at the upper right of the camera viewport.
-  Keep Text HUD API out of the dependencies. From persists while valid.
+  Keep Text HUD API out of the dependencies. The parent persists while valid.
   The amber line tracks the existing 1,200-tick Measured lifetime.
-- Left-click acts. Right-click switches From and Measure. With From set,
+- Left-click acts. Right-click switches Parent and Measure. With a parent set,
   Shift + right-click in Measure cycles Auto, Fixed and Ground. A new
-  From resets placement to Auto. Hide Reload until there is another tool.
-- Both interfaces require an explicit From. Never infer the parent
+  parent resets placement to Auto. Hide Reload until there is another tool.
+- Both interfaces require an explicit parent. Never infer the parent
   from support. A client checks equip state before handheld picks
   and clipboard writes. The server independently checks session,
-  ownership and access. A sent From can finish silently after unequip.
+  ownership and access. A parent request can finish silently after unequip.
 - Share measurement, previews and clipboard permission with chat.
   Handheld results stay on the panels, including frame and Ground warnings.
-  Show actionable failures in the bottom-centred red alert. Typed commands
+  Show handheld failures in the upper-right footer for 300 ticks. Typed commands
   still reply privately. Say `Sent to clipboard`. Only a paste proves delivery.
 
 ## Tested baseline
@@ -304,18 +521,16 @@ failed their targeted tests and all 184 selection tests passed after
 restoration. The [implementation notes](../Scrapyard-Implementation-Notes.md)
 hold earlier results, including the completed [Task 10 checkpoint](../Scrapyard-Implementation-Notes.md#task-10-milestone-review).
 
-Both Torch servers are stopped. The player configuration was restored.
-The last verified Unlisted core `3856055120` is `Feedback-03` (203 files,
-manifest `7463937AA420…`). It predates Tasks 10b and 11. The example
-`3856055153` and probe `3855806580` were unchanged.
+The Unlisted core `3856055120` now carries `Meter-16` (219 files),
+which replaced `Feedback-03`. The example `3856055153` and probe
+`3855806580` were unchanged.
 
 ## Open player checks
 
-- **Deferred by Hendrik.** Check the Task 11 From suggestion, hangar pivot,
+- **Deferred by Hendrik.** Check the Task 11 parent frame suggestion, hangar pivot,
   virtual helper removal and a real single-pin paste on a current build.
   Leave the retired batch checklist closed.
-- **Next client session.** Try a second resolution and UI scale beyond
-  3440 × 1440 at scale 1. Check alert visibility after loading, during
+- **Next client session.** Check alert visibility after loading, during
   spawn and measurement, and on an observable clipboard failure. Measure
   real rendering cost. At 200 m the old outline nearly vanished.
 - **Picking and access.** Pick from a cockpit and a camera block. Record
@@ -382,13 +597,13 @@ review the whole phase and refresh the design, notes, roadmap and handoff.
 
 - **Selection.** Hosts call directly online and offline. Guests send a
   camera ray. A definite grid hit suffices for measurement. Block tools
-  require the cell. Chat requires explicit From. [Tracked pieces](../Scrapyard-Implementation-Notes.md#phase-11-task-8a-static-measurement-references)
+  require the cell. Chat requires an explicit parent. [Tracked pieces](../Scrapyard-Implementation-Notes.md#phase-11-task-8a-static-measurement-references)
   prefer a static measurement reference. Embedded groups in either role
   give `MeasuredOnly` and owner advice. Only `Exportable` can yield XML.
 - **Live frames.** A name can suggest `as`. Only an explicit key applies
   the definition. Read orientation before virtual removal, measure bounds
   after it and survey the original blocks. See the [author guide](../Content-XML.md#measure-an-original-build).
-  Preserve From and clipboard on inconclusive support. Static children
+  Preserve the selected parent and clipboard on inconclusive support. Static children
   require Ground. Fixed preserves pose. Ground keeps horizontal offset
   and yaw and recomputes pitch and roll.
 - **Task 13.** Separate [observed support](../Scrapyard-Implementation-Notes.md#phase-11-task-9a-irregular-support),

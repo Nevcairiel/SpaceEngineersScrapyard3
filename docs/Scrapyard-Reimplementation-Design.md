@@ -472,7 +472,7 @@ footprint. A piece can't stand where there is more than that.
   it, or `MaxHeightVariation` plus 0.5 m. The foundation shows on the low side and
   disappears into the ground on the high side. The deeper the foundation, the rougher the
   ground the building can stand on.
-- Select the building with `/sy measure from` (§9) to see its footprint
+- Select the building with `/sy measure parent` (§9) to see its footprint
   box and bottom and check the depth of its foundation.
 
 *Limits.*
@@ -2224,9 +2224,9 @@ Ground inspection, Loot and Processing remain planned.
   An admin can request one non-craftable meter with `/sy tool`.
   Creative admins can equip it directly. Hide the menu entry from
   non-admins and check permissions independently of possession.
-  Left-click the parent in From, then each child in Measure. Right-click
+  Left-click the parent in Parent mode, then each child in Measure. Right-click
   switches modes. Shift + RMB cycles Auto, Fixed and Ground for that
-  parent. Both inputs share one explicit From. Support determines
+  parent. Chat and the tool share the selected parent. Support determines
   placement only. The strip shows the next action and the details
   panel shows the result. Re-equipping restores the mode without
   repeating an action. Reload stays hidden until a second tool ships.
@@ -2238,7 +2238,7 @@ Ground inspection, Loot and Processing remain planned.
   are implemented. The local host can call the same world service
   directly in offline and online worlds. Guests need a current session
   on the server. [Task 9](Scrapyard-Implementation-Notes.md#phase-11-task-9-measurement-delivery)
-  uses the active camera for each chat pick. Use `/sy measure from`,
+  uses the active camera for each chat pick. Use `/sy measure parent`,
   `/sy measure [ground | fixed]` and `/sy measure clear`. Both picked
   roles support `as <structure>`. Hand-built groups can supply one pin
   before either structure exists in content. Each client validates
@@ -2252,8 +2252,8 @@ Ground inspection, Loot and Processing remain planned.
   vertical pivot offset. A known standing layout already supplies the
   full lift. A previous terrain fit, burial, ground offset or fixed
   ancestor's frame can still change the original map offset.
-  - *Handheld selection.* Cycle between From and Measure.
-    Select the hangar in From, then the car in Measure. The parent
+  - *Handheld selection.* Cycle between Parent and Measure.
+    Select the hangar as the parent, then measure the car. The parent
     stays selected for subsequent children.
   - *From a grid to a piece.* The nearest unambiguous grid hit is
     enough for measurement. If the exact block is uncertain, omit its
@@ -2286,7 +2286,7 @@ Ground inspection, Loot and Processing remain planned.
     named structure, use its overrides and determine orientation
     before excluding helpers from the bounds and pivot. Keep physical
     support and grid membership intact. Warn about differences from
-    the processed prefab. A direct From name match is advisory only.
+    the processed prefab. A parent name match is advisory only.
   - *Independent prefab groups.* [Task 8a](Scrapyard-Implementation-Notes.md#phase-11-task-8a-static-measurement-references)
     recovers a tracked building's authored frame from the surviving
     static grid with the most known blocks after processing. Ties
@@ -2300,12 +2300,12 @@ Ground inspection, Loot and Processing remain planned.
     reload, spawn and measure again. A separately spawned vehicle parked
     inside the building remains exportable.
   - *Feedback.* Draw both boxes in distinct colours and mark their
-    bottom faces. Label
-    **From** and **Measured** on screen. Show the grid hit and, when
+    bottom faces. Label the grids **Parent** and **Measured** on
+    screen. Show the grid hit and, when
     different, the grid supplying the frame. Keep the parent visible
     while selected. The measured target and values expire together.
-    Prefer the equipped HUD panel for feedback, including the owning
-    structure and reason for a measurement-only result.
+    Keep the details in place when the meter is put away, including
+    the owning structure and reason for a measurement-only result.
   - *Output.* Copy one valid placement for an exportable pair to the requesting admin's clipboard.
     Measure the child at rest. Fixed mode preserves its full relative
     pose. Ground mode preserves horizontal offset and yaw while the

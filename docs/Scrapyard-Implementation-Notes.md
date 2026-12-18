@@ -5792,7 +5792,7 @@ source, owner key, group index, warning and motion state. Fixed values
 carry metres and axes. Ground values carry horizontal metres, yaw in
 radians and the current-pivot qualification. Both use the same poses
 as export. Only exportable pairs reach `PinXml` and its precision
-checks. A successful inspection keeps From. A failed pick cannot
+checks. A successful inspection keeps the parent. A failed pick cannot
 replace a valid parent or revive a prior pin. An invalidation carries
 the owner, old generation and cause. Losing tracking requires a fresh
 pick, which can use a different live frame. Client delivery, drawing,
@@ -5918,7 +5918,7 @@ radius probe followed that review.
 
 [Task 9 plan](plans/2026-12-15-phase-11-task-9-measurement-delivery.md)
 approved in `24d1d4d`. The active view now drives a private measurement.
-Aim at a solid face of a parent and enter `/sy measure from`. Aim at
+Aim at a solid face of a parent and enter `/sy measure parent`. Aim at
 a separate child and enter `/sy measure`. Re-aim and repeat without
 selecting the parent again. Automatic mode explains the support it
 found. An uncertain result leaves the clipboard alone. For a dynamic
@@ -5946,7 +5946,7 @@ The message did not indicate actual damage or missing blocks.
 Hendrik approved grid selection without requiring an exact block for
 measurement. Keep both identity fields absent when the two block
 lookups disagree or another model may own the point. Cell zero remains
-a valid known location. The From receipt remembers the original pick.
+a valid known location. The parent receipt remembers the original pick.
 Refresh the full mechanical group and frame without requiring the
 original block to remain. Do not infer a block from that receipt for
 loot or processing tools. A tie between distinct surfaces still
@@ -5985,12 +5985,12 @@ updates and client requests after 600. Deadlines use simulation
 updates, including when a world runs slowly.
 
 A request number, GUID, operation and connection or local session
-identify an answer. The From receipt adds its own request GUID,
-generation and stable parent identity. Losing From or Clear replies
-requires reselection. A failed replacement with the same generation
-keeps From. A stale selection, expired reply, changed mapping or
-wrong message family cannot grant a copy. Both paths use the same
-typed values and validate the role combination. Guest packets are
+identify an answer. The parent receipt adds its own request GUID,
+generation and stable parent identity. Losing a parent selection or
+clear reply requires reselection. A failed replacement with the same
+generation keeps the parent. A stale selection, expired reply, changed
+mapping or wrong message family cannot grant a copy. Both paths use the
+same typed values and validate the role combination. Guest packets are
 limited to 4,096 bytes and carry numbers instead of markup. Format
 one pin locally with Task 7 precision checks. A newer report or
 child command cancels the previous copy. Repeat the command to retry
@@ -6099,7 +6099,7 @@ remain separate observations.
 long numeric entity IDs crowding out the grid count and the two
 rotation vectors running together. Keep those IDs in identity checks
 and debug logging. Chat now uses names, numbering duplicates only
-within the reply. A distinct reference gets its own row. From and
+within the reply. A distinct reference gets its own row. Parent and
 Measured precede the values. Forward, Up and ground yaw start on
 separate lines. The helper warning appears once for identical warnings.
 The XML formatter and numeric precision are unchanged.
@@ -6123,7 +6123,7 @@ chat recheck against the tested files and the sample output.
 ### Phase 11 Task 9a irregular support
 
 The [plan](plans/2026-12-15-phase-11-task-9a-irregular-support.md)
-covers a dynamic child in its current pose. Chat still needs a From.
+covers a dynamic child in its current pose. Chat requires a selected parent.
 Automatic fixed keeps all three axes relative to that selection, even
 if the child is on a third grid. Automatic ground requires a shared
 map and usable headings. The reply explains that the planner sets
@@ -6213,7 +6213,7 @@ and there was no tie. Another possible grid or incomplete grid-only
 search can withhold the candidate while allowing fixed. Mixed
 support, missing coverage across surface kinds and a second possible
 terrain body require a choice. Keep this evidence on the server.
-The meter and chat both use the selected From regardless of which
+The meter and chat both use the selected parent regardless of which
 grid provides support.
 
 A planet near a deck needs a separate check. Use the lowest extent
@@ -6410,7 +6410,7 @@ These are checks of familiar models. A different tread profile can
 still need an explicit mode. The search uses enclosing boxes, so it
 can also refuse when an open frame surrounds empty space. Builds
 with more than eight wheels still require a mode. The approved
-overhang exception remains in place. The survey never changes From.
+overhang exception remains in place. The survey never changes the parent.
 
 **Verification after the three fixes.** `Smoke-World9a8` repeated
 the 24 calibration examples, pole, cart and 12 overhangs.
@@ -6540,7 +6540,7 @@ pins at ticks 150 and 390. The Workshop item remains on `Measure-04`.
 ### Phase 11 Task 10 measurement previews
 
 [Plan](plans/2026-12-16-phase-11-task-10-drawing-previews.md) at
-`2bf1265`. The client draws a cyan **From** while the selection remains
+`2bf1265`. The client draws a cyan **Parent** while the selection remains
 current and an amber **Measured** for 1,200 simulation ticks from
 confirmation. Another attempt drops Measured immediately. Both request
 timeout and the window for access refusals remain 600 ticks. The
@@ -6568,7 +6568,7 @@ either role.
 
 **Lifetime.** The server checks selected rows on the 60-tick sweep
 without walking blocks. A lost parent has its own receipt tied to the
-original connection, From request and generation, even if a report
+original connection, parent request and generation, even if a report
 cancelled the child copy. The client verifies actual mechanical members
 and follows the reference only. A replication gap hides the affected
 drawing and retries at most once in 30 ticks. A confirmed split, merge
@@ -6626,9 +6626,10 @@ probe measured 128 extra bytes per role and no traffic over 1,100
 drawing ticks. The host used direct calls. The bridge game capture
 checks segment counts and finite nonzero edges. Exact corners are
 covered by unit tests. The offline checks below cover real topology
-changes. Guest replication remains open. From can blink for one frame on a new attempt.
-When the drawing payload exceeds the packet limit, From stays selected
-but its box stays hidden until a fresh result supplies geometry.
+changes. Guest replication remains open. The parent can blink for one
+frame on a new attempt. When the drawing payload exceeds the packet
+limit, the parent stays selected but its box stays hidden until a fresh
+result supplies geometry.
 
 **Cost.** `Cost4.txt` records 20,000 warmed calls per state on the pure
 view, with a stub binding and a counting canvas. Each build used 8,100
@@ -6860,7 +6861,7 @@ through the same acceptance check as received replies. The exact
 unticketed refusal is labelled only after the pending-request check.
 
 Measurements and reports use their own validated results. A failed
-From replacement reserves room for the previous-parent hint when
+parent replacement reserves room for the previous-parent hint when
 applicable. A missing preview in a successful reply gives one warning.
 A later replication gap changes the preview label without renewing the
 alert. An empty `/sy errors` uses the new ticketed `ReportPacket.Empty`
@@ -7182,7 +7183,7 @@ stopped. No player session or Workshop update was needed.
 [Phase scope](plans/2026-12-14-phase-11-authoring-and-settings.md#task-11--single-measurements-with-helper-blocks)
 and [author workflow](Content-XML.md#measure-an-original-build).
 Hendrik retired the batch prototype after the original plan commit
-`0012311`. The client retains one From and copies one eligible pin per
+`0012311`. The client retains one parent and copies one eligible pin per
 measurement. The author supplies the slot reference. The command set,
 help and clipboard permissions are unchanged from Task 10b.
 
@@ -7197,7 +7198,7 @@ on the original blocks. Only an automatic child survey after virtual
 removal needs a second measurement for the original gravity point.
 Tracked pieces continue to use the stored prefab frame.
 
-Plain From can suggest an explicit definition after an exact unique
+Parent selection can suggest an explicit definition after an exact unique
 match on the main grid name, including qualified IDs and prefab names.
 Chat offers a command only if the parser reads back the exact ID.
 For unrepresentable quoting it recommends a tracked copy.
@@ -7214,7 +7215,7 @@ saw up to 16.5 mm of movement in matched live rover trials. This is
 a warning threshold. The exported numbers retain full precision.
 A fixed result ignores lift on both sides, including automatic fixed.
 A later ground measurement refreshes both frames. A static flag by
-itself no longer suggests From. Skip suggestions over 1,024 UTF-8 bytes.
+itself does not trigger a suggestion. Skip suggestions over 1,024 UTF-8 bytes.
 A control conflict now tells the author to set Up and Forward.
 
 **Evidence.** Under `..\SY-Phase11-Work\Task11`, `Single3` matches
@@ -7264,9 +7265,9 @@ play, copy that whole folder under `%AppData%\SpaceEngineers\Mods`
 or run [Link-Mods.ps1](../tools/Link-Mods.ps1) from a checkout.
 Enable one copy of the core in the world with the desired content
 mods. The meter needs no extra HUD mod, probe or world setting. Keep
-the core version consistent on server and clients. As of 17 December
-2026 the Workshop test items predate the meter. Dedicated stock-client
-testing needs a matching published core that includes the tool.
+the core version consistent on server and clients. As of 18 December
+2026 the Unlisted Workshop test core contains build 16. The following
+HUD changes are local and require a new package for dedicated testing.
 
 Keep `Data/Authoring/SYAuthoringTool.sbc`, `Models/SYMeter.mwm` and
 all four `Textures/SYMeter*.dds` files at their original paths.
@@ -7301,16 +7302,60 @@ received one immediate reply. Eight ticks drained the queue one
 pick at a time. Across 250 warmed host selections the median was
 0.015 ms and the 95th percentile 0.017 ms in that fixture.
 
-Over 100,000 simulated idle client ticks with a retained parent,
+In the build 16 trial over 100,000 simulated idle client ticks with a retained parent,
 two cached layouts performed one font sample each per tick. The
 test recorded zero managed bytes allocated on that thread and no
 picks, support casts, packets or copies. It excluded game adapters,
 the server sweep and rendering. From the two- and eight-row limits,
 `HudPanel.Draw` submits at most 20 text calls and 20 rectangles across
 both panels per frame, including the ruler, accents and expiry line.
-This bound excludes world previews and alerts. Stock-client frame
-cost, actual clipboard pastes and dedicated access checks remain separate
-[acceptance items](plans/2026-12-16-phase-11-task-12-authoring-tool.md#stock-client-checkpoint).
+This bound excludes world previews and alerts. See the [handoff](plans/2026-12-15-phase-11-handoff.md)
+for the subsequent offline and dedicated player results. Actual rendering
+cost remains open.
+
+### Task 12 follow-up — Stable measurement details
+
+The [HUD plan](plans/2026-12-18-phase-11-task-12-stable-hud.md) keeps
+selection details in the upper right even when the author puts the
+meter away. `MeasureLayout` measures the strip to position the details.
+Only the equipped meter displays controls. The eight detail rows keep
+their own bounds and the amber bar follows the original 1,200-tick
+deadline. A separate two-row footer shows red errors for 300 ticks
+and cyan copy confirmations for 180 ticks. It can disappear without changing
+the position of the bar or the rows above it.
+
+`ToolControls` holds the failure code and action. The caption comes
+from local text. A new measurement, loss of eligibility or unequip
+clears the feedback. Chat alerts have an independent lifetime.
+If an error needs the strip's space, the controls yield to it and
+input disarms. An unavailable display cancels pending handheld copies.
+After a temporary layout failure the original deadline still applies.
+When the panel cannot draw, ordinary preview labels can still appear
+on an eligible HUD. Missing-grid notices and projected tags use the
+rectangles actually drawn.
+
+Build 17 passed 4,185 unit tests and 45 Torch cases on 18 December 2026.
+All 22 captions fit the installed White font metrics at 1080p and
+1440p. A scratch copy used simulated game interfaces for display,
+input and recovery checks. After trying build 17, Hendrik asked for
+five seconds to read errors. Build 18 changed only that timer at
+runtime and passed the same suite. Hendrik confirmed the new timing.
+See the [handoff](plans/2026-12-15-phase-11-handoff.md#build-18-hud-check)
+for the run IDs and outstanding visual checks.
+
+### Task 12 follow-up — Parent wording
+
+Build 19 uses **Parent** in the details panel, **[P] Parent** on
+the grid and `/sy measure parent [as <structure>]` in chat. The
+[plan](plans/2026-12-18-phase-11-task-12-parent.md) changes the
+catalogue keyword. The parser and wire action are unchanged. The
+former selector has no alias. Quote a structure named `"parent"`.
+
+The White font renders `[LMB] Set parent` slightly wider than
+`[LMB] Pick child`. Reserving the wider label keeps the right-click
+shortcut aligned across modes. The full placement shortcut fits at
+1920 × 1080 and 3440 × 1440 at 100% scale. See the
+[build 19 checks](plans/2026-12-15-phase-11-handoff.md#build-19-parent-checks).
 
 ## Testing and tooling (design §13a)
 

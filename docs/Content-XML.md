@@ -124,7 +124,7 @@ with a dot, such as `0.0000001`. The reader rejects exponent notation.
 ## Measure an original build
 
 You can measure hand-built or pasted grids in Creative before either
-prefab exists. Choose the grid that should own the slot as **From**.
+prefab exists. Select the grid that should own the slot as the **Parent**.
 For example, a crate resting on a truck inside a hangar can be pinned
 to either the truck or the hangar. Select the truck to save the crate’s
 position relative to the truck bed. Select the hangar for a position
@@ -137,17 +137,21 @@ attach the grids. Auto chooses placement and keeps your chosen parent.
    inventory. Open **G → Character Tools**, put **SY Authoring Tool**
    on the toolbar and equip it. Creative admins can use the shortcut
    directly. The command gives you one meter and refuses a duplicate.
-2. In **From · Select Parent Grid**, aim at the parent and left-click.
-   If the strip says **Measure Child Grid**, right-click to return to
-   From first. Check the cyan name and outline before continuing.
+2. In **Select Parent Grid**, aim at the parent and left-click.
+   If the strip says **Measure Child Grid**, right-click first.
+   Check the cyan **Parent** row and the **[P] Parent** tag on the grid.
 3. Aim at a separate child and left-click. Check the amber name,
    placement and offsets. For an exportable pair, paste the `<Pinned>`
    XML into the intended slot and verify it before measuring again.
    `Sent to clipboard` reports the copy attempt. A paste verifies it.
-4. Left-click another child to reuse From. The amber line counts down
+4. Left-click another child to reuse the parent. The amber line counts down
    the result preview over 1,200 simulation ticks (about 20 seconds).
-   From stays selected. Right-click to change parent or cancel a
-   pending child measurement. Use `/sy measure clear` to forget From.
+   The parent stays selected. Right-click to change the parent or cancel
+   a pending child measurement. Use `/sy measure clear` to clear the selection.
+
+Put the meter away to hide its controls. The upper-right details panel
+stays in place with the same names, warnings and remaining preview time.
+You can also use chat alone to show the panel.
 
 With a parent selected in Measure, **Shift + RMB** cycles the next
 placement. The details panel still shows the last result.
@@ -158,33 +162,43 @@ placement. The details panel still shows the last result.
 | Fixed | Preserve the full relative pose of a mobile child, including pitch and roll. |
 | Ground | Recalculate height and tilt on the terrain. Required for a static child. Check the heading and horizontal offsets. |
 
-A new From resets placement to Auto. If you see **No parent**, right-click
-to From and select one. A red alert explains failed picks. **Measure only**
-means the pair cannot produce XML. Check the owner, split the embedded
-group into a separate prefab and remeasure before adding a slot.
+Selecting a new parent resets placement to Auto. If you see **No parent**,
+right-click to return to **Select Parent Grid** and select one.
+
+After a handheld pick, look just below the details. Red errors stay
+for about five seconds and cyan copy confirmations for about three.
+On a crowded screen the error can briefly replace the controls. Wait
+for them to return before clicking again. For **Support unclear**, use **Shift + RMB**
+to choose a placement and retry. Type `/sy measure` for contact counts.
+
+**Measure only** means the pair cannot produce XML. Check the owner,
+split the embedded group into a separate prefab and remeasure before
+adding a slot.
 
 ### Mix chat and tool measurements
 
-The meter and chat share From. Aim at the parent and run
-`/sy measure from`, then click children in Measure or use `/sy measure`.
+The meter and chat share the selected parent. Aim at it and run
+`/sy measure parent`, then click children in Measure or use `/sy measure`.
 A typed `fixed` or `ground` applies to that command alone. Use chat
 for exact rotation values and named overrides. While typing you can
 still see the panels. Mouse clicks resume after closing chat.
 
 If a loaded definition supplies a pivot, orientation, footprint or
-helper removal rules, name it with `as`. Quote IDs with spaces.
+helper removal rules, name it with `as`. Quote IDs with spaces or
+names that match command keywords, such as `as "parent"`.
 If an ID contains both spaces and a double quote, measure a tracked
 copy instead.
 
-- `/sy measure from as "ScrapyardExample/(NPC-SY) Hangar #01"`
+- `/sy measure parent as "ScrapyardExample/(NPC-SY) Hangar #01"`
   includes the hangar's 1.25 m pivot adjustment.
 - `/sy measure ground as "ScrapyardExample/(NPC-SY) Fence #01"`
   includes the fence's quarter turn.
 
-A plain From can suggest a matching definition by the main grid's
-name. A difference in static status alone needs no correction. If you
-change From after copying a pin, measure the child again. A plain child
-measurement uses the live build unless the mod tracks it.
+When you select a parent without `as`, the main grid's name can suggest
+a matching definition. A difference in static status alone needs no
+correction. If you change the parent after copying a pin, measure the
+child again. A plain child measurement uses the live build unless the
+mod tracks it.
 
 With `as`, the original controls can determine orientation. The box
 and pivot exclude blocks that processing removes. Nothing is deleted
@@ -196,7 +210,7 @@ adding the same vehicle again as a separate slot.
 ## Measure a wheeled vehicle
 
 Park the vehicle and let the suspension settle. Select the platform
-with `/sy measure from`, then aim at the vehicle and run
+with `/sy measure parent`, then aim at the vehicle and run
 `/sy measure fixed`. Save the blueprint at the same stop. Either
 order works. A hand-built vehicle needs no prior Scrapyard spawn.
 
@@ -206,7 +220,7 @@ lift for ground placement. These warnings do not round the pin values.
 
 With a fixed pin, spinning a wheel about the same axle and hub leaves
 the chassis in place. This also applies when you select a truck as
-From and measure a load in its bed. The outline can still change as
+the parent and measure a load in its bed. The outline can still change as
 the wheels turn. It shows the full cell bounds used to reserve space.
 Steering, suspension travel, an off-centre axle or blocks attached to
 the spinning grid can still change the result. Even a correctly
