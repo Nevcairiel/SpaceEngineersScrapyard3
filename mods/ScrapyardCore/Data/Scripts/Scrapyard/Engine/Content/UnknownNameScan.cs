@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
 using System.Text.RegularExpressions;
 using Scrapyard.Engine.Content.Xml;
 
@@ -272,9 +274,9 @@ namespace Scrapyard.Engine.Content
                 {
                     string attributeName = attribute.Groups["name"].Value;
                     if (attributeName == "Id")
-                        id = attribute.Groups["value"].Value;
+                        id = Decoded(attribute.Groups["value"].Value);
                     if (attributeName == "Prefab")
-                        prefab = attribute.Groups["value"].Value;
+                        prefab = Decoded(attribute.Groups["value"].Value);
                     if (attributeName == "xmlns" || attributeName.StartsWith("xmlns:") || Array.IndexOf(SchemaInstance, attributeName) >= 0)
                         continue;
                     if (Array.IndexOf(element.Attributes, attributeName) < 0)
@@ -305,6 +307,55 @@ namespace Scrapyard.Engine.Content
             }
 
             return bad;
+        }
+
+        // An attribute value as the serializer reads it, with the five predefined entities
+        // and character references decoded, so that the messages name the definition the
+        // way every other message does. The serializer has accepted the file, so any other
+        // '&' can't be in it; one that isn't understood here stays as written.
+        private static string Decoded(string value)
+        {
+            if (value.IndexOf('&') < 0)
+                return value;
+
+            var text = new StringBuilder(value.Length);
+            for (int i = 0; i < value.Length; i++)
+            {
+                int end = value[i] == '&' ? value.IndexOf(';', i) : -1;
+                string character = end < 0 ? null : Character(value.Substring(i + 1, end - i - 1));
+                if (character == null)
+                {
+                    text.Append(value[i]);
+                    continue;
+                }
+
+                text.Append(character);
+                i = end;
+            }
+
+            return text.ToString();
+        }
+
+        // What a reference between '&' and ';' stands for; null for one that isn't known.
+        private static string Character(string reference)
+        {
+            switch (reference)
+            {
+                case "amp": return "&";
+                case "lt": return "<";
+                case "gt": return ">";
+                case "quot": return "\"";
+                case "apos": return "'";
+            }
+
+            if (!reference.StartsWith("#", StringComparison.Ordinal))
+                return null;
+            bool hex = reference.StartsWith("#x", StringComparison.Ordinal);
+            int code;
+            if (!int.TryParse(reference.Substring(hex ? 2 : 1), hex ? NumberStyles.AllowHexSpecifier : NumberStyles.None,
+                CultureInfo.InvariantCulture, out code) || code > 0x10FFFF || (code >= 0xD800 && code <= 0xDFFF))
+                return null;
+            return char.ConvertFromUtf32(code);
         }
 
         // An element whose end tag hasn't come yet.

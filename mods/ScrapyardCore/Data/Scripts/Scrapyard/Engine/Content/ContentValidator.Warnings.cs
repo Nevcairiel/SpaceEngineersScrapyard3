@@ -141,7 +141,7 @@ namespace Scrapyard.Engine.Content
                     if (planet != null)
                         _log.Warning(theme.At, "every planet it allows is also blocked (" + planet + "), so the theme never appears");
 
-                    WarnSlot(theme.Anchor, theme);
+                    WarnSlot(theme.Anchor, theme, true);
                     foreach (SlotDef slot in theme.Slots)
                         WarnSlot(slot, theme);
                 }
@@ -163,12 +163,23 @@ namespace Scrapyard.Engine.Content
                 }
             }
 
-            private void WarnSlot(SlotDef slot, Definition owner)
+            private void WarnSlot(SlotDef slot, Definition owner, bool anchor = false)
             {
                 string id = ContentIds.Shown(owner.Key, slot.Mod);
                 string planet = OnlyBlockedPlanets(slot.Conditions);
                 if (planet != null)
-                    _log.Warning(slot.Mod, slot.File, owner.Kind, id, "the slot for " + SlotTarget(slot) + ": every planet it allows is also blocked (" + planet + "), so it is never used");
+                    _log.Warning(slot.Mod, slot.File, owner.Kind, id, SlotName(slot, anchor) + ": every planet it allows is also blocked (" + planet + "), " + NeverUsed(anchor));
+            }
+
+            // A slot that can never be used costs the cluster that slot; an anchor costs the theme.
+            private static string SlotName(SlotDef slot, bool anchor)
+            {
+                return (anchor ? "the anchor, " : "the slot for ") + SlotTarget(slot);
+            }
+
+            private static string NeverUsed(bool anchor)
+            {
+                return anchor ? "so the theme never appears" : "so it is never used";
             }
 
             // The allowed planets when all of them are blocked too; null otherwise.
@@ -186,10 +197,17 @@ namespace Scrapyard.Engine.Content
                 return string.Join(", ", conditions.AllowedPlanets);
             }
 
+            private void WarnAtOdds(ThemeDef theme, SlotDef slot, bool anchor)
+            {
+                if (!CanHoldTogether(theme.Conditions, slot.Conditions) && OnlyBlockedPlanets(slot.Conditions) == null)
+                    _log.Warning(slot.Mod, slot.File, Kinds.Theme, ContentIds.Shown(theme.Key, slot.Mod),
+                        SlotName(slot, anchor) + ": its conditions can't hold together with the theme's, " + NeverUsed(anchor));
+            }
+
             // What is written so that it can never do anything: a 0 where a weight, a count or
             // a chance is expected, datapads from a set without entries or with weights of 0
-            // only, a loot rule set without rules, a slot of a theme whose conditions rule
-            // out the theme's. Looked at in what is left at the end, so that nothing is said
+            // only, a loot rule set without rules, a slot or an anchor of a theme whose conditions
+            // rule out the theme's. Looked at in what is left at the end, so that nothing is said
             // about what an error has taken out.
             public void WarnWhatNeverDoesAnything()
             {
@@ -198,12 +216,9 @@ namespace Scrapyard.Engine.Content
                     if (theme.Weight <= 0)
                         _log.Warning(theme.At, "its Weight is 0, so the theme never appears");
 
+                    WarnAtOdds(theme, theme.Anchor, true);
                     foreach (SlotDef slot in theme.Slots)
-                    {
-                        if (!CanHoldTogether(theme.Conditions, slot.Conditions) && OnlyBlockedPlanets(slot.Conditions) == null)
-                            _log.Warning(slot.Mod, slot.File, Kinds.Theme, ContentIds.Shown(theme.Key, slot.Mod),
-                                "the slot for " + SlotTarget(slot) + ": its conditions can't hold together with the theme's, so it is never used");
-                    }
+                        WarnAtOdds(theme, slot, false);
                 }
 
                 foreach (PoolDef pool in _registry.Pools.Values)

@@ -76,7 +76,7 @@
     <Anchor Profile="AnchorRow" Count="3-5" Chance="1" Spacing="6">
       <Entry Ref="Fence" />
       <Conditions>
-        <Planets Allowed="Alien" />
+        <Planets Allowed="Mars" />
       </Conditions>
     </Anchor>
   </Theme>

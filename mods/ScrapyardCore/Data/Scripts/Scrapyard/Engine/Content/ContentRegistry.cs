@@ -14,6 +14,10 @@ namespace Scrapyard.Engine.Content
 
         internal readonly List<LoadEntry> LoadOrder = new List<LoadEntry>();
 
+        // Extensions skipped because the mod of what they add to isn't there. They cost only
+        // themselves, but what else of that mod they name is an error like anywhere else.
+        internal readonly List<Definition> SkippedForAMod = new List<Definition>();
+
         public ContentRegistry(ContentLog log)
         {
             Log = log;

@@ -62,7 +62,7 @@ namespace Scrapyard.UnitTests.Authoring
         {
             Press(Left);
             if (!_direct) _client.Receive(Answer(), true);
-            Advance(14);
+            Advance(ToolControls.PickSpacing - 1);
         }
 
         private void Parent()
@@ -131,7 +131,7 @@ namespace Scrapyard.UnitTests.Authoring
             Press(Left);
             _server.Update(); // The ignored second press still consumed a simulation tick.
             Assert.Equal(1, _pictures);
-            Advance(6);
+            Advance(ToolControls.PickSpacing - 9); // This press comes PickSpacing ticks after the first.
             Press(Left);
             if (!direct) _client.Receive(Answer(), true);
             Assert.Single(_copies);
@@ -820,7 +820,7 @@ namespace Scrapyard.UnitTests.Authoring
             if (!direct) _client.Receive(Answer(), true);
             Assert.True(_tool.Child);
             _world.Target = SupportTests.Grid(2);
-            Advance(14);
+            Advance(ToolControls.PickSpacing - 1);
             Press(ShiftRight);
             _tool.Sample(new ToolButtons { Shift = true });
             _tool.Sample(pick);
@@ -889,6 +889,38 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Equal(ToolPending.None, _client.Pending);
             Assert.Empty(_copies);
             Assert.Empty(_lines);
+        }
+
+        [Fact]
+        public void HandheldPickSpacingIsWiderThanTheServerWindow()
+        {
+            Assert.True(ToolControls.PickSpacing > MeasureServer.PickWindow);
+        }
+
+        [Fact]
+        public void HandheldPickThatArrivesOneTickEarlyIsStillAccepted()
+        {
+            Equip(false);
+            Parent();
+            Press(Left);
+            _server.Receive(9, false, 7, _sent.Last());
+            _server.Update();
+            _client.Receive(_answers.Last(), true);
+            Assert.NotNull(_client.Last);
+            int sent = _sent.Count;
+            for (int i = 0; i < ToolControls.PickSpacing - 2; i++) _client.Update();
+            Press(Left);
+            Assert.Equal(sent, _sent.Count);
+            Press(Left);
+            Assert.Equal(sent + 1, _sent.Count);
+            // The second packet reaches the server one tick sooner after the first than
+            // the client spaced them.
+            for (int i = 0; i < ToolControls.PickSpacing - 2; i++) _server.Update();
+            _server.Receive(9, false, 7, _sent.Last());
+            _server.Update();
+            _client.Receive(_answers.Last(), true);
+            Assert.Empty(_alerts);
+            Assert.Equal(2, _copies.Count);
         }
 
         [Fact]

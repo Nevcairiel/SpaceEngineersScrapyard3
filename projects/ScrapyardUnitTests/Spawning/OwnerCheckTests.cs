@@ -100,6 +100,25 @@ namespace Scrapyard.UnitTests.Spawning
         }
 
         [Fact]
+        public void AnExtensionAlreadyLeftOutIsNotToldOrCountedAgainWhenItsThemeGoes()
+        {
+            // Mod B's extension has a Required slot that can't be placed, so the loader leaves it out.
+            ContentRegistry registry = Load(
+                Pool + Theme("Farm", "NOPE"),
+                "<Theme Id=\"A/Farm\" Mode=\"Extend\"><Slot Ref=\"Nope\" Required=\"true\">" + Scatter + "</Slot></Theme>");
+            Assert.Equal("B", Errors.Single().Mod);
+            Assert.Equal(1, registry.Disabled);
+
+            OwnerCheck.Apply(registry, _factions);
+
+            Assert.Empty(registry.Themes);
+            Assert.Empty(Warnings);
+            Assert.Equal(new[] { "B", "A" }, Errors.Select(m => m.Mod));
+            Assert.StartsWith("its Owner faction 'NOPE' does not exist", Errors.Last().Text);
+            Assert.Equal(2, registry.Disabled);
+        }
+
+        [Fact]
         public void AFactionWithoutAFounderDisablesItsThemes()
         {
             _factions.Founders["LOST"] = 0;

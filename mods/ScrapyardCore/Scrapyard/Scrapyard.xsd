@@ -1920,7 +1920,7 @@
       </xs:element>
       <xs:element name="Conditions" type="Anchor_ConditionsType">
         <xs:annotation>
-          <xs:documentation>Limits where the enclosing Anchor can appear. An empty element explicitly allows any site. Omission — No additional restriction. Invalid input — An invalid anchor rejects the theme. Example &lt;Conditions&gt;&lt;Planets Allowed="Alien" /&gt;&lt;/Conditions&gt;</xs:documentation>
+          <xs:documentation>Limits where the enclosing Anchor can appear. An empty element explicitly allows any site. Omission — No additional restriction. Invalid input — An invalid anchor rejects the theme. Example &lt;Conditions&gt;&lt;Planets Allowed="Mars" /&gt;&lt;/Conditions&gt;</xs:documentation>
         </xs:annotation>
       </xs:element>
     </xs:choice>

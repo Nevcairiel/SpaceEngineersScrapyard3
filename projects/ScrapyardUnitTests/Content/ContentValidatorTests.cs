@@ -354,6 +354,28 @@ namespace Scrapyard.UnitTests.Content
             Assert.Single(registry.Themes);
         }
 
+        [Fact]
+        public void AnAnchorThatBlocksEveryPlanetItAllowsIsAWarningAboutTheTheme()
+        {
+            Load("<Structure Prefab=\"Silo\" />"
+                + "<Theme Id=\"T\" Owner=\"SPRT\"><Anchor Ref=\"Silo\"><Conditions><Planets Allowed=\"A\" Blocked=\"A\" /></Conditions></Anchor></Theme>");
+
+            Assert.Empty(Errors);
+            Assert.Contains(Warnings, m => m.Text == "the anchor, 'Silo': every planet it allows is also blocked (A), so the theme never appears");
+            Assert.DoesNotContain(Warnings, m => m.Text.Contains("slot"));
+        }
+
+        [Fact]
+        public void AnAnchorWhoseConditionsCantHoldWithTheThemesIsAWarning()
+        {
+            Load("<Structure Prefab=\"Silo\" />"
+                + "<Theme Id=\"T\" Owner=\"SPRT\"><Conditions><Atmosphere>Required</Atmosphere></Conditions>"
+                + "<Anchor Ref=\"Silo\"><Conditions><Atmosphere>Forbidden</Atmosphere></Conditions></Anchor></Theme>");
+
+            Assert.Equal("the anchor, 'Silo': its conditions can't hold together with the theme's, so the theme never appears",
+                Assert.Single(Log.Messages).Text);
+        }
+
         // --- content nothing refers to ------------------------------------------------
 
         [Fact]

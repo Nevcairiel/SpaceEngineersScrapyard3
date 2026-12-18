@@ -1,6 +1,8 @@
+using System;
 using System.Linq;
 using Scrapyard.Engine.Content;
 using Scrapyard.Engine.Content.Definitions;
+using Scrapyard.Engine.Reports;
 using Xunit;
 
 namespace Scrapyard.UnitTests.Content
@@ -281,6 +283,24 @@ namespace Scrapyard.UnitTests.Content
             Assert.Equal("P3", content.Pools.Single().Id);
             // The entry goes with its structure when the values are resolved.
             Assert.True(content.IsRejected("Structure", "c"));
+        }
+
+        [Theory]
+        [InlineData("A &amp; B", "A & B")]
+        [InlineData("A &#38; B &#x26; C", "A & B & C")]
+        public void ADefinitionIsNamedByItsIdAsRead(string written, string read)
+        {
+            ContentRegistry registry = Load("<Structure Prefab=\"" + written + "\" Foo=\"1\" />");
+
+            ContentMessage error = Errors.Single();
+            Assert.Equal(read, error.Id);
+            Assert.Equal("unknown attribute 'Foo'" + UnknownNameScan.NotUsed, error.Text);
+            Assert.Contains("1. Structure " + read + "\n", ContentReports.Errors(Log, null, null).Text);
+            // The inventory lists the error under the definition it rejects.
+            string inventory = ContentReports.Inventory(registry).Text;
+            int at = inventory.IndexOf("REJECTED  A/" + read, StringComparison.Ordinal);
+            Assert.True(at >= 0, inventory);
+            Assert.Contains("unknown attribute 'Foo'", inventory.Substring(at).Split('\n')[1]);
         }
 
         [Fact]

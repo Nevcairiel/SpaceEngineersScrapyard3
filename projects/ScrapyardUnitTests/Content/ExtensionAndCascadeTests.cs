@@ -150,6 +150,27 @@ namespace Scrapyard.UnitTests.Content
             Assert.True(registry.Themes.ContainsKey("A/Farm"));
         }
 
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void AnEntryLeftOutOnlyOnTheWayThroughAnotherThatIsLeftOutStays(bool xFirst)
+        {
+            // B's M leads the anchor to B's own Z; C's N in B/X does too, but only through M.
+            string x = "<Entry Ref=\"X\" />", y = "<Entry Ref=\"Y\" />";
+            ContentRegistry registry = Load("<Pool Id=\"Anchors\"><Entry Prefab=\"Shed\" /></Pool><Theme Id=\"T\" Owner=\"SPRT\"><Anchor Ref=\"Anchors\" /></Theme>",
+                "<Pool Id=\"A/Anchors\" Mode=\"Extend\"><Entry Ref=\"M\" /></Pool><Pool Id=\"M\">" + (xFirst ? x + y : y + x) + "</Pool>"
+                    + "<Pool Id=\"X\"><Entry Prefab=\"Hut\" /></Pool><Pool Id=\"Y\"><Entry Ref=\"Z\" /></Pool><Pool Id=\"Z\" NothingWeight=\"1\"><Entry Prefab=\"Barn\" /></Pool>",
+                "<Pool Id=\"B/X\" Mode=\"Extend\"><Entry Ref=\"N\" /></Pool><Pool Id=\"N\" NothingWeight=\"1\"><Entry Prefab=\"Tank\" /></Pool>");
+
+            Assert.DoesNotContain(Log.Messages, m => m.Mod == "C");
+            ContentMessage message = Assert.Single(Errors);
+            Assert.Equal("B", message.Mod);
+            Assert.Equal("A/Anchors", message.Id);
+            Assert.StartsWith("the entry 'M' this extension adds is left out: the anchor of theme 'A/T' draws from this pool, and the entry leads to pool 'Z', ", message.Text);
+            Assert.Equal(new[] { "A/Shed" }, registry.Pools["A/Anchors"].Entries.Select(e => e.Ref));
+            Assert.Equal(new[] { "B/Hut", "C/N" }, registry.Pools["B/X"].Entries.Select(e => e.Ref));
+        }
+
         [Fact]
         public void AnEntryWithWeight0DoesNotLeadAnAnchorToNothing()
         {

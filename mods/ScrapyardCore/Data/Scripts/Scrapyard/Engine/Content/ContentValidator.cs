@@ -28,6 +28,7 @@ namespace Scrapyard.Engine.Content
             run.CheckCycles();
 
             // The anchor check looks at the pools as they end up, so dead references go first.
+            run.NeedWhatSkippedExtensionsName();
             run.DropDeadReferences();
 
             // Before the anchors: a theme that goes for its own pinned slot costs no
@@ -155,23 +156,69 @@ namespace Scrapyard.Engine.Content
             // an extension. On each way there, the extension entry nearest the pool with the
             // NothingWeight is the one that brought it in: the entries before it only lead
             // to a pool that was fine until then. That entry is left out, at its own mod.
+            //
+            // Which way is found first depends on the order of the entries. So all cuts are
+            // made before any is said, and one in a pool the anchor no longer reaches goes
+            // back without a word: it only led to "nothing" through an entry that is gone.
+            // What follows a cut entry on its way holds no extension entry, so it still
+            // leads there; only whether the anchor reaches its pool can change.
             private void DropExtensionEntriesThatLeadToNothing(ThemeDef theme)
             {
+                var cuts = new List<KeyValuePair<PoolDef, PoolEntry>>();
+                var nothings = new List<PoolDef>();
+                var places = new List<int>();
                 while (true)
                 {
                     var path = new List<KeyValuePair<PoolDef, PoolEntry>>();
                     PoolDef nothing = NothingPoolFrom(theme.Anchor.Ref, true, path);
                     if (nothing == null)
-                        return;
+                        break;
 
                     KeyValuePair<PoolDef, PoolEntry> last = path.FindLast(step => step.Value.Extension);
-                    PoolDef pool = last.Key;
-                    PoolEntry entry = last.Value;
+                    cuts.Add(last);
+                    nothings.Add(nothing);
+                    places.Add(last.Key.Entries.IndexOf(last.Value));
+                    last.Key.Entries.Remove(last.Value);
+                }
+
+                if (cuts.Count == 0)
+                    return;
+
+                // What the anchor still draws from, following entries as NothingPoolFrom does.
+                var reached = new HashSet<string> { theme.Anchor.Ref };
+                var open = new Queue<string>(reached);
+                while (open.Count > 0)
+                {
+                    PoolDef pool;
+                    if (!_registry.Pools.TryGetValue(open.Dequeue(), out pool))
+                        continue;
+                    foreach (PoolEntry entry in pool.Entries)
+                    {
+                        if (entry.Weight > 0 && reached.Add(entry.Ref))
+                            open.Enqueue(entry.Ref);
+                    }
+                }
+
+                // Back in reverse, so that each goes to the place it was cut from. All cuts in
+                // one pool go back or stay out together.
+                var told = new bool[cuts.Count];
+                for (int i = cuts.Count - 1; i >= 0; i--)
+                {
+                    told[i] = reached.Contains(cuts[i].Key.Key);
+                    if (!told[i])
+                        cuts[i].Key.Entries.Insert(places[i], cuts[i].Value);
+                }
+
+                for (int i = 0; i < cuts.Count; i++)
+                {
+                    if (!told[i])
+                        continue;
+                    PoolDef pool = cuts[i].Key;
+                    PoolEntry entry = cuts[i].Value;
                     _log.Error(entry.Mod, entry.File, Kinds.Pool, ContentIds.Shown(pool.Key, entry.Mod),
                         "the entry '" + ContentIds.Shown(entry.Ref, entry.Mod) + "' this extension adds is left out: the anchor of theme '" + ContentIds.Shown(theme.Key, entry.Mod)
-                        + "' draws from this pool, and the entry leads to pool '" + ContentIds.Shown(nothing.Key, entry.Mod) + "', which has a NothingWeight. An anchor must always give a piece, "
+                        + "' draws from this pool, and the entry leads to pool '" + ContentIds.Shown(nothings[i].Key, entry.Mod) + "', which has a NothingWeight. An anchor must always give a piece, "
                         + "and any theme may use a pool for its anchor: what is added to another mod's pool must always give one");
-                    pool.Entries.Remove(entry);
                 }
             }
 
@@ -269,6 +316,42 @@ namespace Scrapyard.Engine.Content
                 }
             }
 
+            // An extension skipped because the mod of what it adds to isn't there is only a
+            // warning as long as it names nothing else of that mod: a structure or pool of
+            // that mod named in it is part of the error about the mod, as anywhere else.
+            public void NeedWhatSkippedExtensionsName()
+            {
+                foreach (Definition extension in _registry.SkippedForAMod)
+                {
+                    string missing = ContentIds.ModOf(ContentIds.Qualify(extension.Id, extension.Mod));
+                    var pool = extension as PoolDef;
+                    if (pool != null)
+                    {
+                        foreach (PoolEntry entry in pool.Entries)
+                            NeedOf(missing, entry.Mod, new Where(entry.Mod, entry.File, Kinds.Pool, extension.Id), "entry '" + ContentIds.Shown(entry.Ref, entry.Mod) + "'", entry.Ref);
+                        continue;
+                    }
+
+                    foreach (SlotDef slot in ((ThemeDef)extension).Slots)
+                    {
+                        if (slot.OwnPool == null)
+                            NeedOf(missing, slot.Mod, new Where(slot.Mod, slot.File, Kinds.Theme, extension.Id),
+                                "the " + (slot.Required ? "Required " : "") + "slot for " + SlotTarget(slot), slot.Ref);
+                        else
+                        {
+                            foreach (PoolEntry entry in slot.OwnPool.Entries)
+                                NeedOf(missing, entry.Mod, EntryAt(slot.OwnPool, entry), EntryName(slot.OwnPool, entry), entry.Ref);
+                        }
+                    }
+                }
+            }
+
+            private void NeedOf(string missing, string mod, Where at, string what, string key)
+            {
+                if (key != null && ContentIds.ModOf(key) == missing)
+                    Need(mod, missing, at, what, key);
+            }
+
             // Drops an entry that leads nowhere, and says so. Returns the mod that isn't there, when that is why.
             private string DropEntry(PoolDef pool, PoolEntry entry)
             {
@@ -349,15 +432,25 @@ namespace Scrapyard.Engine.Content
                     foreach (SlotDef slot in theme.Slots.FindAll(s => s.Extension != null && !Exists(s.Ref)))
                     {
                         SayDeadSlot(theme, slot, "extension of the theme is not used; the theme itself stays");
-                        if (slot.Required)
-                            gone.Add(slot.Extension);
-                        else
+                        if (!slot.Required)
                             theme.Slots.Remove(slot);
+                        else if (gone.Add(slot.Extension))
+                            ForgetExtension(theme, slot);
                     }
 
                     _registry.TakenOut += gone.Count;
                     theme.Slots.RemoveAll(s => s.Extension != null && gone.Contains(s.Extension));
                 }
+            }
+
+            // An extension taken out as a whole no longer adds to its theme, so a later
+            // RemoveTheme does not tell its mod again or count it again. The entries of one
+            // mod's extensions in one file are alike, so any one of them will do.
+            private static void ForgetExtension(ThemeDef theme, SlotDef slot)
+            {
+                int at = theme.ExtendedFrom.FindIndex(w => w.Mod == slot.Mod && w.File == slot.File);
+                if (at >= 0)
+                    theme.ExtendedFrom.RemoveAt(at);
             }
 
             // A pool made from a slot's entries goes when its slot or the slot's owner went.

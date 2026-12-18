@@ -180,6 +180,14 @@ namespace Scrapyard.Engine.Authoring
             if (_closed) return;
             bool admin = Refresh();
             if (tool && (!admin || _pending != null || !Controls.Check(true))) return;
+            if (syntax != null && admin && _current != null && (_local != null || _key != Guid.Empty))
+            {
+                // A usage error sends nothing, so the selection and the preview stay. It
+                // still withdraws an older child's copy.
+                if (_pending != null && _pending.Child) _pending = null;
+                Error(syntax);
+                return;
+            }
             if (_pending != null && !_pending.Child) Forget(true);
             _pending = null;
             Last = null;
@@ -210,7 +218,6 @@ namespace Scrapyard.Engine.Authoring
                 }
                 return;
             }
-            if (syntax != null) { Error(syntax); return; }
             if (q.Child && From == null) { Reject(q, tool, MeasureError.SelectParent); return; }
             if (q.Child) q.Generation = Generation;
             if (q.Action != MeasureAction.Clear)

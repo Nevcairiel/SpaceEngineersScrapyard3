@@ -26,6 +26,10 @@ namespace Scrapyard.Engine.Authoring
     // Only HandleInput samples buttons. The simulation owns mode changes and picks.
     public sealed class ToolControls
     {
+        // Ticks between two picks of the tool: above the server's window, with slack
+        // for a reply path that is faster for the second packet than for the first.
+        public const int PickSpacing = MeasureServer.PickWindow + 3;
+
         private enum Press { None, Pick, Toggle, Placement, Switch }
         private readonly MeasureClient _client;
         private readonly Func<ToolFocus> _focus;
@@ -195,7 +199,7 @@ namespace Scrapyard.Engine.Authoring
                     break;
                 case Press.Pick:
                     if (_client.Tick < _nextPick) return;
-                    _nextPick = _client.Tick + 15;
+                    _nextPick = _client.Tick + PickSpacing;
                     _client.Pick(_action);
                     break;
             }

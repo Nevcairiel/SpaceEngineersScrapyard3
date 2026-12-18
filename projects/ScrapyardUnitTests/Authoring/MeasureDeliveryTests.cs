@@ -107,6 +107,39 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.NotNull(_client.From);
         }
 
+        [Fact]
+        public void InvalidMeasurementKeepsAFromInFlight()
+        {
+            StartDelivery();
+            Type("measure from");
+            Assert.Single(_sent);
+            Type("measure from ground");
+            Assert.Single(_sent);
+            Assert.Contains("/sy help", _lines.Last());
+            _server.Receive(9, false, 7, _sent.Last());
+            for (int i = 0; i < 15; i++) _server.Update();
+            _client.Receive(Assert.Single(_answers), true);
+            Assert.Equal(1, _service.Count);
+            Assert.NotNull(_client.From);
+            Assert.False(_client.Uncertain);
+            Assert.Equal(ToolPending.None, _client.Pending);
+        }
+
+        [Fact]
+        public void InvalidMeasurementKeepsTheLastPreview()
+        {
+            StartDelivery();
+            Deliver("measure from");
+            _world.Target = SupportTests.Grid(2);
+            Deliver("measure fixed");
+            var last = _client.Last;
+            Assert.NotNull(last);
+            Type("measure from ground");
+            Assert.Contains("/sy help", _lines.Last());
+            Assert.Same(last, _client.Last);
+            Assert.NotNull(_client.From);
+        }
+
         [Theory]
         [InlineData("measure", false)]
         [InlineData("measure ground", true)]

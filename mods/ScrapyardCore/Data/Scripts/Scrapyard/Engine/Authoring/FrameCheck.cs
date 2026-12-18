@@ -34,7 +34,7 @@ namespace Scrapyard.Engine.Authoring
         {
             if (Unknown && !Suggestion) return "Cannot verify saved frame";
             if (Turn > Direction)
-                return "Saved axes differ by " + TurnDegrees().ToString("0.###", CultureInfo.InvariantCulture) + " deg";
+                return (Suggestion ? "From axes differ by " : "Saved axes differ by ") + TurnDegrees().ToString("0.###", CultureInfo.InvariantCulture) + " deg";
             if (Metres > Distance) return (Suggestion ? "From pivot differs by " : "Saved pivot differs by ") + Metres.ToString("0.####", CultureInfo.InvariantCulture) + " m";
             if (Lift > Distance) return "Saved ground lift differs by " + Lift.ToString("0.####", CultureInfo.InvariantCulture) + " m";
             if (Suggestion) return "Check From with /sy measure from as";

@@ -154,6 +154,16 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.DoesNotContain("from as", _lines.Last());
         }
 
+        [Theory]
+        [InlineData(false, "Saved axes differ by 90 deg")]
+        [InlineData(true, "From axes differ by 90 deg")]
+        public void AxesDifferenceNamesWhatItComparedWith(bool suggestion, string summary)
+        {
+            // The chord between two unit axes a quarter turn apart.
+            var check = new FrameCheck { Suggestion = suggestion, Hint = suggestion ? "A/House" : null, Turn = Math.Sqrt(2) };
+            Assert.Equal(summary, check.Summary());
+        }
+
         [Fact]
         public void OversizeQualifiedIdDoesNotSuggestFrom()
         {

@@ -816,7 +816,7 @@ Theme Complete/Row
     Conditions: ConditionSet
       Atmosphere: Any
       AllowedPlanets:
-        - "Alien"
+        - "Mars"
       BlockedPlanets: (none)
     Placement: LinePlacement
       Distance: (null)

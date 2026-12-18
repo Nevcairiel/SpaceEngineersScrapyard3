@@ -113,6 +113,8 @@ namespace Scrapyard.Engine.Content
                     (registry.Structures.ContainsKey(key) ? "'" + raw.Id + "' is a structure, not a pool" : registry.WhyMissing(key, "pool", mod.Id, "Id", Kinds.Pool))
                     + ", so there is nothing to extend. The extension is skipped");
                 mod.SkipExtension();
+                if (Missing.Mod(key, registry.Known) != null)
+                    registry.SkippedForAMod.Add(raw.Def);
             }
 
             foreach (RawTheme raw in mod.Themes)
@@ -137,6 +139,8 @@ namespace Scrapyard.Engine.Content
                 log.Warning(mod.Id, raw.File, Kinds.Theme, raw.Id,
                     registry.WhyMissing(key, "theme", mod.Id, "Id", Kinds.Theme) + ", so there is nothing to extend. The extension is skipped");
                 mod.SkipExtension();
+                if (Missing.Mod(key, registry.Known) != null)
+                    registry.SkippedForAMod.Add(raw.Def);
             }
         }
     }

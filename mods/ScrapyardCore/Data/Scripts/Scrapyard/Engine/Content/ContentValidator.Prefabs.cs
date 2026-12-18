@@ -153,7 +153,10 @@ namespace Scrapyard.Engine.Content
                     }
 
                     if (gone.Count > 0)
+                    {
                         _registry.TakenOut++;
+                        ForgetExtension(theme, slot);
+                    }
                 }
                 else if (theme != null && _registry.Themes.ContainsKey(theme.Key))
                 {

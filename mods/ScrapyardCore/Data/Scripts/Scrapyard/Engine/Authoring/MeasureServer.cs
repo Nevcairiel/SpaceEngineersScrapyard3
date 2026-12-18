@@ -7,11 +7,15 @@ namespace Scrapyard.Engine.Authoring
     // One world service for direct host calls and authenticated guest work.
     public sealed class MeasureServer
     {
+        // A guest pick that comes sooner than this after the previous one is Busy. The
+        // tool spaces its picks wider (ToolControls.PickSpacing), so that a packet that
+        // travels a little faster than the one before it is still accepted.
+        public const int PickWindow = 15;
+
         private sealed class Work
         {
             public SelectionOwner Owner;
             public MeasureRequest Request;
-            public long Deadline;
         }
 
         private sealed class Receipt
@@ -170,6 +174,7 @@ namespace Scrapyard.Engine.Authoring
             _queue.RemoveAll(item => item.Owner.Id == sender);
             var owner = _guest(sender, peer.Key);
             if (owner == null || owner.Session != peer) return;
+            // At most eight entries wait and Update runs one each, which bounds the wait.
             if (_queue.Count >= 8 || request.Action != MeasureAction.Clear && _tick < peer.NextPick)
             {
                 if (_tick >= peer.NextBusy)
@@ -180,8 +185,8 @@ namespace Scrapyard.Engine.Authoring
                 }
                 return;
             }
-            if (request.Action != MeasureAction.Clear) peer.NextPick = _tick + 15;
-            _queue.Add(new Work { Owner = owner, Request = request, Deadline = _tick + 60 });
+            if (request.Action != MeasureAction.Clear) peer.NextPick = _tick + PickWindow;
+            _queue.Add(new Work { Owner = owner, Request = request });
         }
 
         private bool Current(SelectionOwner owner, MeasureRequest q)
@@ -222,9 +227,9 @@ namespace Scrapyard.Engine.Authoring
             _queue.RemoveAt(0);
             try
             {
-                if (_tick >= work.Deadline || !Current(work.Owner, work.Request)) return;
+                if (!Current(work.Owner, work.Request)) return;
                 var result = Execute(work.Owner, work.Request);
-                if (_tick < work.Deadline) Send(work.Owner, work.Request, result);
+                Send(work.Owner, work.Request, result);
             }
             catch (Exception ex) { _fault(ex); }
             finally { FlushLoss(); }

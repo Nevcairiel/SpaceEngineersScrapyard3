@@ -88,6 +88,41 @@ namespace Scrapyard.UnitTests.Content
             }, Errors.Select(m => m.Text));
         }
 
+        private const string NeedsOpt = "this mod uses content of mod 'Opt', which is not loaded, in 1 place: Scrapyard/Manifest.xml: ";
+        private const string NeedsOptEnd = ". What needs it is not used; a structure or rule that only takes its loot or datapads from it stays and gets none. "
+            + "In a reference, what stands before '/' is the id of a mod";
+
+        [Fact]
+        public void ASkippedPoolExtensionThatNamesAStructureOfTheMissingModIsAnError()
+        {
+            Load("<Pool Id=\"Opt/Sheds\" Mode=\"Extend\"><Entry Ref=\"Silo\" /><Entry Ref=\"Opt/Barn\" /></Pool>");
+
+            Assert.Equal("no loaded mod has the id 'Opt', so there is nothing to extend. The extension is skipped", Assert.Single(Warnings).Text);
+            Assert.Equal(NeedsOpt + "Pool 'Opt/Sheds': entry 'Opt/Barn'" + NeedsOptEnd, Assert.Single(Errors).Text);
+        }
+
+        [Theory]
+        [InlineData("<Slot Ref=\"Opt/Barn\" Required=\"true\">", "the Required slot for 'Opt/Barn'")]
+        [InlineData("<Slot><Entry Ref=\"Opt/Barn\" />", "slot 1: entry 'Opt/Barn'")]
+        public void ASkippedThemeExtensionThatNamesAStructureOfTheMissingModIsAnError(string slot, string place)
+        {
+            Load("<Theme Id=\"Opt/Farm\" Mode=\"Extend\">" + slot + Scatter + "</Slot></Theme>");
+
+            Assert.Equal("no loaded mod has the id 'Opt', so there is nothing to extend. The extension is skipped", Assert.Single(Warnings).Text);
+            Assert.Equal(NeedsOpt + "Theme 'Opt/Farm': " + place + NeedsOptEnd, Assert.Single(Errors).Text);
+        }
+
+        [Fact]
+        public void ASkippedExtensionThatNamesNothingElseOfTheMissingModIsOnlyAWarning()
+        {
+            Load(Silo + "<Pool Id=\"Opt/Sheds\" Mode=\"Extend\"><Entry Ref=\"Silo\" /><Entry Prefab=\"Barn\" /></Pool>"
+                + "<Theme Id=\"Opt/Farm\" Mode=\"Extend\"><Slot Ref=\"Silo\">" + Scatter + "</Slot><Slot><Entry Ref=\"Silo\" />" + Scatter + "</Slot></Theme>");
+
+            Assert.Empty(Errors);
+            Assert.Equal(new[] { "Pool", "Theme" }, Warnings.Select(m => m.Kind));
+            Assert.All(Warnings, m => Assert.Equal("no loaded mod has the id 'Opt', so there is nothing to extend. The extension is skipped", m.Text));
+        }
+
         [Fact]
         public void AModRejectedAtItsManifestIsKnownByItsIdAndCounted()
         {

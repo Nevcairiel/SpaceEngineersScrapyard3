@@ -190,7 +190,8 @@ namespace Scrapyard.Tests.Cases
             tool.Sample(default(ToolButtons));
             tool.Sample(new ToolButtons { Left = !placement, NewLeft = !placement, Right = placement,
                 NewRight = placement, Shift = placement });
-            for (int i = 0; i < 15; i++)
+            // Long enough for the tool to allow the next pick.
+            for (int i = 0; i < ToolControls.PickSpacing; i++)
             {
                 _client.Update();
                 _server.Update();
