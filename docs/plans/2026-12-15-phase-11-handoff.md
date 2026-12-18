@@ -1,15 +1,66 @@
 # Scrapyard handoff — Phase 11
 
 **18 December 2026 · Phase 11, Task 12, step 4.**
+The [muted steel plan](2026-12-18-phase-11-task-12-muted-steel.md)
+landed in `c3ddc19` and the code and tests in `a8d64d5`. All ten
+committed files matched the final test snapshot. The Workshop still
+carries build 16. Both Torch servers are stopped.
+
+## Build 20 muted steel checks
+
+The local `SY11MotionCore` matches all 223 files of
+`..\SY-Phase11-Work\Task12\Meter-20` (manifest SHA-256 begins
+`50F10CFB7F95`). The upper-right meter uses muted steel. Parent is
+pale blue, Measured and its timer are sand, warnings are amber and
+copy confirmations are green. Read the next placement by its name.
+Projected labels, 3D outlines and typed alerts keep their colors.
+
+In **SY11 Motion Local**, Hendrik reported the Gold Rover check looked
+fine and confirmed the red same-group error was readable against
+bright terrain for five seconds. The client was configured for
+3440 × 1440 at 100%. Hendrik also confirmed the bridge and wagon
+color check, including the distinction between Measured and the
+ownership warnings after unequip. The smallest combined warning and
+1080p have automated coverage only on this build.
+
+Under `..\SY-Phase11-Work\Task12`, `Suite-20261218-140356` records
+4,194 passing unit tests and 45 Torch cases. The first run
+`2026-12-18T13:04:46.2326343Z` ended with NEXT and 39 passes.
+The reload `2026-12-18T13:08:06.8262288Z` ended with DONE and six
+additional passes. Both schemas verified. The only logged errors
+were the two known Steam metadata HTTP 400s.
+
+See `Steel20` for the scratch comparison with build 19. At both
+1920 × 1080 and 3440 × 1440, all 150 simulated draw calls per
+resolution matched in order, geometry, font, scale and text. The
+142 panel calls changed color. The eight projected label and chat
+calls matched exactly. All 27 simulated adapter cases passed on each
+build. Two additional checks covered the combined warning at scale
+0.52. Tests caught swapped Measured and warning colors and a change
+to the shared bright amber in separate scratch runs. Astra cleared the
+implementation and evidence on independent review.
+
+Fable found no blockers. After review, the unit suite gained checks
+for the background, ruler, Measured color and combined warning at
+both resolutions. `HudPanel.Draw` now requires an explicit accent
+for a ruler or timer. The local package above predates this change.
+All simulated draw calls still match the playtested build exactly.
+See `Steel20\PostReview` for the final snapshot, comparison and
+deliberate regressions, including a timer drawn in the warning color.
+
+`Suite-20261218-141443` records 4,197 passing unit tests and 45 Torch
+cases after review. Run `2026-12-18T13:15:53.9995283Z` ended with
+NEXT and 39 passes. Run `2026-12-18T13:19:26.5383491Z` ended with
+DONE and six more passes. Both schemas verified. The only logged
+errors were the two known Steam metadata HTTP 400s.
+
+## Build 19 Parent checks
+
 The [Parent plan](2026-12-18-phase-11-task-12-parent.md) landed in
 `c701332`. The build 19 code and tests, including the debug trace
 correction, landed in `fcfd397`. All 28 committed files matched the
 final test snapshot.
-The Workshop still carries build 16. Both Torch servers are stopped.
-
-## Build 19 Parent checks
-
-The local `SY11MotionCore` matches all 222 files of
+The local `SY11MotionCore` matched all 222 files of
 `..\SY-Phase11-Work\Task12\Meter-19` (manifest SHA-256 begins
 `FAFFD1D6877A`). Use `/sy measure parent` or `/sy measure parent as`
 with a structure ID. The former keyword has no alias. Older test
@@ -493,7 +544,7 @@ parent. Auto chooses placement only.
 - Use one reusable native `HudPanel` for a compact tool strip and a
   separate details panel at the upper right of the camera viewport.
   Keep Text HUD API out of the dependencies. The parent persists while valid.
-  The amber line tracks the existing 1,200-tick Measured lifetime.
+  The sand-colored line tracks the existing 1,200-tick Measured lifetime.
 - Left-click acts. Right-click switches Parent and Measure. With a parent set,
   Shift + right-click in Measure cycles Auto, Fixed and Ground. A new
   parent resets placement to Auto. Hide Reload until there is another tool.

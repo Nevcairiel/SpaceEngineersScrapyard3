@@ -7319,9 +7319,9 @@ The [HUD plan](plans/2026-12-18-phase-11-task-12-stable-hud.md) keeps
 selection details in the upper right even when the author puts the
 meter away. `MeasureLayout` measures the strip to position the details.
 Only the equipped meter displays controls. The eight detail rows keep
-their own bounds and the amber bar follows the original 1,200-tick
+their own bounds and the timer bar follows the original 1,200-tick
 deadline. A separate two-row footer shows red errors for 300 ticks
-and cyan copy confirmations for 180 ticks. It can disappear without changing
+and green copy confirmations for 180 ticks. It can disappear without changing
 the position of the bar or the rows above it.
 
 `ToolControls` holds the failure code and action. The caption comes
@@ -7356,6 +7356,21 @@ The White font renders `[LMB] Set parent` slightly wider than
 shortcut aligned across modes. The full placement shortcut fits at
 1920 × 1080 and 3440 × 1440 at 100% scale. See the
 [build 19 checks](plans/2026-12-15-phase-11-handoff.md#build-19-parent-checks).
+
+### Task 12 follow-up — Muted steel HUD
+
+Build 20 applies the [muted steel palette](plans/2026-12-18-phase-11-task-12-muted-steel.md)
+to the meter's upper-right controls, details and feedback. `MeterColours`
+defines panel colors. `OverlayColours` keeps the bright text drawn
+directly over the world for projected labels and typed command alerts.
+The 3D outlines retain their original colors.
+
+Each `PanelLayout` row defaults its left bar to the label color.
+The heading and placement rows override it with gray so the text
+stays off-white. The timer follows Measured. Both lines of a wrapped
+error use the same red, including in the compact fallback.
+See the [build 20 checks](plans/2026-12-15-phase-11-handoff.md#build-20-muted-steel-checks)
+for the comparison with build 19.
 
 ## Testing and tooling (design §13a)
 

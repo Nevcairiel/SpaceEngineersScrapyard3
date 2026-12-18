@@ -139,12 +139,13 @@ attach the grids. Auto chooses placement and keeps your chosen parent.
    directly. The command gives you one meter and refuses a duplicate.
 2. In **Select Parent Grid**, aim at the parent and left-click.
    If the strip says **Measure Child Grid**, right-click first.
-   Check the cyan **Parent** row and the **[P] Parent** tag on the grid.
-3. Aim at a separate child and left-click. Check the amber name,
-   placement and offsets. For an exportable pair, paste the `<Pinned>`
+   Check the pale blue **Parent** label and the **[P] Parent** tag on the grid.
+3. Aim at a separate child and left-click. Check the name beside the
+   sand-colored **Measured** label, then check the placement and
+   offsets. For an exportable pair, paste the `<Pinned>`
    XML into the intended slot and verify it before measuring again.
    `Sent to clipboard` reports the copy attempt. A paste verifies it.
-4. Left-click another child to reuse the parent. The amber line counts down
+4. Left-click another child to reuse the parent. The sand-colored line counts down
    the result preview over 1,200 simulation ticks (about 20 seconds).
    The parent stays selected. Right-click to change the parent or cancel
    a pending child measurement. Use `/sy measure clear` to clear the selection.
@@ -154,7 +155,8 @@ stays in place with the same names, warnings and remaining preview time.
 You can also use chat alone to show the panel.
 
 With a parent selected in Measure, **Shift + RMB** cycles the next
-placement. The details panel still shows the last result.
+placement. Read **AUTO**, **FIXED** or **GROUND** at the right of
+the heading. The details panel still shows the last result.
 
 | Placement | When to use it |
 | --- | --- |
@@ -166,7 +168,8 @@ Selecting a new parent resets placement to Auto. If you see **No parent**,
 right-click to return to **Select Parent Grid** and select one.
 
 After a handheld pick, look just below the details. Red errors stay
-for about five seconds and cyan copy confirmations for about three.
+for about five seconds and green copy confirmations for about three.
+Amber text flags warnings and ownership restrictions.
 On a crowded screen the error can briefly replace the controls. Wait
 for them to return before clicking again. For **Support unclear**, use **Shift + RMB**
 to choose a placement and retry. Type `/sy measure` for contact counts.
