@@ -316,7 +316,7 @@ namespace Scrapyard.Game.Commands
             if (founder == 0)
                 return "the faction '" + owner + "' that would own it has no founder, so its grids would belong to nobody";
             if (_factions.IsPlayer(founder.Value))
-                return "the faction '" + owner + "' that would own it was founded by a player: a players' faction has the tag, so the game did not create the mod's own, and its grids would belong to that player";
+                return "the faction '" + owner + "' that would own it has a player as its founder, so its grids would belong to that player";
 
             // With no place given: ahead of the one who typed, once the anchor is known.
             Vector3D site, facing = Vector3D.Zero;

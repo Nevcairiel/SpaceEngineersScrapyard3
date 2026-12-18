@@ -251,6 +251,31 @@ namespace Scrapyard.UnitTests.Reports
             Assert.Contains(path, ContentReports.Errors(loaded.Log, null, null).Text);
         }
 
+        private static string ExtensionLine(string slots)
+        {
+            var files = new FakeContentFiles();
+            files.AddFile(files.AddMod("A folder"), ContentFileReader.ManifestPath, @"<ScrapyardManifest Id=""A"" SchemaVersion=""1"">
+                <Structure Prefab=""Silo"" /><Theme Id=""Farm"" Owner=""SPRT""><Anchor Ref=""Silo"" /></Theme></ScrapyardManifest>");
+            files.AddFile(files.AddMod("B folder"), ContentFileReader.ManifestPath, @"<ScrapyardManifest Id=""B"" SchemaVersion=""1"">
+                <Theme Id=""A/Farm"" Mode=""Extend"">" + slots + "</Theme></ScrapyardManifest>");
+            var loaded = ContentLoader.Load(files, new FakeGameData { AnyPrefab = true });
+            return Assert.Single(ContentReports.Inventory(loaded).Text.Split('\n'), line => line.Contains("Extension  "));
+        }
+
+        [Fact]
+        public void AThemeExtensionTakenOutForARequiredSlotIsSkipped()
+        {
+            Assert.Equal("  Extension  A/Farm  Scrapyard/Manifest.xml  skipped",
+                ExtensionLine(@"<Slot Ref=""Nope"" Required=""true""><Scatter Distance=""5"" /></Slot><Slot Ref=""A/Silo""><Scatter Distance=""5"" /></Slot>"));
+        }
+
+        [Fact]
+        public void AThemeExtensionThatLostASlotThatIsNotRequiredIsApplied()
+        {
+            Assert.Equal("  Extension  A/Farm  Scrapyard/Manifest.xml  applied",
+                ExtensionLine(@"<Slot Ref=""Nope""><Scatter Distance=""5"" /></Slot><Slot Ref=""A/Silo""><Scatter Distance=""5"" /></Slot>"));
+        }
+
         [Fact]
         public void RelativeFilesAndEmptyExtensionsSurviveInspection()
         {

@@ -145,6 +145,16 @@ namespace Scrapyard.UnitTests.Content
         }
 
         [Fact]
+        public void AnExtensionTakenOutForItsPinnedSlotIsSkippedInTheInventory()
+        {
+            ContentRegistry registry = Load(
+                "<Structure Prefab=\"Hall\" /><Structure Prefab=\"Cart\" />" + Theme,
+                "<Structure Prefab=\"Shed\" /><Theme Id=\"A/T\" Mode=\"Extend\"><Slot Ref=\"Shed\" Required=\"true\">" + Pin() + "</Slot><Slot Ref=\"A/Cart\">" + Scatter + "</Slot></Theme>");
+
+            Assert.Contains("  Extension  A/T  Scrapyard/Manifest.xml  skipped\n", Scrapyard.Engine.Reports.ContentReports.Inventory(registry).Text);
+        }
+
+        [Fact]
         public void TwoWrongSlotsAreBothSaidWhateverTheirOrder()
         {
             // The hall's Required slot takes the hall out; the yard's slot for the hall is wrong all the same.

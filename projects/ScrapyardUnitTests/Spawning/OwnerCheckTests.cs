@@ -131,7 +131,7 @@ namespace Scrapyard.UnitTests.Spawning
         }
 
         [Fact]
-        public void AFactionAPlayerFoundedDisablesItsThemes()
+        public void AFactionWithAPlayerAsFounderDisablesItsThemes()
         {
             _factions.Founders["MINE"] = 88;
             _factions.Players.Add(88);
@@ -143,7 +143,7 @@ namespace Scrapyard.UnitTests.Spawning
             ContentMessage error = Log.Messages.Single();
             Assert.Equal(ContentSeverity.Error, error.Severity);
             Assert.Equal("Works", error.Id);
-            Assert.Equal("its Owner faction 'MINE' was founded by a player: a players' faction has the tag, so the game did not create the mod's own, and its grids would belong to that player. The theme is disabled", error.Text);
+            Assert.Equal("its Owner faction 'MINE' has a player as its founder, so its grids would belong to that player: a players' faction has the tag, or a player took the faction over. The theme is disabled", error.Text);
             Assert.Equal(1, registry.Disabled);
             Assert.Contains("[Owner] Theme Works", ContentReports.Errors(Log, null, null).Text);
         }

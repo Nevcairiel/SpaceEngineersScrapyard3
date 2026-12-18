@@ -445,12 +445,19 @@ namespace Scrapyard.Engine.Content
 
             // An extension taken out as a whole no longer adds to its theme, so a later
             // RemoveTheme does not tell its mod again or count it again. The entries of one
-            // mod's extensions in one file are alike, so any one of them will do.
-            private static void ForgetExtension(ThemeDef theme, SlotDef slot)
+            // mod's extensions in one file are alike, so any one of them will do. The
+            // extension itself is no longer merged, which the inventory reports.
+            private void ForgetExtension(ThemeDef theme, SlotDef slot)
             {
                 int at = theme.ExtendedFrom.FindIndex(w => w.Mod == slot.Mod && w.File == slot.File);
                 if (at >= 0)
                     theme.ExtendedFrom.RemoveAt(at);
+                foreach (Definition extension in _registry.Known[slot.Mod].Extensions)
+                {
+                    var written = extension as ThemeDef;
+                    if (written != null && written.Slots.Contains(slot))
+                        written.ExtensionMerged = false;
+                }
             }
 
             // A pool made from a slot's entries goes when its slot or the slot's owner went.
