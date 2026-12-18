@@ -35,7 +35,6 @@ plan = src / "Engine/Planning"
 stand = plan / "PieceStand.cs"
 trace = plan / "StandingPreview.cs"
 patch(src / "Engine/Directing/Director.cs", "internal Func<bool> TraceEnabled;", "internal Func<bool> TraceEnabled = null;")
-patch(src / "Engine/Authoring/PinXml.cs", "private static string Number(", "internal static string Number(")
 patch(stand, "                    Start(terrain, piece.Box", """                    if (trace != null && trace.FixedAxes)
                     {
                         _ground = trace.Ground;

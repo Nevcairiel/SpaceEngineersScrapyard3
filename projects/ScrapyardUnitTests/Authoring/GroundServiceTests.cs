@@ -43,7 +43,7 @@ namespace Scrapyard.UnitTests.Authoring
 
         private GroundStatus Send(GroundAction action, long number, long revision = 0, float offset = 0,
             long cancel = 0) => _ground.Submit(_local, new GroundRequest { Action = action, Number = number,
-                Revision = revision, Offset = offset, CancelNumber = cancel }).Status;
+                Trial = _results.LastOrDefault()?.Trial ?? 0, Revision = revision, Offset = offset, CancelNumber = cancel }).Status;
 
         private GroundReply Drain(GroundService service = null)
         {
@@ -303,6 +303,202 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Equal(ticks == 0 ? 0 : 99857, _terrain.Calls);
             Assert.Equal(ticks == 0 ? 0 : 99855, reductions);
             Assert.Equal(ticks == 0 ? GroundStatus.Budget : GroundStatus.Ready, _results.Single().Status);
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void ReplacingPlanetOrProviderForcesServerRefit(bool replacePlanet)
+        {
+            _ground.Submit(_local, Inspect());
+            var first = Drain();
+            if (replacePlanet)
+                _planet = new PlanetGround { Id = _planet.Id, Centre = _planet.Centre, Radius = _planet.Radius };
+            var other = new FlatTerrain(21);
+            _planet.Terrain = other;
+            Assert.Equal(GroundStatus.Queued, Send(GroundAction.Adjust, 2, first.Revision, -2));
+            var changed = Drain();
+            Assert.Equal(GroundStatus.Ready, changed.Status);
+            Assert.False(changed.Reused);
+            Assert.Equal(11, other.Calls);
+            Assert.Equal(21, changed.Fit.Ground.Y);
+            Assert.Equal(first.Trial, changed.Trial);
+            Assert.NotSame(first.Fit, changed.Fit);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ReplacementCallbacksCannotResurrectOrSwallowAResult(bool clear)
+        {
+            _ground.Submit(_local, Inspect());
+            var first = Drain();
+            for (int i = 0; i < 16; i++) _ground.Update();
+            _ground.Invalidated += (_, _, cause) =>
+            {
+                if (cause != SelectionLoss.Replaced) return;
+                if (clear) Assert.Equal(GroundStatus.Cleared, Send(GroundAction.Clear, 3));
+                else throw new InvalidOperationException("callback");
+            };
+            Assert.Equal(GroundStatus.Queued, _ground.Submit(_local, Inspect(2)).Status);
+            _ground.Update();
+            _ground.Update();
+            if (clear)
+            {
+                Assert.Single(_results);
+                Assert.Empty(_faults);
+                Assert.All(_world.Watches, w => Assert.Equal(1, w.Stops));
+            }
+            else
+            {
+                Assert.Equal("callback", Assert.Single(_faults).Message);
+                Assert.Equal(2, _results.Count);
+                Assert.NotEqual(first.Trial, _results.Last().Trial);
+                var stale = _ground.Submit(_local, new GroundRequest { Action = GroundAction.Copy,
+                    Trial = first.Trial, Revision = first.Revision, Offset = -1, Number = 4 });
+                Assert.Equal(GroundStatus.Stale, stale.Status);
+                Assert.Null(stale.Fit);
+            }
+        }
+
+        [Fact]
+        public void AFailedReplacementCannotCopyTheOldSelection()
+        {
+            _ground.Submit(_local, Inspect());
+            var first = Drain();
+            for (int i = 0; i < 16; i++) _ground.Update();
+            _world.Target = null;
+            Assert.Equal(GroundStatus.Failed, _ground.Submit(_local, Inspect(2)).Status);
+            Assert.Equal(GroundStatus.Failed, Send(GroundAction.Copy, 3, first.Revision));
+            Assert.Equal(GroundStatus.Queued, Send(GroundAction.Refresh, 4, first.Revision));
+            var current = Drain();
+            Assert.Equal(first.Trial, current.Trial);
+            Assert.Equal(GroundStatus.Queued, Send(GroundAction.Copy, 5, current.Revision));
+            Assert.Equal(GroundStatus.Ready, Drain().Status);
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void StaleRevisionWithholdsFitAfterFailedPickOrProviderChange(bool failedPick)
+        {
+            _ground.Submit(_local, Inspect());
+            var first = Drain();
+            Assert.Equal(GroundStatus.Queued, Send(GroundAction.Adjust, 2, first.Revision, -2));
+            var current = Drain();
+            Assert.True(current.Reusable);
+            if (failedPick)
+            {
+                for (int i = 0; i < 16; i++) _ground.Update();
+                _world.Target = null;
+                Assert.Equal(GroundStatus.Failed, _ground.Submit(_local, Inspect(3)).Status);
+            }
+            else _planet.Terrain = new FlatTerrain(21);
+
+            var stale = _ground.Submit(_local, new GroundRequest { Action = GroundAction.Refresh,
+                Trial = first.Trial, Revision = first.Revision, Number = 4, Offset = -3 });
+            Assert.Equal(GroundStatus.Stale, stale.Status);
+            Assert.Equal(current.Revision, stale.Revision);
+            Assert.Equal(-2, stale.Offset);
+            Assert.Null(stale.Fit);
+            Assert.False(stale.Reusable);
+            Assert.Equal(0, _ground.Waiting);
+        }
+
+        [Fact]
+        public void AccessLossDoesNotForgetTheGuestSerialFence()
+        {
+            var (_, service, owners) = Crowd();
+            Assert.Equal(GroundStatus.Queued, service.Submit(owners[0], Inspect(20)).Status);
+            service.Revoke(owners[0].Id);
+            service.Update();
+            Assert.Equal(GroundStatus.Stale, service.Submit(owners[0], Inspect(19)).Status);
+            Assert.Equal(GroundStatus.Queued, service.Submit(owners[0], Inspect(21)).Status);
+        }
+
+        [Fact]
+        public void IdleGuestChecksPeerAndAdminEveryTickWithoutRepeatedPlayerQueries()
+        {
+            var peer = new ReportPeer(Guid.NewGuid());
+            int lookups = 0;
+            bool admin = true;
+            var access = new SelectionAccess(() => 1, () => true, _ => { lookups++; return peer; },
+                _ => admin, _ => peer);
+            var world = new World(access);
+            var service = new GroundService(new SelectionService(world, _content, new ClusterTable()),
+                _ => _planet, _settings, access.Connected);
+            var owner = access.Guest(2, peer.Key);
+            Assert.Equal(GroundStatus.Queued, service.Submit(owner, Inspect()).Status);
+            service.Update();
+            service.Update();
+            int initial = lookups;
+            for (int i = 0; i < 55; i++) service.Update();
+            Assert.Equal(initial, lookups);
+            admin = false;
+            service.Update();
+            Assert.Equal(1, world.Watches.Single().Stops);
+        }
+
+        [Fact]
+        public void ABlockedInspectorGetsAnOpeningUnderContinuousAdjustments()
+        {
+            var (world, service, owners) = Crowd();
+            service.Submit(owners[0], Inspect());
+            var first = Drain(service);
+            var adjust = new GroundRequest { Number = 2, Action = GroundAction.Adjust, Trial = first.Trial,
+                Revision = first.Revision, Offset = 1 };
+            Assert.Equal(GroundStatus.Queued, service.Submit(owners[0], adjust).Status);
+            for (int i = 1; i <= 2; i++)
+            {
+                service.Update();
+                Assert.Equal(GroundStatus.Busy, service.Submit(owners[1], Inspect(i)).Status);
+            }
+            adjust.Number++;
+            adjust.Revision = _results.Last().Revision;
+            Assert.Equal(GroundStatus.Queued, service.Submit(owners[0], adjust).Status);
+            int before = world.Reads;
+            service.Update();
+            Assert.Equal(GroundStatus.Queued, service.Submit(owners[1], Inspect(3)).Status);
+            Assert.Equal(before + 1, world.Reads);
+            Assert.Equal(GroundStatus.Ready, Drain(service).Status);
+            Assert.Equal(4, _results.Count);
+        }
+
+        [Fact]
+        public void LossCallbackCannotTakeAnotherSnapshotInsideUpdate()
+        {
+            var (world, service, owners) = Crowd();
+            service.Submit(owners[0], Inspect());
+            Drain(service);
+            service.Update();
+            Assert.Equal(GroundStatus.Queued, service.Submit(owners[1], Inspect()).Status);
+            world.Watches[0].Current = false;
+            GroundStatus? status = null;
+            service.Invalidated += (_, _, _) => status = service.Submit(owners[2], Inspect()).Status;
+            int before = world.Reads;
+            service.Update();
+            Assert.Equal(GroundStatus.Busy, status);
+            Assert.Equal(before + 1, world.Reads);
+            Assert.Equal(GroundStatus.Ready, Drain(service).Status);
+        }
+
+        [Fact]
+        public void InheritedStaticLiftIsReportedAndRetainedExactly()
+        {
+            var service = Start(Warehouse());
+            var definition = _content.Structures["T/Shed"];
+            Assert.False(definition.GroundOffsetIsOwn);
+            definition.GroundOffset = 0.75f;
+            _world.Parent = _world.Target = Member(10);
+            var draft = new GroundDraft();
+            service.Submit(_local, draft.Inspect(_ray).Value);
+            Assert.True(draft.Receive(Drain(service), true));
+            Assert.Equal(0.75f, draft.View.Effective);
+            Assert.Equal(GroundWarning.StaticLift, draft.View.Warning);
+            var check = draft.Check().Value;
+            Assert.Equal(GroundAction.Copy, check.Action);
+            Assert.Equal(GroundStatus.Queued, service.Submit(_local, check).Status);
+            Assert.Equal("GroundOffset=\"0.75\"", GroundOffset.Attribute(Drain(service).Offset));
         }
 
         private sealed class ConcurrentDirector : DirectorTestBase

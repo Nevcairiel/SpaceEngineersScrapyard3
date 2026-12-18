@@ -17,7 +17,8 @@ namespace Scrapyard.Engine.Authoring
             // Keep the serial fence for the session without resolving an idle
             // player's game identity on every simulation update.
             if (author.Kept == null && author.Pending == null && _tick % 60 != 0) return;
-            if (!_selection.Allowed(author.Owner))
+            bool quick = _connected != null && author.Pending == null && _tick % 60 != 0;
+            if (!(quick ? _connected(author.Owner) : _selection.Allowed(author.Owner)))
             {
                 Revoke(author.Owner.Id);
                 return;
@@ -41,7 +42,14 @@ namespace Scrapyard.Engine.Authoring
         // or final read reserves this tick's only full mechanical snapshot.
         public void Update()
         {
-            if (_closed) return;
+            if (_closed || _updating) return;
+            _updating = true;
+            try { Tick(); }
+            finally { _updating = false; }
+        }
+
+        private void Tick()
+        {
             _tick++;
             _snapshot = false;
             Calls = Reductions = 0;
@@ -60,7 +68,15 @@ namespace Scrapyard.Engine.Authoring
                 }
             }
             finally { _sweep.Clear(); }
-            if (_queue.Count == 0) return;
+            // Repeated two-read adjustments can otherwise occupy every
+            // admission slot. Yield once between jobs when a pick competed.
+            bool yieldPick = _offerPick && _pickBlocked;
+            _offerPick = false;
+            if (_queue.Count == 0 || yieldPick)
+            {
+                _pickBlocked = false;
+                return;
+            }
             var work = _queue[0];
             try { Run(work); }
             catch (Exception ex)
@@ -137,8 +153,8 @@ namespace Scrapyard.Engine.Authoring
             work.Limit = calls;
             work.Burial = _settings.StaticBurial;
             work.Job = new GroundJob();
-            failure = work.Job.Start(trial, piece, group, planet, work.Request.Action, target.Anchor,
-                target.Fit, ref calls, work.Due - _tick + 1);
+            failure = work.Job.Start(trial, piece, group, planet, work.Request.Action, target.Current?.Anchor,
+                target.Current?.Fit, ref calls, work.Due - _tick + 1);
             if (failure == null) return true;
             Fail(work, calls == work.Limit ? GroundStatus.Budget : GroundStatus.Failed, failure);
             return false;
@@ -185,23 +201,22 @@ namespace Scrapyard.Engine.Authoring
             var author = work.Author;
             var target = work.Target;
             var old = author.Kept;
-            target.Fit = job.Fit;
-            target.Anchor = job.Anchor;
-            target.Revision = ++_revision;
+            long revision = ++_revision;
+            var next = new Baseline(work.Picking ? revision : target.Current.Trial, revision, trial, job);
+            target.Current = next;
+            target.NeedsRefresh = false;
             author.Kept = target;
             author.Pending = null;
             _queue.Remove(work);
+            _offerPick = work.Request.Action == GroundAction.Adjust;
             if (old != null && old != target)
             {
                 old.Watch.Stop();
-                Invalidated?.Invoke(author.Owner.Id, old.Revision, SelectionLoss.Replaced);
+                NotifyLoss(author, old, SelectionLoss.Replaced);
+                // A notification can synchronously clear or retire this trial.
+                if (author.Kept != target || target.Current != next || _closed) return;
             }
-            Completed?.Invoke(author.Owner.Id, new GroundReply(work.Request.Number, GroundStatus.Ready)
-            {
-                Revision = target.Revision, Planet = job.Anchor.Planet, Identity = target.Identity,
-                Fit = job.Fit, Standing = job.Result, Trace = job.Trace, Obstruction = job.Obstruction,
-                Wheels = wheels, Offset = trial.Offset, Reused = job.Reused
-            });
+            Completed?.Invoke(author.Owner.Id, next.Reply(work.Request.Number, target.Identity, job, wheels));
         }
     }
 }

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Scrapyard.Engine.Directing;
 using Scrapyard.Engine.Planning;
 using Scrapyard.Engine.Settings;
+using Scrapyard.Engine.Reports;
 using VRageMath;
 
 namespace Scrapyard.Engine.Authoring
@@ -13,7 +14,7 @@ namespace Scrapyard.Engine.Authoring
     public struct GroundRequest
     {
         public GroundAction Action;
-        public long Number, CancelNumber, Revision;
+        public long Number, CancelNumber, Trial, Revision;
         public SelectionRay Ray;
         public float? Offset;
     }
@@ -24,7 +25,10 @@ namespace Scrapyard.Engine.Authoring
         public readonly long Number;
         public readonly GroundStatus Status;
         public readonly string Error;
+        public long Trial { get; internal set; }
         public long Revision { get; internal set; }
+        public float Effective { get; internal set; }
+        public bool Reusable { get; internal set; }
         public long Planet { get; internal set; }
         public LivePiece Identity { get; internal set; }
         public StandingFit Fit { get; internal set; }
@@ -49,13 +53,47 @@ namespace Scrapyard.Engine.Authoring
         public const int Capacity = 8, MaxCalls = 500, MaxReductions = 500;
         public const int Deadline = 600, Cutoff = Deadline - 30;
 
+        // The watch belongs to the selected target. A publication replaces
+        // all calculation inputs and outputs together, even on rejection.
+        private sealed class Baseline
+        {
+            internal readonly long Trial, Revision;
+            internal readonly float Offset, Effective;
+            internal readonly GroundAnchor Anchor;
+            internal readonly StandingFit Fit;
+            internal readonly Standing Result;
+            internal readonly Vector3D? Obstruction;
+
+            internal Baseline(long trial, long revision, GroundTrial input, GroundJob job)
+            {
+                Trial = trial;
+                Revision = revision;
+                Offset = input.Offset == 0 ? 0 : input.Offset;
+                Effective = input.Effective == 0 ? 0 : input.Effective;
+                Anchor = job.Anchor;
+                Fit = job.Fit;
+                Result = job.Result;
+                Obstruction = job.Obstruction;
+            }
+
+            internal GroundReply Reply(long number, LivePiece identity, GroundJob job = null, WheelSurvey wheels = null)
+            {
+                return new GroundReply(number, job == null ? GroundStatus.Stale : GroundStatus.Ready)
+                {
+                    Trial = Trial, Revision = Revision, Planet = Anchor.Planet, Identity = identity,
+                    Fit = Fit, Standing = Result, Trace = job?.Trace, Obstruction = Obstruction,
+                    Wheels = wheels, Offset = Offset, Effective = Effective,
+                    Reused = job != null && job.Reused, Reusable = Fit != null
+                };
+            }
+        }
+
         private sealed class Target
         {
             internal IParentWatch Watch;
             internal LivePiece Identity;
-            internal long Revision;
-            internal GroundAnchor Anchor;
-            internal StandingFit Fit;
+            internal Baseline Current;
+            internal bool NeedsRefresh;
         }
 
         private sealed class Author
@@ -81,11 +119,12 @@ namespace Scrapyard.Engine.Authoring
         private readonly SelectionService _selection;
         private readonly Func<Vector3D, PlanetGround> _planet;
         private readonly WorldSettings _settings;
+        private readonly Func<SelectionOwner, bool> _connected;
         private readonly Dictionary<ulong, Author> _authors = new Dictionary<ulong, Author>();
         private readonly List<Author> _sweep = new List<Author>();
         private readonly List<Work> _queue = new List<Work>();
         private long _tick, _revision;
-        private bool _snapshot, _closed;
+        private bool _snapshot, _closed, _updating, _pickBlocked, _offerPick;
         public int Waiting => _queue.Count;
         public int Calls { get; private set; }
         public int Reductions { get; private set; }
@@ -93,11 +132,13 @@ namespace Scrapyard.Engine.Authoring
         public Action<ulong, long, SelectionLoss> Invalidated;
         public Action<Exception> Fault;
 
-        public GroundService(SelectionService selection, Func<Vector3D, PlanetGround> planet, WorldSettings settings)
+        public GroundService(SelectionService selection, Func<Vector3D, PlanetGround> planet, WorldSettings settings,
+            Func<SelectionOwner, bool> connected = null)
         {
             _selection = selection;
             _planet = planet;
             _settings = settings;
+            _connected = connected;
         }
 
         private int Limit => Math.Min(MaxCalls, _settings.SamplesPerTick);
@@ -108,6 +149,8 @@ namespace Scrapyard.Engine.Authoring
         {
             long number = request.Number;
             if (_closed) return new GroundReply(number, GroundStatus.Denied);
+            if (_updating && request.Action != GroundAction.Clear && request.Action != GroundAction.Cancel)
+                return new GroundReply(number, GroundStatus.Busy);
             if (!_selection.Allowed(owner))
             {
                 Author denied;
@@ -123,7 +166,10 @@ namespace Scrapyard.Engine.Authoring
                 author = null;
             }
             if (author == null) _authors.Add(owner.Id, author = new Author { Owner = owner });
-            if (number <= author.Last) return new GroundReply(number, GroundStatus.Stale);
+            var peer = owner.Session as ReportPeer;
+            if (number <= author.Last || (peer != null && number <= peer.LastGround))
+                return new GroundReply(number, GroundStatus.Stale);
+            if (peer != null) peer.LastGround = number;
             author.Last = number;
             if (request.Action == GroundAction.Clear)
             {
@@ -139,8 +185,13 @@ namespace Scrapyard.Engine.Authoring
                 return new GroundReply(number, GroundStatus.Cancelled);
             }
             bool pick = request.Action == GroundAction.Inspect;
-            if (author.Pending != null || _queue.Count >= Capacity || (pick && (_snapshot || _tick < author.NextPick)))
+            if (author.Pending != null || _queue.Count >= Capacity || (pick && _tick < author.NextPick))
                 return new GroundReply(number, GroundStatus.Busy);
+            if (pick && _snapshot)
+            {
+                _pickBlocked = true;
+                return new GroundReply(number, GroundStatus.Busy);
+            }
             if ((!pick && request.Action != GroundAction.Refresh && request.Action != GroundAction.Adjust &&
                 request.Action != GroundAction.Copy) || (!pick && !request.Offset.HasValue) ||
                 (request.Offset.HasValue && (float.IsNaN(request.Offset.Value) || float.IsInfinity(request.Offset.Value))))
@@ -149,7 +200,10 @@ namespace Scrapyard.Engine.Authoring
             var work = new Work { Author = author, Request = request, Due = _tick + Cutoff };
             if (pick)
             {
+                if (author.Kept != null) author.Kept.NeedsRefresh = true;
                 _snapshot = true;
+                _pickBlocked = false;
+                _offerPick = false;
                 author.NextPick = _tick + MeasureServer.PickWindow;
                 LiveGroup group;
                 LivePiece piece;
@@ -163,9 +217,24 @@ namespace Scrapyard.Engine.Authoring
             }
             else
             {
-                if (author.Kept == null || request.Revision != author.Kept.Revision)
-                    return new GroundReply(number, GroundStatus.Stale);
                 work.Target = author.Kept;
+                if (work.Target == null || request.Trial != work.Target.Current.Trial)
+                    return new GroundReply(number, GroundStatus.Stale);
+                var current = work.Target.Current;
+                if (Loss(work.Target) != SelectionLoss.None) return new GroundReply(number, GroundStatus.Lost);
+                if (request.Revision != current.Revision)
+                {
+                    var stale = current.Reply(number, work.Target.Identity);
+                    if (work.Target.NeedsRefresh || !current.Anchor.OnPlanet(_planet(current.Anchor.Site)))
+                    {
+                        stale.Fit = null;
+                        stale.Reusable = false;
+                    }
+                    return stale;
+                }
+                if ((work.Target.NeedsRefresh && request.Action != GroundAction.Refresh) ||
+                    (request.Action == GroundAction.Copy && current.Fit == null))
+                    return new GroundReply(number, GroundStatus.Failed, "Refresh or select again first.");
             }
             try
             {
@@ -202,7 +271,14 @@ namespace Scrapyard.Engine.Authoring
             if (old == null) return;
             author.Kept = null;
             old.Watch.Stop();
-            if (!_closed) Invalidated?.Invoke(author.Owner.Id, old.Revision, cause);
+            NotifyLoss(author, old, cause);
+        }
+
+        private void NotifyLoss(Author author, Target old, SelectionLoss cause)
+        {
+            if (_closed) return;
+            try { Invalidated?.Invoke(author.Owner.Id, old.Current.Revision, cause); }
+            catch (Exception ex) { Fault?.Invoke(ex); }
         }
 
         public void Revoke(ulong id)

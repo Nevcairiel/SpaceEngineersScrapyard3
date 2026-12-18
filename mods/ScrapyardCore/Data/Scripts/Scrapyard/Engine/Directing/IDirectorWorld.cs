@@ -37,7 +37,19 @@ namespace Scrapyard.Engine.Directing
         public double Radius;
 
         public PlanetInfo Info;
-        public ITerrain Terrain;
+        // Match a retained preview to this terrain provider without keeping
+        // a planet or its game objects alive after removal.
+        private ITerrain _terrain;
+        internal object TerrainToken { get; private set; }
+        public ITerrain Terrain
+        {
+            get { return _terrain; }
+            set
+            {
+                if (_terrain != value) TerrainToken = new object();
+                _terrain = value;
+            }
+        }
     }
 
     /// <summary>What the director needs to know of the world: its players and its planets.</summary>

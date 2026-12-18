@@ -100,6 +100,7 @@ namespace Scrapyard.Engine.Authoring
     {
         private readonly MatrixD _world, _reference;
         private readonly MatrixD[] _members;
+        private readonly object _terrainToken;
         private readonly Vector3D _centre;
         private readonly double _step, _radius;
         private readonly BoundingBox _box;
@@ -114,6 +115,7 @@ namespace Scrapyard.Engine.Authoring
         {
             Site = trial.Site;
             Planet = planet.Id;
+            _terrainToken = planet.TerrainToken;
             _centre = planet.Centre;
             _radius = planet.Radius;
             _step = planet.Terrain.SampleStep;
@@ -143,7 +145,7 @@ namespace Scrapyard.Engine.Authoring
 
         internal bool OnPlanet(PlanetGround planet)
         {
-            return planet != null && planet.Id == Planet && planet.Centre == _centre &&
+            return planet != null && planet.TerrainToken == _terrainToken && planet.Id == Planet && planet.Centre == _centre &&
                 planet.Radius == _radius && planet.Terrain != null && planet.Terrain.SampleStep == _step;
         }
 

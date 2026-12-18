@@ -8,7 +8,7 @@ namespace Scrapyard.Engine.Reports
     {
         public readonly Guid Key;
         internal long LastRequest, LastTick = -1, NextNotice;
-        internal long LastMeasure, NextPick, NextBusy;
+        internal long LastMeasure, LastGround, NextPick, NextBusy;
         internal ReportPacket Decision;
         public ReportPeer(Guid key) { Key = key; }
     }

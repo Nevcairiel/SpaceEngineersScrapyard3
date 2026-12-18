@@ -91,7 +91,7 @@ namespace Scrapyard.Engine.Authoring
 
         // Content numbers never allow an exponent. Verify with the same decimal -> double
         // -> float path as the loader, including the .NET Framework round-trip fallback.
-        private static string Number(float value)
+        internal static string Number(float value)
         {
             if (float.IsNaN(value) || float.IsInfinity(value)) return null;
             if (value == 0) return "0";

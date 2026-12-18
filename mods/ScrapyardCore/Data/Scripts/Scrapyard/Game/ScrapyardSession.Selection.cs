@@ -51,7 +51,7 @@ namespace Scrapyard.Game
             StartSelectionAccess();
             var world = new SelectionWorld(_selectionAccess, _world);
             _selection = new SelectionService(world, Content, Tracking.Table);
-            _ground = new GroundService(_selection, world.GroundAt, World)
+            _ground = new GroundService(_selection, world.GroundAt, World, _selectionAccess.Connected)
             {
                 Fault = ex => _selectionGuard.Caught(ex, _updates)
             };

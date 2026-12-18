@@ -33,6 +33,7 @@ namespace Scrapyard.Tests.Cases
         private GameDirectorWorld _planets;
         private SelectionService _service;
         private GroundService _ground;
+        private readonly GroundDraft _draft = new GroundDraft();
         private GroundReply _reply;
         private SelectionLoss _lost;
         private int _calls, _peak, _reductions;
@@ -138,7 +139,7 @@ namespace Scrapyard.Tests.Cases
             var grid = _grids["parent"];
             if (tick == 150 || tick == 175)
             {
-                var pick = new GroundRequest { Action = GroundAction.Inspect, Number = tick, Ray = Aim(grid, Vector3I.Zero) };
+                var pick = _draft.Inspect(Aim(grid, Vector3I.Zero), -0.3f).Value;
                 _cost.Start();
                 var admission = _ground.Submit(_owner, pick);
                 _cost.Stop();
@@ -147,8 +148,7 @@ namespace Scrapyard.Tests.Cases
             if (tick == 152)
             {
                 _cost.Start();
-                var cancel = _ground.Submit(_owner, new GroundRequest
-                    { Action = GroundAction.Cancel, Number = 153, CancelNumber = 150 });
+                var cancel = _ground.Submit(_owner, _draft.Cancel().Value);
                 _cost.Stop();
                 Require(cancel.Status == GroundStatus.Cancelled && _calls == 6 && _ground.Waiting == 0 &&
                     _reply == null, "Ground cancellation");
@@ -171,9 +171,28 @@ namespace Scrapyard.Tests.Cases
                     " reused=" + _reply.Reused + " ms=" + _cost.Elapsed.TotalMilliseconds);
                 _cost.Reset();
                 _calls = _peak = _reductions = 0;
-                if (tick == 230) return;
-                var next = new GroundRequest { Number = tick, Action = tick == 200 ? GroundAction.Adjust : GroundAction.Copy,
-                    Revision = _reply.Revision, Offset = -0.25f };
+                Require(_draft.Receive(_reply, tick != 200), "Ground draft rejected current reply");
+                GroundRequest? request;
+                if (tick == 230)
+                {
+                    Require(GroundOffset.Attribute(_reply.Offset) == "GroundOffset=\"-0.05\"" && _draft.Local,
+                        "Fresh Ground value did not round-trip");
+                    MyLog.Default.WriteLineAndConsole("ScrapyardTests: live-selection Ground draft -0.3 + 0.25 = " +
+                        GroundOffset.Number(_reply.Offset) + " at revision " + _draft.View.Revision);
+                    return;
+                }
+                if (tick == 200)
+                {
+                    Require(_draft.Adjust(1, false, out request) && request.HasValue, "Expected server adjustment");
+                }
+                else
+                {
+                    Require(_draft.Adjust(1, true, out request) && !request.HasValue &&
+                        _draft.Adjust(-1, true, out request) && !request.HasValue &&
+                        _draft.View.Offset == -0.05f && _draft.View.Revision == _reply.Revision, "Local fine adjustment");
+                    request = _draft.Check();
+                }
+                var next = request.Value;
                 _reply = null;
                 Require(_ground.Submit(_owner, next).Status == GroundStatus.Queued, "Lost Ground watch");
             }

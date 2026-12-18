@@ -42,6 +42,15 @@ namespace Scrapyard.Engine.Authoring
             return player == null ? null : new SelectionOwner(id, player, token);
         }
 
+        // Between full identity checks a retained guest needs only the live
+        // peer and privilege. Submissions and publication still resolve the player.
+        public bool Connected(SelectionOwner owner)
+        {
+            var peer = owner.Session as ReportPeer;
+            return peer == null ? Current(owner) :
+                _online() && owner.Id != _host() && _peer(owner.Id) == peer && _admin(owner.Id);
+        }
+
         public bool Current(SelectionOwner owner)
         {
             if (owner == null) return false;
