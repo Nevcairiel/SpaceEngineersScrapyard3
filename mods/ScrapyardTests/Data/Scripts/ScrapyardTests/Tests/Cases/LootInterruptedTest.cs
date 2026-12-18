@@ -30,7 +30,7 @@ namespace Scrapyard.Tests.Cases
     /// roll, before the tracker has heard of it. The queue's lines go to the case. Every grid
     /// of a part is gone before the next part begins, and every grid of the case at its end.
     /// </summary>
-    public sealed class LootInterruptedTest : IGameTest
+    public sealed class LootInterruptedTest : IGameTest, IAbandonableGameTest
     {
         private const string Mod = "ScrapyardTests";
         private const string SmallContainer = "CargoContainer/LargeBlockSmallContainer";
@@ -155,6 +155,15 @@ namespace Scrapyard.Tests.Cases
                 return GameTestStatus.Running;
             context.Message = _failure;
             return _failure == null ? GameTestStatus.Passed : GameTestStatus.Failed;
+        }
+
+        // The first stage of leaving, as a failure in the update begins it; once leaving,
+        // it has run. The second stage waits ticks for the grids to go, which this one
+        // call cannot.
+        public void Abandon()
+        {
+            if (!_leaving)
+                Close();
         }
 
         // Each step gives null to be called again in the next tick, or what is wrong.

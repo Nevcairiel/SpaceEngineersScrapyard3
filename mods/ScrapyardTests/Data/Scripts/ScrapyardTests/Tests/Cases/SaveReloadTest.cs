@@ -25,7 +25,7 @@ namespace Scrapyard.Tests.Cases
     /// case's own making names a grid that no entity is. What the second session is to find
     /// is noted outside the world. The case does not save: the last case of the session does.
     /// </summary>
-    public sealed class TableSavedFirstTest : IGameTest
+    public sealed class TableSavedFirstTest : IGameTest, IAbandonableGameTest
     {
         // The notes for the second half.
         public const string FarmIdNote = "table-saved.farm-id";
@@ -92,6 +92,11 @@ namespace Scrapyard.Tests.Cases
                 return GameTestStatus.Passed;
             Sweep();
             return GameTestStatus.Failed;
+        }
+
+        public void Abandon()
+        {
+            Sweep();
         }
 
         // Gives null to be called again in the next tick, or what is wrong. Ends when all is well.
@@ -393,7 +398,7 @@ namespace Scrapyard.Tests.Cases
     /// and the ids go on. Then what a load does with a text it can't read, and the Farm's end
     /// when its grids are closed. Every grid of the Farm is removed again.
     /// </summary>
-    public sealed class TableSavedSecondTest : IGameTest
+    public sealed class TableSavedSecondTest : IGameTest, IAbandonableGameTest
     {
         private const string ErrorLine = "Scrapyard: error: the saved cluster table can't be read (";
         private const string UnmatchedLine = "Scrapyard: error: the saved cluster table was read, but asking the loaded world for its grids failed (";
@@ -438,6 +443,17 @@ namespace Scrapyard.Tests.Cases
             }
 
             return context.Message == null ? GameTestStatus.Passed : GameTestStatus.Failed;
+        }
+
+        // What is left of the Farm, as the update closes it at the end.
+        public void Abandon()
+        {
+            foreach (long entityId in _farmGrids)
+            {
+                IMyEntity entity = MyAPIGateway.Entities.GetEntityById(entityId);
+                if (entity != null && !entity.MarkedForClose)
+                    entity.Close();
+            }
         }
 
         private IEnumerable<string> Run()

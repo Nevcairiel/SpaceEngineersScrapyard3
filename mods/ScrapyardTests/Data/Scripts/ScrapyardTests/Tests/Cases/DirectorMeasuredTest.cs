@@ -33,7 +33,7 @@ namespace Scrapyard.Tests.Cases
     /// in the session, so that a theme's first spawn here is its first use in the session;
     /// "again" is a later spawn of a theme in this case.
     /// </summary>
-    public sealed class DirectorMeasuredTest : IGameTest
+    public sealed class DirectorMeasuredTest : IGameTest, IAbandonableGameTest
     {
         private const string LogPrefix = "ScrapyardTests: director-measured: ";
 
@@ -233,6 +233,11 @@ namespace Scrapyard.Tests.Cases
             }
 
             return GameTestStatus.Failed;
+        }
+
+        public void Abandon()
+        {
+            CleanUp();
         }
 
         // Passes the runner's lines of an error on into the game log, which fails the run:

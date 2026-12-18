@@ -30,4 +30,20 @@ namespace Scrapyard.Tests
 
         GameTestStatus Update(GameTestContext context);
     }
+
+    /// <summary>
+    /// A test that the runner gives one call to clean up when it abandons the test on its
+    /// timeout. Every other way out of a test runs inside <see cref="IGameTest.Update"/>;
+    /// on a timeout the runner stops calling it, so what the test holds would stay behind.
+    /// </summary>
+    public interface IAbandonableGameTest
+    {
+        /// <summary>
+        /// Called once, after the runner has failed the test for its timeout and before the
+        /// next test starts; <see cref="IGameTest.Update"/> is not called again. It releases
+        /// what the test's update releases on a failure. A test that keeps an iterator leaves
+        /// it alone here: the game's profiler miscounts an iterator disposed at a yield.
+        /// </summary>
+        void Abandon();
+    }
 }

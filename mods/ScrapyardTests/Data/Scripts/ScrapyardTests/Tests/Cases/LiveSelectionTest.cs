@@ -24,7 +24,7 @@ namespace Scrapyard.Tests.Cases
 {
     // Test-owned grids on the EarthLike sites that Site lays out. Only caller authentication
     // is supplied. Ray casts, block reads, gravity, links and watches are real.
-    public sealed class LiveSelectionTest : IGameTest
+    public sealed class LiveSelectionTest : IGameTest, IAbandonableGameTest
     {
         public string Name => "live-selection";
         public int TimeoutTicks => 340;
@@ -82,6 +82,11 @@ namespace Scrapyard.Tests.Cases
                 Cleanup();
                 return GameTestStatus.Failed;
             }
+        }
+
+        public void Abandon()
+        {
+            Cleanup();
         }
 
         private void Cleanup()

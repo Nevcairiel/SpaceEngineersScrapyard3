@@ -29,7 +29,7 @@ namespace Scrapyard.Tests.Cases
     /// wheelbarrow must stand on the truck near its authored place. The same plan without the delay, at a site of
     /// its own, is spawned after it and only logged. Every grid it made is removed again.
     /// </summary>
-    public sealed class HeldParentTest : IGameTest
+    public sealed class HeldParentTest : IGameTest, IAbandonableGameTest
     {
         private const string TruckKey = "ScrapyardExample/(NPC-SY) KCLang Truck #03";
         private const int Seed = 5;
@@ -121,6 +121,11 @@ namespace Scrapyard.Tests.Cases
             }
 
             return GameTestStatus.Failed;
+        }
+
+        public void Abandon()
+        {
+            CleanUp();
         }
 
         // Each step gives null to be called again in the next tick, or what is wrong.

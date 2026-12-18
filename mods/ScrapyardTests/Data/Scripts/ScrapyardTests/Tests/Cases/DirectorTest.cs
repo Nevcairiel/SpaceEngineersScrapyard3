@@ -36,12 +36,13 @@ namespace Scrapyard.Tests.Cases
     /// budget of work, shared by a director and a runner. Every grid and zone it made is
     /// removed again.
     /// </summary>
-    public sealed class DirectorTest : IGameTest
+    public sealed class DirectorTest : IGameTest, IAbandonableGameTest
     {
         private const string LogPrefix = "ScrapyardTests: director-spawns: ";
 
-        // The case cleans up and fails by itself after this many ticks; the harness's timeout
-        // above it cleans up nothing.
+        // The case cleans up and fails by itself after this many ticks, and says in which
+        // part. The harness's timeout above it is the last resort: it cleans up through
+        // Abandon, but its message names no part.
         private const int Deadline = 6000;
 
         // A job's spawn on the example content, at most.
@@ -185,6 +186,11 @@ namespace Scrapyard.Tests.Cases
             if (late != null)
                 context.Message += "; " + late;
             return GameTestStatus.Failed;
+        }
+
+        public void Abandon()
+        {
+            CleanUp();
         }
 
         // The lines of an error the case's runners wrote over the whole case, their unload

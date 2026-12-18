@@ -33,7 +33,7 @@ namespace Scrapyard.Tests.Cases
     /// for the errors it made the runner log, and fails on any other, and at the end the
     /// case fails on an error line no part looked at. Every grid it made is removed again.
     /// </summary>
-    public sealed partial class TrackingTest : IGameTest
+    public sealed partial class TrackingTest : IGameTest, IAbandonableGameTest
     {
         private const string Truck = "(NPC-SY) KCLang Truck #03";
         private const string FarmTheme = "ScrapyardExample/Farm";
@@ -128,6 +128,11 @@ namespace Scrapyard.Tests.Cases
 
             CleanUp();
             return GameTestStatus.Failed;
+        }
+
+        public void Abandon()
+        {
+            CleanUp();
         }
 
         // Each step gives null to be called again in the next tick, or what is wrong.

@@ -27,7 +27,7 @@ namespace Scrapyard.Tests.Cases
     /// what is left of them, and what becomes of a piece that fails or of a job that is
     /// unloaded. Every grid it made is removed again.
     /// </summary>
-    public sealed class PiecesStandTest : IGameTest
+    public sealed class PiecesStandTest : IGameTest, IAbandonableGameTest
     {
         private const string LogPrefix = "ScrapyardTests: pieces-stand: ";
         private const string Fence = "(NPC-SY) Fence #01";
@@ -123,6 +123,11 @@ namespace Scrapyard.Tests.Cases
 
             CleanUp();
             return GameTestStatus.Failed;
+        }
+
+        public void Abandon()
+        {
+            CleanUp();
         }
 
         // Each step gives null to be called again in the next tick, or what is wrong.

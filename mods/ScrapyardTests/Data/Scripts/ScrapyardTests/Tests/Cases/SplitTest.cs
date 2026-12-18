@@ -25,7 +25,7 @@ namespace Scrapyard.Tests.Cases
     /// split ends the tracking of the grid that split, and a split of a grid no longer
     /// tracked changes nothing. Every grid it made is removed again.
     /// </summary>
-    public sealed class SplitTest : IGameTest
+    public sealed class SplitTest : IGameTest, IAbandonableGameTest
     {
         private const string Prefab = "Scrapyard Test Split";
         private const int MostTicksToSpawn = 900;
@@ -97,6 +97,11 @@ namespace Scrapyard.Tests.Cases
 
             CleanUp();
             return GameTestStatus.Failed;
+        }
+
+        public void Abandon()
+        {
+            CleanUp();
         }
 
         // Each step gives null to be called again in the next tick, or what is wrong.

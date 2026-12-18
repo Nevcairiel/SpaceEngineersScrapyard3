@@ -24,12 +24,13 @@ namespace Scrapyard.Tests.Cases
     /// structures made up with known block counts. Such a case runs in the game because a
     /// runner needs the game's tracker.
     /// </summary>
-    public sealed class RunnerBlockBudgetTest : IGameTest
+    public sealed class RunnerBlockBudgetTest : IGameTest, IAbandonableGameTest
     {
         private const string LogPrefix = "ScrapyardTests: runner-block-budget: ";
 
-        // The case ends itself, cleaned up, after this many ticks; the harness's timeout
-        // above it cleans up nothing.
+        // The case ends itself, cleaned up, after this many ticks, and says in which part.
+        // The harness's timeout above it is the last resort: it cleans up through Abandon,
+        // but its message names no part.
         private const int Deadline = 300;
 
         private IEnumerator<string> _run;
@@ -111,6 +112,11 @@ namespace Scrapyard.Tests.Cases
                 context.Message += "; " + errors;
 
             return GameTestStatus.Failed;
+        }
+
+        public void Abandon()
+        {
+            CleanUp();
         }
 
         // Each step gives null to be called again in the next tick, or what is wrong. A job

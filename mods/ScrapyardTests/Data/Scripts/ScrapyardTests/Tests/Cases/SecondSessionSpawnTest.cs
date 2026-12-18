@@ -23,7 +23,7 @@ namespace Scrapyard.Tests.Cases
     /// session, after table-saved-second has checked the next id as the load left it. It does
     /// not save. Its grid is removed again.
     /// </summary>
-    public sealed class SecondSessionSpawnTest : IGameTest
+    public sealed class SecondSessionSpawnTest : IGameTest, IAbandonableGameTest
     {
         private const string Truck = "(NPC-SY) KCLang Truck #03";
         private const int MostTicks = 900;
@@ -67,6 +67,13 @@ namespace Scrapyard.Tests.Cases
                 _job.Cancel();
             Sweep();
             return context.Message == null ? GameTestStatus.Passed : GameTestStatus.Failed;
+        }
+
+        public void Abandon()
+        {
+            if (_job != null)
+                _job.Cancel();
+            Sweep();
         }
 
         private IEnumerable<string> Run()

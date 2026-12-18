@@ -125,7 +125,7 @@ namespace Scrapyard.Tests
                     if (status == GameTestStatus.Running && _context.Tick >= test.TimeoutTicks)
                     {
                         status = GameTestStatus.Failed;
-                        _context.Message = "timed out after " + test.TimeoutTicks + " ticks";
+                        _context.Message = "timed out after " + test.TimeoutTicks + " ticks" + Abandon(test);
                     }
                 }
                 catch (Exception e)
@@ -172,6 +172,26 @@ namespace Scrapyard.Tests
             else if (IsDone)
                 text.Append("NEXT passed=").Append(Passed).Append(" failed=").Append(Failed).Append('\n');
             return text.ToString();
+        }
+
+        // A test failed for its timeout is not called again, so this is its one chance to
+        // clean up. The timeout stays the reason it failed; a clean-up that throws is told
+        // after it. Returns what to add to the message: nothing, or what the clean-up threw.
+        private static string Abandon(IGameTest test)
+        {
+            var abandonable = test as IAbandonableGameTest;
+            if (abandonable == null)
+                return "";
+
+            try
+            {
+                abandonable.Abandon();
+                return "";
+            }
+            catch (Exception e)
+            {
+                return "; cleaning up then threw " + e.GetType().Name + ": " + e.Message;
+            }
         }
 
         // The file has one line per test, so a name or message never spans lines.

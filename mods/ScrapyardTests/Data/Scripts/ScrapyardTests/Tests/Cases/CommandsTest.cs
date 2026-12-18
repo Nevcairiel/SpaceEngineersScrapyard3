@@ -44,7 +44,7 @@ namespace Scrapyard.Tests.Cases
     /// it switches; a server without a director says so, and one who is no admin switches
     /// nothing.
     /// </summary>
-    public sealed class CommandsTest : IGameTest
+    public sealed class CommandsTest : IGameTest, IAbandonableGameTest
     {
         private sealed class Bag : IToolInventory
         {
@@ -150,6 +150,11 @@ namespace Scrapyard.Tests.Cases
             }
 
             return context.Message == null ? GameTestStatus.Passed : GameTestStatus.Failed;
+        }
+
+        public void Abandon()
+        {
+            CleanUp();
         }
 
         // A table, a tracker, a runner and a command server of the case's own, in place of

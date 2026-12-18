@@ -33,7 +33,7 @@ namespace Scrapyard.Tests.Cases
     /// what the second session is to find is noted outside the world. The case does not save:
     /// the last case of the session does.
     /// </summary>
-    public sealed class LootNotAfterLoadFirstTest : IGameTest
+    public sealed class LootNotAfterLoadFirstTest : IGameTest, IAbandonableGameTest
     {
         // The notes for the second half; a block's notes are named by its label.
         public const string Prefix = "loot-not-after-load.";
@@ -129,6 +129,15 @@ namespace Scrapyard.Tests.Cases
                 return GameTestStatus.Running;
             context.Message = _failure;
             return GameTestStatus.Failed;
+        }
+
+        // The first stage of leaving, as a failure in the update begins it; once leaving,
+        // it has run. The second stage waits ticks for the grids to go, which this one
+        // call cannot.
+        public void Abandon()
+        {
+            if (!_leaving)
+                Close();
         }
 
         // Each step gives null to be called again in the next tick, or what is wrong. Ends when all is well.

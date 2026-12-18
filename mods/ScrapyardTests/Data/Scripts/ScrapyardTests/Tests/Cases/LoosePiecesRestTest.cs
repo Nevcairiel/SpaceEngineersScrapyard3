@@ -26,7 +26,7 @@ namespace Scrapyard.Tests.Cases
     /// <see cref="PieceHandle.Hold"/> a third of them sank, and
     /// one in ten was thrown some metres.
     /// </summary>
-    public sealed class LoosePiecesRestTest : IGameTest
+    public sealed class LoosePiecesRestTest : IGameTest, IAbandonableGameTest
     {
         private const string Prefab = "(NPC-SY) Dumpster #01";
         private const string LogPrefix = "ScrapyardTests: loose-pieces-rest: ";
@@ -89,6 +89,11 @@ namespace Scrapyard.Tests.Cases
 
             context.Message = _wrong[0] + (_wrong.Count > 1 ? " (and " + (_wrong.Count - 1) + " more; every dumpster has a line in the game's log)" : "");
             return GameTestStatus.Failed;
+        }
+
+        public void Abandon()
+        {
+            Sweep();
         }
 
         // Gives null to be called again in the next tick, or what makes going on pointless.

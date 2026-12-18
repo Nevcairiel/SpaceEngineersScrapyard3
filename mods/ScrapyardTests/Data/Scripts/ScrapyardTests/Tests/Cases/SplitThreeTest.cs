@@ -34,7 +34,7 @@ namespace Scrapyard.Tests.Cases
     /// handlers: the tracker takes no part that is closed already. Every grid it made is
     /// removed again.
     /// </summary>
-    public sealed class SplitThreeTest : IGameTest
+    public sealed class SplitThreeTest : IGameTest, IAbandonableGameTest
     {
         private const string LogPrefix = "ScrapyardTests: split-three-parts: ";
         private const int MostTicksToSpawn = 900;
@@ -149,6 +149,11 @@ namespace Scrapyard.Tests.Cases
             }
 
             return GameTestStatus.Failed;
+        }
+
+        public void Abandon()
+        {
+            CleanUp();
         }
 
         // Each step gives null to be called again in the next tick, or what is wrong.

@@ -36,7 +36,7 @@ namespace Scrapyard.Tests.Cases
     /// block with them only in its own field and one with them in both. No loot queue takes
     /// part. Every grid it made is removed again.
     /// </summary>
-    public sealed class ProcessingClearsTest : IGameTest
+    public sealed class ProcessingClearsTest : IGameTest, IAbandonableGameTest
     {
         private const int MostTicksToClose = 60;
         private const int MostTicksToLeave = 300;
@@ -128,6 +128,15 @@ namespace Scrapyard.Tests.Cases
                 return GameTestStatus.Running;
             context.Message = _failure;
             return _failure == null ? GameTestStatus.Passed : GameTestStatus.Failed;
+        }
+
+        // The first stage of leaving, as a failure in the update begins it; once leaving,
+        // it has run. The second stage waits ticks for the grids to go, which this one
+        // call cannot.
+        public void Abandon()
+        {
+            if (!_leaving)
+                Close();
         }
 
         // Each step gives null to be called again in the next tick, or what is wrong.

@@ -288,7 +288,7 @@ namespace Scrapyard.Tests.Cases
     /// in the ticks that follow. Closing the anchor ends the cluster. Then whatever else
     /// stands at the site is removed.
     /// </summary>
-    public sealed class HalfClusterSavedSecondTest : IGameTest
+    public sealed class HalfClusterSavedSecondTest : IGameTest, IAbandonableGameTest
     {
         private const int WatchedTicks = 300;
 
@@ -325,6 +325,11 @@ namespace Scrapyard.Tests.Cases
 
             ClearSite();
             return context.Message == null ? GameTestStatus.Passed : GameTestStatus.Failed;
+        }
+
+        public void Abandon()
+        {
+            ClearSite();
         }
 
         private IEnumerable<string> Run()

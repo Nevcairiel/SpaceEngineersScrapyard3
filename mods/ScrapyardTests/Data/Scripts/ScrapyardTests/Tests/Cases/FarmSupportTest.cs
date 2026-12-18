@@ -19,7 +19,7 @@ namespace Scrapyard.Tests.Cases
 {
     // The real Farm floor, truck and dumpster at the planet site from PinExportTest.
     // Test the live grids and the same grids with the original definition frames.
-    public sealed class FarmSupportTest : IGameTest
+    public sealed class FarmSupportTest : IGameTest, IAbandonableGameTest
     {
         public string Name => "farm-support";
         public int TimeoutTicks => 480;
@@ -70,6 +70,11 @@ namespace Scrapyard.Tests.Cases
                 Cleanup();
                 return GameTestStatus.Failed;
             }
+        }
+
+        public void Abandon()
+        {
+            Cleanup();
         }
 
         private void Add(int index, string name)

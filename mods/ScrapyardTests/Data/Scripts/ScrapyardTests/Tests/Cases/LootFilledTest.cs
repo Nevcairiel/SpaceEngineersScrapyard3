@@ -35,7 +35,7 @@ namespace Scrapyard.Tests.Cases
     /// rule names, is left as it was. The case's rule sets and datapad set are in the session's registry only
     /// while it runs; it updates nothing of the session and unloads nothing of it.
     /// </summary>
-    public sealed class LootFilledTest : IGameTest
+    public sealed class LootFilledTest : IGameTest, IAbandonableGameTest
     {
         private const string Mod = "ScrapyardTests";
 
@@ -125,6 +125,15 @@ namespace Scrapyard.Tests.Cases
                 return GameTestStatus.Running;
             context.Message = _failure;
             return _failure == null ? GameTestStatus.Passed : GameTestStatus.Failed;
+        }
+
+        // The first stage of leaving, as a failure in the update begins it; once leaving,
+        // it has run. The second stage waits ticks for the grids to go, which this one
+        // call cannot.
+        public void Abandon()
+        {
+            if (!_leaving)
+                Close();
         }
 
         // Each step gives null to be called again in the next tick, or what is wrong.

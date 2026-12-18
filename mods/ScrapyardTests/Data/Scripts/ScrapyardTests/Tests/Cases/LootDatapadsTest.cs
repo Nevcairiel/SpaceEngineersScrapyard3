@@ -35,7 +35,7 @@ namespace Scrapyard.Tests.Cases
     /// of the case's own, and on blocks placed on a grid of the case's own; no queue takes
     /// part. Every grid it made is removed again.
     /// </summary>
-    public sealed class LootDatapadsTest : IGameTest
+    public sealed class LootDatapadsTest : IGameTest, IAbandonableGameTest
     {
         // The second of the loot cases' two sites, away from the other cases' places;
         // loot-filled spawns there too, after this case has cleared it.
@@ -135,6 +135,11 @@ namespace Scrapyard.Tests.Cases
             }
 
             return GameTestStatus.Failed;
+        }
+
+        public void Abandon()
+        {
+            CleanUp();
         }
 
         // Each step gives null to be called again in the next tick, or what is wrong.

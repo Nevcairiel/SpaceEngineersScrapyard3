@@ -29,7 +29,7 @@ namespace Scrapyard.Tests.Cases
     /// are far from anyone. What was measured is written to ClusterStands.Actual.txt in
     /// the mod's storage; every grid is removed again.
     /// </summary>
-    public sealed class ClustersStandTest : IGameTest
+    public sealed class ClustersStandTest : IGameTest, IAbandonableGameTest
     {
         private const string ActualFile = "ClusterStands.Actual.txt";
         private const string PlansFile = "Expected/ClusterPlans.txt";
@@ -149,6 +149,11 @@ namespace Scrapyard.Tests.Cases
 
             context.Message = _wrong[0] + (_wrong.Count > 1 ? " (and " + (_wrong.Count - 1) + " more; all are at the end of " + ActualFile + " in the mod's storage)" : "");
             return GameTestStatus.Failed;
+        }
+
+        public void Abandon()
+        {
+            Sweep();
         }
 
         // Gives null to be called again in the next tick, or what makes going on pointless.

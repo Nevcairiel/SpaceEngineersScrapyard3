@@ -30,7 +30,7 @@ namespace Scrapyard.Tests.Cases
     /// runner and tracker, so that the session's question is the one asked. Every grid it
     /// made is removed again.
     /// </summary>
-    public sealed class ClaimTest : IGameTest
+    public sealed class ClaimTest : IGameTest, IAbandonableGameTest
     {
         private const string LogPrefix = "ScrapyardTests: cluster-claimed: ";
         private const string Truck = "(NPC-SY) KCLang Truck #03";
@@ -111,6 +111,11 @@ namespace Scrapyard.Tests.Cases
             }
 
             return GameTestStatus.Failed;
+        }
+
+        public void Abandon()
+        {
+            CleanUp();
         }
 
         // Each step gives null to be called again in the next tick, or what is wrong.
