@@ -36,7 +36,7 @@ namespace Scrapyard.UnitTests.Authoring
             _world.Target = _world.Parent = group;
             var expected = _service.From(_local, _ray, def.Key).Parent;
             StartDelivery();
-            Deliver("measure from as A/Frame");
+            Deliver("measure parent as A/Frame");
             var role = _client.From;
             Assert.Equal(1, role.Reference);
             Assert.Equal(9, role.Hit);
@@ -80,7 +80,7 @@ namespace Scrapyard.UnitTests.Authoring
         {
             StartDelivery(false, Warehouse(true));
             _world.Target = _world.Parent = Member(parent);
-            Deliver("measure from");
+            Deliver("measure parent");
             _world.Target = Member(measured);
             Deliver("measure");
             var view = new MeasureView(_client, Bind);
@@ -124,7 +124,7 @@ namespace Scrapyard.UnitTests.Authoring
 
             canvas.Point = new Vector3D(-.6, .35, 0);
             view.Draw(canvas, 1, size, offset, camera, Vector3D.Forward, default, strip, details);
-            Assert.Contains(canvas.Labels, t => t.Text == "[F] From");
+            Assert.Contains(canvas.Labels, t => t.Text == "[P] Parent");
             Assert.Contains(canvas.Labels, t => t.Text == "[M] Measured");
         }
 
@@ -134,20 +134,20 @@ namespace Scrapyard.UnitTests.Authoring
             var view = Pair();
             var canvas = new Canvas { Point = new Vector3D(.5, 1 - 2.0 * (240 + 25) / 720, 0) };
             canvas.Paint(view);
-            Assert.Contains(canvas.Labels, l => l.Text == "[F] From");
+            Assert.Contains(canvas.Labels, l => l.Text == "[P] Parent");
             Assert.Contains(canvas.Labels, l => l.Text == "[M] Measured");
 
             // In the same right-hand column a tag may not cover the second role.
             canvas.Point = new Vector3D(.5, 1 - 2.0 * (95 + 25) / 720, 0);
             canvas.Paint(view);
             Assert.Contains(canvas.Labels, l => l.Child && l.Text.StartsWith("[M] Measured  "));
-            Assert.DoesNotContain(canvas.Labels, l => l.Text == "[F] From" || l.Text == "[M] Measured");
+            Assert.DoesNotContain(canvas.Labels, l => l.Text == "[P] Parent" || l.Text == "[M] Measured");
 
             // Removing the result frees that space immediately.
             for (int i = 0; i < 1200; i++) _client.Update();
             view.Update(1201);
             canvas.Paint(view);
-            Assert.Contains(canvas.Labels, l => l.Text == "[F] From");
+            Assert.Contains(canvas.Labels, l => l.Text == "[P] Parent");
         }
 
         [Fact]
@@ -273,7 +273,7 @@ namespace Scrapyard.UnitTests.Authoring
             }
             Paint(179);
             Assert.NotEmpty(canvas.Lines);
-            Assert.Contains(canvas.Labels, l => l.Text.StartsWith("[F] From  "));
+            Assert.Contains(canvas.Labels, l => l.Text.StartsWith("[P] Parent  "));
             Assert.All(canvas.Labels, label =>
             {
                 var p = label.At - offset;
@@ -281,7 +281,7 @@ namespace Scrapyard.UnitTests.Authoring
                     p.Y >= bounds.Bottom || p.Y + 17 <= bounds.Y);
             });
             Paint(180);
-            Assert.Contains(canvas.Labels, l => l.Text == "[F] From");
+            Assert.Contains(canvas.Labels, l => l.Text == "[P] Parent");
         }
 
         [Fact]
@@ -301,7 +301,7 @@ namespace Scrapyard.UnitTests.Authoring
             canvas.Paint(view);
             Assert.DoesNotContain(canvas.Labels, x => x.Text.Contains("Helper blocks"));
             Assert.Contains(_lines, line => line.Contains("Helper blocks"));
-            var tags = canvas.Labels.Where(x => x.Text == "[F] From" || x.Text == "[M] Measured").ToArray();
+            var tags = canvas.Labels.Where(x => x.Text == "[P] Parent" || x.Text == "[M] Measured").ToArray();
             Assert.Equal(2, tags.Length);
             Assert.True(Math.Abs(tags[0].At.Y - tags[1].At.Y) >= 17);
             Assert.All(tags, x => Assert.True(x.At.Y + 17 <= 75 + 360 - 28));

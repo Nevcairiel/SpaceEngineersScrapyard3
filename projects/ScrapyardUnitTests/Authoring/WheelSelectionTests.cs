@@ -117,7 +117,7 @@ namespace Scrapyard.UnitTests.Authoring
         {
             _world.Target = _world.Parent = Vehicle(10, WheelPivotTests.Rover(45), MatrixD.Identity);
             StartDelivery();
-            Deliver("measure from");
+            Deliver("measure parent");
             var drawing = _client.From.Drawing;
             Assert.Equal(.75 - .75 * Math.Sqrt(2), drawing.MeasuredBox.Min.Y, 5);
             var view = new MeasureView(_client, Bind);

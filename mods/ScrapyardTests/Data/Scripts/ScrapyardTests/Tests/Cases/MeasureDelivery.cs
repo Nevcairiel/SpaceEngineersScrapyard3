@@ -132,7 +132,7 @@ namespace Scrapyard.Tests.Cases
             tool.Presented(true);
             _last = null;
             int copies = _copies, notifications = _notifications;
-            // The child has a real floor. Contact alone must never select it as From.
+            // The child has a real floor. Contact alone must never select it as the parent.
             long revision = _client.Revision;
             string marker = _clipboard;
             Toggle(tool);
@@ -159,8 +159,8 @@ namespace Scrapyard.Tests.Cases
             _ray = parent;
             bool broadcast = true;
             _last = null;
-            _chat.Entered("/sy measure from", ref broadcast);
-            if (broadcast || _server.Waiting != 1) throw new InvalidOperationException("Guest From was not queued");
+            _chat.Entered("/sy measure parent", ref broadcast);
+            if (broadcast || _server.Waiting != 1) throw new InvalidOperationException("Guest parent was not queued");
 
             var fault = new InvalidOperationException("Unavailable host focus");
             var host = new MeasureClient(q => null, null, () => _player, () => true, null, null, null, null, null, null);

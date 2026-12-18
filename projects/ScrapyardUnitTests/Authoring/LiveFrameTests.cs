@@ -17,7 +17,7 @@ namespace Scrapyard.UnitTests.Authoring
         private void Begin(bool local)
         {
             StartDelivery(local);
-            MeasureCommand(local, "from");
+            MeasureCommand(local, "parent");
             Target(2, "Cart");
         }
 
@@ -82,13 +82,13 @@ namespace Scrapyard.UnitTests.Authoring
             def.Piece = PieceMeasurer.Measure(data, def, BlockRemoval.For(data, rules.RemoveBlocks), null, new List<PieceProblem>());
             StartDelivery(local);
             _world.Target = _world.Parent = Vehicle(1, data, MatrixD.Identity);
-            MeasureCommand(local, "from");
+            MeasureCommand(local, "parent");
             Assert.Contains("1.25", _lines.Last());
-            Assert.Contains("from as", _lines.Last());
+            Assert.Contains("parent as", _lines.Last());
             Assert.Null(_client.From.Key);
             Assert.False(_client.From.Check.Unknown);
             var raw = _client.From.Drawing.ToPiece;
-            MeasureCommand(local, "from as House");
+            MeasureCommand(local, "parent as House");
             Assert.Equal(1.25, Vector3D.Distance(raw.Translation, _client.From.Drawing.ToPiece.Translation), 6);
             Assert.False(_client.From.Check.Different);
         }
@@ -101,13 +101,13 @@ namespace Scrapyard.UnitTests.Authoring
             Begin(false);
             Assert.True(_client.From.Check.Suggestion);
             Assert.Null(_client.From.Key);
-            Assert.Contains("from as", _lines.Last());
+            Assert.Contains("parent as", _lines.Last());
             Assert.Contains("1.25", _lines.Last());
             var raw = _client.From.Drawing.ToPiece;
             Deliver("measure fixed");
-            Assert.Contains("Check From, then measure again", _lines.Last());
+            Assert.Contains("Check the parent, then measure again", _lines.Last());
             _world.Target = _world.Parent;
-            Deliver("measure from as Base");
+            Deliver("measure parent as Base");
             Assert.Equal(1.25, Vector3D.Distance(raw.Translation, _client.From.Drawing.ToPiece.Translation), 6);
         }
 
@@ -121,13 +121,13 @@ namespace Scrapyard.UnitTests.Authoring
             Begin(false);
             if (argument == null)
             {
-                Assert.DoesNotContain("/sy measure from as", _lines.Last());
+                Assert.DoesNotContain("/sy measure parent as", _lines.Last());
                 Assert.Contains("tracked copy", _lines.Last());
                 return;
             }
-            Assert.Contains("/sy measure from as " + argument, _lines.Last());
+            Assert.Contains("/sy measure parent as " + argument, _lines.Last());
             _world.Target = _world.Parent;
-            Deliver("measure from as " + argument);
+            Deliver("measure parent as " + argument);
             Assert.Equal("A/" + id, _client.From.Key);
         }
 
@@ -142,12 +142,12 @@ namespace Scrapyard.UnitTests.Authoring
             _world.Target = _world.Parent = SupportTests.Grid(1, 1);
             Begin(false);
             Assert.Null(_client.From.Check);
-            Assert.DoesNotContain("from as", _lines.Last());
+            Assert.DoesNotContain("parent as", _lines.Last());
         }
 
         [Theory]
         [InlineData(false, "Saved axes differ by 90 deg")]
-        [InlineData(true, "From axes differ by 90 deg")]
+        [InlineData(true, "Parent axes differ by 90 deg")]
         public void AxesDifferenceNamesWhatItComparedWith(bool suggestion, string summary)
         {
             // The chord between two unit axes a quarter turn apart.
@@ -181,7 +181,7 @@ namespace Scrapyard.UnitTests.Authoring
             RegisterBuggy();
             _world.Target = _world.Parent = Vehicle(10, WheelPivotTests.Rover(5), MatrixD.Identity);
             StartDelivery(local);
-            MeasureCommand(local, "from as Buggy");
+            MeasureCommand(local, "parent as Buggy");
             _world.Target = Vehicle(20, WheelPivotTests.Rover(5), MatrixD.CreateTranslation(4, 0, 0));
             MeasureCommand(local, "fixed as Buggy");
             Assert.False(_client.Last.From.Check.Warn);
@@ -205,13 +205,13 @@ namespace Scrapyard.UnitTests.Authoring
             RegisterBuggy();
             _world.Target = _world.Parent = Vehicle(10, WheelPivotTests.Rover(5), MatrixD.Identity);
             StartDelivery();
-            Deliver("measure from");
+            Deliver("measure parent");
             Assert.Contains("ground lift", _lines.Last());
             Target(20, "Cart");
             Deliver("measure");
             Assert.StartsWith("<Pinned>", Assert.Single(_copies));
             Assert.Null(_client.Last.From.Check);
-            Assert.DoesNotContain("from as", _lines.Last());
+            Assert.DoesNotContain("parent as", _lines.Last());
             Deliver("measure ground");
             Assert.Contains("ground lift", _lines.Last());
             Assert.Contains("measure again", _lines.Last());
@@ -244,12 +244,12 @@ namespace Scrapyard.UnitTests.Authoring
             Equip(false);
             _world.Target = _world.Parent = Vehicle(5, cart, MatrixD.Identity);
             _world.Parent.Grids[0].Name = "Workshop Cargo Shuttle MK VIII";
-            Deliver("measure from as Box");
+            Deliver("measure parent as Box");
             _world.Target = Vehicle(6, cart, MatrixD.CreateTranslation(1, 0, 0));
             _world.Target.Grids[0].Name = _world.Parent.Grids[0].Name;
             Deliver("measure fixed as Box");
             var rows = FitMeasurement(1920, 1080).Rows.Where(r => r.Visible).ToList();
-            Assert.EndsWith("A/Box (1)", rows.Single(r => r.Label == "From").Fitted);
+            Assert.EndsWith("A/Box (1)", rows.Single(r => r.Label == "Parent").Fitted);
             Assert.EndsWith("A/Box (2)", rows.Single(r => r.Label == "Measured").Fitted);
         }
 

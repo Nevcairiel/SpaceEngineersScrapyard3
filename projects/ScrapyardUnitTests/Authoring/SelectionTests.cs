@@ -70,7 +70,7 @@ namespace Scrapyard.UnitTests.Authoring
             var lost = _service.Measure(_local, _ray);
             Assert.Equal(MeasureFailure.ParentLost, lost.Code);
             Assert.Contains("selected grid is gone", lost.Failure);
-            Assert.Contains("/sy measure from", lost.Failure);
+            Assert.Contains("/sy measure parent", lost.Failure);
             Assert.Equal(0, lost.Generation);
         }
 

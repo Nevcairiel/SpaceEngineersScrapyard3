@@ -68,8 +68,8 @@ namespace Scrapyard.UnitTests.Authoring
                 [MeasureFailure.PartialTracking] = "Partly tracked build. Select an intact copy.",
                 [MeasureFailure.Detached] = "Detached grid. Aim at the original section.",
                 [MeasureFailure.ConvertedBase] = "Restore the base to a station first.",
-                [MeasureFailure.ParentLost] = "From lost. Select the parent again.",
-                [MeasureFailure.SameGroup] = "Pick a child outside the From group.",
+                [MeasureFailure.ParentLost] = "Parent lost. Select it again.",
+                [MeasureFailure.SameGroup] = "Pick a child outside the parent's group.",
                 [MeasureFailure.StaticChild] = "Static build. Choose Ground.",
                 [MeasureFailure.Support] = "Support unclear. Use Shift + RMB to choose placement.",
                 [MeasureFailure.NoGravity] = "No gravity. Choose Fixed.",
@@ -79,7 +79,7 @@ namespace Scrapyard.UnitTests.Authoring
             };
             var fallback = new Dictionary<MeasureAction, string>
             {
-                [MeasureAction.From] = "Can't select this grid. Try /sy measure from for details.",
+                [MeasureAction.From] = "Can't select this grid. Try /sy measure parent for details.",
                 [MeasureAction.Auto] = "Can't measure this grid. Try /sy measure for details.",
                 [MeasureAction.Fixed] = "Can't measure this grid. Try /sy measure fixed for details.",
                 [MeasureAction.Ground] = "Can't measure this grid. Try /sy measure ground for details.",
@@ -106,11 +106,11 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Equal(MeasureFailure.Detached, cause.Code);
             var lost = CatalogueError("ParentLost", cause, false);
             Assert.Equal(MeasureFailure.ParentLost, lost.Code);
-            Assert.Equal(cause.Detail + " Select the parent with /sy measure from.", lost.Detail);
+            Assert.Equal(cause.Detail + " Select the parent with /sy measure parent.", lost.Detail);
             var ended = CatalogueError("ParentLost", cause, true);
             Assert.Equal(MeasureFailure.ParentLost, ended.Code);
             Assert.StartsWith("Tracking ended.", ended.Detail);
-            Assert.EndsWith("Select the parent with /sy measure from.", ended.Detail);
+            Assert.EndsWith("Select the parent with /sy measure parent.", ended.Detail);
             Assert.Equal(MeasureFailure.Other, CatalogueError("BlockCount", true, null).Code);
             Assert.Equal(MeasureFailure.SizeLimit, CatalogueError("BlockCount", false, 1L).Code);
         }

@@ -50,12 +50,12 @@ namespace Scrapyard.Engine.Authoring
 
         internal string WithRetry(bool hasParent) => Detail + (hasParent ? " Repeat the command." : " " + SelectParent.Detail);
 
-        // A child command cannot help once its From is uncertain. Keep explicit
-        // access and availability failures, which also prevent a fresh From.
+        // A child command cannot help if the parent is uncertain. Keep explicit
+        // access and availability failures, which also prevent selecting a new parent.
         internal static bool NeedsParent(MeasureFailure code, bool lostParent) =>
             lostParent && code != MeasureFailure.Access && code != MeasureFailure.Unavailable;
 
-        internal const string FromCommand = "/sy measure from";
+        internal const string FromCommand = "/sy measure parent";
 
         // Selection and replacement
         internal static readonly MeasureError StaleSession = new MeasureError(MeasureFailure.Access,
@@ -206,8 +206,8 @@ namespace Scrapyard.Engine.Authoring
                 case MeasureFailure.PartialTracking: return "Partly tracked build. Select an intact copy.";
                 case MeasureFailure.Detached: return "Detached grid. Aim at the original section.";
                 case MeasureFailure.ConvertedBase: return "Restore the base to a station first.";
-                case MeasureFailure.ParentLost: return "From lost. Select the parent again.";
-                case MeasureFailure.SameGroup: return "Pick a child outside the From group.";
+                case MeasureFailure.ParentLost: return "Parent lost. Select it again.";
+                case MeasureFailure.SameGroup: return "Pick a child outside the parent's group.";
                 case MeasureFailure.StaticChild: return "Static build. Choose Ground.";
                 case MeasureFailure.Support: return "Support unclear. Use Shift + RMB to choose placement.";
                 case MeasureFailure.NoGravity: return "No gravity. Choose Fixed.";
@@ -217,7 +217,7 @@ namespace Scrapyard.Engine.Authoring
                 default:
                     switch (action)
                     {
-                        case MeasureAction.From: return "Can't select this grid. Try /sy measure from for details.";
+                        case MeasureAction.From: return "Can't select this grid. Try /sy measure parent for details.";
                         case MeasureAction.Fixed: return "Can't measure this grid. Try /sy measure fixed for details.";
                         case MeasureAction.Ground: return "Can't measure this grid. Try /sy measure ground for details.";
                         default: return "Can't measure this grid. Try /sy measure for details.";

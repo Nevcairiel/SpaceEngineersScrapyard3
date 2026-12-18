@@ -24,7 +24,7 @@ namespace Scrapyard.UnitTests.Authoring
             var strip = new PanelLayout(2, 36, Measure);
             var details = new PanelLayout(8, 0, Measure);
             strip.Add(null, Color.White, "Measure", Color.White, 1);
-            details.Add("From", Color.White, "Long\n<tag>" + new string('a', 60) + " (1)", Color.White, 1, suffix: 4);
+            details.Add("Parent", Color.White, "Long\n<tag>" + new string('a', 60) + " (1)", Color.White, 1, suffix: 4);
             details.Add("Measured", Color.White, "Child", Color.White, 1);
             Assert.True(strip.Prepare(viewport, 16, 500, default));
             float top = strip.Bounds.Bottom + 8;

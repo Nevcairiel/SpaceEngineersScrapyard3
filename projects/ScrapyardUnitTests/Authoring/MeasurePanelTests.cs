@@ -20,7 +20,7 @@ namespace Scrapyard.UnitTests.Authoring
             var rows = FitMeasurement(width, height).Rows.Where(r => r.Visible).ToArray();
             int owner = System.Array.FindIndex(rows, r => r.Label == "Owner");
             Assert.True(owner > 0);
-            Assert.Equal(parent ? "From" : "Measured", rows[owner - 1].Label);
+            Assert.Equal(parent ? "Parent" : "Measured", rows[owner - 1].Label);
             Assert.StartsWith("Scrapyard", rows[owner].Fitted);
             Assert.Contains("\u2026", rows[owner].Fitted);
             Assert.EndsWith(" 1A", rows[owner].Fitted);
@@ -51,7 +51,7 @@ namespace Scrapyard.UnitTests.Authoring
             }
             if (restricted) _client.Last.Outcome = SelectionOutcome.MeasuredOnly;
             var rows = FitMeasurement(1920, 1080).Rows.Where(r => r.Visible).ToList();
-            Assert.Contains(rows, r => r.Label == "From");
+            Assert.Contains(rows, r => r.Label == "Parent");
             Assert.Contains(rows, r => r.Label == "Measured");
             Assert.Equal(2, rows.Count(r => r.Label == (restricted ? "Owner" : "As")));
             Assert.Equal(2, rows.Count(r => r.Fitted == "Controls disagree. Set Up and Forward."));

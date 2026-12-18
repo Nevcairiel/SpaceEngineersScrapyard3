@@ -57,7 +57,7 @@ namespace Scrapyard.UnitTests.Commands
                 + "/sy show slot theme <id> (anchor | <number>) (clipboard)\n"
                 + "/sy show slot structure <id> <number> (clipboard)\n"
                 + "/sy debug (on | off) (saved)\n"
-                + "/sy measure from [as <structure>]\n"
+                + "/sy measure parent [as <structure>]\n"
                 + "/sy measure [ground | fixed] [as <structure>] (clipboard if exportable)\n"
                 + "/sy measure clear\n"
                 + "/sy tool (G > Character Tools. LMB parent then child. RMB switches modes. Shift + RMB cycles placement.)\n"

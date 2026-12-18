@@ -374,7 +374,7 @@ namespace Scrapyard.UnitTests.Authoring
         protected MeasureView Pair(string mode = "fixed")
         {
             StartDelivery();
-            Deliver("measure from");
+            Deliver("measure parent");
             _world.Target = SupportTests.Grid(2);
             Deliver("measure " + mode);
             var view = new MeasureView(_client, Bind);

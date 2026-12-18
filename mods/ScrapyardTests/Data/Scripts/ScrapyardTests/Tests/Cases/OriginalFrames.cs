@@ -124,7 +124,7 @@ namespace Scrapyard.Tests.Cases
                     error = LivePiece.Resolve(group, null, content, table, out plain, suggestParent: true);
                     if (error != null || plain.Key != null || plain.Check == null ||
                         Math.Abs(plain.Check.Metres - expected) > .001)
-                        throw new InvalidOperationException(name + " missing From adjustment: " + plain?.Check?.Metres);
+                        throw new InvalidOperationException(name + " missing parent adjustment: " + plain?.Check?.Metres);
                 }
                 var saved = def.Piece.Grids[0];
                 var before = saved.ToPiece * raw.World;

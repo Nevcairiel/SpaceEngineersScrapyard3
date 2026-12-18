@@ -1,4 +1,5 @@
 using System.Linq;
+using Scrapyard.Engine.Authoring;
 using Scrapyard.Engine.Commands;
 using VRageMath;
 using Xunit;
@@ -194,13 +195,26 @@ namespace Scrapyard.UnitTests.Commands
         }
 
         [Fact]
+        public void ParentKeywordOnlyAppliesToUnquotedOptions()
+        {
+            var selection = Parsed("/sy measure PaReNt as \"parent\"");
+            Assert.Equal(MeasureAction.From, selection.Measure);
+            Assert.Equal("parent", selection.Id);
+            Assert.Equal("from", Parsed("/sy measure parent as from").Id);
+            Assert.Equal("parent", Parsed("/sy measure as \"parent\"").Id);
+            Assert.Contains("/sy measure parent", Error("/sy measure parent as parent"));
+            Assert.Equal(Error("/sy measure unknown"), Error("/sy measure from"));
+            Assert.Equal(Error("/sy measure unknown as A/B"), Error("/sy measure FrOm as A/B"));
+        }
+
+        [Fact]
         public void TheHelpNamesEveryCommand()
         {
             var catalogue = CommandCatalogue.Default;
             Assert.Contains("/sy [help]", catalogue.HelpTopic);
             string[] lines = catalogue.HelpLines().ToArray();
             Assert.Equal(22, lines.Length);
-            Assert.Contains("/sy measure from [as <structure>]", lines);
+            Assert.Contains("/sy measure parent [as <structure>]", lines);
             Assert.Contains("/sy measure [ground | fixed] [as <structure>] (clipboard if exportable)", lines);
             Assert.Contains("/sy measure clear", lines);
             Assert.Contains("/sy theme <id> [seed <n>] [here | at <place>]", lines);

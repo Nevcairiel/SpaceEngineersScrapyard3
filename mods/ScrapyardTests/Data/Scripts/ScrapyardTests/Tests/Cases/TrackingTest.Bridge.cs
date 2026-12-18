@@ -156,11 +156,11 @@ namespace Scrapyard.Tests.Cases
             using (var delivery = new MeasureDelivery(_table, _bridgeWorld, true))
             {
                 if (loose != null)
-                    delivery.Check(" from", BridgeRay(world, host, loose, expected.Up), SelectionOutcome.Failed, "Detached");
-                delivery.Check(" from", from, SelectionOutcome.Selected);
+                    delivery.Check(" parent", BridgeRay(world, host, loose, expected.Up), SelectionOutcome.Failed, "Detached");
+                delivery.Check(" parent", from, SelectionOutcome.Selected);
                 delivery.Check("", target, SelectionOutcome.Exportable, initial.Pin.Xml);
                 delivery.Check(" fixed", tire, SelectionOutcome.MeasuredOnly);
-                delivery.Check(" from", tire, SelectionOutcome.Selected);
+                delivery.Check(" parent", tire, SelectionOutcome.Selected);
                 delivery.Check("", from, SelectionOutcome.MeasuredOnly);
             }
             MyLog.Default.WriteLineAndConsole("ScrapyardTests: bridge delivery kept the clipboard for both wagon roles and late replies, checked preview bounds and part labels");

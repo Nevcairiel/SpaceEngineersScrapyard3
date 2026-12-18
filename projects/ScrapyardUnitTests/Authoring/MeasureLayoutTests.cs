@@ -309,7 +309,7 @@ namespace Scrapyard.UnitTests.Authoring
             StartDelivery(false, Warehouse());
             _tool = new ToolControls(_client, () => _focus);
             _world.Target = _world.Parent = Member(parent);
-            Deliver("measure from");
+            Deliver("measure parent");
             _world.Target = Member(child);
             Deliver("measure");
             Draw(false);

@@ -352,7 +352,7 @@ namespace Scrapyard.Tests.Cases
                 || helpRows[13] != "/sy show slot theme <id> (anchor | <number>) (clipboard)"
                 || helpRows[14] != "/sy show slot structure <id> <number> (clipboard)"
                 || helpRows[15] != "/sy debug (on | off) (saved)"
-                || helpRows[16] != "/sy measure from [as <structure>]"
+                || helpRows[16] != "/sy measure parent [as <structure>]"
                 || helpRows[17] != "/sy measure [ground | fixed] [as <structure>] (clipboard if exportable)"
                 || helpRows[18] != "/sy measure clear"
                 || helpRows[19] != "/sy tool (G > Character Tools. LMB parent then child. RMB switches modes. Shift + RMB cycles placement.)"

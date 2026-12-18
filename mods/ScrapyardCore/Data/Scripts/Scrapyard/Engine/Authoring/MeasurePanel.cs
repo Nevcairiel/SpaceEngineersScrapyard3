@@ -19,8 +19,9 @@ namespace Scrapyard.Engine.Authoring
         public static void Strip(PanelLayout rows, bool child, bool selected, MeasureAction placement, ToolPending pending)
         {
             rows.Clear();
-            const string parent = "From \u00b7 Select Parent Grid";
+            const string parent = "Select Parent Grid";
             const string measure = "Measure Child Grid";
+            const string set = "[LMB] Set parent";
             const string pick = "[LMB] Pick child";
             if (child && selected && pending == ToolPending.None)
             {
@@ -35,12 +36,12 @@ namespace Scrapyard.Engine.Authoring
             if (pending == ToolPending.Chat || pending == ToolPending.From)
                 rows.Add(null, Cyan, pending == ToolPending.Chat ? "Waiting..." : "Selecting...", Cyan, .68f);
             else if (pending == ToolPending.Child)
-                rows.Add("Measuring...", Cyan, "[RMB] Cancel", White, .64f, columnSample: pick);
+                rows.Add("Measuring...", Cyan, "[RMB] Cancel", White, .64f, columnSample: set);
             else if (!child)
-                rows.Add("[LMB] Set From", Cyan, "[RMB] Measure", White, .64f, columnSample: pick);
+                rows.Add(set, Cyan, "[RMB] Measure", White, .64f, columnSample: pick);
             else if (selected)
-                rows.Add(pick, Cyan, "[RMB] From   [Shift + RMB] Placement", White, .64f);
-            else rows.Add("No parent", Amber, "[RMB] From", White, .64f, columnSample: pick);
+                rows.Add(pick, Cyan, "[RMB] Parent [Shift + RMB] Placement", White, .64f, columnSample: set);
+            else rows.Add("No parent", Amber, "[RMB] Parent", White, .64f, columnSample: set);
         }
 
         private static void Role(PanelLayout rows, string label, Color colour, MeasureRole role, string name, string reference)
@@ -86,13 +87,13 @@ namespace Scrapyard.Engine.Authoring
             rows.Clear();
             if (from == null)
             {
-                if (uncertain) rows.Add(null, Amber, "Select From or use /sy measure clear", Amber, .68f);
-                else if (needsParent) rows.Add(null, Cyan, "Select From first.", White, .72f);
+                if (uncertain) rows.Add(null, Amber, "Select a parent or use /sy measure clear", Amber, .68f);
+                else if (needsParent) rows.Add(null, Cyan, "Select a parent first.", White, .72f);
             }
             else
             {
                 var names = MeasureText.Names(from, last?.Measured);
-                Role(rows, "From", Cyan, from, names[0], names[1]);
+                Role(rows, "Parent", Cyan, from, names[0], names[1]);
                 if (last != null) Role(rows, "Measured", Amber, last.Measured, names[2], names[3]);
                 if (from.Part || last?.Measured.Part == true)
                     rows.Add(null, Amber, "Measure only. Split the prefab and remeasure.", Amber, .68f);

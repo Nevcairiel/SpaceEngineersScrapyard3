@@ -96,7 +96,7 @@ namespace Scrapyard.UnitTests.Authoring
             StartDelivery();
             _world.Target = _world.Parent;
             _world.Parent.Grids.Add(SupportTests.Grid(10, 1).Grids[0]);
-            Deliver("measure from");
+            Deliver("measure parent");
             Assert.True(_client.From.Drawing.Contains(10));
             _world.Target = SupportTests.Grid(2);
             var answer = ReplyTo("measure fixed");
@@ -119,7 +119,7 @@ namespace Scrapyard.UnitTests.Authoring
         {
             StartDelivery(false, Warehouse(true));
             _world.Parent = _world.Target = Member(10);
-            Deliver("measure from");
+            Deliver("measure parent");
             _world.Target = Member(20);
             var answer = ReplyTo("measure fixed");
             var ticket = MeasureWire.Read(_sent.Last(), Connection);
@@ -143,7 +143,7 @@ namespace Scrapyard.UnitTests.Authoring
         {
             StartDelivery(false, Warehouse(true));
             _world.Parent = _world.Target = Member(10);
-            Deliver("measure from");
+            Deliver("measure parent");
             _world.Target = Member(20);
             var bytes = ReplyTo("measure fixed");
             var ticket = MeasureWire.Read(_sent.Last(), Connection);
@@ -193,7 +193,7 @@ namespace Scrapyard.UnitTests.Authoring
         {
             StartDelivery(true);
             _changing = r => r.From.Drawing = Expand(r.From, 3, 10);
-            Type("measure from");
+            Type("measure parent");
             _world.Target = SupportTests.Grid(2);
             _changing = r =>
             {
@@ -216,7 +216,7 @@ namespace Scrapyard.UnitTests.Authoring
         public void ConfirmedPreviewUsesSimulationTime(bool local)
         {
             StartDelivery(local);
-            if (local) Type("measure from"); else Deliver("measure from");
+            if (local) Type("measure parent"); else Deliver("measure parent");
             _world.Target = SupportTests.Grid(2);
             if (local) Type("measure fixed"); else Deliver("measure fixed");
             Assert.Equal(1f, _client.PreviewFraction);
@@ -240,7 +240,7 @@ namespace Scrapyard.UnitTests.Authoring
         {
             StartDelivery();
             _world.Denied = true;
-            var denial = ReplyTo("measure from");
+            var denial = ReplyTo("measure parent");
             for (int i = 0; i < ticks; i++) _client.Update();
             _client.Receive(denial, true);
             Assert.Equal(accepted ? 1 : 0, _lines.Count);
@@ -250,7 +250,7 @@ namespace Scrapyard.UnitTests.Authoring
         public void RevokeBetweenUpdatesRetiresOnlyTheOriginalPeer()
         {
             StartDelivery();
-            Deliver("measure from");
+            Deliver("measure parent");
             _world.Target = SupportTests.Grid(2);
             Deliver("measure fixed");
             _world.Denied = true;
@@ -265,7 +265,7 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Null(_client.From);
             Assert.Null(_client.Last);
             Assert.Single(_copies);
-            Deliver("measure from");
+            Deliver("measure parent");
             _client.Receive(loss, true);
             Assert.NotNull(_client.From);
             int count = _answers.Count;
@@ -283,7 +283,7 @@ namespace Scrapyard.UnitTests.Authoring
         public void ParentLossOutlivesChildDelivery(string order)
         {
             StartDelivery();
-            Deliver("measure from");
+            Deliver("measure parent");
             _world.Watches.Last().Current = false;
             _world.Watches.Last().Cause = SelectionLoss.Split;
             _lines.Clear();
@@ -298,7 +298,7 @@ namespace Scrapyard.UnitTests.Authoring
             if (order == "reply") _client.Receive(reply, true);
             if (order == "cancel") Type("content");
             if (order == "timeout") for (int i = 0; i < 600; i++) _client.Update();
-            if (order == "new") Deliver("measure from");
+            if (order == "new") Deliver("measure parent");
             _client.Receive(loss, true);
             _client.Receive(reply, true);
             Assert.Equal(order == "new", _client.From != null);
@@ -312,12 +312,12 @@ namespace Scrapyard.UnitTests.Authoring
         public void HostFlushesEvenIfChildWasCancelled(bool replace)
         {
             StartDelivery(true);
-            Type("measure from");
+            Type("measure parent");
             _world.Watches.Last().Current = false;
             _changing = r =>
             {
                 _changing = null;
-                if (replace) Type("measure from");
+                if (replace) Type("measure parent");
                 else _client.CancelCopy();
             };
             Type("measure fixed");
@@ -334,7 +334,7 @@ namespace Scrapyard.UnitTests.Authoring
             var service = Warehouse(true);
             StartDelivery(true, service);
             _world.Target = _world.Parent = Member(10);
-            Type("measure from");
+            Type("measure parent");
             _table.Untrack(11);
             service.Sweep();
             Assert.NotNull(_client.From);

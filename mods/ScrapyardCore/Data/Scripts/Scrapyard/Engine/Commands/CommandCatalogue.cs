@@ -249,8 +249,8 @@ namespace Scrapyard.Engine.Commands
                 Keyword(CommandField.Fixed, "fixed", "Keep the exact relative pose."));
             yield return new CommandDefinition(CommandKind.Measure, "measure", 12, "Measure from a selected parent.",
                 "Select a parent, measure a child or clear. Copy one pin only when both roles are exportable.",
-                new[] { new CommandGroup("select", null, Keyword(CommandField.From, "from", "Select the parent.")), use },
-                new[] { "/sy measure from", "/sy measure", "/sy measure fixed as A/B", "/sy measure ground", "/sy measure clear" },
+                new[] { new CommandGroup("select", null, Keyword(CommandField.From, "parent", "Select the parent.")), use },
+                new[] { "/sy measure parent", "/sy measure", "/sy measure fixed as A/B", "/sy measure ground", "/sy measure clear" },
                 alternatives: new[] { new CommandForm(true, mode, use),
                     new CommandForm(new CommandGroup("clear", null, Keyword(CommandField.Clear, "clear", "Forget the parent."))) });
             yield return new CommandDefinition(CommandKind.Tool, "tool", 13, "Get the SY Authoring Tool.",

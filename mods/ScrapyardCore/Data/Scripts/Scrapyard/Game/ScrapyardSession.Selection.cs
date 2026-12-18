@@ -125,7 +125,8 @@ namespace Scrapyard.Game
             _measureServer.TraceHit = (action, role) =>
             {
                 if (_log != null && _log.Debug)
-                    Service("Scrapyard: measure " + action + " hit grid " + role.Hit +
+                    Service("Scrapyard: measure " + (action == MeasureAction.From ? "Parent" : action.ToString()) +
+                        " hit grid " + role.Hit +
                         (role.Cell.HasValue ? " cell " + role.Cell + " block " + role.Block : " (grid only)") +
                         " reference " + role.Reference);
             };

@@ -13,14 +13,14 @@ namespace Scrapyard.UnitTests.Authoring
     public class MeasureDeliveryTests : SelectionTestBase
     {
         [Theory]
-        [InlineData("from ground")]
+        [InlineData("parent ground")]
         [InlineData("clear as A")]
         [InlineData("ground fixed")]
         [InlineData("fixed fixed")]
         [InlineData("fixed as B as C")]
         [InlineData("as fixed")]
         [InlineData("as \"  \"")]
-        [InlineData("from as")]
+        [InlineData("parent as")]
         [InlineData("as \"Bad")]
         [InlineData("fixed as B tail")]
         [InlineData("add")]
@@ -29,7 +29,7 @@ namespace Scrapyard.UnitTests.Authoring
         public void InvalidMeasurementIsPrivateAndRevokesOlderCopy(string bad)
         {
             StartDelivery();
-            Deliver("measure from");
+            Deliver("measure parent");
             _world.Target = SupportTests.Grid(2);
             var older = ReplyTo("measure fixed");
             Type("measure " + bad);
@@ -45,9 +45,9 @@ namespace Scrapyard.UnitTests.Authoring
         public void InvalidMeasurementKeepsAFromInFlight()
         {
             StartDelivery();
-            Type("measure from");
+            Type("measure parent");
             Assert.Single(_sent);
-            Type("measure from ground");
+            Type("measure parent ground");
             Assert.Single(_sent);
             Assert.Contains("/sy help", _lines.Last());
             _server.Receive(9, false, 7, _sent.Last());
@@ -59,19 +59,26 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Equal(ToolPending.None, _client.Pending);
         }
 
-        [Fact]
-        public void InvalidMeasurementKeepsTheLastPreview()
+        [Theory]
+        [InlineData("measure parent ground")]
+        [InlineData("measure from")]
+        [InlineData("measure from as A/B")]
+        public void InvalidMeasurementKeepsTheLastPreview(string command)
         {
             StartDelivery();
-            Deliver("measure from");
+            Deliver("measure parent");
             _world.Target = SupportTests.Grid(2);
             Deliver("measure fixed");
             var last = _client.Last;
             Assert.NotNull(last);
-            Type("measure from ground");
+            var parent = _client.From;
+            var pin = Assert.Single(_copies);
+            Type(command);
             Assert.Contains("/sy help", _lines.Last());
             Assert.Same(last, _client.Last);
-            Assert.NotNull(_client.From);
+            Assert.Same(parent, _client.From);
+            Assert.Equal(pin, Assert.Single(_copies));
+            Assert.Equal(2, _sent.Count);
         }
 
         [Theory]
@@ -83,7 +90,7 @@ namespace Scrapyard.UnitTests.Authoring
             StartDelivery(true);
             _world.Online = false;
             _world.Peer = null;
-            Type("measure from");
+            Type("measure parent");
             Assert.NotNull(_client.From);
             _world.Target = SupportTests.Grid(2);
             _world.Target.Grids[0].World = MatrixD.CreateRotationY(0.35) * MatrixD.CreateTranslation(1.25, 2, -3);
@@ -97,7 +104,7 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Equal(0, _world.Peers);
             Assert.Equal(2, _pictures);
             _missing = true;
-            Type("measure from");
+            Type("measure parent");
             Assert.NotNull(_client.From);
             Type("measure clear");
             Assert.Null(_client.From);
@@ -105,7 +112,7 @@ namespace Scrapyard.UnitTests.Authoring
             _missing = false;
             _world.Target = _world.Parent;
             StartDelivery();
-            Deliver("measure from");
+            Deliver("measure parent");
             _world.Target = SupportTests.Grid(2);
             _world.Target.Grids[0].World = MatrixD.CreateRotationY(0.35) * MatrixD.CreateTranslation(1.25, 2, -3);
             var bytes = ReplyTo(text);
@@ -125,7 +132,7 @@ namespace Scrapyard.UnitTests.Authoring
             StartDelivery(local);
             _world.Target = _world.Parent = SupportTests.Grid(110000000000000001);
             _world.Target.Grids[0].Name = "EarthEasyStation";
-            if (local) Type("measure from"); else Deliver("measure from");
+            if (local) Type("measure parent"); else Deliver("measure parent");
             _world.Target = SupportTests.Grid(110000000000000002);
             _world.Target.Grids[0].Name = "Deterrent mk.1";
             _world.Target.Grids[0].World = MatrixD.CreateRotationY(0.35) * MatrixD.CreateTranslation(17, 18, -22);
@@ -133,7 +140,7 @@ namespace Scrapyard.UnitTests.Authoring
 
             var rows = _lines.Last().Split('\n');
             Assert.Equal("Fixed \u00b7 manual", rows[0]);
-            Assert.Equal("From  EarthEasyStation \u00b7 live, 1 grid", rows[1]);
+            Assert.Equal("Parent  EarthEasyStation \u00b7 live, 1 grid", rows[1]);
             Assert.Equal("Measured  Deterrent mk.1 \u00b7 live, 1 grid", rows[2]);
             Assert.StartsWith("XYZ  ", rows[3]);
             Assert.StartsWith("Forward  ", rows[4]);
@@ -152,7 +159,7 @@ namespace Scrapyard.UnitTests.Authoring
             StartDelivery(true, Warehouse(true));
             _world.Parent = _world.Target = Member(11);
             _changing = result => result.From.Grids = 4;
-            Type("measure from");
+            Type("measure parent");
             _world.Target = Member(12);
             _changing = result =>
             {
@@ -165,7 +172,7 @@ namespace Scrapyard.UnitTests.Authoring
             };
             Type("measure fixed");
             string text = _lines.Last();
-            Assert.Contains("From  Truck (1)", text);
+            Assert.Contains("Parent  Truck (1)", text);
             Assert.Contains("Measured  Rear wheel", text);
             Assert.Contains("\nReference  Truck (2)\n", text);
             Assert.DoesNotContain("99999", text);
@@ -181,14 +188,14 @@ namespace Scrapyard.UnitTests.Authoring
         {
             StartDelivery(false, Warehouse(true));
             _world.Parent = _world.Target = Member(from);
-            Deliver("measure from");
+            Deliver("measure parent");
             _world.Target = Member(to);
             Deliver("measure");
             Assert.NotNull(_client.Last);
             Assert.Equal(export, _client.Last.Outcome == SelectionOutcome.Exportable);
             Assert.Equal(export ? 1 : 0, _copies.Count);
             Assert.Equal(export, _notifications.Any());
-            Assert.Contains("From", _lines.Last());
+            Assert.Contains("Parent", _lines.Last());
             Assert.Contains("Measured", _lines.Last());
             Assert.Equal(export ? ReplySeverity.Normal : ReplySeverity.Warning, CommandWire.Severity(_lines.Last()));
             Assert.Contains(export ? "original prefab positions" : "Measure only", _lines.Last());
@@ -202,7 +209,7 @@ namespace Scrapyard.UnitTests.Authoring
         {
             StartDelivery(local);
             Action<string> run = local ? Type : Deliver;
-            run("measure from");
+            run("measure parent");
             _world.Target = SupportTests.Grid(2);
             _copies.Add("marker");
             _world.Overhang = true;
@@ -237,7 +244,7 @@ namespace Scrapyard.UnitTests.Authoring
         public void UncertainSupportGivesContactsAndAUsefulRemedy()
         {
             StartDelivery();
-            Deliver("measure from");
+            Deliver("measure parent");
             _world.Target = SupportTests.Grid(2);
             _world.OverlappingDeck = true;
             Deliver("measure");
@@ -254,7 +261,7 @@ namespace Scrapyard.UnitTests.Authoring
         {
             StartDelivery(false, Warehouse());
             _world.Parent = _world.Target = Member(10);
-            Deliver("measure from");
+            Deliver("measure parent");
             _world.Target = Member(20);
             var old = ReplyTo("measure");
             _world.Target = Member(11);
@@ -281,13 +288,13 @@ namespace Scrapyard.UnitTests.Authoring
         }
 
         [Theory]
-        [InlineData("measure from")]
+        [InlineData("measure parent")]
         [InlineData("measure clear")]
         [InlineData("measure fixed")]
         public void OneTimeoutThenLateReplyIsSilent(string text)
         {
             StartDelivery();
-            Deliver("measure from");
+            Deliver("measure parent");
             _world.Target = SupportTests.Grid(2);
             var answer = ReplyTo(text);
             _lines.Clear();
@@ -300,7 +307,7 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Single(_lines);
             Assert.Empty(_copies);
             Assert.Equal(text == "measure fixed", _client.From != null);
-            if (_client.From == null) Assert.Contains("/sy measure from", _lines[0]);
+            if (_client.From == null) Assert.Contains("/sy measure parent", _lines[0]);
         }
 
         [Theory]
@@ -312,7 +319,7 @@ namespace Scrapyard.UnitTests.Authoring
         {
             StartDelivery(true, Warehouse(true));
             _world.Parent = _world.Target = Member(11);
-            Type("measure from");
+            Type("measure parent");
             _world.Target = Member(20);
             _changing = result =>
             {
@@ -345,15 +352,15 @@ namespace Scrapyard.UnitTests.Authoring
             StartDelivery(local);
             if (cleared)
             {
-                if (local) { Type("measure from"); Type("measure clear"); }
-                else { Deliver("measure from"); Deliver("measure clear"); }
+                if (local) { Type("measure parent"); Type("measure clear"); }
+                else { Deliver("measure parent"); Deliver("measure clear"); }
                 _lines.Clear();
             }
             int pictures = _pictures, requests = _sent.Count, reads = _world.Reads;
             foreach (string command in new[] { "measure", "measure fixed", "measure ground" })
             {
                 Type(command);
-                Assert.Equal("ERROR  Select the parent with /sy measure from.", Assert.Single(_lines));
+                Assert.Equal("ERROR  Select the parent with /sy measure parent.", Assert.Single(_lines));
                 _lines.Clear();
                 Assert.Null(_client.From);
                 Assert.Null(_client.Last);
@@ -370,7 +377,7 @@ namespace Scrapyard.UnitTests.Authoring
         public void LongReasonKeepsBothErrorTagAndRetentionHint()
         {
             StartDelivery(true);
-            Type("measure from");
+            Type("measure parent");
             var from = _client.From;
             _changing = result =>
             {
@@ -380,7 +387,7 @@ namespace Scrapyard.UnitTests.Authoring
                 result.Failure = MeasureFailure.Other;
                 result.Error = new string('\u20ac', 661);
             };
-            Type("measure from");
+            Type("measure parent");
             Assert.Same(from, _client.From);
             string body = _lines.Last();
             Assert.StartsWith("ERROR  \u20ac", body);
@@ -398,7 +405,7 @@ namespace Scrapyard.UnitTests.Authoring
         {
             var faults = new List<Exception>();
             StartDelivery(local, fault: faults.Add);
-            if (local) Type("measure from"); else Deliver("measure from");
+            if (local) Type("measure parent"); else Deliver("measure parent");
             _world.Target = SupportTests.Grid(2);
             _lines.Clear();
             _world.OnDown = () =>
@@ -416,7 +423,7 @@ namespace Scrapyard.UnitTests.Authoring
             if (fault) Assert.Equal("survey", Assert.Single(faults).Message);
             else Assert.Empty(faults);
             string reason = fault ? "Measurement failed. Check the world log." : "The selection changed.";
-            Assert.Equal("ERROR  " + reason + " Select the parent with /sy measure from.", Assert.Single(_lines));
+            Assert.Equal("ERROR  " + reason + " Select the parent with /sy measure parent.", Assert.Single(_lines));
             Assert.Null(_client.From);
             Assert.Empty(_copies);
         }
@@ -425,11 +432,11 @@ namespace Scrapyard.UnitTests.Authoring
         [InlineData(MeasureFailure.Access, false, "Access denied.")]
         [InlineData(MeasureFailure.Unavailable, false, "Session closed.")]
         [InlineData(MeasureFailure.Support, true, "Try Fixed.")]
-        [InlineData(MeasureFailure.ParentLost, false, "The parent changed. Use /sy measure from again.")]
+        [InlineData(MeasureFailure.ParentLost, false, "The parent changed. Use /sy measure parent again.")]
         public void ChatKeepsApplicableAdvice(MeasureFailure code, bool retained, string detail)
         {
             StartDelivery();
-            Deliver("measure from");
+            Deliver("measure parent");
             _lines.Clear();
             Type("measure");
             var q = MeasureWire.Read(_sent.Last(), Connection);
@@ -443,15 +450,17 @@ namespace Scrapyard.UnitTests.Authoring
         public void ChatReservesSpaceForParentRecovery()
         {
             StartDelivery();
-            Deliver("measure from");
+            Deliver("measure parent");
             _lines.Clear();
             Type("measure");
             var q = MeasureWire.Read(_sent.Last(), Connection);
-            var failure = new MeasureResult { Error = new string('€', 655) + " /sy measure from", Failure = MeasureFailure.Other };
+            const string suffix = " /sy measure parent";
+            int count = (CommandWire.MostLineBytes - suffix.Length) / 3;
+            var failure = new MeasureResult { Error = new string('€', count) + suffix, Failure = MeasureFailure.Other };
             _client.Receive(MeasureWire.Reply(q, failure), true);
             string line = Assert.Single(_lines);
             Assert.StartsWith("ERROR  €", line);
-            Assert.EndsWith("… Select the parent with /sy measure from.", line);
+            Assert.EndsWith("… Select the parent with /sy measure parent.", line);
             Assert.InRange(Encoding.UTF8.GetByteCount(line), 1981, 1983);
         }
 
@@ -461,7 +470,7 @@ namespace Scrapyard.UnitTests.Authoring
         public void BrokenFocusCannotStallChatDeadlines(bool preview, int ticks)
         {
             StartDelivery();
-            Deliver("measure from");
+            Deliver("measure parent");
             _world.Target = SupportTests.Grid(2);
             if (preview) Deliver("measure fixed"); else Type("measure fixed");
             _lines.Clear();
@@ -484,7 +493,7 @@ namespace Scrapyard.UnitTests.Authoring
         public void ChatLossDoesNotConsultToolFocus(bool pending)
         {
             StartDelivery();
-            Deliver("measure from");
+            Deliver("measure parent");
             var from = MeasureWire.Read(_sent.Single(), Connection);
             if (pending) Type("measure");
             _lines.Clear();
@@ -493,7 +502,7 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Null(_client.From);
             Assert.True(_client.Uncertain);
             Assert.Equal(ToolPending.None, _client.Pending);
-            Assert.Contains("Parent lost (Split). Select the parent with /sy measure from.", Assert.Single(_lines));
+            Assert.Contains("Parent lost (Split). Select the parent with /sy measure parent.", Assert.Single(_lines));
         }
 
         [Fact]
@@ -501,14 +510,14 @@ namespace Scrapyard.UnitTests.Authoring
         {
             StartDelivery();
             _world.Denied = true;
-            Deliver("measure from");
+            Deliver("measure parent");
             Assert.Equal("ERROR  " + CommandChat.AdminsOnly, Assert.Single(_lines));
             Type("measure");
             _server.Receive(9, false, 7, _sent.Last());
             Assert.Single(_answers);
             Assert.Equal(0, _world.Reads);
             _world.Denied = false;
-            Deliver("measure from");
+            Deliver("measure parent");
             _world.Target = SupportTests.Grid(2);
             var old = ReplyTo("measure fixed");
             _world.Watches.Last().Current = false;
@@ -517,14 +526,14 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Null(_client.From);
             _client.Receive(old, true);
             Assert.Empty(_copies);
-            var replaced = ReplyTo("measure from");
+            var replaced = ReplyTo("measure parent");
             _world.Watches.Last().Current = false;
             _service.Sweep();
             var loss = _answers.Last();
             _client.Receive(loss, true);
             _client.Receive(replaced, true);
             Assert.Null(_client.From);
-            Deliver("measure from");
+            Deliver("measure parent");
             _client.Receive(loss, true);
             Assert.NotNull(_client.From);
             _world.Peer = new ReportPeer(Guid.NewGuid());
@@ -538,7 +547,7 @@ namespace Scrapyard.UnitTests.Authoring
         public void ThrowingInvalidationCannotStrandAnotherWatch()
         {
             StartDelivery();
-            Type("measure from");
+            Type("measure parent");
             _server.Receive(9, false, 7, _sent.Last());
             _server.Update();
             Assert.Null(_service.From(_local, _ray).Failure);
@@ -554,7 +563,7 @@ namespace Scrapyard.UnitTests.Authoring
         public void RecheckPeerAndPlayerBeforeWorldWork()
         {
             StartDelivery();
-            Type("measure from");
+            Type("measure parent");
             var data = _sent.Last();
             _server.Receive(9, true, 7, data);
             _server.Receive(0, false, 7, data);
@@ -568,7 +577,7 @@ namespace Scrapyard.UnitTests.Authoring
             _server.Receive(9, false, 7, data);
             Assert.Equal(0, _server.Waiting);
             for (int n = 0; n < 15; n++) _server.Update();
-            Type("measure from");
+            Type("measure parent");
             _server.Receive(9, false, 7, _sent.Last());
             _world.Denied = true;
             _server.Update();
@@ -582,7 +591,7 @@ namespace Scrapyard.UnitTests.Authoring
             StartDelivery();
             for (int j = 0; j < 5; j++)
             {
-                Type("measure from");
+                Type("measure parent");
                 _server.Receive(9, false, 7, _sent.Last());
             }
             Assert.Single(_answers);
@@ -601,7 +610,7 @@ namespace Scrapyard.UnitTests.Authoring
         public void ObservedDemotionRetiresQueuedPickAndParentBeforeNextSweep(bool onReceive)
         {
             StartDelivery();
-            Deliver("measure from");
+            Deliver("measure parent");
             Assert.Equal(1, _service.Count);
             _world.Target = SupportTests.Grid(2);
             Type("measure fixed");
@@ -624,7 +633,7 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Empty(_copies);
             Assert.Equal(reads, _world.Reads);
             Assert.Null(_client.From);
-            Deliver("measure from");
+            Deliver("measure parent");
             Assert.NotNull(_client.From);
         }
 
@@ -670,7 +679,7 @@ namespace Scrapyard.UnitTests.Authoring
         public void FailedOlderCopyCannotEraseAReentrantResult()
         {
             StartDelivery(true);
-            Type("measure from");
+            Type("measure parent");
             _world.Target = SupportTests.Grid(2);
             _beforeCopy = () =>
             {
@@ -688,7 +697,7 @@ namespace Scrapyard.UnitTests.Authoring
         public void ClipboardExceptionRequiresFreshCommandAndNewId()
         {
             StartDelivery();
-            Deliver("measure from");
+            Deliver("measure parent");
             _world.Target = SupportTests.Grid(2);
             _clipboardError = true;
             Deliver("measure fixed");

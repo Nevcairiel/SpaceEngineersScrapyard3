@@ -66,12 +66,12 @@ namespace Scrapyard.Engine.Authoring
         private static string Suggest(string key, bool measured)
         {
             string argument = key.Contains("\"") ? key : "\"" + key + "\"";
-            string command = "/sy measure from as " + ReportText.Safe(argument);
+            string command = "/sy measure parent as " + ReportText.Safe(argument);
             AdminCommand parsed;
             string error;
             if (AdminCommands.TryParse(command, out parsed, out error) && error == null && parsed != null && parsed.Id == key)
-                return (measured ? "Check From, then measure again. Try " : "Check From before measuring. Try ") + command;
-            return "Check From. Use a tracked copy to verify the saved frame.";
+                return (measured ? "Check the parent, then measure again. Try " : "Check the parent before measuring. Try ") + command;
+            return "Check the parent. Use a tracked copy to verify the saved frame.";
         }
 
         private static bool Advice(List<string> lines, MeasureRole role, bool parent, bool measured)
@@ -85,7 +85,7 @@ namespace Scrapyard.Engine.Authoring
                 lines.Add(Suggest(check.Hint, measured));
             }
             else if (check.Different)
-                lines.Add((parent ? "From: " : "Measured: ") + check.Summary() + ". Check a tracked copy.");
+                lines.Add((parent ? "Parent: " : "Measured: ") + check.Summary() + ". Check a tracked copy.");
             if (check.Groups > 1)
                 lines.Add("Other groups respawn at prefab positions. Avoid duplicate slots.");
             return check.Warn;
@@ -98,13 +98,13 @@ namespace Scrapyard.Engine.Authoring
             if (child != null)
             {
                 if (result.Outcome == SelectionOutcome.MeasuredOnly)
-                    lines.Add("Measure only (" + (result.From.Part ? child.Part ? "both parts" : "From part" : "Measured part") + ")");
+                    lines.Add("Measure only (" + (result.From.Part ? child.Part ? "both parts" : "Parent part" : "Measured part") + ")");
                 var m = result.Values;
                 string reason = Reason(result.Reason);
                 lines.Add(m.Mode + " \u00b7 " + reason);
             }
             var names = Names(result.From, child);
-            Role(lines, "From", result.From, names[0], names[1]);
+            Role(lines, "Parent", result.From, names[0], names[1]);
             if (child != null)
             {
                 Role(lines, "Measured", child, names[2], names[3]);

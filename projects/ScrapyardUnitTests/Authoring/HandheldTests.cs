@@ -55,7 +55,7 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Equal(1, _client.From.Hit);
             Assert.Equal(MeasureFailure.Aim, _tool.Failure);
             _world.Target = _world.Parent;
-            if (direct) Type("measure from"); else Deliver("measure from");
+            if (direct) Type("measure parent"); else Deliver("measure parent");
             Assert.True(_tool.Child);
             Assert.Equal(MeasureAction.Auto, _tool.Placement);
         }
@@ -127,7 +127,7 @@ namespace Scrapyard.UnitTests.Authoring
         {
             Equip(false);
             _tool.Sample(Left);
-            Type("measure from");
+            Type("measure parent");
             _client.Update();
             Assert.False(_tool.Child);
             Assert.Single(_sent);
@@ -328,7 +328,7 @@ namespace Scrapyard.UnitTests.Authoring
             string name = new string('a', 1024);
             Register(name, "Cart");
             Equip(direct);
-            string command = "measure from as " + name;
+            string command = "measure parent as " + name;
             if (direct) Type(command); else Deliver(command);
             Assert.True(_client.Uncertain);
             Assert.Null(_client.From);
@@ -351,7 +351,7 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.True(_client.From.Check.Suggestion);
             _client.From.Check.Groups = 2;
             var rows = FitMeasurement(1920, 1080).Rows.Where(r => r.Visible).ToList();
-            Assert.Contains(rows, r => r.Fitted.Contains("Pivot 1 m") && r.Fitted.Contains("/sy measure from as"));
+            Assert.Contains(rows, r => r.Fitted.Contains("Pivot 1 m") && r.Fitted.Contains("/sy measure parent as"));
             Assert.Contains(rows, r => r.Fitted.Contains("Avoid duplicate slots"));
             Assert.Empty(_lines);
         }
@@ -400,7 +400,7 @@ namespace Scrapyard.UnitTests.Authoring
         public void HandheldLossWinsOverChildReplyExactlyOnce(bool lossFirst)
         {
             Equip(false);
-            Deliver("measure from");
+            Deliver("measure parent");
             _lines.Clear();
             _world.Target = SupportTests.Grid(2);
             Press(Left);
@@ -652,9 +652,9 @@ namespace Scrapyard.UnitTests.Authoring
             var strip = new PanelLayout(2, 36, (s, f) => new Vector2(s.Length * 13, 37) * f);
             MeasurePanel.Strip(strip, _tool.Child, false, _tool.Placement, _client.Pending);
             Assert.Equal("No parent", strip.Rows[1].Label);
-            Assert.Equal("[RMB] From", strip.Rows[1].Text);
+            Assert.Equal("[RMB] Parent", strip.Rows[1].Text);
             MeasurePanel.Populate(strip, null, null, needsParent: true);
-            Assert.Equal("Select From first.", strip.Rows[0].Text);
+            Assert.Equal("Select a parent first.", strip.Rows[0].Text);
             Press(Right);
             Assert.False(_tool.Child);
         }
@@ -683,7 +683,9 @@ namespace Scrapyard.UnitTests.Authoring
         public void HandheldStripShowsOnlyAvailableActionsAndActualResult()
         {
             Equip();
-            var strip = new PanelLayout(2, 36, (s, f) => new Vector2(s.Length * 13, 37) * f);
+            // In the game font, Set parent is wider than Pick child despite the equal character count.
+            var strip = new PanelLayout(2, 36, (s, f) =>
+                new Vector2(s.Length * 12 + (s == "[LMB] Set parent" ? 6 : 0), 37) * f);
             var details = new PanelLayout(8, 0, (s, f) => new Vector2(s.Length * 13, 37) * f);
             Parent();
             Click();
@@ -695,13 +697,13 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.True(strip.Prepare(screen, 16, 520, default));
             Assert.True(details.Prepare(screen, strip.Bounds.Bottom + 8, 520, default));
             Assert.Equal("GROUND", strip.Rows[0].Fitted);
-            Assert.Contains("Shift + RMB", strip.Rows[1].Fitted);
+            Assert.Equal("[RMB] Parent [Shift + RMB] Placement", strip.Rows[1].Fitted);
             Assert.Equal("Measure Child Grid", strip.Rows[0].Label);
             var position = new Vector2(strip.Rows[1].X, strip.Rows[1].Y);
             MeasurePanel.Strip(strip, false, true, _tool.Placement, ToolPending.None);
             Assert.True(strip.Prepare(screen, 16, 520, default));
-            Assert.Contains("Select Parent Grid", strip.Rows[0].Fitted);
-            Assert.Equal("[LMB] Set From", strip.Rows[1].Label);
+            Assert.Equal("Select Parent Grid", strip.Rows[0].Fitted);
+            Assert.Equal("[LMB] Set parent", strip.Rows[1].Label);
             Assert.Equal("[RMB] Measure", strip.Rows[1].Fitted);
             Assert.Equal(position, new Vector2(strip.Rows[1].X, strip.Rows[1].Y));
             Assert.Contains(details.Rows, r => r.Visible && r.Label == "Fixed");
@@ -712,6 +714,11 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Equal("Sent to clipboard", layout.Feedback.Rows[0].Fitted);
             MeasurePanel.Strip(strip, true, true, _tool.Placement, ToolPending.Child);
             Assert.Contains("Cancel", strip.Rows[1].Text);
+            Assert.True(strip.Prepare(screen, 16, 520, default));
+            Assert.Equal(position.X, strip.Rows[1].X);
+            MeasurePanel.Strip(strip, true, false, _tool.Placement, ToolPending.None);
+            Assert.True(strip.Prepare(screen, 16, 520, default));
+            Assert.Equal(position.X, strip.Rows[1].X);
             MeasurePanel.Strip(strip, true, true, _tool.Placement, ToolPending.Chat);
             Assert.DoesNotContain("RMB", strip.Rows[1].Text);
             MeasurePanel.Populate(details, null, null, uncertain: true);
@@ -733,7 +740,7 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Null(_client.From);
             Assert.True(_client.Uncertain);
             Assert.Equal(MeasureFailure.ParentLost, _tool.Failure);
-            Assert.Equal("From lost. Select the parent again.", _tool.ErrorCaption);
+            Assert.Equal("Parent lost. Select it again.", _tool.ErrorCaption);
             Assert.Empty(_copies);
             Assert.Empty(_lines);
         }
@@ -825,7 +832,7 @@ namespace Scrapyard.UnitTests.Authoring
         public void HandheldBusyReplyKeepsTheChatParent()
         {
             Equip(false);
-            Type("measure from");
+            Type("measure parent");
             _client.Receive(Answer(), true); // Server pick cooldown is still active.
             _lines.Clear();
             _world.Target = SupportTests.Grid(2);

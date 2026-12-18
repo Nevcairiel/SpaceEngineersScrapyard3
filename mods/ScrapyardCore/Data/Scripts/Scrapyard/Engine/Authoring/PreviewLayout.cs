@@ -16,7 +16,7 @@ namespace Scrapyard.Engine.Authoring
 
         public PreviewLabels(MeasureRole role, string hit, string reference, MeasureResult pair)
         {
-            Tag = pair == null ? "[F] From" : "[M] Measured";
+            Tag = pair == null ? "[P] Parent" : "[M] Measured";
             Waiting = Tag + " \u00b7 preview unavailable";
             _hit = hit;
             _reference = reference;

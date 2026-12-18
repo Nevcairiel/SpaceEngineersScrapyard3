@@ -34,10 +34,10 @@ namespace Scrapyard.Engine.Authoring
         {
             if (Unknown && !Suggestion) return "Cannot verify saved frame";
             if (Turn > Direction)
-                return (Suggestion ? "From axes differ by " : "Saved axes differ by ") + TurnDegrees().ToString("0.###", CultureInfo.InvariantCulture) + " deg";
-            if (Metres > Distance) return (Suggestion ? "From pivot differs by " : "Saved pivot differs by ") + Metres.ToString("0.####", CultureInfo.InvariantCulture) + " m";
+                return (Suggestion ? "Parent axes differ by " : "Saved axes differ by ") + TurnDegrees().ToString("0.###", CultureInfo.InvariantCulture) + " deg";
+            if (Metres > Distance) return (Suggestion ? "Parent pivot differs by " : "Saved pivot differs by ") + Metres.ToString("0.####", CultureInfo.InvariantCulture) + " m";
             if (Lift > Distance) return "Saved ground lift differs by " + Lift.ToString("0.####", CultureInfo.InvariantCulture) + " m";
-            if (Suggestion) return "Check From with /sy measure from as";
+            if (Suggestion) return "Check the parent with /sy measure parent as";
             if (Groups > 1) return "Other groups respawn at prefab positions";
             if (Excluded > 0) return "Excluded " + Excluded + " helper block" + (Excluded == 1 ? "" : "s");
             return null;
@@ -59,7 +59,7 @@ namespace Scrapyard.Engine.Authoring
             else if (Metres > Distance) difference = "Pivot " + Metres.ToString("G4", CultureInfo.InvariantCulture) + " m";
             else if (Lift > Distance) difference = "Lift " + Lift.ToString("G4", CultureInfo.InvariantCulture) + " m";
             if (Suggestion)
-                return (difference == null ? "Check From" : difference) + ". Try /sy measure from as";
+                return (difference == null ? "Check the parent" : difference) + ". Try /sy measure parent as";
             if (difference != null) return difference + " off. Check a tracked copy.";
             if (Unknown) return "Frame unknown. Check a tracked copy.";
             return Groups > 1 ? null : Summary();
@@ -96,7 +96,7 @@ namespace Scrapyard.Engine.Authoring
         internal void CompareOverride(PieceMeasure original, PieceMeasure corrected, int main)
         {
             if (corrected == null) { Unknown = true; return; }
-            // The suggested change is from plain From to From as. Keep a separate
+            // Suggest selecting the parent with an explicit frame. Keep a separate
             // warning if that corrected frame cannot reproduce the saved pose.
             // Keep a lift-only difference separate so a fixed pin can ignore it.
             Unknown = Unknown || Metres > Distance || Turn > Direction;

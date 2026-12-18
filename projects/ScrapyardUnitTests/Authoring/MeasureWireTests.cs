@@ -19,7 +19,7 @@ namespace Scrapyard.UnitTests.Authoring
             StartDelivery(local);
             _world.Target.Cell = null;
             _world.Target.Block = null;
-            if (local) Type("measure from"); else Deliver("measure from");
+            if (local) Type("measure parent"); else Deliver("measure parent");
             Assert.Equal(1, _client.From.Hit);
             Assert.Null(_client.From.Cell);
             Assert.Null(_client.From.Block);
@@ -205,7 +205,7 @@ namespace Scrapyard.UnitTests.Authoring
                 result.From.Grids = 3;
             };
             _changing = prepare;
-            Type("measure from");
+            Type("measure parent");
             _world.Target = Member(20);
             _changing = result =>
             {
@@ -259,7 +259,7 @@ namespace Scrapyard.UnitTests.Authoring
         public void MeasureWireMalformedMatchingReplyConsumesOnlyItsTicket()
         {
             StartDelivery();
-            Deliver("measure from");
+            Deliver("measure parent");
             _world.Target = SupportTests.Grid(2);
             var data = ReplyTo("measure fixed");
             _client.Receive(data.Concat(new byte[4096]).ToArray(), true);
@@ -267,7 +267,7 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Empty(_copies);
             Assert.Null(_client.From);
             _world.Target = _world.Parent;
-            Deliver("measure from");
+            Deliver("measure parent");
             _world.Target = SupportTests.Grid(2);
             var current = ReplyTo("measure fixed");
             _client.Receive(data, true);
@@ -304,7 +304,7 @@ namespace Scrapyard.UnitTests.Authoring
         public void MeasureWireRejectsUnconfirmedGenerationBeforeRefreshingParent()
         {
             StartDelivery();
-            Deliver("measure from");
+            Deliver("measure parent");
             var q = Ticket(MeasureAction.Fixed, _client.Generation + 1);
             q.Connection = Connection;
             q.Number = 2;
@@ -320,7 +320,7 @@ namespace Scrapyard.UnitTests.Authoring
         {
             StartDelivery(false, Warehouse());
             _world.Parent = _world.Target = Member(10);
-            Deliver("MeAsUrE FrOm As \"T/Shed\"");
+            Deliver("MeAsUrE PaReNt As \"T/Shed\"");
             Assert.Equal("T/Shed", _client.From.Owner);
             _world.Target = Member(20);
             _world.SupportType = SurfaceKind.Terrain;
@@ -328,7 +328,7 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Equal(PinMode.Ground, _client.Last.Values.Mode);
             Assert.Contains("Yaw", Assert.Single(_copies));
             _world.Target = Member(11);
-            Deliver("measure from as Truck");
+            Deliver("measure parent as Truck");
             Assert.Equal("T/Shed", _client.From.Owner);
             Assert.Contains("Split", _lines.Last());
         }
@@ -337,7 +337,7 @@ namespace Scrapyard.UnitTests.Authoring
         public void MeasureWireHostReentryAndUnloadCannotDeliverStaleData()
         {
             StartDelivery(true);
-            Type("measure from");
+            Type("measure parent");
             _world.Target = SupportTests.Grid(2);
             _changing = r => { _changing = null; Type("measure clear"); };
             Type("measure fixed");
@@ -345,7 +345,7 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Empty(_copies);
             StartDelivery();
             _world.Target = _world.Parent;
-            Deliver("measure from");
+            Deliver("measure parent");
             _world.Target = SupportTests.Grid(2);
             var bytes = ReplyTo("measure fixed");
             _client.Unload();

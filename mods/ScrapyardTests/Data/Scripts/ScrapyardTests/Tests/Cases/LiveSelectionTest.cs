@@ -267,7 +267,7 @@ namespace Scrapyard.Tests.Cases
             using (var probe = new MeasureDelivery(new ClusterTable(), _planets, guest))
             {
                 probe.Check("", fixedRay, SelectionOutcome.Failed, "parent");
-                probe.Check(" from", parent, SelectionOutcome.Selected);
+                probe.Check(" parent", parent, SelectionOutcome.Selected);
                 probe.Check("", fixedRay, SelectionOutcome.Exportable, fixedPin);
                 probe.Check("", groundRay, SelectionOutcome.Exportable, groundPin);
                 probe.Check("", Aim(_grids["mixed"], Vector3I.Zero), SelectionOutcome.Failed, "support");
@@ -275,14 +275,14 @@ namespace Scrapyard.Tests.Cases
                 var side = wheel.WorldMatrix.Up;
                 var point = wheel.GridIntegerToWorld(new Vector3I(1, 0, 1));
                 var gridOnly = new SelectionRay(point + side * 2, -side);
-                probe.Check(" from", gridOnly, SelectionOutcome.Selected);
+                probe.Check(" parent", gridOnly, SelectionOutcome.Selected);
                 probe.Check(" fixed", fixedRay, SelectionOutcome.Exportable);
                 probe.Check(" clear", default(SelectionRay), SelectionOutcome.Cleared);
                 probe.Handheld(parent, fixedRay, groundRay, fixedPin, groundPin);
                 if (guest) probe.CheckHostFocusFailure(parent);
             }
-            MyLog.Default.WriteLineAndConsole("ScrapyardTests: live-selection guest From completed during host focus failure");
-            MyLog.Default.WriteLineAndConsole("ScrapyardTests: live-selection handheld host and guest require From, Auto, Fixed and Ground match explicit pins, no chat or notifications");
+            MyLog.Default.WriteLineAndConsole("ScrapyardTests: live-selection guest parent completed during host focus failure");
+            MyLog.Default.WriteLineAndConsole("ScrapyardTests: live-selection handheld host and guest require a parent, Auto, Fixed and Ground match explicit pins, no chat or notifications");
             MyLog.Default.WriteLineAndConsole("ScrapyardTests: live-selection measurement delivery host and guest fixed, ground, mixed, clear passed with captured previews");
         }
 
