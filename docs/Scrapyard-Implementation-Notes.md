@@ -59,6 +59,28 @@ namespace is whitelisted for mods (`MySpaceGameDefaultIlChecker` allows the name
   skip it or pin it to the screen edge.
 - `Camera.IsInFrustum` is also available for a quick visibility test.
 
+**UI scale: a known limit (read 2026-12-18, not seen in the client).**
+- The game draws a mod's sprites and text inside the window shrunk around its centre by the
+  player's "UI scale" option (70 to 100 %): `MyScreenSpaceDrawQueue` passes
+  `ignoreBounds: false` for every draw ("Never true for mod content"), and
+  `MySpritesManager.Render` sets the scaled viewport for such batches. A pixel `p` the mod
+  asks for appears at `c + (p - c) * s`, with `c` the window's centre and `s` the scale.
+- The camera's `ViewportSize` and `ViewportOffset` are those of the unscaled 3D view. What is
+  drawn at a projected point (the signal markers with label and distance, the measurement
+  tag) is therefore off by `(1 - s)` of its distance from the centre. Panels, the alert and
+  the tool strip are laid out in the scaled space throughout and are not affected.
+- A mod cannot correct it by itself. The scale is in `MyConfig.SpriteMainViewportScale`,
+  `MyGuiManager.UIScale` and the renderer, none of them whitelisted; `IMyConfig` and
+  `MyScreenSpace` have no member for it. `IMyInput.GetMousePosition` returns the position
+  already divided by the scale, and the raw position is not in the ModAPI, so the scale
+  cannot be solved from the mouse either.
+- The scaled viewport clips: nothing a mod draws can appear in the band outside it, so even
+  with the scale known a marker there could only become an edge indicator early. The game's
+  own markers draw with `ignoreBounds: true`, which is closed to mods.
+- What would fix it: a value the player enters per client, and `p' = c + (p - c) / s` where
+  a projection becomes pixels. Hendrik decided on 2026-12-18 to leave it as a known limit
+  (roadmap, known limits as built).
+
 **Cost.** Per visible marker and frame: one projection, one sprite draw and one or two text
 draws.
 
