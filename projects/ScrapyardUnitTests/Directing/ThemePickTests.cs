@@ -279,7 +279,7 @@ namespace Scrapyard.UnitTests.Directing
             draw.Drop(beta);
             Assert.Equal(0, draw.Count);
 
-            var random = new DirectorTests.CountingRandom(3);
+            var random = new CountingRandom(3);
             Assert.Null(draw.Next(random));
             Assert.Equal(0, random.Draws);
         }

@@ -44,10 +44,10 @@ namespace Scrapyard.Tests.Cases
         private const int MostTicksPerSpawn = 900;
 
         // The Farm at the first site of the recorded plans, with their seed.
-        private static readonly Vector3D FarmDirection = new Vector3D(-0.752, 0.245, -0.036);
+        private static readonly Vector3D FarmDirection = TestSites.Farm;
 
         // The truck where cluster-claimed spawns its own; the ground there takes it.
-        private static readonly Vector3D TruckDirection = new Vector3D(0.251, -0.073, 0.857);
+        private static readonly Vector3D TruckDirection = TestSites.Truck;
 
         // The record of the case's own making stands nowhere: only its centre is needed.
         private static readonly Vector3D MadeDirection = new Vector3D(-0.2, -0.95, 0.1);
@@ -231,7 +231,7 @@ namespace Scrapyard.Tests.Cases
             SessionNotes.Set(TruckIdNote, truckJob.Cluster.ToString(Invariant));
             SessionNotes.Set(TruckCentreNote, Text(truckRecord.Centre));
 
-            // --- Review Focus 2: a record whose grid will not be in the loaded world ---
+            // --- a record whose grid will not be in the loaded world ---
             long made = table.TakeId();
             Vector3D centre = OnPlanet(_planet, MadeDirection);
             var madePlan = new ClusterPlan { Site = centre, Centre = centre, Up = Vector3D.Normalize(centre - _planet.PositionComp.GetPosition()), Radius = 20, Seed = 7 };
@@ -527,7 +527,7 @@ namespace Scrapyard.Tests.Cases
             if (!TableSavedFirstTest.EndedAt(table, TableSavedFirstTest.Point(truckCentre)))
                 yield return "no ended entry lies at the truck's centre after the load";
 
-            // --- Review Focus 2: the record whose grid is not in the world ended at the load ---
+            // --- the record whose grid is not in the world ended at the load ---
             if (table.Cluster(made) != null)
                 yield return "the record " + made + ", whose grid is in no world, is live after the load";
             Vector3D madeAt = TableSavedFirstTest.Point(madeCentre);
@@ -561,7 +561,7 @@ namespace Scrapyard.Tests.Cases
             if (table.Now <= now)
                 yield return "the clock did not count on: " + now + ", then " + table.Now;
 
-            // --- Review Focus 3: a text that can't be read ---
+            // --- a text that can't be read ---
             foreach (string step in Unreadable(farmText, farm))
                 yield return step;
 

@@ -78,7 +78,7 @@ namespace Scrapyard.Tests.Cases
                 if (planet == null) return Fail(context, "No test planet.");
                 _planet = new PlanetTerrain(planet);
                 _centre = planet.WorldMatrix.Translation;
-                _site = _centre + Vector3D.Normalize(new Vector3D(-0.752, 0.245, -0.036)) * planet.AverageRadius;
+                _site = _centre + Vector3D.Normalize(TestSites.Farm) * planet.AverageRadius;
             }
 
             // Flat, reloaded flat, shorthand flat, planet, reloaded planet.

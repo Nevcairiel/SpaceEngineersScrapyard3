@@ -491,7 +491,7 @@ namespace Scrapyard.UnitTests.Content
             Assert.Equal("no pool, slot or anchor refers to this pool, so it is never used", Assert.Single(Warnings).Text);
         }
 
-        // --- found by the final review ------------------------------------------------
+        // --- what a mistake costs, and who is blamed for it ---------------------------
 
         [Theory]
         [InlineData("<Pool Id=\"P\"><Entry Prefab=\"Shed\" MaxSlope=\"x\"><Slot><Scatter Distance=\"5\" /><Entry Prefab=\"Inner\" /></Slot></Entry><Entry Prefab=\"Other\" /></Pool>")]

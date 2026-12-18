@@ -57,14 +57,6 @@ namespace Scrapyard.Tests.Cases
 
         public const int MostTicksToSpawn = 900;
 
-        /// <summary>
-        /// The two sites of the loot cases, as directions from the planet's centre, away from
-        /// the other cases' places. Found on the test world, whose ground is rough: a spot
-        /// near each takes the case's hangar.
-        /// </summary>
-        public static readonly Vector3D FirstSite = new Vector3D(-0.611, 0.204, -0.297);
-        public static readonly Vector3D SecondSite = new Vector3D(-0.802, 0.297, 0.204);
-
         // The ground the case's hangar stands on: steeper and rougher than a building of the
         // example's may stand on, still flat enough that its floor is above the ground.
         private const float MaxSlope = 20;

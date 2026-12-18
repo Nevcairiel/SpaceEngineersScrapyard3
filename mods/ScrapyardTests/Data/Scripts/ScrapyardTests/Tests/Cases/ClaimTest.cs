@@ -36,8 +36,10 @@ namespace Scrapyard.Tests.Cases
         private const string Truck = "(NPC-SY) KCLang Truck #03";
         private const int MostTicksPerSpawn = 900;
 
-        // A site of its own, away from the other cases' places.
-        private static readonly Vector3D Direction = new Vector3D(0.251, -0.073, 0.857);
+        // A truck's site, shared: example-clusters-stand spawns the Works there before this
+        // case, table-saved-first and second-session-spawns spawn trucks there after it (see
+        // TestSites.Truck).
+        private static readonly Vector3D Direction = TestSites.Truck;
 
         private readonly HashSet<long> _before = new HashSet<long>();
         private IEnumerator<string> _run;

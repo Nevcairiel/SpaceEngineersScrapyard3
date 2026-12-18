@@ -247,7 +247,7 @@ namespace Scrapyard.Tests.Cases
             }
 
             PlannedPiece piece;
-            wrong = LootCase.Site(_planet, _terrain, LootCase.FirstSite, structure, out _frame, out piece);
+            wrong = LootCase.Site(_planet, _terrain, TestSites.LootFirst, structure, out _frame, out piece);
             if (wrong != null)
             {
                 yield return wrong;

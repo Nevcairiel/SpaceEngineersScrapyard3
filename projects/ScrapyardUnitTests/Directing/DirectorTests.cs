@@ -27,95 +27,6 @@ namespace Scrapyard.UnitTests.Directing
         private const string Camp = "T/Camp";
 
         /// <summary>
-        /// The players and planets the test gives. Players are appended in the order of
-        /// <see cref="States"/>; an exception to throw is thrown after they were appended, so a
-        /// director that used what it got would be seen to.
-        /// </summary>
-        internal sealed class FakeWorld : IDirectorWorld
-        {
-            public readonly List<PlayerState> States = new List<PlayerState>();
-            public readonly Dictionary<long, PlanetGround> Planets = new Dictionary<long, PlanetGround>();
-
-            /// <summary>Every id Planet was asked for, in order.</summary>
-            public readonly List<long> PlanetsAsked = new List<long>();
-
-            public Exception PlayersThrow;
-            public Exception PlanetThrows;
-
-            /// <summary>Called when the players are asked for, after they were appended. Null: none.</summary>
-            public Action OnPlayers;
-
-            public void Players(List<PlayerState> into)
-            {
-                into.AddRange(States);
-                if (OnPlayers != null)
-                    OnPlayers();
-                if (PlayersThrow != null)
-                    throw PlayersThrow;
-            }
-
-            /// <summary>Called when a planet is asked for, before it is given. Null: none.</summary>
-            public Action OnPlanet;
-
-            public PlanetGround Planet(long id)
-            {
-                PlanetsAsked.Add(id);
-                if (OnPlanet != null)
-                    OnPlanet();
-                if (PlanetThrows != null)
-                    throw PlanetThrows;
-                PlanetGround planet;
-                return Planets.TryGetValue(id, out planet) ? planet : null;
-            }
-        }
-
-        /// <summary>A generator that counts what is drawn from it.</summary>
-        internal sealed class CountingRandom : Random
-        {
-            public int Draws;
-
-            /// <summary>Called at each draw of a double, before it is drawn. Null: none.</summary>
-            public Action OnDouble;
-
-            public CountingRandom(int seed)
-                : base(seed)
-            {
-            }
-
-            public override int Next()
-            {
-                Draws++;
-                return base.Next();
-            }
-
-            public override int Next(int maxValue)
-            {
-                Draws++;
-                return base.Next(maxValue);
-            }
-
-            public override int Next(int minValue, int maxValue)
-            {
-                Draws++;
-                return base.Next(minValue, maxValue);
-            }
-
-            public override double NextDouble()
-            {
-                if (OnDouble != null)
-                    OnDouble();
-                Draws++;
-                return base.NextDouble();
-            }
-
-            public override void NextBytes(byte[] buffer)
-            {
-                Draws++;
-                base.NextBytes(buffer);
-            }
-        }
-
-        /// <summary>
         /// A generator whose doubles the test gives, one each, and whose ints count up from
         /// 1000; it counts what is drawn. The director draws nothing else of it.
         /// </summary>
@@ -213,7 +124,7 @@ namespace Scrapyard.UnitTests.Directing
         private readonly DirectorSettings _settings = new DirectorSettings();
         private readonly ClusterTable _table = new ClusterTable();
         private readonly FakeWorld _world = new FakeWorld();
-        private readonly PlacementJobTests.FakeFactions _factions = new PlacementJobTests.FakeFactions { Founders = { { "SPRT", Founder } } };
+        private readonly FakeFactions _factions = new FakeFactions { Founders = { { "SPRT", Founder } } };
         private readonly List<ISiteCheck> _gameChecks = new List<ISiteCheck>();
         private readonly List<string> _log = new List<string>();
         private readonly List<Spawned> _spawns = new List<Spawned>();
@@ -1058,7 +969,7 @@ namespace Scrapyard.UnitTests.Directing
             Assert.Equal(0, Errors());
         }
 
-        // --- jobs in flight (Review Focus 3) -------------------------------------------------
+        // --- jobs in flight ------------------------------------------------------------------
 
         [Fact]
         public void TwoPlayersSideBySideWithOneJobAllowed()
@@ -1552,7 +1463,7 @@ namespace Scrapyard.UnitTests.Directing
             Assert.Equal(0, Errors());
         }
 
-        // --- the player of a running job (Review Focus 1) -----------------------------------
+        // --- the player of a running job ----------------------------------------------------
 
         [Fact]
         public void APlayerWhoDisconnectsWhileTheirJobRunsGetsTheOutcomeAtWhereTheyWereSeenLast()
@@ -1608,7 +1519,7 @@ namespace Scrapyard.UnitTests.Directing
             Assert.Equal(0, Errors());
         }
 
-        // --- a record on a planet that is gone (Review Focus 2) -----------------------------
+        // --- a record on a planet that is gone ----------------------------------------------
 
         [Theory]
         [InlineData(1.0)]
@@ -1854,7 +1765,7 @@ namespace Scrapyard.UnitTests.Directing
         {
             // The camp is the junk: every plan rejected after 199 spots that take no sample.
             _camp.Weight = 0;
-            ThemeDef junk = PlacementJobTests.Junk(_content);
+            ThemeDef junk = JunkTheme.Junk(_content);
             junk.Weight = 1;
             Put(Player(1, OnA(0)));
             To(60);
@@ -2119,7 +2030,7 @@ namespace Scrapyard.UnitTests.Directing
         [Fact]
         public void AnOpenAttemptRetriedAfterTheHeadingsLifeHasNoHeading()
         {
-            _gameChecks.Add(new PlacementJobTests.FakeCheck("grids", c => "a grid"));
+            _gameChecks.Add(new FakeCheck("grids", c => "a grid"));
             Put(Player(7, OnA(0)));
             To(60);
             PlacementJob first = JobOf(7);
@@ -2502,7 +2413,7 @@ namespace Scrapyard.UnitTests.Directing
         {
             _settings.MaxSpawnsInFlight = 2;
             _settings.MaxCandidatesPerJob = 1;
-            _gameChecks.Add(new PlacementJobTests.FakeCheck("grids", c => c.Player == 1 ? "a grid" : null));
+            _gameChecks.Add(new FakeCheck("grids", c => c.Player == 1 ? "a grid" : null));
             Put(Player(1, OnA(0)));
             Put(Player(2, OnA(-30000)));
             To(60);
@@ -2579,7 +2490,7 @@ namespace Scrapyard.UnitTests.Directing
         {
             // The player who triggered the job is nearer than 20 km to every candidate.
             _settings.MinPlayerDistance = 20000;
-            _gameChecks.Add(new PlacementJobTests.FakeCheck("grids"));
+            _gameChecks.Add(new FakeCheck("grids"));
             Put(Player(7, OnA(0)));
             To(60);
 
@@ -2595,7 +2506,7 @@ namespace Scrapyard.UnitTests.Directing
             _settings.MinPlayerDistance = -1e9;
             _settings.MinGridClearance = 20000;
             OpenRecord(Top);
-            _gameChecks.Add(new PlacementJobTests.FakeCheck("grids"));
+            _gameChecks.Add(new FakeCheck("grids"));
             Put(Player(7, OnA(0)));
             To(60);
 
@@ -2708,7 +2619,7 @@ namespace Scrapyard.UnitTests.Directing
             var master = new CountingRandom(3);
             _master = master;
             bool refusing = false;
-            _gameChecks.Add(new PlacementJobTests.FakeCheck("grids", c => refusing ? "a grid" : null));
+            _gameChecks.Add(new FakeCheck("grids", c => refusing ? "a grid" : null));
             PlayerTravel record = FirstCluster(7, OnA(0));
 
             // An attempt earned by travel, whose job finds no site.
@@ -2871,7 +2782,7 @@ namespace Scrapyard.UnitTests.Directing
             Assert.Equal(working, AMinute("working", true, new List<string>()));
         }
 
-        // --- rules held since the re-read ---------------------------------------------------------
+        // --- a landing, the values set now, where a job starts, and an outermost error line -------
 
         [Fact]
         public void AnAnchorThatIsOnlyStartedIsNoLanding()
@@ -2941,7 +2852,7 @@ namespace Scrapyard.UnitTests.Directing
         public void AJobThatFailsWaitsTheRetryDelayThatIsSet()
         {
             _settings.RetryDelayTicks = 1234;
-            _gameChecks.Add(new PlacementJobTests.FakeCheck("grids", c => "a grid"));
+            _gameChecks.Add(new FakeCheck("grids", c => "a grid"));
             Put(Player(7, OnA(0)));
             To(60);
 
@@ -3469,7 +3380,7 @@ namespace Scrapyard.UnitTests.Directing
             switch (how)
             {
                 case "a failed job":
-                    _gameChecks.Add(new PlacementJobTests.FakeCheck("grids", c => "a grid"));
+                    _gameChecks.Add(new FakeCheck("grids", c => "a grid"));
                     Put(Player(7, OnA(0)));
                     To(60);
                     TickUntil(() => D.Jobs.Count == 0, 100);
@@ -3575,7 +3486,7 @@ namespace Scrapyard.UnitTests.Directing
             Assert.Equal(0, record.RetryAt);
         }
 
-        // --- the waiting rule, refined ---------------------------------------------------------------
+        // --- waiting with many players, several slots and equal waits --------------------------------
 
         [Fact]
         public void FortyPlayersWithFastSpawnsAreEachEvaluatedAboutEveryInterval()
@@ -3778,7 +3689,7 @@ namespace Scrapyard.UnitTests.Directing
             Assert.Equal(2, D.Jobs.Single().Player);
         }
 
-        // --- nothing can be placed for a long time (Review Focus 5) -------------------------
+        // --- nothing can be placed for a long time ------------------------------------------
 
         [Theory]
         [InlineData("no site")]
@@ -3790,7 +3701,7 @@ namespace Scrapyard.UnitTests.Directing
             switch (why)
             {
                 case "no site":
-                    _gameChecks.Add(new PlacementJobTests.FakeCheck("grids", c => "a grid"));
+                    _gameChecks.Add(new FakeCheck("grids", c => "a grid"));
                     break;
                 case "no theme":
                     _camp.Conditions = PlanContent.Only("Moon");
@@ -3864,7 +3775,7 @@ namespace Scrapyard.UnitTests.Directing
             return at;
         }
 
-        // --- found in the review of phase 8 ---------------------------------------------------
+        // --- the shipped chance, the budget of one update, and other single rules -------------
 
         [Theory]
         [InlineData(0.59, true)]
@@ -3941,7 +3852,7 @@ namespace Scrapyard.UnitTests.Directing
         private void CampOnAJunkOnB()
         {
             _camp.Conditions = PlanContent.Only("EarthLike");
-            ThemeDef junk = PlacementJobTests.Junk(_content);
+            ThemeDef junk = JunkTheme.Junk(_content);
             junk.Weight = 1;
             junk.Conditions = PlanContent.Only("Moon");
             _b.Info = PlanContent.Moon;
@@ -3998,7 +3909,7 @@ namespace Scrapyard.UnitTests.Directing
             _settings.MinPlayerDistance = -1e9;
             _settings.MinSpawnDistance = -1e6;
             _settings.MaxSpawnDistance = 1;
-            _gameChecks.Add(new PlacementJobTests.FakeCheck("grids", c =>
+            _gameChecks.Add(new FakeCheck("grids", c =>
             {
                 if (c.Player == 1 && c.Plan != null)
                     throw new InvalidOperationException("the check throws");

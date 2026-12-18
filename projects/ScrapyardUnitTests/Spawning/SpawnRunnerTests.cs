@@ -58,7 +58,7 @@ namespace Scrapyard.UnitTests.Spawning
             // the budget with the hut's samples alone.
             var junkGround = new FlatTerrain();
             var campGround = new FlatTerrain();
-            Plan(PlacementJobTests.Junk(_content, carts: 600), junkGround);
+            Plan(JunkTheme.Junk(_content, carts: 600), junkGround);
             Plan(_content.Theme("Camp", PlanContent.Slot("Hut")), campGround);
 
             _runner.Update();

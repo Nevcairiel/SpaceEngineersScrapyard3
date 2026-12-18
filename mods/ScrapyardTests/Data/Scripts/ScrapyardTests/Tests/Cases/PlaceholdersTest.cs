@@ -151,7 +151,7 @@ namespace Scrapyard.Tests.Cases
             return null;
         }
 
-        // Review Focus 1: a prefab that is not the one that was measured.
+        // A prefab that is not the one that was measured.
         private static string CheckStale(StructureDef structure, MyObjectBuilder_CubeGrid[] grids)
         {
             GridMeasure first = structure.Piece.Grids[0];

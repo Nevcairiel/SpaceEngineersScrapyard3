@@ -401,7 +401,7 @@ namespace Scrapyard.Tests.Cases
 
             // Job 1 of the recorded plans.
             Vector3D centre = _planet.PositionComp.GetPosition();
-            Vector3D farm = centre + Vector3D.Normalize(new Vector3D(-0.752, 0.245, -0.036)) * _planet.AverageRadius;
+            Vector3D farm = centre + Vector3D.Normalize(TestSites.Farm) * _planet.AverageRadius;
             string at = " at " + Text(farm);
 
             // --- help ---

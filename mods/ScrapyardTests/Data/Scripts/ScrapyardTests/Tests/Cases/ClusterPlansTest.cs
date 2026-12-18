@@ -35,6 +35,9 @@ namespace Scrapyard.Tests.Cases
         private const string TestMod = "ScrapyardTests";
         private const string LogPrefix = "ScrapyardTests: ";
 
+        // A line past the end of either text: what it compares as, and what the message shows.
+        private const string End = "(the end)";
+
         private const int SamplesPerTick = 64;
         private const int MostTicksPerJob = 200;
 
@@ -424,23 +427,24 @@ namespace Scrapyard.Tests.Cases
             // Whether the file ends in a line break says nothing about the plans.
             string[] want = expected.Replace("\r\n", "\n").TrimEnd('\n').Split('\n');
             string[] have = actual.TrimEnd('\n').Split('\n');
-            string job = "";
-            for (int i = 0; i < want.Length || i < have.Length; i++)
-            {
-                string wanted = i < want.Length ? want[i] : "(the end)";
-                string had = i < have.Length ? have[i] : "(the end)";
-                if (had.StartsWith("Job ", StringComparison.Ordinal))
-                    job = " (" + had + ")";
-                if (wanted == had)
-                    continue;
+            int line = RecordedText.FirstDifference(want, have, End);
+            if (line < 0)
+                return null;
 
-                Write(actual);
-                return "line " + (i + 1).ToString(Invariant) + job + " is \"" + had + "\", expected \"" + wanted
-                    + "\". The whole text is in " + ActualFile + " in the mod's storage. If a game update changed the planet's heights,"
-                    + " the plans have changed with them and the text has to be recorded again";
+            // The job the differing line belongs to: the last one named up to it.
+            string job = "";
+            for (int i = 0; i <= line && i < have.Length; i++)
+            {
+                if (have[i].StartsWith("Job ", StringComparison.Ordinal))
+                    job = " (" + have[i] + ")";
             }
 
-            return null;
+            string wanted = line < want.Length ? want[line] : End;
+            string had = line < have.Length ? have[line] : End;
+            Write(actual);
+            return "line " + (line + 1).ToString(Invariant) + job + " is \"" + had + "\", expected \"" + wanted
+                + "\". The whole text is in " + ActualFile + " in the mod's storage. If a game update changed the planet's heights,"
+                + " the plans have changed with them and the text has to be recorded again";
         }
 
         private static void Write(string actual)

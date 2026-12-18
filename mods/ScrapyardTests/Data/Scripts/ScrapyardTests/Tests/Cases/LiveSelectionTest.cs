@@ -22,7 +22,7 @@ using VRageMath;
 
 namespace Scrapyard.Tests.Cases
 {
-    // Test-owned grids on the Task 1 EarthLike sites. Only caller authentication
+    // Test-owned grids on the EarthLike sites that Site lays out. Only caller authentication
     // is supplied. Ray casts, block reads, gravity, links and watches are real.
     public sealed class LiveSelectionTest : IGameTest
     {

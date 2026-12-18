@@ -30,7 +30,7 @@ namespace Scrapyard.Tests.Cases
 
         // Where table-saved-first and cluster-claimed spawn their trucks, which are gone by
         // now; the ground there takes the truck.
-        private static readonly Vector3D Direction = new Vector3D(0.251, -0.073, 0.857);
+        private static readonly Vector3D Direction = TestSites.Truck;
 
         private readonly HashSet<long> _before = new HashSet<long>();
         private IEnumerator<string> _run;

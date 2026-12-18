@@ -275,7 +275,7 @@ namespace Scrapyard.Tests.Cases
         // the queue fills it there.
         private IEnumerable<string> SplitPart()
         {
-            var frame = new MapFrame(_terrain, _planet.WorldMatrix.Translation + Vector3D.Normalize(SplitTest.Direction) * _planet.AverageRadius);
+            var frame = new MapFrame(_terrain, _planet.WorldMatrix.Translation + Vector3D.Normalize(TestSites.Split) * _planet.AverageRadius);
             Standing standing = PieceStand.At(_terrain, frame, _split, Vector2D.Zero, 0, false);
             if (!standing.World.IsValid())
             {
@@ -608,10 +608,10 @@ namespace Scrapyard.Tests.Cases
             plan = null;
             MapFrame first, second;
             PlannedPiece anchor, scattered;
-            string wrong = LootCase.Site(_planet, _terrain, LootCase.FirstSite, _hangar, out first, out anchor);
+            string wrong = LootCase.Site(_planet, _terrain, TestSites.LootFirst, _hangar, out first, out anchor);
             if (wrong != null)
                 return wrong;
-            wrong = LootCase.Site(_planet, _terrain, LootCase.SecondSite, _hangar, out second, out scattered);
+            wrong = LootCase.Site(_planet, _terrain, TestSites.LootSecond, _hangar, out second, out scattered);
             if (wrong != null)
                 return wrong;
 

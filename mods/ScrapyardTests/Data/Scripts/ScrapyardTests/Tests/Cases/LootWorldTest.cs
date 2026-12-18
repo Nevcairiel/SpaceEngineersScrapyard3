@@ -39,7 +39,7 @@ namespace Scrapyard.Tests.Cases
     {
         // The first of the loot cases' two sites, away from the other cases' places;
         // loot-filled spawns there too, after this case has cleared it.
-        private static readonly Vector3D Direction = LootCase.FirstSite;
+        private static readonly Vector3D Direction = TestSites.LootFirst;
 
         // The blocks the case places on its own grid. Listed by place: X, then Y, then Z.
         private static readonly Vector3I UnbuiltAt = new Vector3I(0, 1, 4);

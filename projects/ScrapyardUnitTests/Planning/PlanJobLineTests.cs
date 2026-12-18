@@ -776,7 +776,7 @@ namespace Scrapyard.UnitTests.Planning
             Assert.True(dropped >= 8, dropped + " boxes dropped");
         }
 
-        // --- what the reviews of the phase found untested -----------------------------------------
+        // --- offsets, gaps and loose pieces in a line ---------------------------------------------
 
         [Theory]
         [InlineData(0, true)]

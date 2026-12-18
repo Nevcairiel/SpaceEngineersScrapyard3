@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using Scrapyard.Engine;
-using Scrapyard.UnitTests.Loot;
 using Xunit;
 
 namespace Scrapyard.UnitTests

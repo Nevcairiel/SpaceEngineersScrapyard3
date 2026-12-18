@@ -19,7 +19,7 @@ using VRageMath;
 namespace Scrapyard.Tests.Cases
 {
     /// <summary>
-    /// Review Focus 1, first half: the world is saved between a cluster's anchor and its last
+    /// The first half: the world is saved between a cluster's anchor and its last
     /// piece. A hand-built plan of a fence panel, a grid with no block that can have an
     /// owner, and a truck scattered by it is spawned through the session's runner, and the
     /// world is saved in the first update in which the table has the cluster's record, while

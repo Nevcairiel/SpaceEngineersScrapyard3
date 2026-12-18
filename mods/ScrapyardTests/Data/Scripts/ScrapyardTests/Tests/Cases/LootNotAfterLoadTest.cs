@@ -199,7 +199,7 @@ namespace Scrapyard.Tests.Cases
             var terrain = new PlanetTerrain(planet);
             MapFrame frame;
             PlannedPiece piece;
-            wrong = LootCase.Site(planet, terrain, LootCase.FirstSite, hangar, out frame, out piece);
+            wrong = LootCase.Site(planet, terrain, TestSites.LootFirst, hangar, out frame, out piece);
             if (wrong != null)
             {
                 yield return wrong;

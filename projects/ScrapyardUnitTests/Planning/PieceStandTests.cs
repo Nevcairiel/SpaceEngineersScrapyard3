@@ -746,7 +746,7 @@ namespace Scrapyard.UnitTests.Planning
             Assert.Equal("the ground could not be read", standing.Failure);
         }
 
-        // --- what the reviews of the phase found untested -----------------------------------------
+        // --- small grids, and a footprint too large to sample -------------------------------------
 
         [Fact]
         public void EverySmallGridIsLookedAtNotOnlyTheFirst()

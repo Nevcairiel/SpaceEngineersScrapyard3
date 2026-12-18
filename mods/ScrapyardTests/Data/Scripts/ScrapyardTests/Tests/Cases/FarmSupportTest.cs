@@ -37,7 +37,7 @@ namespace Scrapyard.Tests.Cases
                     var planet = ClusterPlansTest.FindPlanet();
                     var terrain = new PlanetTerrain(planet);
                     var site = planet.WorldMatrix.Translation +
-                        Vector3D.Normalize(new Vector3D(-0.752, 0.245, -0.036)) * planet.AverageRadius;
+                        Vector3D.Normalize(TestSites.Farm) * planet.AverageRadius;
                     var registry = ScrapyardSession.Content;
                     var roll = ClusterRoll.Roll(registry, registry.Themes["ScrapyardExample/Farm"], terrain.Info, 110);
                     _job = new PlanJob(roll, terrain, site);

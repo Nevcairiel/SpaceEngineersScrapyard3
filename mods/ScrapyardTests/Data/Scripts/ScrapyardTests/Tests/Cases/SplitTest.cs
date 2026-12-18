@@ -32,7 +32,7 @@ namespace Scrapyard.Tests.Cases
 
         // A site of its own, away from the other cases' places; loot-interrupted spawns
         // there too, after this case has cleared it.
-        internal static readonly Vector3D Direction = new Vector3D(-0.934, 0.541, -0.384);
+        private static readonly Vector3D Direction = TestSites.Split;
 
         // In the prefab's grid, which keeps its coordinates in the world: the block that
         // holds A2 to A1, and a cut through A1.

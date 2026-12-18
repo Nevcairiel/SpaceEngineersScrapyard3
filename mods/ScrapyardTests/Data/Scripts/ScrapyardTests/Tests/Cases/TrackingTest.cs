@@ -56,7 +56,7 @@ namespace Scrapyard.Tests.Cases
         private const string ErrorPrefix = "Scrapyard: error: ";
 
         // The first site of the recorded plans, as example-clusters-stand plans the Farm.
-        private static readonly Vector3D Direction = new Vector3D(-0.752, 0.245, -0.036);
+        private static readonly Vector3D Direction = TestSites.Farm;
 
         private readonly HashSet<long> _before = new HashSet<long>();
         private IEnumerator<string> _run;
@@ -300,7 +300,7 @@ namespace Scrapyard.Tests.Cases
             yield return Named(record, job, plan, site) ?? HasItsGrids(record, job, plan);
             yield return LiveSelectionTest.Farm(_table, record, plan);
 
-            // Review Focus 4: an ownership change on a grid that closes in the same tick. The
+            // An ownership change on a grid that closes in the same tick. The
             // game raises the event in its after-simulation update, which a grid marked for
             // close never gets; reading the owners raises it at once, so the tracker notes the
             // grid before it is closed, and its next update meets a grid it no longer watches.
@@ -370,7 +370,7 @@ namespace Scrapyard.Tests.Cases
             yield return Errors(from, "the Farm");
         }
 
-        // Review Focus 4: a job cancelled while the game spawns its anchor. The grids still
+        // A job cancelled while the game spawns its anchor. The grids still
         // arrive, are closed by the handle, and leave nothing in the table.
         private IEnumerable<string> CancelledWhileSpawningPart()
         {
@@ -416,7 +416,7 @@ namespace Scrapyard.Tests.Cases
             yield return Errors(from, "a job cancelled while the game spawned its anchor");
         }
 
-        // Review Focus 4: a job cancelled in the update in which its anchor arrived, before
+        // A job cancelled in the update in which its anchor arrived, before
         // a step of it has seen the anchor: the record was opened, and is thrown away.
         private IEnumerable<string> CancelledOnArrivalPart()
         {
@@ -898,7 +898,7 @@ namespace Scrapyard.Tests.Cases
             yield return Errors(from, "a piece's update that throws", "updating a piece of " + truck.Key, "System.NullReferenceException: ");
         }
 
-        // Review Focus 4: the session ends with a live record. The tracker is unloaded first,
+        // The session ends with a live record. The tracker is unloaded first,
         // and the grids closed afterwards change nothing in the table.
         private IEnumerable<string> UnloadedPart()
         {

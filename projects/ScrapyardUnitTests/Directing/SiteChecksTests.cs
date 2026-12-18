@@ -13,27 +13,6 @@ namespace Scrapyard.UnitTests.Directing
         private static readonly Vector3D Site = new Vector3D(100000, 200000, -300000);
         private static readonly Vector3D Along = new Vector3D(1, 0, 0);
 
-        // Players as the world gives them, appended as the game does.
-        private sealed class FakeWorld : IDirectorWorld
-        {
-            public readonly List<PlayerState> Players = new List<PlayerState>();
-
-            /// <summary>Thrown after the players are appended. Null: nothing is.</summary>
-            public Exception Throws;
-
-            void IDirectorWorld.Players(List<PlayerState> into)
-            {
-                into.AddRange(Players);
-                if (Throws != null)
-                    throw Throws;
-            }
-
-            public PlanetGround Planet(long id)
-            {
-                return null;
-            }
-        }
-
         private static SiteCandidate Candidate(double radius = 100, long job = 1)
         {
             return new SiteCandidate { Job = job, Player = 7, Centre = Site, Radius = radius };
@@ -56,7 +35,7 @@ namespace Scrapyard.UnitTests.Directing
         public void APlayerNearerToTheCircleThanTheDistanceRefuses()
         {
             var world = new FakeWorld();
-            world.Players.Add(Player(3, "Someone", 100 + 2400));
+            world.States.Add(Player(3, "Someone", 100 + 2400));
 
             string why = new PlayersCheck(world, 2500).Refuse(Candidate());
 
@@ -69,7 +48,7 @@ namespace Scrapyard.UnitTests.Directing
         public void APlayerFurtherFromTheCircleDoesNotRefuse()
         {
             var world = new FakeWorld();
-            world.Players.Add(Player(3, "Someone", 100 + 2600));
+            world.States.Add(Player(3, "Someone", 100 + 2600));
 
             Assert.Null(new PlayersCheck(world, 2500).Refuse(Candidate()));
         }
@@ -78,7 +57,7 @@ namespace Scrapyard.UnitTests.Directing
         public void APlayerExactlyAtTheDistanceDoesNotRefuse()
         {
             var world = new FakeWorld();
-            world.Players.Add(Player(3, "Someone", 100 + 2500));
+            world.States.Add(Player(3, "Someone", 100 + 2500));
 
             Assert.Null(new PlayersCheck(world, 2500).Refuse(Candidate()));
         }
@@ -87,7 +66,7 @@ namespace Scrapyard.UnitTests.Directing
         public void ADeadPlayerNeverRefuses()
         {
             var world = new FakeWorld();
-            world.Players.Add(Player(3, "Someone", 0, alive: false));
+            world.States.Add(Player(3, "Someone", 0, alive: false));
 
             Assert.Null(new PlayersCheck(world, 2500).Refuse(Candidate()));
         }
@@ -96,7 +75,7 @@ namespace Scrapyard.UnitTests.Directing
         public void ThePlayerWhoTriggeredItIsMeasuredLikeAnyOther()
         {
             var world = new FakeWorld();
-            world.Players.Add(Player(7, "Traveller", 100 + 1000));
+            world.States.Add(Player(7, "Traveller", 100 + 1000));
 
             Assert.NotNull(new PlayersCheck(world, 2500).Refuse(Candidate()));
         }
@@ -105,8 +84,8 @@ namespace Scrapyard.UnitTests.Directing
         public void AnyPlayerNearRefuses()
         {
             var world = new FakeWorld();
-            world.Players.Add(Player(3, "Far", 100 + 9000));
-            world.Players.Add(Player(4, "Near", 100 + 50));
+            world.States.Add(Player(3, "Far", 100 + 9000));
+            world.States.Add(Player(4, "Near", 100 + 50));
 
             string why = new PlayersCheck(world, 2500).Refuse(Candidate());
 
@@ -118,7 +97,7 @@ namespace Scrapyard.UnitTests.Directing
         public void APlayerInsideTheCircleRefusesAsInside()
         {
             var world = new FakeWorld();
-            world.Players.Add(Player(3, "Inside", 20));
+            world.States.Add(Player(3, "Inside", 20));
 
             string why = new PlayersCheck(world, 2500).Refuse(Candidate());
 
@@ -131,14 +110,14 @@ namespace Scrapyard.UnitTests.Directing
             var world = new FakeWorld();
             var check = new PlayersCheck(world, 2500);
             var thrown = new InvalidOperationException("no players today");
-            world.Players.Add(Player(3, "Near", 100 + 50));
-            world.Throws = thrown;
+            world.States.Add(Player(3, "Near", 100 + 50));
+            world.PlayersThrow = thrown;
 
             Assert.Same(thrown, Assert.Throws<InvalidOperationException>(() => check.Refuse(Candidate())));
 
-            world.Throws = null;
-            world.Players.Clear();
-            world.Players.Add(Player(4, "Far", 100 + 9000));
+            world.PlayersThrow = null;
+            world.States.Clear();
+            world.States.Add(Player(4, "Far", 100 + 9000));
             Assert.Null(check.Refuse(Candidate()));
         }
 
@@ -148,7 +127,7 @@ namespace Scrapyard.UnitTests.Directing
         public void APlayerWhosePositionIsNoFiniteNumberRefusesNothing(double x)
         {
             var world = new FakeWorld();
-            world.Players.Add(new PlayerState { Id = 3, Name = "Lost", Alive = true, Position = new Vector3D(x, Site.Y, Site.Z), Planet = 1 });
+            world.States.Add(new PlayerState { Id = 3, Name = "Lost", Alive = true, Position = new Vector3D(x, Site.Y, Site.Z), Planet = 1 });
 
             Assert.Null(new PlayersCheck(world, 2500).Refuse(Candidate()));
         }
@@ -157,7 +136,7 @@ namespace Scrapyard.UnitTests.Directing
         public void ACandidateWhoseCentreIsNoNumberRefusesNothing()
         {
             var world = new FakeWorld();
-            world.Players.Add(Player(3, "Near", 0));
+            world.States.Add(Player(3, "Near", 0));
             SiteCandidate candidate = Candidate();
             candidate.Centre = new Vector3D(double.NaN, double.NaN, double.NaN);
 
@@ -170,7 +149,7 @@ namespace Scrapyard.UnitTests.Directing
         public void APlayerWithoutANameIsNamedByTheirId(string name)
         {
             var world = new FakeWorld();
-            world.Players.Add(Player(123456789, name, 100 + 2400));
+            world.States.Add(Player(123456789, name, 100 + 2400));
 
             Assert.Contains("123456789", new PlayersCheck(world, 2500).Refuse(Candidate()));
         }
@@ -180,11 +159,11 @@ namespace Scrapyard.UnitTests.Directing
         {
             var world = new FakeWorld();
             var check = new PlayersCheck(world, 2500);
-            world.Players.Add(Player(3, "Someone", 100 + 2400));
+            world.States.Add(Player(3, "Someone", 100 + 2400));
             Assert.NotNull(check.Refuse(Candidate()));
 
-            world.Players.Clear();
-            world.Players.Add(Player(3, "Someone", 100 + 9000));
+            world.States.Clear();
+            world.States.Add(Player(3, "Someone", 100 + 9000));
 
             Assert.Null(check.Refuse(Candidate()));
         }

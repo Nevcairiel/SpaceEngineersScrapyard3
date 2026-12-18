@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using Xunit.Sdk;
 
-namespace Scrapyard.UnitTests.Loot
+namespace Scrapyard.UnitTests
 {
     /// <summary>
     /// A generator that answers from one ordered script of the calls a test expects: each a

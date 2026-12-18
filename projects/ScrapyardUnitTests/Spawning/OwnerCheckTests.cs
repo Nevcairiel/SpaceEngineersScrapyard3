@@ -1,9 +1,9 @@
-using System.Collections.Generic;
 using System.Linq;
 using Scrapyard.Engine.Content;
 using Scrapyard.Engine.Spawning;
 using Scrapyard.Engine.Reports;
 using Scrapyard.UnitTests.Content;
+using Scrapyard.UnitTests.Directing;
 using Xunit;
 
 namespace Scrapyard.UnitTests.Spawning
@@ -11,17 +11,6 @@ namespace Scrapyard.UnitTests.Spawning
     public class OwnerCheckTests : PipelineTestBase
     {
         private const string Pool = "<Pool Id=\"Sheds\"><Entry Prefab=\"Shed\" /></Pool>";
-
-        private sealed class FakeFactions : IFactions
-        {
-            public readonly Dictionary<string, long> Founders = new Dictionary<string, long>();
-
-            public long? FounderOf(string tag)
-            {
-                long founder;
-                return Founders.TryGetValue(tag, out founder) ? founder : (long?)null;
-            }
-        }
 
         private readonly FakeFactions _factions = new FakeFactions { Founders = { { "SCRAP", 77 } } };
 

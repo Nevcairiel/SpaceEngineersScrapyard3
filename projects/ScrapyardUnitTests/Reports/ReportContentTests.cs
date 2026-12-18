@@ -50,13 +50,13 @@ namespace Scrapyard.UnitTests.Reports
         [InlineData(CommandField.Theme, "Farm")]
         public void InspectionMatchesReviewedReport(CommandField kind, string id)
         {
-            var registry = id == "Farm" ? CompleteContentTests.Load() : CompleteContentTests.LoadSchemaExamples();
+            var registry = id == "Farm" ? CompleteContent.Load() : CompleteContent.LoadSchemaExamples();
             var actual = Inspection.Show(registry, kind, id, null);
             Assert.Null(actual.Error);
             Assert.DoesNotContain("[path withheld]", actual.Text);
             var path = Path.Combine(RepositoryPaths.Root, "projects/ScrapyardUnitTests/Reports/Expected", id + ".txt");
             string expected = File.Exists(path) ? File.ReadAllText(path).Replace("\r\n", "\n") : null;
-            if (expected != actual.Text) File.WriteAllText(Path.Combine(AppContext.BaseDirectory, id + ".Actual.txt"), actual.Text);
+            ActualText.Keep(Path.Combine(AppContext.BaseDirectory, id + ".Actual.txt"), actual.Text, expected != actual.Text);
             Assert.Equal(expected, actual.Text);
             int count = kind == CommandField.Theme ? registry.Themes.Values.Single(t => t.Id == id).Slots.Count :
                 kind == CommandField.Structure ? registry.Structures.Values.Single(s => s.Id == id).Slots.Count : 0;
@@ -74,7 +74,7 @@ namespace Scrapyard.UnitTests.Reports
         [InlineData("Direction=\"0\"", 2, "Direction 0 deg")]
         public void EqualPlacementDefaultsStillShowTheirSource(string attribute, int slot, string display)
         {
-            var original = CompleteContentTests.LoadSchemaExamples();
+            var original = CompleteContent.LoadSchemaExamples();
             var omitted = Example(attribute, "");
             foreach (var index in new int?[] { null, slot })
             {
@@ -94,8 +94,8 @@ namespace Scrapyard.UnitTests.Reports
             Assert.Contains("Weight  1 [direct]", Inspection.Show(Example("Weight=\"2\"", "Weight=\"1\""), CommandField.Theme, "Depot", null).Text);
             Assert.Contains("NothingWeight  0 [direct]", Inspection.Show(Example("NothingWeight=\"1\"", "NothingWeight=\"0\""), CommandField.Pool, "Sheds", null).Text);
             Assert.Contains("Weight 1 [direct]", Inspection.Show(Example("Ref=\"Bay\" />", "Ref=\"Bay\" Weight=\"1\" />"), CommandField.Pool, "Sheds", null).Text);
-            Assert.Contains("Pool profile  Complete/Building", Inspection.Show(CompleteContentTests.Load(), CommandField.Structure, "Tower", null).Text);
-            Assert.Contains("cleared", Inspection.Show(CompleteContentTests.Load(), CommandField.Structure, "Fence", null).Text);
+            Assert.Contains("Pool profile  Complete/Building", Inspection.Show(CompleteContent.Load(), CommandField.Structure, "Tower", null).Text);
+            Assert.Contains("cleared", Inspection.Show(CompleteContent.Load(), CommandField.Structure, "Fence", null).Text);
         }
 
         [Theory]

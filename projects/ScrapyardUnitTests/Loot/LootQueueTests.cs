@@ -1556,7 +1556,7 @@ namespace Scrapyard.UnitTests.Loot
             Assert.Equal(new[] { "Scrapyard: error: loot: cluster 1: no usable container type 'Bad'", Summary(1, 0, 2, 0) }, _lines);
         }
 
-        // --- the last round: calls back, guards, exceptions ---------------------------------
+        // --- calls back, guards, exceptions -------------------------------------------------
 
         // Outcomes whose reading of an index calls back.
         private sealed class CallingBackOutcomes : IList<PieceOutcome>

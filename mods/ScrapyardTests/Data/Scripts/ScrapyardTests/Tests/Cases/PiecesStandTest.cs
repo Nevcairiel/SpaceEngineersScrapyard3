@@ -173,7 +173,7 @@ namespace Scrapyard.Tests.Cases
 
             // The first site of the recorded plans.
             _terrain = new PlanetTerrain(planet);
-            _frame = new MapFrame(_terrain, planet.WorldMatrix.Translation + Vector3D.Normalize(new Vector3D(-0.752, 0.245, -0.036)) * planet.AverageRadius);
+            _frame = new MapFrame(_terrain, planet.WorldMatrix.Translation + Vector3D.Normalize(TestSites.Farm) * planet.AverageRadius);
             return null;
         }
 
@@ -325,7 +325,7 @@ namespace Scrapyard.Tests.Cases
             Log(text);
         }
 
-        // Review Focus 4: one prefab used by two jobs at once.
+        // One prefab used by two jobs at once.
         private IEnumerable<string> TwicePart()
         {
             StructureDef truck = Structure(Truck);
@@ -374,7 +374,7 @@ namespace Scrapyard.Tests.Cases
             Took("two trucks at once, the second", second);
         }
 
-        // Review Focus 4: more pieces at once than there are placeholders free. 25 of the 30
+        // More pieces at once than there are placeholders free. 25 of the 30
         // are held here, so 35 fences go through the 5 that are left.
         private IEnumerable<string> ManyPart()
         {
@@ -433,7 +433,7 @@ namespace Scrapyard.Tests.Cases
             yield return PlaceholdersFree();
         }
 
-        // Review Focus 2: a prefab that is not as it was measured.
+        // A prefab that is not as it was measured.
         private IEnumerable<string> FailurePart()
         {
             StructureDef truck = Structure(Truck);
@@ -468,7 +468,7 @@ namespace Scrapyard.Tests.Cases
             yield return PlaceholdersFree();
         }
 
-        // Review Focus 2: the game creates fewer grids than the piece has. A grid whose blocks
+        // The game creates fewer grids than the piece has. A grid whose blocks
         // are all removed though its measure says one is left stays in the builders, and the
         // game hands back one grid less.
         private IEnumerable<string> FewerPart()
@@ -507,7 +507,7 @@ namespace Scrapyard.Tests.Cases
             yield return PlaceholdersFree();
         }
 
-        // Review Focus 3: the session ends while a job runs. A runner of its own is unloaded
+        // The session ends while a job runs. A runner of its own is unloaded
         // at several points of a job: once as soon as the game is spawning the piece, then one
         // to six ticks in, which also catches the piece while its grids are made on a worker.
         // This is a runner unloaded in a running session. When a session really ends, the game

@@ -147,7 +147,7 @@ namespace Scrapyard.Tests.Cases
 
             // Cleared before the spawn: ice in one Freight block, grain in the other, a story with each.
             var spawn = new Spawned();
-            foreach (string step in SpawnAndFill(first, LootCase.FirstSite, "[]", "[]", spawn))
+            foreach (string step in SpawnAndFill(first, TestSites.LootFirst, "[]", "[]", spawn))
                 yield return step;
             if (spawn.Record == null)
                 yield break;
@@ -160,7 +160,7 @@ namespace Scrapyard.Tests.Cases
 
             // What the prefab gives and ice in one, what the prefab gives alone in the other.
             spawn = new Spawned();
-            foreach (string step in SpawnAndFill(second, LootCase.SecondSite, LootCase.Freight2Prefab, LootCase.Freight3Prefab, spawn))
+            foreach (string step in SpawnAndFill(second, TestSites.LootSecond, LootCase.Freight2Prefab, LootCase.Freight3Prefab, spawn))
                 yield return step;
             if (spawn.Record == null)
                 yield break;

@@ -12,8 +12,7 @@ using Scrapyard.Engine.Content;
 using Scrapyard.Engine.Content.Definitions;
 using Scrapyard.Engine.Content.Schema;
 using Scrapyard.Engine.Content.Xml;
-using Scrapyard.Engine.Prefabs;
-using Scrapyard.UnitTests.Prefabs;
+using Scrapyard.Tests;
 using VRageMath;
 using Xunit;
 
@@ -26,11 +25,6 @@ namespace Scrapyard.UnitTests.Content
     /// </summary>
     public class CompleteContentTests
     {
-        private static readonly string Content = Path.Combine(RepositoryPaths.Root, "projects", "ScrapyardUnitTests", "Content");
-        private static readonly string Folder = Path.Combine(Content, "Complete");
-        private static readonly string Examples = Path.Combine(Content, "SchemaExamples");
-        private static readonly string[] ModFolders = { "Complete", "CompleteAddOn" };
-
         // Known names that no content can use without a message: an anchor is a slot, but
         // the only placement it may state is a line, and Required says nothing on it.
         private static readonly string[] NeverValid = { "Anchor/Scatter", "Anchor/Pinned", "Anchor/Required" };
@@ -38,96 +32,45 @@ namespace Scrapyard.UnitTests.Content
         // Fields that are only set when something is wrong with the content.
         private static readonly string[] OnlySetOnMistakes = { "PoolDef.LostEntries" };
 
-        internal static ContentRegistry Load()
-        {
-            var files = new FolderContentFiles();
-            foreach (string mod in ModFolders)
-                files.AddMod(Path.Combine(Folder, mod));
-            return ContentLoader.Load(files, Prefabs());
-        }
-
-        internal static ContentRegistry LoadSchemaExamples()
-        {
-            var files = new FolderContentFiles();
-            files.AddMod(Examples);
-            return ContentLoader.Load(files, FakeGameData.For(
-                File.ReadAllText(Path.Combine(Examples, ContentFileReader.ManifestPath)),
-                File.ReadAllText(Path.Combine(Examples, "Scrapyard", "More.xml"))));
-        }
-
-        // Three prefabs built by hand, so that every part of a measure has a value somewhere;
-        // every other name gives one dynamic large grid with the blocks the loot rules name.
-        private static FakeGameData Prefabs()
-        {
-            string[] xml = Directory.GetFiles(Folder, "*.xml", SearchOption.AllDirectories).Select(File.ReadAllText).ToArray();
-            return FakeGameData.For(xml)
-                // One dynamic grid, which ForceStatic makes static; one block goes with StripA.
-                // The reactor is what its own loot fills.
-                .With(new PrefabBuilder("Hangar Prefab")
-                    .Grid().Armor(0, 0, 0).Block("Reactor", "LargeReactor", 1, 0, 0).Armor(0, 0, 1)
-                    .Block("CargoContainer", "Small", 0, 1, 0, b => b.Name = "DeleteMe")
-                    .Build())
-                // A static grid that loses its Remote Control and one named block, keeps a
-                // block with a computer, and holds a small grid 10 m up. The oxygen generator
-                // and the locker are what its loot fills.
-                .With(new PrefabBuilder("Silo Prefab")
-                    .Grid(isStatic: true).Block("OxygenGenerator", "", 0, 0, 0)
-                    .Remote(1, 0, 0, b => b.Subtype = "SmallRemote")
-                    .Block("CargoContainer", "Small", 2, 0, 0, b => b.Name = "DeleteMe")
-                    .Block("Locker", "", 0, 1, 0, b => b.HasComputer = true)
-                    .Grid(large: false, saved: MatrixD.CreateTranslation(0, 10, 0)).Armor(0, 0, 0)
-                    .Link(0, 1, new Vector3I(0, 2, 0), new Vector3I(0, 1, 0))
-                    .Build())
-                // Its orientation is that of a Remote Control that StripB removes. The main grid
-                // is the second in the file; the first is one small block inside the tank.
-                .With(new PrefabBuilder("Tank Prefab")
-                    .Grid(large: false).Armor(0, 0, 0)
-                    .Grid().Armor(0, 0, 0).Armor(0, 0, 1)
-                    .Remote(0, 1, 0, b => { b.Subtype = "SmallRemote"; b.Name = "Front"; b.Forward = Base6Directions.Direction.Right; })
-                    .Build());
-        }
-
         [Fact]
         public void TheRegistryHoldsWhatTheFilesSay()
         {
-            Compare(Folder, "Expected", new Dump().Of(Load()));
+            Compare(CompleteContent.Folder, "Expected", new Dump().Of(CompleteContent.Load()));
         }
 
         [Fact]
         public void TheRegistryHoldsWhatTheSchemaExamplesSay()
         {
-            Compare(Examples, "Expected", new Dump().Of(LoadSchemaExamples()));
+            Compare(CompleteContent.Examples, "Expected", new Dump().Of(CompleteContent.LoadSchemaExamples()));
         }
 
         [Fact]
         public void CompleteValuesKeepTheirSources()
         {
-            Compare(Folder, "Origins", OriginsOf(Load()));
+            Compare(CompleteContent.Folder, "Origins", OriginsOf(CompleteContent.Load()));
         }
 
         [Fact]
         public void SchemaExampleValuesKeepTheirSources()
         {
-            Compare(Examples, "Origins", OriginsOf(LoadSchemaExamples()));
+            Compare(CompleteContent.Examples, "Origins", OriginsOf(CompleteContent.LoadSchemaExamples()));
         }
 
         private static void Compare(string folder, string name, string actual)
         {
             string expectedPath = Path.Combine(folder, name + ".txt");
             string expected = File.Exists(expectedPath) ? File.ReadAllText(expectedPath).Replace("\r\n", "\n") : null;
+            string actualPath = Path.Combine(AppContext.BaseDirectory, Path.GetFileName(folder) + "." + name + ".Actual.txt");
+            ActualText.Keep(actualPath, actual, expected != actual);
             if (expected == actual)
                 return;
 
-            string actualPath = Path.Combine(AppContext.BaseDirectory, Path.GetFileName(folder) + "." + name + ".Actual.txt");
-            File.WriteAllText(actualPath, actual);
             if (expected == null)
                 Assert.Fail("Missing " + expectedPath + ". Check the actual text in " + actualPath + " against the content files.");
 
             string[] expectedLines = expected.Split('\n');
             string[] actualLines = actual.Split('\n');
-            int line = 0;
-            while (line < expectedLines.Length && line < actualLines.Length && expectedLines[line] == actualLines[line])
-                line++;
+            int line = RecordedText.FirstDifference(expectedLines, actualLines, null);
             Assert.Fail(expectedPath + " differs at line " + (line + 1) + ":\n  expected: "
                 + (line < expectedLines.Length ? expectedLines[line] : "(end)") + "\n  actual:   " + (line < actualLines.Length ? actualLines[line] : "(end)")
                 + "\nThe whole actual text is in " + actualPath + ". Check every changed line against the content files before copying it over the expected text.");
@@ -136,7 +79,7 @@ namespace Scrapyard.UnitTests.Content
         [Fact]
         public void TheContentLoadsWithoutErrors()
         {
-            ContentRegistry registry = Load();
+            ContentRegistry registry = CompleteContent.Load();
 
             Assert.Empty(registry.Log.Messages);
             Assert.Equal(0, registry.Disabled);
@@ -148,7 +91,7 @@ namespace Scrapyard.UnitTests.Content
             var attributes = new HashSet<string>();
             var children = new HashSet<string>();
             var withText = new HashSet<string>();
-            foreach (string file in Directory.GetFiles(Folder, "*.xml", SearchOption.AllDirectories))
+            foreach (string file in Directory.GetFiles(CompleteContent.Folder, "*.xml", SearchOption.AllDirectories))
             {
                 foreach (XElement element in XDocument.Load(file).Descendants())
                 {
@@ -178,7 +121,7 @@ namespace Scrapyard.UnitTests.Content
         [Fact]
         public void SchemaExamplesLoadWithHintsAndResolveTheDocumentedOverrides()
         {
-            var registry = LoadSchemaExamples();
+            var registry = CompleteContent.LoadSchemaExamples();
             Assert.Empty(registry.Log.Messages.Select(m => m.ToString()));
             Assert.Equal(0, registry.Disabled);
             var yard = registry.Themes["Workshop/Yard"];
@@ -206,7 +149,7 @@ namespace Scrapyard.UnitTests.Content
         [Fact]
         public void CompleteExamplesDistinguishDeclaredFallbacksFromActualSources()
         {
-            var registry = Load();
+            var registry = CompleteContent.Load();
             var farm = registry.Themes["Complete/Farm"];
             Assert.Equal(OriginKind.Extension, farm.Slots.Last().Origins.Declaration.Kind);
             Assert.Equal(OriginKind.Direct, farm.Origins["Signal.Label"].Kind);
@@ -222,7 +165,7 @@ namespace Scrapyard.UnitTests.Content
         public void EveryFieldOfTheDefinitionsGetsAValueFromTheContent()
         {
             var dump = new Dump();
-            dump.Of(Load());
+            dump.Of(CompleteContent.Load());
 
             Assert.Empty(dump.Fields.Where(f => !f.Value && !OnlySetOnMistakes.Contains(f.Key)).Select(f => f.Key).OrderBy(n => n, StringComparer.Ordinal));
         }

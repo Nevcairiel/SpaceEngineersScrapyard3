@@ -23,6 +23,9 @@ namespace Scrapyard.Tests.Cases
         private const string ActualFile = "PrefabMeasures.Actual.txt";
         private const string TestMod = "ScrapyardTests";
 
+        // A line past the end of either text: what it compares as, and what the message shows.
+        private const string End = "(the end)";
+
         private static readonly string[] Mods = { "ScrapyardExample/", "ScrapyardExampleAddOn/" };
         private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
 
@@ -57,23 +60,24 @@ namespace Scrapyard.Tests.Cases
             string actual = Describe(registry);
             string[] want = expected.Replace("\r\n", "\n").TrimEnd('\n').Split('\n');
             string[] have = actual.TrimEnd('\n').Split('\n');
-            string structure = "";
-            for (int i = 0; i < want.Length || i < have.Length; i++)
-            {
-                string wanted = i < want.Length ? want[i] : "(the end)";
-                string had = i < have.Length ? have[i] : "(the end)";
-                if (had.StartsWith("Structure ", System.StringComparison.Ordinal))
-                    structure = " (" + had + ")";
-                if (wanted == had)
-                    continue;
+            int line = RecordedText.FirstDifference(want, have, End);
+            if (line < 0)
+                return null;
 
-                using (TextWriter writer = MyAPIGateway.Utilities.WriteFileInLocalStorage(ActualFile, typeof(PrefabMeasuresTest)))
-                    writer.Write(actual);
-                return "line " + (i + 1).ToString(Invariant) + structure + " is \"" + had + "\", expected \"" + wanted
-                    + "\". The whole text is in " + ActualFile + " in the mod's storage";
+            // The structure the differing line belongs to: the last one named up to it.
+            string structure = "";
+            for (int i = 0; i <= line && i < have.Length; i++)
+            {
+                if (have[i].StartsWith("Structure ", System.StringComparison.Ordinal))
+                    structure = " (" + have[i] + ")";
             }
 
-            return null;
+            string wanted = line < want.Length ? want[line] : End;
+            string had = line < have.Length ? have[line] : End;
+            using (TextWriter writer = MyAPIGateway.Utilities.WriteFileInLocalStorage(ActualFile, typeof(PrefabMeasuresTest)))
+                writer.Write(actual);
+            return "line " + (line + 1).ToString(Invariant) + structure + " is \"" + had + "\", expected \"" + wanted
+                + "\". The whole text is in " + ActualFile + " in the mod's storage";
         }
 
         private static string ReadExpected()

@@ -23,62 +23,6 @@ namespace Scrapyard.UnitTests.Directing
         private const int Founder = 42;
         private const long Player = 7;
 
-        /// <summary>A site check whose answer the test gives; it notes every candidate it is asked about.</summary>
-        internal sealed class FakeCheck : ISiteCheck
-        {
-            private readonly Func<SiteCandidate, string> _refuse;
-
-            public FakeCheck(string name, Func<SiteCandidate, string> refuse = null)
-            {
-                Name = name;
-                _refuse = refuse ?? (c => null);
-            }
-
-            public string Name { get; private set; }
-
-            /// <summary>Copies of what it was asked, in order.</summary>
-            public readonly List<SiteCandidate> Asked = new List<SiteCandidate>();
-
-            public string Refuse(SiteCandidate candidate)
-            {
-                Asked.Add(new SiteCandidate
-                {
-                    Job = candidate.Job,
-                    Player = candidate.Player,
-                    Planet = candidate.Planet,
-                    Theme = candidate.Theme,
-                    Centre = candidate.Centre,
-                    Radius = candidate.Radius,
-                    Plan = candidate.Plan,
-                });
-                return _refuse(candidate);
-            }
-
-            public IEnumerable<SiteCandidate> AtCandidates
-            {
-                get { return Asked.Where(c => c.Plan == null); }
-            }
-        }
-
-        internal sealed class FakeFactions : IFactions
-        {
-            public readonly Dictionary<string, long> Founders = new Dictionary<string, long>();
-            public Exception Throws;
-
-            /// <summary>Called when asked, before the answer. Null: nothing.</summary>
-            public Action Asked;
-
-            public long? FounderOf(string tag)
-            {
-                if (Asked != null)
-                    Asked();
-                if (Throws != null)
-                    throw Throws;
-                long founder;
-                return Founders.TryGetValue(tag, out founder) ? founder : (long?)null;
-            }
-        }
-
         /// <summary>Another terrain whose ground is no number for its first calls, or that throws at one call.</summary>
         private sealed class TrickTerrain : FakeTerrain
         {
@@ -1063,7 +1007,7 @@ namespace Scrapyard.UnitTests.Directing
             Assert.Equal(PlacementState.Spawned, job.State);
         }
 
-        // --- what throws (Review Focus 4) ----------------------------------------------------
+        // --- what throws ---------------------------------------------------------------------
 
         private void AssertFailedUnexpectedly(PlacementJob job, string message)
         {
@@ -1181,7 +1125,7 @@ namespace Scrapyard.UnitTests.Directing
             Assert.Equal(0, Errors());
         }
 
-        // --- review: cancelled from within what the job calls ----------------------------
+        // --- cancelled from within what the job calls ------------------------------------
 
         private void AssertCancelledFromWithin(PlacementJob job)
         {
@@ -1295,7 +1239,7 @@ namespace Scrapyard.UnitTests.Directing
             Assert.Empty(check.Asked);
         }
 
-        // --- review: points that mean nothing ----------------------------------------------
+        // --- points that mean nothing ------------------------------------------------------
 
         [Fact]
         public void APlayerAtThePlanetsCentreGivesCandidatesThatAreNotGivenToTheTerrain()
@@ -1329,7 +1273,7 @@ namespace Scrapyard.UnitTests.Directing
             Assert.Equal(0, Errors());
         }
 
-        // --- review: what throws after the end, and an exception whose text throws ---------
+        // --- what throws after the end, and an exception whose text throws -----------------
 
         private sealed class BadTextException : Exception
         {
@@ -1403,7 +1347,7 @@ namespace Scrapyard.UnitTests.Directing
             Assert.Single(_log, line => line == "Scrapyard: error: director: job 3 for player 7 failed unexpectedly: BadTextException (its text could not be read)");
         }
 
-        // --- review: what nothing held before -----------------------------------------------
+        // --- the planet, the reservation, the draws, unrollable themes, zero limits, a throwing log ---
 
         [Fact]
         public void PlanetIsThePlanetGiven()
@@ -1638,7 +1582,7 @@ namespace Scrapyard.UnitTests.Directing
             Assert.Empty(_spawned);
         }
 
-        // --- second review ----------------------------------------------------------------
+        // --- calls from within, budgets, one-line reasons and rejected plans --------------
 
         /// <summary>A check whose name is asked for calls the test back.</summary>
         private sealed class NamingCheck : ISiteCheck
@@ -2019,7 +1963,7 @@ namespace Scrapyard.UnitTests.Directing
             Assert.Empty(_reservations.All);
         }
 
-        // --- third review -----------------------------------------------------------------
+        // --- the work a step counts, and exceptions whose text calls back -----------------
 
         /// <summary>
         /// What the job's steps should give, worked out here from PlanJob stepped in one call
@@ -2092,21 +2036,6 @@ namespace Scrapyard.UnitTests.Directing
             return steps;
         }
 
-        /// <summary>
-        /// A hut with 200 carts pinned on its roof, the last required: every cart after the
-        /// first overlaps it, so every plan is rejected after 199 spots that take no sample.
-        /// </summary>
-        internal static ThemeDef Junk(PlanContent content, string id = "Junk", int carts = 200)
-        {
-            content.Structure("Cart", PlanBuilder.Box(2, 2, 2));
-            var slots = new SlotDef[carts];
-            for (int i = 0; i < slots.Length; i++)
-                slots[i] = PlanContent.Slot("Cart", PlanContent.Pinned(0, 4, 0), required: i == slots.Length - 1);
-            ThemeDef theme = content.Theme(id, PlanContent.Slot("Hut"), slots);
-            theme.Owner = "SPRT";
-            return theme;
-        }
-
         // The most one spot of the junk's plan costs: the hut's, the first.
         private int JunkSpotAtMost(ThemeDef junk)
         {
@@ -2119,7 +2048,7 @@ namespace Scrapyard.UnitTests.Directing
         [Fact]
         public void SpotsWithoutASampleAreWorkAndEndTheStepNearItsBudget()
         {
-            ThemeDef junk = Junk(_content);
+            ThemeDef junk = JunkTheme.Junk(_content);
             PlacementJob job = Job();
 
             int work = job.Step(500);

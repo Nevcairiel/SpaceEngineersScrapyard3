@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using Scrapyard.Engine.Planning;
+using Scrapyard.Tests;
 using VRageMath;
 using Xunit;
 
@@ -97,21 +98,20 @@ namespace Scrapyard.UnitTests.Planning
         /// <summary>
         /// Holds plans as text against the ones recorded in Planning/Recorded. When they
         /// differ, what was planned is written beside the test assembly, to be looked at
-        /// and, if the change is meant, copied over the recorded text.
+        /// and, if the change is meant, copied over the recorded text; when they don't, a
+        /// file left there before is removed.
         /// </summary>
         public static void AssertRecorded(string name, string plans)
         {
             string file = Path.Combine(RepositoryPaths.Root, "projects", "ScrapyardUnitTests", "Planning", "Recorded", name);
             string[] expected = File.ReadAllText(file).Replace("\r\n", "\n").Split('\n');
             string[] actual = plans.Split('\n');
-            int line = 0;
-            while (line < expected.Length && line < actual.Length && expected[line] == actual[line])
-                line++;
-            if (line == expected.Length && line == actual.Length)
+            int line = RecordedText.FirstDifference(expected, actual, null);
+            string actualPath = Path.Combine(AppContext.BaseDirectory, Path.GetFileNameWithoutExtension(name) + ".Actual.txt");
+            ActualText.Keep(actualPath, plans, line >= 0);
+            if (line < 0)
                 return;
 
-            string actualPath = Path.Combine(AppContext.BaseDirectory, Path.GetFileNameWithoutExtension(name) + ".Actual.txt");
-            File.WriteAllText(actualPath, plans);
             Assert.Fail("The plans are not what Planning/Recorded/" + name + " says. First difference at line " + (line + 1) + ":\n  expected: "
                 + (line < expected.Length ? expected[line] : "(end)") + "\n  actual:   " + (line < actual.Length ? actual[line] : "(end)")
                 + "\nThe whole actual text is in " + actualPath + ". A plan only changes when a rule or the order of the random draws does: copy it over the recorded text only when that was meant.");

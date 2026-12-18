@@ -51,12 +51,12 @@ namespace Scrapyard.UnitTests.Directing
         private readonly PlanContent _content = new PlanContent();
         private readonly DirectorSettings _settings = new DirectorSettings();
         private readonly ClusterTable _table = new ClusterTable();
-        private readonly DirectorTests.FakeWorld _world = new DirectorTests.FakeWorld();
+        private readonly FakeWorld _world = new FakeWorld();
         private readonly List<ISiteCheck> _gameChecks = new List<ISiteCheck>();
         private readonly List<string> _log = new List<string>();
         private readonly List<Spawned> _spawns = new List<Spawned>();
         private readonly FakePieceFactory _factory = new FakePieceFactory();
-        private readonly DirectorTests.CountingRandom _master = new DirectorTests.CountingRandom(1);
+        private readonly CountingRandom _master = new CountingRandom(1);
         private readonly ThemeDef _camp;
         private Director _director;
 
@@ -77,7 +77,7 @@ namespace Scrapyard.UnitTests.Directing
             {
                 if (_director == null)
                 {
-                    var factions = new PlacementJobTests.FakeFactions { Founders = { { "SPRT", 42 } } };
+                    var factions = new FakeFactions { Founders = { { "SPRT", 42 } } };
                     _director = new Director(_content.Registry, _table, _world, factions, _gameChecks, Spawn, _settings, _master, _log.Add);
                 }
 
@@ -681,7 +681,7 @@ namespace Scrapyard.UnitTests.Directing
         [Fact]
         public void AJobTryingCandidatesOfTheLiveSettings()
         {
-            _gameChecks.Add(new PlacementJobTests.FakeCheck("grids", c => "a grid"));
+            _gameChecks.Add(new FakeCheck("grids", c => "a grid"));
             QueuedJob(7);
             Tick();
 
@@ -791,6 +791,20 @@ namespace Scrapyard.UnitTests.Directing
                 expected.Add("P" + id + New);
             expected.Add(NoThemes);
             Assert.Equal(expected, Status());
+        }
+
+        [Fact]
+        public void NineNewPlayersAreAllListedByIdAndGetNoRecord()
+        {
+            for (long id = 1; id <= 9; id++)
+                Put(Player(id, OnA(0)));
+
+            var expected = new List<string> { On0 };
+            for (long id = 1; id <= 9; id++)
+                expected.Add("P" + id + New);
+            expected.Add(NoThemes);
+            Assert.Equal(expected, Status());
+            Assert.Empty(D.Players);
         }
 
         // One player with a job, the other waiting for the slot; then both with a job of the

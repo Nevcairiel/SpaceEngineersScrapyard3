@@ -9,8 +9,6 @@ namespace Scrapyard.UnitTests.Prefabs
     /// <summary>The game's prefabs and definitions, as a test says they are.</summary>
     public sealed class FakeGameData : IGameData
     {
-        private const string TypePrefix = "MyObjectBuilder_";
-
         private readonly Dictionary<string, PrefabData> _prefabs = new Dictionary<string, PrefabData>();
         private readonly HashSet<string> _unreadable = new HashSet<string>();
         private readonly HashSet<string> _failing = new HashSet<string>();
@@ -47,7 +45,7 @@ namespace Scrapyard.UnitTests.Prefabs
                 {
                     Match type = Regex.Match(block.Value, "\\bType=\"([^\"]*)\"");
                     Match subtype = Regex.Match(block.Value, "\\bSubtype=\"([^\"]*)\"");
-                    string entry = TypeName(type.Groups[1].Value) + "/" + subtype.Groups[1].Value;
+                    string entry = BlockRemoval.TypeName(type.Groups[1].Value) + "/" + subtype.Groups[1].Value;
                     if (type.Success && !game.AnyPrefabBlocks.Contains(entry))
                         game.AnyPrefabBlocks.Add(entry);
                 }
@@ -92,7 +90,7 @@ namespace Scrapyard.UnitTests.Prefabs
 
         public FakeGameData WithBlock(string type, string subtype)
         {
-            type = TypeName(type);
+            type = BlockRemoval.TypeName(type);
             _blocks.Add(type);
             _blocks.Add("/" + subtype);
             _blocks.Add(type + "/" + subtype);
@@ -127,7 +125,7 @@ namespace Scrapyard.UnitTests.Prefabs
 
         public bool HasBlockType(string type, string subtype)
         {
-            return AnyPrefab || AnyDefinition || _blocks.Contains((type == null ? "" : TypeName(type)) + (subtype == null ? "" : "/" + subtype));
+            return AnyPrefab || AnyDefinition || _blocks.Contains((type == null ? "" : BlockRemoval.TypeName(type)) + (subtype == null ? "" : "/" + subtype));
         }
 
         private PrefabData Any(string name)
@@ -143,11 +141,6 @@ namespace Scrapyard.UnitTests.Prefabs
             var prefab = new PrefabData { Name = name };
             prefab.Grids.Add(grid);
             return prefab;
-        }
-
-        private static string TypeName(string type)
-        {
-            return type.StartsWith(TypePrefix, StringComparison.Ordinal) ? type.Substring(TypePrefix.Length) : type;
         }
     }
 }

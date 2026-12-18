@@ -744,7 +744,7 @@ namespace Scrapyard.UnitTests.Planning
             }
         }
 
-        // --- what the reviews of the phase found untested -----------------------------------------
+        // --- the offset's height, a spot without a sample, and loose pieces side by side ----------
 
         [Fact]
         public void OnTheGroundTheHeightOfTheOffsetIsNotUsed()
