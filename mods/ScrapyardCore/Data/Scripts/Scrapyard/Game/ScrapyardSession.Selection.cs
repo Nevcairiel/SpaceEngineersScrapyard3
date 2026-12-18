@@ -15,6 +15,7 @@ namespace Scrapyard.Game
     {
         private SelectionAccess _selectionAccess;
         private SelectionService _selection;
+        private GroundService _ground;
         private readonly Guard _selectionGuard = new Guard("authoring selection");
 
         // The local path has no caller-supplied identity and never consults the signal peer.
@@ -48,7 +49,12 @@ namespace Scrapyard.Game
         private void StartSelection()
         {
             StartSelectionAccess();
-            _selection = new SelectionService(new SelectionWorld(_selectionAccess, _world), Content, Tracking.Table);
+            var world = new SelectionWorld(_selectionAccess, _world);
+            _selection = new SelectionService(world, Content, Tracking.Table);
+            _ground = new GroundService(_selection, world.GroundAt, World)
+            {
+                Fault = ex => _selectionGuard.Caught(ex, _updates)
+            };
         }
 
         private MeasureClient _measureClient;
@@ -121,7 +127,11 @@ namespace Scrapyard.Game
                 (id, bytes) => !_unloaded && _reportsListening &&
                     MyAPIGateway.Multiplayer.SendMessageTo(ReportWire.Channel, bytes, id, true),
                 ex => _selectionGuard.Caught(ex, _updates));
-            Commands.AccessLost = _measureServer.Revoke;
+            Commands.AccessLost = id =>
+            {
+                try { _ground?.Revoke(id); }
+                finally { _measureServer.Revoke(id); }
+            };
             _measureServer.TraceHit = (action, role) =>
             {
                 if (_log != null && _log.Debug)
@@ -142,6 +152,9 @@ namespace Scrapyard.Game
             try { _measureServer?.Unload(); }
             catch (Exception e) { _selectionGuard.Caught(e, _updates); }
             _measureServer = null;
+            try { _ground?.Unload(); }
+            catch (Exception e) { _selectionGuard.Caught(e, _updates); }
+            _ground = null;
             try { _selection?.Unload(); }
             catch (Exception e) { _selectionGuard.Caught(e, _updates); }
             _selection = null;

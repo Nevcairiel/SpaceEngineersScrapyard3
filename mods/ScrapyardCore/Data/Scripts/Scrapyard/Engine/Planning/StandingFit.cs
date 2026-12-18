@@ -102,7 +102,15 @@ namespace Scrapyard.Engine.Planning
                     sampled = earlier;
                     trace.Obstruction = peak;
                 }
-                else trace.Count = 0;
+                else
+                {
+                    // Preserve the failed rectangle's code and cost, but never
+                    // expose the zero-fill pose as the requested placement.
+                    sampled.World = earlier.World;
+                    sampled.Bottom = earlier.Bottom;
+                    sampled.Limit = earlier.Limit;
+                    trace.Count = 0;
+                }
                 return null;
             }
 

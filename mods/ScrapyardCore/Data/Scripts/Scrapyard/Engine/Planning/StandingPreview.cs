@@ -19,6 +19,7 @@ namespace Scrapyard.Engine.Planning
         private PieceStand.Traversal _traversal;
         private Vector3D[] _buffer;
         private Standing _standing;
+        private bool _faulted;
 
         public bool Complete { get; private set; }
         public Standing? Result => Complete ? _standing : (Standing?)null;
@@ -53,11 +54,12 @@ namespace Scrapyard.Engine.Planning
             {
                 if (work + 2 > MostCalls || rectangles > (MostCalls - 2) / 9)
                 {
-                    _standing.Code = StandingFailure.Oversized;
+                    _standing.Code = StandingFailure.Budget;
                     _standing.Failure = "the ground under it would exceed the total terrain sample budget";
                     Complete = true;
                     return;
                 }
+                _trace.Requested = _requested;
                 _trace.Grids = new SmallStanding[rectangles];
                 int index = 0;
                 for (int i = 0; i < rectangles; i++)
@@ -125,15 +127,28 @@ namespace Scrapyard.Engine.Planning
         {
             if (!Complete && calls >= 0 && reductions >= 0)
             {
-                Complete = _traversal.Advance(_terrain, _frame, _structure, Vector2D.Zero, _heading,
-                    false, _trace, _buffer, ref calls, ref reductions, ref _standing);
-                if (Complete)
+                if (_faulted) throw new InvalidOperationException("The ground preview failed.");
+                try
                 {
-                    _buffer = null;
-                    // The sampling cursor also holds the active surface array.
-                    _traversal = default(PieceStand.Traversal);
+                    if (!_traversal.Advance(_terrain, _frame, _structure, Vector2D.Zero, _heading,
+                        false, _trace, _buffer, ref calls, ref reductions, ref _standing)) return false;
                     if (_trace.Grids != null)
                         Fit = StandingFit.Complete(_structure, _site, _heading, _trace, _requested, ref _standing);
+                    Complete = true;
+                }
+                catch
+                {
+                    _faulted = true;
+                    throw;
+                }
+                finally
+                {
+                    if (Complete || _faulted)
+                    {
+                        _buffer = null;
+                        // The sampling cursor also holds the active surface array.
+                        _traversal = default(PieceStand.Traversal);
+                    }
                 }
             }
             return Complete;
@@ -151,6 +166,7 @@ namespace Scrapyard.Engine.Planning
         public Vector3D? Obstruction;
         internal SmallStanding[] Grids;
         internal GroundFit Primary;
+        internal float Requested;
         public bool Thinned => Count < Total;
 
         internal void Capture(PieceMeasure piece, Vector3D ground, Vector3D up, Vector3D right, Vector3D forward,

@@ -579,6 +579,8 @@ namespace Scrapyard.Game
                 return;
             _updates++;
             _log?.Update(_updates);
+            try { _ground?.Update(); }
+            catch (Exception e) { _selectionGuard.Caught(e, _updates); }
             try { _tool?.Update(); }
             catch (Exception e) { _toolGuard.Caught(e, _updates); }
             ListenForReports();

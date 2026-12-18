@@ -3,6 +3,7 @@ using Scrapyard.Engine.Content.Definitions;
 using Scrapyard.Engine.Content.Schema;
 using Scrapyard.Engine.Directing;
 using Scrapyard.Engine.Planning;
+using Scrapyard.Engine.Prefabs;
 using VRageMath;
 
 namespace Scrapyard.Engine.Authoring
@@ -58,6 +59,8 @@ namespace Scrapyard.Engine.Authoring
             trial = new GroundTrial(piece, loaded, burial, offset);
             return null;
         }
+
+        internal PieceMeasure Measure => _definition.Piece;
 
         public long Work(double step)
         {

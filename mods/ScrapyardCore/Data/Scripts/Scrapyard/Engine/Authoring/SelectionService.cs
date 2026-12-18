@@ -107,7 +107,11 @@ namespace Scrapyard.Engine.Authoring
             _table = table;
         }
 
-        private bool Allowed(SelectionOwner owner)
+        internal ISelectionWorld World => _world;
+        internal ContentRegistry Content => _content;
+        internal SelectionLoss MappingLoss(LivePiece identity) => identity.MappingLoss(_table);
+
+        internal bool Allowed(SelectionOwner owner)
         {
             return !_closed && _table != null && _content != null && owner != null && owner.Id != 0
                 && owner.Player != null && owner.Session != null && _world.Allowed(owner);
@@ -186,7 +190,7 @@ namespace Scrapyard.Engine.Authoring
             return new SelectionResult(error);
         }
 
-        private MeasureError Pick(SelectionOwner owner, SelectionRay ray, string use, out LiveGroup group,
+        internal MeasureError Pick(SelectionOwner owner, SelectionRay ray, string use, out LiveGroup group,
             out LivePiece piece, bool suggestParent = false)
         {
             piece = null;
@@ -195,6 +199,26 @@ namespace Scrapyard.Engine.Authoring
             if (!ray.End(out end)) return MeasureError.BadRay;
             return _world.Pick(owner, ray.Origin, end, out group) ??
                 LivePiece.ResolveForSelection(group, use, _content, _table, out piece, suggestParent);
+        }
+
+        internal MeasureError Refresh(IParentWatch watch, LivePiece id, bool suggestParent,
+            out LiveGroup group, out LivePiece parent)
+        {
+            parent = null;
+            var error = _world.Refresh(watch, id.Hit, out group);
+            if (error == null)
+            {
+                // Re-read geometry and membership for the original hit,
+                // without making the picked block a dependency of the whole grid.
+                if (group.Hit != id.Hit) error = MeasureError.GridChanged;
+                else
+                {
+                    group.Cell = id.Cell;
+                    group.Block = id.Block;
+                    error = LivePiece.ResolveForSelection(group, id.Source == FrameSource.LiveOverride ? id.Key : null, _content, _table, out parent, suggestParent: suggestParent);
+                }
+            }
+            return error;
         }
 
         public SelectionResult From(SelectionOwner owner, SelectionRay ray, string use = null)
@@ -240,19 +264,7 @@ namespace Scrapyard.Engine.Authoring
             var id = saved.Identity;
             LiveGroup group;
             LivePiece parent = null, child;
-            error = _world.Refresh(saved.Watch, id.Hit, out group);
-            if (error == null)
-            {
-                // From describes the original pick. Re-read all geometry and membership,
-                // without making the picked block a dependency of the whole grid.
-                if (group.Hit != id.Hit) error = MeasureError.GridChanged;
-                else
-                {
-                    group.Cell = id.Cell;
-                    group.Block = id.Block;
-                    error = LivePiece.ResolveForSelection(group, id.Source == FrameSource.LiveOverride ? id.Key : null, _content, _table, out parent, suggestParent: true);
-                }
-            }
+            error = Refresh(saved.Watch, id, true, out group, out parent);
             if (error != null || !id.SameMapping(parent))
             {
                 bool lostTracking = parent != null && id.OwnerKey != null && parent.OwnerKey == null;

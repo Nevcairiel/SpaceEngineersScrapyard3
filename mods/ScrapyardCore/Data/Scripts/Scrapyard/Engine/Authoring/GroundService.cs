@@ -1,0 +1,230 @@
+using System;
+using System.Collections.Generic;
+using Scrapyard.Engine.Directing;
+using Scrapyard.Engine.Planning;
+using Scrapyard.Engine.Settings;
+using VRageMath;
+
+namespace Scrapyard.Engine.Authoring
+{
+    public enum GroundAction { Inspect, Refresh, Adjust, Copy, Cancel, Clear }
+    public enum GroundStatus { Queued, Busy, Stale, Denied, Failed, Lost, Budget, Cancelled, Cleared, Ready }
+
+    public struct GroundRequest
+    {
+        public GroundAction Action;
+        public long Number, CancelNumber, Revision;
+        public SelectionRay Ray;
+        public float? Offset;
+    }
+
+    // A verified calculation, never permission to write a clipboard.
+    public sealed class GroundReply
+    {
+        public readonly long Number;
+        public readonly GroundStatus Status;
+        public readonly string Error;
+        public long Revision { get; internal set; }
+        public long Planet { get; internal set; }
+        public LivePiece Identity { get; internal set; }
+        public StandingFit Fit { get; internal set; }
+        public StandingTrace Trace { get; internal set; }
+        public Standing Standing { get; internal set; }
+        public Vector3D? Obstruction { get; internal set; }
+        public WheelSurvey Wheels { get; internal set; }
+        public float Offset { get; internal set; }
+        public bool Reused { get; internal set; }
+
+        internal GroundReply(long number, GroundStatus status, string error = null)
+        {
+            Number = number;
+            Status = status;
+            Error = error;
+        }
+    }
+
+    /// <summary>Simulation-thread scheduler shared by host and guest requests.</summary>
+    public sealed partial class GroundService
+    {
+        public const int Capacity = 8, MaxCalls = 500, MaxReductions = 500;
+        public const int Deadline = 600, Cutoff = Deadline - 30;
+
+        private sealed class Target
+        {
+            internal IParentWatch Watch;
+            internal LivePiece Identity;
+            internal long Revision;
+            internal GroundAnchor Anchor;
+            internal StandingFit Fit;
+        }
+
+        private sealed class Author
+        {
+            internal SelectionOwner Owner;
+            internal long Last, NextPick;
+            internal Target Kept;
+            internal Work Pending;
+        }
+
+        private sealed class Work
+        {
+            internal Author Author;
+            internal GroundRequest Request;
+            internal long Due;
+            internal Target Target;
+            internal GroundJob Job;
+            internal int Limit;
+            internal float Burial;
+            internal bool Picking => Request.Action == GroundAction.Inspect;
+        }
+
+        private readonly SelectionService _selection;
+        private readonly Func<Vector3D, PlanetGround> _planet;
+        private readonly WorldSettings _settings;
+        private readonly Dictionary<ulong, Author> _authors = new Dictionary<ulong, Author>();
+        private readonly List<Author> _sweep = new List<Author>();
+        private readonly List<Work> _queue = new List<Work>();
+        private long _tick, _revision;
+        private bool _snapshot, _closed;
+        public int Waiting => _queue.Count;
+        public int Calls { get; private set; }
+        public int Reductions { get; private set; }
+        public Action<ulong, GroundReply> Completed;
+        public Action<ulong, long, SelectionLoss> Invalidated;
+        public Action<Exception> Fault;
+
+        public GroundService(SelectionService selection, Func<Vector3D, PlanetGround> planet, WorldSettings settings)
+        {
+            _selection = selection;
+            _planet = planet;
+            _settings = settings;
+        }
+
+        private int Limit => Math.Min(MaxCalls, _settings.SamplesPerTick);
+
+        // Numbers fence reordered requests within a session. Busy advances only
+        // this fence, never the active ticket or the retained revision.
+        public GroundReply Submit(SelectionOwner owner, GroundRequest request)
+        {
+            long number = request.Number;
+            if (_closed) return new GroundReply(number, GroundStatus.Denied);
+            if (!_selection.Allowed(owner))
+            {
+                Author denied;
+                if (owner != null && _authors.TryGetValue(owner.Id, out denied) && denied.Owner.Same(owner))
+                    Revoke(owner.Id);
+                return new GroundReply(number, GroundStatus.Denied);
+            }
+            Author author;
+            if (_authors.TryGetValue(owner.Id, out author) && !author.Owner.Same(owner))
+            {
+                if (_selection.Allowed(author.Owner)) return new GroundReply(number, GroundStatus.Denied);
+                Revoke(owner.Id);
+                author = null;
+            }
+            if (author == null) _authors.Add(owner.Id, author = new Author { Owner = owner });
+            if (number <= author.Last) return new GroundReply(number, GroundStatus.Stale);
+            author.Last = number;
+            if (request.Action == GroundAction.Clear)
+            {
+                Cancel(author);
+                Drop(author, SelectionLoss.Cleared);
+                return new GroundReply(number, GroundStatus.Cleared);
+            }
+            if (request.Action == GroundAction.Cancel)
+            {
+                if (author.Pending == null || request.CancelNumber != author.Pending.Request.Number)
+                    return new GroundReply(number, GroundStatus.Stale);
+                Cancel(author);
+                return new GroundReply(number, GroundStatus.Cancelled);
+            }
+            bool pick = request.Action == GroundAction.Inspect;
+            if (author.Pending != null || _queue.Count >= Capacity || (pick && (_snapshot || _tick < author.NextPick)))
+                return new GroundReply(number, GroundStatus.Busy);
+            if ((!pick && request.Action != GroundAction.Refresh && request.Action != GroundAction.Adjust &&
+                request.Action != GroundAction.Copy) || (!pick && !request.Offset.HasValue) ||
+                (request.Offset.HasValue && (float.IsNaN(request.Offset.Value) || float.IsInfinity(request.Offset.Value))))
+                return new GroundReply(number, GroundStatus.Failed, "Invalid Ground request.");
+
+            var work = new Work { Author = author, Request = request, Due = _tick + Cutoff };
+            if (pick)
+            {
+                _snapshot = true;
+                author.NextPick = _tick + MeasureServer.PickWindow;
+                LiveGroup group;
+                LivePiece piece;
+                var error = _selection.Pick(owner, request.Ray, null, out group, out piece);
+                if (error != null) return new GroundReply(number, GroundStatus.Failed, error.Detail);
+                GroundTrial trial;
+                string failure = GroundTrial.Create(piece, _selection.Content, _settings.StaticBurial, request.Offset, out trial);
+                if (failure != null) return new GroundReply(number, GroundStatus.Failed, failure);
+                work.Target = new Target { Identity = piece.Identity(), Watch = _selection.World.Watch(group) };
+                if (work.Target.Watch == null) return new GroundReply(number, GroundStatus.Lost, MeasureError.WatchFailed.Detail);
+            }
+            else
+            {
+                if (author.Kept == null || request.Revision != author.Kept.Revision)
+                    return new GroundReply(number, GroundStatus.Stale);
+                work.Target = author.Kept;
+            }
+            try
+            {
+                if (!_selection.Allowed(owner) || Loss(work.Target) != SelectionLoss.None)
+                    return new GroundReply(number, GroundStatus.Lost);
+                _queue.Add(work);
+                author.Pending = work;
+                return new GroundReply(number, GroundStatus.Queued);
+            }
+            finally
+            {
+                if (pick && author.Pending != work) work.Target.Watch.Stop();
+            }
+        }
+
+        private SelectionLoss Loss(Target target)
+        {
+            if (target.Watch.Current) return _selection.MappingLoss(target.Identity);
+            return target.Watch.Cause == SelectionLoss.None ? SelectionLoss.Changed : target.Watch.Cause;
+        }
+
+        private void Cancel(Author author)
+        {
+            var work = author.Pending;
+            if (work == null) return;
+            author.Pending = null;
+            _queue.Remove(work);
+            if (work.Picking) work.Target.Watch.Stop();
+        }
+
+        private void Drop(Author author, SelectionLoss cause)
+        {
+            var old = author.Kept;
+            if (old == null) return;
+            author.Kept = null;
+            old.Watch.Stop();
+            if (!_closed) Invalidated?.Invoke(author.Owner.Id, old.Revision, cause);
+        }
+
+        public void Revoke(ulong id)
+        {
+            Author author;
+            if (!_authors.TryGetValue(id, out author)) return;
+            _authors.Remove(id);
+            try { Cancel(author); }
+            finally { Drop(author, _closed ? SelectionLoss.Unloaded : SelectionLoss.Access); }
+        }
+
+        public void Unload()
+        {
+            _closed = true;
+            Completed = null;
+            Invalidated = null;
+            foreach (var id in new List<ulong>(_authors.Keys))
+            {
+                try { Revoke(id); }
+                catch (Exception ex) { Fault?.Invoke(ex); }
+            }
+            Fault = null;
+        }
+    }
+}

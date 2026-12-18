@@ -7,7 +7,7 @@ using VRageMath;
 
 namespace Scrapyard.Engine.Planning
 {
-    public enum StandingFailure : byte { None, Unreadable, Oversized, Variation, Slope, Reach, SmallGrid }
+    public enum StandingFailure : byte { None, Unreadable, Oversized, Variation, Slope, Reach, SmallGrid, Budget }
     public enum StandingLimit : byte { Offset, Burial, StaticLift, DynamicSink }
 
     /// <summary>How a piece stands at a spot, and whether the ground there allows it.</summary>
@@ -133,6 +133,9 @@ namespace Scrapyard.Engine.Planning
                     if (_grid == 0)
                     {
                         Finish(structure, spot, heading, _ground, _up, _forward, _right, _samples.Fit, ref standing, structure.GroundOffset);
+                        if (trace != null && standing.Code == StandingFailure.Unreadable &&
+                            trace.Grids != null && trace.Requested != structure.GroundOffset)
+                            Finish(structure, spot, heading, _ground, _up, _forward, _right, _samples.Fit, ref standing, trace.Requested);
                         if (trace != null && standing.Code != StandingFailure.Unreadable)
                             trace.Capture(piece, _ground, _up, _right, _forward, ref _samples, ref standing);
                         if (!piece.HasStatic || quick || standing.Failure != null) return true;

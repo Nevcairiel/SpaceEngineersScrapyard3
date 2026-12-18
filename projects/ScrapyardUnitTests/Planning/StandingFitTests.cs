@@ -174,10 +174,15 @@ namespace Scrapyard.UnitTests.Planning
             Assert.Equal(StandingFailure.SmallGrid, job.Result.Value.Code);
             Assert.Equal(19, job.Result.Value.Samples);
             Assert.NotNull(job.Trace.Obstruction);
-            d.GroundOffset = 0;
-            job = Run(t, d);
-            Assert.Null(job.Fit);
-            Assert.Equal(oversized ? StandingFailure.Oversized : StandingFailure.Unreadable, job.Result.Value.Code);
+            d.GroundOffset = -0.75f;
+            foreach (bool fresh in new[] { false, true })
+            {
+                job = Run(t, d, fresh);
+                Assert.Null(job.Fit);
+                Assert.Null(job.Trace);
+                Assert.Equal(oversized ? StandingFailure.Oversized : StandingFailure.Unreadable, job.Result.Value.Code);
+                Same(PieceStand.At(t, frame, d, Vector2D.Zero, 0, false), job.Result.Value);
+            }
         }
 
         [Fact]
@@ -205,6 +210,52 @@ namespace Scrapyard.UnitTests.Planning
             Assert.Equal(3, fit.Check(0).Index);
             Assert.Equal(1.5f, fit.Check(0).Box.Min.Y);
             Assert.Equal(StandingFailure.SmallGrid, fit.Evaluate(-2, out _).Code);
+        }
+
+        [Fact]
+        public void FaultInCompletionCannotExposeOrResumeTheZeroFit()
+        {
+            var d = Building(-1.5f);
+            var t = new FlatTerrain();
+            var job = StandingPreview.ForOffsets(t, new MapFrame(t, Site), d, 0, Site, false);
+            const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance |
+                System.Reflection.BindingFlags.NonPublic;
+            var trace = typeof(StandingPreview).GetField("_trace", flags).GetValue(job);
+            var checks = (SmallStanding[])typeof(StandingTrace).GetField("Grids", flags).GetValue(trace);
+            checks[1] = checks[0];
+            int calls = 500, reductions = 500;
+            Assert.Throws<InvalidOperationException>(() => job.Advance(ref calls, ref reductions));
+            Assert.False(job.Complete);
+            Assert.Null(job.Result);
+            Assert.Null(job.Trace);
+            Assert.Null(job.Fit);
+            Assert.Throws<InvalidOperationException>(() => job.Advance(ref calls, ref reductions));
+        }
+
+        [Fact]
+        public void FreshFitsAlsoReplayOtherDraftsWithVariedBurial()
+        {
+            var random = new Random(421);
+            for (int i = 0; i < 100; i++)
+            {
+                var d = Building((float)(random.NextDouble() * 3 - 1));
+                typeof(StructureDef).GetField("MinimumBurial",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                    .SetValue(d, (float)random.NextDouble());
+                var t = new FlatTerrain();
+                var job = Run(t, d, true);
+                if (job.Fit == null)
+                {
+                    Assert.Equal(StandingFailure.SmallGrid, job.Result.Value.Code);
+                    continue;
+                }
+                foreach (float offset in new[] { -5, -0.8f, 0, 0.25f })
+                {
+                    d.GroundOffset = offset;
+                    Same(PieceStand.At(t, new MapFrame(t, Site), d, Vector2D.Zero, 0, false),
+                        job.Fit.Evaluate(offset, out _));
+                }
+            }
         }
 
         [Fact]
@@ -254,7 +305,7 @@ namespace Scrapyard.UnitTests.Planning
             var t = new FlatTerrain();
             var job = Run(t, d);
             Assert.Null(job.Fit);
-            Assert.Equal(StandingFailure.Oversized, job.Result.Value.Code);
+            Assert.Equal(StandingFailure.Budget, job.Result.Value.Code);
             Assert.Equal(1, t.Calls);
         }
     }

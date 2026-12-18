@@ -32,6 +32,11 @@ namespace Scrapyard.Tests.Cases
         private readonly Dictionary<string, IMyCubeGrid> _grids = new Dictionary<string, IMyCubeGrid>();
         private GameDirectorWorld _planets;
         private SelectionService _service;
+        private GroundService _ground;
+        private GroundReply _reply;
+        private SelectionLoss _lost;
+        private int _calls, _peak, _reductions;
+        private readonly System.Diagnostics.Stopwatch _cost = new System.Diagnostics.Stopwatch();
         private SelectionOwner _owner;
         private MyPlanet _planet;
         private IMyLandingGear _gear;
@@ -46,6 +51,7 @@ namespace Scrapyard.Tests.Cases
             try
             {
                 if (context.Tick == 0) Start();
+                if (context.Tick >= 150 && context.Tick <= 302) CheckGround(context.Tick);
                 if (context.Tick > 10 && context.Tick < 120 && !_gear.IsLocked && _gear.LockMode == SpaceEngineers.Game.ModAPI.Ingame.LandingGearMode.ReadyToLock)
                     _gear.Lock();
                 if (context.Tick == 120 || context.Tick == 300) Check();
@@ -93,6 +99,7 @@ namespace Scrapyard.Tests.Cases
 
         private void Cleanup()
         {
+            _ground?.Unload();
             _service?.Unload();
             _planets?.Unload();
             foreach (var grid in _owned)
@@ -118,6 +125,60 @@ namespace Scrapyard.Tests.Cases
             var side = main.WorldMatrix.Right;
             if (Vector3D.Dot(side, p - main.WorldMatrix.Translation) < 0) side = -side;
             return new SelectionRay(p + side * 2, -side);
+        }
+
+        private void CheckGround(int tick)
+        {
+            _cost.Start();
+            _ground.Update();
+            _cost.Stop();
+            _calls += _ground.Calls;
+            _peak = Math.Max(_peak, _ground.Calls);
+            _reductions = Math.Max(_reductions, _ground.Reductions);
+            var grid = _grids["parent"];
+            if (tick == 150 || tick == 175)
+            {
+                var pick = new GroundRequest { Action = GroundAction.Inspect, Number = tick, Ray = Aim(grid, Vector3I.Zero) };
+                _cost.Start();
+                var admission = _ground.Submit(_owner, pick);
+                _cost.Stop();
+                Require(admission.Status == GroundStatus.Queued, "Ground admission " + admission.Error);
+            }
+            if (tick == 152)
+            {
+                _cost.Start();
+                var cancel = _ground.Submit(_owner, new GroundRequest
+                    { Action = GroundAction.Cancel, Number = 153, CancelNumber = 150 });
+                _cost.Stop();
+                Require(cancel.Status == GroundStatus.Cancelled && _calls == 6 && _ground.Waiting == 0 &&
+                    _reply == null, "Ground cancellation");
+                MyLog.Default.WriteLineAndConsole("ScrapyardTests: live-selection Ground cancelled calls=" +
+                    _calls + " ms=" + _cost.Elapsed.TotalMilliseconds);
+                _cost.Reset();
+                _calls = 0;
+            }
+            if (tick == 200 || tick == 205 || tick == 230)
+            {
+                Require(_reply != null && _reply.Status == GroundStatus.Ready && _reply.Identity.Hit == grid.EntityId &&
+                    _reply.Fit != null && _ground.Waiting == 0, "Ground verification " + _reply?.Error);
+                Require(_peak <= 3 && _reductions <= 500 && _reply.Reused == (tick == 205) &&
+                    (_reply.Reused ? _calls == 0 : _calls == _reply.Standing.Samples + 1), "Ground budget");
+                var blocks = new List<IMySlimBlock>();
+                grid.GetBlocks(blocks);
+                Require(_service.Count == 2 && blocks.Count == 25, "Ground disturbed Measure or the fixture");
+                MyLog.Default.WriteLineAndConsole("ScrapyardTests: live-selection Ground ticket=" + _reply.Number +
+                    " calls=" + _calls + " peak=" + _peak + " peak reductions=" + _reductions +
+                    " reused=" + _reply.Reused + " ms=" + _cost.Elapsed.TotalMilliseconds);
+                _cost.Reset();
+                _calls = _peak = _reductions = 0;
+                if (tick == 230) return;
+                var next = new GroundRequest { Number = tick, Action = tick == 200 ? GroundAction.Adjust : GroundAction.Copy,
+                    Revision = _reply.Revision, Offset = -0.25f };
+                _reply = null;
+                Require(_ground.Submit(_owner, next).Status == GroundStatus.Queued, "Lost Ground watch");
+            }
+            if (tick == 302) Require(_lost == SelectionLoss.Split || _lost == SelectionLoss.Membership,
+                "Ground retained split parent");
         }
 
         private void CheckWheels(string name, SurfaceKind kind)
@@ -472,7 +533,14 @@ namespace Scrapyard.Tests.Cases
             var access = new SelectionAccess(() => 1, () => true, id => player, id => id == 1 || id == 2, id => guest);
             _second = access.Guest(2, guest.Key);
             _owner = access.Local();
-            _service = new SelectionService(new SelectionWorld(access, _planets), ScrapyardSession.Content, new ClusterTable());
+            var world = new SelectionWorld(access, _planets);
+            _service = new SelectionService(world, ScrapyardSession.Content, new ClusterTable());
+            _ground = new GroundService(_service, world.GroundAt,
+                new Scrapyard.Engine.Settings.WorldSettings { SamplesPerTick = 3 })
+            {
+                Completed = (id, reply) => _reply = reply,
+                Invalidated = (id, revision, cause) => _lost = cause
+            };
             MatrixD site = Site(0);
             Plate("parent", site, 35, 2, true);
             Plate("air", site, 225, 1, false);
