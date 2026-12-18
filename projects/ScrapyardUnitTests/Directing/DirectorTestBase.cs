@@ -126,7 +126,7 @@ namespace Scrapyard.UnitTests.Directing
         protected readonly ThemeDef _camp;
         protected FakePieceFactory _factory = new FakePieceFactory();
         protected Random _master = new CountingRandom(1);
-        protected Director _director;
+        private Director _director;
 
         /// <summary>Called with each line after it was logged. Null: none.</summary>
         protected Action<string> _onLine;
@@ -304,7 +304,18 @@ namespace Scrapyard.UnitTests.Directing
             return D.Update(budget);
         }
 
-        protected void TickUntil(Func<bool> done, int most = 20000)
+        /// <summary>The ticks <see cref="TickUntil(Func{bool})"/> waits at most when the test gives no limit.</summary>
+        protected virtual int MostTicks => 20000;
+
+        /// <summary>The ticks <see cref="ToSpawning"/> waits at most for a job to spawn.</summary>
+        protected virtual int MostTicksToSpawning => 2000;
+
+        protected void TickUntil(Func<bool> done)
+        {
+            TickUntil(done, MostTicks);
+        }
+
+        protected void TickUntil(Func<bool> done, int most)
         {
             for (int i = 0; i < most && !done(); i++)
                 Tick();
@@ -314,7 +325,7 @@ namespace Scrapyard.UnitTests.Directing
         /// <summary>Ticks until the player's job spawns. Returns the job.</summary>
         protected PlacementJob ToSpawning(long id)
         {
-            TickUntil(() => JobOf(id) != null && JobOf(id).Spawning, 2000);
+            TickUntil(() => JobOf(id) != null && JobOf(id).Spawning, MostTicksToSpawning);
             return JobOf(id);
         }
 

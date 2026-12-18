@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Scrapyard.Engine.Loot;
 using Scrapyard.Engine.Planning;
+using Scrapyard.Engine.Spawning;
 using Xunit;
 
 namespace Scrapyard.UnitTests.Loot
@@ -208,6 +209,55 @@ namespace Scrapyard.UnitTests.Loot
             Assert.Empty(Tick());
             string ended = ", 2 datapads left out, ended before its loot was done";
             Assert.Equal(datapadRefused ? Summary(1, 1, 1, 0) + ended : Summary(1, 0, 2, 0) + ended, _lines.Last());
+        }
+
+        // --- calls from inside a world call ------------------------------------------------------
+
+        [Theory]
+        [InlineData(0, "Update")]
+        [InlineData(1, "Update")]
+        [InlineData(2, "Update")]
+        [InlineData(3, "Update")]
+        [InlineData(0, "AddSame")]
+        [InlineData(1, "AddSame")]
+        [InlineData(2, "AddSame")]
+        [InlineData(3, "AddSame")]
+        [InlineData(0, "AddNew")]
+        [InlineData(1, "AddNew")]
+        [InlineData(2, "AddNew")]
+        [InlineData(3, "AddNew")]
+        public void CallsFromInsideAWorldCallDoNothingTwiceAndAnAddedClusterIsDoneInItsTurn(int at, string action)
+        {
+            ClusterPlan one = TwoFills();
+            ClusterPlan two = Open(2, 1);
+            Grid(2, 20, 0, B(Cargo, 20, 0));
+            _table.Placed(2);
+            Action act;
+            if (action == "Update")
+                act = () => _queue.Update();
+            else if (action == "AddSame")
+                act = () => _queue.Add(1, one, new[] { PieceOutcome.Added });
+            else
+                act = () => _queue.Add(2, two, new[] { PieceOutcome.Added });
+            Once(TwoFillsCalls[at], act);
+
+            Wait();
+            Assert.Equal(TwoFillsCalls, Tick());
+            Assert.Equal(new[] { Summary(1, 2, 0, 1) }, _lines);
+            if (action == "AddNew")
+            {
+                // Added at the third tick, so begun three ticks later.
+                Assert.Equal(1, _queue.Pending);
+                Assert.Empty(Tick());
+                Assert.Empty(Tick());
+                // Its own stories: the one story of the first cluster is its too.
+                Assert.Equal(new[] { "Blocks 20", "Fill 2000 Loot", "Datapad 2000" }, Tick());
+                Assert.Equal(new[] { Summary(1, 2, 0, 1), Summary(2, 1, 0, 1) }, _lines);
+            }
+
+            Assert.Equal(0, _queue.Pending);
+            for (int i = 0; i < 3; i++)
+                Assert.Empty(Tick());
         }
     }
 }

@@ -114,6 +114,23 @@ namespace Scrapyard.UnitTests.Loot
             Assert.Equal(new[] { Summary(1, 2, 0, 0) }, _lines);
         }
 
+        [Theory]
+        [InlineData(0)]
+        [InlineData(-1)]
+        public void WhileLootIsOffAddTakesNothing(int budget)
+        {
+            _settings.ContainersPerTick = budget;
+            Rules("Mod/Loot", Counted("Loot", 1, 1, Cargo));
+            ClusterPlan plan = Open(1, 1);
+            Grid(1, 10, 0, B(Cargo, 10, 0));
+            Add(1, plan);
+
+            Assert.Equal(0, _queue.Pending);
+            _settings.ContainersPerTick = 25;
+            for (int i = 0; i < 5; i++)
+                Assert.Empty(Tick());
+        }
+
         // --- the wait -----------------------------------------------------------------------
 
         [Fact]
@@ -167,6 +184,48 @@ namespace Scrapyard.UnitTests.Loot
 
             _table.Placed(1);
             Assert.Equal(new[] { "Blocks 10", "Fill 1000 Loot", "Blocks 20", "Fill 2000 Loot" }, Tick());
+        }
+
+        // --- whether a cluster is pending --------------------------------------------------------
+
+        [Fact]
+        public void IsPendingSaysWhetherTheClusterIsInTheQueue()
+        {
+            Rules("Mod/Loot", Counted("Loot", 1, 1, Cargo));
+            ClusterPlan plan = Open(1, 1);
+            Grid(1, 10, 0, B(Cargo, 10, 0));
+            Assert.False(_queue.IsPending(1));
+            Add(1, plan);
+
+            Assert.True(_queue.IsPending(1));
+            Assert.False(_queue.IsPending(2));
+            RunOut();
+            Assert.False(_queue.IsPending(1));
+        }
+
+        [Fact]
+        public void IsPendingForAClusterBehindTheHeadAndABegunHeadAndNotInsideItsOwnLine()
+        {
+            _settings.ContainersPerTick = 1;
+            Rules("Mod/Loot", Counted("Loot", 1, 1, Cargo));
+            ClusterPlan one = Open(1, 1);
+            Grid(1, 10, 0, B(Cargo, 10, 0));
+            Add(1, one);
+            ClusterPlan two = Open(2, 1);
+            Grid(2, 20, 0, B(Cargo, 20, 0));
+            Add(2, two);
+
+            Wait();
+            Assert.Equal(new[] { "Blocks 10" }, Tick());
+            Assert.True(_queue.IsPending(1));
+            Assert.True(_queue.IsPending(2));
+
+            bool? inside = null;
+            _onLine = line => inside = _queue.IsPending(1);
+            Assert.Equal(new[] { "Fill 1000 Loot" }, Tick());
+            Assert.Equal(new[] { Summary(1, 1, 0, 0) }, _lines);
+            Assert.False(inside.Value);
+            Assert.True(_queue.IsPending(2));
         }
     }
 }

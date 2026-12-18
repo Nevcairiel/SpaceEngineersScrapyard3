@@ -157,20 +157,7 @@ namespace Scrapyard.UnitTests.Directing
             Assert.Equal(1 + finishedCost, work);
         }
 
-        // --- what throws after the end, and an exception whose text throws -----------------
-
-        private sealed class BadTextException : Exception
-        {
-            public override string Message
-            {
-                get { throw new InvalidOperationException("no message"); }
-            }
-
-            public override string ToString()
-            {
-                throw new InvalidOperationException("no text");
-            }
-        }
+        // --- what throws after the end -----------------------------------------------------------
 
         [Fact]
         public void ASpawnThatCallsBackAndThenThrowsKeepsSpawned()
@@ -214,6 +201,21 @@ namespace Scrapyard.UnitTests.Directing
             Assert.Equal("failed unexpectedly: InvalidOperationException: the spawn throws", job.Failure);
             Assert.Equal(lines, _log.Count);
             Assert.Empty(_reservations.All);
+        }
+
+        // --- an exception whose text throws ------------------------------------------------------
+
+        private sealed class BadTextException : Exception
+        {
+            public override string Message
+            {
+                get { throw new InvalidOperationException("no message"); }
+            }
+
+            public override string ToString()
+            {
+                throw new InvalidOperationException("no text");
+            }
         }
 
         [Fact]

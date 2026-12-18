@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Threading;
 using Scrapyard.Engine.Loot;
 using Scrapyard.Engine.Planning;
+using Scrapyard.Engine.Spawning;
 using Xunit;
 
 namespace Scrapyard.UnitTests.Loot
@@ -121,6 +122,58 @@ namespace Scrapyard.UnitTests.Loot
 
             Assert.Equal(new[] { "Blocks 10", "Fill 1000 Bad", "Fill 1001 Bad" }, RunOut());
             Assert.Equal(new[] { "Scrapyard: error: loot: cluster 1: no usable container type 'Bad'", Summary(1, 0, 2, 0) }, _lines);
+        }
+
+        // --- calls from inside the log -----------------------------------------------------------
+
+        [Theory]
+        [InlineData("Update")]
+        [InlineData("AddSame")]
+        [InlineData("AddNew")]
+        [InlineData("Unload")]
+        public void CallsFromInsideTheLogDoNothingTwiceAndAnAddedClusterIsDoneInItsTurn(string action)
+        {
+            Rules("Mod/Loot", Counted("Loot", 1, 1, Cargo));
+            ClusterPlan one = Open(1, 1);
+            Grid(1, 10, 0, B(Cargo, 10, 0));
+            Add(1, one);
+            ClusterPlan two = Open(2, 1);
+            Grid(2, 20, 0, B(Cargo, 20, 0));
+            Add(2, two);
+            ClusterPlan three = Open(3, 1);
+            Grid(3, 30, 0, B(Cargo, 30, 0));
+            _table.Placed(3);
+            if (action == "Update")
+                _onLine = line => _queue.Update();
+            else if (action == "AddSame")
+                _onLine = line => _queue.Add(2, two, new[] { PieceOutcome.Added });
+            else if (action == "AddNew")
+                _onLine = line => _queue.Add(3, three, new[] { PieceOutcome.Added });
+            else
+                _onLine = line => _queue.Unload();
+
+            Wait();
+            if (action == "Unload")
+            {
+                Assert.Equal(new[] { "Blocks 10", "Fill 1000 Loot" }, Tick());
+                Assert.Equal(new[] { Summary(1, 1, 0, 0) }, _lines);
+                Assert.Equal(0, _queue.Pending);
+                Assert.Empty(Tick());
+                return;
+            }
+
+            Assert.Equal(new[] { "Blocks 10", "Fill 1000 Loot", "Blocks 20", "Fill 2000 Loot" }, Tick());
+            Assert.Equal(new[] { Summary(1, 1, 0, 0), Summary(2, 1, 0, 0) }, _lines);
+            if (action == "AddNew")
+            {
+                Assert.Equal(1, _queue.Pending);
+                Assert.Empty(Tick());
+                Assert.Empty(Tick());
+                Assert.Equal(new[] { "Blocks 30", "Fill 3000 Loot" }, Tick());
+            }
+
+            Assert.Equal(0, _queue.Pending);
+            Assert.Empty(Tick());
         }
     }
 }

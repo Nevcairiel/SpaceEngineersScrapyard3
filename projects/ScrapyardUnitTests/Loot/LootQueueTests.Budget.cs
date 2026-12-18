@@ -207,6 +207,26 @@ namespace Scrapyard.UnitTests.Loot
             Assert.Equal(new[] { Summary(1, 2, 0, 0) }, _lines);
         }
 
+        [Fact]
+        public void AnUpdateFromInsideTheLogDoesNotWorkBeyondTheOuterBudget()
+        {
+            _settings.ContainersPerTick = 2;
+            Rules("Mod/Loot", Counted("Loot", 1, 1, Cargo));
+            ClusterPlan one = Open(1, 1);
+            Grid(1, 10, 0, B(Cargo, 10, 0));
+            Add(1, one);
+            ClusterPlan two = Open(2, 1);
+            Grid(2, 20, 0, B(Cargo, 20, 0));
+            Add(2, two);
+            _onLine = line => _queue.Update();
+
+            Wait();
+            Assert.Equal(new[] { "Blocks 10", "Fill 1000 Loot" }, Tick());
+            Assert.Equal(new[] { Summary(1, 1, 0, 0) }, _lines);
+            Assert.Equal(new[] { "Blocks 20", "Fill 2000 Loot" }, Tick());
+            Assert.Equal(0, _queue.Pending);
+        }
+
         // --- bounded ------------------------------------------------------------------------
 
         [Fact]

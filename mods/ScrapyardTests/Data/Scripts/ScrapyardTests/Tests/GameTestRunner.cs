@@ -122,16 +122,21 @@ namespace Scrapyard.Tests
 
                     status = test.Update(_context);
                     _context.Tick++;
-                    if (status == GameTestStatus.Running && _context.Tick >= test.TimeoutTicks)
+                    if (status == GameTestStatus.Running)
                     {
-                        status = GameTestStatus.Failed;
-                        _context.Message = "timed out after " + test.TimeoutTicks + " ticks" + Abandon(test);
+                        // Read once: the comparison and the message use the same answer.
+                        int timeoutTicks = test.TimeoutTicks;
+                        if (_context.Tick >= timeoutTicks)
+                        {
+                            status = GameTestStatus.Failed;
+                            _context.Message = "timed out after " + timeoutTicks + " ticks" + Abandon(test);
+                        }
                     }
                 }
                 catch (Exception e)
                 {
                     status = GameTestStatus.Failed;
-                    _context.Message = e.GetType().Name + ": " + e.Message;
+                    _context.Message = Described(e);
                 }
             }
 
@@ -190,7 +195,21 @@ namespace Scrapyard.Tests
             }
             catch (Exception e)
             {
-                return "; cleaning up then threw " + e.GetType().Name + ": " + e.Message;
+                return "; cleaning up then threw " + Described(e);
+            }
+        }
+
+        // An exception a test threw, as its type and message. Never throws: a message that
+        // cannot be read leaves the type alone, as the core words it.
+        private static string Described(Exception e)
+        {
+            try
+            {
+                return e.GetType().Name + ": " + e.Message;
+            }
+            catch (Exception)
+            {
+                return e.GetType().Name + " (its text could not be read)";
             }
         }
 

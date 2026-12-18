@@ -31,6 +31,11 @@ namespace Scrapyard.UnitTests.Directing
 
         // --- the test's means ------------------------------------------------------------
 
+        /// <summary>The status tests wait at most 5000 ticks for anything, a spawn included.</summary>
+        protected override int MostTicks => 5000;
+
+        protected override int MostTicksToSpawning => 5000;
+
         /// <summary>The status of the world's players now.</summary>
         private List<string> Status()
         {

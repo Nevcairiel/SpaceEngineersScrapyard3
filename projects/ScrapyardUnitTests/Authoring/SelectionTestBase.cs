@@ -137,10 +137,11 @@ namespace Scrapyard.UnitTests.Authoring
         protected MeasureServer _server;
         protected MeasureClient _client;
         protected ReportClient _reports;
-        protected CommandChat _chat;
+        private CommandChat _chat;
         protected readonly List<byte[]> _sent = new List<byte[]>(), _answers = new List<byte[]>(), _reportData = new List<byte[]>();
         protected readonly List<string> _lines = new List<string>(), _copies = new List<string>(), _notifications = new List<string>();
-        protected bool _missing, _clipboardError, _refused, _sendFails;
+        protected bool _missing, _clipboardError, _sendFails;
+        private bool _refused;
         protected int _pictures;
         protected Action<MeasureResult> _changing;
         protected Action _beforeCopy;
@@ -204,7 +205,7 @@ namespace Scrapyard.UnitTests.Authoring
 
         protected ToolControls _tool;
         protected ToolFocus _focus;
-        protected bool _direct;
+        private bool _direct;
         protected readonly CommandAlert _toolAlert = new CommandAlert();
         protected readonly List<MeasureFailure> _alerts = new List<MeasureFailure>();
         protected static readonly ToolButtons Left = new ToolButtons { Left = true, NewLeft = true };

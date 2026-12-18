@@ -24,6 +24,10 @@ namespace Scrapyard.UnitTests
             public bool NameThrows;
             public bool TimeoutThrows;
 
+            /// <summary>How many reads of the timeout answer; the ones after them throw.</summary>
+            public int TimeoutAnswers = int.MaxValue;
+            public int TimeoutReads;
+
             public string Name
             {
                 get
@@ -38,7 +42,8 @@ namespace Scrapyard.UnitTests
             {
                 get
                 {
-                    if (TimeoutThrows)
+                    TimeoutReads++;
+                    if (TimeoutThrows || TimeoutReads > TimeoutAnswers)
                         throw new InvalidOperationException("no timeout");
                     return _timeoutTicks;
                 }
@@ -83,6 +88,24 @@ namespace Scrapyard.UnitTests
             }
         }
 
+        /// <summary>An exception whose text cannot be read: its message throws.</summary>
+        private sealed class BadTextException : Exception
+        {
+            public override string Message
+            {
+                get { throw new InvalidOperationException("no message"); }
+            }
+        }
+
+        /// <summary>An exception whose message throws the exception itself again.</summary>
+        private sealed class SelfThrowingTextException : Exception
+        {
+            public override string Message
+            {
+                get { throw this; }
+            }
+        }
+
         private static GameTestRunner Run(params IGameTest[] tests)
         {
             var runner = new GameTestRunner(tests);
@@ -90,6 +113,26 @@ namespace Scrapyard.UnitTests
                 runner.Tick();
             Assert.True(runner.IsDone);
             return runner;
+        }
+
+        // Ticks until the run is done and says whether anything left Tick(). What left it is
+        // not handed on: an exception whose text throws would break the test's own report.
+        private static bool AnythingEscaped(GameTestRunner runner)
+        {
+            bool escaped = false;
+            for (int i = 0; i < 1000 && !runner.IsDone; i++)
+            {
+                try
+                {
+                    runner.Tick();
+                }
+                catch (Exception)
+                {
+                    escaped = true;
+                }
+            }
+
+            return escaped;
         }
 
         [Fact]
@@ -186,6 +229,57 @@ namespace Scrapyard.UnitTests
             Assert.Equal(1, never.Abandons);
             Assert.Equal(3, never.Calls);
             Assert.Equal(1, next.Calls);
+        }
+
+        [Fact]
+        public void AnAbandonWhoseExceptionHasNoTextKeepsTheTimeout()
+        {
+            var never = new AbandonableTest("a", 3, GameTestStatus.Running) { AbandonThrows = new BadTextException() };
+            var next = new FakeTest("b", 10, GameTestStatus.Passed);
+            var runner = Run(never, next);
+            Assert.Equal(
+                "RUN r1\nFAIL a: timed out after 3 ticks; cleaning up then threw BadTextException (its text could not be read)\nPASS b\nDONE passed=1 failed=1\n",
+                runner.Report("r1"));
+            Assert.Equal(1, never.Abandons);
+            Assert.Equal(1, next.Calls);
+        }
+
+        [Fact]
+        public void AnAbandonWhoseExceptionTextThrowsItselfLeavesNothingToTick()
+        {
+            var never = new AbandonableTest("a", 3, GameTestStatus.Running) { AbandonThrows = new SelfThrowingTextException() };
+            var next = new FakeTest("b", 10, GameTestStatus.Passed);
+            var runner = new GameTestRunner(new IGameTest[] { never, next });
+            Assert.False(AnythingEscaped(runner));
+            Assert.Equal(
+                "RUN r1\nFAIL a: timed out after 3 ticks; cleaning up then threw SelfThrowingTextException (its text could not be read)\nPASS b\nDONE passed=1 failed=1\n",
+                runner.Report("r1"));
+            Assert.Equal(1, never.Abandons);
+        }
+
+        [Fact]
+        public void AnUpdateExceptionWithoutTextFailsTheTestAndTheRunGoesOn()
+        {
+            var runner = new GameTestRunner(new IGameTest[]
+            {
+                new FakeTest("a", 10) { Throws = new SelfThrowingTextException() },
+                new FakeTest("b", 10) { Throws = new BadTextException() },
+                new FakeTest("c", 10, GameTestStatus.Passed),
+            });
+            Assert.False(AnythingEscaped(runner));
+            Assert.Equal(
+                "RUN r1\nFAIL a: SelfThrowingTextException (its text could not be read)\nFAIL b: BadTextException (its text could not be read)\nPASS c\nDONE passed=1 failed=2\n",
+                runner.Report("r1"));
+        }
+
+        [Fact]
+        public void TheTimeoutIsReadOnceATick()
+        {
+            var never = new AbandonableTest("a", 1, GameTestStatus.Running) { TimeoutAnswers = 1 };
+            var runner = Run(never, new FakeTest("b", 10, GameTestStatus.Passed));
+            Assert.Equal("RUN r1\nFAIL a: timed out after 1 ticks\nPASS b\nDONE passed=1 failed=1\n", runner.Report("r1"));
+            Assert.Equal(1, never.Abandons);
+            Assert.Equal(1, never.TimeoutReads);
         }
 
         [Fact]
