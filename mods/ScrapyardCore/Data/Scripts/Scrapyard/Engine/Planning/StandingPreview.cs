@@ -6,13 +6,15 @@ using VRageMath;
 namespace Scrapyard.Engine.Planning
 {
     // One active inspection owns one scratch array, shared by successive
-    // rectangles. Only the bounded trace survives completion.
+    // rectangles. Only the bounded trace and optional fit need to survive.
     public sealed class StandingPreview
     {
         private readonly ITerrain _terrain;
         private readonly MapFrame _frame;
         private readonly StructureDef _structure;
         private readonly double _heading;
+        private readonly Vector3D _site;
+        private readonly float _requested;
         private readonly StandingTrace _trace = new StandingTrace();
         private PieceStand.Traversal _traversal;
         private Vector3D[] _buffer;
@@ -21,36 +23,101 @@ namespace Scrapyard.Engine.Planning
         public bool Complete { get; private set; }
         public Standing? Result => Complete ? _standing : (Standing?)null;
         public StandingTrace Trace => Complete && _trace.Count > 0 ? _trace : null;
+        public StandingFit Fit { get; private set; }
 
         public StandingPreview(ITerrain terrain, MapFrame frame, StructureDef structure, double heading)
+            : this(terrain, frame, structure, heading, null, true) { }
+
+        /// <summary>Inspect fills at zero. A fresh check samples the actual offset, even when it fails earlier.</summary>
+        public static StandingPreview ForOffsets(ITerrain terrain, MapFrame frame, StructureDef structure,
+            double heading, Vector3D site, bool fresh)
+        {
+            return new StandingPreview(terrain, frame, structure, heading, site, fresh);
+        }
+
+        private StandingPreview(ITerrain terrain, MapFrame frame, StructureDef structure, double heading,
+            Vector3D? site, bool fresh)
         {
             _terrain = terrain;
             _frame = frame;
-            _structure = structure;
             _heading = heading;
+            _requested = structure.GroundOffset;
+            _site = site.GetValueOrDefault();
+            _structure = site.HasValue ? Snapshot(structure, fresh) : structure;
             Complete = !PieceStand.Begin(terrain, structure, Vector2D.Zero, heading, false, out _standing);
             if (Complete) return;
             int largest;
-            Work(structure.Piece, terrain.SampleStep, out largest);
+            int rectangles;
+            long work = Size(structure.Piece, terrain.SampleStep, out largest, out rectangles);
+            if (site.HasValue)
+            {
+                if (work + 2 > MostCalls || rectangles > (MostCalls - 2) / 9)
+                {
+                    _standing.Code = StandingFailure.Oversized;
+                    _standing.Failure = "the ground under it would exceed the total terrain sample budget";
+                    Complete = true;
+                    return;
+                }
+                _trace.Grids = new SmallStanding[rectangles];
+                int index = 0;
+                for (int i = 0; i < rectangles; i++)
+                {
+                    BoundingBox box;
+                    if (!PieceStand.NextSmall(structure.Piece, ref index, out box))
+                        throw new InvalidOperationException("The grid list changed during inspection.");
+                    _trace.Grids[i] = new SmallStanding(index - 1, box);
+                }
+            }
             _buffer = new Vector3D[largest];
         }
+
+        private static StructureDef Snapshot(StructureDef source, bool fresh)
+        {
+            if (!(source.MinimumBurial >= 0 && source.MinimumBurial <= float.MaxValue) ||
+                float.IsNaN(source.GroundOffset) || float.IsInfinity(source.GroundOffset))
+                throw new ArgumentException("Invalid burial or ground offset.");
+            return new StructureDef
+            {
+                Piece = new PieceMeasure { Box = source.Piece.Box, HasStatic = source.Piece.HasStatic },
+                MinimumBurial = source.MinimumBurial, MaxSlope = source.MaxSlope,
+                MaxHeightVariation = source.MaxHeightVariation, GroundOffset = fresh ? source.GroundOffset : 0
+            };
+        }
+
+        // Absolute ceiling, including origin and pivot. Admission can impose
+        // a tighter limit. Every eligible rectangle costs at least nine calls.
+        public const int MostCalls = 600 * 500;
 
         // Worst case, excluding the map origin and standing pivot. Each
         // sampled point also costs one reduction. No storage for queued jobs.
         public static long Work(PieceMeasure piece, double step, out int largest)
         {
-            long total = 0;
+            int rectangles;
+            return Size(piece, step, out largest, out rectangles);
+        }
+
+        private static long Size(PieceMeasure piece, double step, out int largest, out int rectangles)
+        {
+            long total = GroundSamples.Needed(piece.Box, step);
             largest = 0;
+            rectangles = 0;
+            if (total > GroundSamples.MostForOnePiece) return 0;
+            largest = (int)total;
             int index = 0;
-            BoundingBox box = piece.Box;
-            do
+            bool stopped = false;
+            BoundingBox box;
+            while (piece.HasStatic && PieceStand.NextSmall(piece, ref index, out box))
             {
+                // Traversal cannot pass an oversized rectangle. Still count
+                // all eligible grids for the snapshot and its storage bound.
+                rectangles++;
+                if (stopped) continue;
                 long count = GroundSamples.Needed(box, step);
-                if (count > GroundSamples.MostForOnePiece) break;
+                stopped = count > GroundSamples.MostForOnePiece;
+                if (stopped) continue;
                 largest = Math.Max(largest, (int)count);
                 total += count;
             }
-            while (piece.HasStatic && PieceStand.NextSmall(piece, ref index, out box));
             return total;
         }
 
@@ -65,6 +132,8 @@ namespace Scrapyard.Engine.Planning
                     _buffer = null;
                     // The sampling cursor also holds the active surface array.
                     _traversal = default(PieceStand.Traversal);
+                    if (_trace.Grids != null)
+                        Fit = StandingFit.Complete(_structure, _site, _heading, _trace, _requested, ref _standing);
                 }
             }
             return Complete;
@@ -80,11 +149,14 @@ namespace Scrapyard.Engine.Planning
         public int Low, High;
         public Vector3D Ground, Up, Right, Forward;
         public Vector3D? Obstruction;
+        internal SmallStanding[] Grids;
+        internal GroundFit Primary;
         public bool Thinned => Count < Total;
 
         internal void Capture(PieceMeasure piece, Vector3D ground, Vector3D up, Vector3D right, Vector3D forward,
             ref GroundSamples.Cursor samples, ref Standing standing)
         {
+            Primary = samples.Fit;
             Ground = ground;
             Up = up;
             Right = right;

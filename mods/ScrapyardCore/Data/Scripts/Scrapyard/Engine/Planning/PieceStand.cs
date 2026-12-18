@@ -7,6 +7,9 @@ using VRageMath;
 
 namespace Scrapyard.Engine.Planning
 {
+    public enum StandingFailure : byte { None, Unreadable, Oversized, Variation, Slope, Reach, SmallGrid }
+    public enum StandingLimit : byte { Offset, Burial, StaticLift, DynamicSink }
+
     /// <summary>How a piece stands at a spot, and whether the ground there allows it.</summary>
     public struct Standing
     {
@@ -31,6 +34,11 @@ namespace Scrapyard.Engine.Planning
 
         /// <summary>Why it can't stand here, such as "slope 14.2° over MaxSlope 8°"; null when it can.</summary>
         public string Failure;
+        public StandingFailure Code;
+        public StandingLimit Limit;
+
+        // Eligible rectangles visited, including the first obstruction.
+        public int CheckedGrids;
 
         /// <summary>How many terrain samples it took.</summary>
         public int Samples;
@@ -74,6 +82,7 @@ namespace Scrapyard.Engine.Planning
             long needed = quickLook ? 5 : GroundSamples.Needed(box, terrain.SampleStep);
             if (needed > GroundSamples.MostForOnePiece)
             {
+                standing.Code = StandingFailure.Oversized;
                 standing.Failure = "the ground under it would take " + needed.ToString(CultureInfo.InvariantCulture) + " terrain samples, more than the "
                     + GroundSamples.MostForOnePiece.ToString(CultureInfo.InvariantCulture) + " one piece may take";
                 return false;
@@ -107,6 +116,7 @@ namespace Scrapyard.Engine.Planning
                     if (trace != null && !_ground.IsValid())
                     {
                         standing.Samples = 1;
+                        standing.Code = StandingFailure.Unreadable;
                         standing.Failure = Unreadable;
                         return true;
                     }
@@ -122,22 +132,26 @@ namespace Scrapyard.Engine.Planning
                 {
                     if (_grid == 0)
                     {
-                        Finish(structure, spot, heading, _ground, _up, _forward, _right, _samples.Fit, ref standing);
-                        if (trace != null && standing.Failure != Unreadable)
+                        Finish(structure, spot, heading, _ground, _up, _forward, _right, _samples.Fit, ref standing, structure.GroundOffset);
+                        if (trace != null && standing.Code != StandingFailure.Unreadable)
                             trace.Capture(piece, _ground, _up, _right, _forward, ref _samples, ref standing);
                         if (!piece.HasStatic || quick || standing.Failure != null) return true;
                     }
                     else
                     {
                         standing.Samples += _samples.Fit.Samples;
-                        double pivot = standing.Bottom - piece.Box.Min.Y;
-                        double depth = _samples.Fit.High - (pivot + piece.Grids[_grid - 1].Lowest);
-                        if (!(depth <= ContentValidator.SmallGridInGround + 0.0001))
+                        float lowest;
+                        if (trace != null && trace.Grids != null)
                         {
-                            standing.Failure = double.IsNaN(depth) ? Unreadable : "a small grid reaches " + Text(depth, "0.00") + " m into the ground";
+                            lowest = trace.Grids[_grid - 1].Box.Min.Y;
+                            trace.Grids[_grid - 1].Record(_samples.Fit, _samples.Surface[_samples.High]);
+                        }
+                        else lowest = piece.Grids[_grid - 1].Lowest;
+                        if (Small(piece.Box.Min.Y, _samples.Fit.High, lowest, ref standing))
+                        {
                             if (trace != null)
                             {
-                                if (double.IsNaN(depth)) trace.Count = 0;
+                                if (standing.Code == StandingFailure.Unreadable && trace.Grids == null) trace.Count = 0;
                                 else trace.Obstruction = _samples.Surface[_samples.High];
                             }
                             return true;
@@ -147,9 +161,15 @@ namespace Scrapyard.Engine.Planning
                     // A small grid can be outside the effective footprint. Check
                     // each separately, stopping at the first one in the ground.
                     BoundingBox box;
-                    if (!NextSmall(piece, ref _grid, out box)) return true;
+                    if (trace != null && trace.Grids != null)
+                    {
+                        if (_grid == trace.Grids.Length) return true;
+                        box = trace.Grids[_grid++].Box;
+                    }
+                    else if (!NextSmall(piece, ref _grid, out box)) return true;
                     if (GroundSamples.Needed(box, terrain.SampleStep) > GroundSamples.MostForOnePiece)
                     {
+                        standing.Code = StandingFailure.Oversized;
                         standing.Failure = "the ground under one of its small grids would take more terrain samples than one piece may take";
                         return true;
                     }
@@ -178,8 +198,20 @@ namespace Scrapyard.Engine.Planning
             return false;
         }
 
-        private static void Finish(StructureDef structure, Vector2D spot, double heading, Vector3D ground,
-            Vector3D up, Vector3D forward, Vector3D right, GroundFit fit, ref Standing standing)
+        internal static bool Small(float minY, double high, float lowest, ref Standing standing)
+        {
+            standing.CheckedGrids++;
+            double pivot = standing.Bottom - minY;
+            double depth = high - (pivot + lowest);
+            if (depth <= ContentValidator.SmallGridInGround + 0.0001) return false;
+            bool unreadable = double.IsNaN(depth);
+            standing.Code = unreadable ? StandingFailure.Unreadable : StandingFailure.SmallGrid;
+            standing.Failure = unreadable ? Unreadable : "a small grid reaches " + Text(depth, "0.00") + " m into the ground";
+            return true;
+        }
+
+        internal static void Finish(StructureDef structure, Vector2D spot, double heading, Vector3D ground,
+            Vector3D up, Vector3D forward, Vector3D right, GroundFit fit, ref Standing standing, float groundOffset)
         {
             PieceMeasure piece = structure.Piece;
             BoundingBox box = piece.Box;
@@ -212,9 +244,19 @@ namespace Scrapyard.Engine.Planning
             }
 
             // An offset above 0 never lifts a static piece: the burial is the lower of the two then.
-            standing.Bottom = piece.HasStatic
-                ? Math.Min(standing.High + structure.GroundOffset, standing.Low - structure.MinimumBurial)
-                : standing.High + Math.Max(structure.GroundOffset, 0);
+            if (piece.HasStatic)
+            {
+                double requested = standing.High + groundOffset;
+                double ceiling = standing.Low - structure.MinimumBurial;
+                standing.Bottom = Math.Min(requested, ceiling);
+                standing.Limit = groundOffset > 0 ? StandingLimit.StaticLift :
+                    requested > ceiling ? StandingLimit.Burial : StandingLimit.Offset;
+            }
+            else
+            {
+                standing.Bottom = standing.High + Math.Max(groundOffset, 0);
+                standing.Limit = groundOffset < 0 ? StandingLimit.DynamicSink : StandingLimit.Offset;
+            }
             double lift = standing.Bottom - box.Min.Y;
             standing.World = MatrixD.CreateWorld(ground + pieceUp * lift, forward, pieceUp);
 
@@ -239,13 +281,25 @@ namespace Scrapyard.Engine.Planning
             // Every limit is written so that a value that is no number fails it.
             double variation = standing.High - standing.Low;
             if (double.IsNaN(variation) || double.IsNaN(standing.Slope) || double.IsNaN(standing.Bottom) || !standing.World.IsValid())
+            {
+                standing.Code = StandingFailure.Unreadable;
                 standing.Failure = Unreadable;
+            }
             else if (!(variation <= structure.MaxHeightVariation))
+            {
+                standing.Code = StandingFailure.Variation;
                 standing.Failure = "height variation " + Text(variation, "0.0") + " m over MaxHeightVariation " + Text(structure.MaxHeightVariation, "0.##") + " m";
+            }
             else if (!(standing.Slope <= structure.MaxSlope))
+            {
+                standing.Code = StandingFailure.Slope;
                 standing.Failure = "slope " + Text(standing.Slope, "0.0") + "° over MaxSlope " + Text(structure.MaxSlope, "0.##") + "°";
-            else if (!piece.HasStatic && !(standing.Footprint.Reach(spot) <= ReachOf(structure)))
-                standing.Failure = "it lies " + Text(standing.Footprint.Reach(spot) - ReachOf(structure), "0.00") + " m further from its pivot than its limits allow";
+            }
+            else if (!piece.HasStatic && !(standing.Footprint.Reach(spot) <= ReachOf(structure, groundOffset)))
+            {
+                standing.Code = StandingFailure.Reach;
+                standing.Failure = "it lies " + Text(standing.Footprint.Reach(spot) - ReachOf(structure, groundOffset), "0.00") + " m further from its pivot than its limits allow";
+            }
         }
 
         /// <summary>
@@ -270,14 +324,16 @@ namespace Scrapyard.Engine.Planning
         /// <see cref="At"/> fails a spot where it reaches further. The room for rounding
         /// that it is given there is part of this number, so that the radius bound holds.
         /// </remarks>
-        public static double ReachOf(StructureDef structure)
+        public static double ReachOf(StructureDef structure) => ReachOf(structure, structure.GroundOffset);
+
+        private static double ReachOf(StructureDef structure, float groundOffset)
         {
             PieceMeasure piece = structure.Piece;
             double level = FootprintAt(structure, Vector2D.Zero, 0).Reach(Vector2D.Zero);
             if (piece.HasStatic)
                 return level;
 
-            double height = (double)piece.Box.Max.Y - piece.Box.Min.Y + structure.MaxHeightVariation + Math.Max(structure.GroundOffset, 0);
+            double height = (double)piece.Box.Max.Y - piece.Box.Min.Y + structure.MaxHeightVariation + Math.Max(groundOffset, 0);
             return level + Math.Sin(Math.Min(structure.MaxSlope, 90.0) * Math.PI / 180) * height + MapRect.Tolerance;
         }
 

@@ -36,7 +36,6 @@ stand = plan / "PieceStand.cs"
 trace = plan / "StandingPreview.cs"
 patch(src / "Engine/Directing/Director.cs", "internal Func<bool> TraceEnabled;", "internal Func<bool> TraceEnabled = null;")
 patch(src / "Engine/Authoring/PinXml.cs", "private static string Number(", "internal static string Number(")
-patch(stand, "private static void Finish(", "internal static void Finish(")
 patch(stand, "                    Start(terrain, piece.Box", """                    if (trace != null && trace.FixedAxes)
                     {
                         _ground = trace.Ground;
@@ -58,30 +57,13 @@ patch(trace, "            Ground = ground;", """            Fit = samples.Fit;
 patch(trace, "            Reserve(reserved, ref n, low);", """            LowIndex = pivot && standing.Low == 0 ? -1 : low;
             HighIndex = pivot && standing.High == 0 ? -1 : high;
             Reserve(reserved, ref n, low);""")
-text = stand.read_text(encoding="utf-8")
-start = text.index("                        double pivot = standing.Bottom")
-stop = text.index("                            if (trace != null)",start)
-old = text[start:stop]
-decision = old.replace("piece.Box.Min.Y","minY").replace("_samples.Fit.High","high").replace("piece.Grids[_grid - 1].Lowest","lowest")
-decision = "\n".join(line[12:] for line in decision.splitlines())
-patch(stand, old, """                        if (trace != null)
+# The planner now supplies both decision helpers. Observe its ordinary
+# small-grid traversal for the diagnostic's independent wire format.
+patch(stand, "                        if (Small(piece.Box.Min.Y, _samples.Fit.High, lowest, ref standing))", """                        if (trace != null)
                             trace.Checks.Add(new Extra { High = _samples.Fit.High,
-                                Lowest = piece.Grids[_grid - 1].Lowest, Count = _samples.Fit.Samples,
+                                Lowest = lowest, Count = _samples.Fit.Samples,
                                 Peak = _samples.Surface[_samples.High] });
-                        if (Small(piece.Box.Min.Y, _samples.Fit.High, piece.Grids[_grid - 1].Lowest, ref standing))
-                        {
-                            bool unreadable = standing.Failure == Unreadable;
-""")
-patch(stand, "if (double.IsNaN(depth)) trace.Count", "if (unreadable) trace.Count")
-patch(stand, "        private static string Text(", """        internal static bool Small(float minY, double high, float lowest, ref Standing standing)
-        {
-""" + decision + """
-                return true;
-            }
-            return false;
-        }
-
-        private static string Text(""")
+                        if (Small(piece.Box.Min.Y, _samples.Fit.High, lowest, ref standing))""")
 patch(cases/"GameTestList.cs", "                new GroundPreviewTest(),",
       "                new GroundPreviewTest(),\n                new GroundProbe.GroundProbeCase(),")
 patch(tree/"tools/InGameCases.txt", "ground-preview\n","ground-preview\nground-probe\n")

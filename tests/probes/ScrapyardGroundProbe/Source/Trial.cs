@@ -219,7 +219,7 @@ namespace GroundProbe
             if (offset != 0 && Trace.Checks.Count < Rectangles) Evaluate(source,0);
             var d = Copy(source,offset);
             var s = new Standing { Footprint = PieceStand.FootprintAt(d,Vector2D.Zero,Heading) };
-            PieceStand.Finish(d,Vector2D.Zero,Heading,Trace.Ground,Trace.Up,Trace.Forward,Trace.Right,Trace.Fit,ref s);
+            PieceStand.Finish(d,Vector2D.Zero,Heading,Trace.Ground,Trace.Up,Trace.Forward,Trace.Right,Trace.Fit,ref s,offset);
             int i = 0;
             Vector3D? peak = null;
             if (s.Failure == null && d.Piece.HasStatic)

@@ -68,6 +68,16 @@ namespace Scrapyard.Engine.Authoring
         // Charge this map-origin call separately from the standing samples.
         public string Start(PlanetGround planet, out StandingPreview preview)
         {
+            return Begin(planet, null, out preview);
+        }
+
+        public string StartFit(PlanetGround planet, bool fresh, out StandingPreview preview)
+        {
+            return Begin(planet, fresh, out preview);
+        }
+
+        private string Begin(PlanetGround planet, bool? fresh, out StandingPreview preview)
+        {
             preview = null;
             if (planet == null || planet.Terrain == null || !Site.IsValid()) return "No single planet at this grid.";
             var terrain = new CheckedTerrain(planet);
@@ -77,7 +87,10 @@ namespace Scrapyard.Engine.Authoring
             if (!(direction.Length() >= PlanJob.NoHeadingLength)) return "The grid faces nearly straight up or down.";
             double heading = Headings.Of(direction);
             if (double.IsNaN(heading) || double.IsInfinity(heading)) return "Cannot determine heading.";
-            preview = new StandingPreview(terrain, frame, _definition, heading);
+            if (fresh.HasValue && !(Burial >= 0 && Burial <= float.MaxValue)) return "Invalid minimum burial.";
+            preview = fresh.HasValue
+                ? StandingPreview.ForOffsets(terrain, frame, _definition, heading, Site, fresh.Value)
+                : new StandingPreview(terrain, frame, _definition, heading);
             return null;
         }
 

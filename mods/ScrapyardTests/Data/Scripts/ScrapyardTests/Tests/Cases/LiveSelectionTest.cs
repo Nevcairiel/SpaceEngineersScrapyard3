@@ -133,10 +133,11 @@ namespace Scrapyard.Tests.Cases
             error = GroundTrial.Create(piece, ScrapyardSession.Content, 0.5f, null, out trial);
             Require(error == null, error);
             StandingPreview preview;
-            error = trial.Start(world.GroundAt(trial.Site), out preview);
+            error = trial.StartFit(world.GroundAt(trial.Site), false, out preview);
             Require(error == null, error);
             int calls = 500, reductions = 500;
-            Require(preview.Advance(ref calls, ref reductions) && preview.Trace != null, "Missing live fit");
+            Require(preview.Advance(ref calls, ref reductions) && preview.Trace != null && preview.Fit != null,
+                "Missing live fit");
             var down = world.Down(trial.Site);
             var survey = Support.ReadWheels(group, down, world);
             double minDepth = double.MaxValue, maxDepth = 0, maxSide = 0;
