@@ -150,7 +150,7 @@ namespace Scrapyard.Tests.Cases
             foreach (string step in SpawnAndFill(first, TestSites.LootFirst, "[]", "[]", spawn))
                 yield return step;
             if (spawn.Record == null)
-                yield break;
+                yield return "the first hangar's spawn and fill gave no result";
             wrong = FirstFilled(spawn);
             if (wrong != null)
             {
@@ -163,7 +163,7 @@ namespace Scrapyard.Tests.Cases
             foreach (string step in SpawnAndFill(second, TestSites.LootSecond, LootCase.Freight2Prefab, LootCase.Freight3Prefab, spawn))
                 yield return step;
             if (spawn.Record == null)
-                yield break;
+                yield return "the second hangar's spawn and fill gave no result";
             wrong = SecondFilled(spawn);
             if (wrong != null)
                 yield return wrong;

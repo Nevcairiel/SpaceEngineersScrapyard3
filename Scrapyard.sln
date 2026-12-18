@@ -5,6 +5,8 @@ VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ScrapyardCore", "projects\ScrapyardCore\ScrapyardCore.csproj", "{6FE134AC-B6E7-4D9C-A405-91FA5804C536}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ScrapyardEngine", "projects\ScrapyardEngine\ScrapyardEngine.csproj", "{2DDADC10-0B08-4E6C-8D1F-DE86B4346B67}"
+EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ScrapyardUnitTests", "projects\ScrapyardUnitTests\ScrapyardUnitTests.csproj", "{876BE54E-3B0D-41BE-B60C-BB8CA72CFF3E}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ScrapyardTests", "projects\ScrapyardTests\ScrapyardTests.csproj", "{AC86B490-AA4E-49E2-925D-1D45CC8F9EE4}"
@@ -127,6 +129,18 @@ Global
 		{63893AD3-4A16-4899-8D5B-1997163D1F02}.Release|x86.ActiveCfg = Release|x64
 		{933163CF-1A09-4BAB-A713-E870553F2EB6}.Release|x86.Build.0 = Release|x64
 		{63893AD3-4A16-4899-8D5B-1997163D1F02}.Release|x86.Build.0 = Release|x64
+		{2DDADC10-0B08-4E6C-8D1F-DE86B4346B67}.Debug|Any CPU.ActiveCfg = Debug|x64
+		{2DDADC10-0B08-4E6C-8D1F-DE86B4346B67}.Debug|Any CPU.Build.0 = Debug|x64
+		{2DDADC10-0B08-4E6C-8D1F-DE86B4346B67}.Debug|x64.ActiveCfg = Debug|x64
+		{2DDADC10-0B08-4E6C-8D1F-DE86B4346B67}.Debug|x64.Build.0 = Debug|x64
+		{2DDADC10-0B08-4E6C-8D1F-DE86B4346B67}.Debug|x86.ActiveCfg = Debug|x64
+		{2DDADC10-0B08-4E6C-8D1F-DE86B4346B67}.Debug|x86.Build.0 = Debug|x64
+		{2DDADC10-0B08-4E6C-8D1F-DE86B4346B67}.Release|Any CPU.ActiveCfg = Release|x64
+		{2DDADC10-0B08-4E6C-8D1F-DE86B4346B67}.Release|Any CPU.Build.0 = Release|x64
+		{2DDADC10-0B08-4E6C-8D1F-DE86B4346B67}.Release|x64.ActiveCfg = Release|x64
+		{2DDADC10-0B08-4E6C-8D1F-DE86B4346B67}.Release|x64.Build.0 = Release|x64
+		{2DDADC10-0B08-4E6C-8D1F-DE86B4346B67}.Release|x86.ActiveCfg = Release|x64
+		{2DDADC10-0B08-4E6C-8D1F-DE86B4346B67}.Release|x86.Build.0 = Release|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

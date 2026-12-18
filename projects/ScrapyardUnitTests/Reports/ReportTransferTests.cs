@@ -529,5 +529,38 @@ namespace Scrapyard.UnitTests.Reports
             Assert.Equal(2, replies.Count);
             Assert.All(replies, data => Assert.True(ReportWire.ControlMatches(data, ReportPacket.Silent, _key)));
         }
+
+        // One render per update: senders 1 and 3, each asking again as soon as it is served,
+        // take every render, and sender 2's request waits until its 600 ticks are over.
+        [Theory]
+        [InlineData(597, true)]
+        [InlineData(598, false)]
+        public void ARequestThatWaitsSixHundredTicksIsDropped(int turns, bool delivered)
+        {
+            var peers = new Dictionary<ulong, ReportPeer>();
+            var sent = new List<ulong>();
+            var text = new ReportText();
+            text.Line("ok");
+            var server = new ReportServer(id => peers[id], _ => true, _ => false, () => false, r => ReportResult.Done(text),
+                (id, data) => { sent.Add(id); return true; });
+            Action<ulong, long> ask = (id, n) => server.Receive(id, false, 0, ReportWire.Request(ReportRequest.Create(Parse("content"), peers[id].Key, n)));
+            for (ulong id = 1; id <= 3; id++)
+            {
+                peers[id] = new ReportPeer(Guid.NewGuid());
+                ask(id, 1);
+            }
+            for (int i = 1; i <= turns; i++)
+            {
+                server.Update();
+                Assert.Equal(i, sent.Count);
+                Assert.Equal(i % 2 == 1 ? 1UL : 3UL, sent.Last());
+                if (i < turns) ask(sent.Last(), i + 1);
+            }
+
+            // Two more updates: in the first, sender 2 is served at tick 599 or found expired at tick 600.
+            server.Update();
+            server.Update();
+            Assert.Equal(delivered, sent.Contains(2UL));
+        }
     }
 }

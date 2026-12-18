@@ -361,15 +361,18 @@ namespace Scrapyard.UnitTests.Signals
         public void AStateRetryIsNotSentToAPeerThatAnEarlierRetryReplaced()
         {
             // Two registrations whose first States are lost come due at the same tick. Sending
-            // the first retry lets the second sender register with a new key.
-            Guid replaced = Guid.NewGuid();
+            // the first retry, to either, lets the other sender register with a new key.
+            Guid[] keys = { Guid.Empty, Guid.NewGuid(), Guid.NewGuid() };
+            Guid replaced = Guid.Empty;
             _pass = (id, bytes) => false;
-            _server.Receive(Channel, SignalWire.Register(Guid.NewGuid()), 1, false);
-            _server.Receive(Channel, SignalWire.Register(replaced), 2, false);
+            for (ulong id = 1; id <= 2; id++)
+                _server.Receive(Channel, SignalWire.Register(keys[id]), id, false);
             _pass = (id, bytes) =>
             {
                 _pass = (other, packet) => true;
-                _server.Receive(Channel, SignalWire.Register(Guid.NewGuid()), 2, false);
+                ulong next = 3 - id;
+                replaced = keys[next];
+                _server.Receive(Channel, SignalWire.Register(Guid.NewGuid()), next, false);
                 return true;
             };
 
@@ -378,6 +381,30 @@ namespace Scrapyard.UnitTests.Signals
 
             Assert.Equal(4, _sent.Count);
             Assert.Single(_sent, packet => SignalWire.ReadReply(packet, replaced) != null);
+        }
+
+        [Fact]
+        public void AStateRetryIsNotSentToAPeerThatWasConfirmedDuringAnEarlierRetry()
+        {
+            // As above, but the first retry's send confirms the other registration: it is
+            // still known, and no longer due.
+            Guid[] keys = { Guid.Empty, Guid.NewGuid(), Guid.NewGuid() };
+            for (ulong id = 1; id <= 2; id++)
+                _server.Receive(Channel, SignalWire.Register(keys[id]), id, false);
+            _pass = (id, bytes) =>
+            {
+                _pass = (other, packet) => true;
+                ulong next = 3 - id;
+                long revision = SignalWire.ReadReply(_sent[(int)next - 1], keys[next]).Revision;
+                _server.Receive(Channel, SignalWire.Confirm(keys[next], revision), next, false);
+                return true;
+            };
+
+            for (int i = 0; i < 120; i++)
+                _server.Update();
+
+            Assert.Equal(1, _server.Registrations);
+            Assert.Equal(3, _sent.Count);
         }
 
         [Theory]

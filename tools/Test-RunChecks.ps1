@@ -1,10 +1,16 @@
-# Exercise the empty-server activity checks without starting Torch.
+# Exercise the checks of tools\RunChecks.ps1 with made-up results, logs and lists of cases,
+# without starting Torch: each clean input must be accepted and each bad one refused.
+# Throws at the first check that does not hold; Run-Tests.ps1 runs it before the build.
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/RunChecks.ps1"
+$ran = 0
+
+# --- Get-DirectorProblems: the empty-server activity checks ---
 $start = @('Keen: Loading session: SYTest', 'Keen: Scrapyard: director: started, on, 1 planets')
 $zero = 'Keen: Scrapyard tests: session jobs started=0'
 $good = $start + $zero
 if (@(Get-DirectorProblems ($good + $good) 2).Count) { throw 'Rejected a clean run' }
+$ran++
 $bad = @{
     missing = $start
     duplicate = $good + $zero
@@ -17,5 +23,128 @@ foreach ($name in $bad.Keys) {
     $lines = $bad[$name]
     if (!@(Get-DirectorProblems ($lines + $good) 2).Count) { throw "Accepted $name in session one" }
     if (!@(Get-DirectorProblems ($good + $lines) 2).Count) { throw "Accepted $name in session two" }
+    $ran += 2
 }
-Write-Output 'Passed clean log and 12 invalid two-session logs'
+
+# --- Test-RunResult: whole two-session results against the real list of cases ---
+$expected = Read-ExpectedCases "$PSScriptRoot/InGameCases.txt"
+$ran++
+$nFirst = $expected.first.Count
+$nAll = $nFirst + $expected.second.Count
+$aFirst = $expected.first[$nFirst - 1]
+$aSecond = $expected.second[0]
+# The two names as patterns for -creplace.
+$eFirst = [regex]::Escape($aFirst)
+$eSecond = [regex]::Escape($aSecond)
+
+# The first session's and the final result text, every case passed.
+function New-Run([string[]] $firstNames, [string[]] $secondNames) {
+    $f = @('RUN a') + ($firstNames | ForEach-Object { "PASS $_" }) + "NEXT passed=$($firstNames.Count) failed=0"
+    $s = @('RUN b') + ($firstNames | ForEach-Object { "PASS $_" }) + ($secondNames | ForEach-Object { "PASS $_" }) + "DONE passed=$($firstNames.Count + $secondNames.Count) failed=0"
+    return @{ first = ($f -join "`n") + "`n"; final = ($s -join "`n") + "`n" }
+}
+$g = New-Run $expected.first $expected.second
+
+# Accepted: no problem, and the counts of the final result.
+$accepted = @(
+    @{ Name = 'clean'; First = $g.first; Final = $g.final; Passed = $nAll; Failed = 0 }
+    @{ Name = 'CRLF line ends'; First = ($g.first -replace "`n", "`r`n"); Final = ($g.final -replace "`n", "`r`n"); Passed = $nAll; Failed = 0 }
+    @{ Name = 'no last line end'; First = $g.first.TrimEnd(); Final = $g.final.TrimEnd(); Passed = $nAll; Failed = 0 }
+    @{ Name = 'a FAIL whose message has ": "'; First = $g.first
+       Final = ($g.final -creplace "PASS $eSecond`n", "FAIL ${aSecond}: a: b`n" -creplace "passed=$nAll failed=0", "passed=$($nAll - 1) failed=1"); Passed = $nAll - 1; Failed = 1 }
+    @{ Name = 'a FAIL without a message'; First = $g.first
+       Final = ($g.final -creplace "PASS $eSecond`n", "FAIL $aSecond`n" -creplace "passed=$nAll failed=0", "passed=$($nAll - 1) failed=1"); Passed = $nAll - 1; Failed = 1 }
+)
+foreach ($case in $accepted) {
+    $r = Test-RunResult $case.First $case.Final $expected
+    if (@($r.Problems).Count) { throw "Test-RunResult refused '$($case.Name)': $(@($r.Problems)[0])" }
+    if ($r.Passed -ne $case.Passed -or $r.Failed -ne $case.Failed) { throw "Test-RunResult counted '$($case.Name)' as $($r.Passed) passed and $($r.Failed) failed" }
+    $ran++
+}
+
+# Refused: at least one problem, and one of them matches the pattern.
+$m1 = New-Run ($expected.first | Select-Object -Skip 1) $expected.second
+$m2 = New-Run ($expected.first + $expected.first[0]) $expected.second
+$m3 = New-Run ($expected.first + $aSecond) ($expected.second | Where-Object { $_ -cne $aSecond })
+$refused = @(
+    @{ Name = 'a first-session case missing'; First = $m1.first; Final = $m1.final; Pattern = 'did not report the case' }
+    @{ Name = 'a first-session case twice'; First = $m2.first; Final = $m2.final; Pattern = '2 times' }
+    @{ Name = 'a second-session case in the first'; First = $m3.first; Final = $m3.final; Pattern = 'which is not in its list' }
+    @{ Name = 'a FAIL of the first session turned PASS in the final'
+       First = ($g.first -creplace "PASS $eFirst`n", "FAIL ${aFirst}: x`n" -creplace "passed=$nFirst failed=0", "passed=$($nFirst - 1) failed=1"); Final = $g.final
+       Pattern = 'does not begin with the first session' }
+    @{ Name = 'a trailing space in a name'; First = ($g.first -creplace "PASS $eFirst`n", "PASS $aFirst `n"); Final = ($g.final -creplace "PASS $eFirst`n", "PASS $aFirst `n"); Pattern = 'which is not in its list' }
+    @{ Name = 'a name in other case'; First = ($g.first -creplace "PASS $eFirst`n", "PASS $($aFirst.ToUpperInvariant())`n"); Final = ($g.final -creplace "PASS $eFirst`n", "PASS $($aFirst.ToUpperInvariant())`n"); Pattern = 'which is not in its list' }
+    @{ Name = 'the same RUN line in both sessions'; First = $g.first; Final = ($g.final -creplace '^RUN b', 'RUN a'); Pattern = 'same RUN line' }
+    @{ Name = 'the final result equal to the first'; First = $g.first; Final = $g.first; Pattern = 'readable DONE line' }
+    @{ Name = 'a line after DONE'; First = $g.first; Final = ($g.final + "PASS extra`n"); Pattern = 'readable DONE line' }
+    @{ Name = 'a byte order mark'; First = ([string][char]0xFEFF + $g.first); Final = $g.final; Pattern = 'begin with a RUN line' }
+    @{ Name = 'a lower-case pass'; First = $g.first; Final = ($g.final -creplace "PASS $eSecond`n", "pass $aSecond`n"); Pattern = 'neither a PASS nor a FAIL line' }
+    @{ Name = 'an empty first result'; First = ''; Final = $g.final; Pattern = 'first session left no result' }
+    @{ Name = 'an empty final result'; First = $g.first; Final = ''; Pattern = 'second session left no result' }
+    @{ Name = 'PASS followed by a tab'; First = $g.first; Final = ($g.final -creplace "PASS $eSecond`n", "PASS`t$aSecond`n"); Pattern = 'neither a PASS nor a FAIL line' }
+    @{ Name = 'RUN twice'; First = $g.first; Final = ($g.final -creplace "RUN b`n", "RUN b`nRUN c`n"); Pattern = 'neither a PASS nor a FAIL line' }
+    @{ Name = 'a wrong count on DONE'; First = $g.first; Final = ($g.final -creplace "passed=$nAll", "passed=$($nAll - 1)"); Pattern = 'DONE line counts' }
+    @{ Name = 'an empty name'; First = $g.first; Final = ($g.final -creplace "PASS $eSecond`n", "PASS `n"); Pattern = "did not report the case '$aSecond'" }
+    @{ Name = 'a FAIL that DONE counts as passed'; First = $g.first; Final = ($g.final -creplace "PASS $eSecond`n", "FAIL $aSecond`n"); Pattern = 'DONE line counts' }
+)
+foreach ($case in $refused) {
+    $problems = @((Test-RunResult $case.First $case.Final $expected).Problems)
+    if (!$problems.Count) { throw "Test-RunResult accepted '$($case.Name)'" }
+    if (!@($problems | Where-Object { $_ -match $case.Pattern }).Count) { throw "Test-RunResult refused '$($case.Name)' for another reason: $($problems[0])" }
+    $ran++
+}
+
+# --- Get-ReportProblems: one session's report as a whole ---
+$report = @('RUN x', 'PASS one', 'FAIL two: why', 'NEXT passed=1 failed=1')
+if (@(Get-ReportProblems 'first' $report 'NEXT').Count) { throw 'Get-ReportProblems refused a clean report' }
+$ran++
+$badReports = @{
+    empty = @()
+    blankLine = @('RUN x', 'PASS one', '', 'NEXT passed=1 failed=0')
+    strayReturn = @('RUN x', "PASS o`rne", 'NEXT passed=1 failed=0')
+    noRun = @('PASS one', 'NEXT passed=1 failed=0')
+    runWithoutId = @('RUN  ', 'PASS one', 'NEXT passed=1 failed=0')
+    otherWord = @('RUN x', 'PASS one', 'DONE passed=1 failed=0')
+    onlyRun = @('RUN x')
+    wrongCount = @('RUN x', 'PASS one', 'NEXT passed=1 failed=1')
+    otherLine = @('RUN x', 'PASS one', 'note', 'NEXT passed=1 failed=0')
+    countTooLarge = @('RUN x', 'PASS one', 'NEXT passed=99999999999999999999 failed=0')
+}
+foreach ($name in $badReports.Keys) {
+    if (!@(Get-ReportProblems 'first' $badReports[$name] 'NEXT').Count) { throw "Get-ReportProblems accepted $name" }
+    $ran++
+}
+
+# --- Read-ExpectedCases: the list of cases ---
+$listFile = [System.IO.Path]::GetTempFileName()
+try {
+    [System.IO.File]::WriteAllText($listFile, "# a comment`n`n[first]`none`n  two  `n[second]`nthree`n")
+    $list = Read-ExpectedCases $listFile
+    if (($list.first -join ',') -cne 'one,two' -or ($list.second -join ',') -cne 'three') { throw 'Read-ExpectedCases read a clean list wrong' }
+    $ran++
+    $badLists = @{
+        nameOutsideSection = "one`n[first]`ntwo`n[second]`nthree`n"
+        otherSection = "[first]`none`n[third]`ntwo`n[second]`nthree`n"
+        sectionTwice = "[first]`none`n[first]`ntwo`n[second]`nthree`n"
+        nameTwice = "[first]`none`none`n[second]`nthree`n"
+        sectionMissing = "[first]`none`n"
+        sectionEmpty = "[first]`none`n[second]`n"
+        sectionInOtherCase = "[First]`none`n[second]`nthree`n"
+    }
+    foreach ($name in $badLists.Keys) {
+        [System.IO.File]::WriteAllText($listFile, $badLists[$name])
+        $threw = $false
+        try { Read-ExpectedCases $listFile | Out-Null } catch { $threw = $true }
+        if (!$threw) { throw "Read-ExpectedCases accepted $name" }
+        $ran++
+    }
+} finally {
+    Remove-Item -LiteralPath $listFile -Force
+}
+$threw = $false
+try { Read-ExpectedCases "$listFile.missing" | Out-Null } catch { $threw = $true }
+if (!$threw) { throw 'Read-ExpectedCases read a file that does not exist' }
+$ran++
+
+Write-Output "Passed $ran checks of RunChecks.ps1: clean and bad director logs, results, reports and lists of cases"

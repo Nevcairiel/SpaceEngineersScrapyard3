@@ -406,6 +406,12 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Single(_copies);
         }
 
+        // Reads the source text of the session's Draw, because drawing runs only on a game
+        // client and the in-game cases run on the dedicated server, which draws nothing. It
+        // catches the measurement drawn after the signal check or without its guard, as long
+        // as the text is written as here; it fails on a mere reformat or a move into a helper
+        // and misses a break that keeps the text, such as a condition put around the call or
+        // a return before it.
         [Fact]
         public void MeasurementDrawingIsIndependentOfSignalSettings()
         {

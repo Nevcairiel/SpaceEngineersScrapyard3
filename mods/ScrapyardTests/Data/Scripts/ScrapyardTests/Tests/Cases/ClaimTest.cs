@@ -211,7 +211,7 @@ namespace Scrapyard.Tests.Cases
             foreach (string step in Spawned(plan, "the truck alone", spawned => record = spawned))
                 yield return step;
             if (record == null)
-                yield break;
+                yield return "the job of the truck alone gave no result";
 
             TrackedGrid truck = record.Grids[0];
             if (!_table.Counts(record))
@@ -248,7 +248,7 @@ namespace Scrapyard.Tests.Cases
             foreach (string step in Spawned(plan, "two trucks", spawned => record = spawned))
                 yield return step;
             if (record == null)
-                yield break;
+                yield return "the job of two trucks gave no result";
 
             if (record.Grids.Count != 2)
             {
@@ -307,7 +307,7 @@ namespace Scrapyard.Tests.Cases
             foreach (string step in Spawned(plan, "two trucks to swap", spawned => record = spawned))
                 yield return step;
             if (record == null)
-                yield break;
+                yield return "the job of two trucks to swap gave no result";
 
             TrackedGrid first = record.Grids.Find(grid => grid.Piece == 0);
             TrackedGrid second = record.Grids.Find(grid => grid.Piece == 1);
@@ -414,7 +414,7 @@ namespace Scrapyard.Tests.Cases
             foreach (string step in Spawned(plan, "two trucks, one to close", spawned => record = spawned))
                 yield return step;
             if (record == null)
-                yield break;
+                yield return "the job of two trucks, one to close gave no result";
 
             TrackedGrid first = record.Grids.Find(grid => grid.Piece == 0);
             TrackedGrid second = record.Grids.Find(grid => grid.Piece == 1);
@@ -475,7 +475,7 @@ namespace Scrapyard.Tests.Cases
             foreach (string step in Spawned(plan, "two trucks, one to close before the game tells", spawned => record = spawned))
                 yield return step;
             if (record == null)
-                yield break;
+                yield return "the job of two trucks, one to close before the game tells gave no result";
 
             TrackedGrid first = record.Grids.Find(grid => grid.Piece == 0);
             TrackedGrid second = record.Grids.Find(grid => grid.Piece == 1);

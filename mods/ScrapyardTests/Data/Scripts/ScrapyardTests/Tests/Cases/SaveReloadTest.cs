@@ -154,7 +154,7 @@ namespace Scrapyard.Tests.Cases
             foreach (string step in Spawned(planning.Plan, "the Farm", MostTicksForFarm, job => farmJob = job))
                 yield return step;
             if (farmJob == null)
-                yield break;
+                yield return "the job of the Farm gave no result";
 
             // One update later: the job's end comes in the runner's update, before that
             // frame's after-simulation, where the game looks for parts that come loose of the
@@ -211,7 +211,7 @@ namespace Scrapyard.Tests.Cases
             foreach (string step in Spawned(truckPlan, "the truck", MostTicksPerSpawn, job => truckJob = job))
                 yield return step;
             if (truckJob == null)
-                yield break;
+                yield return "the job of the truck gave no result";
 
             ClusterRecord truckRecord = table.Cluster(truckJob.Cluster);
             if (truckRecord == null || truckRecord.Grids.Count != 1)

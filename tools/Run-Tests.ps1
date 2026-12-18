@@ -3,7 +3,8 @@
     Runs the unit tests, then the in-game tests on the Torch dev server.
 
 .DESCRIPTION
-    1. Builds the solution and runs the unit tests.
+    1. Runs the tests of the run checks (tools\Test-RunChecks.ps1), builds the solution and
+       runs the unit tests.
     2. Prepares the dev server: links the mods into its instance, replaces its test world
        with a fresh copy of tests\worlds\SYTest, deletes the old result file, the texts an
        earlier run left of prefab measures and cluster plans that differed and of what the
@@ -13,7 +14,9 @@
        two sessions: the first ends with a save of the world, then the server is ended and
        started again on what was saved, for the cases that check what a save keeps.
        Between starts, retain the edited world settings and backup. Stage a separate
-       BOM fixture for the second start. Settings warnings and errors fail a run.
+       BOM fixture for the second start; when settings-first did not pass, the second
+       session runs without it and the settings files are not checked, and the FAIL
+       line fails the run. Settings warnings and errors fail a run.
        A line with "Scrapyard: error:" in the run's part of the game log, from either
        session, counts as a failed test: the engine logs what it catches instead of
        throwing, and no case can read the log. The lines are printed. So does a session
@@ -24,16 +27,20 @@
        each once and no other. Anything else is a failed run. Whether an in-game case
        failed is taken from the lines checked so. The checks are in tools\RunChecks.ps1.
 
-    The script ends only the server process it started, and changes nothing outside the
-    dev server's instance folder.
+    The script ends only the server process it started. Outside the dev server's instance
+    folder it changes only files in the repository that git ignores: the build output (bin
+    and obj, where the unit tests also write their Actual files), the game's prefab caches
+    (*.sbcB5) it deletes under mods, and the links tools\Link-Mods.ps1 makes or replaces
+    inside mods\ScrapyardTests. Besides, tools\Test-RunChecks.ps1 writes a file in the
+    user's temporary folder and deletes it again.
 
     Exit code 0: everything passed.
               1: at least one unit test or in-game test failed, or the game log has a
                  "Scrapyard: error:" line, or the session's director's lines are not as
                  expected.
-              2: the run itself failed (build error, server already running, the mod did
-                 not compile, no result, timeout, the cases that reported are not those of
-                 tools\InGameCases.txt).
+              2: the run itself failed (the run checks failed their own tests, build
+                 error, server already running, the mod did not compile, no result,
+                 timeout, the cases that reported are not those of tools\InGameCases.txt).
     The last line of output is "RESULT: passed", "RESULT: failed" or
     "RESULT: run failed: <why>".
 
@@ -42,7 +49,9 @@
     D:\Modding\SpaceEngineers\SY-Torch-DevServer.
 
 .PARAMETER TimeoutSeconds
-    How long to wait for the in-game tests to finish, both sessions together. Default 300.
+    How long to wait for the in-game tests to finish, both sessions together. Default 590,
+    the time the project's working rules give every run: today's suite needs more than
+    300.
 
 .PARAMETER SkipUnitTests
     Build, but don't run the unit tests.
@@ -57,7 +66,7 @@
 [CmdletBinding()]
 param(
     [string] $ServerPath = $(if ($env:SCRAPYARD_TORCH) { $env:SCRAPYARD_TORCH } else { 'D:\Modding\SpaceEngineers\SY-Torch-DevServer' }),
-    [int] $TimeoutSeconds = 300,
+    [int] $TimeoutSeconds = 590,
     [switch] $SkipUnitTests,
     [switch] $SkipServer,
     [switch] $ShowServer
@@ -112,7 +121,28 @@ function Read-FileFrom([string] $path, [long] $offset) {
     }
 }
 
+# The source the run is on, for whoever reads its output: the commit and the count of
+# paths git reports as changed or new. Only printed; "unknown" when git can't tell.
+function Write-Source {
+    $ErrorActionPreference = 'Continue'
+    $commit = 'unknown'
+    $changed = 'unknown'
+    try {
+        $head = & git -C $repoRoot rev-parse HEAD 2>$null
+        if ($LASTEXITCODE -eq 0 -and $head) { $commit = "$head".Trim() }
+        $status = @(& git -C $repoRoot status --porcelain 2>$null)
+        if ($LASTEXITCODE -eq 0) { $changed = $status.Count }
+    } catch { }
+    Write-Host "source: commit $commit, $changed paths changed or new (git status --porcelain)"
+}
+
 # --- 1. Build and unit tests ------------------------------------------------------------
+
+Write-Source
+
+# The checks below judge the run; their own tests come first.
+Write-Step 'Tests of the run checks'
+try { & (Join-Path $PSScriptRoot 'Test-RunChecks.ps1') } catch { Exit-RunFailed "the run checks failed their tests: $($_.Exception.Message)" }
 
 Write-Step 'Build'
 & dotnet build $solution --nologo -v quiet
@@ -325,29 +355,34 @@ if ($outcome -eq 'NEXT') {
     if ($stale.Count -gt 0) {
         $notSaved = $true
     } else {
+        if (-not $script:server.HasExited) { Exit-RunFailed 'the first server is still running' }
         # settings-first compares the complete bytes in world storage to the game's renderer.
-        if ($firstText -cnotmatch '(?m)^PASS settings-first\r?$' -or -not $script:server.HasExited) {
-            Exit-RunFailed 'no verified first-use settings file or first server still running'
+        # Without its PASS, its FAIL line fails the run: the second session runs all the
+        # same, without the fixture and the checks of the settings files, which rest on it.
+        $settingsVerified = $firstText -cmatch '(?m)^PASS settings-first\r?$'
+        if (-not $settingsVerified) {
+            Write-Host 'settings-first did not pass: the second session runs without the settings fixture and the checks of the settings files'
+        } else {
+            if (-not (Test-Path -LiteralPath $settingsPath -PathType Leaf)) {
+                Exit-RunFailed 'the first-use settings file is outside the disposable world or missing'
+            }
+            $fixturePath = Join-Path (Split-Path -Parent $settingsPath) 'ScrapyardSettingsFixture.xml'
+            $hashes = @{}
+            foreach ($file in @($settingsPath, "$settingsPath.bak")) {
+                if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { Exit-RunFailed "missing $file" }
+                $hashes[$file] = (Get-FileHash -LiteralPath $file).Hash
+                Write-Host "First start $file $($hashes[$file])"
+            }
+            if (Test-Path -LiteralPath "$settingsPath.pending") { Exit-RunFailed 'unresolved settings edit' }
+            [System.IO.File]::Copy($fixture, $fixturePath)
+            $hashes[$fixturePath] = (Get-FileHash -LiteralPath $fixture).Hash
         }
-        if (-not (Test-Path -LiteralPath $settingsPath -PathType Leaf)) {
-            Exit-RunFailed 'the first-use settings file is outside the disposable world or missing'
-        }
-        $fixturePath = Join-Path (Split-Path -Parent $settingsPath) 'ScrapyardSettingsFixture.xml'
-        $hashes = @{}
-        foreach ($file in @($settingsPath, "$settingsPath.bak")) {
-            if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { Exit-RunFailed "missing $file" }
-            $hashes[$file] = (Get-FileHash -LiteralPath $file).Hash
-            Write-Host "First start $file $($hashes[$file])"
-        }
-        if (Test-Path -LiteralPath "$settingsPath.pending") { Exit-RunFailed 'unresolved settings edit' }
-        [System.IO.File]::Copy($fixture, $fixturePath)
-        $hashes[$fixturePath] = (Get-FileHash -LiteralPath $fixture).Hash
         $firstRun = Get-RunLine $firstText
         # The same world folder again, as the first session left it. The result file still
         # ends with NEXT until the second session rewrites it, so only DONE ends the wait.
         Start-Server
         $outcome = Wait-Server 'DONE' $firstRun
-        if ($outcome -eq 'DONE') {
+        if ($outcome -eq 'DONE' -and $settingsVerified) {
             foreach ($file in $hashes.Keys) {
                 if (-not (Test-Path -LiteralPath $file -PathType Leaf) -or
                     (Get-FileHash -LiteralPath $file).Hash -ne $hashes[$file]) {

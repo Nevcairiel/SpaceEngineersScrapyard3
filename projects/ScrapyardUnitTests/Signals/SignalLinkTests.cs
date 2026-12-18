@@ -4,6 +4,7 @@ using System.Linq;
 using Scrapyard.Engine.Content;
 using Scrapyard.Engine.Content.Definitions;
 using Scrapyard.Engine.Planning;
+using Scrapyard.Engine.Reports;
 using Scrapyard.Engine.Signals;
 using Scrapyard.Engine.Tracking;
 using VRageMath;
@@ -167,6 +168,48 @@ namespace Scrapyard.UnitTests.Signals
 
             Assert.Equal(31, host.Client.Revision);
             Assert.Equal(24, _log.Count(line => line.Contains("state confirmed") || line.Contains(" registered, ") || line.Contains("first complete set")));
+            Assert.Empty(_faults);
+        }
+
+        [Fact]
+        public void AFirstSetAfterTwentyFourControlLinesWritesNone()
+        {
+            _settings.Enabled = false;
+            var host = Connect(_local, true);
+            _local.LocalPlayerId = 42;
+            _local.ToServer = bytes => _local.Handler(SignalWire.Channel, bytes, 42, true);
+            host.Update();
+            for (int i = 0; i < 31; i++)
+                host.Server.SetEnabled(i % 2 == 0);
+
+            new SignalScan(new ClusterTable(), _settings,
+                rows => rows.Add(new SignalPlayer(42, Vector3D.Zero)), host.Server).Update();
+
+            Assert.NotNull(host.Client.Markers);
+            Assert.Equal(24, _log.Count(line => line.Contains("state confirmed") || line.Contains(" registered, ") || line.Contains("first complete set")));
+            Assert.DoesNotContain(_log, line => line.Contains("first complete set"));
+            Assert.Empty(_faults);
+        }
+
+        [Fact]
+        public void AConfirmationThatUnloadsTheLinkWritesNoControlLine()
+        {
+            // The client's Ready came before its Confirm, so the confirmation sends the deferred
+            // notice, and that send unloads the link before the confirmation returns to it.
+            var link = Connect(_local, true, true);
+            _local.ToClient = (id, bytes) => { };
+            link.Update();
+            var reports = new ReportServer(link.Server.ReportsFor, _ => true, _ => false, () => true, r => null,
+                (id, bytes) => { link.Unload(); return true; });
+            link.Server.ConnectReports(reports);
+            var key = Guid.NewGuid();
+            _local.Handler(SignalWire.Channel, SignalWire.Register(key), 42, false);
+            reports.Receive(42, false, 0, ReportWire.Control(ReportPacket.Ready, key));
+
+            _local.Handler(SignalWire.Channel, SignalWire.Confirm(key, 1), 42, false);
+
+            Assert.False(link.Listening);
+            Assert.DoesNotContain(_log, line => line.Contains("state confirmed"));
             Assert.Empty(_faults);
         }
 

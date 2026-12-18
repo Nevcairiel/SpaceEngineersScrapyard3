@@ -151,7 +151,7 @@ namespace Scrapyard.Tests.Cases
             foreach (string step in LootCase.SpawnHangar(_runner, _table, _frame, _hangar, _founder, () => _tick, _jobs, spawned => record = spawned))
                 yield return step;
             if (record == null)
-                yield break;
+                yield return "the hangar's job gave no result";
 
             _freight2 = LootCase.Find(record, LootCase.Freight2At, "CubeBlock", "Freight2");
             _freight3 = LootCase.Find(record, LootCase.Freight3At, "CubeBlock", "Freight3");

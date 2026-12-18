@@ -241,7 +241,7 @@ namespace Scrapyard.Tests.Cases
             foreach (string step in FirstClusterPart(first))
                 yield return step;
             if (first.Record == null)
-                yield break;
+                yield return "the first cluster's part gave no result";
 
             _part = "travel";
             foreach (string step in TravelPart(first))
@@ -348,7 +348,7 @@ namespace Scrapyard.Tests.Cases
             foreach (string step in Jobs(first.Director, jobs, 1, "the first cluster"))
                 yield return step;
             if (jobs.Count == 0)
-                yield break;
+                yield return "the first cluster: waiting for the director's job gave no result";
 
             PlacementJob job = jobs[0];
 
@@ -453,7 +453,7 @@ namespace Scrapyard.Tests.Cases
             foreach (string step in Jobs(director, jobs, 2, "the second cluster"))
                 yield return step;
             if (jobs.Count == 0)
-                yield break;
+                yield return "the second cluster: waiting for the director's job gave no result";
 
             Echo(first.Log);
             PlacementJob job = jobs[0];

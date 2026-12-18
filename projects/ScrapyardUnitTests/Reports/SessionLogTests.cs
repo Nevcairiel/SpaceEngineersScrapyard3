@@ -219,7 +219,8 @@ namespace Scrapyard.UnitTests.Reports
                 string[] lines = Encoding.UTF8.GetString(stream.ToArray()).Split('\n');
                 Assert.StartsWith("7 Scrapyard: warning: xxx", lines[1]);
                 Assert.EndsWith("x\u2026", lines[1]);
-                Assert.Equal(SessionLog.LineLimit - 1, Encoding.UTF8.GetByteCount(lines[1]));
+                // 8 KiB a line, its line end included.
+                Assert.Equal(8191, Encoding.UTF8.GetByteCount(lines[1]));
             }
         }
 

@@ -7,6 +7,11 @@
     <!-- The game's binaries. Override in Directory.Build.local.props. -->
     <SpaceEngineersBin Condition="'$(SpaceEngineersBin)' == ''">E:\Games\Steam\steamapps\common\SpaceEngineers\Bin64</SpaceEngineersBin>
     <Platforms>x64</Platforms>
+    <!-- x64 also when a project is built on its own, so that every way to build writes to
+         the same bin\x64 folder as the solution build. -->
+    <Platform Condition="'$(Platform)' == '' or '$(Platform)' == 'AnyCPU'">x64</Platform>
     <Configurations>Debug;Release</Configurations>
+    <!-- The build has no warnings; this keeps it so. -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
 </Project>

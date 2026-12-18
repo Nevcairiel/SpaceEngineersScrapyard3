@@ -13,7 +13,7 @@ namespace Scrapyard.Engine.Spawning
         /// <summary>
         /// Whether the identity is a player's. A faction with the tag a theme names can have a
         /// player as its founder: a players' faction may have the tag, and a player who joined a
-        /// mod's faction becomes its founder when the founder is removed.
+        /// mod's faction can become its founder when the founder is removed.
         /// </summary>
         bool IsPlayer(long identity);
     }

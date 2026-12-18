@@ -14,8 +14,11 @@
     and a link to the core's prefabs (the engine's placeholders), because the core mod itself
     is not loaded next to the testing mod:
       mods\ScrapyardTests\Data\Prefabs\Core -> mods\ScrapyardCore\Data\Prefabs
-
-    The test mod also needs the authoring definitions, models and textures at runtime paths.
+    and links to the core's authoring definitions, models and textures, which the testing
+    mod needs at the same paths at run time:
+      mods\ScrapyardTests\Data\Authoring -> mods\ScrapyardCore\Data\Authoring
+      mods\ScrapyardTests\Models         -> mods\ScrapyardCore\Models
+      mods\ScrapyardTests\Textures       -> mods\ScrapyardCore\Textures
 
     A real folder or file in the way is never touched. Removing a link never deletes what
     it points to.

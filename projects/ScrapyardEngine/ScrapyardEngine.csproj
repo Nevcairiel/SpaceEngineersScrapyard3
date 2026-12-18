@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Compiles the core's engine on its own, to hold the rule that the engine must compile
+       without the game: it sees only .NET and VRage.Math, so an engine file that names a
+       type of the game or of the core's game side (also through a using alias or the
+       parent namespace) fails the solution build. Nothing uses what it builds. -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <RootNamespace>Scrapyard</RootNamespace>
+    <AssemblyName>ScrapyardEngine</AssemblyName>
+    <LangVersion>6</LangVersion>
+    <!-- The game compiles the scripts without assembly attributes. -->
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <IsPackable>false</IsPackable>
+    <!-- CS0649 (field never assigned): Director.TraceEnabled is assigned only by the game
+         side, which this project leaves out on purpose. -->
+    <NoWarn>$(NoWarn);CS0649</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\mods\ScrapyardCore\Data\Scripts\Scrapyard\Engine\**\*.cs" LinkBase="Engine" />
+    <Reference Include="VRage.Math">
+      <HintPath>$(SpaceEngineersBin)\VRage.Math.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+</Project>

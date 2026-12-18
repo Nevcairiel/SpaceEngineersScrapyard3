@@ -18,6 +18,12 @@ namespace Scrapyard.UnitTests.Authoring
     {
         // Group expansion belongs to the game API. Guard all three reads (pick, watch and refresh)
         // against logical connector links and physical gear links without loading the game.
+        // A pattern over the source text of Game/Authoring stands in for behaviour only the
+        // game can show. It catches a read with another link type written out in a file at
+        // the top of that folder; it fails on a reformat of the call and misses a read in a
+        // subfolder or through a helper outside that folder. The in-game case live-selection
+        // holds the gear part for a pick, with a real locked gear ("Locked gear joined its
+        // bed"); for connectors this test is the only check.
         [Fact]
         public void SelectionNeverFollowsConnectorsOrLandingGear()
         {

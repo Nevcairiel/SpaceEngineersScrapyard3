@@ -8,7 +8,8 @@
     <RestoreAdditionalProjectSources>https://ng.zznty.net/v3/index.json</RestoreAdditionalProjectSources>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Torch.Server.ReferenceAssemblies" Version="1.3.*-master*" ExcludeAssets="runtime" />
+    <!-- Exactly one version, so that a build of the same commit is the same build. -->
+    <PackageReference Include="Torch.Server.ReferenceAssemblies" Version="[1.3.1.325-master]" ExcludeAssets="runtime" />
   </ItemGroup>
   <ItemGroup>
     <None Update="manifest.xml">

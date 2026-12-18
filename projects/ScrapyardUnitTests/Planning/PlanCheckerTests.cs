@@ -463,6 +463,19 @@ namespace Scrapyard.UnitTests.Planning
         }
 
         [Fact]
+        public void ALineWhoseFirstPieceIsNotAtItsOffsetIsFound()
+        {
+            // The fence at an offset from the hall, then the offset a metre further.
+            var line = (LinePlacement)_fence.Placement;
+            line.Distance = null;
+            line.Offset = new Vector3(40, 0, 0);
+            ClusterPlan plan = Good();
+            line.Offset = new Vector3(41, 0, 0);
+
+            Assert.Equal("piece 4 (Panel): Spot is not at its line's offset from its parent", Check(plan));
+        }
+
+        [Fact]
         public void APieceOfALineWithAnotherParentIsFound()
         {
             ClusterPlan plan = Good();
@@ -725,6 +738,23 @@ namespace Scrapyard.UnitTests.Planning
 
             Wrong(plan, "piece 1 (Shed): the highest ground is only ");
             Wrong(plan, " m over its bottom, less than its GroundOffset asks");
+        }
+
+        [Fact]
+        public void APieceThatReachesFurtherFromItsPivotThanItsLimitsAllowIsFound()
+        {
+            // The box's pivot 3 m beside it, on a pillar 30 m high on a slope: the box lies far
+            // from its pivot, which its limits allow until its MaxHeightVariation is lowered.
+            var slope = new SlopeTerrain(20, new Vector3D(0, 0, -1));
+            var terrain = new BumpTerrain(slope, Vector3D.Zero, 2, 30);
+            _content.Structure("Tall", PlanBuilder.Box(10, 4, 10).PivotAt(8, 0).Limits(25, 50));
+            ThemeDef theme = _content.Theme("Reach", PlanContent.Slot("Tall"));
+            ClusterPlan plan = PlanRun.ToEnd(ClusterRoll.Roll(_content.Registry, theme, PlanContent.EarthLike, 1), terrain, Site).Plan;
+            Assert.Null(PlanChecker.Check(plan, terrain, 0.001));
+
+            plan.Pieces[0].Structure.MaxHeightVariation = 0.5f;
+
+            Assert.Equal("piece 0 (Tall): it reaches further from its pivot than its limits allow", PlanChecker.Check(plan, terrain, 0.001));
         }
 
         [Fact]
