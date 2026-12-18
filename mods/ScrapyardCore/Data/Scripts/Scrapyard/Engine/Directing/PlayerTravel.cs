@@ -81,10 +81,20 @@ namespace Scrapyard.Engine.Directing
         /// <summary>How the last attempt ended, in words for the status. Null: none ended yet.</summary>
         public string Outcome;
 
-        // A private outcome holds an exception's message, which must not leave the server:
-        // reports show a fixed sentence in its place.
+        // The outcome when it is private: it holds an exception's message, which must not leave
+        // the server. Null otherwise.
         internal string PrivateOutcome;
+
+        // The outcome for reports: a fixed sentence in place of a private one. Compared as text,
+        // so that an outcome written to Outcome directly is shown as it is.
         internal string ReportOutcome => PrivateOutcome == Outcome && Outcome != null ? "Spawn failed. Check the server log." : Outcome;
+
+        // Sets how the last attempt ended, and whether that text is private.
+        internal void SetOutcome(string text, bool isPrivate)
+        {
+            Outcome = text;
+            PrivateOutcome = isPrivate ? text : null;
+        }
     }
 
     /// <summary>How far a player has travelled, and which way.</summary>

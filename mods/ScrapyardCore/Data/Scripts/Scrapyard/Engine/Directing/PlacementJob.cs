@@ -135,10 +135,14 @@ namespace Scrapyard.Engine.Directing
         /// <summary>When Failed: why, in one line. Null otherwise.</summary>
         public string Failure { get; private set; }
 
-        // A private failure holds an exception's message, which must not leave the server:
-        // reports show a fixed sentence in its place.
-        private bool _privateFailure;
-        public string ReportFailure => _privateFailure ? "Spawn failed. Check the server log." : Failure;
+        /// <summary>
+        /// The failure is private: it holds an exception's message, which must not leave the
+        /// server.
+        /// </summary>
+        public bool PrivateFailure { get; private set; }
+
+        /// <summary>The failure for reports: a fixed sentence in place of a private one.</summary>
+        public string ReportFailure => PrivateFailure ? "Spawn failed. Check the server log." : Failure;
 
         private bool Trace => _parts.Trace == null || _parts.Trace();
 
@@ -565,7 +569,7 @@ namespace Scrapyard.Engine.Directing
                 // Ended before the line is written: whatever the log does finds a job that has ended.
                 if (State == PlacementState.Running)
                 {
-                    _privateFailure = true;
+                    PrivateFailure = true;
                     End(PlacementState.Failed, "failed unexpectedly: " + message);
                     Log("Scrapyard: error: " + Who() + " failed unexpectedly: " + Wording.TextOf(e));
                 }

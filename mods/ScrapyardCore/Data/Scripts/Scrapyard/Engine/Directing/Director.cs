@@ -435,6 +435,8 @@ namespace Scrapyard.Engine.Directing
         // Whether the director writes its debug trace: the session gives Logging.Debug. Null:
         // it writes it, and the log decides, as for its jobs' trace.
         internal Func<bool> TraceEnabled;
+
+        // Writes the theme's counts of this session to the trace.
         private void TraceTheme(string key)
         {
             if (TraceEnabled != null && !TraceEnabled()) return;
@@ -442,9 +444,11 @@ namespace Scrapyard.Engine.Directing
             Log("Scrapyard: director: " + key + " session anchors " + count.Spawned + ", completed attempts " + count.Attempts);
         }
 
+        /// <summary>The number of placement jobs made since the director was made.</summary>
         public long JobsStarted => _nextJob - 1;
 
-        // The runner can add the anchor between two director updates.
+        // Whether the job's cluster has landed and the director has not applied the landing
+        // yet: the runner can add the anchor between two director updates.
         internal bool LandingPending(PlacementJob job)
         {
             Flight flight;
@@ -495,7 +499,7 @@ namespace Scrapyard.Engine.Directing
             int cooldown = _settings.SpawnCooldownTicks;
             if (cooldown > 0)
                 record.CooldownUntil = _table.Now + cooldown;
-            record.Outcome = "spawned the theme '" + job.Theme.Key + "' as cluster " + Wording.Whole(job.Job.Cluster);
+            record.SetOutcome("spawned the theme '" + job.Theme.Key + "' as cluster " + Wording.Whole(job.Job.Cluster), false);
 
             Vector3D point = flight.Kept;
             try
@@ -546,8 +550,7 @@ namespace Scrapyard.Engine.Directing
 
                 if (!cancelled)
                     record.RetryAt = _table.Now + _settings.RetryDelayTicks;
-                record.Outcome = job.Failure;
-                record.PrivateOutcome = job.Failure == job.ReportFailure ? null : job.Failure;
+                record.SetOutcome(job.Failure, job.PrivateFailure);
             }
             catch (Exception e)
             {
@@ -769,7 +772,7 @@ namespace Scrapyard.Engine.Directing
             // first run that begins with a slot free.
             if (_jobs.Count >= _settings.MaxSpawnsInFlight)
             {
-                record.Outcome = "another placement is in flight";
+                record.SetOutcome("another placement is in flight", false);
                 return true;
             }
 
@@ -781,7 +784,7 @@ namespace Scrapyard.Engine.Directing
                 {
                     record.Point = state.Position;
                     record.Planet = state.Planet;
-                    record.Outcome = "the chance said no";
+                    record.SetOutcome("the chance said no", false);
                     return false;
                 }
 
@@ -853,7 +856,7 @@ namespace Scrapyard.Engine.Directing
         private void Failed(PlayerTravel record, string why)
         {
             record.RetryAt = _table.Now + _settings.RetryDelayTicks;
-            record.Outcome = why;
+            record.SetOutcome(why, false);
         }
 
         // --- the records ---------------------------------------------------------------------
