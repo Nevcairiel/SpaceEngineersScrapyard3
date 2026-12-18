@@ -7372,6 +7372,42 @@ error use the same red, including in the compact fallback.
 See the [build 20 checks](plans/2026-12-15-phase-11-handoff.md#build-20-muted-steel-checks)
 for the comparison with build 19.
 
+## Phase 11 Task 13 — Ground contact
+
+### Step 1. Predict placement and observe wheels
+
+The full planner and the inspection share the same two passes over the
+terrain. The first records the surface and fits a plane. The second
+finds extrema along the normal. Each pass can resume on the next tick.
+The planner still finishes a spot synchronously. Its quick look uses
+the four corners and centre. Only an inspection records points for
+drawing. The 64 slots include the corners, the pivot if inside the
+footprint, and the controlling low and high points. Extra small-grid
+checks reuse the buffer and report a buried grid separately.
+
+A tracked inspection keeps the loaded piece, footprint, limits and
+burial. A paste uses its mechanical group, the world burial setting and
+the default terrain limits. The local map uses the effective bottom
+pivot and projected heading. The trial leaves the loaded definition
+intact. Its height map ignores deck surfaces and voxel edits.
+
+Wheel readings are independent of placement. Each confirmed point is
+the first external ray hit, verified from another direction. The
+physics query identifies a grid, so only a tyre alone on its grid can
+own a marker. On a slope, the hub can sit above the ground while
+the tread rests on it. A confirmed tread contact takes precedence.
+Report a gap only when every required probe confirms clearance.
+A miss, a skipped retry or a conflicting reading leaves the gap
+unknown. Use the smallest confirmed clearance above the resting
+position. Subtract the 0.05 m resting offset on terrain. A probe
+0.01 m above its resting position therefore reads 0.01 m on either
+surface. On a cross slope the opposite edge of the tread can still
+touch uphill of the probes. Describe the result as a gap at the
+probes. Measure keeps its raw distances for classification and logs.
+
+The survey checks up to eight wheels within 24 columns and 72 casts.
+Measure still refuses builds with more than eight wheels.
+
 ## Testing and tooling (design §13a)
 
 - The game's editor link: `VRage.Game.SessionComponents.MySessionComponentExtDebug` listens on

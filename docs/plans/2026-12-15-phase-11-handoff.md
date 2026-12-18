@@ -1,12 +1,78 @@
 # Scrapyard handoff — Phase 11
 
-**18 December 2026 · Phase 11, Task 12, step 4.**
-The [muted steel plan](2026-12-18-phase-11-task-12-muted-steel.md)
-landed in `c3ddc19` and the code and tests in `a8d64d5`. All ten
-committed files matched the final test snapshot. The Workshop still
-carries build 16. Both Torch servers are stopped.
+**18 December 2026 · Phase 11, Task 13, step 1.**
+The [Ground contact plan](2026-12-18-phase-11-task-13-ground-contact.md)
+landed in `bddfd3b` and the step 1 code and tests in `59bf14b`.
+All 18 committed files matched the reviewed snapshot. Step 1 shares
+the terrain fit with the planner and reads wheel support independently.
+The new tool has no input, chat or drawing yet.
+The local client still has build 20 and the
+Workshop still carries build 16. Both Torch servers are stopped.
+
+## Ground contact calculation
+
+Under `..\SY-Phase11-Work\Task13\Step1`, `AfterFable\Suite-20261218-162646`
+records 4,227 unit passes and 46 Torch passes. The first run
+`2026-12-18T15:27:34.2162451Z` ended with NEXT and 40 passes.
+Run `2026-12-18T15:30:53.2387584Z` ended with DONE after six more.
+Both schemas verified. Only the two known Steam metadata HTTP 400s
+appeared in the error logs.
+
+- The truck and bridge matched independent planner calls at 10 and
+  66 samples. With test budgets of seven surface calls and five
+  reductions per tick, their previews took 45 and 366 ms of wall
+  time over multiple ticks. These times include waiting for ticks.
+- The six-wheel cart returned all six contact points on the deck
+  and all six on bare terrain, using 18 casts each. The in-game test
+  now requires all six and checks depth and lateral distance. Hits
+  were about 0.67 m below the hub on deck and 0.72 m on terrain.
+  The largest lateral offset was under 1.25 mm. No client markers were
+  drawn. Slopes, mixed supports, lifted tyres and nine wheels have
+  simulated coverage only for the wheel survey. Retrying eight tyres
+  used all 24 columns and 72 casts.
+- The baseline and revised planner gave byte-identical results and
+  terrain queries in 320 quick and full cases. Alternating batches
+  of 200,000 standing calculations on synthetic terrain measured
+  0.09 microseconds more per quick look and 0.12 more per full fit
+  (9.5% and 4.2%). See `final-parity.txt`. Scratch tests caught losing a
+  tilted extremum, reversing a tilt term and accepting another grid's
+  underside. All 184 targeted tests passed again after restoration.
+
+Astra cleared the first implementation with two follow-ups. The
+preview now releases both references to the surface array on completion
+and stops if the planet disappears after map setup. Both new
+regression checks failed on the earlier code and passed on the final
+code, including a scratch inspection of the 99,855-point array.
+A fresh Astra recheck cleared the fixes and final run. See
+`recheck.diff`, `invalid-before.log` and the retention logs.
+
+Fable found that an unresolved tread retry could leave a false gap
+under the hub on a slope. A gap now requires confirmation at every
+required probe and excludes the terrain resting offset. Seven of the
+ten slope tests failed on the previous code. All ten passed after
+the fix. A scratch check with a one-column limit also left a skipped
+retry unresolved. See `AfterFable` for the comparison and final suite.
+The mixed-surface, budget and array-release tests now run in the
+regular unit suite. All 12 Measure readings for the cart, dirt,
+slope, air and mixed fixtures matched the earlier run after removing
+timestamps and entity IDs. Astra cleared the wheel fix and final
+suite. Fable confirmed the blocker was resolved and found no new
+blockers. Forced stops leave graceful unload untested.
+
+Next is [step 2](2026-12-18-phase-11-task-13-ground-contact.md#2-select-adjust-and-validate-one-trial).
+It adds the service, scheduling, watches, offset trials and copy
+validation. Survey wheels on verified completion only. Treat ray
+failures as missing evidence and discard stale markers on movement.
+Use “Gap at probes” for a confirmed clearance. On a cross slope the
+uphill edge of a tyre can still rest outside the sampled bands.
+This is a limitation identified by review and awaits a live check.
+Keep the Task 12 player checks below open for phase closeout.
 
 ## Build 20 muted steel checks
+
+The [muted steel plan](2026-12-18-phase-11-task-12-muted-steel.md)
+landed in `c3ddc19` and the code and tests in `a8d64d5`. All ten
+committed files matched the final test snapshot.
 
 The local `SY11MotionCore` matches all 223 files of
 `..\SY-Phase11-Work\Task12\Meter-20` (manifest SHA-256 begins
@@ -231,7 +297,7 @@ floating labels aligned again. The client configuration showed
 - Controller tests require hardware that Hendrik does not have.
   Rendering cost and the [other player checks](#open-player-checks)
   are still open. Keep hosted and dedicated results separate.
-- Further commits, publishing and starting Task 13 need Hendrik's go-ahead.
+- Obtain approval for each step and commit. Publish only on request.
 
 See the [meter guide](../Content-XML.md#use-the-sy-authoring-tool),
 [installation notes](../Scrapyard-Implementation-Notes.md#install-the-sy-authoring-tool)
