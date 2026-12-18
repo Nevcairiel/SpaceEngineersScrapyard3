@@ -24,12 +24,16 @@ namespace Scrapyard.Game.Hud
             MyScreenSpaceSprite.DrawPixels(Solid, rect, null, colour);
         }
 
-        public bool Draw(PanelLayout layout, Vector2 offset, Color accent, float fraction = 0, bool ruler = false)
+        public bool Draw(PanelLayout layout, Vector2 offset, Color background) =>
+            Draw(layout, offset, background, default(Color));
+
+        public bool Draw(PanelLayout layout, Vector2 offset, Color background, Color accent,
+            float fraction = 0, bool ruler = false)
         {
             var box = layout.Bounds;
             if (box.Width <= 0) return false;
             var at = box.Position + offset;
-            Bar(at.X, at.Y, box.Width, box.Height, new Color(14, 24, 34, 232));
+            Bar(at.X, at.Y, box.Width, box.Height, background);
             if (ruler)
             {
                 Bar(at.X, at.Y, 84, 3, accent);
@@ -46,7 +50,7 @@ namespace Scrapyard.Game.Hud
             {
                 var row = layout.Rows[i];
                 if (row.Visible && row.Label != null)
-                    Bar(at.X, at.Y + row.LabelY, 3, row.Height - 4, row.Accent);
+                    Bar(at.X, at.Y + row.LabelY, 3, row.Height - 4, row.Bar);
             }
             for (int i = 0; i < layout.Count; i++)
             {

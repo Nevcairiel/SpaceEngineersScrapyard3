@@ -10,7 +10,7 @@ namespace Scrapyard.Engine.Hud
         {
             public string Label, Text, Fitted, ColumnSample;
             public float LabelSize => Right ? Scale : LabelScale;
-            public Color Accent, Colour;
+            public Color Accent, Colour, Bar;
             public float Scale, Y, X, LabelY, Height;
             public bool Optional, Right, Visible;
             public int Suffix;
@@ -51,7 +51,7 @@ namespace Scrapyard.Engine.Hud
         }
 
         public void Add(string label, Color accent, string text, Color colour, float scale,
-            bool optional = false, int suffix = -1, bool right = false, string columnSample = null)
+            bool optional = false, int suffix = -1, bool right = false, string columnSample = null, Color? bar = null)
         {
             Invalidate();
             if (Count == Rows.Length)
@@ -64,7 +64,7 @@ namespace Scrapyard.Engine.Hud
                 for (int i = drop + 1; i < Count; i++) Rows[i - 1] = Rows[i];
                 Count--;
             }
-            Rows[Count++] = new Row { Label = Literal(label), Accent = accent, Text = Literal(text),
+            Rows[Count++] = new Row { Label = Literal(label), Accent = accent, Bar = bar ?? accent, Text = Literal(text),
                 Colour = colour, Scale = scale, Optional = optional, Suffix = suffix, Right = right, ColumnSample = columnSample };
         }
 

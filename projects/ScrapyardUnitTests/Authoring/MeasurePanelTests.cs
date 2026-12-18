@@ -1,11 +1,116 @@
 using System.Linq;
 using Scrapyard.Engine.Authoring;
+using Scrapyard.Engine.Hud;
+using VRageMath;
 using Xunit;
 
 namespace Scrapyard.UnitTests.Authoring
 {
     public class MeasurePanelTests : SelectionTestBase
     {
+        private static readonly Color Text = new Color(236, 240, 241);
+        private static readonly Color Control = new Color(195, 205, 209);
+        private static readonly Color Warning = new Color(255, 203, 106);
+        private static readonly Color Bar = new Color(137, 152, 158);
+
+        [Fact]
+        public void MeterBackgroundRulerAndTimerUseMutedSteel()
+        {
+            Assert.Equal(new Color(34, 41, 45, 232), MeterColours.Background);
+            Assert.Equal(new Color(152, 166, 173), MeterColours.Ruler);
+            Assert.Equal(new Color(224, 195, 150), MeterColours.Measured);
+        }
+
+        [Fact]
+        public void WorldLabelsAndChatAlertsKeepTheirBrightPalette()
+        {
+            Assert.Equal(new Color(100, 243, 255), OverlayColours.Cyan);
+            Assert.Equal(new Color(255, 207, 100), OverlayColours.Amber);
+            Assert.Equal(new Color(227, 65, 65), OverlayColours.Red);
+        }
+
+        [Theory]
+        [InlineData(MeasureAction.Auto)]
+        [InlineData(MeasureAction.Fixed)]
+        [InlineData(MeasureAction.Ground)]
+        public void PlacementAndControlsKeepNeutralColours(MeasureAction placement)
+        {
+            var strip = new PanelLayout(2, 36, null);
+            MeasurePanel.Strip(strip, true, true, placement, ToolPending.None);
+            Assert.Equal(Text, strip.Rows[0].Accent);
+            Assert.Equal(Bar, strip.Rows[0].Bar);
+            Assert.Equal(Text, strip.Rows[0].Colour);
+            Assert.Equal(Control, strip.Rows[1].Accent);
+            Assert.Equal(Control, strip.Rows[1].Bar);
+            Assert.Equal(Text, strip.Rows[1].Colour);
+        }
+
+        [Fact]
+        public void ParentSelectionAndPendingActionsUseTheControlColour()
+        {
+            var strip = new PanelLayout(2, 36, null);
+            MeasurePanel.Strip(strip, false, false, MeasureAction.Auto, ToolPending.None);
+            Assert.Equal(Text, strip.Rows[0].Colour);
+            Assert.Equal(Control, strip.Rows[1].Accent);
+            Assert.Equal(Text, strip.Rows[1].Colour);
+            foreach (var pending in new[] { ToolPending.From, ToolPending.Chat, ToolPending.Child })
+            {
+                MeasurePanel.Strip(strip, true, true, MeasureAction.Auto, pending);
+                var row = strip.Rows[1];
+                Assert.Equal(Control, row.Accent);
+                Assert.Equal(pending == ToolPending.Child ? Text : Control, row.Colour);
+            }
+            MeasurePanel.Strip(strip, true, false, MeasureAction.Auto, ToolPending.None);
+            Assert.Equal(Warning, strip.Rows[1].Accent);
+            MeasurePanel.Populate(strip, null, null, needsParent: true);
+            Assert.Equal(Text, strip.Rows[0].Colour);
+            MeasurePanel.Populate(strip, null, null, uncertain: true);
+            Assert.Equal(Warning, strip.Rows[0].Colour);
+        }
+
+        [Fact]
+        public void ReferenceAndOverrideFollowTheirRole()
+        {
+            Pair();
+            foreach (var role in new[] { _client.From, _client.Last.Measured })
+            {
+                role.Reference = role.Hit + 100;
+                role.ReferenceName = "Reference grid";
+                role.Source = FrameSource.LiveOverride;
+                role.Key = "ScrapyardExample/Outpost";
+            }
+            var rows = FitMeasurement(1920, 1080).Rows.Where(r => r.Visible).ToArray();
+            Assert.Equal(new[] { "Parent", "Reference", "As", "Measured", "Reference", "As", "Fixed" },
+                rows.Select(r => r.Label));
+            for (int i = 0; i < 6; i++)
+            {
+                Assert.Equal(i < 3 ? new Color(187, 233, 246) : new Color(224, 195, 150), rows[i].Accent);
+                Assert.Equal(rows[i].Accent, rows[i].Bar);
+                Assert.Equal(Text, rows[i].Colour);
+            }
+            Assert.Equal(Bar, rows[6].Bar);
+            Assert.Equal(Text, rows[6].Accent);
+            Assert.Equal(Text, rows[6].Colour);
+        }
+
+        [Theory]
+        [InlineData(1920, 1080)]
+        [InlineData(3440, 1440)]
+        public void CombinedGroupAndFrameWarningStaysAmber(int width, int height)
+        {
+            Pair();
+            var role = _client.From;
+            role.Source = FrameSource.LiveOverride;
+            role.Key = "Example/Frame";
+            role.Check = new FrameCheck { Groups = 2, Metres = 0.25 };
+            role.Problem = Scrapyard.Engine.Prefabs.FrameProblem.Controls;
+            var rows = FitMeasurement(width, height).Rows.Where(r => r.Visible).ToArray();
+            var warning = rows.Single(r => r.Fitted.StartsWith("Groups respawn."));
+            Assert.Equal(.52f, warning.Scale);
+            Assert.Equal(Warning, warning.Colour);
+            Assert.Equal(new Color(224, 195, 150), rows.Single(r => r.Label == "Measured").Accent);
+        }
+
         [Theory]
         [InlineData(1920, 1080, true)]
         [InlineData(3440, 1440, false)]
@@ -20,6 +125,9 @@ namespace Scrapyard.UnitTests.Authoring
             var rows = FitMeasurement(width, height).Rows.Where(r => r.Visible).ToArray();
             int owner = System.Array.FindIndex(rows, r => r.Label == "Owner");
             Assert.True(owner > 0);
+            Assert.Equal(Warning, rows[owner].Accent);
+            Assert.Equal(Warning, rows[owner].Bar);
+            Assert.Equal(Text, rows[owner].Colour);
             Assert.Equal(parent ? "Parent" : "Measured", rows[owner - 1].Label);
             Assert.StartsWith("Scrapyard", rows[owner].Fitted);
             Assert.Contains("\u2026", rows[owner].Fitted);
@@ -57,6 +165,7 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Equal(2, rows.Count(r => r.Fitted == "Controls disagree. Set Up and Forward."));
             Assert.Equal(restricted, rows.Any(r => r.Fitted.Contains("Measure only")));
             Assert.Contains(rows, r => r.Fitted == "Pitch and roll reset. Use Fixed to keep them.");
+            Assert.All(rows.Where(r => r.Label == null), r => Assert.Equal(Warning, r.Colour));
             Assert.DoesNotContain(rows, r => r.Label == "Ground");
             Assert.Equal(restricted ? 0 : 1, rows.Count(r => r.Label == "Reference"));
         }
@@ -70,6 +179,7 @@ namespace Scrapyard.UnitTests.Authoring
             Pair(mode);
             _client.Last.Measured.RequiresGround = station;
             var rows = FitMeasurement(1920, 1080).Rows;
+            Assert.Equal(Bar, rows.Single(r => r.Label == "Ground" || r.Label == "Fixed").Bar);
             Assert.Equal(warn, rows.Any(r => r.Visible && r.Fitted.Contains("Pitch and roll reset")));
         }
     }

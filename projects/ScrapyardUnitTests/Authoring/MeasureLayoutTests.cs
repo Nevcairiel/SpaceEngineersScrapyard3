@@ -50,7 +50,7 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.False(_tool.Sent);
             Assert.Equal(_layout.Strip.Bounds.Bottom + 8, _layout.Feedback.Bounds.Y);
             Assert.Equal("No clear target. Aim at a grid.", Caption());
-            Assert.Equal(new Color(227, 65, 65), _layout.Feedback.Rows[0].Colour);
+            Assert.Equal(new Color(255, 137, 130), _layout.Feedback.Rows[0].Colour);
             Assert.Empty(_lines);
             Assert.Empty(_copies);
             int revision = _layout.Feedback.Revision;
@@ -77,6 +77,7 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Equal(MeasureFailure.Support, _tool.Failure);
             Assert.Equal("Support unclear. Use Shift + RMB to choose placement.", Caption());
             Assert.Equal(2, _layout.Feedback.Count);
+            Assert.All(_layout.Feedback.Rows, r => Assert.Equal(new Color(255, 137, 130), r.Colour));
             var parent = Details();
             var anchor = _layout.Details.Bounds;
             Assert.Equal(anchor.Bottom, _layout.Feedback.Bounds.Y);
@@ -94,6 +95,7 @@ namespace Scrapyard.UnitTests.Authoring
             Click();
             Draw();
             Assert.Equal("Sent to clipboard", Caption());
+            Assert.Equal(new Color(204, 230, 206), _layout.Feedback.Rows[0].Colour);
             Assert.Single(_copies);
             var pair = Details();
             var box = _layout.Details.Bounds;
@@ -158,6 +160,7 @@ namespace Scrapyard.UnitTests.Authoring
             Press(Left);
             Draw(size: Cramped);
             Assert.True(_layout.Compact);
+            Assert.All(_layout.Feedback.Rows.Where(r => r.Visible), r => Assert.Equal(new Color(255, 137, 130), r.Colour));
             Assert.False(_layout.ShowStrip);
             Assert.True(_layout.ShowDetails);
             Assert.Equal(_tool.ErrorCaption, Caption());

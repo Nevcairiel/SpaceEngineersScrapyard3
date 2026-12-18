@@ -94,7 +94,7 @@ namespace Scrapyard.Engine.Authoring
             _caption = null;
             _compactStrip = 0;
             Feedback.Clear();
-            var colour = error == null ? MeasurePanel.Cyan : new Color(227, 65, 65);
+            var colour = error == null ? MeterColours.Copy : MeterColours.Error;
             float room = width - 2 * PanelLayout.Pad;
             if (_measure(caption, scale).X > room)
             {

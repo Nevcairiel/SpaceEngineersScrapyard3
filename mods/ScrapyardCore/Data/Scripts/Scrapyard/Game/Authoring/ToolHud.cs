@@ -1,5 +1,6 @@
 using Sandbox.ModAPI;
 using Scrapyard.Engine.Authoring;
+using Scrapyard.Engine.Hud;
 using Scrapyard.Game.Hud;
 using VRageMath;
 
@@ -35,17 +36,17 @@ namespace Scrapyard.Game.Authoring
             _layout.Prepare(size, alert, client, tool, equipped);
             if (_layout.ShowStrip)
             {
-                if (!_panel.Draw(_layout.Strip, offset, MeasurePanel.Cyan, ruler: true)) return false;
+                if (!_panel.Draw(_layout.Strip, offset, MeterColours.Background, MeterColours.Ruler, ruler: true)) return false;
                 Strip = _layout.Strip.Bounds;
             }
             if (_layout.ShowDetails)
             {
-                if (!_panel.Draw(_layout.Details, offset, MeasurePanel.Amber, client.PreviewFraction)) return false;
+                if (!_panel.Draw(_layout.Details, offset, MeterColours.Background, MeterColours.Measured, client.PreviewFraction)) return false;
                 Details = _layout.Details.Bounds;
             }
             if (_layout.ShowFeedback)
             {
-                if (!_panel.Draw(_layout.Feedback, offset, MeasurePanel.Amber)) return false;
+                if (!_panel.Draw(_layout.Feedback, offset, MeterColours.Background)) return false;
                 var box = _layout.Feedback.Bounds;
                 if (_layout.Compact) Strip = box;
                 else Details = new RectangleF(box.X, _layout.ShowDetails ? Details.Y : box.Y,

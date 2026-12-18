@@ -2,7 +2,7 @@ using System;
 using System.Text;
 using Sandbox.ModAPI;
 using Scrapyard.Engine.Commands;
-using Scrapyard.Engine.Authoring;
+using Scrapyard.Engine.Hud;
 using VRage.Utils;
 using VRageMath;
 
@@ -91,7 +91,7 @@ namespace Scrapyard.Game.Commands
 
             bool error = severity == ReplySeverity.Error;
             string text = error ? "SY error \u00b7 See chat" : "SY warning \u00b7 See chat";
-            Color color = error ? new Color(227, 65, 65) : MeasurePanel.Amber;
+            Color color = error ? OverlayColours.Red : OverlayColours.Amber;
             Vector2 size = camera.ViewportSize;
             if (size.X < 320 || size.Y < 200) return;
             const float scale = 0.8f;

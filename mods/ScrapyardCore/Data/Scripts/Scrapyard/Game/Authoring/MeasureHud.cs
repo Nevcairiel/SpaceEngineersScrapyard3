@@ -1,6 +1,7 @@
 using System.Text;
 using Sandbox.ModAPI;
 using Scrapyard.Engine.Authoring;
+using Scrapyard.Engine.Hud;
 using VRage.Game;
 using VRage.ModAPI;
 using VRage.Utils;
@@ -42,7 +43,7 @@ namespace Scrapyard.Game.Authoring
 
         public void Text(bool child, string text, Vector2 position)
         {
-            var colour = child ? MeasurePanel.Amber : MeasurePanel.Cyan;
+            var colour = child ? OverlayColours.Amber : OverlayColours.Cyan;
             MyScreenSpaceText.DrawPixels(Font, text, position + new Vector2(1, 1), Scale, Color.Black);
             MyScreenSpaceText.DrawPixels(Font, text, position, Scale, colour);
         }
