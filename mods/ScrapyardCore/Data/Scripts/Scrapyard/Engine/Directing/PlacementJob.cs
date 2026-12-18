@@ -300,6 +300,12 @@ namespace Scrapyard.Engine.Directing
                 return;
             }
 
+            if (_parts.Factions.IsPlayer(founder.Value))
+            {
+                End(PlacementState.Failed, "the faction '" + Theme.Owner + "' that would own it was founded by a player: a players' faction has the tag, so the game did not create the mod's own, and its grids would belong to that player");
+                return;
+            }
+
             _founder = founder.Value;
 
             DirectorSettings settings = _parts.Settings;

@@ -120,9 +120,11 @@ namespace Scrapyard.Engine.Settings
             return _invalid.Contains(field) ? "invalid" : "default " + field.Default;
         }
 
+        // One line, with each line break and tab shown as a space: a backslash would make the
+        // reports withhold the line, which they do with any line that holds one.
         private static string DisplayInput(string text)
         {
-            return text.Trim(' ', '\t', '\r', '\n').Replace("\r", "\\r").Replace("\n", "\\n").Replace("\t", "\\t");
+            return text.Trim(' ', '\t', '\r', '\n').Replace("\r\n", " ").Replace('\r', ' ').Replace('\n', ' ').Replace('\t', ' ');
         }
     }
 }

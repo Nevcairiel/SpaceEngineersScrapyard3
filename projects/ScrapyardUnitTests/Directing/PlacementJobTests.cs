@@ -704,6 +704,23 @@ namespace Scrapyard.UnitTests.Directing
         }
 
         [Fact]
+        public void AFactionAPlayerFounded()
+        {
+            Camp();
+            _factions.Founders["SPRT"] = 4711;
+            _factions.Players.Add(4711);
+            PlacementJob job = Job();
+
+            job.Step(10000);
+
+            Assert.Equal(PlacementState.Failed, job.State);
+            Assert.Equal("the faction 'SPRT' that would own it was founded by a player: a players' faction has the tag, so the game did not create the mod's own, and its grids would belong to that player", job.Failure);
+            Assert.Equal(0, _terrain.Calls);
+            Assert.Empty(_owners);
+            Assert.Equal(0, Errors());
+        }
+
+        [Fact]
         public void ABoundLargerThanTheRing()
         {
             ThemeDef camp = Camp();

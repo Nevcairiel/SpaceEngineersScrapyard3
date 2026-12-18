@@ -7,6 +7,7 @@ namespace Scrapyard.UnitTests.Directing
     internal sealed class FakeFactions : IFactions
     {
         public readonly Dictionary<string, long> Founders = new Dictionary<string, long>();
+        public readonly HashSet<long> Players = new HashSet<long>();
         public Exception Throws;
 
         /// <summary>Called when asked, before the answer. Null: nothing.</summary>
@@ -20,6 +21,11 @@ namespace Scrapyard.UnitTests.Directing
                 throw Throws;
             long founder;
             return Founders.TryGetValue(tag, out founder) ? founder : (long?)null;
+        }
+
+        public bool IsPlayer(long identity)
+        {
+            return Players.Contains(identity);
         }
     }
 }

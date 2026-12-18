@@ -13,5 +13,10 @@ namespace Scrapyard.Game.Spawning
             IMyFaction faction = MyAPIGateway.Session.Factions.TryGetFactionByTag(tag);
             return faction == null ? (long?)null : faction.FounderId;
         }
+
+        public bool IsPlayer(long identity)
+        {
+            return MyAPIGateway.Players.TryGetSteamId(identity) != 0;
+        }
     }
 }

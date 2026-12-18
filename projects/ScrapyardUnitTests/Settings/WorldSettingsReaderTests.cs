@@ -171,7 +171,7 @@ namespace Scrapyard.UnitTests.Settings
             Assert.Equal(1, result.Log.WarningCount);
             Assert.All(result.Log.Messages, m =>
             {
-                Assert.Contains(@"'1\r\n2\t3'", m.Text);
+                Assert.Contains("'1 2 3'", m.Text);
                 Assert.DoesNotContain("\r", m.Text);
                 Assert.DoesNotContain("\n", m.Text);
             });

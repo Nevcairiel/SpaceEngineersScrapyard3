@@ -1347,7 +1347,11 @@ namespace Scrapyard.UnitTests.Directing
             Assert.Equal("the director was switched off", second.Outcome);
             Assert.Equal(1, D.Themes[Camp].Attempts);
             Assert.Equal(0, D.Themes[Camp].Spawned);
-            Assert.Equal(new[] { "Scrapyard: director: job 2 for player 2: failed: the director was switched off" }, _log.Skip(lines));
+            Assert.Equal(new[]
+            {
+                "Scrapyard: director: job 2 for player 2: failed: the director was switched off",
+                "Scrapyard: director: T/Camp session anchors 0, completed attempts 1",
+            }, _log.Skip(lines));
 
             // Off: no player is read, no record made, no job started; the spawning job finishes.
             _settings.SpawnChancePerTrigger = 0;

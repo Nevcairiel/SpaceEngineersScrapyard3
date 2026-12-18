@@ -110,5 +110,23 @@ namespace Scrapyard.UnitTests.Spawning
             Assert.Empty(registry.Themes);
             Assert.Equal("its Owner faction 'LOST' has no founder, so its grids would belong to nobody. The theme is disabled", Log.Messages.Single().Text);
         }
+
+        [Fact]
+        public void AFactionAPlayerFoundedDisablesItsThemes()
+        {
+            _factions.Founders["MINE"] = 88;
+            _factions.Players.Add(88);
+            ContentRegistry registry = Load(Pool + Theme("Farm", "SCRAP") + Theme("Works", "MINE"));
+
+            OwnerCheck.Apply(registry, _factions);
+
+            Assert.Equal("A/Farm", registry.Themes.Keys.Single());
+            ContentMessage error = Log.Messages.Single();
+            Assert.Equal(ContentSeverity.Error, error.Severity);
+            Assert.Equal("Works", error.Id);
+            Assert.Equal("its Owner faction 'MINE' was founded by a player: a players' faction has the tag, so the game did not create the mod's own, and its grids would belong to that player. The theme is disabled", error.Text);
+            Assert.Equal(1, registry.Disabled);
+            Assert.Contains("[Owner] Theme Works", ContentReports.Errors(Log, null, null).Text);
+        }
     }
 }

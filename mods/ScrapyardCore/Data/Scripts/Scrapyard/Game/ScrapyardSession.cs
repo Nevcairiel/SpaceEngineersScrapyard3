@@ -177,62 +177,75 @@ namespace Scrapyard.Game
 
         public override void LoadData()
         {
-            Important(LogPrefix + "core loaded");
-
-            if (!MyAPIGateway.Utilities.IsDedicated)
+            // The game marks a component loaded only after its LoadData returns, and unloads
+            // only one that is (read, MySession.LoadComponent, UnloadDataConditional). What
+            // was made before a throw would stay for the process: a chat handler, an open log
+            // and the statics. Taken down here as at the session's end.
+            try
             {
-                _client = new CommandClient(() => _updates);
-                _tool = new AuthoringTool();
-                _toolHud = new ToolHud();
-            }
+                Important(LogPrefix + "core loaded");
 
-            // Only the server decides what is spawned, so only it needs the content.
-            if (!MyAPIGateway.Session.IsServer)
-            {
+                if (!MyAPIGateway.Utilities.IsDedicated)
+                {
+                    _client = new CommandClient(() => _updates);
+                    _tool = new AuthoringTool();
+                    _toolHud = new ToolHud();
+                }
+
+                // Only the server decides what is spawned, so only it needs the content.
+                if (!MyAPIGateway.Session.IsServer)
+                {
+                    StartReports();
+                    StartSignals(null);
+                    return;
+                }
+
+                _server = true;
+                OpenLog();
                 StartReports();
-                StartSignals(null);
-                return;
+                SettingsService = new SettingsService(
+                    GameSettingsFile.Load(line => Important(LogPrefix + line)),
+                    () => Director == null ? (bool?)null : Director.Enabled, enabled => Director.Enabled = enabled,
+                    () => _link?.Server?.Enabled, enabled => _link.Server.SetEnabled(enabled));
+                _log.Debug = World.Debug;
+                SettingsService.LogStatus = () => _log.Problem == null ? "" : ". " + _log.Problem;
+                SettingsService.DebugChanged = enabled => _log.Debug = enabled;
+                string action = Settings.Created ? "created" : Settings.Bytes == null ? "failed to load" : "read";
+                Important(LogPrefix + "settings: " + action + " " + SettingsResolution.FileName
+                    + ", world overrides=" + Settings.Overrides + (Settings.ExceptionType == null ? "" : " (" + Settings.ExceptionType + ")"));
+                foreach (ContentMessage message in Settings.Resolution.Log.Messages)
+                    Important(LogPrefix + "settings: " + message);
+
+                DateTime start = DateTime.UtcNow;
+                Prefabs = new PrefabLoader();
+                Content = ContentLoader.Load(new GameContentFiles(), new GameData(Prefabs), World.StaticBurial);
+                double seconds = (DateTime.UtcNow - start).TotalSeconds;
+                foreach (ContentMessage message in Content.Log.Messages)
+                    Important(LogPrefix + message);
+                Important(Content.Summary);
+                Important(LogPrefix + "content loaded in " + seconds.ToString("0.0", CultureInfo.InvariantCulture) + " s, " + Content.PrefabsRead + " prefabs read");
+
+                _placeholders = new PlaceholderPool();
+                if (_placeholders.Missing > 0)
+                {
+                    _startup.Error("Scrapyard", null, "Prefabs", null, "Missing placeholder prefabs. Check the core mod.");
+                    Important(LogPrefix + "error: " + _placeholders.Missing + " of the engine's " + PlaceholderPool.Count
+                        + " placeholder prefabs are missing (Data/Prefabs/ScrapyardPlaceholders.sbc of the core mod). "
+                        + (_placeholders.Missing == PlaceholderPool.Count ? "Nothing can be spawned" : "Fewer pieces can be spawned at once"));
+                }
+
+                MyObjectBuilder_SessionSettings settings = MyAPIGateway.Session.SessionSettings;
+                foreach (string warning in GameSetup.Warnings(settings.TrashRemovalEnabled, settings.StationVoxelSupport, settings.ResetOwnership, settings.EnableSelectivePhysicsUpdates))
+                {
+                    _startup.Warning("Scrapyard", null, "Game settings", null, warning);
+                    Important(LogPrefix + "warning: " + warning);
+                }
             }
-
-            _server = true;
-            OpenLog();
-            StartReports();
-            SettingsService = new SettingsService(
-                GameSettingsFile.Load(line => Important(LogPrefix + line)),
-                () => Director == null ? (bool?)null : Director.Enabled, enabled => Director.Enabled = enabled,
-                () => _link?.Server?.Enabled, enabled => _link.Server.SetEnabled(enabled));
-            _log.Debug = World.Debug;
-            SettingsService.LogStatus = () => _log.Problem == null ? "" : ". " + _log.Problem;
-            SettingsService.DebugChanged = enabled => _log.Debug = enabled;
-            string action = Settings.Created ? "created" : Settings.Bytes == null ? "failed to load" : "read";
-            Important(LogPrefix + "settings: " + action + " " + SettingsResolution.FileName
-                + ", world overrides=" + Settings.Overrides + (Settings.ExceptionType == null ? "" : " (" + Settings.ExceptionType + ")"));
-            foreach (ContentMessage message in Settings.Resolution.Log.Messages)
-                Important(LogPrefix + "settings: " + message);
-
-            DateTime start = DateTime.UtcNow;
-            Prefabs = new PrefabLoader();
-            Content = ContentLoader.Load(new GameContentFiles(), new GameData(Prefabs), World.StaticBurial);
-            double seconds = (DateTime.UtcNow - start).TotalSeconds;
-            foreach (ContentMessage message in Content.Log.Messages)
-                Important(LogPrefix + message);
-            Important(Content.Summary);
-            Important(LogPrefix + "content loaded in " + seconds.ToString("0.0", CultureInfo.InvariantCulture) + " s, " + Content.PrefabsRead + " prefabs read");
-
-            _placeholders = new PlaceholderPool();
-            if (_placeholders.Missing > 0)
+            catch (Exception e)
             {
-                _startup.Error("Scrapyard", null, "Prefabs", null, "Missing placeholder prefabs. Check the core mod.");
-                Important(LogPrefix + "error: " + _placeholders.Missing + " of the engine's " + PlaceholderPool.Count
-                    + " placeholder prefabs are missing (Data/Prefabs/ScrapyardPlaceholders.sbc of the core mod). "
-                    + (_placeholders.Missing == PlaceholderPool.Count ? "Nothing can be spawned" : "Fewer pieces can be spawned at once"));
-            }
-
-            MyObjectBuilder_SessionSettings settings = MyAPIGateway.Session.SessionSettings;
-            foreach (string warning in GameSetup.Warnings(settings.TrashRemovalEnabled, settings.StationVoxelSupport, settings.ResetOwnership, settings.EnableSelectivePhysicsUpdates))
-            {
-                _startup.Warning("Scrapyard", null, "Game settings", null, warning);
-                Important(LogPrefix + "warning: " + warning);
+                Important(LogPrefix + "error: loading failed: " + e);
+                UnloadData();
+                throw;
             }
         }
 
@@ -290,24 +303,25 @@ namespace Scrapyard.Game
             if (Content == null)
                 return;
 
-            // Not in LoadData: the game creates the factions that mods define after it.
-            int before = Content.Log.Messages.Count;
-            OwnerCheck.Apply(Content, new GameFactions());
-            if (Content.Log.Messages.Count != before)
-            {
-                for (int i = before; i < Content.Log.Messages.Count; i++)
-                    Important(LogPrefix + Content.Log.Messages[i]);
-
-                // The summary written at load no longer holds.
-                Important(Content.Summary);
-            }
-
-            // Not in LoadData either: the saved grids are in the world from here on, and the
-            // table is matched to them (run). Nothing uses the runner or the
-            // commands before the first update.
             bool tableRead = false;
             try
             {
+                // Not in LoadData: the game creates the factions that mods define after it.
+                int before = Content.Log.Messages.Count;
+                OwnerCheck.Apply(Content, new GameFactions());
+                if (Content.Log.Messages.Count != before)
+                {
+                    for (int i = before; i < Content.Log.Messages.Count; i++)
+                        Important(LogPrefix + Content.Log.Messages[i]);
+
+                    // The summary written at load no longer holds.
+                    Important(Content.Summary);
+                }
+
+                // Not in LoadData either: the saved grids are in the world from here on, and the
+                // table is matched to them (run). Nothing uses the runner or the
+                // commands before the first update.
+
                 // As an object: GetVariable<string> says nothing of a value of another type.
                 object saved;
                 if (!MyAPIGateway.Utilities.GetVariable(SavedTable.Variable, out saved))

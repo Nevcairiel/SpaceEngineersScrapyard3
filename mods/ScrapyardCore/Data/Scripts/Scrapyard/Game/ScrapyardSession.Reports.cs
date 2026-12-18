@@ -129,19 +129,21 @@ namespace Scrapyard.Game
         private void UpdateReports()
         {
             if (!_reportsListening) return;
-            try
-            {
-                _reportClient?.Update(_link?.Client?.Connection ?? Guid.Empty);
-                _reportServer?.Update();
-            }
+            // Apart: a client that throws must not stall the server's queue on a host.
+            try { _reportClient?.Update(_link?.Client?.Connection ?? Guid.Empty); }
+            catch (Exception e) { _reportsGuard.Caught(e, _updates); }
+            try { _reportServer?.Update(); }
             catch (Exception e) { _reportsGuard.Caught(e, _updates); }
         }
 
         private void StopReports()
         {
-            _measureClient?.Unload();
-            _reportClient?.Unload();
-            _reportServer?.Unload();
+            try { _measureClient?.Unload(); }
+            catch (Exception e) { _toolGuard.Caught(e, _updates); }
+            try { _reportClient?.Unload(); }
+            catch (Exception e) { _reportsGuard.Caught(e, _updates); }
+            try { _reportServer?.Unload(); }
+            catch (Exception e) { _reportsGuard.Caught(e, _updates); }
             if (!_reportsListening) return;
             _reportsListening = false;
             try { MyAPIGateway.Multiplayer.UnregisterSecureMessageHandler(ReportWire.Channel, ReceiveReport); }
@@ -231,8 +233,8 @@ namespace Scrapyard.Game
                     ", selections " + server.Selections + ", sets sent " + server.SentSets + ", failed " + server.FailedSets +
                     ", invalid " + server.InvalidBatches + ", overflow " + server.Overflows);
             }
-            report.Line("Debug " + World.Debug + "  " + (_log.Problem ?? _log.Name) + "  " + _log.Bytes + " bytes, omitted " + _log.Omitted);
-            report.Line("Runtime warnings this session  " + _log.Warnings + " (most recent 32)");
+            report.Line("Debug " + (World.Debug ? "on" : "off") + "  " + (_log.Problem ?? _log.Name) + "  " + _log.Bytes + " bytes, omitted " + _log.Omitted);
+            report.Line("Warnings logged this session  " + _log.Warnings + " (most recent 32)");
             foreach (var warning in _log.Recent) report.Line(warning);
             return ReportResult.Done(report);
         }

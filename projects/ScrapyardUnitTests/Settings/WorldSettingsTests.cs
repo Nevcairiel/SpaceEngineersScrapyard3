@@ -5,6 +5,7 @@ using System.Xml.Linq;
 using Scrapyard.Engine.Content;
 using Scrapyard.Engine.Directing;
 using Scrapyard.Engine.Loot;
+using Scrapyard.Engine.Reports;
 using Scrapyard.Engine.Settings;
 using Scrapyard.Engine.Signals;
 using Scrapyard.Engine.Spawning;
@@ -195,6 +196,7 @@ namespace Scrapyard.UnitTests.Settings
         [InlineData("Spawn.StaticBurial", "1e-50")]
         [InlineData("Spawn.StaticBurial", "1e30")]
         [InlineData("Tracking.EndedClusterMemoryTicks", "9223372036854775808")]
+        [InlineData("Tracking.OwnSplitFrames", "0")]
         [InlineData("Tracking.OwnSplitFrames", "61")]
         [InlineData("Loot.ContainersPerTick", "2.0")]
         [InlineData("Signals.Enabled", "True")]
@@ -220,6 +222,19 @@ namespace Scrapyard.UnitTests.Settings
             Assert.Equal(key, error.Kind);
             Assert.Contains(input, error.Text);
             Assert.Contains(field.Allowed, error.Text);
+        }
+
+        [Theory]
+        [InlineData("10\n000")]
+        [InlineData("10\t000")]
+        public void AValueWithALineBreakOrTabKeepsItsReasonInTheErrorsReport(string input)
+        {
+            var result = One("Director.MaxSpawnDistance", input);
+            string report = ContentReports.Errors(null, result.Log, null).Text;
+            Assert.DoesNotContain("[path withheld]", report);
+            Assert.Contains("Invalid value '10 000'. Use ", report);
+            Assert.Contains("Director.MaxSpawnDistance = '10 000'", report);
+            Assert.Contains("[path withheld]", ContentReports.Errors(null, One("Director.MaxSpawnDistance", "C:\\x").Log, null).Text);
         }
 
         [Fact]

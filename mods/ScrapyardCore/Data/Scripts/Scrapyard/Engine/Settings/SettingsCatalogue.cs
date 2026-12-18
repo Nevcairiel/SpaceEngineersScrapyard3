@@ -107,8 +107,8 @@ namespace Scrapyard.Engine.Settings
                 "Time to remember a former cluster site after the cluster ends.",
                 s => s.EndedClusterMemoryTicks, (s, v) => s.EndedClusterMemoryTicks = v, 0, long.MaxValue));
             fields.Add(Field<int>(defaults, "Tracking.OwnSplitFrames", "frames", SettingType.Integer,
-                "Frames to attribute splits to the engine. Loot waits until this window ends.",
-                s => s.OwnSplitFrames, (s, v) => s.OwnSplitFrames = v, 0, 60));
+                "Frames to attribute splits to the engine. Its own parts come one frame after the piece. Loot waits until this window ends.",
+                s => s.OwnSplitFrames, (s, v) => s.OwnSplitFrames = v, 1, 60));
             fields.Add(Field<int>(defaults, "Loot.ContainersPerTick", "containers", SettingType.Integer,
                 "Container work budget per tick. Zero disables loot processing.",
                 s => s.Loot.ContainersPerTick, (s, v) => s.Loot.ContainersPerTick = v, 0, int.MaxValue));

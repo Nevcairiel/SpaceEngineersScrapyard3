@@ -432,11 +432,12 @@ namespace Scrapyard.Engine.Directing
             }
         }
 
-        // Whether the director writes its debug trace: the session gives Logging.Debug.
+        // Whether the director writes its debug trace: the session gives Logging.Debug. Null:
+        // it writes it, and the log decides, as for its jobs' trace.
         internal Func<bool> TraceEnabled;
         private void TraceTheme(string key)
         {
-            if (TraceEnabled == null || !TraceEnabled()) return;
+            if (TraceEnabled != null && !TraceEnabled()) return;
             var count = Count(key);
             Log("Scrapyard: director: " + key + " session anchors " + count.Spawned + ", completed attempts " + count.Attempts);
         }

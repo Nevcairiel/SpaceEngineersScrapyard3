@@ -269,7 +269,16 @@ namespace Scrapyard.Game.Spawning
 
                 _runs.RemoveAt(i);
                 _ended.Add(run);
-                Left(run.Job);
+
+                // An end that throws costs neither the job's loot and failure lines nor the jobs after it.
+                try
+                {
+                    Left(run.Job);
+                }
+                catch (Exception e)
+                {
+                    Log("Scrapyard: error: ending " + Name(run) + " failed: " + e);
+                }
 
                 // Before the callbacks, so that whoever is called back finds its loot due. The
                 // queue passes over a cluster it does not take, and never throws.
