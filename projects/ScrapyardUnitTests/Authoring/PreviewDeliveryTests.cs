@@ -2,12 +2,11 @@ using System;
 using System.Linq;
 using Scrapyard.Engine.Authoring;
 using Scrapyard.Engine.Reports;
-using VRageMath;
 using Xunit;
 
 namespace Scrapyard.UnitTests.Authoring
 {
-    public partial class SelectionTests
+    public class PreviewDeliveryTests : SelectionTestBase
     {
         private static MeasureDrawing Expand(MeasureRole role, int count, int start)
         {

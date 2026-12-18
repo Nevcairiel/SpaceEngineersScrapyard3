@@ -12,17 +12,8 @@ using Xunit;
 
 namespace Scrapyard.UnitTests.Authoring
 {
-    public partial class SelectionTests
+    public class LiveFrameTests : SelectionTestBase
     {
-        private StructureDef Register(string id, string prefab, string mod = "A", PrefabData data = null)
-        {
-            var def = new StructureDef { Id = id, Mod = mod, Prefab = prefab };
-            data = data ?? new PrefabBuilder(prefab).Grid(false).Armor(0, 0, 0).Build();
-            def.Piece = PieceMeasurer.Measure(data, def, null, null, new List<PieceProblem>());
-            _content.Structures.Add(def.Key, def);
-            return def;
-        }
-
         private void Begin(bool local)
         {
             StartDelivery(local);

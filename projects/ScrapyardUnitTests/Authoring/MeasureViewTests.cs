@@ -1,82 +1,17 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Scrapyard.Engine.Authoring;
 using Scrapyard.Engine.Commands;
 using Scrapyard.Engine.Content.Definitions;
-using Scrapyard.Engine.Prefabs;
 using Scrapyard.UnitTests.Planning;
 using VRageMath;
 using Xunit;
 
 namespace Scrapyard.UnitTests.Authoring
 {
-    public partial class SelectionTests
+    public class MeasureViewTests : SelectionTestBase
     {
-        private sealed class Binding : IPreviewBinding
-        {
-            public bool Live = true;
-            public bool Changed { get; set; }
-            public int Stops;
-            public MatrixD World = MatrixD.Identity;
-            public bool TryWorld(out MatrixD reference) { reference = World; return Live; }
-            public bool Verify() => Live;
-            public void Stop() { Live = false; Stops++; }
-        }
-
-        private sealed class Canvas : IPreviewCanvas
-        {
-            public readonly List<(bool Child, PreviewLine Style, Vector3D A, Vector3D B)> Lines = new();
-            public readonly List<(bool Child, string Text, Vector2 At)> Labels = new();
-            public readonly List<Vector3D> Projected = new();
-            public int Measures;
-            public bool MissingFont, Fault;
-            public Vector3D Point = Vector3D.Zero;
-            public Vector3D Project(Vector3D world) { Projected.Add(world); return Point; }
-            public Vector2 Measure(string text)
-            {
-                Measures++;
-                return MissingFont ? Vector2.Zero : new Vector2(text.Length * 9, 17);
-            }
-            public void Text(bool child, string text, Vector2 position) => Labels.Add((child, text, position));
-            public void Line(bool child, PreviewLine style, Vector3D start, Vector3D end)
-            {
-                if (Fault) throw new InvalidOperationException();
-                Lines.Add((child, style, start, end));
-            }
-            public void Paint(MeasureView view, int hud = 1, int width = 1280)
-            {
-                Lines.Clear();
-                Labels.Clear();
-                Projected.Clear();
-                view.Draw(this, hud, new Vector2(width, 720), new Vector2(33, 75),
-                    new Vector3D(0, 0, 100), Vector3D.Forward);
-            }
-        }
-
-        private readonly Dictionary<long, Binding> _bound = new();
-        private int _attempts;
-        private long _missingId, _extra;
-        private IPreviewBinding Bind(MeasureRole role, out bool changed)
-        {
-            _attempts++;
-            changed = role.Reference == _extra;
-            if (changed || role.Reference == _missingId) return null;
-            return _bound[role.Reference] = new Binding();
-        }
-
-        private MeasureView Pair(string mode = "fixed")
-        {
-            StartDelivery();
-            Deliver("measure from");
-            _world.Target = SupportTests.Grid(2);
-            Deliver("measure " + mode);
-            var view = new MeasureView(_client, Bind);
-            view.Update(1);
-            return view;
-        }
-
         [Theory]
         [InlineData(true)]
         [InlineData(false)]

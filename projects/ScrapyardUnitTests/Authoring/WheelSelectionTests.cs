@@ -13,24 +13,8 @@ using Xunit;
 
 namespace Scrapyard.UnitTests.Authoring
 {
-    public partial class SelectionTests
+    public class WheelSelectionTests : SelectionTestBase
     {
-        private static LiveGroup Vehicle(long id, PrefabData data, MatrixD chassis)
-        {
-            var group = new LiveGroup { Hit = id };
-            var world = MatrixD.Invert(data.Grids[0].Saved) * chassis;
-            foreach (var grid in data.Grids)
-            {
-                var member = new LiveGrid { Id = id++, Name = data.Name, World = grid.Saved * world };
-                member.Data.Large = grid.Large;
-                member.Data.Blocks.AddRange(grid.Blocks);
-                foreach (var block in grid.Blocks)
-                    if (block.Type == "Wheel") member.Wheels.Add(block.Min);
-                group.Grids.Add(member);
-            }
-            return group;
-        }
-
         private sealed class Layout : PipelineTestBase
         {
             public ClusterPlan Plan(PrefabData parent, PrefabData child, string xml, FakeTerrain terrain, string named = null)

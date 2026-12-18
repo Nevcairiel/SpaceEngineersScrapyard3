@@ -7,7 +7,7 @@ using Xunit;
 
 namespace Scrapyard.UnitTests.Authoring
 {
-    public partial class SelectionTests
+    public class MeasureFailureTests : SelectionTestBase
     {
         // Keep the catalogue internal to the mod. Enumerate it here so new entries need expectations.
         private const BindingFlags Catalogue = BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;

@@ -1,20 +1,16 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using Scrapyard.Engine.Authoring;
-using Scrapyard.Engine.Content;
-using Scrapyard.Engine.Content.Definitions;
 using Scrapyard.Engine.Reports;
-using Scrapyard.Engine.Tracking;
 using Scrapyard.UnitTests.Planning;
 using VRageMath;
 using Xunit;
 
 namespace Scrapyard.UnitTests.Authoring
 {
-    public partial class SelectionTests
+    public class SelectionTests : SelectionTestBase
     {
         // Group expansion belongs to the game API. Guard all three reads (pick, watch and refresh)
         // against logical connector links and physical gear links without loading the game.
@@ -32,114 +28,6 @@ namespace Scrapyard.UnitTests.Authoring
                 Regex.Matches(File.ReadAllText(file), @"\.GetGridGroup\(([^)]+)\)").Cast<Match>()).ToList();
             Assert.NotEmpty(reads);
             Assert.All(reads, read => Assert.Equal("GridLinkTypeEnum.Mechanical", read.Groups[1].Value));
-        }
-
-        private class Watch : IParentWatch
-        {
-            public bool Current { get; set; } = true;
-            public SelectionLoss Cause { get; set; } = SelectionLoss.Membership;
-            public int Stops;
-            public void Stop() { Current = false; Stops++; }
-        }
-
-        private sealed class World : ISelectionWorld
-        {
-            public ulong Host = 7;
-            public bool Online, Denied, NoMap, WatchFails;
-            public object Player = new object(), Visitor = new object();
-            public int Peers, Casts, Reads, Gravity;
-            public ReportPeer Peer;
-            public readonly SelectionAccess Access;
-            public readonly List<Watch> Watches = new List<Watch>();
-            public LiveGroup Target = SupportTests.Grid(1);
-            public LiveGroup Parent = SupportTests.Grid(1);
-            public Vector3D DownAxis = Vector3D.Down;
-            public Vector3D GravityPoint, MapFrom, MapTo;
-            public Vector3D? Centre;
-            public SurfaceKind SupportType = SurfaceKind.Grid;
-            public bool OverlappingDeck, Overhang;
-            public World(SelectionAccess access = null)
-            {
-                Access = access ?? new SelectionAccess(() => Host, () => Online, id => id == 7 ? Player : Visitor,
-                    id => !Denied, id => { Peers++; return Peer; });
-            }
-            public bool Allowed(SelectionOwner owner) => Access.Current(owner);
-            public Action OnDown;
-            public Vector3D Down(Vector3D point)
-            {
-                OnDown?.Invoke();
-                Gravity++;
-                GravityPoint = point;
-                return DownAxis;
-            }
-            public GroundMap Map(Vector3D parent, Vector3D child, long body)
-            {
-                MapFrom = parent;
-                MapTo = child;
-                return NoMap ? null : GroundMap.Current(Vector3D.Zero, Vector3D.Up, Centre);
-            }
-            public SupportArea Nearby(LiveGroup child, BoundingBoxD bounds, Vector3D down, SurfaceHit floor)
-            {
-                var area = new SupportArea();
-                if (SupportType == SurfaceKind.Grid) area.Grids.Add(999);
-                else area.Terrain.Add(999);
-                if (Overhang) area.Terrain.Add(998);
-                return area;
-            }
-
-            public void Cast(Vector3D start, Vector3D end, List<SurfaceHit> hits)
-            {
-                Casts++;
-                bool own = start.Y < end.Y;
-                if (!own && OverlappingDeck)
-                {
-                    double deck = (0.1501 - 0.114) / (start.Y - end.Y);
-                    hits.Add(new SurfaceHit { Fraction = deck, Point = start + (end - start) * deck,
-                        Id = 998, Kind = SurfaceKind.Grid, Normal = Vector3D.Up });
-                }
-                double gap = OverlappingDeck ? 0.085 : SupportType == SurfaceKind.Terrain ? 0.05 : 0;
-                double f = own ? 0.6 : (0.1501 + gap) / (start.Y - end.Y);
-                hits.Add(new SurfaceHit { Fraction = f, Point = start + (end - start) * f,
-                    Id = own ? Target.Hit : 999, Kind = own ? SurfaceKind.Grid : SupportType, Normal = Vector3D.Up });
-            }
-            public MeasureError Pick(SelectionOwner owner, Vector3D start, Vector3D end, out LiveGroup group)
-            {
-                Reads++;
-                group = Target;
-                return group == null ? MeasureError.NoTarget : null;
-            }
-            public IParentWatch Watch(LiveGroup group)
-            {
-                var watch = new Watch { Current = !WatchFails };
-                Watches.Add(watch);
-                return watch;
-            }
-            public MeasureError Refresh(IParentWatch watch, long hit, out LiveGroup group)
-            {
-                Reads++;
-                group = Parent;
-                return group == null ? MeasureError.GridGone : null;
-            }
-        }
-
-        private readonly World _world = new World();
-        private readonly ContentRegistry _content = new ContentRegistry(new ContentLog());
-        private readonly SelectionService _service;
-        private readonly SelectionOwner _local;
-        private readonly SelectionRay _ray = new SelectionRay(new Vector3D(15, 2, 0), Vector3D.Forward);
-
-        public SelectionTests()
-        {
-            _service = new SelectionService(_world, _content, new ClusterTable());
-            _local = _world.Access.Local();
-        }
-
-        private SelectionResult Select()
-        {
-            var result = _service.From(_local, _ray);
-            Assert.Null(result.Failure);
-            _world.Target = SupportTests.Grid(2);
-            return result;
         }
 
         [Theory]

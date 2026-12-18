@@ -50,8 +50,7 @@
 
 .PARAMETER TimeoutSeconds
     How long to wait for the in-game tests to finish, both sessions together. Default 590,
-    the time the project's working rules give every run: today's suite needs more than
-    300.
+    the time the project's working rules give every run.
 
 .PARAMETER SkipUnitTests
     Build, but don't run the unit tests.
@@ -142,7 +141,8 @@ Write-Source
 
 # The checks below judge the run; their own tests come first.
 Write-Step 'Tests of the run checks'
-try { & (Join-Path $PSScriptRoot 'Test-RunChecks.ps1') } catch { Exit-RunFailed "the run checks failed their tests: $($_.Exception.Message)" }
+# An error it only writes, without throwing, counts as a throw.
+try { & (Join-Path $PSScriptRoot 'Test-RunChecks.ps1') 2>&1 | ForEach-Object { if ($_ -is [System.Management.Automation.ErrorRecord]) { throw $_ } else { $_ } } } catch { Exit-RunFailed "the run checks failed their tests: $($_.Exception.Message)" }
 
 Write-Step 'Build'
 & dotnet build $solution --nologo -v quiet

@@ -13,5 +13,9 @@
     <Configurations>Debug;Release</Configurations>
     <!-- The build has no warnings; this keeps it so. -->
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- Except NuGet's audit warnings that its vulnerability source could not be read
+         (NU1900) or gave no data (NU1905): the source may be unreachable, which is no
+         fault of the code. -->
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1900;NU1905</WarningsNotAsErrors>
   </PropertyGroup>
 </Project>

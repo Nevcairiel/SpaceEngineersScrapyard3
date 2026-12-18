@@ -1,51 +1,13 @@
-using System;
 using System.Collections.Generic;
 using Scrapyard.Engine.Authoring;
-using Scrapyard.Engine.Content.Definitions;
-using Scrapyard.Engine.Prefabs;
 using Scrapyard.Engine.Tracking;
-using Scrapyard.UnitTests.Prefabs;
 using VRageMath;
 using Xunit;
 
 namespace Scrapyard.UnitTests.Authoring
 {
-    public partial class SelectionTests
+    public class PrefabGroupTests : SelectionTestBase
     {
-        private readonly ClusterRecord _record = new ClusterRecord { Id = 1 };
-        private PieceMeasure _shed;
-        private ClusterTable _table;
-
-        private SelectionService Warehouse(bool twoVehicles = false, bool dynamic = false)
-        {
-            var builder = new PrefabBuilder("Shed").Grid(isStatic: !dynamic).Armor(0, 0, 0)
-                .Grid().Armor(0, 0, 0).Armor(1, 0, 0);
-            if (twoVehicles) builder.Grid().Armor(0, 0, 0).Armor(1, 0, 0);
-            var def = new StructureDef { Mod = "T", Id = "Shed", Pivot = new Vector3(1, 0, -1) };
-            _shed = def.Piece = PieceMeasurer.Measure(builder.Build(), def, null, null, new List<PieceProblem>());
-            _content.Structures.Add(def.Key, def);
-            for (int j = 0; j < _shed.Grids.Count; j++)
-                _record.Grids.Add(new TrackedGrid { EntityId = 10 + j, Grid = j, Structure = def.Key, Ownable = j > 0 });
-            _record.Grids.Add(new TrackedGrid { EntityId = 20, Piece = 1, Structure = "T/Truck", Ownable = true });
-            var truck = new StructureDef { Mod = "T", Id = "Truck" };
-            truck.Piece = PieceMeasurer.Measure(new PrefabBuilder("Truck").Grid().Armor(0, 0, 0).Armor(1, 0, 0).Build(),
-                truck, null, null, new List<PieceProblem>());
-            _content.Structures.Add(truck.Key, truck);
-            _table = new ClusterTable(0, 2, new[] { _record }, new EndedCluster[0]);
-            return new SelectionService(_world, _content, _table);
-        }
-
-        private LiveGroup Member(long id)
-        {
-            var group = SupportTests.Grid(id);
-            var grid = group.Grids[0];
-            grid.Data.Large = true;
-            grid.Data.Static = id == 10;
-            grid.Name = id == 10 ? "Shed" : "Truck";
-            grid.World = MatrixD.CreateTranslation((id - 10) * 5, 0, 0);
-            return group;
-        }
-
         [Theory]
         [InlineData(10, 11, PinMode.Auto, PinMode.Fixed)]
         [InlineData(11, 10, PinMode.Auto, PinMode.Ground)]

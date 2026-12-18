@@ -54,6 +54,9 @@ $accepted = @(
        Final = ($g.final -creplace "PASS $eSecond`n", "FAIL ${aSecond}: a: b`n" -creplace "passed=$nAll failed=0", "passed=$($nAll - 1) failed=1"); Passed = $nAll - 1; Failed = 1 }
     @{ Name = 'a FAIL without a message'; First = $g.first
        Final = ($g.final -creplace "PASS $eSecond`n", "FAIL $aSecond`n" -creplace "passed=$nAll failed=0", "passed=$($nAll - 1) failed=1"); Passed = $nAll - 1; Failed = 1 }
+    @{ Name = 'a FAIL of the first session, carried into the final result'
+       First = ($g.first -creplace "PASS $eFirst`n", "FAIL ${aFirst}: x`n" -creplace "passed=$nFirst failed=0", "passed=$($nFirst - 1) failed=1")
+       Final = ($g.final -creplace "PASS $eFirst`n", "FAIL ${aFirst}: x`n" -creplace "passed=$nAll failed=0", "passed=$($nAll - 1) failed=1"); Passed = $nAll - 1; Failed = 1 }
 )
 foreach ($case in $accepted) {
     $r = Test-RunResult $case.First $case.Final $expected
@@ -110,6 +113,7 @@ $badReports = @{
     wrongCount = @('RUN x', 'PASS one', 'NEXT passed=1 failed=1')
     otherLine = @('RUN x', 'PASS one', 'note', 'NEXT passed=1 failed=0')
     countTooLarge = @('RUN x', 'PASS one', 'NEXT passed=99999999999999999999 failed=0')
+    textAfterCounts = @('RUN x', 'PASS one', 'NEXT passed=1 failed=0 more')
 }
 foreach ($name in $badReports.Keys) {
     if (!@(Get-ReportProblems 'first' $badReports[$name] 'NEXT').Count) { throw "Get-ReportProblems accepted $name" }
@@ -128,6 +132,7 @@ try {
         otherSection = "[first]`none`n[third]`ntwo`n[second]`nthree`n"
         sectionTwice = "[first]`none`n[first]`ntwo`n[second]`nthree`n"
         nameTwice = "[first]`none`none`n[second]`nthree`n"
+        nameTwiceInSecond = "[first]`none`n[second]`nthree`nthree`n"
         sectionMissing = "[first]`none`n"
         sectionEmpty = "[first]`none`n[second]`n"
         sectionInOtherCase = "[First]`none`n[second]`nthree`n"

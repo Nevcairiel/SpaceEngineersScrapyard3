@@ -557,7 +557,8 @@ namespace Scrapyard.UnitTests.Reports
                 if (i < turns) ask(sent.Last(), i + 1);
             }
 
-            // Two more updates: in the first, sender 2 is served at tick 599 or found expired at tick 600.
+            // Two more updates: the first serves sender 3 or 1, whichever still waits; in the
+            // second, sender 2 is served at tick 599 or found expired at tick 600.
             server.Update();
             server.Update();
             Assert.Equal(delivered, sent.Contains(2UL));

@@ -11,67 +11,9 @@ using Xunit;
 
 namespace Scrapyard.UnitTests.Authoring
 {
-    public partial class SelectionTests
+    public class HandheldTests : SelectionTestBase
     {
-        private ToolControls _tool;
-        private ToolFocus _focus;
-        private bool _direct;
-        private readonly CommandAlert _toolAlert = new CommandAlert();
-        private readonly List<MeasureFailure> _alerts = new List<MeasureFailure>();
-        private static readonly ToolButtons Left = new ToolButtons { Left = true, NewLeft = true };
-        private static readonly ToolButtons Right = new ToolButtons { Right = true, NewRight = true };
         private static readonly ToolButtons ShiftRight = new ToolButtons { Right = true, NewRight = true, Shift = true };
-
-        private void Equip(bool direct = true, int tools = 1, SelectionService service = null)
-        {
-            _direct = direct;
-            StartDelivery(direct, service);
-            _focus = new ToolFocus { Visible = true, Body = new object(), Item = new object() };
-            _tool = new ToolControls(_client, () => _focus, (code, action) =>
-            {
-                _toolAlert.Tool(code, action, 0);
-                if (code != MeasureFailure.None) _alerts.Add(code);
-            }, tools);
-            _client.Update();
-            _tool.Presented(true);
-            _tool.Sample(default);
-        }
-
-        private void Advance(int ticks)
-        {
-            while (ticks-- > 0) { _client.Update(); _server.Update(); }
-        }
-
-        private void Press(ToolButtons buttons)
-        {
-            _tool.Sample(default);
-            _tool.Sample(buttons);
-            _client.Update();
-        }
-
-        private byte[] Answer()
-        {
-            int before = _answers.Count;
-            _server.Receive(9, false, 7, _sent.Last());
-            _server.Update();
-            Assert.True(_answers.Count > before);
-            return _answers[before];
-        }
-
-        private void Click()
-        {
-            Press(Left);
-            if (!_direct) _client.Receive(Answer(), true);
-            Advance(ToolControls.PickSpacing - 1);
-        }
-
-        private void Parent()
-        {
-            Click();
-            Assert.True(_tool.Child);
-            Assert.NotNull(_client.From);
-            _world.Target = SupportTests.Grid(2);
-        }
 
         [Theory]
         [InlineData(true, 0, "measure")]
@@ -719,7 +661,7 @@ namespace Scrapyard.UnitTests.Authoring
         public void HandheldIdleDoesNotPickOrSurveyAndInputIsIndependentPerClient()
         {
             Equip();
-            var other = new SelectionTests();
+            var other = new HandheldTests();
             other.Equip();
             Parent();
             Press(ShiftRight);

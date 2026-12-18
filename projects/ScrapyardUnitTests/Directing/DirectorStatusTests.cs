@@ -3,32 +3,20 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
-using Scrapyard.Engine.Content.Definitions;
 using Scrapyard.Engine.Directing;
-using Scrapyard.Engine.Planning;
 using Scrapyard.Engine.Spawning;
-using Scrapyard.Engine.Tracking;
 using Scrapyard.UnitTests.Planning;
-using Scrapyard.UnitTests.Spawning;
 using VRageMath;
 using Xunit;
 
 namespace Scrapyard.UnitTests.Directing
 {
     /// <summary>
-    /// The lines of /sy director, each written out here. A setup of its own, smaller than
-    /// <see cref="DirectorTests"/>'s: a director over two ball planets, the camp theme of one
-    /// hut, and spawns the test ends itself.
+    /// The lines of /sy director, each written out here, over the director's fixture in
+    /// <see cref="DirectorTestBase"/>.
     /// </summary>
-    public class DirectorStatusTests
+    public class DirectorStatusTests : DirectorTestBase
     {
-        private static readonly Vector3D CentreA = new Vector3D(100000, 200000, -300000);
-        private const double RadiusA = 60000;
-        private static readonly Vector3D CentreB = CentreA + new Vector3D(1000000, 0, 0);
-        private const double RadiusB = 30000;
-        private static readonly Vector3D Up = new Vector3D(0, 1, 0);
-        private static readonly Vector3D East = new Vector3D(1, 0, 0);
-
         private const string On0 = "Director on, 0 in flight";
         private const string On1 = "Director on, 1 in flight";
         private const string NoThemes = "No themes tried";
@@ -41,121 +29,12 @@ namespace Scrapyard.UnitTests.Directing
         /// <summary>The second, for a second job made without a chance roll in between.</summary>
         private const int Seed2 = 237820880;
 
-        private sealed class Spawned
-        {
-            public Action<SpawnJob> Done;
-            public SpawnJob Job;
-            public ClusterPlan Plan;
-        }
-
-        private readonly PlanContent _content = new PlanContent();
-        private readonly DirectorSettings _settings = new DirectorSettings();
-        private readonly ClusterTable _table = new ClusterTable();
-        private readonly FakeWorld _world = new FakeWorld();
-        private readonly List<ISiteCheck> _gameChecks = new List<ISiteCheck>();
-        private readonly List<string> _log = new List<string>();
-        private readonly List<Spawned> _spawns = new List<Spawned>();
-        private readonly FakePieceFactory _factory = new FakePieceFactory();
-        private readonly CountingRandom _master = new CountingRandom(1);
-        private readonly ThemeDef _camp;
-        private Director _director;
-
-        public DirectorStatusTests()
-        {
-            _content.Structure("Hut", PlanBuilder.Box(10, 4, 10).Static().Limits(20, 0.5f));
-            _camp = _content.Theme("Camp", PlanContent.Slot("Hut"));
-            _camp.Weight = 1;
-            _camp.Owner = "SPRT";
-
-            _world.Planets[1] = new PlanetGround { Id = 1, Centre = CentreA, Radius = RadiusA, Info = PlanContent.EarthLike, Terrain = new SphereTerrain(CentreA, RadiusA) };
-            _world.Planets[2] = new PlanetGround { Id = 2, Centre = CentreB, Radius = RadiusB, Info = PlanContent.EarthLike, Terrain = new SphereTerrain(CentreB, RadiusB) };
-        }
-
-        private Director D
-        {
-            get
-            {
-                if (_director == null)
-                {
-                    var factions = new FakeFactions { Founders = { { "SPRT", 42 } } };
-                    _director = new Director(_content.Registry, _table, _world, factions, _gameChecks, Spawn, _settings, _master, _log.Add);
-                }
-
-                return _director;
-            }
-        }
-
-        private SpawnJob Spawn(ClusterPlan plan, long owner, Action<SpawnJob> done)
-        {
-            var spawned = new Spawned { Plan = plan, Done = done, Job = new SpawnJob(plan, owner, _factory, _table.TakeId()) };
-            _spawns.Add(spawned);
-            return spawned.Job;
-        }
-
         // --- the test's means ------------------------------------------------------------
 
         /// <summary>The status of the world's players now.</summary>
         private List<string> Status()
         {
             return DirectorStatus.Lines(D, _table, new List<PlayerState>(_world.States), _world.Planet);
-        }
-
-        /// <summary>A point 2 m over planet A, this far east of its top along the surface.</summary>
-        private static Vector3D OnA(double metres)
-        {
-            double angle = metres / RadiusA;
-            return CentreA + (Up * Math.Cos(angle) + East * Math.Sin(angle)) * (RadiusA + 2);
-        }
-
-        private static Vector3D OnB(double metres)
-        {
-            double angle = metres / RadiusB;
-            return CentreB + (Up * Math.Cos(angle) + East * Math.Sin(angle)) * (RadiusB + 2);
-        }
-
-        private static PlayerState Player(long id, Vector3D position, long planet = 1, bool alive = true, bool safe = false, string name = null)
-        {
-            return new PlayerState { Id = id, Name = name ?? "P" + id, Alive = alive, Position = position, InSafeZone = safe, Planet = planet };
-        }
-
-        private void Put(PlayerState state)
-        {
-            int index = _world.States.FindIndex(s => s.Id == state.Id);
-            if (index >= 0)
-                _world.States[index] = state;
-            else
-                _world.States.Add(state);
-        }
-
-        private PlayerTravel Rec(long id)
-        {
-            return D.Players.SingleOrDefault(r => r.Id == id);
-        }
-
-        /// <summary>
-        /// Records for these players, made as the director makes them: listed at tick 0, not
-        /// alive, so each gets a record and nothing else; then they leave the world again.
-        /// </summary>
-        private void Meet(params long[] ids)
-        {
-            Assert.Equal(0, _table.Now);
-            foreach (long id in ids)
-                Put(Player(id, Vector3D.Zero, alive: false));
-            D.Update(10000);
-            foreach (long id in ids)
-            {
-                _world.States.RemoveAll(s => s.Id == id);
-                Rec(id).EvaluateAt = 0;
-            }
-        }
-
-        /// <summary>The record has a travel point there, on that planet, and its first attempt used.</summary>
-        private static void Known(PlayerTravel record, Vector3D point, long planet)
-        {
-            record.HasPoint = true;
-            record.Point = point;
-            record.Planet = planet;
-            record.FirstUsed = true;
         }
 
         /// <summary>A record for the player, with a travel point at the top of planet A and the first attempt used, and the player not in the world.</summary>
@@ -167,24 +46,6 @@ namespace Scrapyard.UnitTests.Directing
             return record;
         }
 
-        private PlacementJob JobOf(long id)
-        {
-            return D.Jobs.SingleOrDefault(j => j.Player == id);
-        }
-
-        private void Tick()
-        {
-            _table.Tick();
-            D.Update(10000);
-        }
-
-        private void TickUntil(Func<bool> done, int most = 5000)
-        {
-            for (int i = 0; i < most && !done(); i++)
-                Tick();
-            Assert.True(done(), "it did not come to pass within " + most + " ticks");
-        }
-
         /// <summary>The player, new, on planet A, gets a job at tick 0, which is not stepped yet.</summary>
         private PlacementJob QueuedJob(long id)
         {
@@ -193,64 +54,6 @@ namespace Scrapyard.UnitTests.Directing
             D.Update(10000);
             Assert.NotNull(JobOf(id));
             return JobOf(id);
-        }
-
-        private PlacementJob ToSpawning(long id)
-        {
-            TickUntil(() => JobOf(id) != null && JobOf(id).Spawning);
-            return JobOf(id);
-        }
-
-        /// <summary>Steps the job's spawn job to its end and calls back, as the runner does, between two updates of the director.</summary>
-        private void EndSpawn(PlacementJob job)
-        {
-            Spawned spawned = _spawns.Single(s => s.Job == job.Job);
-            for (int i = 0; i < 100 && spawned.Job.State == SpawnState.Running; i++)
-            {
-                _factory.Step++;
-                spawned.Job.Step(1000);
-            }
-
-            spawned.Done(spawned.Job);
-        }
-
-        /// <summary>Steps the job's spawn job of two huts until the anchor is in and the second hut is started.</summary>
-        private void AnchorIn(PlacementJob job)
-        {
-            Spawned spawned = _spawns.Single(s => s.Job == job.Job);
-            Assert.Equal(2, spawned.Plan.Pieces.Count);
-            for (int i = 0; i < 2; i++)
-            {
-                _factory.Step++;
-                spawned.Job.Step(1000);
-            }
-
-            Assert.Equal(PieceOutcome.Added, spawned.Job.Outcomes[0]);
-            Assert.Equal(PieceOutcome.Started, spawned.Job.Outcomes[1]);
-        }
-
-        /// <summary>Every field of every record, as text, by reflection: a field added later is in it.</summary>
-        private string RecordsText()
-        {
-            var text = new StringBuilder();
-            foreach (PlayerTravel record in D.Players)
-            {
-                foreach (System.Reflection.FieldInfo field in typeof(PlayerTravel).GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic))
-                {
-                    object value = field.GetValue(record);
-                    if (value is Vector3D)
-                    {
-                        var v = (Vector3D)value;
-                        value = v.X.ToString("R", CultureInfo.InvariantCulture) + " " + v.Y.ToString("R", CultureInfo.InvariantCulture) + " " + v.Z.ToString("R", CultureInfo.InvariantCulture);
-                    }
-
-                    text.Append(field.Name).Append('=').Append(value).Append(' ');
-                }
-
-                text.Append('\n');
-            }
-
-            return text.ToString();
         }
 
         /// <summary>The director's whole state as the test can see it, with the draws and the log.</summary>
@@ -266,7 +69,7 @@ namespace Scrapyard.UnitTests.Directing
 
             foreach (KeyValuePair<string, ThemeCount> pair in D.Themes.OrderBy(p => p.Key, StringComparer.Ordinal))
                 text.Append("theme ").Append(pair.Key).Append(' ').Append(pair.Value.Spawned).Append(' ').Append(pair.Value.Attempts).Append('\n');
-            text.Append("draws=").Append(_master.Draws).Append('\n');
+            text.Append("draws=").Append(((CountingRandom)_master).Draws).Append('\n');
             foreach (string line in _log)
                 text.Append(line).Append('\n');
             return text.ToString();

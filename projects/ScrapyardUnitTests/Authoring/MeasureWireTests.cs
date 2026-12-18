@@ -3,22 +3,14 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using Scrapyard.Engine.Authoring;
-using Scrapyard.Engine.Commands;
 using Scrapyard.Engine.Reports;
-using Scrapyard.Engine.Tracking;
 using VRageMath;
 using Xunit;
 
 namespace Scrapyard.UnitTests.Authoring
 {
-    public partial class SelectionTests
+    public class MeasureWireTests : SelectionTestBase
     {
-        private MeasureRequest Ticket(MeasureAction action, long generation = 0)
-        {
-            return new MeasureRequest { Connection = Guid.NewGuid(), Id = Guid.NewGuid(), Number = 1,
-                Generation = generation, Ray = _ray, Action = action };
-        }
-
         [Theory]
         [InlineData(true)]
         [InlineData(false)]

@@ -10,74 +10,8 @@ using Xunit;
 
 namespace Scrapyard.UnitTests.Authoring
 {
-    public partial class SelectionTests
+    public class MeasureDeliveryTests : SelectionTestBase
     {
-        private MeasureServer _server;
-        private MeasureClient _client;
-        private ReportClient _reports;
-        private CommandChat _chat;
-        private readonly List<byte[]> _sent = new List<byte[]>(), _answers = new List<byte[]>(), _reportData = new List<byte[]>();
-        private readonly List<string> _lines = new List<string>(), _copies = new List<string>(), _notifications = new List<string>();
-        private bool _missing, _clipboardError, _refused, _sendFails;
-        private int _pictures;
-        private Action<MeasureResult> _changing;
-        private Action _beforeCopy;
-        private Guid Connection => _world.Peer.Key;
-
-        private void StartDelivery(bool local = false, SelectionService service = null, Action<Exception> fault = null)
-        {
-            _world.Online = true;
-            _world.Peer = new ReportPeer(Guid.NewGuid());
-            _server = new MeasureServer(service ?? _service, id => _world.Peer, id => !_world.Denied,
-                id => !_refused && (_refused = true), _world.Access.Guest,
-                (id, bytes) => { Assert.Equal(9UL, id); _answers.Add(bytes); return true; }, fault ?? (ex => throw ex));
-            _reports = new ReportClient(data => { _reportData.Add(data); return true; }, () => !_world.Denied,
-                _lines.Add, _copies.Add, _notifications.Add);
-            _reports.Update(Connection);
-            _client = new MeasureClient(local ? q =>
-                {
-                    var r = _server.Local(_world.Access.Local(), q);
-                    _changing?.Invoke(r);
-                    return r;
-                } : null,
-                () => local ? throw new Exception("host consulted registration") : Connection,
-                () => local ? _world.Player : _world.Visitor, () => !_world.Denied,
-                () => { _pictures++; return _missing ? (SelectionRay?)null : _ray; },
-                bytes => { _sent.Add(bytes); return !_sendFails; }, _lines.Add,
-                xml => { _beforeCopy?.Invoke(); if (_clipboardError) throw new Exception(); _copies.Add(xml); },
-                _notifications.Add, _reports.Cancel);
-            if (local)
-            {
-                _server.LocalLoss = _client.Lost;
-                _client.AfterLocal = _server.FlushLoss;
-            }
-            _chat = new CommandChat(_ => throw new Exception("text channel"), (_, line) => _lines.Add(line), ex => throw ex)
-            {
-                Measure = _client.Request, Copy = q => { _client.CancelCopy(); _reports.Request(q); }
-            };
-        }
-
-        private void Type(string text)
-        {
-            bool publicChat = true;
-            _chat.Entered("/sy " + text, ref publicChat);
-            Assert.False(publicChat);
-        }
-
-        private byte[] ReplyTo(string text)
-        {
-            int before = _sent.Count;
-            Type(text);
-            Assert.Equal(before + 1, _sent.Count);
-            int replies = _answers.Count;
-            _server.Receive(9, false, 7, _sent.Last());
-            for (int i = 0; i < 15; i++) _server.Update();
-            Assert.Equal(replies + 1, _answers.Count);
-            return _answers.Last();
-        }
-
-        private void Deliver(string text) => _client.Receive(ReplyTo(text), true);
-
         [Theory]
         [InlineData("from ground")]
         [InlineData("clear as A")]
