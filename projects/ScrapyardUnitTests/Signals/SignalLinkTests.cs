@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Scrapyard.Engine.Content;
 using Scrapyard.Engine.Content.Definitions;
 using Scrapyard.Engine.Planning;
@@ -148,6 +149,24 @@ namespace Scrapyard.UnitTests.Signals
             Assert.Single(_log, line => line.Contains("state confirmed, enabled=True, revision=2"));
             Assert.Contains(_log, line => line.Contains("registered, enabled=True, revision=2"));
             Assert.Contains(_log, line => line.Contains("first complete set, markers=0, revision=2"));
+            Assert.Empty(_faults);
+        }
+
+        [Fact]
+        public void ThirtySwitchesWriteTwentyFourControlLines()
+        {
+            // On a host each switch is confirmed by the server and registered by the client.
+            _settings.Enabled = false;
+            var host = Connect(_local, true);
+            _local.LocalPlayerId = 42;
+            _local.ToServer = bytes => _local.Handler(SignalWire.Channel, bytes, 42, true);
+            host.Update();
+
+            for (int i = 0; i < 30; i++)
+                host.Server.SetEnabled(i % 2 == 0);
+
+            Assert.Equal(31, host.Client.Revision);
+            Assert.Equal(24, _log.Count(line => line.Contains("state confirmed") || line.Contains(" registered, ") || line.Contains("first complete set")));
             Assert.Empty(_faults);
         }
 

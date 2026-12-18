@@ -56,6 +56,18 @@ namespace Scrapyard.UnitTests.Signals
         }
 
         [Fact]
+        public void ASetThatGrowsWithoutANewRevisionDrawsEveryMarker()
+        {
+            // A cluster found or ended changes the set at the same revision.
+            Assert.True(Draw(0));
+            Assert.Equal("5 km", Assert.Single(_drawn));
+            _markers = new[] { Marker(5000), Marker(6000), Marker(7000) };
+
+            Assert.True(Draw(1));
+            Assert.Equal(new[] { "5 km", "6 km", "7 km" }, _drawn);
+        }
+
+        [Fact]
         public void FirstCompleteReadyFrameStartsOneClockThatDrawCallsDoNotAdvance()
         {
             _markers = null;

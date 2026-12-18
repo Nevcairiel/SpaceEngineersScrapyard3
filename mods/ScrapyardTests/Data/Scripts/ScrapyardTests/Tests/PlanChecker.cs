@@ -219,9 +219,9 @@ namespace Scrapyard.Tests
             if (measure.HasStatic)
             {
                 double sunk = Math.Max(-structure.GroundOffset, 0);
-                if (low < ContentValidator.StaticBurial - tolerance)
+                if (low < structure.MinimumBurial - tolerance)
                     return "its bottom is only " + Text(low) + " m under the lowest ground";
-                if (low > ContentValidator.StaticBurial + tolerance && high > sunk + tolerance)
+                if (low > structure.MinimumBurial + tolerance && high > sunk + tolerance)
                     return "it is sunk deeper than the rule says: " + Text(low) + " m under the lowest ground and " + Text(high) + " m under the highest";
                 if (high < sunk - tolerance)
                     return "the highest ground is only " + Text(high) + " m over its bottom, less than its GroundOffset asks";

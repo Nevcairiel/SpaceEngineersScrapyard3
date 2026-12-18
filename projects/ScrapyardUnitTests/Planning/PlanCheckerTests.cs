@@ -1,4 +1,5 @@
 using System;
+using System.Reflection;
 using Scrapyard.Engine;
 using Scrapyard.Engine.Content.Definitions;
 using Scrapyard.Engine.Planning;
@@ -77,6 +78,18 @@ namespace Scrapyard.UnitTests.Planning
             MatrixD world = piece.World;
             world.Translation += by;
             piece.World = world;
+        }
+
+        // Stands a piece afresh at another spot and heading, as the planner would stand it there.
+        private void StandAt(ClusterPlan plan, PlannedPiece piece, Vector2D spot, double heading)
+        {
+            Standing standing = PieceStand.At(_terrain, new MapFrame(_terrain, plan.Site), piece.Structure, spot, heading, false);
+            Assert.Null(standing.Failure);
+            piece.Spot = spot;
+            piece.Heading = heading;
+            piece.World = standing.World;
+            piece.Footprint = standing.Footprint;
+            piece.Bottom = standing.Bottom;
         }
 
         private sealed class UnreadableTerrain : FakeTerrain
@@ -183,6 +196,75 @@ namespace Scrapyard.UnitTests.Planning
             Wrong(plan, "piece 3 (Car): Parent is 3");
         }
 
+        [Fact]
+        public void APlanWithoutAPieceIsFound()
+        {
+            ClusterPlan plan = Good();
+            plan.Pieces.Clear();
+
+            Assert.Equal("the plan has no piece", Check(plan));
+        }
+
+        [Fact]
+        public void ACentreThatIsNotTheGroundAtTheSiteIsFound()
+        {
+            ClusterPlan plan = Good();
+            plan.Centre += plan.Up * 0.01;
+
+            Assert.Equal("Centre is not the ground at the site", Check(plan));
+        }
+
+        [Fact]
+        public void AnUpThatIsNotTheTerrainsIsFound()
+        {
+            ClusterPlan plan = Good();
+            plan.Up = Vector3D.Normalize(plan.Up + new Vector3D(0.01, 0, 0));
+
+            Assert.Equal("Up is not the terrain's at the site", Check(plan));
+        }
+
+        [Fact]
+        public void AnAnchorThatIsNotAtTheSiteIsFound()
+        {
+            ClusterPlan plan = Good();
+            plan.Pieces[0].Spot = new Vector2D(1, 0);
+
+            Wrong(plan, "piece 0 (Hall): the anchor is not at the site");
+        }
+
+        [Fact]
+        public void AKindThatIsNotHowItsSlotPlacesIsFound()
+        {
+            ClusterPlan plan = Good();
+            plan.Pieces[2].Kind = PieceKind.Anchor;
+            Assert.Equal("piece 2 (Car): Kind is Anchor", Check(plan));
+
+            plan = Good();
+            plan.Pieces[0].Kind = PieceKind.Scatter;
+            Assert.Equal("piece 0 (Hall): Kind is Scatter", Check(plan));
+
+            plan = Good();
+            plan.Pieces[2].Kind = PieceKind.LineNext;
+            Assert.Equal("piece 2 (Car): Kind is LineNext, which is not how its slot places", Check(plan));
+        }
+
+        [Fact]
+        public void ADroppedPieceThatIsNotRightIsFound()
+        {
+            ClusterPlan plan = Good();
+            plan.Dropped.Add(new DroppedPiece { Structure = plan.Pieces[2].Structure, Slot = _cars, Parent = 9, Reason = "it overlaps T/Shed" });
+            Assert.Equal("a dropped Car has Parent 9", Check(plan));
+
+            plan = Good();
+            plan.Dropped.Add(new DroppedPiece { Structure = plan.Pieces[2].Structure, Slot = _cars, Parent = 0, Reason = "" });
+            Assert.Equal("a dropped Car has no reason", Check(plan));
+
+            // The shed has no slot of its own: the cars' slot is the theme's.
+            plan = Good();
+            plan.Dropped.Add(new DroppedPiece { Structure = plan.Pieces[2].Structure, Slot = _cars, Parent = 1, Reason = "it overlaps T/Shed" });
+            Assert.Equal("a dropped Car has Parent 1, which does not own its slot", Check(plan));
+        }
+
         // --- slots ---------------------------------------------------------------------------
 
         [Fact]
@@ -224,6 +306,60 @@ namespace Scrapyard.UnitTests.Planning
             _cars.Spacing = 500;
 
             Wrong(plan, "closer than the spacing of 500 m");
+        }
+
+        [Fact]
+        public void AScatteredPieceOutsideItsDistanceIsFound()
+        {
+            ClusterPlan plan = Good();
+            ((ScatterPlacement)_shed.Placement).Distance = new FloatRange(30, 40);
+
+            Wrong(plan, "piece 1 (Shed): its gap to its parent is ");
+            Wrong(plan, " m, outside its Distance of 30 to 40");
+        }
+
+        // --- overlap -------------------------------------------------------------------------
+
+        [Fact]
+        public void TwoPiecesThatLieOnOneSpotAreFound()
+        {
+            ClusterPlan plan = Good();
+            PlannedPiece car = plan.Pieces[2];
+            StandAt(plan, plan.Pieces[3], car.Spot, car.Heading);
+
+            Assert.Equal("piece 3 (Car) and piece 2 (Car): they overlap", Check(plan));
+        }
+
+        [Fact]
+        public void AStaticPieceOnAnotherIsFound()
+        {
+            ClusterPlan plan = Good();
+            PlannedPiece shed = plan.Pieces[1];
+            StandAt(plan, shed, plan.Pieces[0].Spot, shed.Heading);
+
+            Assert.Equal("piece 1 (Shed) and piece 0 (Hall): they overlap", Check(plan));
+        }
+
+        [Fact]
+        public void TwoPinnedPiecesWhoseBoxesOverlapAreFound()
+        {
+            // A second box on the hall's roof, from a slot of its own pinned where the first is.
+            ClusterPlan plan = Good();
+            PlannedPiece box = plan.Pieces[7];
+            plan.Pieces.Add(new PlannedPiece
+            {
+                Structure = box.Structure,
+                Slot = PlanContent.Slot("Box", PlanContent.Pinned(0, 8, 0)),
+                Kind = PieceKind.Pinned,
+                Parent = 0,
+                World = box.World,
+                Spot = box.Spot,
+                Heading = box.Heading,
+                Footprint = box.Footprint,
+                Bottom = box.Bottom,
+            });
+
+            Assert.Equal("piece 9 (Box) and piece 7 (Box): their boxes overlap", Check(plan));
         }
 
         // --- headings ------------------------------------------------------------------------
@@ -272,6 +408,69 @@ namespace Scrapyard.UnitTests.Planning
             Wrong(plan, "less than its line's smallest Gap of 0.6");
         }
 
+        [Fact]
+        public void APieceOffItsLineIsFound()
+        {
+            // Half a metre the way the panel looks: across its line, which runs to its side.
+            ClusterPlan plan = Good();
+            PlannedPiece panel = plan.Pieces[5];
+            StandAt(plan, panel, panel.Spot + Headings.Direction(panel.Heading) * 0.5, panel.Heading);
+
+            Assert.Equal("piece 5 (Panel): its pivot is not on its line", Check(plan));
+        }
+
+        [Fact]
+        public void APieceOfALineThatLooksAnotherWayIsFound()
+        {
+            ClusterPlan plan = Good();
+            PlannedPiece panel = plan.Pieces[5];
+            StandAt(plan, panel, panel.Spot, panel.Heading + 0.05);
+
+            Assert.Equal("piece 5 (Panel): it does not look the way its line's first piece does", Check(plan));
+        }
+
+        [Fact]
+        public void APieceInALineThoughItsSlotPlacesNoneIsFound()
+        {
+            ClusterPlan plan = Good();
+            plan.Pieces[2].Line = 2;
+            Assert.Equal("piece 2 (Car): it is in a line though its slot places none", Check(plan));
+
+            plan = Good();
+            plan.Pieces[2].LineByOffset = true;
+            Assert.Equal("piece 2 (Car): it is in a line though its slot places none", Check(plan));
+        }
+
+        [Fact]
+        public void ALineThatDoesNotNameItsFirstPieceIsFound()
+        {
+            ClusterPlan plan = Good();
+            plan.Pieces[5].Line = 6;
+            Assert.Equal("piece 5 (Panel): Line is 6", Check(plan));
+
+            plan = Good();
+            plan.Pieces[5].Line = 2;
+            Assert.Equal("piece 5 (Panel): Line does not name the first piece of its line", Check(plan));
+        }
+
+        [Fact]
+        public void ALineByOffsetThatIsNotTheSlotsIsFound()
+        {
+            ClusterPlan plan = Good();
+            plan.Pieces[5].LineByOffset = true;
+
+            Assert.Equal("piece 5 (Panel): LineByOffset is not what its slot says", Check(plan));
+        }
+
+        [Fact]
+        public void APieceOfALineWithAnotherParentIsFound()
+        {
+            ClusterPlan plan = Good();
+            plan.Pieces[5].Parent = 1;
+
+            Assert.Equal("piece 5 (Panel): its parent is not its line's", Check(plan));
+        }
+
         // --- how a piece stands -----------------------------------------------------------------
 
         [Fact]
@@ -283,6 +482,21 @@ namespace Scrapyard.UnitTests.Planning
             shed.Bottom += 0.3;
 
             Wrong(plan, "piece 1 (Shed): its bottom is only ");
+        }
+
+        [Theory]
+        [InlineData(0.5f)]
+        [InlineData(1.0f)]
+        [InlineData(0.2f)]
+        public void AStaticPieceIsJudgedByItsStructuresOwnBurial(float burial)
+        {
+            // Content load stamps the world's burial on each structure; the planner sinks a
+            // static piece by that, and so the checker has to judge it by that too.
+            FieldInfo minimumBurial = typeof(StructureDef).GetField("MinimumBurial", BindingFlags.Instance | BindingFlags.NonPublic);
+            foreach (StructureDef structure in _content.Registry.Structures.Values)
+                minimumBurial.SetValue(structure, burial);
+
+            Assert.Null(Check(Good()));
         }
 
         [Fact]
@@ -353,6 +567,174 @@ namespace Scrapyard.UnitTests.Planning
             ((PinnedPlacement)_crate.Placement).Offset = new Vector3(14, 0, 1);
 
             Wrong(plan, "piece 8 (Crate): Spot is not at its slot's offset from its parent");
+        }
+
+        [Fact]
+        public void APinnedPieceWithABottomIsFound()
+        {
+            ClusterPlan plan = Good();
+            plan.Pieces[7].Bottom = 0;
+
+            Assert.Equal("piece 7 (Box): Bottom is a number, though it stands on no ground", Check(plan));
+        }
+
+        [Fact]
+        public void APinnedPieceWhoseSpotIsNotUnderItsPivotIsFound()
+        {
+            ClusterPlan plan = Good();
+            plan.Pieces[7].Spot += new Vector2D(1, 0);
+
+            Assert.Equal("piece 7 (Box): Spot is not under its pivot", Check(plan));
+        }
+
+        [Fact]
+        public void APinnedPieceWhoseHeadingIsNotTheWayItLooksIsFound()
+        {
+            ClusterPlan plan = Good();
+            plan.Pieces[7].Heading += 0.1;
+
+            Assert.Equal("piece 7 (Box): Heading is not the way it looks seen from above", Check(plan));
+        }
+
+        [Fact]
+        public void AFootprintNotTurnedToItsPiecesHeadingIsFound()
+        {
+            ClusterPlan plan = Good();
+            PlannedPiece box = plan.Pieces[7];
+            box.Footprint = new MapRect(box.Footprint.Centre, box.Footprint.Half, box.Footprint.Heading + 0.1);
+            Assert.Equal("piece 7 (Box): its footprint is not turned to its heading", Check(plan));
+
+            plan = Good();
+            PlannedPiece car = plan.Pieces[2];
+            car.Footprint = new MapRect(car.Footprint.Centre, car.Footprint.Half, car.Footprint.Heading + 0.1);
+            Assert.Equal("piece 2 (Car): its footprint is not turned to its heading", Check(plan));
+        }
+
+        [Fact]
+        public void AWorldThatIsNotAFrameIsFound()
+        {
+            ClusterPlan plan = Good();
+            PlannedPiece car = plan.Pieces[2];
+            MatrixD world = car.World;
+            world.Up *= 1.01;
+            car.World = world;
+
+            Assert.Equal("piece 2 (Car): World is not a frame", Check(plan));
+        }
+
+        [Fact]
+        public void APieceThatDoesNotLookAlongItsHeadingIsFound()
+        {
+            ClusterPlan plan = Good();
+            plan.Pieces[2].Heading += 0.1;
+
+            Assert.Equal("piece 2 (Car): it does not look along its heading", Check(plan));
+        }
+
+        [Fact]
+        public void APivotThatIsNotOverItsSpotIsFound()
+        {
+            ClusterPlan plan = Good();
+            PlannedPiece car = plan.Pieces[2];
+            Move(car, car.World.Right * 0.3);
+
+            Assert.Equal("piece 2 (Car): its pivot is not over its spot", Check(plan));
+        }
+
+        [Fact]
+        public void AStaticPieceThatIsNotUprightIsFound()
+        {
+            // Turned by a degree about its own forward, through its pivot.
+            ClusterPlan plan = Good();
+            PlannedPiece shed = plan.Pieces[1];
+            Vector3D pivot = shed.World.Translation;
+            shed.World *= MatrixD.CreateTranslation(-pivot) * MatrixD.CreateFromAxisAngle(shed.World.Forward, Math.PI / 180) * MatrixD.CreateTranslation(pivot);
+
+            Assert.Equal("piece 1 (Shed): it is not upright", Check(plan));
+        }
+
+        [Fact]
+        public void ADynamicPieceOffThePlaneOfItsGroundIsFound()
+        {
+            // Turned by a degree about its own forward, through its pivot.
+            ClusterPlan plan = Good();
+            PlannedPiece car = plan.Pieces[2];
+            Vector3D pivot = car.World.Translation;
+            car.World *= MatrixD.CreateTranslation(-pivot) * MatrixD.CreateFromAxisAngle(car.World.Forward, Math.PI / 180) * MatrixD.CreateTranslation(pivot);
+
+            Assert.Equal("piece 2 (Car): it does not lie on the slope", Check(plan));
+        }
+
+        [Fact]
+        public void ATiltOverMaxSlopeIsFound()
+        {
+            // The ground slopes by 4°; the car lies on it.
+            ClusterPlan plan = Good();
+            plan.Pieces[2].Structure.MaxSlope = 2;
+
+            Wrong(plan, "piece 2 (Car): it is tilted by 4°, over MaxSlope 2");
+        }
+
+        [Fact]
+        public void GroundSteeperThanMaxSlopeIsFound()
+        {
+            // A static piece stands upright: the slope is the ground's.
+            ClusterPlan plan = Good();
+            plan.Pieces[1].Structure.MaxSlope = 2;
+
+            Wrong(plan, "piece 1 (Shed): the ground slopes by 4°, over MaxSlope 2");
+        }
+
+        [Fact]
+        public void GroundThatDiffersOverMaxHeightVariationIsFound()
+        {
+            ClusterPlan plan = Good();
+            plan.Pieces[1].Structure.MaxHeightVariation = 0.1f;
+
+            Wrong(plan, "piece 1 (Shed): the ground under it differs by ");
+            Wrong(plan, " m, over MaxHeightVariation 0.1");
+        }
+
+        [Fact]
+        public void GroundOverTheBottomOfADynamicPieceIsFound()
+        {
+            ClusterPlan plan = Good();
+            PlannedPiece car = plan.Pieces[2];
+            Move(car, car.World.Up * -0.3);
+            car.Bottom -= 0.3;
+
+            Wrong(plan, "piece 2 (Car): ground reaches 0.3 m over where its bottom may be");
+        }
+
+        [Fact]
+        public void AStaticPieceSunkDeeperThanTheRuleIsFound()
+        {
+            ClusterPlan plan = Good();
+            PlannedPiece shed = plan.Pieces[1];
+            Move(shed, shed.World.Up * -0.3);
+            shed.Bottom -= 0.3;
+
+            Wrong(plan, "piece 1 (Shed): it is sunk deeper than the rule says: 0.8 m under the lowest ground and ");
+        }
+
+        [Fact]
+        public void AStaticPieceSunkLessThanItsGroundOffsetAsksIsFound()
+        {
+            ClusterPlan plan = Good();
+            plan.Pieces[1].Structure.GroundOffset = -5;
+
+            Wrong(plan, "piece 1 (Shed): the highest ground is only ");
+            Wrong(plan, " m over its bottom, less than its GroundOffset asks");
+        }
+
+        [Fact]
+        public void AStaticFootprintThatIsNotTheRectangleUnderItIsFound()
+        {
+            ClusterPlan plan = Good();
+            PlannedPiece shed = plan.Pieces[1];
+            shed.Footprint = new MapRect(shed.Footprint.Centre, shed.Footprint.Half + new Vector2D(0.3, 0.3), shed.Footprint.Heading);
+
+            Assert.Equal("piece 1 (Shed): its footprint is not the rectangle under it", Check(plan));
         }
     }
 }

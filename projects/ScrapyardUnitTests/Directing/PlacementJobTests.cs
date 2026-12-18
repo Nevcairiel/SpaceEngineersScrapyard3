@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Reflection;
 using Scrapyard.Engine.Content.Definitions;
 using Scrapyard.Engine.Directing;
 using Scrapyard.Engine.Planning;
@@ -995,6 +996,99 @@ namespace Scrapyard.UnitTests.Directing
                 "Scrapyard: director: job 3 for player 7: the theme 'T/Camp' with seed 5",
                 "Scrapyard: director: job 3 for player 7: failed: the faction 'GONE' that would own it does not exist in this world",
             }, _log);
+        }
+
+        [Fact]
+        public void AJobThatSpawnsAtItsThirdCandidateLogsTheEarlierRejectionsBeforeItSpawns()
+        {
+            Camp();
+            int asked = 0;
+            Check("players", c => c.Plan == null && ++asked <= 2 ? "too close" : null);
+            Check("grids");
+            PlacementJob job = Job(seed: 9);
+
+            ToSpawn(job);
+
+            Assert.Equal(3, job.Candidates);
+            Assert.Equal(new[]
+            {
+                "Scrapyard: director: job 3 for player 7: the theme 'T/Camp' with seed 9",
+                "Scrapyard: director: job 3 for player 7: earlier rejections: players 2, grids 0, the ground 0",
+                "Scrapyard: director: job 3 for player 7: spawning the theme 'T/Camp' with seed 9 at " + G17(_spawned[0].Site),
+            }, _log);
+        }
+
+        // The debug switch the session gives every job: the field is the core's own.
+        private static PlacementParts TraceOff(PlacementParts parts)
+        {
+            typeof(PlacementParts).GetField("Trace", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(parts, (Func<bool>)(() => false));
+            return parts;
+        }
+
+        [Fact]
+        public void WithTheTraceOffAJobThatSpawnsWritesNoLine()
+        {
+            Camp();
+            var job = new PlacementJob(3, Player, 5, From, Heading, Planet(), TraceOff(Parts()));
+
+            ToSpawn(job);
+            EndSpawn();
+
+            Assert.Equal(PlacementState.Spawned, job.State);
+            Assert.Empty(_log);
+        }
+
+        [Fact]
+        public void WithTheTraceOffAJobThatFailsWritesNoLine()
+        {
+            Camp(owner: "GONE");
+            var job = new PlacementJob(3, Player, 5, From, Heading, Planet(), TraceOff(Parts()));
+
+            job.Step(10000);
+
+            Assert.Equal(PlacementState.Failed, job.State);
+            Assert.Empty(_log);
+        }
+
+        [Fact]
+        public void WithTheTraceOffAJobThatFailsUnexpectedlyStillWritesItsErrorLine()
+        {
+            Camp();
+            Check("grids", c => { throw new InvalidOperationException("the check throws"); });
+            var job = new PlacementJob(3, Player, 5, From, Heading, Planet(), TraceOff(Parts()));
+
+            job.Step(10000);
+
+            Assert.Equal(PlacementState.Failed, job.State);
+            Assert.Single(_log);
+            Assert.StartsWith("Scrapyard: error: director: job 3 for player 7 failed unexpectedly: ", _log[0], StringComparison.Ordinal);
+            Assert.Contains("the check throws", _log[0]);
+        }
+
+        [Fact]
+        public void AnUnexpectedFailureIsReportedWithoutTheExceptionsText()
+        {
+            // Exception details stay on the server: the reports show a fixed sentence.
+            Camp();
+            Check("grids", c => { throw new InvalidOperationException("the check throws"); });
+            PlacementJob job = Job();
+
+            job.Step(10000);
+
+            Assert.Equal("failed unexpectedly: InvalidOperationException: the check throws", job.Failure);
+            Assert.Equal("Spawn failed. Check the server log.", job.ReportFailure);
+        }
+
+        [Fact]
+        public void AnOrdinaryFailureIsReportedAsItIs()
+        {
+            Camp(owner: "GONE");
+            PlacementJob job = Job();
+
+            job.Step(10000);
+
+            Assert.Equal("the faction 'GONE' that would own it does not exist in this world", job.Failure);
+            Assert.Equal(job.Failure, job.ReportFailure);
         }
 
         [Fact]

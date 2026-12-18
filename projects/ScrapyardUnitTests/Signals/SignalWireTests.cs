@@ -203,6 +203,18 @@ namespace Scrapyard.UnitTests.Signals
         }
 
         [Fact]
+        public void ALaterPartCannotClaimMoreRecordsThanFitBesideTheFirst()
+        {
+            // Part 1 of two, with one record: the first part holds 108 at most beside its
+            // settings, so the set has 109 at most.
+            byte[] later = SignalWire.Pack(Key, 1, 1, Display, Markers(94))[1];
+            later[42] = 109;
+            Assert.NotNull(SignalWire.ReadReply(later, Key));
+            later[42] = 110;
+            Assert.Null(SignalWire.ReadReply(later, Key));
+        }
+
+        [Fact]
         public void EnforceSinglePartEmptyAndUniqueIds()
         {
             byte[] empty = SignalWire.Pack(Key, 1, 1, Display, Markers(0))[0];

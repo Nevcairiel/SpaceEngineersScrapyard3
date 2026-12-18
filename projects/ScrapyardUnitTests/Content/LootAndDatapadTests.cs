@@ -715,6 +715,8 @@ namespace Scrapyard.UnitTests.Content
         [InlineData("\n   First.\n   \n\n     Third.", "First.\n\n\n  Third.")]
         [InlineData("First on the tag's line.\n      Second.\n\n      Third.\n    ", "First on the tag's line.\nSecond.\n\nThird.")]
         [InlineData("First.\n      Second.\n        deeper", "First.\nSecond.\n  deeper")]
+        [InlineData("   First on the tag's line", "First on the tag's line")]
+        [InlineData("First.\rSecond.", "First.\nSecond.")]
         public void DatapadTextIsCleaned(string written, string expected)
         {
             string text;

@@ -235,7 +235,7 @@ namespace Scrapyard.UnitTests.Directing
             var text = new StringBuilder();
             foreach (PlayerTravel record in D.Players)
             {
-                foreach (System.Reflection.FieldInfo field in typeof(PlayerTravel).GetFields())
+                foreach (System.Reflection.FieldInfo field in typeof(PlayerTravel).GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic))
                 {
                     object value = field.GetValue(record);
                     if (value is Vector3D)
@@ -750,6 +750,26 @@ namespace Scrapyard.UnitTests.Directing
         }
 
         [Fact]
+        public void AJobThatFailedUnexpectedlyShowsAFixedSentenceAndALaterOutcomeIsShownAsItIs()
+        {
+            // Exception details stay on the server.
+            _gameChecks.Add(new FakeCheck("grids", c => { throw new InvalidOperationException("the check throws"); }));
+            QueuedJob(7);
+            TickUntil(() => JobOf(7) == null);
+
+            Assert.Equal("failed unexpectedly: InvalidOperationException: the check throws", Rec(7).Outcome);
+            Assert.Equal(new[]
+            {
+                On0,
+                "P7: no travel point, first attempt free, attempt open, retry not before 60 s, last: Spawn failed. Check the server log.",
+                "Themes (spawns/attempts): Camp (T) 0 of 1",
+            }, Status());
+
+            Rec(7).Outcome = "the area is full (10 of 10)";
+            Assert.Equal("P7: no travel point, first attempt free, attempt open, retry not before 60 s, last: the area is full (10 of 10)", Status()[1]);
+        }
+
+        [Fact]
         public void AJobCancelledBeforeItHadAThemeIsFinishingWithoutOne()
         {
             QueuedJob(7).Cancel(null);
@@ -1157,6 +1177,64 @@ namespace Scrapyard.UnitTests.Directing
             Assert.DoesNotContain("placing", Ask(8));
             Assert.DoesNotContain("Other", Ask(7));
             Assert.Equal(2, Ask(8).Split('\n').Length);
+        }
+
+        // --- the chat form ----------------------------------------------------------------------
+
+        /// <summary>What /sy director tells the player who asks.</summary>
+        private string Brief(long requester)
+        {
+            return DirectorStatus.Summary(D, _table.Now, _world.States, _world.Planet, requester);
+        }
+
+        [Fact]
+        public void TheBriefHeaderSaysOnOrOffAndCountsTheJobs()
+        {
+            Assert.Equal("Director on, 0 active jobs", Brief(0));
+
+            QueuedJob(7);
+            Assert.Equal("Director on, 1 active job", Brief(0));
+
+            D.Enabled = false;
+            Assert.Equal("Director off, 0 active jobs", Brief(0));
+        }
+
+        [Theory]
+        [InlineData(true, 1L, true, "You: in a safe zone, 0/6000 m")]
+        [InlineData(true, 0L, false, "You: not on a planet")]
+        [InlineData(false, 1L, false, "You: dead")]
+        public void TheBriefLineSaysWhereThePlayerIs(bool alive, long planet, bool safe, string expected)
+        {
+            Meet(7);
+            Known(Rec(7), OnA(0), 1);
+            Put(Player(7, OnA(0), planet, alive, safe));
+
+            Assert.Equal("Director on, 0 active jobs\n" + expected, Brief(7));
+        }
+
+        [Fact]
+        public void TheBriefLineSaysWhetherTheJobPlacesOrSpawns()
+        {
+            QueuedJob(7);
+            Assert.Equal("Director on, 1 active job\nYou: no travel point, first attempt free, attempt open, placing", Brief(7));
+
+            ToSpawning(7);
+            Assert.Equal("Director on, 1 active job\nYou: no travel point, first attempt free, attempt open, spawning", Brief(7));
+        }
+
+        [Fact]
+        public void TheBriefLineHasEveryWaitButNoOutcome()
+        {
+            Meet(7);
+            PlayerTravel record = Rec(7);
+            Known(record, OnA(0), 1);
+            record.WaitingSince = 1;
+            record.RetryAt = 60;
+            record.CooldownUntil = 120;
+            record.Outcome = "another placement is in flight";
+            Put(Player(7, OnA(300.5)));
+
+            Assert.Equal("Director on, 0 active jobs\nYou: 300/6000 m, waiting for a placement slot, retry not before 1 s, cooldown 2 s", Brief(7));
         }
 
         [Fact]

@@ -485,5 +485,49 @@ namespace Scrapyard.UnitTests.Reports
             server.Update();
             Assert.Equal(body.ToString(), Assert.Single(_copies));
         }
+
+        [Fact]
+        public void ASecondRequestInOneTickIsBusyAndTheNextTickTakesOneAgain()
+        {
+            var peer = new ReportPeer(_key);
+            var replies = new List<byte[]>();
+            int renders = 0;
+            var text = new ReportText();
+            text.Line("ok");
+            var server = new ReportServer(_ => peer, _ => true, _ => false, () => false,
+                r => { renders++; return ReportResult.Done(text); }, (_, data) => { replies.Add(data); return true; });
+            server.Receive(1, false, 0, ReportWire.Request(ReportRequest.Create(Parse("content"), _key, 1)));
+            var second = ReportRequest.Create(Parse("errors"), _key, 2);
+            server.Receive(1, false, 0, ReportWire.Request(second));
+
+            // The second took the first's place in the queue, and was refused.
+            var busy = Assert.Single(replies);
+            Assert.True(ReportWire.Is(busy, ReportPacket.Problem));
+            Assert.Equal("Reports busy. Repeat the command.", Encoding.UTF8.GetString(busy.Skip(ReportWire.Ticket).ToArray()));
+            server.Update();
+            Assert.Equal(0, renders);
+
+            server.Receive(1, false, 0, ReportWire.Request(ReportRequest.Create(Parse("content"), _key, 3)));
+            server.Update();
+            Assert.Equal(1, renders);
+            Assert.True(ReportWire.Is(replies.Last(), ReportPacket.Part));
+        }
+
+        [Fact]
+        public void APeerAnsweredSilentStaysSilentAfterItsPromotion()
+        {
+            var peer = new ReportPeer(_key);
+            var replies = new List<byte[]>();
+            var server = new ReportServer(_ => peer, _ => _admin, _ => false, () => true, _ => null,
+                (_, data) => { replies.Add(data); return true; });
+            _admin = false;
+            server.Receive(1, false, 0, ReportWire.Control(ReportPacket.Ready, _key));
+            _admin = true;
+            for (int i = 0; i < 60; i++) server.Update();
+            server.Receive(1, false, 0, ReportWire.Control(ReportPacket.Ready, _key));
+
+            Assert.Equal(2, replies.Count);
+            Assert.All(replies, data => Assert.True(ReportWire.ControlMatches(data, ReportPacket.Silent, _key)));
+        }
     }
 }

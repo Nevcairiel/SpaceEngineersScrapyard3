@@ -791,5 +791,17 @@ namespace Scrapyard.UnitTests.Planning
             Assert.Equal("the ground under it would take 210021 terrain samples, more than the 100000 one piece may take", standing.Failure);
             Assert.Equal(0, _terrain.Calls - _callsBefore);
         }
+
+        [Fact]
+        public void APieceWithASmallGridWhoseGroundWouldTakeTooManySamplesStandsNowhere()
+        {
+            // The piece is 10 m square; a small grid of it, written wrong, is 100 km wide and
+            // 100 m long: 20001 × 21 samples.
+            StructureDef structure = Building().SmallGrid(new BoundingBox(new Vector3(-50000, 0, -50), new Vector3(50000, 1, 50)), 0.7f).Build();
+
+            Standing standing = Stand(structure);
+
+            Assert.Equal("the ground under one of its small grids would take more terrain samples than one piece may take", standing.Failure);
+        }
     }
 }

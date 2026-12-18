@@ -83,6 +83,13 @@ namespace Scrapyard.Game.Tracking
             _isPlayer = isPlayer;
             table.GridDropped = Dropped;
 
+            // Only with records: the loop names game types, and a tracker on an empty table is made outside the game.
+            if (table.Live.Count > 0)
+                WatchLoaded(table);
+        }
+
+        private void WatchLoaded(ClusterTable table)
+        {
             // A copy of each list: a drop may end a cluster.
             try
             {

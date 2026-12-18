@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using Scrapyard.Engine;
 using Scrapyard.Engine.Content;
@@ -107,17 +108,24 @@ namespace Scrapyard.UnitTests.Planning
         }
 
         [Theory]
-        [InlineData(2000)]
-        [InlineData(9500)]
-        public void OnAPlanetEveryRuleIsKept(double radius)
+        [InlineData(2000, 0, 0, 0)]
+        [InlineData(9500, 0, 0, 0)]
+        [InlineData(60000, 1031072, 131072, 1631072)]
+        public void OnAPlanetEveryRuleIsKept(double radius, double x, double y, double z)
         {
-            Terrain = new SphereTerrain(new Vector3D(100, -radius, 50), radius) { SampleStep = GroundSamples.StepFor(radius) };
+            // The planet and the site moved away from the origin by (x, y, z): there a
+            // position narrowed to single precision is off by more than the checker allows.
+            var away = new Vector3D(x, y, z);
+            Terrain = new SphereTerrain(new Vector3D(100, -radius, 50) + away, radius) { SampleStep = GroundSamples.StepFor(radius) };
             ThemeDef theme = Mixed(true);
 
             var kinds = new Dictionary<PieceKind, int>();
             for (int seed = 1; seed <= 100; seed++)
             {
-                ClusterPlan plan = Plan(theme, seed);
+                PlanJob job = PlanRun.ToEnd(Roll(theme, seed), Terrain, Site + away);
+                Assert.Equal(PlanState.Planned, job.State);
+                Assert.Null(PlanChecker.Check(job.Plan, Terrain, 0.001));
+                ClusterPlan plan = job.Plan;
                 EveryBayHasItsStake(plan);
                 Count(kinds, plan);
             }
@@ -185,6 +193,19 @@ namespace Scrapyard.UnitTests.Planning
         }
 
         [Fact]
+        public void EveryExampleStructureHasTheMeasureTheGameRecorded()
+        {
+            // A line of the recorded file read the wrong way would leave a structure with
+            // the stand-in's box, and the plans above would be planned with that.
+            var unmeasured = new List<string>();
+            ContentRegistry registry = ExampleContent.Load(true, unmeasured);
+
+            Assert.Empty(unmeasured);
+            string file = Path.Combine(RepositoryPaths.Root, "mods", "ScrapyardTests", "Expected", "PrefabMeasures.txt");
+            Assert.Equal(File.ReadAllLines(file).Count(line => line.StartsWith("Structure ")), registry.Structures.Count);
+        }
+
+        [Fact]
         public void TheOrderOfDrawsIsTheOneRecorded()
         {
             ContentRegistry registry = ExampleContent.Load(false);
@@ -192,7 +213,13 @@ namespace Scrapyard.UnitTests.Planning
 
             string plans = "";
             for (int seed = 1; seed <= 3; seed++)
-                plans += PlanRun.Print(PlanRun.ToEnd(ClusterRoll.Roll(registry, theme, PlanContent.EarthLike, seed), new FlatTerrain(), Site));
+            {
+                var terrain = new FlatTerrain();
+                PlanJob job = PlanRun.ToEnd(ClusterRoll.Roll(registry, theme, PlanContent.EarthLike, seed), terrain, Site);
+                Assert.Equal(PlanState.Planned, job.State);
+                Assert.Null(PlanChecker.Check(job.Plan, terrain, 0.001));
+                plans += PlanRun.Print(job);
+            }
 
             PlanRun.AssertRecorded("FarmPlans.txt", plans);
         }

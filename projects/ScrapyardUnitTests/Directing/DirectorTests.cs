@@ -271,7 +271,7 @@ namespace Scrapyard.UnitTests.Directing
             var text = new System.Text.StringBuilder();
             foreach (PlayerTravel record in D.Players)
             {
-                foreach (System.Reflection.FieldInfo field in typeof(PlayerTravel).GetFields())
+                foreach (System.Reflection.FieldInfo field in typeof(PlayerTravel).GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic))
                 {
                     object value = field.GetValue(record);
                     if (value is Vector3D)
@@ -2710,6 +2710,54 @@ namespace Scrapyard.UnitTests.Directing
             }
 
             Assert.False(record.FirstUsed);
+        }
+
+        // --- the debug trace ---------------------------------------------------------------------
+
+        // The session gives the director Logging.Debug; the field is the core's own.
+        private void Trace(bool on)
+        {
+            typeof(Director).GetField("TraceEnabled", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                .SetValue(D, (Func<bool>)(() => on));
+        }
+
+        [Fact]
+        public void WithTheTraceOnTheThemesCountsAreWrittenAtTheLandingAndWhenTheJobIsTakenOut()
+        {
+            Trace(true);
+            Put(Player(1, OnA(0)));
+            PlacementJob job = ToSpawning(1);
+            int lines = _log.Count;
+
+            EndSpawn(job);
+            Tick();
+
+            Assert.Null(JobOf(1));
+            Assert.Equal(new[]
+            {
+                "Scrapyard: director: job 1 for player 1: spawned as cluster " + job.Job.Cluster,
+                "Scrapyard: director: T/Camp session anchors 1, completed attempts 0",
+                "Scrapyard: director: T/Camp session anchors 1, completed attempts 1",
+            }, _log.Skip(lines));
+        }
+
+        [Fact]
+        public void WithTheTraceOffADirectorWritesNeitherItsJobsLinesNorTheThemesCounts()
+        {
+            // One job fails, as the theme's faction does not exist; the next one spawns.
+            Trace(false);
+            _camp.Owner = "GONE";
+            Put(Player(1, OnA(0)));
+            TickUntil(() => Rec(1) != null && Rec(1).Outcome != null);
+            _camp.Owner = "SPRT";
+            Rec(1).RetryAt = _table.Now;
+            PlacementJob job = ToSpawning(1);
+            EndSpawn(job);
+            Tick();
+
+            Assert.Equal(1, D.Themes[Camp].Spawned);
+            Assert.Equal(2, D.Themes[Camp].Attempts);
+            Assert.Empty(_log);
         }
 
         // --- a log that is missing or throws ------------------------------------------------------

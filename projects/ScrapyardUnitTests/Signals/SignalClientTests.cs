@@ -134,6 +134,78 @@ namespace Scrapyard.UnitTests.Signals
         }
 
         [Fact]
+        public void ALatePartOfAnOlderSetCannotJoinANewerOne()
+        {
+            // Two sets of 94 markers in two parts each, whose ids differ; a retry can reorder them.
+            Reply(SignalWire.State(_key, 1, true));
+            var older = Markers(94).Select(m => new SignalMarker { Id = m.Id + 1000, Centre = m.Centre, Colour = m.Colour, Label = m.Label }).ToList();
+            byte[][] old = SignalWire.Pack(_key, 1, 1, Display, older);
+            byte[][] parts = Set(2);
+
+            Reply(parts[0]);
+            Reply(old[1]);
+            Reply(parts[1]);
+
+            Assert.Equal(Markers(94), _client.Markers);
+            Assert.Equal(2, _client.Applied);
+        }
+
+        [Fact]
+        public void AClientThatExpiredRegistersAgainOnTheFastSchedule()
+        {
+            // The server goes silent after the client was registered: after 5400 ticks the
+            // client starts over with a new key, at the delays of a first registration.
+            Reply(SignalWire.State(_key, 1, true));
+            var again = new List<int>();
+            for (int tick = 2; tick <= 8000; tick++)
+            {
+                int before = _requests.Count;
+                _client.Update();
+                Guid key;
+                if (_requests.Count > before && SignalWire.ReadRegistration(_requests.Last(), out key) && key != _key)
+                    again.Add(tick);
+            }
+
+            Assert.Equal(new[] { 5401, 5521, 5761, 6241, 7201 }, again);
+        }
+
+        [Fact]
+        public void LaterPartsThatClaimMoreRecordsThanFitBesideTheFirstDiscardTheSet()
+        {
+            // Parts 1 and 2 of a set of three hold 94 and 3 records. A set of 206 would need
+            // 109 in part 0, which holds 108 at most beside its settings.
+            Reply(SignalWire.State(_key, 1, true));
+            byte[][] parts = Set(2, 190);
+            Assert.Equal(3, parts.Length);
+            parts[1][42] = 206;
+            parts[2][42] = 206;
+
+            Reply(parts[1]);
+            Assert.Equal(0, _client.Rejected);
+            Reply(parts[2]);
+            Assert.Equal(1, _client.Rejected);
+            Reply(parts[1]);
+            Assert.Equal(2, _client.Rejected);
+        }
+
+        [Fact]
+        public void AfterUnloadAReplyChangesNothingAndLogsNothing()
+        {
+            Reply(SignalWire.State(_key, 1, true));
+            _client.Unload();
+            long rejected = _client.Rejected;
+            byte[] otherVersion = SignalWire.State(_key, 2, true);
+            otherVersion[4] = 3;
+
+            Reply(SignalWire.State(_key, 2, true));
+            Reply(otherVersion);
+
+            Assert.Null(_client.Enabled);
+            Assert.Equal(rejected, _client.Rejected);
+            Assert.Empty(_log);
+        }
+
+        [Fact]
         public void ExpiryHoldsTheSequenceEvenOverACompleteIntermediateSet()
         {
             Reply(SignalWire.State(_key, 1, true));

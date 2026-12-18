@@ -358,6 +358,119 @@ namespace Scrapyard.UnitTests.Signals
         }
 
         [Fact]
+        public void AStateRetryIsNotSentToAPeerThatAnEarlierRetryReplaced()
+        {
+            // Two registrations whose first States are lost come due at the same tick. Sending
+            // the first retry lets the second sender register with a new key.
+            Guid replaced = Guid.NewGuid();
+            _pass = (id, bytes) => false;
+            _server.Receive(Channel, SignalWire.Register(Guid.NewGuid()), 1, false);
+            _server.Receive(Channel, SignalWire.Register(replaced), 2, false);
+            _pass = (id, bytes) =>
+            {
+                _pass = (other, packet) => true;
+                _server.Receive(Channel, SignalWire.Register(Guid.NewGuid()), 2, false);
+                return true;
+            };
+
+            for (int i = 0; i < 120; i++)
+                _server.Update();
+
+            Assert.Equal(4, _sent.Count);
+            Assert.Single(_sent, packet => SignalWire.ReadReply(packet, replaced) != null);
+        }
+
+        [Theory]
+        [InlineData("replace")]
+        [InlineData("off")]
+        public void ASetWhoseRecipientChangedDuringItsLastPartIsNotCountedAsSent(string action)
+        {
+            // A sender registers once a tick: the replacement comes a tick after the first.
+            Body();
+            Join();
+            Place();
+            _server.Update();
+            _pass = (id, bytes) =>
+            {
+                if (bytes[5] != (byte)SignalKind.Part)
+                    return true;
+                _pass = (other, packet) => true;
+                if (action == "off")
+                    _server.SetEnabled(false);
+                else
+                    Join(id);
+                return true;
+            };
+
+            Sample();
+
+            Assert.Single(_sent, packet => packet[5] == (byte)SignalKind.Part);
+            Assert.Equal(0, _server.SentSets);
+        }
+
+        [Fact]
+        public void ADuplicateRegisterAloneKeepsAConfirmedRecord()
+        {
+            // Its Confirms are lost, its Registers arrive: no record expires after 5400 ticks of that.
+            Guid key = Guid.NewGuid();
+            _server.Receive(Channel, SignalWire.Register(key), 1, false);
+            _server.Receive(Channel, SignalWire.Confirm(key, SignalWire.ReadReply(_sent[0], key).Revision), 1, false);
+            Assert.Equal(1, _server.Registrations);
+
+            for (int tick = 1; tick <= 3 * 5400; tick++)
+            {
+                _server.Update();
+                if (tick % 1800 == 0)
+                    _server.Receive(Channel, SignalWire.Register(key), 1, false);
+            }
+
+            Assert.Equal(1, _server.Registrations);
+            Assert.Equal(1, _server.Senders);
+        }
+
+        [Fact]
+        public void ARegistrationNotYetConfirmedForcesNoSelection()
+        {
+            // Player 2 is registered and has no body; player 1 has one, and no confirmation.
+            Join(2);
+            Body();
+            _server.Receive(Channel, SignalWire.Register(Guid.NewGuid()), 1, false);
+
+            Sample();
+
+            Assert.Equal(2, _server.Senders);
+            Assert.Equal(1, _server.Registrations);
+            Assert.Equal(0, _server.Selections);
+        }
+
+        [Fact]
+        public void TheDiagnosticsCountSentFailedAndOverflowingSets()
+        {
+            Body();
+            var client = Join();
+            Place();
+            Sample();
+            Assert.Single(client.Markers);
+
+            _pass = (id, bytes) => false;
+            Place();
+            Sample();
+            Assert.Single(client.Markers);
+
+            // With 64-byte labels 2560 markers fill the 64 parts: one more overflows.
+            _pass = (id, bytes) => true;
+            _theme.Signal.Label = new string('A', 64);
+            for (int i = 0; i < 2559; i++)
+                Place();
+            Sample();
+            Assert.True(client.Unavailable);
+
+            Assert.Equal(1, _server.SentSets);
+            Assert.Equal(1, _server.FailedSets);
+            Assert.Equal(1, _server.Overflows);
+        }
+
+        [Fact]
         public void NestedSwitchSupersedesAllRemainingControlSends()
         {
             var a = Join();

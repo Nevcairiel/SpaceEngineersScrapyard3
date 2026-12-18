@@ -72,6 +72,20 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Equal(1.25, height - m.MeasuredBox.Min.Y, 6);
         }
 
+        [Fact]
+        public void AWheelWhoseUpAndForwardShareAnAxisIsMeasuredByItsCells()
+        {
+            // A file can say so, and then no axle is known for the tyre to turn about.
+            Func<string, PieceMeasure> measure = type =>
+            {
+                PrefabData data = Rover(0, false, 5, 3, type);
+                data.Grids[1].Blocks[0].Forward = Base6Directions.Direction.Down;
+                return Load(data).Piece;
+            };
+
+            Assert.Equal(measure("CubeBlock").MeasuredBox, measure("Wheel").MeasuredBox);
+        }
+
         [Theory]
         [InlineData(3, 45, null, 1.06066017)]
         [InlineData(3, 45, 0.0, .75)]

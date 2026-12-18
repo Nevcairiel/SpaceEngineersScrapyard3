@@ -278,6 +278,22 @@ namespace Scrapyard.UnitTests.Loot
             Assert.Equal(new[] { Summary(1, 2, 0, 0) }, _lines);
         }
 
+        [Fact]
+        public void FewerOutcomesThanPiecesTakeThePiecesTheyName()
+        {
+            // The runner gives one outcome a piece; with fewer, the pieces without one are left out.
+            Rules("Mod/Loot", Counted("Loot", 1, 1, Cargo));
+            ClusterPlan plan = Open(1, 3);
+            Grid(1, 10, 0, B(Cargo, 10, 0));
+            Grid(1, 20, 1, B(Cargo, 20, 0));
+            Grid(1, 30, 2, B(Cargo, 30, 0));
+            Add(1, plan, PieceOutcome.Added, PieceOutcome.Added);
+
+            Wait();
+            Assert.Equal(new[] { "Blocks 10", "Fill 1000 Loot", "Blocks 20", "Fill 2000 Loot" }, Tick());
+            Assert.Equal(new[] { Summary(1, 2, 0, 0) }, _lines);
+        }
+
         [Theory]
         [InlineData(0)]
         [InlineData(5)]
