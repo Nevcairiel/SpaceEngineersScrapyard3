@@ -465,7 +465,7 @@ namespace Scrapyard.UnitTests.Authoring
             _world.Target = SupportTests.Grid(2);
             if (preview) Deliver("measure fixed"); else Type("measure fixed");
             _lines.Clear();
-            new ToolControls(_client, () => throw new InvalidOperationException("focus"), (_, __) => { });
+            new ToolControls(_client, () => throw new InvalidOperationException("focus"));
             for (int i = 0; i < ticks; i++)
             {
                 Assert.Equal(preview, _client.Last != null);
@@ -488,7 +488,7 @@ namespace Scrapyard.UnitTests.Authoring
             var from = MeasureWire.Read(_sent.Single(), Connection);
             if (pending) Type("measure");
             _lines.Clear();
-            new ToolControls(_client, () => throw new InvalidOperationException("focus"), (_, __) => { });
+            new ToolControls(_client, () => throw new InvalidOperationException("focus"));
             _client.Receive(MeasureWire.Loss(Connection, from.Id, _client.Generation, SelectionLoss.Split), true);
             Assert.Null(_client.From);
             Assert.True(_client.Uncertain);

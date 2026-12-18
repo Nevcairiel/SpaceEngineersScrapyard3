@@ -70,7 +70,7 @@ namespace Scrapyard.Game
 
         private void DrawMeasurement()
         {
-            if (_measureView == null || MyAPIGateway.Session == null || !_measureView.Active) return;
+            if (_measureView == null || !_toolHud.PreviewVisible || !_measureView.Active) return;
             if (_measureHud == null) _measureHud = new MeasureHud();
             _measureHud.Draw(_measureView, _client.AlertBounds, _toolHud.Strip, _toolHud.Details);
         }
@@ -107,7 +107,7 @@ namespace Scrapyard.Game
                 CameraRay, bytes => MyAPIGateway.Multiplayer.SendMessageToServer(ReportWire.Channel, bytes, true),
                 _client.Display, MyClipboardHelper.SetClipboard,
                 text => MyAPIGateway.Utilities.ShowNotification(text, 5000, "White"), _reportClient.Cancel);
-            _controls = new ToolControls(_measureClient, _tool.Focus, _client.ToolAlert);
+            _controls = new ToolControls(_measureClient, _tool.Focus);
             _client.Measure = _measureClient.Request;
             _measureView = new MeasureView(_measureClient, PreviewBinding.Bind);
         }

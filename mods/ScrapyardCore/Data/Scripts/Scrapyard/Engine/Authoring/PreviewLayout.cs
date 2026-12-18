@@ -5,10 +5,11 @@ namespace Scrapyard.Engine.Authoring
 {
     internal sealed class PreviewLabels
     {
-        public readonly string Tag, Waiting;
+        public readonly string Tag, Waiting, Diagnostic;
         private readonly string _hit, _reference, _source, _warning, _frame, _advice, _mode;
         private float _width, _height;
         public readonly string[] Lines = new string[6];
+        public string FittedDiagnostic;
         public Vector2 TagSize;
         public float Height;
         private bool _missing, _relative;
@@ -26,6 +27,9 @@ namespace Scrapyard.Engine.Authoring
             if (role.Groups > 1) count += " \u00b7 " + role.Groups + " groups";
             _source = (role.Drawing.Box != role.Drawing.MeasuredBox ? "Footprint override \u00b7 " : "") +
                 (role.Moving ? "Moving snapshot" : "Snapshot") + " \u00b7 " + count + " \u00b7 " + source;
+            if (role.Drawing.Box != role.Drawing.MeasuredBox || role.Moving)
+                Diagnostic = Tag + "  " + (role.Drawing.Box != role.Drawing.MeasuredBox ? "Footprint override" : "") +
+                    (role.Moving ? " Moving snapshot" : "");
             if (role.Part)
                 _warning = "Measure only \u00b7 spawns with " + LivePiece.Label(role.Owner) + " \u00b7 no slot";
             else if (role.Notice == FrameNotice.OtherGroupsRespawn || role.Check?.Groups > 1)
@@ -73,6 +77,7 @@ namespace Scrapyard.Engine.Authoring
                 room = (room - canvas.Measure(link).X) * 0.5f;
                 title += Fit(canvas, _hit, room) + link + Fit(canvas, _reference, room);
             }
+            FittedDiagnostic = Fit(canvas, Diagnostic, width);
             Lines[0] = Fit(canvas, title, width);
             Lines[1] = Fit(canvas, _source, width);
             Lines[2] = Fit(canvas, _warning, width);
@@ -114,10 +119,11 @@ namespace Scrapyard.Engine.Authoring
             if (!labels.Fit(canvas, _width, _size.Y, ready, relative)) return false;
             float left = _size.X - _width - 10;
             // The panel has the confirmed names, but only the local binding knows if a grid is missing.
-            int count = _details.Width == 0 ? labels.Lines.Length : ready ? 0 : 1;
+            bool panel = _details.Width > 0;
+            int count = !panel ? labels.Lines.Length : !ready || labels.FittedDiagnostic != null ? 1 : 0;
             for (int i = 0; i < count; i++)
             {
-                string line = labels.Lines[i];
+                string line = panel && ready ? labels.FittedDiagnostic : labels.Lines[i];
                 if (line == null) continue;
                 if (left < _alert.Right && _top < _alert.Bottom && _top + labels.Height > _alert.Y)
                     _top = _alert.Bottom;

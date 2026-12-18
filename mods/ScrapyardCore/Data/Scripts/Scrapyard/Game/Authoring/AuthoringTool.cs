@@ -66,6 +66,14 @@ namespace Scrapyard.Game.Authoring
             if (_definition.Public != show) _definition.Public = show;
         }
 
+        public static bool HudVisible()
+        {
+            var gui = MyAPIGateway.Gui;
+            var session = MyAPIGateway.Session;
+            return gui != null && session?.Camera != null &&
+                MeasurePanel.Visible(session.Config.HudState, gui.ChatEntryVisible, gui.IsCursorVisible, gui.ActiveGamePlayScreen);
+        }
+
         public ToolFocus Focus()
         {
             var body = Admin()?.Character;
@@ -86,9 +94,8 @@ namespace Scrapyard.Game.Authoring
                 Body = body != null && !body.IsDead && !body.MarkedForClose ? body : null,
                 Item = _matches ? held : null,
                 Typing = gui != null && gui.ChatEntryVisible,
-                Visible = _matches && gui != null && session.Camera != null &&
-                    (object)session.ControlledObject == body && session.IsCameraControlledObject &&
-                    MeasurePanel.Visible(session.Config.HudState, gui.ChatEntryVisible, gui.IsCursorVisible, gui.ActiveGamePlayScreen)
+                Visible = _matches && HudVisible() &&
+                    (object)session.ControlledObject == body && session.IsCameraControlledObject
             };
         }
 

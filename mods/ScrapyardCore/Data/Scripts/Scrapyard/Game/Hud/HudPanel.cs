@@ -12,19 +12,10 @@ namespace Scrapyard.Game.Hud
         private const string Font = "White";
         private static readonly MyStringId Solid = MyStringId.GetOrCompute("SquareSimple");
         private readonly StringBuilder _buffer = new StringBuilder();
-        private readonly bool _ruler;
-        public readonly PanelLayout Layout;
-
-        public HudPanel(int capacity, bool ruler)
-        {
-            _ruler = ruler;
-            Layout = new PanelLayout(capacity, ruler ? 36 : 0, Measure);
-        }
-
         public static bool Available => MyScreenSpaceText.IsFontAvailable(Font) &&
             MyScreenSpaceSprite.IsMaterialAvailable(Solid);
 
-        private Vector2 Measure(string text, float scale) =>
+        public Vector2 Measure(string text, float scale) =>
             MyScreenSpaceText.MeasurePixels(Font, _buffer.Clear().Append(text), scale);
 
         private static void Bar(float x, float y, float width, float height, Color colour)
@@ -33,16 +24,16 @@ namespace Scrapyard.Game.Hud
             MyScreenSpaceSprite.DrawPixels(Solid, rect, null, colour);
         }
 
-        public bool Draw(Vector2 offset, Color accent, float fraction = 0)
+        public bool Draw(PanelLayout layout, Vector2 offset, Color accent, float fraction = 0, bool ruler = false)
         {
-            var box = Layout.Bounds;
+            var box = layout.Bounds;
             if (box.Width <= 0) return false;
             var at = box.Position + offset;
             Bar(at.X, at.Y, box.Width, box.Height, new Color(14, 24, 34, 232));
-            if (_ruler)
+            if (ruler)
             {
                 Bar(at.X, at.Y, 84, 3, accent);
-                float y = at.Y + 8 + Layout.Rows[0].Height / 2;
+                float y = at.Y + 8 + layout.Rows[0].Height / 2;
                 Bar(at.X + 14, y + 4, 26, 2, accent);
                 for (int j = 0; j < 5; j++)
                 {
@@ -51,18 +42,18 @@ namespace Scrapyard.Game.Hud
                 }
             }
             if (fraction > 0) Bar(at.X, at.Y + box.Height - 2, Math.Max(1, box.Width * Math.Min(1, fraction)), 2, accent);
-            for (int i = 0; i < Layout.Count; i++)
+            for (int i = 0; i < layout.Count; i++)
             {
-                var row = Layout.Rows[i];
+                var row = layout.Rows[i];
                 if (row.Visible && row.Label != null)
                     Bar(at.X, at.Y + row.LabelY, 3, row.Height - 4, row.Accent);
             }
-            for (int i = 0; i < Layout.Count; i++)
+            for (int i = 0; i < layout.Count; i++)
             {
-                var row = Layout.Rows[i];
+                var row = layout.Rows[i];
                 if (!row.Visible) continue;
                 if (row.Label != null)
-                    MyScreenSpaceText.DrawPixels(Font, row.Label, at + new Vector2(PanelLayout.Pad + (_ruler ? 36 : 0),
+                    MyScreenSpaceText.DrawPixels(Font, row.Label, at + new Vector2(PanelLayout.Pad + (ruler ? 36 : 0),
                         row.LabelY), row.LabelSize, row.Accent);
                 MyScreenSpaceText.DrawPixels(Font, row.Fitted, at + new Vector2(row.X, row.Y), row.Scale, row.Colour);
             }

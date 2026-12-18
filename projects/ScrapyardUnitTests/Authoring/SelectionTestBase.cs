@@ -206,8 +206,6 @@ namespace Scrapyard.UnitTests.Authoring
         protected ToolControls _tool;
         protected ToolFocus _focus;
         private bool _direct;
-        protected readonly CommandAlert _toolAlert = new CommandAlert();
-        protected readonly List<MeasureFailure> _alerts = new List<MeasureFailure>();
         protected static readonly ToolButtons Left = new ToolButtons { Left = true, NewLeft = true };
         protected static readonly ToolButtons Right = new ToolButtons { Right = true, NewRight = true };
 
@@ -216,11 +214,7 @@ namespace Scrapyard.UnitTests.Authoring
             _direct = direct;
             StartDelivery(direct, service);
             _focus = new ToolFocus { Visible = true, Body = new object(), Item = new object() };
-            _tool = new ToolControls(_client, () => _focus, (code, action) =>
-            {
-                _toolAlert.Tool(code, action, 0);
-                if (code != MeasureFailure.None) _alerts.Add(code);
-            }, tools);
+            _tool = new ToolControls(_client, () => _focus, tools);
             _client.Update();
             _tool.Presented(true);
             _tool.Sample(default);

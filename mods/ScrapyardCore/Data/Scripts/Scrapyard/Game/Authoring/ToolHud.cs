@@ -1,4 +1,3 @@
-using System;
 using Sandbox.ModAPI;
 using Scrapyard.Engine.Authoring;
 using Scrapyard.Game.Hud;
@@ -8,57 +7,51 @@ namespace Scrapyard.Game.Authoring
 {
     internal sealed class ToolHud
     {
-        private readonly HudPanel _strip = new HudPanel(2, true);
-        private readonly HudPanel _details = new HudPanel(8, false);
-        private MeasureRole _from;
-        private MeasureResult _last;
+        private readonly HudPanel _panel = new HudPanel();
+        private readonly MeasureLayout _layout;
         public RectangleF Strip, Details;
+        public bool PreviewVisible { get; private set; }
 
-        private bool _child, _uncertain, _sent;
-        private ToolPending _pending;
-        private MeasureAction _placement;
+        public ToolHud()
+        {
+            _layout = new MeasureLayout(_panel.Measure);
+        }
 
+        // Return permission to arm the meter, independent of read-only details.
         public bool Draw(ToolControls tool, MeasureClient client, RectangleF alert)
         {
             Strip = Details = default(RectangleF);
-            var camera = MyAPIGateway.Session?.Camera;
-            if (camera == null || !client.Authorized() || !tool.Check(false) || !HudPanel.Available)
-            {
-                _strip.Layout.Invalidate();
-                _details.Layout.Invalidate();
-                return false;
-            }
+            PreviewVisible = false;
+            if (!client.Authorized() || !AuthoringTool.HudVisible()) return false;
+            bool equipped = tool.Check(false);
+            if (!equipped && client.From == null) return false;
+            var camera = MyAPIGateway.Session.Camera;
             var size = camera.ViewportSize;
             var offset = camera.ViewportOffset;
             if (!size.IsValid() || !offset.IsValid()) return false;
-            var from = client.From;
-            var last = client.Last;
-            if (from != _from || last != _last || _child != tool.Child || _placement != tool.Placement ||
-                _pending != client.Pending || _sent != tool.Sent || _uncertain != client.Uncertain)
+            PreviewVisible = true;
+            if (!HudPanel.Available) return false;
+
+            _layout.Prepare(size, alert, client, tool, equipped);
+            if (_layout.ShowStrip)
             {
-                MeasurePanel.Strip(_strip.Layout, tool.Child, from != null, tool.Placement, client.Pending);
-                MeasurePanel.Populate(_details.Layout, from, last, tool.Sent, client.Uncertain, tool.Child);
-                _from = from;
-                _last = last;
-                _child = tool.Child;
-                _placement = tool.Placement;
-                _pending = client.Pending;
-                _sent = tool.Sent;
-                _uncertain = client.Uncertain;
+                if (!_panel.Draw(_layout.Strip, offset, MeasurePanel.Cyan, ruler: true)) return false;
+                Strip = _layout.Strip.Bounds;
             }
-            float width = (float)Math.Min(size.X - 32, Math.Max(520, Math.Ceiling(size.Y * 520 / 1080)));
-            if (!_strip.Layout.Prepare(size, 16, width, alert)) return false;
-            var strip = _strip.Layout.Bounds;
-            bool details = _details.Layout.Count != 0;
-            if (details && !_details.Layout.Prepare(size, strip.Bottom + 8, width, alert)) return false;
-            if (!_strip.Draw(offset, MeasurePanel.Cyan)) return false;
-            Strip = strip;
-            if (details)
+            if (_layout.ShowDetails)
             {
-                if (!_details.Draw(offset, MeasurePanel.Amber, client.PreviewFraction)) return false;
-                Details = _details.Layout.Bounds;
+                if (!_panel.Draw(_layout.Details, offset, MeasurePanel.Amber, client.PreviewFraction)) return false;
+                Details = _layout.Details.Bounds;
             }
-            return true;
+            if (_layout.ShowFeedback)
+            {
+                if (!_panel.Draw(_layout.Feedback, offset, MeasurePanel.Amber)) return false;
+                var box = _layout.Feedback.Bounds;
+                if (_layout.Compact) Strip = box;
+                else Details = new RectangleF(box.X, _layout.ShowDetails ? Details.Y : box.Y,
+                    box.Width, Details.Height + box.Height);
+            }
+            return _layout.ShowStrip;
         }
     }
 }

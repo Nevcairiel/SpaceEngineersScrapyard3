@@ -33,7 +33,6 @@ namespace Scrapyard.Engine.Authoring
         private enum Press { None, Pick, Toggle, Placement, Switch }
         private readonly MeasureClient _client;
         private readonly Func<ToolFocus> _focus;
-        private readonly Action<MeasureFailure, MeasureAction> _alert;
         private readonly bool[] _child;
         private object _body, _item;
         private bool _armed, _shown, _stopped;
@@ -46,15 +45,18 @@ namespace Scrapyard.Engine.Authoring
         public bool Switching => _child.Length > 1;
         public bool Child => _child[Active];
         public MeasureAction Placement { get; private set; } = MeasureAction.Auto;
-        public bool Sent => _client.Last != null && _client.Tick < _sentUntil;
-        private long _sentUntil;
+        private const int ErrorTicks = 300, CopyTicks = 180;
+        private long _until;
+        private MeasureFailure _failure;
+        private MeasureAction _failedAction;
+        public MeasureFailure Failure => _client.Tick < _until ? _failure : MeasureFailure.None;
+        public string ErrorCaption => Failure == MeasureFailure.None ? null : MeasureError.Caption(_failure, _failedAction);
+        public bool Sent => _failure == MeasureFailure.None && _client.Last != null && _client.Tick < _until;
 
-        public ToolControls(MeasureClient client, Func<ToolFocus> focus,
-            Action<MeasureFailure, MeasureAction> alert, int tools = 1)
+        public ToolControls(MeasureClient client, Func<ToolFocus> focus, int tools = 1)
         {
             _client = client;
             _focus = focus;
-            _alert = alert;
             _child = new bool[tools];
             _child[0] = client.From != null;
             client.Controls = this;
@@ -66,7 +68,11 @@ namespace Scrapyard.Engine.Authoring
             Placement = MeasureAction.Auto;
         }
 
-        internal void Forget() => Placement = MeasureAction.Auto;
+        internal void Forget()
+        {
+            Placement = MeasureAction.Auto;
+            ClearFeedback();
+        }
 
         internal void Reset()
         {
@@ -92,19 +98,26 @@ namespace Scrapyard.Engine.Authoring
 
         public void Hide()
         {
+            ClearFeedback();
+            Suspend();
+        }
+
+        // A failed frame withdraws copy permission. A caption already issued
+        // can still be drawn on recovery, up to its original deadline.
+        internal void Suspend()
+        {
             Disarm();
             if (!_shown) return;
             _shown = false;
-            _sentUntil = 0;
             _client.LeaveTool(false);
-            ClearAlert();
         }
 
         // Draw submits the strip and any required details before clicks can arm.
         public void Presented(bool success)
         {
-            if (success && _client.Authorized() && Check(false)) _shown = true;
-            else Hide();
+            if (!_client.Authorized() || !Check(false)) Hide();
+            else if (success) _shown = true;
+            else Suspend();
         }
 
         internal bool Check(bool input)
@@ -125,19 +138,25 @@ namespace Scrapyard.Engine.Authoring
         // Opening chat blocks new presses, not the result of an earlier click.
         internal bool CanDeliver() => Check(false) && _shown && !_stopped;
 
-        internal void ClearAlert() => _alert(MeasureFailure.None, 0);
-        internal void Attempt()
+        internal void ClearFeedback()
         {
-            _sentUntil = 0;
-            ClearAlert();
+            _until = 0;
+            _failure = MeasureFailure.None;
         }
 
         internal void Error(MeasureFailure code, MeasureAction action)
         {
-            if (_shown) _alert(code, action);
+            if (!_shown) return;
+            _failure = code;
+            _failedAction = action;
+            _until = _client.Tick + ErrorTicks;
         }
 
-        internal void Copied() => _sentUntil = _client.Tick + 180;
+        internal void Copied()
+        {
+            _failure = MeasureFailure.None;
+            _until = _client.Tick + CopyTicks;
+        }
 
         public void Sample(ToolButtons buttons)
         {

@@ -81,7 +81,7 @@ namespace Scrapyard.Engine.Authoring
             (Math.Abs(n) < .005 ? 0 : n).ToString("+0.00;-0.00;0.00", CultureInfo.InvariantCulture);
 
         public static void Populate(PanelLayout rows, MeasureRole from, MeasureResult last,
-            bool sent = false, bool uncertain = false, bool needsParent = false)
+            bool uncertain = false, bool needsParent = false)
         {
             rows.Clear();
             if (from == null)
@@ -101,8 +101,6 @@ namespace Scrapyard.Engine.Authoring
                     bool ground = last.Values.Mode == PinMode.Ground;
                     if (ground && !last.Measured.RequiresGround)
                         rows.Add(null, Amber, "Pitch and roll reset. Use Fixed to keep them.", Amber, .68f);
-                    if (sent && last.Outcome == SelectionOutcome.Exportable)
-                        rows.Add(null, Cyan, "Sent to clipboard", Cyan, .68f, right: true);
                     var p = last.Values.OffsetMetres;
                     string xyz = "X " + Metres(p.X) + (ground ? "" : "    Y " + Metres(p.Y)) + "    Z " + Metres(p.Z) + " m";
                     rows.Add(ground ? "Ground" : "Fixed", White, xyz, White, .7f, optional: true);

@@ -127,10 +127,7 @@ namespace Scrapyard.Tests.Cases
         public void Handheld(SelectionRay parent, SelectionRay fixedRay, SelectionRay groundRay, string fixedPin, string groundPin)
         {
             var focus = new ToolFocus { Body = _player, Item = new object(), Visible = true };
-            var tool = new ToolControls(_client, () => focus, (code, action) =>
-            {
-                if (code != MeasureFailure.None) _errors.Add(MeasureError.Caption(code, action));
-            });
+            var tool = new ToolControls(_client, () => focus);
             _client.Update();
             tool.Presented(true);
             _last = null;
@@ -167,7 +164,7 @@ namespace Scrapyard.Tests.Cases
 
             var fault = new InvalidOperationException("Unavailable host focus");
             var host = new MeasureClient(q => null, null, () => _player, () => true, null, null, null, null, null, null);
-            new ToolControls(host, () => { throw fault; }, (code, action) => { });
+            new ToolControls(host, () => { throw fault; });
             Exception caught = null;
             ScrapyardSession.UpdateMeasurements(host, _server, ex => caught = ex, ex => _errors.Add(ex.Message));
             host.Unload();
@@ -195,6 +192,7 @@ namespace Scrapyard.Tests.Cases
             {
                 _client.Update();
                 _server.Update();
+                if (tool.Failure != MeasureFailure.None) throw new InvalidOperationException(tool.ErrorCaption);
             }
         }
 

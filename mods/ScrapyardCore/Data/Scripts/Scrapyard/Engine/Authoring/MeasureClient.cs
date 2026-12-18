@@ -192,7 +192,7 @@ namespace Scrapyard.Engine.Authoring
             _pending = null;
             Last = null;
             Revision++;
-            Controls?.Attempt();
+            Controls?.ClearFeedback();
             _accessUntil = 0;
             _quiet = false;
             var q = new MeasureRequest { Action = action, Use = use,

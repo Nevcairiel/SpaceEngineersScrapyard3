@@ -644,7 +644,7 @@ namespace Scrapyard.Game
                 if (_controls != null)
                     _controls.Presented(_toolHud.Draw(_controls, _measureClient, _client.AlertBounds));
             }
-            catch (Exception e) { _controls?.Hide(); _toolGuard.Caught(e, _updates); }
+            catch (Exception e) { _controls?.Suspend(); _toolGuard.Caught(e, _updates); }
             try { DrawMeasurement(); }
             catch (Exception e) { _previewGuard.Caught(e, _updates); }
 

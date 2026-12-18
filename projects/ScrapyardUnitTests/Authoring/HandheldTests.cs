@@ -33,7 +33,7 @@ namespace Scrapyard.UnitTests.Authoring
             string pin = Assert.Single(_copies);
             Assert.Equal(cycles == 0, _world.Casts > 0);
             Assert.True(_tool.Sent);
-            Assert.Empty(_alerts);
+            Assert.Equal(MeasureFailure.None, _tool.Failure);
             Assert.Empty(_lines);
             Assert.Empty(_notifications);
             if (direct) Type(command); else Deliver(command);
@@ -53,7 +53,7 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.False(_tool.Child);
             Assert.Equal(choice, _tool.Placement);
             Assert.Equal(1, _client.From.Hit);
-            Assert.Equal(MeasureFailure.Aim, Assert.Single(_alerts));
+            Assert.Equal(MeasureFailure.Aim, _tool.Failure);
             _world.Target = _world.Parent;
             if (direct) Type("measure from"); else Deliver("measure from");
             Assert.True(_tool.Child);
@@ -84,7 +84,7 @@ namespace Scrapyard.UnitTests.Authoring
             _client.Update();
             Assert.Single(_copies);
             Assert.Equal(2, _pictures);
-            Assert.Empty(_alerts);
+            Assert.Equal(MeasureFailure.None, _tool.Failure);
         }
 
         [Fact]
@@ -184,7 +184,7 @@ namespace Scrapyard.UnitTests.Authoring
             _client.Receive(late, true);
             Assert.Empty(_copies);
             Assert.Empty(_notifications);
-            Assert.Empty(_alerts);
+            Assert.Equal(MeasureFailure.None, _tool.Failure);
             Assert.Null(_client.Last);
             if (gate == "cancel") Assert.False(_tool.Child);
             if (gate == "denied" || gate == "player" || gate == "unload")
@@ -227,7 +227,7 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Equal(end == "success", _client.From != null);
             Assert.Equal(end != "success" && end != "clear", _client.Uncertain);
             Assert.Empty(_copies);
-            Assert.Empty(_alerts);
+            Assert.Equal(MeasureFailure.None, _tool.Failure);
             Assert.Equal(end == "clear" ? 1 : 0, _lines.Count);
         }
 
@@ -248,7 +248,7 @@ namespace Scrapyard.UnitTests.Authoring
             _tool.Sample(default);
             _client.Receive(late, true);
             Assert.Empty(_copies);
-            Assert.Empty(_alerts);
+            Assert.Equal(MeasureFailure.None, _tool.Failure);
             Assert.Empty(_lines);
             Assert.Null(_client.Last);
             Assert.Equal(ToolPending.None, _client.Pending);
@@ -263,7 +263,7 @@ namespace Scrapyard.UnitTests.Authoring
             Parent();
             _world.Overhang = true;
             Click();
-            Assert.Equal(MeasureFailure.Support, Assert.Single(_alerts));
+            Assert.Equal(MeasureFailure.Support, _tool.Failure);
             int casts = _world.Casts;
             Assert.True(casts > 0);
             Assert.Empty(_copies);
@@ -380,14 +380,17 @@ namespace Scrapyard.UnitTests.Authoring
             _world.Target = null;
             Click();
             Assert.False(_client.Uncertain);
+            Assert.Equal(MeasureFailure.Aim, _tool.Failure);
             Press(Left);
             Advance(600);
+            Assert.Equal(MeasureFailure.Timeout, _tool.Failure);
             Assert.True(_client.Uncertain);
             Click();
+            Assert.Equal(MeasureFailure.Aim, _tool.Failure);
             Assert.True(_client.Uncertain);
             Deliver("measure clear");
             Assert.False(_client.Uncertain);
-            Assert.Equal(new[] { MeasureFailure.Aim, MeasureFailure.Timeout, MeasureFailure.Aim }, _alerts);
+            Assert.Null(_tool.ErrorCaption);
             Assert.Single(_lines);
         }
 
@@ -409,7 +412,7 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.True(_client.Uncertain);
             Assert.Empty(_lines);
             Assert.Empty(_copies);
-            Assert.Equal(MeasureFailure.ParentLost, Assert.Single(_alerts));
+            Assert.Equal(MeasureFailure.ParentLost, _tool.Failure);
         }
 
         [Fact]
@@ -421,7 +424,7 @@ namespace Scrapyard.UnitTests.Authoring
             _world.Watches.Last().Current = false;
             _service.Sweep();
             _client.Receive(_answers.Last(), true);
-            Assert.Empty(_alerts);
+            Assert.Equal(MeasureFailure.None, _tool.Failure);
             Assert.Empty(_lines);
             Assert.True(_client.Uncertain);
             Assert.Equal(MeasureAction.Auto, _tool.Placement);
@@ -436,7 +439,7 @@ namespace Scrapyard.UnitTests.Authoring
             Parent();
             _clipboardError = true;
             Click();
-            Assert.Equal(MeasureFailure.Clipboard, Assert.Single(_alerts));
+            Assert.Equal(MeasureFailure.Clipboard, _tool.Failure);
             Assert.False(_tool.Sent);
             Assert.Empty(_lines);
             _clipboardError = false;
@@ -511,25 +514,24 @@ namespace Scrapyard.UnitTests.Authoring
             Parent();
             _world.DownAxis = Vector3D.Zero;
             Click();
-            Assert.Equal(MeasureFailure.NoGravity, _alerts.Last());
+            Assert.Equal(MeasureFailure.NoGravity, _tool.Failure);
             Press(ShiftRight);
             _world.Target.Grids[0].Data.Static = true;
             Click();
-            Assert.Equal(MeasureFailure.StaticChild, _alerts.Last());
+            Assert.Equal(MeasureFailure.StaticChild, _tool.Failure);
             Press(ShiftRight);
             _world.NoMap = true;
             Click();
-            Assert.Equal(MeasureFailure.StaticGround, _alerts.Last());
+            Assert.Equal(MeasureFailure.StaticGround, _tool.Failure);
             _world.Target.Grids[0].Data.Static = false;
             Click();
-            Assert.Equal(MeasureFailure.Ground, _alerts.Last());
+            Assert.Equal(MeasureFailure.Ground, _tool.Failure);
             _world.Target = _world.Parent;
             Click();
-            Assert.Equal(MeasureFailure.SameGroup, _alerts.Last());
+            Assert.Equal(MeasureFailure.SameGroup, _tool.Failure);
             _missing = true;
             Press(Left);
-            Assert.Equal(MeasureFailure.Aim, _alerts.Last());
-            Assert.Equal(6, _alerts.Count);
+            Assert.Equal(MeasureFailure.Aim, _tool.Failure);
             Assert.Empty(_lines);
             Assert.Empty(_copies);
             Assert.Empty(_notifications);
@@ -570,7 +572,7 @@ namespace Scrapyard.UnitTests.Authoring
             _world.Parent = _world.Target = Member(10);
             _world.Target.Grids[0].Data.Static = false;
             Click();
-            Assert.Equal(MeasureFailure.ConvertedBase, _alerts.Last());
+            Assert.Equal(MeasureFailure.ConvertedBase, _tool.Failure);
             _world.Parent = _world.Target = Member(10);
             Click();
             _world.Target = Member(11);
@@ -581,15 +583,15 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Empty(_lines);
             _world.Target.Grids.Add(Member(22).Grids[0]);
             Click();
-            Assert.Equal(MeasureFailure.PartialTracking, _alerts.Last());
+            Assert.Equal(MeasureFailure.PartialTracking, _tool.Failure);
             _world.Target = Member(20);
             _record.Grids[2].Grid = -1;
             Click();
-            Assert.Equal(MeasureFailure.Detached, _alerts.Last());
+            Assert.Equal(MeasureFailure.Detached, _tool.Failure);
             _world.Target = SupportTests.Grid(22);
             for (int i = 0; i < 64; i++) _world.Target.Grids.Add(Member(100 + i).Grids[0]);
             Click();
-            Assert.Equal(MeasureFailure.SizeLimit, _alerts.Last());
+            Assert.Equal(MeasureFailure.SizeLimit, _tool.Failure);
         }
 
         [Fact]
@@ -610,7 +612,7 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Equal(1, _client.From.Hit);
             Assert.Equal(MeasureAction.Fixed, _tool.Placement);
             Assert.False(_tool.Child);
-            Assert.Empty(_alerts);
+            Assert.Equal(MeasureFailure.None, _tool.Failure);
             Assert.Empty(_lines);
         }
 
@@ -645,7 +647,7 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Null(_client.From);
             Assert.Null(_client.Last);
             Assert.Empty(_copies);
-            Assert.Empty(_alerts);
+            Assert.Equal(MeasureFailure.None, _tool.Failure);
             Assert.Empty(_lines);
             var strip = new PanelLayout(2, 36, (s, f) => new Vector2(s.Length * 13, 37) * f);
             MeasurePanel.Strip(strip, _tool.Child, false, _tool.Placement, _client.Pending);
@@ -688,7 +690,7 @@ namespace Scrapyard.UnitTests.Authoring
             Press(ShiftRight);
             Press(ShiftRight);
             MeasurePanel.Strip(strip, _tool.Child, true, _tool.Placement, _client.Pending);
-            MeasurePanel.Populate(details, _client.From, _client.Last, _tool.Sent);
+            MeasurePanel.Populate(details, _client.From, _client.Last);
             var screen = new Vector2(1920, 1080);
             Assert.True(strip.Prepare(screen, 16, 520, default));
             Assert.True(details.Prepare(screen, strip.Bounds.Bottom + 8, 520, default));
@@ -703,7 +705,11 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Equal("[RMB] Measure", strip.Rows[1].Fitted);
             Assert.Equal(position, new Vector2(strip.Rows[1].X, strip.Rows[1].Y));
             Assert.Contains(details.Rows, r => r.Visible && r.Label == "Fixed");
-            Assert.Contains(details.Rows, r => r.Visible && r.Fitted == "Sent to clipboard");
+            Assert.DoesNotContain(details.Rows, r => r.Fitted == "Sent to clipboard");
+            var layout = new MeasureLayout((s, f) => new Vector2(s.Length * 13, 37) * f);
+            layout.Prepare(screen, default, _client, _tool, true);
+            Assert.True(layout.ShowFeedback);
+            Assert.Equal("Sent to clipboard", layout.Feedback.Rows[0].Fitted);
             MeasurePanel.Strip(strip, true, true, _tool.Placement, ToolPending.Child);
             Assert.Contains("Cancel", strip.Rows[1].Text);
             MeasurePanel.Strip(strip, true, true, _tool.Placement, ToolPending.Chat);
@@ -726,8 +732,8 @@ namespace Scrapyard.UnitTests.Authoring
             _client.Receive(reply, true);
             Assert.Null(_client.From);
             Assert.True(_client.Uncertain);
-            Assert.Equal(MeasureFailure.ParentLost, Assert.Single(_alerts));
-            Assert.Equal("From lost. Select the parent again.", _toolAlert.ToolCaption);
+            Assert.Equal(MeasureFailure.ParentLost, _tool.Failure);
+            Assert.Equal("From lost. Select the parent again.", _tool.ErrorCaption);
             Assert.Empty(_copies);
             Assert.Empty(_lines);
         }
@@ -745,8 +751,8 @@ namespace Scrapyard.UnitTests.Authoring
             _client.Receive(MeasureWire.Reply(request, rejected), true);
             Assert.True(_client.Uncertain);
             Assert.Null(_client.From);
-            Assert.Equal(failure, Assert.Single(_alerts));
-            Assert.Equal(caption, _toolAlert.ToolCaption);
+            Assert.Equal(failure, _tool.Failure);
+            Assert.Equal(caption, _tool.ErrorCaption);
             Assert.Empty(_copies);
             Assert.Empty(_lines);
         }
@@ -772,7 +778,7 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Equal(PinMode.Fixed, _client.Last.Values.Mode);
             Assert.Equal(0, _world.Casts);
             Assert.Single(_copies);
-            Assert.Empty(_alerts);
+            Assert.Equal(MeasureFailure.None, _tool.Failure);
         }
 
         [Fact]
@@ -800,8 +806,8 @@ namespace Scrapyard.UnitTests.Authoring
             Equip(false);
             _world.Target = null;
             Click();
-            Assert.Equal(MeasureFailure.Aim, Assert.Single(_alerts));
-            Assert.True(_toolAlert.Active(1));
+            Assert.Equal(MeasureFailure.Aim, _tool.Failure);
+            Assert.NotNull(_tool.ErrorCaption);
             if (hide)
             {
                 _focus.Visible = false;
@@ -812,8 +818,7 @@ namespace Scrapyard.UnitTests.Authoring
                 Press(Left);
                 Assert.Equal(ToolPending.From, _client.Pending);
             }
-            Assert.False(_toolAlert.Active(1));
-            Assert.Null(_toolAlert.ToolCaption);
+            Assert.Null(_tool.ErrorCaption);
         }
 
         [Fact]
@@ -826,7 +831,7 @@ namespace Scrapyard.UnitTests.Authoring
             _world.Target = SupportTests.Grid(2);
             Press(Left);
             _client.Receive(Answer(), true);
-            Assert.Equal(MeasureFailure.Busy, Assert.Single(_alerts));
+            Assert.Equal(MeasureFailure.Busy, _tool.Failure);
             Assert.NotNull(_client.From);
             Assert.Equal(ToolPending.None, _client.Pending);
             Assert.Empty(_copies);
@@ -871,7 +876,7 @@ namespace Scrapyard.UnitTests.Authoring
             _server.Receive(9, false, 7, _sent.Last());
             _server.Update();
             _client.Receive(_answers.Last(), true);
-            Assert.Empty(_alerts);
+            Assert.Equal(MeasureFailure.None, _tool.Failure);
             Assert.Equal(2, _copies.Count);
         }
 
@@ -887,7 +892,7 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Equal(0, _world.Reads);
             _world.Denied = false;
             _client.Receive(reply, true);
-            Assert.Equal(MeasureFailure.Access, Assert.Single(_alerts));
+            Assert.Equal(MeasureFailure.Access, _tool.Failure);
             Assert.Equal(ToolPending.None, _client.Pending);
             Assert.Empty(_lines);
         }
@@ -899,7 +904,7 @@ namespace Scrapyard.UnitTests.Authoring
             Parent();
             _sendFails = true;
             Press(Left);
-            Assert.Equal(MeasureFailure.Unavailable, Assert.Single(_alerts));
+            Assert.Equal(MeasureFailure.Unavailable, _tool.Failure);
             Assert.NotNull(_client.From);
             Assert.Equal(ToolPending.None, _client.Pending);
             Assert.Empty(_copies);
@@ -933,7 +938,7 @@ namespace Scrapyard.UnitTests.Authoring
             Click();
             Assert.NotNull(_client.Last);
             Assert.False(_tool.Sent);
-            Assert.Empty(_alerts);
+            Assert.Equal(MeasureFailure.None, _tool.Failure);
             Assert.Empty(_lines);
             Assert.NotNull(ReportWire.Read(_reportData.Last(), Connection));
         }
@@ -971,9 +976,8 @@ namespace Scrapyard.UnitTests.Authoring
         }
 
         [Fact]
-        public void HandheldAlertUsesBoundedCodesAndLeavesNewerChatAlone()
+        public void HandheldAlertUsesOnlyBoundedCodes()
         {
-            var alert = new CommandAlert();
             var q = Ticket(MeasureAction.From);
             foreach (MeasureFailure code in Enum.GetValues(typeof(MeasureFailure)))
             {
@@ -982,16 +986,10 @@ namespace Scrapyard.UnitTests.Authoring
                 Assert.Equal(code, MeasureWire.ReadReply(packet, q).Failure);
                 packet[56] = 127;
                 Assert.Null(MeasureWire.ReadReply(packet, q));
-                alert.Tool(code, q.Action, 10);
-                Assert.DoesNotContain("chat", alert.ToolCaption);
-                Assert.DoesNotContain("secret", alert.ToolCaption);
-                Assert.Equal(ReplySeverity.Error, alert.Visible(189, 2));
-                Assert.Equal(ReplySeverity.Normal, alert.Visible(190, 2));
+                var caption = MeasureError.Caption(code, q.Action);
+                Assert.DoesNotContain("chat", caption);
+                Assert.DoesNotContain("secret", caption);
             }
-            alert.Observe(CommandWire.Error("newer"), 191);
-            alert.Tool(MeasureFailure.None, 0, 192);
-            Assert.Null(alert.ToolCaption);
-            Assert.True(alert.Active(192));
         }
     }
 }
