@@ -244,7 +244,19 @@ namespace Scrapyard.Game
             catch (Exception e)
             {
                 Important(LogPrefix + "error: loading failed: " + e);
-                UnloadData();
+
+                // The load's own exception is the one that leaves: a teardown that throws
+                // too is written to the game's log, which the closed world log may no longer be.
+                try
+                {
+                    UnloadData();
+                }
+                catch (Exception unload)
+                {
+                    try { MyLog.Default.WriteLineAndConsole(LogPrefix + "error: unloading after the failed load failed: " + unload); }
+                    catch (Exception) { }
+                }
+
                 throw;
             }
         }

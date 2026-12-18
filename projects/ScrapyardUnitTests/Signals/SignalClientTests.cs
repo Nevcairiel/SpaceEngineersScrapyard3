@@ -150,23 +150,29 @@ namespace Scrapyard.UnitTests.Signals
             Assert.Equal(2, _client.Applied);
         }
 
-        [Fact]
-        public void AClientThatExpiredRegistersAgainOnTheFastSchedule()
+        [Theory]
+        [InlineData(0, new[] { 5401, 5521, 5761, 6241, 7201 })]
+        [InlineData(1000, new[] { 6400, 6520, 6760, 7240, 8200 })]
+        public void AClientThatExpiredRegistersAgainOnTheFastSchedule(int stateAgain, int[] expected)
         {
-            // The server goes silent after the client was registered: after 5400 ticks the
-            // client starts over with a new key, at the delays of a first registration.
+            // The server goes silent after the client was registered: 5400 ticks after the
+            // last State the client starts over with a new key, at once and then at the
+            // delays of a first registration. The same State again, at a tick off the
+            // renewals, moves the expiry off them too.
             Reply(SignalWire.State(_key, 1, true));
             var again = new List<int>();
-            for (int tick = 2; tick <= 8000; tick++)
+            for (int tick = 2; tick <= 9000; tick++)
             {
                 int before = _requests.Count;
                 _client.Update();
                 Guid key;
                 if (_requests.Count > before && SignalWire.ReadRegistration(_requests.Last(), out key) && key != _key)
                     again.Add(tick);
+                if (tick == stateAgain)
+                    Reply(SignalWire.State(_key, 1, true));
             }
 
-            Assert.Equal(new[] { 5401, 5521, 5761, 6241, 7201 }, again);
+            Assert.Equal(expected, again);
         }
 
         [Fact]

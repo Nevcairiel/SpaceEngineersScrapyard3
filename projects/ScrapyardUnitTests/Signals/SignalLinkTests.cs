@@ -172,6 +172,27 @@ namespace Scrapyard.UnitTests.Signals
         }
 
         [Fact]
+        public void TwentyFiveConfirmationsOnADedicatedServerWriteTwentyFourLines()
+        {
+            // A dedicated server writes no client lines: each line is a confirmation, of the
+            // revision of the State its sender was given.
+            var link = Connect(_local, true, true);
+            byte[] state = null;
+            _local.ToClient = (id, bytes) => state = bytes;
+            link.Update();
+            for (ulong id = 1; id <= 25; id++)
+            {
+                var key = Guid.NewGuid();
+                _local.Handler(SignalWire.Channel, SignalWire.Register(key), id, false);
+                _local.Handler(SignalWire.Channel, SignalWire.Confirm(key, SignalWire.ReadReply(state, key).Revision), id, false);
+            }
+
+            Assert.Equal(25, link.Server.Registrations);
+            Assert.Equal(24, _log.Count(line => line.Contains("state confirmed")));
+            Assert.Empty(_faults);
+        }
+
+        [Fact]
         public void AFirstSetAfterTwentyFourControlLinesWritesNone()
         {
             _settings.Enabled = false;

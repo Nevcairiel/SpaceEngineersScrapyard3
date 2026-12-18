@@ -171,6 +171,37 @@ namespace Scrapyard.UnitTests.Content
             Assert.Equal(new[] { "B/Hut", "C/N" }, registry.Pools["B/X"].Entries.Select(e => e.Ref));
         }
 
+        // The R01 mods: B's M leads A's anchor to B's own Z; C's N in B/X does too, through M.
+        private ContentRegistry LoadCutThroughM(string anchors, string cExtension)
+        {
+            return Load("<Pool Id=\"Anchors\"><Entry Prefab=\"Shed\" />" + anchors + "</Pool><Theme Id=\"T\" Owner=\"SPRT\"><Anchor Ref=\"Anchors\" /></Theme>",
+                "<Pool Id=\"A/Anchors\" Mode=\"Extend\"><Entry Ref=\"M\" /></Pool><Pool Id=\"M\"><Entry Ref=\"X\" /><Entry Ref=\"Y\" /></Pool>"
+                    + "<Pool Id=\"X\"><Entry Prefab=\"Hut\" /></Pool><Pool Id=\"Y\"><Entry Ref=\"Z\" /></Pool><Pool Id=\"Z\" NothingWeight=\"1\"><Entry Prefab=\"Barn\" /></Pool>",
+                "<Pool Id=\"B/X\" Mode=\"Extend\">" + cExtension + "</Pool><Pool Id=\"N\" NothingWeight=\"1\"><Entry Prefab=\"Tank\" /></Pool>");
+        }
+
+        [Fact]
+        public void AnEntryPutBackKeepsItsPlaceInItsPool()
+        {
+            // N is cut first and put back once M is gone; the entry after it stayed all along.
+            ContentRegistry registry = LoadCutThroughM("", "<Entry Ref=\"N\" /><Entry Prefab=\"Trough\" />");
+
+            Assert.DoesNotContain(Log.Messages, m => m.Mod == "C");
+            Assert.Equal(new[] { "B/Hut", "C/N", "C/Trough" }, registry.Pools["B/X"].Entries.Select(e => e.Ref));
+        }
+
+        [Fact]
+        public void AnEntryWithWeight0DoesNotKeepACutEntryReached()
+        {
+            // A's own entry for B/X is never picked, so once M is gone the anchor no longer
+            // draws from B/X, and C's N goes back without a word.
+            ContentRegistry registry = LoadCutThroughM("<Entry Ref=\"B/X\" Weight=\"0\" />", "<Entry Ref=\"N\" />");
+
+            Assert.DoesNotContain(Log.Messages, m => m.Mod == "C");
+            Assert.Equal("B", Assert.Single(Errors).Mod);
+            Assert.Equal(new[] { "B/Hut", "C/N" }, registry.Pools["B/X"].Entries.Select(e => e.Ref));
+        }
+
         [Fact]
         public void AnEntryWithWeight0DoesNotLeadAnAnchorToNothing()
         {

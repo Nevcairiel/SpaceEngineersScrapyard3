@@ -303,6 +303,28 @@ namespace Scrapyard.UnitTests.Content
             Assert.Contains("unknown attribute 'Foo'", inventory.Substring(at).Split('\n')[1]);
         }
 
+        [Theory]
+        [InlineData("Id", "&amp;", "&")]
+        [InlineData("Id", "&lt;", "<")]
+        [InlineData("Id", "&gt;", ">")]
+        [InlineData("Id", "&quot;", "\"")]
+        [InlineData("Id", "&apos;", "'")]
+        [InlineData("Prefab", "&amp;", "&")]
+        [InlineData("Prefab", "&lt;", "<")]
+        [InlineData("Prefab", "&gt;", ">")]
+        [InlineData("Prefab", "&quot;", "\"")]
+        [InlineData("Prefab", "&apos;", "'")]
+        public void EachPredefinedEntityInAnIdOrPrefabIsReadInTheScansMessage(string attribute, string written, string read)
+        {
+            string xml = attribute == "Id"
+                ? "<Pool Id=\"x" + written + "y\" Foo=\"1\"><Entry Prefab=\"S\" /></Pool>"
+                : "<Structure Prefab=\"x" + written + "y\" Foo=\"1\" />";
+            Load(xml);
+
+            ContentMessage scan = Assert.Single(Errors, m => m.Text.StartsWith("unknown attribute 'Foo'", StringComparison.Ordinal));
+            Assert.Equal("x" + read + "y", scan.Id);
+        }
+
         [Fact]
         public void ManifestSettingsGetOneErrorWithoutLosingSiblingDefinitions()
         {

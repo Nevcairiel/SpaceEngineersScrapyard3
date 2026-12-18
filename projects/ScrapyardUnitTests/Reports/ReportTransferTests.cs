@@ -523,7 +523,12 @@ namespace Scrapyard.UnitTests.Reports
             _admin = false;
             server.Receive(1, false, 0, ReportWire.Control(ReportPacket.Ready, _key));
             _admin = true;
-            for (int i = 0; i < 60; i++) server.Update();
+
+            // A Ready is answered once in 60 ticks.
+            for (int i = 0; i < 59; i++) server.Update();
+            server.Receive(1, false, 0, ReportWire.Control(ReportPacket.Ready, _key));
+            Assert.Single(replies);
+            server.Update();
             server.Receive(1, false, 0, ReportWire.Control(ReportPacket.Ready, _key));
 
             Assert.Equal(2, replies.Count);

@@ -316,6 +316,12 @@ namespace Scrapyard.UnitTests.Planning
 
             Wrong(plan, "piece 1 (Shed): its gap to its parent is ");
             Wrong(plan, " m, outside its Distance of 30 to 40");
+
+            // And too far: the shed lies 3 m from the hall at least.
+            ((ScatterPlacement)_shed.Placement).Distance = new FloatRange(0, 1);
+
+            Wrong(plan, "piece 1 (Shed): its gap to its parent is ");
+            Wrong(plan, " m, outside its Distance of 0 to 1");
         }
 
         // --- overlap -------------------------------------------------------------------------
@@ -451,6 +457,11 @@ namespace Scrapyard.UnitTests.Planning
             plan = Good();
             plan.Pieces[5].Line = 2;
             Assert.Equal("piece 5 (Panel): Line does not name the first piece of its line", Check(plan));
+
+            // A piece of its own line that is not the first.
+            plan = Good();
+            plan.Pieces[6].Line = 5;
+            Assert.Equal("piece 6 (Panel): Line does not name the first piece of its line", Check(plan));
         }
 
         [Fact]
@@ -623,13 +634,26 @@ namespace Scrapyard.UnitTests.Planning
             Assert.Equal("piece 2 (Car): its footprint is not turned to its heading", Check(plan));
         }
 
-        [Fact]
-        public void AWorldThatIsNotAFrameIsFound()
+        [Theory]
+        [InlineData("up")]
+        [InlineData("up and right")]
+        [InlineData("forward and right")]
+        [InlineData("right turned round")]
+        public void AWorldThatIsNotAFrameIsFound(string change)
         {
+            // Scaled with Up or Forward, Right is still their cross product: each of the
+            // frame's three rules is the only one that holds the change.
             ClusterPlan plan = Good();
             PlannedPiece car = plan.Pieces[2];
             MatrixD world = car.World;
-            world.Up *= 1.01;
+            if (change.StartsWith("up"))
+                world.Up *= 1.01;
+            if (change == "forward and right")
+                world.Forward *= 1.01;
+            if (change.EndsWith("and right"))
+                world.Right *= 1.01;
+            if (change == "right turned round")
+                world.Right = -world.Right;
             car.World = world;
 
             Assert.Equal("piece 2 (Car): World is not a frame", Check(plan));
@@ -764,6 +788,16 @@ namespace Scrapyard.UnitTests.Planning
             PlannedPiece shed = plan.Pieces[1];
             shed.Footprint = new MapRect(shed.Footprint.Centre, shed.Footprint.Half + new Vector2D(0.3, 0.3), shed.Footprint.Heading);
 
+            Assert.Equal("piece 1 (Shed): its footprint is not the rectangle under it", Check(plan));
+            // Its centre moved, or the rectangle turned, by a millionth: each alone.
+            plan = Good();
+            shed = plan.Pieces[1];
+            shed.Footprint = new MapRect(shed.Footprint.Centre + new Vector2D(1e-6, 0), shed.Footprint.Half, shed.Footprint.Heading);
+            Assert.Equal("piece 1 (Shed): its footprint is not the rectangle under it", Check(plan));
+
+            plan = Good();
+            shed = plan.Pieces[1];
+            shed.Footprint = new MapRect(shed.Footprint.Centre, shed.Footprint.Half, shed.Footprint.Heading + 1e-6);
             Assert.Equal("piece 1 (Shed): its footprint is not the rectangle under it", Check(plan));
         }
     }

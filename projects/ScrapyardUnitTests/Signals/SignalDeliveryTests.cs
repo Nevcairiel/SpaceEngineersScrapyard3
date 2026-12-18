@@ -410,6 +410,7 @@ namespace Scrapyard.UnitTests.Signals
         [Theory]
         [InlineData("replace")]
         [InlineData("off")]
+        [InlineData("off and on")]
         public void ASetWhoseRecipientChangedDuringItsLastPartIsNotCountedAsSent(string action)
         {
             // A sender registers once a tick: the replacement comes a tick after the first.
@@ -422,10 +423,13 @@ namespace Scrapyard.UnitTests.Signals
                 if (bytes[5] != (byte)SignalKind.Part)
                     return true;
                 _pass = (other, packet) => true;
-                if (action == "off")
-                    _server.SetEnabled(false);
-                else
+                if (action == "replace")
                     Join(id);
+                else
+                    _server.SetEnabled(false);
+                // Current again, but its set was dropped.
+                if (action == "off and on")
+                    _server.SetEnabled(true);
                 return true;
             };
 

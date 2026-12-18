@@ -170,6 +170,19 @@ namespace Scrapyard.UnitTests.Reports
         }
 
         [Fact]
+        public void AFileThatWasThereWhenItsReadFoundNoneDisablesTheLog()
+        {
+            // There before its read, gone after it: what the read met can't be known.
+            int asked = 0;
+            bool opened = false;
+            var log = new SessionLog(_game.Add, path => path == SessionLog.A && ++asked == 1, _ => throw new FileNotFoundException(),
+                path => { opened = true; return new BinaryWriter(new MemoryStream()); }, DateTime.UtcNow);
+
+            Assert.False(opened);
+            Assert.Equal("World log unavailable", log.Problem);
+        }
+
+        [Fact]
         public void AFileThatAppearsAfterItsReadFoundNoneDisablesTheLog()
         {
             // Absent for both of its reads, there when the log would open it.
@@ -197,13 +210,20 @@ namespace Scrapyard.UnitTests.Reports
                 Assert.Equal(2, stream.Flushes);
 
                 // Nothing written since: nothing to flush.
-                log.Update(600);
+                log.Update(450);
                 Assert.Equal(2, stream.Flushes);
 
-                log.Important("Scrapyard: error: two");
+                // The next 300 ticks count from that flush.
+                log.Service("Scrapyard: director: two");
+                log.Update(599);
+                Assert.Equal(2, stream.Flushes);
+                log.Update(600);
                 Assert.Equal(3, stream.Flushes);
-                log.Important("Scrapyard: warning: three");
-                Assert.Equal(3, stream.Flushes);
+
+                log.Important("Scrapyard: error: three");
+                Assert.Equal(4, stream.Flushes);
+                log.Important("Scrapyard: warning: four");
+                Assert.Equal(4, stream.Flushes);
             }
         }
 
@@ -260,15 +280,19 @@ namespace Scrapyard.UnitTests.Reports
             var stream = new Broken();
             var log = Start(stream);
             log.Important("Scrapyard: warning: before");
+            log.Debug = true;
             log.Dispose();
             int bytes = log.Bytes;
+            long omitted = log.Omitted;
 
             log.Important("Scrapyard: error: after");
             log.Service("Scrapyard: warning: after");
+            log.Service("Scrapyard: director: after");
 
             Assert.Equal(new[] { "Scrapyard: warning: before" }, _game);
             Assert.Equal(bytes, log.Bytes);
             Assert.Equal(1, log.Warnings);
+            Assert.Equal(omitted, log.Omitted);
         }
     }
 }

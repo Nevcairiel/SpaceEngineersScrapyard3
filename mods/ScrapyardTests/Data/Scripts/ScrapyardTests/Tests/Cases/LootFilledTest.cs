@@ -128,12 +128,13 @@ namespace Scrapyard.Tests.Cases
         }
 
         // The first stage of leaving, as a failure in the update begins it; once leaving,
-        // it has run. The second stage waits ticks for the grids to go, which this one
-        // call cannot.
+        // it has run. The second stage cannot wait here for the grids and the queue, so the
+        // sets go at once, as Left() takes them out at its deadline: the run has failed.
         public void Abandon()
         {
             if (!_leaving)
                 Close();
+            RemoveSets();
         }
 
         // Each step gives null to be called again in the next tick, or what is wrong.
@@ -577,17 +578,7 @@ namespace Scrapyard.Tests.Cases
 
             try
             {
-                ContentRegistry content = ScrapyardSession.Content;
-                if (content != null)
-                {
-                    foreach (string key in _ruleSets)
-                        content.LootRuleSets.Remove(key);
-                    foreach (string key in _datapadSets)
-                        content.DatapadSets.Remove(key);
-                }
-
-                _ruleSets.Clear();
-                _datapadSets.Clear();
+                RemoveSets();
             }
             catch (Exception e)
             {
@@ -595,6 +586,23 @@ namespace Scrapyard.Tests.Cases
             }
 
             return true;
+        }
+
+        // Takes the sets the case added out of the session's registry. Only what was added
+        // is listed, so this holds at any point of the case and does nothing a second time.
+        private void RemoveSets()
+        {
+            ContentRegistry content = ScrapyardSession.Content;
+            if (content != null)
+            {
+                foreach (string key in _ruleSets)
+                    content.LootRuleSets.Remove(key);
+                foreach (string key in _datapadSets)
+                    content.DatapadSets.Remove(key);
+            }
+
+            _ruleSets.Clear();
+            _datapadSets.Clear();
         }
 
         private void Fail(string why)

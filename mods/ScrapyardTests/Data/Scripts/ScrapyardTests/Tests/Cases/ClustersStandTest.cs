@@ -151,9 +151,12 @@ namespace Scrapyard.Tests.Cases
             return GameTestStatus.Failed;
         }
 
+        // As the update ends: what is over a limit so far goes to the file after what was
+        // measured, so a timeout leaves the file as far as the case came.
         public void Abandon()
         {
             Sweep();
+            Write();
         }
 
         // Gives null to be called again in the next tick, or what makes going on pointless.

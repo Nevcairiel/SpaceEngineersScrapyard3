@@ -13,9 +13,11 @@
     <Configurations>Debug;Release</Configurations>
     <!-- The build has no warnings; this keeps it so. -->
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <!-- Except NuGet's audit warnings that its vulnerability source could not be read
-         (NU1900) or gave no data (NU1905): the source may be unreachable, which is no
-         fault of the code. -->
-    <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1900;NU1905</WarningsNotAsErrors>
+    <!-- Except NuGet's audit warnings. A package with a known vulnerability (NU1901 to
+         NU1904, by severity) is news about the package, not about this source: an advisory
+         published later must not fail the build of an unchanged commit, so it stays a
+         warning. The same for a vulnerability source that could not be read (NU1900) or
+         gave no data (NU1905): the source may be unreachable, which is no fault of the code. -->
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1900;NU1901;NU1902;NU1903;NU1904;NU1905</WarningsNotAsErrors>
   </PropertyGroup>
 </Project>

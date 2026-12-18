@@ -43,22 +43,24 @@ namespace Scrapyard.UnitTests.Directing
             }, _log);
         }
 
-        [Fact]
-        public void AJobThatSpawnsAtItsThirdCandidateLogsTheEarlierRejectionsBeforeItSpawns()
+        [Theory]
+        [InlineData(1)]
+        [InlineData(2)]
+        public void AJobThatSpawnsAtALaterCandidateLogsTheEarlierRejectionsBeforeItSpawns(int rejections)
         {
             Camp();
             int asked = 0;
-            Check("players", c => c.Plan == null && ++asked <= 2 ? "too close" : null);
+            Check("players", c => c.Plan == null && ++asked <= rejections ? "too close" : null);
             Check("grids");
             PlacementJob job = Job(seed: 9);
 
             ToSpawn(job);
 
-            Assert.Equal(3, job.Candidates);
+            Assert.Equal(rejections + 1, job.Candidates);
             Assert.Equal(new[]
             {
                 "Scrapyard: director: job 3 for player 7: the theme 'T/Camp' with seed 9",
-                "Scrapyard: director: job 3 for player 7: earlier rejections: players 2, grids 0, the ground 0",
+                "Scrapyard: director: job 3 for player 7: earlier rejections: players " + rejections + ", grids 0, the ground 0",
                 "Scrapyard: director: job 3 for player 7: spawning the theme 'T/Camp' with seed 9 at " + G17(_spawned[0].Site),
             }, _log);
         }
@@ -70,15 +72,22 @@ namespace Scrapyard.UnitTests.Directing
             return parts;
         }
 
-        [Fact]
-        public void WithTheTraceOffAJobThatSpawnsWritesNoLine()
+        [Theory]
+        [InlineData(0)]
+        [InlineData(2)]
+        public void WithTheTraceOffAJobThatSpawnsWritesNoLine(int rejections)
         {
+            // Also not the earlier rejections of a job that spawns at a later candidate.
             Camp();
+            int asked = 0;
+            Check("players", c => c.Plan == null && ++asked <= rejections ? "too close" : null);
+            Check("grids");
             var job = new PlacementJob(3, Player, 5, From, Heading, Planet(), TraceOff(Parts()));
 
             ToSpawn(job);
             EndSpawn();
 
+            Assert.Equal(rejections + 1, job.Candidates);
             Assert.Equal(PlacementState.Spawned, job.State);
             Assert.Empty(_log);
         }

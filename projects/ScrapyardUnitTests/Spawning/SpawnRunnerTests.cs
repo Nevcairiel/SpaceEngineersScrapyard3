@@ -245,6 +245,27 @@ namespace Scrapyard.UnitTests.Spawning
         }
 
         [Fact]
+        public void AnUnloadByWhoeverHearsOfAJobsEndKeepsThatJobFromBeingCalledBack()
+        {
+            // The unload comes from inside the update's stepping, before the callbacks.
+            SpawnRunner runner = Jobs();
+            var done = new List<long>();
+            runner.Spawn(Plan("P", 1), 5, job => done.Add(job.Cluster));
+            _tracker.Table.Open(1, Plan("P", 1));
+            _tracker.Table.ClusterEnded = record => runner.Unload();
+
+            for (int step = 1; step <= 3; step++)
+            {
+                _starts.Step = step;
+                runner.Update();
+            }
+
+            Assert.Empty(_tracker.Table.Live);
+            Assert.Empty(done);
+            Assert.Empty(_log);
+        }
+
+        [Fact]
         public void AnEndOfAJobThatThrowsIsLoggedAndTheUpdateGoesOn()
         {
             var loot = new LootQueue(new ContentRegistry(new ContentLog()), _tracker.Table, null, new LootSettings(), null);

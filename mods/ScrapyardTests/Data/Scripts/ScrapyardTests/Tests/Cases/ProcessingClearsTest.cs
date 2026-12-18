@@ -131,12 +131,23 @@ namespace Scrapyard.Tests.Cases
         }
 
         // The first stage of leaving, as a failure in the update begins it; once leaving,
-        // it has run. The second stage waits ticks for the grids to go, which this one
-        // call cannot.
+        // it has run. The second stage cannot wait here for the grids to close, so the prefab
+        // is let go at once, as Left() lets it go at its deadline; once, as there.
         public void Abandon()
         {
             if (!_leaving)
                 Close();
+            if (_held != null)
+            {
+                try
+                {
+                    ScrapyardSession.Prefabs.Release(LootCase.Hangar);
+                }
+                finally
+                {
+                    _held = null;
+                }
+            }
         }
 
         // Each step gives null to be called again in the next tick, or what is wrong.

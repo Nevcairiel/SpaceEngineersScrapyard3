@@ -839,6 +839,16 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.True(ToolControls.PickSpacing > MeasureServer.PickWindow);
         }
 
+        // A chosen margin, not a derived one: what the slack absorbs (network delay that
+        // differs between two packets, and where in the server's frame each one arrives)
+        // has no bound in the code.
+        [Fact]
+        public void HandheldPickSpacingKeepsTheDesignedMarginOverTheServerWindow()
+        {
+            Assert.Equal(15, MeasureServer.PickWindow);
+            Assert.Equal(18, ToolControls.PickSpacing);
+        }
+
         [Fact]
         public void HandheldPickThatArrivesOneTickEarlyIsStillAccepted()
         {
