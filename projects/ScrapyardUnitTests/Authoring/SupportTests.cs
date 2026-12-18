@@ -450,5 +450,87 @@ namespace Scrapyard.UnitTests.Authoring
             hits.RemoveRange(1, 256);
             Assert.NotNull(SelectionRay.First(hits, start, end, out _));
         }
+
+        private WheelSurvey Wheels(int count = 1)
+        {
+            var grid = Grid(_group.Hit, 1).Grids[0];
+            grid.Wheels.Add(Vector3I.Zero);
+            grid.Data.Blocks[0].Up = Base6Directions.Direction.Backward;
+            _group.Grids.Clear();
+            _group.Grids.Add(grid);
+            for (int i = 1; i < count; i++)
+            {
+                var other = Grid(100 + i, 1).Grids[0];
+                other.World = MatrixD.CreateTranslation(i, 0, 0);
+                other.Wheels.Add(Vector3I.Zero);
+                _group.Grids.Add(other);
+            }
+            return Support.ReadWheels(_group, Vector3D.Down, this);
+        }
+
+        [Theory]
+        [InlineData(SurfaceKind.Grid, -0.25)]
+        [InlineData(SurfaceKind.Terrain, -0.30)]
+        public void WheelMarkerUsesTheConfirmedExternalPoint(SurfaceKind kind, double height)
+        {
+            _external = _ => new[] { (kind, 91L, height) };
+            var survey = Wheels();
+            Assert.False(survey.Incomplete);
+            Assert.Equal(3, survey.Casts);
+            var wheel = Assert.Single(survey.Readings);
+            Assert.Equal(5, wheel.Grid);
+            Assert.Equal(Vector3I.Zero, wheel.Cell);
+            var hit = wheel.Hit.Value;
+            Assert.Equal(91, hit.Id);
+            Assert.Equal(kind, hit.Kind);
+            Assert.Equal(height, hit.Point.Y, 10);
+            Assert.NotEqual(wheel.Hub, hit.Point);
+            _loseConfirmation = true;
+            Assert.Null(Assert.Single(Wheels().Readings).Hit);
+        }
+
+        [Fact]
+        public void GapRequiresASecondReadingAndAMissIsUnresolved()
+        {
+            _external = _ => new[] { (SurfaceKind.Grid, 91L, -0.35) };
+            var gap = Assert.Single(Wheels().Readings);
+            Assert.Null(gap.Hit);
+            Assert.Equal(0.1, gap.Gap.Value, 10);
+            _loseConfirmation = true;
+            Assert.Null(Assert.Single(Wheels().Readings).Gap);
+            _bottom = _ => null;
+            var missing = Wheels();
+            Assert.True(missing.Incomplete);
+            Assert.Null(Assert.Single(missing.Readings).Gap);
+        }
+
+        [Fact]
+        public void WheelSurveyCannotClaimTheWrongGridOrAnAmbiguousCell()
+        {
+            var survey = Wheels(9);
+            Assert.Equal(9, survey.Total);
+            Assert.Equal(8, survey.Readings.Count);
+            Assert.True(survey.Incomplete);
+            Assert.Single(survey.Readings, w => w.Hit.HasValue);
+            Assert.Contains("eight wheels", Read().Failure);
+            _group.Grids[0].Data.Blocks.Add(new BlockData { Min = Vector3I.Up });
+            var ambiguous = Support.ReadWheels(_group, Vector3D.Down, this);
+            Assert.All(ambiguous.Readings, w => Assert.Null(w.Hit));
+            Assert.InRange(ambiguous.Casts, 0, 72);
+            Assert.InRange(ambiguous.Samples, 0, 24);
+        }
+
+        [Fact]
+        public void TreadRetryCarriesTheWheelIdentityAndStopsAtOneHit()
+        {
+            _normal = Vector3D.Normalize(new Vector3D(0.4, 1, 0));
+            _external = point => new[] { (SurfaceKind.Grid, 91L, point.X < -0.05 ? -0.25 : -0.35) };
+            var survey = Wheels();
+            Assert.Equal(2, survey.Samples);
+            var wheel = Assert.Single(survey.Readings);
+            Assert.Null(wheel.Gap);
+            Assert.True(wheel.Hit.Value.Point.X < -0.05);
+            Assert.Equal(5, wheel.Grid);
+        }
     }
 }

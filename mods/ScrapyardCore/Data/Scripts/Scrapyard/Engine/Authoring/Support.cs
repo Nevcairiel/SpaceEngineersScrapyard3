@@ -21,7 +21,7 @@ namespace Scrapyard.Engine.Authoring
     public enum SupportKind { Uncertain, Floor, Terrain }
     public enum GridSupport { Unresolved, Absent, Unique, Multiple }
 
-    public sealed class Support
+    public sealed partial class Support
     {
         public const int MaxColumns = 24, MaxCasts = 72;
         private const double Tie = 0.003, TerrainOffset = 0.05;
@@ -55,12 +55,17 @@ namespace Scrapyard.Engine.Authoring
             return result;
         }
 
-        private void Survey(LiveGroup group, Vector3D down, ISupportRays rays)
+        private void Aim(Vector3D down)
         {
             _down = down;
             var side = Vector3D.Normalize(Vector3D.Cross(down, Math.Abs(down.Y) < 0.9 ? Vector3D.Up : Vector3D.Right));
             // Rays parallel to a world axis can miss whole rows on the terrain.
             _tilt = Vector3D.Normalize(down + (side + Vector3D.Cross(down, side)) * 0.01234);
+        }
+
+        private void Survey(LiveGroup group, Vector3D down, ISupportRays rays)
+        {
+            Aim(down);
             var columns = new SupportColumns(group, down);
             if (columns.Failure != null) { Failure = columns.Failure; return; }
             Vector3D point;
@@ -111,7 +116,7 @@ namespace Scrapyard.Engine.Authoring
             return true;
         }
 
-        private void Sample(LiveGroup group, Vector3D p, ISupportRays rays, SupportColumns.Tyre wheel)
+        private void Sample(LiveGroup group, Vector3D p, ISupportRays rays, SupportColumns.Tyre wheel, bool retry = true)
         {
             Samples++;
             if (!Cast(rays, p + _down * 2, p - _down * 4)) { Failure = MeasureDetail.UndersideCast; return; }
@@ -124,10 +129,14 @@ namespace Scrapyard.Engine.Authoring
             }
             if (bottom.Id == 0) { Misses++; return; }
 
+            if (_reading != null && !OwnsUnderside(group, wheel, bottom)) return;
+
             SurfaceHit hit1;
-            if (!First(group, rays, bottom.Point, _tilt, bottom.Point, out hit1, wheel != null))
+            if (!First(group, rays, bottom.Point, _tilt, bottom.Point, out hit1, wheel != null && (retry || _reading != null)))
             {
-                if (wheel != null && Samples < MaxColumns && Failure == null && hit1.Id != 0 &&
+                if (_reading != null && Failure == null && !_tied && IsGap(hit1, bottom.Point))
+                    CheckGap(group, rays, hit1, bottom.Point);
+                if (retry && wheel != null && (Samples < MaxColumns || _reading != null) && Failure == null && hit1.Id != 0 &&
                     PiecePose.Unit(hit1.Normal) && Vector3D.Dot(hit1.Normal, -_down) > 0.2)
                     Tread(group, rays, wheel, bottom.Point, hit1.Normal);
                 return;
@@ -142,6 +151,15 @@ namespace Scrapyard.Engine.Authoring
             if (!First(group, rays, through, reverse, bottom.Point, out hit2)) return;
             if (hit2.Id != hit1.Id || hit2.Kind != hit1.Kind ||
                 (hit1.Point - hit2.Point).LengthSquared() > 0.000025) return;
+            if (_reading != null)
+            {
+                if (Failure == null && !_tied)
+                {
+                    _reading.Hit = hit1;
+                    _reading.Gap = null;
+                }
+                return;
+            }
             if (hit1.Kind == SurfaceKind.Grid)
             {
                 _floors.Add(hit1.Id);
@@ -176,15 +194,43 @@ namespace Scrapyard.Engine.Authoring
         {
             var axis = Vector3D.Normalize(wheel.Axle);
             var radial = normal - axis * Vector3D.Dot(normal, axis);
-            if (radial.LengthSquared() < 0.04) return;
+            if (radial.LengthSquared() < 0.04)
+            {
+                if (_reading != null) _reading.Gap = null;
+                return;
+            }
             double radius = Vector3D.Cross(bottom - wheel.Hub, axis).Length();
             var aim = wheel.Hub - Vector3D.Normalize(radial) * radius;
             var shift = aim - bottom;
             int before = _patches.Count;
             if (Vector3D.Cross(shift, _down).LengthSquared() >= 0.0004)
-                Sample(group, aim, rays, null);
-            if (Samples < MaxColumns && Failure == null && before == _patches.Count && wheel.Axle.Length() > 0.5)
-                Sample(group, aim - wheel.Axle * 0.19, rays, null);
+                SampleTread(group, aim, rays, wheel);
+            if (Failure == null && before == _patches.Count && wheel.Axle.Length() > 0.5 &&
+                (_reading == null || !_reading.Hit.HasValue))
+                SampleTread(group, aim - wheel.Axle * 0.19, rays, wheel);
+        }
+
+        private void SampleTread(LiveGroup group, Vector3D point, ISupportRays rays, SupportColumns.Tyre wheel)
+        {
+            if (_reading == null)
+            {
+                if (Samples < MaxColumns) Sample(group, point, rays, wheel, false);
+                return;
+            }
+
+            // A gap under the hub can coexist with contact on a slope.
+            // Every required probe must confirm clearance. A miss, a skipped
+            // retry or a conflicting reading invalidates the running minimum.
+            double? previous = _reading.Gap;
+            _reading.Gap = null;
+            if (Samples < MaxColumns) Sample(group, point, rays, wheel, false);
+            if (_reading.Gap.HasValue && (!previous.HasValue || previous.Value < _reading.Gap.Value))
+                _reading.Gap = previous;
+        }
+
+        private static double Clearance(SurfaceHit hit, Vector3D bottom)
+        {
+            return Vector3D.Dot(bottom - hit.Point, hit.Normal) - (hit.Kind == SurfaceKind.Terrain ? TerrainOffset : 0);
         }
 
         private bool Resting(SurfaceHit hit, Vector3D bottom)
@@ -192,7 +238,7 @@ namespace Scrapyard.Engine.Authoring
             if (hit.Id == 0 || !PiecePose.Unit(hit.Normal)) { Failure = MeasureDetail.InvalidSurface; return false; }
             if (Vector3D.Dot(hit.Normal, -_down) <= 0.2) return false;
             bool terrain = hit.Kind == SurfaceKind.Terrain;
-            double residual = Vector3D.Dot(bottom - hit.Point, hit.Normal) - (terrain ? TerrainOffset : 0);
+            double residual = Clearance(hit, bottom);
             if (residual < -(terrain ? TerrainOverlap : DeckOverlap))
             { Failure = MeasureDetail.Overlap; return false; }
             return residual <= 0.008;
@@ -223,7 +269,7 @@ namespace Scrapyard.Engine.Authoring
             }
             if (best == double.MaxValue) { Misses++; return false; }
             // More distant hits may guide a tyre probe, never decide the mode.
-            if (best > 0.105) return false;
+            if (best > 0.105 && _reading == null) return false;
             bool resting = Resting(first, bottom);
             foreach (var hit in _hits)
             {
@@ -237,7 +283,7 @@ namespace Scrapyard.Engine.Authoring
                 if (Resting(hit, bottom) != resting)
                 { Failure = MeasureDetail.ConflictingSurfaces; return false; }
             }
-            return resting;
+            return resting && best <= 0.105;
         }
 
         private bool _tied;

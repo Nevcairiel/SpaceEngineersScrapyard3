@@ -52,9 +52,23 @@ namespace Scrapyard.Engine.Planning
         /// <param name="quickLook">Five samples under the box instead of the grid, and no look at small grids.</param>
         public static Standing At(ITerrain terrain, MapFrame frame, StructureDef structure, Vector2D spot, double heading, bool quickLook)
         {
+            Standing standing;
+            var traversal = new Traversal();
+            if (Begin(terrain, structure, spot, heading, quickLook, out standing))
+            {
+                int calls = int.MaxValue, reductions = int.MaxValue;
+                traversal.Advance(terrain, frame, structure, spot, heading, quickLook, null, null,
+                    ref calls, ref reductions, ref standing);
+            }
+            return standing;
+        }
+
+        internal static bool Begin(ITerrain terrain, StructureDef structure, Vector2D spot, double heading,
+            bool quickLook, out Standing standing)
+        {
             PieceMeasure piece = structure.Piece;
             BoundingBox box = piece.Box;
-            var standing = new Standing { Footprint = FootprintAt(structure, spot, heading) };
+            standing = new Standing { Footprint = FootprintAt(structure, spot, heading) };
 
             // A footprint written with a wrong number must not take the server's memory.
             long needed = quickLook ? 5 : GroundSamples.Needed(box, terrain.SampleStep);
@@ -62,19 +76,113 @@ namespace Scrapyard.Engine.Planning
             {
                 standing.Failure = "the ground under it would take " + needed.ToString(CultureInfo.InvariantCulture) + " terrain samples, more than the "
                     + GroundSamples.MostForOnePiece.ToString(CultureInfo.InvariantCulture) + " one piece may take";
-                return standing;
+                return false;
             }
 
-            Vector3D ground = terrain.SurfaceAt(frame.ToWorld(spot));
-            Vector3D up = terrain.UpAt(ground);
+            return true;
+        }
 
-            // The heading is level at the site; here the ground may face another way.
-            Vector3D level = frame.DirectionToWorld(heading);
-            Vector3D forward = Vector3D.Normalize(level - up * Vector3D.Dot(level, up));
-            Vector3D right = Vector3D.Cross(forward, up);
+        internal static bool IncludesPivot(BoundingBox box)
+        {
+            return box.Min.X <= 0 && box.Max.X >= 0 && box.Min.Z <= 0 && box.Max.Z >= 0;
+        }
 
-            GroundFit fit = GroundSamples.Under(terrain, ground, right, forward, up,
-                new Vector2D(box.Min.X, box.Min.Z), new Vector2D(box.Max.X, box.Max.Z), quickLook);
+        internal struct Traversal
+        {
+            private GroundSamples.Cursor _samples;
+            private Vector3D _ground, _up, _right, _forward;
+            private int _grid;
+            private bool _started;
+
+            internal bool Advance(ITerrain terrain, MapFrame frame, StructureDef structure, Vector2D spot,
+                double heading, bool quick, StandingTrace trace, Vector3D[] buffer,
+                ref int calls, ref int reductions, ref Standing standing)
+            {
+                PieceMeasure piece = structure.Piece;
+                if (!_started)
+                {
+                    if (calls <= 0) return false;
+                    calls--;
+                    _ground = terrain.SurfaceAt(frame.ToWorld(spot));
+                    if (trace != null && !_ground.IsValid())
+                    {
+                        standing.Samples = 1;
+                        standing.Failure = Unreadable;
+                        return true;
+                    }
+                    _up = terrain.UpAt(_ground);
+                    Vector3D level = frame.DirectionToWorld(heading);
+                    _forward = Vector3D.Normalize(level - _up * Vector3D.Dot(level, _up));
+                    _right = Vector3D.Cross(_forward, _up);
+                    Start(terrain, piece.Box, quick, buffer);
+                    _started = true;
+                }
+
+                while (_samples.Advance(terrain, _ground, _right, _forward, _up, ref calls, ref reductions))
+                {
+                    if (_grid == 0)
+                    {
+                        Finish(structure, spot, heading, _ground, _up, _forward, _right, _samples.Fit, ref standing);
+                        if (trace != null && standing.Failure != Unreadable)
+                            trace.Capture(piece, _ground, _up, _right, _forward, ref _samples, ref standing);
+                        if (!piece.HasStatic || quick || standing.Failure != null) return true;
+                    }
+                    else
+                    {
+                        standing.Samples += _samples.Fit.Samples;
+                        double pivot = standing.Bottom - piece.Box.Min.Y;
+                        double depth = _samples.Fit.High - (pivot + piece.Grids[_grid - 1].Lowest);
+                        if (!(depth <= ContentValidator.SmallGridInGround + 0.0001))
+                        {
+                            standing.Failure = double.IsNaN(depth) ? Unreadable : "a small grid reaches " + Text(depth, "0.00") + " m into the ground";
+                            if (trace != null)
+                            {
+                                if (double.IsNaN(depth)) trace.Count = 0;
+                                else trace.Obstruction = _samples.Surface[_samples.High];
+                            }
+                            return true;
+                        }
+                    }
+
+                    // A small grid can be outside the effective footprint. Check
+                    // each separately, stopping at the first one in the ground.
+                    BoundingBox box;
+                    if (!NextSmall(piece, ref _grid, out box)) return true;
+                    if (GroundSamples.Needed(box, terrain.SampleStep) > GroundSamples.MostForOnePiece)
+                    {
+                        standing.Failure = "the ground under one of its small grids would take more terrain samples than one piece may take";
+                        return true;
+                    }
+                    Start(terrain, box, false, buffer);
+                }
+                return false;
+            }
+
+            private void Start(ITerrain terrain, BoundingBox box, bool quick, Vector3D[] buffer)
+            {
+                _samples.Start(terrain, new Vector2D(box.Min.X, box.Min.Z),
+                    new Vector2D(box.Max.X, box.Max.Z), quick, buffer);
+            }
+        }
+
+        internal static bool NextSmall(PieceMeasure piece, ref int index, out BoundingBox box)
+        {
+            while (index < piece.Grids.Count)
+            {
+                GridMeasure grid = piece.Grids[index++];
+                if (grid.Large || grid.Blocks == 0 || grid.Box == null) continue;
+                box = grid.Box.Value;
+                return true;
+            }
+            box = default(BoundingBox);
+            return false;
+        }
+
+        private static void Finish(StructureDef structure, Vector2D spot, double heading, Vector3D ground,
+            Vector3D up, Vector3D forward, Vector3D right, GroundFit fit, ref Standing standing)
+        {
+            PieceMeasure piece = structure.Piece;
+            BoundingBox box = piece.Box;
             standing.Samples = 1 + fit.Samples;
             standing.Slope = fit.Slope;
 
@@ -97,7 +205,7 @@ namespace Scrapyard.Engine.Planning
             Vector3D pieceRight = Vector3D.Cross(forward, pieceUp);
 
             // The ground at the pivot is one more sample, where the pivot is under the piece.
-            if (box.Min.X <= 0 && box.Max.X >= 0 && box.Min.Z <= 0 && box.Max.Z >= 0)
+            if (IncludesPivot(box))
             {
                 standing.Low = Math.Min(standing.Low, 0);
                 standing.High = Math.Max(standing.High, 0);
@@ -136,12 +244,8 @@ namespace Scrapyard.Engine.Planning
                 standing.Failure = "height variation " + Text(variation, "0.0") + " m over MaxHeightVariation " + Text(structure.MaxHeightVariation, "0.##") + " m";
             else if (!(standing.Slope <= structure.MaxSlope))
                 standing.Failure = "slope " + Text(standing.Slope, "0.0") + "° over MaxSlope " + Text(structure.MaxSlope, "0.##") + "°";
-            else if (piece.HasStatic && !quickLook)
-                CheckSmallGrids(terrain, piece, ground, right, forward, up, ref standing);
             else if (!piece.HasStatic && !(standing.Footprint.Reach(spot) <= ReachOf(structure)))
                 standing.Failure = "it lies " + Text(standing.Footprint.Reach(spot) - ReachOf(structure), "0.00") + " m further from its pivot than its limits allow";
-
-            return standing;
         }
 
         /// <summary>
@@ -175,39 +279,6 @@ namespace Scrapyard.Engine.Planning
 
             double height = (double)piece.Box.Max.Y - piece.Box.Min.Y + structure.MaxHeightVariation + Math.Max(structure.GroundOffset, 0);
             return level + Math.Sin(Math.Min(structure.MaxSlope, 90.0) * Math.PI / 180) * height + MapRect.Tolerance;
-        }
-
-        // A small grid can't be static, and the ground pushes a dynamic grid out: a static
-        // piece can't stand where one of its small grids would start in the ground. Each is
-        // looked at under its own box, which may lie outside a narrowed footprint.
-        private static void CheckSmallGrids(ITerrain terrain, PieceMeasure piece, Vector3D ground, Vector3D right, Vector3D forward, Vector3D up,
-            ref Standing standing)
-        {
-            double pivot = standing.Bottom - piece.Box.Min.Y;
-            foreach (GridMeasure grid in piece.Grids)
-            {
-                if (grid.Large || grid.Blocks == 0 || grid.Box == null)
-                    continue;
-
-                BoundingBox box = grid.Box.Value;
-                if (GroundSamples.Needed(box, terrain.SampleStep) > GroundSamples.MostForOnePiece)
-                {
-                    standing.Failure = "the ground under one of its small grids would take more terrain samples than one piece may take";
-                    return;
-                }
-
-                GroundFit under = GroundSamples.Under(terrain, ground, right, forward, up,
-                    new Vector2D(box.Min.X, box.Min.Z), new Vector2D(box.Max.X, box.Max.Z), false);
-                standing.Samples += under.Samples;
-
-                // With the same little room as the check on flat ground at load.
-                double depth = under.High - (pivot + grid.Lowest);
-                if (!(depth <= ContentValidator.SmallGridInGround + 0.0001))
-                {
-                    standing.Failure = double.IsNaN(depth) ? Unreadable : "a small grid reaches " + Text(depth, "0.00") + " m into the ground";
-                    return;
-                }
-            }
         }
 
         private static string Text(double value, string format)

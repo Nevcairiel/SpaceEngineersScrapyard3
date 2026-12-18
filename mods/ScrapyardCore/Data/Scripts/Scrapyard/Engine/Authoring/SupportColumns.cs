@@ -26,6 +26,41 @@ namespace Scrapyard.Engine.Authoring
         internal sealed class Tyre
         {
             public Vector3D Hub, Axle;
+            public long Grid;
+            public Vector3I Cell;
+            public bool Unique;
+            public double Radius;
+        }
+
+        // Physics returns a grid id. A wheel on a separate one-block
+        // grid is unambiguous even where the tread protrudes past its cell.
+        internal static List<Tyre> WheelProbes(LiveGroup group, out int total)
+        {
+            total = 0;
+            var probes = new List<Tyre>();
+            foreach (var grid in group.Grids)
+            {
+                foreach (var block in grid.Data.Blocks)
+                {
+                    if (!grid.Wheels.Contains(block.Min)) continue;
+                    if (++total > WheelSurvey.Limit) continue;
+                    var box = GridBoxes.OfBlock(grid.Data, block);
+                    probes.Add(new Tyre
+                    {
+                        Hub = Vector3D.Transform((Vector3D)box.Center, grid.World),
+                        Axle = AxleOf(grid, block), Grid = grid.Id, Cell = block.Min,
+                        Unique = grid.Data.Blocks.Count == 1,
+                        Radius = Math.Max(box.Size.X, Math.Max(box.Size.Y, box.Size.Z)) * 0.5
+                    });
+                }
+            }
+            return probes;
+        }
+
+        private static Vector3D AxleOf(LiveGrid grid, BlockData block)
+        {
+            return Vector3D.TransformNormal((Vector3D)Base6Directions.GetIntVector(block.Up), grid.World)
+                * block.Size.Y * (grid.Data.Large ? GridBoxes.LargeCell : GridBoxes.SmallCell);
         }
 
         private readonly Vector3D _down, _right, _along, _origin;
@@ -79,8 +114,7 @@ namespace Scrapyard.Engine.Authoring
                     };
                     if (item.Gear || item.Wheel)
                     {
-                        item.Base = -Vector3D.TransformNormal((Vector3D)Base6Directions.GetIntVector(block.Up), grid.World)
-                            * block.Size.Y * (grid.Data.Large ? GridBoxes.LargeCell : GridBoxes.SmallCell);
+                        item.Base = -AxleOf(grid, block);
                         if (item.Gear)
                         {
                             item.EdgeA = Vector3D.TransformNormal((Vector3D)Base6Directions.GetIntVector(block.Forward), grid.World)

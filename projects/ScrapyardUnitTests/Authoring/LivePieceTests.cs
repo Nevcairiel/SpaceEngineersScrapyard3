@@ -6,6 +6,8 @@ using Scrapyard.Engine.Content;
 using Scrapyard.Engine.Content.Definitions;
 using Scrapyard.Engine.Prefabs;
 using Scrapyard.Engine.Tracking;
+using Scrapyard.Engine.Directing;
+using Scrapyard.UnitTests.Planning;
 using Scrapyard.UnitTests.Prefabs;
 using VRageMath;
 using Xunit;
@@ -165,6 +167,99 @@ namespace Scrapyard.UnitTests.Authoring
             _group.Grids[0].World = default;
             Assert.Contains("Invalid", LivePiece.Resolve(_group, null, _content, Table(), out _));
             Assert.Contains("tracking", LivePiece.Resolve(_group, null, _content, null, out _));
+        }
+
+        private static PlanetGround Plane()
+        {
+            return new PlanetGround { Centre = new Vector3D(0, -60000, 0), Terrain = new FlatTerrain() };
+        }
+
+        [Fact]
+        public void GroundUsesTrackedRulesWithoutChangingTheDefinition()
+        {
+            _structure.GroundOffset = -1.5f;
+            _structure.MaxSlope = 8;
+            _structure.MaxHeightVariation = 2;
+            _structure.Piece.Box = new BoundingBox(new Vector3(-1, -3, -1), new Vector3(1));
+            _structure.Piece.HasStatic = true;
+            Assert.Null(LivePiece.Resolve(_group, null, _content, Table(), out var piece));
+            Assert.Null(GroundTrial.Create(piece, _content, 1.75f, -0.25f, out var trial));
+            Assert.Equal(piece.World.Translation - 3 * piece.World.Up, trial.Site);
+            Assert.Equal(-1.5f, trial.Effective);
+            Assert.Equal(-0.25f, trial.Offset);
+            Assert.Equal(0.5f, trial.Burial);
+            Assert.Equal(8, trial.MaxSlope);
+            Assert.Equal(2, trial.MaxVariation);
+            Assert.Null(trial.Start(Plane(), out var preview));
+            int calls = 10, reductions = 9;
+            Assert.True(preview.Advance(ref calls, ref reductions));
+            Assert.Equal(-0.5, preview.Result.Value.Bottom);
+            Assert.Equal(-1.5f, _structure.GroundOffset);
+            _content.Structures.Remove(_structure.Key);
+            Assert.NotNull(GroundTrial.Create(piece, _content, 1, null, out _));
+        }
+
+        [Fact]
+        public void LiveGroundUsesWorldBurialAndTheRecoveredHeadingEvenIfTheNameMatches()
+        {
+            var group = SupportTests.Grid(10);
+            group.Grids[0].Data.Large = group.Grids[0].Data.Static = true;
+            group.Grids[0].Name = "Truck";
+            group.Grids[0].World = MatrixD.CreateRotationY(1.42);
+            Assert.Null(LivePiece.Resolve(group, null, _content, new ClusterTable(), out var piece));
+            Assert.Null(GroundTrial.Create(piece, _content, 1.75f, null, out var trial));
+            Assert.Equal(FrameSource.Live, trial.Source);
+            Assert.Equal(0, trial.Offset);
+            Assert.Equal(25, trial.MaxSlope);
+            Assert.Equal(3, trial.MaxVariation);
+            Assert.True(trial.Static);
+            var planet = Plane();
+            Assert.Null(trial.Start(planet, out var preview));
+            int calls = 100, reductions = 100;
+            Assert.True(preview.Advance(ref calls, ref reductions));
+            var standing = preview.Result.Value;
+            Assert.Equal(-1.75, standing.Bottom);
+            Assert.Equal(standing.Samples + 1, ((FlatTerrain)planet.Terrain).Calls);
+            Assert.True(Vector3D.Distance(piece.World.Forward, standing.World.Forward) < 1e-8);
+            Assert.NotNull(trial.Start(null, out _));
+            planet.Centre = new Vector3D(trial.Site.X, 0, trial.Site.Z);
+            Assert.NotNull(trial.Start(planet, out _));
+            group.Grids[0].World = MatrixD.CreateRotationX(Math.PI / 2);
+            Assert.Null(LivePiece.Resolve(group, null, _content, new ClusterTable(), out piece));
+            Assert.Null(GroundTrial.Create(piece, _content, 1, null, out trial));
+            Assert.NotNull(trial.Start(Plane(), out _));
+        }
+
+        private sealed class LostSurface : FakeTerrain
+        {
+            public override Vector3D UpAt(Vector3D point)
+            {
+                Assert.True(point.IsValid());
+                return Vector3D.Up;
+            }
+
+            protected override Vector3D Surface(Vector3D point)
+            {
+                Assert.True(point.IsValid());
+                return Calls == 1 ? new Vector3D(0, 60000, 0) : Vector3D.Zero;
+            }
+        }
+
+        [Fact]
+        public void APlanetLostAfterMapSetupCannotReceiveInvalidQueriesOrProduceDrawing()
+        {
+            Assert.Null(LivePiece.Resolve(_group, null, _content, new ClusterTable(), out var piece));
+            Assert.Null(GroundTrial.Create(piece, _content, 0.5f, null, out var trial));
+            var terrain = new LostSurface();
+            Assert.Null(trial.Start(new PlanetGround { Terrain = terrain }, out var preview));
+            int calls = 500, reductions = 500;
+            Assert.True(preview.Advance(ref calls, ref reductions));
+            Assert.Equal(2, terrain.Calls);
+            Assert.Equal(499, calls);
+            Assert.Equal(500, reductions);
+            Assert.Equal(1, preview.Result.Value.Samples);
+            Assert.NotNull(preview.Result.Value.Failure);
+            Assert.Null(preview.Trace);
         }
     }
 }

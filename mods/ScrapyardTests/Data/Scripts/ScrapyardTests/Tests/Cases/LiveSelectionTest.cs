@@ -56,6 +56,8 @@ namespace Scrapyard.Tests.Cases
                     CheckSupportShapes();
                     CheckTerminalReads();
                 }
+                if (context.Tick == 298) CheckWheels("dirt", SurfaceKind.Terrain);
+                if (context.Tick == 299) CheckWheels("cart", SurfaceKind.Grid);
                 if (context.Tick == 301) Split();
                 if (context.Tick == 306) Merge();
                 if (context.Tick == 310)
@@ -116,6 +118,53 @@ namespace Scrapyard.Tests.Cases
             var side = main.WorldMatrix.Right;
             if (Vector3D.Dot(side, p - main.WorldMatrix.Translation) < 0) side = -side;
             return new SelectionRay(p + side * 2, -side);
+        }
+
+        private void CheckWheels(string name, SurfaceKind kind)
+        {
+            var world = new SelectionWorld(null, _planets);
+            var ray = Wheel(name);
+            LiveGroup group;
+            Require(world.Pick(_owner, ray.Origin, ray.Origin + ray.Direction * 4, out group) == null, "Missing " + name);
+            LivePiece piece;
+            string error = LivePiece.Resolve(group, null, ScrapyardSession.Content, new ClusterTable(), out piece);
+            Require(error == null, error);
+            GroundTrial trial;
+            error = GroundTrial.Create(piece, ScrapyardSession.Content, 0.5f, null, out trial);
+            Require(error == null, error);
+            StandingPreview preview;
+            error = trial.Start(world.GroundAt(trial.Site), out preview);
+            Require(error == null, error);
+            int calls = 500, reductions = 500;
+            Require(preview.Advance(ref calls, ref reductions) && preview.Trace != null, "Missing live fit");
+            var down = world.Down(trial.Site);
+            var survey = Support.ReadWheels(group, down, world);
+            double minDepth = double.MaxValue, maxDepth = 0, maxSide = 0;
+            var wheels = new HashSet<long>();
+            foreach (var reading in survey.Readings)
+            {
+                if (!reading.Hit.HasValue) continue;
+                var hit = reading.Hit.Value;
+                var grid = group.Grids.Find(g => g.Id == reading.Grid);
+                Require(grid != null && grid.Wheels.Contains(reading.Cell) && wheels.Add(reading.Grid), "Wrong wheel");
+                Require(hit.Kind == kind && hit.Id == (kind == SurfaceKind.Grid ? _grids["station"].EntityId : _planet.EntityId),
+                    "Wrong wheel surface");
+                // Both fixtures use 3x3 small-grid tyres on nearly level surfaces.
+                var offset = hit.Point - reading.Hub;
+                double depth = Vector3D.Dot(offset, down);
+                double side = (offset - down * depth).Length();
+                minDepth = Math.Min(minDepth, depth);
+                maxDepth = Math.Max(maxDepth, depth);
+                maxSide = Math.Max(maxSide, side);
+                double expected = kind == SurfaceKind.Terrain ? 0.80 : 0.75;
+                Require(hit.Point.IsValid() && Math.Abs(depth - expected) < 0.12 && side < 0.1,
+                    "Wrong wheel endpoint, depth=" + depth + " lateral=" + side);
+            }
+            MyLog.Default.WriteLineAndConsole("ScrapyardTests: live-selection Ground " + name + " wheels=" + wheels.Count +
+                "/" + survey.Total + " samples=" + survey.Samples + " casts=" + survey.Casts + " fit=" + preview.Result.Value.Samples +
+                " depth=" + minDepth + ".." + maxDepth + " max lateral=" + maxSide);
+            Require(!survey.Incomplete && survey.Total == 6 && wheels.Count == survey.Total && survey.Samples <= 24 && survey.Casts <= 72,
+                "Incomplete " + name + " wheel support or over budget");
         }
 
         private void CheckSupportShapes()

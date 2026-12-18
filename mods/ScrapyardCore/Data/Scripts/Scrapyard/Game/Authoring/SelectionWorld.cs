@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Sandbox.Game.Entities;
 using Sandbox.ModAPI;
 using Scrapyard.Engine.Authoring;
+using Scrapyard.Engine.Directing;
 using Scrapyard.Game.Directing;
 using VRage.Game.ModAPI;
 using VRage.ModAPI;
@@ -29,6 +30,14 @@ namespace Scrapyard.Game.Authoring
             float interference;
             Vector3D g = MyAPIGateway.Physics.CalculateNaturalGravityAt(point, out interference);
             return g.IsValid() && g.LengthSquared() > 0.0001 ? Vector3D.Normalize(g) : Vector3D.Zero;
+        }
+
+        public PlanetGround GroundAt(Vector3D site)
+        {
+            var planet = _planets?.OnlyPlanet(site);
+            if (planet == null || planet.Terrain == null ||
+                !(Vector3D.Dot(-Down(site), planet.Terrain.UpAt(site)) > 0.99999)) return null;
+            return planet;
         }
 
         public GroundMap Map(Vector3D parent, Vector3D child, long supportBody)

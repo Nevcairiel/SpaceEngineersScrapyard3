@@ -114,61 +114,109 @@ namespace Scrapyard.Engine.Planning
         public static GroundFit Under(ITerrain terrain, Vector3D origin, Vector3D right, Vector3D forward,
             Vector3D up, Vector2D min, Vector2D max, bool cornersAndCentreOnly)
         {
-            int countX = cornersAndCentreOnly ? 3 : Count(max.X - min.X, terrain.SampleStep);
-            int countZ = cornersAndCentreOnly ? 3 : Count(max.Y - min.Y, terrain.SampleStep);
+            var cursor = new Cursor();
+            cursor.Start(terrain, min, max, cornersAndCentreOnly, null);
+            int calls = int.MaxValue, reductions = int.MaxValue;
+            cursor.Advance(terrain, origin, right, forward, up, ref calls, ref reductions);
+            return cursor.Fit;
+        }
 
-            var surface = new Vector3D[cornersAndCentreOnly ? 5 : countX * countZ];
-            int samples = 0;
-            var fit = new GroundFit { Low = double.MaxValue, High = double.MinValue };
+        // The fit needs the whole first pass before the tilted heights can be
+        // measured. Keep both positions so either pass can yield at a tick boundary.
+        internal struct Cursor
+        {
+            private int _x, _z, _row, _column, _reduced, _size;
+            private Vector2D _min, _max, _mean;
+            private double _xh, _xx, _zh, _zz;
+            private bool _quick, _capture;
+            internal Vector3D[] Surface;
+            internal GroundFit Fit;
+            internal int Low, High, TiltedLow, TiltedHigh;
+            internal int Columns => _z;
 
-            // The plane h = a*x + b*z + c that fits the heights best. The grid, and the five
-            // of the quick look, are symmetric about their middle, so x and z don't mix and
-            // each tilt is found on its own: a = sum((x - mx) * h) / sum((x - mx)^2).
-            double meanX = (min.X + max.X) / 2;
-            double meanZ = (min.Y + max.Y) / 2;
-            double xh = 0, xx = 0, zh = 0, zz = 0;
-            for (int i = 0; i < countX; i++)
+            internal void Start(ITerrain terrain, Vector2D min, Vector2D max, bool quick, Vector3D[] buffer)
             {
-                for (int j = 0; j < countZ; j++)
+                _min = min;
+                _max = max;
+                _mean = (min + max) / 2;
+                _quick = quick;
+                _capture = buffer != null;
+                _x = quick ? 3 : Count(max.X - min.X, terrain.SampleStep);
+                _z = quick ? 3 : Count(max.Y - min.Y, terrain.SampleStep);
+                _size = quick ? 5 : _x * _z;
+                Surface = buffer ?? new Vector3D[_size];
+                _row = _column = _reduced = 0;
+                _xh = _xx = _zh = _zz = 0;
+                Low = High = TiltedLow = TiltedHigh = 0;
+                Fit = new GroundFit { Low = double.MaxValue, High = double.MinValue,
+                    TiltedLow = double.MaxValue, TiltedHigh = double.MinValue };
+            }
+
+            internal bool Advance(ITerrain terrain, Vector3D origin, Vector3D right, Vector3D forward,
+                Vector3D up, ref int calls, ref int reductions)
+            {
+                // The grid and quick look are symmetric about the mean, so
+                // the two terms in the least-squares fit can be found separately.
+                if (_row < _x)
                 {
-                    // Of the 3 x 3 of the quick look, the middles of the sides are left out.
-                    if (cornersAndCentreOnly && (i == 1) != (j == 1))
-                        continue;
+                    int row = _row, column = _column;
+                    for (; row < _x; row++, column = 0)
+                    {
+                        double x = row == _x - 1 ? _max.X : _min.X + (_max.X - _min.X) * row / (_x - 1);
+                        for (; column < _z; column++)
+                        {
+                            if (_quick && (row == 1) != (column == 1)) continue;
+                            if (calls <= 0)
+                            {
+                                _row = row;
+                                _column = column;
+                                return false;
+                            }
+                            calls--;
+                            // Use the edge itself, without rounding.
+                            double z = column == _z - 1 ? _max.Y : _min.Y + (_max.Y - _min.Y) * column / (_z - 1);
+                            Vector3D point = terrain.SurfaceAt(origin + x * right - z * forward);
+                            double height = Vector3D.Dot(point - origin, up);
+                            if (_capture)
+                            {
+                                if (height < Fit.Low) Low = Fit.Samples;
+                                if (height > Fit.High) High = Fit.Samples;
+                            }
+                            Surface[Fit.Samples++] = point;
+                            Fit.Low = Math.Min(Fit.Low, height);
+                            Fit.High = Math.Max(Fit.High, height);
+                            _xh += (x - _mean.X) * height;
+                            _xx += (x - _mean.X) * (x - _mean.X);
+                            _zh += (z - _mean.Y) * height;
+                            _zz += (z - _mean.Y) * (z - _mean.Y);
+                        }
+                    }
 
-                    // The last one is the edge itself, not the edge but for rounding.
-                    double x = i == countX - 1 ? max.X : min.X + (max.X - min.X) * i / (countX - 1);
-                    double z = j == countZ - 1 ? max.Y : min.Y + (max.Y - min.Y) * j / (countZ - 1);
-                    Vector3D point = terrain.SurfaceAt(origin + x * right - z * forward);
-                    surface[samples++] = point;
-
-                    double height = Vector3D.Dot(point - origin, up);
-                    fit.Low = Math.Min(fit.Low, height);
-                    fit.High = Math.Max(fit.High, height);
-                    xh += (x - meanX) * height;
-                    xx += (x - meanX) * (x - meanX);
-                    zh += (z - meanZ) * height;
-                    zz += (z - meanZ) * (z - meanZ);
+                    _row = _x;
+                    double a = _xx > 0 ? _xh / _xx : 0;
+                    double b = _zz > 0 ? _zh / _zz : 0;
+                    Fit.Slope = Math.Atan(Math.Sqrt(a * a + b * b)) * 180 / Math.PI;
+                    // Piece z runs against forward.
+                    Fit.Normal = Vector3D.Normalize(up - a * right + b * forward);
                 }
+
+                int count = Math.Min(reductions, _size - _reduced);
+                reductions -= count;
+                int end = _reduced + count;
+                for (int k = _reduced; k < end; k++)
+                {
+                    double along = Vector3D.Dot(Surface[k] - origin, Fit.Normal);
+                    if (_capture)
+                    {
+                        if (along < Fit.TiltedLow) TiltedLow = k;
+                        if (along > Fit.TiltedHigh) TiltedHigh = k;
+                    }
+                    Fit.TiltedLow = Math.Min(Fit.TiltedLow, along);
+                    Fit.TiltedHigh = Math.Max(Fit.TiltedHigh, along);
+                }
+                _reduced = end;
+                return end == _size;
             }
-            fit.Samples = samples;
-
-            // A side without length gives no tilt in its direction.
-            double a = xx > 0 ? xh / xx : 0;
-            double b = zz > 0 ? zh / zz : 0;
-            fit.Slope = Math.Atan(Math.Sqrt(a * a + b * b)) * 180 / Math.PI;
-
-            // Piece z runs against forward, so a rise towards +z is a rise towards the back.
-            fit.Normal = Vector3D.Normalize(up - a * right + b * forward);
-            fit.TiltedLow = double.MaxValue;
-            fit.TiltedHigh = double.MinValue;
-            for (int k = 0; k < samples; k++)
-            {
-                double along = Vector3D.Dot(surface[k] - origin, fit.Normal);
-                fit.TiltedLow = Math.Min(fit.TiltedLow, along);
-                fit.TiltedHigh = Math.Max(fit.TiltedHigh, along);
-            }
-
-            return fit;
         }
     }
 }
