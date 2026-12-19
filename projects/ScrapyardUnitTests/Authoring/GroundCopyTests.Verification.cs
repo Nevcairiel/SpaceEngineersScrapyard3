@@ -13,12 +13,17 @@ namespace Scrapyard.UnitTests.Authoring
         [InlineData("slope")]
         [InlineData("rectangle")]
         [InlineData("effective")]
+        [InlineData("maxSlope")]
+        [InlineData("maxVariation")]
+        [InlineData("static")]
         public void SameVerdictAndNearlyEqualBottomCanStillRequireReview(string change)
         {
-            if (change is "rectangle" or "effective") TrackedShed();
+            if (change is "rectangle" or "effective" or "maxSlope" or "maxVariation") TrackedShed();
+            // A level grid at zero offset and burial keeps the same limit when made dynamic.
+            if (change == "static") _settings.StaticBurial = 0;
             // Keep the ramp away from the burial threshold so slope is
             // the only rule that changes for that case.
-            float offset = change switch { "burial" => -0.505f, "slope" => -0.25f, _ => -0.5f };
+            float offset = change switch { "burial" => -0.505f, "slope" => -0.25f, "static" => 0, _ => -0.5f };
             var before = Inspect(offset: offset);
             Assert.Equal(StandingFailure.None, before.Standing.Code);
             switch (change)
@@ -29,6 +34,9 @@ namespace Scrapyard.UnitTests.Authoring
                     _shed.Grids[1].Box = new BoundingBox(new Vector3(0.05f, 0.7f, 0), new Vector3(2.05f, 2, 2));
                     break;
                 case "effective": _content.Structures["T/Shed"].GroundOffset -= 0.1f; break;
+                case "maxSlope": _content.Structures["T/Shed"].MaxSlope += 1; break;
+                case "maxVariation": _content.Structures["T/Shed"].MaxHeightVariation += 1; break;
+                case "static": _world.Parent.Grids[0].Data.Static = false; break;
             }
             var after = Run(_draft.Check());
             Assert.Equal(StandingFailure.None, after.Standing.Code);
@@ -44,6 +52,12 @@ namespace Scrapyard.UnitTests.Authoring
             }
             if (change == "rectangle") Assert.Equal(1, after.Standing.CheckedGrids);
             if (change == "effective") Assert.NotEqual(before.Effective, after.Effective);
+            if (change is "maxSlope" or "maxVariation" or "static")
+            {
+                Assert.Equal(before.Standing.Limit, after.Standing.Limit);
+                Assert.Equal(before.Standing.World, after.Standing.World);
+                Assert.Equal(before.Standing.CheckedGrids, after.Standing.CheckedGrids);
+            }
             Assert.Equal(GroundDecision.Review, after.Decision);
             Assert.True(_draft.Receive(after, true));
             Assert.True(_draft.Review);
@@ -128,6 +142,62 @@ namespace Scrapyard.UnitTests.Authoring
         }
 
         [Fact]
+        public void PresentingAHiddenStaleViewCannotClearReview()
+        {
+            Inspect();
+            _draft.ObservationGap();
+            var reply = Run(_draft.Check());
+            _world.Parent.Grids[0].World = MatrixD.CreateTranslation(1, 0, 0);
+            _draft.Observe();
+            _world.Parent.Grids[0].World = MatrixD.Identity;
+            Assert.False(_draft.Receive(reply, true));
+            var stale = Run(_draft.Check());
+            Assert.Equal(GroundStatus.Stale, stale.Status);
+            Assert.True(_draft.Receive(stale, true));
+            Assert.True(_draft.Review);
+            Assert.False(_draft.Visible);
+            _draft.Presented(_draft.View);
+            Assert.True(_draft.Review);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void RejectedPlacementBecomingValidNeedsReviewEvenIfServerApproves(bool wrongApproval)
+        {
+            TrackedShed();
+            var box = _shed.Box;
+            box.Min.Y = 0.01f;
+            _shed.Box = box;
+            var first = Inspect(offset: -0.75f);
+            Assert.Equal(StandingFailure.SmallGrid, first.Standing.Code);
+            Assert.Equal(GroundDecision.Rejected, _draft.Decision);
+
+            box.Min.Y = 0;
+            _shed.Box = box;
+            var request = _draft.Check();
+            Assert.Equal(GroundAction.Copy, request.Value.Action);
+            var answer = Run(request);
+            Assert.Equal(StandingFailure.None, answer.Standing.Code);
+            if (wrongApproval)
+                typeof(GroundReply).GetProperty(nameof(GroundReply.Decision)).SetValue(answer, GroundDecision.Verified);
+            else
+                Assert.Equal(GroundDecision.Review, answer.Decision);
+            Assert.True(_draft.Receive(answer, true));
+            Assert.Equal(GroundDecision.Review, _draft.Decision);
+            Assert.True(_draft.Review);
+            Assert.Null(_draft.Check());
+            Assert.Empty(_copies);
+
+            _draft.Presented(_draft.View);
+            Assert.Empty(_copies);
+            var next = _draft.Check();
+            Assert.Equal(GroundAction.Copy, next.Value.Action);
+            Assert.True(_draft.Receive(Run(next), true));
+            Assert.Equal("GroundOffset=\"-0.75\"", Assert.Single(_copies));
+        }
+
+        [Fact]
         public void StaleCopyRequiresPresentationBeforeAnotherPress()
         {
             // The server published a revision, but the delivery guard threw.
@@ -153,6 +223,7 @@ namespace Scrapyard.UnitTests.Authoring
         [Theory]
         [InlineData(nameof(GroundReply.Action), GroundAction.Adjust)]
         [InlineData(nameof(GroundReply.ExpectedRevision), 0L)]
+        [InlineData(nameof(GroundReply.Offset), -1.25f)]
         public void WrongCopyCorrelationDiscardsTheEntireReply(string field, object value)
         {
             Inspect();
@@ -208,13 +279,26 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.False(_draft.Visible);
         }
 
-        [Fact]
-        public void AbsoluteAxleTiltCannotHideBehindChassisTilt()
+        [Theory]
+        [InlineData(0.002)]
+        [InlineData(-0.001)]
+        public void AxleTiltMustStayWithinBothAbsoluteAndRelativeLimits(double wheelTilt)
         {
             var wheel = Wheel();
             Inspect();
             _world.Parent.Grids[0].World = MatrixD.CreateRotationX(0.001);
-            wheel.World = MatrixD.CreateRotationX(0.002) * wheel.World;
+            wheel.World = MatrixD.CreateRotationX(wheelTilt) * wheel.World;
+            _draft.Observe();
+            Assert.False(_draft.Visible);
+        }
+
+        [Fact]
+        public void AbsoluteHubDriftCannotHideBehindChassisDrift()
+        {
+            var wheel = Wheel();
+            Inspect();
+            _world.Parent.Grids[0].World.Translation += Vector3D.Right * 0.012;
+            wheel.World.Translation += Vector3D.Right * 0.024;
             _draft.Observe();
             Assert.False(_draft.Visible);
         }

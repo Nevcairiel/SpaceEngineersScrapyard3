@@ -239,15 +239,39 @@ namespace Scrapyard.UnitTests.Authoring
         }
 
         [Theory]
-        [InlineData(0.00174, true)]
-        [InlineData(0.00176, false)]
-        public void ReferenceTurnHasItsOwnLimit(double radians, bool visible)
+        [InlineData(false, 0.00174, true)]
+        [InlineData(false, 0.00176, false)]
+        [InlineData(true, 0.00174, true)]
+        [InlineData(true, 0.00176, false)]
+        public void ReferenceTurnHasItsOwnLimit(bool roll, double radians, bool visible)
         {
             _world.Parent = _world.Target = SupportTests.Grid(1, 1);
             Inspect();
-            _world.Parent.Grids[0].World = MatrixD.CreateRotationY(radians);
+            // Roll leaves Forward unchanged, yaw leaves Up unchanged.
+            _world.Parent.Grids[0].World = roll ? MatrixD.CreateRotationZ(radians) : MatrixD.CreateRotationY(radians);
             _draft.Observe();
             Assert.Equal(visible, _draft.Visible);
+        }
+
+        [Fact]
+        public void ServerAlsoRefusesDirectRefreshWhileMoving()
+        {
+            var first = Inspect();
+            var grid = _world.Parent.Grids[0];
+            grid.World.Translation += Vector3D.Right;
+            grid.Linear = Vector3D.Right;
+            _ground.Update();
+            Assert.True(_draft.NeedsRefresh);
+            Assert.Null(_draft.Check());
+
+            var reply = _ground.Submit(_local, new GroundRequest
+            {
+                Action = GroundAction.Refresh, Number = first.Number + 1,
+                Trial = first.Trial, Revision = first.Revision, Offset = first.Offset
+            });
+            Assert.Equal(GroundStatus.Failed, reply.Status);
+            Assert.Equal(0, _ground.Waiting);
+            Assert.Empty(_copies);
         }
 
         [Fact]

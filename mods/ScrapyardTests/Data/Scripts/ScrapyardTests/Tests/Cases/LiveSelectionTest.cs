@@ -27,7 +27,7 @@ namespace Scrapyard.Tests.Cases
     public sealed class LiveSelectionTest : IGameTest, IAbandonableGameTest
     {
         public string Name => "live-selection";
-        public int TimeoutTicks => 630;
+        public int TimeoutTicks => 660;
         private readonly List<IMyCubeGrid> _owned = new List<IMyCubeGrid>();
         private readonly Dictionary<string, IMyCubeGrid> _grids = new Dictionary<string, IMyCubeGrid>();
         private GameDirectorWorld _planets;
@@ -81,9 +81,11 @@ namespace Scrapyard.Tests.Cases
                     Require(_service.Count == 0, "Closed parent retained");
                 }
                 if (context.Tick >= 315 && context.Tick <= 455) ParkedCopy("dirt", context.Tick - 315);
+                if (context.Tick == 456) SelectedWheelSpin();
                 if (context.Tick >= 465 && context.Tick <= 605) ParkedCopy("cart", context.Tick - 465);
-                if (context.Tick == 605) Cleanup();
-                if (context.Tick < 610) return GameTestStatus.Running;
+                if (context.Tick > 605 && context.Tick <= 635) MovedCart(context.Tick - 605);
+                if (context.Tick == 635) Cleanup();
+                if (context.Tick < 640) return GameTestStatus.Running;
                 foreach (var grid in _owned) Require(grid.Closed || grid.MarkedForClose, "Fixture grid survived");
                 return GameTestStatus.Passed;
             }
@@ -265,6 +267,75 @@ namespace Scrapyard.Tests.Cases
                 MyLog.Default.WriteLineAndConsole("ScrapyardTests: live-selection Ground " + name +
                     " bound 120 ticks, six markers, first Copy verified " + _groundCopy);
             }
+        }
+
+        private void SelectedWheelSpin()
+        {
+            // Rotate the selected wheel a quarter turn about its hub. This
+            // preserves its square cell bounds. Sample both observers before
+            // tyre friction can move the parked rover in the next physics step.
+            var wheel = _grids["dirt-wheel0"];
+            var before = wheel.WorldMatrix;
+            var centre = ((Vector3D)wheel.Min + wheel.Max) * (wheel.GridSize * 0.5);
+            var hub = Vector3D.Transform(centre, before);
+            var turned = MatrixD.CreateRotationY(Math.PI / 2) * before;
+            turned.Translation += hub - Vector3D.Transform(centre, turned);
+            _lost = SelectionLoss.None;
+            var angular = wheel.Physics.AngularVelocity;
+            wheel.WorldMatrix = turned;
+            wheel.Physics.AngularVelocity = (Vector3)turned.Up * 0.25f;
+            Require((before.Forward - wheel.WorldMatrix.Forward).Length() > 1 &&
+                Vector3D.Distance(hub, Vector3D.Transform(centre, wheel.WorldMatrix)) < 0.001 &&
+                wheel.Physics.AngularVelocity.Length() > 0.2f, "Expected a spinning wheel at a fixed hub");
+            _draft.Observe();
+            _ground.Update();
+            wheel.Physics.AngularVelocity = angular;
+            Require(_draft.Visible && !_draft.NeedsRefresh && _lost == SelectionLoss.None,
+                "Lost selected wheel during axle spin " + _lost);
+            for (int i = 0; i < 6; i++)
+                Require(_draft.Marker(i) != null, "Lost wheel marker during spin " + i);
+            Require(_groundCopy == "GroundOffset=\"0.25\"", "Wheel spin wrote again");
+            MyLog.Default.WriteLineAndConsole("ScrapyardTests: live-selection Ground selected dirt wheel turned," +
+                " fixed hub, six markers retained");
+        }
+
+        private void MovedCart(int tick)
+        {
+            var cart = _grids["cart"];
+            if (tick == 1)
+            {
+                _lost = SelectionLoss.None;
+                var pose = cart.WorldMatrix;
+                var wheel = _grids["cart-wheel0"];
+                var before = wheel.WorldMatrix.Translation;
+                var delta = pose.Forward * 0.05;
+                pose.Translation += delta;
+                cart.Teleport(pose);
+                Require(Vector3D.Distance(cart.WorldMatrix.Translation, pose.Translation) < 0.001 &&
+                    Vector3D.Distance(wheel.WorldMatrix.Translation, before + delta) < 0.001, "Cart group did not move");
+            }
+            // The server callback also hides the draft. Check the client first.
+            if (tick == 1) Require(_lost == SelectionLoss.None, "Movement notice arrived before client observation");
+            _draft.Observe();
+            Require(!_draft.Visible && _draft.NeedsRefresh, "Client retained moved cart at " + tick);
+            for (int i = 0; i < 6; i++) Require(_draft.Marker(i) == null, "Moved cart retained marker " + i);
+            _ground.Update();
+            Require(_lost == SelectionLoss.Moved, "Server missed cart movement " + _lost);
+            if (tick == 20)
+            {
+                _reply = null;
+                var refresh = _draft.Check();
+                Require(refresh?.Action == GroundAction.Refresh &&
+                    _ground.Submit(_owner, refresh.Value).Status == GroundStatus.Queued, "Moved cart did not refresh");
+            }
+            if (tick == 30)
+            {
+                Require(_reply != null && _reply.Status == GroundStatus.Ready && !_reply.Reused &&
+                    _draft.Receive(_reply, true) && _draft.Visible && _draft.Review, "Cart refresh " + _reply?.Error);
+                MyLog.Default.WriteLineAndConsole("ScrapyardTests: live-selection Ground cart moved 5 cm," +
+                    " client hid preview, server Moved, refreshed for review");
+            }
+            Require(_groundCopy == "GroundOffset=\"0.25\"", "Moved cart wrote again");
         }
 
         private void CheckWheels(string name, SurfaceKind kind)
