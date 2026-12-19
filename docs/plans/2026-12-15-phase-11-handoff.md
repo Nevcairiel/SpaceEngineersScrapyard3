@@ -1,53 +1,61 @@
 # Scrapyard handoff — Phase 11
 
-**19 December 2026 · Phase 11, Task 13 · Resume at step 4a.**
-Hendrik approved step 3. Commit `f3e211c` on local `master` adds
-[Ground delivery and tests](#step-3--ground-delivery-and-tests).
-Fable reviewed the first version. Astra approved the fixes and six
-regression cases. Master was pushed through `77ba06e`. No Workshop
-update was published.
+**19 December 2026 · Phase 11, Task 13 · Resume at step 4b.**
+Hendrik approved the [Step 4 plan](2026-12-18-phase-11-task-13-ground-contact.md#4-integrate-controls-and-drawing)
+and [Step 4a implementation](#step-4a--engine-input-rules-and-tests).
+Both are committed on local `master` as `f78bc22` and `b856d3c`.
+The last push was through `77ba06e`. No Workshop update was published.
 
-`/sy ground` is wired into the session. The handheld Ground controls
-and drawing are still ahead. The last tested local meter was build 20
-and the Unlisted core was build 16. The multiplayer Ground probe was
-a separate diagnostic. Both Torch servers are stopped. Keep the
-[Task 12 player checks](#next-steps) open.
+**Keep handheld Ground disabled in production through 4b.** The session
+still offers only Measure. Typed `/sy ground` works without the item.
+The last tested local meter was build 20 and the Unlisted core was
+build 16. The earlier multiplayer Ground probe was a separate timing
+diagnostic. Both Torch servers are stopped.
 
-## Step 4 — Controls, drawing and wheel motion
+## Step 4b — Stock-client input probe
 
-Begin implementation once Hendrik has approved the
-[Step 4 amendment](2026-12-18-phase-11-task-13-ground-contact.md#4-integrate-controls-and-drawing)
-and it is committed. Start with
-[4a input tests](2026-12-18-phase-11-task-13-ground-contact.md#4a-engine-input-rules-and-regression-tests),
-then run the stock-client input probe in 4b. Keep handheld Ground
-disabled in production through both. Connect controls and the HUD in
-4c, then handle world drawing and wheel motion in 4d.
+Start with the [approved probe procedure](2026-12-18-phase-11-task-13-ground-contact.md#4b-stock-client-input-probe).
+Use an isolated local diagnostic with the SY Authoring Tool equipped.
+The input excerpts in `../SY-Phase11-Work/Task13/ToolInput/` are a
+starting point. Verify the installed APIs and script whitelist.
+Keep the probe out of production. Log no clipboard contents.
 
-**Start with Fable’s finding 5.** Test the input rules before connecting
-the tool. `GroundClient.Tool` currently accepts Cancel and Clear during
-a typed request. A typed Measure only cancels a pending Ground Copy.
+1. Record input, simulation and draw order alongside wheel totals and
+   deltas, modifiers, focus, camera, bindings and available paste signals.
+   Verify direction and units. Treat 120 units per notch as a test
+   assumption. Check a quick spin, partial notches, Shift changes before
+   redraw and multiple input updates between draws. Compare the traces
+   with the Engine tests, especially when mode B is waiting for the
+   server to adjust the offset. Mode C adjusts locally.
+2. Compare equal up and down turns in both orders with Alt-Tab, disabled
+   input and missed updates. Check whether mouse position reliably
+   distinguishes a real reversal to zero from a reset. If ambiguous,
+   skip the delta, show the reset hint and require neutral input.
+3. Check both camera views, Reload remaps and conflicts, Look Around,
+   zoom, Ctrl and Alt. Label simulated gamepad input. Test focus return
+   while the wheel is still turning.
+4. Trace native paste and dismissal in simulated Select and Adjust,
+   including a preview that opens and closes between samples. Record
+   what remains observable after the closing click. Check Measure too.
+   If a reliable guard is unavailable, keep affected gestures disabled
+   and bring the evidence and alternatives to Hendrik. Get approval
+   before extending a Ground guard to Measure.
 
-- While a typed request is pending, show waiting and ignore
-  all handheld input. Allow handheld Clear only while idle. Typed
-  Clear must still cancel pending work for its tool. A syntax error
-  alone withdraws clipboard permission, preserving non-copy work.
-- Process Ground Cancel before either Ground update. Keep Measure
-  picks, toggles and placement at their existing point in the tick.
-- During a handheld request accept only a fresh, unmodified right-click
-  for Cancel. In mode B, scrolling during an adjustment may update the
-  single queued target. A valid typed Measure must also cancel handheld
-  Inspect and Adjust. Late replies must leave the panel, tool and
-  clipboard alone.
-- Bind clicks to the action, trial and draft actually drawn. Keep
-  `Review` when a stale view is hidden. Require a neutral input and a
-  successful draw before rearming. Preserve Measure’s parent and
-  placement across tool switches. Test a lifted wheel without a
-  confirmed gap or contact.
-- On a stock client check wheel direction and units, focus resets,
-  Shift-click alternatives and paste conflicts. Follow the
-  [acceptance checks](2026-12-18-phase-11-task-13-ground-contact.md#acceptance-and-evidence)
-  for both screen sizes, host timings in C and B and a real clipboard
-  paste. Step 4 uses a loopback guest for delivery. Keep the
+Record the results and fallbacks before 4c. Review any change to 4a's
+assumptions and tests as a 4a follow-up first.
+
+### Later steps
+
+- [4c controls and HUD](2026-12-18-phase-11-task-13-ground-contact.md#4c-controls-and-hud)
+  connects the input rules, paste guard and presentation to the game.
+  A pending typed Ground request already blocks Measure input for up
+  to 600 ticks. The waiting hint is still ahead. Preserve Measure's
+  parent, placement and timing. Check both screen sizes, host timings
+  in C and B and a real clipboard paste under the
+  [acceptance checks](2026-12-18-phase-11-task-13-ground-contact.md#acceptance-and-evidence).
+- [4d drawing and motion](2026-12-18-phase-11-task-13-ground-contact.md#4d-world-drawing-and-wheel-motion)
+  covers stale wheel markers and a lifted wheel without a confirmed gap
+  or hit. Keep the [Task 12 player checks](#next-steps) and the
   [separate guest check](#open-player-checks) open for phase closeout.
 
 **Investigate the unexplained `Moved` notice.** In the first regression
@@ -60,10 +68,52 @@ ticks in `LiveSelectionTest` and log the first failing motion check. Test
 sustained spin under load separately. Exempt axle spin only while the
 hub stays still and planner geometry is unchanged.
 
+## Step 4a — Engine input rules and tests
+
+Commit `b856d3c` implements the [Engine input rules](2026-12-18-phase-11-task-13-ground-contact.md#4a-engine-input-rules-and-regression-tests).
+Ground clicks bind to the displayed prediction. Cancel takes effect
+before delivery. Only the newest eligible Copy may write. Handheld
+Refresh leaves other clipboard requests alone. A valid typed Measure
+command cancels pending handheld Ground work. Opening chat cancels
+handheld Ground but preserves Measure's existing delivery. A syntax
+error alone withdraws clipboard permission.
+
+Astra approved the final files after Fable's review. The fixes discard
+conflicting presses in one batch, preserve Measure's first eligible
+click after a typed reply and retire sampled input on access loss.
+Wheel reversals still validate each step. A batch that returns to the
+displayed offset before dispatch keeps the prediction and sends
+nothing. Wheel and Shift-click now give the same advice when movement
+prevents refresh. A successful adjustment clears the previous error.
+
+### Step 4a evidence
+
+Use `../SY-Phase11-Work/Task13/Step4/Step4a/AfterFable/` beside the
+checkout. All ten committed files match `Suite-20261219-145823/changes.sha256`.
+The clean build, both schema checks, 4,647 unit tests and 46 Torch
+tests passed. Run `2026-12-19T13:59:40.0339666Z` ended with NEXT at
+40 and `2026-12-19T14:03:25.9640652Z` ended with DONE after six more.
+Keen had no errors. Torch logged the two known Steam metadata HTTP
+400s. The dev configuration was restored.
+
+The direct host and loopback guest each received six wheel hits,
+adjusted locally and verified `GroundOffset="0.5"` in the test sink.
+The fixture supplied input, presentation, connection and clipboard.
+Independent replication, physical input and graceful unload remain
+untested by this run.
+
+The final revision added 37 cases after Fable's review. Thirteen failed
+before the fixes (`red.log`). All 956 focused tests passed (`green.log`).
+All 254 original Fable checks passed on replay (`FixesReplay.log`),
+including 720,000 simulated input frames. The tests caught all 23
+deliberate faults in `Mutate.log`. All 193 delivery cases passed again
+after restoration.
+
 ## Step 3 — Ground delivery and tests
 
-The [Ground contact plan](2026-12-18-phase-11-task-13-ground-contact.md)
-is in `b1d56a0`. Earlier commits added reusable terrain fits (`b77d12e`),
+Commit `f3e211c` delivered Ground results under the
+[local adjustment plan](2026-12-18-phase-11-task-13-ground-contact.md)
+in `b1d56a0`. Earlier commits added reusable terrain fits (`b77d12e`),
 server scheduling (`b313017`), trials and drafts (`58271de`), refresh and
 Copy verification (`bf33b89`) and [regressions](#step-2d-regression-tests)
 (`13193c9`).
