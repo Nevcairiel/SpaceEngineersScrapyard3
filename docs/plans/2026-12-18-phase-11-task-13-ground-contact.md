@@ -1,10 +1,11 @@
 # Phase 11, Task 13 — Ground contact
 
-Proposed amendment for steps 2–4, 18 December 2026, from master
-`5220292`. The original plan landed in `bddfd3b`. Step 1 is complete
-in `59bf14b`. Keep its planner and wheel guarantees below.
+Proposed Step 4 amendment, 19 December 2026, from `77ba06e` on master.
+The original plan landed in `bddfd3b`, Step 1 in `59bf14b` and the
+local adjustment plan in `b1d56a0`. Steps 2 and 3 are complete through
+`f3e211c`. Keep their planner, delivery and wheel guarantees below.
 This expands [Task 13](2026-12-14-phase-11-authoring-and-settings.md#task-13--ground-contact)
-and preserves the [build 20 HUD](2026-12-15-phase-11-handoff.md#build-20-muted-steel-checks).
+and builds on the [build 20 HUD](2026-12-15-phase-11-handoff.md#build-20-muted-steel-checks).
 
 ## Decision after the multiplayer probe
 
@@ -82,7 +83,10 @@ without changing the Ground target. Right-click then select the same
 piece to reset to its effective offset. A fresh press after the new
 controls have been drawn is required to Copy. No action on release.
 With no target, ignore scrolling and offer **Select**. In Measure,
-Shift + RMB still changes placement. Keep existing Measure inputs intact.
+Shift + RMB still changes placement. Keep Measure's bindings and timing.
+One shared restriction applies while either tool has a typed request
+pending. Both tools wait, including Measure during a typed Ground
+request (up to 600 ticks). Handheld Cancel cannot interrupt typed work.
 
 Show the current action and step size on the strip. For example, with
 Reload on R and a current trial, use the following as a starting point.
@@ -163,8 +167,8 @@ before physics starts.
   footprint sample, wheel center or estimated tread position for a
   hit. Keep wheel markers and extrema ahead of optional terrain dots.
 - Keep Ground's mode and last trial per authorized player and session.
-  A successful aimed chat operation selects the corresponding tool
-  for display, including before first equip. A failed operation cannot
+  A successful aimed chat operation selects its tool in the order
+  defined in 4a, including before first equip. A failed operation cannot
   redirect an existing tool press. Show only the active tool's details
   and world drawing. On unequip keep the last valid preview read-only,
   hide controls and cancel handheld delivery. Switching back restores
@@ -495,8 +499,9 @@ and Copy. A C adjustment never enters this queue.
 7. Require presentation of the replacement and another explicit Copy
    before writing. A stable valid replacement succeeds on that press.
    A rejected placement stays blocked until a valid result is reviewed.
-   A change found by typed Copy brings Ground forward and also returns
-   private details. A successful Copy leaves the selection adjustable.
+   A change found by typed Copy returns private details and brings
+   Ground forward subject to the display order in 4a. A successful Copy
+   leaves the selection adjustable.
 
 ### 3. Deliver the same result to the tool and chat
 
@@ -585,87 +590,269 @@ and Copy. A C adjustment never enters this queue.
 
 ### 4. Integrate controls and drawing
 
-- Extend `ToolControls`, `AuthoringTool`, `ToolHud` and session input.
-  Replace the placeholder toggle with the Select and Adjust states.
-  Use the current primary, secondary, modifier and mouse Reload bindings
-  for both hint and switch. Reject ambiguous combinations. Preserve
-  release-to-arm for buttons, including after Inspect, Copy, Clear,
-  Cancel, a modifier change or a failed draw. Require a neutral input
-  and a successfully presented action before accepting a new press.
-  Bind clicks to the displayed action, trial and draft. A Shift-click
-  must never become Copy or Clear on release. Suppress conflicting
-  button and wheel input in the same update. Do not copy a newer
-  draft than the author has seen.
-- Read `MyAPIGateway.Input.DeltaMouseScrollWheelValue()` in the
-  existing input path only. The installed `VRage.ModAPI.IMyInput`
-  exposes it. `MyVRageInput` subtracts previous from current using
-  the raw wheel movement from `MyDirectInput`. Verify the sign and
-  units with the equipped item on the stock client before finalizing
-  the mapping. Start with 120 units per notch as a test assumption.
-  Accumulate partial notches with sign. Discard any remainder when
-  step size, focus, tool, selection, pending state or binding changes.
-  Count each input update once even with several simulation ticks.
-  Require a neutral, eligible wheel update before arming on entry,
-  focus return, a target change or the end of a pending operation.
-  Consecutive wheel events within one armed gesture need no click
-  or button release.
-- **Reject counter resets before interpreting or clamping a delta.**
-  `MyVRageInput.ClearStates` saves the previous accumulated wheel
-  total, then clears the current state on focus loss or input disable.
-  The resulting delta can equal the negative of the entire total.
-  Read `PreviousMouseScrollWheelValue()` and `MouseScrollWheelValue()`
-  together. Treat nonzero → zero in either direction as a reset by
-  default. Also reject a discontinuity between the last observed total
-  and the next previous value when an input update was missed. Discard
-  the delta, partial notch, unsent target and sampled action. Disarm
-  until a later neutral update with valid focus. Never rely on whether
-  the game calls `HandleInput` on the unfocused update.
-  A genuine reversal can also land exactly on zero. Allow that case
-  only if a verified independent signal distinguishes it from a reset.
-  Otherwise skip the ambiguous input and keep Shift-click available.
-- Apply whole notches in order on the simulation thread. Bound a burst
-  to eight steps per update, drop excess with visible feedback and
-  never replay a backlog of notches. Validate every step before
-  publishing a batch. On failure keep the old draft. For B or a
-  refresh, submit at most one absolute target per batch. Recheck the
-  input context on consumption.
-- Leave native controls untouched. `MyThirdPersonSpectator.UpdateZoom`
-  can read the same wheel during Look Around or gamepad use. Suppress
-  Ground scrolling when Ctrl or Alt is down, the bound `LOOKAROUND`
-  action is pressed, `IsJoystickLastUsed` is true or Reload competes.
-  Ctrl + Alt can change rotation speed and Ctrl + wheel can move a
-  paste preview. Check both camera views and show the click alternative
-  when the wheel is unavailable. The native clipboard can also consume
-  the same left-click before session input. Verify paste and dismissal
-  in Select and Adjust. Suppress tool input through the closing click
-  and require a neutral update before rearming. Verify the available
-  ModAPI signals on the stock client before choosing the guard.
+Work through 4a–4d in order. Review each result independently with
+Astra and obtain Hendrik's approval before committing it. Keep the
+handheld Ground path disabled in production until its input checks
+and controls are ready. Verify new game calls against the installed
+assemblies and script whitelist. Keep Engine independent of game APIs.
+
+#### 4a. Engine input rules and regression tests
+
+Start with failing tests in `ScrapyardUnitTests`. Extend `ToolControls`,
+`GroundClient` and `GroundDraft`, the shared `CommandChat` bindings and
+`MeasureClient`. Exercise the production coordination code with fake
+input, drawing and clipboard calls. Test direct host and loopback guest
+delivery. Use the same processing order in the session adapter in 4c.
+In both 4a and 4b verify the production session still offers Measure
+alone and cannot dispatch handheld Ground input.
+
+Give `GroundClient` structured handheld feedback now. Test expiry at
+300 simulation ticks for errors and 180 for a successful clipboard
+call. Keep durable restrictions separate. Step 4c renders this state.
+
+**Bind a press to what was shown.** Record the active tool, body and
+item, control bindings, modifiers, action, pending operation and exact
+`GroundPrediction` shown by the last successful draw. The prediction
+identifies the trial, revision and local generation. Select has no
+prediction. Include a display generation so leaving and returning to
+the same tool or value cannot revive a press. Pass this record through
+`GroundClient.Tool`. Compare at sampling and again in Engine at use.
+Reject a mismatch even if `Draft.Check()` alone would allow Copy.
+A held button or release cannot act. Require a successful presentation
+and neutral buttons after a change, failed draw, Cancel or completed
+action. Changing Shift invalidates a held click. A press on an idle
+Clear hint must never become Lower or vice versa. Drop the press if modifiers
+change between sampling and use, except for an already accepted Cancel.
+Cancel stays bound to its operation across a B reply and its unsent
+target even if the prediction changes. Test plain RMB on Cancel followed
+by Shift before simulation. Cancel must stand without Copy, Clear or
+Lower. Once idle Clear has run, later Shift cannot undo it.
+
+**Order input before delivery.**
+
+1. In `HandleInput` resolve focus, resets, modifiers and conflicts
+   together. Sample once per eligible input update, including a neutral
+   wheel sample in Adjust. Call `GroundClient.SampleWheel` there. Record
+   whether a B reply had arrived **at sampling**. A later absence of
+   a ticket cannot establish that order. Never send or write from
+   input sampling.
+2. Keep a bounded, ordered batch of whole steps for the next simulation
+   update. Several input updates can precede one tick. Append across
+   samples, including reversals. A neutral sample cannot overwrite
+   earlier steps. Preserve signed fractional notches within one gesture.
+   Take at most eight steps per tick, drop excess with visible feedback
+   and never carry excess to another tick. Validate each step in order
+   using 2c before publishing the batch. On failure keep the old draft.
+   Apply C on that tick. Submit at most one absolute B or refresh target.
+3. Run one Ground input stage **before** `GroundClient.Update` and
+   `GroundServer.Update`. Recheck context, apply resets, honor Cancel,
+   resolve conflicts and publish the surviving press or batch once.
+   Leave Measure picks, toggles and placement in `MeasureClient.Update`
+   after its tick increment and the link and report updates. Test that
+   the first eligible host pick still occurs on the same tick under
+   `PickSpacing` and the shared server pick window.
+   A sampled valid Cancel immediately withdraws local delivery permission,
+   including for callbacks before the tick. Release server work on Cancel
+   or deadline. Never reinterpret Cancel as Clear after a reply.
+4. Discard conflicting clicks and wheel movement before either acts,
+   including across samples in a batch. A valid pending Cancel takes
+   priority and discards the wheel target. On `UpdatingStopped`, a
+   missed sample, reset or lost eligibility drop unconsumed steps,
+   fractions, queued targets and stale presses. Disarm through a neutral
+   eligible sample. Never undo a cancellation or replay input on resume.
+   More simulation ticks cannot consume the same sample again.
+   A tick without fresh input drops an unsent B target as in 2c.
+5. Keep client and server exception handling independent. A failed
+   access, focus or update check that prevents observation must call
+   `GroundDraft.ObservationGap()`, withdraw unsafe pending delivery and
+   require refresh before reuse, even if the piece returns. Observe
+   hidden trials every tick. Reset on access loss, disconnect or unload.
+
+**Pending work and command ownership**
+
+| Situation | Required behavior |
+| --- | --- |
+| Typed Ground or Measure pending | Show waiting. Ignore all tool input including Cancel, Clear, wheel and Reload. Typed Clear still cancels work for its own tool. |
+| Handheld Ground pending | Only fresh plain RMB on Cancel can act. No Clear, Shift-click or switch. Only an ongoing B wheel adjustment accepts wheel input under 2c. |
+| B reply with one unsent target | Treat `Draft.Pending` as pending even between tickets. Keep Cancel bound to the same operation. Only a fresh eligible sample after the reply may authorize the next send. |
+| Valid typed Measure | Every syntactically valid variant, including parent and clear, cancels handheld Ground Inspect, Adjust, refresh or Copy and any unsent target before dispatch. |
+| Valid typed Ground Inspect | Withdraw any pending handheld Measure child pick and its write permission before dispatch. Keep the existing Measure parent. A pending parent selection may finish quietly without taking the display. |
+| Syntax error in any command family | Withdraw clipboard permission only. Even a malformed `/sy ground` must leave Inspect, Adjust, refresh, any unsent B target and tool ownership intact. Report the error privately. |
+| Chat opens | Disarm input and cancel handheld Ground work as on focus loss. Keep the prior trial subject to 2d refresh. Preserve Measure's existing delivery through chat until superseded. Typed requests need no equipped item. |
+
+Handle syntax errors before `GroundClient.Request` cancels work or
+changes the input source. Test malformed commands from the same and
+another family during each operation, separately from opening chat.
+Opening chat may already have cancelled a handheld Ground request.
+
+Block manual switches during pending handheld work. Preserve Measure's
+existing pending rules, including a quiet parent completion after typed
+Ground takes over. Allow handheld writes only while the originating
+tool is active. Ignore cancelled replies even after a switch back.
+Keep Step 3's clipboard rules independent of the visible panel.
+
+**Choose the active tool by intent order.** Number display choices in
+one client session at issue time. Commit a manual switch immediately
+when consumed. A successful aimed command or a typed Copy returning a
+replacement for review may bring its tool forward only if newer than
+the last committed choice. A failure never claims the display. Thus
+an earlier success still counts if the newer request failed. Before
+first equip remember the same choice. Invalidate sampled presses on
+any switch. Never transfer a press between tools. Test the switch guard
+while a command is pending, then deliver a duplicate after a manual
+switch. Neither a late reply nor a non-aimed Clear can claim the panel.
+
+Add regressions for every table row and both tool directions. Reverse
+the order of two successful replies, fail the newer request and
+exercise typed Copy review before first equip.
+Reject Copy on an undrawn C adjustment and after a round trip to the
+same value. Cancel a host Copy on its completion tick and cancel B
+between tickets. Sample before and after the B reply, including both
+in one tick. Cover two samples per tick, multiple ticks per sample,
+pause, a focus exception and late delivery after every cancellation.
+
+#### 4b. Stock-client input probe
+
+Use an isolated local diagnostic with the equipped item. Record input
+and simulation sequence numbers, wheel totals and deltas, modifiers,
+focus, camera, bindings and available paste signals. Log no clipboard
+contents. Compare real gestures with simulated traces in 4a. Keep
+diagnostics out of production. No Workshop upload.
+
+- Read `MyAPIGateway.Input.DeltaMouseScrollWheelValue()` only on the
+  input path. `MyVRageInput` subtracts previous from current using raw
+  movement from `MyDirectInput`. Verify direction and units on the
+  stock client. Start with 120 units per notch as a test assumption.
+  Reset partial input on step size, focus, tool, selection, pending
+  state or binding changes. Keep the uninterrupted B gesture in 2c.
+  Arm on a neutral eligible update after entry, focus return, a target
+  change or the end of pending work. Consecutive notches need no release.
+- **Detect resets before clamping.** Read `PreviousMouseScrollWheelValue()`
+  and `MouseScrollWheelValue()` together. `ClearStates` saves the old
+  total and clears the current state. Disabled input can repeat that
+  pair. Reject discontinuities between the last total and the next
+  previous value, including after a missed update. Treat either sign
+  returning to zero as a reset by default. Apply 4a's discard and
+  rearm rules even if no unfocused input update reached the session.
+- A real reversal can also land exactly on zero. Test equal up and
+  down counts in both orders after focus return. Compare with focus
+  loss and disabled input. Probe `GetMousePosition()` as a possible
+  independent signal. The internal reset position can be scaled or
+  overwritten before observation. Accept a reversal to zero only if
+  the probe reliably distinguishes it across these cases. Otherwise
+  skip the ambiguous delta, show **Wheel reset · retry or Shift-click**
+  on return and rearm after neutral. Ordinary reversals still work.
+- Leave native controls untouched. Test first and third person,
+  remapped `LOOKAROUND`, zoom, Ctrl + Alt rotation speed, Ctrl + wheel
+  paste movement and Reload conflicts. Suppress Ground scrolling for
+  Ctrl, Alt, Look Around, `IsJoystickLastUsed` or competing Reload.
   Ignore clicks and deltas through chat, menus, pause, hidden HUD,
   another tool, spectator, lost focus or an unarmed item. Test focus
-  return with the wheel still turning.
-- During a pending handheld request the only accepted button press
-  is fresh, unmodified RMB for Cancel. Discard Shift-clicks and Clear.
-  Ignore scrolling except to update the single B wheel target in 2c.
-  No such exception during Inspect, refresh, Copy or a typed request.
-  Clear by tool only while idle. Typed Clear still fences pending work.
-  For pending typed requests show waiting and ignore tool input.
-  On Cancel invalidate the request locally at once, release server
-  work on cancellation or deadline, and ignore late delivery.
-  No mode or tool switch through a pending handheld action.
-  A valid typed Measure command
-  cancels a pending handheld Ground action before taking over. Late
-  delivery cannot switch tools, change the panel or write the clipboard.
-  Keep Measure's existing pending rules. Keep independent
-  client and server guards so a drawing or local input fault cannot stall
-  server cleanup. Reset both states on loss of access, disconnect or unload.
-- Add a Ground layout and view using `PanelLayout`, `HudPanel`,
-  `MeterColours` and existing camera projection and binding facilities.
-  Keep world data in doubles until projection. Use the actual drawn
-  rectangles, viewport offset and alert reservation for label placement.
-  Clip behind-camera points. Keep a fixed marker and label budget and
-  cache stable text. Never allocate per terrain sample in Draw. No
-  game calls in Engine and no drawing on a dedicated server. Verify
-  new API use against installed assemblies and the script whitelist.
+  return with the wheel still turning. Simulate gamepad-last input
+  where controller hardware is unavailable and label that result.
+- **Test native paste separately.** The game can handle the closing
+  click before session input sees it. Block tool input during preview,
+  through paste or dismissal and until a neutral update. Test both
+  buttons in Select and Adjust, including a preview opened and closed
+  between samples. Record what the mod can observe before and after
+  the click. Block creation alone cannot identify paste. If no reliable
+  whitelisted guard exists, keep the affected gestures disabled and
+  bring the trace and alternatives to Hendrik before enabling them.
+  An unintended Inspect, Clear or clipboard write fails acceptance.
+  Record Measure's existing behavior too. Ask Hendrik before extending
+  any new Ground guard to Measure.
+
+Before 4c record direction and units, observed and missed reset behavior,
+whether a reversal to zero is distinguishable, which paste signals are
+usable, the fallback for blocked gestures and Reload conflicts. Review
+any changed 4a assumption and its tests as a 4a follow-up first.
+
+#### 4c. Controls and HUD
+
+Connect the tested rules to `AuthoringTool`, session input, `ToolControls`
+and `ToolHud`. Replace the placeholder toggle with the Select and Adjust
+states in [Using the authoring tool](#using-the-authoring-tool).
+Offer each initialized, enabled tool available to the authorized player.
+A missing selection, busy server or unavailable wheel does not remove a
+tool. With only one available hide switching. Use current primary,
+secondary, modifier and mouse Reload bindings for hint and switch.
+Reject ambiguous combinations and explain how to rebind. Keep Measure's
+parent, placement, feedback rules and preview expiry independent.
+
+- Add a Ground layout using `PanelLayout`, `HudPanel` and `MeterColours`.
+  Keep build 20's palette and anchors. Its two-row strip may need a
+  third row. Reserve the same maximum height for both tools even when
+  unequipped. Test the longest names, binding hints, pending offset,
+  warning, error, wheel summary and alert together at 1920 × 1080 and
+  3440 × 1440 at 100%. Compare Measure before and after. Wrap text and
+  prioritize actions over optional details. Do not assume eight detail
+  rows suffice.
+- Implement the 4b paste guard in Engine with the session supplying
+  observations. Once a preview is seen, block through its closing
+  click and require a later inactive, neutral sample before rearming.
+  Test paste and dismissal in the same update as input, a missed
+  closing sample and the fallback when the preview cannot be observed.
+- Render 4a's timed errors and green **Sent to clipboard** confirmation.
+  A caption cannot replace the strip or hide Cancel
+  or idle Clear. Keep durable restrictions and the terrain disclaimer
+  visible. Show the requested B offset separately from the verified
+  value. Offer Shift-click for coarse changes when scrolling is blocked.
+  For a fine value without a wheel, aim at the grid again and enter
+  `/sy ground <metres>`. This starts a new inspection at that absolute
+  value. It cannot adjust a retained target while looking away.
+- Presentation requires the strip and required details drawn for the
+  same state. Optional world markers can be off screen. Record the
+  exact presentation from 4a and call `GroundDraft.Presented` only for
+  the visible current prediction. An unequipped read-only view, hidden
+  stale trial or failed draw cannot arm input or clear handheld review.
+  Preserve private typed presentation under 2d. On draw failure withdraw
+  handheld delivery and resume only after a successful draw and neutral
+  input. Test a held press, a modifier change and a failed frame between
+  sampling, dispatch and delivery.
+
+#### 4d. World drawing and wheel motion
+
+**Instrument before changing motion behavior.** In `LiveSelectionTest`
+observe the selected dirt rover through ticks 457–464 after the
+controlled turn on tick 456. Record the first failed condition from
+`GroundBinding.Check` or `GroundMotion.Matches` with a typed Engine
+reason, tick, observer, piece source, member and applicable measurement
+and limit. Distinguish an invalid watch, failed read or exception from
+measured motion. Keep support-only failures local to the marker.
+Check client and server independently. Reproduce the earlier `Moved`
+notice if possible. Record a clean interval as such if it does not recur.
+
+- Preserve 2d's original anchor, pose and box limits. The existing
+  speed limits are 0.1 m/s and 0.01 rad/s. On a confirmed wheel the
+  angular limit applies to the component perpendicular to its axle.
+  Test the boundaries and just beyond. Hub displacement beyond the 2 cm
+  tolerance latches motion even if the hub returns to its old pose.
+  Any threshold change requires separate approval as a 2d amendment.
+- Compare a tracked rover with authored bounds and a live paste with
+  measured wheel cells. Pure axle spin at fixed hubs and unchanged
+  planner geometry retains the trial. A live roll that changes required
+  bounds beyond tolerance gives `Moved`. Test intermediate angles as
+  well as a quarter turn. For sustained spin, use a separate test rover
+  resting on the deck under its own weight with the chassis restrained
+  and a driven wheel. Record contact, hub drift, axle and bounds for
+  120 consecutive physics ticks. Distinguish loss of support, slip or
+  chassis movement from pure spin. A controlled pose replay alone
+  cannot establish the loaded result.
+- After stale revision recovery hide old wheel markers and report
+  **Support survey unavailable** until a fresh survey arrives. An
+  empty recovery payload does not establish zero wheels. Suppress
+  retained hits even if the old binding still returns them. Lose a
+  six-wheel rover's Copy reply, recover the revision and move the deck.
+  Verify no stale hit reappears during local adjustment or tool changes.
+  On a current survey, loss of a support hides only affected markers.
+  Simulate a lifted wheel with neither hit nor confirmed gap. Report
+  unresolved coverage and draw no tick. Record physical tests separately.
+- Draw the reference, predicted bottom, extrema and wheel leaders per
+  [Display and state decisions](#display-and-state-decisions). Keep
+  world data in doubles until projection. Use actual drawn rectangles,
+  viewport offset and alert reservation for labels. Clip behind-camera
+  points. Bound markers and labels, cache stable text and avoid allocation
+  per terrain sample. Never draw on a dedicated server.
 
 ## Acceptance and evidence
 
@@ -674,16 +861,16 @@ and Copy. A C adjustment never enters this queue.
 | Planner parity | Require bit-identical doubles and identical `SurfaceAt` call order, counts, failures, costs and recorded plans for baseline and revised quick and full paths. Compare multiple job slice sizes with the synchronous result. Include flat, slope, curved moon, interior low point, outlying pivot, override, tilted extrema, small-grid failure and near-limit footprints. |
 | Offset replay | Compare zero-fill C, B and decoded fits to fresh full results at each offset. Include an earlier failing grid followed by an unreadable or oversized one, a zero obstruction, truncated and corrupt prefixes, primary rejection, dynamic reach flip, masking and minimum-Y drift. Check logical counts, extrema, failure order, pose and limits. |
 | Offsets | Raise −0.3 and lower 0.2. Both must copy exactly `GroundOffset="-0.05"`. Add and reverse fine steps across zero. Reject a 0.25 step stored as 0.5 and a lost 0.01 step. Exercise both ignored signs, inherited offsets and minimum burial. Round-trip each exported attribute through content validation. |
-| Tool first | Starting with the item, select, adjust, verify, copy, clear, reselect, cancel and recover without chat. Test partial and multiple notches, rapid reversal, Shift transitions, wheel plus click, remapped Look Around, gamepad-last state and wheel-free controls. Paste and cancel a grid preview in both Ground states. No unintended Ground action, toolbar change, zoom, chat or clipboard write. |
-| Input reset | Simulate positive and negative counters returning to zero, including one notch, a large spin, partial input and a real reversal. Disable and restore input. Alt-Tab to an editor after Copy and during B. Exercise both observed and missed reset updates. Require unchanged draft, no trailing send and a neutral update before fresh input. |
-| Pending wheel | Delay a B reply by 21 updates. Spin in both directions. Require one in-flight request and at most one latest absolute follow-up, none if the target returns to the sent value. Deliver the reply just before Alt-Tab, Cancel or a missed input sample in the same update. Require no follow-up. Lose a reply or change the fit. No replay. Ignore all wheel input during Copy. |
+| Tool first | Starting with the item, select, adjust, verify, copy, clear, reselect, cancel and recover without chat. Test partial and multiple notches, rapid reversals away from a zero wheel total, Shift transitions, wheel plus click, remapped Look Around, gamepad-last state and wheel-free controls. Paste and cancel a grid preview in both Ground states. No unintended Ground action, toolbar change, zoom, chat or clipboard write. |
+| Input reset | Simulate positive and negative counters returning to zero, including one notch, a large spin and partial input. Disable and restore input. Alt-Tab to an editor after Copy and during B. Exercise both observed and missed reset updates. On reset or an ambiguous return to zero require unchanged draft, no trailing send, feedback and a neutral update before fresh input. Accept a real reversal to zero only with independent evidence from 4b. |
+| Pending wheel | Delay a B reply by 21 updates. Spin in both directions away from a zero wheel total. Require one in-flight request and at most one latest absolute follow-up, none if the target returns to the sent value. Deliver the reply just before Alt-Tab, Cancel or a missed input sample in the same update. Require no follow-up. A pre-reply sample alone cannot authorize a send. Lose a reply or change the fit. No replay. Ignore all wheel input during Copy. |
 | Shared draft | Count zero messages, casts or terrain queries for an ordinary C adjustment. Use chat Copy after tool changes and the tool after a typed trial. Change drafts back to the same value while an older reply is in transit. Confirm no stale write. |
 | Fit delivery | Measure a compact C reply for 63 small grids and test larger tracked definitions. Combine maximum UTF-8 labels, 64 members, eight marks and 64 dots. Check C, thinned C, B and mandatory overflow. Reject inconsistent counts, truncated frames and trailing bytes. Test a non-reusable early Copy rejection, stale refresh and stale C Copy beside a superseded reply. |
 | Selection | Tracked silo at −1.5 m, untracked paste with nondefault world burial, live rover, wheel roll, narrow footprint, moving and embedded groups. A parked rover with small pose and fit jitter copies on the first press. Test both sides of the motion threshold and a rule change within tolerance. |
 | Wheels | Check the six-wheel cart, bare terrain, slope, deck above terrain, mixed surfaces, a lifted wheel, ambiguous underside, tread retry and more than eight wheels. Verify marker ownership and endpoints, partial coverage and removal on movement. Compare standing results with markers enabled and disabled. |
 | Recovery | Reject queued splits, merges and mechanical attach or detach even if the hit grid ID survives. Lose a B reply after the server advances. Deliver late results after Cancel and Clear. No double step, restored trial or stale copy. Move away and back while Measure is active, or lose replication while pending. Require refresh and review before Copy. |
 | Scheduling | Run alongside a director job with default and low budgets. Check same-author Busy, typed Measure during a pending Ground step, and unload with active and queued work. Require zero remaining watches, callbacks and jobs. |
-| Delivery | Host and guest match for the same request. Exercise competing authors, queue saturation, malformed and reordered packets, changing access, reconnect, timeout, reinspection, stale Copy, unavailable clipboard and races with reports and pins. Verify private output. |
+| Delivery | In Step 4 compare direct host and loopback guest for the same request. Exercise competing authors, queue saturation, malformed and reordered packets, changing access, reconnect, timeout, reinspection, stale Copy, unavailable clipboard and races with reports and pins. Verify private output. |
 | HUD | Inspect, adjust, copy, clear, switch away and back. The previous Measure parent and placement survive. Test an unassigned, remapped and conflicting Reload, a held button, typing, lost focus, hidden HUD, missing grid, no planet, bright terrain and deck markers. Exercise 1920 × 1080 and 3440 × 1440 at 100%. |
 | Negative checks | In scratch, deliberately lose an extremum, bypass stale Copy rejection, accept a wrong peer, change a tilt sign, evaluate the old fit against the new box, replay one wheel delta and ignore a draft generation. Catch each fault and record a clean rerun. |
 
@@ -694,14 +881,17 @@ In Torch compare the preview with an independent planner invocation at
 the same site and heading. Log sample counts, maximum work per tick and
 wall time, including cancellation. Separate initial placement from any
 observed physics drift. Check identical grids and inventories before
-and after inspection. Include guest delivery and server-only execution.
+and after inspection. Step 4 covers loopback guest delivery and
+server-only execution. A loopback fixture measures delivery to the
+client state only. It cannot establish replication or display latency.
 
-Measure Inspect, adjustment and Copy to usable display separately
-on host and guest. Report median, 95th percentile and worst in ticks
-and milliseconds for idle and queued trials, including B. Record calls,
-bytes and frame intervals. Require same-update evaluation for C on
-unchanged targets. Investigate repeatable Inspect or Copy stalls before
-sign-off. Keep the original diagnostic score intact.
+Measure Inspect, adjustment and Copy to usable display on the host
+in Step 4 and on a separate guest at phase closeout. Report median,
+95th percentile and worst in ticks and milliseconds for idle and
+queued trials, including B. Record calls, bytes and frame intervals.
+Require same-update evaluation for C on unchanged targets. Investigate
+repeatable Inspect or Copy stalls before signing off each path.
+Keep the original diagnostic score intact.
 
 Run the [full suite and evidence checks](2026-12-15-phase-11-handoff.md#evidence-and-player-testing)
 on the isolated dev server. Archive both run IDs, reports, matching logs,
@@ -711,10 +901,15 @@ Confirm one notch, a quick spin, Shift fine control and wheel-free
 adjustment on the silo, then test a rover and a deck from standing
 height. Paste the attribute and verify the displayed value. Check
 switching and daylight visibility of distinct planner dots and wheel
-ticks beside tyres. Then test optional chat and mixed input. Test
-guest behavior on a separately approved player package when available.
-Record simulations and gaps including physical slope replay. No
-Workshop update is part of this plan.
+ticks beside tyres. Then test optional chat and mixed input. Record
+simulations and gaps including physical slope replay.
+
+At phase closeout require a separate guest with independently replicated
+grids on a separately approved player package. Check both modes, motion
+while hidden, reconnect, private delivery, timings and a real paste.
+Keep [multiplayer acceptance open](2026-12-15-phase-11-handoff.md#open-player-checks)
+until then. Loopback and timing probes cannot close it. No Workshop
+update is part of this plan.
 
 Update the author guide, design, implementation notes and handoff with
 the final controls, limits and evidence. Follow the [working agreement](2026-12-15-phase-11-handoff.md#working-agreement)

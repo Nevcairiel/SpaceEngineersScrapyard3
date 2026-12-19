@@ -1,10 +1,11 @@
 # Scrapyard handoff — Phase 11
 
-**19 December 2026 · Phase 11, Task 13 · Resume at step 4.**
+**19 December 2026 · Phase 11, Task 13 · Resume at step 4a.**
 Hendrik approved step 3. Commit `f3e211c` on local `master` adds
 [Ground delivery and tests](#step-3--ground-delivery-and-tests).
 Fable reviewed the first version. Astra approved the fixes and six
-regression cases. Nothing was pushed or published.
+regression cases. Master was pushed through `77ba06e`. No Workshop
+update was published.
 
 `/sy ground` is wired into the session. The handheld Ground controls
 and drawing are still ahead. The last tested local meter was build 20
@@ -14,10 +15,13 @@ a separate diagnostic. Both Torch servers are stopped. Keep the
 
 ## Step 4 — Controls, drawing and wheel motion
 
-Follow [controls and drawing](2026-12-18-phase-11-task-13-ground-contact.md#4-integrate-controls-and-drawing).
-The handheld tool is primary. Chat is optional. Extend `ToolControls`,
-`AuthoringTool`, `ToolHud` and session input. Replace the placeholder
-toggle with Select and Adjust. Use the existing `GroundClient` draft.
+Begin implementation once Hendrik has approved the
+[Step 4 amendment](2026-12-18-phase-11-task-13-ground-contact.md#4-integrate-controls-and-drawing)
+and it is committed. Start with
+[4a input tests](2026-12-18-phase-11-task-13-ground-contact.md#4a-engine-input-rules-and-regression-tests),
+then run the stock-client input probe in 4b. Keep handheld Ground
+disabled in production through both. Connect controls and the HUD in
+4c, then handle world drawing and wheel motion in 4d.
 
 **Start with Fable’s finding 5.** Test the input rules before connecting
 the tool. `GroundClient.Tool` currently accepts Cancel and Clear during
@@ -25,7 +29,10 @@ a typed request. A typed Measure only cancels a pending Ground Copy.
 
 - While a typed request is pending, show waiting and ignore
   all handheld input. Allow handheld Clear only while idle. Typed
-  Clear must still cancel pending work and invalidate late replies.
+  Clear must still cancel pending work for its tool. A syntax error
+  alone withdraws clipboard permission, preserving non-copy work.
+- Process Ground Cancel before either Ground update. Keep Measure
+  picks, toggles and placement at their existing point in the tick.
 - During a handheld request accept only a fresh, unmodified right-click
   for Cancel. In mode B, scrolling during an adjustment may update the
   single queued target. A valid typed Measure must also cancel handheld
@@ -39,8 +46,9 @@ a typed request. A typed Measure only cancels a pending Ground Copy.
 - On a stock client check wheel direction and units, focus resets,
   Shift-click alternatives and paste conflicts. Follow the
   [acceptance checks](2026-12-18-phase-11-task-13-ground-contact.md#acceptance-and-evidence)
-  for both screen sizes, timings in C and B, a real clipboard paste
-  and a separate guest with independently replicated grids.
+  for both screen sizes, host timings in C and B and a real clipboard
+  paste. Step 4 uses a loopback guest for delivery. Keep the
+  [separate guest check](#open-player-checks) open for phase closeout.
 
 **Investigate the unexplained `Moved` notice.** In the first regression
 run (`Suite-20261219-092343`), the selected dirt rover passed the wheel
@@ -813,6 +821,22 @@ which replaced `Feedback-03`. The example `3856055153` and probe
   for light HUD and third-person gaps and [diagnostics](../Scrapyard-Implementation-Notes.md#phase-11-task-6-diagnostics-and-logging)
   for issue wording and placement traces. Review remaining checks at
   [closeout](2026-12-14-phase-11-authoring-and-settings.md#task-16--stock-client-acceptance-and-closeout).
+- **Task 13 multiplayer at phase closeout.** Use a separately approved
+  player package with a guest whose grids replicate independently.
+  Verify C and B, hidden motion, reconnect, private results, timings
+  to usable display and a real clipboard paste. Loopback and the
+  diagnostic probe cannot establish these results.
+
+## Before public release
+
+Investigate the authoring tool's shared `myobjectbuilder_welder`
+subtype on `PhysicalGunObject` and `HandToolBase`. Check for definition
+collisions and accidental recognition or hiding of another mod's tool.
+Evaluate a unique SY subtype that preserves the one-handed grip,
+movement and first-person visibility without a conflicting vanilla
+animation controller override. Cover saved inventory and toolbar
+migration, admin visibility and both mod load orders. This is separate
+from Step 4. No rename is planned yet.
 
 ## Working agreement
 
