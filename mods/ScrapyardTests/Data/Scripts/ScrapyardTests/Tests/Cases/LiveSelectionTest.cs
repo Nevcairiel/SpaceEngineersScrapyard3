@@ -27,7 +27,7 @@ namespace Scrapyard.Tests.Cases
     public sealed class LiveSelectionTest : IGameTest, IAbandonableGameTest
     {
         public string Name => "live-selection";
-        public int TimeoutTicks => 660;
+        public int TimeoutTicks => 710;
         private readonly List<IMyCubeGrid> _owned = new List<IMyCubeGrid>();
         private readonly Dictionary<string, IMyCubeGrid> _grids = new Dictionary<string, IMyCubeGrid>();
         private GameDirectorWorld _planets;
@@ -35,6 +35,10 @@ namespace Scrapyard.Tests.Cases
         private GroundService _ground;
         private GroundDraft _draft;
         private string _groundCopy;
+        private GroundClient _delivery;
+        private GroundServer _transport;
+        private MeasureServer _measureTransport;
+        private int _packetSize;
         private GroundReply _reply;
         private SelectionLoss _lost;
         private int _calls, _peak, _reductions;
@@ -84,8 +88,10 @@ namespace Scrapyard.Tests.Cases
                 if (context.Tick == 456) SelectedWheelSpin();
                 if (context.Tick >= 465 && context.Tick <= 605) ParkedCopy("cart", context.Tick - 465);
                 if (context.Tick > 605 && context.Tick <= 635) MovedCart(context.Tick - 605);
-                if (context.Tick == 635) Cleanup();
-                if (context.Tick < 640) return GameTestStatus.Running;
+                if (context.Tick >= 636 && context.Tick <= 656) DeliverGround(false, context.Tick - 636);
+                if (context.Tick >= 657 && context.Tick <= 677) DeliverGround(true, context.Tick - 657);
+                if (context.Tick == 677) Cleanup();
+                if (context.Tick < 682) return GameTestStatus.Running;
                 foreach (var grid in _owned) Require(grid.Closed || grid.MarkedForClose, "Fixture grid survived");
                 return GameTestStatus.Passed;
             }
@@ -105,6 +111,9 @@ namespace Scrapyard.Tests.Cases
 
         private void Cleanup()
         {
+            _delivery?.Unload();
+            _transport?.Unload();
+            _measureTransport?.Unload();
             _draft?.Lose();
             _ground?.Unload();
             _service?.Unload();
@@ -336,6 +345,65 @@ namespace Scrapyard.Tests.Cases
                     " client hid preview, server Moved, refreshed for review");
             }
             Require(_groundCopy == "GroundOffset=\"0.25\"", "Moved cart wrote again");
+        }
+
+        // A loopback guest exercises the real encoder, decoder and a separate
+        // live binding. The fixture supplies the connection and clipboard.
+        private void DeliverGround(bool guest, int tick)
+        {
+            if (tick == 0)
+            {
+                _delivery?.Unload();
+                _transport?.Unload();
+                _measureTransport?.Unload();
+                _groundCopy = null;
+                _packetSize = 0;
+                var player = new object();
+                var peer = new Scrapyard.Engine.Reports.ReportPeer(Guid.NewGuid());
+                var access = new SelectionAccess(() => 1, () => true, id => player,
+                    id => id == 1 || id == 2, id => peer);
+                var world = new SelectionWorld(access, _planets);
+                var selection = new SelectionService(world, ScrapyardSession.Content, new ClusterTable());
+                var service = new GroundService(selection, world.GroundAt,
+                    new Scrapyard.Engine.Settings.WorldSettings { SamplesPerTick = 3 });
+                _measureTransport = new MeasureServer(selection, id => peer, id => true, id => false,
+                    access.Guest, (id, bytes) => false, ex => { throw ex; });
+                _transport = new GroundServer(service, _measureTransport, access, id => peer, id => true,
+                    id => false, (id, bytes) =>
+                    {
+                        Require(guest && id == 2 && bytes.Length <= 4096, "Wrong Ground recipient or size");
+                        _packetSize = bytes.Length;
+                        _delivery.Receive(bytes, true);
+                        return true;
+                    }, ex => { throw ex; });
+                _delivery = new GroundClient(new SelectionWorld(null, null),
+                    guest ? null : (Func<GroundTicket, bool>)_transport.Local, () => peer.Key,
+                    () => player, () => true, () => Wheel("cart"),
+                    bytes => { _transport.Receive(2, false, 1, bytes); return true; },
+                    text => { }, xml => _groundCopy += xml, () => { }, () => { },
+                    () => new ToolFocus { Visible = true, Body = player, Item = player });
+                _transport.Direct = bytes => { _packetSize = bytes.Length; _delivery.Direct(bytes); };
+                _delivery.Request(new Scrapyard.Engine.Commands.AdminCommand { Offset = 0.25f }, null);
+            }
+            _delivery.Update();
+            _transport.Update();
+            _measureTransport.Update();
+            var draft = _delivery.Draft;
+            if (tick == 10)
+            {
+                Require(draft.Local && draft.Visible && draft.View.Offset == 0.25f && _groundCopy == null,
+                    "Ground delivery inspection " + guest + " " + _packetSize + " " + _delivery.Feedback);
+                for (int i = 0; i < 6; i++) Require(draft.Marker(i)?.Hit != null, "Missing delivered wheel " + i);
+                _delivery.Tool(GroundAction.Adjust, 1);
+                Require(draft.View.Offset == 0.5f && !draft.Pending, "Ground local step");
+                _delivery.Request(new Scrapyard.Engine.Commands.AdminCommand { Ground = GroundAction.Copy }, null);
+            }
+            if (tick != 20) return;
+            Require(draft.Visible && !draft.Pending && draft.Decision == GroundDecision.Verified &&
+                _groundCopy == "GroundOffset=\"0.5\"", "Ground delivery Copy " + guest + " " + _delivery.Feedback);
+            MyLog.Default.WriteLineAndConsole("ScrapyardTests: live-selection Ground " +
+                (guest ? "loopback guest" : "direct host") + " six hits, adjusted locally, verified " +
+                _groundCopy + " bytes=" + _packetSize);
         }
 
         private void CheckWheels(string name, SurfaceKind kind)

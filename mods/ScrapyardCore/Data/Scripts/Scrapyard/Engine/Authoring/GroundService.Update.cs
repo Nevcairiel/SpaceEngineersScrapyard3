@@ -236,7 +236,10 @@ namespace Scrapyard.Engine.Authoring
             }
             catch (Exception ex)
             {
+                // Keep the known wheel count even if the ray survey failed.
+                // No contact or clearance can be inferred from this result.
                 wheels = new WheelSurvey { Incomplete = true };
+                foreach (var grid in group.Grids) wheels.Total += grid.Wheels.Count;
                 Fault?.Invoke(ex);
             }
             if (!Valid(work)) return;
@@ -258,6 +261,7 @@ namespace Scrapyard.Engine.Authoring
             var decision = Decide(work, trial);
             var motion = decision == GroundDecision.Verified || job.Reused
                 ? target.Current.Motion : job.Anchor.Motion;
+            if (job.Reused) job.Trace = target.Current.Trace;
             var next = new Baseline(work.Picking ? revision : target.Current.Trial, revision, trial, job, motion);
             target.Current = next;
             target.Moved = target.NeedsRefresh = false;

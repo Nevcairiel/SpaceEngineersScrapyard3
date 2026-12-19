@@ -35,12 +35,16 @@ namespace Scrapyard.Engine.Authoring
         private readonly Func<bool> _canDeliver;
         private readonly Action<string> _write;
         private GroundAnchor _anchor;
+        private GroundMotion _motion;
+        private readonly IGroundReader _reader;
+        public GroundReply Snapshot { get; private set; }
         private LivePiece _identity;
         private GroundPrediction _displayed;
         private StandingFit _fit;
 
         public GroundDraft(IGroundReader reader, Func<bool> canDeliver, Action<string> write)
         {
+            _reader = reader;
             _binding = new GroundBinding(reader);
             _canDeliver = canDeliver;
             _write = write;
@@ -109,6 +113,7 @@ namespace Scrapyard.Engine.Authoring
             {
                 _binding.Stop();
                 View = null;
+                Snapshot = null;
                 _fit = null;
             }
             else Lose();
@@ -131,7 +136,7 @@ namespace Scrapyard.Engine.Authoring
 
         private GroundRequest? Begin(GroundRequest request)
         {
-            if (request.Action == GroundAction.Refresh && !_binding.WaitForRefresh(_identity, _anchor.Motion))
+            if (request.Action == GroundAction.Refresh && !_binding.WaitForRefresh(_identity, _motion))
                 return null;
             request.Number = ++_number;
             if (request.Action != GroundAction.Inspect)
@@ -175,6 +180,8 @@ namespace Scrapyard.Engine.Authoring
             _binding.Stop();
             _identity = null;
             _anchor = null;
+            _motion = null;
+            Snapshot = null;
             _displayed = null;
             Review = false;
             Decision = GroundDecision.Preview;
@@ -268,6 +275,16 @@ namespace Scrapyard.Engine.Authoring
 
             // A stale revision can recover an offset, never a new pose anchor.
             if (stale && _binding.Temporary) _binding.Stop();
+            if (!stale && reply.MemberWheels != null)
+            {
+                var a = reply.Anchor;
+                try
+                {
+                    reply.Motion = reply.Reused || reply.Decision == GroundDecision.Verified ? _motion :
+                        new GroundMotion(reply.Identity, a.World, a.Reference, a.Box, a.Static, reply.MemberWheels, reply.Wheels, _reader);
+                }
+                catch (ArgumentException) { RequireRefresh(); return false; }
+            }
             if (!stale && !_binding.Bind(reply))
             {
                 RequireRefresh();
@@ -275,6 +292,8 @@ namespace Scrapyard.Engine.Authoring
             }
             _identity = reply.Identity;
             _anchor = reply.Anchor;
+            if (!stale) _motion = reply.Motion;
+            Snapshot = reply;
             NeedsRefresh = !reply.Reusable || !_binding.Bound;
             _fit = deliverFit && !NeedsRefresh ? reply.Fit : null;
             if (_fit != null && !Agrees(reply))

@@ -1,7 +1,9 @@
 using System;
 using System.Text;
 using Sandbox.ModAPI;
+using Scrapyard.Engine.Authoring;
 using Scrapyard.Engine.Commands;
+using Scrapyard.Engine.Reports;
 using Scrapyard.Engine.Hud;
 using VRage.Utils;
 using VRageMath;
@@ -26,14 +28,9 @@ namespace Scrapyard.Game.Commands
         private Vector2 _viewport, _extent;
         public RectangleF AlertBounds { get; private set; }
 
-        public Action<AdminCommand> Copy
+        internal void BindAuthoring(GroundClient ground, MeasureClient measure, ReportClient reports)
         {
-            set { _chat.Copy = value; }
-        }
-
-        public Action<AdminCommand, string> Measure
-        {
-            set { _chat.Measure = value; }
+            _chat.BindAuthoring(ground, measure, reports);
         }
 
         public CommandClient(Func<long> tick)

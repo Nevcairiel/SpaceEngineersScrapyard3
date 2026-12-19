@@ -43,6 +43,8 @@ namespace Scrapyard.Engine.Commands
         public CommandForm Form;
         public bool Copy => Form != null && Form.Copy;
         public MeasureAction Measure;
+        public GroundAction Ground;
+        public float? Offset;
         public CommandField Inspect;
         // null for a whole definition, zero for an anchor, otherwise one-based.
         public int? Slot;
@@ -82,13 +84,13 @@ namespace Scrapyard.Engine.Commands
 
         public static bool TryParse(CommandCatalogue catalogue, string text, out AdminCommand command, out string error)
         {
-            bool measure;
-            return TryParse(catalogue, text, out command, out error, out measure);
+            CommandKind? route;
+            return TryParse(catalogue, text, out command, out error, out route);
         }
 
-        internal static bool TryParse(CommandCatalogue catalogue, string text, out AdminCommand command, out string error, out bool measure)
+        internal static bool TryParse(CommandCatalogue catalogue, string text, out AdminCommand command, out string error, out CommandKind? route)
         {
-            measure = false;
+            route = null;
             command = null;
             error = null;
             if (text == null)
@@ -103,7 +105,7 @@ namespace Scrapyard.Engine.Commands
             }
 
             List<Word> words = Words(trimmed.Substring(Prefix.Length), out error);
-            measure = words.Count != 0 && !words[0].Quoted && catalogue.Find(words[0].Text)?.Kind == CommandKind.Measure;
+            if (words.Count != 0 && !words[0].Quoted) route = catalogue.Find(words[0].Text)?.Kind;
             if (error == null)
                 command = Read(catalogue, words, out error);
             if (error == null)
@@ -234,6 +236,26 @@ namespace Scrapyard.Engine.Commands
                     command.Setting = SettingsCatalogue.Find("Logging.Debug");
                     command.SettingValue = state == CommandField.On ? "true" : "false";
                     return command;
+                case CommandKind.Ground:
+                    if (words.Count == 1) return command;
+                    if (words.Count == 2 && !words[1].Quoted)
+                    {
+                        var field = words[1].Option(definition);
+                        float offset;
+                        if (field == CommandField.Copy || field == CommandField.Clear)
+                        {
+                            command.Ground = field == CommandField.Copy ? GroundAction.Copy : GroundAction.Clear;
+                            command.Form = definition.Form(field == CommandField.Copy ? 1 : 2);
+                            return command;
+                        }
+                        if (GroundOffset.TryRead(words[1].Text, out offset))
+                        {
+                            command.Offset = offset;
+                            return command;
+                        }
+                    }
+                    error = "Use " + definition.FirstSyntax + ", copy or clear";
+                    return null;
                 case CommandKind.Measure:
                     return ReadMeasure(definition, words, command, out error);
                 case CommandKind.Show:

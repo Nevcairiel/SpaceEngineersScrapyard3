@@ -423,11 +423,24 @@ namespace Scrapyard.Engine.Authoring
         }
 
         // Retain identifiers only. The frame, velocities and block data are sampled again.
+        // Remote drafts compare member order within a server trial. Prefab
+        // indices and provenance never travel back as selection authority.
+        internal static LivePiece Received(long[] ids, long hit, long reference, FrameSource source,
+            FrameNotice notice, string name, string hitName, string referenceName)
+        {
+            return new LivePiece
+            {
+                _ids = ids, _indices = new int[ids.Length], Hit = hit, Reference = reference,
+                Source = source, Notice = notice, Name = name, HitName = hitName, ReferenceName = referenceName
+            };
+        }
+
         internal LivePiece Identity()
         {
             return new LivePiece
             {
                 _ids = _ids, _indices = _indices, Hit = Hit, Cell = Cell, Block = Block,
+                Name = Name, HitName = HitName, ReferenceName = ReferenceName, Notice = Notice, PrefabGroups = PrefabGroups,
                 Key = Key, OwnerKey = OwnerKey, Component = Component, Reference = Reference,
                 Cluster = Cluster, Piece = Piece, Source = Source
             };

@@ -111,6 +111,38 @@ namespace Scrapyard.Engine.Authoring
         internal readonly Vector3D Site;
         internal readonly long Planet;
 
+        internal MatrixD World => _world;
+        internal MatrixD Reference => _reference;
+        internal BoundingBox Box => _box;
+        internal bool Static => _static;
+        internal float MaxSlope => _slope;
+        internal float MaxVariation => _variation;
+        internal float Burial => _burial;
+        internal int Eligible => _eligible;
+        private readonly int _eligible;
+
+        // A remote anchor has no planet handle or server-owned grid mapping.
+        // SamePlacement still checks the displayed rules, frame and verdict.
+        internal GroundAnchor(long planet, Vector3D site, MatrixD world, MatrixD reference,
+            BoundingBox box, bool stationary, float slope, float variation, float burial,
+            float effective, int eligible, GroundMotion motion)
+        {
+            Planet = planet;
+            Site = site;
+            _world = world;
+            _reference = reference;
+            _box = box;
+            _static = stationary;
+            _slope = slope;
+            _variation = variation;
+            _burial = burial;
+            _effective = effective;
+            _eligible = eligible;
+            Motion = motion;
+            _indices = new int[0];
+            _boxes = new BoundingBox[0];
+        }
+
         internal GroundAnchor(GroundTrial trial, LivePiece piece, LiveGroup group, PlanetGround planet)
         {
             Site = trial.Site;
@@ -132,6 +164,7 @@ namespace Scrapyard.Engine.Authoring
             BoundingBox box;
             while (_static && PieceStand.NextSmall(trial.Measure, ref index, out box)) count++;
             if (count > (StandingPreview.MostCalls - 2) / 9) throw new InvalidOperationException("Too many grids.");
+            _eligible = count;
             _indices = new int[count];
             _boxes = new BoundingBox[count];
             index = 0;
@@ -155,7 +188,8 @@ namespace Scrapyard.Engine.Authoring
             if (other == null || _terrainToken != other._terrainToken || Planet != other.Planet ||
                 _centre != other._centre || _step != other._step || _radius != other._radius ||
                 _static != other._static || _slope != other._slope || _variation != other._variation ||
-                _burial != other._burial || _effective != other._effective || _indices.Length != other._indices.Length ||
+                _burial != other._burial || _effective != other._effective || _eligible != other._eligible ||
+                _indices.Length != other._indices.Length ||
                 !GroundMotion.Close(_reference, other._reference) || !GroundMotion.Close(_world, other._world) ||
                 !(Vector3D.Distance(Site, other.Site) <= GroundMotion.Metres) ||
                 !SameBox(_box, other._box, other._world, false) ||

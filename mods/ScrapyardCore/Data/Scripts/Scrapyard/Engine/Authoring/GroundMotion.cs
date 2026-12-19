@@ -20,6 +20,7 @@ namespace Scrapyard.Engine.Authoring
         public Vector3I? Wheel;
         public Vector3D Axis;
         public BoundingBox Cells;
+        public BoundingBox? LocalBox;
         public Vector3D Hub => Vector3D.Transform((Vector3D)Cells.Center, World);
         internal Vector3D Axle => Vector3D.TransformNormal(Axis, World);
 
@@ -94,6 +95,62 @@ namespace Scrapyard.Engine.Authoring
                     var box = piece.Pose.Measure.Grids[i].Box;
                     if (box.HasValue) bounds.Include(new BoundingBoxD(box.Value.Min, box.Value.Max));
                 }
+            }
+            _fixed = bounds;
+        }
+
+        internal Vector3I? Wheel(int index) => _members[index].Wheel;
+
+        // The server retains every pose. Guests know the reference transform
+        // and capture the other members when replication first allows a bind.
+        internal GroundMotion(LivePiece piece, MatrixD world, MatrixD reference, BoundingBox box,
+            bool isStatic, Vector3I?[] wheels, WheelSurvey survey, IGroundReader reader)
+        {
+            _world = world;
+            _box = box;
+            _live = piece.Source == FrameSource.Live;
+            _static = isStatic;
+            _members = new GroundBody[piece.Count];
+            _ids = new long[piece.Count];
+            _localBoxes = new BoundingBox?[piece.Count];
+            var bounds = BoundingBoxD.CreateInvalid();
+            Stationary = true;
+            for (int i = 0; i < piece.Count; i++)
+            {
+                _ids[i] = piece.Member(i);
+                GroundBody body;
+                if (!reader.Read(_ids[i], wheels[i], out body) || !body.Stationary(wheels[i].HasValue))
+                    throw new ArgumentException("Waiting for stationary grids.");
+                if (_ids[i] == piece.Reference)
+                {
+                    _reference = i;
+                    if (!Close(reference, body.World)) throw new ArgumentException("Reference moved.");
+                    body.World = reference;
+                }
+                if (wheels[i].HasValue)
+                {
+                    // A hub may move inside the chassis without changing the
+                    // footprint. Do not anchor to an old replicated pose.
+                    foreach (var mark in survey.Readings)
+                    {
+                        if (mark.Grid != _ids[i]) continue;
+                        var size = body.Cells.Size;
+                        double radius = Math.Max(size.X, Math.Max(size.Y, size.Z)) * 0.5;
+                        if (body.Wheel != mark.Cell || radius != mark.Radius ||
+                            !(Vector3D.Distance(body.Hub, mark.Hub) <= Metres))
+                            throw new ArgumentException("Waiting for the wheel position.");
+                    }
+                }
+                else
+                {
+                    body.Wheel = null;
+                    if (_live && body.LocalBox.HasValue)
+                    {
+                        _localBoxes[i] = body.LocalBox;
+                        bounds.Include(TransformBox(body.LocalBox.Value, body.World, world));
+                    }
+                }
+                _members[i] = body;
             }
             _fixed = bounds;
         }

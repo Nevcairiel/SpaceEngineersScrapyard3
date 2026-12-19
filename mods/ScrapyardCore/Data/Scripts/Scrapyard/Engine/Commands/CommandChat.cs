@@ -1,4 +1,6 @@
 using System;
+using Scrapyard.Engine.Authoring;
+using Scrapyard.Engine.Reports;
 
 namespace Scrapyard.Engine.Commands
 {
@@ -14,8 +16,9 @@ namespace Scrapyard.Engine.Commands
         private readonly Action<string, string> _display;
         private readonly Action<Exception> _failed;
         private bool _asked;
+        public Action Invalid;
         public Action<AdminCommand> Copy;
-        public Action<AdminCommand, string> Measure;
+        public Action<AdminCommand, string> Measure, Ground;
 
         public CommandChat(Func<byte[], bool> send, Action<string, string> display, Action<Exception> failed)
         {
@@ -24,21 +27,51 @@ namespace Scrapyard.Engine.Commands
             _failed = failed;
         }
 
+        // All clipboard producers must agree on which command is current,
+        // even when a syntax error is routed to the text command channel.
+        public void BindAuthoring(GroundClient ground, MeasureClient measure, ReportClient reports)
+        {
+            Invalid = () =>
+            {
+                ground.CancelCopy();
+                measure.CancelCopy();
+                reports.Cancel();
+            };
+            Ground = ground.Request;
+            Measure = (command, error) =>
+            {
+                ground.CancelCopy();
+                measure.Request(command, error);
+            };
+            Copy = command =>
+            {
+                ground.CancelCopy();
+                measure.CancelCopy();
+                reports.Request(command);
+            };
+        }
+
         public void Entered(string text, ref bool sendToOthers)
         {
             AdminCommand command;
             string error;
-            bool measure;
-            if (!AdminCommands.TryParse(CommandCatalogue.Default, text, out command, out error, out measure) && error == null)
+            CommandKind? route;
+            if (!AdminCommands.TryParse(CommandCatalogue.Default, text, out command, out error, out route) && error == null)
                 return;
 
             sendToOthers = false;
-            if (measure && Measure != null)
+            if (error != null) Invalid?.Invoke();
+            if (route == CommandKind.Ground && Ground != null)
+            {
+                Ground(command, error);
+                return;
+            }
+            if (route == CommandKind.Measure && Measure != null)
             {
                 Measure(command, error);
                 return;
             }
-            if (!measure && command != null && command.Copy && Copy != null)
+            if (route != CommandKind.Measure && route != CommandKind.Ground && command != null && command.Copy && Copy != null)
             {
                 Copy(command);
                 return;

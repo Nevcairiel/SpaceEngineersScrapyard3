@@ -71,6 +71,7 @@ namespace Scrapyard.UnitTests.Authoring
             {
                 var member = Parent?.Grids.FirstOrDefault(x => x.Id == id);
                 body = member == null ? default : GroundBody.From(member);
+                if (member != null && !wheel.HasValue) body.LocalBox = GridBoxes.Of(member.Data, null);
                 return !MissingBody && member != null && (!wheel.HasValue || body.Wheel == wheel);
             }
             public bool Support(SurfaceHit hit, out GroundBody body) => Floors.TryGetValue(hit.Id, out body);
@@ -169,7 +170,8 @@ namespace Scrapyard.UnitTests.Authoring
         protected Action _beforeCopy;
         protected Guid Connection => _world.Peer.Key;
 
-        protected void StartDelivery(bool local = false, SelectionService service = null, Action<Exception> fault = null)
+        protected void StartDelivery(bool local = false, SelectionService service = null, Action<Exception> fault = null,
+            Action cancelGround = null)
         {
             _world.Online = true;
             _world.Peer = new ReportPeer(Guid.NewGuid());
@@ -190,7 +192,7 @@ namespace Scrapyard.UnitTests.Authoring
                 () => { _pictures++; return _missing ? (SelectionRay?)null : _ray; },
                 bytes => { _sent.Add(bytes); return !_sendFails; }, _lines.Add,
                 xml => { _beforeCopy?.Invoke(); if (_clipboardError) throw new Exception(); _copies.Add(xml); },
-                _notifications.Add, _reports.Cancel);
+                _notifications.Add, () => { cancelGround?.Invoke(); _reports.Cancel(); });
             if (local)
             {
                 _server.LocalLoss = _client.Lost;

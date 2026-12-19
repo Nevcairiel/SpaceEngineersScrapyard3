@@ -59,11 +59,6 @@ namespace Scrapyard.Game
                     _client.Display, MyClipboardHelper.SetClipboard,
                     text => MyAPIGateway.Utilities.ShowNotification(text, 5000, "White"));
                 StartMeasureClient();
-                _client.Copy = command =>
-                {
-                    _measureClient.CancelCopy();
-                    _reportClient.Request(command);
-                };
             }
             if (_server)
                 _reportServer = new ReportServer(id => _link?.Server?.ReportsFor(id),
@@ -75,6 +70,7 @@ namespace Scrapyard.Game
         private bool ReportAdmin(ulong id)
         {
             if (MyAPIGateway.Session.IsUserAdmin(id)) return true;
+            _groundServer?.Revoke(id);
             _measureServer?.Revoke(id);
             return false;
         }
@@ -102,6 +98,12 @@ namespace Scrapyard.Game
             if (_server && sender == 0) { ZeroReportRefusals++; return; }
             try
             {
+                if (GroundWire.Family(bytes))
+                {
+                    if (_server) _groundServer?.Receive(sender, fromServer, HostPlayer(), bytes);
+                    else _groundClient?.Receive(bytes, fromServer);
+                    return;
+                }
                 if (MeasureWire.Family(bytes))
                 {
                     if (_server) _measureServer?.Receive(sender, fromServer, HostPlayer(), bytes);
@@ -138,6 +140,9 @@ namespace Scrapyard.Game
 
         private void StopReports()
         {
+            try { _groundClient?.Unload(); }
+            catch (Exception e) { _toolGuard.Caught(e, _updates); }
+            _groundClient = null;
             try { _measureClient?.Unload(); }
             catch (Exception e) { _toolGuard.Caught(e, _updates); }
             try { _reportClient?.Unload(); }

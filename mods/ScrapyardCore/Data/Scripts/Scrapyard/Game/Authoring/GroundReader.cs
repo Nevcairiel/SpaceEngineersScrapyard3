@@ -38,7 +38,13 @@ namespace Scrapyard.Game.Authoring
             body.World = grid.WorldMatrix;
             body.Linear = grid.Physics.LinearVelocity;
             body.Angular = grid.Physics.AngularVelocity;
-            if (!wheel.HasValue) return true;
+            if (!wheel.HasValue)
+            {
+                var extent = new Vector3(grid.GridSize * 0.5f);
+                body.LocalBox = new BoundingBox(new Vector3(grid.Min) * grid.GridSize - extent,
+                    new Vector3(grid.Max) * grid.GridSize + extent);
+                return true;
+            }
             var block = grid.GetCubeBlock(wheel.Value);
             if (block == null || !(block.FatBlock is IMyWheel) || block.Min != wheel.Value ||
                 grid.Min != block.Min || grid.Max != block.Max) return false;

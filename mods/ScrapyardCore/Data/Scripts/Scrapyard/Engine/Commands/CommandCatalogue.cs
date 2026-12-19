@@ -255,6 +255,14 @@ namespace Scrapyard.Engine.Commands
                     new CommandForm(new CommandGroup("clear", null, Keyword(CommandField.Clear, "clear", "Forget the parent."))) });
             yield return new CommandDefinition(CommandKind.Tool, "tool", 13, "Get the SY Authoring Tool.",
                 "Add one tool to your character inventory.", new CommandGroup[0], new[] { "/sy tool" }, "G > Character Tools. LMB parent then child. RMB switches modes. Shift + RMB cycles placement.");
+            yield return new CommandDefinition(CommandKind.Ground, "ground", 14, "Inspect a terrain placement.",
+                "Preview an absolute offset, verify and copy GroundOffset, or clear this trial.",
+                new[] { new CommandGroup("offset", "Use the effective ground offset",
+                    new CommandArgument(CommandField.Offset, null, "metres", "Absolute ground offset.", "m", CommandValue.Double)) },
+                new[] { "/sy ground", "/sy ground -1.75", "/sy ground copy", "/sy ground clear" },
+                alternatives: new[] {
+                    new CommandForm(true, new CommandGroup("copy", null, Keyword(CommandField.Copy, "copy", "Verify and copy the displayed offset."))),
+                    new CommandForm(new CommandGroup("clear", null, Keyword(CommandField.Clear, "clear", "Forget the Ground trial."))) });
             yield return new CommandDefinition(CommandKind.Help, "help", 0, "List command syntax.",
                 "Shows the private command reference.", new CommandGroup[0], new[] { "/sy", "/sy help" }, bare: true);
         }

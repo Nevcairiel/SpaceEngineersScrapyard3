@@ -8,6 +8,7 @@ namespace Scrapyard.Engine.Authoring
         public long Grid;
         public Vector3I Cell;
         public Vector3D Hub;
+        public double Radius;
         public SurfaceHit? Hit;
         // One contact, or every surface used to establish a clearance.
         internal readonly List<SurfaceHit> Surfaces = new List<SurfaceHit>(3);
@@ -45,7 +46,7 @@ namespace Scrapyard.Engine.Authoring
             foreach (var wheel in probes)
             {
                 if (survey.Samples >= MaxColumns || survey.Casts >= MaxCasts) break;
-                var reading = new WheelReading { Grid = wheel.Grid, Cell = wheel.Cell, Hub = wheel.Hub };
+                var reading = new WheelReading { Grid = wheel.Grid, Cell = wheel.Cell, Hub = wheel.Hub, Radius = wheel.Radius };
                 survey._reading = reading;
                 survey.Failure = null;
                 survey._tied = false;

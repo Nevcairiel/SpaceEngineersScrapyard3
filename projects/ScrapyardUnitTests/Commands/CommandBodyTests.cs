@@ -61,6 +61,9 @@ namespace Scrapyard.UnitTests.Commands
                 + "/sy measure [ground | fixed] [as <structure>] (clipboard if exportable)\n"
                 + "/sy measure clear\n"
                 + "/sy tool (G > Character Tools. LMB parent then child. RMB switches modes. Shift + RMB cycles placement.)\n"
+                + "/sy ground [metres]\n"
+                + "/sy ground copy (clipboard)\n"
+                + "/sy ground clear\n"
                 + "Spawn ahead. Repeat defaults to original site.\n"
                 + "Quote IDs with spaces. Mod/Id for duplicates.\n"
                 + "Place = x y z or pasted GPS.";

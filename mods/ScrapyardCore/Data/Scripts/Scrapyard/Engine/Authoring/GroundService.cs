@@ -44,6 +44,7 @@ namespace Scrapyard.Engine.Authoring
         public GroundDecision Decision { get; internal set; }
         public long ExpectedRevision { get; internal set; }
         public GroundAction Action { get; internal set; }
+        internal Vector3I?[] MemberWheels;
         internal GroundAnchor Anchor;
         internal GroundMotion Motion;
 
@@ -71,6 +72,7 @@ namespace Scrapyard.Engine.Authoring
             internal readonly GroundMotion Motion;
             internal readonly StandingFit Fit;
             internal readonly Standing Result;
+            internal readonly StandingTrace Trace;
             internal readonly Vector3D? Obstruction;
 
             internal Baseline(long trial, long revision, GroundTrial input, GroundJob job, GroundMotion motion)
@@ -83,6 +85,7 @@ namespace Scrapyard.Engine.Authoring
                 Motion = motion;
                 Fit = job.Fit;
                 Result = job.Result;
+                Trace = job.Trace;
                 Obstruction = job.Obstruction;
             }
 
@@ -93,7 +96,7 @@ namespace Scrapyard.Engine.Authoring
                     Action = request.Action, ExpectedRevision = request.Revision,
                     Trial = Trial, Revision = Revision, Planet = Anchor.Planet, Identity = identity,
                     Anchor = Anchor, Motion = Motion,
-                    Fit = Fit, Standing = Result, Trace = job?.Trace, Obstruction = Obstruction,
+                    Fit = Fit, Standing = Result, Trace = Trace, Obstruction = Obstruction,
                     Wheels = wheels, Offset = Offset, Effective = Effective,
                     Reused = job != null && job.Reused, Reusable = Fit != null
                 };
@@ -145,6 +148,7 @@ namespace Scrapyard.Engine.Authoring
         public Action<ulong, GroundReply> Completed;
         public Action<ulong, long, long, SelectionLoss> Invalidated;
         public Action<Exception> Fault;
+        internal Action<ulong, long> Revoked;
 
         public GroundService(SelectionService selection, Func<Vector3D, PlanetGround> planet, WorldSettings settings,
             Func<SelectionOwner, bool> connected = null)
@@ -288,6 +292,17 @@ namespace Scrapyard.Engine.Authoring
             if (work.Picking) work.Target.Watch.Stop();
         }
 
+        // An undeliverable publication has no usable client trial. Drop only
+        // that revision, preserving the session's request fence and cooldown.
+        internal void Discard(SelectionOwner owner, GroundReply reply)
+        {
+            Author author;
+            if (!_authors.TryGetValue(owner.Id, out author) || !author.Owner.Same(owner)) return;
+            var current = author.Kept?.Current;
+            if (current != null && current.Trial == reply.Trial && current.Revision == reply.Revision)
+                Drop(author, SelectionLoss.Cleared);
+        }
+
         private void Drop(Author author, SelectionLoss cause)
         {
             var old = author.Kept;
@@ -309,8 +324,13 @@ namespace Scrapyard.Engine.Authoring
             Author author;
             if (!_authors.TryGetValue(id, out author)) return;
             _authors.Remove(id);
+            long pending = author.Pending?.Request.Number ?? 0;
             try { Cancel(author); }
-            finally { Drop(author, _closed ? SelectionLoss.Unloaded : SelectionLoss.Access); }
+            finally
+            {
+                try { Drop(author, _closed ? SelectionLoss.Unloaded : SelectionLoss.Access); }
+                finally { if (!_closed && pending != 0) Revoked?.Invoke(id, pending); }
+            }
         }
 
         public void Unload()
@@ -318,6 +338,7 @@ namespace Scrapyard.Engine.Authoring
             _closed = true;
             Completed = null;
             Invalidated = null;
+            Revoked = null;
             foreach (var id in new List<ulong>(_authors.Keys))
             {
                 try { Revoke(id); }

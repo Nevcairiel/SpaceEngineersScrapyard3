@@ -42,7 +42,8 @@ namespace Scrapyard.Engine.Planning
         public readonly GroundFit Primary;
         public readonly int Low, High, Total, Count;
         public int PointCount => _points.Length;
-        public int Rectangles => _grids.Length;
+        private readonly int? _remoteTotal;
+        public int Rectangles => _remoteTotal ?? _grids.Length;
         public BoundingBox Box => _definition.Piece.Box;
         public bool Static => _definition.Piece.HasStatic;
         public float Burial => _definition.MinimumBurial;
@@ -57,7 +58,7 @@ namespace Scrapyard.Engine.Planning
             return _grids[index];
         }
 
-        private StandingFit(StructureDef definition, Vector3D site, double heading, StandingTrace trace, int count)
+        private StandingFit(StructureDef definition, Vector3D site, double heading, StandingTrace trace, int count, int? remoteTotal = null)
         {
             _definition = definition;
             Site = site;
@@ -73,8 +74,25 @@ namespace Scrapyard.Engine.Planning
             _points = new Vector3D[trace.Count];
             Array.Copy(trace.Points, _points, trace.Count);
             _grids = trace.Grids;
+            _remoteTotal = remoteTotal;
             trace.Grids = null;
             Count = count;
+        }
+
+        // Wire checks have only the Y needed by PieceStand.Small. Their
+        // ordinal is local to this revision. The server owns the grid IDs.
+        internal static StandingFit Received(StructureDef definition, Vector3D site, double heading,
+            StandingTrace trace, SmallStanding[] checks, int eligible)
+        {
+            trace.Grids = checks;
+            var fit = new StandingFit(definition, site, heading, trace, checks.Length, eligible);
+            Vector3D? peak;
+            // A shortened prefix is conclusive only if the zero fill
+            // already rejected placement. Treat a missing check as bad input.
+            var zero = fit.Replay(0, out peak);
+            if (zero.CheckedGrids != fit.Count || (zero.Code == StandingFailure.None && fit.Count != eligible))
+                throw new ArgumentException("Invalid check prefix.");
+            return fit;
         }
 
         // A fresh Copy can stop earlier than a zero fill. Check the prefix at

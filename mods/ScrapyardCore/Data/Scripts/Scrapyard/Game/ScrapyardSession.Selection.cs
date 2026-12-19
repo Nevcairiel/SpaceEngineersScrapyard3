@@ -16,6 +16,8 @@ namespace Scrapyard.Game
         private SelectionAccess _selectionAccess;
         private SelectionService _selection;
         private GroundService _ground;
+        private GroundServer _groundServer;
+        private GroundClient _groundClient;
         private readonly Guard _selectionGuard = new Guard("authoring selection");
 
         // The local path has no caller-supplied identity and never consults the signal peer.
@@ -112,9 +114,23 @@ namespace Scrapyard.Game
                 () => _local.LocalPlayerId != 0 && MyAPIGateway.Session.IsUserAdmin(_local.LocalPlayerId),
                 CameraRay, bytes => MyAPIGateway.Multiplayer.SendMessageToServer(ReportWire.Channel, bytes, true),
                 _client.Display, MyClipboardHelper.SetClipboard,
-                text => MyAPIGateway.Utilities.ShowNotification(text, 5000, "White"), _reportClient.Cancel);
+                text => MyAPIGateway.Utilities.ShowNotification(text, 5000, "White"), () =>
+                {
+                    _groundClient?.CancelCopy();
+                    _reportClient.Cancel();
+                });
             _controls = new ToolControls(_measureClient, _tool.Focus);
-            _client.Measure = _measureClient.Request;
+            _groundClient = new GroundClient(new SelectionWorld(null, null),
+                _server ? (Func<GroundTicket, bool>)(ticket => !_unloaded && _groundServer != null && _groundServer.Local(ticket)) : null,
+                () => _reportsListening ? _link?.Client?.Connection ?? Guid.Empty : Guid.Empty,
+                () => MyAPIGateway.Session.LocalHumanPlayer,
+                () => !_unloaded && _local.LocalPlayerId != 0 && MyAPIGateway.Session.IsUserAdmin(_local.LocalPlayerId),
+                CameraRay, bytes => MyAPIGateway.Multiplayer.SendMessageToServer(ReportWire.Channel, bytes, true),
+                _client.Display, MyClipboardHelper.SetClipboard,
+                () => { _measureClient.CancelCopy(); _reportClient.Cancel(); },
+                () => _measureClient.Request(null, null), () => _controls.Active == 1 && _controls.CanDeliver()
+                    ? _tool.Focus() : default(ToolFocus));
+            _client.BindAuthoring(_groundClient, _measureClient, _reportClient);
             _measureView = new MeasureView(_measureClient, PreviewBinding.Bind);
         }
 
@@ -127,9 +143,15 @@ namespace Scrapyard.Game
                 (id, bytes) => !_unloaded && _reportsListening &&
                     MyAPIGateway.Multiplayer.SendMessageTo(ReportWire.Channel, bytes, id, true),
                 ex => _selectionGuard.Caught(ex, _updates));
+            _groundServer = new GroundServer(_ground, _measureServer, _selectionAccess, id => _link?.Server?.ReportsFor(id),
+                MyAPIGateway.Session.IsUserAdmin, id => Commands != null && Commands.FirstRefusal(id),
+                (id, bytes) => !_unloaded && _reportsListening &&
+                    MyAPIGateway.Multiplayer.SendMessageTo(ReportWire.Channel, bytes, id, true),
+                ex => _selectionGuard.Caught(ex, _updates));
+            if (_groundClient != null) _groundServer.Direct = _groundClient.Direct;
             Commands.AccessLost = id =>
             {
-                try { _ground?.Revoke(id); }
+                try { _groundServer.Revoke(id); }
                 finally { _measureServer.Revoke(id); }
             };
             _measureServer.TraceHit = (action, role) =>
@@ -152,8 +174,13 @@ namespace Scrapyard.Game
             try { _measureServer?.Unload(); }
             catch (Exception e) { _selectionGuard.Caught(e, _updates); }
             _measureServer = null;
-            try { _ground?.Unload(); }
+            try
+            {
+                if (_groundServer != null) _groundServer.Unload();
+                else _ground?.Unload();
+            }
             catch (Exception e) { _selectionGuard.Caught(e, _updates); }
+            _groundServer = null;
             _ground = null;
             try { _selection?.Unload(); }
             catch (Exception e) { _selectionGuard.Caught(e, _updates); }

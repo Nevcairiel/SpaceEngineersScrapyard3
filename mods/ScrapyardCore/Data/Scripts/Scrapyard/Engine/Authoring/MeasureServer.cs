@@ -35,7 +35,7 @@ namespace Scrapyard.Engine.Authoring
         private readonly List<Work> _queue = new List<Work>();
         private readonly Dictionary<ulong, Receipt> _receipts = new Dictionary<ulong, Receipt>();
         private readonly List<ulong> _revoked = new List<ulong>();
-        private long _tick, _localNumber;
+        private long _tick, _localNumber, _nextGround, _nextMeasure;
         private ulong _executing;
         private Receipt _deferred;
         private bool _closed;
@@ -97,12 +97,43 @@ namespace Scrapyard.Engine.Authoring
             catch (Exception ex) { _fault(ex); }
         }
 
+        // Both packet families use this clock and one allowance per guest.
+        internal bool AllowBusy(ReportPeer peer)
+        {
+            if (_tick < peer.NextBusy) return false;
+            peer.NextBusy = _tick + PickWindow;
+            return true;
+        }
+
+        // Guests already share a per-peer clock. Direct host measurements
+        // remain synchronous, with the same spacing between the two tools.
+        internal bool GroundPick(SelectionOwner owner)
+        {
+            var peer = owner.Session as ReportPeer;
+            if (peer != null)
+            {
+                if (_tick < peer.NextPick) return false;
+                peer.NextPick = _tick + PickWindow;
+            }
+            else
+            {
+                if (_tick < _nextGround) return false;
+                _nextGround = _nextMeasure = _tick + PickWindow;
+            }
+            return true;
+        }
+
         public MeasureResult Local(SelectionOwner owner, MeasureRequest request)
         {
             if (_closed || owner == null || owner.Session is ReportPeer || request.Connection != Guid.Empty ||
                 !request.Valid() || request.Number <= _localNumber)
                 return MeasureResult.Failed(MeasureError.InvalidOwner);
             _localNumber = request.Number;
+            if (request.Action != MeasureAction.Clear)
+            {
+                if (_tick < _nextMeasure) return Failure(owner, request, MeasureError.Busy);
+                _nextGround = _tick + PickWindow;
+            }
             return Execute(owner, request);
         }
 
@@ -177,9 +208,8 @@ namespace Scrapyard.Engine.Authoring
             // At most eight entries wait and Update runs one each, which bounds the wait.
             if (_queue.Count >= 8 || request.Action != MeasureAction.Clear && _tick < peer.NextPick)
             {
-                if (_tick >= peer.NextBusy)
+                if (AllowBusy(peer))
                 {
-                    peer.NextBusy = _tick + 15;
                     long generation = _selection?.CurrentGeneration(owner) ?? 0;
                     Send(owner, request, MeasureResult.Failed(MeasureError.Busy, generation));
                 }
