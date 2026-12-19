@@ -1,68 +1,107 @@
 # Scrapyard handoff — Phase 11
 
-**19 December 2026 · Phase 11, Task 13 · Resume at step 3.**
-Astra and Fable approved the [step 2d regression tests](#step-2d-regression-tests).
-Hendrik approved the test commit. `13193c9` changes only the three test
-files. The updated [Ground contact plan](2026-12-18-phase-11-task-13-ground-contact.md)
-is in `b1d56a0`. On local `master`, `b77d12e` adds reusable terrain fits,
-`b313017` schedules server work, `58271de` tracks trials and offset drafts,
-and `bf33b89` verifies refresh and Copy. No push.
+**19 December 2026 · Phase 11, Task 13 · Resume at step 4.**
+Hendrik approved step 3. Commit `f3e211c` on local `master` adds
+[Ground delivery and tests](#step-3--ground-delivery-and-tests).
+Fable reviewed the first version. Astra approved the fixes and six
+regression cases. Nothing was pushed or published.
 
-The server runs the service lifecycle. Only tests submit Ground requests
-and connect the draft to a test clipboard. Production Ground commands,
-guest delivery, controls and drawing are still ahead. The last tested
-local meter was build 20 and the Unlisted core was build 16. The
-multiplayer Ground probe was a separate diagnostic. Both Torch servers
-are stopped. Keep the [Task 12 player checks](#next-steps) open.
-
-## Step 3 — Deliver Ground results to the tool and chat
-
-Follow [delivery to the tool and chat](2026-12-18-phase-11-task-13-ground-contact.md#3-deliver-the-same-result-to-the-tool-and-chat).
-Hendrik chose **C**, a server fit with immediate local adjustments.
-Use **B** for server adjustments when the fit exceeds the packet budget.
-Copy always runs a fresh server check. The original timing rules
-retained A. Preserve that finding and the [reason for choosing C](2026-12-18-phase-11-task-13-ground-contact.md#decision-after-the-multiplayer-probe).
-No guest terrain sampling. The handheld tool is primary. Chat is optional.
-
-- Start with command parsing and shared typed requests. Keep
-  `/sy ground` distinct from `/sy measure ground`. Add the versioned
-  Ground packets to the existing secure report channel.
-- Connect `GroundClient` and `GroundServer` in the session selection and
-  report paths. Share one draft between tool and chat. Keep Measure v6
-  unchanged. Drain new requests after `GroundService.Update()` and test
-  for at most one full group read per tick, including competing authors.
-  Share pick throttling with Measure. Handle send failure and access loss
-  immediately, including revocation during the first queued Inspect.
-- Authenticate every request and correlate every reply and loss with
-  the session, trial and revision. Observe bindings even while hidden.
-  Test delayed replication, reordered notices, stale revision recovery,
-  Copy without a reusable fit, reentrant delivery and competing clipboard
-  producers. Consume permission before the real clipboard call. Only
-  the newest eligible action may write the single `GroundOffset` attribute.
-- Prove the 4,096-byte limit with the production encoder, including 64
-  members, up to 63 small-grid checks, multibyte names and up to three
-  supporting surfaces per wheel for eight wheels. Thin optional samples,
-  then use B, then refuse if mandatory data still cannot fit. Keep the
-  reusable-fit flag separate from mode. Test the same limits on hosts.
+`/sy ground` is wired into the session. The handheld Ground controls
+and drawing are still ahead. The last tested local meter was build 20
+and the Unlisted core was build 16. The multiplayer Ground probe was
+a separate diagnostic. Both Torch servers are stopped. Keep the
+[Task 12 player checks](#next-steps) open.
 
 ## Step 4 — Controls, drawing and wheel motion
 
 Follow [controls and drawing](2026-12-18-phase-11-task-13-ground-contact.md#4-integrate-controls-and-drawing).
-Test a lifted wheel without a confirmed gap or contact. Verify in the
-tool that presenting a hidden stale view keeps `Review`, as the unit
-test now requires. Gate Copy on the current displayed draft. Check
-mouse wheel direction, focus resets, Shift-click alternatives and
-paste conflicts on a stock client.
+The handheld tool is primary. Chat is optional. Extend `ToolControls`,
+`AuthoringTool`, `ToolHud` and session input. Replace the placeholder
+toggle with Select and Adjust. Use the existing `GroundClient` draft.
+
+**Start with Fable’s finding 5.** Test the input rules before connecting
+the tool. `GroundClient.Tool` currently accepts Cancel and Clear during
+a typed request. A typed Measure only cancels a pending Ground Copy.
+
+- While a typed request is pending, show waiting and ignore
+  all handheld input. Allow handheld Clear only while idle. Typed
+  Clear must still cancel pending work and invalidate late replies.
+- During a handheld request accept only a fresh, unmodified right-click
+  for Cancel. In mode B, scrolling during an adjustment may update the
+  single queued target. A valid typed Measure must also cancel handheld
+  Inspect and Adjust. Late replies must leave the panel, tool and
+  clipboard alone.
+- Bind clicks to the action, trial and draft actually drawn. Keep
+  `Review` when a stale view is hidden. Require a neutral input and a
+  successful draw before rearming. Preserve Measure’s parent and
+  placement across tool switches. Test a lifted wheel without a
+  confirmed gap or contact.
+- On a stock client check wheel direction and units, focus resets,
+  Shift-click alternatives and paste conflicts. Follow the
+  [acceptance checks](2026-12-18-phase-11-task-13-ground-contact.md#acceptance-and-evidence)
+  for both screen sizes, timings in C and B, a real clipboard paste
+  and a separate guest with independently replicated grids.
 
 **Investigate the unexplained `Moved` notice.** In the first regression
 run (`Suite-20261219-092343`), the selected dirt rover passed the wheel
 check and reported `Moved` on the next physics tick. The log does not
 identify which limit tripped. The revised test samples a quarter turn
 at a fixed hub with unchanged square bounds and restores angular velocity
-before physics. It leaves ticks 457–464 unobserved. On the next live
-run, observe those ticks and log the first failing motion check. Test
+before physics. It leaves ticks 457–464 unobserved. Instrument those
+ticks in `LiveSelectionTest` and log the first failing motion check. Test
 sustained spin under load separately. Exempt axle spin only while the
 hub stays still and planner geometry is unchanged.
+
+## Step 3 — Ground delivery and tests
+
+The [Ground contact plan](2026-12-18-phase-11-task-13-ground-contact.md)
+is in `b1d56a0`. Earlier commits added reusable terrain fits (`b77d12e`),
+server scheduling (`b313017`), trials and drafts (`58271de`), refresh and
+Copy verification (`bf33b89`) and [regressions](#step-2d-regression-tests)
+(`13193c9`).
+
+- `/sy ground` and `/sy measure ground` remain distinct. Ground v1 uses
+  the secure report channel. Measure stays at v6. Both share pick
+  throttling. The server drains new requests after `GroundService.Update()`.
+- The original timing rules retained A. [Hendrik chose C](2026-12-18-phase-11-task-13-ground-contact.md#decision-after-the-multiplayer-probe)
+  for immediate local adjustments against the server fit. Guests never
+  sample terrain. To fit 4,096 bytes the encoder removes optional points
+  while preserving seven. If necessary it retries with server adjustments
+  (B) and refuses if required data still does not fit. Copy requires
+  a fresh server check. Only the latest eligible action may write
+  `GroundOffset`.
+- Fable’s findings 1–4 are fixed. Malformed fits end the request
+  immediately. Ground and Measure share one Busy reply per guest per
+  15 ticks. Further Busy replies are suppressed, so those requests
+  can time out. If movement interrupts a typed Copy, the author
+  receives one private message. A packet
+  refusal releases the matching trial and watch.
+- The six regression cases cover the original motion anchor after
+  verified Copy, the seven-point minimum, host pick throttling across
+  tools, invalid unrelated commands cancelling Copy, one denial per
+  session and `Closed` after `Moved`.
+
+### Step 3 evidence
+
+Use `../SY-Phase11-Work/Task13/Step3/AfterFable/` beside the checkout.
+All 33 files in `f3e211c` match `Suite-20261219-113035/changes.sha256`.
+The build was clean. Both schemas, 4,518 unit tests and 46 Torch tests
+passed. Run `2026-12-19T10:31:13.4932723Z` ended with NEXT at 40 and
+`2026-12-19T10:34:47.2403099Z` ended with DONE after six more. Keen
+had no errors. Torch logged the two known Steam metadata HTTP 400s.
+The dev configuration was restored.
+
+The direct host and loopback guest each received six wheel hits,
+adjusted locally and verified `GroundOffset="0.5"` in the test sink.
+The fixture supplied the connection and clipboard. The 5 cm cart move
+again hid the preview before the server notice. Refresh was requested
+19 ticks after the move and returned a placement for review without
+a second write. Graceful unload remains untested.
+
+All 27 of Fable’s probes passed on replay (`OriginalProbes.log`).
+The tests caught all 11 deliberate faults in `Mutations.log` and all
+95 focused cases passed after restoration. Astra independently ran
+those 95 cases and caught five additional deliberate faults.
 
 ## Step 2d regression tests
 
@@ -87,13 +126,12 @@ The suite caught all 11 deliberate faults in `Mutations.log` and 23 of
 either the displayed failure-code check or the displayed offset check
 alone left another guard in place. The tests caught each paired removal.
 
-The revised live checks passed once. The selected dirt rover kept six
-markers during the controlled turn. After the cart moved 5 cm, the
-client hid the preview and markers before the server reported `Moved`.
+The selected dirt rover kept six markers during the controlled turn.
+After the cart moved 5 cm, the client hid the preview and markers
+before the server reported `Moved`.
 The next request refreshed the placement for review without another
-write. Repeat the cart check to confirm it settles within 19 ticks
-of the move. Both observers shared the host's grid reader and motion
-data. Step 3 still needs a guest with independently replicated grids.
+write. Both observers shared the host's grid reader and motion data.
+The [step 3 run](#step-3-evidence) repeated the cart check.
 
 ## Step 2d evidence
 
@@ -107,8 +145,8 @@ Steam metadata HTTP 400s. The dev configuration was restored.
 
 On dirt and on the station deck, each rover stayed selected for 120
 ticks with six wheel markers and verified `GroundOffset="0.25"` on
-the first Copy into the test sink. Guest delivery, HUD rendering,
-the system clipboard and graceful unload remain unverified.
+the first Copy into the test sink. This run did not exercise guest
+delivery, HUD rendering, the system clipboard or graceful unload.
 
 All 15 original deliberate faults were caught. The clean rerun passed
 75 Copy cases. The Authoring suite caught 37 of Fable's 46 mutations.
