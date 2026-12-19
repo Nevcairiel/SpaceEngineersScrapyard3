@@ -20,6 +20,8 @@ namespace Scrapyard.UnitTests
             @"tests\probes\ScrapyardSignalProbe\Data\Scripts\ScrapyardSignalProbe\",
             // ScrapyardAuthoringProbe.csproj
             @"tests\probes\ScrapyardAuthoringProbe\Data\Scripts\ScrapyardAuthoringProbe\",
+            // ScrapyardInputProbe.csproj
+            @"tests\probes\ScrapyardInputProbe\Data\Scripts\ScrapyardInputProbe\",
             // ScrapyardTests.csproj
             @"mods\ScrapyardTests\Data\Scripts\ScrapyardTests\Tests\",
             // The link to the core's scripts made by tools\Link-Mods.ps1: the same files again.

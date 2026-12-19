@@ -1,48 +1,68 @@
 # Scrapyard handoff — Phase 11
 
-**19 December 2026 · Phase 11, Task 13 · Resume at step 4b.**
+**19 December 2026 · Phase 11, Task 13 · Resume at step 4c.**
 Hendrik approved the [Step 4 plan](2026-12-18-phase-11-task-13-ground-contact.md#4-integrate-controls-and-drawing)
 and [Step 4a implementation](#step-4a--engine-input-rules-and-tests).
 Both are committed on local `master` as `f78bc22` and `b856d3c`.
 The last push was through `77ba06e`. No Workshop update was published.
 
-**Keep handheld Ground disabled in production through 4b.** The session
-still offers only Measure. Typed `/sy ground` works without the item.
+**Keep handheld Ground disabled until its input checks and controls
+are ready.** The session still offers only Measure. Typed `/sy ground`
+works without the item.
 The last tested local meter was build 20 and the Unlisted core was
 build 16. The earlier multiplayer Ground probe was a separate timing
 diagnostic. Both Torch servers are stopped.
 
 ## Step 4b — Stock-client input probe
 
-Start with the [approved probe procedure](2026-12-18-phase-11-task-13-ground-contact.md#4b-stock-client-input-probe).
-Use an isolated local diagnostic with the SY Authoring Tool equipped.
-The input excerpts in `../SY-Phase11-Work/Task13/ToolInput/` are a
-starting point. Verify the installed APIs and script whitelist.
-Keep the probe out of production. Log no clipboard contents.
+**Decision on 19 December.** Hendrik approved the
+[shared native paste guard](2026-12-18-phase-11-task-13-ground-contact.md#shared-native-paste-protection)
+for Measure as well as Ground in 4c. In the existing build 20,
+right-clicking during paste switched Measure to Child.
+After returning to From, placing the grid also triggered a pick or
+pick error. The live conflict remains until 4c. Hendrik approved one
+commit for the 4b probe, tests, plan amendment and handoff because
+production code is unchanged.
 
-1. Record input, simulation and draw order alongside wheel totals and
-   deltas, modifiers, focus, camera, bindings and available paste signals.
-   Verify direction and units. Treat 120 units per notch as a test
-   assumption. Check a quick spin, partial notches, Shift changes before
-   redraw and multiple input updates between draws. Compare the traces
-   with the Engine tests, especially when mode B is waiting for the
-   server to adjust the offset. Mode C adjusts locally.
-2. Compare equal up and down turns in both orders with Alt-Tab, disabled
-   input and missed updates. Check whether mouse position reliably
-   distinguishes a real reversal to zero from a reset. If ambiguous,
-   skip the delta, show the reset hint and require neutral input.
-3. Check both camera views, Reload remaps and conflicts, Look Around,
-   zoom, Ctrl and Alt. Label simulated gamepad input. Test focus return
-   while the wheel is still turning.
-4. Trace native paste and dismissal in simulated Select and Adjust,
-   including a preview that opens and closes between samples. Record
-   what remains observable after the closing click. Check Measure too.
-   If a reliable guard is unavailable, keep affected gestures disabled
-   and bring the evidence and alternatives to Hendrik. Get approval
-   before extending a Ground guard to Measure.
+The [probe](../../tests/probes/ScrapyardInputProbe/README.md) recorded
+input, simulation and drawing in **SY11 Input Local**. It has no
+tool actions and logs no clipboard contents. Hendrik checked the real
+Measure tool separately in **SY11 Motion Local**. The four trial reports
+under `../SY-Phase11-Work/Task13/Step4/Step4b/Stock/` are
+`Wheel-trials.md`, `Spin-shift-focus.md`, `Camera-controls.md` and
+`Pause-and-paste.md`. Keep the raw recordings outside the checkout.
 
-Record the results and fallbacks before 4c. Review any change to 4a's
-assumptions and tests as a 4a follow-up first.
+- **Wheel.** Both reversal orders confirmed +120 away and −120 toward
+  per notch on the tested client. Fast turns included −240 in one
+  sample. Alt-Tab with the wheel still returned totals of either sign
+  to zero. Position (−1, −1) accompanied observed resets, but scaling
+  and missed updates remain unproven. Keep the 4a discontinuity and
+  zero-reset rules, hint, Shift-click fallback and neutral rearming.
+  One quick-spin replay lost two genuine steps (0.50 m) under this
+  rule. Review a change to this assumption as a 4a follow-up first.
+- **Controls.** Third-person zoom responded to Alt with Look Around.
+  Ctrl alone did not zoom. Ctrl+Alt affected turning speed. Physical
+  R edges and holds remained visible while the Reload action was
+  inactive. Use the actual assignments and suppress competing inputs.
+  Hendrik skipped remaps. Gamepad-last, missed samples, partial turns
+  and delayed B replies have simulation or fixture coverage only.
+- **Pause.** Registering for AfterSimulation enabled UpdatingStopped.
+  The production session already registers for both phases. The
+  corrected probe saw one pause and 290 intervals without a tick.
+  Two menu scrolls reached input while the simulation was stopped.
+- **Paste.** Nine grid previews first appeared in sampled counts two
+  inputs after Copy or Paste. Closing preceded the last preview input.
+  Removal followed it, sometimes with a button still down. The block
+  builder flag stayed off. The shortest preview spanned 18 inputs.
+  A whole preview between samples and a missed closing sample were
+  simulated. Missing all events and counts let a competing Inspect
+  through in a scratch test. Keep affected gestures disabled when
+  protection cannot be established. Retain typed commands and bring
+  uncertain recovery paths to Hendrik.
+
+The corrected probe passed 13 diagnostic tests. The isolated suite
+`Suite-20261219-174948` passed 4,647 unit tests and 46 Torch checks.
+The probe ran only in the stock client. Astra reviewed the results.
 
 ### Later steps
 

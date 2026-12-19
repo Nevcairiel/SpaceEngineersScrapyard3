@@ -1,6 +1,9 @@
 # Phase 11, Task 13 — Ground contact
 
-Proposed Step 4 amendment, 19 December 2026, from `77ba06e` on master.
+Step 4 plan `f78bc22` and Step 4a implementation `b856d3c` on master.
+On 19 December 2026 Hendrik approved extending the planned native
+paste protection to Measure. The [shared guard](#shared-native-paste-protection)
+belongs to Step 4c.
 The original plan landed in `bddfd3b`, Step 1 in `59bf14b` and the
 local adjustment plan in `b1d56a0`. Steps 2 and 3 are complete through
 `f3e211c`. Keep their planner, delivery and wheel guarantees below.
@@ -759,8 +762,10 @@ diagnostics out of production. No Workshop upload.
   whitelisted guard exists, keep the affected gestures disabled and
   bring the trace and alternatives to Hendrik before enabling them.
   An unintended Inspect, Clear or clipboard write fails acceptance.
-  Record Measure's existing behavior too. Ask Hendrik before extending
-  any new Ground guard to Measure.
+  Record Measure's existing behavior too. In the build 20 player
+  check, a right-click during paste switched Measure to Child. After
+  the player restored From, placement also triggered a pick or pick
+  error. Protect both tools under the same rules in 4c.
 
 Before 4c record direction and units, observed and missed reset behavior,
 whether a reversal to zero is distinguishable, which paste signals are
@@ -787,11 +792,8 @@ parent, placement, feedback rules and preview expiry independent.
   3440 × 1440 at 100%. Compare Measure before and after. Wrap text and
   prioritize actions over optional details. Do not assume eight detail
   rows suffice.
-- Implement the 4b paste guard in Engine with the session supplying
-  observations. Once a preview is seen, block through its closing
-  click and require a later inactive, neutral sample before rearming.
-  Test paste and dismissal in the same update as input, a missed
-  closing sample and the fallback when the preview cannot be observed.
+- Apply [shared native paste protection](#shared-native-paste-protection)
+  before routing input to either tool, including Measure-only sessions.
 - Render 4a's timed errors and green **Sent to clipboard** confirmation.
   A caption cannot replace the strip or hide Cancel
   or idle Clear. Keep durable restrictions and the terrain disclaimer
@@ -809,6 +811,66 @@ parent, placement, feedback rules and preview expiry independent.
   handheld delivery and resume only after a successful draw and neutral
   input. Test a held press, a modifier change and a failed frame between
   sampling, dispatch and delivery.
+
+##### Shared native paste protection
+
+Use one Engine decision in `ToolControls` for Measure and Ground. Leave
+the game's copy, paste, preview movement and dismissal controls alone.
+The session supplies whitelisted observations. Track preview lifetimes
+even while the meter is put away, chat is open or the HUD is hidden.
+Account for previews already present on entry and detach handlers on
+removal and unload. Keep the probe and its logging out of production.
+
+1. **Start blocking on entry.** In all nine observed grid previews the
+   first input with a tracked grid came two samples after Copy or Paste.
+   Observe native entry actions as well as grid add, closing and removal
+   events. Retain transitions between samples. A builder flag, an empty
+   grid count or a single inactive sample cannot establish safety.
+   Account for delayed creation and overlapping grids. Test ordinary
+   projector activity and copying text in chat. Neither should disable
+   the meter indefinitely.
+2. **Disarm both tools.** Before sampling a press, consuming a queued
+   action or delivering a handheld result, check the shared state.
+   Discard competing clicks, mode switches, placement changes, wheel
+   fractions, steps and unsent adjustments. A native click must never
+   pick From or Child, toggle Measure, Inspect, Clear, Copy, adjust,
+   switch tools or act as a handheld Cancel. Preserve any valid Cancel
+   already accepted under 4a. Apply 4a's loss-of-eligibility rules to
+   pending handheld work. Withdraw handheld clipboard permission in time
+   for same-tick and late replies, including a pending Measure child.
+   Paste itself must preserve the parent, From/Child mode, placement
+   and preview expiry. A valid From request made before paste may still
+   finish quietly. Its successful reply selects the parent, switches
+   Measure to Child and resets placement to Auto as usual. Keep typed
+   requests independent.
+3. **Wait through dismissal.** A blocked placement or right-click can
+   leave the preview up. On success, Escape or slot 0 the game may start
+   closing before session input. Keep blocking through removal and any
+   held button. Require a later eligible neutral sample with the preview
+   inactive, buttons and Reload released and no competing input, then
+   a fresh press against a valid presentation. Re-equipping, switching
+   tools, focus return and pause must not bypass this rule.
+4. **Handle uncertain observations.** If the lifecycle is incomplete,
+   do not infer dismissal from elapsed time or a missing callback.
+   Withhold affected handheld gestures, explain the restriction and
+   retain the typed alternatives. Test failed Copy, an empty clipboard
+   and missing events. Verify normal input can recover after a confirmed
+   dismissal. If safe recovery cannot be established, bring the trace
+   and alternatives to Hendrik before enabling the affected path.
+
+Start with failing regression tests for both tools. Replay blocked and
+successful placement, Ctrl+wheel, right-click, Escape and slot 0. Include
+a preview entirely between samples, a missed closing sample, an event
+between sampling and use, and delivery before the next input. Test a
+held button through removal, overlap, an unavailable signal, and the
+first new click after neutral. Verify no competing action or write on
+direct host or guest. Deliver a valid earlier From reply during paste
+and verify its normal selection effects without a second pick. Verify
+that a late reply to a withdrawn child request cannot write.
+Check Measure alone and with Ground enabled.
+Repeat the build 20 scenario in the integrated client with From empty
+and with a parent selected. Confirm the parent, From/Child mode and
+placement survive, native paste still works and normal actions resume.
 
 #### 4d. World drawing and wheel motion
 
