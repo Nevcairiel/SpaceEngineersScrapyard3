@@ -13,7 +13,7 @@ namespace Scrapyard.UnitTests.Authoring
 {
     public sealed class GroundDraftTests : SelectionTestBase
     {
-        private readonly GroundDraft _draft = new();
+        private readonly GroundDraft _draft;
         private readonly FlatTerrain _terrain = new(10);
         private readonly GroundService _serverGround;
         private readonly List<GroundReply> _results = new();
@@ -21,6 +21,7 @@ namespace Scrapyard.UnitTests.Authoring
 
         public GroundDraftTests()
         {
+            _draft = new GroundDraft(_world, () => !_world.Denied, _copies.Add);
             _planet = new PlanetGround { Id = 12, Terrain = _terrain, Centre = new Vector3D(0, -60000, 0) };
             _world.Parent = _world.Target;
             _world.Target.Grids[0].Data.Static = _world.Target.Grids[0].Data.Large = true;
@@ -155,7 +156,7 @@ namespace Scrapyard.UnitTests.Authoring
             var step = Wheel(1);
             Assert.Null(Wheel(2));
             if (cause == "reverse") Assert.Null(Wheel(-2));
-            if (cause == "refresh") _world.Target.Grids[0].World = MatrixD.CreateTranslation(1, 0, 0);
+            if (cause == "refresh") _planet.Terrain = new FlatTerrain(10);
             var answer = Answer(step);
             Assert.True(_draft.Receive(answer, cause == "mode"));
             if (cause == "reset") _draft.ResetWheel();
@@ -168,7 +169,8 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Null(_draft.Requested);
             Assert.Equal(-1.25f, _draft.View.Offset);
             Assert.Equal(cause == "mode", _draft.Local);
-            Assert.Equal(cause == "refresh" ? 22 : 11, _terrain.Calls);
+            Assert.Equal(cause != "refresh", answer.Reused);
+            Assert.Equal(11, _terrain.Calls);
         }
 
         [Theory]
@@ -260,6 +262,8 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.True(first.Reused);
             Assert.True(_draft.Receive(first, false));
             _world.Target.Grids[0].World = MatrixD.CreateTranslation(0.03, 0, 0);
+            _draft.Observe();
+            Assert.False(_draft.Visible);
             var next = Answer(Wheel(1));
             Assert.False(next.Reused);
             Assert.True(_draft.Receive(next, true));

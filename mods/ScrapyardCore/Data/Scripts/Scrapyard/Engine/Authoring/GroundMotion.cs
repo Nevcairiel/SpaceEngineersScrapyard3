@@ -1,0 +1,241 @@
+using System;
+using Scrapyard.Engine.Prefabs;
+using VRageMath;
+
+namespace Scrapyard.Engine.Authoring
+{
+    // Reads only live transforms and velocities. No block enumeration, terrain
+    // queries or support rays on the per-update path.
+    public interface IGroundReader
+    {
+        IParentWatch Bind(LivePiece identity);
+        bool Read(long id, Vector3I? wheel, out GroundBody body);
+        bool Support(SurfaceHit hit, out GroundBody body);
+    }
+
+    public struct GroundBody
+    {
+        public MatrixD World;
+        public Vector3D Linear, Angular;
+        public Vector3I? Wheel;
+        public Vector3D Axis;
+        public BoundingBox Cells;
+        public Vector3D Hub => Vector3D.Transform((Vector3D)Cells.Center, World);
+        internal Vector3D Axle => Vector3D.TransformNormal(Axis, World);
+
+        public static GroundBody From(LiveGrid grid)
+        {
+            var body = new GroundBody { World = grid.World, Linear = grid.Linear, Angular = grid.Angular };
+            if (grid.Data.Blocks.Count == 1)
+            {
+                var block = grid.Data.Blocks[0];
+                if (grid.Wheels.Contains(block.Min) && block.Size.X == block.Size.Z)
+                {
+                    body.Wheel = block.Min;
+                    body.Cells = GridBoxes.OfBlock(grid.Data, block);
+                    body.Axis = Base6Directions.GetIntVector(block.Up);
+                }
+            }
+            return body;
+        }
+
+        internal bool Stationary(bool spin)
+        {
+            MatrixD rigid;
+            if (!PiecePose.Rigid(World, out rigid) || !Linear.IsValid() || !Angular.IsValid() ||
+                Linear.LengthSquared() > 0.01) return false;
+            if (!spin) return Angular.LengthSquared() <= 0.0001;
+            return PiecePose.Unit(Axle) && Vector3D.Cross(Angular, Axle).LengthSquared() <= 0.0001;
+        }
+    }
+
+    internal sealed class GroundMotion
+    {
+        // Allow one nanometre of subtraction error at planet coordinates
+        // when an exact two-centimetre displacement lands just above 0.02.
+        internal const double Metres = 0.02 + 1e-9, Direction = 0.00175;
+        private readonly GroundBody[] _members;
+        private readonly long[] _ids;
+        private readonly BoundingBox?[] _localBoxes;
+        private readonly int _reference;
+        private readonly MatrixD _world;
+        private readonly BoundingBox _box;
+        private readonly BoundingBoxD _fixed;
+        private readonly bool _live, _static;
+        internal readonly bool Stationary;
+
+        internal GroundMotion(LivePiece piece, LiveGroup group)
+        {
+            _world = piece.World;
+            _box = piece.Pose.Measure.Box;
+            _live = piece.Source == FrameSource.Live;
+            _static = piece.Pose.Measure.HasStatic;
+            _members = new GroundBody[group.Grids.Count];
+            _ids = new long[_members.Length];
+            _localBoxes = new BoundingBox?[_members.Length];
+            var bounds = BoundingBoxD.CreateInvalid();
+            Stationary = true;
+            for (int i = 0; i < _members.Length; i++)
+            {
+                var grid = group.Grids[i];
+                _ids[i] = grid.Id;
+                var body = GroundBody.From(grid);
+                if (grid.Id == piece.Reference)
+                {
+                    _reference = i;
+                    // A spinning reference changes the authored heading.
+                    body.Wheel = null;
+                }
+                _members[i] = body;
+                if (!body.Stationary(body.Wheel.HasValue)) Stationary = false;
+                if (_live && !body.Wheel.HasValue)
+                {
+                    _localBoxes[i] = piece.Pose.Measure.Grids[i].LocalBox;
+                    var box = piece.Pose.Measure.Grids[i].Box;
+                    if (box.HasValue) bounds.Include(new BoundingBoxD(box.Value.Min, box.Value.Max));
+                }
+            }
+            _fixed = bounds;
+        }
+
+        // While a moved target is being refreshed, observe its new live
+        // pose. This provisional reading can never restore a preview or fit.
+        private GroundMotion(GroundMotion previous, GroundBody[] members)
+        {
+            _members = members;
+            _ids = previous._ids;
+            _localBoxes = previous._localBoxes;
+            _reference = previous._reference;
+            _world = PiecePose.Relative(previous._members[_reference].World, previous._world) *
+                members[_reference].World;
+            _live = previous._live;
+            _static = previous._static;
+            _box = previous._box;
+            Stationary = true;
+            if (!_live) return;
+
+            // Rebuild the footprint at the new pose. An articulated member
+            // may have settled elsewhere since the previous observation.
+            var bounds = BoundingBoxD.CreateInvalid();
+            for (int i = 0; i < members.Length; i++)
+                if (_localBoxes[i].HasValue)
+                    bounds.Include(TransformBox(_localBoxes[i].Value, members[i].World, _world));
+            _fixed = bounds;
+            for (int i = 0; i < members.Length; i++)
+                if (members[i].Wheel.HasValue) bounds.Include(WheelBox(members[i], _world));
+            if (bounds.Min.X <= bounds.Max.X) _box = new BoundingBox((Vector3)bounds.Min, (Vector3)bounds.Max);
+        }
+
+        internal GroundMotion Pending(IGroundReader reader)
+        {
+            var members = new GroundBody[_ids.Length];
+            for (int i = 0; i < members.Length; i++)
+            {
+                var cell = _members[i].Wheel;
+                if (!reader.Read(_ids[i], cell, out members[i]) || !members[i].Stationary(cell.HasValue))
+                    return null;
+                if (!cell.HasValue) members[i].Wheel = null;
+            }
+            return new GroundMotion(this, members);
+        }
+
+        internal static bool Close(MatrixD a, MatrixD b)
+        {
+            return Vector3D.Distance(a.Translation, b.Translation) <= Metres &&
+                Vector3D.Distance(a.Forward, b.Forward) <= Direction && Vector3D.Distance(a.Up, b.Up) <= Direction;
+        }
+
+        // Check a retained pose either against a fresh full snapshot or
+        // against the lightweight reader between snapshots.
+        internal bool Matches(IGroundReader reader, LiveGroup group = null)
+        {
+            GroundBody reference;
+            if (group != null)
+            {
+                if (group.Grids.Count != _ids.Length) return false;
+                reference = GroundBody.From(group.Grids[_reference]);
+            }
+            else if (!reader.Read(_ids[_reference], null, out reference)) return false;
+            var anchor = _members[_reference].World;
+            if (!reference.Stationary(false) || !Close(anchor, reference.World)) return false;
+            MatrixD world = PiecePose.Relative(anchor, _world) * reference.World;
+            if (!Close(_world, world) || !SameBox(_box, _world, _box, world)) return false;
+            var bounds = _fixed;
+            bool wheels = false;
+            for (int i = 0; i < _members.Length; i++)
+            {
+                if (group != null && group.Grids[i].Id != _ids[i]) return false;
+                if (i == _reference) continue;
+                var saved = _members[i];
+                GroundBody now;
+                if (group != null) now = GroundBody.From(group.Grids[i]);
+                else if (!reader.Read(_ids[i], saved.Wheel, out now)) return false;
+                if (!now.Stationary(saved.Wheel.HasValue)) return false;
+                if (!saved.Wheel.HasValue)
+                {
+                    if (_localBoxes[i].HasValue && !SameBox(_localBoxes[i].Value, saved.World,
+                        _localBoxes[i].Value, now.World)) return false;
+                    if (!Close(saved.World, now.World) ||
+                        !Close(PiecePose.Relative(anchor, saved.World), PiecePose.Relative(reference.World, now.World)))
+                        return false;
+                    continue;
+                }
+                if (now.Wheel != saved.Wheel || saved.Axis != now.Axis || saved.Cells != now.Cells ||
+                    Vector3D.Distance(saved.Hub, now.Hub) > Metres ||
+                    Vector3D.Distance(saved.Axle, now.Axle) > Direction) return false;
+                var before = PiecePose.Relative(anchor, saved.World);
+                var after = PiecePose.Relative(reference.World, now.World);
+                if (Vector3D.Distance(Vector3D.Transform((Vector3D)saved.Cells.Center, before),
+                    Vector3D.Transform((Vector3D)now.Cells.Center, after)) > Metres ||
+                    Vector3D.Distance(Vector3D.TransformNormal(saved.Axis, before),
+                    Vector3D.TransformNormal(now.Axis, after)) > Direction) return false;
+
+                // Tracked pieces always use their authored boxes. On a live
+                // paste, rotation of the wheel's square cells can change the
+                // measured footprint even when the cylindrical hub is still.
+                if (!_live) continue;
+                wheels = true;
+                var current = WheelBox(now, world);
+                if (_static && !NearBox(WheelBox(saved, _world), current)) return false;
+                bounds.Include(current);
+            }
+            return !wheels || NearBox(new BoundingBoxD(_box.Min, _box.Max), bounds);
+        }
+
+        private static BoundingBoxD WheelBox(GroundBody body, MatrixD world)
+        {
+            return TransformBox(body.Cells, body.World, world);
+        }
+
+        private static BoundingBoxD TransformBox(BoundingBox cells, MatrixD member, MatrixD world)
+        {
+            var box = new BoundingBoxD(cells.Min, cells.Max);
+            var result = BoundingBoxD.CreateInvalid();
+            var transform = PiecePose.Relative(world, member);
+            for (int j = 0; j < 8; j++) result.Include(Vector3D.Transform(box.GetCorner(j), transform));
+            return result;
+        }
+
+        private static bool NearBox(BoundingBoxD a, BoundingBoxD b)
+        {
+            for (int i = 0; i < 8; i++)
+                if (!(Vector3D.Distance(a.GetCorner(i), b.GetCorner(i)) <= Metres)) return false;
+            return true;
+        }
+
+        internal static bool SameBox(BoundingBox original, MatrixD from, BoundingBox current, MatrixD to)
+        {
+            var a = new BoundingBoxD(original.Min, original.Max);
+            var b = new BoundingBoxD(current.Min, current.Max);
+            for (int i = 0; i < 8; i++)
+            {
+                var x = a.GetCorner(i);
+                var y = b.GetCorner(i);
+                if (!(Vector3D.Distance(x, y) <= Metres &&
+                    ((from.Translation - to.Translation) + (Vector3D.TransformNormal(x, from) -
+                    Vector3D.TransformNormal(y, to))).Length() <= Metres)) return false;
+            }
+            return true;
+        }
+    }
+}

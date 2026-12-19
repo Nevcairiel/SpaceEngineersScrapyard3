@@ -99,7 +99,7 @@ namespace Scrapyard.Engine.Authoring
     internal sealed class GroundAnchor
     {
         private readonly MatrixD _world, _reference;
-        private readonly MatrixD[] _members;
+        internal readonly GroundMotion Motion;
         private readonly object _terrainToken;
         private readonly Vector3D _centre;
         private readonly double _step, _radius;
@@ -121,8 +121,7 @@ namespace Scrapyard.Engine.Authoring
             _step = planet.Terrain.SampleStep;
             _world = piece.World;
             _reference = piece.Pose.GridWorld;
-            _members = new MatrixD[group.Grids.Count];
-            for (int i = 0; i < _members.Length; i++) _members[i] = group.Grids[i].World;
+            Motion = new GroundMotion(piece, group);
             _box = trial.Box;
             _static = trial.Static;
             _slope = trial.MaxSlope;
@@ -149,21 +148,39 @@ namespace Scrapyard.Engine.Authoring
                 planet.Radius == _radius && planet.Terrain != null && planet.Terrain.SampleStep == _step;
         }
 
-        private static bool Close(MatrixD a, MatrixD b)
+        // Geometry is retained independently of the sampled prefix. Include
+        // unsampled small grids and their original indices on every comparison.
+        internal bool SamePlacement(GroundAnchor other, Standing before, Standing after)
         {
-            return Vector3D.Distance(a.Translation, b.Translation) <= 0.02 &&
-                Vector3D.Distance(a.Forward, b.Forward) <= 0.00175 && Vector3D.Distance(a.Up, b.Up) <= 0.00175;
+            if (other == null || _terrainToken != other._terrainToken || Planet != other.Planet ||
+                _centre != other._centre || _step != other._step || _radius != other._radius ||
+                _static != other._static || _slope != other._slope || _variation != other._variation ||
+                _burial != other._burial || _effective != other._effective || _indices.Length != other._indices.Length ||
+                !GroundMotion.Close(_reference, other._reference) || !GroundMotion.Close(_world, other._world) ||
+                !(Vector3D.Distance(Site, other.Site) <= GroundMotion.Metres) ||
+                !SameBox(_box, other._box, other._world, false) ||
+                before.Code != after.Code || before.Limit != after.Limit ||
+                before.CheckedGrids != after.CheckedGrids || before.Samples != after.Samples ||
+                !(Math.Abs(before.Bottom - after.Bottom) <= GroundMotion.Metres) ||
+                !(Math.Abs(before.Slope - after.Slope) <= 0.1) ||
+                !((Headings.Direction(before.Footprint.Heading) - Headings.Direction(after.Footprint.Heading)).Length()
+                    <= GroundMotion.Direction) ||
+                !GroundMotion.Close(before.World, after.World) ||
+                !GroundMotion.SameBox(_box, before.World, other._box, after.World)) return false;
+            for (int i = 0; i < _indices.Length; i++)
+                if (_indices[i] != other._indices[i] ||
+                    !SameBox(_boxes[i], other._boxes[i], other._world, false) ||
+                    !GroundMotion.SameBox(_boxes[i], before.World, other._boxes[i], after.World)) return false;
+            return true;
         }
 
         internal bool Matches(GroundTrial trial, LivePiece piece, LiveGroup group, PlanetGround planet, bool exact)
         {
             if (!OnPlanet(planet) || trial.Static != _static || trial.MaxSlope != _slope ||
                 trial.MaxVariation != _variation || trial.Burial != _burial || trial.Effective != _effective ||
-                !Close(_world, piece.World) || !Close(_reference, piece.Pose.GridWorld) ||
-                Vector3D.Distance(Site, trial.Site) > 0.02 || group.Grids.Count != _members.Length ||
+                !GroundMotion.Close(_world, piece.World) || !GroundMotion.Close(_reference, piece.Pose.GridWorld) ||
+                Vector3D.Distance(Site, trial.Site) > GroundMotion.Metres || !Motion.Matches(null, group) ||
                 !SameBox(_box, trial.Box, piece.World, exact)) return false;
-            for (int i = 0; i < _members.Length; i++)
-                if (!Close(_members[i], group.Grids[i].World)) return false;
             int index = 0, n = 0;
             BoundingBox box;
             while (_static && PieceStand.NextSmall(trial.Measure, ref index, out box))
@@ -178,20 +195,7 @@ namespace Scrapyard.Engine.Authoring
         private bool SameBox(BoundingBox original, BoundingBox current, MatrixD world, bool exact)
         {
             if (exact && (original.Min != current.Min || original.Max != current.Max)) return false;
-            for (int i = 0; i < 8; i++)
-            {
-                var a = Corner(original, i);
-                var b = Corner(current, i);
-                if (Vector3D.Distance(a, b) > 0.02 ||
-                    Vector3D.Distance(Vector3D.Transform(a, _world), Vector3D.Transform(b, world)) > 0.02) return false;
-            }
-            return true;
-        }
-
-        private static Vector3D Corner(BoundingBox box, int i)
-        {
-            return new Vector3D((i & 1) == 0 ? box.Min.X : box.Max.X, (i & 2) == 0 ? box.Min.Y : box.Max.Y,
-                (i & 4) == 0 ? box.Min.Z : box.Max.Z);
+            return GroundMotion.SameBox(original, _world, current, world);
         }
     }
 }

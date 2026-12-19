@@ -1,5 +1,6 @@
 using System;
 using Scrapyard.Engine.Planning;
+using VRageMath;
 
 namespace Scrapyard.Engine.Authoring
 {
@@ -10,6 +11,14 @@ namespace Scrapyard.Engine.Authoring
             if (work.Author.Pending != work) return;
             Cancel(work.Author);
             Completed?.Invoke(work.Author.Owner.Id, new GroundReply(work.Request.Number, status, detail));
+        }
+
+        private void Observe(Author author)
+        {
+            var target = author.Kept;
+            if (target == null || target.Moved || target.Current.Motion.Matches(_selection.World)) return;
+            target.Moved = true;
+            NotifyLoss(author, target, SelectionLoss.Moved);
         }
 
         private void Sweep(Author author)
@@ -32,9 +41,13 @@ namespace Scrapyard.Engine.Authoring
                     Drop(author, cause);
                     if (work != null && !work.Picking) Fail(work, GroundStatus.Lost);
                 }
+                else Observe(author);
             }
             if (work == null || work != author.Pending) return;
             if (work.Picking && Loss(work.Target) != SelectionLoss.None) Fail(work, GroundStatus.Lost);
+            else if ((work.Start != null && !work.Start.Matches(_selection.World)) ||
+                (work.Job != null && !work.Job.Anchor.Motion.Matches(_selection.World)))
+                Fail(work, GroundStatus.Failed, "Placement moved during the Ground check.");
             else if (_tick > work.Due) Fail(work, GroundStatus.Budget, "Ground request timed out.");
         }
 
@@ -131,7 +144,8 @@ namespace Scrapyard.Engine.Authoring
             }
             GroundTrial trial;
             string failure = GroundTrial.Create(piece, _selection.Content, _settings.StaticBurial, work.Request.Offset, out trial);
-            if (failure != null || piece.Moving)
+            if (failure != null || !new GroundMotion(piece, group).Stationary ||
+                (work.Start != null && !work.Start.Matches(null, group)))
             {
                 Fail(work, GroundStatus.Failed, failure ?? "Wait for the grid to stop.");
                 return false;
@@ -153,7 +167,8 @@ namespace Scrapyard.Engine.Authoring
             work.Limit = calls;
             work.Burial = _settings.StaticBurial;
             work.Job = new GroundJob();
-            failure = work.Job.Start(trial, piece, group, planet, work.Request.Action, target.Current?.Anchor,
+            var action = work.RefreshOnly ? GroundAction.Refresh : work.Request.Action;
+            failure = work.Job.Start(trial, piece, group, planet, action, target.Current?.Anchor,
                 target.Current?.Fit, ref calls, work.Due - _tick + 1);
             if (failure == null) return true;
             Fail(work, calls == work.Limit ? GroundStatus.Budget : GroundStatus.Failed, failure);
@@ -175,6 +190,22 @@ namespace Scrapyard.Engine.Authoring
             return false;
         }
 
+        private static GroundDecision Decide(Work work, GroundTrial trial)
+        {
+            var job = work.Job;
+            if (job.Result.Code != StandingFailure.None) return GroundDecision.Rejected;
+            if (work.Request.Action != GroundAction.Copy) return GroundDecision.Preview;
+            var old = work.Target.Current;
+            if (work.RefreshOnly || old?.Fit == null || job.Fit == null || work.Request.Offset != trial.Offset)
+                return GroundDecision.Review;
+            // Replay on the original definition and rectangles, never on a
+            // mixture of fresh geometry and retained terrain.
+            Vector3D? peak;
+            var predicted = old.Fit.Evaluate(trial.Offset, out peak);
+            return old.Anchor.SamePlacement(job.Anchor, predicted, job.Result)
+                ? GroundDecision.Verified : GroundDecision.Review;
+        }
+
         private void Publish(Work work, GroundTrial trial, LiveGroup group)
         {
             var job = work.Job;
@@ -186,13 +217,35 @@ namespace Scrapyard.Engine.Authoring
                 return;
             }
             WheelSurvey wheels;
-            try { wheels = Support.ReadWheels(group, _selection.World.Down(trial.Site), _selection.World); }
+            try
+            {
+                wheels = Support.ReadWheels(group, _selection.World.Down(trial.Site), _selection.World);
+                foreach (var mark in wheels.Readings)
+                {
+                    foreach (var hit in mark.Surfaces)
+                    {
+                        GroundBody support;
+                        if (!_selection.World.Support(hit, out support) || !support.Stationary(false))
+                        {
+                            wheels.Incomplete = true;
+                            break;
+                        }
+                        mark.SupportWorlds.Add(support.World);
+                    }
+                }
+            }
             catch (Exception ex)
             {
                 wheels = new WheelSurvey { Incomplete = true };
                 Fault?.Invoke(ex);
             }
             if (!Valid(work)) return;
+            if (!job.Anchor.Motion.Matches(_selection.World) ||
+                (work.Start != null && !work.Start.Matches(_selection.World)))
+            {
+                Fail(work, GroundStatus.Failed, "Placement moved during verification.");
+                return;
+            }
             if (!job.Current(_planet(trial.Site)) || work.Limit != Limit || work.Burial != _settings.StaticBurial)
             {
                 Fail(work, GroundStatus.Failed, "Ground conditions changed.");
@@ -202,9 +255,12 @@ namespace Scrapyard.Engine.Authoring
             var target = work.Target;
             var old = author.Kept;
             long revision = ++_revision;
-            var next = new Baseline(work.Picking ? revision : target.Current.Trial, revision, trial, job);
+            var decision = Decide(work, trial);
+            var motion = decision == GroundDecision.Verified || job.Reused
+                ? target.Current.Motion : job.Anchor.Motion;
+            var next = new Baseline(work.Picking ? revision : target.Current.Trial, revision, trial, job, motion);
             target.Current = next;
-            target.NeedsRefresh = false;
+            target.Moved = target.NeedsRefresh = false;
             author.Kept = target;
             author.Pending = null;
             _queue.Remove(work);
@@ -216,7 +272,9 @@ namespace Scrapyard.Engine.Authoring
                 // A notification can synchronously clear or retire this trial.
                 if (author.Kept != target || target.Current != next || _closed) return;
             }
-            Completed?.Invoke(author.Owner.Id, next.Reply(work.Request.Number, target.Identity, job, wheels));
+            var reply = next.Reply(work.Request, target.Identity, job, wheels);
+            reply.Decision = decision;
+            Completed?.Invoke(author.Owner.Id, reply);
         }
     }
 }

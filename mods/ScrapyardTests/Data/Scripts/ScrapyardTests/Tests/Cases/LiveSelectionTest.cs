@@ -27,13 +27,14 @@ namespace Scrapyard.Tests.Cases
     public sealed class LiveSelectionTest : IGameTest, IAbandonableGameTest
     {
         public string Name => "live-selection";
-        public int TimeoutTicks => 340;
+        public int TimeoutTicks => 630;
         private readonly List<IMyCubeGrid> _owned = new List<IMyCubeGrid>();
         private readonly Dictionary<string, IMyCubeGrid> _grids = new Dictionary<string, IMyCubeGrid>();
         private GameDirectorWorld _planets;
         private SelectionService _service;
         private GroundService _ground;
-        private readonly GroundDraft _draft = new GroundDraft();
+        private GroundDraft _draft;
+        private string _groundCopy;
         private GroundReply _reply;
         private SelectionLoss _lost;
         private int _calls, _peak, _reductions;
@@ -78,9 +79,11 @@ namespace Scrapyard.Tests.Cases
                     grid.Close();
                     _service.Sweep();
                     Require(_service.Count == 0, "Closed parent retained");
-                    Cleanup();
                 }
-                if (context.Tick < 315) return GameTestStatus.Running;
+                if (context.Tick >= 315 && context.Tick <= 455) ParkedCopy("dirt", context.Tick - 315);
+                if (context.Tick >= 465 && context.Tick <= 605) ParkedCopy("cart", context.Tick - 465);
+                if (context.Tick == 605) Cleanup();
+                if (context.Tick < 610) return GameTestStatus.Running;
                 foreach (var grid in _owned) Require(grid.Closed || grid.MarkedForClose, "Fixture grid survived");
                 return GameTestStatus.Passed;
             }
@@ -100,6 +103,7 @@ namespace Scrapyard.Tests.Cases
 
         private void Cleanup()
         {
+            _draft?.Lose();
             _ground?.Unload();
             _service?.Unload();
             _planets?.Unload();
@@ -132,12 +136,13 @@ namespace Scrapyard.Tests.Cases
         {
             _cost.Start();
             _ground.Update();
+            _draft.Observe();
             _cost.Stop();
             _calls += _ground.Calls;
             _peak = Math.Max(_peak, _ground.Calls);
             _reductions = Math.Max(_reductions, _ground.Reductions);
-            var grid = _grids["parent"];
-            if (tick == 150 || tick == 175)
+            var grid = _grids[tick < 240 ? "ground-base" : "parent"];
+            if (tick == 150 || tick == 175 || tick == 240)
             {
                 var pick = _draft.Inspect(Aim(grid, Vector3I.Zero), -0.3f).Value;
                 _cost.Start();
@@ -175,8 +180,9 @@ namespace Scrapyard.Tests.Cases
                 GroundRequest? request;
                 if (tick == 230)
                 {
-                    Require(GroundOffset.Attribute(_reply.Offset) == "GroundOffset=\"-0.05\"" && _draft.Local,
-                        "Fresh Ground value did not round-trip");
+                    Require(_groundCopy == "GroundOffset=\"-0.05\"" && _draft.Local &&
+                        _reply.Decision == GroundDecision.Verified && !_draft.Receive(_reply, true),
+                        "Fresh Ground value not verified " + _reply.Decision + " " + _reply.Standing.Failure);
                     MyLog.Default.WriteLineAndConsole("ScrapyardTests: live-selection Ground draft -0.3 + 0.25 = " +
                         GroundOffset.Number(_reply.Offset) + " at revision " + _draft.View.Revision);
                     return;
@@ -196,8 +202,69 @@ namespace Scrapyard.Tests.Cases
                 _reply = null;
                 Require(_ground.Submit(_owner, next).Status == GroundStatus.Queued, "Lost Ground watch");
             }
-            if (tick == 302) Require(_lost == SelectionLoss.Split || _lost == SelectionLoss.Membership,
+            if (tick == 260)
+            {
+                Require(_draft.Receive(_reply, true) && _reply.Identity.Hit == grid.EntityId &&
+                    _reply.Standing.Code == StandingFailure.SmallGrid, "Expected buried small grid");
+                _groundCopy = null;
+                Require(_ground.Submit(_owner, _draft.Check().Value).Status == GroundStatus.Queued, "Recheck rejected grid");
+            }
+            if (tick == 295)
+            {
+                Require(_draft.Receive(_reply, true) && _reply.Decision == GroundDecision.Rejected &&
+                    _groundCopy == null, "Rejected placement wrote XML");
+                MyLog.Default.WriteLineAndConsole("ScrapyardTests: live-selection Ground verified once, buried grid refused");
+            }
+            if (tick == 302) Require(_draft.View == null && (_lost == SelectionLoss.Split || _lost == SelectionLoss.Membership),
                 "Ground retained split parent");
+        }
+
+        // Keep the rover selected through 120 real physics updates on each surface.
+        private void ParkedCopy(string name, int tick)
+        {
+            _ground.Update();
+            _draft.Observe();
+            if (tick == 0)
+            {
+                _reply = null;
+                _groundCopy = null;
+                var pick = _draft.Inspect(Wheel(name), 0.25f);
+                Require(pick.HasValue && _ground.Submit(_owner, pick.Value).Status == GroundStatus.Queued,
+                    name + " inspection refused");
+            }
+            if (tick < 10) return;
+            if (tick == 10 || tick == 140)
+            {
+                Require(_draft.Receive(_reply, true) && _reply.Identity.Reference == _grids[name].EntityId &&
+                    _reply.Standing.Code == StandingFailure.None && !_reply.Wheels.Incomplete,
+                    name + " Ground result " + _reply?.Status + " " + _reply?.Error + " " + _reply?.Standing.Failure);
+                var seen = new HashSet<long>();
+                for (int i = 0; i < 6; i++)
+                {
+                    var mark = _draft.Marker(i);
+                    Require(mark != null && seen.Add(mark.Grid) && mark.Hit.HasValue &&
+                        mark.Hit.Value.Id == (name == "cart" ? _grids["station"].EntityId : _planet.EntityId),
+                        name + " wrong wheel support " + i);
+                }
+            }
+            Require(_draft.Visible && !_draft.NeedsRefresh, name + " lost binding at " + tick + " " + _lost);
+            for (int i = 0; i < 6; i++)
+                Require(_draft.Marker(i) != null, name + " lost marker " + i + " at " + tick);
+            if (tick == 130)
+            {
+                _reply = null;
+                var copy = _draft.Check();
+                Require(copy?.Action == GroundAction.Copy && _ground.Submit(_owner, copy.Value).Status == GroundStatus.Queued,
+                    name + " first press did not request Copy");
+            }
+            if (tick < 140) Require(_groundCopy == null, name + " wrote before verification");
+            else
+            {
+                Require(_reply.Decision == GroundDecision.Verified && _draft.Decision == GroundDecision.Verified &&
+                    _groundCopy == "GroundOffset=\"0.25\"", name + " Copy " + _reply.Decision + "/" + _draft.Decision);
+                MyLog.Default.WriteLineAndConsole("ScrapyardTests: live-selection Ground " + name +
+                    " bound 120 ticks, six markers, first Copy verified " + _groundCopy);
+            }
         }
 
         private void CheckWheels(string name, SurfaceKind kind)
@@ -220,12 +287,16 @@ namespace Scrapyard.Tests.Cases
                 "Missing live fit");
             var down = world.Down(trial.Site);
             var survey = Support.ReadWheels(group, down, world);
+            var motion = new GroundMotion(piece, group);
+            Require(motion.Matches(world), "Could not bind parked " + name);
             double minDepth = double.MaxValue, maxDepth = 0, maxSide = 0;
             var wheels = new HashSet<long>();
             foreach (var reading in survey.Readings)
             {
                 if (!reading.Hit.HasValue) continue;
                 var hit = reading.Hit.Value;
+                GroundBody floor;
+                Require(world.Support(hit, out floor), "Missing live wheel support");
                 var grid = group.Grids.Find(g => g.Id == reading.Grid);
                 Require(grid != null && grid.Wheels.Contains(reading.Cell) && wheels.Add(reading.Grid), "Wrong wheel");
                 Require(hit.Kind == kind && hit.Id == (kind == SurfaceKind.Grid ? _grids["station"].EntityId : _planet.EntityId),
@@ -554,14 +625,16 @@ namespace Scrapyard.Tests.Cases
             _owner = access.Local();
             var world = new SelectionWorld(access, _planets);
             _service = new SelectionService(world, ScrapyardSession.Content, new ClusterTable());
+            _draft = new GroundDraft(world, () => world.Allowed(_owner), xml => _groundCopy += xml);
             _ground = new GroundService(_service, world.GroundAt,
                 new Scrapyard.Engine.Settings.WorldSettings { SamplesPerTick = 3 })
             {
                 Completed = (id, reply) => _reply = reply,
-                Invalidated = (id, revision, cause) => _lost = cause
+                Invalidated = (id, trial, revision, cause) => { _lost = cause; _draft.Lost(trial, revision, cause); }
             };
             MatrixD site = Site(0);
             Plate("parent", site, 35, 2, true);
+            Plate("ground-base", Site(1), 35, 2, true);
             Plate("air", site, 225, 1, false);
             Plate("terminals", Site(4), 35, 6, true);
             Plate("bed", site, 10, 4, true);
@@ -611,6 +684,11 @@ namespace Scrapyard.Tests.Cases
             for (int x = name == "half" ? 0 : -n; x <= n; x++)
                 for (int z = -n; z <= n; z++)
                     grid.CubeBlocks.Add(Armour(x, 0, z));
+            if (name == "ground-base")
+            {
+                grid.GridSizeEnum = MyCubeSize.Large;
+                foreach (var block in grid.CubeBlocks) block.SubtypeName = "LargeBlockArmorBlock";
+            }
             if (name == "bed")
             {
                 grid.CubeBlocks[0].SubtypeName = "HalfArmorBlock";

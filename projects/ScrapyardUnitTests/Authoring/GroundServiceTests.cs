@@ -34,7 +34,7 @@ namespace Scrapyard.UnitTests.Authoring
         private GroundService Start(SelectionService service) => new(service, _ => _planet, _settings)
         {
             Completed = (_, reply) => _results.Add(reply),
-            Invalidated = (_, _, cause) => _losses.Add(cause),
+            Invalidated = (_, _, _, cause) => _losses.Add(cause),
             Fault = _faults.Add
         };
 
@@ -334,7 +334,7 @@ namespace Scrapyard.UnitTests.Authoring
             _ground.Submit(_local, Inspect());
             var first = Drain();
             for (int i = 0; i < 16; i++) _ground.Update();
-            _ground.Invalidated += (_, _, cause) =>
+            _ground.Invalidated += (_, _, _, cause) =>
             {
                 if (cause != SelectionLoss.Replaced) return;
                 if (clear) Assert.Equal(GroundStatus.Cleared, Send(GroundAction.Clear, 3));
@@ -474,7 +474,7 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Equal(GroundStatus.Queued, service.Submit(owners[1], Inspect()).Status);
             world.Watches[0].Current = false;
             GroundStatus? status = null;
-            service.Invalidated += (_, _, _) => status = service.Submit(owners[2], Inspect()).Status;
+            service.Invalidated += (_, _, _, _) => status = service.Submit(owners[2], Inspect()).Status;
             int before = world.Reads;
             service.Update();
             Assert.Equal(GroundStatus.Busy, status);
@@ -490,7 +490,7 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.False(definition.GroundOffsetIsOwn);
             definition.GroundOffset = 0.75f;
             _world.Parent = _world.Target = Member(10);
-            var draft = new GroundDraft();
+            var draft = new GroundDraft(_world, () => true, _copies.Add);
             service.Submit(_local, draft.Inspect(_ray).Value);
             Assert.True(draft.Receive(Drain(service), true));
             Assert.Equal(0.75f, draft.View.Effective);

@@ -27,7 +27,7 @@ namespace Scrapyard.Engine.Authoring
         }
     }
 
-    public enum SelectionLoss { None, Closed, Split, Merged, Membership, Access, TrackingEnded, Changed, Cleared, Replaced, Unloaded }
+    public enum SelectionLoss { None, Closed, Split, Merged, Membership, Access, TrackingEnded, Changed, Cleared, Replaced, Unloaded, Moved }
     public enum SelectionOutcome { Failed, Cleared, Selected, MeasuredOnly, Exportable }
 
     public interface IParentWatch
@@ -37,7 +37,7 @@ namespace Scrapyard.Engine.Authoring
         void Stop();
     }
 
-    public interface ISelectionWorld : ISupportRays
+    public interface ISelectionWorld : ISupportRays, IGroundReader
     {
         bool Allowed(SelectionOwner owner);
         MeasureError Pick(SelectionOwner owner, Vector3D start, Vector3D end, out LiveGroup group);

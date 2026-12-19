@@ -9,6 +9,9 @@ namespace Scrapyard.Engine.Authoring
         public Vector3I Cell;
         public Vector3D Hub;
         public SurfaceHit? Hit;
+        // One contact, or every surface used to establish a clearance.
+        internal readonly List<SurfaceHit> Surfaces = new List<SurfaceHit>(3);
+        internal readonly List<MatrixD> SupportWorlds = new List<MatrixD>(3);
         // Minimum clearance above the resting position across confirmed
         // probes, in metres. Any unresolved probe rules out reporting a gap.
         public double? Gap;
@@ -47,6 +50,8 @@ namespace Scrapyard.Engine.Authoring
                 survey.Failure = null;
                 survey._tied = false;
                 survey.Sample(group, wheel.Hub + down * wheel.Radius, rays, wheel);
+                if (!reading.Gap.HasValue) reading.Surfaces.Clear();
+                if (reading.Hit.HasValue) reading.Surfaces.Add(reading.Hit.Value);
                 result.Readings.Add(reading);
                 if (survey.Failure != null || (!reading.Hit.HasValue && !reading.Gap.HasValue))
                     result.Incomplete = true;
@@ -80,6 +85,7 @@ namespace Scrapyard.Engine.Authoring
             if (First(group, rays, through, reverse, bottom, out second, true) ||
                 Failure != null || _tied || second.Id != hit.Id || second.Kind != hit.Kind ||
                 !IsGap(second, bottom) || (second.Point - hit.Point).LengthSquared() > 0.000025) return;
+            _reading.Surfaces.Add(hit);
             _reading.Gap = Clearance(hit, bottom);
         }
     }

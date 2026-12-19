@@ -114,7 +114,7 @@ shutil.copytree(src/"Engine",scripts/"Engine")
 for file in list(src.glob("*.cs")) + [
     src/"Game"/(name+".cs") for name in ("GamePlayers","Directing/GameDirectorWorld","Directing/SafeZonesCheck",
     "Planning/PlanetTerrain","Authoring/SelectionWorld","Authoring/ParentWatch",
-    "Authoring/GridSnapshot","Authoring/SupportArea")]:
+    "Authoring/GridSnapshot","Authoring/SupportArea","Authoring/GroundReader")]:
     target = scripts/file.relative_to(src)
     target.parent.mkdir(parents=True,exist_ok=True)
     shutil.copyfile(file,target)

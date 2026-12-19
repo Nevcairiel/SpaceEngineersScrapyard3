@@ -48,12 +48,32 @@ namespace Scrapyard.UnitTests.Authoring
             public Vector3D? Centre;
             public SurfaceKind SupportType = SurfaceKind.Grid;
             public bool OverlappingDeck, Overhang;
+            public double Gap, DeckEdge = double.PositiveInfinity;
+            public double? OuterGap;
             public World(SelectionAccess access = null)
             {
                 Access = access ?? new SelectionAccess(() => Host, () => Online, id => id == 7 ? Player : Visitor,
                     id => !Denied, id => { Peers++; return Peer; });
             }
             public bool Allowed(SelectionOwner owner) => Access.Current(owner);
+            public bool MissingBody;
+            public readonly List<Watch> Bindings = new();
+            public readonly Dictionary<long, GroundBody> Floors = new();
+            public IParentWatch Bind(LivePiece identity)
+            {
+                if (Parent == null || Parent.Grids.Count != identity.Count ||
+                    Parent.Grids.Where((grid, i) => grid.Id != identity.Member(i)).Any()) return null;
+                var watch = new Watch();
+                Bindings.Add(watch);
+                return watch;
+            }
+            public bool Read(long id, Vector3I? wheel, out GroundBody body)
+            {
+                var member = Parent?.Grids.FirstOrDefault(x => x.Id == id);
+                body = member == null ? default : GroundBody.From(member);
+                return !MissingBody && member != null && (!wheel.HasValue || body.Wheel == wheel);
+            }
+            public bool Support(SurfaceHit hit, out GroundBody body) => Floors.TryGetValue(hit.Id, out body);
             public Action OnDown;
             public Vector3D Down(Vector3D point)
             {
@@ -88,9 +108,11 @@ namespace Scrapyard.UnitTests.Authoring
                         Id = 998, Kind = SurfaceKind.Grid, Normal = Vector3D.Up });
                 }
                 double gap = OverlappingDeck ? 0.085 : SupportType == SurfaceKind.Terrain ? 0.05 : 0;
-                double f = own ? 0.6 : (0.1501 + gap) / (start.Y - end.Y);
+                bool outer = start.X > DeckEdge;
+                double f = own ? 0.6 : (0.1501 + gap + (outer ? OuterGap ?? Gap : Gap)) / (start.Y - end.Y);
                 hits.Add(new SurfaceHit { Fraction = f, Point = start + (end - start) * f,
-                    Id = own ? Target.Hit : 999, Kind = own ? SurfaceKind.Grid : SupportType, Normal = Vector3D.Up });
+                    Id = own ? Target.Hit : outer ? 998 : 999, Kind = own ? SurfaceKind.Grid : SupportType,
+                    Normal = own ? Vector3D.Down : Vector3D.Up });
             }
             public MeasureError Pick(SelectionOwner owner, Vector3D start, Vector3D end, out LiveGroup group)
             {

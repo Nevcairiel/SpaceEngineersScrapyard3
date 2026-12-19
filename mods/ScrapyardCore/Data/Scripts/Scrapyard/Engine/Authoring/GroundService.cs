@@ -19,7 +19,10 @@ namespace Scrapyard.Engine.Authoring
         public float? Offset;
     }
 
-    // A verified calculation, never permission to write a clipboard.
+    public enum GroundDecision { Preview, Review, Rejected, Verified }
+
+    // Only a fresh calculation matching the original prediction can carry
+    // Verified. Delivery must still check the displayed generation and pose.
     public sealed class GroundReply
     {
         public readonly long Number;
@@ -38,6 +41,11 @@ namespace Scrapyard.Engine.Authoring
         public WheelSurvey Wheels { get; internal set; }
         public float Offset { get; internal set; }
         public bool Reused { get; internal set; }
+        public GroundDecision Decision { get; internal set; }
+        public long ExpectedRevision { get; internal set; }
+        public GroundAction Action { get; internal set; }
+        internal GroundAnchor Anchor;
+        internal GroundMotion Motion;
 
         internal GroundReply(long number, GroundStatus status, string error = null)
         {
@@ -60,27 +68,31 @@ namespace Scrapyard.Engine.Authoring
             internal readonly long Trial, Revision;
             internal readonly float Offset, Effective;
             internal readonly GroundAnchor Anchor;
+            internal readonly GroundMotion Motion;
             internal readonly StandingFit Fit;
             internal readonly Standing Result;
             internal readonly Vector3D? Obstruction;
 
-            internal Baseline(long trial, long revision, GroundTrial input, GroundJob job)
+            internal Baseline(long trial, long revision, GroundTrial input, GroundJob job, GroundMotion motion)
             {
                 Trial = trial;
                 Revision = revision;
                 Offset = input.Offset == 0 ? 0 : input.Offset;
                 Effective = input.Effective == 0 ? 0 : input.Effective;
                 Anchor = job.Anchor;
+                Motion = motion;
                 Fit = job.Fit;
                 Result = job.Result;
                 Obstruction = job.Obstruction;
             }
 
-            internal GroundReply Reply(long number, LivePiece identity, GroundJob job = null, WheelSurvey wheels = null)
+            internal GroundReply Reply(GroundRequest request, LivePiece identity, GroundJob job = null, WheelSurvey wheels = null)
             {
-                return new GroundReply(number, job == null ? GroundStatus.Stale : GroundStatus.Ready)
+                return new GroundReply(request.Number, job == null ? GroundStatus.Stale : GroundStatus.Ready)
                 {
+                    Action = request.Action, ExpectedRevision = request.Revision,
                     Trial = Trial, Revision = Revision, Planet = Anchor.Planet, Identity = identity,
+                    Anchor = Anchor, Motion = Motion,
                     Fit = Fit, Standing = Result, Trace = job?.Trace, Obstruction = Obstruction,
                     Wheels = wheels, Offset = Offset, Effective = Effective,
                     Reused = job != null && job.Reused, Reusable = Fit != null
@@ -93,7 +105,7 @@ namespace Scrapyard.Engine.Authoring
             internal IParentWatch Watch;
             internal LivePiece Identity;
             internal Baseline Current;
-            internal bool NeedsRefresh;
+            internal bool NeedsRefresh, Moved;
         }
 
         private sealed class Author
@@ -111,6 +123,8 @@ namespace Scrapyard.Engine.Authoring
             internal long Due;
             internal Target Target;
             internal GroundJob Job;
+            internal GroundMotion Start;
+            internal bool RefreshOnly;
             internal int Limit;
             internal float Burial;
             internal bool Picking => Request.Action == GroundAction.Inspect;
@@ -129,7 +143,7 @@ namespace Scrapyard.Engine.Authoring
         public int Calls { get; private set; }
         public int Reductions { get; private set; }
         public Action<ulong, GroundReply> Completed;
-        public Action<ulong, long, SelectionLoss> Invalidated;
+        public Action<ulong, long, long, SelectionLoss> Invalidated;
         public Action<Exception> Fault;
 
         public GroundService(SelectionService selection, Func<Vector3D, PlanetGround> planet, WorldSettings settings,
@@ -212,6 +226,8 @@ namespace Scrapyard.Engine.Authoring
                 GroundTrial trial;
                 string failure = GroundTrial.Create(piece, _selection.Content, _settings.StaticBurial, request.Offset, out trial);
                 if (failure != null) return new GroundReply(number, GroundStatus.Failed, failure);
+                work.Start = new GroundMotion(piece, group);
+                if (!work.Start.Stationary) return new GroundReply(number, GroundStatus.Failed, "Wait for the grid to stop.");
                 work.Target = new Target { Identity = piece.Identity(), Watch = _selection.World.Watch(group) };
                 if (work.Target.Watch == null) return new GroundReply(number, GroundStatus.Lost, MeasureError.WatchFailed.Detail);
             }
@@ -222,16 +238,23 @@ namespace Scrapyard.Engine.Authoring
                     return new GroundReply(number, GroundStatus.Stale);
                 var current = work.Target.Current;
                 if (Loss(work.Target) != SelectionLoss.None) return new GroundReply(number, GroundStatus.Lost);
+                Observe(author);
+                if (author.Kept != work.Target || author.Last != number)
+                    return new GroundReply(number, GroundStatus.Lost);
+                work.RefreshOnly = work.Target.Moved;
+                work.Start = work.RefreshOnly ? current.Motion.Pending(_selection.World) : current.Motion;
                 if (request.Revision != current.Revision)
                 {
-                    var stale = current.Reply(number, work.Target.Identity);
-                    if (work.Target.NeedsRefresh || !current.Anchor.OnPlanet(_planet(current.Anchor.Site)))
+                    var stale = current.Reply(request, work.Target.Identity);
+                    if (work.Target.NeedsRefresh || work.Target.Moved || !current.Anchor.OnPlanet(_planet(current.Anchor.Site)))
                     {
                         stale.Fit = null;
                         stale.Reusable = false;
                     }
                     return stale;
                 }
+                if (work.Start == null)
+                    return new GroundReply(number, GroundStatus.Failed, "Wait for the grid to stop.");
                 if ((work.Target.NeedsRefresh && request.Action != GroundAction.Refresh) ||
                     (request.Action == GroundAction.Copy && current.Fit == null))
                     return new GroundReply(number, GroundStatus.Failed, "Refresh or select again first.");
@@ -277,7 +300,7 @@ namespace Scrapyard.Engine.Authoring
         private void NotifyLoss(Author author, Target old, SelectionLoss cause)
         {
             if (_closed) return;
-            try { Invalidated?.Invoke(author.Owner.Id, old.Current.Revision, cause); }
+            try { Invalidated?.Invoke(author.Owner.Id, old.Current.Trial, old.Current.Revision, cause); }
             catch (Exception ex) { Fault?.Invoke(ex); }
         }
 
