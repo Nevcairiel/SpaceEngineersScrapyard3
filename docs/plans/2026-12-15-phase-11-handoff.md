@@ -1,11 +1,12 @@
 # Scrapyard handoff — Phase 11
 
-**19 December 2026 · Phase 11, Task 13 · Step 2d committed.**
-Hendrik asked to pause here. **Resume with the regression tests below,
-then start step 3.** The approved [Ground contact plan](2026-12-18-phase-11-task-13-ground-contact.md)
-was amended in `b1d56a0`. On local `master`, `b77d12e` adds reusable
-terrain fits, `b313017` schedules server work, `58271de` tracks trials
-and offset drafts, and `bf33b89` verifies refresh and Copy. No push.
+**19 December 2026 · Phase 11, Task 13 · Resume at step 3.**
+Astra and Fable approved the [step 2d regression tests](#step-2d-regression-tests).
+Hendrik approved the test commit. `13193c9` changes only the three test
+files. The updated [Ground contact plan](2026-12-18-phase-11-task-13-ground-contact.md)
+is in `b1d56a0`. On local `master`, `b77d12e` adds reusable terrain fits,
+`b313017` schedules server work, `58271de` tracks trials and offset drafts,
+and `bf33b89` verifies refresh and Copy. No push.
 
 The server runs the service lifecycle. Only tests submit Ground requests
 and connect the draft to a test clipboard. Production Ground commands,
@@ -14,47 +15,7 @@ local meter was build 20 and the Unlisted core was build 16. The
 multiplayer Ground probe was a separate diagnostic. Both Torch servers
 are stopped. Keep the [Task 12 player checks](#next-steps) open.
 
-## Resume before step 3
-
-Astra and Fable approved step 2d. Fable's final probes passed on the
-committed behaviour but exposed missing permanent tests. Start in
-`projects/ScrapyardUnitTests/Authoring/GroundCopyTests.cs` and
-`GroundCopyTests.Verification.cs`. A copy of the eight scratch cases
-is in `PostCommit/GroundCopyTests.Probe.cs` under the
-[evidence directory](#step-2d-evidence). Adapt them into the suite.
-
-1. **Rejected to valid.** After `TrackedShed()`, set the shed box minimum Y
-   to 0.01 m, inspect at −0.75 m and require `SmallGrid`. Restore Y to
-   zero and press Copy without adjusting. Require a valid server result
-   with `Review`, no write and no further Copy until `Presented` sees
-   the replacement. The next explicit Copy writes once. Also simulate
-   a wrongly verified reply to check the client's refusal independently.
-   The existing suite still passed with both failure-code guards removed.
-2. **Wrong offset.** Add an `Offset` row to
-   `WrongCopyCorrelationDiscardsTheEntireReply`. Substitute `-1.25f`
-   for −1.50 m. Discard the whole reply, preserve the draft and
-   clipboard, and require refresh. Test both offset guards together.
-3. **Roll.** Extend the single-grid reference test with rotation about Z
-   at 0.00174 and 0.00176 radians. Only the latter should invalidate
-   the view. This isolates the Up vector comparison.
-4. **Real movement.** In `LiveSelectionTest`, after the parked cart's
-   successful Copy, move the test-owned group about 5 cm. Allow ticks
-   before cleanup for both observers. Check that the client hides the
-   preview before delivering the server's `Moved` notice so the notice
-   cannot mask a stale grid read. Verify the server reports `Moved`,
-   no extra write occurs and the next request after settling is a
-   refresh. Test wheel spin on a selected rover separately.
-   The existing spin check
-   turns a station wheel. Exempt axle spin only while the hub stays
-   still and planner geometry is unchanged.
-
-Other useful cases are absolute hub drift, relative axle tilt, a direct
-Refresh while moving, and independent changes to MaxSlope, variation
-and static status. Use the [working agreement](#working-agreement) for
-testing, review and approval. Keep the follow-up distinct from the
-transport changes.
-
-## Step 3 after those checks
+## Step 3 — Deliver Ground results to the tool and chat
 
 Follow [delivery to the tool and chat](2026-12-18-phase-11-task-13-ground-contact.md#3-deliver-the-same-result-to-the-tool-and-chat).
 Hendrik chose **C**, a server fit with immediate local adjustments.
@@ -63,6 +24,9 @@ Copy always runs a fresh server check. The original timing rules
 retained A. Preserve that finding and the [reason for choosing C](2026-12-18-phase-11-task-13-ground-contact.md#decision-after-the-multiplayer-probe).
 No guest terrain sampling. The handheld tool is primary. Chat is optional.
 
+- Start with command parsing and shared typed requests. Keep
+  `/sy ground` distinct from `/sy measure ground`. Add the versioned
+  Ground packets to the existing secure report channel.
 - Connect `GroundClient` and `GroundServer` in the session selection and
   report paths. Share one draft between tool and chat. Keep Measure v6
   unchanged. Drain new requests after `GroundService.Update()` and test
@@ -80,11 +44,56 @@ No guest terrain sampling. The handheld tool is primary. Chat is optional.
   supporting surfaces per wheel for eight wheels. Thin optional samples,
   then use B, then refuse if mandatory data still cannot fit. Keep the
   reusable-fit flag separate from mode. Test the same limits on hosts.
-- For [step 4](2026-12-18-phase-11-task-13-ground-contact.md#4-integrate-controls-and-drawing),
-  test a lifted wheel without a confirmed gap or contact and a hidden
-  stale view that must retain `Review` after `Presented`. Gate Copy on
-  the current displayed draft. Verify actual wheel direction, focus
-  resets, Shift-click alternatives and paste conflicts on a stock client.
+
+## Step 4 — Controls, drawing and wheel motion
+
+Follow [controls and drawing](2026-12-18-phase-11-task-13-ground-contact.md#4-integrate-controls-and-drawing).
+Test a lifted wheel without a confirmed gap or contact. Verify in the
+tool that presenting a hidden stale view keeps `Review`, as the unit
+test now requires. Gate Copy on the current displayed draft. Check
+mouse wheel direction, focus resets, Shift-click alternatives and
+paste conflicts on a stock client.
+
+**Investigate the unexplained `Moved` notice.** In the first regression
+run (`Suite-20261219-092343`), the selected dirt rover passed the wheel
+check and reported `Moved` on the next physics tick. The log does not
+identify which limit tripped. The revised test samples a quarter turn
+at a fixed hub with unchanged square bounds and restores angular velocity
+before physics. It leaves ticks 457–464 unobserved. On the next live
+run, observe those ticks and log the first failing motion check. Test
+sustained spin under load separately. Exempt axle spin only while the
+hub stays still and planner geometry is unchanged.
+
+## Step 2d regression tests
+
+Use `../SY-Phase11-Work/Task13/Step2d/RegressionFollowup/` beside the
+checkout. All three files in `13193c9` match `changes.sha256`.
+`Suite-20261219-092825` passed 4,423 unit tests and 46 Torch tests.
+Run `2026-12-19T08:29:26.7830919Z` ended with NEXT at 40 and
+`2026-12-19T08:33:05.8529113Z` ended with DONE after six more.
+Both schemas passed. Keen had no errors. Torch logged the two known
+Steam metadata HTTP 400s. The dev configuration was restored.
+
+The 87 Ground Copy cases include all eight scratch probes, a faulty
+`Verified` reply and independent changes to slope and height variation
+limits and static status. A rejected placement that becomes valid
+requires review and another explicit Copy. A reply for the wrong
+offset leaves the draft and clipboard intact and requires refresh.
+The motion tests cover roll, absolute hub drift, relative axle tilt
+and a direct Refresh while moving.
+
+The suite caught all 11 deliberate faults in `Mutations.log` and 23 of
+25 in Fable's overlapping set (`Fable-mutations-new.log`). Removing
+either the displayed failure-code check or the displayed offset check
+alone left another guard in place. The tests caught each paired removal.
+
+The revised live checks passed once. The selected dirt rover kept six
+markers during the controlled turn. After the cart moved 5 cm, the
+client hid the preview and markers before the server reported `Moved`.
+The next request refreshed the placement for review without another
+write. Repeat the cart check to confirm it settles within 19 ticks
+of the move. Both observers shared the host's grid reader and motion
+data. Step 3 still needs a guest with independently replicated grids.
 
 ## Step 2d evidence
 
