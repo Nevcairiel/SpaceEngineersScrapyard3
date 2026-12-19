@@ -31,15 +31,22 @@ namespace Scrapyard.Engine.Commands
         // even when a syntax error is routed to the text command channel.
         public void BindAuthoring(GroundClient ground, MeasureClient measure, ReportClient reports)
         {
+            measure.Controls?.BindGround(ground);
             Invalid = () =>
             {
                 ground.CancelCopy();
                 measure.CancelCopy();
                 reports.Cancel();
             };
-            Ground = ground.Request;
+            Ground = (command, error) =>
+            {
+                if (error == null && command != null && command.Ground == GroundAction.Inspect)
+                    measure.LeaveTool(false);
+                ground.Request(command, error);
+            };
             Measure = (command, error) =>
             {
+                if (command != null && error == null) ground.LeaveTool();
                 ground.CancelCopy();
                 measure.Request(command, error);
             };

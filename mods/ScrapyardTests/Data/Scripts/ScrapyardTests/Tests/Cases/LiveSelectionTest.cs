@@ -394,7 +394,15 @@ namespace Scrapyard.Tests.Cases
                 Require(draft.Local && draft.Visible && draft.View.Offset == 0.25f && _groundCopy == null,
                     "Ground delivery inspection " + guest + " " + _packetSize + " " + _delivery.Feedback);
                 for (int i = 0; i < 6; i++) Require(draft.Marker(i)?.Hit != null, "Missing delivered wheel " + i);
-                _delivery.Tool(GroundAction.Adjust, 1);
+                var input = _delivery.Input;
+                var buttons = new ToolButtons { Shift = true };
+                input.Presented(input.Capture(buttons));
+                input.Sample(buttons);
+                buttons.Left = buttons.NewLeft = true;
+                input.Sample(buttons);
+            }
+            if (tick == 11)
+            {
                 Require(draft.View.Offset == 0.5f && !draft.Pending, "Ground local step");
                 _delivery.Request(new Scrapyard.Engine.Commands.AdminCommand { Ground = GroundAction.Copy }, null);
             }

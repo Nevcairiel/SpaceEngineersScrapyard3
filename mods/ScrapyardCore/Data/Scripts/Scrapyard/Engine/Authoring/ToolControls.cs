@@ -13,6 +13,9 @@ namespace Scrapyard.Engine.Authoring
     {
         public bool Left, Right, NewLeft, NewRight, Shift, Conflict;
         public bool Reload, NewReload;
+        // The adapter supplies a binding revision and calibrated wheel units.
+        public int BindingRevision, WheelDelta, UnitsPerNotch;
+        public bool WheelReset, WheelBlocked;
 
         public void Binding(bool down, bool edge, int required, int held)
         {
@@ -34,6 +37,8 @@ namespace Scrapyard.Engine.Authoring
         private readonly MeasureClient _client;
         private readonly Func<ToolFocus> _focus;
         private readonly bool[] _child;
+        private GroundClient _ground;
+        private long _issued, _chosen;
         private object _body, _item;
         private bool _armed, _shown, _stopped;
         private long _nextPick, _generation, _revision;
@@ -62,6 +67,37 @@ namespace Scrapyard.Engine.Authoring
             client.Controls = this;
         }
 
+        internal void BindGround(GroundClient ground)
+        {
+            _ground = ground;
+            ground.Controls = this;
+        }
+
+        public bool Waiting => _client.Pending == ToolPending.Chat || _ground != null && _ground.TypedPending;
+
+        // An aimed command can precede the first Measure tick. Establish
+        // the shared session before numbering it, or Refresh would retire
+        // the very choice the new player just made.
+        internal long IssueGround() => _client.Authorized() ? Issue() : 0;
+
+        internal long Issue()
+        {
+            Disarm();
+            _ground?.Input.Hide();
+            return ++_issued;
+        }
+
+        internal void Choose(int tool, long choice)
+        {
+            if (!Switching || choice <= _chosen) return;
+            _chosen = choice;
+            if (Active == tool) return;
+            Disarm();
+            _shown = false;
+            _ground?.Input.Hide();
+            Active = tool;
+        }
+
         internal void Selected()
         {
             _child[0] = true;
@@ -79,6 +115,7 @@ namespace Scrapyard.Engine.Authoring
             Hide();
             _body = _item = null;
             Array.Clear(_child, 0, _child.Length);
+            _chosen = ++_issued;
             Active = 0;
             _nextPick = 0;
             Forget();
@@ -87,6 +124,7 @@ namespace Scrapyard.Engine.Authoring
         public void Stop()
         {
             _stopped = true;
+            _ground?.Input.Hide();
             Disarm();
         }
 
@@ -107,6 +145,7 @@ namespace Scrapyard.Engine.Authoring
         internal void Suspend()
         {
             Disarm();
+            _ground?.Input.Hide();
             if (!_shown) return;
             _shown = false;
             _client.LeaveTool(false);
@@ -131,7 +170,11 @@ namespace Scrapyard.Engine.Authoring
                 _item = focus.Item;
                 if (!focus.Visible || _body == null || _item == null) return false;
             }
-            if (focus.Typing || _stopped) Disarm();
+            if (focus.Typing || _stopped)
+            {
+                Disarm();
+                _ground?.Input.Hide();
+            }
             return !input || _shown && !focus.Typing && !_stopped;
         }
 
@@ -161,6 +204,26 @@ namespace Scrapyard.Engine.Authoring
         public void Sample(ToolButtons buttons)
         {
             if (!_client.Authorized() || !Check(true)) return;
+            if (Waiting)
+            {
+                Disarm();
+                // Measure has always accepted a neutral sample while its
+                // typed reply is in flight. Never queue a waiting press.
+                if (Active == 0 && _client.Pending == ToolPending.Chat &&
+                    (_ground == null || !_ground.TypedPending))
+                    _armed = !buttons.Left && !buttons.Right && !(Switching && buttons.Reload);
+                return;
+            }
+            if (_ground != null && Active == 1)
+            {
+                bool pending = _ground.Draft.Pending;
+                _ground.Input.Sample(buttons);
+                if (pending || !buttons.Reload && (buttons.Left || buttons.Right || buttons.WheelDelta != 0))
+                {
+                    Disarm();
+                    return;
+                }
+            }
             bool switching = Switching && buttons.Reload;
             if (!buttons.Left && !buttons.Right && !switching)
             {
@@ -177,7 +240,8 @@ namespace Scrapyard.Engine.Authoring
             _revision = _client.Revision;
             if (switching)
             {
-                if (buttons.NewReload && _waiting == ToolPending.None) _press = Press.Switch;
+                if (buttons.NewReload && _waiting == ToolPending.None && buttons.WheelDelta == 0 &&
+                    (_ground == null || !_ground.Draft.Pending)) _press = Press.Switch;
                 return;
             }
             if (buttons.Conflict) return;
@@ -201,7 +265,7 @@ namespace Scrapyard.Engine.Authoring
             if (!Check(true)) return;
             var press = _press;
             _press = Press.None;
-            if (press == Press.None || _revision != _client.Revision || _waiting != _client.Pending ||
+            if (press == Press.None || Waiting || _revision != _client.Revision || _waiting != _client.Pending ||
                 _generation != _client.Generation) return;
             switch (press)
             {
@@ -210,7 +274,8 @@ namespace Scrapyard.Engine.Authoring
                     _child[Active] = !Child;
                     break;
                 case Press.Switch:
-                    Active = (Active + 1) % _child.Length;
+                    if (_ground == null) Active = (Active + 1) % _child.Length;
+                    else if (!_ground.Draft.Pending) Choose(1 - Active, Issue());
                     break;
                 case Press.Placement:
                     Placement = Placement == MeasureAction.Auto ? MeasureAction.Fixed :

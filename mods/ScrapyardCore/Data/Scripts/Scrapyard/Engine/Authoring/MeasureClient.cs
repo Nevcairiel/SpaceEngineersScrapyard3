@@ -64,7 +64,7 @@ namespace Scrapyard.Engine.Authoring
 
         private object _current;
         private Guid _key, _from;
-        private long _number, _tick, _deadline, _preview, _accessUntil;
+        private long _choice, _number, _tick, _deadline, _preview, _accessUntil;
         private bool _closed, _denied, _wasAdmin;
         public long Generation { get; private set; }
         public MeasureRole From { get; private set; }
@@ -236,6 +236,7 @@ namespace Scrapyard.Engine.Authoring
                 Reject(q, tool, MeasureError.InvalidId);
                 return;
             }
+            _choice = !tool && action != MeasureAction.Clear && Controls != null ? Controls.Issue() : 0;
             _toolRequest = tool;
             _pending = q;
             _deadline = _tick + ReplyTicks;
@@ -367,7 +368,7 @@ namespace Scrapyard.Engine.Authoring
                 var pin = result.Values.Export();
                 if (pin.Failure != null) { Last = null; Reject(q, tool, MeasureError.Other(pin.Failure)); return; }
                 if (!Refresh() || Last != result || _number != q.Number) return;
-                if (tool && !Controls.CanDeliver()) { Last = null; return; }
+                if (tool && (Controls.Active != 0 || !Controls.CanDeliver())) { Last = null; return; }
                 long revision = Revision;
                 try { _copy(pin.Xml); }
                 catch (Exception)
@@ -382,7 +383,10 @@ namespace Scrapyard.Engine.Authoring
                 else if (Controls.CanDeliver()) Controls.Copied();
             }
             if (!tool && !_closed && _number == q.Number && From == result.From)
+            {
+                Controls?.Choose(0, _choice);
                 MeasureText.Show(result, _chat);
+            }
         }
 
         public void Unload()

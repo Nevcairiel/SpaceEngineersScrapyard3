@@ -124,7 +124,10 @@ namespace Scrapyard.Engine.Authoring
         private int _age;
         private bool _wheel;
         private float? _trailing;
-        private bool _sampled, _fine, _afterReply;
+        private bool _sampled, _afterReply;
+        private readonly int[] _batch = new int[GroundOffset.MaxSteps];
+        internal bool WheelPending => Pending && _wheel;
+        internal bool WheelRejected { get; private set; }
         private int _steps;
 
         public GroundPrediction View { get; private set; }
@@ -352,6 +355,12 @@ namespace Scrapyard.Engine.Authoring
             request = null;
             float next;
             if (View == null || !GroundOffset.Step(View.Offset, steps, fine, out next)) return false;
+            return Apply(next, wheel, out request);
+        }
+
+        private bool Apply(float next, bool wheel, out GroundRequest? request)
+        {
+            request = null;
             if (Local)
             {
                 Vector3D? obstruction;
@@ -379,18 +388,24 @@ namespace Scrapyard.Engine.Authoring
             return true;
         }
 
-        // Step 4 supplies whole notches and a neutral sample on every eligible
-        // input update. Simulation can consume each sample only once.
-        public void SampleWheel(int steps, bool fine)
+        // Preserve order even across reversals. The magnitude encodes the
+        // step size. Never combine steps before validating their storage.
+        public bool SampleWheel(int steps, bool fine)
         {
             _sampled = true;
-            _steps = steps;
-            _fine = fine;
             _afterReply = !_sent.HasValue;
+            int step = steps < 0 ? -1 : 1;
+            while (steps != 0 && _steps < _batch.Length)
+            {
+                _batch[_steps++] = fine ? step : step * 25;
+                steps -= step;
+            }
+            return steps == 0;
         }
 
         public void ResetWheel()
         {
+            _steps = 0;
             _sampled = _wheel = _afterReply = false;
             _trailing = null;
         }
@@ -398,6 +413,7 @@ namespace Scrapyard.Engine.Authoring
         public bool Update(bool eligible, bool cancel, out GroundRequest? request)
         {
             request = null;
+            WheelRejected = false;
             if (cancel)
             {
                 request = Cancel();
@@ -416,14 +432,27 @@ namespace Scrapyard.Engine.Authoring
                 return false;
             }
             _sampled = false;
-            if (!Pending) return _steps != 0 && Change(_steps, _fine, true, out request);
-            if (!_wheel) return false;
-
-            float target = Requested.Value;
-            if (_steps != 0 && !GroundOffset.Step(target, _steps, _fine, out target))
+            int count = _steps;
+            _steps = 0;
+            if (View == null || (Pending ? !_wheel : count == 0)) return false;
+            float target = Requested ?? View.Offset;
+            for (int i = 0; i < count; i++)
             {
-                ResetWheel();
-                return false;
+                int step = _batch[i];
+                if (!GroundOffset.Step(target, step < 0 ? -1 : 1, step == 1 || step == -1, out target))
+                {
+                    WheelRejected = true;
+                    ResetWheel();
+                    return false;
+                }
+            }
+            if (!Pending)
+            {
+                // Check every intermediate value above, even if a reversal
+                // leaves the displayed prediction and server revision intact.
+                if (target == View.Offset) return false;
+                WheelRejected = !Apply(target, true, out request);
+                return !WheelRejected;
             }
             if (_sent.HasValue)
             {

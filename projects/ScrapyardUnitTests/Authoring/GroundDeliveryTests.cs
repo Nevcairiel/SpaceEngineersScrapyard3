@@ -13,7 +13,7 @@ using Xunit;
 
 namespace Scrapyard.UnitTests.Authoring
 {
-    public sealed class GroundDeliveryTests : SelectionTestBase
+    public sealed partial class GroundDeliveryTests : SelectionTestBase
     {
         private GroundService _serviceGround;
         private GroundServer _host;
@@ -23,7 +23,7 @@ namespace Scrapyard.UnitTests.Authoring
         private CommandChat _input;
         private bool _direct, _replyFails;
         private int _refs;
-        private Action _onAccess;
+        private Action _onAccess, _duringFocus;
         private readonly FlatTerrain _terrain = new(10);
 
         private void Start(bool direct = false)
@@ -51,10 +51,17 @@ namespace Scrapyard.UnitTests.Authoring
                 () => { _pictures++; return _missing ? null : _ray; },
                 bytes => { _sent.Add(bytes); return !_sendFails; }, _lines.Add,
                 xml => { _beforeCopy?.Invoke(); if (_clipboardError) throw new Exception(); _copies.Add(xml); },
-                () => { _reports.Cancel(); _client.CancelCopy(); }, () => _refs++, () => _focus);
+                () => { _reports.Cancel(); _client.CancelCopy(); }, () => _refs++, () =>
+                {
+                    var callback = _duringFocus;
+                    _duringFocus = null;
+                    callback?.Invoke();
+                    return _focus;
+                });
             _host.Direct = _ground.Direct;
             _input = new CommandChat(bytes => { _text.Add(bytes); return true; }, (_, _) => { }, ex => throw ex);
             _input.BindAuthoring(_ground, _client, _reports);
+            _ground.Update();
         }
 
         private void Enter(string tail = "")
@@ -108,7 +115,7 @@ namespace Scrapyard.UnitTests.Authoring
         {
             Inspect(direct);
             int sent = _sent.Count, casts = _world.Casts, calls = _terrain.Calls;
-            _ground.Tool(GroundAction.Adjust, 2);
+            WheelInput(2);
             Assert.Equal(-1, Draft.View.Offset);
             Assert.Equal(sent, _sent.Count);
             Assert.Equal(casts, _world.Casts);
@@ -160,7 +167,7 @@ namespace Scrapyard.UnitTests.Authoring
         public void LateToolSuccessCannotWrite(string lost)
         {
             Inspect();
-            _ground.Tool(GroundAction.Copy);
+            GroundClick(Left);
             var bytes = AnswerGround();
             switch (lost)
             {
@@ -360,7 +367,7 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.False(Draft.Local);
             Assert.False(Draft.NeedsRefresh);
             var calls = _terrain.Calls;
-            _ground.Tool(GroundAction.Adjust, 1);
+            GroundClick(new ToolButtons { Left = true, NewLeft = true, Shift = true });
             Assert.True(Draft.Pending);
             DeliverGround();
             Assert.Equal(calls, _terrain.Calls);
@@ -584,9 +591,9 @@ namespace Scrapyard.UnitTests.Authoring
             Enter(" copy");
             DeliverGround();
             float original = Draft.View.Offset;
-            _ground.Tool(GroundAction.Adjust, 1);
+            WheelInput(1);
             Assert.NotEqual(original, Draft.View.Offset);
-            _ground.Tool(GroundAction.Adjust, -1);
+            WheelInput(-1);
             Assert.Equal(original, Draft.View.Offset);
             _ground.Receive(earlier, true);
             Assert.Empty(_copies);
