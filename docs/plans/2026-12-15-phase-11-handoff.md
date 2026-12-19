@@ -1,15 +1,123 @@
 # Scrapyard handoff — Phase 11
 
-**18 December 2026 · Phase 11, Task 13, step 1.**
-The [Ground contact plan](2026-12-18-phase-11-task-13-ground-contact.md)
-landed in `bddfd3b` and the step 1 code and tests in `59bf14b`.
-All 18 committed files matched the reviewed snapshot. Step 1 shares
-the terrain fit with the planner and reads wheel support independently.
-The new tool has no input, chat or drawing yet.
-The local client still has build 20 and the
-Workshop still carries build 16. Both Torch servers are stopped.
+**19 December 2026 · Phase 11, Task 13 · Step 2d committed.**
+Hendrik asked to pause here. **Resume with the regression tests below,
+then start step 3.** The approved [Ground contact plan](2026-12-18-phase-11-task-13-ground-contact.md)
+was amended in `b1d56a0`. On local `master`, `b77d12e` adds reusable
+terrain fits, `b313017` schedules server work, `58271de` tracks trials
+and offset drafts, and `bf33b89` verifies refresh and Copy. No push.
+
+The server runs the service lifecycle. Only tests submit Ground requests
+and connect the draft to a test clipboard. Production Ground commands,
+guest delivery, controls and drawing are still ahead. The last tested
+local meter was build 20 and the Unlisted core was build 16. The
+multiplayer Ground probe was a separate diagnostic. Both Torch servers
+are stopped. Keep the [Task 12 player checks](#next-steps) open.
+
+## Resume before step 3
+
+Astra and Fable approved step 2d. Fable's final probes passed on the
+committed behaviour but exposed missing permanent tests. Start in
+`projects/ScrapyardUnitTests/Authoring/GroundCopyTests.cs` and
+`GroundCopyTests.Verification.cs`. A copy of the eight scratch cases
+is in `PostCommit/GroundCopyTests.Probe.cs` under the
+[evidence directory](#step-2d-evidence). Adapt them into the suite.
+
+1. **Rejected to valid.** After `TrackedShed()`, set the shed box minimum Y
+   to 0.01 m, inspect at −0.75 m and require `SmallGrid`. Restore Y to
+   zero and press Copy without adjusting. Require a valid server result
+   with `Review`, no write and no further Copy until `Presented` sees
+   the replacement. The next explicit Copy writes once. Also simulate
+   a wrongly verified reply to check the client's refusal independently.
+   The existing suite still passed with both failure-code guards removed.
+2. **Wrong offset.** Add an `Offset` row to
+   `WrongCopyCorrelationDiscardsTheEntireReply`. Substitute `-1.25f`
+   for −1.50 m. Discard the whole reply, preserve the draft and
+   clipboard, and require refresh. Test both offset guards together.
+3. **Roll.** Extend the single-grid reference test with rotation about Z
+   at 0.00174 and 0.00176 radians. Only the latter should invalidate
+   the view. This isolates the Up vector comparison.
+4. **Real movement.** In `LiveSelectionTest`, after the parked cart's
+   successful Copy, move the test-owned group about 5 cm. Allow ticks
+   before cleanup for both observers. Check that the client hides the
+   preview before delivering the server's `Moved` notice so the notice
+   cannot mask a stale grid read. Verify the server reports `Moved`,
+   no extra write occurs and the next request after settling is a
+   refresh. Test wheel spin on a selected rover separately.
+   The existing spin check
+   turns a station wheel. Exempt axle spin only while the hub stays
+   still and planner geometry is unchanged.
+
+Other useful cases are absolute hub drift, relative axle tilt, a direct
+Refresh while moving, and independent changes to MaxSlope, variation
+and static status. Use the [working agreement](#working-agreement) for
+testing, review and approval. Keep the follow-up distinct from the
+transport changes.
+
+## Step 3 after those checks
+
+Follow [delivery to the tool and chat](2026-12-18-phase-11-task-13-ground-contact.md#3-deliver-the-same-result-to-the-tool-and-chat).
+Hendrik chose **C**, a server fit with immediate local adjustments.
+Use **B** for server adjustments when the fit exceeds the packet budget.
+Copy always runs a fresh server check. The original timing rules
+retained A. Preserve that finding and the [reason for choosing C](2026-12-18-phase-11-task-13-ground-contact.md#decision-after-the-multiplayer-probe).
+No guest terrain sampling. The handheld tool is primary. Chat is optional.
+
+- Connect `GroundClient` and `GroundServer` in the session selection and
+  report paths. Share one draft between tool and chat. Keep Measure v6
+  unchanged. Drain new requests after `GroundService.Update()` and test
+  for at most one full group read per tick, including competing authors.
+  Share pick throttling with Measure. Handle send failure and access loss
+  immediately, including revocation during the first queued Inspect.
+- Authenticate every request and correlate every reply and loss with
+  the session, trial and revision. Observe bindings even while hidden.
+  Test delayed replication, reordered notices, stale revision recovery,
+  Copy without a reusable fit, reentrant delivery and competing clipboard
+  producers. Consume permission before the real clipboard call. Only
+  the newest eligible action may write the single `GroundOffset` attribute.
+- Prove the 4,096-byte limit with the production encoder, including 64
+  members, up to 63 small-grid checks, multibyte names and up to three
+  supporting surfaces per wheel for eight wheels. Thin optional samples,
+  then use B, then refuse if mandatory data still cannot fit. Keep the
+  reusable-fit flag separate from mode. Test the same limits on hosts.
+- For [step 4](2026-12-18-phase-11-task-13-ground-contact.md#4-integrate-controls-and-drawing),
+  test a lifted wheel without a confirmed gap or contact and a hidden
+  stale view that must retain `Review` after `Presented`. Gate Copy on
+  the current displayed draft. Verify actual wheel direction, focus
+  resets, Shift-click alternatives and paste conflicts on a stock client.
+
+## Step 2d evidence
+
+Use `../SY-Phase11-Work/Task13/Step2d/FinalCoverage/Verified/` beside
+the checkout. All 16 blobs in `bf33b89` match `changes.sha256`.
+`Suite-20261219-004216` recorded 4,411 unit passes and 46 Torch passes.
+Run `2026-12-18T23:43:32.2495831Z` ended with NEXT at 40 and
+`2026-12-18T23:47:11.4391570Z` ended with DONE after six more.
+Both schemas passed. Keen had no errors. Torch logged the two known
+Steam metadata HTTP 400s. The dev configuration was restored.
+
+On dirt and on the station deck, each rover stayed selected for 120
+ticks with six wheel markers and verified `GroundOffset="0.25"` on
+the first Copy into the test sink. Guest delivery, HUD rendering,
+the system clipboard and graceful unload remain unverified.
+
+All 15 original deliberate faults were caught. The clean rerun passed
+75 Copy cases. The Authoring suite caught 37 of Fable's 46 mutations.
+Fable reproduced that result. These counts apply only to those lists.
+The final review supersedes the explanations in `Evidence.md` for
+`copy-code-displayed` and `presented-visible`. Both can be tested.
+
+After commit, the real `tests/probes/ScrapyardGroundProbe/stage.py`
+produced `PostCommit/`. All 17 inputs, 210 package files and 667
+shared source files matched the reviewed staging. Only the scratch
+snapshot included `status.txt` and `changes.diff`. The probe build was
+clean and 107 focused tests passed. Nothing was uploaded.
 
 ## Ground contact calculation
+
+The original plan landed in `bddfd3b` and step 1 in `59bf14b`. All 18
+committed files matched the reviewed snapshot. The terrain fit is shared
+with the planner. Wheel support is read independently.
 
 Under `..\SY-Phase11-Work\Task13\Step1`, `AfterFable\Suite-20261218-162646`
 records 4,227 unit passes and 46 Torch passes. The first run
@@ -59,9 +167,7 @@ timestamps and entity IDs. Astra cleared the wheel fix and final
 suite. Fable confirmed the blocker was resolved and found no new
 blockers. Forced stops leave graceful unload untested.
 
-Next is [step 2](2026-12-18-phase-11-task-13-ground-contact.md#2-select-adjust-and-validate-one-trial).
-It adds the service, scheduling, watches, offset trials and copy
-validation. Survey wheels on verified completion only. Treat ray
+Survey wheels on verified completion only. Treat ray
 failures as missing evidence and discard stale markers on movement.
 Use “Gap at probes” for a confirmed clearance. On a cross slope the
 uphill edge of a tyre can still rest outside the sampled bands.
