@@ -15,6 +15,11 @@ namespace Scrapyard.Engine.Authoring
         public static void Strip(PanelLayout rows, bool child, bool selected, MeasureAction placement, ToolPending pending)
         {
             rows.Clear();
+            Actions(rows, child, selected, placement, pending);
+        }
+
+        internal static void Actions(PanelLayout rows, bool child, bool selected, MeasureAction placement, ToolPending pending)
+        {
             const string parent = "Select Parent Grid";
             const string measure = "Measure Child Grid";
             const string set = "[LMB] Set parent";
@@ -22,7 +27,7 @@ namespace Scrapyard.Engine.Authoring
             if (child && selected && pending == ToolPending.None)
             {
                 string mode = placement == MeasureAction.Ground ? "GROUND" : placement == MeasureAction.Fixed ? "FIXED" : "AUTO";
-                rows.Add(measure, MeterColours.Text, mode, MeterColours.Text, .82f, right: true, bar: MeterColours.Bar);
+                rows.Add(measure, MeterColours.Text, mode, MeterColours.Text, .82f, right: true);
             }
             else rows.Add(null, MeterColours.Text, child ? measure : parent, MeterColours.Text, .82f);
 
@@ -53,21 +58,22 @@ namespace Scrapyard.Engine.Authoring
                 suffix += name.Length - marker;
                 name = name.Insert(marker, " as " + LivePiece.Label(role.Key));
             }
-            rows.Add(label, colour, name, MeterColours.Text, .85f, suffix: Math.Min(suffix, name.Length - 1));
+            rows.Add(label, colour, name, MeterColours.Text, .85f, suffix: Math.Min(suffix, name.Length - 1), bar: colour);
             // Each role needs at most three required lines. Reserve the last two
             // for the shared export restriction and the Ground warning.
             if (reference != null)
                 rows.Add("Reference", colour, reference, MeterColours.Text, .72f, optional: true, suffix: Math.Min(5, reference.Length - 1));
             if (role.Part)
-                rows.Add("Owner", MeterColours.Warning, role.Owner, MeterColours.Text, .7f, suffix: Math.Min(8, role.Owner.Length - 1));
+                rows.Add("Owner", MeterColours.Warning, role.Owner, MeterColours.Text, .7f,
+                    suffix: Math.Min(8, role.Owner.Length - 1), bar: MeterColours.Warning);
             if (groups && role.FrameIssue && advice != null)
-                rows.Add(null, MeterColours.Warning, "Groups respawn. " + advice, MeterColours.Warning, .52f);
+                rows.Message("Groups respawn. " + advice, MeterColours.Warning, .52f);
             else
             {
-                if (groups) rows.Add(null, MeterColours.Warning, "Other groups respawn. Avoid duplicate slots.", MeterColours.Warning, .68f);
-                if (advice != null) rows.Add(null, MeterColours.Warning, advice, MeterColours.Warning, .68f);
+                if (groups) rows.Message("Other groups respawn. Avoid duplicate slots.", MeterColours.Warning);
+                if (advice != null) rows.Message(advice, MeterColours.Warning);
             }
-            if (role.FrameIssue) rows.Add(null, MeterColours.Warning, role.FrameAdvice, MeterColours.Warning, .68f);
+            if (role.FrameIssue) rows.Message(role.FrameAdvice, MeterColours.Warning);
             if (named && !compact)
                 rows.Add("As", colour, LivePiece.Label(role.Key), MeterColours.Text, .7f, suffix: 0);
         }
@@ -81,7 +87,7 @@ namespace Scrapyard.Engine.Authoring
             rows.Clear();
             if (from == null)
             {
-                if (uncertain) rows.Add(null, MeterColours.Warning, "Select a parent or use /sy measure clear", MeterColours.Warning, .68f);
+                if (uncertain) rows.Message("Select a parent or use /sy measure clear", MeterColours.Warning);
                 else if (needsParent) rows.Add(null, MeterColours.Text, "Select a parent first.", MeterColours.Text, .72f);
             }
             else
@@ -90,15 +96,15 @@ namespace Scrapyard.Engine.Authoring
                 Role(rows, "Parent", MeterColours.Parent, from, names[0], names[1]);
                 if (last != null) Role(rows, "Measured", MeterColours.Measured, last.Measured, names[2], names[3]);
                 if (from.Part || last?.Measured.Part == true)
-                    rows.Add(null, MeterColours.Warning, "Measure only. Split the prefab and remeasure.", MeterColours.Warning, .68f);
+                    rows.Message("Measure only. Split the prefab and remeasure.", MeterColours.Warning);
                 if (last != null)
                 {
                     bool ground = last.Values.Mode == PinMode.Ground;
                     if (ground && !last.Measured.RequiresGround)
-                        rows.Add(null, MeterColours.Warning, "Pitch and roll reset. Use Fixed to keep them.", MeterColours.Warning, .68f);
+                        rows.Message("Pitch and roll reset. Use Fixed to keep them.", MeterColours.Warning);
                     var p = last.Values.OffsetMetres;
                     string xyz = "X " + Metres(p.X) + (ground ? "" : "    Y " + Metres(p.Y)) + "    Z " + Metres(p.Z) + " m";
-                    rows.Add(ground ? "Ground" : "Fixed", MeterColours.Text, xyz, MeterColours.Text, .7f, optional: true, bar: MeterColours.Bar);
+                    rows.Add(ground ? "Ground" : "Fixed", MeterColours.Text, xyz, MeterColours.Text, .7f, optional: true);
                 }
             }
         }

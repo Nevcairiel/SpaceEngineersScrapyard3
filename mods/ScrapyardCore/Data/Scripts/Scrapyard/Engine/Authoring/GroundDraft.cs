@@ -127,6 +127,7 @@ namespace Scrapyard.Engine.Authoring
         private bool _sampled, _afterReply;
         private readonly int[] _batch = new int[GroundOffset.MaxSteps];
         internal bool WheelPending => Pending && _wheel;
+        internal bool CopyPending => _sent?.Action == GroundAction.Copy;
         internal bool WheelRejected { get; private set; }
         private int _steps;
 

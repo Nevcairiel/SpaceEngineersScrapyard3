@@ -73,6 +73,28 @@ namespace Scrapyard.UnitTests.Authoring
         }
 
         [Fact]
+        public void AdjacentWarningsStaySeparateWhenOptionalRowsDisappear()
+        {
+            var panel = new PanelLayout(4, 0, Measure);
+            var viewport = new Vector2(1920, 1080);
+            panel.Add("Detail", Color.White, "Optional", Color.White, 1, optional: true);
+            panel.Message("First warning", MeterColours.Warning);
+            panel.Message("Second line", MeterColours.Warning, continued: true);
+            panel.Message("Other warning", MeterColours.Warning);
+            foreach (int top in new[] { 16, 750, 16 })
+            {
+                Assert.True(panel.Prepare(viewport, top, 500, default));
+                var rows = panel.Rows;
+                Assert.Equal(top == 16, rows[0].Visible);
+                Assert.Equal(10 + (rows[0].Visible ? rows[0].Height : 0), rows[1].BarY);
+                Assert.Equal(rows[1].BarY + rows[1].BarHeight + 4, rows[3].BarY);
+                Assert.Null(rows[2].Bar);
+                Assert.Equal(MeterColours.Warning, rows[3].Bar);
+                Assert.Equal(rows[3].Height - 4, rows[3].BarHeight);
+            }
+        }
+
+        [Fact]
         public void RequiredRowsWinAndFailureClearsBounds()
         {
             var panel = new PanelLayout(2, 0, Measure);

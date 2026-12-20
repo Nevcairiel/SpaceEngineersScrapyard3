@@ -49,8 +49,8 @@ namespace Scrapyard.Game.Hud
             for (int i = 0; i < layout.Count; i++)
             {
                 var row = layout.Rows[i];
-                if (row.Visible && row.Label != null)
-                    Bar(at.X, at.Y + row.LabelY, 3, row.Height - 4, row.Bar);
+                if (row.Visible && row.Bar.HasValue)
+                    Bar(at.X, at.Y + row.BarY, 3, row.BarHeight, row.Bar.Value);
             }
             for (int i = 0; i < layout.Count; i++)
             {

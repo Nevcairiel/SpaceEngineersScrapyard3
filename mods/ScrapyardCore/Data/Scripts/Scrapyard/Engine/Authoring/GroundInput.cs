@@ -60,7 +60,9 @@ namespace Scrapyard.Engine.Authoring
             return Eligible(focus) ? new GroundPanel(_client, focus, buttons, _generation) : null;
         }
 
-        public void Presented(GroundPanel panel)
+        public void Presented(GroundPanel panel) => Presented(panel, false, false);
+
+        internal void Presented(GroundPanel panel, bool neutralAfterPaste, bool wheelBlocked)
         {
             var focus = _client.Focus();
             if (panel == null || !Eligible(focus) ||
@@ -92,12 +94,17 @@ namespace Scrapyard.Engine.Authoring
             }
             Hidden = false;
             _shown = panel;
+            if (neutralAfterPaste && !panel.Shift && !Cancelling)
+            {
+                _armed = true;
+                _wheelArmed = !wheelBlocked;
+            }
             if (!panel.Pending && !panel.Waiting) _client.Draft.Presented(panel.View);
         }
 
         private bool Eligible(ToolFocus focus)
         {
-            return _client.Active && focus.Visible && !focus.Typing && focus.Item != null && focus.Body != null;
+            return _client.Active && _client.Controls?.PasteBlocked != true && focus.Visible && !focus.Typing && focus.Item != null && focus.Body != null;
         }
 
         private void Disarm()

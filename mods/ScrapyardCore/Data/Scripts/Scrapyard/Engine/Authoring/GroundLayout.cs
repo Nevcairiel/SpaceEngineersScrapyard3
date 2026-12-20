@@ -1,0 +1,210 @@
+using System;
+using System.Globalization;
+using Scrapyard.Engine.Hud;
+using Scrapyard.Engine.Planning;
+using VRageMath;
+
+namespace Scrapyard.Engine.Authoring
+{
+    // One captured trial per frame. Never turn a truncated or failed
+    // presentation into permission to copy a different prediction.
+    public sealed class GroundLayout
+    {
+        private readonly Func<string, float, Vector2> _measure;
+        public readonly PanelLayout Strip, Details;
+        public bool ShowStrip { get; private set; }
+        public bool ShowDetails { get; private set; }
+        private GroundPrediction _view;
+        private string _error;
+        private bool _refresh, _sent, _review, _local, _copying;
+        private float? _requested;
+        private float _width;
+        private Vector2 _sample;
+        private string _status, _hint;
+        private bool _adjust, _stripRefresh, _pending, _wheelPending, _stripCopy, _shift, _blocked, _busy, _switching, _rebind;
+        private float _stripWidth;
+
+        public GroundLayout(Func<string, float, Vector2> measure)
+        {
+            _measure = measure;
+            Strip = new PanelLayout(3, 36, measure);
+            Details = new PanelLayout(24, 0, measure);
+        }
+
+        public void Prepare(Vector2 size, RectangleF alert, GroundClient client, ToolControls tool,
+            ToolButtons buttons, bool equipped)
+        {
+            ShowStrip = ShowDetails = false;
+            var draft = client.Draft;
+            float width = ToolStrip.Width(size);
+            var sample = _measure("Mg012", .68f);
+            string status = ToolStrip.Status(tool);
+            bool copying = draft.CopyPending && !client.TypedPending && status == null;
+            bool blocked = buttons.WheelBlocked || buttons.UnitsPerNotch <= 0;
+            if (_stripWidth != width || _sample != sample || _status != status || _hint != buttons.ReloadHint ||
+                _adjust != (draft.View != null) || _stripRefresh != draft.NeedsRefresh ||
+                _pending != draft.Pending || _wheelPending != draft.WheelPending || _stripCopy != copying ||
+                _shift != buttons.Shift || _blocked != blocked || _busy != (tool?.Busy == true) ||
+                _switching != (tool?.Switching == true) || _rebind != buttons.Rebind)
+            {
+                _stripWidth = 0;
+                Strip.Clear();
+                if (ToolStrip.Header(Strip, true, tool, buttons, _measure, width, copying))
+                    Actions(draft, buttons, copying);
+                _status = status;
+                _hint = buttons.ReloadHint;
+                _adjust = draft.View != null;
+                _stripRefresh = draft.NeedsRefresh;
+                _pending = draft.Pending;
+                _wheelPending = draft.WheelPending;
+                _stripCopy = copying;
+                _shift = buttons.Shift;
+                _blocked = blocked;
+                _busy = tool?.Busy == true;
+                _switching = tool?.Switching == true;
+                _rebind = buttons.Rebind;
+                _stripWidth = width;
+            }
+            if (!Strip.Prepare(size, 16, width, alert)) return;
+
+            var error = equipped ? client.ErrorCaption : null;
+            bool sent = equipped && client.Sent;
+            bool progress = equipped && copying;
+            // Copy rechecks Draft. Showing its offset again would shift all
+            // the readings below it until the reply arrives.
+            float? requested = draft.CopyPending ? null : draft.Requested;
+            if (_view != draft.View || _error != error || _refresh != draft.NeedsRefresh ||
+                _review != draft.Review || _local != draft.Local || _sent != sent ||
+                _copying != progress || _requested != requested || width != _width || _sample != sample)
+            {
+                _width = 0;
+                Details.Clear();
+                if (draft.View != null) Describe(draft, width, requested);
+                if (error != null) Wrap(error, MeterColours.Error, width, 3);
+                else if (progress) Details.Add(null, MeterColours.Control, "Copying…", MeterColours.Control, .68f);
+                else if (sent) Details.Message("Sent to clipboard", MeterColours.Copy);
+                _view = draft.View;
+                _error = error;
+                _refresh = draft.NeedsRefresh;
+                _review = draft.Review;
+                _local = draft.Local;
+                _sent = sent;
+                _copying = progress;
+                _requested = requested;
+                _sample = sample;
+                _width = width;
+            }
+            ShowDetails = Details.Count > 0 && Details.Prepare(size, Strip.Bounds.Bottom + 8, width, alert);
+            ShowStrip = equipped && (Details.Count == 0 || ShowDetails);
+        }
+
+        private void Actions(GroundDraft draft, ToolButtons b, bool copying)
+        {
+            bool adjust = draft.View != null;
+            string state = adjust ? "Adjust" : "Select";
+            string primary = null;
+            string action;
+            if (draft.Pending)
+            {
+                if (copying) primary = "[LMB] Copy";
+                else if (!draft.WheelPending) state = "Working...";
+                action = b.Shift ? "Release Shift for [RMB] Cancel" : "[RMB] Cancel";
+            }
+            else if (!adjust) action = b.Shift ? "Release Shift to inspect" : "[LMB] Inspect aimed grid";
+            else if (b.Shift) action = "[LMB] Raise 0.25 m     [RMB] Lower 0.25 m";
+            else
+            {
+                primary = draft.NeedsRefresh ? "[LMB] Refresh" : "[LMB] Copy";
+                action = "[RMB] Clear";
+            }
+            if (adjust && (!draft.Pending || draft.WheelPending || copying))
+            {
+                string step = b.WheelBlocked || b.UnitsPerNotch <= 0 ? "Shift-click ±0.25 m" :
+                    b.Shift && !copying ? "Wheel ±0.01 m" : "Wheel ±0.25 m   Shift ±0.01 m";
+                Strip.Add(state, MeterColours.Text, step, copying ? MeterColours.Disabled : MeterColours.Control,
+                    .82f, right: true);
+            }
+            else Strip.Add(null, MeterColours.Text, state, MeterColours.Text, .82f);
+            Strip.Add(primary, copying ? MeterColours.Disabled : MeterColours.Control, action, MeterColours.Control, .68f);
+        }
+
+        private static string M(double n) => n.ToString("0.##", CultureInfo.InvariantCulture);
+        private static string Offset(float n) => GroundOffset.Number(n) + " m";
+
+        private void Value(string label, string value)
+            => Details.Add(label, MeterColours.Parent, value, MeterColours.Text, .68f);
+
+        private void Wrap(string text, Color colour, float width, int lines = 4)
+        {
+            float room = width - 2 * PanelLayout.Pad;
+            int start = 0;
+            while (start < text.Length)
+            {
+                int end = text.Length;
+                while (end > start && _measure(text.Substring(start, end - start), .68f).X > room)
+                {
+                    int split = text.LastIndexOf(' ', end - 1, end - start);
+                    if (split <= start || lines == 1)
+                    {
+                        // A server error may contain a very long unbroken name.
+                        // Leave the actions and terrain restriction intact.
+                        Details.Message(text.Substring(start), colour, continued: start > 0, suffix: 0);
+                        return;
+                    }
+                    end = split;
+                }
+                Details.Message(text.Substring(start, end - start), colour, continued: start > 0);
+                lines--;
+                start = end + 1;
+            }
+        }
+
+        private void Describe(GroundDraft draft, float width, float? requested)
+        {
+            var reply = draft.Snapshot;
+            var view = draft.View;
+            var s = view.Standing;
+            string name = string.IsNullOrEmpty(reply.Identity.Name) ? "Unnamed grid" : reply.Identity.Name;
+            Details.Add("Ground", MeterColours.Parent, name, MeterColours.Text, .82f,
+                suffix: Math.Min(5, name.Length - 1), bar: OverlayColours.Cyan);
+            Value("Frame", reply.Identity.Source.ToString());
+            Wrap("Hypothetical terrain placement · ignores decks", MeterColours.Warning, width);
+            Value("Effective", Offset(view.Effective));
+            Value("Draft", Offset(view.Offset));
+            if (requested.HasValue) Value("Requested", Offset(requested.Value));
+            if (draft.NeedsRefresh)
+            {
+                Details.Message("Moved or stale · refresh", MeterColours.Warning);
+                return;
+            }
+            if (!draft.Local) Details.Add(null, MeterColours.Control, "Server adjustments", MeterColours.Control, .68f);
+            if (draft.Review) Details.Message("Changed · review before copying", MeterColours.Warning);
+            if (!string.IsNullOrEmpty(s.Failure)) Wrap(s.Failure, MeterColours.Error, width);
+            if (s.Samples > 0)
+            {
+                Value("Slope", M(s.Slope) + "° · " + s.Samples + " samples");
+                Value("Low / high", M(s.Low) + " / " + M(s.High) + " m");
+                if (s.Code == StandingFailure.None)
+                {
+                    Value("Bottom", M(s.Bottom) + " m");
+                    if (s.Bottom <= s.Low) Value("Burial", M(s.Low - s.Bottom) + " to " + M(s.High - s.Bottom) + " m");
+                    else Value("Clearance", M(s.Bottom - s.High) + " to " + M(s.Bottom - s.Low) + " m");
+                }
+            }
+            if (s.Limit == StandingLimit.StaticLift) Details.Message("Static grid · positive offset ignored", MeterColours.Warning);
+            else if (s.Limit == StandingLimit.DynamicSink) Details.Message("Dynamic grid · negative offset ignored", MeterColours.Warning);
+            else if (s.Limit == StandingLimit.Burial) Details.Message("Minimum burial limits the bottom", MeterColours.Warning);
+            var wheels = reply.Wheels;
+            if (wheels == null || wheels.Total == 0) return;
+            int grid = 0, terrain = 0;
+            foreach (var wheel in wheels.Readings)
+            {
+                if (wheel.Hit?.Kind == SurfaceKind.Grid) grid++;
+                else if (wheel.Hit?.Kind == SurfaceKind.Terrain) terrain++;
+            }
+            Value("Wheel hits", (grid + terrain) + "/" + wheels.Total + " · grid " + grid + " · terrain " + terrain);
+            if (wheels.Incomplete || grid + terrain < wheels.Total)
+                Details.Message("Partial or unresolved wheel support", MeterColours.Warning);
+        }
+    }
+}

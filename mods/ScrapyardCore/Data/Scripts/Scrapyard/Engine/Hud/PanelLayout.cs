@@ -10,7 +10,10 @@ namespace Scrapyard.Engine.Hud
         {
             public string Label, Text, Fitted, ColumnSample;
             public float LabelSize => Right ? Scale : LabelScale;
-            public Color Accent, Colour, Bar;
+            public Color Accent, Colour;
+            public Color? Bar;
+            public float BarY, BarHeight;
+            internal bool ContinuesBar;
             public float Scale, Y, X, LabelY, Height;
             public bool Optional, Right, Visible;
             public int Suffix;
@@ -51,7 +54,8 @@ namespace Scrapyard.Engine.Hud
         }
 
         public void Add(string label, Color accent, string text, Color colour, float scale,
-            bool optional = false, int suffix = -1, bool right = false, string columnSample = null, Color? bar = null)
+            bool optional = false, int suffix = -1, bool right = false, string columnSample = null,
+            Color? bar = null, bool continuesBar = false)
         {
             Invalidate();
             if (Count == Rows.Length)
@@ -64,8 +68,14 @@ namespace Scrapyard.Engine.Hud
                 for (int i = drop + 1; i < Count; i++) Rows[i - 1] = Rows[i];
                 Count--;
             }
-            Rows[Count++] = new Row { Label = Literal(label), Accent = accent, Bar = bar ?? accent, Text = Literal(text),
+            Rows[Count++] = new Row { Label = Literal(label), Accent = accent, Bar = bar, ContinuesBar = continuesBar, Text = Literal(text),
                 Colour = colour, Scale = scale, Optional = optional, Suffix = suffix, Right = right, ColumnSample = columnSample };
+        }
+
+        public void Message(string text, Color colour, float scale = .68f, bool continued = false, int suffix = -1)
+        {
+            Add(null, colour, text, colour, scale, suffix: suffix,
+                bar: continued ? (Color?)null : colour, continuesBar: continued);
         }
 
         private static string Literal(string value)
@@ -155,12 +165,18 @@ namespace Scrapyard.Engine.Hud
                 }
             if (height == 16) return false;
             float y = 8;
+            int bar = -1;
             for (int i = 0; i < Count; i++)
             {
                 if (!Rows[i].Visible) continue;
+                // A wrapped message owns one bar, including the space between lines.
+                // Separate messages keep their gap even when their colours match.
+                if (!Rows[i].ContinuesBar) bar = Rows[i].Bar.HasValue ? i : -1;
+                if (bar == i) Rows[i].BarY = y + 2;
                 Rows[i].Y += y;
                 Rows[i].LabelY += y;
                 y += Rows[i].Height;
+                if (bar >= 0) Rows[bar].BarHeight = y - 2 - Rows[bar].BarY;
             }
             _viewport = viewport;
             _top = top;

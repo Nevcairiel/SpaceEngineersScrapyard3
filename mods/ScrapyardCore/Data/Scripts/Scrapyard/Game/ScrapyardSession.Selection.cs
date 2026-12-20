@@ -18,6 +18,7 @@ namespace Scrapyard.Game
         private GroundService _ground;
         private GroundServer _groundServer;
         private GroundClient _groundClient;
+        private PasteObserver _paste;
         private readonly Guard _selectionGuard = new Guard("authoring selection");
 
         // The local path has no caller-supplied identity and never consults the signal peer.
@@ -78,7 +79,7 @@ namespace Scrapyard.Game
 
         private void DrawMeasurement()
         {
-            if (_measureView == null || !_toolHud.PreviewVisible || !_measureView.Active) return;
+            if (_controls?.Active != 0 || _measureView == null || !_toolHud.PreviewVisible || !_measureView.Active) return;
             if (_measureHud == null) _measureHud = new MeasureHud();
             _measureHud.Draw(_measureView, _client.AlertBounds, _toolHud.Strip, _toolHud.Details);
         }
@@ -119,7 +120,10 @@ namespace Scrapyard.Game
                     _groundClient?.CancelCopy();
                     _reportClient.Cancel();
                 });
-            _controls = new ToolControls(_measureClient, _tool.Focus);
+            _controls = new ToolControls(_measureClient, _tool.Focus, 2);
+            _paste = new PasteObserver(_controls);
+            try { _paste.Start(); }
+            catch (Exception e) { _controls.TrackingFault(); _toolGuard.Caught(e, _updates); }
             _groundClient = new GroundClient(new SelectionWorld(null, null),
                 _server ? (Func<GroundTicket, bool>)(ticket => !_unloaded && _groundServer != null && _groundServer.Local(ticket)) : null,
                 () => _reportsListening ? _link?.Client?.Connection ?? Guid.Empty : Guid.Empty,
@@ -128,8 +132,7 @@ namespace Scrapyard.Game
                 CameraRay, bytes => MyAPIGateway.Multiplayer.SendMessageToServer(ReportWire.Channel, bytes, true),
                 _client.Display, MyClipboardHelper.SetClipboard,
                 () => { _measureClient.CancelCopy(); _reportClient.Cancel(); },
-                () => _measureClient.Request(null, null), () => _controls.Active == 1 && _controls.CanDeliver()
-                    ? _tool.Focus() : default(ToolFocus));
+                () => _measureClient.Request(null, null), _tool.Focus);
             _client.BindAuthoring(_groundClient, _measureClient, _reportClient);
             _measureView = new MeasureView(_measureClient, PreviewBinding.Bind);
         }

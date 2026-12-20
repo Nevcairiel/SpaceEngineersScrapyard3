@@ -10,30 +10,54 @@ namespace Scrapyard.Game.Authoring
     {
         private readonly HudPanel _panel = new HudPanel();
         private readonly MeasureLayout _layout;
+        private readonly GroundLayout _ground;
         public RectangleF Strip, Details;
         public bool PreviewVisible { get; private set; }
 
         public ToolHud()
         {
             _layout = new MeasureLayout(_panel.Measure);
+            _ground = new GroundLayout(_panel.Measure);
         }
 
         // Return permission to arm the meter, independent of read-only details.
-        public bool Draw(ToolControls tool, MeasureClient client, RectangleF alert)
+        public bool Draw(ToolControls tool, MeasureClient client, GroundClient ground,
+            ToolButtons buttons, RectangleF alert, out GroundPanel shown)
         {
+            shown = null;
             Strip = Details = default(RectangleF);
             PreviewVisible = false;
             if (!client.Authorized() || !AuthoringTool.HudVisible()) return false;
             bool equipped = tool.Check(false);
-            if (!equipped && client.From == null) return false;
+            if (!equipped && (tool.Active == 1 ? ground.Draft.View == null : client.From == null)) return false;
             var camera = MyAPIGateway.Session.Camera;
             var size = camera.ViewportSize;
             var offset = camera.ViewportOffset;
             if (!size.IsValid() || !offset.IsValid()) return false;
-            PreviewVisible = true;
+            PreviewVisible = tool.Active == 0;
             if (!HudPanel.Available) return false;
 
-            _layout.Prepare(size, alert, client, tool, equipped);
+            if (tool.Active == 1)
+            {
+                var captured = equipped ? ground.Input.Capture(buttons) : null;
+                _ground.Prepare(size, alert, ground, tool, buttons, equipped);
+                if (_ground.ShowStrip)
+                {
+                    if (!_panel.Draw(_ground.Strip, offset, MeterColours.Background, MeterColours.Ruler, ruler: true))
+                        return false;
+                    Strip = _ground.Strip.Bounds;
+                }
+                if (_ground.ShowDetails)
+                {
+                    if (!_panel.Draw(_ground.Details, offset, MeterColours.Background)) return false;
+                    Details = _ground.Details.Bounds;
+                }
+                if (!_ground.ShowStrip || tool.Active != 1) return false;
+                shown = captured;
+                return true;
+            }
+
+            _layout.Prepare(size, alert, client, tool, equipped, buttons);
             if (_layout.ShowStrip)
             {
                 if (!_panel.Draw(_layout.Strip, offset, MeterColours.Background, MeterColours.Ruler, ruler: true)) return false;
@@ -52,7 +76,7 @@ namespace Scrapyard.Game.Authoring
                 else Details = new RectangleF(box.X, _layout.ShowDetails ? Details.Y : box.Y,
                     box.Width, Details.Height + box.Height);
             }
-            return _layout.ShowStrip;
+            return _layout.ShowStrip && tool.Active == 0;
         }
     }
 }

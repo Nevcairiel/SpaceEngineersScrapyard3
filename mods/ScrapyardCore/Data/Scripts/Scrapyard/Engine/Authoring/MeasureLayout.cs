@@ -19,7 +19,9 @@ namespace Scrapyard.Engine.Authoring
         private bool _child, _uncertain, _equipped;
         private ToolPending _pending;
         private MeasureAction _placement;
-        private string _caption;
+        private string _caption, _status, _binding;
+        private bool _switching, _busy, _rebind;
+        private float _stripWidth;
         private float _width;
         private Vector2 _sample;
         private int _compactStrip, _compactDetails;
@@ -27,21 +29,33 @@ namespace Scrapyard.Engine.Authoring
         public MeasureLayout(Func<string, float, Vector2> measure)
         {
             _measure = measure;
-            Strip = new PanelLayout(2, 36, measure);
+            Strip = new PanelLayout(3, 36, measure);
             Details = new PanelLayout(8, 0, measure);
             Feedback = new PanelLayout(2, 0, measure);
         }
 
-        public void Prepare(Vector2 size, RectangleF alert, MeasureClient client, ToolControls tool, bool equipped)
+        public void Prepare(Vector2 size, RectangleF alert, MeasureClient client, ToolControls tool, bool equipped, ToolButtons buttons = default(ToolButtons))
         {
             ShowStrip = ShowDetails = ShowFeedback = false;
             var from = client.From;
             var last = client.Last;
             if (!equipped && from == null) return;
-            if (from != _from || last != _last || _equipped != equipped || _child != tool.Child ||
+            float width = ToolStrip.Width(size);
+            string status = ToolStrip.Status(tool);
+            if (_status != status || _binding != buttons.ReloadHint || _rebind != buttons.Rebind ||
+                _switching != tool.Switching || _busy != tool.Busy || _stripWidth != width ||
+                from != _from || last != _last || _equipped != equipped || _child != tool.Child ||
                 _placement != tool.Placement || _pending != client.Pending || _uncertain != client.Uncertain)
             {
-                MeasurePanel.Strip(Strip, tool.Child, from != null, tool.Placement, client.Pending);
+                Strip.Clear();
+                if (ToolStrip.Header(Strip, false, tool, buttons, _measure, width))
+                    MeasurePanel.Actions(Strip, tool.Child, from != null, tool.Placement, client.Pending);
+                _status = status;
+                _binding = buttons.ReloadHint;
+                _rebind = buttons.Rebind;
+                _busy = tool.Busy;
+                _switching = tool.Switching;
+                _stripWidth = width;
                 MeasurePanel.Populate(Details, from, last, equipped && client.Uncertain, equipped && tool.Child);
                 _from = from;
                 _last = last;
@@ -54,7 +68,6 @@ namespace Scrapyard.Engine.Authoring
 
             // Measure the strip even with the meter away. Only painted rectangles
             // are reserved for tag avoidance.
-            float width = (float)Math.Min(size.X - 32, Math.Max(520, Math.Ceiling(size.Y * 520 / 1080)));
             if (!Strip.Prepare(size, 16, width, alert)) return;
             float top = Strip.Bounds.Bottom + 8;
             ShowDetails = Details.Count != 0 && Details.Prepare(size, top, width, alert);
@@ -110,11 +123,11 @@ namespace Scrapyard.Engine.Authoring
                 }
                 if (split > 0)
                 {
-                    Feedback.Add(null, colour, caption.Substring(0, split), colour, scale);
+                    Feedback.Message(caption.Substring(0, split), colour, scale);
                     caption = caption.Substring(split + 1);
                 }
             }
-            Feedback.Add(null, colour, caption, colour, scale);
+            Feedback.Message(caption, colour, scale, continued: Feedback.Count != 0);
             _caption = error ?? "Sent to clipboard";
             _width = width;
             _sample = sample;

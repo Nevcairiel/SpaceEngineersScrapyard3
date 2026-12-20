@@ -4,8 +4,6 @@ using Scrapyard.Engine.Authoring;
 using VRage.Game;
 using VRage.Game.ModAPI;
 using VRage.ModAPI;
-using VRage.Input;
-using VRage.Utils;
 
 namespace Scrapyard.Game.Authoring
 {
@@ -43,7 +41,7 @@ namespace Scrapyard.Game.Authoring
     }
 
     // Client only. Public controls discovery in the toolbar, never permission to act.
-    internal sealed class AuthoringTool
+    internal sealed partial class AuthoringTool
     {
         private MyToolItemDefinition _definition;
         private IMyCharacter _body;
@@ -97,48 +95,6 @@ namespace Scrapyard.Game.Authoring
                 Visible = _matches && HudVisible() &&
                     (object)session.ControlledObject == body && session.IsCameraControlledObject
             };
-        }
-
-        private static readonly MyStringId Reload = MyStringId.GetOrCompute("RELOAD");
-
-        // Reload is blocked on inert tools. Read both physical assignments afresh
-        // when there is another tool to switch to. Leave game controls untouched.
-        public static ToolButtons Buttons(bool switching)
-        {
-            var input = MyAPIGateway.Input;
-            var b = new ToolButtons
-            {
-                Left = input.IsLeftMousePressed(), Right = input.IsRightMousePressed(),
-                NewLeft = input.IsNewLeftMousePressed(), NewRight = input.IsNewRightMousePressed(),
-                Shift = input.IsAnyShiftKeyPressed(),
-                Conflict = input.IsAnyCtrlKeyPressed() || input.IsAnyAltKeyPressed()
-            };
-            if (!switching) return b;
-            var control = input.GetGameControl(Reload);
-            if (control == null) return b;
-            var held = MyKeyboardModifiers.None;
-            if (b.Shift) held |= MyKeyboardModifiers.Shift;
-            if (input.IsAnyCtrlKeyPressed()) held |= MyKeyboardModifiers.Control;
-            if (input.IsAnyAltKeyPressed()) held |= MyKeyboardModifiers.Alt;
-            if (input.IsKeyPress(MyKeys.LeftControl)) held |= MyKeyboardModifiers.LeftControl;
-            if (input.IsKeyPress(MyKeys.RightControl)) held |= MyKeyboardModifiers.RightControl;
-            if (input.IsKeyPress(MyKeys.LeftShift)) held |= MyKeyboardModifiers.LeftShift;
-            if (input.IsKeyPress(MyKeys.RightShift)) held |= MyKeyboardModifiers.RightShift;
-            if (input.IsKeyPress(MyKeys.LeftAlt)) held |= MyKeyboardModifiers.LeftAlt;
-            if (input.IsKeyPress(MyKeys.RightAlt)) held |= MyKeyboardModifiers.RightAlt;
-            Bind(ref b, control.GetKeyboardControl(), control.GetKeyboardModifier(), held);
-            Bind(ref b, control.GetSecondKeyboardControl(), control.GetSecondKeyboardModifier(), held);
-            var mouse = control.GetMouseControl();
-            if (mouse != MyMouseButtonsEnum.None)
-                b.Binding(input.IsMousePressed(mouse), input.IsNewMousePressed(mouse), 0, 0);
-            return b;
-        }
-
-        private static void Bind(ref ToolButtons b, MyKeys key, MyKeyboardModifiers required, MyKeyboardModifiers held)
-        {
-            if (key == MyKeys.None) return;
-            var input = MyAPIGateway.Input;
-            b.Binding(input.IsKeyPress(key), input.IsNewKeyPressed(key), (int)required, (int)held);
         }
 
         public void Unload()

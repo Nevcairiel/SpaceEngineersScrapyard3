@@ -11,7 +11,6 @@ namespace Scrapyard.UnitTests.Authoring
         private static readonly Color Text = new Color(236, 240, 241);
         private static readonly Color Control = new Color(195, 205, 209);
         private static readonly Color Warning = new Color(255, 203, 106);
-        private static readonly Color Bar = new Color(137, 152, 158);
 
         [Fact]
         public void MeterBackgroundRulerAndTimerUseMutedSteel()
@@ -38,10 +37,10 @@ namespace Scrapyard.UnitTests.Authoring
             var strip = new PanelLayout(2, 36, null);
             MeasurePanel.Strip(strip, true, true, placement, ToolPending.None);
             Assert.Equal(Text, strip.Rows[0].Accent);
-            Assert.Equal(Bar, strip.Rows[0].Bar);
+            Assert.Null(strip.Rows[0].Bar);
             Assert.Equal(Text, strip.Rows[0].Colour);
             Assert.Equal(Control, strip.Rows[1].Accent);
-            Assert.Equal(Control, strip.Rows[1].Bar);
+            Assert.Null(strip.Rows[1].Bar);
             Assert.Equal(Text, strip.Rows[1].Colour);
         }
 
@@ -57,15 +56,18 @@ namespace Scrapyard.UnitTests.Authoring
             {
                 MeasurePanel.Strip(strip, true, true, MeasureAction.Auto, pending);
                 var row = strip.Rows[1];
+                Assert.Null(row.Bar);
                 Assert.Equal(Control, row.Accent);
                 Assert.Equal(pending == ToolPending.Child ? Text : Control, row.Colour);
             }
             MeasurePanel.Strip(strip, true, false, MeasureAction.Auto, ToolPending.None);
             Assert.Equal(Warning, strip.Rows[1].Accent);
+            Assert.Null(strip.Rows[1].Bar);
             MeasurePanel.Populate(strip, null, null, needsParent: true);
             Assert.Equal(Text, strip.Rows[0].Colour);
             MeasurePanel.Populate(strip, null, null, uncertain: true);
             Assert.Equal(Warning, strip.Rows[0].Colour);
+            Assert.Equal(Warning, strip.Rows[0].Bar);
         }
 
         [Fact]
@@ -85,10 +87,11 @@ namespace Scrapyard.UnitTests.Authoring
             for (int i = 0; i < 6; i++)
             {
                 Assert.Equal(i < 3 ? new Color(187, 233, 246) : new Color(224, 195, 150), rows[i].Accent);
-                Assert.Equal(rows[i].Accent, rows[i].Bar);
+                if (i == 0 || i == 3) Assert.Equal(rows[i].Accent, rows[i].Bar);
+                else Assert.Null(rows[i].Bar);
                 Assert.Equal(Text, rows[i].Colour);
             }
-            Assert.Equal(Bar, rows[6].Bar);
+            Assert.Null(rows[6].Bar);
             Assert.Equal(Text, rows[6].Accent);
             Assert.Equal(Text, rows[6].Colour);
         }
@@ -108,6 +111,7 @@ namespace Scrapyard.UnitTests.Authoring
             var warning = rows.Single(r => r.Fitted.StartsWith("Groups respawn."));
             Assert.Equal(.52f, warning.Scale);
             Assert.Equal(Warning, warning.Colour);
+            Assert.Equal(Warning, warning.Bar);
             Assert.Equal(new Color(224, 195, 150), rows.Single(r => r.Label == "Measured").Accent);
         }
 
@@ -166,6 +170,7 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Equal(restricted, rows.Any(r => r.Fitted.Contains("Measure only")));
             Assert.Contains(rows, r => r.Fitted == "Pitch and roll reset. Use Fixed to keep them.");
             Assert.All(rows.Where(r => r.Label == null), r => Assert.Equal(Warning, r.Colour));
+            Assert.All(rows.Where(r => r.Label == null), r => Assert.Equal(Warning, r.Bar));
             Assert.DoesNotContain(rows, r => r.Label == "Ground");
             Assert.Equal(restricted ? 0 : 1, rows.Count(r => r.Label == "Reference"));
         }
@@ -179,7 +184,7 @@ namespace Scrapyard.UnitTests.Authoring
             Pair(mode);
             _client.Last.Measured.RequiresGround = station;
             var rows = FitMeasurement(1920, 1080).Rows;
-            Assert.Equal(Bar, rows.Single(r => r.Label == "Ground" || r.Label == "Fixed").Bar);
+            Assert.Null(rows.Single(r => r.Label == "Ground" || r.Label == "Fixed").Bar);
             Assert.Equal(warn, rows.Any(r => r.Visible && r.Fitted.Contains("Pitch and roll reset")));
         }
     }

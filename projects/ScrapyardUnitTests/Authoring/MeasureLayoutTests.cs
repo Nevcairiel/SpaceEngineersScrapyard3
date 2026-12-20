@@ -77,6 +77,10 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Equal(MeasureFailure.Support, _tool.Failure);
             Assert.Equal("Support unclear. Use Shift + RMB to choose placement.", Caption());
             Assert.Equal(2, _layout.Feedback.Count);
+            var lines = _layout.Feedback.Rows;
+            Assert.Equal(MeterColours.Error, lines[0].Bar);
+            Assert.Equal(lines[0].Height + lines[1].Height - 4, lines[0].BarHeight);
+            Assert.Null(lines[1].Bar);
             Assert.All(_layout.Feedback.Rows, r => Assert.Equal(new Color(255, 137, 130), r.Colour));
             var parent = Details();
             var anchor = _layout.Details.Bounds;
@@ -95,6 +99,8 @@ namespace Scrapyard.UnitTests.Authoring
             Click();
             Draw();
             Assert.Equal("Sent to clipboard", Caption());
+            Assert.Equal(MeterColours.Copy, _layout.Feedback.Rows[0].Bar);
+            Assert.Equal(_layout.Feedback.Rows[0].Height - 4, _layout.Feedback.Rows[0].BarHeight);
             Assert.Equal(new Color(204, 230, 206), _layout.Feedback.Rows[0].Colour);
             Assert.Single(_copies);
             var pair = Details();

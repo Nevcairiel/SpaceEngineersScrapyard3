@@ -12,15 +12,28 @@ namespace Scrapyard.Engine.Authoring
     public struct ToolButtons
     {
         public bool Left, Right, NewLeft, NewRight, Shift, Conflict;
-        public bool Reload, NewReload;
+        public bool Reload, NewReload, Rebind;
+        public string ReloadHint;
         // The adapter supplies a binding revision and calibrated wheel units.
         public int BindingRevision, WheelDelta, UnitsPerNotch;
-        public bool WheelReset, WheelBlocked;
+        public bool WheelReset, WheelBlocked, Dismissing;
 
         public void Binding(bool down, bool edge, int required, int held)
         {
             Reload |= down;
-            NewReload |= edge && (required == 0 ? held == 0 : (held & required) == required);
+            // The input adapter reports both generic and side-specific bits.
+            // Compare exactly after folding each family as MyControl does.
+            Fold(ref held, required, 1, 8 | 16);     // Ctrl
+            Fold(ref held, required, 2, 32 | 64);    // Shift
+            Fold(ref held, required, 4, 128 | 256);  // Alt
+            NewReload |= edge && held == required;
+        }
+
+        private static void Fold(ref int held, int required, int family, int sides)
+        {
+            if ((held & sides) == 0) return;
+            if ((required & family) != 0) held = (held & ~sides) | family;
+            else held &= ~family;
         }
     }
 
@@ -45,8 +58,77 @@ namespace Scrapyard.Engine.Authoring
         private Press _press;
         private MeasureAction _action;
         private ToolPending _waiting;
+        private int _drawnBinding;
 
         public int Active { get; private set; }
+
+        // The game can process paste between samples and before a reply.
+        // Withdraw delivery permission at the event, not at the next tick.
+        private bool _opening, _preview, _release, _trackingFailed;
+        private bool _resumeAfterPaste, _neutral;
+        private ToolButtons _resumeButtons;
+        public bool PasteBlocked => _opening || _preview || _release || _trackingFailed;
+        public bool TrackingFailed => _trackingFailed;
+        public bool PasteActive => _opening || _preview;
+
+        private void Interrupt()
+        {
+            _release = _resumeAfterPaste = true;
+            Disarm();
+            _ground?.Input.Hide();
+            _client.LeaveTool(false);
+        }
+
+        public void PasteEntry()
+        {
+            _opening = true;
+            Interrupt();
+        }
+
+        public void PreviewStarting()
+        {
+            _preview = true;
+            Interrupt();
+        }
+
+        public void PreviewChanged(bool any, bool confirmed = true)
+        {
+            _preview = any;
+            if (confirmed) _opening = false;
+            Interrupt();
+        }
+
+        // Escape and slot 0 can dismiss an empty or failed paste. Never
+        // discard a live grid, or treat a timeout as a dismissal.
+        public void PasteDismissed()
+        {
+            if (!_opening) return;
+            _opening = false;
+            Interrupt();
+        }
+
+        public void TrackingFault()
+        {
+            _trackingFailed = true;
+            Interrupt();
+        }
+
+        private bool AllowInput(ToolButtons buttons)
+        {
+            if (!_resumeAfterPaste) return !buttons.Dismissing;
+            // Do not accept a click on the pause caption. Remember the
+            // neutral sample for the first successful actionable draw.
+            _neutral = !_trackingFailed && !_opening && !_preview && !buttons.Left && !buttons.Right &&
+                !buttons.Reload && buttons.WheelDelta == 0 && !buttons.Conflict &&
+                !buttons.Shift && !buttons.WheelReset && !buttons.Dismissing;
+            if (_neutral)
+            {
+                _release = false;
+                _resumeButtons = buttons;
+            }
+            return false;
+        }
+
         public bool Switching => _child.Length > 1;
         public bool Child => _child[Active];
         public MeasureAction Placement { get; private set; } = MeasureAction.Auto;
@@ -73,6 +155,7 @@ namespace Scrapyard.Engine.Authoring
             ground.Controls = this;
         }
 
+        public bool Busy => _client.Pending != ToolPending.None || _ground?.Draft.Pending == true;
         public bool Waiting => _client.Pending == ToolPending.Chat || _ground != null && _ground.TypedPending;
 
         // An aimed command can precede the first Measure tick. Establish
@@ -130,7 +213,7 @@ namespace Scrapyard.Engine.Authoring
 
         private void Disarm()
         {
-            _armed = false;
+            _neutral = _armed = false;
             _press = Press.None;
         }
 
@@ -152,6 +235,27 @@ namespace Scrapyard.Engine.Authoring
         }
 
         // Draw submits the strip and any required details before clicks can arm.
+        public void Presented(bool success, GroundPanel panel, int binding)
+        {
+            if (_drawnBinding != binding)
+            {
+                Disarm();
+                _drawnBinding = binding;
+            }
+            Presented(success);
+            bool active = _shown && !PasteBlocked && !Waiting && !_stopped;
+            bool resume = active && _resumeAfterPaste && _neutral && _resumeButtons.BindingRevision == binding;
+            if (active && Active == 1 && panel != null)
+                _ground.Input.Presented(panel, resume, _resumeButtons.WheelBlocked);
+            else if (_ground != null && !_ground.Input.Hidden)
+                _ground.Input.Hide();
+            if (active && _resumeAfterPaste && (Active == 0 || panel != null && !_ground.Input.Hidden))
+            {
+                _armed = resume;
+                _neutral = _resumeAfterPaste = false;
+            }
+        }
+
         public void Presented(bool success)
         {
             if (!_client.Authorized() || !Check(false)) Hide();
@@ -179,7 +283,7 @@ namespace Scrapyard.Engine.Authoring
         }
 
         // Opening chat blocks new presses, not the result of an earlier click.
-        internal bool CanDeliver() => Check(false) && _shown && !_stopped;
+        internal bool CanDeliver() => Check(false) && _shown && !_stopped && !PasteBlocked;
 
         internal void ClearFeedback()
         {
@@ -203,7 +307,13 @@ namespace Scrapyard.Engine.Authoring
 
         public void Sample(ToolButtons buttons)
         {
-            if (!_client.Authorized() || !Check(true)) return;
+            if (!_client.Authorized() || !Check(true) || !AllowInput(buttons)) return;
+            if (buttons.BindingRevision != _drawnBinding)
+            {
+                Disarm();
+                _ground?.Input.Hide();
+                return;
+            }
             if (Waiting)
             {
                 Disarm();
@@ -262,7 +372,7 @@ namespace Scrapyard.Engine.Authoring
         internal void Update()
         {
             _stopped = false;
-            if (!Check(true)) return;
+            if (!Check(true) || PasteBlocked) return;
             var press = _press;
             _press = Press.None;
             if (press == Press.None || Waiting || _revision != _client.Revision || _waiting != _client.Pending ||

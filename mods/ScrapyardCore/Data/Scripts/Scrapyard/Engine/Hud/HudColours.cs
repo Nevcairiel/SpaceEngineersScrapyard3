@@ -15,8 +15,8 @@ namespace Scrapyard.Engine.Hud
         public static readonly Color Background = new Color(34, 41, 45, 232);
         public static readonly Color Ruler = new Color(152, 166, 173);
         public static readonly Color Control = new Color(195, 205, 209);
+        public static readonly Color Disabled = new Color(137, 152, 158);
         public static readonly Color Text = new Color(236, 240, 241);
-        public static readonly Color Bar = new Color(137, 152, 158);
         public static readonly Color Parent = new Color(187, 233, 246);
         public static readonly Color Measured = new Color(224, 195, 150);
         public static readonly Color Warning = new Color(255, 203, 106);

@@ -565,7 +565,10 @@ namespace Scrapyard.Game
             if (_unloaded || _controls == null) return;
             try
             {
-                if (_controls.Check(true)) _controls.Sample(AuthoringTool.Buttons(_controls.Switching));
+                bool dismissing;
+                try { dismissing = _paste.Observe(); }
+                catch { _controls.TrackingFault(); throw; }
+                _controls.Sample(_tool.Buttons(_controls.Switching, dismissing));
             }
             catch (Exception e) { _controls.Hide(); _toolGuard.Caught(e, _updates); }
         }
@@ -646,7 +649,12 @@ namespace Scrapyard.Game
             try
             {
                 if (_controls != null)
-                    _controls.Presented(_toolHud.Draw(_controls, _measureClient, _client.AlertBounds));
+                {
+                    GroundPanel shown;
+                    bool drawn = _toolHud.Draw(_controls, _measureClient, _groundClient,
+                        _tool.LastInput, _client.AlertBounds, out shown);
+                    _controls.Presented(drawn, shown, _tool.LastInput.BindingRevision);
+                }
             }
             catch (Exception e) { _controls?.Suspend(); _toolGuard.Caught(e, _updates); }
             try { DrawMeasurement(); }
@@ -763,6 +771,9 @@ namespace Scrapyard.Game
             {
                 Important(LogPrefix + "error: unloading the command client failed: " + e);
             }
+            try { _paste?.Unload(); }
+            catch (Exception e) { _toolGuard.Caught(e, _updates); }
+            _paste = null;
             try { _tool?.Unload(); }
             catch (Exception e) { _toolGuard.Caught(e, _updates); }
             _tool = null;
