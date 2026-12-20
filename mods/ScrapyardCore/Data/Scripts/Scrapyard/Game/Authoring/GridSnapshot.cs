@@ -112,7 +112,7 @@ namespace Scrapyard.Game.Authoring
             for (int i = 0; i < 8; i++) bounds.Include(Vector3D.Transform(local.GetCorner(i), transform));
         }
 
-        private static IMySlimBlock BlockAt(IMyCubeGrid grid, List<IMySlimBlock> blocks, IHitInfo hit, Vector3D start, Vector3D end)
+        internal static IMySlimBlock BlockAt(IMyCubeGrid grid, List<IMySlimBlock> blocks, IHitInfo hit, Vector3D start, Vector3D end)
         {
             var direct = hit.HitEntity as IMyCubeBlock;
             if (direct != null) return direct.CubeGrid == grid ? direct.SlimBlock : null;

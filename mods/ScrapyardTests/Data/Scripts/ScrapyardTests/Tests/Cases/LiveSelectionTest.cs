@@ -684,6 +684,16 @@ namespace Scrapyard.Tests.Cases
                 Require(pin.Pin != null && pin.Child.Hit == wheel.EntityId && !pin.Child.Cell.HasValue &&
                     pin.Child.Block == null && pin.Child.Reference == _grids["station"].EntityId,
                     "Expected the wheel grid without attributing a block: " + pin.Failure);
+                foreach (bool inspect in new[] { true, false })
+                {
+                    LootSnapshot scan;
+                    string failure = LootSnapshot.Capture(_service, _owner,
+                        new LootRead((SelectionWorld)_service.World, LootCase.IsPlayer), ray,
+                        inspect, inspect ? null : "BasicLoot", out scan);
+                    scan?.Stop();
+                    Require(failure != null && failure.Contains("Ambiguous or missing block") && scan == null,
+                        "Loot accepted an ambiguous wheel hit or refused for the wrong reason: " + failure);
+                }
                 MyLog.Default.WriteLineAndConsole("ScrapyardTests: live-selection wheel neighbour " + cell +
                     " occupied=" + occupied + " grid only, no block claimed");
             }

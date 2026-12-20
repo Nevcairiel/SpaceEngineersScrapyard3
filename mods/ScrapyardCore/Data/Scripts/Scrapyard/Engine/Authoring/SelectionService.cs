@@ -109,6 +109,7 @@ namespace Scrapyard.Engine.Authoring
 
         internal ISelectionWorld World => _world;
         internal ContentRegistry Content => _content;
+        internal ClusterTable Table => _table;
         internal SelectionLoss MappingLoss(LivePiece identity) => identity.MappingLoss(_table);
 
         internal bool Allowed(SelectionOwner owner)

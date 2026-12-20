@@ -71,11 +71,8 @@ namespace Scrapyard.Game.Loot
                 {
                     min = slim.Min;
                     IMyCubeBlock fat = slim.FatBlock;
-                    if (fat == null || fat.Closed || fat.MarkedForClose || !fat.HasInventory)
-                        continue;
-
-                    MyDefinitionId id = slim.BlockDefinition.Id;
-                    into.Add(new LootBlock(BlockRemoval.TypeName(id.TypeId.ToString()), id.SubtypeName ?? "", grid, min.Value, fat.EntityId));
+                    if (Candidate(fat))
+                        into.Add(Describe(slim, grid, min.Value, fat, gameplay: true));
                 }
                 catch (Exception e)
                 {
@@ -256,8 +253,20 @@ namespace Scrapyard.Game.Loot
             return value.ToString(CultureInfo.InvariantCulture);
         }
 
+        internal static bool Candidate(IMyCubeBlock fat) =>
+            fat != null && !fat.Closed && !fat.MarkedForClose && fat.HasInventory;
+
+        internal static LootBlock Describe(IMySlimBlock slim, long grid, Vector3I min, IMyCubeBlock fat, bool gameplay = false)
+        {
+            MyDefinitionId id = slim.BlockDefinition.Id;
+            // Keep the queue's historical fallback. An unreadable subtype cannot authorize a wildcard copy.
+            string subtype = id.SubtypeName;
+            return new LootBlock(BlockRemoval.TypeName(id.TypeId.ToString()), gameplay ? subtype ?? "" : subtype,
+                grid, min, fat == null ? 0 : fat.EntityId);
+        }
+
         // By Min: X, then Y, then Z.
-        private sealed class ByMin : IComparer<LootBlock>
+        internal sealed class ByMin : IComparer<LootBlock>
         {
             public static readonly ByMin Instance = new ByMin();
 

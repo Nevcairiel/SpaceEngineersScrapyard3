@@ -7,6 +7,8 @@ using Sandbox.Game;
 using Sandbox.Game.Entities;
 using Sandbox.ModAPI;
 using Scrapyard.Engine;
+using Scrapyard.Engine.Authoring;
+using Scrapyard.Game.Authoring;
 using Scrapyard.Engine.Content.Definitions;
 using Scrapyard.Engine.Loot;
 using Scrapyard.Engine.Planning;
@@ -192,6 +194,8 @@ namespace Scrapyard.Tests.Cases
             _assembler = LootCase.Place(_placed, typeof(MyObjectBuilder_Assembler), "LargeAssembler", AssemblerAt);
             _unbuilt = LootCase.Place(_placed, typeof(MyObjectBuilder_CargoContainer), "LargeBlockSmallContainer", UnbuiltAt, 0.1f);
 
+            // Let the new blocks enter physics before aiming at the test grid.
+            yield return null;
             var parts = new Func<string>[] { Listing, Fills, AStackGrows, AlreadyThereInFull, NoRoom, TwoInventories, LessAfter, NotFunctional, ThrowsWhileFilling, Gone, SplitOff, Claim };
             foreach (Func<string> part in parts)
             {
@@ -304,6 +308,55 @@ namespace Scrapyard.Tests.Cases
                 same = placed[i].Min == order[i] && placed[i].Type + "/" + placed[i].Subtype == placedTypes[i];
             if (!same)
                 return "the placed blocks are listed as " + string.Join(", ", seen) + "; expected the containers at " + UnbuiltAt + ", " + LowAt + ", " + FarAt + ", " + HighAt + " and the assembler at " + AssemblerAt + ", in that order";
+            return CheckLootSurvey(placed);
+        }
+
+        // Use the real ray, the queue's inventory order and a read-only selection of our own.
+        private string CheckLootSurvey(List<LootBlock> listed)
+        {
+            var player = new object();
+            var access = new SelectionAccess(() => 1, () => false, id => player, id => id == 1, id => null);
+            var world = new SelectionWorld(access, null);
+            var service = new SelectionService(world, ScrapyardSession.Content, _table);
+            var up = _placed.WorldMatrix.Up;
+            string before = LootCase.Contents(LootCase.Inventory(_low));
+            foreach (bool inspect in new[] { true, false })
+            {
+                var ray = new SelectionRay(_placed.GridIntegerToWorld(LowAt) + up * 4, -up);
+                LootSnapshot scan;
+                string error = LootSnapshot.Capture(service, access.Local(), new LootRead(world, LootCase.IsPlayer),
+                    ray, inspect, inspect ? null : "ScrapyardExample/BasicLoot", out scan);
+                if (error != null) return "Loot pick: " + error;
+                try
+                {
+                    if (scan.Hit.Min != LowAt || scan.Hit.Block != _low.FatBlock.EntityId || !scan.Inventory ||
+                        scan.Hit.Grid != _placed.EntityId || scan.Publish(ScrapyardSession.Loot.IsPending) != null)
+                        return "Loot did not retain the exact aimed container";
+                    if (inspect)
+                    {
+                        var selector = LootSelector.Create(scan.Hit.Type, scan.Hit.Subtype);
+                        if (selector == null || selector.Xml != "<Block Type=\"CargoContainer\" Subtype=\"LargeBlockSmallContainer\" />")
+                            return "Loot Inspect selector disagrees with the aimed block";
+                        continue;
+                    }
+                    if (!scan.Paste || scan.Pending || scan.Excluded != 0 || scan.Candidates.Count != listed.Count)
+                        return "Wrong paste scope or inventory count";
+                    var tally = new LootTally(scan.Rules);
+                    for (int i = 0; i < listed.Count; i++)
+                    {
+                        var block = scan.Candidates[i];
+                        if (block.Min != listed[i].Min || block.Block != listed[i].Block ||
+                            block.Type != listed[i].Type || block.Subtype != listed[i].Subtype)
+                            return "Loot snapshot differs from the live listing";
+                        tally.Add(block, 1);
+                    }
+                    if (tally.CountAt(0) != 4 || tally.Unmatched != 1 || tally.Overlaps != 0)
+                        return "Expected four cargo matches and one unmatched assembler";
+                }
+                finally { scan.Stop(); }
+            }
+            if (before != LootCase.Contents(LootCase.Inventory(_low))) return "Loot pick changed the inventory";
+            LootCase.Note(Name, "Loot Inspect exact, paste matched the listing, four cargo matches and one unmatched assembler");
             return null;
         }
 

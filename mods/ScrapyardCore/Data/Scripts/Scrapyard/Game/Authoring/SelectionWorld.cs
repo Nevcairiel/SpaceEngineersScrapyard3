@@ -97,6 +97,17 @@ namespace Scrapyard.Game.Authoring
         public MeasureError Pick(SelectionOwner owner, Vector3D start, Vector3D end, out LiveGroup group)
         {
             group = null;
+            IHitInfo hit;
+            IMyCubeGrid grid;
+            var error = FirstHit(owner, start, end, out grid, out hit);
+            return error ?? Snapshot(grid, hit, start, end, out group);
+        }
+
+        internal MeasureError FirstHit(SelectionOwner owner, Vector3D start, Vector3D end,
+            out IMyCubeGrid grid, out IHitInfo hit)
+        {
+            grid = null;
+            hit = null;
             if (!MyAPIGateway.Entities.IsInsideWorld(start)) return MeasureError.OutsideWorld;
             var hits = new List<SurfaceHit>();
             try
@@ -105,9 +116,9 @@ namespace Scrapyard.Game.Authoring
                 int index;
                 var error = SelectionRay.First(hits, start, end, out index);
                 if (error != null) return error;
-                var hit = _physics[index];
-                var grid = GridOf(hit.HitEntity);
-                return Snapshot(grid, hit, start, end, out group);
+                hit = _physics[index];
+                grid = GridOf(hit.HitEntity);
+                return null;
             }
             finally { _physics.Clear(); }
         }

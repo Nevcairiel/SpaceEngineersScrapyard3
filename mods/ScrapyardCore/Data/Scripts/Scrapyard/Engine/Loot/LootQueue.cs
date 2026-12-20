@@ -353,14 +353,16 @@ namespace Scrapyard.Engine.Loot
         }
 
         // The grids of a prefab by their index, the parts of an own split after them by entity id.
-        private static int ByPrefab(GridRef a, GridRef b)
+        private static int ByPrefab(GridRef a, GridRef b) => CompareGrids(a.Grid, a.EntityId, b.Grid, b.EntityId);
+
+        internal static int CompareGrids(int a, long first, int b, long second)
         {
-            bool aPart = a.Grid < 0, bPart = b.Grid < 0;
+            bool aPart = a < 0, bPart = b < 0;
             if (aPart != bPart)
                 return aPart ? 1 : -1;
-            if (!aPart && a.Grid != b.Grid)
-                return a.Grid.CompareTo(b.Grid);
-            return a.EntityId.CompareTo(b.EntityId);
+            if (!aPart && a != b)
+                return a.CompareTo(b);
+            return first.CompareTo(second);
         }
 
         // The next block of the piece: filled, with its datapad after a fill that added
