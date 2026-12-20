@@ -217,9 +217,15 @@ at the pivot. A deck can sit well above the prediction. **Grid** and
 reports the smallest confirmed clearance at the sampled points. A
 missing tick alone cannot tell you whether the tyre is airborne.
 
-Wait for motion to stop before refreshing. A wheel can turn at a fixed
-hub, but the square cells of a pasted wheel can change the measured
-bounds. A moving deck can hide individual ticks. **Support survey
+**Moved or stale** can appear even on a parked rover. Small suspension
+movements can invalidate the preview with the handbrake on. Let the
+rover settle, then left-click to refresh. Check the new preview before
+copying. If the warning returns, Ground may be unable to keep that
+rover selected long enough to copy an offset.
+
+A wheel can turn at a fixed hub, but the square cells of a pasted
+wheel can change the measured bounds. A moving deck can hide
+individual ticks. **Support survey
 unavailable** means you need a fresh survey to see contacts again.
 
 For an exact starting value, aim and type `/sy ground -1.75`. Use

@@ -1,28 +1,43 @@
 # Scrapyard handoff — Phase 11
 
-**20 December 2026 · Phase 11, Task 13 · Step 4f observation reviewed. Keep the current limits.**
+**20 December 2026 · Phase 11 · Task 13 closed. Task 14 planning.**
+
+## Start here — Task 14
+
+Plan [loot rule authoring](2026-12-14-phase-11-authoring-and-settings.md#task-14--loot-rule-authoring)
+under the [working agreement](#working-agreement). Keep the live loot
+queue and player inventories untouched. The stock `BasicLoot` matches
+the small cargo container once. Use a separate fixture for overlaps.
+No Task 14 implementation is approved.
+
+Hendrik accepted the [parked rover limitation](2026-12-09-roadmap.md#parked-rover-selection-in-ground)
+for release and deferred further investigation. Step 4f results landed
+in `0c73a5d`. Keep the independent Ground guest checks and the other
+[open player checks](#open-player-checks) for phase closeout.
+
+## Task 13 closeout
+
 The approved [Step 4 plan](2026-12-18-phase-11-task-13-ground-contact.md#4-integrate-controls-and-drawing)
 is `f78bc22`. Step 4c landed in `d67aeaf` and `c6924b5`. The 4d code and
 tests landed in `abf68f2`. Check `git status -sb` and `git log -3 --oneline`
 and follow the [working agreement](#working-agreement). Both Torch
 servers are stopped. The Unlisted core remains at build 16.
 
-## Start here — Step 4f
+### Step 4f decision
 
 Step 4d documentation landed in `f27c8b3`. Hendrik approved the
 [4e plan](2026-12-20-phase-11-task-13-depth-and-alignment.md) in
 `01a6976` and requested a separate commit for the
 [4f observation plan](2026-12-20-phase-11-task-13-parked-rovers.md)
-in `70a8597`. Keep 4f after 4e. No motion limit or mouse input changed.
+in `70a8597`. No motion limit or mouse input changed in 4f.
 
 Hendrik accepted the 4e player tests. The code and tests landed in
-`a9e3239`, followed by the documents in `6f3776b`. Step 4f is
+`a9e3239`, followed by the documents in `6f3776b`. Step 4f was
 observation only. The approved two-pixel build is unchanged.
 The [idle](#step-4f-player-trials) and [movement](#step-4f-movement-trials)
 results rule out the proposed increase. Parked losses remain possible.
-Any production change needs a separate amendment. There is no 4f
-production code to commit. The [guest check](#open-player-checks)
-remains open for phase closeout.
+Any production change needs a separate amendment. The observation
+pass changed no production code.
 
 ### Step 4f player trials
 
@@ -859,7 +874,7 @@ floating labels aligned again. The client configuration showed
 ## Next steps
 
 These are deferred Task 12 checks. The current task resumes at
-[Step 4f](#start-here--step-4f).
+[Task 14](#start-here--task-14).
 
 - Retry cancellation when a pick stays pending long enough to observe.
 - Check hosted play, live promotion and demotion, a direct transfer
@@ -1197,7 +1212,7 @@ parent. Auto chooses placement only.
 
 ## Tested baseline
 
-For the current Task 13 build see [Step 4d evidence](#step-4d-evidence).
+For the final Task 13 build see [Step 4e evidence](#step-4e-evidence).
 The following records the earlier measurement and Workshop baselines.
 
 [Task 11 single measurements](../Scrapyard-Implementation-Notes.md#task-11-single-measurements-with-helper-blocks)

@@ -1,6 +1,12 @@
 # Phase 11, Task 13 — Ground contact
 
-**20 December 2026 · Step 4f observation reviewed. Motion limits unchanged.**
+**20 December 2026 · Task 13 closed with a parked rover limitation.**
+Hendrik deferred [further investigation](2026-12-09-roadmap.md#parked-rover-selection-in-ground)
+until after release. Step 4f results landed in `0c73a5d`. Keep the
+existing limits. First-press Copy on a visibly parked rover remains
+unreliable when a motion check trips. The independent guest checks
+remain part of Phase 11 closeout.
+
 The [handoff](2026-12-15-phase-11-handoff.md#step-4e-evidence)
 records automated and player results. Hendrik requested two separate
 follow-ups in order, [4e depth and alignment](#4e-depth-and-alignment)
@@ -959,7 +965,7 @@ a separate 2d decision.
 | Pending wheel | Delay a B reply by 21 updates. Spin in both directions away from a zero wheel total. Require one in-flight request and at most one latest absolute follow-up, none if the target returns to the sent value. Deliver the reply just before Alt-Tab, Cancel or a missed input sample in the same update. Require no follow-up. A pre-reply sample alone cannot authorize a send. Lose a reply or change the fit. No replay. Ignore all wheel input during Copy. |
 | Shared draft | Count zero messages, casts or terrain queries for an ordinary C adjustment. Use chat Copy after tool changes and the tool after a typed trial. Change drafts back to the same value while an older reply is in transit. Confirm no stale write. |
 | Fit delivery | Measure a compact C reply for 63 small grids and test larger tracked definitions. Combine maximum UTF-8 labels, 64 members, eight marks and 64 dots. Check C, thinned C, B and mandatory overflow. Reject inconsistent counts, truncated frames and trailing bytes. Test a non-reusable early Copy rejection, stale refresh and stale C Copy beside a superseded reply. |
-| Selection | Tracked silo at −1.5 m, untracked paste with nondefault world burial, live rover, wheel roll, narrow footprint, moving and embedded groups. A parked rover with small pose and fit jitter copies on the first press. Test both sides of the motion threshold and a rule change within tolerance. |
+| Selection | Tracked silo at −1.5 m, untracked paste with nondefault world burial, live rover, wheel roll, narrow footprint, moving and embedded groups. Expect first-press Copy with jitter inside every limit. Repeated losses on visibly parked rovers are a [known exception](2026-12-09-roadmap.md#parked-rover-selection-in-ground). Test both sides of the motion threshold and a rule change within tolerance. |
 | Wheels | Check the six-wheel cart, bare terrain, slope, deck above terrain, mixed surfaces, a lifted wheel, ambiguous underside, tread retry and more than eight wheels. Verify marker ownership and endpoints, partial coverage and removal on movement. Compare standing results with markers enabled and disabled. |
 | Recovery | Reject queued splits, merges and mechanical attach or detach even if the hit grid ID survives. Lose a B reply after the server advances. Deliver late results after Cancel and Clear. No double step, restored trial or stale copy. Move away and back while Measure is active, or lose replication while pending. Require refresh and review before Copy. |
 | Scheduling | Run alongside a director job with default and low budgets. Check same-author Busy, typed Measure during a pending Ground step, and unload with active and queued work. Require zero remaining watches, callbacks and jobs. |
