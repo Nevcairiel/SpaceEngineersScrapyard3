@@ -1,12 +1,16 @@
 # Phase 11, Task 13 — Parked rover motion
 
-**Step 4f, proposed after [4e depth and alignment](2026-12-18-phase-11-task-13-ground-contact.md#4e-depth-and-alignment).**
-This is an amendment to [2d](2026-12-18-phase-11-task-13-ground-contact.md#2d-refresh-and-copy)
+**Step 4f observation approved in `70a8597` and reviewed on 20 December 2026.**
+The [idle trials](2026-12-15-phase-11-handoff.md#step-4f-player-trials)
+and [movement trials](2026-12-15-phase-11-handoff.md#step-4f-movement-trials)
+do not support the comparison limits. Keep the current checks. The
+requirements below for a later amendment remain conditional.
+
+The observation pass followed [4e depth and alignment](2026-12-18-phase-11-task-13-ground-contact.md#4e-depth-and-alignment).
+It examined the rules in [2d](2026-12-18-phase-11-task-13-ground-contact.md#2d-refresh-and-copy)
 and [4d](2026-12-18-phase-11-task-13-ground-contact.md#4d-world-drawing-and-wheel-motion).
-Only an observation pass is proposed for approval. Finish 4e first.
-Obtain independent review, Hendrik’s approval and a separate commit of
-this plan before preparing a diagnostic copy. A change to any limit
-requires a later 2d amendment with its own review, approval and commit.
+A change to any limit requires a later 2d amendment with its own
+review, approval and commit.
 Keep the normal player build, mouse wheel reset rule, Measure, planner,
 transport and Workshop packages unchanged.
 

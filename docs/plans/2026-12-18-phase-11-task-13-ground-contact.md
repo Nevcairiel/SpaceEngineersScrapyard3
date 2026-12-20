@@ -1,6 +1,6 @@
 # Phase 11, Task 13 — Ground contact
 
-**20 December 2026 · Step 4e code and tests landed in `a9e3239`.**
+**20 December 2026 · Step 4f observation reviewed. Motion limits unchanged.**
 The [handoff](2026-12-15-phase-11-handoff.md#step-4e-evidence)
 records automated and player results. Hendrik requested two separate
 follow-ups in order, [4e depth and alignment](#4e-depth-and-alignment)
@@ -607,9 +607,9 @@ The original Step 4 covers 4a–4d. The 4d code and tests landed in
 are independent of both commits.
 
 Astra reviewed 4e and Hendrik accepted the player checks. The code
-and tests landed in `a9e3239`. Start the 4f observation pass after
-the separate 4e documentation commit. Keep
-any production threshold amendment in a later, separately approved
+and tests landed in `a9e3239`, followed by the documents in `6f3776b`.
+Step 4f used a separate diagnostic copy. Keep any production
+threshold amendment in a later, separately approved
 plan commit. Verify game calls against installed assemblies and the
 script whitelist. Keep Engine independent of game APIs.
 
@@ -939,10 +939,13 @@ planner unchanged.
 
 #### 4f. Parked-rover tolerances
 
-After 4e, start with observation only. The [4f plan](2026-12-20-phase-11-task-13-parked-rovers.md) covers continuous
-measurements and rejection controls. The candidate numbers still
-require an evidence review and a separate 2d decision. Preserve
-the original anchor, 2 cm geometry checks and fresh server Copy.
+The [4f plan](2026-12-20-phase-11-task-13-parked-rovers.md) covered
+continuous observations and rejection controls. Both sets of limits
+kept the same three of seven [idle trials](2026-12-15-phase-11-handoff.md#step-4f-player-trials).
+The [movement trials](2026-12-15-phase-11-handoff.md#step-4f-movement-trials)
+also showed early losses. Keep the current limits, original anchor,
+2 cm geometry checks and fresh server Copy. Any new proposal requires
+a separate 2d decision.
 
 ## Acceptance and evidence
 

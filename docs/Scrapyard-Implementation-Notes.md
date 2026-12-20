@@ -7473,6 +7473,21 @@ interval on the 16 non-guide edges. The markers and captions use
 the existing budgets. Guides require all four bottom corners to
 agree horizontally within 2 cm. This does not change selection.
 
+### Step 4f. Parked rover observation
+
+The private diagnostic copy retained independent client and server
+motion anchors after the real selection failed. Each observer checked
+every applicable motion limit on every update. Only a real planner
+run could supply a site or slope comparison. No observer could issue
+an action or restore a lost selection.
+
+In [seven parked trials](plans/2026-12-15-phase-11-handoff.md#step-4f-player-trials)
+the proposed angular and axle allowances kept the same three trials
+as the current checks. In [five movement trials](plans/2026-12-15-phase-11-handoff.md#step-4f-movement-trials)
+each live selection was already stale before the manoeuvre. Chassis
+translation alone cannot explain the losses. The current limits,
+latched invalidation and fresh server Copy remain unchanged.
+
 ### Host timing to usable Ground display
 
 Hendrik ran the separate offline timing copy on EarthEasyStation on

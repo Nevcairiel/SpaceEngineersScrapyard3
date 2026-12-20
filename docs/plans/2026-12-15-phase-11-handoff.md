@@ -1,6 +1,6 @@
 # Scrapyard handoff — Phase 11
 
-**20 December 2026 · Phase 11, Task 13 · Step 4e tested, 4f next.**
+**20 December 2026 · Phase 11, Task 13 · Step 4f observation reviewed. Keep the current limits.**
 The approved [Step 4 plan](2026-12-18-phase-11-task-13-ground-contact.md#4-integrate-controls-and-drawing)
 is `f78bc22`. Step 4c landed in `d67aeaf` and `c6924b5`. The 4d code and
 tests landed in `abf68f2`. Check `git status -sb` and `git log -3 --oneline`
@@ -16,9 +16,126 @@ Step 4d documentation landed in `f27c8b3`. Hendrik approved the
 in `70a8597`. Keep 4f after 4e. No motion limit or mouse input changed.
 
 Hendrik accepted the 4e player tests. The code and tests landed in
-`a9e3239`. The next step is observation only. Use the two-pixel
-build as the baseline for the 4f diagnostic copies.
-Any production change to the motion limits needs a separate amendment.
+`a9e3239`, followed by the documents in `6f3776b`. Step 4f is
+observation only. The approved two-pixel build is unchanged.
+The [idle](#step-4f-player-trials) and [movement](#step-4f-movement-trials)
+results rule out the proposed increase. Parked losses remain possible.
+Any production change needs a separate amendment. There is no 4f
+production code to commit. The [guest check](#open-player-checks)
+remains open for phase closeout.
+
+### Step 4f player trials
+
+The idle minimum is complete. Hendrik confirmed the first rover was
+on dirt and the second on the deck. Runs 1–4 measured dirt and runs
+5–6 the deck. Run 7 was a fresh deck Inspect in a second session.
+All seven local host pairs recorded 7,501 consecutive updates each
+(about 125 seconds) with the handbrake on. They used matching
+43-block chassis, four single-block wheels of 0.75 m radius,
+5,752.65 kg total mass and matching suspension settings. No cockpit
+control readings were available. Client and server agreed on each
+first rejection tick and reason. All 14 captures ended normally.
+
+Run 4 refreshed the dirt rover within 2.8 mm of its run 3 position.
+Run 5 inspected a different chassis 61.17 m away. Run 7 was logged as
+attempt 1 after the reload, with a new chassis ID 12.26 m from run 6.
+The saved station geometry places the wheel hubs outside the station
+footprint in runs 1–4 and about 0.669 m over deck armour in runs 5–7.
+Surface labels use Hendrik’s confirmation and the recorded positions.
+
+| Run | Action | First loss | Current | Comparison replay |
+| --- | --- | --- | --- | --- |
+| 1 | Inspect | Chassis angular speed | 14.06 s | 14.06 s |
+| 2 | Refresh | Held | Full trial | Full trial |
+| 3 | Inspect | Wheel linear speed | 2.05 s | 2.05 s |
+| 4 | Refresh | Held | Full trial | Full trial |
+| 5 | Inspect | Chassis angular speed | 3.87 s | 3.87 s |
+| 6 | Refresh | Wheel axle direction | 2.08 s | 5.68 s, chassis up direction |
+| 7 | Inspect | Held | Full trial | Full trial |
+
+Both sets of limits retained two of four dirt trials and one of three
+deck trials. The replay delayed run 6 by 216 updates. Times are from
+the first server sample. Chassis translation peaked at 4.32 mm or less,
+and all recorded position and corner changes stayed under 2 cm.
+Wheel speeds reached 0.862 m/s. Only runs 2, 4 and 7 had zero reported
+linear speed throughout. Short speed spikes and persistent changes
+in orientation can each end a trial. Keep the strict rules. These
+observations do not justify the proposed changes.
+
+### Step 4f movement trials
+
+Hendrik confirmed five manoeuvres in order, all on dirt in **SY11
+Observe Local**. In the second session, Inspect 1 was the final deck
+trial. Inspects 5–7 failed on both sides before binding. The logs do
+not identify why. The other five inspections used the same chassis
+and wheels as each other, with the idle configuration. Both observers
+recorded every update until Clear, including after the first loss.
+
+| Manoeuvre | Inspect | Seat | Action | Current | Comparison replay |
+| --- | --- | --- | --- | --- | --- |
+| Drive | 2 | 46587 | 46700 | 46417 (−283) | 46417 (−283) |
+| Steer with brake on | 3 | 47955 | 47996 | 47874 (−122) | 47878 (−118) |
+| Roll without throttle | 4 | 50128 | 50159 | 50060 (−99) | 50160 (+1) |
+| Short forward taps | 8 | 52956 | 53017 | 52964 (−53) | 53018 (+1) |
+| Drive out and reverse | 9 | 53576 | 53634 | 53583 (−51) | 53666 (+32) |
+
+Seat, Action and crossing times are simulation ticks. Seat is the first
+controlled cockpit sample. Action is the first steering or propulsion
+command, or handbrake release for the free roll. Parentheses give
+updates from action to first crossing. Negative values mean the
+selection was already lost. In Inspect 8 the brake came off 31 updates
+before the first tap. In Inspect 9 forward input preceded release by
+31 updates, so the comparison failed one update after release.
+
+All five real selections latched on the first strict crossing. The
+client hid the preview and required Refresh. The first three losses
+preceded cockpit control. The other two preceded brake release and
+propulsion. The drive began recording with the brake off and failed
+on chassis up direction. The other four failed on wheel angular speed
+across the axle. At first loss the chassis had moved at most 1.53 mm.
+The replay also failed early on drive and steering. No surviving live
+selection measured detection delay after deliberate input.
+
+The first short tap reached 0.361 m/s on the following update, over
+the 0.1 m/s limit. The last run went 14.32 m from the anchor and ended
+1.41 m away. These trials do not establish sustained slow drift below
+the speed limit or return to the exact anchor. One offline host cannot
+establish guest behaviour. Neither limit set retained all parked runs.
+Keep the current limits and the original anchor. No further player
+trial is needed to reject these comparison values.
+
+Under `../SY-Phase11-Work/Task13/Step4/Step4f/`, see `Readme.md`.
+The first six idle trials are preserved in `Idle-20261220`. The complete
+idle archive in `Idle-7` contains 105,014 samples. `Idle7.py` groups by
+session and request and maps hubs to station armour. `Motion.py` checks
+the 7,112 movement samples in `Motion-20261220`. Each archive includes
+raw captures, filtered logs, checksums and per-observer reports.
+Astra independently reproduced the crossings including those after
+loss, verified both sites and agreed to keep the current limits.
+
+### Step 4f control evidence
+
+The private copy in `Build` and the installed offline copy share
+all 254 core files. See `Instrumentation.diff`, `Base.sha256`,
+`Instrumented.sha256`, `Install.log` and `verified.log`. No diagnostic
+hooks are in the normal build. The isolated dev run in
+`Suite-20261220-133303` passed 4,774 units including seven probe
+checks. Run `2026-12-20T12:33:40.8626040Z` ended at NEXT 40 and
+`2026-12-20T12:37:17.6180928Z` at DONE 46. Keen logged no errors.
+Torch logged two known Steam metadata HTTP 400s. The dev config
+and mod links were restored and Torch stopped.
+
+Astra independently reproduced the crossings in all 400 samples.
+Both dirt observers first rejected on tick 457 after the controlled
+turn. All six wheels and the reference exceeded both sets of angular
+limits. On loaded tick 2, two wheels exceeded the strict transverse
+rate. Four footprint corners shifted about 5 cm against the retained
+anchor while the chassis moved less than 1 mm. The comparison rules
+would still reject on tick 2. See `Control/Reports` and
+`report-checks.log`. The archived tick 3162
+disturbance also exceeds both rules at 0.07857 rad/s on the chassis
+and 1.04975 m/s on one wheel. Neither fixture establishes parked
+retention.
 
 ## Step 4e evidence
 
@@ -742,7 +859,7 @@ floating labels aligned again. The client configuration showed
 ## Next steps
 
 These are deferred Task 12 checks. The current task resumes at
-[Step 4e](#start-here--step-4e).
+[Step 4f](#start-here--step-4f).
 
 - Retry cancellation when a pick stays pending long enough to observe.
 - Check hosted play, live promotion and demotion, a direct transfer
