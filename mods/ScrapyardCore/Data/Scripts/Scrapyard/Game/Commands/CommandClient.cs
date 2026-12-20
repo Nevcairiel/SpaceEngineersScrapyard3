@@ -28,9 +28,9 @@ namespace Scrapyard.Game.Commands
         private Vector2 _viewport, _extent;
         public RectangleF AlertBounds { get; private set; }
 
-        internal void BindAuthoring(GroundClient ground, MeasureClient measure, ReportClient reports)
+        internal void BindAuthoring(GroundClient ground, MeasureClient measure, ReportClient reports, LootClient loot)
         {
-            _chat.BindAuthoring(ground, measure, reports);
+            _chat.BindAuthoring(ground, measure, reports, loot);
         }
 
         public CommandClient(Func<long> tick)

@@ -101,7 +101,7 @@ namespace Scrapyard.Engine.Authoring
                 return;
             }
             if (_pending.Count >= GroundService.Capacity || _pending.ContainsKey(owner.Id) ||
-                q.Action == GroundAction.Inspect && !_measure.GroundPick(owner))
+                q.Action == GroundAction.Inspect && !_measure.AuthoringPick(owner))
             {
                 Send(work, new GroundReply(q.Number, GroundStatus.Busy));
                 return;

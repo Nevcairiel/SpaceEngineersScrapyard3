@@ -14,6 +14,11 @@ namespace Scrapyard.Engine.Authoring
         string Group(long grid, out long[] members);
         bool Claimed(long grid);
         List<LootBlock> Blocks(long grid);
+        void ReleaseListing();
+        bool MatchesCandidate(LootBlock block);
+        void BeginClaims();
+        bool ClaimsChanged { get; }
+        bool Lost { get; }
         bool Current { get; }
         void Stop();
     }
@@ -27,6 +32,11 @@ namespace Scrapyard.Engine.Authoring
         private readonly SelectionService _selection;
         private readonly SelectionOwner _owner;
         private ILootRead _read;
+        private Action<Exception> _fault;
+        private bool _published;
+        private int _nextCandidate;
+        internal bool Lost => _read == null || _read.Lost;
+        internal int GridCount => _scope == null ? 1 : _scope.Grids.Count;
         private LootScope _scope;
         private readonly List<LootBlock> _blocks = new List<LootBlock>();
 
@@ -46,18 +56,19 @@ namespace Scrapyard.Engine.Authoring
         }
 
         public static string Capture(SelectionService selection, SelectionOwner owner, ILootRead read,
-            SelectionRay ray, bool inspect, string rules, out LootSnapshot result)
+            SelectionRay ray, bool inspect, string rules, out LootSnapshot result, Action<Exception> fault = null)
         {
             result = null;
-            var scan = new LootSnapshot(selection, owner, read);
+            var scan = new LootSnapshot(selection, owner, read) { _fault = fault };
             try
             {
                 string error = scan.Start(ray, inspect, rules);
                 if (error != null) return error;
+                read.ReleaseListing();
                 result = scan;
                 return null;
             }
-            catch (Exception) { return Failed; }
+            catch (Exception ex) { return scan.Problem(ex); }
             finally { if (result == null) scan.Stop(); }
         }
 
@@ -117,15 +128,39 @@ namespace Scrapyard.Engine.Authoring
             return found == hitExpected && index == _blocks.Count;
         }
 
-        private bool Current() => _read != null && _selection.Allowed(_owner) &&
-            (_scope == null || _scope.Current(_read)) && _read.Current && _selection.Allowed(_owner);
+        private string Problem(Exception ex)
+        {
+            if (ex is InvalidOperationException && ex.Message == Changed) return Changed;
+            _fault?.Invoke(ex);
+            return Failed;
+        }
+
+        internal bool Current(bool retained = false) => _read != null && _selection.Allowed(_owner) &&
+            (_scope == null || _scope.Current(_read, retained)) && _read.Current && _selection.Allowed(_owner);
+
+        // Block edits are event-driven. Also rotate through individual identities to catch
+        // a silent change of definition or inventory capability without enumerating the grid.
+        internal bool CandidatesCurrent()
+        {
+            if (Lost) return false;
+            // Each of eight views checks eight identities per update. Even a full target
+            // gets a complete pass within 1,024 ticks, independently of grid rotation.
+            int checks = Math.Min(LootLimits.Identities / LootLimits.Retained, _blocks.Count);
+            for (int i = 0; i < checks; i++)
+            {
+                if (!_read.MatchesCandidate(_blocks[_nextCandidate])) return false;
+                _nextCandidate = (_nextCandidate + 1) % _blocks.Count;
+            }
+            return !Lost;
+        }
 
         // A separate verification pass. Pending describes this publication only.
         public string Publish(Func<long, bool> pending)
         {
             try
             {
-                if (!Current()) return Reject(Changed);
+                if (_published || !Current()) return Reject(Changed);
+                _published = true;
                 if (_scope == null) return null;
                 if (!ReadCandidates(true)) return Reject(Changed);
                 bool queued = !Paste && pending(_scope.Cluster);
@@ -133,7 +168,7 @@ namespace Scrapyard.Engine.Authoring
                 Pending = queued;
                 return null;
             }
-            catch (Exception) { return Reject(Failed); }
+            catch (Exception ex) { return Reject(Problem(ex)); }
         }
 
         private string Reject(string error)

@@ -97,7 +97,7 @@ namespace Scrapyard.Engine.Authoring
             catch (Exception ex) { _fault(ex); }
         }
 
-        // Both packet families use this clock and one allowance per guest.
+        // Authoring packets use this clock and one allowance per guest.
         internal bool AllowBusy(ReportPeer peer)
         {
             if (_tick < peer.NextBusy) return false;
@@ -106,8 +106,8 @@ namespace Scrapyard.Engine.Authoring
         }
 
         // Guests already share a per-peer clock. Direct host measurements
-        // remain synchronous, with the same spacing between the two tools.
-        internal bool GroundPick(SelectionOwner owner)
+        // remain synchronous, with the same spacing across tools.
+        internal bool AuthoringPick(SelectionOwner owner)
         {
             var peer = owner.Session as ReportPeer;
             if (peer != null)

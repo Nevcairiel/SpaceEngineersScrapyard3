@@ -30,9 +30,8 @@ namespace Scrapyard.Engine.Authoring
 
         public SelectionOwner Guest(ulong sender, Guid key)
         {
-            if (sender == 0 || key == Guid.Empty || !_online() || sender == _host()) return null;
-            var peer = _peer(sender);
-            return peer == null || peer.Key != key ? null : Owner(sender, peer);
+            var peer = GuestConnection(sender, key);
+            return peer == null ? null : Owner(sender, peer);
         }
 
         private SelectionOwner Owner(ulong id, object token)
@@ -49,6 +48,20 @@ namespace Scrapyard.Engine.Authoring
             var peer = owner.Session as ReportPeer;
             return peer == null ? Current(owner) :
                 _online() && owner.Id != _host() && _peer(owner.Id) == peer && _admin(owner.Id);
+        }
+
+        // A ticket-only invalidation may still go to the original connection after demotion.
+        internal bool SameConnection(SelectionOwner owner)
+        {
+            if (owner.Session == _session) return owner.Id == _host();
+            return _online() && owner.Id != _host() && owner.Session == _peer(owner.Id);
+        }
+
+        internal ReportPeer GuestConnection(ulong sender, Guid key)
+        {
+            if (sender == 0 || key == Guid.Empty || !_online() || sender == _host()) return null;
+            var peer = _peer(sender);
+            return peer != null && peer.Key == key ? peer : null;
         }
 
         public bool Current(SelectionOwner owner)

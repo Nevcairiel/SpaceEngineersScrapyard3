@@ -70,6 +70,7 @@ namespace Scrapyard.Game
         private bool ReportAdmin(ulong id)
         {
             if (MyAPIGateway.Session.IsUserAdmin(id)) return true;
+            _lootServer?.Revoke(id);
             _groundServer?.Revoke(id);
             _measureServer?.Revoke(id);
             return false;
@@ -98,6 +99,12 @@ namespace Scrapyard.Game
             if (_server && sender == 0) { ZeroReportRefusals++; return; }
             try
             {
+                if (LootWire.Family(bytes))
+                {
+                    if (_server) _lootServer?.Receive(sender, fromServer, HostPlayer(), bytes);
+                    else _lootClient?.Receive(bytes, fromServer);
+                    return;
+                }
                 if (GroundWire.Family(bytes))
                 {
                     if (_server) _groundServer?.Receive(sender, fromServer, HostPlayer(), bytes);
@@ -140,6 +147,8 @@ namespace Scrapyard.Game
 
         private void StopReports()
         {
+            _lootClient?.Unload();
+            _lootClient = null;
             try { _groundClient?.Unload(); }
             catch (Exception e) { _toolGuard.Caught(e, _updates); }
             _groundClient = null;

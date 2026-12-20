@@ -29,29 +29,35 @@ namespace Scrapyard.Engine.Commands
 
         // All clipboard producers must agree on which command is current,
         // even when a syntax error is routed to the text command channel.
-        public void BindAuthoring(GroundClient ground, MeasureClient measure, ReportClient reports)
+        public void BindAuthoring(GroundClient ground, MeasureClient measure, ReportClient reports, LootClient loot = null)
         {
             measure.Controls?.BindGround(ground);
+            if (measure.Controls != null) measure.Controls.Loot = loot;
+            ground.Input.Loot = loot;
             Invalid = () =>
             {
+                loot?.CancelCopy();
                 ground.CancelCopy();
                 measure.CancelCopy();
                 reports.Cancel();
             };
             Ground = (command, error) =>
             {
+                loot?.CancelCopy();
                 if (error == null && command != null && command.Ground == GroundAction.Inspect)
                     measure.LeaveTool(false);
                 ground.Request(command, error);
             };
             Measure = (command, error) =>
             {
+                loot?.CancelCopy();
                 if (command != null && error == null) ground.LeaveTool();
                 ground.CancelCopy();
                 measure.Request(command, error);
             };
             Copy = command =>
             {
+                loot?.CancelCopy();
                 ground.CancelCopy();
                 measure.CancelCopy();
                 reports.Request(command);

@@ -41,7 +41,15 @@ namespace Scrapyard.Engine.Authoring
         {
             TrackedGrid selected;
             _record = _table.Find(hit, out selected);
-            string key = null;
+            string named = null;
+            if (requested != null)
+            {
+                string problem;
+                named = ContentLookup.Key(_content.LootRuleSets, requested, "loot rule set", out problem,
+                    _content.Log, Kinds.LootRules);
+                if (named == null) return problem;
+            }
+            string key = named;
             if (Paste)
             {
                 if (requested == null) return "Name a loot rule set for this paste with /sy loot preview <rules>.";
@@ -66,21 +74,12 @@ namespace Scrapyard.Engine.Authoring
                 if (_piece < 0 || _record.Id <= 0) return LootSnapshot.Changed;
                 string error = Effective(out key);
                 if (error != null) return error;
+                if (named != null && named != key) return "The requested set differs from the tracked piece's loot rules.";
                 error = TrackedMembers(read);
                 if (error != null) return error;
             }
 
             if (!_members.ContainsKey(hit)) return LootSnapshot.Changed;
-            if (requested != null)
-            {
-                string error;
-                string named = ContentLookup.Key(_content.LootRuleSets, requested, "loot rule set", out error,
-                    _content.Log, Kinds.LootRules);
-                if (named == null) return error;
-                if (!Paste && named != key) return "The requested set differs from the tracked piece's loot rules.";
-                key = named;
-            }
-
             LootRuleSet set;
             if (!_content.LootRuleSets.TryGetValue(key, out set)) return "The effective loot rule set is unavailable.";
             Rules = set;
@@ -141,7 +140,19 @@ namespace Scrapyard.Engine.Authoring
             return null;
         }
 
-        internal bool Current(ILootRead read)
+        internal bool Current(ILootRead read, bool retained)
+        {
+            if (Paste) return Verify(read);
+            // Reading SmallOwners can itself raise the ownership event while settling a transfer.
+            // Retained checks already repeat on the next turn. Before publishing, settle it now.
+            read.BeginClaims();
+            if (!Verify(read)) return false;
+            if (retained || !read.ClaimsChanged) return true;
+            read.BeginClaims();
+            return Verify(read) && !read.ClaimsChanged;
+        }
+
+        private bool Verify(ILootRead read)
         {
             foreach (var member in Grids)
             {

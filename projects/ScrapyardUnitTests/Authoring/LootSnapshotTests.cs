@@ -11,7 +11,7 @@ using Xunit;
 
 namespace Scrapyard.UnitTests.Authoring
 {
-    public class LootSnapshotTests : SelectionTestBase
+    public partial class LootSnapshotTests : SelectionTestBase
     {
         private static LootBlock Block(long grid, long id) =>
             new LootBlock("CargoContainer", "Small", grid, Vector3I.One, id);
@@ -20,8 +20,21 @@ namespace Scrapyard.UnitTests.Authoring
         {
             public LootBlock Hit = Block(7, 107);
             public bool Inventory = true;
-            public bool Current { get; set; }
-            public int Picks, Stops, Claims;
+            private bool _current;
+            public int Verifications;
+            public bool Current { get { Verifications++; return _current; } set { _current = value; } }
+            public int Picks, Stops, Claims, Releases, Discoveries;
+            public void ReleaseListing() { Releases++; }
+            public bool Lost => !_current;
+            public void BeginClaims() { ClaimsChanged = false; }
+            public bool ClaimsChanged { get; set; }
+            public int IdentityChecks;
+            public bool MatchesCandidate(LootBlock block)
+            {
+                IdentityChecks++;
+                return !Replaced.ContainsKey(block.Grid);
+            }
+            public List<LootBlock> Many { get; set; }
             public Action<long> During;
             public readonly HashSet<long> Owned = new();
             public readonly List<long> Listed = new();
@@ -39,6 +52,7 @@ namespace Scrapyard.UnitTests.Authoring
 
             public string Group(long grid, out long[] members)
             {
+                Discoveries++;
                 members = Groups.TryGetValue(grid, out var group) ? group : new[] { grid };
                 return null;
             }
@@ -49,6 +63,7 @@ namespace Scrapyard.UnitTests.Authoring
             {
                 Listed.Add(grid);
                 During?.Invoke(grid);
+                if (Many != null) return Many;
                 return new List<LootBlock> { Replaced.TryGetValue(grid, out var b) ? b : Block(grid, 100 + grid) };
             }
 

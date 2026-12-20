@@ -9,6 +9,7 @@ using Sandbox.ModAPI;
 using Scrapyard.Engine;
 using Scrapyard.Engine.Authoring;
 using Scrapyard.Game.Authoring;
+using Scrapyard.Engine.Content;
 using Scrapyard.Engine.Content.Definitions;
 using Scrapyard.Engine.Loot;
 using Scrapyard.Engine.Planning;
@@ -355,8 +356,116 @@ namespace Scrapyard.Tests.Cases
                 }
                 finally { scan.Stop(); }
             }
+            string delivery = CheckLootDelivery(service, access, world) ?? CheckLootClaim();
+            if (delivery != null) return delivery;
             if (before != LootCase.Contents(LootCase.Inventory(_low))) return "Loot pick changed the inventory";
             LootCase.Note(Name, "Loot Inspect exact, paste matched the listing, four cargo matches and one unmatched assembler");
+            return null;
+        }
+
+        private string CheckLootDelivery(SelectionService service, SelectionAccess access, SelectionWorld world)
+        {
+            var up = _placed.WorldMatrix.Up;
+            var ray = new SelectionRay(_placed.GridIntegerToWorld(LowAt) + up * 4, -up);
+            string copied = null, line = null;
+            var clock = new MeasureServer(service, id => null, id => true, id => false, access.Guest,
+                (id, data) => false, ex => { throw ex; });
+            var server = new LootServer(service, clock, access, () => new LootRead(world, LootCase.IsPlayer),
+                id => false, (id, data) => false, ex => { throw ex; });
+            var client = new LootClient(server.Local, () => Guid.Empty, () => access.Local().Player,
+                () => true, () => ray, bytes => false, text => line = text, xml => copied = xml,
+                LootRead.Matches, () => { });
+            server.Direct = client.Direct;
+            try
+            {
+                client.Request(LootOperation.Inspect);
+                server.Update();
+                if (copied != null) return "Loot wrote before verification";
+                server.Update();
+                if (copied != "<Block Type=\"CargoContainer\" Subtype=\"LargeBlockSmallContainer\" />")
+                    return "Loot direct delivery failed " + line;
+            }
+            finally { client.Unload(); server.Unload(); clock.Unload(); }
+
+            var armour = Vector3I.Zero;
+            ray = new SelectionRay(_placed.GridIntegerToWorld(armour) + up * 4, -up);
+            var watched = new LootRead(world, LootCase.IsPlayer);
+            var stopped = new LootRead(world, LootCase.IsPlayer);
+            LootSnapshot scan;
+            string error = LootSnapshot.Capture(service, access.Local(), stopped, ray, false, "BasicLoot", out scan);
+            if (error != null) return "Armour pick failed " + error;
+            scan.Stop();
+            error = LootSnapshot.Capture(service, access.Local(), watched, ray, false, "BasicLoot", out scan);
+            if (error != null) return error;
+            try
+            {
+                if (scan.Hit.Min != armour || scan.Inventory || !watched.SameCell) return "Wrong armour cell";
+                var extra = LootCase.Place(_placed, typeof(MyObjectBuilder_CubeBlock), "LargeBlockArmorBlock", Vector3I.Up);
+                _placed.RemoveBlock(extra, true);
+                if (stopped.BlocksChanged || !watched.BlocksChanged || !watched.SameCell || scan.Publish(null) == null)
+                    return "Unrelated block edit escaped the watch or a stopped watch fired";
+            }
+            finally { scan.Stop(); }
+            watched = new LootRead(world, LootCase.IsPlayer);
+            error = LootSnapshot.Capture(service, access.Local(), watched, ray, false, "BasicLoot", out scan);
+            if (error != null) return error;
+            try
+            {
+                _placed.RemoveBlock(_placed.GetCubeBlock(armour), true);
+                LootCase.Place(_placed, typeof(MyObjectBuilder_CubeBlock), "LargeBlockArmorBlock", armour);
+                if (watched.SameCell || scan.Publish(null) == null) return "Same-cell armour replacement survived";
+            }
+            finally { scan.Stop(); }
+            LootCase.Note(Name, "Loot direct copy spy, stopped watch, unrelated edit and same-cell replacement verified");
+            return null;
+        }
+
+        private string CheckLootClaim()
+        {
+            // Track only this test slab in a private table, without changing the game's loaded content.
+            var content = new ContentRegistry(new ContentLog());
+            const string key = "ScrapyardExample/BasicLoot";
+            content.LootRuleSets.Add(key, ScrapyardSession.Content.LootRuleSets[key]);
+            var def = new StructureDef { Id = "Slab", Mod = "Test", DefaultLoot = key };
+            content.Structures.Add(def.Key, def);
+            var record = new ClusterRecord { Id = 1, Structure = def.Key };
+            record.Grids.Add(new TrackedGrid { EntityId = _placed.EntityId, Structure = def.Key, Ownable = true });
+            var table = new ClusterTable(0, 2, new[] { record }, new EndedCluster[0]);
+            var player = new object();
+            var access = new SelectionAccess(() => 1, () => false, id => player, id => true, id => null);
+            var world = new SelectionWorld(access, null);
+            var service = new SelectionService(world, content, table);
+            var up = _placed.WorldMatrix.Up;
+            var ray = new SelectionRay(_placed.GridIntegerToWorld(LowAt) + up * 4, -up);
+            var block = (MyCubeBlock)_low.FatBlock;
+            var original = _low.FatBlock.OwnerId;
+            LootSnapshot scan;
+            string error = LootSnapshot.Capture(service, access.Local(), new LootRead(world, LootCase.IsPlayer),
+                ray, false, null, out scan);
+            if (error != null) return error;
+            try
+            {
+                block.ChangeOwner(_founder, MyOwnershipShareModeEnum.None);
+                if (scan.Paste || scan.Excluded != 0) return "Test slab should be tracked and eligible";
+                error = scan.Publish(id => true);
+                if (error != null || !scan.Pending) return "NPC transfer failed " + error;
+                block.ChangeOwner(_player, MyOwnershipShareModeEnum.None);
+                if (!ClusterTracker.Claimed(_placed, LootCase.IsPlayer) || scan.Current())
+                    return "Live claim did not invalidate tracked Loot";
+                scan.Stop();
+                error = LootSnapshot.Capture(service, access.Local(), new LootRead(world, LootCase.IsPlayer),
+                    ray, false, null, out scan);
+                if (error != null || scan.Excluded != 1 || scan.Candidates.Count != 0)
+                    return "Claimed slab was not excluded " + error;
+                block.ChangeOwner(original, MyOwnershipShareModeEnum.None);
+                if (scan.Publish(id => false) == null) return "Released slab stayed excluded";
+            }
+            finally
+            {
+                scan?.Stop();
+                if (_low.FatBlock.OwnerId != original) block.ChangeOwner(original, MyOwnershipShareModeEnum.None);
+            }
+            LootCase.Note(Name, "Tracked Loot survived NPC ownership and detected player claim and release");
             return null;
         }
 

@@ -43,6 +43,7 @@ namespace Scrapyard.Engine.Authoring
     // Sampling never dispatches. GroundClient consumes before the host runs.
     public sealed class GroundInput
     {
+        internal LootClient Loot;
         private readonly GroundClient _client;
         private GroundPanel _shown, _press;
         private ToolButtons _buttons;
@@ -186,6 +187,8 @@ namespace Scrapyard.Engine.Authoring
                     _press = _shown;
                     _copyPermit = permit;
                     _left = buttons.Left;
+                    if (_left && !_press.Shift && _press.View != null && !_press.Refresh)
+                        Loot?.CancelCopy();
                 }
                 _armed = false;
                 return;

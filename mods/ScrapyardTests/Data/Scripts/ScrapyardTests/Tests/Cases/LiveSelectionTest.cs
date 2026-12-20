@@ -456,6 +456,16 @@ namespace Scrapyard.Tests.Cases
             LivePiece piece;
             string error = LivePiece.Resolve(group, null, ScrapyardSession.Content, new ClusterTable(), out piece);
             Require(error == null, error);
+            LootSnapshot loot;
+            error = LootSnapshot.Capture(_service, _owner,
+                new LootRead((SelectionWorld)_service.World, LootCase.IsPlayer), ray, false, "BasicLoot", out loot);
+            Require(error == null, "Wheel Loot preview failed " + error);
+            try
+            {
+                Require(loot.GridCount == 7 && loot.Hit.Grid == _grids[name + "-wheel0"].EntityId &&
+                    loot.Publish(null) == null, "Loot did not watch the complete rover from its wheel");
+            }
+            finally { loot.Stop(); }
             GroundTrial trial;
             error = GroundTrial.Create(piece, ScrapyardSession.Content, 0.5f, null, out trial);
             Require(error == null, error);

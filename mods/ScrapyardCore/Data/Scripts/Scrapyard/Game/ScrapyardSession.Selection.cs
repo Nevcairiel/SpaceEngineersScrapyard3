@@ -15,6 +15,8 @@ namespace Scrapyard.Game
     {
         private SelectionAccess _selectionAccess;
         private SelectionService _selection;
+        private LootServer _lootServer;
+        private LootClient _lootClient;
         private GroundService _ground;
         private GroundServer _groundServer;
         private GroundClient _groundClient;
@@ -117,6 +119,7 @@ namespace Scrapyard.Game
                 _client.Display, MyClipboardHelper.SetClipboard,
                 text => MyAPIGateway.Utilities.ShowNotification(text, 5000, "White"), () =>
                 {
+                    _lootClient?.CancelCopy();
                     _groundClient?.CancelCopy();
                     _reportClient.Cancel();
                 });
@@ -131,9 +134,17 @@ namespace Scrapyard.Game
                 () => !_unloaded && _local.LocalPlayerId != 0 && MyAPIGateway.Session.IsUserAdmin(_local.LocalPlayerId),
                 CameraRay, bytes => MyAPIGateway.Multiplayer.SendMessageToServer(ReportWire.Channel, bytes, true),
                 _client.Display, MyClipboardHelper.SetClipboard,
-                () => { _measureClient.CancelCopy(); _reportClient.Cancel(); },
+                () => { _lootClient?.CancelCopy(); _measureClient.CancelCopy(); _reportClient.Cancel(); },
                 () => _measureClient.Request(null, null), _tool.Focus);
-            _client.BindAuthoring(_groundClient, _measureClient, _reportClient);
+            _lootClient = new LootClient(
+                _server ? (Func<byte[], bool>)(bytes => !_unloaded && _lootServer != null && _lootServer.Local(bytes)) : null,
+                () => _reportsListening ? _link?.Client?.Connection ?? Guid.Empty : Guid.Empty,
+                () => MyAPIGateway.Session.LocalHumanPlayer,
+                () => !_unloaded && _local.LocalPlayerId != 0 && MyAPIGateway.Session.IsUserAdmin(_local.LocalPlayerId),
+                CameraRay, bytes => MyAPIGateway.Multiplayer.SendMessageToServer(ReportWire.Channel, bytes, true),
+                _client.Display, MyClipboardHelper.SetClipboard, LootRead.Matches,
+                () => { _groundClient.CancelCopy(); _measureClient.CancelCopy(); _reportClient.Cancel(); });
+            _client.BindAuthoring(_groundClient, _measureClient, _reportClient, _lootClient);
             _measureView = new MeasureView(_measureClient, PreviewBinding.Bind);
         }
 
@@ -152,8 +163,13 @@ namespace Scrapyard.Game
                     MyAPIGateway.Multiplayer.SendMessageTo(ReportWire.Channel, bytes, id, true),
                 ex => _selectionGuard.Caught(ex, _updates));
             if (_groundClient != null) _groundServer.Direct = _groundClient.Direct;
+            _lootServer = new LootServer(_selection, _measureServer, _selectionAccess,
+                () => new LootRead((SelectionWorld)_selection.World, id => MyAPIGateway.Players.TryGetSteamId(id) != 0),
+                id => Loot.IsPending(id), SendReport, ex => _selectionGuard.Caught(ex, _updates));
+            if (_lootClient != null) _lootServer.Direct = _lootClient.Direct;
             Commands.AccessLost = id =>
             {
+                _lootServer.Revoke(id);
                 try { _groundServer.Revoke(id); }
                 finally { _measureServer.Revoke(id); }
             };
@@ -174,6 +190,8 @@ namespace Scrapyard.Game
 
         private void StopSelection()
         {
+            _lootServer?.Unload();
+            _lootServer = null;
             try { _measureServer?.Unload(); }
             catch (Exception e) { _selectionGuard.Caught(e, _updates); }
             _measureServer = null;

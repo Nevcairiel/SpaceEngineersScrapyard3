@@ -50,6 +50,7 @@ namespace Scrapyard.Engine.Authoring
         private readonly MeasureClient _client;
         private readonly Func<ToolFocus> _focus;
         private readonly bool[] _child;
+        internal LootClient Loot;
         private GroundClient _ground;
         private long _issued, _chosen;
         private object _body, _item;
@@ -365,6 +366,7 @@ namespace Scrapyard.Engine.Authoring
                 _waiting == ToolPending.None && (!Child || _generation > 0))
             {
                 _action = Child ? Placement : MeasureAction.From;
+                if (Child) Loot?.CancelCopy();
                 _press = Press.Pick;
             }
         }

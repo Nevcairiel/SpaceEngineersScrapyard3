@@ -20,9 +20,9 @@ namespace Scrapyard.Game.Authoring
         private readonly List<ParentWatch> _groups = new List<ParentWatch>();
         private readonly List<IMySlimBlock> _blocks = new List<IMySlimBlock>();
         private List<IMySlimBlock> _pickedBlocks;
-        private int _remaining = LivePiece.MaxBlocks;
-        private long _cells = 1000000;
-        private bool _changed, _stopped;
+        private readonly LootBounds _bounds = new LootBounds();
+        internal bool BlocksChanged { get; private set; }
+        private bool _stopped;
         private IMySlimBlock _selected;
         private LootBlock _hit;
         private bool _inventory;
@@ -64,17 +64,12 @@ namespace Scrapyard.Game.Authoring
             if (_grids.TryGetValue(grid.EntityId, out known))
                 return known == grid ? null : LootSnapshot.Changed;
             if (_grids.Count == LivePiece.MaxGrids) return MeasureError.GridLimit.Detail;
-            int count = concrete.BlocksCount;
-            if (count <= 0 || count > _remaining) return MeasureError.BlockCount(count <= 0).Detail;
-            long x = (long)grid.Max.X - grid.Min.X + 1, y = (long)grid.Max.Y - grid.Min.Y + 1,
-                z = (long)grid.Max.Z - grid.Min.Z + 1;
-            if (x <= 0 || y <= 0 || z <= 0 || x > _cells || y > _cells / x || z > _cells / (x * y))
-                return MeasureError.CellLimit.Detail;
-            _cells -= x * y * z;
-            _remaining -= count;
+            string problem = _bounds.Include(concrete.BlocksCount, grid.Min, grid.Max);
+            if (problem != null) return problem;
             _grids.Add(grid.EntityId, grid);
             grid.OnBlockAdded += Changed;
             grid.OnBlockRemoved += Changed;
+            grid.OnBlockOwnershipChanged += Ownership;
             return null;
         }
 
@@ -101,12 +96,18 @@ namespace Scrapyard.Game.Authoring
         }
 
         public bool Claimed(long grid) => ClusterTracker.Claimed(_grids[grid], _isPlayer);
+        private volatile bool _claimsChanged;
+        public void BeginClaims() { _claimsChanged = false; }
+        public bool ClaimsChanged => _claimsChanged;
+
+        internal bool SameCell => _selected != null && _selected.CubeGrid != null &&
+            _selected.CubeGrid.GetCubeBlock(_selected.Min) == _selected;
 
         private LootBlock DescribeHit(out bool inventory)
         {
             inventory = false;
+            if (!SameCell) return null;
             var grid = _selected.CubeGrid;
-            if (grid == null || grid.GetCubeBlock(_selected.Min) != _selected) return null;
             var fat = _selected.FatBlock;
             if (fat != null && (fat.CubeGrid != grid || fat.EntityId == 0 || fat.Closed || fat.MarkedForClose)) return null;
             inventory = GameLootWorld.Candidate(fat);
@@ -115,10 +116,10 @@ namespace Scrapyard.Game.Authoring
 
         private void ListBlocks(IMyCubeGrid grid, List<IMySlimBlock> blocks)
         {
-            if (_changed || _stopped) throw new InvalidOperationException(LootSnapshot.Changed);
+            if (BlocksChanged || _stopped) throw new InvalidOperationException(LootSnapshot.Changed);
             blocks.Clear();
             grid.GetBlocks(blocks);
-            if (_changed || blocks.Count != ((MyCubeGrid)grid).BlocksCount)
+            if (BlocksChanged || blocks.Count != ((MyCubeGrid)grid).BlocksCount)
                 throw new InvalidOperationException(LootSnapshot.Changed);
         }
 
@@ -146,11 +147,44 @@ namespace Scrapyard.Game.Authoring
             return result;
         }
 
+        public void ReleaseListing() { _pickedBlocks = null; }
+
+        public bool Lost
+        {
+            get
+            {
+                if (BlocksChanged || _stopped) return true;
+                foreach (var group in _groups) if (!group.Current) return true;
+                return false;
+            }
+        }
+
+        public bool MatchesCandidate(LootBlock block) => Matches(_grids[block.Grid], block);
+
+        internal static bool Matches(LootBlock hit)
+        {
+            return Matches(MyAPIGateway.Entities.GetEntityById(hit.Grid) as IMyCubeGrid, hit);
+        }
+
+        private static bool Matches(IMyCubeGrid grid, LootBlock hit)
+        {
+            if (grid == null || grid.Closed || grid.MarkedForClose || !grid.InScene) return false;
+            var slim = grid.GetCubeBlock(hit.Min);
+            if (slim == null || slim.CubeGrid != grid || slim.Min != hit.Min) return false;
+            var fat = slim.FatBlock;
+            if (!GameLootWorld.Candidate(fat) || fat.CubeGrid != grid || fat.EntityId != hit.Block) return false;
+            var now = GameLootWorld.Describe(slim, grid.EntityId, slim.Min, fat);
+            return now.Type == hit.Type && now.Subtype == hit.Subtype;
+        }
+
+        // A claim must be read afresh, including when ownership changes during the read.
+        private void Ownership(IMyCubeGrid grid) { _claimsChanged = true; }
+
         public bool Current
         {
             get
             {
-                if (_stopped || _changed || _hit == null) return false;
+                if (_stopped || BlocksChanged || _hit == null) return false;
                 var grid = _grids[_hit.Grid];
                 if (grid.Closed || grid.MarkedForClose || !grid.InScene ||
                     MyAPIGateway.Entities.GetEntityById(_hit.Grid) != grid) return false;
@@ -158,11 +192,11 @@ namespace Scrapyard.Game.Authoring
                 bool inventory;
                 var now = DescribeHit(out inventory);
                 return now != null && inventory == _inventory && now.Grid == _hit.Grid && now.Min == _hit.Min &&
-                    now.Block == _hit.Block && now.Type == _hit.Type && now.Subtype == _hit.Subtype && !_changed;
+                    now.Block == _hit.Block && now.Type == _hit.Type && now.Subtype == _hit.Subtype && !BlocksChanged;
             }
         }
 
-        private void Changed(IMySlimBlock block) { _changed = true; }
+        private void Changed(IMySlimBlock block) { BlocksChanged = true; }
 
         public void Stop()
         {
@@ -173,6 +207,7 @@ namespace Scrapyard.Game.Authoring
             {
                 grid.OnBlockAdded -= Changed;
                 grid.OnBlockRemoved -= Changed;
+                grid.OnBlockOwnershipChanged -= Ownership;
             }
             _groups.Clear();
             _grids.Clear();
