@@ -198,9 +198,20 @@ the piece and left-click once. You can look away while adjusting it.
 - Right-click to clear the trial or cancel a pending handheld request.
   Reload returns to Measure with its parent selection intact.
 
-The grey outline shows the selected piece’s current bottom. The amber
-rectangle predicts its bottom on terrain before physics. Dots show
-terrain samples. **Low** and **High** give heights relative to terrain
+The grey box encloses the live blocks in the selected mechanical
+group when the trial starts. The amber rectangle predicts the bottom
+of the placement on terrain before physics. A tracked definition
+can cover more or less than the selected group. Faint dashes trace
+edges through terrain and walls. Look for solid lines on visible
+sections. Cyan guides connect matching bottom corners.
+
+**Bottom shift** is the vertical change at the centre, positive
+upwards. **Effective bottom shift** uses the planner footprint when
+it differs from the grey box. On a static grid, minimum burial can
+hold the amber rectangle still through several downward steps.
+These extra readings can disappear when the panel is crowded.
+
+Dots show terrain samples. **Low** and **High** give heights relative to terrain
 at the pivot. A deck can sit well above the prediction. **Grid** and
 **Terrain** ticks point to actual wheel contacts. **Gap at probes**
 reports the smallest confirmed clearance at the sampled points. A

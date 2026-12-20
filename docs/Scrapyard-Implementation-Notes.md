@@ -7447,6 +7447,32 @@ showed rotation, deck contact and slip. The chassis moved 57 mm and
 the driven hub 30 mm by the final sample. Treat this as loaded motion.
 The fixed-hub comparison comes from controlled poses.
 
+### Step 4e. Ground depth and alignment
+
+The client collects local cell bounds during the motion reads that
+validate a new binding. Each member contributes all eight corners in
+the original piece frame. Missing bounds suppress the outlines.
+A retained motion anchor keeps the grey frame through verified Copy.
+The shift uses the current reply’s effective box in its live and
+predicted poses, projected onto the stored terrain up vector.
+
+Clip to the positive near plane before projection. Cut around the
+actual HUD panels with three pixels of clearance. Convert each screen
+fraction back to a world fraction using both endpoint depths. The
+client submits a tapered WhiteDot quad for each surviving interval
+and draws a faint dashed projection over the scene. The grey box
+and dashes are two pixels wide. The amber bottom is three pixels
+wide and the cyan guides one. Dashes also cross the visible part
+of an edge. Hendrik accepted the wider lines in the stock client.
+See the [4e evidence](plans/2026-12-15-phase-11-handoff.md#step-4e-evidence)
+for the comparison with 4d and the scope of each test run.
+
+At most 20 edges can each leave four intervals after three panel cuts.
+That bounds the outline at 80 quads plus up to 32 dash sprites per
+interval on the 16 non-guide edges. The markers and captions use
+the existing budgets. Guides require all four bottom corners to
+agree horizontally within 2 cm. This does not change selection.
+
 ### Host timing to usable Ground display
 
 Hendrik ran the separate offline timing copy on EarthEasyStation on

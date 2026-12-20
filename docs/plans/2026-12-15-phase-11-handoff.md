@@ -1,28 +1,76 @@
 # Scrapyard handoff — Phase 11
 
-**20 December 2026 · Phase 11, Task 13 · Step 4d complete, 4e next.**
+**20 December 2026 · Phase 11, Task 13 · Step 4e tested, 4f next.**
 The approved [Step 4 plan](2026-12-18-phase-11-task-13-ground-contact.md#4-integrate-controls-and-drawing)
 is `f78bc22`. Step 4c landed in `d67aeaf` and `c6924b5`. The 4d code and
 tests landed in `abf68f2`. Check `git status -sb` and `git log -3 --oneline`
 and follow the [working agreement](#working-agreement). Both Torch
 servers are stopped. The Unlisted core remains at build 16.
 
-## Start here — Step 4e
+## Start here — Step 4f
 
-Astra and Fable cleared the 4d result and the two follow-up plans.
-Follow the [commit order](2026-12-18-phase-11-task-13-ground-contact.md#4-integrate-controls-and-drawing).
-Each plan needs Hendrik’s approval and its own commit before work starts.
+Step 4d documentation landed in `f27c8b3`. Hendrik approved the
+[4e plan](2026-12-20-phase-11-task-13-depth-and-alignment.md) in
+`01a6976` and requested a separate commit for the
+[4f observation plan](2026-12-20-phase-11-task-13-parked-rovers.md)
+in `70a8597`. Keep 4f after 4e. No motion limit or mouse input changed.
 
-1. [4e depth and alignment](2026-12-18-phase-11-task-13-ground-contact.md#4e-depth-and-alignment)
-   covers the station rectangles appearing in front of the building
-   at eye level. It also covers missing edge portions when the camera
-   crosses the footprint. See the separate proposal
-   `2026-12-20-phase-11-task-13-depth-and-alignment.md`.
-2. [4f parked-rover tolerances](2026-12-18-phase-11-task-13-ground-contact.md#4f-parked-rover-tolerances)
-   starts with observation only. Record continuous motion on both
-   sides of a loss before choosing limits. See the separate proposal
-   `2026-12-20-phase-11-task-13-parked-rovers.md`.
-   Neither step changes mouse input.
+Hendrik accepted the 4e player tests. The code and tests landed in
+`a9e3239`. The next step is observation only. Use the two-pixel
+build as the baseline for the 4f diagnostic copies.
+Any production change to the motion limits needs a separate amendment.
+
+## Step 4e evidence
+
+Evidence is under
+`../SY-Phase11-Work/Task13/Step4/Step4e/`. See `Run` and
+`Suite-20261220-125134` for the frozen files and test results.
+The build, both schema checks, 4,767 units and 46 game cases passed.
+Run `2026-12-20T11:52:15.7524000Z` ended at NEXT 40 and
+`2026-12-20T11:55:40.7782290Z` ended at DONE 46. Source hashes
+matched. Keen logged no errors. Torch had two known Steam metadata
+HTTP 400s. The dev configuration was restored. See `verified.log`.
+The independent replay used the saved EarthEasyStation pose, all
+3,628 blocks, installed block definitions and a synthetic level
+surface. The box measured 157.5 × 35 × 122.5 m. Both 4d bottom
+outlines matched the calculated corners. The 4e replay checked
+20 segments. See `station-Baseline.txt` and `station-Depth.txt`.
+Both mock canvases recorded zero managed allocation in 5,000 warm
+draws. These timings exclude the game renderer. All 13 deliberate
+regressions failed targeted checks. The restored Authoring suite
+passed 1,060 cases. See `mutation.log` and `Restored.txt`.
+
+Astra cleared the build for stock testing. Its independent check of
+2,000 camera poses found less than 0.001 pixel reprojection error
+across 32,533 clipped intervals. The 19-row simulated panel fits both
+target resolutions. The maximum stock layout was not measured.
+
+**Stock comparison complete.** Hendrik reported better depth overall
+at 3440 × 1440 and asked for thicker dashes and solid grey edges.
+The first comparison flagged a camera or trial change. The two
+remaining runs each recorded 360 intervals per renderer in the same
+4e HUD. Median frame intervals were 16.66–16.67 ms for 4d and
+16.67 ms for 4e. Median submission times were 0.050–0.053 ms for 4d
+and 0.164–0.168 ms for 4e across the stationary runs. The diagnostic
+does not check zoom. See `Compare-player.txt` and `Compare-all.log`.
+
+**Line width confirmed.** Hendrik preferred the thicker lines in
+**SY11 Lines Local**. The grey box and faint dashes are two pixels
+wide. The amber bottom remains three pixels and the cyan guides one.
+The build and all 4,767 unit tests passed. A scratch check verified
+dash centring at five angles. See `Widths`, `Widths-unit.log` and
+`Widths-dashes.log`. The two-start game run above and the player
+comparison predate this change. **SY11 Depth Local** keeps the
+original widths. No further timing comparison is needed.
+
+**Player checks accepted.** Hendrik confirmed that 4e looked good
+after testing the wider lines. The client log records the load of
+`SY11LinesCore` at 13:20:26. All 251 installed core files matched
+the checkout. Astra cleared the width change and verified that
+reverting either width failed the perspective tests. The player
+reported an overall result without a separate record for every
+scene and resolution. The independent guest check remains open
+for phase closeout.
 
 ## Step 4d player checks
 
@@ -41,7 +89,6 @@ disturbance exceeded several limits. The built-in Gold Rover has
 four wheels on the chassis grid. Use Hendrik’s pasted rover for
 individual hits.
 
-**Leave the rover proposal uncommitted for Hendrik’s review.**
 The failure logs cannot establish the range of normal motion. Any
 threshold change needs separate review and approval as a 2d amendment.
 All limits remain as in 2d. Keep the 4b zero-reset rule until there
