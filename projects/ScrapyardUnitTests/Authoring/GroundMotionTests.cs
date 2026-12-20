@@ -29,6 +29,8 @@ namespace Scrapyard.UnitTests.Authoring
             }
             var first = Inspect(offset: 0.25f);
             Assert.Equal(tracked ? FrameSource.Tracked : FrameSource.Live, first.Identity.Source);
+            var initial = DrawTrial().Edges.Where(e => e.Kind == GroundLine.Bottom).ToArray();
+            Assert.NotEmpty(initial);
             var wheel = _world.Parent.Grids[1];
             var hub = GroundBody.From(wheel).Hub;
             wheel.World = Vehicle(10, WheelPivotTests.Rover(degrees), MatrixD.Identity).Grids[1].World;
@@ -42,11 +44,17 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Equal(valid ? MotionFailure.None : MotionFailure.Footprint, trace.Reason);
             Assert.Equal(trace.Reason, _ground.Observation.Reason);
             Assert.Equal(valid, _draft.Visible);
-            if (!valid) Assert.True(trace.Value > trace.Limit);
+            if (!valid)
+            {
+                Assert.True(trace.Value > trace.Limit);
+                Assert.Equal(first.Identity.Reference, trace.Member);
+                Assert.Equal(trace.Member, _ground.Observation.Member);
+            }
             else
             {
                 Assert.True(_draft.Receive(Run(_draft.Check()), true));
                 Assert.Single(_copies);
+                Assert.Equal(initial, DrawTrial().Edges.Where(e => e.Kind == GroundLine.Bottom));
             }
         }
 

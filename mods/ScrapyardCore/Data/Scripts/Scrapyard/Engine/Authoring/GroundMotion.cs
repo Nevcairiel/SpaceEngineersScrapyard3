@@ -212,7 +212,8 @@ namespace Scrapyard.Engine.Authoring
 
         // Check a retained pose either against a fresh full snapshot or
         // against the lightweight reader between snapshots.
-        internal bool Matches(IGroundReader reader, LiveGroup group = null, MotionTrace trace = null)
+        internal bool Matches(IGroundReader reader, LiveGroup group = null, MotionTrace trace = null,
+            GroundEnvelope capture = null)
         {
             if (trace != null) trace.Member = _ids[_reference];
             GroundBody reference;
@@ -224,6 +225,7 @@ namespace Scrapyard.Engine.Authoring
             else if (!reader.Read(_ids[_reference], null, out reference)) return MotionTrace.Fail(trace, MotionFailure.Read);
             var anchor = _members[_reference].World;
             if (!reference.Stationary(false, trace) || !Close(anchor, reference.World, trace)) return false;
+            capture?.Include(reference, false);
             MatrixD world = PiecePose.Relative(anchor, _world) * reference.World;
             if (!Close(_world, world, trace) || !SameBox(_box, _world, _box, world, trace)) return false;
             var bounds = _fixed;
@@ -238,6 +240,7 @@ namespace Scrapyard.Engine.Authoring
                 if (group != null) now = GroundBody.From(group.Grids[i]);
                 else if (!reader.Read(_ids[i], saved.Wheel, out now)) return MotionTrace.Fail(trace, MotionFailure.Read);
                 if (!now.Stationary(saved.Wheel.HasValue, trace)) return false;
+                capture?.Include(now, saved.Wheel.HasValue);
                 if (!saved.Wheel.HasValue)
                 {
                     if (_localBoxes[i].HasValue && !SameBox(_localBoxes[i].Value, saved.World,
@@ -280,7 +283,7 @@ namespace Scrapyard.Engine.Authoring
             return TransformBox(body.Cells, body.World, world);
         }
 
-        private static BoundingBoxD TransformBox(BoundingBox cells, MatrixD member, MatrixD world)
+        internal static BoundingBoxD TransformBox(BoundingBox cells, MatrixD member, MatrixD world)
         {
             var box = new BoundingBoxD(cells.Min, cells.Max);
             var result = BoundingBoxD.CreateInvalid();

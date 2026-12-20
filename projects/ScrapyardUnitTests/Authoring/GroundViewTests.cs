@@ -11,8 +11,11 @@ namespace Scrapyard.UnitTests.Authoring
     internal sealed class SurfaceCanvas : IGroundCanvas
     {
         public readonly List<(Vector2 A, Vector2 B, int Width, Color Colour)> Lines = new();
-        public readonly List<(string Text, Vector2 At)> Labels = new();
+        public readonly List<(string Text, Vector2 At, Color Colour)> Labels = new();
         public readonly List<Vector3D> Points = new();
+        public readonly List<GroundEdge> Edges = new();
+        public double Near { get; set; } = .05;
+        public void Edge(GroundEdge edge) => Edges.Add(edge);
         public Func<Vector3D, Vector3D> Projection;
         public Vector3D Project(Vector3D p)
         {
@@ -21,7 +24,7 @@ namespace Scrapyard.UnitTests.Authoring
             return new Vector3D(p.X * .065, (p.Z + p.Y * .25) * .065, 0);
         }
         public Vector2 Measure(string text) => new(text.Length * 8, 18);
-        public void Label(string text, Vector2 at, Color colour) => Labels.Add((text, at));
+        public void Label(string text, Vector2 at, Color colour) => Labels.Add((text, at, colour));
         public void Stroke(Vector2 start, Vector2 end, int width, Color colour)
             => Lines.Add((start, end, width, colour));
     }
@@ -96,6 +99,7 @@ namespace Scrapyard.UnitTests.Authoring
             void Unavailable()
             {
                 Assert.Contains("Support survey unavailable", Details4d());
+                Assert.Empty(Draw4d().Edges);
                 Assert.DoesNotContain("Wheel hits", Details4d());
                 Assert.All(Enumerable.Range(0, 6), i => Assert.Null(Draft.Marker(i)));
                 Assert.DoesNotContain(Draw4d().Labels, l => l.Text == "Grid");
@@ -139,8 +143,8 @@ namespace Scrapyard.UnitTests.Authoring
             var canvas = Draw4d(width: width);
             Assert.Equal(6, canvas.Labels.Count(l => l.Text == "Grid"));
             Assert.Contains(canvas.Labels, l => l.Text.StartsWith("Low"));
-            Assert.Equal(4, canvas.Lines.Count(l => l.Width == 1));
-            Assert.Equal(4, canvas.Lines.Count(l => l.Width == 3 && l.Colour == OverlayColours.Amber));
+            Assert.Equal(4, canvas.Edges.Count(l => l.Kind == GroundLine.Bottom));
+            Assert.Equal(4, canvas.Edges.Count(l => l.Kind == GroundLine.Prediction && l.Colour == OverlayColours.Amber));
             foreach (var mark in Draft.Snapshot.Wheels.Readings)
             {
                 var point = mark.Hit.Value.Point;
@@ -157,6 +161,7 @@ namespace Scrapyard.UnitTests.Authoring
             _world.MissingBody = true;
             Draft.Observe();
             Assert.Empty(Draw4d().Lines);
+            Assert.Empty(Draw4d().Edges);
         }
 
         [Fact]
@@ -167,9 +172,9 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.True(Draft.Adjust(1, false, out var adjustment));
             Assert.Null(adjustment);
             var after = Draw4d();
-            Assert.Equal(before.Lines.Where(l => l.Width == 1), after.Lines.Where(l => l.Width == 1));
-            var original = before.Lines.Where(l => l.Width == 3 && l.Colour == OverlayColours.Amber).ToArray();
-            var raised = after.Lines.Where(l => l.Width == 3 && l.Colour == OverlayColours.Amber).ToArray();
+            Assert.Equal(before.Edges.Where(l => l.Kind == GroundLine.Bottom), after.Edges.Where(l => l.Kind == GroundLine.Bottom));
+            var original = before.Edges.Where(l => l.Kind == GroundLine.Prediction).ToArray();
+            var raised = after.Edges.Where(l => l.Kind == GroundLine.Prediction).ToArray();
             Assert.Equal(4, original.Length);
             Assert.Equal(4, raised.Length);
             // Flat ground. One notch moves each corner up 0.25 m at the

@@ -8,6 +8,8 @@ namespace Scrapyard.Engine.Authoring
 {
     public interface IGroundCanvas
     {
+        double Near { get; }
+        void Edge(GroundEdge edge);
         Vector3D Project(Vector3D world);
         Vector2 Measure(string text);
         void Label(string text, Vector2 at, Color colour);
@@ -23,6 +25,8 @@ namespace Scrapyard.Engine.Authoring
         private Vector2 _size, _offset;
         private Vector3D _eye, _forward;
         private IGroundCanvas _canvas;
+        private double _near;
+        private readonly Vector3D[] _corners = new Vector3D[12];
         private string _low, _high;
         private StandingTrace _trace;
 
@@ -32,6 +36,8 @@ namespace Scrapyard.Engine.Authoring
             if (!draft.Visible || draft.NeedsRefresh || !PiecePose.Unit(forward) || !eye.IsValid() ||
                 !(size.X >= 320 && size.Y >= 200 && size.X <= 65536 && size.Y <= 65536 &&
                 Math.Abs(offset.X) <= 65536 && Math.Abs(offset.Y) <= 65536)) return;
+            _near = canvas.Near;
+            if (!(_near > 0 && _near < double.MaxValue)) return;
             _canvas = canvas;
             _size = size;
             _offset = offset;
@@ -44,10 +50,9 @@ namespace Scrapyard.Engine.Authoring
 
             var reply = draft.Snapshot;
             var standing = draft.View.Standing;
-            var box = reply.Anchor.Box;
-            Outline(box, reply.Anchor.World, 1, MeterColours.Ruler);
-            if (standing.Code == StandingFailure.None || standing.Code == StandingFailure.SmallGrid)
-                Outline(box, standing.World, 3, OverlayColours.Amber);
+            var envelope = draft.Envelope;
+            if (envelope != null)
+                Outline(envelope, reply.Anchor.Box, standing, reply.Trace.Up);
 
             var trace = reply.Trace;
             if (trace != _trace)
@@ -94,9 +99,14 @@ namespace Scrapyard.Engine.Authoring
         private bool Project(Vector3D point, out Vector2 pixel)
         {
             pixel = Vector2.Zero;
-            if (!(Vector3D.Dot(point - _eye, _forward) > 0)) return false;
+            return Vector3D.Dot(point - _eye, _forward) >= _near && Pixel(point, out pixel);
+        }
+
+        private bool Pixel(Vector3D point, out Vector2 pixel)
+        {
+            pixel = Vector2.Zero;
             var p = _canvas.Project(point);
-            if (!p.IsValid() || Math.Abs(p.X) > 1e5 || Math.Abs(p.Y) > 1e5) return false;
+            if (!p.IsValid() || Math.Abs(p.X) > 1e8 || Math.Abs(p.Y) > 1e8) return false;
             pixel = new Vector2((float)((1 + p.X) * _size.X * .5), (float)((1 - p.Y) * _size.Y * .5));
             return true;
         }
@@ -110,43 +120,87 @@ namespace Scrapyard.Engine.Authoring
             return from < to;
         }
 
-        private void Outline(BoundingBox box, MatrixD pose, int width, Color colour)
+        private void Outline(GroundEnvelope envelope, BoundingBox box, Standing standing, Vector3D up)
         {
-            Vector2 previous = default(Vector2);
-            bool ready = false;
-            for (int i = 0; i <= 4; i++)
+            for (int i = 0; i < 8; i++) _corners[i] = envelope.Corner(i);
+            bool predict = standing.Code == StandingFailure.None || standing.Code == StandingFailure.SmallGrid;
+            bool guides = predict && envelope.Correspond(box, standing.World, up);
+            if (predict)
+                for (int i = 0; i < 4; i++) _corners[8 + i] = GroundEnvelope.Predicted(box, standing.World, i);
+            for (int i = 0; i < 4; i++)
             {
-                var corner = new Vector3D(i == 1 || i == 2 ? box.Max.X : box.Min.X, box.Min.Y,
-                    i == 2 || i == 3 ? box.Max.Z : box.Min.Z);
-                Vector2 next;
-                bool visible = Project(Vector3D.Transform(corner, pose), out next);
-                if (visible && ready)
+                int next = (i + 1) % 4;
+                Segment(_corners[i], _corners[next], GroundLine.Bottom);
+                Segment(_corners[i + 4], _corners[next + 4], GroundLine.Frame);
+                Segment(_corners[i], _corners[i + 4], GroundLine.Frame);
+                if (!predict) continue;
+                var bottom = _corners[i + 8];
+                Segment(bottom, _corners[next + 8], GroundLine.Prediction);
+                if (guides)
                 {
-                    double from = 0, to = 1;
-                    var delta = next - previous;
-                    if (Clip(previous.X, delta.X, _size.X, ref from, ref to) &&
-                        Clip(previous.Y, delta.Y, _size.Y, ref from, ref to))
-                        Edge(previous, delta, from, to, width, colour, 0);
+                    double rise = Vector3D.Dot(_corners[i] - bottom, up);
+                    if (Math.Abs(rise) > 1e-6) Segment(bottom, bottom + up * rise, GroundLine.Guide);
                 }
-                ready = visible;
-                previous = next;
             }
         }
 
-        // Subtract the three HUD regions before submitting projected lines.
-        private void Edge(Vector2 start, Vector2 delta, double from, double to, int width, Color colour, int first)
+        private void Segment(Vector3D a, Vector3D b, GroundLine kind)
         {
+            if (!a.IsValid() || !b.IsValid()) return;
+            double da = Vector3D.Dot(a - _eye, _forward), db = Vector3D.Dot(b - _eye, _forward);
+            if (da < _near && db < _near) return;
+            if (da < _near)
+            {
+                a += (b - a) * ((_near - da) / (db - da));
+                da = _near;
+            }
+            else if (db < _near)
+            {
+                b += (a - b) * ((_near - db) / (da - db));
+                db = _near;
+            }
+            Vector2 start, end;
+            if (!Pixel(a, out start) || !Pixel(b, out end)) return;
+            var delta = end - start;
+            double from = 0, to = 1;
+            if (!Clip(start.X, delta.X, _size.X, ref from, ref to) ||
+                !Clip(start.Y, delta.Y, _size.Y, ref from, ref to)) return;
+            var edge = new GroundEdge { Kind = kind, Start = a, End = b, A = start, B = end,
+                StartDepth = da, EndDepth = db };
+            Cut(ref edge, from, to, 0);
+        }
+
+        private static double Fraction(ref GroundEdge line, double s)
+        {
+            return s * line.StartDepth / ((1 - s) * line.EndDepth + s * line.StartDepth);
+        }
+
+        // All cuts use the original projected segment. Convert the surviving
+        // endpoints back to world fractions only once, after all three panels.
+        private void Cut(ref GroundEdge line, double from, double to, int first)
+        {
+            double x = line.A.X, y = line.A.Y, dx = line.B.X - x, dy = line.B.Y - y;
             for (int i = first; i < 3; i++)
             {
                 var r = _occupied[i];
                 double a = from, b = to;
-                if (r.Width <= 0 || !Clip(start.X - r.X + 3, delta.X, r.Width + 6, ref a, ref b) ||
-                    !Clip(start.Y - r.Y + 3, delta.Y, r.Height + 6, ref a, ref b)) continue;
-                if (a > from) Edge(start, delta, from, a, width, colour, i + 1);
-                if (b < to) Edge(start, delta, b, to, width, colour, i + 1);
+                if (r.Width <= 0 || !Clip(x - r.X + 3, dx, r.Width + 6, ref a, ref b) ||
+                    !Clip(y - r.Y + 3, dy, r.Height + 6, ref a, ref b)) continue;
+                if (a > from) Cut(ref line, from, a, i + 1);
+                if (b < to) Cut(ref line, b, to, i + 1);
                 return;
             }
-            _canvas.Stroke(_offset + start + delta * (float)from, _offset + start + delta * (float)to, width, colour);
+            var part = line;
+            part.A = _offset + new Vector2((float)(x + dx * from), (float)(y + dy * from));
+            part.B = _offset + new Vector2((float)(x + dx * to), (float)(y + dy * to));
+            if ((part.B - part.A).LengthSquared() < .01f) return;
+            double t = Fraction(ref line, from), u = Fraction(ref line, to);
+            var extent = line.End - line.Start;
+            part.Start = line.Start + extent * t;
+            part.End = line.Start + extent * u;
+            part.StartDepth = line.StartDepth + (line.EndDepth - line.StartDepth) * t;
+            part.EndDepth = line.StartDepth + (line.EndDepth - line.StartDepth) * u;
+            _canvas.Edge(part);
         }
 
         private bool Free(RectangleF rect, int count, Vector2? endpoint = null)

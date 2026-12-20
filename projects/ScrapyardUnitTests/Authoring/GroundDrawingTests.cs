@@ -44,11 +44,11 @@ namespace Scrapyard.UnitTests.Authoring
                     (float)(height / 2 - (y - eye.Y) * scale));
             }
 
-            void Check(Color colour, double y)
+            void Check(GroundLine kind, Color colour, double y)
             {
                 var corners = new[] { Pixel(-1.25, y, -1.25), Pixel(8.75, y, -1.25),
                     Pixel(8.75, y, 6.25), Pixel(-1.25, y, 6.25) };
-                var edges = canvas.Lines.Where(l => l.Colour == colour && (l.Width == 1 || l.Width == 3)).ToList();
+                var edges = canvas.Edges.Where(l => l.Kind == kind && l.Colour == colour).ToList();
                 Assert.Equal(4, edges.Count);
                 for (int i = 0; i < 4; i++)
                 {
@@ -58,8 +58,8 @@ namespace Scrapyard.UnitTests.Authoring
                         (e.A - q).Length() < .01 && (e.B - p).Length() < .01);
                 }
             }
-            Check(MeterColours.Ruler, -1.25);
-            Check(OverlayColours.Amber, 10 - 1.5);
+            Check(GroundLine.Bottom, MeterColours.Ruler, -1.25);
+            Check(GroundLine.Prediction, OverlayColours.Amber, 10 - 1.5);
         }
 
         [Theory]
@@ -74,9 +74,9 @@ namespace Scrapyard.UnitTests.Authoring
             };
             new GroundView().Draw(canvas, Draft, new Vector2(1920, 1080), WindowOrigin,
                 Vector3D.Backward * 100, Vector3D.Forward, default, default, default);
-            foreach (int width in new[] { 1, 3 })
+            foreach (var kind in new[] { GroundLine.Bottom, GroundLine.Prediction })
             {
-                var lines = canvas.Lines.Where(l => l.Width == width).ToArray();
+                var lines = canvas.Edges.Where(l => l.Kind == kind).ToArray();
                 Assert.Equal(3, lines.Length);
                 var points = lines.SelectMany(l => new[] { l.A - WindowOrigin, l.B - WindowOrigin }).ToArray();
                 Assert.All(points, p =>
@@ -94,9 +94,9 @@ namespace Scrapyard.UnitTests.Authoring
             Inspect();
             var view = Draw4d(new RectangleF(980, 0, 40, 1080), new RectangleF(1100, 0, 60, 1080),
                 new RectangleF(1320, 0, 80, 1080));
-            foreach (int width in new[] { 1, 3 })
+            foreach (var kind in new[] { GroundLine.Bottom, GroundLine.Prediction })
             {
-                var spans = view.Lines.Where(l => l.Width == width && l.A.X != l.B.X)
+                var spans = view.Edges.Where(l => l.Kind == kind && l.A.X != l.B.X)
                     .Select(l => (Left: Math.Min(l.A.X, l.B.X) - WindowOrigin.X,
                         Right: Math.Max(l.A.X, l.B.X) - WindowOrigin.X)).OrderBy(l => l.Left).ToArray();
                 Assert.Equal(8, spans.Length);
@@ -119,6 +119,7 @@ namespace Scrapyard.UnitTests.Authoring
             var canvas = Draw4d();
             Assert.Empty(canvas.Points);
             Assert.Empty(canvas.Lines);
+            Assert.Empty(canvas.Edges);
             Assert.Empty(canvas.Labels);
         }
 
@@ -132,6 +133,7 @@ namespace Scrapyard.UnitTests.Authoring
             trace.Count = 1;
             var first = Draw4d();
             var label = Assert.Single(first.Labels);
+            Assert.StartsWith("Low/high ", label.Text);
             var centre = label.At + first.Measure(label.Text) / 2 - WindowOrigin;
             trace.Points[1] = new Vector3D((centre.X - 960) / 62.4, 0, (540 - centre.Y) / 35.1);
             trace.Points[2] = Vector3D.Right * 5;
@@ -158,7 +160,8 @@ namespace Scrapyard.UnitTests.Authoring
             // Put the hit inside the first candidate for the low/high caption.
             trace.Points[0] = hit.Point - new Vector3D(60 / 62.4, 0, 18 / 35.1);
             var canvas = Draw4d();
-            Assert.Contains(canvas.Labels, l => l.Text == "Terrain");
+            Assert.Contains(canvas.Labels, l => l.Text == "Terrain" && l.Colour == MeterColours.Copy);
+            Assert.Contains("grid 0 · terrain 1", Details4d());
             var label = canvas.Labels.Single(l => l.Text.StartsWith("Low"));
             var size = canvas.Measure(label.Text);
             var end = Assert.Single(canvas.Lines, l => l.Width == 2).B;
@@ -170,10 +173,10 @@ namespace Scrapyard.UnitTests.Authoring
         public void DisplayUsesMinimumAcrossMultipleVerifiedGaps()
         {
             SixWheels(gaps: true);
-            Assert.Contains("0.02 m min", Details4d());
+            Assert.Contains("0.02 m min · 6 confirmed", Details4d());
             _world.Floors.Remove(999);
             Draft.Observe();
-            Assert.Contains("0.04 m min", Details4d());
+            Assert.Contains("0.04 m min · 3 confirmed", Details4d());
         }
 
         [Theory]
@@ -227,8 +230,8 @@ namespace Scrapyard.UnitTests.Authoring
             var view = DrawTrial();
             Assert.Contains(view.Labels, l => l.Text == "Low -2.50 m");
             Assert.Contains(view.Labels, l => l.Text == "High +2.50 m");
-            Assert.DoesNotContain(view.Lines, l => l.Width == 3);
-            Assert.Equal(4, view.Lines.Count(l => l.Width == 1));
+            Assert.DoesNotContain(view.Edges, l => l.Kind == GroundLine.Prediction);
+            Assert.Equal(4, view.Edges.Count(l => l.Kind == GroundLine.Bottom));
         }
 
         [Fact]
@@ -238,6 +241,7 @@ namespace Scrapyard.UnitTests.Authoring
             var reply = Inspect();
             Assert.Equal(StandingFailure.SmallGrid, reply.Standing.Code);
             var canvas = DrawTrial();
+            Assert.Contains(canvas.Edges, e => e.Kind == GroundLine.Prediction);
             var peak = reply.Obstruction.Value;
             var p = canvas.Project(peak);
             var pixel = new Vector2((float)((1 + p.X) * 960), (float)((1 - p.Y) * 540));

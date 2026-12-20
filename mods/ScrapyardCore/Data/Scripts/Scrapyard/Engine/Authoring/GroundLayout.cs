@@ -29,7 +29,7 @@ namespace Scrapyard.Engine.Authoring
         {
             _measure = measure;
             Strip = new PanelLayout(3, 36, measure);
-            Details = new PanelLayout(24, 0, measure);
+            Details = new PanelLayout(28, 0, measure);
         }
 
         public void Prepare(Vector2 size, RectangleF alert, GroundClient client, ToolControls tool,
@@ -161,6 +161,27 @@ namespace Scrapyard.Engine.Authoring
             }
         }
 
+        private void DescribeOutlines(GroundDraft draft)
+        {
+            var envelope = draft.Envelope;
+            var up = draft.Snapshot.Trace.Up;
+            if (envelope == null || !PiecePose.Unit(up)) return;
+            var anchor = draft.Snapshot.Anchor;
+            var result = draft.View.Standing;
+            bool different = envelope.Different(anchor.Box);
+            if (different || !envelope.Correspond(anchor.Box, result.World, up))
+                Details.Add(null, MeterColours.Parent, "Grey selected group · Amber planner", MeterColours.Parent,
+                    .68f, optional: true);
+            if (result.Code != StandingFailure.None) return;
+            double shift = GroundEnvelope.Shift(anchor, result, up);
+            if (double.IsNaN(shift) || double.IsInfinity(shift)) return;
+            string label = different ? "Effective bottom shift" : "Bottom shift";
+            string value = shift.ToString("+0.00;-0.00;0.00", CultureInfo.InvariantCulture) + " m";
+            if (Vector3D.DistanceSquared(result.World.Up, up) > 1e-10 ||
+                Vector3D.DistanceSquared(anchor.World.Up, up) > 1e-10) value += " at centre";
+            Details.Add(null, MeterColours.Parent, label + "  " + value, MeterColours.Text, .68f, optional: true);
+        }
+
         private void Describe(GroundDraft draft, float width, float? requested)
         {
             var reply = draft.Snapshot;
@@ -188,10 +209,12 @@ namespace Scrapyard.Engine.Authoring
                 Value("Slope", M(s.Slope) + "° · " + s.Samples + " samples");
                 if (reply.Trace.Thinned)
                     Value("Terrain dots", reply.Trace.Count + " of " + reply.Trace.Total + " retained");
+                if (s.Code == StandingFailure.SmallGrid) DescribeOutlines(draft);
                 Value("Low / high", M(s.Low) + " / " + M(s.High) + " m");
                 if (s.Code == StandingFailure.None)
                 {
                     Value("Bottom", M(s.Bottom) + " m");
+                    DescribeOutlines(draft);
                     if (s.Bottom <= s.Low) Value("Burial", M(s.Low - s.Bottom) + " to " + M(s.High - s.Bottom) + " m");
                     else Value("Clearance", M(s.Bottom - s.High) + " to " + M(s.Bottom - s.Low) + " m");
                 }

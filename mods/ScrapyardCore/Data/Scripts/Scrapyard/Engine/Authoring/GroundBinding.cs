@@ -15,6 +15,7 @@ namespace Scrapyard.Engine.Authoring
 
         internal GroundBinding(IGroundReader reader) { _reader = reader; }
 
+        internal GroundEnvelope Envelope { get; private set; }
         internal int VisibleMask => _visible;
 
         internal void ForgetSurvey()
@@ -42,19 +43,24 @@ namespace Scrapyard.Engine.Authoring
             _watch = null;
             Temporary = false;
             _motion = null;
+            Envelope = null;
             ForgetSurvey();
             watch?.Stop();
         }
 
         internal bool Bind(GroundReply reply)
         {
+            var previous = reply.Motion == _motion && !Temporary ? Envelope : null;
             Stop();
             if (reply.Identity == null || reply.Motion == null) return false;
             _watch = _reader.Bind(reply.Identity);
             _motion = reply.Motion;
             _wheels = reply.Wheels;
             _visible = (1 << (_wheels?.Readings.Count ?? 0)) - 1;
-            return Check();
+            var capture = previous == null ? new GroundEnvelope(reply.Anchor.World) : null;
+            if (!Check(null, capture)) return false;
+            Envelope = previous ?? capture;
+            return true;
         }
 
         internal WheelReading Marker(int index)
@@ -63,13 +69,13 @@ namespace Scrapyard.Engine.Authoring
                 ? _wheels.Readings[index] : null;
         }
 
-        internal bool Check(MotionTrace trace = null)
+        internal bool Check(MotionTrace trace = null, GroundEnvelope capture = null)
         {
             bool current = false;
             try
             {
                 if (_watch == null || !_watch.Current) return MotionTrace.Fail(trace, MotionFailure.Watch);
-                if (!_motion.Matches(_reader, null, trace)) return false;
+                if (!_motion.Matches(_reader, null, trace, capture)) return false;
                 for (int i = 0; _visible != 0 && i < _wheels.Readings.Count; i++)
                 {
                     var mark = Marker(i);

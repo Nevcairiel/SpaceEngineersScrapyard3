@@ -54,6 +54,8 @@ namespace Scrapyard.Engine.Authoring
         public bool Review { get; private set; }
         public GroundDecision Decision { get; private set; }
         internal bool SurveyAvailable => Snapshot?.Status == GroundStatus.Ready && Snapshot.Wheels != null;
+        internal GroundEnvelope Envelope => Visible && !NeedsRefresh && Snapshot?.Status == GroundStatus.Ready &&
+            _binding.Envelope?.Complete == true ? _binding.Envelope : null;
         internal int VisibleMarkers => SurveyAvailable ? _binding.VisibleMask : 0;
         public WheelReading Marker(int index) => SurveyAvailable ? _binding.Marker(index) : null;
 
