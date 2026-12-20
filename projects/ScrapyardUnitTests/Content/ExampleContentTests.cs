@@ -1,9 +1,12 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Scrapyard.Engine.Authoring;
 using Scrapyard.Engine.Content;
 using Scrapyard.Engine.Content.Definitions;
 using Scrapyard.Engine.Content.Xml;
+using Scrapyard.Engine.Loot;
+using VRageMath;
 using Xunit;
 
 namespace Scrapyard.UnitTests.Content
@@ -22,6 +25,32 @@ namespace Scrapyard.UnitTests.Content
             if (withExample)
                 files.AddMod(Folder);
             return ContentLoader.Load(files, Scrapyard.UnitTests.Prefabs.ExamplePrefabs.Game());
+        }
+
+        [Fact]
+        public void BasicLootNeedsASeparateWildcardRuleForACargoOverlap()
+        {
+            var stock = Load().LootRuleSets["ScrapyardExample/BasicLoot"];
+            var fixture = new LootRuleSet();
+            fixture.Rules.AddRange(stock.Rules);
+            fixture.Rules.Add(new LootRule
+            {
+                Number = 4, Container = stock.Rules[0].Container, Count = stock.Rules[0].Count,
+                Blocks = { new BlockMatch { Type = "CargoContainer" }, stock.Rules[0].Blocks[0] }
+            });
+            var large = new LootBlock("CargoContainer", "LargeBlockSmallContainer", 1, Vector3I.Zero, 10);
+            var small = new LootBlock("CargoContainer", "SmallBlockSmallContainer", 2, Vector3I.Zero, 20);
+
+            var original = new LootTally(stock);
+            Assert.Equal(new[] { 1 }, original.Add(large, 1));
+            Assert.Equal(new[] { 2 }, original.Add(small, 1));
+            Assert.Empty(original.Add(new LootBlock("CargoContainer", "Unmatched", 3, Vector3I.Zero, 30), 1));
+            Assert.Equal(0, original.Overlaps);
+            var extended = new LootTally(fixture);
+            Assert.Equal(new[] { 1, 4 }, extended.Add(large, 1));
+            Assert.Equal(new[] { 2, 4 }, extended.Add(small, 1));
+            Assert.Equal(2, extended.Overlaps);
+            Assert.Equal(2, extended.CountAt(3));
         }
 
         [Fact]

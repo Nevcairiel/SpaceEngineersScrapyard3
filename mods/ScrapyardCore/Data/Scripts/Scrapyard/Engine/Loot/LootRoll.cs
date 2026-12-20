@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using Scrapyard.Engine.Content.Definitions;
-using Scrapyard.Engine.Prefabs;
 
 namespace Scrapyard.Engine.Loot
 {
@@ -62,7 +61,7 @@ namespace Scrapyard.Engine.Loot
             for (int i = 0; i < blocks.Count; i++)
             {
                 // A block an earlier rule matched and did not pick is still a candidate.
-                if (blocks[i].Action == LootAction.Filled || !Matches(rule, blocks[i].Block))
+                if (blocks[i].Action == LootAction.Filled || !LootEligibility.Matches(rule, blocks[i].Block))
                     continue;
                 candidates.Add(i);
             }
@@ -79,18 +78,6 @@ namespace Scrapyard.Engine.Loot
 
             if (filled.Count > 0)
                 AddDatapads(rule.Datapads, blocks, filled, datapadSets, used, random);
-        }
-
-        private static bool Matches(LootRule rule, LootBlock block)
-        {
-            foreach (BlockMatch match in rule.Blocks)
-            {
-                if (string.Equals(block.Type, BlockRemoval.TypeName(match.Type), StringComparison.Ordinal)
-                    && (match.Subtype == null || string.Equals(block.Subtype, match.Subtype, StringComparison.Ordinal)))
-                    return true;
-            }
-
-            return false;
         }
 
         // How many of the candidates the rule fills, already cut to the candidates, so that

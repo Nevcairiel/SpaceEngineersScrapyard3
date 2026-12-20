@@ -1,4 +1,5 @@
 using System;
+using Scrapyard.Engine.Authoring;
 using Scrapyard.Engine.Content;
 using Scrapyard.Engine.Content.Xml;
 using Scrapyard.Game.Content;
@@ -87,6 +88,19 @@ namespace Scrapyard.Tests.Cases
                 return "the theme's signal did not preserve an invalid value, an omitted field or an escaped newline";
             if (second == null || second.Label != "A B")
                 return "a literal newline in a signal label was not normalised to a space";
+
+            // Exercise the same XML reader authors use after pasting a selector into a rule.
+            const string subtype = "A&\"<B>\t\r\n雪";
+            var exact = LootSelector.Create("MyObjectBuilder_CargoContainer", subtype);
+            var wildcard = LootSelector.Create("OxygenGenerator", "");
+            if (exact == null || exact.Wildcard || wildcard == null || !wildcard.Wildcard)
+                return "loot selector creation failed or reported the wrong wildcard";
+            var content = files.FromXml<ContentXml>("<ScrapyardContent><LootRules Id=\"L\"><Rule Container=\"C\" Count=\"1\">" +
+                exact.Xml + wildcard.Xml + "</Rule></LootRules></ScrapyardContent>");
+            var blocks = content.LootRules[0].Rules[0].Blocks;
+            if (blocks.Count != 2 || blocks[0].Type != "CargoContainer" || blocks[0].Subtype != subtype ||
+                blocks[1].Type != "OxygenGenerator" || blocks[1].Subtype != null)
+                return "loot selectors lost attribute text or the omitted subtype";
 
             try
             {

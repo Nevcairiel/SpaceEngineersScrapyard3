@@ -122,6 +122,24 @@ namespace Scrapyard.UnitTests.Loot
         // --- the order of draws -------------------------------------------------------------
 
         [Fact]
+        public void SeededOverlappingRulesKeepThePicksStoriesAndNextDraw()
+        {
+            Set("Mod", "S", Story("A"), Story("B"), Story("C"));
+            var rules = Rules(
+                With(Counted("First", 2, 2, Match("MyObjectBuilder_CargoContainer"), Match(Cargo, "Small")),
+                    "Mod/S", 1, 1, 1),
+                Counted("Later", 1, 1, Match(Cargo, "Small")));
+            var blocks = Enumerable.Range(0, 5).Select(i => Block(Cargo, "Small", i)).ToList();
+            var random = new Random(14);
+
+            var result = Roll(rules, blocks, random);
+
+            Expect(result, blocks, "-", "-", "F First", "F Later", "F First +A");
+            ExpectUsed("Mod/S: 0");
+            Assert.Equal(936774940, random.Next());
+        }
+
+        [Fact]
         public void TwoOverlappingRulesOverTwoPiecesShareUsed()
         {
             Set("Mod", "S", Story("A"), Story("B"), Story("C"));

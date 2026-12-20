@@ -78,6 +78,15 @@ namespace Scrapyard.Engine.Content
             content.LootRuleSets.Add(set);
         }
 
+        internal static BlockMatch ReadBlockMatch(BlockXml block, Where at, ContentLog log, string which)
+        {
+            string type;
+            if (!Fields.BlockType.TryRead(block.Type, at, log, out type, which)) return null;
+
+            // Without Subtype, or with an empty one, every subtype matches.
+            return new BlockMatch { Type = type, Subtype = string.IsNullOrEmpty(block.Subtype) ? null : block.Subtype };
+        }
+
         // Null, after an error, when the rule can't be used.
         private static LootRule LootRule(LootRuleXml xml, string which, Where at, ContentLog log)
         {
@@ -92,11 +101,9 @@ namespace Scrapyard.Engine.Content
 
             foreach (BlockXml block in xml.Blocks)
             {
-                string type = Fields.BlockType.Read(block.Type, at, log, ref ok, which);
-                if (type == null) continue;
-
-                // Without Subtype, or with an empty one, every subtype matches.
-                rule.Blocks.Add(new BlockMatch { Type = type, Subtype = string.IsNullOrEmpty(block.Subtype) ? null : block.Subtype });
+                var match = ReadBlockMatch(block, at, log, which);
+                if (match == null) ok = false;
+                else rule.Blocks.Add(match);
             }
 
             if (xml.Count != null && xml.Fraction != null)
