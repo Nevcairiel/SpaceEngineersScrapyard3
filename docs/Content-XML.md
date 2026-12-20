@@ -184,6 +184,37 @@ to choose a placement and retry. Type `/sy measure` for contact counts.
 split the embedded group into a separate prefab and remeasure before
 adding a slot.
 
+### Preview a GroundOffset
+
+Equip the meter and press **Reload** to switch to **Ground**. Aim at
+the piece and left-click once. You can look away while adjusting it.
+
+- Turn the wheel to change **Draft** by 0.25 m per notch. Hold Shift
+  for 0.01 m. Shift + left-click raises it by 0.25 m and Shift +
+  right-click lowers it by the same amount.
+- Left-click to recheck the draft on the server. If the result changed,
+  review the new preview and click again. After **Sent to clipboard**,
+  paste the attribute into the structure definition and verify the value.
+- Right-click to clear the trial or cancel a pending handheld request.
+  Reload returns to Measure with its parent selection intact.
+
+The grey outline shows the selected piece’s current bottom. The amber
+rectangle predicts its bottom on terrain before physics. Dots show
+terrain samples. **Low** and **High** give heights relative to terrain
+at the pivot. A deck can sit well above the prediction. **Grid** and
+**Terrain** ticks point to actual wheel contacts. **Gap at probes**
+reports the smallest confirmed clearance at the sampled points. A
+missing tick alone cannot tell you whether the tyre is airborne.
+
+Wait for motion to stop before refreshing. A wheel can turn at a fixed
+hub, but the square cells of a pasted wheel can change the measured
+bounds. A moving deck can hide individual ticks. **Support survey
+unavailable** means you need a fresh survey to see contacts again.
+
+For an exact starting value, aim and type `/sy ground -1.75`. Use
+`/sy ground` for the effective value. The tool and chat share the draft.
+`/sy ground copy` and `/sy ground clear` work without aiming again.
+
 ### Mix chat and tool measurements
 
 The meter and chat share the selected parent. Aim at it and run

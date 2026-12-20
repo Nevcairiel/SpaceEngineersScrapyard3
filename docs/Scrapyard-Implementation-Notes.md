@@ -7376,8 +7376,8 @@ for the comparison with build 19.
 
 The [4c checkpoint](plans/2026-12-15-phase-11-handoff.md#step-4c-evidence)
 records the tested controls, clipboard and native paste behaviour on
-the local build. The [next diagnostic](plans/2026-12-15-phase-11-handoff.md#start-here--step-4d)
-covers the unobserved physics ticks after the selected wheel turns.
+the local build. The [4d results](plans/2026-12-15-phase-11-handoff.md#step-4d-evidence)
+cover the following physics ticks, drawing and survey recovery.
 The [Task 13 plan](plans/2026-12-18-phase-11-task-13-ground-contact.md#decision-after-the-multiplayer-probe)
 explains when the client can adjust locally and when the server must
 handle adjustments. Copy always requires a fresh server check.
@@ -7415,6 +7415,68 @@ probes. Measure keeps its raw distances for classification and logs.
 
 The survey checks up to eight wheels within 24 columns and 72 casts.
 Measure still refuses builds with more than eight wheels.
+
+### Step 4d. World drawing and movement
+
+The client projects the current and predicted bottoms using the
+effective box minimum Y and the two piece transforms. It clips lines
+to the viewport and around the actual alert, strip and details
+rectangles. The signed extrema use the fit’s selected sample indices.
+Leaders terminate at observed support points. The draw path reads
+neither terrain nor physics. Losing support retires the affected marks
+and invalidates the panel’s cached hit count. Recovering a revision
+without its survey clears all marks until the next live survey.
+
+Both outlines use screen sprites. Buried edges remain visible through
+terrain and edges with one endpoint behind the camera disappear.
+[Step 4e](plans/2026-12-18-phase-11-task-13-ground-contact.md#4e-depth-and-alignment)
+covers depth and clipping. The optional motion trace keeps the first
+failure’s member, reason, value and limit together across updates.
+
+After the controlled turn on tick 456, both observers rejected the
+live dirt rover on tick 457. Its reference grid turned at 0.02144 rad/s,
+over the 0.01 rad/s limit. The earlier failure log alone cannot prove
+its cause. No tolerance changed. A tracked rover keeps its authored
+bounds. A live paste can exceed the 2 cm corner limit at intermediate
+wheel angles even when the hub remains fixed.
+
+In the separate deck test, the chassis had its horizontal and angular
+velocity reset each tick, with vertical travel free. One wheel received
+4 rad/s about its axle before each physics step. All 120 observations
+showed rotation, deck contact and slip. The chassis moved 57 mm and
+the driven hub 30 mm by the final sample. Treat this as loaded motion.
+The fixed-hub comparison comes from controlled poses.
+
+### Host timing to usable Ground display
+
+Hendrik ran the separate offline timing copy on EarthEasyStation on
+20 December. After one live pick it injected input and used a simulated
+clipboard. C adjusts locally. B omits the fit and adjusts on the server.
+The queued case held each server request for 21 updates. The client
+used the normal HUD and world drawing. Time ends at successful draw
+submission. It excludes scanout and system clipboard latency. See
+`../SY-Phase11-Work/Task13/Step4/Step4d/Host.md` for scope and evidence.
+
+Each row covers 30 trials. Entries show median, 95th percentile and
+worst, or a single value when all three agree. Updates count from the
+update consuming the input. The frame column measures the largest draw
+interval seen during each trial. Calls count Ground service work.
+Bytes count the encoded direct reply. The guest probe score is unchanged.
+
+| Mode | Queue | Action | Updates | Milliseconds | Calls | Reply bytes | Worst frame interval (ms) | Draws |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| C | idle | Inspect | 4 | 72.337/74.336/74.411 | 893 | 1433 | 22.391/23.061/23.111 | 5 |
+| C | idle | Adjust | 0 | 1.324/1.524/4.197 | 0 | 0 | 16.702/17.01/19.636 | 1 |
+| C | idle | Copy | 4 | 72.443/74.231/75.666 | 893 | 1449 | 21.796/22.958/24.38 | 5 |
+| C | queued | Inspect | 25 | 422.372/424.251/425.701 | 893 | 1433 | 21.422/23.707/24.401 | 26 |
+| C | queued | Adjust | 0 | 1.313/1.469/1.494 | 0 | 0 | 16.691/16.956/16.979 | 1 |
+| C | queued | Copy | 25 | 422.468/424.036/424.447 | 893 | 1449 | 21.83/23.856/23.968 | 26 |
+| B | idle | Inspect | 4 | 72.357/75.782/76.117 | 893 | 1431 | 21.772/24.483/24.796 | 5 |
+| B | idle | Adjust | 2 | 39.076/40.863/40.978 | 0 | 1447 | 20.866/22.904/24.001 | 3 |
+| B | idle | Copy | 4 | 72.42/74.012/74.128 | 893 | 1447 | 21.677/23.485/23.753 | 5 |
+| B | queued | Inspect | 25 | 422.389/424.061/424.143 | 893 | 1431 | 22.359/23.565/24.276 | 26 |
+| B | queued | Adjust | 23 | 389.027/390.951/392.184 | 0 | 1447 | 20.98/22.862/22.923 | 24 |
+| B | queued | Copy | 25 | 422.453/424.736/424.752 | 893 | 1447 | 21.44/23.31/23.473 | 26 |
 
 ## Testing and tooling (design §13a)
 

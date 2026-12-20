@@ -1,9 +1,13 @@
 # Phase 11, Task 13 — Ground contact
 
-**20 December 2026 · Next is [4d world drawing and wheel motion](#4d-world-drawing-and-wheel-motion).**
-The [handoff](2026-12-15-phase-11-handoff.md#start-here--step-4d)
-identifies the first diagnostic and the remaining acceptance checks.
-Step 4 is complete through 4c on local `master`. The plan is `f78bc22`,
+**20 December 2026 · Step 4d code and tests landed in `abf68f2`.**
+The [handoff](2026-12-15-phase-11-handoff.md#step-4d-evidence)
+records automated and player results. Hendrik requested two separate
+follow-ups in order, [4e depth and alignment](#4e-depth-and-alignment)
+then [4f parked-rover tolerances](#4f-parked-rover-tolerances).
+Each follow-up requires its own approved plan.
+
+The Step 4 plan is `f78bc22`,
 the 4a input rules are `b856d3c`, the 4b probe and plan amendment are
 `f6c7b74` and the 4c controls and HUD are `d67aeaf`. Hendrik approved
 the [shared guard](#shared-native-paste-protection) for Measure and
@@ -598,11 +602,17 @@ and Copy. A C adjustment never enters this queue.
 
 ### 4. Integrate controls and drawing
 
-Work through 4a–4d in order. Review each result independently with
-Astra and obtain Hendrik's approval before committing it. Keep the
-handheld Ground path disabled in production until its input checks
-and controls are ready. Verify new game calls against the installed
-assemblies and script whitelist. Keep Engine independent of game APIs.
+The original Step 4 covers 4a–4d. The 4d code and tests landed in
+`abf68f2`, separately from these documents. The follow-up plans below
+are independent of both commits.
+
+Before changing the shared drawing files, obtain independent Astra
+review and Hendrik’s approval of the standalone 4e plan and commit
+that file alone. After 4e review and separate code and document
+commits, follow the same process for the 4f observation plan. Keep
+any production threshold amendment in a later, separately approved
+plan commit. Verify game calls against installed assemblies and the
+script whitelist. Keep Engine independent of game APIs.
 
 #### 4a. Engine input rules and regression tests
 
@@ -920,6 +930,21 @@ notice if possible. Record a clean interval as such if it does not recur.
   viewport offset and alert reservation for labels. Clip behind-camera
   points. Bound markers and labels, cache stable text and avoid allocation
   per terrain sample. Never draw on a dedicated server.
+
+#### 4e. Depth and alignment
+
+The separate proposal `2026-12-20-phase-11-task-13-depth-and-alignment.md`
+covers the station view, full live bounds, camera-plane clipping,
+depth cues and signed displacement. Keep the 4d motion limits and
+planner unchanged.
+
+#### 4f. Parked-rover tolerances
+
+After 4e, start with observation only. The separate proposal
+`2026-12-20-phase-11-task-13-parked-rovers.md` covers continuous
+measurements and rejection controls. The candidate numbers still
+require an evidence review and a separate 2d decision. Preserve
+the original anchor, 2 cm geometry checks and fresh server Copy.
 
 ## Acceptance and evidence
 

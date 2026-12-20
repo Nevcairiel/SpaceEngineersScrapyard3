@@ -1,52 +1,146 @@
 # Scrapyard handoff — Phase 11
 
-**20 December 2026 · Phase 11, Task 13 · Resume at step 4d.**
-Hendrik approved [4c controls and HUD](2026-12-18-phase-11-task-13-ground-contact.md#4c-controls-and-hud)
-under the [Step 4 plan](2026-12-18-phase-11-task-13-ground-contact.md#4-integrate-controls-and-drawing) (`f78bc22`).
-Step 4c code and tests landed on `master` in `d67aeaf`, followed by
-this documentation commit. The Unlisted core remains at build 16.
-No Workshop update was published. Both Torch servers are stopped.
+**20 December 2026 · Phase 11, Task 13 · Step 4d complete, 4e next.**
+The approved [Step 4 plan](2026-12-18-phase-11-task-13-ground-contact.md#4-integrate-controls-and-drawing)
+is `f78bc22`. Step 4c landed in `d67aeaf` and `c6924b5`. The 4d code and
+tests landed in `abf68f2`. Check `git status -sb` and `git log -3 --oneline`
+and follow the [working agreement](#working-agreement). Both Torch
+servers are stopped. The Unlisted core remains at build 16.
 
-**New session.** Check `git status -sb` and `git log -3 --oneline`
-before starting. The [working agreement](#working-agreement)
-applies to 4d. The plan is approved and implementation has not started.
+## Start here — Step 4e
 
-## Start here — Step 4d
+Astra and Fable cleared the 4d result and the two follow-up plans.
+Follow the [commit order](2026-12-18-phase-11-task-13-ground-contact.md#4-integrate-controls-and-drawing).
+Each plan needs Hendrik’s approval and its own commit before work starts.
 
-**Instrument the unexplained `Moved` notice first.** The original
-failure is in `../SY-Phase11-Work/Task13/Step2d/RegressionFollowup/Suite-20261219-092343/Keen-current.txt`.
-Search for `Lost spinning wheel at 2 Moved` at 09:25:21.0862. This
-was the selected dirt rover. The later 5 cm cart move is intentional.
+1. [4e depth and alignment](2026-12-18-phase-11-task-13-ground-contact.md#4e-depth-and-alignment)
+   covers the station rectangles appearing in front of the building
+   at eye level. It also covers missing edge portions when the camera
+   crosses the footprint. See the separate proposal
+   `2026-12-20-phase-11-task-13-depth-and-alignment.md`.
+2. [4f parked-rover tolerances](2026-12-18-phase-11-task-13-ground-contact.md#4f-parked-rover-tolerances)
+   starts with observation only. Record continuous motion on both
+   sides of a loss before choosing limits. See the separate proposal
+   `2026-12-20-phase-11-task-13-parked-rovers.md`.
+   Neither step changes mouse input.
 
-1. In [LiveSelectionTest](../../mods/ScrapyardTests/Data/Scripts/ScrapyardTests/Tests/Cases/LiveSelectionTest.cs),
-   `SelectedWheelSpin()` turns the wheel a quarter turn at a fixed hub
-   on tick 456 and restores angular velocity before physics. Observe
-   the dirt rover on ticks 457–464 before the cart test starts at 465.
-2. Capture the first failed condition in
-   [GroundBinding.Check](../../mods/ScrapyardCore/Data/Scripts/Scrapyard/Engine/Authoring/GroundBinding.cs)
-   or [GroundMotion.Matches](../../mods/ScrapyardCore/Data/Scripts/Scrapyard/Engine/Authoring/GroundMotion.cs)
-   separately on client and server. Record the typed reason, tick,
-   observer, source, member, measurement and limit. Distinguish watch
-   loss, failed reads and exceptions from measured motion.
-3. Use the [isolated suite](#evidence-and-player-testing). If the
-   failure does not recur, record the clean interval. Preserve existing
-   tolerances. A threshold change needs separate approval.
+## Step 4d player checks
 
-Follow [4d world drawing and wheel motion](2026-12-18-phase-11-task-13-ground-contact.md#4d-world-drawing-and-wheel-motion)
-for the tracked and pasted rover comparison, 120 ticks of loaded wheel
-spin, stale survey recovery and unresolved support. Exempt pure axle
-spin only at fixed hubs with unchanged planner geometry. Draw the reference,
-predicted bottom, extrema and wheel leaders. Reserve the actual HUD
-rectangles and keep support loss local to affected markers.
+Use **SY11 Leader Local** for stock controls and visibility with the
+corrected wheel leaders. The offline Creative test copies have the meter
+in slot 1 and autosave off. Exit without saving. Keep the 4c baseline
+**SY11 Controls Local** intact.
 
-Keep the [Step 4 acceptance checks](2026-12-18-phase-11-task-13-ground-contact.md#acceptance-and-evidence)
-open. Measure host time to usable display for Inspect, adjustment and
-Copy in C (local adjustments) and B (server adjustments), idle and
-queued. Check the silo, rover and deck in daylight, including quick
-spins, marker visibility and mixed input.
+Hendrik confirmed on **SY11 Drawing Local** that moving the amber
+bottom revealed the grey live outline and that dots and low/high
+labels were visible. On **SY11 Rover Local** the pasted four-wheel
+rover lost its trial repeatedly. The diagnostic trace shows small
+spikes in off-axis wheel speed, chassis rotation and axle tilt,
+including a loss after 4,984 updates on one revision. One larger
+disturbance exceeded several limits. The built-in Gold Rover has
+four wheels on the chassis grid. Use Hendrik’s pasted rover for
+individual hits.
+
+**Leave the rover proposal uncommitted for Hendrik’s review.**
+The failure logs cannot establish the range of normal motion. Any
+threshold change needs separate review and approval as a 2d amendment.
+All limits remain as in 2d. Keep the 4b zero-reset rule until there
+is evidence for an independently verified one-notch reversal. Hendrik saw the
+reset warning while scrolling. The rover build has no raw input log.
+
+**Host timing complete.** Hendrik ran **SY11 Timing Local** on
+EarthEasyStation and confirmed completion. See `Host.md` for the
+360 recorded actions. Timing simulated clipboard delivery.
+
+**Leader player checks.** Hendrik confirmed Terrain ticks and Grid
+ticks on a deck, matching pastes after quick scrolling, Shift-wheel
+and Shift-click, and a matching paste after a tool adjustment followed
+by `/sy ground copy`. These are player observations. The stock log
+confirms the build loaded. No clipboard contents were logged.
+No further Drawing, Rover or Timing run is needed on this build.
+Keep the [Step 4 acceptance record](2026-12-18-phase-11-task-13-ground-contact.md#acceptance-and-evidence)
+separate from any later two-minute trial under amended limits.
+
 Retain the [Task 12 player checks](#next-steps) and the
 [independently replicated guest check](#open-player-checks) for phase
 closeout.
+
+## Step 4d evidence
+
+Under `../SY-Phase11-Work/Task13/Step4/Step4d/FableFollowup/` see
+`Run`, `Suite-20261220-120349`, `run-verified.log` and `physics.log`.
+The build, both schema checks, 4,746 unit tests and 46 Torch cases
+passed. Run `2026-12-20T11:04:37.2267746Z` ended with NEXT at 40 and
+`2026-12-20T11:08:04.6453983Z` ended with DONE after six more. All
+249 runtime and 341 additional files matched the run manifests.
+Keen logged no errors. Torch logged the two known Steam metadata
+HTTP 400s. The dev configuration was restored and Torch stopped.
+
+Fable found that a reused trace could pair a wheel failure with a
+later chassis ID. The regression failed before the fix. The trace
+now keeps the original member, reason, value and limit together.
+New drawing tests check projected bottom corners, viewport and panel
+cuts, visibility, labels, dot priority, partial surveys and minimum
+gap. The perspective tests use independent expected pixels. The
+tested mix of warnings fits at both resolutions on the simulated
+canvas. The largest reachable layout and stock font metrics still
+need checking in 4e. See `FinalReplay/replay.log` for the 15 previously undetected
+regressions and one trace regression. Each failed a targeted test.
+All 1,039 Authoring tests passed on restoration.
+
+Fable independently rebuilt the reviewed files and passed all 4,746
+unit tests. Of 43 additional changes tried in scratch, 22 failed tests
+and 21 went undetected. These reveal gaps in test coverage. Carry
+camera crossings, marker priorities, panel limits, invalid axles and
+failure attribution into the 4e checks.
+
+### Earlier 4d builds and player evidence
+
+The installed Leader local copy matches all 249 runtime files from
+`Near`, before the diagnostic fix. Drawing matches the earlier `Final`.
+The installed Timing copy changes three files and adds the driver.
+Both installed manifests end in `-Near.sha256`. The original Rover
+diagnostic is based on `Leader` before the Near fix. See `Diagnostic`,
+`Combined`, `Final`, `Leader`, `Near` and `Suite-20261220-110438` in
+the parent Step4d directory.
+
+- **Motion.** On tick 456 the controlled quarter turn retained all six
+  markers. On 457 both observers measured 0.02144 rad/s on the chassis
+  against 0.01 rad/s. The selection stayed invalid through 464. The
+  separate loaded tyre turned and slipped in contact for 120 ticks.
+  See [the results](../Scrapyard-Implementation-Notes.md#step-4d-world-drawing-and-movement)
+  and `Near-physics.log`. No motion limit changed.
+- **Automated.** The clean build, both schema checks, 4,729 unit tests
+  and 46 Torch cases passed. Run `2026-12-20T10:05:19.9236529Z` ended
+  with NEXT at 40 and `2026-12-20T10:08:44.6734813Z` ended with DONE
+  after six more. Keen logged no errors. Torch logged the two known
+  Steam metadata HTTP 400s. The dev configuration was restored.
+  Eight deliberate regressions failed targeted checks on `Final`.
+- **Review.** Astra found that a wheel leader could cross an extremum
+  label and that both rectangles could use the live pose without a
+  test failing. `Leader` checks the path of labeled and fallback ticks
+  against existing labels and reserved points. Tests now measure the
+  projected displacement of the predicted bottom against the fixed
+  live reference. All three deliberate regressions failed and all
+  1,017 authoring tests passed after restoration. Astra cleared both
+  findings and reproduced a missing tick 2, 5 or 8 pixels from an
+  extremum. `Near` lets the endpoint share a point marker’s space
+  while protecting captions and panels. Four deliberate regressions
+  failed and 1,022 authoring tests passed after restoration. A mutation
+  affecting only the opposite side survived the one-sided test. Three
+  mirrored cases in scratch caught it. All 1,025 scratch cases passed
+  after restoration. Astra cleared the three drawing findings. The
+  mirrored cases were then added to the checkout. The build and all
+  4,732 units passed with unchanged runtime and in-game test sources.
+  See `Mirror-output.txt`.
+- **Timings.** `Host-evidence.txt` records 30 trials per action and
+  condition, with forced B and a simulated 21-update inbox delay.
+  All C adjustments reached the first usable draw in the same update
+  with no server calls or reply. B took two updates idle and 23 queued.
+  Both modes took four updates for Inspect and Copy idle and 25 queued.
+  Astra independently reproduced the timing statistics and cleared
+  the mirrored tests. The original guest score and separate guest
+  checks stand.
 
 ## Step 4c — Controls and HUD
 
@@ -601,7 +695,7 @@ floating labels aligned again. The client configuration showed
 ## Next steps
 
 These are deferred Task 12 checks. The current task resumes at
-[Step 4d](#start-here--step-4d).
+[Step 4e](#start-here--step-4e).
 
 - Retry cancellation when a pick stays pending long enough to observe.
 - Check hosted play, live promotion and demotion, a direct transfer
@@ -939,7 +1033,7 @@ parent. Auto chooses placement only.
 
 ## Tested baseline
 
-For the current Task 13 build see [Step 4c evidence](#step-4c-evidence).
+For the current Task 13 build see [Step 4d evidence](#step-4d-evidence).
 The following records the earlier measurement and Workshop baselines.
 
 [Task 11 single measurements](../Scrapyard-Implementation-Notes.md#task-11-single-measurements-with-helper-blocks)

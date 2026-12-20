@@ -2320,8 +2320,11 @@ and Ground inspection. Loot and Processing remain planned.
 - **Ground contact.** [Ground](plans/2026-12-18-phase-11-task-13-ground-contact.md#using-the-authoring-tool)
   predicts standing height for a trial `GroundOffset` without moving
   the piece. The HUD shows the draft and Copy rechecks it on the server.
-  Drawing terrain samples and live wheel support in the world remains
-  part of [Step 4d](plans/2026-12-18-phase-11-task-13-ground-contact.md#4d-world-drawing-and-wheel-motion).
+  The client draws the effective live and predicted bottoms, terrain
+  samples and signed extrema. Each wheel leader ends at a verified
+  support hit. A lost deck hides its own markers. Movement of the
+  selected piece hides the prediction until a fresh check. See
+  [Preview a GroundOffset](Content-XML.md#preview-a-groundoffset).
 - **Loot authoring.** Copy a selector for the aimed block. Highlight
   eligible inventory blocks and show where more than one rule matches.
 - **Processing preview.** Show which blocks would be removed or have
