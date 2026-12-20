@@ -11,6 +11,7 @@ namespace Scrapyard.Game.Authoring
         private readonly HudPanel _panel = new HudPanel();
         private readonly MeasureLayout _layout;
         private readonly GroundLayout _ground;
+        private readonly GroundHud _preview;
         public RectangleF Strip, Details;
         public bool PreviewVisible { get; private set; }
 
@@ -18,6 +19,7 @@ namespace Scrapyard.Game.Authoring
         {
             _layout = new MeasureLayout(_panel.Measure);
             _ground = new GroundLayout(_panel.Measure);
+            _preview = new GroundHud(_panel);
         }
 
         // Return permission to arm the meter, independent of read-only details.
@@ -52,6 +54,8 @@ namespace Scrapyard.Game.Authoring
                     if (!_panel.Draw(_ground.Details, offset, MeterColours.Background)) return false;
                     Details = _ground.Details.Bounds;
                 }
+                if (_ground.ShowDetails && tool.Active == 1 && !MyAPIGateway.Utilities.IsDedicated)
+                    _preview.Draw(camera, ground.Draft, alert, Strip, Details);
                 if (!_ground.ShowStrip || tool.Active != 1) return false;
                 shown = captured;
                 return true;

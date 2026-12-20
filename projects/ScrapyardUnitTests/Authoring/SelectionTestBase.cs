@@ -57,6 +57,8 @@ namespace Scrapyard.UnitTests.Authoring
             }
             public bool Allowed(SelectionOwner owner) => Access.Current(owner);
             public bool MissingBody;
+            public Action OnBodyRead;
+            public Func<Vector3D, long> Underside;
             public readonly List<Watch> Bindings = new();
             public readonly Dictionary<long, GroundBody> Floors = new();
             public IParentWatch Bind(LivePiece identity)
@@ -69,6 +71,7 @@ namespace Scrapyard.UnitTests.Authoring
             }
             public bool Read(long id, Vector3I? wheel, out GroundBody body)
             {
+                OnBodyRead?.Invoke();
                 var member = Parent?.Grids.FirstOrDefault(x => x.Id == id);
                 body = member == null ? default : GroundBody.From(member);
                 if (member != null && !wheel.HasValue) body.LocalBox = GridBoxes.Of(member.Data, null);
@@ -112,7 +115,7 @@ namespace Scrapyard.UnitTests.Authoring
                 bool outer = start.X > DeckEdge;
                 double f = own ? 0.6 : (0.1501 + gap + (outer ? OuterGap ?? Gap : Gap)) / (start.Y - end.Y);
                 hits.Add(new SurfaceHit { Fraction = f, Point = start + (end - start) * f,
-                    Id = own ? Target.Hit : outer ? 998 : 999, Kind = own ? SurfaceKind.Grid : SupportType,
+                    Id = own ? Underside?.Invoke(start) ?? Target.Hit : outer ? 998 : 999, Kind = own ? SurfaceKind.Grid : SupportType,
                     Normal = own ? Vector3D.Down : Vector3D.Up });
             }
             public MeasureError Pick(SelectionOwner owner, Vector3D start, Vector3D end, out LiveGroup group)

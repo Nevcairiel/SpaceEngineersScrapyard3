@@ -15,6 +15,7 @@ namespace Scrapyard.Engine.Authoring
         public bool ShowStrip { get; private set; }
         public bool ShowDetails { get; private set; }
         private GroundPrediction _view;
+        private int _markers;
         private string _error;
         private bool _refresh, _sent, _review, _local, _copying;
         private float? _requested;
@@ -73,7 +74,7 @@ namespace Scrapyard.Engine.Authoring
             // Copy rechecks Draft. Showing its offset again would shift all
             // the readings below it until the reply arrives.
             float? requested = draft.CopyPending ? null : draft.Requested;
-            if (_view != draft.View || _error != error || _refresh != draft.NeedsRefresh ||
+            if (_view != draft.View || _markers != draft.VisibleMarkers || _error != error || _refresh != draft.NeedsRefresh ||
                 _review != draft.Review || _local != draft.Local || _sent != sent ||
                 _copying != progress || _requested != requested || width != _width || _sample != sample)
             {
@@ -84,6 +85,7 @@ namespace Scrapyard.Engine.Authoring
                 else if (progress) Details.Add(null, MeterColours.Control, "Copying…", MeterColours.Control, .68f);
                 else if (sent) Details.Message("Sent to clipboard", MeterColours.Copy);
                 _view = draft.View;
+                _markers = draft.VisibleMarkers;
                 _error = error;
                 _refresh = draft.NeedsRefresh;
                 _review = draft.Review;
@@ -172,6 +174,7 @@ namespace Scrapyard.Engine.Authoring
             Value("Effective", Offset(view.Effective));
             Value("Draft", Offset(view.Offset));
             if (requested.HasValue) Value("Requested", Offset(requested.Value));
+            if (!draft.SurveyAvailable) Details.Message("Support survey unavailable", MeterColours.Warning);
             if (draft.NeedsRefresh)
             {
                 Details.Message("Moved or stale · refresh", MeterColours.Warning);
@@ -183,6 +186,8 @@ namespace Scrapyard.Engine.Authoring
             if (s.Samples > 0)
             {
                 Value("Slope", M(s.Slope) + "° · " + s.Samples + " samples");
+                if (reply.Trace.Thinned)
+                    Value("Terrain dots", reply.Trace.Count + " of " + reply.Trace.Total + " retained");
                 Value("Low / high", M(s.Low) + " / " + M(s.High) + " m");
                 if (s.Code == StandingFailure.None)
                 {
@@ -195,15 +200,25 @@ namespace Scrapyard.Engine.Authoring
             else if (s.Limit == StandingLimit.DynamicSink) Details.Message("Dynamic grid · negative offset ignored", MeterColours.Warning);
             else if (s.Limit == StandingLimit.Burial) Details.Message("Minimum burial limits the bottom", MeterColours.Warning);
             var wheels = reply.Wheels;
-            if (wheels == null || wheels.Total == 0) return;
-            int grid = 0, terrain = 0;
-            foreach (var wheel in wheels.Readings)
+            if (!draft.SurveyAvailable || wheels.Total == 0) return;
+            int grid = 0, terrain = 0, gaps = 0;
+            double gap = double.PositiveInfinity;
+            for (int i = 0; i < wheels.Readings.Count; i++)
             {
-                if (wheel.Hit?.Kind == SurfaceKind.Grid) grid++;
-                else if (wheel.Hit?.Kind == SurfaceKind.Terrain) terrain++;
+                var wheel = draft.Marker(i);
+                if (wheel?.Hit?.Kind == SurfaceKind.Grid) grid++;
+                else if (wheel?.Hit?.Kind == SurfaceKind.Terrain) terrain++;
+                else if (wheel?.Gap != null)
+                {
+                    gap = Math.Min(gap, wheel.Gap.Value);
+                    gaps++;
+                }
             }
             Value("Wheel hits", (grid + terrain) + "/" + wheels.Total + " · grid " + grid + " · terrain " + terrain);
-            if (wheels.Incomplete || grid + terrain < wheels.Total)
+            if (wheels.Readings.Count < wheels.Total)
+                Value("Wheels checked", wheels.Readings.Count + " of " + wheels.Total);
+            if (gaps > 0) Value("Gap at probes", M(gap) + " m min · " + gaps + " confirmed");
+            if (wheels.Incomplete || grid + terrain + gaps < wheels.Total)
                 Details.Message("Partial or unresolved wheel support", MeterColours.Warning);
         }
     }

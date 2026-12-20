@@ -40,13 +40,17 @@ namespace Scrapyard.Engine.Authoring
             return body;
         }
 
-        internal bool Stationary(bool spin)
+        public bool Stationary(bool spin, MotionTrace trace = null)
         {
             MatrixD rigid;
-            if (!PiecePose.Rigid(World, out rigid) || !Linear.IsValid() || !Angular.IsValid() ||
-                Linear.LengthSquared() > 0.01) return false;
-            if (!spin) return Angular.LengthSquared() <= 0.0001;
-            return PiecePose.Unit(Axle) && Vector3D.Cross(Angular, Axle).LengthSquared() <= 0.0001;
+            if (!PiecePose.Rigid(World, out rigid)) return MotionTrace.Fail(trace, MotionFailure.InvalidPose);
+            if (!Linear.IsValid() || !Angular.IsValid()) return MotionTrace.Fail(trace, MotionFailure.InvalidVelocity);
+            if (Linear.LengthSquared() > 0.01)
+                return MotionTrace.Fail(trace, MotionFailure.LinearSpeed, Linear.Length(), 0.1);
+            if (spin && !PiecePose.Unit(Axle)) return MotionTrace.Fail(trace, MotionFailure.InvalidAxle);
+            var rotation = spin ? Vector3D.Cross(Angular, Axle) : Angular;
+            return rotation.LengthSquared() <= 0.0001 || MotionTrace.Fail(trace,
+                spin ? MotionFailure.OffAxisSpeed : MotionFailure.AngularSpeed, rotation.Length(), 0.01);
         }
     }
 
@@ -196,56 +200,67 @@ namespace Scrapyard.Engine.Authoring
             return new GroundMotion(this, members);
         }
 
-        internal static bool Close(MatrixD a, MatrixD b)
+        internal static bool Close(MatrixD a, MatrixD b, MotionTrace trace = null)
         {
-            return Vector3D.Distance(a.Translation, b.Translation) <= Metres &&
-                Vector3D.Distance(a.Forward, b.Forward) <= Direction && Vector3D.Distance(a.Up, b.Up) <= Direction;
+            double delta = Vector3D.Distance(a.Translation, b.Translation);
+            if (!(delta <= Metres)) return MotionTrace.Fail(trace, MotionFailure.Translation, delta, Metres);
+            delta = Vector3D.Distance(a.Forward, b.Forward);
+            if (!(delta <= Direction)) return MotionTrace.Fail(trace, MotionFailure.Forward, delta, Direction);
+            delta = Vector3D.Distance(a.Up, b.Up);
+            return delta <= Direction || MotionTrace.Fail(trace, MotionFailure.Up, delta, Direction);
         }
 
         // Check a retained pose either against a fresh full snapshot or
         // against the lightweight reader between snapshots.
-        internal bool Matches(IGroundReader reader, LiveGroup group = null)
+        internal bool Matches(IGroundReader reader, LiveGroup group = null, MotionTrace trace = null)
         {
+            if (trace != null) trace.Member = _ids[_reference];
             GroundBody reference;
             if (group != null)
             {
-                if (group.Grids.Count != _ids.Length) return false;
+                if (group.Grids.Count != _ids.Length) return MotionTrace.Fail(trace, MotionFailure.Membership);
                 reference = GroundBody.From(group.Grids[_reference]);
             }
-            else if (!reader.Read(_ids[_reference], null, out reference)) return false;
+            else if (!reader.Read(_ids[_reference], null, out reference)) return MotionTrace.Fail(trace, MotionFailure.Read);
             var anchor = _members[_reference].World;
-            if (!reference.Stationary(false) || !Close(anchor, reference.World)) return false;
+            if (!reference.Stationary(false, trace) || !Close(anchor, reference.World, trace)) return false;
             MatrixD world = PiecePose.Relative(anchor, _world) * reference.World;
-            if (!Close(_world, world) || !SameBox(_box, _world, _box, world)) return false;
+            if (!Close(_world, world, trace) || !SameBox(_box, _world, _box, world, trace)) return false;
             var bounds = _fixed;
             bool wheels = false;
             for (int i = 0; i < _members.Length; i++)
             {
-                if (group != null && group.Grids[i].Id != _ids[i]) return false;
+                if (trace != null) trace.Member = _ids[i];
+                if (group != null && group.Grids[i].Id != _ids[i]) return MotionTrace.Fail(trace, MotionFailure.Membership);
                 if (i == _reference) continue;
                 var saved = _members[i];
                 GroundBody now;
                 if (group != null) now = GroundBody.From(group.Grids[i]);
-                else if (!reader.Read(_ids[i], saved.Wheel, out now)) return false;
-                if (!now.Stationary(saved.Wheel.HasValue)) return false;
+                else if (!reader.Read(_ids[i], saved.Wheel, out now)) return MotionTrace.Fail(trace, MotionFailure.Read);
+                if (!now.Stationary(saved.Wheel.HasValue, trace)) return false;
                 if (!saved.Wheel.HasValue)
                 {
                     if (_localBoxes[i].HasValue && !SameBox(_localBoxes[i].Value, saved.World,
-                        _localBoxes[i].Value, now.World)) return false;
-                    if (!Close(saved.World, now.World) ||
-                        !Close(PiecePose.Relative(anchor, saved.World), PiecePose.Relative(reference.World, now.World)))
+                        _localBoxes[i].Value, now.World, trace)) return false;
+                    if (!Close(saved.World, now.World, trace) ||
+                        !Close(PiecePose.Relative(anchor, saved.World), PiecePose.Relative(reference.World, now.World), trace))
                         return false;
                     continue;
                 }
-                if (now.Wheel != saved.Wheel || saved.Axis != now.Axis || saved.Cells != now.Cells ||
-                    Vector3D.Distance(saved.Hub, now.Hub) > Metres ||
-                    Vector3D.Distance(saved.Axle, now.Axle) > Direction) return false;
+                if (now.Wheel != saved.Wheel || saved.Axis != now.Axis || saved.Cells != now.Cells)
+                    return MotionTrace.Fail(trace, MotionFailure.WheelShape);
+                double delta = Vector3D.Distance(saved.Hub, now.Hub);
+                if (delta > Metres) return MotionTrace.Fail(trace, MotionFailure.Hub, delta, Metres);
+                delta = Vector3D.Distance(saved.Axle, now.Axle);
+                if (delta > Direction) return MotionTrace.Fail(trace, MotionFailure.Axle, delta, Direction);
                 var before = PiecePose.Relative(anchor, saved.World);
                 var after = PiecePose.Relative(reference.World, now.World);
-                if (Vector3D.Distance(Vector3D.Transform((Vector3D)saved.Cells.Center, before),
-                    Vector3D.Transform((Vector3D)now.Cells.Center, after)) > Metres ||
-                    Vector3D.Distance(Vector3D.TransformNormal(saved.Axis, before),
-                    Vector3D.TransformNormal(now.Axis, after)) > Direction) return false;
+                delta = Vector3D.Distance(Vector3D.Transform((Vector3D)saved.Cells.Center, before),
+                    Vector3D.Transform((Vector3D)now.Cells.Center, after));
+                if (delta > Metres) return MotionTrace.Fail(trace, MotionFailure.RelativeHub, delta, Metres);
+                delta = Vector3D.Distance(Vector3D.TransformNormal(saved.Axis, before),
+                    Vector3D.TransformNormal(now.Axis, after));
+                if (delta > Direction) return MotionTrace.Fail(trace, MotionFailure.RelativeAxle, delta, Direction);
 
                 // Tracked pieces always use their authored boxes. On a live
                 // paste, rotation of the wheel's square cells can change the
@@ -253,10 +268,11 @@ namespace Scrapyard.Engine.Authoring
                 if (!_live) continue;
                 wheels = true;
                 var current = WheelBox(now, world);
-                if (_static && !NearBox(WheelBox(saved, _world), current)) return false;
+                if (_static && !NearBox(WheelBox(saved, _world), current, trace, MotionFailure.StaticWheelBounds)) return false;
                 bounds.Include(current);
             }
-            return !wheels || NearBox(new BoundingBoxD(_box.Min, _box.Max), bounds);
+            if (trace != null) trace.Member = _ids[_reference];
+            return !wheels || NearBox(new BoundingBoxD(_box.Min, _box.Max), bounds, trace, MotionFailure.Footprint);
         }
 
         private static BoundingBoxD WheelBox(GroundBody body, MatrixD world)
@@ -273,14 +289,17 @@ namespace Scrapyard.Engine.Authoring
             return result;
         }
 
-        private static bool NearBox(BoundingBoxD a, BoundingBoxD b)
+        private static bool NearBox(BoundingBoxD a, BoundingBoxD b, MotionTrace trace, MotionFailure reason)
         {
             for (int i = 0; i < 8; i++)
-                if (!(Vector3D.Distance(a.GetCorner(i), b.GetCorner(i)) <= Metres)) return false;
+            {
+                double delta = Vector3D.Distance(a.GetCorner(i), b.GetCorner(i));
+                if (!(delta <= Metres)) return MotionTrace.Fail(trace, reason, delta, Metres);
+            }
             return true;
         }
 
-        internal static bool SameBox(BoundingBox original, MatrixD from, BoundingBox current, MatrixD to)
+        internal static bool SameBox(BoundingBox original, MatrixD from, BoundingBox current, MatrixD to, MotionTrace trace = null)
         {
             var a = new BoundingBoxD(original.Min, original.Max);
             var b = new BoundingBoxD(current.Min, current.Max);
@@ -288,9 +307,11 @@ namespace Scrapyard.Engine.Authoring
             {
                 var x = a.GetCorner(i);
                 var y = b.GetCorner(i);
-                if (!(Vector3D.Distance(x, y) <= Metres &&
-                    ((from.Translation - to.Translation) + (Vector3D.TransformNormal(x, from) -
-                    Vector3D.TransformNormal(y, to))).Length() <= Metres)) return false;
+                double delta = Vector3D.Distance(x, y);
+                if (!(delta <= Metres)) return MotionTrace.Fail(trace, MotionFailure.LocalCorner, delta, Metres);
+                delta = ((from.Translation - to.Translation) + (Vector3D.TransformNormal(x, from) -
+                    Vector3D.TransformNormal(y, to))).Length();
+                if (!(delta <= Metres)) return MotionTrace.Fail(trace, MotionFailure.WorldCorner, delta, Metres);
             }
             return true;
         }

@@ -53,7 +53,9 @@ namespace Scrapyard.Engine.Authoring
         public bool Visible => _binding.Bound && !_binding.Temporary && View != null;
         public bool Review { get; private set; }
         public GroundDecision Decision { get; private set; }
-        public WheelReading Marker(int index) => _binding.Marker(index);
+        internal bool SurveyAvailable => Snapshot?.Status == GroundStatus.Ready && Snapshot.Wheels != null;
+        internal int VisibleMarkers => SurveyAvailable ? _binding.VisibleMask : 0;
+        public WheelReading Marker(int index) => SurveyAvailable ? _binding.Marker(index) : null;
 
         // An adjustment can arrive before the previous result was drawn.
         // Carry the gate to the new view, including recovery from rejection.
@@ -65,12 +67,14 @@ namespace Scrapyard.Engine.Authoring
         }
 
         // Called every simulation update, even while the tool is hidden.
-        public void Observe()
+        public void Observe() => Observe(null);
+
+        public void Observe(MotionTrace trace)
         {
             if (!_binding.Bound) return;
             try
             {
-                if (_binding.Check()) return;
+                if (_binding.Check(trace)) return;
             }
             catch { Moved(); throw; }
             Moved();
@@ -278,7 +282,11 @@ namespace Scrapyard.Engine.Authoring
                 _anchor.SamePlacement(reply.Anchor, displayed.Standing, reply.Standing);
 
             // A stale revision can recover an offset, never a new pose anchor.
-            if (stale && _binding.Temporary) _binding.Stop();
+            if (stale)
+            {
+                _binding.ForgetSurvey();
+                if (_binding.Temporary) _binding.Stop();
+            }
             if (!stale && reply.MemberWheels != null)
             {
                 var a = reply.Anchor;

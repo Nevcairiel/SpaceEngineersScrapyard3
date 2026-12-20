@@ -13,10 +13,12 @@ namespace Scrapyard.Engine.Authoring
             Completed?.Invoke(work.Author.Owner.Id, new GroundReply(work.Request.Number, status, detail));
         }
 
+        public MotionTrace Observation { get; set; }
+
         private void Observe(Author author)
         {
             var target = author.Kept;
-            if (target == null || target.Moved || target.Current.Motion.Matches(_selection.World)) return;
+            if (target == null || target.Moved || target.Current.Motion.Matches(_selection.World, null, Observation)) return;
             target.Moved = true;
             NotifyLoss(author, target, SelectionLoss.Moved);
         }
@@ -35,9 +37,11 @@ namespace Scrapyard.Engine.Authoring
             var work = author.Pending;
             if (author.Kept != null)
             {
+                if (Observation != null) Observation.Member = author.Kept.Identity.Reference;
                 var cause = Loss(author.Kept);
                 if (cause != SelectionLoss.None)
                 {
+                    MotionTrace.Fail(Observation, MotionFailure.Watch);
                     Drop(author, cause);
                     if (work != null && !work.Picking) Fail(work, GroundStatus.Lost);
                 }
@@ -75,6 +79,7 @@ namespace Scrapyard.Engine.Authoring
                     try { Sweep(author); }
                     catch (Exception ex)
                     {
+                        MotionTrace.Fail(Observation, MotionFailure.Exception);
                         Revoke(author.Owner.Id);
                         Fault?.Invoke(ex);
                     }

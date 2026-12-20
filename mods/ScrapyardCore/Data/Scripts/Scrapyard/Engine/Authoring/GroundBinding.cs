@@ -15,6 +15,14 @@ namespace Scrapyard.Engine.Authoring
 
         internal GroundBinding(IGroundReader reader) { _reader = reader; }
 
+        internal int VisibleMask => _visible;
+
+        internal void ForgetSurvey()
+        {
+            _wheels = null;
+            _visible = 0;
+        }
+
         internal bool Bound => _watch != null;
         internal bool Temporary { get; private set; }
 
@@ -34,8 +42,7 @@ namespace Scrapyard.Engine.Authoring
             _watch = null;
             Temporary = false;
             _motion = null;
-            _wheels = null;
-            _visible = 0;
+            ForgetSurvey();
             watch?.Stop();
         }
 
@@ -56,12 +63,13 @@ namespace Scrapyard.Engine.Authoring
                 ? _wheels.Readings[index] : null;
         }
 
-        internal bool Check()
+        internal bool Check(MotionTrace trace = null)
         {
             bool current = false;
             try
             {
-                if (_watch == null || !_watch.Current || !_motion.Matches(_reader)) return false;
+                if (_watch == null || !_watch.Current) return MotionTrace.Fail(trace, MotionFailure.Watch);
+                if (!_motion.Matches(_reader, null, trace)) return false;
                 for (int i = 0; _visible != 0 && i < _wheels.Readings.Count; i++)
                 {
                     var mark = Marker(i);
@@ -73,7 +81,12 @@ namespace Scrapyard.Engine.Authoring
                     catch (Exception) { _visible &= ~(1 << i); }
                 }
                 current = _watch.Current;
-                return current;
+                return current || MotionTrace.Fail(trace, MotionFailure.Watch);
+            }
+            catch
+            {
+                MotionTrace.Fail(trace, MotionFailure.Exception);
+                throw;
             }
             finally { if (!current) Stop(); }
         }

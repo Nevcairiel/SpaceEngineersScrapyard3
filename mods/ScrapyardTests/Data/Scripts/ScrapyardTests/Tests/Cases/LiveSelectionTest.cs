@@ -24,7 +24,7 @@ namespace Scrapyard.Tests.Cases
 {
     // Test-owned grids on the EarthLike sites that Site lays out. Only caller authentication
     // is supplied. Ray casts, block reads, gravity, links and watches are real.
-    public sealed class LiveSelectionTest : IGameTest, IAbandonableGameTest
+    public sealed partial class LiveSelectionTest : IGameTest, IAbandonableGameTest
     {
         public string Name => "live-selection";
         public int TimeoutTicks => 710;
@@ -85,7 +85,9 @@ namespace Scrapyard.Tests.Cases
                     Require(_service.Count == 0, "Closed parent retained");
                 }
                 if (context.Tick >= 315 && context.Tick <= 455) ParkedCopy("dirt", context.Tick - 315);
+                if (context.Tick >= 480 && context.Tick <= 600) LoadedWheel(context.Tick - 480);
                 if (context.Tick == 456) SelectedWheelSpin();
+                if (context.Tick >= 457 && context.Tick <= 464) ObserveDirt(context.Tick);
                 if (context.Tick >= 465 && context.Tick <= 605) ParkedCopy("cart", context.Tick - 465);
                 if (context.Tick > 605 && context.Tick <= 635) MovedCart(context.Tick - 605);
                 if (context.Tick >= 636 && context.Tick <= 656) DeliverGround(false, context.Tick - 636);
@@ -306,6 +308,37 @@ namespace Scrapyard.Tests.Cases
             Require(_groundCopy == "GroundOffset=\"0.25\"", "Wheel spin wrote again");
             MyLog.Default.WriteLineAndConsole("ScrapyardTests: live-selection Ground selected dirt wheel turned," +
                 " fixed hub, six markers retained");
+        }
+
+        private void ObserveDirt(int tick)
+        {
+            // Check the client before a server notification can hide the trial.
+            var client = new MotionTrace { Member = _reply.Identity.Reference };
+            var server = new MotionTrace();
+            _ground.Observation = server;
+            try
+            {
+                try { _draft.Observe(client); }
+                finally { _ground.Update(); }
+            }
+            finally
+            {
+                _ground.Observation = null;
+                LogObservation(tick, "client", client, _draft.Visible);
+                LogObservation(tick, "server", server, _lost == SelectionLoss.None);
+            }
+            Require(_groundCopy == "GroundOffset=\"0.25\"", "Dirt observation wrote again");
+            if (tick == 464)
+                MyLog.Default.WriteLineAndConsole("ScrapyardTests: live-selection dirt 457-464 client visible=" +
+                    _draft.Visible + " server loss=" + _lost);
+        }
+
+        private void LogObservation(int tick, string observer, MotionTrace trace, bool retained)
+        {
+            if (trace.Reason == MotionFailure.None && !retained) return;
+            MyLog.Default.WriteLineAndConsole("ScrapyardTests: live-selection dirt tick=" + tick +
+                " observer=" + observer + " source=" + _reply.Identity.Source + " member=" + trace.Member +
+                " reference=" + _reply.Identity.Reference + " reason=" + trace.Reason + " value=" + trace.Value + " limit=" + trace.Limit);
         }
 
         private void MovedCart(int tick)
@@ -794,6 +827,10 @@ namespace Scrapyard.Tests.Cases
             Vehicle(station, "cart");
             Plate("slope", Site(3), 1.05, 2, false);
             Vehicle(Site(27), "dirt");
+            var deck = Site(29);
+            Plate("test-deck", deck, 12, 12, true);
+            deck.Translation += deck.Up * 12.25;
+            Vehicle(deck, "loaded");
             Plate("half", Site(28), -0.20, 6, true);
             Plate("mixed", Site(28), 1.05, 2, false);
         }
