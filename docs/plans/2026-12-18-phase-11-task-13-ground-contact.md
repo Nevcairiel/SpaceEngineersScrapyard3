@@ -1,9 +1,14 @@
 # Phase 11, Task 13 — Ground contact
 
-Step 4 plan `f78bc22` and Step 4a implementation `b856d3c` on master.
-On 19 December 2026 Hendrik approved extending the planned native
-paste protection to Measure. The [shared guard](#shared-native-paste-protection)
-belongs to Step 4c.
+**20 December 2026 · Next is [4d world drawing and wheel motion](#4d-world-drawing-and-wheel-motion).**
+The [handoff](2026-12-15-phase-11-handoff.md#start-here--step-4d)
+identifies the first diagnostic and the remaining acceptance checks.
+Step 4 is complete through 4c on local `master`. The plan is `f78bc22`,
+the 4a input rules are `b856d3c`, the 4b probe and plan amendment are
+`f6c7b74` and the 4c controls and HUD are `d67aeaf`. Hendrik approved
+the [shared guard](#shared-native-paste-protection) for Measure and
+Ground on 19 December.
+
 The original plan landed in `bddfd3b`, Step 1 in `59bf14b` and the
 local adjustment plan in `b1d56a0`. Steps 2 and 3 are complete through
 `f3e211c`. Keep their planner, delivery and wheel guarantees below.

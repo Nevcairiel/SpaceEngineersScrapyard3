@@ -1,28 +1,130 @@
 # Scrapyard handoff — Phase 11
 
-**19 December 2026 · Phase 11, Task 13 · Resume at step 4c.**
-Hendrik approved the [Step 4 plan](2026-12-18-phase-11-task-13-ground-contact.md#4-integrate-controls-and-drawing)
-and [Step 4a implementation](#step-4a--engine-input-rules-and-tests).
-Both are committed on local `master` as `f78bc22` and `b856d3c`.
-The last push was through `77ba06e`. No Workshop update was published.
+**20 December 2026 · Phase 11, Task 13 · Resume at step 4d.**
+Hendrik approved [4c controls and HUD](2026-12-18-phase-11-task-13-ground-contact.md#4c-controls-and-hud)
+under the [Step 4 plan](2026-12-18-phase-11-task-13-ground-contact.md#4-integrate-controls-and-drawing) (`f78bc22`).
+Step 4c code and tests landed on `master` in `d67aeaf`, followed by
+this documentation commit. The Unlisted core remains at build 16.
+No Workshop update was published. Both Torch servers are stopped.
 
-**Keep handheld Ground disabled until its input checks and controls
-are ready.** The session still offers only Measure. Typed `/sy ground`
-works without the item.
-The last tested local meter was build 20 and the Unlisted core was
-build 16. The earlier multiplayer Ground probe was a separate timing
-diagnostic. Both Torch servers are stopped.
+**New session.** Check `git status -sb` and `git log -3 --oneline`
+before starting. The [working agreement](#working-agreement)
+applies to 4d. The plan is approved and implementation has not started.
+
+## Start here — Step 4d
+
+**Instrument the unexplained `Moved` notice first.** The original
+failure is in `../SY-Phase11-Work/Task13/Step2d/RegressionFollowup/Suite-20261219-092343/Keen-current.txt`.
+Search for `Lost spinning wheel at 2 Moved` at 09:25:21.0862. This
+was the selected dirt rover. The later 5 cm cart move is intentional.
+
+1. In [LiveSelectionTest](../../mods/ScrapyardTests/Data/Scripts/ScrapyardTests/Tests/Cases/LiveSelectionTest.cs),
+   `SelectedWheelSpin()` turns the wheel a quarter turn at a fixed hub
+   on tick 456 and restores angular velocity before physics. Observe
+   the dirt rover on ticks 457–464 before the cart test starts at 465.
+2. Capture the first failed condition in
+   [GroundBinding.Check](../../mods/ScrapyardCore/Data/Scripts/Scrapyard/Engine/Authoring/GroundBinding.cs)
+   or [GroundMotion.Matches](../../mods/ScrapyardCore/Data/Scripts/Scrapyard/Engine/Authoring/GroundMotion.cs)
+   separately on client and server. Record the typed reason, tick,
+   observer, source, member, measurement and limit. Distinguish watch
+   loss, failed reads and exceptions from measured motion.
+3. Use the [isolated suite](#evidence-and-player-testing). If the
+   failure does not recur, record the clean interval. Preserve existing
+   tolerances. A threshold change needs separate approval.
+
+Follow [4d world drawing and wheel motion](2026-12-18-phase-11-task-13-ground-contact.md#4d-world-drawing-and-wheel-motion)
+for the tracked and pasted rover comparison, 120 ticks of loaded wheel
+spin, stale survey recovery and unresolved support. Exempt pure axle
+spin only at fixed hubs with unchanged planner geometry. Draw the reference,
+predicted bottom, extrema and wheel leaders. Reserve the actual HUD
+rectangles and keep support loss local to affected markers.
+
+Keep the [Step 4 acceptance checks](2026-12-18-phase-11-task-13-ground-contact.md#acceptance-and-evidence)
+open. Measure host time to usable display for Inspect, adjustment and
+Copy in C (local adjustments) and B (server adjustments), idle and
+queued. Check the silo, rover and deck in daylight, including quick
+spins, marker visibility and mixed input.
+Retain the [Task 12 player checks](#next-steps) and the
+[independently replicated guest check](#open-player-checks) for phase
+closeout.
+
+## Step 4c — Controls and HUD
+
+The local session now offers **Measure and Ground**. Reload switches
+tools. In Ground, left-click a grid to go from Select to Adjust.
+Wheel steps are 0.25 m or 0.01 m with Shift. Shift + left/right click
+raises/lowers by 0.25 m. Looking away keeps the target. Left-click
+rechecks and copies the displayed draft. Right-click clears an idle
+trial or cancels pending handheld work. Typed commands still work
+without the item. A pending typed Ground request pauses both tools
+for up to 600 ticks. See [the controls](2026-12-18-phase-11-task-13-ground-contact.md#using-the-authoring-tool).
+
+- **Native paste.** Both tools pause on entry and through preview
+  removal. Hendrik approved Esc or slot 0 for an attempt with no
+  observed preview. A live grid still blocks input. Require release,
+  a neutral sample, a successful actionable draw and a fresh press.
+  A tracking fault blocks handheld actions for the session and directs
+  the player to chat. A blocked wheel alone cannot swallow the first
+  fresh mouse click. Preserve the [4b wheel reset rule](#step-4b--stock-client-input-probe).
+- **HUD.** A cyan bar marks the tool title and Ground section. Parent
+  and Measured keep their role colours. Each wrapped warning, error or
+  clipboard confirmation has one continuous bar. Controls and ordinary
+  readings have none. Copy keeps Adjust and the step sizes in place,
+  dims unavailable controls and changes Clear to Cancel. `Copying…`
+  uses the confirmation row. Showing the draft again as Requested
+  briefly shifted every reading below it. Keep Requested for genuine
+  server adjustments.
+
+### Step 4c evidence
+
+Use `../SY-Phase11-Work/Task13/Step4/Step4c/` beside the checkout.
+The installed `SY11ControlsCore` in **SY11 Controls Local** matches the
+final `Progress` snapshot. It is a copy, so later checkout edits need
+a fresh local deployment before player tests. This is an offline
+Creative world with autosave off. Use slot 1 and exit without saving. Keep the 4b
+probe world and the original build 20 world separate.
+
+- **Stock client.** See `Bars-player-trials.md` for the sequence across
+  Controls, Bars and Progress. Hendrik confirmed both R switches, strip
+  fit, title bars and Ground error feedback. Measure stayed in parent
+  selection during paste with no parent. With a parent it retained
+  that grid, Child mode and Fixed placement. Ground preserved Select
+  through a held placement click and accepted the next fresh Inspect.
+  Adjust survived right-click, blocked and valid placement, Esc and
+  slot 0. Ctrl+wheel moved the preview. Shift-click worked both ways.
+- **Clipboard.** One regular and one Shift notch while looking away
+  ended at 0.26 m. The real paste matched `GroundOffset="0.26"`.
+  Hendrik noticed flicker on Bars and confirmed two stable copies
+  after the Progress fix. Failed Ctrl+C aimed at empty sky paused the
+  tool and blocked R. Slot 0 restored the draft and a fresh Clear
+  worked. Empty native Paste, physical gamepad and live remaps were
+  not tested. Hendrik prefers to skip remaps.
+- **Automated.** All 22 committed files match
+  `Suite-20261220-012548/changes.sha256`. The clean build, both schema
+  checks, 4,702 unit tests and 46 Torch checks passed. Run
+  `2026-12-20T00:26:29.3343513Z` ended with NEXT at 40 and
+  `2026-12-20T00:29:58.9374747Z` ended with DONE after six more.
+  Keen logged no errors. Torch logged the two known Steam metadata
+  HTTP 400s. The dev configuration was restored. The direct host and
+  loopback guest used simulated input and clipboard delivery.
+- **Review.** Astra's final review passed 250 focused tests. Reinstating
+  the duplicate row caused five failures. The 37 checks in
+  `ReplayProgress/Replay.log` include offline layout comparisons at
+  1920 × 1080 and 3440 × 1440. See `Progress-verified.log` for the
+  hash checks and matching report and log excerpts. The live retest
+  covered Copy and failed native Copy recovery on the final revision.
+  The earlier paste trials ran on Bars.
 
 ## Step 4b — Stock-client input probe
 
 **Decision on 19 December.** Hendrik approved the
 [shared native paste guard](2026-12-18-phase-11-task-13-ground-contact.md#shared-native-paste-protection)
-for Measure as well as Ground in 4c. In the existing build 20,
+for Measure as well as Ground in 4c. In build 20,
 right-clicking during paste switched Measure to Child.
 After returning to From, placing the grid also triggered a pick or
-pick error. The live conflict remains until 4c. Hendrik approved one
-commit for the 4b probe, tests, plan amendment and handoff because
-production code is unchanged.
+pick error. The [4c retest](#step-4c-evidence) passed. Commit `f6c7b74`
+combined the 4b probe, tests, plan amendment and handoff because
+production code was unchanged.
 
 The [probe](../../tests/probes/ScrapyardInputProbe/README.md) recorded
 input, simulation and drawing in **SY11 Input Local**. It has no
@@ -63,30 +165,6 @@ under `../SY-Phase11-Work/Task13/Step4/Step4b/Stock/` are
 The corrected probe passed 13 diagnostic tests. The isolated suite
 `Suite-20261219-174948` passed 4,647 unit tests and 46 Torch checks.
 The probe ran only in the stock client. Astra reviewed the results.
-
-### Later steps
-
-- [4c controls and HUD](2026-12-18-phase-11-task-13-ground-contact.md#4c-controls-and-hud)
-  connects the input rules, paste guard and presentation to the game.
-  A pending typed Ground request already blocks Measure input for up
-  to 600 ticks. The waiting hint is still ahead. Preserve Measure's
-  parent, placement and timing. Check both screen sizes, host timings
-  in C and B and a real clipboard paste under the
-  [acceptance checks](2026-12-18-phase-11-task-13-ground-contact.md#acceptance-and-evidence).
-- [4d drawing and motion](2026-12-18-phase-11-task-13-ground-contact.md#4d-world-drawing-and-wheel-motion)
-  covers stale wheel markers and a lifted wheel without a confirmed gap
-  or hit. Keep the [Task 12 player checks](#next-steps) and the
-  [separate guest check](#open-player-checks) open for phase closeout.
-
-**Investigate the unexplained `Moved` notice.** In the first regression
-run (`Suite-20261219-092343`), the selected dirt rover passed the wheel
-check and reported `Moved` on the next physics tick. The log does not
-identify which limit tripped. The revised test samples a quarter turn
-at a fixed hub with unchanged square bounds and restores angular velocity
-before physics. It leaves ticks 457–464 unobserved. Instrument those
-ticks in `LiveSelectionTest` and log the first failing motion check. Test
-sustained spin under load separately. Exempt axle spin only while the
-hub stays still and planner geometry is unchanged.
 
 ## Step 4a — Engine input rules and tests
 
@@ -402,7 +480,8 @@ Hendrik requested five seconds for handheld errors after trying build
 17. This supersedes the plan's 180 ticks for errors. Copy confirmations
 still use 180 ticks and the Measured preview still uses 1,200 ticks.
 Hendrik saved **SY11 Motion Local**. The meter, slot 1 and four test
-grids were still present. Keep using that save.
+grids were still present. Keep that save for Task 12. Use
+[SY11 Controls Local](#step-4c-evidence) for the 4c baseline.
 
 Hendrik confirmed the five-second red error. When he put the meter
 away, From and Measured stayed visible. Measured cleared at expiry.
@@ -520,6 +599,9 @@ floating labels aligned again. The client configuration showed
 3440 × 1440 at 100% after the test.
 
 ## Next steps
+
+These are deferred Task 12 checks. The current task resumes at
+[Step 4d](#start-here--step-4d).
 
 - Retry cancellation when a pick stays pending long enough to observe.
 - Check hosted play, live promotion and demotion, a direct transfer
@@ -842,10 +924,11 @@ parent. Auto chooses placement only.
   separate details panel at the upper right of the camera viewport.
   Keep Text HUD API out of the dependencies. The parent persists while valid.
   The sand-colored line tracks the existing 1,200-tick Measured lifetime.
-- Left-click acts. Right-click switches Parent and Measure. With a parent set,
-  Shift + right-click in Measure cycles Auto, Fixed and Ground. A new
-  parent resets placement to Auto. Hide Reload until there is another tool.
-- Both interfaces require an explicit parent. Never infer the parent
+- Reload switches tools when both are available. In Measure, left-click
+  acts and right-click switches Parent and Measure. With a parent set,
+  Shift + right-click cycles Auto, Fixed and Ground. A new parent resets
+  placement to Auto. Ground has [its own controls](#step-4c--controls-and-hud).
+- Both Measure interfaces require an explicit parent. Never infer the parent
   from support. A client checks equip state before handheld picks
   and clipboard writes. The server independently checks session,
   ownership and access. A parent request can finish silently after unequip.
@@ -855,6 +938,9 @@ parent. Auto chooses placement only.
   still reply privately. Say `Sent to clipboard`. Only a paste proves delivery.
 
 ## Tested baseline
+
+For the current Task 13 build see [Step 4c evidence](#step-4c-evidence).
+The following records the earlier measurement and Workshop baselines.
 
 [Task 11 single measurements](../Scrapyard-Implementation-Notes.md#task-11-single-measurements-with-helper-blocks)
 landed in `66ce655` (code and tests) and `8d15676` (documentation).

@@ -2217,19 +2217,20 @@ over 240 KiB is refused in full.
   ambiguous IDs with the mod ID and quote IDs containing spaces.
   See [inspecting XML](Content-XML.md#inspect-a-loaded-world).
 
-**Authoring commands.** The meter and chat support single measurements.
-Ground inspection, Loot and Processing remain planned.
+**Authoring commands.** The meter and chat support single measurements
+and Ground inspection. Loot and Processing remain planned.
 
 - **[SY Authoring Tool](Content-XML.md#use-the-sy-authoring-tool).**
   An admin can request one non-craftable meter with `/sy tool`.
   Creative admins can equip it directly. Hide the menu entry from
   non-admins and check permissions independently of possession.
-  Left-click the parent in Parent mode, then each child in Measure. Right-click
+  Reload switches between Measure and Ground. In Measure, left-click
+  the parent in Parent mode, then each child in Measure. Right-click
   switches modes. Shift + RMB cycles Auto, Fixed and Ground for that
   parent. Chat and the tool share the selected parent. Support determines
   placement only. The strip shows the next action and the details
   panel shows the result. Re-equipping restores the mode without
-  repeating an action. Reload stays hidden until a second tool ships.
+  repeating an action. Both tools pause during native grid paste.
 - **Measure** one piece relative to another. Exportable pairs return
   a paste-ready `Pinned` element. Fixed placement uses `Offset`, `Forward` and `Up`.
   Ground placement uses `OnGround="true"`, horizontal `Offset` and `Yaw`.
@@ -2316,8 +2317,11 @@ Ground inspection, Loot and Processing remain planned.
   Paste one pin into the intended slot before measuring another child.
   For a line, measure the first panel and specify `Direction` and the
   edge gap using the existing line rules (§4.2).
-- **Ground contact.** Draw terrain samples and preview the standing
-  height for a trial `GroundOffset` without moving the piece.
+- **Ground contact.** [Ground](plans/2026-12-18-phase-11-task-13-ground-contact.md#using-the-authoring-tool)
+  predicts standing height for a trial `GroundOffset` without moving
+  the piece. The HUD shows the draft and Copy rechecks it on the server.
+  Drawing terrain samples and live wheel support in the world remains
+  part of [Step 4d](plans/2026-12-18-phase-11-task-13-ground-contact.md#4d-world-drawing-and-wheel-motion).
 - **Loot authoring.** Copy a selector for the aimed block. Highlight
   eligible inventory blocks and show where more than one rule matches.
 - **Processing preview.** Show which blocks would be removed or have

@@ -7374,6 +7374,14 @@ for the comparison with build 19.
 
 ## Phase 11 Task 13 — Ground contact
 
+The [4c checkpoint](plans/2026-12-15-phase-11-handoff.md#step-4c-evidence)
+records the tested controls, clipboard and native paste behaviour on
+the local build. The [next diagnostic](plans/2026-12-15-phase-11-handoff.md#start-here--step-4d)
+covers the unobserved physics ticks after the selected wheel turns.
+The [Task 13 plan](plans/2026-12-18-phase-11-task-13-ground-contact.md#decision-after-the-multiplayer-probe)
+explains when the client can adjust locally and when the server must
+handle adjustments. Copy always requires a fresh server check.
+
 ### Step 1. Predict placement and observe wheels
 
 The full planner and the inspection share the same two passes over the

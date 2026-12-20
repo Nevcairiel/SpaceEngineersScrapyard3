@@ -137,7 +137,8 @@ attach the grids. Auto chooses placement and keeps your chosen parent.
    inventory. Open **G → Character Tools**, put **SY Authoring Tool**
    on the toolbar and equip it. Creative admins can use the shortcut
    directly. The command gives you one meter and refuses a duplicate.
-2. In **Select Parent Grid**, aim at the parent and left-click.
+2. If the title is **Ground**, use **Reload** to switch to **Measure**.
+   In **Select Parent Grid**, aim at the parent and left-click.
    If the strip says **Measure Child Grid**, right-click first.
    Check the pale blue **Parent** label and the **[P] Parent** tag on the grid.
 3. Aim at a separate child and left-click. Check the name beside the
@@ -166,6 +167,11 @@ the heading. The details panel still shows the last result.
 
 Selecting a new parent resets placement to Auto. If you see **No parent**,
 right-click to return to **Select Parent Grid** and select one.
+
+The separate **Ground** tool previews one piece's `GroundOffset`.
+Use **Measure** with **GROUND** placement for a child pin. Both tools
+pause during grid paste. After placement or dismissal, release the
+controls and wait for the action strip to return before clicking again.
 
 After a handheld pick, look just below the details. Red errors stay
 for about five seconds and green copy confirmations for about three.
