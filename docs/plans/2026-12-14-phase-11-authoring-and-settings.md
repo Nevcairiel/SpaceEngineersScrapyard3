@@ -1471,9 +1471,12 @@ earlier one. Do not roll loot or claim a match guarantees a fill.
 
 Round-trip the selector through the content reader. Check an inventory
 block on a multi-block subgrid, an ambiguous hit that must not copy,
-a non-inventory block, an unmatched subtype and the example small
-cargo container matched by two `BasicLoot` rules. Verify inventories
-and pending loot are unchanged.
+a non-inventory block and an unmatched subtype. Verify that each
+example small cargo container matches one `BasicLoot` rule. Use a
+separate test fixture with an additional wildcard rule for the
+two-rule overlap. Keep the example content, inventories and pending
+loot unchanged. See the [Task 14 plan](2026-12-20-phase-11-task-14-loot-authoring.md)
+for the selector and preview checks.
 
 ### Task 15 — Prefab processing preview
 
