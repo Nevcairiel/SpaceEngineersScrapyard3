@@ -430,8 +430,9 @@ namespace Scrapyard.Game.Tracking
         }
 
         /// <summary>
-        /// Whether a part of an own split, or what is left of its original or of a stripped
-        /// grid, is ownable. It
+        /// Whether a block of the grid has an owner. A grid that loses its last one was
+        /// stripped (<see cref="ClusterTable.SetOwned"/>). For a part of an own split and for
+        /// what is left of its original it also says whether the grid is ownable. That
         /// stands on the spawn having given every block that can have an owner one, so the
         /// spawn's owner must be a real identity: with owner 0 the spawn sets no owner (the
         /// blocks keep the prefab's, which the world rarely has), with the world's

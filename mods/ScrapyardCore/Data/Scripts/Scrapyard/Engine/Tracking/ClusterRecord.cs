@@ -17,7 +17,7 @@ namespace Scrapyard.Engine.Tracking
         /// <summary>The key of the piece's structure.</summary>
         public string Structure;
 
-        /// <summary>It has a block that can have an owner.</summary>
+        /// <summary>It has a block that can have an owner, and has not been stripped of its owners.</summary>
         public bool Ownable;
 
         /// <summary>A player owns a block of it. Not saved: the world says it again at load.</summary>

@@ -11,7 +11,8 @@ namespace Scrapyard.Engine.Tracking
     /// and where clusters have ended of late. It also holds the engine's clock, a count of
     /// updates that is saved with the table.
     /// <para>
-    /// A grid counts when it has a block that can have an owner and no player owns one. A
+    /// A grid counts when it has a block that can have an owner and no player owns one. One
+    /// stripped of its owners no longer counts (<see cref="SetOwned"/>). A
     /// cluster counts while a grid of it counts, and ends, for good, when none does and it
     /// is no longer being placed. In a cluster that never had an ownable grid every grid
     /// counts (design §5.1).
@@ -279,7 +280,7 @@ namespace Scrapyard.Engine.Tracking
 
         /// <summary>
         /// Whether a block of the grid has an owner. A grid that had one and has none any
-        /// more was stripped: nothing on it can be claimed, so it stops counting for good.
+        /// more was stripped and stops counting for good, even if a block is welded back.
         /// One never seen with an owner is left as it is: its owners may not be known yet,
         /// or the world was loaded without any. An owner does not make a grid ownable.
         /// </summary>

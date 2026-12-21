@@ -810,6 +810,8 @@ namespace Scrapyard.Tests.Cases
         // Ends what may still run, so that nothing arrives after the sweep. Returns how many grids were left.
         private int CleanUp()
         {
+            // First, so that no failure below can leave the mark in the game's prefab.
+            Unmark();
             foreach (Shot shot in _shots)
                 shot.Job.Cancel();
             foreach (ClusterTracker tracker in _trackers)
@@ -817,7 +819,6 @@ namespace Scrapyard.Tests.Cases
             foreach (SpawnRunner runner in _runners)
                 runner.Unload();
             ReturnHeld();
-            Unmark();
             return Sweep();
         }
 
