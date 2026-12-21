@@ -48,8 +48,12 @@ Typed Inspect still reports the outcome and any warning in private chat.
   This is an explicit choice for the next build. For example, scan A
   with BasicLoot, aim at B, scroll once and click to use BasicLoot on
   B. A click alone never carries A’s key to B. Further notches step
-  through the list. With no valid paste scan, start at the first key
-  for wheel up or the last for wheel down. Wrap both ways. A single
+  through the list. **Amended after review, 21 December.** The wheel
+  still starts at the last paste scan’s key once that scan is gone, for
+  example after an edit. Tracked scans do not change it. Explicit Clear,
+  reset, disconnect, demotion, identity change or unload forgets it.
+  Without one, start at the first key for wheel up or the last for
+  wheel down. Wrap both ways. A single
   set is selectable. Explain an empty list.
 - While visible, the picker hides the previous result and markers.
   Browsing never scans, writes the clipboard or resets hidden time.
@@ -89,8 +93,8 @@ under the same rules.
 ### Input and drawing
 
 Use existing wheel samples and conflict guards. Accumulate fractional
-notches. The first whole notch opens the picker. With a valid paste
-scan this requests zero steps from its key. Apply the remaining signed
+notches. The first whole notch opens the picker. With a remembered
+paste key this requests zero steps from it. Apply the remaining signed
 steps in order, even within that first batch. Discard conflicting
 batches in either order. Reset partial input on focus, mode, binding,
 unit or wheel discontinuity. Ignore scrolling during Inspect, typing,

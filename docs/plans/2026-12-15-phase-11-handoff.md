@@ -47,7 +47,8 @@ for the final Step 4 behaviour.
   visible until the next Loot action, mode change or exit. Handheld
   feedback goes to the HUD. Typed commands use private chat.
 - The wheel selects **Loot rules** for an untracked build. The first
-  notch after a valid paste scan reselects its key. Further notches
+  notch reselects the last paste scan's key, even after that scan is
+  gone. `/sy loot clear` or a lost connection forgets it. Further notches
   cycle sets. An explicit choice wins on the same paste. A click
   alone can reuse a key only on the same live group. Tracked pieces
   always use their effective rules. Typed previews of pastes still

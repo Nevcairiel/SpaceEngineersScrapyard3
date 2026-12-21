@@ -374,8 +374,10 @@ Switch to **Preview**. Aim at any block on the build, including armour.
 While a paste scan is valid, click again to reuse its rules on the same
 group. To use them on a different paste, scroll **one notch** in either
 direction to reselect the last set, then click. Further notches change
-the set, even on the original paste. Cycle through Inspect to cancel
-browsing and return to the last valid scan.
+the set, even on the original paste. The wheel also starts at the last
+set after you edit the paste and the scan disappears. It forgets the set
+on `/sy loot clear`, a reconnect or lost admin access. Cycle through
+Inspect to cancel browsing and return to the last valid scan.
 
 In chat, use `/sy loot preview` or `/sy loot overlaps` for a tracked
 piece. For a paste, name the set every time, for example
