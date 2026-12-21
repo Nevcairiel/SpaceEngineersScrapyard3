@@ -22,6 +22,9 @@ namespace Scrapyard.Engine.Tracking
 
         /// <summary>A player owns a block of it. Not saved: the world says it again at load.</summary>
         public bool Claimed;
+
+        /// <summary>It has been seen with an owner, of whichever kind, in this session. Not saved.</summary>
+        public bool Owned;
     }
 
     /// <summary>A cluster in the world and the grids that are left of it.</summary>

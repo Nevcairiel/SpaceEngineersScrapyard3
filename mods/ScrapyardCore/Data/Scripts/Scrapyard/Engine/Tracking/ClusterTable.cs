@@ -278,6 +278,29 @@ namespace Scrapyard.Engine.Tracking
         }
 
         /// <summary>
+        /// Whether a block of the grid has an owner. A grid that had one and has none any
+        /// more was stripped: nothing on it can be claimed, so it stops counting for good.
+        /// One never seen with an owner is left as it is: its owners may not be known yet,
+        /// or the world was loaded without any. An owner does not make a grid ownable.
+        /// </summary>
+        public void SetOwned(long entityId, bool owned)
+        {
+            Entry entry;
+            if (!_grids.TryGetValue(entityId, out entry))
+                return;
+
+            if (owned)
+            {
+                entry.Grid.Owned = true;
+            }
+            else if (entry.Grid.Owned)
+            {
+                entry.Grid.Ownable = false;
+                Look(entry.Record);
+            }
+        }
+
+        /// <summary>
         /// From now until <see cref="ReleaseEnds"/>, no change ends a cluster: the table
         /// takes each change as it comes and notes the cluster that no longer counts.
         /// Holding them again before the release changes nothing.

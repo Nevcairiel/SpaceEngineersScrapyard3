@@ -43,6 +43,7 @@ namespace Scrapyard.Tests
                 new SignalExchangeTest(),
                 new TrackingTest(),
                 new ClaimTest(),
+                new ClaimTest(true),
                 new SplitTest(),
                 new SplitTest(true),
                 new SplitThreeTest(),

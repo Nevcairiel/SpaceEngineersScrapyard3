@@ -368,6 +368,129 @@ namespace Scrapyard.UnitTests.Tracking
         }
 
         [Fact]
+        public void AGridThatLostItsLastOwnerEndsItsClusterForGood()
+        {
+            ClusterRecord record = Open();
+            Add(record, 10, true);
+            Add(record, 11, false);
+            _table.Placed(record.Id);
+
+            _table.SetOwned(10, true);
+            Assert.True(IsLive(record));
+            _table.SetOwned(10, false);
+
+            Assert.False(IsLive(record));
+            Assert.Equal(new[] { record }, _ended);
+            Assert.Single(_table.Ended);
+            Assert.Equal(1, _table.CountNear(Vector3D.Zero, 10));
+
+            _table.SetOwned(10, true);
+            Assert.False(IsLive(record));
+            Assert.Single(_table.Ended);
+        }
+
+        [Fact]
+        public void AGridNeverSeenWithAnOwnerKeepsCounting()
+        {
+            // As before the game has worked out its owners, or in a world that was loaded without any.
+            ClusterRecord record = Open();
+            Add(record, 10, true);
+            _table.Placed(record.Id);
+
+            _table.SetOwned(10, false);
+            _table.SetOwned(10, false);
+
+            Assert.True(_table.Counts(record));
+            Assert.True(IsLive(record));
+            _table.SetOwned(99, true);
+            _table.SetOwned(99, false);
+            Assert.True(IsLive(record));
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void AClusterLivesUntilItsLastOwnableGridIsStrippedOrClaimed(bool claim)
+        {
+            ClusterRecord record = Open();
+            Add(record, 10, true);
+            Add(record, 11, true);
+            _table.Placed(record.Id);
+            _table.SetOwned(10, true);
+            _table.SetOwned(11, true);
+
+            _table.SetOwned(10, false);
+            Assert.True(IsLive(record));
+            // Nothing makes the stripped grid count again.
+            _table.SetOwned(10, true);
+            _table.SetClaimed(10, false);
+
+            if (claim)
+                _table.SetClaimed(11, true);
+            else
+                _table.SetOwned(11, false);
+            Assert.False(IsLive(record));
+        }
+
+        [Fact]
+        public void OwnersNeverChangeAClusterOfUnownableGrids()
+        {
+            ClusterRecord record = Open();
+            Add(record, 10, false);
+            _table.Placed(record.Id);
+
+            _table.SetOwned(10, true);
+            TrackedGrid grid;
+            _table.Find(10, out grid);
+            Assert.False(grid.Ownable);
+            Assert.True(record.OnlyUnownable);
+
+            _table.SetOwned(10, false);
+            Assert.True(_table.Counts(record));
+            Assert.True(IsLive(record));
+        }
+
+        [Fact]
+        public void AnOwnerLostWhilePlacingEndsTheClusterWhenPlaced()
+        {
+            ClusterRecord record = Open();
+            Add(record, 10, true);
+            _table.SetOwned(10, true);
+            _table.SetOwned(10, false);
+            Assert.True(IsLive(record));
+
+            _table.Placed(record.Id);
+            Assert.False(IsLive(record));
+        }
+
+        [Fact]
+        public void AnOwnerLostWhileTheEndsAreHeldIsDecidedAtTheRelease()
+        {
+            ClusterRecord record = Open();
+            Add(record, 10, true);
+            Add(record, 11, true);
+            _table.Placed(record.Id);
+            _table.SetOwned(10, true);
+            _table.SetClaimed(11, true);
+
+            // The claim on the other grid was given up in the same batch.
+            _table.HoldEnds();
+            _table.SetOwned(10, false);
+            Assert.False(_table.Counts(record));
+            _table.SetClaimed(11, false);
+            _table.ReleaseEnds();
+            Assert.True(IsLive(record));
+
+            _table.SetOwned(11, true);
+            _table.HoldEnds();
+            _table.SetOwned(11, false);
+            Assert.True(IsLive(record));
+            _table.ReleaseEnds();
+            Assert.False(IsLive(record));
+            Assert.Single(_ended);
+        }
+
+        [Fact]
         public void AGridGettingAnOwnableBlockMakesAMixedCluster()
         {
             ClusterRecord record = Open();

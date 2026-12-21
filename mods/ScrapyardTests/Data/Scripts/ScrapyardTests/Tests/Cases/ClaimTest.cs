@@ -27,7 +27,8 @@ namespace Scrapyard.Tests.Cases
     /// cluster to the other in one step leaves it live, and so does a claim given up in the
     /// step in which the cluster's other truck is closed, whether the game has told of the
     /// change by the tracker's next update or not. Last the same through the session's own
-    /// runner and tracker, so that the session's question is the one asked. Every grid it
+    /// runner and tracker, so that the session's question is the one asked. The second
+    /// form, cluster-stripped, takes the owned blocks off a truck instead. Every grid it
     /// made is removed again.
     /// </summary>
     public sealed class ClaimTest : IGameTest, IAbandonableGameTest
@@ -41,6 +42,7 @@ namespace Scrapyard.Tests.Cases
         // TestSites.Truck).
         private static readonly Vector3D Direction = TestSites.Truck;
 
+        private readonly bool _stripped;
         private readonly HashSet<long> _before = new HashSet<long>();
         private IEnumerator<string> _run;
         private MyPlanet _planet;
@@ -58,9 +60,14 @@ namespace Scrapyard.Tests.Cases
         private readonly List<SpawnJob> _jobs = new List<SpawnJob>();
         private readonly List<Action> _unsubscribe = new List<Action>();
 
+        public ClaimTest(bool stripped = false)
+        {
+            _stripped = stripped;
+        }
+
         public string Name
         {
-            get { return "cluster-claimed"; }
+            get { return _stripped ? "cluster-stripped" : "cluster-claimed"; }
         }
 
         public int TimeoutTicks
@@ -125,6 +132,15 @@ namespace Scrapyard.Tests.Cases
             if (wrong != null)
             {
                 yield return wrong;
+                yield break;
+            }
+
+            if (_stripped)
+            {
+                foreach (string step in StrippedPart())
+                    yield return step;
+                Sweep();
+                yield return null;
                 yield break;
             }
 
@@ -240,6 +256,62 @@ namespace Scrapyard.Tests.Cases
                 yield return "after the next update, the truck a player took a block of is not claimed";
             if (_table.Cluster(record.Id) != null || _table.Ended.Count != ended + 1)
                 yield return "after the next update, the cluster of the claimed truck has not ended";
+        }
+
+        // The truck alone, taken apart by hand without a claim: it counts while one block has
+        // an owner, and has ended once the last such block is gone, though the rest stands.
+        private IEnumerable<string> StrippedPart()
+        {
+            var plan = new ClusterPlan { Site = _frame.Origin, Centre = _frame.Origin, Up = _frame.Up, Radius = 10 };
+            plan.Pieces.Add(Piece(-1));
+            ClusterRecord record = null;
+            foreach (string step in Spawned(plan, "the truck to strip", spawned => record = spawned))
+                yield return step;
+            if (record == null)
+            {
+                yield return "the job of the truck to strip gave no result";
+                yield break;
+            }
+
+            TrackedGrid truck = record.Grids[0];
+            var grid = (IMyCubeGrid)MyAPIGateway.Entities.GetEntityById(truck.EntityId);
+            var owned = new List<IMySlimBlock>();
+            grid.GetBlocks(owned, block => block.FatBlock != null && block.FatBlock.OwnerId != 0);
+            IMySlimBlock last = owned.Find(block => !grid.WillRemoveBlockSplitGrid(block));
+            if (owned.Count < 2 || last == null)
+            {
+                yield return "the truck has " + owned.Count + " owned blocks" + (last == null ? ", none of which comes off without splitting it" : "");
+                yield break;
+            }
+
+            int splits = 0;
+            Action<IMyCubeGrid, IMyCubeGrid> split = (original, part) => splits++;
+            grid.OnGridSplit += split;
+            _unsubscribe.Add(() => grid.OnGridSplit -= split);
+
+            // A block ground below its hacking line loses its owner like this.
+            foreach (IMySlimBlock block in owned)
+            {
+                if (block != last)
+                    ((MyCubeBlock)block.FatBlock).ChangeOwner(0, MyOwnershipShareModeEnum.None);
+            }
+
+            yield return null;
+            yield return null;
+            if (_table.Cluster(record.Id) != record || !_table.Counts(record))
+            {
+                yield return "with one owned block left on the truck, its cluster " + (_table.Cluster(record.Id) == null ? "has ended" : "does not count");
+                yield break;
+            }
+
+            int ended = _table.Ended.Count;
+            grid.RemoveBlock(last, true);
+            yield return null;
+            yield return null;
+            if (splits != 0 || grid.MarkedForClose)
+                yield return "taking the last owned block off " + (splits != 0 ? "split" : "closed") + " the truck, so the part did not hit the case it is for";
+            if (_table.Cluster(record.Id) != null || _table.Ended.Count != ended + 1 || !TableSavedFirstTest.EndedAt(_table, record.Centre))
+                yield return "with no owned block left on the truck, its cluster " + (_table.Cluster(record.Id) != null ? "is still live" : "has no ended entry at its centre");
         }
 
         // Two trucks in one cluster: one claimed, the other still counts; both claimed, it

@@ -192,7 +192,8 @@ namespace Scrapyard.Game.Tracking
         /// <summary>
         /// Once per tick, before the runner: counts the tick, and asks the grids whose
         /// owners changed, those that came since the last update, and the other grids of a
-        /// cluster that lost one by a close or a split, whether a player owns a block of them. A grid noted that is marked for close by now leaves the table.
+        /// cluster that lost one by a close or a split, whether a player owns a block of
+        /// them, and whether anyone does. A grid noted that is marked for close by now leaves the table.
         /// Then it releases the ends held over the asking and since the last update, by a
         /// close or a split: each cluster left without a grid that counts ends now.
         /// </summary>
@@ -239,6 +240,7 @@ namespace Scrapyard.Game.Tracking
                         }
 
                         Table.SetClaimed(entityId, Claimed(watched.Grid));
+                        Table.SetOwned(entityId, HasOwner(watched.Grid));
                     }
                     catch (Exception e)
                     {
@@ -428,7 +430,8 @@ namespace Scrapyard.Game.Tracking
         }
 
         /// <summary>
-        /// Whether a part of an own split, or what is left of its original, is ownable. It
+        /// Whether a part of an own split, or what is left of its original or of a stripped
+        /// grid, is ownable. It
         /// stands on the spawn having given every block that can have an owner one, so the
         /// spawn's owner must be a real identity: with owner 0 the spawn sets no owner (the
         /// blocks keep the prefab's, which the world rarely has), with the world's
