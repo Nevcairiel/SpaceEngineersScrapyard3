@@ -626,6 +626,65 @@ namespace Scrapyard.UnitTests.Content
             Assert.Contains("are 901 bytes", TestContent.OnlyError(_log).Text);
         }
 
+        // --- braces in a title ---------------------------------------------------------
+
+        [Fact]
+        public void ADoubledBraceInATitleBecomesOne()
+        {
+            DatapadSet set = Datapads("<Datapad Title=\"{{Log}} }}{{\">Text</Datapad>");
+
+            Assert.Empty(_log.Messages);
+            Assert.Equal("{Log} }{", set.Entries[0].Title);
+        }
+
+        [Theory]
+        [InlineData("To {GPS}", "'{' starts a placeholder such as {GPS}, and this version knows none; write {{ for a brace in the title")]
+        [InlineData("Odd {{{", "'{' starts a placeholder such as {GPS}, and this version knows none; write {{ for a brace in the title")]
+        [InlineData("A } alone", "a single '}' in the title; write }} for a brace")]
+        public void ASingleBraceInATitleLeavesTheDatapadOut(string title, string problem)
+        {
+            DatapadSet set = Datapads("<Datapad Title=\"" + title + "\">Text</Datapad>");
+
+            Assert.Equal("datapad 1 '" + title + "': " + problem, TestContent.OnlyError(_log).Text);
+            Assert.Equal("Good", Assert.Single(set.Entries).Title);
+        }
+
+        [Fact]
+        public void ATitleIsMeasuredWithItsDoubledBracesAsOne()
+        {
+            // 251 units written, 250 read, and 900 bytes with the body.
+            string title = "{{" + new string('t', 249);
+            DatapadSet set = Datapads("<Datapad Title=\"" + title + "\">" + new string('a', 650) + "</Datapad>");
+            Assert.Empty(_log.Messages);
+            Assert.Equal(250, set.Entries[0].Title.Length);
+
+            Datapads("<Datapad Title=\"" + title + "t\">" + new string('a', 650) + "</Datapad>");
+            string[] errors = ErrorTexts();
+            Assert.Equal(2, errors.Length);
+            Assert.Contains("its Title is 251 UTF-16 units long", errors[0]);
+            Assert.Contains("are 901 bytes", errors[1]);
+        }
+
+        [Fact]
+        public void AWrongTextDoesNotChangeHowTheTitleIsMeasured()
+        {
+            Datapads("<Datapad Title=\"{{" + new string('t', 249) + "\">To {GPS}</Datapad>");
+            Assert.Contains("in the text", TestContent.OnlyError(_log).Text);
+        }
+
+        [Fact]
+        public void ATitleWithWrongBracesIsMeasuredAsWritten()
+        {
+            string title = "{{{" + new string('t', 248);
+            Datapads("<Datapad Title=\"" + title + "\">" + new string('a', 650) + "</Datapad>");
+
+            string[] errors = ErrorTexts();
+            Assert.Equal(3, errors.Length);
+            Assert.Contains("in the title", errors[0]);
+            Assert.Contains("its Title is 251 UTF-16 units long", errors[1]);
+            Assert.Contains("are 901 bytes", errors[2]);
+        }
+
         [Fact]
         public void TitleAndBodyShareTheBytes()
         {

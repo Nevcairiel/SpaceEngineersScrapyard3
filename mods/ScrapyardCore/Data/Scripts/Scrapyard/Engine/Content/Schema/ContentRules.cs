@@ -20,7 +20,7 @@ namespace Scrapyard.Engine.Content.Schema
             Maximum = max;
         }
 
-        // Title and body are checked separately, after cleaning the body. Labels count UTF-8 bytes.
+        // Title and body are checked separately, after cleaning them. Labels count UTF-8 bytes.
         public bool ExceedsLimit(int length) => Maximum.HasValue && length > Maximum.Value;
 
         public virtual IEnumerable<string> Choices { get { yield break; } }

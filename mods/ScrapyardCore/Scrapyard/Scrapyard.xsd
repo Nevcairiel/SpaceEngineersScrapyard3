@@ -2890,7 +2890,7 @@
       <xs:extension base="DatapadSet_DatapadTypeText">
         <xs:attribute name="Title" use="required">
           <xs:annotation>
-            <xs:documentation>Name shown in the inventory. Input — a nonblank title. Unit UTF-16 units. Maximum 250. Omission — Required. Invalid input — A bad message is skipped. Example Title="First".</xs:documentation>
+            <xs:documentation>Name shown in the inventory. Input — a nonblank title. Double literal braces. Placeholders are reserved. Unit UTF-16 units after cleaning. Maximum 250. Omission — Required. Invalid input — A bad message is skipped. Example Title="First".</xs:documentation>
           </xs:annotation>
           <xs:simpleType>
             <xs:restriction base="xs:string">

@@ -169,6 +169,11 @@ namespace Scrapyard.Engine.Content
                 bool ok = Fields.Title.TryRead(datapad.Title, at, log, out entry.Title, which);
 
                 string problem;
+                if (ok && !DatapadText.CleanTitle(datapad.Title, out entry.Title, out problem))
+                {
+                    log.Error(at, which + problem);
+                    ok = false;
+                }
                 if (!DatapadText.Clean(datapad.Body, out entry.Body, out problem))
                 {
                     log.Error(at, which + problem);
@@ -176,10 +181,10 @@ namespace Scrapyard.Engine.Content
                 }
 
                 // The game cuts a longer title or text without a word, and the story loses its
-                // end. Each limit has an error of its own (DatapadText), measured on the title as
-                // written, also a blank one: an entry without a title is left out all the same,
+                // end. Each limit has an error of its own (DatapadText). A blank title, or one
+                // with wrong braces, is measured as written: its entry is left out all the same,
                 // and the author learns every other limit it breaks.
-                string title = datapad.Title ?? "";
+                string title = entry.Title ?? datapad.Title ?? "";
                 if (ContentRules.Title.ExceedsLimit(title.Length))
                 {
                     log.Error(at, which + "its Title is " + title.Length + " UTF-16 units long (most characters are one unit, an emoji two), and the game keeps only the first "

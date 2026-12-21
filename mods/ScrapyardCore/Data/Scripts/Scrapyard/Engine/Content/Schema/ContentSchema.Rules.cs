@@ -72,7 +72,8 @@ namespace Scrapyard.Engine.Content.Schema
                 constraints: "Title and cleaned body together allow " + DatapadText.MaxBytes.ToString(CultureInfo.InvariantCulture)
                     + " UTF-8 bytes. Use Basic Multilingual Plane characters.", repeatable: true);
             pad.Field(Fields.Title, "Name shown in the inventory.", "Required.",
-                units: "UTF-16 units");
+                constraints: "Double literal braces. Placeholders are reserved.",
+                units: "UTF-16 units after cleaning");
             pad.Field(Fields.Weight, "Relative chance of picking this message.", NumberText(Fields.Weight.Fallback) + ".", constraints: WeightRule);
             pad.Field(null, ContentRules.Body, "Message body.", "Required.",
                 constraints: "Nonblank after removing indentation and outer blank lines. Double literal braces. Placeholders are reserved.",

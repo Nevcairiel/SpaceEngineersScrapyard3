@@ -4,7 +4,7 @@ using Scrapyard.Engine.Content.Schema;
 
 namespace Scrapyard.Engine.Content
 {
-    /// <summary>Turns a datapad's text as written in a content file into the text a player reads.</summary>
+    /// <summary>Turns a datapad's title and text as written in a content file into what a player reads.</summary>
     public static class DatapadText
     {
         /// <summary>
@@ -80,33 +80,40 @@ namespace Scrapyard.Engine.Content
                     indent = leading;
             }
 
-            var result = new StringBuilder();
-            for (int i = 0; i < lines.Count; i++)
+            for (int i = startsOnTagLine ? 1 : 0; i < lines.Count; i++)
             {
-                if (i > 0)
-                    result.Append('\n');
-                string line = lines[i].Length == 0 || (i == 0 && startsOnTagLine) ? lines[i] : lines[i].Substring(indent);
-                for (int c = 0; c < line.Length; c++)
+                if (lines[i].Length > 0)
+                    lines[i] = lines[i].Substring(indent);
+            }
+            return Unbrace(string.Join("\n", lines), "text", out text, out problem);
+        }
+
+        /// <summary>Doubled braces become single ones, as in the body. Nothing else changes.</summary>
+        public static bool CleanTitle(string written, out string title, out string problem)
+        {
+            return Unbrace(written, "title", out title, out problem);
+        }
+
+        private static bool Unbrace(string written, string part, out string text, out string problem)
+        {
+            text = null;
+            problem = null;
+            var result = new StringBuilder(written.Length);
+            for (int i = 0; i < written.Length; i++)
+            {
+                char ch = written[i];
+                if (ch == '{' || ch == '}')
                 {
-                    char ch = line[c];
-                    if (ch != '{' && ch != '}')
+                    if (i + 1 == written.Length || written[i + 1] != ch)
                     {
-                        result.Append(ch);
-                        continue;
+                        problem = ch == '{'
+                            ? "'{' starts a placeholder such as {GPS}, and this version knows none; write {{ for a brace in the " + part
+                            : "a single '}' in the " + part + "; write }} for a brace";
+                        return false;
                     }
-
-                    if (c + 1 < line.Length && line[c + 1] == ch)
-                    {
-                        result.Append(ch);
-                        c++;
-                        continue;
-                    }
-
-                    problem = ch == '{'
-                        ? "'{' starts a placeholder such as {GPS}, and this version knows none; write {{ for a brace in the text"
-                        : "a single '}' in the text; write }} for a brace";
-                    return false;
+                    i++;
                 }
+                result.Append(ch);
             }
 
             text = result.ToString();
