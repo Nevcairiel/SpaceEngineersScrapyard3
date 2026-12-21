@@ -96,7 +96,9 @@ namespace Scrapyard.Engine.Reports
             bool problem = ReportWire.HasPrefix(data, ReportPacket.Problem);
             bool empty = ReportWire.HasPrefix(data, ReportPacket.Empty);
             if ((!problem && !empty && !ReportWire.HasPrefix(data, ReportPacket.Part)) || !ReportWire.Matches(data, request)) return;
-            if (!_admin()) { Clear(); return; }
+            bool allowed = _admin();
+            if (_pending != request) return; // Access checks can cancel or replace this request.
+            if (!allowed) { Clear(); return; }
             if (data.Length > ReportWire.MaxPacket) { Fail(Invalid); return; }
             if (empty)
             {

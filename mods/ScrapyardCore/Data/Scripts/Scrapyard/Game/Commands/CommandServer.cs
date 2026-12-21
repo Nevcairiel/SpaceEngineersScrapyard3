@@ -257,7 +257,9 @@ namespace Scrapyard.Game.Commands
             long id = command.Cluster.Value;
             ClusterRecord record = _tracker.Table.Cluster(id);
             if (record == null)
-                return "no live cluster has the id " + id.ToString(Invariant) + ". /sy clusters lists them; a cluster that has ended can only be repeated from the seed and place in the server's log";
+                return "No live cluster has ID " + id.ToString(Invariant) + ". See /sy clusters for live IDs. "
+                    + "If debug logging was on at spawn, the world log may still have the seed and site. "
+                    + "Use /sy debug on for future spawns.";
 
             // Only a damaged or edited save gives such a record: the table's text takes a
             // cluster line with both keys empty.

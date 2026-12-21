@@ -1,3 +1,5 @@
+using System;
+
 namespace Scrapyard.Engine.Authoring
 {
     // One immutable description per draw. Keep the actual prediction even
@@ -43,7 +45,7 @@ namespace Scrapyard.Engine.Authoring
     // Sampling never dispatches. GroundClient consumes before the host runs.
     public sealed class GroundInput
     {
-        internal LootClient Loot;
+        internal Action RetireCopies;
         private readonly GroundClient _client;
         private GroundPanel _shown, _press;
         private ToolButtons _buttons;
@@ -137,10 +139,11 @@ namespace Scrapyard.Engine.Authoring
             Disarm();
         }
 
-        public void Sample(ToolButtons buttons)
+        public void Sample(ToolButtons buttons) => Sample(buttons, _client.CopyPermit);
+
+        internal void Sample(ToolButtons buttons, long permit)
         {
             if (Cancelling || _blocked) return;
-            long permit = _client.CopyPermit;
             var focus = _client.Focus();
             if (!Eligible(focus)) { Hide(); return; }
             if (_client.Waiting || _shown == null) return;
@@ -187,8 +190,9 @@ namespace Scrapyard.Engine.Authoring
                     _press = _shown;
                     _copyPermit = permit;
                     _left = buttons.Left;
-                    if (_left && !_press.Shift && _press.View != null && !_press.Refresh)
-                        Loot?.CancelCopy();
+                    // Focus can reenter chat and give a newer request the clipboard.
+                    if (_left && !_press.Shift && _press.View != null && !_press.Refresh && permit == _client.CopyPermit)
+                        RetireCopies?.Invoke();
                 }
                 _armed = false;
                 return;

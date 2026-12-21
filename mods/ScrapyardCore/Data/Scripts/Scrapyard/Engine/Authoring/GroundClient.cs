@@ -391,7 +391,7 @@ namespace Scrapyard.Engine.Authoring
                     _copiedView = Draft.View;
                     _until = _tick + 180;
                 }
-                Tell("Copied " + GroundOffset.Attribute(answer.Offset), false);
+                Tell(GroundOffset.Attribute(answer.Offset) + ". " + ReportClient.Sent, false);
             }
             else Present();
         }

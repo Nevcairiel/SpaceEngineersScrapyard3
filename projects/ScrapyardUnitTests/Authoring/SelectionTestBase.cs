@@ -170,7 +170,7 @@ namespace Scrapyard.UnitTests.Authoring
         private bool _refused;
         protected int _pictures;
         protected Action<MeasureResult> _changing;
-        protected Action _beforeCopy;
+        protected Action _beforeCopy, _duringAim;
         protected Guid Connection => _world.Peer.Key;
 
         protected void StartDelivery(bool local = false, SelectionService service = null, Action<Exception> fault = null,
@@ -192,7 +192,7 @@ namespace Scrapyard.UnitTests.Authoring
                 } : null,
                 () => local ? throw new Exception("host consulted registration") : Connection,
                 () => local ? _world.Player : _world.Visitor, () => !_world.Denied,
-                () => { _pictures++; return _missing ? (SelectionRay?)null : _ray; },
+                () => { _pictures++; _duringAim?.Invoke(); return _missing ? (SelectionRay?)null : _ray; },
                 bytes => { _sent.Add(bytes); return !_sendFails; }, _lines.Add,
                 xml => { _beforeCopy?.Invoke(); if (_clipboardError) throw new Exception(); _copies.Add(xml); },
                 _notifications.Add, () => { cancelGround?.Invoke(); _reports.Cancel(); });

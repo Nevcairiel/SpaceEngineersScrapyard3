@@ -15,11 +15,18 @@ namespace Scrapyard.UnitTests.Reports
         private readonly List<byte[]> _out = new List<byte[]>();
         private readonly List<string> _chat = new List<string>(), _copies = new List<string>(), _hud = new List<string>();
         private bool _admin = true, _throw;
+        private Action _duringAccess;
         private readonly ReportClient _client;
 
         public ReportTransferTests()
         {
-            _client = new ReportClient(data => { _out.Add(data); return true; }, () => _admin,
+            _client = new ReportClient(data => { _out.Add(data); return true; }, () =>
+                {
+                    var action = _duringAccess;
+                    _duringAccess = null;
+                    action?.Invoke();
+                    return _admin;
+                },
                 _chat.Add, text => { if (_throw) throw new Exception(); _copies.Add(text); }, _hud.Add);
             _client.Update(_key);
         }
@@ -39,6 +46,29 @@ namespace Scrapyard.UnitTests.Reports
         private void Ticks(int n)
         {
             for (int i = 0; i < n; i++) _client.Update(_key);
+        }
+
+        [Theory]
+        [InlineData(false, true)]
+        [InlineData(true, true)]
+        [InlineData(true, false)]
+        public void ReportRetiredDuringAccessCannotWriteOrEraseItsSuccessor(bool replace, bool allowed)
+        {
+            var old = Ask();
+            ReportRequest next = null;
+            _duringAccess = () =>
+            {
+                if (replace) next = Ask("errors");
+                else _client.Cancel();
+                _admin = allowed;
+            };
+            _client.Receive(ReportWire.Part(old, new byte[] { 65 }, 0), true);
+            Assert.Empty(_copies);
+            Assert.Empty(_hud);
+            if (!replace) return;
+            _admin = true;
+            _client.Receive(ReportWire.Part(next, new byte[] { 66 }, 0), true);
+            Assert.Equal("B", Assert.Single(_copies));
         }
 
         [Theory]

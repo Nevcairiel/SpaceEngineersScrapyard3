@@ -161,5 +161,147 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Empty(_copies);
             Assert.NotNull(_client.From);
         }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void NewReportWinsDuringMeasureDispatchOrDelivery(bool dispatch)
+        {
+            Start();
+            int remaining = 0;
+            byte[] last = null;
+            _tool = new ToolControls(_client, () =>
+            {
+                if (remaining > 0 && --remaining == 0) last = PendingReport();
+                return _focus;
+            });
+            _input.BindAuthoring(_ground, _client, _reports);
+            _client.Update();
+            _tool.Presented(true);
+            Parent();
+            _tool.Sample(default);
+            _tool.Sample(Left);
+            int sent = _sent.Count;
+            if (dispatch) remaining = 2; // Controls.Update, then Begin.
+            _client.Update();
+            if (!dispatch)
+            {
+                var response = Answer();
+                remaining = 2; // Complete checks focus on entry and again just before copying.
+                _client.Receive(response, true);
+            }
+            Assert.NotNull(last);
+            Assert.Equal(sent + (dispatch ? 0 : 1), _sent.Count);
+            Assert.Empty(_copies);
+            _reports.Receive(last, true);
+            Assert.Equal("A", Assert.Single(_copies));
+        }
+
+        [Fact]
+        public void NewReportWinsWhileMeasureReadsCamera()
+        {
+            Link();
+            _tool.Presented(true);
+            Parent();
+            int sent = _sent.Count;
+            byte[] last = null;
+            _duringAim = () => last = PendingReport();
+            Press(Left);
+            Assert.NotNull(last);
+            Assert.Equal(sent, _sent.Count);
+            _reports.Receive(last, true);
+            Assert.Equal("A", Assert.Single(_copies));
+        }
+
+        [Theory]
+        [InlineData(true, 0)]
+        [InlineData(false, 0)]
+        [InlineData(true, ToolControls.PickSpacing - 2)]
+        [InlineData(false, ToolControls.PickSpacing - 2)]
+        [InlineData(true, ToolControls.PickSpacing - 1)]
+        [InlineData(false, ToolControls.PickSpacing - 1)]
+        public void OnlyDueMeasureChildCanRetireReport(bool direct, int elapsed)
+        {
+            Link(direct);
+            _tool.Presented(true);
+            Press(Left);
+            if (!direct) _client.Receive(Answer(), true);
+            Assert.True(_tool.Child);
+            _world.Target = SupportTests.Grid(2);
+            Advance(elapsed);
+            var last = PendingReport();
+            int pictures = _pictures;
+            _tool.Sample(default);
+            _tool.Sample(Left);
+            _reports.Receive(last, true);
+            _client.Update();
+            if (elapsed + 1 < ToolControls.PickSpacing)
+            {
+                Assert.Equal(pictures, _pictures);
+                Assert.Equal("A", Assert.Single(_copies));
+            }
+            else
+            {
+                Assert.Equal(pictures + 1, _pictures);
+                if (!direct) _client.Receive(Answer(), true);
+                Assert.StartsWith("<Pinned", Assert.Single(_copies));
+            }
+        }
+
+        [Theory]
+        [InlineData(true, false, false)]
+        [InlineData(false, true, false)]
+        [InlineData(false, false, true)]
+        public void MeasureChildRetiresReportBeforeUpdate(bool direct, bool multipart, bool miss)
+        {
+            Link(direct);
+            if (multipart) BindLoot();
+            _tool.Presented(true);
+            Press(Left);
+            if (!direct) _client.Receive(Answer(), true);
+            Advance(ToolControls.PickSpacing);
+            Assert.True(_tool.Child);
+            _world.Target = SupportTests.Grid(2);
+            _world.Target.Grids[0].Data.Large = true;
+            _missing = miss;
+            var last = PendingReport(multipart);
+            _tool.Sample(default);
+            _tool.Sample(Left);
+            _reports.Receive(last, true);
+            Assert.Empty(_copies);
+            Assert.Empty(_notifications);
+            _client.Update();
+            if (miss)
+            {
+                Assert.Empty(_copies);
+                Assert.NotNull(_client.From);
+                return;
+            }
+            if (!direct) _client.Receive(Answer(), true);
+            Assert.Equal("<Pinned>\n  <Offset x=\"0\" y=\"0\" z=\"0\" />\n  <Forward x=\"0\" y=\"0\" z=\"-1\" />\n"
+                + "  <Up x=\"0\" y=\"1\" z=\"0\" />\n</Pinned>", Assert.Single(_copies));
+        }
+
+        [Theory]
+        [InlineData(false, false)]
+        [InlineData(true, false)]
+        [InlineData(true, true)]
+        public void ParentRejectedChildAndSupersededChildPreserveReport(bool child, bool newer)
+        {
+            Link();
+            _tool.Presented(true);
+            if (child) Parent();
+            _tool.Sample(default);
+            var last = newer ? null : PendingReport();
+            var press = Left;
+            press.Conflict = child && !newer;
+            _tool.Sample(press);
+            if (newer) last = PendingReport();
+            int sent = _sent.Count;
+            _client.Update();
+            Assert.Equal(sent + (child ? 0 : 1), _sent.Count);
+            _reports.Receive(last, true);
+            Assert.Equal("A", Assert.Single(_copies));
+        }
     }
 }

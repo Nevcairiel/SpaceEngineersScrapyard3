@@ -801,11 +801,21 @@ namespace Scrapyard.Tests.Cases
             }
             var accepted = session.Settings;
             var guarded = new CommandServer(content, new GameFactions(), _runner, _tracker, id => id == 7 || id == 8 && promoted, guardedDirector, _world, settings: session.SettingsService);
+            var revocations = new List<ulong>();
+            var cleanup = new AuthoringRevocation(id => false, id => { throw new Exception("Loot failure"); },
+                null, revocations.Add, ex => { });
+            guarded.AccessLost = cleanup.Revoke;
             Action<string, string> ticketed = (ticket, line) => _replies.Add((ticket ?? "none") + "|" + line);
             _replies.Clear();
             foreach (string line in new[] { "/sy settings Signals.Enabled true", "/sy settings Director.Enabled false", "/sy settings", "/sy theme Farm seed 110" + at, "/sy help", "no command at all", "/sy director off" })
             {
                 guarded.Receive(CommandWire.Pack("t8", line), 8, ticketed);
+                if (revocations.Count != 1 || revocations[0] != 8)
+                {
+                    yield return "command refusal skipped authoring cleanup";
+                    yield break;
+                }
+                revocations.Clear();
                 for (int i = 0; i < QuietTicks; i++)
                     yield return null;
 
@@ -1132,18 +1142,32 @@ namespace Scrapyard.Tests.Cases
                 yield break;
             }
 
-            // An id no live cluster has.
+            // Both a never-issued ID and an ended record have no live repeat inputs.
             List<IMyCubeGrid> before = Mine();
-            const string NoSuch = "ERROR  no live cluster has the id 999999. /sy clusters lists them; a cluster that has ended can only be repeated from the seed and place in the server's log";
-            _replies.Clear();
-            server.Run("/sy repeat 999999", 0, _replies.Add);
-            for (int i = 0; i < QuietTicks; i++)
-                yield return null;
-            MyLog.Default.WriteLineAndConsole(LogPrefix + "/sy repeat 999999 answered " + Replies());
-            if (_replies.Count != 1 || _replies[0] != NoSuch || Mine().Count != before.Count)
+            var ended = _table.Open(_table.TakeId(), new ClusterPlan());
+            _table.Placed(ended.Id);
+            if (_table.Cluster(ended.Id) != null)
             {
-                yield return "'/sy repeat 999999' gave " + Replies() + " and " + (Mine().Count - before.Count) + " grids";
+                yield return "the empty cluster did not end";
                 yield break;
+            }
+            foreach (long id in new[] { 999999L, ended.Id })
+            {
+                string command = "/sy repeat " + id;
+                string noLive = "ERROR  No live cluster has ID " + id + ". See /sy clusters for live IDs. "
+                    + "If debug logging was on at spawn, the world log may still have the seed and site. "
+                    + "Use /sy debug on for future spawns.";
+                _replies.Clear();
+                server.Run(command, 0, _replies.Add);
+                for (int i = 0; i < QuietTicks; i++)
+                    yield return null;
+                MyLog.Default.WriteLineAndConsole(LogPrefix + command + " answered " + Replies());
+                if (_replies.Count != 1 || _replies[0] != noLive || Encoding.UTF8.GetByteCount(noLive) > CommandWire.MostLineBytes
+                    || Mine().Count != before.Count)
+                {
+                    yield return command + " gave " + Replies() + " and " + (Mine().Count - before.Count) + " grids";
+                    yield break;
+                }
             }
 
             // A record whose structure the content no longer has: the lookup's own error.

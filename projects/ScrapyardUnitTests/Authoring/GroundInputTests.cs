@@ -944,6 +944,83 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.False(_ground.Sent);
         }
 
+        private byte[] PendingReport(bool multipart = false)
+        {
+            bool broadcast = true;
+            _input.Entered("/sy content", ref broadcast);
+            Assert.False(broadcast);
+            var report = ReportWire.Read(_reportData.Last(), Connection);
+            var text = Enumerable.Repeat((byte)'A', multipart ? ReportWire.Payload + 1 : 1).ToArray();
+            if (multipart) _reports.Receive(ReportWire.Part(report, text, 0), true);
+            return ReportWire.Part(report, text, multipart ? 1 : 0);
+        }
+
+        [Theory]
+        [InlineData(true, false)]
+        [InlineData(false, true)]
+        public void GroundCopyRetiresReportBeforeUpdate(bool direct, bool multipart)
+        {
+            Inspect(direct);
+            Show();
+            var last = PendingReport(multipart);
+            Input.Sample(Left);
+            _reports.Receive(last, true);
+            Assert.Empty(_copies);
+            Assert.Empty(_notifications);
+            _ground.Update();
+            DeliverGround();
+            Assert.Equal("GroundOffset=\"-1.5\"", Assert.Single(_copies));
+        }
+
+        [Fact]
+        public void ReportStartedDuringGroundFocusOutlivesStaleCopy()
+        {
+            Inspect();
+            Show();
+            byte[] last = null;
+            _duringFocus = () => last = PendingReport();
+            Input.Sample(Left);
+            _ground.Update();
+            Assert.False(Draft.Pending);
+            _reports.Receive(last, true);
+            Assert.Equal("A", Assert.Single(_copies));
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void ReportStartedDuringToolFocusWinsOverCopy(bool ground)
+        {
+            Start();
+            bool request = false;
+            byte[] last = null;
+            _tool = new ToolControls(_client, () =>
+            {
+                if (request) { request = false; last = PendingReport(); }
+                return _focus;
+            });
+            _input.BindAuthoring(_ground, _client, _reports);
+            _client.Update();
+            _tool.Presented(true);
+            if (ground)
+            {
+                Enter(" -1.5");
+                DeliverGround();
+                _tool.Presented(true);
+                Show();
+            }
+            else Parent();
+            _tool.Sample(default);
+            int sent = _sent.Count;
+            request = true;
+            _tool.Sample(Left);
+            _client.Update();
+            _ground.Update();
+            Assert.Equal(sent, _sent.Count);
+            _reports.Receive(last, true);
+            Assert.Equal("A", Assert.Single(_copies));
+        }
+
         [Theory]
         [InlineData(true, true)]
         [InlineData(true, false)]
@@ -957,11 +1034,8 @@ namespace Scrapyard.UnitTests.Authoring
             if (refresh) Draft.RequireRefresh();
             _tool.Presented(true);
             Show();
-            bool broadcast = true;
             if (newerReport) _tool.Sample(Left);
-            _input.Entered("/sy content", ref broadcast);
-            Assert.False(broadcast);
-            var report = ReportWire.Read(_reportData.Last(), Connection);
+            var last = PendingReport();
             if (!newerReport) _tool.Sample(Left);
 
             _ground.Update();
@@ -969,7 +1043,7 @@ namespace Scrapyard.UnitTests.Authoring
             if (Draft.Pending)
                 Assert.Equal(refresh ? GroundAction.Refresh : GroundAction.Copy,
                     GroundWire.Read(_sent.Last(), Connection).Request.Action);
-            _reports.Receive(ReportWire.Part(report, new byte[] { 65 }, 0), true);
+            _reports.Receive(last, true);
             if (Draft.Pending) DeliverGround();
             Assert.Equal(refresh || newerReport ? "A" : "GroundOffset=\"-1.5\"", Assert.Single(_copies));
         }

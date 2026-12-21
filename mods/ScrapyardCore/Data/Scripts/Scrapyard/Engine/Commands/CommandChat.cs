@@ -31,8 +31,10 @@ namespace Scrapyard.Engine.Commands
         // even when a syntax error is routed to the text command channel.
         public void BindAuthoring(GroundClient ground, MeasureClient measure, ReportClient reports, LootClient loot = null)
         {
-            measure.Controls?.Bind(ground, loot);
-            if (ground != null) ground.Input.Loot = loot;
+            // A report can finish between a handheld click and the next simulation update.
+            Action retireCopies = () => { reports.Cancel(); loot?.CancelCopy(); };
+            measure.Controls?.Bind(ground, loot, retireCopies);
+            if (ground != null) ground.Input.RetireCopies = retireCopies;
             Loot = (command, error) =>
             {
                 if (error != null) _display(Author, CommandWire.Error(error));

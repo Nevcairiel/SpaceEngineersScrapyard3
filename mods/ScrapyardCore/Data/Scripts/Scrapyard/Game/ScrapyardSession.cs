@@ -173,6 +173,9 @@ namespace Scrapyard.Game
                 _toolGuard.Caught(e, _updates);
             };
             _measureServerCaught = e => _selectionGuard.Caught(e, _updates);
+            _revocation = new AuthoringRevocation(id => MyAPIGateway.Session.IsUserAdmin(id),
+                id => _lootServer?.Revoke(id), id => _groundServer?.Revoke(id),
+                id => _measureServer?.Revoke(id), _measureServerCaught);
         }
 
         public override void LoadData()

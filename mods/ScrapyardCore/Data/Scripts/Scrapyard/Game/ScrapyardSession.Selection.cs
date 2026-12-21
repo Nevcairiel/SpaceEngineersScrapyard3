@@ -14,6 +14,7 @@ namespace Scrapyard.Game
     public sealed partial class ScrapyardSession
     {
         private SelectionAccess _selectionAccess;
+        private readonly AuthoringRevocation _revocation;
         private SelectionService _selection;
         private LootServer _lootServer;
         private LootClient _lootClient;
@@ -151,6 +152,7 @@ namespace Scrapyard.Game
 
         private void StartMeasureServer()
         {
+            Commands.AccessLost = _revocation.Revoke;
             // Even a server without tracking can authenticate a guest and explain why it cannot measure.
             if (_selectionAccess == null) StartSelectionAccess();
             _measureServer = new MeasureServer(_selection, id => _link?.Server?.ReportsFor(id),
@@ -168,12 +170,6 @@ namespace Scrapyard.Game
                 () => new LootRead((SelectionWorld)_selection.World, id => MyAPIGateway.Players.TryGetSteamId(id) != 0),
                 id => Loot.IsPending(id), SendReport, ex => _selectionGuard.Caught(ex, _updates));
             if (_lootClient != null) _lootServer.Direct = _lootClient.Direct;
-            Commands.AccessLost = id =>
-            {
-                _lootServer.Revoke(id);
-                try { _groundServer.Revoke(id); }
-                finally { _measureServer.Revoke(id); }
-            };
             _measureServer.TraceHit = (action, role) =>
             {
                 if (_log != null && _log.Debug)

@@ -178,8 +178,10 @@ namespace Scrapyard.Engine.Authoring
         private void Begin(MeasureAction action, string use, string syntax, bool tool)
         {
             if (_closed) return;
+            long revision = Revision;
             bool admin = Refresh();
-            if (tool && (!admin || _pending != null || !Controls.Check(true))) return;
+            // A newer copy can arrive during the access, focus or camera callbacks.
+            if (tool && (!admin || _pending != null || !Controls.Check(true) || revision != Revision)) return;
             if (syntax != null && admin && _current != null && (_local != null || _key != Guid.Empty))
             {
                 // A usage error sends nothing, so the selection and the preview stay. It
@@ -191,7 +193,7 @@ namespace Scrapyard.Engine.Authoring
             if (_pending != null && !_pending.Child) Forget(true);
             _pending = null;
             Last = null;
-            Revision++;
+            revision = ++Revision;
             Controls?.ClearFeedback();
             _accessUntil = 0;
             _quiet = false;
@@ -223,6 +225,7 @@ namespace Scrapyard.Engine.Authoring
             if (q.Action != MeasureAction.Clear)
             {
                 var ray = _camera();
+                if (q.Child && revision != Revision) return;
                 Vector3D end;
                 if (!ray.HasValue || !ray.Value.End(out end))
                 {
@@ -367,9 +370,10 @@ namespace Scrapyard.Engine.Authoring
             {
                 var pin = result.Values.Export();
                 if (pin.Failure != null) { Last = null; Reject(q, tool, MeasureError.Other(pin.Failure)); return; }
+                long revision = Revision;
                 if (!Refresh() || Last != result || _number != q.Number) return;
                 if (tool && (Controls.Active != AuthorTool.Measure || !Controls.CanDeliver())) { Last = null; return; }
-                long revision = Revision;
+                if (revision != Revision || Last != result) return;
                 try { _copy(pin.Xml); }
                 catch (Exception)
                 {

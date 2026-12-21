@@ -68,6 +68,7 @@ namespace Scrapyard.Engine.Authoring
             }
         }
         internal LootClient Loot;
+        private Action _retireCopies;
         private GroundClient _ground;
         private long _issued, _chosen;
         private object _body, _item;
@@ -168,8 +169,9 @@ namespace Scrapyard.Engine.Authoring
             client.Controls = this;
         }
 
-        internal void Bind(GroundClient ground, LootClient loot)
+        internal void Bind(GroundClient ground, LootClient loot, Action retireCopies)
         {
+            _retireCopies = retireCopies;
             _ground = ground;
             Loot = loot;
             if (ground != null) ground.Controls = this;
@@ -368,6 +370,8 @@ namespace Scrapyard.Engine.Authoring
 
         public void Sample(ToolButtons buttons)
         {
+            // A report started by an access or focus callback supersedes a copy click.
+            long revision = _client.Revision, permit = _ground?.CopyPermit ?? 0;
             if (!_client.Authorized() || !Check(true) || !AllowInput(buttons)) return;
             if (buttons.BindingRevision != _drawnBinding)
             {
@@ -389,7 +393,7 @@ namespace Scrapyard.Engine.Authoring
             if (_ground != null && Active == AuthorTool.Ground)
             {
                 bool pending = _ground.Draft.Pending;
-                _ground.Input.Sample(buttons);
+                _ground.Input.Sample(buttons, permit);
                 if (pending || !buttons.Reload && (buttons.Left || buttons.Right || buttons.WheelDelta != 0))
                 {
                     Disarm();
@@ -469,8 +473,11 @@ namespace Scrapyard.Engine.Authoring
             else if (buttons.NewLeft && buttons.Left && Active == AuthorTool.Measure &&
                 _waiting == ToolPending.None && (!Child || _generation > 0))
             {
+                // Update advances the clock before consuming this edge. An early
+                // click cannot take a measurement or supersede a pending copy.
+                if (Child && (revision != _client.Revision || _client.Tick + 1 < _nextPick)) return;
                 _action = Child ? Placement : MeasureAction.From;
-                if (Child) Loot?.CancelCopy();
+                if (Child) _retireCopies?.Invoke();
                 _press = Press.Pick;
             }
         }

@@ -62,18 +62,8 @@ namespace Scrapyard.Game
             }
             if (_server)
                 _reportServer = new ReportServer(id => _link?.Server?.ReportsFor(id),
-                    ReportAdmin, id => Commands != null && Commands.FirstRefusal(id),
+                    _revocation.ReportAdmin, id => Commands != null && Commands.FirstRefusal(id),
                     StartupErrors, RenderReport, SendReport);
-        }
-
-        // Ready and queued report delivery can observe access loss without a chat refusal.
-        private bool ReportAdmin(ulong id)
-        {
-            if (MyAPIGateway.Session.IsUserAdmin(id)) return true;
-            _lootServer?.Revoke(id);
-            _groundServer?.Revoke(id);
-            _measureServer?.Revoke(id);
-            return false;
         }
 
         private bool? StartupErrors()

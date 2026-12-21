@@ -125,6 +125,7 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Empty(_copies);
             DeliverGround();
             Assert.Equal("GroundOffset=\"-1\"", Assert.Single(_copies));
+            Assert.Equal("GroundOffset=\"-1\". Sent to clipboard. Paste to verify.", _lines.Last());
             Enter(" clear");
             Assert.Null(Draft.View);
             Assert.Equal(1, _pictures);
@@ -213,7 +214,7 @@ namespace Scrapyard.UnitTests.Authoring
             _ground.Receive(bytes, true);
             Assert.Equal(1, reached);
             Assert.Empty(_copies);
-            Assert.DoesNotContain(_lines, line => line.Contains("Copied"));
+            Assert.DoesNotContain(_lines, line => line.Contains(ReportClient.Sent));
         }
 
         [Theory]
@@ -238,7 +239,7 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Equal(1, reached);
             Assert.Empty(_copies);
             Assert.False(Draft.Visible);
-            Assert.DoesNotContain(_lines, line => line.Contains("Copied"));
+            Assert.DoesNotContain(_lines, line => line.Contains(ReportClient.Sent));
         }
 
         [Fact]
@@ -258,7 +259,9 @@ namespace Scrapyard.UnitTests.Authoring
             _clipboardError = false;
             Enter(" copy");
             DeliverGround();
-            Assert.Single(_copies);
+            Assert.Equal(2, writes);
+            Assert.Equal("GroundOffset=\"-1.5\"", Assert.Single(_copies));
+            Assert.Equal("GroundOffset=\"-1.5\". Sent to clipboard. Paste to verify.", _lines.Last());
         }
 
         [Fact]
