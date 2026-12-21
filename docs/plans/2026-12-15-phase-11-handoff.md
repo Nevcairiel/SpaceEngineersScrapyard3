@@ -1,7 +1,7 @@
 # Scrapyard handoff — Phase 11
 
-**21 December 2026 · Task 16 paused before the cockpit and camera picks.
-The project review's fixes are done and wait for their player checks.**
+**22 December 2026 · Task 16 paused before the cockpit and camera picks.
+The project review's fixes are done and passed their player checks.**
 
 Finished tasks and their evidence are in the
 [archive](2026-12-21-phase-11-handoff-archive.md).
@@ -43,8 +43,8 @@ documentation landed in `e346230`.
    **After each trace**, even on refusal, run
    `/sy settings reset Logging.Debug` and compare the restored XML
    with the baseline. See `Camera-save-check.txt` for the saved grid IDs.
-4. Change to **SY11 Project Review Local** (`7ac72e6`). Do its
-   `Player-checks.md` first. Continue with the display and input checks, then [Ground and Loot](2026-12-21-phase-11-task-16-acceptance.md#ground-and-loot).
+4. Change to **SY11 Project Review Local** (`7ac72e6`). Its
+   `Player-checks.md` is done. Continue with the display and input checks, then [Ground and Loot](2026-12-21-phase-11-task-16-acceptance.md#ground-and-loot).
    Keep [two-player checks](2026-12-21-phase-11-task-16-acceptance.md#two-player-checks)
    separate from the one-account run.
 
@@ -79,14 +79,20 @@ Ground names the limits it uses. Datapad titles follow the brace rule.
   request and found it ready for the player checks. Their points led to one
   test, better player checks and notes on
   [wrecks without a builder](../Scrapyard-Implementation-Notes.md#creating-grids-design-61).
-- **Open.** The player checks: use **SY11 Project Review Local** with
-  its `SY11Review...` mods and follow `Player-checks.md`
+- **Player checks.** On 22 December 2026 Hendrik confirmed the NPC
+  budget, the child's frame advice, the Ground limits and the Loot wheel
+  in **SY11 Project Review Local**. For the stripped wreck Hendrik saw
+  7 live and 1 ended after loading, one more live than before saving.
+  Hendrik saw the director spawn a new grid. `/sy director off` lasts
+  until a restart, and `Scrapyard-B.log` shows the director on for the
+  first 1,026 ticks after loading, longer than its interval of 900. The
+  log does not record the spawn itself. The checks are `Player-checks.md`
   in `..\SY-Phase11-Work\Task16\ProjectReview`. `Local.sha256` lists the
   installed files. The world also has the loot rule set `LootTrial/Overlap`
   for the Loot checks. The Unlisted core stays at build 16.
 - **Earlier Measure results.** Those from `a7580c2` stand. The fixes left
   pins and offsets as they were. Only the advice about a child is new, and
-  the player checks cover it.
+  the player checks covered it.
 
 ## Task 16 offline Measure checkpoint
 
