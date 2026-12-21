@@ -1548,11 +1548,11 @@ Task 11’s virtual helper removal remain unchanged.
 - Codex implemented and Astra reviewed independently from Task 5a until
   21 December 2026. Opus 5.6 now implements and does the first-line
   reviews. Fable or Astra review when Hendrik asks for it. Hendrik
-  approves commits. Detail each task's files, tests, limits
-  and unresolved decisions before implementation. Follow
+  approves plans. Commits need no separate approval. Detail each task's
+  files, tests, limits and unresolved decisions before implementation. Follow
   [CLAUDE.md](../../CLAUDE.md) and the [handoff](2026-12-15-phase-11-handoff.md#working-agreement).
-  Review the plan before implementation. Obtain approval for the plan
-  commit and for the reviewed results. Keep code and documentation
+  Review the plan and obtain approval for it before implementation.
+  Report the reviewed results. Keep code and documentation
   commits separate. No push without a request.
 - Keep C# 6, LF and the existing `Engine` / `Game` split. Confirm game
   calls against the installed binaries and distinguish read-only findings,

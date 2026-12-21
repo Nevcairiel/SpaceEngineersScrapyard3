@@ -382,5 +382,4 @@ this authoring walkthrough.
    [phase plan](2026-12-14-phase-11-authoring-and-settings.md) and
    [handoff](2026-12-15-phase-11-handoff.md). Correct the author guide
    if observations warrant it. Review the documentation independently.
-   Obtain separate approval for any code commit first and the
-   documentation commit afterwards. Push only on request.
+   Commit code apart from documentation. Push only on request.

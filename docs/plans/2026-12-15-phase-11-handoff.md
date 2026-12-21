@@ -1447,9 +1447,10 @@ when Hendrik asks for it.
 Reviewers work in scratch copies without running the game
 or publishing. Ask Hendrik one decision at a time with a recommendation.
 Obtain approval for the reviewed plan and commit it before implementation.
-After testing and independent result review, obtain separate approval for
-the code and documentation commits. Use `master`, code first, no attribution
-lines. A question about committing does not grant approval.
+Since 21 December 2026 commits need no separate approval. Commit small,
+complete steps on `master` as they pass their tests, code apart from
+documents, without attribution lines. Fix review findings in commits of
+their own. Report each finished task to Hendrik.
 Keep unrelated changes separate. Aim for a 50-character subject, at
 most 72, without a trailing full stop. Leave a blank line and wrap
 the body at 72 characters. Push only on request.
