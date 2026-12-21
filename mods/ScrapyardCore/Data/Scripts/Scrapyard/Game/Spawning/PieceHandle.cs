@@ -299,13 +299,15 @@ namespace Scrapyard.Game.Spawning
             if (_placeholder == null)
                 return false;
 
-            // The game places the reference grid and the others by it.
+            // The game places the reference grid and the others by it. SetAuthorship stays off:
+            // all NPCs of a world share one block budget, and wrecks charged to it would soon
+            // leave none for the game's cargo ships and encounters. The owner is set without it.
             MatrixD world = _built.ReferenceToPiece * _piece.World;
             _stage = Stage.Spawning;
             try
             {
                 MyAPIGateway.PrefabManager.SpawnPrefab(_grids, _placeholder, world.Translation, (Vector3)world.Forward, (Vector3)world.Up,
-                    Vector3.Zero, Vector3.Zero, null, SpawningOptions.UseOnlyWorldMatrix | SpawningOptions.SetAuthorship, _owner, false, Arrived);
+                    Vector3.Zero, Vector3.Zero, null, SpawningOptions.UseOnlyWorldMatrix, _owner, false, Arrived);
             }
             catch (Exception e)
             {

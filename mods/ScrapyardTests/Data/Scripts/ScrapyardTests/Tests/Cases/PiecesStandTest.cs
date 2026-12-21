@@ -82,6 +82,9 @@ namespace Scrapyard.Tests.Cases
         private readonly List<ClusterTracker> _trackers = new List<ClusterTracker>();
         private readonly List<string> _heldNames = new List<string>();
         private PlaceholderPool _held;
+        // A block of the truck's prefab that carries a builder while the truck is held.
+        private MyObjectBuilder_CubeBlock _marked;
+        private long _markedBuilder;
         private IEnumerator<string> _run;
         private PlanetTerrain _terrain;
         private MapFrame _frame;
@@ -343,6 +346,22 @@ namespace Scrapyard.Tests.Cases
                 yield break;
             }
 
+            // As in a prefab saved by a player of this very world: the game drops a builder it does not know.
+            var identities = new List<IMyIdentity>();
+            MyAPIGateway.Players.GetAllIdentites(identities);
+            IMyIdentity player = identities.Find(identity => MyAPIGateway.Players.TryGetSteamId(identity.IdentityId) != 0);
+            if (player == null)
+            {
+                ScrapyardSession.Prefabs.Release(Truck);
+                yield return "the test world has no identity with a Steam id";
+                yield break;
+            }
+
+            // Only terminal blocks are ever taken off the truck, so any other stays.
+            _marked = own[0].CubeBlocks.Find(block => !(block is MyObjectBuilder_TerminalBlock));
+            _markedBuilder = _marked.BuiltBy;
+            _marked.BuiltBy = player.IdentityId;
+
             Shot first = Spawn(ScrapyardSession.Spawns, truck, NextSpot(truck));
             Shot second = Spawn(ScrapyardSession.Spawns, truck, NextSpot(truck));
             while (!first.Done || !second.Done)
@@ -370,7 +389,10 @@ namespace Scrapyard.Tests.Cases
             MyPrefabDefinition definition = MyDefinitionManager.Static.GetPrefabDefinition(Truck);
             bool same = definition.Initialized && definition.CubeGrids == own;
             int inFile = own[0].CubeBlocks.Count;
-            ScrapyardSession.Prefabs.Release(Truck);
+            bool kept = _marked.BuiltBy == player.IdentityId;
+            Unmark();
+            if (!kept)
+                yield return "the spawns changed a builder in the truck's prefab";
             if (!same)
                 yield return "after two spawns the truck's prefab holds other builders than before";
             if (inFile != truck.Piece.Grids[0].BlocksInFile)
@@ -729,8 +751,11 @@ namespace Scrapyard.Tests.Cases
 
             foreach (IMySlimBlock block in blocks)
             {
-                if (block.BuiltBy != _founder)
-                    return "a block of the truck was built by " + block.BuiltBy + ", not by the founder of SCRAP";
+                // A builder would pay for the wreck from the block budget all NPCs of the world share.
+                if (block.BuiltBy != 0)
+                    return "a block of the truck was built by " + block.BuiltBy + ", not by nobody";
+                if (block.OwnerId != 0 && block.OwnerId != _founder)
+                    return "a block of the truck is owned by " + block.OwnerId + ", not by the founder of SCRAP";
 
                 var terminal = block.FatBlock as IMyTerminalBlock;
                 if (block.FatBlock is IMyRemoteControl)
@@ -760,6 +785,17 @@ namespace Scrapyard.Tests.Cases
             return taken == 0 ? null : taken + " placeholders still hold builders";
         }
 
+        // Puts the truck's prefab back as its file has it and lets go of it.
+        private void Unmark()
+        {
+            if (_marked == null)
+                return;
+
+            _marked.BuiltBy = _markedBuilder;
+            _marked = null;
+            ScrapyardSession.Prefabs.Release(Truck);
+        }
+
         private void ReturnHeld()
         {
             foreach (string name in _heldNames)
@@ -781,6 +817,7 @@ namespace Scrapyard.Tests.Cases
             foreach (SpawnRunner runner in _runners)
                 runner.Unload();
             ReturnHeld();
+            Unmark();
             return Sweep();
         }
 

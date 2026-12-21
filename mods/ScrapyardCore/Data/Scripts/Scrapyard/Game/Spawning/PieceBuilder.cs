@@ -221,6 +221,9 @@ namespace Scrapyard.Game.Spawning
 
             foreach (MyObjectBuilder_CubeBlock block in grid.CubeBlocks)
             {
+                // Nobody built a wreck, so nobody's block limits pay for it.
+                block.BuiltBy = 0;
+
                 var cockpit = block as MyObjectBuilder_Cockpit;
                 if (cockpit != null)
                     cockpit.Pilot = null;
