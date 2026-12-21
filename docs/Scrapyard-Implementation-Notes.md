@@ -514,6 +514,12 @@ trading stations in `MyStationCellGenerator` use the same option).
     owner 0 the spawn sets no owner, and the blocks keep the prefab file's owners only
     where the world has that identity, which it usually has not; with `ResetOwnership` on
     every owner is 0. In both cases the halves of an own split count as unownable.
+  - A stripped grid (since 21 December 2026): `ClusterTracker.Update` tells the table
+    beside every claim check whether `SmallOwners` is empty (`ClusterTable.SetOwned`). A
+    grid seen with an owner in this session that has none any more is no longer ownable, for
+    good. The flag `TrackedGrid.Owned` is not saved, so a hulk that was stripped before the
+    change, or in a world loaded with `ResetOwnership`, keeps counting. A block below its
+    hacking line has no owner, so the cluster can end before its last ownable block is off.
 - Travel rule (design §5.1): MES `SpawnRequest` keeps `player.InstallationDistanceCoordCheck`
   and requires `Distance(planet.GetPositionAtAverageRadius(now),
   planet.GetPositionAtAverageRadius(last)) >= PlayerDistanceSpawnTrigger` (default 6000), then
@@ -799,14 +805,28 @@ of the three.
   clones })` on one of 30 empty prefabs the core mod ships (`PlaceholderPool`), on the game
   thread; `Unload()` on it once the game has called back.
 - Spawn: `SpawnPrefab(list, placeholderName, position, forward, up, ...,
-  SpawningOptions.UseOnlyWorldMatrix | SetAuthorship, ownerId, callback)`.
+  SpawningOptions.UseOnlyWorldMatrix, ownerId, callback)`.
   - With `UseOnlyWorldMatrix` each grid's matrix becomes `grid * inverse(reference) *
     world`, where the reference is the first grid with the most blocks in the array as it is
     then. The bounding sphere is not used. So `world` is the matrix that grid shall have:
     its `ToPiece` times the piece's planned matrix.
-  - With an owner id and `SetAuthorship` every block gets `Owner`, `BuiltBy` and `ShareMode
-    = Faction`. A block keeps `Owner` only if it has a Computer component and the identity
-    exists; `BuiltBy` counts the block against that identity's limits.
+  - With an owner id every block gets `Owner` and `ShareMode = Faction`. A block keeps
+    `Owner` only if it has a Computer component and the identity exists.
+  - **`SetAuthorship` stays off** (since 21 December 2026). It sets `BuiltBy`, which counts
+    the block against that identity's limits, and all NPC identities of a world share one
+    budget (`NPCBlockLimits.Pirate`, world setting `PiratePCU`, 25,000 by default). An
+    average example cluster takes about 2,700 of it (calculated), so nine or ten used it up
+    and the game's cargo ships, encounters and drones stopped (read, not seen in a world).
+    `PieceBuilder.Reset` clears `BuiltBy` too: a prefab saved in a world can carry the id of
+    a player, who would pay for the wreck. The game itself drops an id it does not know.
+  - A block with builder 0 is charged to nobody (read, `MySlimBlock.AddAuthorship`), and
+    taking its ownership does not change its builder. So a claimed wreck counts against no
+    player's limits, as before. Clusters that stood before the change keep their builder
+    and keep counting until they are removed.
+  - Only the console version checks a loaded world for more than 50,000 PCU without a
+    builder (read, `TestUncountedPCUs`, `IsIgnorePcuAllowed`).
+  - "Remove owner" on the admin screen deletes an identity that has built no block. The
+    founder of the owner faction can be one now.
   - Ids are remapped by the game over all grids together (grid and block entity ids,
     `TopBlockId`, `RotorEntityId`, connector ids, toolbars). Not remapped: a landing gear's
     `AttachedEntityId` and a cockpit's `Pilot`, which `PieceBuilder.Reset` clears; and the

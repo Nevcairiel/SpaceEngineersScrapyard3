@@ -1121,8 +1121,14 @@ player at a restart is wanted, it makes the world feel more alive.
    - A grid stops counting once **any** of its blocks is owned by a player, whether that's most
      of the grid or a single block. This is re-checked whenever the grid's block ownership
      changes, in the engine's next tick. The check is live while the cluster is alive: if the
-     player-owned blocks are ground off again, the grid counts again. Once the cluster has
-     ended (§5.4) that is final; it doesn't come back.
+     player-owned blocks are ground off again, the grid counts again, as long as another
+     block with an owner is left. Once the cluster has ended (§5.4) that is final; it
+     doesn't come back.
+   - A grid also stops counting, for good, once it **had an owner and has none left**: its
+     ownable blocks were ground off, destroyed or ground below the point where a block loses
+     its owner. Nothing on such a hulk can be claimed, so it would otherwise hold its
+     cluster's place for ever. A grid not yet seen with an owner in this session is left
+     alone, as in a world loaded with its ownership reset.
    - **Grids with no ownable blocks** (fences, ballast, road pieces) are ignored in a cluster
      that also has grids with ownable blocks. They can never be claimed, so they would
      otherwise keep a fully claimed cluster counting.
@@ -1465,7 +1471,7 @@ work is spread over ticks.
 
 When a cluster ends, its record (§8) isn't simply deleted. It stays as a small entry of
 `(position, radius, time it ended)`, kept in the world's save. A cluster ends when its grids are
-removed, or when none of them counts any more (claimed or split, §5.1). A cluster made only of
+removed, or when none of them counts any more (claimed, split or stripped, §5.1). A cluster made only of
 grids without ownable blocks ends only when its grids are removed or have split.
 
 **A cluster can't end while it is still being placed.** Whether it has ended is first looked at
@@ -1530,8 +1536,10 @@ For each planned piece:
 5. **Spawn** the copies through a placeholder, at the planned world matrix and for the
    cluster faction's founder (§6.3). The plan (§5.3) already contains the height, including
    `GroundOffset` where it applies. The game gives all of the piece's grids new ids
-   together, sets `Owner` and `BuiltBy` on every block and shares it with the faction, and
-   adds the whole piece to the world in one tick.
+   together, sets `Owner` on every block and shares it with the faction, and adds the whole
+   piece to the world in one tick. The blocks have no builder: a builder would charge them
+   to the block budget that all NPCs of the world share, and leave none for the game's own
+   cargo ships and encounters.
 6. **Check** what came. Fewer grids than the piece has means the game failed on one: the
    others are removed again and the piece has failed. Otherwise the cluster's record learns
    of the piece's grids by their entity ids, in the tick they come (§7, §8). Grids that lost
