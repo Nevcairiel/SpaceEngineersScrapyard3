@@ -523,6 +523,9 @@ trading stations in `MyStationCellGenerator` use the same option).
     line, loses its owner (read, `MySlimBlock.ApplyAccumulatedDamage`,
     `MyCubeBlock.OnIntegrityChanged`). So the cluster can end before its last ownable block
     is off, by grinding or by shooting. Welding the block back gives it to the welder.
+    The tracker asks once per update. If the world is saved between the loss of the last
+    owner and the next update, and then loaded, the hulk keeps counting too. That window
+    is one tick, so the flag stays unsaved.
 - Travel rule (design §5.1): MES `SpawnRequest` keeps `player.InstallationDistanceCoordCheck`
   and requires `Distance(planet.GetPositionAtAverageRadius(now),
   planet.GetPositionAtAverageRadius(last)) >= PlayerDistanceSpawnTrigger` (default 6000), then
@@ -826,6 +829,14 @@ of the three.
     taking its ownership does not change its builder. So a claimed wreck counts against no
     player's limits, as before. Clusters that stood before the change keep their builder
     and keep counting until they are removed.
+  - Two effects of builder 0 (read). The game corrects a grid's own PCU figure for a block
+    that stops or starts working only when its builder exists
+    (`MySlimBlock.m_componentStack_IsFunctionalChanged`), but subtracts the current value
+    when the block goes. So the figure of a damaged or repaired wreck can be off until the
+    world is loaded again. The game only shows it, and charges nobody by it. And a projector
+    on a wreck projects without the check and charge for its builder, also once a player
+    owns it (`MyProjectorBase.InitializeClipboard`). No example prefab has one. Where
+    projection limits matter, take projectors out with processing rules.
   - Only the console version, with global block limits, checks a loaded world for more than
     50,000 PCU without a builder (read, `TestUncountedPCUs`, `IsIgnorePcuAllowed`).
   - "Remove owner" on the admin screen deletes an identity that has built no block. The

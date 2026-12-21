@@ -67,7 +67,7 @@ cluster ends when its wrecks have no owned block left, by grinding or by
 damage. Measure warns when a child's definition has a frame of its own.
 Ground names the limits it uses. Datapad titles follow the brace rule.
 
-- **Checked.** 5,090 unit tests passed at `7ac72e6`. `T5-suite` on
+- **Checked.** 5,093 unit tests passed. `T5-suite` on
   `55bb2cd` ended with `NEXT passed=41 failed=0` (run
   `2026-12-21T21:13:33.4038597Z`) and `DONE passed=47 failed=0` (run
   `2026-12-21T21:17:12.6103287Z`), without a Scrapyard error in the Keen
@@ -75,7 +75,10 @@ Ground names the limits it uses. Datapad titles follow the brace rule.
   `..\SY-Phase11-Work\ProjectReviewFixes\evidence`. `T2-suite` there ran
   the Task 1 commit by mistake and says nothing about Task 2.
 - **Reviewed.** Fresh Opus reviewers read Tasks 1 to 5 and found no
-  defect in the code. Their corrections and suggestions are in.
+  defect in the code. Fable and Astra then read all of it on Hendrik's
+  request and found it ready for the player checks. Their points led to one
+  test, better player checks and notes on
+  [wrecks without a builder](../Scrapyard-Implementation-Notes.md#creating-grids-design-61).
 - **Open.** The player checks: use **SY11 Project Review Local** with
   its `SY11Review...` mods and follow `Player-checks.md`
   in `..\SY-Phase11-Work\Task16\ProjectReview`. `Local.sha256` lists the
