@@ -518,8 +518,11 @@ trading stations in `MyStationCellGenerator` use the same option).
     beside every claim check whether `SmallOwners` is empty (`ClusterTable.SetOwned`). A
     grid seen with an owner in this session that has none any more is no longer ownable, for
     good. The flag `TrackedGrid.Owned` is not saved, so a hulk that was stripped before the
-    change, or in a world loaded with `ResetOwnership`, keeps counting. A block below its
-    hacking line has no owner, so the cluster can end before its last ownable block is off.
+    change, or in a world loaded with `ResetOwnership`, keeps counting. A block with a
+    Computer that is ground below its hacking line, or damaged below its damage effect
+    line, loses its owner (read, `MySlimBlock.ApplyAccumulatedDamage`,
+    `MyCubeBlock.OnIntegrityChanged`). So the cluster can end before its last ownable block
+    is off, by grinding or by shooting. Welding the block back gives it to the welder.
 - Travel rule (design §5.1): MES `SpawnRequest` keeps `player.InstallationDistanceCoordCheck`
   and requires `Distance(planet.GetPositionAtAverageRadius(now),
   planet.GetPositionAtAverageRadius(last)) >= PlayerDistanceSpawnTrigger` (default 6000), then
@@ -823,8 +826,8 @@ of the three.
     taking its ownership does not change its builder. So a claimed wreck counts against no
     player's limits, as before. Clusters that stood before the change keep their builder
     and keep counting until they are removed.
-  - Only the console version checks a loaded world for more than 50,000 PCU without a
-    builder (read, `TestUncountedPCUs`, `IsIgnorePcuAllowed`).
+  - Only the console version, with global block limits, checks a loaded world for more than
+    50,000 PCU without a builder (read, `TestUncountedPCUs`, `IsIgnorePcuAllowed`).
   - "Remove owner" on the admin screen deletes an identity that has built no block. The
     founder of the owner faction can be one now.
   - Ids are remapped by the game over all grids together (grid and block entity ids,
@@ -1247,8 +1250,8 @@ of the three.
   `GenerateContent` adds item by item); it is counted as left and not tried again.
 - **A draw by weight** that is not a pool's is `Engine/Weights.Draw`: the theme pick and
   the datapad stories use it. `PoolPick` keeps its own, for its share of "nothing".
-- **Datapad limits** are checked in `DefinitionBuilder.AddDatapadSet`: the body cleaned,
-  against `DatapadText.MaxBodyLength` (999 since task 10, one below the game's
+- **Datapad limits** are checked in `DefinitionBuilder.AddDatapadSet`, title and body
+  cleaned (the title's doubled braces since 21 December 2026): the body against `DatapadText.MaxBodyLength` (999 since task 10, one below the game's
   `MyObjectBuilder_Datapad.DATA_CHAR_LIMIT`), the title against `MaxTitleLength` (250,
   the game's `NAME_CHAR_LIMIT`), both in UTF-16 units as the game counts, and the two
   together against `MaxBytes` (900, UTF-8). Why each: "What the phase's review found in

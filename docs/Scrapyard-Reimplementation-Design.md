@@ -793,7 +793,8 @@ only add slots. Writing `Signal` there rejects the extension (§4.1).
   `{GPS}` placeholder in the text. The first version doesn't build this, but it reserves
   `{…}` placeholders: it knows none yet, so any placeholder in a text, `{GPS}` included, is a
   validation error, so stories
-  written now stay valid when leads arrive. A literal brace is written doubled (`{{`).
+  written now stay valid when leads arrive. A literal brace is written doubled (`{{`). Both
+  rules hold for the title too.
 - Validation: a rule naming a set that doesn't exist is an error. An entry is left out, each
   with an error of its own, when:
   - its title or body is empty;
@@ -1125,10 +1126,11 @@ player at a restart is wanted, it makes the world feel more alive.
      block with an owner is left. Once the cluster has ended (§5.4) that is final; it
      doesn't come back.
    - A grid also stops counting, for good, once it **had an owner and has none left**: its
-     ownable blocks were ground off, destroyed or ground below the point where a block loses
-     its owner. Nothing on such a hulk can be claimed, so it would otherwise hold its
-     cluster's place for ever. A grid not yet seen with an owner in this session is left
-     alone, as in a world loaded with its ownership reset.
+     ownable blocks were ground off or destroyed, or grinding or damage brought them below the
+     point where a block loses its owner. Such a hulk would otherwise hold its cluster's place
+     until somebody repairs and claims it. A block welded back later does not make the grid
+     count again. A grid not yet seen with an owner in this session is left alone, as in a
+     world loaded with its ownership reset.
    - **Grids with no ownable blocks** (fences, ballast, road pieces) are ignored in a cluster
      that also has grids with ownable blocks. They can never be claimed, so they would
      otherwise keep a fully claimed cluster counting.
@@ -2007,9 +2009,10 @@ can change them through the world file (§9).
 validates content and writes both the game and world logs. Admins can
 inspect resolved definitions, request reports and change settings.
 The world signal switch defaults to off. Manual edits to settings
-and content take effect on world load. Later tasks cover measurement
-and debug drawing. See the discussion of live reload in
-[§12](#12-left-to-the-builder).
+and content take effect on world load. The authoring tools measure
+placed builds and preview ground placement and loot rules
+([author guide](Content-XML.md#use-the-sy-authoring-tool)). See the
+discussion of live reload in [§12](#12-left-to-the-builder).
 
 **Game setup.** Four world settings matter, and the engine logs a warning at load, on the
 server, for each that is wrong:
