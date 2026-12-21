@@ -18,7 +18,8 @@ results](../Scrapyard-Implementation-Notes.md#precision-replay-and-verification)
 cover the offline Fixed and Ground pin pastes, the rounded truck replay,
 5,038 unit tests and 46 isolated game cases. No new Workshop upload.
 
-Resume [support, reference and display checks](2026-12-21-phase-11-task-16-acceptance.md#support-reference-and-display-checks)
+Resume the cockpit and camera picks of the
+[support, reference and display checks](2026-12-21-phase-11-task-16-acceptance.md#support-reference-and-display-checks)
 in **SY11 Pin Precision Local**. The 18:50 offline Creative save has
 both hangars and both trucks. The disposable example retains the moved
 truck pin. All 305 installed mod files matched `Hangar-B.sha256` at
