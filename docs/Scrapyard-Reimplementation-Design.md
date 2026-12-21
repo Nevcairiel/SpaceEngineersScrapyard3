@@ -1245,12 +1245,12 @@ or nothing) and the time is recorded. It isn't rolled again until that record ex
 
 **One seed per job.** Every placement job has a seed. The server keeps one master generator
 for the session and takes each job's seed from it; the chance rolls (§5.1) are drawn from it
-too, and nothing else. It starts anew in every session. The seed is logged with the job and stored
-in the cluster record (§8), and so is the site as it was given, in full precision. The same
-theme, site and seed give the same cluster on the same terrain, so a reported bad spawn can
-be repeated with the spawn-theme command (§9), which takes all three, or with the repeat
-command, which takes them from the record of a live cluster. A cluster that has ended keeps
-no seed (§5.4); its seed and site are in the log. A job's
+too, and nothing else. It starts anew in every session. A live cluster
+record (§8) keeps the theme or structure, seed and full-precision site
+for `/sy repeat` (§9). When the cluster ends, its record of the
+occupied area keeps no seed (§5.4). Save the original inputs to
+reproduce the plan later. The rotating world log can also contain
+them if debug logging was enabled at spawn. A job's
 generators are never shared with another job or thread. The engine uses .NET's own generator
 and has no random number code of its own.
 
@@ -2109,8 +2109,8 @@ still gets the white paste reminder, even if the report lists errors.
     The reply flags a failed or full world log. Other fields take effect on world load.
 - **`/sy theme <id> [seed <n>] [here | at <place>]`** spawns a given theme a few metres ahead
   of the admin, clear of its anchor, or at a place given with the command. An
-  optional seed repeats an earlier spawn (§5.2): theme, seed and the exact site, as the log
-  and the cluster record hold them.
+  optional seed and the exact site let an admin reproduce an earlier
+  plan (§5.2) with the same theme, content and terrain.
 - **`/sy structure <id> [seed <n>] [here | at <place>]`** spawns a single structure (to test
   offsets), with the pieces its own slots bring. With no theme around it, it takes `Owner`
   and `Loot` (phase 9) from the defaults of its own mod; without an `Owner` there the
@@ -2157,9 +2157,13 @@ still gets the white paste reminder, even if the report lists errors.
   it was given to the planner, ahead of the admin with `here`, or at the place given. The
   replies are those of `/sy theme`. At its own site with the cluster still standing, the new
   cluster comes into the old: that is what was asked for. The plan is the same again; the
-  loot is rolled anew and may differ (§5.2). An id no live cluster has is
-  answered with a line that says so and points to `/sy clusters`: an ended cluster keeps no
-  seed (§5.4), and can only be repeated from the seed and site in the log. A record whose
+  loot is rolled anew and may differ (§5.2). For an unknown or ended
+  ID, the reply points to `/sy clusters` for live IDs. To
+  [recreate an ended cluster](Scrapyard-Implementation-Notes.md#recreating-an-ended-cluster),
+  use `/sy theme` or `/sy structure` with the original theme or structure
+  key, `seed <n>` and `at <x> <y> <z>`. If debug logging was
+  on at spawn, check the retained world logs for those inputs.
+  `/sy debug on` enables tracing for future spawns. A record whose
   site or centre is not a finite number is refused with a line that says so, wherever it
   is to be placed. A theme or structure the content no longer has gets the lookup's own
   error.
@@ -2194,7 +2198,10 @@ preference. Scrapyard leaves it alone.
 single setting, checking director status and failed lookups leave the
 clipboard alone. One short HUD message follows the clipboard call.
 Paste to verify the result. A new copy command supersedes any pending
-copy. Repeat the command to retry after an error or timeout. A report
+copy. An accepted Measure Child or Ground Copy click cancels a
+pending report immediately. Parent selection, Ground Refresh and
+clicks rejected during the pick cooldown leave it alone.
+Repeat the command to retry after an error or timeout. A report
 over 240 KiB is refused in full.
 
 - `/sy diagnostics` (alias `/sy diag`) includes active jobs, connected and remembered
@@ -2320,6 +2327,8 @@ loot rule authoring and Ground inspection.
 - **Ground contact.** [Ground](plans/2026-12-18-phase-11-task-13-ground-contact.md#using-the-authoring-tool)
   predicts standing height for a trial `GroundOffset` without moving
   the piece. The HUD shows the draft and Copy rechecks it on the server.
+  After `/sy ground copy` sends the attribute to the clipboard, private
+  chat shows the exact XML and asks the admin to paste to verify it.
   The client draws the selected group’s live cell bounds, the
   predicted planner bottom, terrain samples and signed extrema. Each
   wheel leader ends at a verified support hit. A lost deck hides its

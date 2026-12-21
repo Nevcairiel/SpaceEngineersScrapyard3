@@ -4767,9 +4767,9 @@ is still at the design stage.
   (`(NPC-SY) KCLang Truck #03 (ScrapyardExample), seed 5, at <x> <y> <z>`, then `planned …`
   and `spawned …`). The record's keys are full keys (`Mod/Id`), which the lookup takes as
   they are: a theme or structure the content no longer has gets the lookup's own error
-  (`there is no structure 'ScrapyardExample/(NPC-SY) KCLang Truck #03'. There are …`). An id
-  no live record has: `no live cluster has the id <n>. /sy clusters lists them; a cluster
-  that has ended can only be repeated from the seed and place in the server's log`. The id
+  (`there is no structure 'ScrapyardExample/(NPC-SY) KCLang Truck #03'. There are …`).
+  For a missing or ended ID, the reply points to `/sy clusters` and
+  explains when to [check the world log](#recreating-an-ended-cluster). The id
   must be a whole number from 1 up; a seed can't be given (`'seed' is not understood: at
   <x> <y> <z>, at <GPS entry> or here`). A record that names neither theme nor structure, which only a damaged or
   edited save gives (`TableText` reads a cluster line with both key fields empty), gets
@@ -7628,6 +7628,72 @@ Hendrik reported an overall pass on **SY11 Loot Feedback Local**.
 There is no separate result for each checklist item or resolution.
 Independent guest privacy, replication, access changes, reconnect
 and rapid scrolling on a slow server remain for [phase closeout](plans/2026-12-15-phase-11-handoff.md#open-player-checks).
+
+## Phase 11 review fixes
+
+The [review plan](plans/2026-12-21-phase-11-review-fixes.md) landed
+in `980407b` and the code and tests in `3921e89`.
+
+### Recreating an ended cluster
+
+`/sy repeat <id>` needs a live record. Use `/sy clusters` to find
+live IDs. Once a cluster ends, use the original theme or structure
+key, seed and full-precision site to recreate the plan. For example,
+substitute the recorded values in the appropriate command.
+
+```text
+/sy theme ScrapyardExample/Farm seed <n> at <x> <y> <z>
+/sy structure "ScrapyardExample/(NPC-SY) Hangar #01" seed <n> at <x> <y> <z>
+```
+
+For manual spawns, save the first command reply. If `Logging.Debug`
+was enabled at spawn, check `Scrapyard-A.log` and `Scrapyard-B.log`
+in server world storage. `/sy diagnostics` identifies the active
+file and reports omitted lines. The logs rotate on load and can
+fill up. Enabling `/sy debug on` later cannot recover an earlier
+spawn. Debug remains off by default.
+
+### Clipboard and access checks
+
+A delayed report could finish between a handheld click and the next
+simulation update. `CommandChat.BindAuthoring` now gives Measure and
+Ground a callback to retire older report and Loot copies when they
+accept a copy click. Measure checks the next update against the pick
+cooldown before cancelling. Ground uses the displayed action so
+Refresh preserves a report. A later copy request can supersede the
+click during access, focus or camera callbacks. `ReportClient`
+rechecks the pending request after the admin callback before
+handling a ticketed reply.
+
+Typed Ground Copy shows the exact attribute and **Sent to clipboard.
+Paste to verify.** The helper does not confirm the OS contents.
+The handheld confirmation remains on the HUD.
+
+Command refusal and report access checks share `AuthoringRevocation`.
+It attempts cleanup for Loot, Ground and Measure in order for the
+affected player, even if a service or its error handler throws.
+Tests injected failures and repeated cleanup. Live multiplayer
+role changes remain a [player check](plans/2026-12-15-phase-11-handoff.md#open-player-checks).
+
+### Review fix evidence
+
+The final run is under `..\SY-Phase11-Work\ReviewFixes-980407b\Spacing`.
+See `verified.log` and `Suite-20261221-110822`. Both schemas and
+5,015 unit tests passed. The first run `2026-12-21T10:08:59.5129133Z`
+ended with `NEXT passed=40 failed=0`. Reload
+`2026-12-21T10:12:24.6247293Z` ended with `DONE passed=46 failed=0`
+and `RESULT: passed`. Keen logged the corrected replies for missing
+ID 999999 and ended ID 4 at 11:11:27.6049 and 11:11:28.1051.
+Keen recorded no errors. Torch recorded the two known Workshop
+metadata HTTP 400s. The dev configuration and mod links matched
+after shutdown. The forced stop leaves graceful unload untested.
+
+All 15 deliberate regressions failed targeted checks. After restoration
+408 focused checks passed, including a scratch repeat test. Astra
+found that a click during the cooldown could cancel a report. The
+fix passed 44 independent host and guest simulations covering 0–21
+elapsed updates. A one-tick error failed at 17 on both paths. Astra
+approved the recheck. These simulations do not verify a real paste.
 
 ## Testing and tooling (design §13a)
 

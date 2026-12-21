@@ -1,10 +1,10 @@
 # Phase 11 review fixes before stock-client acceptance
 
-**21 December 2026 · Proposed for review.** Start from `7cc44a5`.
-Address the two Astra clipboard findings and Fable’s command guidance
-and cleanup findings in one code and test change. Follow the
+**21 December 2026 · Approved by Hendrik in `980407b`.** The fixes
+landed in `3921e89` after Astra’s recheck. See the [implementation
+notes and evidence](../Scrapyard-Implementation-Notes.md#phase-11-review-fixes).
+The baseline was `7cc44a5`. Follow the
 [working agreement](2026-12-15-phase-11-handoff.md#working-agreement).
-Obtain Hendrik’s approval and commit the reviewed plan before coding.
 
 ## 1. Give the newest copy action priority
 
@@ -65,11 +65,11 @@ retention, save data or live repeat behaviour.
 Update `Game/Commands/CommandServer.Repeat` and the exact missing-ID
 assertion in `CommandsTest`. Keep the ID and `/sy clusters` hint.
 Explain that repeat by ID needs a live cluster. For example, for
-ID 999999 use the following private reply before the error prefix.
+ID 999999 the private reply has this text after the error prefix.
 
 > No live cluster has ID 999999. See /sy clusters for live IDs.
-> For an ended cluster, check the world log for the seed and site
-> only if debug logging was on at spawn. Use /sy debug on for future spawns.
+> If debug logging was on at spawn, the world log may still have the
+> seed and site. Use /sy debug on for future spawns.
 
 Do not imply that enabling debug now recovers old data or that a
 rotating log still holds the record. Check the reply for a missing ID

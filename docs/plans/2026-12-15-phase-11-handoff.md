@@ -7,7 +7,10 @@
 Run `git status -sb` and `git log -6 --oneline` on `master`. Task 14
 code and tests landed in `e5a156a` and documentation in `d12898f`.
 Hendrik confirmed the [offline retest](#task-14-offline-retest) passed.
-Nothing was pushed or published for Task 14.
+That player pass predates the [review fixes](../Scrapyard-Implementation-Notes.md#phase-11-review-fixes)
+in `3921e89`. Astra approved the recheck. The [final run](../Scrapyard-Implementation-Notes.md#review-fix-evidence)
+passed 5,015 unit tests and 46 isolated game checks. No new player
+package was published. Use the corrected build for Task 16.
 
 Hendrik moved Task 15, the [optional prefab processing preview](2026-12-09-roadmap.md#optional-prefab-processing-preview),
 to the post-release backlog. Continue with
@@ -1332,6 +1335,15 @@ which replaced `Feedback-03`. The example `3856055153` and probe
 
 ## Open player checks
 
+- **Task 16 pick timings.** Time Measure and Ground picks on a station
+  with at least 1,000 terminal blocks, including filled cargo containers
+  and programmable blocks. Compare with a similar armour build. Record
+  server cost separately from rendering and network time. Loot uses
+  `LootRead` and skips the terminal builder reads in `GridSnapshot.ReadBlock`.
+- **Review fixes.** Check actual pastes from Measure and Ground and
+  the private `/sy ground copy` message. With a delayed report,
+  verify an accepted copy takes priority and Ground Refresh leaves
+  the report alone. Check all three tools on live demotion.
 - **Task 14 multiplayer at phase closeout.** Check independent guest
   delivery, clipboard and HUD privacy, marker replication, access loss
   and reconnect. Try rapid wheel input on a slow server. Fable’s
