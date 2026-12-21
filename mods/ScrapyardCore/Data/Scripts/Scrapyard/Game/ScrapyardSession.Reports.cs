@@ -137,7 +137,8 @@ namespace Scrapyard.Game
 
         private void StopReports()
         {
-            _lootClient?.Unload();
+            try { _lootClient?.Unload(); }
+            catch (Exception e) { _toolGuard.Caught(e, _updates); }
             _lootClient = null;
             try { _groundClient?.Unload(); }
             catch (Exception e) { _toolGuard.Caught(e, _updates); }
@@ -214,7 +215,11 @@ namespace Scrapyard.Game
                     }
                 }
             }
-            catch (Exception) { report.Line("Director data unavailable."); }
+            catch (Exception e)
+            {
+                _reportsGuard.Caught(e, _updates);
+                report.Line("Director data unavailable. Check the server log.");
+            }
 
             var table = Tracking?.Table;
             report.Line(table == null ? "Clusters unavailable" : "Clusters  live " + table.Live.Count + ", remembered ended " + table.Ended.Count);

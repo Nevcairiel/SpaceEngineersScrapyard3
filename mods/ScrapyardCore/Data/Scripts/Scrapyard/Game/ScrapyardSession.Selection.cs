@@ -187,7 +187,8 @@ namespace Scrapyard.Game
 
         private void StopSelection()
         {
-            _lootServer?.Unload();
+            try { _lootServer?.Unload(); }
+            catch (Exception e) { _selectionGuard.Caught(e, _updates); }
             _lootServer = null;
             try { _measureServer?.Unload(); }
             catch (Exception e) { _selectionGuard.Caught(e, _updates); }
