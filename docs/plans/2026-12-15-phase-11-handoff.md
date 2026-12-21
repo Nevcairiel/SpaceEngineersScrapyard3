@@ -1,6 +1,10 @@
 # Scrapyard handoff — Phase 11
 
-**21 December 2026 · Task 16 paused before the cockpit and camera picks.**
+**21 December 2026 · Task 16 paused before the cockpit and camera picks.
+The project review's fixes are done and wait for their player checks.**
+
+Finished tasks and their evidence are in the
+[archive](2026-12-21-phase-11-handoff-archive.md).
 
 ## Start here — Task 16
 
@@ -50,6 +54,29 @@ Hendrik accepted the [parked rover limitation](2026-12-09-roadmap.md#parked-rove
 for release and deferred further investigation. Step 4f results landed
 in `0c73a5d`. Keep the independent Ground guest checks and the other
 [open player checks](#open-player-checks) for phase closeout.
+
+## Project review fixes
+
+The [plan](2026-12-21-phase-11-project-review-fixes.md) landed in
+`8b79a05` to `7ac72e6`. Wrecks no longer use up the NPC block budget. A
+cluster ends when its wrecks have no owned block left, by grinding or by
+damage. Measure warns when a child's definition has a frame of its own.
+Ground names the limits it uses. Datapad titles follow the brace rule.
+
+- **Checked.** 5,090 unit tests passed at `7ac72e6`. `T5-suite` on
+  `55bb2cd` ended with `NEXT passed=41 failed=0` (run
+  `2026-12-21T21:13:33.4038597Z`) and `DONE passed=47 failed=0` (run
+  `2026-12-21T21:17:12.6103287Z`), without a Scrapyard error in the Keen
+  log. The mods did not change after it. Evidence is in
+  `..\SY-Phase11-Work\ProjectReviewFixes\evidence`. `T2-suite` there ran
+  the Task 1 commit by mistake and says nothing about Task 2.
+- **Reviewed.** Fresh Opus reviewers read Tasks 1 to 5 and found no
+  defect in the code. Their corrections and suggestions are in.
+- **Open.** The player checks: use **SY11 Project Review Local** with
+  `SY11ReviewCore` and `SY11ReviewExample` and follow `Player-checks.md`
+  in `..\SY-Phase11-Work\Task16\ProjectReview`. `Local.sha256` lists the
+  installed files. Use this build for the remaining Task 16 checks that do
+  not need the saved hangars. The Unlisted core stays at build 16.
 
 ## Task 16 offline Measure checkpoint
 
