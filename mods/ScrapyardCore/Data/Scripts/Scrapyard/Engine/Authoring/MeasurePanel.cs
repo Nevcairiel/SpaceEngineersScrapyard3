@@ -43,10 +43,11 @@ namespace Scrapyard.Engine.Authoring
             else rows.Add("No parent", MeterColours.Warning, "[RMB] Parent", MeterColours.Text, .64f, columnSample: set);
         }
 
-        private static void Role(PanelLayout rows, string label, Color colour, MeasureRole role, string name, string reference)
+        private static void Role(PanelLayout rows, string label, Color colour, MeasureRole role, string name, string reference,
+            MeasureResult pair = null)
         {
             bool groups = role.Notice == FrameNotice.OtherGroupsRespawn || role.Check?.Groups > 1;
-            var advice = role.Check?.Advice();
+            var advice = role.Check?.Advice(pair);
             bool named = role.Source == FrameSource.LiveOverride;
             // Keep the frame key beside the name when both warning lines are needed.
             bool compact = named && (groups && (advice != null || role.FrameIssue) || role.FrameIssue && advice != null);
@@ -94,7 +95,7 @@ namespace Scrapyard.Engine.Authoring
             {
                 var names = MeasureText.Names(from, last?.Measured);
                 Role(rows, "Parent", MeterColours.Parent, from, names[0], names[1]);
-                if (last != null) Role(rows, "Measured", MeterColours.Measured, last.Measured, names[2], names[3]);
+                if (last != null) Role(rows, "Measured", MeterColours.Measured, last.Measured, names[2], names[3], last);
                 if (from.Part || last?.Measured.Part == true)
                     rows.Message("Measure only. Split the prefab and remeasure.", MeterColours.Warning);
                 if (last != null)

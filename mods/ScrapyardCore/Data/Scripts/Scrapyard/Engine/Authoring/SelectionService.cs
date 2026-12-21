@@ -192,17 +192,17 @@ namespace Scrapyard.Engine.Authoring
         }
 
         internal MeasureError Pick(SelectionOwner owner, SelectionRay ray, string use, out LiveGroup group,
-            out LivePiece piece, bool suggestParent = false)
+            out LivePiece piece, bool suggest = false)
         {
             piece = null;
             group = null;
             Vector3D end;
             if (!ray.End(out end)) return MeasureError.BadRay;
             return _world.Pick(owner, ray.Origin, end, out group) ??
-                LivePiece.ResolveForSelection(group, use, _content, _table, out piece, suggestParent);
+                LivePiece.ResolveForSelection(group, use, _content, _table, out piece, suggest);
         }
 
-        internal MeasureError Refresh(IParentWatch watch, LivePiece id, bool suggestParent,
+        internal MeasureError Refresh(IParentWatch watch, LivePiece id, bool suggest,
             out LiveGroup group, out LivePiece parent)
         {
             parent = null;
@@ -216,7 +216,7 @@ namespace Scrapyard.Engine.Authoring
                 {
                     group.Cell = id.Cell;
                     group.Block = id.Block;
-                    error = LivePiece.ResolveForSelection(group, id.Source == FrameSource.LiveOverride ? id.Key : null, _content, _table, out parent, suggestParent: suggestParent);
+                    error = LivePiece.ResolveForSelection(group, id.Source == FrameSource.LiveOverride ? id.Key : null, _content, _table, out parent, suggest);
                 }
             }
             return error;
@@ -230,7 +230,7 @@ namespace Scrapyard.Engine.Authoring
             if (error != null) return new SelectionResult(error);
             LiveGroup group;
             LivePiece piece;
-            error = Pick(owner, ray, use, out group, out piece, suggestParent: true);
+            error = Pick(owner, ray, use, out group, out piece, suggest: true);
             if (error != null)
                 return new SelectionResult(error, CurrentGeneration(owner),
                     emptyMiss: empty && error.Code == MeasureFailure.Aim && !_parents.ContainsKey(owner.Id));
@@ -272,7 +272,7 @@ namespace Scrapyard.Engine.Authoring
                 Drop(saved, lostTracking ? SelectionLoss.TrackingEnded : SelectionLoss.Changed);
                 return new SelectionResult(MeasureError.ParentLost(error, lostTracking));
             }
-            error = Pick(owner, ray, use, out group, out child);
+            error = Pick(owner, ray, use, out group, out child, suggest: true);
             if (error != null) return new SelectionResult(error, saved.Generation);
             for (int j = 0; j < parent.Count; j++)
                 if (group.Contains(parent.Member(j))) return new SelectionResult(MeasureError.SameGroup, saved.Generation);

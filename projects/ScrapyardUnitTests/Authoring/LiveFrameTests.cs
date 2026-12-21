@@ -54,7 +54,9 @@ namespace Scrapyard.UnitTests.Authoring
             MeasureCommand(local, "");
             var raw = _world.GravityPoint;
             Assert.Null(_client.Last.Measured.Key);
-            Assert.Null(_client.Last.Measured.Check);
+            // The name alone points at the definition, whose Remote Control turns the frame.
+            Assert.True(_client.Last.Measured.Check.Suggestion);
+            Assert.Equal("A/Trailer", _client.Last.Measured.Check.Hint);
             MeasureCommand(local, "as Trailer");
             var child = _client.Last.Measured;
             Assert.Equal(2, child.Check.Excluded);
@@ -146,13 +148,180 @@ namespace Scrapyard.UnitTests.Authoring
         }
 
         [Theory]
-        [InlineData(false, "Saved axes differ by 90 deg")]
-        [InlineData(true, "Parent axes differ by 90 deg")]
-        public void AxesDifferenceNamesWhatItComparedWith(bool suggestion, string summary)
+        [InlineData(false, false, "Saved axes differ by 90 deg")]
+        [InlineData(true, false, "Parent axes differ by 90 deg")]
+        [InlineData(true, true, "Child axes differ by 90 deg")]
+        public void AxesDifferenceNamesWhatItComparedWith(bool suggestion, bool child, string summary)
         {
             // The chord between two unit axes a quarter turn apart.
             var check = new FrameCheck { Suggestion = suggestion, Hint = suggestion ? "A/House" : null, Turn = Math.Sqrt(2) };
-            Assert.Equal(summary, check.Summary());
+            Assert.Equal(summary, check.Summary(child));
+        }
+
+        // A build named like a definition with its own pivot and facing, on a parent without one.
+        private StructureDef BeginTurned(bool local)
+        {
+            var data = new PrefabBuilder("Fence").Grid(false).Armor(0, 0, 0).Armor(1, 0, 0).Build();
+            var def = Register("Fence 01", "Fence", data: data);
+            def.Pivot = new Vector3(1.25, 0, 0);
+            def.Up = Vector3.Up;
+            def.Forward = Vector3.Right;
+            def.Piece = PieceMeasurer.Measure(data, def, null, null, new List<PieceProblem>());
+            Begin(local);
+            _world.Target = Vehicle(8, data, MatrixD.CreateTranslation(3, 0, 0));
+            return def;
+        }
+
+        private static string[] Shown(PanelLayout panel) => panel.Rows.Where(r => r.Visible).Select(r => r.Fitted).ToArray();
+
+        [Theory]
+        [InlineData(true, "", "as")]
+        [InlineData(false, "", "as")]
+        [InlineData(true, "fixed", "fixed as")]
+        [InlineData(false, "fixed", "fixed as")]
+        [InlineData(true, "ground", "ground as")]
+        [InlineData(false, "ground", "ground as")]
+        public void ChildAdviceNamesACommandThatRemovesTheDifference(bool local, string mode, string command)
+        {
+            BeginTurned(local);
+            MeasureCommand(local, mode);
+            var last = _client.Last;
+            Assert.Null(last.Measured.Key);
+            Assert.Equal(FrameSource.Live, last.Measured.Source);
+            Assert.Null(last.From.Check);
+            Assert.Contains("Child axes differ by 90 deg", _lines.Last());
+            Assert.Contains("Check the child. Try /sy measure " + command + " \"A/Fence 01\"", _lines.Last());
+            Assert.DoesNotContain("parent as", _lines.Last());
+            Assert.Contains(Shown(FitMeasurement(1920, 1080)), line => line.Contains("Axes 90 deg. Try /sy measure " + command));
+            Assert.DoesNotContain("A/Fence", string.Join("|", Shown(FitMeasurement(1920, 1080))));
+
+            var view = new MeasureView(_client, Bind);
+            view.Update(1);
+            var canvas = new Canvas();
+            canvas.Paint(view, width: 1920);
+            Assert.Contains(canvas.Labels, line => line.Child && line.Text == "Axes 90 deg. Try /sy measure " + command);
+            view.Unload();
+
+            MeasureCommand(local, command + " \"A/Fence 01\"");
+            Assert.Equal("A/Fence 01", _client.Last.Measured.Key);
+            Assert.Equal(last.Values.Mode, _client.Last.Values.Mode);
+            Assert.False(_client.Last.Measured.Check.Different);
+            Assert.Equal(2, _copies.Count);
+            Assert.NotEqual(_copies[0], _copies[1]);
+        }
+
+        [Theory]
+        [InlineData(1920, 1080)]
+        [InlineData(3440, 1440)]
+        public void AdviceForBothRolesFitsThePanel(int width, int height)
+        {
+            BeginTurned(false);
+            _world.Target = _world.Parent = Vehicle(4, new PrefabBuilder("Fence").Grid(false).Armor(0, 0, 0).Armor(1, 0, 0).Build(), MatrixD.Identity);
+            Deliver("measure parent");
+            _world.Target = Vehicle(8, new PrefabBuilder("Fence").Grid(false).Armor(0, 0, 0).Armor(1, 0, 0).Build(), MatrixD.CreateTranslation(3, 0, 0));
+            Deliver("measure ground");
+            foreach (var role in new[] { _client.From, _client.Last.Measured })
+            {
+                role.Problem = FrameProblem.Controls;
+                role.Check.Groups = 2;
+            }
+            var lines = Shown(FitMeasurement(width, height));
+            Assert.Contains("Groups respawn. Axes 90 deg. Try /sy measure parent as", lines);
+            Assert.Contains("Groups respawn. Axes 90 deg. Try /sy measure ground as", lines);
+        }
+
+        [Fact]
+        public void ChildAdviceLeavesThePinAsItWas()
+        {
+            BeginTurned(false);
+            _world.Target.Grids[0].Name = "Nothing of that name";
+            foreach (var mode in new[] { "", "fixed", "ground" }) Deliver("measure " + mode);
+            Assert.Null(_client.Last.Measured.Check);
+            _world.Target.Grids[0].Name = "Fence";
+            foreach (var mode in new[] { "", "fixed", "ground" }) Deliver("measure " + mode);
+            Assert.NotNull(_client.Last.Measured.Check);
+            Assert.Equal(_copies.Take(3), _copies.Skip(3));
+        }
+
+        [Fact]
+        public void ADynamicPasteOfAStaticStructureIsNotSentToARefusal()
+        {
+            BeginTurned(false).ForceStatic = true;
+            Deliver("measure");
+            Assert.Equal(PinMode.Fixed, _client.Last.Values.Mode);
+            Assert.Contains("/sy measure as \"A/Fence 01\"", _lines.Last());
+            Deliver("measure as \"A/Fence 01\"");
+            Assert.Equal(PinMode.Ground, _client.Last.Values.Mode);
+
+            // The author's own Fixed is refused with the reason.
+            Deliver("measure fixed");
+            Assert.Contains("/sy measure fixed as", _lines.Last());
+            Deliver("measure fixed as \"A/Fence 01\"");
+            Assert.Contains("require ground placement", _lines.Last());
+            Assert.Equal(3, _copies.Count);
+        }
+
+        [Theory]
+        [InlineData("Cart", null)]
+        [InlineData("Shared", null)]
+        [InlineData("Fence \"01\"", "Use a tracked copy to verify the saved frame.")]
+        public void ChildAdviceNeedsOneDefinitionAndAUsableCommand(string name, string text)
+        {
+            Register("Cart", "Plain");
+            Register("One", "Shared").Pivot = Vector3.Right;
+            Register("Two", "Shared").Pivot = Vector3.Right;
+            Register("Fence \"01\"", "Quoted").Pivot = Vector3.Right;
+            Begin(false);
+            Target(2, name);
+            Deliver("measure");
+            Assert.Equal(text != null, _client.Last.Measured.Check != null);
+            Assert.DoesNotContain("/sy measure as", _lines.Last());
+            if (text != null) Assert.Contains("Check the child. " + text, _lines.Last());
+            Assert.Single(_copies);
+        }
+
+        [Fact]
+        public void ChildLiftAloneIsAdvisedForGroundOnly()
+        {
+            RegisterBuggy();
+            Begin(false);
+            _world.Target = Vehicle(20, WheelPivotTests.Rover(5), MatrixD.CreateTranslation(4, 0, 0));
+            Deliver("measure fixed");
+            Assert.Null(_client.Last.Measured.Check);
+            Deliver("measure ground");
+            Assert.True(_client.Last.Measured.Check.Lift > .06);
+            Assert.Contains("ground lift", _lines.Last());
+            Assert.Contains("/sy measure ground as", _lines.Last());
+        }
+
+        // Two grids, hit on the smaller one, with every text as long as the reply's fields take.
+        private LiveGroup LongNamed(long id, char letter)
+        {
+            var name = new string(letter, 340);
+            var data = new PrefabBuilder(name).Grid(false).Armor(0, 0, 0).Grid(false).Armor(5, 0, 0).Armor(6, 0, 0).Build();
+            Register(name, name, data: data).Pivot = Vector3.Right;
+            var group = Vehicle(id, data, MatrixD.CreateTranslation(id, 0, 0));
+            group.Grids[0].Name = new string(letter, 200);
+            group.Cell = Vector3I.Zero;
+            group.Block = new string(letter, 128);
+            return group;
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void AReplyTooLongForTheChildAdviceKeepsThePin(bool local)
+        {
+            StartDelivery(local);
+            _world.Target = _world.Parent = LongNamed(10, '\u8ECA');
+            MeasureCommand(local, "parent");
+            Assert.True(_client.From.Check.Suggestion);
+            _world.Target = LongNamed(20, '\u5C4B');
+            MeasureCommand(local, "fixed");
+            // Only the packet to a guest has a limit.
+            Assert.Equal(local, _client.Last.Measured.Check != null);
+            Assert.NotNull(_client.Last.From.Check);
+            Assert.StartsWith("<Pinned>", Assert.Single(_copies));
         }
 
         [Fact]

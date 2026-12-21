@@ -35,7 +35,7 @@ namespace Scrapyard.Engine.Authoring
             else if (role.Notice == FrameNotice.OtherGroupsRespawn || role.Check?.Groups > 1)
                 _warning = "Other groups respawn. Avoid duplicate slots.";
             _frame = role.FrameAdvice;
-            _advice = role.Check?.Advice();
+            _advice = role.Check?.Advice(pair);
             if (pair != null)
             {
                 bool ground = pair.Values.Mode == PinMode.Ground;

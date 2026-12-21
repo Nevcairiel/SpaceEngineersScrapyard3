@@ -121,7 +121,7 @@ namespace Scrapyard.Tests.Cases
                 if (expected >= 0)
                 {
                     LivePiece plain;
-                    error = LivePiece.Resolve(group, null, content, table, out plain, suggestParent: true);
+                    error = LivePiece.Resolve(group, null, content, table, out plain, suggest: true);
                     if (error != null || plain.Key != null || plain.Check == null ||
                         Math.Abs(plain.Check.Metres - expected) > .001)
                         throw new InvalidOperationException(name + " missing parent adjustment: " + plain?.Check?.Metres);

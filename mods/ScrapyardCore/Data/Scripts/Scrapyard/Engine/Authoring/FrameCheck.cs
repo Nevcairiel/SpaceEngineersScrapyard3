@@ -30,14 +30,14 @@ namespace Scrapyard.Engine.Authoring
                 (Hint == null || MeasureRequest.Text(Hint, 1024));
         }
 
-        public string Summary()
+        // The child of a measurement is named as such. Everything else speaks of the parent.
+        public string Summary(bool child = false)
         {
             if (Unknown && !Suggestion) return "Cannot verify saved frame";
             if (Turn > Direction)
-                return (Suggestion ? "Parent axes differ by " : "Saved axes differ by ") + TurnDegrees().ToString("0.###", CultureInfo.InvariantCulture) + " deg";
-            if (Metres > Distance) return (Suggestion ? "Parent pivot differs by " : "Saved pivot differs by ") + Metres.ToString("0.####", CultureInfo.InvariantCulture) + " m";
+                return (Suggestion ? (child ? "Child" : "Parent") + " axes differ by " : "Saved axes differ by ") + TurnDegrees().ToString("0.###", CultureInfo.InvariantCulture) + " deg";
+            if (Metres > Distance) return (Suggestion ? (child ? "Child" : "Parent") + " pivot differs by " : "Saved pivot differs by ") + Metres.ToString("0.####", CultureInfo.InvariantCulture) + " m";
             if (Lift > Distance) return "Saved ground lift differs by " + Lift.ToString("0.####", CultureInfo.InvariantCulture) + " m";
-            if (Suggestion) return "Check the parent with /sy measure parent as";
             if (Groups > 1) return "Other groups respawn at prefab positions";
             if (Excluded > 0) return "Excluded " + Excluded + " helper block" + (Excluded == 1 ? "" : "s");
             return null;
@@ -51,7 +51,8 @@ namespace Scrapyard.Engine.Authoring
 
         // Compact HUD advice. The full command, including a quoted ID when
         // possible, still goes through MeasureText for a typed request.
-        internal string Advice()
+        // The pair is given for its child, which can be measured again right away.
+        internal string Advice(MeasureResult pair = null)
         {
             string difference = null;
             if (Turn > Direction)
@@ -59,7 +60,7 @@ namespace Scrapyard.Engine.Authoring
             else if (Metres > Distance) difference = "Pivot " + Metres.ToString("G4", CultureInfo.InvariantCulture) + " m";
             else if (Lift > Distance) difference = "Lift " + Lift.ToString("G4", CultureInfo.InvariantCulture) + " m";
             if (Suggestion)
-                return (difference == null ? "Check the parent" : difference) + ". Try /sy measure parent as";
+                return (difference ?? (pair == null ? "Check the parent" : "Check the child")) + ". Try " + MeasureText.Retry(pair);
             if (difference != null) return difference + " off. Check a tracked copy.";
             if (Unknown) return "Frame unknown. Check a tracked copy.";
             return Groups > 1 ? null : Summary();

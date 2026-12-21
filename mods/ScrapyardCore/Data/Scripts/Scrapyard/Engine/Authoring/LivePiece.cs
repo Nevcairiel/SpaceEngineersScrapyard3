@@ -134,20 +134,20 @@ namespace Scrapyard.Engine.Authoring
             return best < 0 ? SpawnReference(measure) : best;
         }
 
-        public static string Resolve(LiveGroup group, string use, ContentRegistry content, ClusterTable table, out LivePiece result, bool suggestParent = false)
+        public static string Resolve(LiveGroup group, string use, ContentRegistry content, ClusterTable table, out LivePiece result, bool suggest = false)
         {
-            return ResolveForSelection(group, use, content, table, out result, suggestParent)?.Detail;
+            return ResolveForSelection(group, use, content, table, out result, suggest)?.Detail;
         }
 
         internal static MeasureError ResolveForSelection(LiveGroup group, string use, ContentRegistry content,
-            ClusterTable table, out LivePiece result, bool suggestParent = false)
+            ClusterTable table, out LivePiece result, bool suggest = false)
         {
             result = null;
             if (content == null || table == null) return MeasureError.NoContent;
             if (group != null && group.Grids.Count > MaxGrids) return MeasureError.GridLimit;
             if (group == null || group.Grids.Count == 0 || group.Hit == 0) return MeasureError.NoGroup;
             var piece = new LivePiece { Hit = group.Hit, Cell = group.Cell, Block = group.Cell.HasValue ? Label(group.Block) : null };
-            var failure = piece.Read(group, use, content, table, suggestParent);
+            var failure = piece.Read(group, use, content, table, suggest);
             if (failure != null) return failure;
             MatrixD world;
             string poseError = PiecePose.Recover(piece.Pose, "Piece", out world);
@@ -184,7 +184,7 @@ namespace Scrapyard.Engine.Authoring
             if (Check.Suggestion && !Check.Different && Check.Groups <= 1) Check = null;
         }
 
-        private MeasureError Read(LiveGroup group, string use, ContentRegistry content, ClusterTable table, bool suggestParent)
+        private MeasureError Read(LiveGroup group, string use, ContentRegistry content, ClusterTable table, bool suggest)
         {
             var grids = group.Grids;
             _ids = new long[grids.Count];
@@ -248,10 +248,10 @@ namespace Scrapyard.Engine.Authoring
                 Key = requested;
             }
             if (record != null && !IsPart) return null;
-            return Live(grids, content, anyStatic, suggestParent);
+            return Live(grids, content, anyStatic, suggest);
         }
 
-        private MeasureError Live(List<LiveGrid> grids, ContentRegistry content, bool anyStatic, bool suggestParent)
+        private MeasureError Live(List<LiveGrid> grids, ContentRegistry content, bool anyStatic, bool suggest)
         {
             var data = new PrefabData();
             foreach (var grid in grids)
@@ -270,7 +270,7 @@ namespace Scrapyard.Engine.Authoring
             var problems = new List<PieceProblem>();
             int main = OrientationPick.MainGrid(data);
             if (Key != null) Check = new FrameCheck();
-            string candidate = Key == null && !IsPart && suggestParent ? FrameCheck.Match(content, grids[main].Name) : null;
+            string candidate = Key == null && !IsPart && suggest ? FrameCheck.Match(content, grids[main].Name) : null;
             var frame = Key == null ? new StructureDef() : content.Structures[Key];
             if (Key != null && frame.Piece == null) return MeasureError.MissingMeasure(Key);
             var live = Key == null ? PieceMeasurer.Live(data, frame, problems)

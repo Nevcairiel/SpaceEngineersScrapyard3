@@ -234,8 +234,14 @@ namespace Scrapyard.Engine.Authoring
         private void Send(SelectionOwner owner, MeasureRequest q, MeasureResult result)
         {
             if (!Current(owner, q)) return;
-            var bytes = MeasureWire.Reply(q, result) ?? MeasureWire.Reply(q,
-                Failure(owner, q, MeasureError.ReplyTooLong));
+            var bytes = MeasureWire.Reply(q, result);
+            if (bytes == null && result.Measured?.Check?.Suggestion == true)
+            {
+                // The pin is worth more than the advice about its child.
+                result.Measured.Check = null;
+                bytes = MeasureWire.Reply(q, result);
+            }
+            bytes = bytes ?? MeasureWire.Reply(q, Failure(owner, q, MeasureError.ReplyTooLong));
             _send(owner.Id, bytes);
         }
 
