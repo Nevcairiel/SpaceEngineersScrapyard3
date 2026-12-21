@@ -1,8 +1,8 @@
 # Phase 11, Task 13 — Parked rover motion
 
 **Step 4f observation approved in `70a8597` and reviewed on 20 December 2026.**
-The [idle trials](2026-12-15-phase-11-handoff.md#step-4f-player-trials)
-and [movement trials](2026-12-15-phase-11-handoff.md#step-4f-movement-trials)
+The [idle trials](2026-12-21-phase-11-handoff-archive.md#step-4f-player-trials)
+and [movement trials](2026-12-21-phase-11-handoff-archive.md#step-4f-movement-trials)
 do not support the comparison limits. Keep the current checks. The
 requirements below for a later amendment remain conditional.
 

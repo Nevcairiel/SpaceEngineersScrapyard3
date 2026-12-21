@@ -1,6 +1,6 @@
 # Phase 11, Task 13 — Ground depth and alignment
 
-**Step 4e proposal.** Start after the [4d result](2026-12-15-phase-11-handoff.md#step-4d-evidence)
+**Step 4e proposal.** Start after the [4d result](2026-12-21-phase-11-handoff-archive.md#step-4d-evidence)
 and this plan have their own approvals and commits. At standing height
 Hendrik saw the EarthEasyStation rectangles in front of the building.
 The 4d screen sprites show buried edges through the grass. The image

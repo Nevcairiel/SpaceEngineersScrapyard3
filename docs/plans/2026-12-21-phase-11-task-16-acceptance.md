@@ -18,8 +18,8 @@ No feature, tuning, tool subtype change or public release is planned.
 | Earlier evidence | What Task 16 must establish |
 | --- | --- |
 | [Task 10 offline](../Scrapyard-Implementation-Notes.md#task-10-offline-checkpoint) and [dedicated](../Scrapyard-Implementation-Notes.md#task-10-dedicated-checkpoint) | Reuse the sites and expected results. Repeat the pin replay with the meter and the settings and permission checks with current code. The old mixed scene proved safe refusal, with only a possible grid hit. |
-| [Task 12 dedicated](2026-12-15-phase-11-handoff.md#dedicated-client-after-the-offline-pass) | Build 16 covered the meter and a non-admin rejoin. It predates Ground, Loot and the cleanup changes. Test all three together. |
-| [Ground host timings](../Scrapyard-Implementation-Notes.md#host-timing-to-usable-ground-display) and [Loot retest](2026-12-15-phase-11-handoff.md#task-14-offline-retest) | Retain the host measurements and Hendrik’s overall offline pass. Record actual pastes and per-action observations on this build. |
+| [Task 12 dedicated](2026-12-21-phase-11-handoff-archive.md#dedicated-client-after-the-offline-pass) | Build 16 covered the meter and a non-admin rejoin. It predates Ground, Loot and the cleanup changes. Test all three together. |
+| [Ground host timings](../Scrapyard-Implementation-Notes.md#host-timing-to-usable-ground-display) and [Loot retest](2026-12-21-phase-11-handoff-archive.md#task-14-offline-retest) | Retain the host measurements and Hendrik’s overall offline pass. Record actual pastes and per-action observations on this build. |
 | [Review fix evidence](../Scrapyard-Implementation-Notes.md#review-fix-evidence) | Both schemas, 5,015 unit tests and 40 first-start plus six reload cases passed. Repeat the full suite on the final candidate. Simulated races do not prove a real clipboard write. |
 
 ## Preparation and evidence

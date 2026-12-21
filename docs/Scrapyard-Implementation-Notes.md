@@ -7365,7 +7365,7 @@ All 22 captions fit the installed White font metrics at 1080p and
 input and recovery checks. After trying build 17, Hendrik asked for
 five seconds to read errors. Build 18 changed only that timer at
 runtime and passed the same suite. Hendrik confirmed the new timing.
-See the [handoff](plans/2026-12-15-phase-11-handoff.md#build-18-hud-check)
+See the [handoff](plans/2026-12-21-phase-11-handoff-archive.md#build-18-hud-check)
 for the run IDs and outstanding visual checks.
 
 ### Task 12 follow-up — Parent wording
@@ -7380,7 +7380,7 @@ The White font renders `[LMB] Set parent` slightly wider than
 `[LMB] Pick child`. Reserving the wider label keeps the right-click
 shortcut aligned across modes. The full placement shortcut fits at
 1920 × 1080 and 3440 × 1440 at 100% scale. See the
-[build 19 checks](plans/2026-12-15-phase-11-handoff.md#build-19-parent-checks).
+[build 19 checks](plans/2026-12-21-phase-11-handoff-archive.md#build-19-parent-checks).
 
 ### Task 12 follow-up — Muted steel HUD
 
@@ -7394,14 +7394,14 @@ Each `PanelLayout` row defaults its left bar to the label color.
 The heading and placement rows override it with gray so the text
 stays off-white. The timer follows Measured. Both lines of a wrapped
 error use the same red, including in the compact fallback.
-See the [build 20 checks](plans/2026-12-15-phase-11-handoff.md#build-20-muted-steel-checks)
+See the [build 20 checks](plans/2026-12-21-phase-11-handoff-archive.md#build-20-muted-steel-checks)
 for the comparison with build 19.
 
 ## Phase 11 Task 13 — Ground contact
 
-The [4c checkpoint](plans/2026-12-15-phase-11-handoff.md#step-4c-evidence)
+The [4c checkpoint](plans/2026-12-21-phase-11-handoff-archive.md#step-4c-evidence)
 records the tested controls, clipboard and native paste behaviour on
-the local build. The [4d results](plans/2026-12-15-phase-11-handoff.md#step-4d-evidence)
+the local build. The [4d results](plans/2026-12-21-phase-11-handoff-archive.md#step-4d-evidence)
 cover the following physics ticks, drawing and survey recovery.
 The [Task 13 plan](plans/2026-12-18-phase-11-task-13-ground-contact.md#decision-after-the-multiplayer-probe)
 explains when the client can adjust locally and when the server must
@@ -7489,7 +7489,7 @@ and draws a faint dashed projection over the scene. The grey box
 and dashes are two pixels wide. The amber bottom is three pixels
 wide and the cyan guides one. Dashes also cross the visible part
 of an edge. Hendrik accepted the wider lines in the stock client.
-See the [4e evidence](plans/2026-12-15-phase-11-handoff.md#step-4e-evidence)
+See the [4e evidence](plans/2026-12-21-phase-11-handoff-archive.md#step-4e-evidence)
 for the comparison with 4d and the scope of each test run.
 
 At most 20 edges can each leave four intervals after three panel cuts.
@@ -7506,9 +7506,9 @@ every applicable motion limit on every update. Only a real planner
 run could supply a site or slope comparison. No observer could issue
 an action or restore a lost selection.
 
-In [seven parked trials](plans/2026-12-15-phase-11-handoff.md#step-4f-player-trials)
+In [seven parked trials](plans/2026-12-21-phase-11-handoff-archive.md#step-4f-player-trials)
 the proposed angular and axle allowances kept the same three trials
-as the current checks. In [five movement trials](plans/2026-12-15-phase-11-handoff.md#step-4f-movement-trials)
+as the current checks. In [five movement trials](plans/2026-12-21-phase-11-handoff-archive.md#step-4f-movement-trials)
 each live selection was already stale before the manoeuvre. Chassis
 translation alone cannot explain the losses. The current limits,
 latched invalidation and fresh server Copy remain unchanged.
@@ -7644,7 +7644,7 @@ eight simulated guests finished in 136 updates at the comparison
 limit. That test used fake reads and excludes native group discovery,
 network transit and drawing.
 
-The [final run](plans/2026-12-15-phase-11-handoff.md#task-14-evidence)
+The [final run](plans/2026-12-21-phase-11-handoff-archive.md#task-14-evidence)
 passed both schemas, 4,986 unit tests and 46 isolated game checks.
 The game verified wheel reselection, rescanning without chat, watch
 renewal and invalidation on edit. Nine deliberate regressions failed

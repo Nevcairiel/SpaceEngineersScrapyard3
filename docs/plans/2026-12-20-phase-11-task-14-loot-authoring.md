@@ -329,8 +329,8 @@ depending on these calls.
 
 ## Acceptance and evidence
 
-The table records the planned coverage. See the [final run](2026-12-15-phase-11-handoff.md#task-14-evidence)
-and [offline retest](2026-12-15-phase-11-handoff.md#task-14-offline-retest)
+The table records the planned coverage. See the [final run](2026-12-21-phase-11-handoff-archive.md#task-14-evidence)
+and [offline retest](2026-12-21-phase-11-handoff-archive.md#task-14-offline-retest)
 for recorded results. The overall player pass does not establish each
 individual case. Independent guest checks remain for phase closeout.
 

@@ -102,7 +102,7 @@ reproduced in normal play.
 - Keep C# 6, LF and the Engine/Game boundary. In scratch reverse each
   fix independently and confirm targeted failures. Rebuild cleanly,
   verify both schemas and run the fresh x64 unit assembly. Compare
-  with the [Task 14 evidence](2026-12-15-phase-11-handoff.md#task-14-evidence).
+  with the [Task 14 evidence](2026-12-21-phase-11-handoff-archive.md#task-14-evidence).
 - Run the isolated two-start dev suite per the [evidence rules](2026-12-15-phase-11-handoff.md#evidence-and-player-testing).
   Extend existing cases where possible. Register any new cases in
   both lists. Preserve the frozen sources, run output, both reports,

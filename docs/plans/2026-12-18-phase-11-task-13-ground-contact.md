@@ -7,7 +7,7 @@ existing limits. First-press Copy on a visibly parked rover remains
 unreliable when a motion check trips. The independent guest checks
 remain part of Phase 11 closeout.
 
-The [handoff](2026-12-15-phase-11-handoff.md#step-4e-evidence)
+The [handoff](2026-12-21-phase-11-handoff-archive.md#step-4e-evidence)
 records automated and player results. Hendrik requested two separate
 follow-ups in order, [4e depth and alignment](#4e-depth-and-alignment)
 then [4f parked-rover tolerances](#4f-parked-rover-tolerances).
@@ -23,7 +23,7 @@ The original plan landed in `bddfd3b`, Step 1 in `59bf14b` and the
 local adjustment plan in `b1d56a0`. Steps 2 and 3 are complete through
 `f3e211c`. Keep their planner, delivery and wheel guarantees below.
 This expands [Task 13](2026-12-14-phase-11-authoring-and-settings.md#task-13--ground-contact)
-and builds on the [build 20 HUD](2026-12-15-phase-11-handoff.md#build-20-muted-steel-checks).
+and builds on the [build 20 HUD](2026-12-21-phase-11-handoff-archive.md#build-20-muted-steel-checks).
 
 ## Decision after the multiplayer probe
 
@@ -947,8 +947,8 @@ planner unchanged.
 
 The [4f plan](2026-12-20-phase-11-task-13-parked-rovers.md) covered
 continuous observations and rejection controls. Both sets of limits
-kept the same three of seven [idle trials](2026-12-15-phase-11-handoff.md#step-4f-player-trials).
-The [movement trials](2026-12-15-phase-11-handoff.md#step-4f-movement-trials)
+kept the same three of seven [idle trials](2026-12-21-phase-11-handoff-archive.md#step-4f-player-trials).
+The [movement trials](2026-12-21-phase-11-handoff-archive.md#step-4f-movement-trials)
 also showed early losses. Keep the current limits, original anchor,
 2 cm geometry checks and fresh server Copy. Any new proposal requires
 a separate 2d decision.

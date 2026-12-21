@@ -3,7 +3,7 @@
 **21 December 2026 · Approved by Hendrik in `16a1a17`.** This amends
 [Step 4](2026-12-20-phase-11-task-14-loot-authoring.md#4-integrate-the-meter-chat-and-hud).
 The final code landed in `e5a156a`. Hendrik confirmed the
-[offline retest](2026-12-15-phase-11-handoff.md#task-14-offline-retest)
+[offline retest](2026-12-21-phase-11-handoff-archive.md#task-14-offline-retest)
 passed. See the [author guide](../Content-XML.md#check-loot-rules)
 for the resulting workflow.
 
@@ -172,7 +172,7 @@ Loot or access loss. A retired scan cannot overwrite newer feedback.
 
 ## Acceptance
 
-These are the planned checks. The [evidence](2026-12-15-phase-11-handoff.md#task-14-evidence)
+These are the planned checks. The [evidence](2026-12-21-phase-11-handoff-archive.md#task-14-evidence)
 records automated results separately from the overall offline pass.
 The [independent guest and slow server checks](2026-12-15-phase-11-handoff.md#open-player-checks)
 remain open. The final code was approved before the offline pass

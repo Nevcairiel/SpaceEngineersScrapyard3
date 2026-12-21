@@ -14,7 +14,7 @@ as the candidate to beat. A server-retained fit can give the same terrain
 savings with simpler delivery. Guest sampling must justify its additional
 map, lifecycle and precision risks with faster usable inspections.
 
-The [step 1 implementation](2026-12-15-phase-11-handoff.md#ground-contact-calculation)
+The [step 1 implementation](2026-12-21-phase-11-handoff-archive.md#ground-contact-calculation)
 already shares the planner. The subsequent scratch study is under
 `..\SY-Phase11-Work\Task13\Hybrid`. In one dedicated process, eight
 evaluations of each of 32 cases took 10,784 surface queries with fresh
