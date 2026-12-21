@@ -34,6 +34,7 @@ namespace Scrapyard.UnitTests.Authoring
             Expect(MeasureFailure.SameGroup, "SameGroup");
             Expect(MeasureFailure.StaticChild, "StaticChild");
             Expect(MeasureFailure.Clipboard, "Clipboard");
+            Expect(MeasureFailure.WrongGrid, "WrongGrid");
             Expect(MeasureFailure.Other, "InvalidId", "LocalFault", "ServerFault", "InvalidResult",
                 "ReplyTooLong", "InvalidReply", "WatchFailed", "SelectionChanged", "InvalidMode",
                 "UnavailableGrid", "MissingGrid", "DuplicateGrid", "JoinedSpawns", "HitLeft", "StillSpawning",
@@ -75,7 +76,8 @@ namespace Scrapyard.UnitTests.Authoring
                 [MeasureFailure.NoGravity] = "No gravity. Choose Fixed.",
                 [MeasureFailure.Ground] = "Ground unavailable. Try Fixed.",
                 [MeasureFailure.StaticGround] = "Ground unavailable. Check the planet and gravity.",
-                [MeasureFailure.Clipboard] = "Copy failed. Measure again."
+                [MeasureFailure.Clipboard] = "Copy failed. Measure again.",
+                [MeasureFailure.WrongGrid] = "Different grid. Aim at the same one or release Shift."
             };
             var fallback = new Dictionary<MeasureAction, string>
             {

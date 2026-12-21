@@ -192,13 +192,15 @@ namespace Scrapyard.Engine.Authoring
         }
 
         internal MeasureError Pick(SelectionOwner owner, SelectionRay ray, string use, out LiveGroup group,
-            out LivePiece piece, bool suggest = false)
+            out LivePiece piece, bool suggest = false, long expect = 0)
         {
             piece = null;
             group = null;
             Vector3D end;
             if (!ray.End(out end)) return MeasureError.BadRay;
+            // Check the grid first. A tracked build would refuse the definition for a reason of its own.
             return _world.Pick(owner, ray.Origin, end, out group) ??
+                (expect != 0 && !group.Contains(expect) ? MeasureError.WrongGrid : null) ??
                 LivePiece.ResolveForSelection(group, use, _content, _table, out piece, suggest);
         }
 
@@ -222,7 +224,7 @@ namespace Scrapyard.Engine.Authoring
             return error;
         }
 
-        public SelectionResult From(SelectionOwner owner, SelectionRay ray, string use = null)
+        public SelectionResult From(SelectionOwner owner, SelectionRay ray, string use = null, long expect = 0)
         {
             bool empty = owner != null && !_parents.ContainsKey(owner.Id);
             Parent old;
@@ -230,7 +232,7 @@ namespace Scrapyard.Engine.Authoring
             if (error != null) return new SelectionResult(error);
             LiveGroup group;
             LivePiece piece;
-            error = Pick(owner, ray, use, out group, out piece, suggest: true);
+            error = Pick(owner, ray, use, out group, out piece, suggest: true, expect: expect);
             if (error != null)
                 return new SelectionResult(error, CurrentGeneration(owner),
                     emptyMiss: empty && error.Code == MeasureFailure.Aim && !_parents.ContainsKey(owner.Id));
@@ -254,7 +256,7 @@ namespace Scrapyard.Engine.Authoring
             finally { if (!installed) watch.Stop(); }
         }
 
-        public SelectionResult Measure(SelectionOwner owner, SelectionRay ray, PinMode mode = PinMode.Auto, string use = null)
+        public SelectionResult Measure(SelectionOwner owner, SelectionRay ray, PinMode mode = PinMode.Auto, string use = null, long expect = 0)
         {
             Parent saved;
             var error = Access(owner, out saved);
@@ -272,7 +274,7 @@ namespace Scrapyard.Engine.Authoring
                 Drop(saved, lostTracking ? SelectionLoss.TrackingEnded : SelectionLoss.Changed);
                 return new SelectionResult(MeasureError.ParentLost(error, lostTracking));
             }
-            error = Pick(owner, ray, use, out group, out child, suggest: true);
+            error = Pick(owner, ray, use, out group, out child, suggest: true, expect: expect);
             if (error != null) return new SelectionResult(error, saved.Generation);
             for (int j = 0; j < parent.Count; j++)
                 if (group.Contains(parent.Member(j))) return new SelectionResult(MeasureError.SameGroup, saved.Generation);

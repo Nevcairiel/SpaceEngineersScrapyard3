@@ -404,6 +404,59 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Single(_copies);
         }
 
+        // A request of the tool, straight to the server.
+        private MeasureResult Ask(bool local, MeasureAction action, long number, long generation = 0, string use = null, long expect = 0)
+        {
+            var q = Ticket(action, generation);
+            q.Connection = local ? Guid.Empty : Connection;
+            q.Number = number;
+            q.Use = use;
+            q.Expect = expect;
+            for (int i = 0; i < 15; i++) _server.Update();
+            if (local) return _server.Local(_local, q);
+            _server.Receive(9, false, 7, MeasureWire.Request(q));
+            _server.Update();
+            return MeasureWire.ReadReply(_answers.Last(), q);
+        }
+
+        [Theory]
+        [InlineData(true, true)]
+        [InlineData(true, false)]
+        [InlineData(false, true)]
+        [InlineData(false, false)]
+        public void ADefinitionMeantForAnotherGridIsRefused(bool local, bool child)
+        {
+            // The pick hits the smaller of the two grids. The other one names the build.
+            var data = new PrefabBuilder("Pair").Grid(false).Armor(0, 0, 0).Grid(false).Armor(5, 0, 0).Armor(6, 0, 0).Build();
+            Register("Pair", "Pair", data: data).Pivot = Vector3.Right;
+            StartDelivery(local, Warehouse());
+            var parent = Ask(local, MeasureAction.From, 1);
+            Assert.Null(parent.Error);
+            var action = child ? MeasureAction.Fixed : MeasureAction.From;
+            long generation = child ? parent.Generation : 0;
+            var pair = Vehicle(40, data, MatrixD.CreateTranslation(30, 0, 0));
+
+            // One untracked build and one that Scrapyard tracks, which has an answer of its own to "as".
+            int number = 2;
+            foreach (var other in new[] { Vehicle(50, data, MatrixD.CreateTranslation(60, 0, 0)), Member(20) })
+            {
+                _world.Target = other;
+                var refused = Ask(local, action, number++, generation, "A/Pair", 41);
+                Assert.Equal(MeasureFailure.WrongGrid, refused.Failure);
+                Assert.Equal(parent.Generation, refused.Generation);
+                Assert.Equal(0, _world.Watches[0].Stops);
+            }
+            Assert.Single(_world.Watches);
+
+            _world.Target = pair;
+            var taken = Ask(local, action, number, generation, "A/Pair", 41);
+            Assert.Null(taken.Error);
+            var role = child ? taken.Measured : taken.From;
+            Assert.Equal(40, role.Hit);
+            Assert.Equal(41, role.Reference);
+            Assert.Equal("A/Pair", role.Key);
+        }
+
         private void RegisterBuggy()
         {
             var data = WheelPivotTests.Rover(0);

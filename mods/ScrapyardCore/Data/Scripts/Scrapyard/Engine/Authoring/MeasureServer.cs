@@ -145,14 +145,14 @@ namespace Scrapyard.Engine.Authoring
             {
                 SelectionResult result;
                 if (request.Action == MeasureAction.Clear) result = _selection.Clear(owner);
-                else if (request.Action == MeasureAction.From) result = _selection.From(owner, request.Ray, request.Use);
+                else if (request.Action == MeasureAction.From) result = _selection.From(owner, request.Ray, request.Use, request.Expect);
                 else
                 {
                     if (_selection.CurrentGeneration(owner) != request.Generation)
                         return MeasureResult.Failed(MeasureError.ParentChanged);
                     var mode = request.Action == MeasureAction.Auto ? PinMode.Auto :
                         request.Action == MeasureAction.Ground ? PinMode.Ground : PinMode.Fixed;
-                    result = _selection.Measure(owner, request.Ray, mode, request.Use);
+                    result = _selection.Measure(owner, request.Ray, mode, request.Use, request.Expect);
                 }
                 // Cover an installed watch even if capture or reply packing fails.
                 if (result.Outcome == SelectionOutcome.Selected)

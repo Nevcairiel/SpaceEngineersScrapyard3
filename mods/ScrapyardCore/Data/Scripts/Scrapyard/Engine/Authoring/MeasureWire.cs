@@ -10,7 +10,7 @@ namespace Scrapyard.Engine.Authoring
     // The local host never enters this codec.
     public static class MeasureWire
     {
-        private const byte Ask = 1, Answer = 2, Lost = 3, Denial = 4, Access = 5, Preview = 6, Version = 6;
+        private const byte Ask = 1, Answer = 2, Lost = 3, Denial = 4, Access = 5, Preview = 6, Version = 7;
         private const int Prefix = 22, Ticket = Prefix + 25;
         private const int Limit = ReportWire.MaxPacket;
 
@@ -71,6 +71,7 @@ namespace Scrapyard.Engine.Authoring
                 w.Vector(q.Ray.Origin);
                 w.Vector(q.Ray.Direction);
                 w.Text(q.Use);
+                w.Put(q.Expect);
             }
             return w.Finish();
         }
@@ -87,6 +88,7 @@ namespace Scrapyard.Engine.Authoring
                     if (q.Child) q.Generation = r.Get();
                     q.Ray = new SelectionRay(r.Vector(), r.Vector());
                     q.Use = r.Text(1024);
+                    q.Expect = r.Get();
                 }
                 return r.Done && q.Valid() ? q : null;
             }

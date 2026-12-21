@@ -17,16 +17,18 @@ namespace Scrapyard.Engine.Authoring
         public MeasureAction Action;
         public SelectionRay Ray;
         public string Use;
+        // The grid that Use was suggested for, or 0. Any other target is refused.
+        public long Expect;
         public bool Child => Action == MeasureAction.Auto || Action == MeasureAction.Ground || Action == MeasureAction.Fixed;
 
         public bool Valid()
         {
             if (Id == Guid.Empty || Number <= 0 || (Child ? Generation <= 0 : Generation != 0)) return false;
             if (Action == MeasureAction.Clear)
-                return Use == null && Ray.Origin == Vector3D.Zero && Ray.Direction == Vector3D.Zero;
+                return Use == null && Expect == 0 && Ray.Origin == Vector3D.Zero && Ray.Direction == Vector3D.Zero;
             Vector3D end;
             return (Child || Action == MeasureAction.From) && Ray.End(out end) &&
-                (Use == null || Text(Use, 1024));
+                (Use == null ? Expect == 0 : Text(Use, 1024));
         }
 
         internal static bool Text(string value, int bytes)

@@ -645,6 +645,11 @@ namespace Scrapyard.Tests.Cases
             var named = _service.Measure(_owner, Wheel("cart"), PinMode.Ground, "(NPC-SY) Hangar #01");
             Require(named.Pin != null && named.Child.Source == FrameSource.LiveOverride && named.Child.Pose.RequiresGround,
                 "Live named override: " + named.Failure);
+            var meant = _service.Measure(_owner, Wheel("cart"), PinMode.Ground, "(NPC-SY) Hangar #01", named.Child.Reference);
+            Require(meant.Pin != null && meant.Pin.Xml == named.Pin.Xml, "Definition for the aimed cart: " + meant.Failure);
+            var other = _service.Measure(_owner, Wheel("cart"), PinMode.Ground, "(NPC-SY) Hangar #01", _grids["gear"].EntityId);
+            Require(other.Code == MeasureFailure.WrongGrid && other.Generation == named.Generation,
+                "Definition for another grid: " + other.Failure);
         }
 
         private void CheckDelivery()

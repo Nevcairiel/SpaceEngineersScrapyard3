@@ -57,7 +57,7 @@ namespace Scrapyard.UnitTests.Authoring
         [Theory]
         [InlineData(false, 0x85, "No target within 150 m.", "No clear target. Aim at a grid.")]
         [InlineData(true, 0x08, "Detached grid. Aim at the original section of T/M\u00fchle.", "Detached grid. Aim at the original section.")]
-        public void MeasureWireVersionSixCarriesCodeAndExactPrivateDetail(bool detached, int flags, string detail, string caption)
+        public void MeasureWireVersionSevenCarriesCodeAndExactPrivateDetail(bool detached, int flags, string detail, string caption)
         {
             var service = detached ? Warehouse() : _service;
             _world.Target = detached ? Member(20) : null;
@@ -70,9 +70,9 @@ namespace Scrapyard.UnitTests.Authoring
             var result = MeasureResult.Capture(selection);
             var q = Ticket(MeasureAction.From);
             var bytes = Encoding.UTF8.GetBytes(detail);
-            // Version 6 uses a one-byte failure (bit 7 is empty From), then
+            // Version 7 uses a one-byte failure (bit 7 is empty From), then
             // the two-byte little-endian UTF-8 count and the private explanation.
-            var expected = Encoding.ASCII.GetBytes("SYME").Concat(new byte[] { 6, 2 })
+            var expected = Encoding.ASCII.GetBytes("SYME").Concat(new byte[] { 7, 2 })
                 .Concat(q.Connection.ToByteArray()).Concat(q.Id.ToByteArray())
                 .Concat(new byte[] { 1, 0, 0, 0, 0, 0, 0, 0, 1, 0 }) // ticket 1, From, failed
                 .Concat(new byte[8]) // no generation
@@ -132,7 +132,7 @@ namespace Scrapyard.UnitTests.Authoring
                 Assert.Null(MeasureWire.Read(bytes.Take(i).ToArray(), q.Connection));
             Assert.Null(MeasureWire.Read(bytes.Concat(new byte[] { 0 }).ToArray(), q.Connection));
             Assert.Null(MeasureWire.Read(bytes, Guid.NewGuid()));
-            bytes[bytes.Length - 1] = 0xff;
+            bytes[bytes.Length - 9] = 0xff; // The last byte of the name. The expected grid follows it.
             Assert.Null(MeasureWire.Read(bytes, q.Connection));
             q.Use = new string('\u00c4', 512);
             Assert.NotNull(MeasureWire.Request(q));
@@ -149,6 +149,34 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.NotNull(MeasureWire.Read(clear, q.Connection));
             clear[clear.Length - 1] = 253;
             Assert.Null(MeasureWire.Read(clear, q.Connection));
+        }
+
+        [Theory]
+        [InlineData(MeasureAction.From, 0)]
+        [InlineData(MeasureAction.Auto, 3)]
+        public void MeasureWireCarriesTheGridANamedDefinitionIsMeantFor(MeasureAction action, long generation)
+        {
+            var q = Ticket(action, generation);
+            q.Use = "A/House";
+            Assert.Equal(0, MeasureWire.Read(MeasureWire.Request(q), q.Connection).Expect);
+            q.Expect = -8589934592123;
+            var read = MeasureWire.Read(MeasureWire.Request(q), q.Connection);
+            Assert.Equal(q.Expect, read.Expect);
+            Assert.Equal(q.Use, read.Use);
+            // The grid belongs to the name. Alone it would mean nothing.
+            q.Use = null;
+            Assert.False(q.Valid());
+            Assert.Null(MeasureWire.Request(q));
+        }
+
+        [Fact]
+        public void MeasureWireClearNamesNoGrid()
+        {
+            var q = Ticket(MeasureAction.Clear);
+            q.Ray = default;
+            Assert.True(q.Valid());
+            q.Expect = 5;
+            Assert.False(q.Valid());
         }
 
         [Theory]

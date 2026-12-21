@@ -5,7 +5,7 @@ namespace Scrapyard.Engine.Authoring
     {
         None, Access, Unavailable, Busy, Timeout, Aim, SizeLimit, PartialTracking, Detached,
         ConvertedBase, ParentLost, SameGroup, StaticChild, Support, NoGravity, Ground, StaticGround,
-        Clipboard, Other
+        Clipboard, WrongGrid, Other
     }
 
     // A failed operation has one code and a detailed private explanation.
@@ -72,6 +72,8 @@ namespace Scrapyard.Engine.Authoring
         internal static readonly MeasureError SelectionChanged = Other("The selection changed. Try again.");
         internal static readonly MeasureError SameGroup = new MeasureError(MeasureFailure.SameGroup,
             "Choose a child outside the parent's mechanical group.");
+        internal static readonly MeasureError WrongGrid = new MeasureError(MeasureFailure.WrongGrid,
+            "The definition was chosen for another grid.");
 
         internal static MeasureError SelectionLost(bool watchLost) => new MeasureError(
             watchLost ? MeasureFailure.ParentLost : MeasureFailure.Access,
@@ -214,6 +216,7 @@ namespace Scrapyard.Engine.Authoring
                 case MeasureFailure.Ground: return "Ground unavailable. Try Fixed.";
                 case MeasureFailure.StaticGround: return "Ground unavailable. Check the planet and gravity.";
                 case MeasureFailure.Clipboard: return "Copy failed. Measure again.";
+                case MeasureFailure.WrongGrid: return "Different grid. Aim at the same one or release Shift.";
                 default:
                     switch (action)
                     {
