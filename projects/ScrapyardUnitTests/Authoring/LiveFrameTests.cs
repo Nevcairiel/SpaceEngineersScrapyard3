@@ -281,6 +281,35 @@ namespace Scrapyard.UnitTests.Authoring
         }
 
         [Fact]
+        public void AChildIdTooLongToSuggestGivesNoAdvice()
+        {
+            Register(new string('x', 1023), "Long").Pivot = Vector3.Right;
+            Begin(false);
+            Target(2, "Long");
+            Deliver("measure");
+            Assert.Null(_client.Last.Measured.Check);
+            Assert.Single(_copies);
+        }
+
+        [Fact]
+        public void AdviceWithoutADifferenceNamesTheRoleToCheck()
+        {
+            BeginTurned(false);
+            _world.Target = _world.Parent = Vehicle(4, new PrefabBuilder("Fence").Grid(false).Armor(0, 0, 0).Armor(1, 0, 0).Build(), MatrixD.Identity);
+            Deliver("measure parent");
+            _world.Target = Vehicle(8, new PrefabBuilder("Fence").Grid(false).Armor(0, 0, 0).Armor(1, 0, 0).Build(), MatrixD.CreateTranslation(3, 0, 0));
+            Deliver("measure");
+            foreach (var role in new[] { _client.From, _client.Last.Measured })
+            {
+                role.Check.Turn = role.Check.Metres = role.Check.Lift = 0;
+                role.Check.Unknown = true;
+            }
+            var lines = Shown(FitMeasurement(1920, 1080));
+            Assert.Contains("Check the parent. Try /sy measure parent as", lines);
+            Assert.Contains("Check the child. Try /sy measure as", lines);
+        }
+
+        [Fact]
         public void ChildLiftAloneIsAdvisedForGroundOnly()
         {
             RegisterBuggy();
@@ -322,6 +351,37 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Equal(local, _client.Last.Measured.Check != null);
             Assert.NotNull(_client.Last.From.Check);
             Assert.StartsWith("<Pinned>", Assert.Single(_copies));
+        }
+
+        [Fact]
+        public void AReplyNeverLosesTheCheckOfAChildMeasuredWithAs()
+        {
+            // That check is a warning about the pin itself. It takes 34 bytes, so some of
+            // these replies are only just too long with it.
+            var parent = LongNamed(10, '\u8ECA');
+            var child = LongNamed(20, '\u5C4B');
+            child.Block = "B";
+            int refused = 0, kept = 0;
+            for (int length = 0; length <= 500; length += 20)
+            {
+                StartDelivery(false);
+                _world.Target = _world.Parent = parent;
+                Deliver("measure parent");
+                child.Grids[0].Name = "g" + new string('g', length);
+                _world.Target = child;
+                Deliver("measure fixed as " + new string('\u5C4B', 340));
+                if (_client.Last == null)
+                {
+                    Assert.Contains("Measurement too long", _lines.Last());
+                    refused++;
+                }
+                else
+                {
+                    Assert.NotNull(_client.Last.Measured.Check);
+                    kept++;
+                }
+            }
+            Assert.True(refused > 0 && kept > 0, refused + " refused, " + kept + " kept");
         }
 
         [Fact]

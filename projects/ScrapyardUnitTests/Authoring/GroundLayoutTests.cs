@@ -27,7 +27,8 @@ namespace Scrapyard.UnitTests.Authoring
 
         private void FrameIs(string text, Color colour)
         {
-            // No longer than the live text, which the fullest panel is tested with.
+            // No more letters than the live text, which the fullest panel is tested with. In the
+            // game's font the longest tracked text is a little wider, and still has room.
             Assert.True(text.Length <= LiveFrame.Length);
             foreach (var size in new[] { new Vector2(1920, 1080), new Vector2(3440, 1440) })
             {
