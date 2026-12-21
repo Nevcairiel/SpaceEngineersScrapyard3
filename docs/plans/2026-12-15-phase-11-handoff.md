@@ -1,6 +1,6 @@
 # Scrapyard handoff — Phase 11
 
-**21 December 2026 · Phase 11 · Task 16 in progress. Both hangar replays passed.**
+**21 December 2026 · Task 16 paused before the cockpit and camera picks.**
 
 ## Start here — Task 16
 
@@ -12,12 +12,33 @@ results](../Scrapyard-Implementation-Notes.md#precision-replay-and-verification)
 cover the offline Fixed and Ground pin pastes, the rounded truck replay,
 5,038 unit tests and 46 isolated game cases. No new Workshop upload.
 
-Continue with [support, reference and display checks](2026-12-21-phase-11-task-16-acceptance.md#support-reference-and-display-checks).
-In `SY11 Pin Precision Local` the disposable example still has the
-moved truck pin. Use the truck as Parent and measure the wheelbarrow
-in its bed. Confirm duplicate tool refusal and selection cleanup on
-reload when available. Keep [two-player checks](2026-12-21-phase-11-task-16-acceptance.md#two-player-checks)
-separate from the one-account run.
+Resume [support, reference and display checks](2026-12-21-phase-11-task-16-acceptance.md#support-reference-and-display-checks)
+in **SY11 Pin Precision Local**. The 18:50 offline Creative save has
+both hangars and both trucks. The disposable example retains the moved
+truck pin. All 305 installed mod files matched `Hangar-B.sha256` at
+the pause. Keep this save for the view checks. The replay and precision
+documentation landed in `e346230`.
+
+1. On reload, check that the previous selection is gone before picking
+   a new Parent. Run `/sy director off`. Both trucks have passenger
+   benches only. Use a separate powered cockpit and camera block with
+   clear sightlines to the hangars within 150 m.
+2. Follow `Camera-checks.md` in `..\SY-Phase11-Work\Task16\PrecisionFinal\Local`.
+   Debug was still inherited off at the pause. The settings file matched
+   `Camera-before-ScrapyardSettings.xml`. For the cockpit trace run
+   `/sy debug on`, select a truck body on foot with `/sy measure parent`
+   and use `/sy measure` on the spawned Hangar B wall. Repeat from the
+   cockpit in first person. Compare the Ground pastes and logged hits.
+3. Use the pasted hangar for a distinct on-foot and camera-block pair.
+   Include an obstructed pick. Record the first hit, grid, cell when
+   available, reference, reason and actual paste. Keep the clipboard
+   marker on refusal and require a positive hit from each view.
+   **After each trace**, even on refusal, run
+   `/sy settings reset Logging.Debug` and compare the restored XML
+   with the baseline. See `Camera-save-check.txt` for the saved grid IDs.
+4. Continue with the display and input checks, then [Ground and Loot](2026-12-21-phase-11-task-16-acceptance.md#ground-and-loot).
+   Keep [two-player checks](2026-12-21-phase-11-task-16-acceptance.md#two-player-checks)
+   separate from the one-account run.
 
 Hendrik moved Task 15, the [optional prefab processing preview](2026-12-09-roadmap.md#optional-prefab-processing-preview),
 to the post-release backlog. Continue with
@@ -29,6 +50,32 @@ Hendrik accepted the [parked rover limitation](2026-12-09-roadmap.md#parked-rove
 for release and deferred further investigation. Step 4f results landed
 in `0c73a5d`. Keep the independent Ground guest checks and the other
 [open player checks](#open-player-checks) for phase closeout.
+
+## Task 16 offline Measure checkpoint
+
+Both hangar replays passed. The following stock-client observations
+on `a7580c2` follow the replays. The XML, screenshots and result notes
+are in `..\SY-Phase11-Work\Task16\PrecisionFinal\Local`.
+
+| Check | Result |
+| --- | --- |
+| Support and overrides | Auto gave Fixed for the wheelbarrow on the truck and Ground on bare terrain. The static hangar gave Ground and refused Fixed. Both manual overrides exported after an unclear pick, with identical X and Z. |
+| Rail Bridge and Hopper Wagon | Both directions showed Measure only, the owner and duplicate-slot guidance. The wheel hit identified Small Grid 3660 with Hopper Wagon as reference and matched the body offsets. Hendrik confirmed clipboard preservation. |
+| Separate truck in Hangar B | Auto found four grid contacts and zero terrain contacts in 24 samples. It could not rule out terrain beneath the half blocks. Forced Fixed exported. The chat paste and repeat tool paste matched exactly. The first tool paste differed by 1 mm on X. Actual movement is unknown. |
+| Tool and selection | Duplicate grant refusal, chat parent selection, one-shot Fixed with Auto retained, preview expiry with Parent retained, clear and replacement of Parent during a preview passed. |
+| Pasted hangar | The name suggested the explicit definition and warned about the saved frame. Applying `/sy measure parent as "ScrapyardExample/(NPC-SY) Hangar #01"` changed only Z from 4.251 to 5.501 m. |
+| Virtual helper removal | Applying Water Tower #01 to the two-block test grid preserved both axes and changed only Z from 39.962 to 38.712 m. The saved-frame warning was expected for this different build. Hendrik confirmed the Remote Control stayed intact. |
+
+**Mixed support remains inconclusive on the stock client.** At the
+entrance Auto reported zero grid contacts, one terrain contact and a
+possible nearby grid in 24 samples. A long narrow grid also failed to
+produce both counts. Keep this separate from the automated
+`live-selection` result of two grid and three terrain contacts with
+Auto refusal in `Suite-20261221-151223`. See `Mixed-support-followup.txt`.
+Clipboard retention on the static and unclear refusals and parent
+retention on the unclear refusal still need explicit confirmation.
+Try cancelling a pending Measure pick on a dedicated client where
+the reply can be observed in flight. Offline picks complete synchronously.
 
 ## Task 14 decisions and commits
 
@@ -1358,9 +1405,9 @@ which replaced `Feedback-03`. The example `3856055153` and probe
   simulation found that a second throttled request can wait 180
   client updates for timeout. Test below about 0.67 server sim speed
   before deciding on a change. Throttling stayed unchanged in Step 4.
-- **Deferred by Hendrik.** Check the Task 11 parent frame suggestion, hangar pivot,
-  virtual helper removal and a real single-pin paste on a current build.
-  Leave the retired batch checklist closed.
+- **Measure.** See the [offline checkpoint](#task-16-offline-measure-checkpoint)
+  for the finished Task 11 checks and remaining refusal and cancellation
+  cases. Leave the retired batch checklist closed.
 - **Next client session.** Check alert visibility after loading, during
   spawn and measurement, and on an observable clipboard failure. Measure
   real rendering cost. At 200 m the old outline nearly vanished.
