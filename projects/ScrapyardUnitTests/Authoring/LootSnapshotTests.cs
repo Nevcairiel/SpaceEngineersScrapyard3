@@ -243,7 +243,10 @@ namespace Scrapyard.UnitTests.Authoring
                 case "duplicate": _cluster.Grids[1].Grid = 0; break;
                 case "partial paste": _read.Hit = Block(55, 155); _read.Groups[55] = new long[] { 55, 7 }; break;
             }
-            Assert.NotNull(LootSnapshot.Capture(service, _local, _read, _ray, false, reason == "partial paste" ? "Basic" : null, out var scan));
+            string error = LootSnapshot.Capture(service, _local, _read, _ray, false, reason == "partial paste" ? "Basic" : null, out var scan);
+            // A later check refuses it too, but only this text says that waiting helps.
+            if (reason == "placing") Assert.Equal("Wait for the tracked cluster to finish spawning.", error);
+            else Assert.NotNull(error);
             Assert.Null(scan);
             Assert.Equal(1, _read.Stops);
         }

@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using System.Text;
 using Scrapyard.Engine.Authoring;
 using Scrapyard.Engine.Reports;
+using Scrapyard.Engine.Prefabs;
 using VRageMath;
 using Xunit;
 
@@ -253,6 +255,73 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Null(MeasureWire.ReadReply(data, q));
             result.Measured.Key = "T/Truck";
             Assert.False(result.Valid(q));
+        }
+
+        // Both roles' drawings follow the roles in the packet and have tests of their own.
+        private static readonly string[] SentApart = { "Drawing" };
+
+        private static IEnumerable<FieldInfo> Fields(object o) =>
+            o.GetType().GetFields(BindingFlags.Instance | BindingFlags.Public).Where(f => !SentApart.Contains(f.Name));
+
+        private static void AssertSame(object sent, object read, ISet<string> filled)
+        {
+            foreach (var field in Fields(sent))
+            {
+                object value = field.GetValue(sent), other = field.GetValue(read);
+                string name = sent.GetType().Name + "." + field.Name;
+                if (value is FrameCheck)
+                {
+                    Assert.NotNull(other);
+                    AssertSame(value, other, filled);
+                }
+                else Assert.True(Equals(value, other), name + ": sent " + value + ", read " + other);
+                var type = field.FieldType;
+                if (!Equals(value, type.IsValueType ? Activator.CreateInstance(type) : null)) filled.Add(name);
+            }
+        }
+
+        [Fact]
+        public void MeasureWireCarriesEveryFieldOfARole()
+        {
+            const string text = "Mühle";
+            // No role may have every field at once, so each one is filled in one of these.
+            var roles = new[]
+            {
+                new MeasureRole
+                {
+                    Source = FrameSource.Tracked, Notice = FrameNotice.OtherGroupsRespawn, Warning = text + 1,
+                    Hit = 5, Reference = 6, Cluster = 99, Cell = new Vector3I(1, -2, 3), Block = text + 2,
+                    Piece = 2, Component = 1, Count = 2, Grids = 4, Groups = 2, Owner = "T/Mill", Key = "T/Mill",
+                    HitName = text + 3, ReferenceName = text + 4, Moving = true, RequiresGround = true
+                },
+                new MeasureRole
+                {
+                    Source = FrameSource.LiveOverride, Notice = FrameNotice.LiveHelpers, Warning = text + 5,
+                    Hit = 7, Reference = 7, Component = -1, Count = 1, Key = "T/Truck",
+                    HitName = text + 6, ReferenceName = text + 6, Problem = FrameProblem.Other,
+                    Check = new FrameCheck { Excluded = 300, Groups = 3, Unknown = true, Metres = 1.25, Turn = 0.5, Lift = 2.5 }
+                },
+                new MeasureRole
+                {
+                    Source = FrameSource.Live, Notice = FrameNotice.LiveHelpers, Warning = text + 7,
+                    Hit = 8, Reference = 8, Component = -1, Count = 1, HitName = text + 8, ReferenceName = text + 8,
+                    Check = new FrameCheck { Suggestion = true, Hint = "T/Truck", Turn = 1 }
+                }
+            };
+            var filled = new HashSet<string>();
+            foreach (var role in roles)
+            {
+                var q = Ticket(MeasureAction.From);
+                if (role.Source == FrameSource.LiveOverride) q.Use = role.Key;
+                var result = new MeasureResult { Outcome = SelectionOutcome.Selected, Generation = 1, From = role };
+                var bytes = MeasureWire.Reply(q, result);
+                Assert.True(bytes != null, role.Source + " is not a valid role");
+                AssertSame(role, MeasureWire.ReadReply(bytes, q).From, filled);
+            }
+            // A new field has to be given a value above, and then has to arrive.
+            var all = new[] { typeof(MeasureRole), typeof(FrameCheck) }
+                .SelectMany(t => Fields(Activator.CreateInstance(t)).Select(f => t.Name + "." + f.Name));
+            Assert.Empty(all.Except(filled));
         }
 
         [Fact]

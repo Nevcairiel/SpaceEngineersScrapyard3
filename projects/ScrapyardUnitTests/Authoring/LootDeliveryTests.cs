@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using Scrapyard.Engine.Authoring;
 using Scrapyard.Engine.Content.Definitions;
 using Scrapyard.Engine.Loot;
@@ -111,6 +112,24 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.False(_viewer.Waiting);
             Assert.Empty(_reads);
             Assert.Equal(0, _writes);
+        }
+
+        [Theory]
+        [InlineData(299, false)]
+        [InlineData(300, true)]
+        public void AJobEndsAfterItsDeadline(int ticks, bool ends)
+        {
+            Rule(1);
+            StartLoot();
+            SendLoot(LootOperation.Preview, "Basic");
+            // The limits let every job finish sooner, so the server's clock is moved instead.
+            var clock = typeof(LootServer).GetField("_tick", BindingFlags.Instance | BindingFlags.NonPublic);
+            clock.SetValue(_loot, (long)clock.GetValue(_loot) + ticks - 1);
+            _loot.Update();
+            Assert.Equal(ends ? 0 : 1, _loot.Waiting);
+            Assert.Equal(ends ? 0 : 1, _reads.Count);
+            if (ends) Assert.Contains("Loot authoring timed out", LootWire.Reply(Assert.Single(_answers)).Error);
+            else Assert.Empty(_answers);
         }
 
         [Fact]

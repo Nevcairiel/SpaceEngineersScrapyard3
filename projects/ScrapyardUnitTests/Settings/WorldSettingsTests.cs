@@ -32,16 +32,39 @@ namespace Scrapyard.UnitTests.Settings
         private static string[] Names<T>(string group) =>
             typeof(T).GetFields().Select(f => group + "." + f.Name).ToArray();
 
+        // Another value that every rule allows beside the defaults of the other settings.
+        private static string Another(Setting f, object old) =>
+            f.Type == SettingType.Boolean ? ((bool)old ? "false" : "true") :
+                f.Key == "Director.SpawnChancePerTrigger" ? "0.25" :
+                f.Key == "Director.MaxSpawnsInFlight" ? "1" :
+                f.Key == "Director.MaxSpawnDistance" ? "9000" : "7";
+
+        [Fact]
+        public void EveryPlainFieldIsChangedByOneSetting()
+        {
+            var before = new WorldSettings();
+            var groups = new[] { "Director", "Signals", "Loot" };
+            var changed = SettingsCatalogue.All.ToDictionary(f => f.Key,
+                f => One(f.Key, Another(f, Member(before, f))).Values);
+            foreach (var field in typeof(WorldSettings).GetFields().Where(f => !groups.Contains(f.Name)))
+            {
+                var by = changed.Where(c => !Equals(field.GetValue(before), field.GetValue(c.Value))).Select(c => c.Key);
+                Assert.True(by.Count() == 1, field.Name + " is changed by: " + string.Join(", ", by));
+            }
+        }
+
         [Fact]
         public void CatalogueCoversEveryTypedFieldAndConstantOnce()
         {
             var names = Names<DirectorSettings>("Director").Concat(Names<SignalSettings>("Signals"))
                 .Concat(Names<LootSettings>("Loot"))
                 .Concat(typeof(SpawnSettings).GetFields().Select(f => "Spawn." + f.Name))
-                .Concat(typeof(TrackingSettings).GetFields().Select(f => "Tracking." + f.Name))
-                .Concat(new[] { "Director.Enabled", "Spawn.StaticBurial", "Logging.Debug" });
-            Assert.Equal(32, SettingsCatalogue.All.Count());
-            Assert.Equal(names.OrderBy(n => n), SettingsCatalogue.All.Select(f => f.Key).OrderBy(n => n));
+                .Concat(typeof(TrackingSettings).GetFields().Select(f => "Tracking." + f.Name));
+            var keys = SettingsCatalogue.All.Select(f => f.Key).ToArray();
+            Assert.Equal(32, keys.Length);
+            Assert.Equal(keys.Length, keys.Distinct().Count());
+            // The rest are plain fields under other names: EveryPlainFieldIsChangedByOneSetting.
+            Assert.Empty(names.Except(keys));
             Assert.Null(SettingsCatalogue.Find("signals.enabled"));
             Assert.Same(SettingsCatalogue.Find("Signals.Enabled"), SettingsCatalogue.Find("signals.enabled", true));
             Assert.Null(SettingsCatalogue.Find("Theme.Enabled"));
@@ -79,10 +102,7 @@ namespace Scrapyard.UnitTests.Settings
             foreach (Setting f in SettingsCatalogue.All)
             {
                 var old = Member(before, f);
-                string value = f.Type == SettingType.Boolean ? ((bool)old ? "false" : "true") :
-                    f.Key == "Director.SpawnChancePerTrigger" ? "0.25" :
-                    f.Key == "Director.MaxSpawnsInFlight" ? "1" :
-                    f.Key == "Director.MaxSpawnDistance" ? "9000" : "7";
+                string value = Another(f, old);
                 var result = One(f.Key, value);
                 Assert.Equal(0, result.Log.ErrorCount);
                 Assert.Equal(SettingSource.WorldFile, result.SourceOf(f));
