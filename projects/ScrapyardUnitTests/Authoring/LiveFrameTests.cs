@@ -158,6 +158,16 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Equal(summary, check.Summary(child));
         }
 
+        [Theory]
+        [InlineData(false, false, "Saved pivot differs by 1.25 m")]
+        [InlineData(true, false, "Parent pivot differs by 1.25 m")]
+        [InlineData(true, true, "Child pivot differs by 1.25 m")]
+        public void PivotDifferenceNamesWhatItComparedWith(bool suggestion, bool child, string summary)
+        {
+            var check = new FrameCheck { Suggestion = suggestion, Hint = suggestion ? "A/House" : null, Metres = 1.25 };
+            Assert.Equal(summary, check.Summary(child));
+        }
+
         // A build named like a definition with its own pivot and facing, on a parent without one.
         private StructureDef BeginTurned(bool local)
         {
