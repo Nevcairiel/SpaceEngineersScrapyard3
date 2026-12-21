@@ -279,7 +279,7 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.True(_layout4d.ShowStrip && _layout4d.ShowDetails);
             string text = TextOf(_layout4d.Details);
             foreach (var s in new[] { "Requested", "Server adjustments", "Wheel reset", "positive offset ignored",
-                "Wheels checked 8 of 9", "confirmed", "unresolved", "Bottom shift" })
+                "Wheels checked 8 of 9", "confirmed", "unresolved", "Bottom shift", LiveFrame })
                 Assert.Contains(s, text);
             Assert.True(_layout4d.Details.Bounds.Bottom <= alert.Y);
             Assert.DoesNotContain("Copy", TextOf(_layout4d.Strip));

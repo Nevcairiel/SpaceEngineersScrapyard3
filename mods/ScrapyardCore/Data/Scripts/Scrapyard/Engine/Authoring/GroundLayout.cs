@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using Scrapyard.Engine.Content.Schema;
 using Scrapyard.Engine.Hud;
 using Scrapyard.Engine.Planning;
 using VRageMath;
@@ -125,8 +126,20 @@ namespace Scrapyard.Engine.Authoring
         private static string M(double n) => n.ToString("0.##", CultureInfo.InvariantCulture);
         private static string Offset(float n) => GroundOffset.Number(n) + " m";
 
+        // A paste has no definition, so the trial takes the defaults for its limits.
+        internal static readonly string DefaultLimits = M(ContentDefaults.MaxSlope) + "\u00b0 / " +
+            M(ContentDefaults.MaxHeightVariation) + " m";
+
         private void Value(string label, string value)
             => Details.Add(label, MeterColours.Parent, value, MeterColours.Text, .68f);
+
+        // One row for all of it: the fullest panel has no room for another.
+        private void Frame(LivePiece piece)
+        {
+            string limit = piece.Source == FrameSource.Live ? " \u00b7 default limits " + DefaultLimits :
+                piece.Notice == FrameNotice.OtherGroupsRespawn ? " \u00b7 other groups respawn" : null;
+            Details.Add("Frame", MeterColours.Parent, piece.Source + limit, limit == null ? MeterColours.Text : MeterColours.Warning, .68f);
+        }
 
         private void Wrap(string text, Color colour, float width, int lines = 4)
         {
@@ -182,7 +195,7 @@ namespace Scrapyard.Engine.Authoring
             string name = string.IsNullOrEmpty(reply.Identity.Name) ? "Unnamed grid" : reply.Identity.Name;
             Details.Add("Ground", MeterColours.Parent, name, MeterColours.Text, .82f,
                 suffix: Math.Min(5, name.Length - 1), bar: OverlayColours.Cyan);
-            Value("Frame", reply.Identity.Source.ToString());
+            Frame(reply.Identity);
             Wrap("Hypothetical terrain placement · ignores decks", MeterColours.Warning, width);
             Value("Effective", Offset(view.Effective));
             Value("Draft", Offset(view.Offset));

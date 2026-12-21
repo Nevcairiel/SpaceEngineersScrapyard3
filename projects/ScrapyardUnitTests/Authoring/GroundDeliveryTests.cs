@@ -24,16 +24,16 @@ namespace Scrapyard.UnitTests.Authoring
         private bool _direct, _replyFails;
         private int _refs;
         private Action _onAccess, _duringFocus;
-        private readonly FlatTerrain _terrain = new(10);
+        private FakeTerrain _terrain = new FlatTerrain(10);
 
-        private void Start(bool direct = false)
+        private void Start(bool direct = false, SelectionService service = null)
         {
-            StartDelivery(direct, cancelGround: () => _ground.CancelCopy());
+            StartDelivery(direct, service, cancelGround: () => _ground.CancelCopy());
             _direct = direct;
             _world.Parent = _world.Target;
             _world.Parent.Grids[0].Data.Static = _world.Parent.Grids[0].Data.Large = true;
             var planet = new PlanetGround { Id = 91, Centre = new Vector3D(0, -60000, 0), Terrain = _terrain };
-            _serviceGround = new GroundService(_service, _ => planet, new WorldSettings(), _world.Access.Connected)
+            _serviceGround = new GroundService(service ?? _service, _ => planet, new WorldSettings(), _world.Access.Connected)
             {
                 Fault = ex => throw ex
             };

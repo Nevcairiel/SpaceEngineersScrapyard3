@@ -1,6 +1,7 @@
 using System.Linq;
 using Scrapyard.Engine.Authoring;
 using Scrapyard.Engine.Hud;
+using Scrapyard.UnitTests.Planning;
 using VRageMath;
 using Xunit;
 
@@ -18,6 +19,73 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Equal(title, strip.Rows[0].Label);
             Assert.Equal(OverlayColours.Cyan, strip.Rows[0].Bar);
             Assert.All(strip.Rows.Skip(1), r => Assert.Null(r.Bar));
+        }
+
+        private const string LiveFrame = "Frame Live \u00b7 default limits 25\u00b0 / 3 m";
+        private const string LiveChat = "Default limits 25\u00b0 / 3 m, this grid's static state and helper blocks. Check a spawned copy. ";
+        private const string GroupsChat = "Other groups respawn. Avoid duplicate slots. ";
+
+        private void FrameIs(string text, Color colour)
+        {
+            // No longer than the live text, which the fullest panel is tested with.
+            Assert.True(text.Length <= LiveFrame.Length);
+            foreach (var size in new[] { new Vector2(1920, 1080), new Vector2(3440, 1440) })
+            {
+                _layout4d.Prepare(size, default, _ground, _tool, Wheel(), true);
+                Assert.True(_layout4d.ShowDetails);
+                var row = _layout4d.Details.Rows.Single(r => r.Visible && r.Label == "Frame");
+                Assert.Equal(text, row.Label + " " + row.Fitted);
+                Assert.Equal(colour, row.Colour);
+            }
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void FrameSaysWhichLimitsAndGroupsATrialCovers(bool direct)
+        {
+            Link(direct, service: Warehouse());
+            void Show(LiveGroup target)
+            {
+                // The host drops the old trial before its grids are gone.
+                Enter(" clear");
+                if (!direct) _host.Receive(9, false, 7, _sent.Last());
+                Tick(16);
+                _world.Target = _world.Parent = target;
+                Enter();
+                DeliverGround();
+            }
+
+            // One panel object goes from a paste to tracked pieces and back.
+            Enter();
+            DeliverGround();
+            FrameIs(LiveFrame, MeterColours.Warning);
+            Assert.InRange(_lines.Last().IndexOf(LiveChat), 0, _lines.Last().IndexOf("Offset "));
+
+            Show(Member(20));
+            FrameIs("Frame Tracked", MeterColours.Text);
+            Assert.DoesNotContain("Default limits", _lines.Last());
+            Assert.DoesNotContain("Other groups", _lines.Last());
+
+            Show(Member(10));
+            FrameIs("Frame Tracked \u00b7 other groups respawn", MeterColours.Warning);
+            Assert.InRange(_lines.Last().IndexOf(GroupsChat), 0, _lines.Last().IndexOf("Offset "));
+            Assert.DoesNotContain("Default limits", _lines.Last());
+
+            Show(SupportTests.Grid(1));
+            FrameIs(LiveFrame, MeterColours.Warning);
+        }
+
+        [Fact]
+        public void AFailedPredictionStillNamesItsLimits()
+        {
+            _terrain = new SlopeTerrain(40, Vector3D.Right);
+            Link();
+            Enter();
+            DeliverGround();
+            Assert.False(string.IsNullOrEmpty(Draft.View.Standing.Failure));
+            FrameIs(LiveFrame, MeterColours.Warning);
+            Assert.Contains(LiveChat, _lines.Last());
         }
 
         [Fact]

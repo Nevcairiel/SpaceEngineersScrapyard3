@@ -13,7 +13,6 @@ namespace Scrapyard.Engine.Authoring
     {
         public readonly Vector3D Site;
         public readonly FrameSource Source;
-        public readonly bool OtherGroups;
         public readonly float Effective;
         private readonly StructureDef _definition;
         private readonly Vector3D _forward;
@@ -30,7 +29,6 @@ namespace Scrapyard.Engine.Authoring
             Site = GroundMap.CurrentPose(piece.Pose, piece.World).Translation;
             _forward = piece.World.Forward;
             Source = piece.Source;
-            OtherGroups = piece.PrefabGroups > 1;
             Effective = loaded == null ? ContentDefaults.GroundOffset : loaded.GroundOffset;
             _definition = new StructureDef
             {

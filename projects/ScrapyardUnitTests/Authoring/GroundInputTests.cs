@@ -96,9 +96,9 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Equal(-1.25f, Draft.View.Offset);
         }
 
-        private void Link(bool direct = false, int tools = 2)
+        private void Link(bool direct = false, int tools = 2, SelectionService service = null)
         {
-            Start(direct);
+            Start(direct, service);
             _tool = new ToolControls(_client, () => _focus, tools > 1);
             _input.BindAuthoring(_ground, _client, _reports);
             _client.Update();

@@ -404,11 +404,15 @@ namespace Scrapyard.Engine.Authoring
             string state = !Draft.Visible || Draft.NeedsRefresh ? "Refresh required. " :
                 Draft.Review ? "Changed. Review before copying again. " : "";
             string warning = shown.Warning == GroundWarning.None ? "" : " " + shown.Warning;
+            // Before the readings, as a long message loses its end.
+            string scope = result.Identity.Source == FrameSource.Live ?
+                "Default limits " + GroundLayout.DefaultLimits + ", this grid's static state and helper blocks. Check a spawned copy. " :
+                result.Identity.Notice == FrameNotice.OtherGroupsRespawn ? "Other groups respawn. Avoid duplicate slots. " : "";
             string detail = string.Format(CultureInfo.InvariantCulture,
-                "{0}Ground {1} ({2}). Hypothetical terrain placement, ignores decks. Offset {3} m, trial {4} m. " +
+                "{0}Ground {1} ({2}). Hypothetical terrain placement, ignores decks. {12}Offset {3} m, trial {4} m. " +
                 "Slope {5:0.##}°, {6} samples. Low/high {7:0.##}/{8:0.##} m. Bottom {9:0.##} m. {10}{11}",
                 state, result.Identity.Name, result.Identity.Source, GroundOffset.Number(shown.Effective),
-                GroundOffset.Number(shown.Offset), s.Slope, s.Samples, s.Low, s.High, s.Bottom, s.Failure, warning);
+                GroundOffset.Number(shown.Offset), s.Slope, s.Samples, s.Low, s.High, s.Bottom, s.Failure, warning, scope);
             Tell(detail, false);
             if (!_tool) Draft.Presented(shown);
         }
