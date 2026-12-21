@@ -95,6 +95,20 @@ the reply can be observed in flight. Offline picks complete synchronously.
   Handheld results stay on the panels, including frame and Ground warnings.
   Show handheld failures in the upper-right footer for 300 ticks. Typed commands
   still reply privately. Say `Sent to clipboard`. Only a paste proves delivery.
+- In Loot, right-click cycles Inspect → Preview → Overlaps and left-click acts
+  on the aim. Inspect copies one `<Block ... />` selector. An empty subtype copies
+  the type alone and keeps **Matches every subtype of this type** visible until
+  the next Loot action, mode change or exit.
+- The wheel selects **Loot rules** for an untracked build. The first notch
+  reselects the last paste scan's key, even after that scan is gone. `/sy loot clear`
+  or a lost connection forgets it. An explicit choice wins on the same paste. A click
+  alone reuses a key only on the same live group. Tracked pieces always use their
+  effective rules. Typed previews of pastes need a named set. Only a click after the
+  final choice is drawn can scan it.
+- Preview shows eligibility and never rolls loot or changes inventories. Overlaps
+  filters the same scan. A visible result stays live and is cleared after 3,600
+  updates hidden. Edits and lost access invalidate it. See the
+  [Task 14 decisions](2026-12-21-phase-11-handoff-archive.md#task-14-decisions-and-commits).
 
 ## Open player checks
 
