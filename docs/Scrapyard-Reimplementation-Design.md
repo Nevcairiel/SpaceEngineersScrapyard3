@@ -2218,7 +2218,7 @@ over 240 KiB is refused in full.
   See [inspecting XML](Content-XML.md#inspect-a-loaded-world).
 
 **Authoring commands.** The meter and chat support single measurements,
-loot rule authoring and Ground inspection. Processing preview remains planned.
+loot rule authoring and Ground inspection.
 
 - **[SY Authoring Tool](Content-XML.md#use-the-sy-authoring-tool).**
   An admin can request one non-craftable meter with `/sy tool`.
@@ -2349,10 +2349,10 @@ loot rule authoring and Ground inspection. Processing preview remains planned.
     messages in private chat. A visible result remains available while
     valid. Release it after 3,600 consecutive hidden updates. See
     [work limits and private delivery](Scrapyard-Implementation-Notes.md#work-limits-and-private-delivery).
-- **Processing preview (planned).** Show which blocks would be removed or have
-  their inventories cleared. Inspect an unprocessed paste to see
-  helper blocks that would already be gone from a spawned piece.
 - Reload content without restarting the session if supported (§12).
+
+The [prefab processing preview](plans/2026-12-09-roadmap.md#optional-prefab-processing-preview)
+is optional after release. Processing at spawn remains as described in §6.2.
 
 **Logging.** The game log retains startup information, validation
 problems, operational warnings and errors. The server keeps this load

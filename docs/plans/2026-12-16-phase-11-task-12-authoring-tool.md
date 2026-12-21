@@ -9,7 +9,9 @@ and confirming a suggested support, and keeps From for further children.
 Both [handheld and chat measurements](2026-12-14-phase-11-authoring-and-settings.md#task-12--equip-the-sy-authoring-tool)
 require an explicit parent. Auto chooses only the placement.
 The [single-pin author guide](../Content-XML.md#measure-an-original-build)
-still applies. Tasks 13–15 add Ground, Loot and Processing separately.
+still applies. Tasks 13 and 14 add Ground and Loot. On 21 December
+Hendrik moved [Processing preview](2026-12-09-roadmap.md#optional-prefab-processing-preview)
+to the optional post-release backlog.
 
 ## 1. What an author does
 
@@ -134,8 +136,8 @@ is distinct from Task 13's Ground inspection tool.
   entity and cache recognition by character and entity identity. Recheck
   on change and before accepting input. No camera rays while idle.
 - Left mouse acts once. Apply the [placement controls](#placement-controls)
-  above. The player's Reload binding cycles Measure, Loot, Ground,
-  Processing order. Only Measure ships here, so Reload keeps its mode.
+  above. The player's Reload binding cycles Measure, Loot and Ground
+  in order. Only Measure ships here, so Reload keeps its mode.
   Use supplied test tools to exercise cycling and per-tool recall.
   Keep the choice per local admin and world session across unequip,
   item changes and respawn. Never store it in the item or world save.
@@ -496,7 +498,7 @@ Hide that hint while the action is unavailable.
   reference IDs only where needed. Keep this decision in the caller.
   Never expose a full entity ID. If required information cannot fit,
   disarm handheld input and preserve chat access.
-- Ground, Loot and Processing will supply their own useful rows to
+- Ground and Loot will supply their own useful rows to
   the lower panel. For example, Ground needs the trial offset and
   clearance, Loot needs the chosen container and matching rules.
   No tool inherits empty From or Measured fields.

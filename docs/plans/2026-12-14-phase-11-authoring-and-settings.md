@@ -21,9 +21,8 @@ XML elements and portable settings, and asked to start Task 1.
    both pieces and their bounds.
 4. An admin can diagnose a content error, inspect resolved values and
    enable detailed logging without filling every player's chat.
-5. An author can measure one child at a time, check terrain
-   contact, copy a loot selector and see which blocks processing would
-   remove or empty before committing those choices to content XML.
+5. An author can measure one child at a time, check terrain contact,
+   copy a loot selector and preview rule matches and overlaps.
 
 Read the [roadmap](2026-12-09-roadmap.md#phase-11-planning-inputs),
 [design §9](../Scrapyard-Reimplementation-Design.md#9-configuration-and-admin),
@@ -63,8 +62,8 @@ Code paths below are relative to the
   reply lines so the sender and optional timestamp appear only once
   per message.
 - Provide one handheld authoring item with no crafting recipe. An
-  admin command grants it. Switch between Measure, Loot, Ground and
-  Processing, then select a mode within each tool. Remember the last
+  admin command grants it. Switch between Measure, Loot and Ground,
+  then select a mode within each tool. Remember the last
   tool and each tool's mode when switching or re-equipping.
 - **Revised by Hendrik, 2026-12-17.** Draw the persistent tool HUD
   with a reusable native panel class. No additional Workshop item.
@@ -73,7 +72,7 @@ Code paths below are relative to the
 
 - Build settings first so admins can test signals with the shipping
   core. Follow with diagnostics and the placement tools. The two
-  tracks meet in stock-client acceptance. Tasks 11–15 cover the
+  tracks meet in stock-client acceptance. Tasks 11–14 cover the
   additional authoring tools and the handheld item.
 - Keep content loading at session start for this phase. Live content
   reload is a separate open choice in [design §12](../Scrapyard-Reimplementation-Design.md#12-left-to-the-builder).
@@ -105,7 +104,7 @@ Code paths below are relative to the
 | 12 | Handheld authoring tool | Grant and equip one item, measure and export, then re-equip with the last choices intact. |
 | 13 | Ground contact | Compare terrain samples and preview a change to `GroundOffset`. |
 | 14 | Loot rule authoring | Copy a block selector and see which blocks match each rule. |
-| 15 | Prefab processing | See which blocks would be removed or emptied. |
+| 15 | Prefab processing preview | [Optional after release](2026-12-09-roadmap.md#optional-prefab-processing-preview). |
 | 16 | Acceptance and closeout | Reproduce an edited placement in the game and verify the default configuration. |
 
 ## Proposed admin interface
@@ -165,7 +164,6 @@ in place.
 | `/sy ground copy` | Copy the previewed `GroundOffset` attribute. |
 | `/sy loot inspect` | Copy the aimed block's loot selector. |
 | `/sy loot preview [<rules>]` | Highlight matching and unmatched inventory blocks on the aimed piece. |
-| `/sy processing [<rules>]` | Highlight blocks that the processing rules would remove or empty. |
 
 If either selection is an independent group inside a tracked prefab,
 all measurement modes give values only. Keep the clipboard
@@ -1310,7 +1308,7 @@ signal display independent. Check contrast and fit on host and guest
 at 16:9 and ultrawide, in sunlight and with Build Info when available.
 
 **Controls revised 2026-12-17.** Use the player's bound **Reload** action
-to cycle Measure → Loot → Ground → Processing → Measure. **Right-click**
+to cycle Measure → Loot → Ground → Measure. **Right-click**
 cycles modes within the current tool. **Left-click** performs one
 action per press. With only Measure available, omit the inactive
 Reload hint. When cycling is useful, display the actual binding or
@@ -1324,7 +1322,6 @@ bindings. Ignore conflicting presses.
 | Measure | From, Measure | Select a parent. Measure each child against that parent. |
 | Loot | Inspect, Preview, Overlaps | Copy a block selector, highlight rule matches, isolate blocks matching multiple rules. |
 | Ground | Inspect, Lower, Raise, Copy | Sample the aimed piece, decrease or increase its trial offset, copy the resulting attribute. |
-| Processing | All, Removals, Clears | Preview both effects on the aimed piece or show only removals or inventory clears. |
 
 **[Measure placement](2026-12-16-phase-11-task-12-authoring-tool.md#placement-controls).**
 Keep From one plain right-click away. In Measure with a selected
@@ -1340,8 +1337,8 @@ shrinks along its bottom edge over the existing 1,200-tick Measured
 lifetime. No line on From alone. Changing
 placement never changes that result, triggers work or resets the line.
 
-Implement switching, recall and Measure in Task 12. Each of Tasks
-13–15 adds its tool to the cycle when functional. Skip unavailable
+Implement switching, recall and Measure in Task 12. Tasks 13 and 14
+add Ground and Loot to the cycle when functional. Skip unavailable
 tools. Keep chat access to the underlying operations, including
 manual placement overrides, named rule sets, exact offsets and clear.
 
@@ -1480,26 +1477,10 @@ for the selector and preview checks.
 
 ### Task 15 — Prefab processing preview
 
-Apply the existing rule matchers read-only to the aimed mechanical
-group. Use the structure's resolved processing set or an explicitly
-named set. Highlight removals and inventory clears separately, with
-removal taking precedence. Use the same result for All, Removals
-and Clears. Filtering changes only the display. Show counts and the matching rule for
-the aimed block. Explain that an already processed spawn cannot show
-blocks it has lost. Use an unprocessed paste for a before-spawn check.
-
-Compare predictions against processing a separate cloned prefab in
-tests. Cover `StripLegacyHelpers`, matching by custom name and type,
-overlapping rules and untouched blocks. Verify no real blocks or items change.
-
-**Potential splits.** Investigate highlighting sections that may
-detach when virtual removal cuts their last connection within a grid.
-For example, a `DeleteThisBlock` helper might be the only link holding
-debris to a building. Compare the preview with the existing
-`Scrapyard Test Split` fixture and a hangar that stays connected.
-Flag the risk without predicting which parts will fall or settle.
-Keep all surviving sections in Task 11's pivot and bounds, since
-the game checks for disconnected parts after spawning.
+**Deferred by Hendrik, 21 December 2026.** The preview moved to the
+[optional post-release backlog](2026-12-09-roadmap.md#optional-prefab-processing-preview).
+Task 16 follows Task 14 directly. Existing spawn processing and
+Task 11’s virtual helper removal remain unchanged.
 
 ### Task 16 — Stock-client acceptance and closeout
 
@@ -1540,8 +1521,8 @@ the game checks for disconnected parts after spawning.
    Overlaps, put the item away and re-equip. Verify Loot / Overlaps
    returns. Switch back and verify Measure mode and the same parent.
    Measure another child without reopening chat. Paste its pin into a
-   slot and verify placement on reload. Try the Ground controls,
-   copy a loot selector and check all Processing filters on a raw paste.
+   slot and verify placement on reload. Try the Ground controls and
+   copy a loot selector.
    Repeat switching with a remapped Reload key. Verify private display,
    cleanup and unchanged live grids, inventories and clipboard except
    for requested copies.

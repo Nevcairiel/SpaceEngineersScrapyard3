@@ -7,7 +7,8 @@ confirmed the offline retest passed. See the [implementation and evidence](../Sc
 for the results of [Task 14](2026-12-14-phase-11-authoring-and-settings.md#task-14--loot-rule-authoring).
 Follow the [working agreement](2026-12-15-phase-11-handoff.md#working-agreement).
 Leave the [parked rover investigation](2026-12-09-roadmap.md#parked-rover-selection-in-ground)
-for after release. Processing belongs to Task 15.
+for after release. The [processing preview](2026-12-09-roadmap.md#optional-prefab-processing-preview)
+is also optional after release.
 
 ## What the author sees
 

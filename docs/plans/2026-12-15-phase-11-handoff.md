@@ -1,21 +1,20 @@
 # Scrapyard handoff — Phase 11
 
-**21 December 2026 · Phase 11 · Task 14 passed offline. Next is the Task 15 plan.**
+**21 December 2026 · Phase 11 · Task 14 closed. Next is Task 16.**
 
-## Start here — Task 15
+## Start here — Task 16
 
-Run `git status -sb` and `git log -6 --oneline` on `master`. Hendrik
-approved the Task 14 code and tests in `e5a156a` and confirmed the
-[offline retest](#task-14-offline-retest) passed. If the documentation
-is still uncommitted, finish its separate review and approval under
-the [working agreement](#working-agreement). Nothing was pushed or
-published for Task 14.
+Run `git status -sb` and `git log -6 --oneline` on `master`. Task 14
+code and tests landed in `e5a156a` and documentation in `d12898f`.
+Hendrik confirmed the [offline retest](#task-14-offline-retest) passed.
+Nothing was pushed or published for Task 14.
 
-Then plan [Task 15 — prefab processing preview](2026-12-14-phase-11-authoring-and-settings.md#task-15--prefab-processing-preview).
-Compare read-only predictions for removals and inventory clears with
-actual processing of a separate cloned prefab. Investigate possible
-splits without changing the placement pivot or bounds. Task 15 has
-no approved implementation plan yet.
+Hendrik moved Task 15, the [optional prefab processing preview](2026-12-09-roadmap.md#optional-prefab-processing-preview),
+to the post-release backlog. Continue with
+[Task 16 — stock-client acceptance and closeout](2026-12-14-phase-11-authoring-and-settings.md#task-16--stock-client-acceptance-and-closeout).
+Plan the remaining checks for Measure, Loot and Ground, settings and
+diagnostics against the [open player checks](#open-player-checks)
+and prior evidence. Follow the [working agreement](#working-agreement).
 
 Hendrik accepted the [parked rover limitation](2026-12-09-roadmap.md#parked-rover-selection-in-ground)
 for release and deferred further investigation. Step 4f results landed
@@ -972,7 +971,7 @@ floating labels aligned again. The client configuration showed
 
 ## Next steps
 
-These are deferred Task 12 checks. See [Start here](#start-here--task-15)
+These are deferred Task 12 checks. See [Start here](#start-here--task-16)
 for current work.
 
 - Retry cancellation when a pick stays pending long enough to observe.
@@ -1453,10 +1452,7 @@ review the whole phase and refresh the design, notes, roadmap and handoff.
 
 ### Loot and processing
 
-For [Tasks 14 and 15](2026-12-14-phase-11-authoring-and-settings.md#task-14--loot-rule-authoring)
-keep [prefab processing](2026-12-13-phase-9-loot-and-datapads.md)
+Keep [prefab processing](2026-12-13-phase-9-loot-and-datapads.md)
 separate from [live loot](../Scrapyard-Implementation-Notes.md#loot-design-7).
 Preserve player deposits and account for inventory event re-entry.
 Datapad replication at the size limit still needs a player check.
-Investigate possible grid splits after virtual removal in Task 15
-without changing the placement pivot.
