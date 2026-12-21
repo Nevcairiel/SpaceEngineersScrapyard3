@@ -833,8 +833,9 @@ of the three.
     that stops or starts working only when its builder exists
     (`MySlimBlock.m_componentStack_IsFunctionalChanged`), but subtracts the current value
     when the block goes. So the figure of a damaged or repaired wreck can be off until the
-    world is loaded again. The game only shows it, and charges nobody by it. And a projector
-    on a wreck projects without the check and charge for its builder, also once a player
+    world is loaded again. The game charges nobody by it. It shows it, and can use it to
+    limit what it sends to a client, which is off (`DYNAMIC_REPLICATION_RADIUS`). A projector
+    on a wreck also projects without the check and charge for its builder, even once a player
     owns it (`MyProjectorBase.InitializeClipboard`). No example prefab has one. Where
     projection limits matter, take projectors out with processing rules.
   - Only the console version, with global block limits, checks a loaded world for more than
