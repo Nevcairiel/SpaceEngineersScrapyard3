@@ -1545,9 +1545,10 @@ Task 11’s virtual helper removal remain unchanged.
 
 ## Delivery and verification
 
-- Codex implements, Astra reviews independently from Task 5a onward
-  until Hendrik changes the assignment, and Hendrik approves
-  commits. Detail each task's files, tests, limits
+- Codex implemented and Astra reviewed independently from Task 5a until
+  21 December 2026. Opus 5.6 now implements and does the first-line
+  reviews. Fable or Astra review when Hendrik asks for it. Hendrik
+  approves commits. Detail each task's files, tests, limits
   and unresolved decisions before implementation. Follow
   [CLAUDE.md](../../CLAUDE.md) and the [handoff](2026-12-15-phase-11-handoff.md#working-agreement).
   Review the plan before implementation. Obtain approval for the plan

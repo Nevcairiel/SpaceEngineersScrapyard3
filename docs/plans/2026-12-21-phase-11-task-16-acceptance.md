@@ -24,7 +24,7 @@ No feature, tuning, tool subtype change or public release is planned.
 
 ## Preparation and evidence
 
-1. Codex creates separate local, timing, player, suite and review folders
+1. Opus creates separate local, timing, player, suite and review folders
    under `..\SY-Phase11-Work\Task16`. Keep the checkout, personal saves,
    reference add-ons and old evidence untouched. Record commit, runtime
    and content manifests, effective settings, saves, actual client, server
@@ -47,7 +47,7 @@ No feature, tuning, tool subtype change or public release is planned.
    `EnableSelectivePhysicsUpdates` are false. Confirm no Scrapyard
    errors or warnings in the content, settings and startup logs.
    A warning alone produces a report even without a join notice.
-3. Codex prepares short player instructions in scratch for each session.
+3. Opus prepares short player instructions in scratch for each session.
    Hendrik operates the stock client and pastes into a plain text editor.
    Use unique clipboard text before each copy test, after copying any
    commands. Save the actual paste after success or refusal, including
@@ -100,7 +100,7 @@ third for embedded groups.
    Click the truck again without chat. Save this second truck pin and
    its measured pose. Require a changed offset and heading. Exit
    without saving. A manual Fixed retry cannot establish Auto.
-4. With approval for the disposable edit, Codex replaces exactly the
+4. With approval for the disposable edit, Opus replaces exactly the
    direct truck slot’s complete `<Pinned>` in Hangar #01 with that paste.
    Leave both wheelbarrow slots intact. Verify the one-element diff,
    schema and normal content load. Reload, verify selection cleanup
@@ -367,7 +367,7 @@ this authoring walkthrough.
    Classify warnings including any known Workshop HTTP 400s. Record
    the forced-stop unload gap. Verify hashes, restore storage, links
    and configuration and leave both servers stopped.
-3. Give a fresh Astra reviewer the scratch snapshot and evidence for
+3. Give a fresh Opus reviewer the scratch snapshot and evidence for
    each result and recheck. Request a separate whole-phase review
    against Phase 10 through the final candidate, including deliberate
    regressions in scratch. Reviewers never run the game or publish.

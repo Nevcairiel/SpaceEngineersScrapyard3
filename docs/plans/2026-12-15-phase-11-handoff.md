@@ -1392,9 +1392,10 @@ from Step 4. No rename is planned yet.
 
 ## Working agreement
 
-Follow [CLAUDE.md](../../CLAUDE.md). Codex implements. Hendrik has given
-[standing approval](../../AGENTS.md) to start a fresh Astra reviewer for
-each plan, result, recheck and phase review without asking again.
+Follow [CLAUDE.md](../../CLAUDE.md). Since 21 December 2026 Opus 5.6
+implements and is the first-line reviewer. Use a fresh Opus reviewer for
+each plan, result, recheck and phase review. Fable or Astra review only
+when Hendrik asks for it.
 Reviewers work in scratch copies without running the game
 or publishing. Ask Hendrik one decision at a time with a recommendation.
 Obtain approval for the reviewed plan and commit it before implementation.
