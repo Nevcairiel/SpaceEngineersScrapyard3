@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text;
 using Scrapyard.Engine.Authoring;
@@ -12,6 +13,89 @@ namespace Scrapyard.UnitTests.Authoring
 {
     public class MeasureDeliveryTests : SelectionTestBase
     {
+        [Theory]
+        [InlineData(true, false)]
+        [InlineData(false, false)]
+        [InlineData(true, true)]
+        [InlineData(false, true)]
+        public void ShortPinsAgreeAcrossChatAndToolWithoutChangingMeasurement(bool local, bool ground)
+        {
+            Equip(local);
+            _world.Target = _world.Parent = SupportTests.Grid(1, 1);
+            Parent();
+            _world.Target = SupportTests.Grid(2, 1);
+            _world.Target.Grids[0].World = MatrixD.CreateTranslation(-3.085979, 2.50000882, 9.146442);
+            var cycle = new ToolButtons { Right = true, NewRight = true, Shift = true };
+            Press(cycle);
+            if (ground) Press(cycle);
+            Click();
+            string expected = ground ? "<Pinned OnGround=\"true\" Yaw=\"0\">\n  <Offset x=\"-3.086\" z=\"9.146\" />\n</Pinned>"
+                : "<Pinned>\n  <Offset x=\"-3.086\" y=\"2.5\" z=\"9.146\" />\n  <Forward x=\"0\" y=\"0\" z=\"-1\" />\n  <Up x=\"0\" y=\"1\" z=\"0\" />\n</Pinned>";
+            Assert.Equal(expected, Assert.Single(_copies));
+            Assert.Equal(-3.085979, _client.Last.Values.OffsetMetres.X, 10);
+            string command = ground ? "measure ground" : "measure fixed";
+            if (local) Type(command); else Deliver(command);
+            Assert.Equal(new[] { expected, expected }, _copies);
+            Assert.Equal(9.146442, _client.Last.Values.OffsetMetres.Z, 10);
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void OffsetOutsideFloatToleranceIsRefusedWithoutCopying(bool local)
+        {
+            StartDelivery(local);
+            if (local) Type("measure parent"); else Deliver("measure parent");
+            _world.Target = SupportTests.Grid(2);
+            _world.Target.Grids[0].World = MatrixD.CreateTranslation(65536.00101, 0, 0);
+            if (local) Type("measure fixed"); else Deliver("measure fixed");
+            Assert.Empty(_copies);
+            Assert.Contains("1 mm", _lines.Last());
+        }
+
+        [Theory]
+        [InlineData("de-DE", 359.99996, "0")]
+        [InlineData("fr-FR", 0.00004, "0")]
+        [InlineData("en-US", 37.12346, "37.1235")]
+        [InlineData("en-US", 0.03125, "0.0312")]
+        public void GroundCopyRoundsMidpointsToEvenAndWrapsYaw(string culture, double degrees, string yaw)
+        {
+            var previous = CultureInfo.CurrentCulture;
+            try
+            {
+                CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(culture);
+                StartDelivery(true);
+                _world.Target = _world.Parent = SupportTests.Grid(1, 1);
+                Type("measure parent");
+                _world.Target = SupportTests.Grid(2, 1);
+                _world.Target.Grids[0].World = MatrixD.CreateRotationY(-degrees * Math.PI / 180)
+                    * MatrixD.CreateTranslation(-0.0625, 0, 0.3125);
+                Type("measure ground");
+                if (degrees == 0.03125)
+                    Assert.Equal(degrees, _client.Last.Values.YawRadians * 180 / Math.PI);
+                Assert.Equal("<Pinned OnGround=\"true\" Yaw=\"" + yaw +
+                    "\">\n  <Offset x=\"-0.062\" z=\"0.312\" />\n</Pinned>", Assert.Single(_copies));
+            }
+            finally { CultureInfo.CurrentCulture = previous; }
+        }
+
+        [Fact]
+        public void FixedCopyRoundsAxisAndHeightMidpointsToEven()
+        {
+            StartDelivery(true);
+            _world.Target = _world.Parent = SupportTests.Grid(1, 1);
+            Type("measure parent");
+            _world.Target = SupportTests.Grid(2, 1);
+            const double x = 0.03125;
+            var forward = new Vector3D(x, 0, -Math.Sqrt(1 - x * x));
+            _world.Target.Grids[0].World = MatrixD.CreateWorld(new Vector3D(1, 0.0625, 2), forward, Vector3D.Up);
+            Type("measure fixed");
+            Assert.Equal(x, _client.Last.Values.Forward.X);
+            Assert.Equal("<Pinned>\n  <Offset x=\"1\" y=\"0.062\" z=\"2\" />\n" +
+                "  <Forward x=\"0.0312\" y=\"0\" z=\"-0.9995\" />\n  <Up x=\"0\" y=\"1\" z=\"0\" />\n</Pinned>",
+                Assert.Single(_copies));
+        }
+
         [Theory]
         [InlineData("parent ground")]
         [InlineData("clear as A")]

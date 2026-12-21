@@ -12,6 +12,8 @@ namespace Scrapyard.Engine.Authoring
     internal static class PinXml
     {
         private const double AngleTolerance = 1e-5;
+        // Unit direction chord for the 0.005 degree clipboard allowance.
+        private static readonly double CopyChord = 2 * Math.Sin(0.005 * Math.PI / 360);
 
         internal static MeasuredPin Fixed(MatrixD local, MatrixD? parentLocal)
         {
@@ -37,8 +39,7 @@ namespace Scrapyard.Engine.Authoring
                     return MeasuredPin.Fail(MeasureDetail.VerticalRounding);
             }
 
-            return new MeasuredPin(pin, "<Pinned>\n" + Element("Offset", xml.Offset)
-                + Element("Forward", xml.Forward) + Element("Up", xml.Up) + "</Pinned>", null);
+            return new MeasuredPin(pin, Text(xml), null);
         }
 
         internal static MeasuredPin Ground(Vector3D offset, double radians, string note)
@@ -56,8 +57,80 @@ namespace Scrapyard.Engine.Authoring
             if (pin == null || !Near(pin.Offset, offset)) return MeasuredPin.Fail(MeasureDetail.BadOffset);
             if (!SameTurn(radians, Headings.FromDegrees(pin.Yaw)))
                 return MeasuredPin.Fail(MeasureDetail.YawPrecision);
-            return new MeasuredPin(pin, "<Pinned OnGround=\"true\" Yaw=\"" + xml.Yaw + "\">\n"
-                + Element("Offset", xml.Offset) + "</Pinned>", note);
+            return new MeasuredPin(pin, Text(xml), note);
+        }
+
+        private static string Text(PinnedXml xml)
+        {
+            if (xml.OnGround != null)
+                return "<Pinned OnGround=\"true\" Yaw=\"" + xml.Yaw + "\">\n" + Element("Offset", xml.Offset) + "</Pinned>";
+            return "<Pinned>\n" + Element("Offset", xml.Offset) + Element("Forward", xml.Forward)
+                + Element("Up", xml.Up) + "</Pinned>";
+        }
+
+        // Only called after exact export succeeds. Keep the whole exact pin on any loss of precision.
+        internal static string Clipboard(Measurement value, string exact)
+        {
+            bool ground = value.Mode == PinMode.Ground;
+            var xml = new PinnedXml { Offset = Rounded(value.OffsetMetres, 3, ground) };
+            if (ground)
+            {
+                xml.OnGround = "true";
+                double degrees = Math.Round(value.YawRadians * 180 / Math.PI, 4);
+                xml.Yaw = ShortNumber(degrees == 360 ? 0 : degrees);
+            }
+            else
+            {
+                xml.Forward = Rounded(value.Forward, 4);
+                xml.Up = Rounded(value.Up, 4);
+            }
+
+            string shorter = Text(xml);
+            if (shorter.Length >= exact.Length) return exact;
+            var pin = Read(xml);
+            if (pin == null || !Near(pin.Offset, value.OffsetMetres)) return exact;
+            bool safe = ground ? SameTurn(value.YawRadians, Headings.FromDegrees(pin.Yaw))
+                : SameRotation(value, PlanJob.Local(pin));
+            return safe ? shorter : exact;
+        }
+
+        private static bool SameRotation(Measurement value, MatrixD after)
+        {
+            var before = MatrixD.CreateWorld(Vector3D.Zero, value.Forward, value.Up);
+            // For two rigid frames the sum of squared axis differences equals twice
+            // the squared chord of the full rotation, even for a compound tilt.
+            double change = (before.Right - after.Right).LengthSquared()
+                + (before.Up - after.Up).LengthSquared() + (before.Forward - after.Forward).LengthSquared();
+            if (!(change <= 2 * CopyChord * CopyChord)) return false;
+
+            // Use the original components for the threshold, even if normalization alone
+            // would move Forward across it. Near vertical, projection can amplify a tilt.
+            if (UsesUp(value.Forward) != UsesUp(after.Forward)) return false;
+            before.Forward = value.Forward;
+            before.Up = value.Up;
+            var a = Headings.Direction(PlanJob.PinnedTurn(before));
+            var b = Headings.Direction(PlanJob.PinnedTurn(after));
+            return (a - b).Length() <= CopyChord;
+        }
+
+        private static bool UsesUp(Vector3D forward)
+        {
+            return new Vector2D(forward.X, forward.Z).Length() < PlanJob.NoHeadingLength;
+        }
+
+        private static VectorXml Rounded(Vector3D v, int digits, bool horizontal = false)
+        {
+            return new VectorXml
+            {
+                x = ShortNumber(Math.Round(v.X, digits)),
+                y = horizontal ? null : ShortNumber(Math.Round(v.Y, digits)),
+                z = ShortNumber(Math.Round(v.Z, digits))
+            };
+        }
+
+        private static string ShortNumber(double rounded)
+        {
+            return rounded == 0 ? "0" : rounded.ToString("0.####", CultureInfo.InvariantCulture);
         }
 
         private static PinnedPlacement Read(PinnedXml xml)

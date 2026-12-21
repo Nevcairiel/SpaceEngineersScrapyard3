@@ -17,6 +17,125 @@ namespace Scrapyard.UnitTests.Authoring
         private const string Axes = "<Pinned><Offset x='2' y='6' z='-1'/><Forward x='1' y='0' z='0'/><Up x='0' y='1' z='0'/></Pinned>";
         private const string Vertical = "<Pinned><Offset x='2' y='6' z='-1'/><Forward x='0' y='1' z='0'/><Up x='1' y='0' z='0'/></Pinned>";
         private const string Ground = "<Pinned OnGround='true' Yaw='-35.5'><Offset x='23' z='-17'/></Pinned>";
+        private const string Upright = "<Up x=\"0\" y=\"1\" z=\"0\" />";
+
+        // Capture the same measurement through the exact service and the actual copy callback.
+        private sealed class Clipboard : SelectionTestBase
+        {
+            public string Copy(MatrixD pose, out string exact, bool ground = false)
+            {
+                StartDelivery(true);
+                _world.Target = _world.Parent = SupportTests.Grid(1, 1);
+                Type("measure parent");
+                _world.Target = SupportTests.Grid(2, 1);
+                // A single small block's pivot is 25 cm below its grid origin.
+                var grid = pose;
+                grid.Translation += (pose.Up - Vector3D.Up) * 0.25;
+                _world.Target.Grids[0].World = grid;
+                var result = _service.Measure(_local, _ray, ground ? PinMode.Ground : PinMode.Fixed);
+                Assert.Null(result.Failure);
+                if (!ground) Assert.True((result.Values.OffsetMetres - pose.Translation).Length() < 1e-9);
+                exact = result.Pin.Xml;
+                Type(ground ? "measure ground" : "measure fixed");
+                return Assert.Single(_copies);
+            }
+        }
+
+        [Fact]
+        public void OriginalTruckKeepsItsSmallTurn() =>
+            CheckHangarCopy(new Vector3D(-4.00100946, 2.50000644, 4.9995923),
+                new Vector3D(-0.00005503451, -0.0000005294455, -1), new Vector3D(0.00000526974554, 1, -0.00000052973553),
+                "<Offset x=\"-4.001\" y=\"2.5\" z=\"5\" />", "<Forward x=\"-0.0001\" y=\"0\" z=\"-1\" />", Upright);
+
+        [Fact]
+        public void FloorWheelbarrowKeepsItsTilt() =>
+            CheckHangarCopy(new Vector3D(0.0149609344, 2.385931, 4.99125),
+                new Vector3D(0.999981642, 0.0000000862340244, 0.00605789153), new Vector3D(0.00113373913, 0.982328534, -0.187161312),
+                "<Offset x=\"0.015\" y=\"2.386\" z=\"4.991\" />", "<Forward x=\"1\" y=\"0\" z=\"0.0061\" />",
+                "<Up x=\"0.0011\" y=\"0.9823\" z=\"-0.1872\" />");
+
+        [Theory]
+        [InlineData(-3.085979, 2.50000882, 9.146442, 0.00000176425988, 0.0000186748548, 0.00000176427079, 0.000000586743965)]
+        [InlineData(-3.08622241, 2.49999, 9.146258, 0.000000120112134, 0.00001935684, 0.0000001201221, 0.0000005141833)]
+        public void MovedTruckAndReplayGiveTheSameShortPin(double x, double y, double z, double fy, double fz, double ux, double uz) =>
+            CheckHangarCopy(new Vector3D(x, y, z), new Vector3D(-1, fy, fz), new Vector3D(ux, 1, uz),
+                "<Offset x=\"-3.086\" y=\"2.5\" z=\"9.146\" />", "<Forward x=\"-1\" y=\"0\" z=\"0\" />", Upright);
+
+        private void CheckHangarCopy(Vector3D offset, Vector3D forward, Vector3D up, string position, string facing, string vertical)
+        {
+            var pose = MatrixD.CreateWorld(offset, forward, up);
+            string xml = new Clipboard().Copy(pose, out string exact);
+            Assert.Equal($"<Pinned>\n  {position}\n  {facing}\n  {vertical}\n</Pinned>", xml);
+            Assert.True(xml.Length < exact.Length);
+            var before = Plan(new FlatTerrain(), exact, Ground);
+            var after = Plan(new FlatTerrain(), xml, Ground);
+            var a = before.Pieces[1];
+            var b = after.Pieces[1];
+            Assert.True(Vector3D.Distance(a.World.Translation, b.World.Translation) < 0.001);
+            double trace = Vector3D.Dot(a.World.Right, b.World.Right) + Vector3D.Dot(a.World.Up, b.World.Up)
+                + Vector3D.Dot(a.World.Forward, b.World.Forward);
+            Assert.True((trace - 1) / 2 >= Math.Cos(0.005 * Math.PI / 180));
+            // The ground child's 29 m lever arm can add up to 2.54 mm to the pivot shift.
+            Assert.True((after.Pieces[2].Spot - before.Pieces[2].Spot).Length() < 0.0036);
+        }
+
+        [Fact]
+        public void TotalRotationBoundsTheCopyEvenIfEachAxisAndHeadingPass()
+        {
+            var position = new Vector3D(1.234567, 5, 6);
+            // Total change 0.00505 degrees, each axis under 0.005 degrees.
+            var over = MatrixD.CreateWorld(position, new Vector3D(-0.9205299234, -0.1616535368, -0.3556582547),
+                new Vector3D(0.2538676458, 0.4444459127, -0.8590803508));
+            var copy = new Clipboard().Copy(over, out string exact);
+            Assert.Equal(exact, copy);
+            // Total change 0.00493 degrees.
+            var under = MatrixD.CreateWorld(position, new Vector3D(0.4055494994, 0.8176318245, 0.4086658820),
+                new Vector3D(-0.7749328991, 0.5446508406, -0.3206781311));
+            Assert.Contains("x=\"1.235\"", new Clipboard().Copy(under, out _));
+        }
+
+        [Theory]
+        [InlineData(0.04999998, 0, true)]  // Forward replaces Up, both project along X.
+        [InlineData(0.04999998, 0, false)] // The same switch changes heading by 90 degrees.
+        [InlineData(0.06, 0.00004, false)] // Same branch, but projection amplifies a small tilt.
+        public void GuardBothHeadingAndVerticalBranch(double x, double z, bool sameHeading)
+        {
+            var forward = new Vector3D(x, Math.Sqrt(1 - x * x - z * z), z);
+            var pose = MatrixD.CreateWorld(new Vector3D(1.234567, 2, 3), forward, sameHeading ? Vector3D.Right : Vector3D.Forward);
+            string xml = new Clipboard().Copy(pose, out string exact);
+            Assert.Equal(exact, xml);
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void MillimetreRoundingCanCrossAFloatBoundary(bool ground)
+        {
+            // 16384.001 reads back as 16384.001953125, over 1 mm from the original.
+            // Tiny Z keeps the proposed text shorter, so the precision check must reject it.
+            var pose = MatrixD.CreateTranslation(16384.000501, 2, -1.23456789e-7);
+            string xml = new Clipboard().Copy(pose, out string exact, ground);
+            Assert.Equal(exact, xml);
+        }
+
+        [Fact]
+        public void GroundClipboardReloadsWithWrappedYawAndNoHeight()
+        {
+            var pose = MatrixD.CreateRotationY(0.0000006) * MatrixD.CreateTranslation(23.00036, 4, -17.00022);
+            string xml = new Clipboard().Copy(pose, out string exact, true);
+            Assert.Equal("<Pinned OnGround=\"true\" Yaw=\"0\">\n  <Offset x=\"23\" z=\"-17\" />\n</Pinned>", xml);
+            Compare(Plan(new FlatTerrain(), Turn, exact), Plan(new FlatTerrain(), Turn, xml));
+        }
+
+        [Fact]
+        public void TinyComponentsAndHeadingAcrossZeroShortenWithoutNegativeZero()
+        {
+            var pose = MatrixD.CreateRotationY(0.00003) * MatrixD.CreateTranslation(-1e-7, 0, 3.125);
+            string xml = new Clipboard().Copy(pose, out string exact);
+            Assert.Contains("-0.0000001", exact);
+            Assert.Equal("<Pinned>\n  <Offset x=\"0\" y=\"0\" z=\"3.125\" />\n" +
+                "  <Forward x=\"0\" y=\"0\" z=\"-1\" />\n  " + Upright + "\n</Pinned>", xml);
+        }
 
         private ClusterPlan Plan(FakeTerrain terrain, string pin, string beside)
         {

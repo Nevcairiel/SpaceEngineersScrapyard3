@@ -370,11 +370,12 @@ namespace Scrapyard.Engine.Authoring
             {
                 var pin = result.Values.Export();
                 if (pin.Failure != null) { Last = null; Reject(q, tool, MeasureError.Other(pin.Failure)); return; }
+                string xml = PinXml.Clipboard(result.Values, pin.Xml);
                 long revision = Revision;
                 if (!Refresh() || Last != result || _number != q.Number) return;
                 if (tool && (Controls.Active != AuthorTool.Measure || !Controls.CanDeliver())) { Last = null; return; }
                 if (revision != Revision || Last != result) return;
-                try { _copy(pin.Xml); }
+                try { _copy(xml); }
                 catch (Exception)
                 {
                     if (Last != result || revision != Revision || !Refresh()) return;

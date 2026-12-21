@@ -2,10 +2,14 @@ using System;
 using System.Collections.Generic;
 using Scrapyard.Engine.Authoring;
 using Scrapyard.Engine.Commands;
+using Scrapyard.Engine.Content;
+using Scrapyard.Engine.Content.Xml;
+using Scrapyard.Engine.Planning;
 using Scrapyard.Engine.Reports;
 using Scrapyard.Engine.Tracking;
 using Scrapyard.Game;
 using Scrapyard.Game.Authoring;
+using Scrapyard.Game.Content;
 using Scrapyard.Game.Directing;
 using VRageMath;
 
@@ -84,6 +88,40 @@ namespace Scrapyard.Tests.Cases
             _chat.Measure = _client.Request;
         }
 
+        // Check the independently measured pin survived delivery, then load the actual
+        // clipboard as a slot. The formatter under test must not supply the expected text.
+        private bool MatchesPin(string exact)
+        {
+            var result = _client.Last;
+            if (result?.Outcome != SelectionOutcome.Exportable) return false;
+            var measured = result.Values;
+            if (measured.Export().Xml != exact || (_clipboard != exact && _clipboard.Length >= exact.Length))
+                return false;
+
+            var content = new GameContentFiles().FromXml<ContentXml>(
+                "<ScrapyardContent><Structure Prefab=\"Parent\"><Slot Ref=\"Child\">" + _clipboard +
+                "</Slot></Structure></ScrapyardContent>");
+            var xml = content.Structures[0].Slots[0].Pinned;
+            var log = new ContentLog();
+            var pin = DefinitionBuilder.Pinned(xml, "", new Where(), log);
+            if (pin == null || log.ErrorCount != 0 || pin.OnGround != (measured.Mode == PinMode.Ground)) return false;
+            Vector3D delta = pin.Offset - measured.OffsetMetres;
+            if (!(Math.Abs(delta.X) <= 0.001 && Math.Abs(delta.Y) <= 0.001 && Math.Abs(delta.Z) <= 0.001)) return false;
+            if (pin.OnGround)
+                return xml.Offset.y == null && xml.Yaw != null &&
+                    (Headings.Direction(Headings.FromDegrees(pin.Yaw)) - Headings.Direction(measured.YawRadians)).Length() <= 1e-5;
+
+            if (xml.Forward == null || xml.Up == null) return false;
+            var expected = MatrixD.CreateWorld(Vector3D.Zero, measured.Forward, measured.Up);
+            var actual = PlanJob.Local(pin);
+            // The trace of the relative rotation is 1 + 2 cos(angle).
+            double trace = Vector3D.Dot(expected.Right, actual.Right) + Vector3D.Dot(expected.Up, actual.Up)
+                + Vector3D.Dot(expected.Forward, actual.Forward);
+            double limit = 0.005 * Math.PI / 180;
+            double turn = PlanJob.PinnedTurn(actual) - PlanJob.PinnedTurn(expected);
+            return (trace - 1) / 2 >= Math.Cos(limit) && Math.Cos(turn) >= Math.Cos(limit);
+        }
+
         public void Check(string suffix, SelectionRay ray, SelectionOutcome expected, string xml = null)
         {
             _ray = ray;
@@ -97,7 +135,7 @@ namespace Scrapyard.Tests.Cases
             bool valid = !broadcast && _errors.Count == 0 && _last != null && _notifications == _copies;
             if (expected == SelectionOutcome.Exportable)
                 valid &= _copies == before + 1 && _client.Last?.Outcome == expected &&
-                    (xml != null ? _clipboard == xml : _client.From.Cell == null && _clipboard.StartsWith("<Pinned>"));
+                    (xml != null ? MatchesPin(xml) : _client.From.Cell == null && _clipboard.StartsWith("<Pinned>"));
             else
             {
                 valid &= _copies == before && marker == _clipboard;
@@ -143,15 +181,19 @@ namespace Scrapyard.Tests.Cases
             Toggle(tool);
             Click(tool, parent);
             Click(tool, fixedRay);
-            if (_clipboard != fixedPin || !tool.Sent) throw new InvalidOperationException("Handheld Auto pin");
+            if (!MatchesPin(fixedPin) || !tool.Sent) throw new InvalidOperationException("Handheld Auto pin");
+            string autoPin = _clipboard;
             Click(tool, default(SelectionRay), true);
             Click(tool, fixedRay);
-            if (_clipboard != fixedPin || tool.Placement != MeasureAction.Fixed) throw new InvalidOperationException("Handheld Fixed pin");
+            if (!MatchesPin(fixedPin) || _clipboard != autoPin || tool.Placement != MeasureAction.Fixed)
+                throw new InvalidOperationException("Handheld Fixed pin");
             Click(tool, default(SelectionRay), true);
             Click(tool, groundRay);
-            if (_clipboard != groundPin || tool.Placement != MeasureAction.Ground || _copies != copies + 3 ||
+            if (!MatchesPin(groundPin) || tool.Placement != MeasureAction.Ground || _copies != copies + 3 ||
                 _notifications != notifications || _last != null || _errors.Count != 0)
                 throw new InvalidOperationException("Handheld Ground pin or feedback: " + string.Join(" ", _errors));
+            if (autoPin == fixedPin && _clipboard == groundPin)
+                throw new InvalidOperationException("Neither stationary fixture exercised a shorter clipboard pin");
         }
 
         public void CheckHostFocusFailure(SelectionRay parent)
