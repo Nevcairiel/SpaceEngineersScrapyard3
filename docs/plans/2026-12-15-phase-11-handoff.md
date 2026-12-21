@@ -11,7 +11,9 @@ Finished tasks and their evidence are in the
 Run `git status -sb` and `git log -6 --oneline` on `master`. Follow
 the [acceptance plan](2026-12-21-phase-11-task-16-acceptance.md)
 in `4947574` and the [precision amendment](2026-12-21-phase-11-task-16-pin-precision.md)
-in `ef393a3`. Use `a7580c2` for remaining checks. The [precision
+in `ef393a3`. Use `a7580c2` with **SY11 Pin Precision Local** for the
+cockpit and camera picks (steps 1 to 3) and the
+[new build](#project-review-fixes) for everything after them. The [precision
 results](../Scrapyard-Implementation-Notes.md#precision-replay-and-verification)
 cover the offline Fixed and Ground pin pastes, the rounded truck replay,
 5,038 unit tests and 46 isolated game cases. No new Workshop upload.
@@ -40,7 +42,8 @@ documentation landed in `e346230`.
    **After each trace**, even on refusal, run
    `/sy settings reset Logging.Debug` and compare the restored XML
    with the baseline. See `Camera-save-check.txt` for the saved grid IDs.
-4. Continue with the display and input checks, then [Ground and Loot](2026-12-21-phase-11-task-16-acceptance.md#ground-and-loot).
+4. Change to **SY11 Project Review Local** (`7ac72e6`). Do its
+   `Player-checks.md` first. Continue with the display and input checks, then [Ground and Loot](2026-12-21-phase-11-task-16-acceptance.md#ground-and-loot).
    Keep [two-player checks](2026-12-21-phase-11-task-16-acceptance.md#two-player-checks)
    separate from the one-account run.
 
@@ -73,10 +76,13 @@ Ground names the limits it uses. Datapad titles follow the brace rule.
 - **Reviewed.** Fresh Opus reviewers read Tasks 1 to 5 and found no
   defect in the code. Their corrections and suggestions are in.
 - **Open.** The player checks: use **SY11 Project Review Local** with
-  `SY11ReviewCore` and `SY11ReviewExample` and follow `Player-checks.md`
+  its `SY11Review...` mods and follow `Player-checks.md`
   in `..\SY-Phase11-Work\Task16\ProjectReview`. `Local.sha256` lists the
-  installed files. Use this build for the remaining Task 16 checks that do
-  not need the saved hangars. The Unlisted core stays at build 16.
+  installed files. The world also has the loot rule set `LootTrial/Overlap`
+  for the Loot checks. The Unlisted core stays at build 16.
+- **Earlier Measure results.** Those from `a7580c2` stand. The fixes left
+  pins and offsets as they were. Only the advice about a child is new, and
+  the player checks cover it.
 
 ## Task 16 offline Measure checkpoint
 

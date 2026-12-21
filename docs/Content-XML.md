@@ -180,9 +180,10 @@ Amber text flags warnings and ownership restrictions.
 On a crowded screen the error can briefly replace the controls. Wait
 for them to return before clicking again. For **Support unclear**, use **Shift + RMB**
 to choose a placement and retry. Type `/sy measure` for contact counts.
-If the child's lines end with **Try /sy measure as**, its name matches a
-definition with another pivot or facing. Aim at it and type
-`/sy measure` to get the whole command in chat, then
+If the child's lines end with **Try /sy measure as** (or **fixed as**,
+**ground as**), its name matches a definition with another pivot or
+facing. Aim at it and type `/sy measure` with the same placement, such as
+`/sy measure fixed`, to get the whole command in chat, then
 [repeat the measurement with it](#mix-chat-and-tool-measurements).
 
 **Measure only** means the pair cannot produce XML. Check the owner,
