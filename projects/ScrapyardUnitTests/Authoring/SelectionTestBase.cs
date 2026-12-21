@@ -241,7 +241,7 @@ namespace Scrapyard.UnitTests.Authoring
             _direct = direct;
             StartDelivery(direct, service);
             _focus = new ToolFocus { Visible = true, Body = new object(), Item = new object() };
-            _tool = new ToolControls(_client, () => _focus, tools);
+            _tool = new ToolControls(_client, () => _focus, tools > 1);
             _client.Update();
             _tool.Presented(true);
             _tool.Sample(default);

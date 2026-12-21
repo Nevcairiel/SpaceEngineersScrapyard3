@@ -35,6 +35,7 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Contains(_basic.Key, Assert.Single(_lines));
             Assert.Contains(limit, _lines[0]);
             Assert.Equal(0, _loot.Comparisons);
+            Assert.Empty(_read.Listed);
             Assert.Equal(1, _read.Stops);
             TickLoot(15);
             _viewer.Request(LootOperation.Inspect);

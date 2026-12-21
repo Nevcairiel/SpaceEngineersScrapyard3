@@ -37,6 +37,8 @@ namespace Scrapyard.Engine.Authoring
         }
     }
 
+    public enum AuthorTool { Measure, Ground, Loot }
+
     public enum ToolPending { None, Chat, From, Child }
 
     // Only HandleInput samples buttons. The simulation owns mode changes and picks.
@@ -46,22 +48,37 @@ namespace Scrapyard.Engine.Authoring
         // for a reply path that is faster for the second packet than for the first.
         public const int PickSpacing = MeasureServer.PickWindow + 3;
 
-        private enum Press { None, Pick, Toggle, Placement, Switch }
+        private enum Press { None, Pick, Toggle, Placement, Switch, LootPick }
         private readonly MeasureClient _client;
         private readonly Func<ToolFocus> _focus;
-        private readonly bool[] _child;
+        private readonly bool _allowGround;
+        private bool _child;
+        private long _inspect;
+        private LootChoice _picked;
+        private int _wheelFirst, _wheelSteps, _units, _partial;
+        private bool _wheelSample;
+        public LootOperation LootMode { get; private set; } = LootOperation.Inspect;
+        public AuthorTool Next
+        {
+            get
+            {
+                if (Active == AuthorTool.Measure && Loot != null) return AuthorTool.Loot;
+                if (Active != AuthorTool.Ground && _allowGround && _ground != null) return AuthorTool.Ground;
+                return AuthorTool.Measure;
+            }
+        }
         internal LootClient Loot;
         private GroundClient _ground;
         private long _issued, _chosen;
         private object _body, _item;
-        private bool _armed, _shown, _stopped;
+        private bool _armed, _shown, _stopped, _lootConflict;
         private long _nextPick, _generation, _revision;
         private Press _press;
         private MeasureAction _action;
         private ToolPending _waiting;
         private int _drawnBinding;
 
-        public int Active { get; private set; }
+        public AuthorTool Active { get; private set; }
 
         // The game can process paste between samples and before a reply.
         // Withdraw delivery permission at the event, not at the next tick.
@@ -75,6 +92,7 @@ namespace Scrapyard.Engine.Authoring
         private void Interrupt()
         {
             _release = _resumeAfterPaste = true;
+            Loot?.LeaveTool();
             Disarm();
             _ground?.Input.Hide();
             _client.LeaveTool(false);
@@ -130,8 +148,8 @@ namespace Scrapyard.Engine.Authoring
             return false;
         }
 
-        public bool Switching => _child.Length > 1;
-        public bool Child => _child[Active];
+        public bool Switching => Loot != null || _allowGround && _ground != null;
+        public bool Child => _child;
         public MeasureAction Placement { get; private set; } = MeasureAction.Auto;
         private const int ErrorTicks = 300, CopyTicks = 180;
         private long _until;
@@ -141,50 +159,57 @@ namespace Scrapyard.Engine.Authoring
         public string ErrorCaption => Failure == MeasureFailure.None ? null : MeasureError.Caption(_failure, _failedAction);
         public bool Sent => _failure == MeasureFailure.None && _client.Last != null && _client.Tick < _until;
 
-        public ToolControls(MeasureClient client, Func<ToolFocus> focus, int tools = 1)
+        public ToolControls(MeasureClient client, Func<ToolFocus> focus, bool allowGround = true)
         {
             _client = client;
             _focus = focus;
-            _child = new bool[tools];
-            _child[0] = client.From != null;
+            _allowGround = allowGround;
+            _child = client.From != null;
             client.Controls = this;
         }
 
-        internal void BindGround(GroundClient ground)
+        internal void Bind(GroundClient ground, LootClient loot)
         {
             _ground = ground;
-            ground.Controls = this;
+            Loot = loot;
+            if (ground != null) ground.Controls = this;
+            if (loot != null) loot.Controls = this;
         }
 
-        public bool Busy => _client.Pending != ToolPending.None || _ground?.Draft.Pending == true;
-        public bool Waiting => _client.Pending == ToolPending.Chat || _ground != null && _ground.TypedPending;
+        public bool Busy => Loot?.Waiting == true || _client.Pending != ToolPending.None || _ground?.Draft.Pending == true;
+        public bool Waiting => _client.Pending == ToolPending.Chat || _ground != null && _ground.TypedPending ||
+            Loot?.Waiting == true && (Active == AuthorTool.Loot || !Loot.InspectPending);
 
         // An aimed command can precede the first Measure tick. Establish
         // the shared session before numbering it, or Refresh would retire
         // the very choice the new player just made.
-        internal long IssueGround() => _client.Authorized() ? Issue() : 0;
+        internal long IssueCommand() => _client.Authorized() ? Issue() : 0;
 
         internal long Issue()
         {
+            Loot?.LeaveTool();
             Disarm();
             _ground?.Input.Hide();
             return ++_issued;
         }
 
-        internal void Choose(int tool, long choice)
+        internal void Choose(AuthorTool tool, long choice, LootOperation mode = LootOperation.Inspect)
         {
-            if (!Switching || choice <= _chosen) return;
+            if (!Switching || choice <= _chosen || tool == AuthorTool.Ground && !_allowGround) return;
+            bool modeChanged = tool == AuthorTool.Loot && LootMode != mode;
+            if (tool == AuthorTool.Loot) LootMode = mode;
             _chosen = choice;
-            if (Active == tool) return;
+            if (Active == tool && !modeChanged) return;
             Disarm();
             _shown = false;
             _ground?.Input.Hide();
+            if (Active == AuthorTool.Loot && tool != Active) Loot.ExitLoot();
             Active = tool;
         }
 
         internal void Selected()
         {
-            _child[0] = true;
+            _child = true;
             Placement = MeasureAction.Auto;
         }
 
@@ -198,9 +223,11 @@ namespace Scrapyard.Engine.Authoring
         {
             Hide();
             _body = _item = null;
-            Array.Clear(_child, 0, _child.Length);
+            _child = false;
+            LootMode = LootOperation.Inspect;
+            Loot?.Reset();
             _chosen = ++_issued;
-            Active = 0;
+            Active = AuthorTool.Measure;
             _nextPick = 0;
             Forget();
         }
@@ -208,12 +235,17 @@ namespace Scrapyard.Engine.Authoring
         public void Stop()
         {
             _stopped = true;
+            Loot?.LeaveTool();
             _ground?.Input.Hide();
             Disarm();
         }
 
         private void Disarm()
         {
+            if (_press == Press.LootPick && _inspect != 0) Loot?.LeaveTool();
+            _wheelFirst = _wheelSteps = _partial = 0;
+            _wheelSample = false;
+            _picked = null;
             _neutral = _armed = false;
             _press = Press.None;
         }
@@ -228,6 +260,7 @@ namespace Scrapyard.Engine.Authoring
         // can still be drawn on recovery, up to its original deadline.
         internal void Suspend()
         {
+            Loot?.LeaveTool();
             Disarm();
             _ground?.Input.Hide();
             if (!_shown) return;
@@ -240,17 +273,18 @@ namespace Scrapyard.Engine.Authoring
         {
             if (_drawnBinding != binding)
             {
+                Loot?.LeaveTool();
                 Disarm();
                 _drawnBinding = binding;
             }
             Presented(success);
             bool active = _shown && !PasteBlocked && !Waiting && !_stopped;
             bool resume = active && _resumeAfterPaste && _neutral && _resumeButtons.BindingRevision == binding;
-            if (active && Active == 1 && panel != null)
+            if (active && Active == AuthorTool.Ground && panel != null)
                 _ground.Input.Presented(panel, resume, _resumeButtons.WheelBlocked);
             else if (_ground != null && !_ground.Input.Hidden)
                 _ground.Input.Hide();
-            if (active && _resumeAfterPaste && (Active == 0 || panel != null && !_ground.Input.Hidden))
+            if (active && _resumeAfterPaste && (Active != AuthorTool.Ground || panel != null && !_ground.Input.Hidden))
             {
                 _armed = resume;
                 _neutral = _resumeAfterPaste = false;
@@ -269,6 +303,7 @@ namespace Scrapyard.Engine.Authoring
             var focus = _focus();
             if (_body != focus.Body || _item != focus.Item || !focus.Visible || focus.Item == null || focus.Body == null)
             {
+                if (_body != focus.Body || _item != focus.Item) Loot?.ExitLoot();
                 if (_body != focus.Body || focus.Body == null) _client.LeaveTool(true);
                 Hide();
                 _body = focus.Body;
@@ -278,6 +313,7 @@ namespace Scrapyard.Engine.Authoring
             if (focus.Typing || _stopped)
             {
                 Disarm();
+                Loot?.LeaveTool();
                 _ground?.Input.Hide();
             }
             return !input || _shown && !focus.Typing && !_stopped;
@@ -285,6 +321,11 @@ namespace Scrapyard.Engine.Authoring
 
         // Opening chat blocks new presses, not the result of an earlier click.
         internal bool CanDeliver() => Check(false) && _shown && !_stopped && !PasteBlocked;
+
+        internal void CancelLootInput()
+        {
+            if (Active == AuthorTool.Loot) Disarm();
+        }
 
         internal void ClearFeedback()
         {
@@ -306,12 +347,32 @@ namespace Scrapyard.Engine.Authoring
             _until = _client.Tick + CopyTicks;
         }
 
+        private void Wheel(ToolButtons buttons)
+        {
+            _wheelSample = true;
+            if (!_armed || Busy || LootMode == LootOperation.Inspect || buttons.Rebind || buttons.Shift ||
+                buttons.Conflict || buttons.WheelBlocked || buttons.UnitsPerNotch <= 0)
+            {
+                Disarm();
+                _lootConflict = true;
+                return;
+            }
+            if (_units != buttons.UnitsPerNotch) _partial = 0;
+            _units = buttons.UnitsPerNotch;
+            long total = (long)_partial + buttons.WheelDelta;
+            _partial = (int)(total % _units);
+            long count = total / _units;
+            if (_wheelFirst == 0) _wheelFirst = Math.Sign(count);
+            _wheelSteps = (int)Math.Max(int.MinValue, Math.Min(int.MaxValue, _wheelSteps + count));
+        }
+
         public void Sample(ToolButtons buttons)
         {
             if (!_client.Authorized() || !Check(true) || !AllowInput(buttons)) return;
             if (buttons.BindingRevision != _drawnBinding)
             {
                 Disarm();
+                Loot?.LeaveTool();
                 _ground?.Input.Hide();
                 return;
             }
@@ -320,12 +381,12 @@ namespace Scrapyard.Engine.Authoring
                 Disarm();
                 // Measure has always accepted a neutral sample while its
                 // typed reply is in flight. Never queue a waiting press.
-                if (Active == 0 && _client.Pending == ToolPending.Chat &&
+                if (Active == AuthorTool.Measure && _client.Pending == ToolPending.Chat &&
                     (_ground == null || !_ground.TypedPending))
                     _armed = !buttons.Left && !buttons.Right && !(Switching && buttons.Reload);
                 return;
             }
-            if (_ground != null && Active == 1)
+            if (_ground != null && Active == AuthorTool.Ground)
             {
                 bool pending = _ground.Draft.Pending;
                 _ground.Input.Sample(buttons);
@@ -336,6 +397,28 @@ namespace Scrapyard.Engine.Authoring
                 }
             }
             bool switching = Switching && buttons.Reload;
+            if (Active == AuthorTool.Loot)
+            {
+                // Several input samples can arrive before simulation consumes one press.
+                // Holding the same button is fine. A competing edge cancels the entire batch.
+                bool competing = _press != Press.None && (buttons.NewLeft || buttons.NewRight || buttons.NewReload ||
+                    buttons.Left && _press != Press.LootPick || buttons.Right && _press != Press.Toggle ||
+                    switching && _press != Press.Switch);
+                if (_lootConflict || competing || buttons.Left && buttons.Right ||
+                    switching && (buttons.Left || buttons.Right) || buttons.WheelReset ||
+                    (_wheelSample || buttons.WheelDelta != 0) &&
+                        (_press != Press.None || buttons.Left || buttons.Right || switching) ||
+                    !switching && (buttons.Left || buttons.Right) && (buttons.Shift || buttons.Conflict || buttons.Rebind))
+                {
+                    _lootConflict = true;
+                    Disarm();
+                    return;
+                }
+                if (buttons.WheelDelta != 0) { Wheel(buttons); return; }
+                if (buttons.Left || buttons.Right || switching || buttons.WheelBlocked || buttons.Shift ||
+                    buttons.Conflict || buttons.Rebind || buttons.UnitsPerNotch > 0 && _units != buttons.UnitsPerNotch)
+                    _partial = 0;
+            }
             if (!buttons.Left && !buttons.Right && !switching)
             {
                 _armed = true;
@@ -351,18 +434,39 @@ namespace Scrapyard.Engine.Authoring
             _revision = _client.Revision;
             if (switching)
             {
-                if (buttons.NewReload && _waiting == ToolPending.None && buttons.WheelDelta == 0 &&
+                if (buttons.NewReload && !buttons.Rebind && _waiting == ToolPending.None && buttons.WheelDelta == 0 &&
                     (_ground == null || !_ground.Draft.Pending)) _press = Press.Switch;
                 return;
             }
             if (buttons.Conflict) return;
+            if (Active == AuthorTool.Loot)
+            {
+                if (Busy || buttons.Shift || buttons.WheelDelta != 0 || buttons.WheelReset || buttons.Rebind) return;
+                if (buttons.NewRight && buttons.Right) _press = Press.Toggle;
+                else if (buttons.NewLeft && buttons.Left && Loot.Ready && Loot.CanScan)
+                {
+                    _picked = Loot.Choice;
+                    _inspect = 0;
+                    if (LootMode == LootOperation.Inspect)
+                    {
+                        var body = _body;
+                        var item = _item;
+                        int binding = _drawnBinding;
+                        _inspect = Loot.SampleInspect(() => LootFocused(body, item, binding));
+                        if (_inspect == 0) return;
+                        _revision = _client.Revision;
+                    }
+                    _press = Press.LootPick;
+                }
+                return;
+            }
             if (buttons.NewRight && buttons.Right)
             {
                 if (!buttons.Shift) _press = Press.Toggle;
-                else if (Active == 0 && Child && _generation > 0 && _waiting == ToolPending.None)
+                else if (Active == AuthorTool.Measure && Child && _generation > 0 && _waiting == ToolPending.None)
                     _press = Press.Placement;
             }
-            else if (buttons.NewLeft && buttons.Left && Active == 0 &&
+            else if (buttons.NewLeft && buttons.Left && Active == AuthorTool.Measure &&
                 _waiting == ToolPending.None && (!Child || _generation > 0))
             {
                 _action = Child ? Placement : MeasureAction.From;
@@ -371,10 +475,26 @@ namespace Scrapyard.Engine.Authoring
             }
         }
 
+        private bool LootFocused(object body, object item, int binding)
+        {
+            var focus = _focus();
+            return Active == AuthorTool.Loot && LootMode == LootOperation.Inspect && _shown && !PasteBlocked &&
+                !_stopped && _drawnBinding == binding && focus.Visible && !focus.Typing &&
+                focus.Body == body && focus.Item == item;
+        }
+
         internal void Update()
         {
-            _stopped = false;
+            _lootConflict = _stopped = false;
             if (!Check(true) || PasteBlocked) return;
+            if (_wheelSample)
+            {
+                int first = _wheelFirst, steps = _wheelSteps;
+                _wheelFirst = _wheelSteps = 0;
+                _wheelSample = false;
+                if (first != 0 && !Busy && Active == AuthorTool.Loot) Loot.Scroll(first, steps);
+                return;
+            }
             var press = _press;
             _press = Press.None;
             if (press == Press.None || Waiting || _revision != _client.Revision || _waiting != _client.Pending ||
@@ -383,11 +503,21 @@ namespace Scrapyard.Engine.Authoring
             {
                 case Press.Toggle:
                     if (_waiting == ToolPending.Child) _client.CancelCopy();
-                    _child[Active] = !Child;
+                    if (Active == AuthorTool.Loot)
+                    {
+                        LootMode = LootMode == LootOperation.Inspect ? LootOperation.Preview :
+                            LootMode == LootOperation.Preview ? LootOperation.Overlaps : LootOperation.Inspect;
+                        Loot.ModeChanged(LootMode);
+                        _shown = false;
+                    }
+                    else _child = !_child;
                     break;
                 case Press.Switch:
-                    if (_ground == null) Active = (Active + 1) % _child.Length;
-                    else if (!_ground.Draft.Pending) Choose(1 - Active, Issue());
+                    if (!Busy) Choose(Next, Issue(), LootMode);
+                    break;
+                case Press.LootPick:
+                    if (LootMode == LootOperation.Inspect) Loot.Inspect(_inspect);
+                    else if (_picked == Loot.Choice) Loot.Handheld(LootMode);
                     break;
                 case Press.Placement:
                     Placement = Placement == MeasureAction.Auto ? MeasureAction.Fixed :

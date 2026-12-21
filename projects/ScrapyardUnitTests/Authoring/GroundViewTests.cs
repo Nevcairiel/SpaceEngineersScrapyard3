@@ -34,7 +34,7 @@ namespace Scrapyard.UnitTests.Authoring
         private void SixWheels(bool gaps = false)
         {
             SelectedWheel(false);
-            _tool = new ToolControls(_client, () => _focus, 2);
+            _tool = new ToolControls(_client, () => _focus);
             _input.BindAuthoring(_ground, _client, _reports);
             _client.Update();
             for (int i = 1; i < 6; i++)
@@ -107,10 +107,10 @@ namespace Scrapyard.UnitTests.Authoring
             Unavailable();
             _world.Floors[999] = new GroundBody { World = MatrixD.CreateTranslation(1, 0, 0) };
             Switch();
-            Assert.Equal(0, _tool.Active);
+            Assert.Equal(AuthorTool.Measure, _tool.Active);
             Tick();
             Switch();
-            Assert.Equal(1, _tool.Active);
+            Assert.Equal(AuthorTool.Ground, _tool.Active);
             Assert.True(Draft.Adjust(1, false, out var adjustment));
             Assert.Null(adjustment);
             Unavailable();

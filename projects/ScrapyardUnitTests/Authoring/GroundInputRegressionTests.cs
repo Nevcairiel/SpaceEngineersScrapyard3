@@ -112,11 +112,11 @@ namespace Scrapyard.UnitTests.Authoring
             Enter();
             DeliverGround();
             Switch();
-            Assert.Equal(0, _tool.Active);
+            Assert.Equal(AuthorTool.Measure, _tool.Active);
             Enter(" copy");
             DeliverGround();
             Assert.Single(_copies);
-            Assert.Equal(0, _tool.Active);
+            Assert.Equal(AuthorTool.Measure, _tool.Active);
         }
 
         [Fact]
@@ -241,16 +241,16 @@ namespace Scrapyard.UnitTests.Authoring
             _focus.Visible = false;
             Enter();
             DeliverGround();
-            Assert.Equal(1, _tool.Active);
+            Assert.Equal(AuthorTool.Ground, _tool.Active);
             Deliver("measure parent");
-            Assert.Equal(0, _tool.Active);
+            Assert.Equal(AuthorTool.Measure, _tool.Active);
             Enter(" copy");
             AnswerGround();
             _ground.Cancel();
             Enter(" copy");
             DeliverGround();
             Assert.Contains("Review before copying", _lines.Last());
-            Assert.Equal(1, _tool.Active);
+            Assert.Equal(AuthorTool.Ground, _tool.Active);
             Assert.Empty(_copies);
         }
 
@@ -264,7 +264,7 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.False(Draft.Pending);
             _ground.Receive(late, true);
             Assert.Null(Draft.View);
-            Assert.Equal(0, _tool.Active);
+            Assert.Equal(AuthorTool.Measure, _tool.Active);
         }
 
         [Theory]

@@ -29,7 +29,7 @@ namespace Scrapyard.Engine.Authoring
         public readonly GroundInput Input;
         internal bool TypedPending => !_tool && Draft.Pending;
         internal bool Waiting => TypedPending || Controls != null && Controls.Waiting;
-        internal bool Active => Controls == null || Controls.Active == 1;
+        internal bool Active => Controls == null || Controls.Active == AuthorTool.Ground;
         internal long Operation => _action;
         public string ErrorCaption => _tick < _until ? _error : null;
         private GroundPrediction _copiedView;
@@ -186,7 +186,7 @@ namespace Scrapyard.Engine.Authoring
             }
             Cancel();
             _tool = false;
-            _choice = Controls?.IssueGround() ?? 0;
+            _choice = Controls?.IssueCommand() ?? 0;
             Start(command.Ground, command.Offset);
         }
 
@@ -381,7 +381,7 @@ namespace Scrapyard.Engine.Authoring
             // last access or clipboard callback.
             if (Draft.Snapshot != answer || Draft.View == null) return;
             if (!_tool && (ticket.Request.Action == GroundAction.Inspect || Draft.Review))
-                Controls?.Choose(1, _choice);
+                Controls?.Choose(AuthorTool.Ground, _choice);
             if (_clipboardFailed) Tell("Clipboard failed. Copy again.");
             else if (_copied)
             {

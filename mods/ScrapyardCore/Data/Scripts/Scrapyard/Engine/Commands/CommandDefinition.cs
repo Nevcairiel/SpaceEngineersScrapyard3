@@ -3,10 +3,10 @@ using System.Collections.Generic;
 
 namespace Scrapyard.Engine.Commands
 {
-    public enum CommandKind { Help, Theme, Structure, Clusters, Repeat, Director, Settings, Diagnostics, Content, Errors, Show, Debug, Measure, Tool, Ground }
+    public enum CommandKind { Help, Theme, Structure, Clusters, Repeat, Director, Settings, Diagnostics, Content, Errors, Show, Debug, Measure, Tool, Ground, Loot }
 
     /// <summary>How the parser reads an argument, independently of its spelling.</summary>
-    public enum CommandField { None, ContentId, ClusterId, Seed, Here, At, Within, On, Off, Group, Theme, Structure, Pool, Slot, Number, Anchor, Key, Value, Reset, From, Fixed, Ground, As, Clear, Offset, Copy }
+    public enum CommandField { None, ContentId, ClusterId, Seed, Here, At, Within, On, Off, Group, Theme, Structure, Pool, Slot, Number, Anchor, Key, Value, Reset, From, Fixed, Ground, As, Clear, Offset, Copy, Inspect, Preview, Overlaps }
 
     public enum CommandValue { Flag, ContentId, Int32, Int64, Double, Coordinates, Gps, SettingsGroup, SlotNumber, SettingKey, SettingValue }
 

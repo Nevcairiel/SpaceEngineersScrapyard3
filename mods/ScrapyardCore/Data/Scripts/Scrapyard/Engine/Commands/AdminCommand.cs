@@ -44,6 +44,7 @@ namespace Scrapyard.Engine.Commands
         public bool Copy => Form != null && Form.Copy;
         public MeasureAction Measure;
         public GroundAction Ground;
+        public LootOperation Loot;
         public float? Offset;
         public CommandField Inspect;
         // null for a whole definition, zero for an anchor, otherwise one-based.
@@ -236,6 +237,27 @@ namespace Scrapyard.Engine.Commands
                     command.Setting = SettingsCatalogue.Find("Logging.Debug");
                     command.SettingValue = state == CommandField.On ? "true" : "false";
                     return command;
+                case CommandKind.Loot:
+                    var action = words.Count > 1 ? words[1].Option(definition) : CommandField.None;
+                    if (action == CommandField.Inspect || action == CommandField.Clear)
+                    {
+                        command.Loot = action == CommandField.Inspect ? LootOperation.Inspect : LootOperation.Clear;
+                        command.Form = definition.Form(action == CommandField.Inspect ? 0 : 3);
+                        if (words.Count == 2) return command;
+                    }
+                    else if (action == CommandField.Preview || action == CommandField.Overlaps)
+                    {
+                        command.Loot = action == CommandField.Preview ? LootOperation.Preview : LootOperation.Overlaps;
+                        command.Form = definition.Form(action == CommandField.Preview ? 1 : 2);
+                        if (words.Count == 2) return command;
+                        if (words.Count == 3 && !string.IsNullOrWhiteSpace(words[2].Text))
+                        {
+                            command.Id = words[2].Text;
+                            return command;
+                        }
+                    }
+                    error = "Use /sy loot inspect, preview [rules], overlaps [rules] or clear";
+                    return null;
                 case CommandKind.Ground:
                     if (words.Count == 1) return command;
                     if (words.Count == 2 && !words[1].Quoted)

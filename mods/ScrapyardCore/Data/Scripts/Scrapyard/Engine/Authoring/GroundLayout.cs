@@ -8,12 +8,8 @@ namespace Scrapyard.Engine.Authoring
 {
     // One captured trial per frame. Never turn a truncated or failed
     // presentation into permission to copy a different prediction.
-    public sealed class GroundLayout
+    public sealed class GroundLayout : ToolLayout
     {
-        private readonly Func<string, float, Vector2> _measure;
-        public readonly PanelLayout Strip, Details;
-        public bool ShowStrip { get; private set; }
-        public bool ShowDetails { get; private set; }
         private GroundPrediction _view;
         private int _markers;
         private string _error;
@@ -25,12 +21,8 @@ namespace Scrapyard.Engine.Authoring
         private bool _adjust, _stripRefresh, _pending, _wheelPending, _stripCopy, _shift, _blocked, _busy, _switching, _rebind;
         private float _stripWidth;
 
-        public GroundLayout(Func<string, float, Vector2> measure)
-        {
-            _measure = measure;
-            Strip = new PanelLayout(3, 36, measure);
-            Details = new PanelLayout(28, 0, measure);
-        }
+        public GroundLayout(Func<string, float, Vector2> measure) : base(measure, 28)
+        { }
 
         public void Prepare(Vector2 size, RectangleF alert, GroundClient client, ToolControls tool,
             ToolButtons buttons, bool equipped)
@@ -50,7 +42,7 @@ namespace Scrapyard.Engine.Authoring
             {
                 _stripWidth = 0;
                 Strip.Clear();
-                if (ToolStrip.Header(Strip, true, tool, buttons, _measure, width, copying))
+                if (ToolStrip.Header(Strip, AuthorTool.Ground, tool, buttons, _measure, width, copying))
                     Actions(draft, buttons, copying);
                 _status = status;
                 _hint = buttons.ReloadHint;
@@ -66,7 +58,7 @@ namespace Scrapyard.Engine.Authoring
                 _rebind = buttons.Rebind;
                 _stripWidth = width;
             }
-            if (!Strip.Prepare(size, 16, width, alert)) return;
+            if (!PlaceStrip(size, width, alert, equipped)) return;
 
             var error = equipped ? client.ErrorCaption : null;
             bool sent = equipped && client.Sent;
@@ -96,8 +88,8 @@ namespace Scrapyard.Engine.Authoring
                 _sample = sample;
                 _width = width;
             }
-            ShowDetails = Details.Count > 0 && Details.Prepare(size, Strip.Bounds.Bottom + 8, width, alert);
-            ShowStrip = equipped && (Details.Count == 0 || ShowDetails);
+            PlaceDetails(size, alert);
+            if (Details.Count > 0 && !ShowDetails) ShowStrip = false;
         }
 
         private void Actions(GroundDraft draft, ToolButtons b, bool copying)
@@ -124,9 +116,9 @@ namespace Scrapyard.Engine.Authoring
                 string step = b.WheelBlocked || b.UnitsPerNotch <= 0 ? "Shift-click ±0.25 m" :
                     b.Shift && !copying ? "Wheel ±0.01 m" : "Wheel ±0.25 m   Shift ±0.01 m";
                 Strip.Add(state, MeterColours.Text, step, copying ? MeterColours.Disabled : MeterColours.Control,
-                    .82f, right: true);
+                    ToolStrip.ModeScale, right: true);
             }
-            else Strip.Add(null, MeterColours.Text, state, MeterColours.Text, .82f);
+            else Strip.Add(null, MeterColours.Text, state, MeterColours.Text, ToolStrip.ModeScale);
             Strip.Add(primary, copying ? MeterColours.Disabled : MeterColours.Control, action, MeterColours.Control, .68f);
         }
 

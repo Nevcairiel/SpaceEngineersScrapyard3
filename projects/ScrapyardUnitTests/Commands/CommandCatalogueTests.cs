@@ -37,7 +37,7 @@ namespace Scrapyard.UnitTests.Commands
         {
             Assert.Empty(Catalogue.Problems());
             Assert.Equal(Enum.GetValues(typeof(CommandKind)).Cast<CommandKind>(), Catalogue.All.Select(d => d.Kind).OrderBy(k => k));
-            Assert.Equal("theme, structure, clusters, repeat, director, settings, diagnostics, content, errors, show, debug, measure, tool, ground or help", Catalogue.Names());
+            Assert.Equal("theme, structure, clusters, repeat, director, settings, diagnostics, content, errors, show, debug, measure, tool, ground, loot or help", Catalogue.Names());
             Assert.Equal(CommandKind.Help, Catalogue.Find(null).Kind);
             Assert.Equal("Commands (/sy [help])", Catalogue.HelpTopic);
             Assert.Null(Catalogue.Find(""));
@@ -120,6 +120,10 @@ namespace Scrapyard.UnitTests.Commands
                 { "/sy measure fixed as A/B", new AdminCommand { Kind = CommandKind.Measure, Measure = MeasureAction.Fixed, Id = "A/B" } },
                 { "/sy measure ground", new AdminCommand { Kind = CommandKind.Measure, Measure = MeasureAction.Ground } },
                 { "/sy measure", new AdminCommand { Kind = CommandKind.Measure, Measure = MeasureAction.Auto } },
+                { "/sy loot inspect", new AdminCommand { Kind = CommandKind.Loot, Loot = LootOperation.Inspect } },
+                { "/sy loot preview A/B", new AdminCommand { Kind = CommandKind.Loot, Loot = LootOperation.Preview, Id = "A/B" } },
+                { "/sy loot overlaps", new AdminCommand { Kind = CommandKind.Loot, Loot = LootOperation.Overlaps } },
+                { "/sy loot clear", new AdminCommand { Kind = CommandKind.Loot, Loot = LootOperation.Clear } },
                 { "/sy ground", new AdminCommand { Kind = CommandKind.Ground } },
                 { "/sy ground -1.75", new AdminCommand { Kind = CommandKind.Ground, Offset = -1.75f } },
                 { "/sy ground copy", new AdminCommand { Kind = CommandKind.Ground, Ground = GroundAction.Copy } },
@@ -175,11 +179,13 @@ namespace Scrapyard.UnitTests.Commands
             Assert.Same(wanted.Setting, actual.Setting);
             Assert.Equal(wanted.Inspect, actual.Inspect);
             Assert.Equal(wanted.Measure, actual.Measure);
+            Assert.Equal(wanted.Loot, actual.Loot);
             Assert.Equal(wanted.Ground, actual.Ground);
             Assert.Equal(wanted.Offset, actual.Offset);
             Assert.Equal(wanted.Slot, actual.Slot);
             Assert.Equal(wanted.Kind == CommandKind.Show || wanted.Kind == CommandKind.Content || wanted.Kind == CommandKind.Errors ||
                 wanted.Kind == CommandKind.Measure && wanted.Measure != MeasureAction.From && wanted.Measure != MeasureAction.Clear ||
+                wanted.Kind == CommandKind.Loot && wanted.Loot == LootOperation.Inspect ||
                 wanted.Kind == CommandKind.Ground && wanted.Ground == GroundAction.Copy || wanted.Kind == CommandKind.Diagnostics || wanted.Kind == CommandKind.Settings && wanted.Setting == null, actual.Copy);
             Assert.Equal(wanted.SettingsGroup, actual.SettingsGroup);
             Assert.Equal(wanted.SettingValue, actual.SettingValue);
@@ -265,6 +271,12 @@ namespace Scrapyard.UnitTests.Commands
                 { "/sy measure ground as A/B", new AdminCommand { Kind = CommandKind.Measure, Measure = MeasureAction.Ground, Id = "A/B" } },
                 { "/sy measure", new AdminCommand { Kind = CommandKind.Measure, Measure = MeasureAction.Auto } },
                 { "/sy measure as A/B", new AdminCommand { Kind = CommandKind.Measure, Measure = MeasureAction.Auto, Id = "A/B" } },
+                { "/sy loot inspect", new AdminCommand { Kind = CommandKind.Loot, Loot = LootOperation.Inspect } },
+                { "/sy loot preview", new AdminCommand { Kind = CommandKind.Loot, Loot = LootOperation.Preview } },
+                { "/sy loot preview A/B", new AdminCommand { Kind = CommandKind.Loot, Loot = LootOperation.Preview, Id = "A/B" } },
+                { "/sy loot overlaps", new AdminCommand { Kind = CommandKind.Loot, Loot = LootOperation.Overlaps } },
+                { "/sy loot overlaps A/B", new AdminCommand { Kind = CommandKind.Loot, Loot = LootOperation.Overlaps, Id = "A/B" } },
+                { "/sy loot clear", new AdminCommand { Kind = CommandKind.Loot, Loot = LootOperation.Clear } },
                 { "/sy ground", new AdminCommand { Kind = CommandKind.Ground } },
                 { "/sy ground 0.5", new AdminCommand { Kind = CommandKind.Ground, Offset = 0.5f } },
                 { "/sy ground copy", new AdminCommand { Kind = CommandKind.Ground, Ground = GroundAction.Copy } },

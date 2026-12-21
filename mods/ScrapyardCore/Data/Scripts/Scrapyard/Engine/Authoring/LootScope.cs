@@ -28,6 +28,7 @@ namespace Scrapyard.Engine.Authoring
         internal readonly List<Member> Grids = new List<Member>();
         internal LootRuleSet Rules { get; private set; }
         internal bool Paste => _record == null;
+        internal bool Contains(long grid) => _members.ContainsKey(grid);
         internal long Cluster => _record.Id;
         internal int Excluded { get; private set; }
 
@@ -37,12 +38,24 @@ namespace Scrapyard.Engine.Authoring
             _content = selection.Content;
         }
 
-        internal string Resolve(ILootRead read, long hit, string requested)
+        internal const string NeedsRules = "Name a loot rule set for this paste with /sy loot preview <rules>.";
+
+        internal string Resolve(ILootRead read, long hit, string requested, bool pasteOnly)
         {
             TrackedGrid selected;
             _record = _table.Find(hit, out selected);
             string named = null;
-            if (requested != null)
+            if (pasteOnly)
+            {
+                // A wheel pick never supplies an override for a tracked piece.
+                if (Paste)
+                {
+                    if (requested == null || !_content.LootRuleSets.ContainsKey(requested))
+                        return "Loot rules unavailable. Choose again.";
+                    named = requested;
+                }
+            }
+            else if (requested != null)
             {
                 string problem;
                 named = ContentLookup.Key(_content.LootRuleSets, requested, "loot rule set", out problem,
@@ -52,7 +65,7 @@ namespace Scrapyard.Engine.Authoring
             string key = named;
             if (Paste)
             {
-                if (requested == null) return "Name a loot rule set for this paste with /sy loot preview <rules>.";
+                if (requested == null) return NeedsRules;
                 long[] ids;
                 string error = read.Group(hit, out ids);
                 if (error != null) return error;

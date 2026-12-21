@@ -27,9 +27,9 @@ namespace Scrapyard.Engine.Authoring
             if (child && selected && pending == ToolPending.None)
             {
                 string mode = placement == MeasureAction.Ground ? "GROUND" : placement == MeasureAction.Fixed ? "FIXED" : "AUTO";
-                rows.Add(measure, MeterColours.Text, mode, MeterColours.Text, .82f, right: true);
+                rows.Add(measure, MeterColours.Text, mode, MeterColours.Text, ToolStrip.ModeScale, right: true);
             }
-            else rows.Add(null, MeterColours.Text, child ? measure : parent, MeterColours.Text, .82f);
+            else rows.Add(null, MeterColours.Text, child ? measure : parent, MeterColours.Text, ToolStrip.ModeScale);
 
             // Reserve the same two button columns in both modes.
             if (pending == ToolPending.Chat || pending == ToolPending.From)

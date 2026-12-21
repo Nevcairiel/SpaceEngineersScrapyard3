@@ -60,6 +60,9 @@ namespace Scrapyard.Game.Hud
                     MyScreenSpaceText.DrawPixels(Font, row.Label, at + new Vector2(PanelLayout.Pad + (ruler ? 36 : 0),
                         row.LabelY), row.LabelSize, row.Accent);
                 MyScreenSpaceText.DrawPixels(Font, row.Fitted, at + new Vector2(row.X, row.Y), row.Scale, row.Colour);
+                if (row.Trailing != null)
+                    MyScreenSpaceText.DrawPixels(Font, row.Trailing, at + new Vector2(row.TrailingX, row.TrailingY),
+                        row.Scale, row.Colour);
             }
             return true;
         }

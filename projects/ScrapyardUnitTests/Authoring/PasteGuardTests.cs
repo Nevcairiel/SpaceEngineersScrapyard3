@@ -30,7 +30,7 @@ namespace Scrapyard.UnitTests.Authoring
             Press(Left);
             Press(new ToolButtons { Reload = true, NewReload = true });
             Assert.False(_tool.Child);
-            Assert.Equal(0, _tool.Active);
+            Assert.Equal(AuthorTool.Measure, _tool.Active);
             Assert.Equal(0, _pictures);
             _tool.PreviewChanged(false);
             _tool.Sample(Left); // Closing click.
@@ -194,12 +194,12 @@ namespace Scrapyard.UnitTests.Authoring
             _tool.PasteEntry();
             DeliverGround();
             Assert.True(Draft.Visible);
-            Assert.Equal(1, _tool.Active);
+            Assert.Equal(AuthorTool.Ground, _tool.Active);
             _tool.Presented(true);
             _tool.Sample(default);
             _tool.Sample(new ToolButtons { Reload = true, NewReload = true });
             _client.Update();
-            Assert.Equal(1, _tool.Active);
+            Assert.Equal(AuthorTool.Ground, _tool.Active);
             Enter(" copy");
             DeliverGround();
             Assert.Single(_copies);
@@ -246,12 +246,12 @@ namespace Scrapyard.UnitTests.Authoring
             var edge = new ToolButtons { Reload = true, NewReload = true, BindingRevision = 2 };
             _tool.Sample(edge);
             _client.Update();
-            Assert.Equal(0, _tool.Active);
+            Assert.Equal(AuthorTool.Measure, _tool.Active);
             _tool.Presented(true, null, 2);
             _tool.Sample(new ToolButtons { BindingRevision = 2 });
             _tool.Sample(edge);
             _client.Update();
-            Assert.Equal(1, _tool.Active);
+            Assert.Equal(AuthorTool.Ground, _tool.Active);
         }
 
         private void GroundFrame(ToolButtons buttons)

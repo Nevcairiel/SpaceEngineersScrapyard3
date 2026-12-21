@@ -254,7 +254,7 @@ namespace Scrapyard.Engine.Commands
                 alternatives: new[] { new CommandForm(true, mode, use),
                     new CommandForm(new CommandGroup("clear", null, Keyword(CommandField.Clear, "clear", "Forget the parent."))) });
             yield return new CommandDefinition(CommandKind.Tool, "tool", 13, "Get the SY Authoring Tool.",
-                "Add one tool to your character inventory.", new CommandGroup[0], new[] { "/sy tool" }, "G > Character Tools. LMB parent then child. RMB switches modes. Shift + RMB cycles placement.");
+                "Add one tool to your character inventory.", new CommandGroup[0], new[] { "/sy tool" }, "G > Character Tools. Reload cycles tools. LMB acts. RMB changes mode or clears Ground.");
             yield return new CommandDefinition(CommandKind.Ground, "ground", 14, "Inspect a terrain placement.",
                 "Preview an absolute offset, verify and copy GroundOffset, or clear this trial.",
                 new[] { new CommandGroup("offset", "Use the effective ground offset",
@@ -263,6 +263,17 @@ namespace Scrapyard.Engine.Commands
                 alternatives: new[] {
                     new CommandForm(true, new CommandGroup("copy", null, Keyword(CommandField.Copy, "copy", "Verify and copy the displayed offset."))),
                     new CommandForm(new CommandGroup("clear", null, Keyword(CommandField.Clear, "clear", "Forget the Ground trial."))) });
+            var rules = new CommandGroup("rules", "Use the tracked piece's effective set",
+                new CommandArgument(CommandField.ContentId, null, "rules", "Loot rule set for a paste.", null, CommandValue.ContentId));
+            yield return new CommandDefinition(CommandKind.Loot, "loot", 15, "Inspect inventory blocks and preview loot rules.",
+                "Copy a selector, show initial rule matches or clear your preview. Never fills inventories.",
+                new[] { new CommandGroup("inspect", null, Keyword(CommandField.Inspect, "inspect", "Copy a selector for the aimed block.")) },
+                new[] { "/sy loot inspect", "/sy loot preview A/B", "/sy loot overlaps", "/sy loot clear" },
+                alternatives: new[] {
+                    new CommandForm(new CommandGroup("preview", null, Keyword(CommandField.Preview, "preview", "Show all candidates.")), rules),
+                    new CommandForm(new CommandGroup("overlaps", null, Keyword(CommandField.Overlaps, "overlaps", "Show multiple matches.")), rules),
+                    new CommandForm(new CommandGroup("clear", null, Keyword(CommandField.Clear, "clear", "Forget the Loot preview."))) },
+                copy: true);
             yield return new CommandDefinition(CommandKind.Help, "help", 0, "List command syntax.",
                 "Shows the private command reference.", new CommandGroup[0], new[] { "/sy", "/sy help" }, bare: true);
         }

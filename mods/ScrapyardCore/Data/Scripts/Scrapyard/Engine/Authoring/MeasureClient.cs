@@ -368,7 +368,7 @@ namespace Scrapyard.Engine.Authoring
                 var pin = result.Values.Export();
                 if (pin.Failure != null) { Last = null; Reject(q, tool, MeasureError.Other(pin.Failure)); return; }
                 if (!Refresh() || Last != result || _number != q.Number) return;
-                if (tool && (Controls.Active != 0 || !Controls.CanDeliver())) { Last = null; return; }
+                if (tool && (Controls.Active != AuthorTool.Measure || !Controls.CanDeliver())) { Last = null; return; }
                 long revision = Revision;
                 try { _copy(pin.Xml); }
                 catch (Exception)
@@ -384,7 +384,7 @@ namespace Scrapyard.Engine.Authoring
             }
             if (!tool && !_closed && _number == q.Number && From == result.From)
             {
-                Controls?.Choose(0, _choice);
+                Controls?.Choose(AuthorTool.Measure, _choice);
                 MeasureText.Show(result, _chat);
             }
         }

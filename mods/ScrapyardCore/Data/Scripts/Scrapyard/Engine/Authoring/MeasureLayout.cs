@@ -5,15 +5,12 @@ using VRageMath;
 namespace Scrapyard.Engine.Authoring
 {
     // One anchor for the measurement, independent of how it was requested.
-    public sealed class MeasureLayout
+    public sealed class MeasureLayout : ToolLayout
     {
-        public readonly PanelLayout Strip, Details, Feedback;
-        public bool ShowStrip { get; private set; }
-        public bool ShowDetails { get; private set; }
+        public readonly PanelLayout Feedback;
         public bool ShowFeedback { get; private set; }
         public bool Compact => ShowFeedback && !ShowStrip;
 
-        private readonly Func<string, float, Vector2> _measure;
         private MeasureRole _from;
         private MeasureResult _last;
         private bool _child, _uncertain, _equipped;
@@ -26,11 +23,8 @@ namespace Scrapyard.Engine.Authoring
         private Vector2 _sample;
         private int _compactStrip, _compactDetails;
 
-        public MeasureLayout(Func<string, float, Vector2> measure)
+        public MeasureLayout(Func<string, float, Vector2> measure) : base(measure, 8)
         {
-            _measure = measure;
-            Strip = new PanelLayout(3, 36, measure);
-            Details = new PanelLayout(8, 0, measure);
             Feedback = new PanelLayout(2, 0, measure);
         }
 
@@ -48,7 +42,7 @@ namespace Scrapyard.Engine.Authoring
                 _placement != tool.Placement || _pending != client.Pending || _uncertain != client.Uncertain)
             {
                 Strip.Clear();
-                if (ToolStrip.Header(Strip, false, tool, buttons, _measure, width))
+                if (ToolStrip.Header(Strip, AuthorTool.Measure, tool, buttons, _measure, width))
                     MeasurePanel.Actions(Strip, tool.Child, from != null, tool.Placement, client.Pending);
                 _status = status;
                 _binding = buttons.ReloadHint;
@@ -66,11 +60,8 @@ namespace Scrapyard.Engine.Authoring
                 _equipped = equipped;
             }
 
-            // Measure the strip even with the meter away. Only painted rectangles
-            // are reserved for tag avoidance.
-            if (!Strip.Prepare(size, 16, width, alert)) return;
-            float top = Strip.Bounds.Bottom + 8;
-            ShowDetails = Details.Count != 0 && Details.Prepare(size, top, width, alert);
+            if (!PlaceStrip(size, width, alert, equipped)) return;
+            PlaceDetails(size, alert);
             if (!equipped) return;
             ShowStrip = Details.Count == 0 || ShowDetails;
             string error = tool.ErrorCaption;
@@ -78,7 +69,7 @@ namespace Scrapyard.Engine.Authoring
             if (error == null && !sent) return;
 
             SetCaption(error, width);
-            float below = ShowDetails ? Details.Bounds.Bottom : top;
+            float below = ShowDetails ? Details.Bounds.Bottom : DetailsTop;
             bool retryCompact = _compactStrip == Strip.Revision && _compactDetails == Details.Revision;
             if (ShowStrip && !retryCompact && Feedback.Prepare(size, below, width, alert))
             {
@@ -89,7 +80,7 @@ namespace Scrapyard.Engine.Authoring
 
             // When the reason replaces the controls, the meter cannot act.
             ShowStrip = false;
-            ShowFeedback = Feedback.Prepare(size, 16, width, alert) &&
+            ShowFeedback = Feedback.Prepare(size, Top, width, alert) &&
                 Feedback.Bounds.Bottom <= Strip.Bounds.Bottom;
             if (ShowFeedback && ShowDetails)
             {

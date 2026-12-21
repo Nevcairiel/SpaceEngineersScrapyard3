@@ -213,7 +213,11 @@ namespace Scrapyard.UnitTests.Commands
             var catalogue = CommandCatalogue.Default;
             Assert.Contains("/sy [help]", catalogue.HelpTopic);
             string[] lines = catalogue.HelpLines().ToArray();
-            Assert.Equal(25, lines.Length);
+            Assert.Equal(29, lines.Length);
+            Assert.Contains("/sy loot inspect (clipboard)", lines);
+            Assert.Contains("/sy loot preview [rules]", lines);
+            Assert.Contains("/sy loot overlaps [rules]", lines);
+            Assert.Contains("/sy loot clear", lines);
             Assert.Contains("/sy ground [metres]", lines);
             Assert.Contains("/sy ground copy (clipboard)", lines);
             Assert.Contains("/sy ground clear", lines);
@@ -350,7 +354,7 @@ namespace Scrapyard.UnitTests.Commands
         [Fact]
         public void AnUnknownWordNamesEveryCommand()
         {
-            Assert.Equal("'spawn' is not understood: theme, structure, clusters, repeat, director, settings, diagnostics, content, errors, show, debug, measure, tool, ground or help. /sy help", Error("/sy spawn Farm"));
+            Assert.Equal("'spawn' is not understood: theme, structure, clusters, repeat, director, settings, diagnostics, content, errors, show, debug, measure, tool, ground, loot or help. /sy help", Error("/sy spawn Farm"));
         }
 
         [Theory]
@@ -427,7 +431,7 @@ namespace Scrapyard.UnitTests.Commands
         // repeated as its first 40 units and an ellipsis.
         [Theory]
         [InlineData("/sy help {0}", "'{0}' after help is not understood")]
-        [InlineData("/sy {0}", "'{0}' is not understood: theme, structure, clusters, repeat, director, settings, diagnostics, content, errors, show, debug, measure, tool, ground or help")]
+        [InlineData("/sy {0}", "'{0}' is not understood: theme, structure, clusters, repeat, director, settings, diagnostics, content, errors, show, debug, measure, tool, ground, loot or help")]
         [InlineData("/sy theme Farm {0}", "'{0}' is not understood: seed <number>, at <x> <y> <z>, at <GPS entry> or here")]
         [InlineData("/sy structure Truck seed 5 {0}", "'{0}' is not understood: seed <number>, at <x> <y> <z>, at <GPS entry> or here")]
         [InlineData("/sy theme Farm seed {0}", "seed needs a whole number after it, from -2147483648 to 2147483647, not '{0}'")]

@@ -154,6 +154,8 @@ namespace Scrapyard.Game.Commands
                     Write("Scrapyard: /sy tool: " + (error ?? ToolGrant.Granted));
                     if (error == null) reply(ToolGrant.Granted);
                 }
+                else if (command.Kind == CommandKind.Loot)
+                    error = "Loot authoring needs a current client.";
                 else if (command.Kind == CommandKind.Ground)
                     error = "Ground needs a current client.";
                 else if (command.Kind == CommandKind.Measure)

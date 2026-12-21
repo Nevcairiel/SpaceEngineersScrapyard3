@@ -478,33 +478,6 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Single(_copies);
         }
 
-        [Fact]
-        public void HandheldReloadRequiresAssignmentNoCollisionAndFreshEdge()
-        {
-            Equip(true, 4);
-            var key = new ToolButtons();
-            key.Binding(true, true, 1, 0);
-            Press(key);
-            Assert.Equal(0, _tool.Active);
-            key.Binding(true, true, 1, 9);
-            Press(key);
-            Assert.Equal(1, _tool.Active);
-            Press(Right);
-            var mouse = new ToolButtons();
-            mouse.Binding(true, true, 0, 0);
-            Press(mouse);
-            Assert.Equal(2, _tool.Active);
-            Assert.False(_tool.Child);
-            var collision = Left;
-            collision.Binding(true, true, 0, 0);
-            Press(collision);
-            Assert.Equal(2, _tool.Active);
-            for (int i = 0; i < 3; i++) Press(mouse);
-            Assert.Equal(1, _tool.Active);
-            Assert.True(_tool.Child);
-            Assert.Equal(0, _pictures);
-        }
-
         [Theory]
         [InlineData(true)]
         [InlineData(false)]

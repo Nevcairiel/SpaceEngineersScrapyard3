@@ -6,6 +6,8 @@ namespace Scrapyard.Engine.Authoring
 {
     internal static class ToolStrip
     {
+        public const float ModeScale = .82f;
+
         public static float Width(Vector2 size) =>
             (float)Math.Min(size.X - 32, Math.Max(520, Math.Ceiling(size.Y * 520 / 1080)));
 
@@ -15,20 +17,22 @@ namespace Scrapyard.Engine.Authoring
             if (tool.TrackingFailed) return "Cannot track paste. Use chat.";
             if (tool.PasteActive) return "Finish paste or dismiss with Esc or 0";
             if (tool.PasteBlocked) return "Release controls after paste";
+            if (tool.Active == AuthorTool.Loot && tool.Loot?.HandheldPending == true)
+                return tool.Loot.InspectPending ? "Inspecting..." : "Scanning...";
             if (tool.Waiting) return "Waiting for command...";
             return null;
         }
 
-        // All three rows use the same scales in both tools. The first
+        // All three rows use the same scales across tools. The first
         // alternative is also a complete binding if all three won't fit.
-        public static bool Header(PanelLayout rows, bool ground, ToolControls tool, ToolButtons b,
+        public static bool Header(PanelLayout rows, AuthorTool current, ToolControls tool, ToolButtons b,
             Func<string, float, Vector2> measure, float width, bool copying = false)
         {
             string status = Status(tool);
-            string title = ground ? "Ground" : "Measure";
+            string title = current.ToString();
             if (tool?.Switching == true)
             {
-                string next = ground ? "Measure" : "Ground";
+                string next = tool.Next.ToString();
                 string hint = b.ReloadHint;
                 string text = null;
                 if (!string.IsNullOrEmpty(hint) && !b.Rebind)
@@ -50,7 +54,7 @@ namespace Scrapyard.Engine.Authoring
                     .68f, right: true, bar: OverlayColours.Cyan);
             }
             if (status == null) return true;
-            rows.Add(null, MeterColours.Warning, status, MeterColours.Warning, .82f);
+            rows.Add(null, MeterColours.Warning, status, MeterColours.Warning, ModeScale);
             rows.Add(null, MeterColours.Control, "Tool input paused", MeterColours.Control, .68f);
             return false;
         }

@@ -27,6 +27,10 @@ namespace Scrapyard.UnitTests.Authoring
             var clear = LootWire.Request(new LootTicket(Connection, ticket, 1, LootOperation.Clear));
             Assert.Equal(47, clear.Length);
             Assert.Null(LootWire.Read(clear.Concat(new byte[] { 0 }).ToArray()));
+            Assert.Null(LootWire.Read(valid.Concat(new byte[] { 0 }).ToArray()));
+            var reuse = valid.ToArray();
+            reuse[5] = 5;
+            Assert.Null(LootWire.Read(reuse));
             Assert.Null(LootWire.Read(new byte[4097]));
             for (int i = 0; i < valid.Length; i++) Assert.Null(LootWire.Read(valid.Take(i).ToArray()));
             for (int i = 47; i < 95; i += 8)
@@ -77,6 +81,10 @@ namespace Scrapyard.UnitTests.Authoring
             var reply = Assert.Single(_answers);
             Assert.Equal(1, _read.Releases);
             for (int i = 0; i < reply.Length; i++) Assert.Null(LootWire.Reply(reply.Take(i).ToArray()));
+            var randomSuffix = reply.ToArray();
+            randomSuffix[34] ^= 1;
+            _viewer.Receive(randomSuffix, true);
+            Assert.True(_viewer.Waiting);
             foreach (int i in new[] { 6, 22, 38, 46, 75, reply.Length - 1 })
             {
                 var changed = reply.ToArray();
@@ -298,7 +306,8 @@ namespace Scrapyard.UnitTests.Authoring
             _viewer.Receive(Assert.Single(_answers), true);
             SendLoot(LootOperation.Inspect);
             TickLoot(300);
-            Assert.Equal(2, _sent.Count);
+            Assert.Equal(2, _sent.Count(bytes => LootWire.Read(bytes) != null));
+            Assert.DoesNotContain(_sent, bytes => LootWire.Read(bytes)?.Action == LootOperation.Clear);
             Assert.Equal(1, _loot.Retained);
             Assert.NotNull(_viewer.View);
             _viewer.Receive(_answers.Last(), true);

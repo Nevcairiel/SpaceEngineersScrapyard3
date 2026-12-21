@@ -8,13 +8,13 @@ namespace Scrapyard.Engine.Hud
     {
         public struct Row
         {
-            public string Label, Text, Fitted, ColumnSample;
+            public string Label, Text, Fitted, ColumnSample, Trailing;
             public float LabelSize => Right ? Scale : LabelScale;
             public Color Accent, Colour;
             public Color? Bar;
             public float BarY, BarHeight;
             internal bool ContinuesBar;
-            public float Scale, Y, X, LabelY, Height;
+            public float Scale, Y, X, LabelY, Height, TrailingX, TrailingY;
             public bool Optional, Right, Visible;
             public int Suffix;
         }
@@ -55,7 +55,7 @@ namespace Scrapyard.Engine.Hud
 
         public void Add(string label, Color accent, string text, Color colour, float scale,
             bool optional = false, int suffix = -1, bool right = false, string columnSample = null,
-            Color? bar = null, bool continuesBar = false)
+            Color? bar = null, bool continuesBar = false, string trailing = null)
         {
             Invalidate();
             if (Count == Rows.Length)
@@ -69,7 +69,8 @@ namespace Scrapyard.Engine.Hud
                 Count--;
             }
             Rows[Count++] = new Row { Label = Literal(label), Accent = accent, Bar = bar, ContinuesBar = continuesBar, Text = Literal(text),
-                Colour = colour, Scale = scale, Optional = optional, Suffix = suffix, Right = right, ColumnSample = columnSample };
+                Colour = colour, Scale = scale, Optional = optional, Suffix = suffix, Right = right, ColumnSample = columnSample,
+                Trailing = Literal(trailing) };
         }
 
         public void Message(string text, Color colour, float scale = .68f, bool continued = false, int suffix = -1)
@@ -101,7 +102,11 @@ namespace Scrapyard.Engine.Hud
             if (row.Right) column = label.X;
             if (row.Label != null && (!Good(label) || label.X > column)) return false;
             float start = Pad + _indent + (row.Label == null ? 0 : column + 14);
-            float room = width - Pad - start;
+            var trailing = row.Trailing == null ? Vector2.Zero : _measure(row.Trailing, row.Scale);
+            if (row.Trailing != null && (!Good(trailing) || row.Right)) return false;
+            row.TrailingX = width - Pad - trailing.X;
+            float room = row.TrailingX - start - (row.Trailing == null ? 0 : 14);
+            if (room <= 0) return false;
             row.Fitted = row.Text;
             var extent = _measure(row.Text, row.Scale);
             if (!Good(extent)) return false;
@@ -122,7 +127,8 @@ namespace Scrapyard.Engine.Hud
                 } while (extent.X > room);
             }
             row.X = row.Right ? width - Pad - extent.X : start;
-            row.Height = (float)Math.Ceiling(Math.Max(label.Y, extent.Y)) + 4;
+            row.Height = (float)Math.Ceiling(Math.Max(trailing.Y, Math.Max(label.Y, extent.Y))) + 4;
+            row.TrailingY = (row.Height - trailing.Y) / 2;
             row.LabelY = (row.Height - label.Y) / 2;
             row.Y = (row.Height - extent.Y) / 2;
             return true;
@@ -175,6 +181,7 @@ namespace Scrapyard.Engine.Hud
                 if (bar == i) Rows[i].BarY = y + 2;
                 Rows[i].Y += y;
                 Rows[i].LabelY += y;
+                Rows[i].TrailingY += y;
                 y += Rows[i].Height;
                 if (bar >= 0) Rows[bar].BarHeight = y - 2 - Rows[bar].BarY;
             }

@@ -1,12 +1,14 @@
 using System.Collections.Generic;
 using Scrapyard.Engine.Loot;
+using Scrapyard.Engine.Content.Definitions;
 using VRageMath;
 
 namespace Scrapyard.Engine.Authoring
 {
     public static class LootLimits
     {
-        public const int Jobs = 8, Retained = 8, Deadline = 300, Lifetime = 1200;
+        public const int Jobs = 8, Retained = 8, Deadline = 300;
+        public const int HiddenTicks = 3600, PulseInterval = 300, WatchTimeout = 1200;
         public const int Rules = 256, Selectors = 4096, Comparisons = 65536, PerUpdate = 4096;
         public const int Checks = 64, Identities = 64, Rows = 8, Markers = 48, Cells = 1000000;
     }
@@ -46,6 +48,7 @@ namespace Scrapyard.Engine.Authoring
     {
         public string Key;
         public LootBlock Hit;
+        internal bool Handheld;
         public bool Paste, Pending, Inventory, Eligible;
         public int Excluded, Total, Unmatched, Overlaps, Rules;
         public readonly List<LootRow> Aimed = new List<LootRow>();
@@ -71,17 +74,24 @@ namespace Scrapyard.Engine.Authoring
         private int _cost, _next, _aim = -1;
         public bool Complete => _next == _groups.Count;
 
+        internal static string CheckLimits(LootRuleSet set, out int cost)
+        {
+            cost = 0;
+            if (set.Rules.Count > LootLimits.Rules)
+                return "Preview limit exceeded (" + LootLimits.Rules + " rules). " + set.Key;
+            foreach (var rule in set.Rules)
+            {
+                if (rule.Blocks.Count > LootLimits.Selectors - cost)
+                    return "Preview limit exceeded (" + LootLimits.Selectors + " selectors). " + set.Key;
+                cost += rule.Blocks.Count;
+            }
+            return null;
+        }
+
         public string Prepare(LootSnapshot scan)
         {
             var set = scan.Rules;
-            if (set.Rules.Count > LootLimits.Rules)
-                return set.Key + " exceeds the preview limit of " + LootLimits.Rules + " rules.";
-            foreach (var rule in set.Rules)
-            {
-                if (rule.Blocks.Count > LootLimits.Selectors - _cost)
-                    return set.Key + " exceeds the preview limit of " + LootLimits.Selectors + " selectors.";
-                _cost += rule.Blocks.Count;
-            }
+            _cost = scan.Cost;
             _tally = new LootTally(set);
             var types = new Dictionary<string, Dictionary<string, Group>>();
             foreach (var block in scan.Candidates)
@@ -93,7 +103,7 @@ namespace Scrapyard.Engine.Authoring
                 if (!subtypes.TryGetValue(block.Subtype, out group))
                 {
                     if ((_groups.Count + 1) * _cost > LootLimits.Comparisons)
-                        return set.Key + " exceeds the preview limit of " + LootLimits.Comparisons + " comparisons.";
+                        return "Preview limit exceeded (" + LootLimits.Comparisons + " comparisons). " + set.Key;
                     group = new Group { First = block };
                     subtypes.Add(block.Subtype, group);
                     _groups.Add(group);

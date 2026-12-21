@@ -36,6 +36,7 @@ namespace Scrapyard.Engine.Authoring
         private bool _published;
         private int _nextCandidate;
         internal bool Lost => _read == null || _read.Lost;
+        internal int Cost;
         internal int GridCount => _scope == null ? 1 : _scope.Grids.Count;
         private LootScope _scope;
         private readonly List<LootBlock> _blocks = new List<LootBlock>();
@@ -56,13 +57,14 @@ namespace Scrapyard.Engine.Authoring
         }
 
         public static string Capture(SelectionService selection, SelectionOwner owner, ILootRead read,
-            SelectionRay ray, bool inspect, string rules, out LootSnapshot result, Action<Exception> fault = null)
+            SelectionRay ray, bool inspect, string rules, out LootSnapshot result, Action<Exception> fault = null, LootSnapshot previous = null,
+            bool pasteOnly = false)
         {
             result = null;
             var scan = new LootSnapshot(selection, owner, read) { _fault = fault };
             try
             {
-                string error = scan.Start(ray, inspect, rules);
+                string error = scan.Start(ray, inspect, rules, previous, pasteOnly);
                 if (error != null) return error;
                 read.ReleaseListing();
                 result = scan;
@@ -72,7 +74,7 @@ namespace Scrapyard.Engine.Authoring
             finally { if (result == null) scan.Stop(); }
         }
 
-        private string Start(SelectionRay ray, bool inspect, string rules)
+        private string Start(SelectionRay ray, bool inspect, string rules, LootSnapshot previous, bool pasteOnly)
         {
             if (_read == null || _selection == null || !_selection.Allowed(_owner)) return Unavailable;
             if (inspect && rules != null) return "Inspect does not take a rule set.";
@@ -92,8 +94,14 @@ namespace Scrapyard.Engine.Authoring
             }
             else
             {
+                // Only a live, authoritative watch can carry a paste choice to a new pick.
+                // A tracked hit always resolves its own rules, even after a paste preview.
+                if (!pasteOnly && previous != null && previous.Paste && previous._owner.Same(_owner) &&
+                    previous._scope.Contains(hit.Grid) && previous.Current()) rules = previous.Rules.Key;
                 _scope = new LootScope(_selection);
-                error = _scope.Resolve(_read, hit.Grid, rules);
+                error = _scope.Resolve(_read, hit.Grid, rules, pasteOnly);
+                if (error != null) return error;
+                error = LootWork.CheckLimits(Rules, out Cost);
                 if (error != null) return error;
                 if (!ReadCandidates(false)) return Changed;
             }
@@ -135,8 +143,10 @@ namespace Scrapyard.Engine.Authoring
             return Failed;
         }
 
-        internal bool Current(bool retained = false) => _read != null && _selection.Allowed(_owner) &&
-            (_scope == null || _scope.Current(_read, retained)) && _read.Current && _selection.Allowed(_owner);
+        // The retained sweep already resolved the live author this tick. Collection
+        // and publication must still authenticate on both sides of their reads.
+        internal bool Current(bool retained = false) => _read != null && (retained || _selection.Allowed(_owner)) &&
+            (_scope == null || _scope.Current(_read, retained)) && _read.Current && (retained || _selection.Allowed(_owner));
 
         // Block edits are event-driven. Also rotate through individual identities to catch
         // a silent change of definition or inventory capability without enumerating the grid.

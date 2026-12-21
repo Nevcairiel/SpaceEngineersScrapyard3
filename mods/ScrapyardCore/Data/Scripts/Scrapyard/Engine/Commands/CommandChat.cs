@@ -18,7 +18,7 @@ namespace Scrapyard.Engine.Commands
         private bool _asked;
         public Action Invalid;
         public Action<AdminCommand> Copy;
-        public Action<AdminCommand, string> Measure, Ground;
+        public Action<AdminCommand, string> Measure, Ground, Loot;
 
         public CommandChat(Func<byte[], bool> send, Action<string, string> display, Action<Exception> failed)
         {
@@ -31,13 +31,18 @@ namespace Scrapyard.Engine.Commands
         // even when a syntax error is routed to the text command channel.
         public void BindAuthoring(GroundClient ground, MeasureClient measure, ReportClient reports, LootClient loot = null)
         {
-            measure.Controls?.BindGround(ground);
-            if (measure.Controls != null) measure.Controls.Loot = loot;
-            ground.Input.Loot = loot;
+            measure.Controls?.Bind(ground, loot);
+            if (ground != null) ground.Input.Loot = loot;
+            Loot = (command, error) =>
+            {
+                if (error != null) _display(Author, CommandWire.Error(error));
+                else if (loot == null) _display(Author, "Loot authoring unavailable.");
+                else loot.Command(command.Loot, command.Id);
+            };
             Invalid = () =>
             {
                 loot?.CancelCopy();
-                ground.CancelCopy();
+                ground?.CancelCopy();
                 measure.CancelCopy();
                 reports.Cancel();
             };
@@ -46,19 +51,19 @@ namespace Scrapyard.Engine.Commands
                 loot?.CancelCopy();
                 if (error == null && command != null && command.Ground == GroundAction.Inspect)
                     measure.LeaveTool(false);
-                ground.Request(command, error);
+                ground?.Request(command, error);
             };
             Measure = (command, error) =>
             {
                 loot?.CancelCopy();
-                if (command != null && error == null) ground.LeaveTool();
-                ground.CancelCopy();
+                if (command != null && error == null) ground?.LeaveTool();
+                ground?.CancelCopy();
                 measure.Request(command, error);
             };
             Copy = command =>
             {
                 loot?.CancelCopy();
-                ground.CancelCopy();
+                ground?.CancelCopy();
                 measure.CancelCopy();
                 reports.Request(command);
             };
@@ -74,6 +79,12 @@ namespace Scrapyard.Engine.Commands
 
             sendToOthers = false;
             if (error != null) Invalid?.Invoke();
+            if (route == CommandKind.Loot)
+            {
+                if (Loot != null) Loot(command, error);
+                else _display(Author, "Loot authoring unavailable.");
+                return;
+            }
             if (route == CommandKind.Ground && Ground != null)
             {
                 Ground(command, error);

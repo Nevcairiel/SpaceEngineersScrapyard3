@@ -16,6 +16,7 @@ namespace Scrapyard.UnitTests.Authoring
         private LootClient _viewer;
         private bool _matches = true;
         private int _writes;
+        private long _nextHit = 7;
         private Action _duringRead;
         private readonly List<Exception> _faults = new();
         private readonly List<Read> _reads = new();
@@ -24,7 +25,7 @@ namespace Scrapyard.UnitTests.Authoring
         {
             StartDelivery(local);
             _loot = new LootServer(unavailable ? null : tracked ? Tracked() : _service, _server, _world.Access,
-                () => { var read = _reads.Count == 0 ? _read : new Read(); _reads.Add(read); return read; },
+                () => { var read = _reads.Count == 0 ? _read : new Read { Hit = Block(_nextHit, 100 + _nextHit) }; _reads.Add(read); return read; },
                 _ => true, (id, bytes) => { Assert.Equal(9UL, id); _answers.Add(bytes); return !_sendFails; }, _faults.Add);
             _viewer = new LootClient(local ? _loot.Local : null, () => local ? throw new Exception() : Connection,
                 () => local ? _world.Player : _world.Visitor, () => !_world.Denied,
@@ -200,6 +201,8 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Same(view, _viewer.View);
             Assert.Equal(1, _loot.Retained);
             TickLoot(1186);
+            Assert.Same(view, _viewer.View);
+            TickLoot(2400);
             Assert.Null(_viewer.View);
             Assert.Equal(0, _loot.Retained);
         }
@@ -247,7 +250,9 @@ namespace Scrapyard.UnitTests.Authoring
         {
             var scan = Capture(Tracked());
             Assert.Null(scan.Publish(_ => true));
-            Assert.NotNull(scan.Publish(_ => throw new Exception()));
+            bool resampled = false;
+            Assert.NotNull(scan.Publish(_ => { resampled = true; return false; }));
+            Assert.False(resampled);
             Assert.True(scan.Pending);
             scan.Stop();
             Assert.Equal(1, _read.Stops);

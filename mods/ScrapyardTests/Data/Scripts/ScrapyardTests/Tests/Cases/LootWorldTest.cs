@@ -378,12 +378,60 @@ namespace Scrapyard.Tests.Cases
             server.Direct = client.Direct;
             try
             {
+                client.Bind = view => new LootBinding(view);
                 client.Request(LootOperation.Inspect);
                 server.Update();
                 if (copied != null) return "Loot wrote before verification";
                 server.Update();
                 if (copied != "<Block Type=\"CargoContainer\" Subtype=\"LargeBlockSmallContainer\" />")
                     return "Loot direct delivery failed " + line;
+                for (int i = 0; i < ToolControls.PickSpacing; i++) clock.Update();
+                client.Request(LootOperation.Preview, "BasicLoot");
+                server.Update();
+                server.Update();
+                var points = client.Positions();
+                if (points == null || client.View == null || client.View.Total != 5 ||
+                    client.View.Markers.Count != 5 || server.Retained != 1)
+                    return "Loot did not bind the retained live preview " + line;
+                var original = client.View;
+                for (int i = 0; i <= LootLimits.WatchTimeout; i++)
+                {
+                    server.Update();
+                    client.Update();
+                    if (client.View != original) return "Visible Loot preview expired or was replaced";
+                    client.Displayed(original);
+                    if (i % 120 == 0 && client.Positions() == null) return "Loot lost a live marker";
+                }
+                LootCase.Note(Name, "Live Loot preview survived the watch timeout without rescanning");
+                for (int i = 0; i < client.View.Markers.Count; i++)
+                {
+                    var marker = client.View.Markers[i];
+                    var block = _placed.GetCubeBlock(marker.Min);
+                    var centre = (_placed.GridIntegerToWorld(block.Min) + _placed.GridIntegerToWorld(block.Max)) * .5;
+                    if (marker.Block != block.FatBlock.EntityId || Vector3D.Distance(points[i], centre) > .001)
+                        return "Loot marker did not follow its block centre";
+                }
+                client.Scroll(1, 1);
+                client.Update();
+                if (client.Choice == null || client.Choice.Key != "ScrapyardExample/BasicLoot" ||
+                    server.Waiting != 0 || server.Retained != 1 || client.View != original)
+                    return "Loot browser failed to reselect the live paste key";
+                client.PresentedChoice(client.Choice);
+                for (int i = 0; i < ToolControls.PickSpacing; i++) clock.Update();
+                line = null;
+                client.Handheld(LootOperation.Overlaps);
+                server.Update();
+                server.Update();
+                if (client.Browsing || client.View == null || client.View == original ||
+                    client.View.Key != original.Key || client.View.Total != 5 || line != null || client.Positions() == null)
+                    return "Loot handheld scan failed to consume the preference privately " + line;
+                LootCase.Note(Name, "Live Loot wheel reselected the paste key and rescanned without chat");
+                var added = LootCase.Place(_placed, typeof(MyObjectBuilder_CubeBlock), "LargeBlockArmorBlock", Vector3I.Up);
+                if (client.Positions() != null) return "Loot drew after a local block edit";
+                _placed.RemoveBlock(added, true);
+                server.Update();
+                if (client.View != null || server.Retained != 0) return "Loot retained an edited grid";
+                LootCase.Note(Name, "Live Loot server retained five marker centres and invalidated on edit");
             }
             finally { client.Unload(); server.Unload(); clock.Unload(); }
 

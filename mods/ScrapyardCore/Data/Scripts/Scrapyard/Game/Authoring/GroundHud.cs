@@ -40,6 +40,21 @@ namespace Scrapyard.Game.Authoring
             finally { _camera = null; }
         }
 
+        private readonly LootView _loot = new LootView();
+
+        internal void DrawLoot(IMyCamera camera, LootPreview preview, LootOperation mode, Vector3D[] points,
+            RectangleF alert, RectangleF strip, RectangleF details)
+        {
+            Near = Math.Min(4, camera.NearPlaneDistance);
+            _camera = camera;
+            try
+            {
+                _loot.Draw(this, preview, mode, points, camera.ViewportSize, camera.ViewportOffset,
+                    camera.Position, camera.WorldMatrix.Forward, alert, strip, details);
+            }
+            finally { _camera = null; }
+        }
+
         public Vector3D Project(Vector3D world) => _camera.WorldToScreen(ref world);
         public Vector2 Measure(string text) => _panel.Measure(text, Scale);
 

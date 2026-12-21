@@ -81,7 +81,7 @@ namespace Scrapyard.Game
 
         private void DrawMeasurement()
         {
-            if (_controls?.Active != 0 || _measureView == null || !_toolHud.PreviewVisible || !_measureView.Active) return;
+            if (_controls?.Active != AuthorTool.Measure || _measureView == null || !_toolHud.PreviewVisible || !_measureView.Active) return;
             if (_measureHud == null) _measureHud = new MeasureHud();
             _measureHud.Draw(_measureView, _client.AlertBounds, _toolHud.Strip, _toolHud.Details);
         }
@@ -123,7 +123,7 @@ namespace Scrapyard.Game
                     _groundClient?.CancelCopy();
                     _reportClient.Cancel();
                 });
-            _controls = new ToolControls(_measureClient, _tool.Focus, 2);
+            _controls = new ToolControls(_measureClient, _tool.Focus);
             _paste = new PasteObserver(_controls);
             try { _paste.Start(); }
             catch (Exception e) { _controls.TrackingFault(); _toolGuard.Caught(e, _updates); }
@@ -144,6 +144,7 @@ namespace Scrapyard.Game
                 CameraRay, bytes => MyAPIGateway.Multiplayer.SendMessageToServer(ReportWire.Channel, bytes, true),
                 _client.Display, MyClipboardHelper.SetClipboard, LootRead.Matches,
                 () => { _groundClient.CancelCopy(); _measureClient.CancelCopy(); _reportClient.Cancel(); });
+            _lootClient.Bind = view => new LootBinding(view);
             _client.BindAuthoring(_groundClient, _measureClient, _reportClient, _lootClient);
             _measureView = new MeasureView(_measureClient, PreviewBinding.Bind);
         }

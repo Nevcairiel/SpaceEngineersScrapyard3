@@ -99,7 +99,7 @@ namespace Scrapyard.UnitTests.Authoring
         private void Link(bool direct = false, int tools = 2)
         {
             Start(direct);
-            _tool = new ToolControls(_client, () => _focus, tools);
+            _tool = new ToolControls(_client, () => _focus, tools > 1);
             _input.BindAuthoring(_ground, _client, _reports);
             _client.Update();
         }
@@ -122,7 +122,7 @@ namespace Scrapyard.UnitTests.Authoring
             DeliverGround();
             Assert.False(_tool.Switching);
             Switch();
-            Assert.Equal(0, _tool.Active);
+            Assert.Equal(AuthorTool.Measure, _tool.Active);
             GroundClick(Left);
             WheelInput(2);
             Assert.False(Draft.Pending);
@@ -138,15 +138,15 @@ namespace Scrapyard.UnitTests.Authoring
             Link(direct);
             Enter();
             Switch();
-            Assert.Equal(0, _tool.Active);
+            Assert.Equal(AuthorTool.Measure, _tool.Active);
             Assert.True(_tool.Waiting);
             Press(Left);
             Assert.Equal(1, _pictures);
             DeliverGround();
             Assert.False(_tool.Waiting);
-            Assert.Equal(1, _tool.Active);
+            Assert.Equal(AuthorTool.Ground, _tool.Active);
             Switch();
-            Assert.Equal(0, _tool.Active);
+            Assert.Equal(AuthorTool.Measure, _tool.Active);
         }
 
         [Theory]
@@ -176,14 +176,15 @@ namespace Scrapyard.UnitTests.Authoring
             if (measureFirst != lateFirst) _ground.Receive(ground, true);
             Assert.True(Draft.Visible);
             Assert.NotNull(_client.From);
-            int winner = measureFirst ? 1 : 0;
+            var winner = measureFirst ? AuthorTool.Ground : AuthorTool.Measure;
+            var other = measureFirst ? AuthorTool.Measure : AuthorTool.Ground;
             Assert.Equal(winner, _tool.Active);
             _focus.Visible = true;
             Switch();
-            Assert.Equal(1 - winner, _tool.Active);
+            Assert.Equal(other, _tool.Active);
             _ground.Receive(ground, true);
             _client.Receive(measure, true);
-            Assert.Equal(1 - winner, _tool.Active);
+            Assert.Equal(other, _tool.Active);
         }
 
         [Fact]
@@ -195,7 +196,7 @@ namespace Scrapyard.UnitTests.Authoring
             _missing = true;
             MeasureCommand("parent");
             _ground.Receive(ground, true);
-            Assert.Equal(1, _tool.Active);
+            Assert.Equal(AuthorTool.Ground, _tool.Active);
         }
 
         [Fact]
@@ -205,13 +206,13 @@ namespace Scrapyard.UnitTests.Authoring
             Enter();
             DeliverGround();
             Switch();
-            Assert.Equal(0, _tool.Active);
+            Assert.Equal(AuthorTool.Measure, _tool.Active);
             Enter(" copy");
             AnswerGround();
             _ground.Cancel();
             Enter(" copy");
             DeliverGround();
-            Assert.Equal(1, _tool.Active);
+            Assert.Equal(AuthorTool.Ground, _tool.Active);
             Assert.Equal(1, _pictures);
             Assert.Empty(_copies);
         }
@@ -586,7 +587,7 @@ namespace Scrapyard.UnitTests.Authoring
             WheelInput(1);
             Assert.Equal(-1.5f, Draft.View.Offset);
             _client.Receive(answer, true);
-            Assert.Equal(0, _tool.Active);
+            Assert.Equal(AuthorTool.Measure, _tool.Active);
         }
 
         [Fact]
@@ -655,10 +656,10 @@ namespace Scrapyard.UnitTests.Authoring
             Tick(MeasureServer.PickWindow);
             Enter();
             DeliverGround();
-            Assert.Equal(1, _tool.Active);
+            Assert.Equal(AuthorTool.Ground, _tool.Active);
             _client.Receive(parent, true);
             Assert.NotNull(_client.From);
-            Assert.Equal(1, _tool.Active);
+            Assert.Equal(AuthorTool.Ground, _tool.Active);
             Assert.Empty(_copies);
         }
 
@@ -683,9 +684,9 @@ namespace Scrapyard.UnitTests.Authoring
             DeliverGround();
             var old = Input.Capture(default);
             Switch();
-            Assert.Equal(0, _tool.Active);
+            Assert.Equal(AuthorTool.Measure, _tool.Active);
             Switch();
-            Assert.Equal(1, _tool.Active);
+            Assert.Equal(AuthorTool.Ground, _tool.Active);
             Input.Presented(old);
             Input.Sample(default);
             Input.Sample(Left);
@@ -711,7 +712,7 @@ namespace Scrapyard.UnitTests.Authoring
             _ground.Update();
             Assert.True(Draft.Pending);
             Switch();
-            Assert.Equal(1, _tool.Active);
+            Assert.Equal(AuthorTool.Ground, _tool.Active);
             Assert.Equal(2, _sent.Count);
         }
 
@@ -727,7 +728,7 @@ namespace Scrapyard.UnitTests.Authoring
             _client.Update();
             _ground.Update();
             _ground.Receive(bytes, true);
-            Assert.Equal(0, _tool.Active);
+            Assert.Equal(AuthorTool.Measure, _tool.Active);
             Assert.Null(Draft.View);
             Assert.Empty(_copies);
         }
@@ -753,12 +754,12 @@ namespace Scrapyard.UnitTests.Authoring
         public void GroundChoiceSurvivesFirstMeasureUpdate()
         {
             Start();
-            _tool = new ToolControls(_client, () => _focus, 2);
+            _tool = new ToolControls(_client, () => _focus);
             _input.BindAuthoring(_ground, _client, _reports);
             Enter();
             _client.Update();
             DeliverGround();
-            Assert.Equal(1, _tool.Active);
+            Assert.Equal(AuthorTool.Ground, _tool.Active);
         }
 
         [Fact]
@@ -812,11 +813,11 @@ namespace Scrapyard.UnitTests.Authoring
             Deliver("measure parent");
             Enter();
             DeliverGround();
-            Assert.Equal(1, _tool.Active);
+            Assert.Equal(AuthorTool.Ground, _tool.Active);
             _world.Target = SupportTests.Grid(2);
             _clipboardError = fail;
             Deliver("measure fixed");
-            Assert.Equal(fail ? 1 : 0, _tool.Active);
+            Assert.Equal(fail ? AuthorTool.Ground : AuthorTool.Measure, _tool.Active);
             Assert.Equal(fail ? 0 : 1, _copies.Count);
         }
 

@@ -14,9 +14,10 @@ namespace Scrapyard.Engine.Authoring
         public readonly LootOperation Action;
         public readonly SelectionRay Ray;
         public readonly string Rules;
+        public readonly bool ReusePaste, PasteOnly;
 
         public LootTicket(Guid connection, Guid id, long number, LootOperation action,
-            SelectionRay ray = default(SelectionRay), string rules = null)
+            SelectionRay ray = default(SelectionRay), string rules = null, bool reusePaste = false, bool pasteOnly = false)
         {
             Connection = connection;
             Id = id;
@@ -24,6 +25,8 @@ namespace Scrapyard.Engine.Authoring
             Action = action;
             Ray = ray;
             Rules = rules;
+            ReusePaste = reusePaste;
+            PasteOnly = pasteOnly;
         }
 
         // Embed the monotonic serial. An old ID cannot be replayed under a later serial,
@@ -51,7 +54,7 @@ namespace Scrapyard.Engine.Authoring
     // One little-endian envelope for private packets and direct delivery. No client-supplied block IDs.
     public static partial class LootWire
     {
-        private const byte Ask = 1, Result = 2, Problem = 3, Loss = 4;
+        private const byte Ask = 1, Result = 2, Problem = 3, Loss = 4, RefreshPaste = 5, Keep = 6, Confirm = 7;
         private const int Limit = ReportWire.MaxPacket;
         public static bool Family(byte[] b) => b != null && b.Length >= 4 &&
             b[0] == 'S' && b[1] == 'Y' && b[2] == 'L' && b[3] == 'T';
@@ -79,7 +82,7 @@ namespace Scrapyard.Engine.Authoring
                 _at += data.Length;
             }
 
-            private void Put(long value, int width = 8)
+            internal void Put(long value, int width = 8)
             {
                 if (_at <= Limit - width)
                     for (int i = 0; i < width; i++) _bytes[_at + i] = (byte)(value >> (8 * i));
@@ -145,7 +148,7 @@ namespace Scrapyard.Engine.Authoring
                 return _at - n;
             }
 
-            private long Get(int n = 8) => ReportWire.Get(_bytes, Take(n), n);
+            internal long Get(int n = 8) => ReportWire.Get(_bytes, Take(n), n);
             private Guid Id()
             {
                 var bytes = new byte[16];
@@ -181,7 +184,8 @@ namespace Scrapyard.Engine.Authoring
             {
                 if (q == null || q.Rules != null && (string.IsNullOrWhiteSpace(q.Rules) ||
                     q.Action == LootOperation.Clear || q.Action == LootOperation.Inspect)) return null;
-                var w = new Writer(Ask, q);
+                if (q.PasteOnly && q.ReusePaste) return null;
+                var w = new Writer(q.PasteOnly ? PickPaste : q.ReusePaste ? RefreshPaste : Ask, q);
                 if (q.Action != LootOperation.Clear)
                 {
                     w.Vector(q.Ray.Origin); w.Vector(q.Ray.Direction);
@@ -200,14 +204,41 @@ namespace Scrapyard.Engine.Authoring
             {
                 var r = new Reader(data);
                 var q = r.Ticket;
-                Require(data[5] == Ask);
+                bool reuse = data[5] == RefreshPaste;
+                bool preference = data[5] == PickPaste;
+                Require(data[5] == Ask || (reuse || preference) &&
+                    (q.Action == LootOperation.Preview || q.Action == LootOperation.Overlaps));
                 if (q.Action == LootOperation.Clear) return r.Done ? q : null;
                 var ray = new SelectionRay(r.Vector(), r.Vector());
                 Vector3D end;
                 Require(ray.End(out end));
                 string rules = q.Action == LootOperation.Inspect ? "" : r.Text(true);
+                if (reuse && rules.Length != 0 || preference && rules.Length == 0) return null;
                 return r.Done ? new LootTicket(q.Connection, q.Id, q.Number, q.Action, ray,
-                    rules.Length == 0 ? null : rules) : null;
+                    rules.Length == 0 ? null : rules, reuse, preference) : null;
+            }
+            catch (ArgumentException) { return null; }
+        }
+
+        // A pulse refers only to the original ticket. It cannot issue an action,
+        // select a grid, replace a snapshot or advance the command serial.
+        internal static byte[] Pulse(LootTicket ticket, long serial, bool confirmation)
+        {
+            var w = new Writer(confirmation ? Confirm : Keep, ticket);
+            w.Put(serial);
+            return w.Finish();
+        }
+
+        internal static LootTicket ReadPulse(byte[] data, bool confirmation, out long serial)
+        {
+            serial = 0;
+            if (data == null || data.Length != 55 || data[5] != (confirmation ? Confirm : Keep)) return null;
+            try
+            {
+                var r = new Reader(data);
+                if (r.Ticket.Action != LootOperation.Preview && r.Ticket.Action != LootOperation.Overlaps) return null;
+                serial = r.Get();
+                return serial > 0 && r.Done ? r.Ticket : null;
             }
             catch (ArgumentException) { return null; }
         }

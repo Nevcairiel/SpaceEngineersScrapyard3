@@ -11,6 +11,7 @@ namespace Scrapyard.Game.Authoring
         private readonly HudPanel _panel = new HudPanel();
         private readonly MeasureLayout _layout;
         private readonly GroundLayout _ground;
+        private readonly LootLayout _loot;
         private readonly GroundHud _preview;
         public RectangleF Strip, Details;
         public bool PreviewVisible { get; private set; }
@@ -19,7 +20,26 @@ namespace Scrapyard.Game.Authoring
         {
             _layout = new MeasureLayout(_panel.Measure);
             _ground = new GroundLayout(_panel.Measure);
+            _loot = new LootLayout(_panel.Measure);
             _preview = new GroundHud(_panel);
+        }
+
+        // Only painted bounds participate in marker avoidance.
+        private bool DrawPanels(ToolLayout layout, Vector2 offset, float progress = 0)
+        {
+            if (layout.ShowStrip)
+            {
+                if (!_panel.Draw(layout.Strip, offset, MeterColours.Background, MeterColours.Ruler, ruler: true))
+                    return false;
+                Strip = layout.Strip.Bounds;
+            }
+            if (layout.ShowDetails)
+            {
+                if (!_panel.Draw(layout.Details, offset, MeterColours.Background, MeterColours.Measured, progress))
+                    return false;
+                Details = layout.Details.Bounds;
+            }
+            return true;
         }
 
         // Return permission to arm the meter, independent of read-only details.
@@ -31,47 +51,48 @@ namespace Scrapyard.Game.Authoring
             PreviewVisible = false;
             if (!client.Authorized() || !AuthoringTool.HudVisible()) return false;
             bool equipped = tool.Check(false);
-            if (!equipped && (tool.Active == 1 ? ground.Draft.View == null : client.From == null)) return false;
+            bool loot = tool.Active == AuthorTool.Loot;
+            if (!equipped && (loot ? tool.Loot.View == null || tool.LootMode == LootOperation.Inspect :
+                tool.Active == AuthorTool.Ground ? ground.Draft.View == null : client.From == null)) return false;
             var camera = MyAPIGateway.Session.Camera;
             var size = camera.ViewportSize;
             var offset = camera.ViewportOffset;
             if (!size.IsValid() || !offset.IsValid()) return false;
-            PreviewVisible = tool.Active == 0;
+            PreviewVisible = tool.Active == AuthorTool.Measure;
             if (!HudPanel.Available) return false;
 
-            if (tool.Active == 1)
+            if (loot)
+            {
+                tool.Loot.PresentedChoice(null);
+                var points = tool.LootMode == LootOperation.Inspect ? null : tool.Loot.Positions(equipped);
+                var view = tool.Loot.View;
+                _loot.Prepare(size, alert, tool, buttons, equipped, view, points == null);
+                if (!DrawPanels(_loot, offset)) return false;
+                if (_loot.ShowDetails)
+                {
+                    tool.Loot.PresentedChoice(_loot.DrawnChoice);
+                    if (!_loot.ShowingResult) return _loot.ShowStrip && tool.Active == AuthorTool.Loot;
+                    tool.Loot.Displayed(view, equipped);
+                    if (points != null && !tool.PasteBlocked && tool.Active == AuthorTool.Loot && tool.Loot.View == view)
+                        _preview.DrawLoot(camera, view, tool.LootMode, points, alert, Strip, Details);
+                }
+                return _loot.ShowStrip && tool.Active == AuthorTool.Loot;
+            }
+
+            if (tool.Active == AuthorTool.Ground)
             {
                 var captured = equipped ? ground.Input.Capture(buttons) : null;
                 _ground.Prepare(size, alert, ground, tool, buttons, equipped);
-                if (_ground.ShowStrip)
-                {
-                    if (!_panel.Draw(_ground.Strip, offset, MeterColours.Background, MeterColours.Ruler, ruler: true))
-                        return false;
-                    Strip = _ground.Strip.Bounds;
-                }
-                if (_ground.ShowDetails)
-                {
-                    if (!_panel.Draw(_ground.Details, offset, MeterColours.Background)) return false;
-                    Details = _ground.Details.Bounds;
-                }
-                if (_ground.ShowDetails && tool.Active == 1 && !MyAPIGateway.Utilities.IsDedicated)
+                if (!DrawPanels(_ground, offset)) return false;
+                if (_ground.ShowDetails && tool.Active == AuthorTool.Ground && !MyAPIGateway.Utilities.IsDedicated)
                     _preview.Draw(camera, ground.Draft, alert, Strip, Details);
-                if (!_ground.ShowStrip || tool.Active != 1) return false;
+                if (!_ground.ShowStrip || tool.Active != AuthorTool.Ground) return false;
                 shown = captured;
                 return true;
             }
 
             _layout.Prepare(size, alert, client, tool, equipped, buttons);
-            if (_layout.ShowStrip)
-            {
-                if (!_panel.Draw(_layout.Strip, offset, MeterColours.Background, MeterColours.Ruler, ruler: true)) return false;
-                Strip = _layout.Strip.Bounds;
-            }
-            if (_layout.ShowDetails)
-            {
-                if (!_panel.Draw(_layout.Details, offset, MeterColours.Background, MeterColours.Measured, client.PreviewFraction)) return false;
-                Details = _layout.Details.Bounds;
-            }
+            if (!DrawPanels(_layout, offset, client.PreviewFraction)) return false;
             if (_layout.ShowFeedback)
             {
                 if (!_panel.Draw(_layout.Feedback, offset, MeterColours.Background)) return false;
@@ -80,7 +101,7 @@ namespace Scrapyard.Game.Authoring
                 else Details = new RectangleF(box.X, _layout.ShowDetails ? Details.Y : box.Y,
                     box.Width, Details.Height + box.Height);
             }
-            return _layout.ShowStrip && tool.Active == 0;
+            return _layout.ShowStrip && tool.Active == AuthorTool.Measure;
         }
     }
 }
