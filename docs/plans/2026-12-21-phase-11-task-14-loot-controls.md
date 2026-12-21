@@ -1,11 +1,11 @@
 # Phase 11, Task 14 · Loot controls and feedback
 
-**21 December 2026 · Proposed Step 4 amendment.** Extend the
-[Loot tool](2026-12-20-phase-11-task-14-loot-authoring.md#4-integrate-the-meter-chat-and-hud)
-on top of the uncommitted Step 4 player build. Hendrik confirmed the
-aligned columns, stable strip height and preview timing on that build.
-Keep the [working agreement](2026-12-15-phase-11-handoff.md#working-agreement).
-Commit this plan separately after review and approval.
+**21 December 2026 · Approved by Hendrik in `16a1a17`.** This amends
+[Step 4](2026-12-20-phase-11-task-14-loot-authoring.md#4-integrate-the-meter-chat-and-hud).
+The final code landed in `e5a156a`. Hendrik confirmed the
+[offline retest](2026-12-15-phase-11-handoff.md#task-14-offline-retest)
+passed. See the [author guide](../Content-XML.md#check-loot-rules)
+for the resulting workflow.
 
 ## What the author sees
 
@@ -37,7 +37,7 @@ Typed Inspect still reports the outcome and any warning in private chat.
   choice cannot override them. An explicitly conflicting typed key
   still fails. Inspect never requires a set and ignores the wheel.
 - In Preview and Overlaps, scroll to choose a set for a paste, then
-  left-click to scan. Show **Paste rules**, the qualified key and its
+  left-click to scan. Show **Loot rules**, the qualified key and its
   position and count below the strip. Only after the server reports
   that an untracked build needs a choice, show **Scroll to choose
   rules, then scan**. If the wheel is blocked or a gamepad was last
@@ -51,8 +51,11 @@ Typed Inspect still reports the outcome and any warning in private chat.
   through the list. With no valid paste scan, start at the first key
   for wheel up or the last for wheel down. Wrap both ways. A single
   set is selectable. Explain an empty list.
-- Browsing replaces results and markers with the picker. It never
-  scans, writes the clipboard or extends a watch. Preview → Overlaps
+- While visible, the picker hides the previous result and markers.
+  Browsing never scans, writes the clipboard or resets hidden time.
+  In spectator mode the picker can be suspended while the old scan
+  is visible. Keep that result alive and check marker replication
+  normally. Restore the pending choice on return. Preview → Overlaps
   keeps the choice. Passing through Inspect cancels it. Returning
   to a results mode restores only a still-valid scan. Without a
   pending choice, switching filters remains local.
@@ -96,7 +99,8 @@ and pending scans. Never replay it later. Preserve Ground wheel handling.
 
 A successfully drawn strip permits wheel, right-click and Reload under
 normal input guards. Browsing alone never sets `Busy` or `Waiting`.
-Show loading in the picker. While browsing require a fresh left-click
+Keep the last drawn key as a label while waiting. After 15 updates
+show **Loading...** without flashing a bar. Require a fresh left-click
 after the final key and position have been drawn successfully. Recheck
 the same selection when consuming the click. Discard early clicks,
 including when a reply arrives between frames, more steps are queued
@@ -112,16 +116,17 @@ or the picker cannot fit. Never fall through to a default scan.
    Keep Clear available.
 2. Use independent private Loot browse messages and serials. Keep
    browsing separate from picks, watches, clipboard work and scan
-   budgets. Use a starting key or index and signed steps with safe
+   budgets. Use a starting key and signed steps with safe
    wraparound. Return one key, position and total. Keep the 4,096-byte
    packet bound. Skip keys too large to browse or submit, report
    omissions and handle zero usable keys. Reject malformed, oversized,
    wrong-direction, replayed and stale traffic.
 3. Allow one outstanding request per client. Combine further steps
-   while waiting or pacing. Initially use a four-update server window
+   while waiting or pacing. Use a four-update server window
    per peer and at least six updates between client sends, including
-   synchronous host replies. Keep pacing across cancellation. Ignore
-   excess requests without queuing work. Time out each unanswered
+   synchronous host replies. Keep pacing across cancellation. Reject
+   excess requests without queuing work. Send at most one **Scrolling
+   too fast** notice per peer per 30 server updates. Time out each unanswered
    request after 180 simulation updates from dispatch, including a
    throttled request. Further scrolling never extends that deadline.
 4. On failed send, browse refusal or timeout, retire the request,
@@ -137,6 +142,12 @@ or the picker cannot fit. Never fall through to a default scan.
    choice from other errors so only handheld requests get wheel guidance.
 
 ### Feedback
+
+Use the shared panel placement for Measure, Loot and Ground. Putting
+the meter away hides the strip and keeps the result panel anchored.
+Show **Inspecting...** or **Scanning...** for handheld requests and
+**Waiting for command...** for typed requests. A fast reply can
+finish before the status is visible.
 
 Record the source before dispatch, including synchronous delivery.
 Keep each pending request’s source separate from the retained scan’s
@@ -156,6 +167,12 @@ markers and alerts. Clear obsolete feedback on replacement, leaving
 Loot or access loss. A retired scan cannot overwrite newer feedback.
 
 ## Acceptance
+
+These are the planned checks. The [evidence](2026-12-15-phase-11-handoff.md#task-14-evidence)
+records automated results separately from the overall offline pass.
+The [independent guest and slow server checks](2026-12-15-phase-11-handoff.md#open-player-checks)
+remain open. The final code was approved before the offline pass
+was reported. Documentation has its own approval step.
 
 - **Picking.** Cover zero, one and several sets, identical short
   names, multibyte and oversized keys, both wheel directions, wrap
@@ -195,5 +212,3 @@ Loot or access loss. A retired scan cannot overwrite newer feedback.
   offline copy. Check wheel-only selection, cancellation, Inspect,
   clipboard retry, alignment, invalidation and timing. Leave independent
   guest checks for phase closeout. No Workshop or example changes.
-  Obtain fresh Astra review and player confirmation before requesting
-  code approval. Keep documentation approval separate.

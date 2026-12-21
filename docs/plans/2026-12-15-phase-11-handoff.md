@@ -1,19 +1,118 @@
 # Scrapyard handoff — Phase 11
 
-**20 December 2026 · Phase 11 · Task 13 closed. Task 14 planning.**
+**21 December 2026 · Phase 11 · Task 14 passed offline. Next is the Task 15 plan.**
 
-## Start here — Task 14
+## Start here — Task 15
 
-Plan [loot rule authoring](2026-12-14-phase-11-authoring-and-settings.md#task-14--loot-rule-authoring)
-under the [working agreement](#working-agreement). Keep the live loot
-queue and player inventories untouched. The stock `BasicLoot` matches
-the small cargo container once. Use a separate fixture for overlaps.
-No Task 14 implementation is approved.
+Run `git status -sb` and `git log -6 --oneline` on `master`. Hendrik
+approved the Task 14 code and tests in `e5a156a` and confirmed the
+[offline retest](#task-14-offline-retest) passed. If the documentation
+is still uncommitted, finish its separate review and approval under
+the [working agreement](#working-agreement). Nothing was pushed or
+published for Task 14.
+
+Then plan [Task 15 — prefab processing preview](2026-12-14-phase-11-authoring-and-settings.md#task-15--prefab-processing-preview).
+Compare read-only predictions for removals and inventory clears with
+actual processing of a separate cloned prefab. Investigate possible
+splits without changing the placement pivot or bounds. Task 15 has
+no approved implementation plan yet.
 
 Hendrik accepted the [parked rover limitation](2026-12-09-roadmap.md#parked-rover-selection-in-ground)
 for release and deferred further investigation. Step 4f results landed
 in `0c73a5d`. Keep the independent Ground guest checks and the other
 [open player checks](#open-player-checks) for phase closeout.
+
+## Task 14 decisions and commits
+
+The [Task 14 plan](2026-12-20-phase-11-task-14-loot-authoring.md)
+landed in `f3b4a59`. Steps 1–3 landed in `4ff0d61` (shared eligibility
+and selector XML), `25d47bf` (exact hits and candidates) and `f926d9a`
+(bounded previews and private delivery). The [controls amendment](2026-12-21-phase-11-task-14-loot-controls.md)
+landed in `16a1a17`. See the [author guide](../Content-XML.md#check-loot-rules)
+and [implementation notes](../Scrapyard-Implementation-Notes.md#phase-11-task-14--loot-rule-authoring)
+for the final Step 4 behaviour.
+
+- Reload cycles Measure → Loot → Ground. Right-click cycles Inspect →
+  Preview → Overlaps. Left-click acts on the aim. Inspect copies one
+  validated `<Block ... />` selector. An empty subtype copies the type
+  alone. Keep **Matches every subtype of this type** and the definition
+  visible until the next Loot action, mode change or exit. Handheld
+  feedback goes to the HUD. Typed commands use private chat.
+- The wheel selects **Loot rules** for an untracked build. The first
+  notch after a valid paste scan reselects its key. Further notches
+  cycle sets. An explicit choice wins on the same paste. A click
+  alone can reuse a key only on the same live group. Tracked pieces
+  always use their effective rules. Typed previews of pastes still
+  require a named set. Preview shows eligibility and never rolls loot
+  or changes inventories. Overlaps filters the same scan and totals.
+- Keep the last painted key while browsing. Show loading text after
+  15 updates without a flashing bar. Only a fresh click after the
+  final choice is drawn can scan it. All three tools share panel
+  placement and drawing. Holstering hides the strip and leaves the
+  data panel anchored.
+- A visible result remains live. Clear it silently after 3,600
+  consecutive simulation updates hidden (about one minute). The old
+  1,200-update limit now guards lost server contact. Watch confirmations
+  do not rescan. Edits and lost access still invalidate results.
+  The picker hides the previous scan. In spectator mode the picker
+  can be suspended while the previous result is visible. That result
+  keeps its watch and checks actual marker replication.
+
+### Task 14 offline retest
+
+Hendrik confirmed the earlier HUD alignment and timing, then reported
+the wheel flash and the data panel moving on unequip. The fixes and
+the final spectator and status changes passed automated checks.
+Hendrik confirmed on 21 December that the final build passed in
+**SY11 Loot Feedback Local**. He gave an overall result. The steps
+below preserve the retest procedure. There is no separate observation
+for each case, resolution or the earlier injected failure.
+
+Use **Load Game → SY11 Loot Feedback Local** (offline Creative, autosave
+off, `SY11LootFeedbackCore`). Exit without saving. Earlier Loot worlds
+use older builds. Use `/sy tool` if needed.
+
+1. Inspect armour and check that the clipboard survives. Paste the
+   selector for a large-grid small cargo container, then the type-only
+   selector for the large-grid O₂/H₂ generator. Check the persistent
+   wildcard warning after returning from the editor. Handheld status
+   is **Inspecting...** or **Scanning...** and can pass in a few frames.
+2. On EarthEasyStation compare `ScrapyardExample/BasicLoot` (small cargo
+   rule 1) with the separate `LootTrial/Overlap` fixture (rules 1 and 4).
+   Check scrolling, totals, markers and holstering in both views.
+   The separate **SY11 Loot Wheel Retry Local** injects a first-write
+   failure on an earlier build. Keep any result from it labelled as such.
+3. With a result visible, scroll to a different set without clicking.
+   Enter spectator nearby with the tool still held. Check that the old
+   scan and replicated markers remain visible for over a minute without
+   a false warning. Return to the character and check the pending
+   choice. Cycle through Inspect to cancel it and recover the scan.
+
+### Task 14 evidence
+
+Scratch root is `..\SY-Phase11-Work\Task14`. Each step has a
+`StepN\StepN.md` record. Earlier Step 4 checklists predate the final
+controls. Use **`Step4\Controls\FeedbackFixes`** for the committed
+build, including `Player-checks.md`, `Results.md`, `verified.log` and
+`Final\changes.sha256`. All 48 committed files matched the reviewed
+snapshot. The installed offline core matched all 268 runtime files.
+
+Fable approved the preceding build. The final change added its six
+regression cases, distinguished handheld from typed waiting messages
+and corrected spectator handling. Astra cleared the final build.
+Both schemas, 4,986 unit tests and 46 isolated game checks passed.
+All nine deliberate regressions failed their targeted tests and all
+1,617 focused tests passed after restoration.
+
+`Suite-20261221-032646` holds both reports and logs. Run
+`2026-12-21T02:27:25.3372515Z` ended with `NEXT passed=40 failed=0`.
+Reload `2026-12-21T02:30:50.4241257Z` ended with
+`DONE passed=46 failed=0` and `RESULT: passed`. Keen verified live
+wheel reselection and rescanning without chat at 03:30:28.4713.
+Keen was clean. Torch logged only the two known Workshop HTTP 400
+metadata errors. The dev configuration was restored and both Torch
+servers are stopped. Forced shutdown leaves graceful unload untested.
+The Unlisted core remains at build 16.
 
 ## Task 13 closeout
 
@@ -873,8 +972,8 @@ floating labels aligned again. The client configuration showed
 
 ## Next steps
 
-These are deferred Task 12 checks. The current task resumes at
-[Task 14](#start-here--task-14).
+These are deferred Task 12 checks. See [Start here](#start-here--task-15)
+for current work.
 
 - Retry cancellation when a pick stays pending long enough to observe.
 - Check hosted play, live promotion and demotion, a direct transfer
@@ -1197,7 +1296,7 @@ parent. Auto chooses placement only.
   separate details panel at the upper right of the camera viewport.
   Keep Text HUD API out of the dependencies. The parent persists while valid.
   The sand-colored line tracks the existing 1,200-tick Measured lifetime.
-- Reload switches tools when both are available. In Measure, left-click
+- Reload cycles Measure → Loot → Ground. In Measure, left-click
   acts and right-click switches Parent and Measure. With a parent set,
   Shift + right-click cycles Auto, Fixed and Ground. A new parent resets
   placement to Auto. Ground has [its own controls](#step-4c--controls-and-hud).
@@ -1234,6 +1333,12 @@ which replaced `Feedback-03`. The example `3856055153` and probe
 
 ## Open player checks
 
+- **Task 14 multiplayer at phase closeout.** Check independent guest
+  delivery, clipboard and HUD privacy, marker replication, access loss
+  and reconnect. Try rapid wheel input on a slow server. Fable’s
+  simulation found that a second throttled request can wait 180
+  client updates for timeout. Test below about 0.67 server sim speed
+  before deciding on a change. Throttling stayed unchanged in Step 4.
 - **Deferred by Hendrik.** Check the Task 11 parent frame suggestion, hangar pivot,
   virtual helper removal and a real single-pin paste on a current build.
   Leave the retired batch checklist closed.

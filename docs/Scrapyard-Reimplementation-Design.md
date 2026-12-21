@@ -2217,20 +2217,20 @@ over 240 KiB is refused in full.
   ambiguous IDs with the mod ID and quote IDs containing spaces.
   See [inspecting XML](Content-XML.md#inspect-a-loaded-world).
 
-**Authoring commands.** The meter and chat support single measurements
-and Ground inspection. Loot and Processing remain planned.
+**Authoring commands.** The meter and chat support single measurements,
+loot rule authoring and Ground inspection. Processing preview remains planned.
 
 - **[SY Authoring Tool](Content-XML.md#use-the-sy-authoring-tool).**
   An admin can request one non-craftable meter with `/sy tool`.
   Creative admins can equip it directly. Hide the menu entry from
   non-admins and check permissions independently of possession.
-  Reload switches between Measure and Ground. In Measure, left-click
+  Reload cycles Measure → Loot → Ground → Measure. In Measure, left-click
   the parent in Parent mode, then each child in Measure. Right-click
   switches modes. Shift + RMB cycles Auto, Fixed and Ground for that
   parent. Chat and the tool share the selected parent. Support determines
   placement only. The strip shows the next action and the details
   panel shows the result. Re-equipping restores the mode without
-  repeating an action. Both tools pause during native grid paste.
+  repeating an action. All three tools pause during native grid paste.
 - **Measure** one piece relative to another. Exportable pairs return
   a paste-ready `Pinned` element. Fixed placement uses `Offset`, `Forward` and `Up`.
   Ground placement uses `OnGround="true"`, horizontal `Offset` and `Yaw`.
@@ -2326,9 +2326,30 @@ and Ground inspection. Loot and Processing remain planned.
   own markers. Movement of the
   selected piece hides the prediction until a fresh check. See
   [Preview a GroundOffset](Content-XML.md#preview-a-groundoffset).
-- **Loot authoring.** Copy a selector for the aimed block. Highlight
-  eligible inventory blocks and show where more than one rule matches.
-- **Processing preview.** Show which blocks would be removed or have
+- **[Loot authoring](Content-XML.md#check-loot-rules).** Right-click
+  cycles Inspect, Preview and Overlaps. Left-click acts on the aim.
+  The meter and `/sy loot` commands share the following operations.
+  - `inspect` copies one validated `<Block>` selector for the aimed
+    inventory block. An empty subtype gives a type-only selector.
+    Warn that it matches every subtype. Keep the warning outside XML.
+  - `preview [rules]` evaluates each rule against the same initial
+    candidates using the comparisons in §7. Count each inventory
+    block once per matching rule. Show unmatched blocks, single
+    matches and overlaps. An earlier rule may skip a block that a
+    later rule can pick. No preview reads items or rolls loot.
+  - Tracked pieces use their effective rules and include tracked
+    split parts. Report claimed grids separately. For an untracked
+    build choose rules with the wheel or name them in the command.
+    Check just the aimed mechanical group as unprocessed and unclaimed.
+  - Switching to Overlaps filters the retained scan to blocks matching
+    several rules. Keep the totals. A click or `overlaps [rules]`
+    requests a fresh scan. `clear` cancels Loot work independently
+    of the Measure parent, Ground draft and clipboard.
+  - Keep results private. Show handheld messages on the HUD and typed
+    messages in private chat. A visible result remains available while
+    valid. Release it after 3,600 consecutive hidden updates. See
+    [work limits and private delivery](Scrapyard-Implementation-Notes.md#work-limits-and-private-delivery).
+- **Processing preview (planned).** Show which blocks would be removed or have
   their inventories cleared. Inspect an unprocessed paste to see
   helper blocks that would already be gone from a spawned piece.
 - Reload content without restarting the session if supported (§12).

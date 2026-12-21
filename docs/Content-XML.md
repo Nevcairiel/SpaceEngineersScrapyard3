@@ -137,7 +137,8 @@ attach the grids. Auto chooses placement and keeps your chosen parent.
    inventory. Open **G → Character Tools**, put **SY Authoring Tool**
    on the toolbar and equip it. Creative admins can use the shortcut
    directly. The command gives you one meter and refuses a duplicate.
-2. If the title is **Ground**, use **Reload** to switch to **Measure**.
+2. Press **Reload** until the title is **Measure**. It cycles through
+   **Measure → [Loot](#check-loot-rules) → Ground → Measure**.
    In **Select Parent Grid**, aim at the parent and left-click.
    If the strip says **Measure Child Grid**, right-click first.
    Check the pale blue **Parent** label and the **[P] Parent** tag on the grid.
@@ -169,7 +170,7 @@ Selecting a new parent resets placement to Auto. If you see **No parent**,
 right-click to return to **Select Parent Grid** and select one.
 
 The separate **Ground** tool previews one piece's `GroundOffset`.
-Use **Measure** with **GROUND** placement for a child pin. Both tools
+Use **Measure** with **GROUND** placement for a child pin. All three tools
 pause during grid paste. After placement or dismissal, release the
 controls and wait for the action strip to return before clicking again.
 
@@ -186,7 +187,7 @@ adding a slot.
 
 ### Preview a GroundOffset
 
-Equip the meter and press **Reload** to switch to **Ground**. Aim at
+Equip the meter and press **Reload** until you reach **Ground**. Aim at
 the piece and left-click once. You can look away while adjusting it.
 
 - Turn the wheel to change **Draft** by 0.25 m per notch. Hold Shift
@@ -295,6 +296,110 @@ the new pivot. A positive minimum Y used to reduce hover can now
 place the tyres or body inside the ground. Check rectangular modded
 wheels even when unturned, since the pivot uses their shorter
 diameter. Scrapyard leaves existing XML unchanged.
+
+## Check loot rules
+
+As an admin, equip the [SY Authoring Tool](#use-the-sy-authoring-tool)
+and press **Reload** until you reach **Loot**. Right-click cycles
+**Inspect → Preview → Overlaps → Inspect**. Left-click acts on the
+block under the crosshair. You can also use chat without the meter.
+Handheld feedback appears on the HUD. Commands use private chat for
+messages and the same panel for scan results.
+
+### Copy a block selector
+
+In **Inspect**, aim at a block with an inventory and left-click, or
+type `/sy loot inspect`. You can do this before you have a rule set.
+After **Sent to clipboard**, paste into the intended `<Rule>` and check
+the result. A large-grid small cargo container gives this selector.
+
+```xml
+<Block Type="CargoContainer" Subtype="LargeBlockSmallContainer" />
+```
+
+The stock large-grid O₂/H₂ generator has an empty subtype. Inspect
+copies `<Block Type="OxygenGenerator" />`. The warning **Matches every
+subtype of this type** means the rule also covers the small-grid
+generator. The warning stays outside the XML. With handheld Inspect,
+the definition and warning stay on the HUD when you return from your
+editor. They clear on the next Loot action, mode change or exit from
+Loot. Typed Inspect sends the outcome and warning to private chat.
+
+Armour, an ambiguous hit or a missing block leaves the clipboard alone.
+If the grid changes during Inspect, aim again and retry. Even an edit
+elsewhere on the same grid can interrupt the copy.
+
+### Scan a build
+
+Switch to **Preview**. Aim at any block on the build, including armour.
+
+- For a **tracked spawn**, left-click. Scrapyard uses the piece’s
+  effective rules and includes its tracked split parts. The HUD shows
+  how many claimed grids were excluded. A wheel choice cannot override
+  the piece’s rules.
+- For an **untracked build**, scroll to choose **Loot rules**. Wait
+  for the selected name and position to appear, then left-click.
+  Scrolling alone never scans. The result is hypothetical. It covers
+  only the aimed mechanical group, assumes it is unclaimed and skips
+  prefab processing. Removing blocks or including other groups can
+  change the pool for `Count` or `Fraction`.
+
+While a paste scan is valid, click again to reuse its rules on the same
+group. To use them on a different paste, scroll **one notch** in either
+direction to reselect the last set, then click. Further notches change
+the set, even on the original paste. Cycle through Inspect to cancel
+browsing and return to the last valid scan.
+
+In chat, use `/sy loot preview` or `/sy loot overlaps` for a tracked
+piece. For a paste, name the set every time, for example
+`/sy loot preview ScrapyardExample/BasicLoot`. A unique short name
+also works. Quote names containing spaces. A conflicting name on a
+tracked piece is rejected.
+
+### Read the result
+
+Check **Aim** for the block you picked and **Match** for up to three
+matching rules and their containers. If **More** appears, run the
+same scan in chat for the full list of matches on that block.
+Each inventory block counts once, even with two inventories. Several
+matching selectors in one rule count once.
+
+| Marker | Matching rules |
+| --- | --- |
+| Dash | None |
+| Cyan plus | One |
+| Amber diamond | Two or more distinct rules |
+
+In the [example](../mods/ScrapyardExample/Scrapyard/Loot.xml), the
+large-grid small cargo container matches rule 1 and the small-grid
+small cargo container matches rule 2. Both get a plus. Right-click
+from Preview to **Overlaps** to show just the diamonds. The totals
+stay the same. A new click or typed preview runs a fresh scan.
+
+**Eligible** counts possible targets. An earlier rule may skip a
+block and leave it for a later one. Neither view rolls loot, reads
+items or changes inventories. **Cluster loot pending at scan** means
+the cluster still had work queued at that instant. It tells you
+nothing about whether a particular block received loot.
+
+Use the totals for large builds. At most eight rule rows and 48 markers
+fit in a result. **Omitted** reports missing rows or markers. Markers
+can also be off screen, too close together or behind a panel. If the
+client lacks the grids for the markers, move closer and scan again.
+
+Inspect allows up to 8,192 blocks and 1,000,000 cells in the aimed
+grid’s bounding box. Scans share those limits across up to 64 grids,
+adding their box volumes. Preview limits on rules and selectors apply
+only to authoring. An oversized set can still be used by the game.
+
+Putting the meter away hides the controls and leaves the result panel
+in place. A visible scan stays available while valid. After about a
+minute continuously hidden at normal simulation speed it clears
+silently. Browsing hides the previous scan. In spectator view the
+picker can disappear while the old scan stays visible. Edits or lost
+access can invalidate a result sooner. Use `/sy loot clear` to cancel
+Loot work and forget the scan without touching the clipboard, Measure
+parent or Ground draft.
 
 ## Inspect a loaded world
 

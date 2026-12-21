@@ -7519,6 +7519,116 @@ Bytes count the encoded direct reply. The guest probe score is unchanged.
 | B | queued | Adjust | 23 | 389.027/390.951/392.184 | 0 | 1447 | 20.98/22.862/22.923 | 24 |
 | B | queued | Copy | 25 | 422.453/424.736/424.752 | 893 | 1447 | 21.44/23.31/23.473 | 26 |
 
+## Phase 11 Task 14 — Loot rule authoring
+
+See [Check loot rules](Content-XML.md#check-loot-rules) for the controls
+and examples. The [plan](plans/2026-12-20-phase-11-task-14-loot-authoring.md)
+and [controls amendment](plans/2026-12-21-phase-11-task-14-loot-controls.md)
+landed in `f3b4a59` and `16a1a17`. Steps 1–4 landed in `4ff0d61`,
+`25d47bf`, `f926d9a` and `e5a156a`.
+
+### Selector and scope
+
+`LootRead` uses the server ray and exact cell check. It preflights
+`BlocksCount` and the grid bounds before enumeration. It avoids the
+full measurement snapshot because terminal block builders can include
+inventory contents. The picker reuses the aimed grid’s block listing.
+An armour hit can identify a piece for a scan. Its slim block must
+still be the same object at the minimum cell when the server replies.
+
+Inspect requires a live inventory block. Before copying, the client
+checks the grid, minimum cell, block entity and definition again,
+including on the host. A newer copy intent, lost access or loss of
+handheld focus can revoke permission. `LootSelector` strips the builder
+prefix, validates the selector and escapes XML attributes. Only a
+known empty subtype becomes a wildcard. A missing read or a fragment
+over 3,840 UTF-8 bytes fails. The clipboard helper returns no success
+flag. Only a paste verifies delivery.
+
+`LootScope` resolves a piece through the cluster table and
+`ValueResolver.LootFor`. It includes tracked split parts in queue
+order, watches excluded grids and checks both saved and live claims.
+An ownership event can fire during the owner read itself. Recheck
+eligibility before publishing. An NPC transfer that leaves eligibility
+unchanged can keep the scan. Reject pieces still spawning and groups
+that cross a piece boundary. A paste uses only the aimed mechanical
+group and a loaded set, without processing or claim exclusions.
+
+`LootEligibility` supplies the same type and subtype comparison to
+`LootRoll` and `LootTally`. The tally evaluates each rule independently
+on the original candidates. A block counts once per matching rule,
+even with several selectors or inventories. Keep original rule numbers
+across validation gaps. The roll can still give a later rule a block
+skipped by an earlier one. Sampling the cluster’s pending flag at
+publication neither advances the queue nor establishes a fill.
+
+### Work limits and private delivery
+
+`LootServer` shares the authoring pick throttle with Measure and Ground.
+It rotates through one job per update. Collection can start matching
+immediately. A separate turn verifies the hit and candidates before
+publication. The following limits apply to authoring.
+
+| Resource | Limit |
+| --- | --- |
+| Inspect | Aimed grid only, 8,192 blocks and 1,000,000 bounding-box cells |
+| Scan | Same aggregate limits over up to 64 grids |
+| Preview set | 256 rules and 4,096 selectors |
+| Matching | 65,536 comparisons per job, 4,096 per update. Charge all selectors for each distinct candidate definition, even on a short circuit |
+| Server | Eight active jobs with a 300-update deadline and eight retained scans |
+| Retained checks | 64 grids per update and up to eight candidate identities per scan per update |
+| Delivery | 4,096 bytes per packet, up to eight rule rows and 48 markers |
+
+Both direct host and guest use the private report protocol. Correlate
+replies with the connection and request ticket. Keep totals, aimed
+matches, scope and warnings even when optional rows and markers must
+be omitted. Fail if mandatory data cannot fit. Prioritize the aimed
+candidate, then overlaps, then other blocks in candidate order.
+`LootBinding` checks local identities and updates marker positions
+with grid motion. Block events invalidate watches. The rotating
+identity check can take 1,024 updates to catch a silent change on a
+full target. Inventory deposits and withdrawals do not invalidate it.
+
+### Picker and retained results
+
+Wheel requests use separate tickets. The client combines steps while
+one request is outstanding and spaces sends by six updates. The
+server accepts one per peer per four updates. A request times out
+after 180 client updates. Keep the last drawn key as a label and
+show loading after 15 updates. A fresh click requires the final
+choice to have been drawn. The wheel supplies a paste-only key.
+Reusing a key without scrolling requires the same live server watch,
+connection and group. Typed paste scans always require a name.
+
+The client sends a watch pulse every 300 updates. Confirmation renews
+the 1,200-update contact timeout without rescanning. Drawing the result
+resets a separate 3,600-update hidden timer. Showing only the picker
+does not. Spectator mode can suspend the picker while the old result
+is visible. Drawing, marker checks and the hidden timer use the same
+visibility test. Expiring an old scan leaves a newer choice intact.
+Explicit Clear cancels both. Handheld feedback stays on the HUD and
+typed messages stay in private chat, even for delayed replies.
+
+### Task 14 evidence
+
+The scratch records under `..\SY-Phase11-Work\Task14` distinguish
+simulations from game checks. Step 1 compared 500 generated cases
+with the old roll and an independent tally. Step 2 compared queue
+calls across 256 seeds with and without preview work. Step 3’s
+eight simulated guests finished in 136 updates at the comparison
+limit. That test used fake reads and excludes native group discovery,
+network transit and drawing.
+
+The [final run](plans/2026-12-15-phase-11-handoff.md#task-14-evidence)
+passed both schemas, 4,986 unit tests and 46 isolated game checks.
+The game verified wheel reselection, rescanning without chat, watch
+renewal and invalidation on edit. Nine deliberate regressions failed
+their targeted tests. All 1,617 focused tests passed after restoration.
+Hendrik reported an overall pass on **SY11 Loot Feedback Local**.
+There is no separate result for each checklist item or resolution.
+Independent guest privacy, replication, access changes, reconnect
+and rapid scrolling on a slow server remain for [phase closeout](plans/2026-12-15-phase-11-handoff.md#open-player-checks).
+
 ## Testing and tooling (design §13a)
 
 - The game's editor link: `VRage.Game.SessionComponents.MySessionComponentExtDebug` listens on

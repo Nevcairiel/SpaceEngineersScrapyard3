@@ -1,9 +1,11 @@
 # Phase 11, Task 14 — Loot rule authoring
 
-**20 December 2026 · Proposed for review.** This is the detailed plan
-for [Task 14](2026-12-14-phase-11-authoring-and-settings.md#task-14--loot-rule-authoring).
+**20 December 2026 · Approved by Hendrik in `f3b4a59`.** The
+[Step 4 amendment](2026-12-21-phase-11-task-14-loot-controls.md)
+landed in `16a1a17`. The final code landed in `e5a156a` and Hendrik
+confirmed the offline retest passed. See the [implementation and evidence](../Scrapyard-Implementation-Notes.md#phase-11-task-14--loot-rule-authoring)
+for the results of [Task 14](2026-12-14-phase-11-authoring-and-settings.md#task-14--loot-rule-authoring).
 Follow the [working agreement](2026-12-15-phase-11-handoff.md#working-agreement).
-Obtain Hendrik’s approval and commit the reviewed plan before coding.
 Leave the [parked rover investigation](2026-12-09-roadmap.md#parked-rover-selection-in-ground)
 for after release. Processing belongs to Task 15.
 
@@ -18,7 +20,7 @@ action. Preserve the Measure parent, placement and Ground draft.
 | Mode or command | Result |
 | --- | --- |
 | Inspect · `/sy loot inspect` | Copy one selector for the exact aimed inventory block. No rule set needed. |
-| Preview · `/sy loot preview [<rules>]` | Show every inventory candidate, match counts per rule and which blocks match none, one or several rules. |
+| Preview · `/sy loot preview [<rules>]` | Count all inventory candidates. Show matches by rule and markers for zero, one or several matches within the display limits. |
 | Overlaps · `/sy loot overlaps [<rules>]` | Show only blocks matched by at least two distinct rules. Keep the same totals and explain how many blocks the filter hides. |
 | `/sy loot clear` | Cancel pending Loot work, forget the preview and release its watches. Leave the clipboard and other tools’ selections alone. |
 
@@ -30,8 +32,10 @@ For a large-grid small cargo container, Inspect copies exactly
 
 **Hendrik’s decision, 20 December.** When the game reports an empty
 subtype, copy the type-only selector. Show **Matches every subtype of
-this type** with the result, including in chat. The warning stays out
-of the XML. Never turn a missing read, an invalid value or a long
+this type** with the result. Under the 21 December amendment handheld
+Inspect keeps the warning and definition on the HUD until another
+Loot action, mode change or exit. Typed Inspect uses private chat.
+Keep the warning outside XML. Never turn a missing read, an invalid value or a long
 subtype into a wildcard. Only Inspect can request a clipboard write.
 Reject invalid requests before touching the clipboard. The installed
 `MyClipboardHelper.SetClipboard` returns void. After it returns, say
@@ -40,17 +44,18 @@ and offer a fresh Inspect to retry. Keep the wildcard warning visible
 in either case.
 
 For a paste, aim at a block and run
-`/sy loot preview ScrapyardExample/BasicLoot`. Show the full resolved
+`/sy loot preview ScrapyardExample/BasicLoot`. Show the resolved
 key and **Hypothetical · aimed group only · unprocessed · assumed
 unclaimed**. Prefab processing can remove blocks and other mechanical
 groups can add candidates. Both can change the pool for `Count` or
-`Fraction`. A handheld preview of a paste without a chosen set
-explains the command. Remember the named set only for that live
-paste and connection while its preview is valid. Forget the choice on
-Clear, expiry, replacement, membership change or access loss. Never
-apply it to a new paste or to a tracked spawn.
-An omitted set in chat requires a tracked piece. A tracked preview
-uses its resolved set. Reject an explicit conflicting key.
+`Fraction`. In Preview or Overlaps, scroll to choose **Loot rules**
+and click after the final choice appears. After a valid paste scan,
+one notch explicitly reselects its key for any paste. Further notches
+change the set. A new choice wins even on the same paste. A click
+alone can reuse a key only on the same live group and connection.
+Keep a new wheel choice through expiry of an older scan. Clear
+cancels both. Typed paste scans always require a name. Tracked pieces
+use their effective set and reject conflicting typed keys.
 
 Changing between Preview and Overlaps immediately filters the existing
 snapshot. A new left-click or typed preview requests a fresh snapshot.
@@ -302,13 +307,14 @@ depending on these calls.
 3. Draw private markers against the correct grid-local block positions.
    Use different shapes and colours for zero, one and several matches.
    Prioritize the aimed inventory block and overlaps, then use stable
-   grid and cell order. Start with 48 markers, eight rule rows and
-   a 1,200-update lifetime. Show counts even when no markers survive
+   grid and cell order. Allow up to 48 markers and eight rule rows.
+   Show counts even when no markers survive
    the filter. Distinguish no overlaps, no inventory, no set, exclusions
    and unavailable replication. Keep paste scope and queue warnings
    visible even at the row cap. Keep the same retained markers across
-   filters. Changing view neither re-queries the world nor extends
-   expiry. Keep full match counts independent of the display cap.
+   filters. Filtering does not rescan. Drawing the result resets its
+   3,600-update hidden timer. The 1,200-update timeout guards server
+   contact. Keep full match counts independent of the display cap.
 4. Bind and verify identities locally before drawing. Follow rigid grid
    motion. Hide stale markers immediately on missing replication,
    block changes, access loss or a lost watch. Invalidate on the
@@ -321,6 +327,11 @@ depending on these calls.
    previews on disconnect, demotion, reset and unload.
 
 ## Acceptance and evidence
+
+The table records the planned coverage. See the [final run](2026-12-15-phase-11-handoff.md#task-14-evidence)
+and [offline retest](2026-12-15-phase-11-handoff.md#task-14-offline-retest)
+for recorded results. The overall player pass does not establish each
+individual case. Independent guest checks remain for phase closeout.
 
 | Check | Required evidence |
 | --- | --- |
