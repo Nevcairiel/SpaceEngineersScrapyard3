@@ -225,6 +225,14 @@ the piece and left-click once. You can look away while adjusting it.
 - Right-click to clear the trial or cancel a pending handheld request.
   Reload returns to Measure with its parent selection intact.
 
+**Check the final value on a spawned copy.** A pasted build has no
+definition, so Ground checks it with the default limits of 25° and 3 m,
+the build's own static state and its helper blocks. The **Frame** row
+says so. If the definition sets a lower `MaxSlope`, the spawner can
+refuse a slope that Ground accepts. Spawn the structure and select
+that copy to use its own limits. **Other groups respawn** means the
+prefab has groups that Ground does not show.
+
 The grey box encloses the live blocks in the selected mechanical
 group when the trial starts. The amber rectangle predicts the bottom
 of the placement on terrain before physics. A tracked definition
@@ -282,7 +290,10 @@ When you select a parent without `as`, the main grid's name can suggest
 a matching definition. A difference in static status alone needs no
 correction. If you change the parent after copying a pin, measure the
 child again. A plain child measurement uses the live build unless the
-mod tracks it.
+mod tracks it. If its name matches a definition with another pivot or
+facing, Measure warns and names the command to repeat, such as
+`/sy measure as "…"`. The pin already copied ignores that definition
+and can spawn the piece shifted or turned, so repeat the measurement.
 
 With `as`, the original controls can determine orientation. The box
 and pivot exclude blocks that processing removes. Nothing is deleted
