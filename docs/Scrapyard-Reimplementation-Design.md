@@ -2282,7 +2282,7 @@ loot rule authoring and Ground inspection.
     A detected grid or terrain overlap deeper than that band makes
     the column uncertain even when a lower surface is in range.
     Terrain support selects ground-relative placement. A grid floor or
-    vehicle bed selects exact placement relative to the chosen
+    vehicle bed selects fixed placement relative to the chosen
     parent. Chat explains the choice. Mixed or uncertain support keeps
     the parent and clipboard intact and prompts the author to use
     `/sy measure ground` or `/sy measure fixed`.
@@ -2318,6 +2318,16 @@ loot rule authoring and Ground inspection.
     Measure the child at rest. Fixed mode preserves its full relative
     pose. Ground mode preserves horizontal offset and yaw while the
     terrain determines height and tilt.
+  - *[Clipboard precision](Content-XML.md#precision-of-copied-pins).*
+    Validate the full pin first. Only the client tries a shorter copy
+    for chat and handheld Measure. Use up to three decimal places for
+    offsets and four for direction components and yaw. Reconstruct the
+    placement with the content reader and planner. Allow 1 mm per
+    offset component. For Fixed pins, limit total rotation and local
+    heading changes to 0.005° each and preserve the choice of heading
+    axis near vertical. Keep the existing Ground yaw check. Fall back
+    to the full XML if any check fails or the text is no shorter.
+    Measurements, network values and `GroundOffset` remain unchanged.
 - **show:** print an item's final values and where each came from (item, profile, mod defaults
   or engine default)
 - **[Single measurements](Content-XML.md#measure-an-original-build).**

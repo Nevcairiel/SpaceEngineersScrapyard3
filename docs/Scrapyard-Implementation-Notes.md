@@ -7212,7 +7212,9 @@ keeps the verified parent available for retry.
 
 The comparison allows 20 mm for pivot and lift differences. Task 10b
 saw up to 16.5 mm of movement in matched live rover trials. This is
-a warning threshold. The exported numbers retain full precision.
+a warning threshold. The measurement retains full precision.
+[Task 16](#phase-11-task-16--measure-clipboard-precision) can shorten
+the XML copied to the clipboard.
 A fixed result ignores lift on both sides, including automatic fixed.
 A later ground measurement refreshes both frames. A static flag by
 itself does not trigger a suggestion. Skip suggestions over 1,024 UTF-8 bytes.
@@ -7694,6 +7696,55 @@ found that a click during the cooldown could cancel a report. The
 fix passed 44 independent host and guest simulations covering 0–21
 elapsed updates. A one-tick error failed at 17 on both paths. Astra
 approved the recheck. These simulations do not verify a real paste.
+
+## Phase 11 Task 16 — Measure clipboard precision
+
+The [precision amendment](plans/2026-12-21-phase-11-task-16-pin-precision.md)
+landed in `ef393a3` and the implementation and tests in `a7580c2`.
+After a successful exact export, `MeasureClient` asks `PinXml.Clipboard`
+for the [shorter text](Content-XML.md#precision-of-copied-pins).
+It rounds the original doubles with midpoint ties to even, prints
+invariant decimals and wraps a rounded yaw of 360° to zero. The
+exact placement and its XML stay together. The server, protocol,
+preview and separate Ground tool keep their previous precision.
+
+The client reads the proposed pin with `DefinitionBuilder.Pinned`.
+Each stored offset must be within 1 mm. Ground keeps the `1e-5`
+unit heading direction check. Fixed uses `PlanJob.Local` and checks
+the combined rotation across all three axes. Both rotation and the
+shortest change in `PinnedTurn` must stay within 0.005°. Switching
+between Forward and Up near vertical also forces a complete fallback.
+The live check covers the local frame. The exact API still checks
+ancestor-relative heading when supplied with a standing ancestor.
+
+### Precision replay and verification
+
+Evidence is under `..\SY-Phase11-Work\Task16`. In the first replay
+(`Local`), Hendrik confirmed tool switching and remapped Reload.
+The moved truck and its settled replay differed by 0.306 mm in 3D
+and 0.000039° in heading. These differences include settling.
+
+On the revised core, Hendrik pasted Fixed truck and wheelbarrow pins
+and a Ground pin with yaw 359.9979° in `SY11 Pin Precision Local`
+on client `01_211_019`. Only the disposable hangar’s direct truck
+slot changed. Hangar B looked correct and its Fixed paste matched
+the moved truck’s XML byte for byte. This establishes agreement at
+the exported precision. The separate seed 110 flat-terrain planner
+check found a 0.000216 mm position error and identical axes before
+physics. The actual site’s pre-physics pose was not recorded.
+See `PrecisionFinal\Local` for the pins, logs and single-slot diff.
+
+Fable’s review led to test-only refinements. The in-game delivery
+check reloads the captured clipboard as a slot and checks the pose
+independently of the formatter. All 269 core files matched the player
+build. See `PrecisionRefinements\verified.log` and
+`PrecisionRefinements\Suite-20261221-154702`. Both schemas and
+5,038 unit tests passed. Run `2026-12-21T14:47:45.1114646Z` ended
+with `NEXT passed=40 failed=0` and reload `2026-12-21T14:51:11.9288005Z`
+with `DONE passed=46 failed=0` and `RESULT: passed`. Keen logged
+no errors. Torch recorded the two known Workshop metadata HTTP 400s.
+Tests caught all 11 deliberate regressions. All 215 focused checks
+passed after restoration. Astra approved the final results.
 
 ## Testing and tooling (design §13a)
 

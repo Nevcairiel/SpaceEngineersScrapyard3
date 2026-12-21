@@ -185,6 +185,32 @@ to choose a placement and retry. Type `/sy measure` for contact counts.
 split the embedded group into a separate prefab and remeasure before
 adding a slot.
 
+### Precision of copied pins
+
+The tool and `/sy measure` copy the same `<Pinned>` format. Measure
+tries three decimal places for offsets in metres and four for
+`Forward`, `Up` and `Yaw`. It drops trailing zeros. For example, a
+truck turned a quarter turn to the left produced this pin.
+
+```xml
+<Pinned>
+  <Offset x="-1.692" y="2.5" z="9.201" />
+  <Forward x="-1" y="0" z="0" />
+  <Up x="0" y="1" z="0" />
+</Pinned>
+```
+
+**Keep any extra digits.** Measure checks how the game will read the
+shorter pin. If it would lose too much precision or save no space,
+Measure silently copies the original XML. The shorter form allows
+up to 1 mm of error per offset axis. For Fixed pins, both rotation
+and heading must stay within 0.005° of the measurement.
+
+If the parent is itself pinned at a tilt, check the whole assembly
+after spawning. Measure checks heading in the chosen parent’s frame.
+A small change can turn a ground placement farther down the chain,
+especially when the piece points nearly straight up or down.
+
 ### Preview a GroundOffset
 
 Equip the meter and press **Reload** until you reach **Ground**. Aim at
@@ -238,7 +264,7 @@ For an exact starting value, aim and type `/sy ground -1.75`. Use
 The meter and chat share the selected parent. Aim at it and run
 `/sy measure parent`, then click children in Measure or use `/sy measure`.
 A typed `fixed` or `ground` applies to that command alone. Use chat
-for exact rotation values and named overrides. While typing you can
+for rotation details and named overrides. While typing you can
 still see the panels. Mouse clicks resume after closing chat.
 
 If a loaded definition supplies a pivot, orientation, footprint or
@@ -274,7 +300,8 @@ order works. A hand-built vehicle needs no prior Scrapyard spawn.
 
 Small differences in suspension height are normal. The saved frame
 comparison warns about pivot shifts over 20 mm. It also checks ground
-lift for ground placement. These warnings do not round the pin values.
+lift for ground placement. These warnings are independent of
+[clipboard rounding](#precision-of-copied-pins).
 
 With a fixed pin, spinning a wheel about the same axle and hub leaves
 the chassis in place. This also applies when you select a truck as

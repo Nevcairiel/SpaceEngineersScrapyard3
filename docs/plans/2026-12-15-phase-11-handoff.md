@@ -1,23 +1,29 @@
 # Scrapyard handoff — Phase 11
 
-**21 December 2026 · Phase 11 · Task 14 closed. Next is Task 16.**
+**21 December 2026 · Phase 11 · Task 16 in progress. Both hangar replays passed.**
 
 ## Start here — Task 16
 
-Run `git status -sb` and `git log -6 --oneline` on `master`. Task 14
-code and tests landed in `e5a156a` and documentation in `d12898f`.
-Hendrik confirmed the [offline retest](#task-14-offline-retest) passed.
-That player pass predates the [review fixes](../Scrapyard-Implementation-Notes.md#phase-11-review-fixes)
-in `3921e89`. Astra approved the recheck. The [final run](../Scrapyard-Implementation-Notes.md#review-fix-evidence)
-passed 5,015 unit tests and 46 isolated game checks. No new player
-package was published. Use the corrected build for Task 16.
+Run `git status -sb` and `git log -6 --oneline` on `master`. Follow
+the [acceptance plan](2026-12-21-phase-11-task-16-acceptance.md)
+in `4947574` and the [precision amendment](2026-12-21-phase-11-task-16-pin-precision.md)
+in `ef393a3`. Use `a7580c2` for remaining checks. The [precision
+results](../Scrapyard-Implementation-Notes.md#precision-replay-and-verification)
+cover the offline Fixed and Ground pin pastes, the rounded truck replay,
+5,038 unit tests and 46 isolated game cases. No new Workshop upload.
+
+Continue with [support, reference and display checks](2026-12-21-phase-11-task-16-acceptance.md#support-reference-and-display-checks).
+In `SY11 Pin Precision Local` the disposable example still has the
+moved truck pin. Use the truck as Parent and measure the wheelbarrow
+in its bed. Confirm duplicate tool refusal and selection cleanup on
+reload when available. Keep [two-player checks](2026-12-21-phase-11-task-16-acceptance.md#two-player-checks)
+separate from the one-account run.
 
 Hendrik moved Task 15, the [optional prefab processing preview](2026-12-09-roadmap.md#optional-prefab-processing-preview),
 to the post-release backlog. Continue with
 [Task 16 — stock-client acceptance and closeout](2026-12-14-phase-11-authoring-and-settings.md#task-16--stock-client-acceptance-and-closeout).
-Plan the remaining checks for Measure, Loot and Ground, settings and
-diagnostics against the [open player checks](#open-player-checks)
-and prior evidence. Follow the [working agreement](#working-agreement).
+Use the [open player checks](#open-player-checks) and follow the
+[working agreement](#working-agreement).
 
 Hendrik accepted the [parked rover limitation](2026-12-09-roadmap.md#parked-rover-selection-in-ground)
 for release and deferred further investigation. Step 4f results landed
@@ -1340,8 +1346,9 @@ which replaced `Feedback-03`. The example `3856055153` and probe
   and programmable blocks. Compare with a similar armour build. Record
   server cost separately from rendering and network time. Loot uses
   `LootRead` and skips the terminal builder reads in `GridSnapshot.ReadBlock`.
-- **Review fixes.** Check actual pastes from Measure and Ground and
-  the private `/sy ground copy` message. With a delayed report,
+- **Review fixes.** Measure pastes passed offline. Check the separate
+  Ground tool’s attribute paste and private `/sy ground copy` message.
+  With a delayed report,
   verify an accepted copy takes priority and Ground Refresh leaves
   the report alone. Check all three tools on live demotion.
 - **Task 14 multiplayer at phase closeout.** Check independent guest
