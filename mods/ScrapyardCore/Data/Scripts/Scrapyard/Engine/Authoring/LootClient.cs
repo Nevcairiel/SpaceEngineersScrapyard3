@@ -79,6 +79,7 @@ namespace Scrapyard.Engine.Authoring
             ExitLoot();
             Cancel();
             Hide();
+            _lastRules = null;
             _nextPick = 0;
         }
 
@@ -197,6 +198,7 @@ namespace Scrapyard.Engine.Authoring
             if (action == LootOperation.Clear)
             {
                 Controls?.CancelLootInput();
+                _lastRules = null;
                 Request(action);
                 _display("Loot preview cleared.");
                 return;
@@ -327,6 +329,7 @@ namespace Scrapyard.Engine.Authoring
                     _viewHandheld = _handheld;
                     View = reply.View;
                     View.Handheld = _handheld;
+                    if (View.Paste) _lastRules = View.Key;
                     _shown = q;
                     _pulse = _confirmed = 0;
                     _nextPulse = _tick + LootLimits.PulseInterval;

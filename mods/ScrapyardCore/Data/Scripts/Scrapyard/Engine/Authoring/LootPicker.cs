@@ -22,6 +22,8 @@ namespace Scrapyard.Engine.Authoring
         private long _showLoadingAt;
         private long _browseNumber, _nextBrowse, _browseDeadline, _feedbackUntil;
         private string _anchor;
+        // The rules of the last paste scan. Only the wheel starts here, a click never uses them.
+        private string _lastRules;
         private int _steps;
         private bool _queued;
         private LootChoice _displayed, _rollback;
@@ -75,8 +77,8 @@ namespace Scrapyard.Engine.Authoring
             if (!Browsing)
             {
                 // Consume the opening notch even when the batch immediately reverses.
-                bool reopen = View != null && View.Paste;
-                _anchor = reopen ? View.Key : "";
+                bool reopen = _lastRules != null;
+                _anchor = _lastRules ?? "";
                 steps -= first;
                 if (!reopen && first < 0) steps--;
             }

@@ -574,7 +574,7 @@ namespace Scrapyard.UnitTests.Authoring
         }
 
         [Fact]
-        public void RefusedClickOnAnotherPasteForgetsTheOldKey()
+        public void ClickNeverCarriesRulesToAnotherPasteButTheWheelStartsAtThem()
         {
             Meter();
             ChatLoot(" preview Theme");
@@ -582,10 +582,127 @@ namespace Scrapyard.UnitTests.Authoring
             _nextHit = 20;
             Button(Left);
             TickLoot(20);
+            Assert.Null(_viewer.View);
             Assert.Contains("Scroll", Paint());
             StepWheel();
-            Assert.Contains(_basic.Key, Paint());
+            Assert.Contains("Root/Theme 2/2", Paint());
             Assert.Empty(_lines);
+        }
+
+        [Theory]
+        [InlineData(120, "Root/Theme")]
+        [InlineData(-120, "Root/Theme")]
+        [InlineData(240, "Root/Basic")]
+        public void EditedPasteReopensTheWheelAtItsLastRules(int units, string key)
+        {
+            Meter();
+            ChatLoot(" preview Theme");
+            TickLoot(20);
+            _read.Current = false;
+            TickLoot(20);
+            Assert.Null(_viewer.View);
+            StepWheel(units);
+            Assert.Contains(key, Paint());
+            _read.Current = true;
+            Button(Left);
+            TickLoot(2);
+            Assert.Equal(key, _viewer.View.Key);
+        }
+
+        [Theory]
+        [InlineData("clear")]
+        [InlineData("connection")]
+        [InlineData("access")]
+        public void LastPasteRulesAreForgotten(string cause)
+        {
+            Meter(false);
+            Button(Reload);
+            Button(Right);
+            SendLoot(LootOperation.Preview, "Theme");
+            TickLoot(2);
+            _viewer.Receive(_answers.Last(), true);
+            Assert.Equal("Root/Theme", _viewer.View.Key);
+            if (cause == "clear") ChatLoot(" clear");
+            else if (cause == "connection") _world.Peer = new Scrapyard.Engine.Reports.ReportPeer(Guid.NewGuid());
+            else _world.Denied = true;
+            TickLoot(20);
+            Assert.Null(_viewer.View);
+            _world.Denied = false;
+            _tool.Presented(true);
+            if (_tool.Active != AuthorTool.Loot)
+            {
+                Button(Reload);
+                Button(Right);
+            }
+            StepWheel();
+            ExchangeBrowse();
+            Assert.Equal("Root/Basic", _viewer.Choice.Key);
+        }
+
+        [Theory]
+        [InlineData("unequip")]
+        [InlineData("switch")]
+        [InlineData("inspect")]
+        public void LastPasteRulesOutliveLeavingTheScanMode(string how)
+        {
+            Meter();
+            ChatLoot(" preview Theme");
+            TickLoot(20);
+            _read.Current = false;
+            TickLoot(20);
+            Assert.Null(_viewer.View);
+            if (how == "unequip")
+            {
+                var item = _focus.Item;
+                _focus.Item = null;
+                _client.Update();
+                _focus.Item = item;
+                _client.Update();
+            }
+            else if (how == "switch")
+            {
+                Button(Reload);
+                Assert.NotEqual(AuthorTool.Loot, _tool.Active);
+                while (_tool.Active != AuthorTool.Loot) Button(Reload);
+            }
+            else for (int i = 0; i < 3; i++) Button(Right);
+            StepWheel();
+            Assert.Contains("Root/Theme 2/2", Paint());
+        }
+
+        [Fact]
+        public void TrackedScanKeepsTheLastPasteRules()
+        {
+            Meter(tracked: true);
+            _read.Hit = Block(20, 120);
+            ChatLoot(" preview Basic");
+            TickLoot(22);
+            Assert.True(_viewer.View.Paste);
+            StepWheel(240);
+            Paint();
+            Button(Left);
+            TickLoot(22);
+            Assert.False(_viewer.View.Paste);
+            Assert.Equal("Root/Theme", _viewer.View.Key);
+            // Without the paste's rules this direction would open at the last set.
+            StepWheel(-120);
+            Assert.Contains("Root/Basic 1/2", Paint());
+        }
+
+        [Fact]
+        public void TrackedRulesNeverBecomeTheWheelsStartingPoint()
+        {
+            Meter(tracked: true);
+            Button(Reload);
+            Button(Right);
+            Button(Left);
+            TickLoot(20);
+            Assert.Equal("Root/Theme", _viewer.View.Key);
+            _read.Current = false;
+            TickLoot(20);
+            Assert.Null(_viewer.View);
+            StepWheel();
+            Assert.Contains("Root/Basic 1/2", Paint());
         }
 
         [Fact]
