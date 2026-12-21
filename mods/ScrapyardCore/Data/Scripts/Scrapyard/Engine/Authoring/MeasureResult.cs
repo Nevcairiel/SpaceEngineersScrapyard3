@@ -57,6 +57,9 @@ namespace Scrapyard.Engine.Authoring
             Problem == FrameProblem.Pivot ? "Pivot outside bounds. Check pivot axes." :
             Problem == FrameProblem.Other ? "Check the live frame before exporting." : null;
         public bool Part => Source == FrameSource.PrefabGroup;
+        // The definition to measure this build with again: the one in use, or the one its name suggests.
+        internal string Definition => Check?.Suggestion == true ? Check.Hint :
+            Source == FrameSource.LiveOverride ? Key : null;
 
         public static MeasureRole Capture(LivePiece piece)
         {

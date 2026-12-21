@@ -163,7 +163,6 @@ namespace Scrapyard.Engine.Authoring
             if (q == null) return;
             if (!q.Child) Forget(true);
             _pending = null;
-            Last = null;
             if (Refresh()) Reject(q, _toolRequest, error, retry: true);
         }
 
@@ -175,7 +174,11 @@ namespace Scrapyard.Engine.Authoring
 
         internal void Pick(MeasureAction action) => Begin(action, null, null, true);
 
-        private void Begin(MeasureAction action, string use, string syntax, bool tool)
+        // Measure the same build again with its definition. The server refuses any other grid.
+        internal void Apply(MeasureAction action, MeasureRole role) =>
+            Begin(action, role.Definition, null, true, role.Reference);
+
+        private void Begin(MeasureAction action, string use, string syntax, bool tool, long expect = 0)
         {
             if (_closed) return;
             long revision = Revision;
@@ -192,12 +195,15 @@ namespace Scrapyard.Engine.Authoring
             }
             if (_pending != null && !_pending.Child) Forget(true);
             _pending = null;
-            Last = null;
+            // An applied definition comes from the child on show. Keep it for another try, longer
+            // than a reply and its error take. Setting it aside would lose a split of its grid.
+            if (expect != 0 && action != MeasureAction.From) _preview = _tick + PreviewTicks;
+            else Last = null;
             revision = ++Revision;
             Controls?.ClearFeedback();
             _accessUntil = 0;
             _quiet = false;
-            var q = new MeasureRequest { Action = action, Use = use,
+            var q = new MeasureRequest { Action = action, Use = use, Expect = expect,
                 Id = Guid.NewGuid(), Connection = _key, Number = ++_number };
             if (q.Child) _cancelReport();
             if (_current == null || _local == null && _key == Guid.Empty)
@@ -379,7 +385,7 @@ namespace Scrapyard.Engine.Authoring
                 catch (Exception)
                 {
                     if (Last != result || revision != Revision || !Refresh()) return;
-                    Last = null;
+                    if (q.Expect == 0) Last = null;
                     Reject(q, tool, MeasureError.Clipboard);
                     return;
                 }

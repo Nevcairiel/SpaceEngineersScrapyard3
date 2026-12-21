@@ -268,9 +268,11 @@ namespace Scrapyard.UnitTests.Authoring
             return _answers[before];
         }
 
-        protected void Click()
+        protected void Click() => Click(Left);
+
+        protected void Click(ToolButtons buttons)
         {
-            Press(Left);
+            Press(buttons);
             if (!_direct) _client.Receive(Answer(), true);
             Advance(ToolControls.PickSpacing - 1);
         }

@@ -48,7 +48,7 @@ namespace Scrapyard.Engine.Authoring
         // for a reply path that is faster for the second packet than for the first.
         public const int PickSpacing = MeasureServer.PickWindow + 3;
 
-        private enum Press { None, Pick, Toggle, Placement, Switch, LootPick }
+        private enum Press { None, Pick, Apply, Toggle, Placement, Switch, LootPick }
         private readonly MeasureClient _client;
         private readonly Func<ToolFocus> _focus;
         private readonly bool _allowGround;
@@ -76,6 +76,7 @@ namespace Scrapyard.Engine.Authoring
         private long _nextPick, _generation, _revision;
         private Press _press;
         private MeasureAction _action;
+        private MeasureRole _applied;
         private ToolPending _waiting;
         private int _drawnBinding;
 
@@ -151,6 +152,8 @@ namespace Scrapyard.Engine.Authoring
 
         public bool Switching => Loot != null || _allowGround && _ground != null;
         public bool Child => _child;
+        // The build on show that a click in this mode replaces.
+        private MeasureRole Shown => Child ? _client.Last?.Measured : _client.From;
         public MeasureAction Placement { get; private set; } = MeasureAction.Auto;
         private const int ErrorTicks = 300, CopyTicks = 180;
         private long _until;
@@ -478,7 +481,8 @@ namespace Scrapyard.Engine.Authoring
                 if (Child && (revision != _client.Revision || _client.Tick + 1 < _nextPick)) return;
                 _action = Child ? Placement : MeasureAction.From;
                 if (Child) _retireCopies?.Invoke();
-                _press = Press.Pick;
+                _applied = buttons.Shift && Shown?.Definition != null ? Shown : null;
+                _press = _applied == null ? Press.Pick : Press.Apply;
             }
         }
 
@@ -531,9 +535,13 @@ namespace Scrapyard.Engine.Authoring
                         Placement == MeasureAction.Fixed ? MeasureAction.Ground : MeasureAction.Auto;
                     break;
                 case Press.Pick:
-                    if (_client.Tick < _nextPick) return;
+                case Press.Apply:
+                    // A build withdrawn since the press takes its definition with it. Its
+                    // live measurement is not what the author asked for.
+                    if (_client.Tick < _nextPick || press == Press.Apply && _applied != Shown) return;
                     _nextPick = _client.Tick + PickSpacing;
-                    _client.Pick(_action);
+                    if (press == Press.Apply) _client.Apply(_action, _applied);
+                    else _client.Pick(_action);
                     break;
             }
         }
