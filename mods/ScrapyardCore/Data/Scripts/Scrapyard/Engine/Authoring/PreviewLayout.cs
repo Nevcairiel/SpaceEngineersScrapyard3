@@ -112,7 +112,7 @@ namespace Scrapyard.Engine.Authoring
         public bool DrawDetails(IPreviewCanvas canvas, PreviewLabels labels, bool child, bool ready, bool relative)
         {
             if (!labels.Fit(canvas, _width, _size.Y, ready, relative)) return false;
-            // An open panel says all of this itself. Only the tags need the fit above.
+            // With a panel open, only the tags are drawn. They need the fit above.
             if (_details.Width > 0) return ready;
             float left = _size.X - _width - 10;
             foreach (string line in labels.Lines)
