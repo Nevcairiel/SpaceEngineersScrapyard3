@@ -55,6 +55,9 @@ namespace Scrapyard.Engine.Content
             }
         }
 
+        /// <summary>Whether the themes were checked for an owner in this world. For the tests.</summary>
+        public bool OwnersChecked;
+
         /// <summary>How many prefabs were read to measure the structures.</summary>
         public int PrefabsRead;
 

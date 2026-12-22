@@ -32,6 +32,17 @@ namespace Scrapyard.UnitTests.Spawning
         }
 
         [Fact]
+        public void TheRegistryKnowsWhetherItsOwnersWereChecked()
+        {
+            ContentRegistry registry = Load(Pool + Theme("Farm", "SCRAP"));
+            Assert.False(registry.OwnersChecked);
+
+            OwnerCheck.Apply(registry, _factions);
+
+            Assert.True(registry.OwnersChecked);
+        }
+
+        [Fact]
         public void AThemeWhoseOwnerIsMissingIsDisabledWithAnError()
         {
             ContentRegistry registry = Load(Pool + Theme("Farm", "SCRAP") + Theme("Works", "NOPE"));

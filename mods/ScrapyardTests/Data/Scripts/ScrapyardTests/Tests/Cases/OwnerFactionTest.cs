@@ -46,6 +46,8 @@ namespace Scrapyard.Tests.Cases
 
             // The session ran the check before the first tick.
             ContentRegistry session = ScrapyardSession.Content;
+            if (!session.OwnersChecked)
+                return "the session did not check the owners of its themes";
             foreach (string theme in Themes)
             {
                 if (!session.Themes.ContainsKey(theme))
@@ -53,6 +55,8 @@ namespace Scrapyard.Tests.Cases
             }
 
             ContentRegistry fresh = ContentLoader.Load(new GameContentFiles(), new GameData(ScrapyardSession.Prefabs));
+            if (fresh.OwnersChecked)
+                return "content counts as checked before the check";
             fresh.Themes[Themes[1]].Owner = "NOPE";
             OwnerCheck.Apply(fresh, factions);
             if (fresh.Themes.ContainsKey(Themes[1]))

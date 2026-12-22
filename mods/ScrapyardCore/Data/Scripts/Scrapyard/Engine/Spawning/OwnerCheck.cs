@@ -49,6 +49,7 @@ namespace Scrapyard.Engine.Spawning
 
             foreach (ThemeDef theme in disabled)
                 registry.RemoveTheme(theme);
+            registry.OwnersChecked = true;
         }
     }
 }
