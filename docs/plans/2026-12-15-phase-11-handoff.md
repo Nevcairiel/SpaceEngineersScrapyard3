@@ -11,7 +11,7 @@ Finished tasks and their evidence are in the
 Run `git status -sb` and `git log -6 --oneline` on `master`. Follow
 the [acceptance plan](2026-12-21-phase-11-task-16-acceptance.md)
 in `4947574` and the [precision amendment](2026-12-21-phase-11-task-16-pin-precision.md)
-in `ef393a3`. No new Workshop upload. Test in this order:
+in `ef393a3`. Test in this order:
 
 | | Check | World | Ready |
 | --- | --- | --- | --- |
@@ -130,8 +130,15 @@ Every pick on a station with 1,152 terminal blocks lengthened a frame, by
 
 ### 5. What Opus prepares next
 
-- The package for the [dedicated walkthrough](2026-12-21-phase-11-task-16-acceptance.md#dedicated-walkthrough-with-one-account).
-  Hendrik approves the exact package before any upload.
+- **Uploaded on 22 December 2026.** Hendrik approved core `63e4d7d` for the
+  Unlisted item `3856055120`, 269 files. It replaced `Meter-16`. Steam
+  confirmed the update and the visibility. The manifest's SHA-256 is
+  `DD918C11936192974880F19ADBCD35FF9DA11A33EF367FA5C767A5CE894174B3`. The
+  package is in `..\SY-Phase11-Work\Task16\Dedicated`. The example and the
+  probe are unchanged. The example equals the repository, apart from the
+  editor schema and an empty placeholder.
+- **Next:** set up `SY-Torch-Player` for the [dedicated walkthrough](2026-12-21-phase-11-task-16-acceptance.md#dedicated-walkthrough-with-one-account).
+  First check that server and client download exactly these files.
 - The [final suite and phase review](2026-12-21-phase-11-task-16-acceptance.md#final-suite-and-phase-decision).
 
 Keep the [two-player checks](2026-12-21-phase-11-task-16-acceptance.md#two-player-checks)
@@ -312,6 +319,15 @@ the reply can be observed in flight. Offline picks complete synchronously.
   Verify C and B, hidden motion, reconnect, private results, timings
   to usable display and a real clipboard paste. Loopback and the
   diagnostic probe cannot establish these results.
+
+## Work folder
+
+On 22 December 2026 the copies of the repository and the build output of
+finished tasks were deleted from `..\SY-Phase11-Work`, 17 GB in 455,000
+files. Whatever no commit holds is in `CleanedCopies.zip` there, under its old
+path. `README.txt` next to it explains the archive. `Task16`,
+`ProjectReviewFixes` and all evidence outside the copies stay until the phase
+is closed.
 
 ## Before public release
 
