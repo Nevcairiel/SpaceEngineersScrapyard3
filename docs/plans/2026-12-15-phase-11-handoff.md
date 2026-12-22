@@ -1,7 +1,7 @@
 # Scrapyard handoff — Phase 11
 
-**22 December 2026 · Task 16 continues with the dedicated run. All offline
-player checks have passed.**
+**22 December 2026 · The dedicated run with one account has passed. Task 16
+continues with the clipboard order and the final suite.**
 
 Finished tasks and their evidence are in the
 [archive](2026-12-21-phase-11-handoff-archive.md).
@@ -19,7 +19,7 @@ in `ef393a3`. Test in this order:
 | 2 | [Cockpit and camera picks](#2-cockpit-and-camera-picks) | **SY11 Pin Precision Local** | Passed on 22 December 2026 |
 | 3 | [Display, input, Ground and Loot](#3-display-input-ground-and-loot) | **SY11 Project Review Local** | Passed on 22 December 2026 |
 | 4 | [Pick timings and terminal reads](#4-pick-timings-and-terminal-reads) | **SY11 Pick Timing Local**, **SY11 Pick Check Local**, **SY11 Project Review Local** | Passed on 22 December 2026 |
-| 5 | [Dedicated run, final suite](#5-what-opus-prepares-next) | Separate | Run 1 of 8 passed, final suite after the last one |
+| 5 | [Dedicated run, final suite](#5-what-opus-prepares-next) | Separate | All 8 runs passed on 22 December 2026, clipboard order and final suite open |
 
 ### 1. Copied hangar
 
@@ -175,11 +175,12 @@ Every pick on a station with 1,152 terminal blocks lengthened a frame, by
   `D505A91ABCDCF817FF7ED533875EC9648FAF8EC8D0059BFCFBB47DD0936FFCA8`. Steam
   confirmed the update and the visibility. The server downloaded 269 of 269
   files. The example is unchanged.
-- **Next:** run 6 on core `979c636`, the last one of the
-  [dedicated walkthrough](2026-12-21-phase-11-task-16-acceptance.md#dedicated-walkthrough-with-one-account).
-  It also repeats the check out of range. Hendrik's steps are in
-  `Player-checks.md` in `..\SY-Phase11-Work\Task16\Dedicated`, the server
-  helper is `Server.ps1` there.
+- **Run 6 passed** on 22 December 2026 on core `979c636`. Demotion takes the
+  strip, panels and outlines away with each of the three tools in hand, and
+  promotion brings the tool back without the old selections. The notices out
+  of range show as described. See `walk6-results.md` there. This completes the
+  [dedicated walkthrough](2026-12-21-phase-11-task-16-acceptance.md#dedicated-walkthrough-with-one-account)
+  apart from the clipboard order below.
 - **Live demotion has a control.** Torch's window has Promote and Demote
   buttons. They refuse an Owner, and the game makes an Owner of every admin
   in the server configuration. **SY11 Walk Role** therefore keeps the admin
@@ -340,7 +341,7 @@ the reply can be observed in flight. Offline picks complete synchronously.
   `/sy ground copy` [passed](#3-display-input-ground-and-loot) offline.
   With a delayed report,
   verify an accepted copy takes priority and Ground Refresh leaves
-  the report alone. Check all three tools on live demotion.
+  the report alone. All three tools passed the live demotion in run 6.
 - **Task 14 multiplayer at phase closeout.** Check independent guest
   delivery, clipboard and HUD privacy, marker replication, access loss
   and reconnect. Try rapid wheel input on a slow server. Fable’s
@@ -354,8 +355,8 @@ the reply can be observed in flight. Offline picks complete synchronously.
   [passed](#3-display-input-ground-and-loot). Check the alert on an
   observable clipboard failure and measure real rendering cost.
 - **Picking and access.** [Cockpit and camera picks](#2-cockpit-and-camera-picks)
-  passed offline. Test live demotion and promotion. Only a
-  non-admin rejoin after restart has been verified for loss of access.
+  passed offline. Live demotion and promotion passed in run 6, a restart
+  without admin rights in run 8.
 - **When two players are available.** Check privacy, independent online
   host and guest selections, discovery and respawn. Live EOS and
   multi-user load remain open. See [signals](../Scrapyard-Implementation-Notes.md#phase-11-task-5-live-signals)
