@@ -1,7 +1,7 @@
 # Scrapyard handoff — Phase 11
 
 **22 December 2026 · The dedicated run with one account has passed. Task 16
-continues with the clipboard order and the final suite.**
+continues with the Phase 10 comparison, the final suite and the phase review.**
 
 Finished tasks and their evidence are in the
 [archive](2026-12-21-phase-11-handoff-archive.md).
@@ -19,7 +19,7 @@ in `ef393a3`. Test in this order:
 | 2 | [Cockpit and camera picks](#2-cockpit-and-camera-picks) | **SY11 Pin Precision Local** | Passed on 22 December 2026 |
 | 3 | [Display, input, Ground and Loot](#3-display-input-ground-and-loot) | **SY11 Project Review Local** | Passed on 22 December 2026 |
 | 4 | [Pick timings and terminal reads](#4-pick-timings-and-terminal-reads) | **SY11 Pick Timing Local**, **SY11 Pick Check Local**, **SY11 Project Review Local** | Passed on 22 December 2026 |
-| 5 | [Dedicated run, final suite](#5-what-opus-prepares-next) | Separate | All 8 runs passed on 22 December 2026, clipboard order and final suite open |
+| 5 | [Dedicated run, final suite](#5-what-opus-prepares-next) | Separate | All 8 runs passed on 22 December 2026, final suite and phase review open |
 
 ### 1. Copied hangar
 
@@ -180,18 +180,16 @@ Every pick on a station with 1,152 terminal blocks lengthened a frame, by
   promotion brings the tool back without the old selections. The notices out
   of range show as described. See `walk6-results.md` there. This completes the
   [dedicated walkthrough](2026-12-21-phase-11-task-16-acceptance.md#dedicated-walkthrough-with-one-account)
-  apart from the clipboard order below.
+  apart from the clipboard order, which was skipped.
 - **Live demotion has a control.** Torch's window has Promote and Demote
   buttons. They refuse an Owner, and the game makes an Owner of every admin
   in the server configuration. **SY11 Walk Role** therefore keeps the admin
   role in the save only.
-- **Clipboard order, prepared on 22 December 2026.** Loopback is probably too
-  fast to overlap a copy with an arriving `/sy content` by hand. The offline
-  world **SY11 Order Local** therefore has a diagnostic core that holds the
-  last report packet for 120 updates and logs each step. It is `979c636` with
-  the changes in `Instrumentation.diff`, and it stays out of the Workshop and
-  the suite. Hendrik's steps are in `Player-checks.md`, both in
-  `..\SY-Phase11-Work\Task16\ClipboardOrder`.
+- **Clipboard order skipped.** On 22 December 2026 Hendrik decided to skip the
+  in-game check of a copy against an arriving `/sy content` and to treat it as
+  irrelevant. It was not played and is no longer open. The order is covered by
+  unit tests in `LootClipboardTests`, `MeasureDeliveryTests` and
+  `ReportTransferTests`.
 - The [final suite and phase review](2026-12-21-phase-11-task-16-acceptance.md#final-suite-and-phase-decision).
 
 Keep the [two-player checks](2026-12-21-phase-11-task-16-acceptance.md#two-player-checks)
@@ -343,9 +341,8 @@ the reply can be observed in flight. Offline picks complete synchronously.
   Network time and guests remain with the multiplayer checks.
 - **Review fixes.** Measure pastes, the Ground tool’s attribute paste and
   `/sy ground copy` [passed](#3-display-input-ground-and-loot) offline.
-  With a delayed report,
-  verify an accepted copy takes priority and Ground Refresh leaves
-  the report alone. All three tools passed the live demotion in run 6.
+  All three tools passed the live demotion in run 6. The check with a
+  delayed report is skipped.
 - **Task 14 multiplayer at phase closeout.** Check independent guest
   delivery, clipboard and HUD privacy, marker replication, access loss
   and reconnect. Try rapid wheel input on a slow server. Fable’s

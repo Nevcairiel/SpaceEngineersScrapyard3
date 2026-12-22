@@ -300,6 +300,9 @@ meter and shortcut test.
    Log input, release and clipboard calls and verify the actual paste.
    Keep this change out of Workshop and the suite. No external
    latency tool is planned.
+
+   **Skipped.** On 22 December 2026 Hendrik decided to skip step 2 and to
+   treat it as irrelevant.
 3. Check whether the installed player server can demote and promote
    a connected admin through an existing server control. If supported,
    try it separately with each tool active and with pending work where
