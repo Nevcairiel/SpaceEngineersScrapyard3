@@ -15,6 +15,14 @@ namespace Scrapyard.Engine.Authoring
 
     public enum PreviewLine { Edge, Bottom, Blocks }
 
+    public enum OutlineState { Shown, Hidden, Missing }
+
+    // What the panel says about the outline of each role. Shown needs no line.
+    public struct Outlines
+    {
+        public OutlineState From, Child;
+    }
+
     public interface IPreviewCanvas
     {
         Vector3D Project(Vector3D world);
@@ -123,6 +131,27 @@ namespace Scrapyard.Engine.Authoring
             _from.Labels = new PreviewLabels(_from.Role, names[0], names[1], null);
             if (_child.Role != null) _child.Labels = new PreviewLabels(_child.Role, names[2], names[3], _client.Last);
         }
+
+        // Prepares as Draw does, so the panel and the outlines of one frame agree.
+        // Until the next Update binds a new role, there is nothing to report.
+        public Outlines Outlines()
+        {
+            bool active = Active;
+            if (active)
+            {
+                _from.Prepare();
+                _child.Prepare();
+            }
+            return new Outlines
+            {
+                From = State(_client.From, _from, active),
+                Child = State(_client.Last?.Measured, _child, active)
+            };
+        }
+
+        private static OutlineState State(MeasureRole role, Slot slot, bool active) =>
+            role != null && role.Drawing == null ? OutlineState.Missing :
+            active && role != null && !slot.Ready ? OutlineState.Hidden : OutlineState.Shown;
 
         public void Draw(IPreviewCanvas canvas, int hud, Vector2 size, Vector2 offset, Vector3D camera, Vector3D forward,
             RectangleF alert = default(RectangleF), RectangleF strip = default(RectangleF), RectangleF details = default(RectangleF))

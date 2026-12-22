@@ -478,7 +478,7 @@ namespace Scrapyard.UnitTests.Authoring
             MeasureCommand(local, "fixed as Buggy");
             Assert.False(_client.Last.From.Check.Warn);
             Assert.False(_client.Last.Measured.Check.Warn);
-            var panel = new PanelLayout(8, 0, (text, scale) => new Vector2(text.Length * 10, 20) * scale);
+            var panel = new PanelLayout(MeasurePanel.Rows, 0, (text, scale) => new Vector2(text.Length * 10, 20) * scale);
             MeasurePanel.Populate(panel, _client.From, _client.Last);
             Assert.True(panel.Prepare(new Vector2(1920, 1080), 88, 500, default));
             Assert.Equal(2, panel.Rows.Count(row => row.Visible && row.Label == "As" && row.Fitted.Contains("Buggy")));

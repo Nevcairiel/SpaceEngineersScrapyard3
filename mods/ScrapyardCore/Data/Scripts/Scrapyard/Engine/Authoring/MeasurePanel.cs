@@ -7,6 +7,9 @@ namespace Scrapyard.Engine.Authoring
 {
     public static class MeasurePanel
     {
+        // Eight required rows, then the outline and reference of each role and the offset.
+        public const int Rows = 13;
+
         // A visible panel is not permission to handle clicks. Chat owns input while typing.
         public static bool Visible(int hud, bool chat, bool cursor, string screen) =>
             (hud == 1 || hud == 2) && (string.IsNullOrEmpty(screen) || chat && screen == "MyGuiScreenChat") &&
@@ -44,7 +47,7 @@ namespace Scrapyard.Engine.Authoring
         }
 
         private static void Role(PanelLayout rows, string label, Color colour, MeasureRole role, string name, string reference,
-            bool? child, MeasureResult pair = null)
+            bool? child, OutlineState outline, MeasureResult pair = null)
         {
             bool groups = role.Notice == FrameNotice.OtherGroupsRespawn || role.Check?.Groups > 1;
             var advice = role.Check?.Advice(pair, child);
@@ -62,6 +65,9 @@ namespace Scrapyard.Engine.Authoring
                 name = name.Insert(marker, " as " + LivePiece.Label(role.Key));
             }
             rows.Add(label, colour, name, MeterColours.Text, .85f, suffix: Math.Min(suffix, name.Length - 1), bar: colour);
+            string note = Outline(role, outline);
+            if (note != null)
+                rows.Add(null, MeterColours.Warning, note, MeterColours.Warning, .68f, optional: true, bar: MeterColours.Warning);
             // Each role needs at most three required lines. Reserve the last two
             // for the shared export restriction and the Ground warning.
             if (reference != null)
@@ -81,12 +87,22 @@ namespace Scrapyard.Engine.Authoring
                 rows.Add("As", colour, LivePiece.Label(role.Key), MeterColours.Text, .7f, suffix: 0);
         }
 
+        // The server does not watch the child, so a deleted one looks like one out of range.
+        private static string Outline(MeasureRole role, OutlineState state)
+        {
+            if (state == OutlineState.Hidden) return "Outline hidden \u00b7 out of range or gone";
+            if (state == OutlineState.Missing || role.Drawing == null) return "Outline unavailable";
+            bool footprint = role.Drawing.Box != role.Drawing.MeasuredBox;
+            return !footprint ? role.Moving ? "Moving snapshot" : null :
+                role.Moving ? "Footprint override \u00b7 Moving snapshot" : "Footprint override";
+        }
+
         private static string Metres(double n) =>
             (Math.Abs(n) < .005 ? 0 : n).ToString("+0.00;-0.00;0.00", CultureInfo.InvariantCulture);
 
         // child is the mode of the tool in hand, or null without it.
         public static void Populate(PanelLayout rows, MeasureRole from, MeasureResult last,
-            bool uncertain = false, bool? child = null)
+            bool uncertain = false, bool? child = null, Outlines outlines = default(Outlines))
         {
             rows.Clear();
             if (from == null)
@@ -97,8 +113,9 @@ namespace Scrapyard.Engine.Authoring
             else
             {
                 var names = MeasureText.Names(from, last?.Measured);
-                Role(rows, "Parent", MeterColours.Parent, from, names[0], names[1], child);
-                if (last != null) Role(rows, "Measured", MeterColours.Measured, last.Measured, names[2], names[3], child, last);
+                Role(rows, "Parent", MeterColours.Parent, from, names[0], names[1], child, outlines.From);
+                if (last != null)
+                    Role(rows, "Measured", MeterColours.Measured, last.Measured, names[2], names[3], child, outlines.Child, last);
                 if (from.Part || last?.Measured.Part == true)
                     rows.Message("Measure only. Split the prefab and remeasure.", MeterColours.Warning);
                 if (last != null)

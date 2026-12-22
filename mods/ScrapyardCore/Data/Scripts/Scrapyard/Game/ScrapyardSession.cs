@@ -658,7 +658,7 @@ namespace Scrapyard.Game
                 if (_controls != null)
                 {
                     GroundPanel shown;
-                    bool drawn = _toolHud.Draw(_controls, _measureClient, _groundClient,
+                    bool drawn = _toolHud.Draw(_controls, _measureClient, _measureView, _groundClient,
                         _tool.LastInput, _client.AlertBounds, out shown);
                     _controls.Presented(drawn, shown, _tool.LastInput.BindingRevision);
                 }

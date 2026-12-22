@@ -162,7 +162,9 @@ namespace Scrapyard.UnitTests.Authoring
                 else role.Key = "ScrapyardExample/Outpost";
             }
             if (restricted) _client.Last.Outcome = SelectionOutcome.MeasuredOnly;
-            var rows = FitMeasurement(1920, 1080).Rows.Where(r => r.Visible).ToList();
+            var rows = FitMeasurement(1920, 1080, outlines: BothHidden).Rows.Where(r => r.Visible).ToList();
+            Assert.Equal(restricted ? 13 : 12, rows.Count);
+            Assert.Equal(2, rows.Count(r => r.Fitted == Hidden));
             Assert.Contains(rows, r => r.Label == "Parent");
             Assert.Contains(rows, r => r.Label == "Measured");
             Assert.Equal(2, rows.Count(r => r.Label == (restricted ? "Owner" : "As")));
@@ -171,8 +173,25 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Contains(rows, r => r.Fitted == "Pitch and roll reset. Use Fixed to keep them.");
             Assert.All(rows.Where(r => r.Label == null), r => Assert.Equal(Warning, r.Colour));
             Assert.All(rows.Where(r => r.Label == null), r => Assert.Equal(Warning, r.Bar));
-            Assert.DoesNotContain(rows, r => r.Label == "Ground");
-            Assert.Equal(restricted ? 0 : 1, rows.Count(r => r.Label == "Reference"));
+            Assert.Single(rows, r => r.Label == "Ground");
+            Assert.Equal(2, rows.Count(r => r.Label == "Reference"));
+
+            // With less height, each role keeps the state of its outline longer than its reference.
+            var panel = FitMeasurement(1920, 1080, outlines: BothHidden);
+            int stateOnly = 0, neither = 0, height = 1080;
+            for (; panel.Prepare(new Vector2(1920, height), 104, 500, default); height -= 4)
+                foreach (var label in new[] { "Parent", "Measured" })
+                {
+                    int i = System.Array.FindIndex(panel.Rows, r => r.Label == label);
+                    Assert.Equal(Hidden, panel.Rows[i + 1].Text);
+                    Assert.Equal("Reference", panel.Rows[i + 2].Label);
+                    if (panel.Rows[i + 2].Visible) Assert.True(panel.Rows[i + 1].Visible);
+                    else if (panel.Rows[i + 1].Visible) stateOnly++;
+                    else neither++;
+                }
+            Assert.True(stateOnly > 0);
+            // The panel still shows when there is room for neither.
+            Assert.True(neither > 0);
         }
 
         [Theory]
@@ -186,6 +205,44 @@ namespace Scrapyard.UnitTests.Authoring
             var rows = FitMeasurement(1920, 1080).Rows;
             Assert.Null(rows.Single(r => r.Label == "Ground" || r.Label == "Fixed").Bar);
             Assert.Equal(warn, rows.Any(r => r.Visible && r.Fitted.Contains("Pitch and roll reset")));
+        }
+
+        private const string Hidden = "Outline hidden \u00b7 out of range or gone";
+        private static readonly Outlines BothHidden = new() { From = OutlineState.Hidden, Child = OutlineState.Hidden };
+
+        [Theory]
+        [InlineData(false, false, null)]
+        [InlineData(true, false, "Footprint override")]
+        [InlineData(false, true, "Moving snapshot")]
+        [InlineData(true, true, "Footprint override \u00b7 Moving snapshot")]
+        public void SnapshotNotesStandBelowTheirRoleUntilTheOutlineIsHidden(bool footprint, bool moving, string note)
+        {
+            Pair();
+            foreach (var role in new[] { _client.From, _client.Last.Measured })
+            {
+                var d = role.Drawing;
+                var box = d.Box;
+                if (footprint) box.Max += Vector3.One;
+                role.Drawing = new MeasureDrawing(d.ToPiece, box, d.MeasuredBox, new[] { d.Member(0) });
+                role.Moving = moving;
+            }
+            foreach (var hidden in new[] { false, true, false })
+            {
+                var rows = FitMeasurement(1920, 1080, outlines: hidden ? BothHidden : default).Rows
+                    .Where(r => r.Visible).ToArray();
+                foreach (var label in new[] { "Parent", "Measured" })
+                {
+                    var row = rows[System.Array.FindIndex(rows, r => r.Label == label) + 1];
+                    string expected = hidden ? Hidden : note;
+                    if (expected == null) Assert.NotNull(row.Label);
+                    else
+                    {
+                        Assert.Equal(expected, row.Fitted);
+                        Assert.Equal(Warning, row.Colour);
+                        Assert.Equal(Warning, row.Bar);
+                    }
+                }
+            }
         }
     }
 }

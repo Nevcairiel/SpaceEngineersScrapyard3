@@ -429,14 +429,14 @@ namespace Scrapyard.UnitTests.Authoring
             return view;
         }
 
-        protected PanelLayout FitMeasurement(int width, int height, bool? child = null)
+        protected PanelLayout FitMeasurement(int width, int height, bool? child = null, Outlines outlines = default)
         {
             // Conservative 15 px average advance. The old full Rail Bridge sentence
             // exceeds the 472 px text budget even with the smaller game advances.
             float scale = height / 1080f;
-            var panel = new PanelLayout(8, 0,
+            var panel = new PanelLayout(MeasurePanel.Rows, 0,
                 (text, font) => new Vector2(text.Length * 15, 37) * (font * scale));
-            MeasurePanel.Populate(panel, _client.From, _client.Last, child: child);
+            MeasurePanel.Populate(panel, _client.From, _client.Last, child: child, outlines: outlines);
             Assert.True(panel.Prepare(new Vector2(width, height), 104, (float)System.Math.Ceiling(500 * scale), default));
             return panel;
         }

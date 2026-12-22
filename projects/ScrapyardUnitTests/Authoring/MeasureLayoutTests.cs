@@ -340,5 +340,74 @@ namespace Scrapyard.UnitTests.Authoring
             Press(Left);
             Assert.Equal(2, _pictures);
         }
+
+        private const string Hidden = "Outline hidden \u00b7 out of range or gone";
+
+        // The line right below the name of a role, unless that is a row of another kind.
+        private string Outline(MeasureView view, string role)
+        {
+            _layout.Prepare(Full, default, _client, _tool, true, default, view.Outlines());
+            var rows = Details();
+            int i = System.Array.FindIndex(rows, r => r.Label == role) + 1;
+            Assert.True(i > 0);
+            return i < rows.Length && rows[i].Label == null ? rows[i].Fitted : null;
+        }
+
+        [Theory]
+        [InlineData(true, false)]
+        [InlineData(false, true)]
+        [InlineData(true, true)]
+        public void OutlineLineComesAndGoesWithTheGridOfItsRole(bool parent, bool child)
+        {
+            Equip();
+            Parent();
+            Click();
+            var view = new MeasureView(_client, Bind);
+            view.Update(1);
+            // The same layout is used from before the grids leave until after they returned.
+            foreach (bool away in new[] { false, true, false })
+            {
+                _bound[1].Live = !(parent && away);
+                _bound[2].Live = !(child && away);
+                Assert.Equal(parent && away ? Hidden : null, Outline(view, "Parent"));
+                Assert.Equal(child && away ? Hidden : null, Outline(view, "Measured"));
+            }
+        }
+
+        [Fact]
+        public void RetiredOutlineIsUnavailableAndANewParentStartsWithoutALine()
+        {
+            Equip();
+            Parent();
+            var view = new MeasureView(_client, Bind);
+            Assert.Null(Outline(view, "Parent"));
+            view.Update(1);
+            Assert.Null(Outline(view, "Parent"));
+            // Neither the role nor the result changes identity when only the outline is retired.
+            _client.Retire(_client.From);
+            Assert.Null(_client.Last);
+            Assert.Equal("Outline unavailable", Outline(view, "Parent"));
+            view.Update(2);
+            Assert.Equal("Outline unavailable", Outline(view, "Parent"));
+
+            Press(Right);
+            _missingId = 2;
+            Click();
+            Assert.Equal(2, _client.From.Reference);
+            Assert.Null(Outline(view, "Parent"));
+            view.Update(3);
+            Assert.Equal(Hidden, Outline(view, "Parent"));
+
+            // The old view is still hidden when the next parent arrives.
+            _tool.Sample(default);
+            Press(Right);
+            Assert.False(_tool.Child);
+            _world.Target = SupportTests.Grid(3);
+            Click();
+            Assert.Equal(3, _client.From.Reference);
+            Assert.Null(Outline(view, "Parent"));
+            view.Update(4);
+            Assert.Null(Outline(view, "Parent"));
+        }
     }
 }

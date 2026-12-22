@@ -43,7 +43,7 @@ namespace Scrapyard.Game.Authoring
         }
 
         // Return permission to arm the meter, independent of read-only details.
-        public bool Draw(ToolControls tool, MeasureClient client, GroundClient ground,
+        public bool Draw(ToolControls tool, MeasureClient client, MeasureView outlines, GroundClient ground,
             ToolButtons buttons, RectangleF alert, out GroundPanel shown)
         {
             shown = null;
@@ -91,7 +91,8 @@ namespace Scrapyard.Game.Authoring
                 return true;
             }
 
-            _layout.Prepare(size, alert, client, tool, equipped, buttons);
+            _layout.Prepare(size, alert, client, tool, equipped, buttons,
+                outlines?.Outlines() ?? default(Outlines));
             if (!DrawPanels(_layout, offset, client.PreviewFraction)) return false;
             if (_layout.ShowFeedback)
             {

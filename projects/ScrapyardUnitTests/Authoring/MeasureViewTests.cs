@@ -12,6 +12,10 @@ namespace Scrapyard.UnitTests.Authoring
 {
     public class MeasureViewTests : SelectionTestBase
     {
+        // The width the tool panels have on the screen.
+        private static float PanelWidth(int width, int height) =>
+            (float)Math.Min(width - 32, Math.Max(520, Math.Ceiling(height * 520 / 1080.0)));
+
         [Theory]
         [InlineData(true)]
         [InlineData(false)]
@@ -107,8 +111,8 @@ namespace Scrapyard.UnitTests.Authoring
         [Theory]
         [InlineData(900, 410, 30)]   // Strip extends left of the ordinary preview stack.
         [InlineData(900, 410, 130)]  // Details do too.
-        [InlineData(1920, 1600, 255)] // Room for missing-grid labels below the panel.
-        public void ProjectedTagsRespectToolPanelsAndReservedLines(int width, int x, int y)
+        [InlineData(1920, 1600, 200)]
+        public void ProjectedTagsRespectToolPanels(int width, int x, int y)
         {
             var view = Pair();
             var canvas = new Canvas { Point = new Vector3D(2.0 * x / width - 1, 1 - 2.0 * (y + 25) / 720, 0) };
@@ -126,6 +130,98 @@ namespace Scrapyard.UnitTests.Authoring
             view.Draw(canvas, 1, size, offset, camera, Vector3D.Forward, default, strip, details);
             Assert.Contains(canvas.Labels, t => t.Text == "[P] Parent");
             Assert.Contains(canvas.Labels, t => t.Text == "[M] Measured");
+        }
+
+        [Theory]
+        [InlineData(1920, 1080, 1600, 260)]  // Right below the panel.
+        [InlineData(3440, 1440, 2670, 200)]  // Left of the panel, inside the column used without one.
+        [InlineData(3440, 1440, 2670, 40)]   // Left of the strip.
+        public void TagsUseTheRoomAroundThePanel(int width, int height, int x, int y)
+        {
+            var view = Pair();
+            var canvas = new Canvas { Point = new Vector3D(2.0 * x / width - 1, 1 - 2.0 * (y + 25) / height, 0) };
+            float panel = PanelWidth(width, height);
+            var strip = new RectangleF(width - 16 - panel, 16, panel, 60);
+            var details = new RectangleF(width - 16 - panel, 84, panel, 160);
+            Assert.True(x > width * .55f && x + 60 < width);
+            view.Draw(canvas, 1, new Vector2(width, height), Vector2.Zero, new Vector3D(0, 0, 100),
+                Vector3D.Forward, default, strip, details);
+            Assert.Contains(canvas.Labels, t => t.Text == "[P] Parent");
+            Assert.All(canvas.Labels, t =>
+            {
+                float right = t.At.X + t.Text.Length * 9;
+                foreach (var box in new[] { strip, details })
+                    Assert.True(right <= box.X || t.At.Y >= box.Bottom || t.At.Y + 17 <= box.Y);
+            });
+        }
+
+        [Theory]
+        [InlineData(1280, 720)]
+        [InlineData(1920, 1080)]
+        [InlineData(3440, 1440)]
+        public void WithAPanelTheViewWritesNothingButTags(int width, int height)
+        {
+            var view = Pair();
+            foreach (var role in new[] { _client.From, _client.Last.Measured })
+            {
+                var d = role.Drawing;
+                role.Drawing = new MeasureDrawing(d.ToPiece, new BoundingBox(d.Box.Min, d.Box.Max + Vector3.One),
+                    d.MeasuredBox, new[] { d.Member(0) });
+                role.Moving = true;
+            }
+            view = new MeasureView(_client, Bind);
+            view.Update(1);
+            var canvas = new Canvas { Point = new Vector3D(-.6, .35, 0) };
+            float panel = PanelWidth(width, height);
+            void Paint()
+            {
+                canvas.Labels.Clear();
+                canvas.Lines.Clear();
+                view.Draw(canvas, 1, new Vector2(width, height), Vector2.Zero, new Vector3D(0, 0, 100), Vector3D.Forward,
+                    default, new RectangleF(width - 16 - panel, 16, panel, 60), new RectangleF(width - 16 - panel, 84, panel, 160));
+            }
+            foreach (var state in new[] { (true, true), (false, true), (true, false), (false, false) })
+            {
+                _bound[1].Live = state.Item1;
+                _bound[2].Live = state.Item2;
+                Paint();
+                var tags = new[] { state.Item1 ? "[P] Parent" : null, state.Item2 ? "[M] Measured" : null };
+                Assert.Equal(tags.Where(t => t != null), canvas.Labels.Select(l => l.Text));
+            }
+            _client.Retire(_client.From);
+            Paint();
+            Assert.Empty(canvas.Labels);
+        }
+
+        [Theory]
+        [InlineData("binding", false)]
+        [InlineData("binding", true)]
+        [InlineData("world", false)]
+        [InlineData("world", true)]
+        [InlineData("place", false)]
+        [InlineData("place", true)]
+        [InlineData("none", false)]
+        public void OutlineIsHiddenExactlyWhenNoLineIsDrawn(string cause, bool child)
+        {
+            long id = child ? 2 : 1;
+            if (cause == "binding") _missingId = id;
+            var view = Pair();
+            if (cause == "world") _bound[id].Live = false;
+            if (cause == "place") _bound[id].World = MatrixD.CreateTranslation(1e13, 0, 0);
+            var canvas = new Canvas();
+            canvas.Paint(view);
+            var lines = canvas.Lines.ToArray();
+            var labels = canvas.Labels.ToArray();
+            var state = view.Outlines();
+            foreach (bool role in new[] { false, true })
+            {
+                bool hidden = (role ? state.Child : state.From) == OutlineState.Hidden;
+                Assert.Equal(cause != "none" && role == child, hidden);
+                Assert.Equal(hidden, lines.All(l => l.Child != role));
+            }
+            canvas.Paint(view);
+            Assert.Equal(lines, canvas.Lines);
+            Assert.Equal(labels, canvas.Labels);
         }
 
         [Fact]
@@ -159,15 +255,14 @@ namespace Scrapyard.UnitTests.Authoring
             canvas.Paint(view);
             Assert.Equal(14, canvas.Lines.Count);
             Assert.DoesNotContain(canvas.Labels, x => x.Text.Contains("yaw"));
-            Assert.Contains(canvas.Labels, x => x.Text.Contains("unavailable"));
+            Assert.Contains(canvas.Labels, x => x.Text.StartsWith("[P] Parent \u00b7 outline hidden"));
             var strip = new RectangleF(764, 16, 500, 60);
             var details = new RectangleF(764, 84, 500, 160);
             var offset = new Vector2(33, 75);
             canvas.Labels.Clear();
             view.Draw(canvas, 1, new Vector2(1280, 720), offset, new Vector3D(0, 0, 100),
                 Vector3D.Forward, default, strip, details);
-            var warning = Assert.Single(canvas.Labels, x => x.Text.Contains("unavailable"));
-            Assert.True(warning.At.Y >= offset.Y + details.Bottom);
+            Assert.Equal("[M] Measured", Assert.Single(canvas.Labels).Text);
             _missingId = 0;
             for (int i = 2; i < 31; i++) view.Update(i);
             Assert.Equal(2, _attempts);

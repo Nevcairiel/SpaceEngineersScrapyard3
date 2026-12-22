@@ -14,6 +14,7 @@ namespace Scrapyard.Engine.Authoring
         private MeasureRole _from;
         private MeasureResult _last;
         private bool _child, _uncertain, _equipped;
+        private Outlines _outlines;
         private ToolPending _pending;
         private MeasureAction _placement;
         private string _caption, _status, _binding;
@@ -23,12 +24,13 @@ namespace Scrapyard.Engine.Authoring
         private Vector2 _sample;
         private int _compactStrip, _compactDetails;
 
-        public MeasureLayout(Func<string, float, Vector2> measure) : base(measure, 8)
+        public MeasureLayout(Func<string, float, Vector2> measure) : base(measure, MeasurePanel.Rows)
         {
             Feedback = new PanelLayout(2, 0, measure);
         }
 
-        public void Prepare(Vector2 size, RectangleF alert, MeasureClient client, ToolControls tool, bool equipped, ToolButtons buttons = default(ToolButtons))
+        public void Prepare(Vector2 size, RectangleF alert, MeasureClient client, ToolControls tool, bool equipped,
+            ToolButtons buttons = default(ToolButtons), Outlines outlines = default(Outlines))
         {
             ShowStrip = ShowDetails = ShowFeedback = false;
             var from = client.From;
@@ -39,7 +41,8 @@ namespace Scrapyard.Engine.Authoring
             if (_status != status || _binding != buttons.ReloadHint || _rebind != buttons.Rebind ||
                 _switching != tool.Switching || _busy != tool.Busy || _stripWidth != width ||
                 from != _from || last != _last || _equipped != equipped || _child != tool.Child ||
-                _placement != tool.Placement || _pending != client.Pending || _uncertain != client.Uncertain)
+                _placement != tool.Placement || _pending != client.Pending || _uncertain != client.Uncertain ||
+                _outlines.From != outlines.From || _outlines.Child != outlines.Child)
             {
                 Strip.Clear();
                 if (ToolStrip.Header(Strip, AuthorTool.Measure, tool, buttons, _measure, width))
@@ -50,7 +53,8 @@ namespace Scrapyard.Engine.Authoring
                 _busy = tool.Busy;
                 _switching = tool.Switching;
                 _stripWidth = width;
-                MeasurePanel.Populate(Details, from, last, equipped && client.Uncertain, equipped ? tool.Child : (bool?)null);
+                MeasurePanel.Populate(Details, from, last, equipped && client.Uncertain,
+                    equipped ? tool.Child : (bool?)null, outlines);
                 _from = from;
                 _last = last;
                 _child = tool.Child;
@@ -58,6 +62,7 @@ namespace Scrapyard.Engine.Authoring
                 _pending = client.Pending;
                 _uncertain = client.Uncertain;
                 _equipped = equipped;
+                _outlines = outlines;
             }
 
             if (!PlaceStrip(size, width, alert, equipped)) return;

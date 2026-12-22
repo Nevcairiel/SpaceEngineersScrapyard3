@@ -659,7 +659,7 @@ namespace Scrapyard.UnitTests.Authoring
             // In the game font, Set parent is wider than Pick child despite the equal character count.
             var strip = new PanelLayout(2, 36, (s, f) =>
                 new Vector2(s.Length * 12 + (s == "[LMB] Set parent" ? 6 : 0), 37) * f);
-            var details = new PanelLayout(8, 0, (s, f) => new Vector2(s.Length * 13, 37) * f);
+            var details = new PanelLayout(MeasurePanel.Rows, 0, (s, f) => new Vector2(s.Length * 13, 37) * f);
             Parent();
             Click();
             Press(ShiftRight);
