@@ -8460,20 +8460,25 @@ world. The testing mod then runs `GameTestList.Damaged()`, listed under `[damage
 
 The first session's cases of `8bedc7c`, the last commit of Phase 10, saved a world with four
 live clusters and 59 ended ones. The build of `bc58b26` loaded copies of it twice on 22 December
-2026. What had to come out was written down before. All of it did, and nothing else.
+2026. What had to come out was written down before. For the table and the cases all of it did,
+and nothing else.
 
 - **The shipped mods, no case** (`ScrapyardCore` in the world's mod list in place of the
   testing mod). After a graceful stop the saved table is the Phase 10 one, line for line,
   apart from the clock and one cluster. That cluster is the one `table-saved-first` makes
   for a grid that is in no world. It ended at the load, as it should. All 24 grids are
-  still there.
+  still there, the static ones exactly where they were. The Farm's loose ones moved by
+  up to 0.34 m, probably still settling: the save came 19 ticks after the Farm was placed.
 - **The testing mod with the second session's cases** and the first session's notes. Five
-  of the seven passed: the Farm with all its grids, the half-placed cluster and
-  the loot left alone after a load. Two failed because Phase 10 has no first half for them:
+  of the seven passed: the variable handed over, the Farm with all its grids, the
+  half-placed cluster, the loot left alone after a load, and a new spawn, which took the
+  next id of the Phase 10 table. Two failed because Phase 10 has no first half for them:
   `positions-reloaded` found no notes, and `settings-second` a settings file made just then.
 - **In both** the settings file was created, equal to the template with nothing set, and
-  signals were scanned. No error line came, no `Scrapyard.Table.Unread`, and the stop was
-  clean.
+  signals were scanned. The game log has no error of the mods, the saved world no
+  `Scrapyard.Table.Unread`, and the stop was clean. Torch logs one error of its own before
+  the world loads, as in other runs here: `Fetching File Details failed`, from its Workshop
+  query.
 - The settings file lies under `Saves\SY Test`, the name of the session, and not in the
   world's folder `SYTest`. The run script gives both the same name since Phase 11.
 
