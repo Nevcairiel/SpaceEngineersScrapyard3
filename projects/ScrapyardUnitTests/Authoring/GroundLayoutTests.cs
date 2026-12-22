@@ -434,5 +434,153 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.DoesNotContain("[LMB] Copy", TextOf(view.Strip));
             Assert.Contains("[RMB] Clear", TextOf(view.Strip));
         }
+
+        private const string Away = "Out of range \u00b7 return to refresh";
+        private const string Moved = "Moved or stale \u00b7 refresh";
+        private const string AwayError = "Grid out of range. Return to it or clear the trial.";
+        private const string MovedError = "Wait for the grid to stop or select it again.";
+
+        private void TwoGrids(bool direct = false)
+        {
+            _world.Target = GroundWireTests.PacketGroup(2, 1);
+            Link(direct);
+            Enter(" -1.5");
+            DeliverGround();
+            Assert.True(Draft.Visible, string.Join(" / ", _lines));
+        }
+
+        // Shift rebuilds the strip, so the Shift row is read from a layout of its own.
+        private readonly GroundLayout _shifted = new(Extent);
+
+        // The warning in the panel, the colour of Refresh and the wheel hint, and the Shift row.
+        private void GroundShows(string warning, bool grey)
+        {
+            var size = new Vector2(1920, 1080);
+            _layout4d.Prepare(size, default, _ground, _tool, Wheel(), true);
+            Assert.True(_layout4d.ShowStrip && _layout4d.ShowDetails);
+            string text = TextOf(_layout4d.Details);
+            Assert.Equal(warning == Away, text.Contains(Away));
+            Assert.Equal(warning == Moved, text.Contains(Moved));
+            var expected = grey ? MeterColours.Disabled : MeterColours.Control;
+            var rows = _layout4d.Strip.Rows;
+            var step = rows.Single(r => r.Label == "Adjust");
+            Assert.Equal(expected, step.Colour);
+            var click = rows.Single(r => r.Label == (warning == null ? "[LMB] Copy" : "[LMB] Refresh"));
+            Assert.Equal(expected, click.Accent);
+            Assert.Equal("[RMB] Clear", click.Fitted);
+            Assert.Equal(MeterColours.Control, click.Colour);
+            _shifted.Prepare(size, default, _ground, _tool, Wheel(0, true), true);
+            rows = _shifted.Strip.Rows;
+            Assert.Equal(expected, rows.Single(r => r.Fitted?.Contains("Raise") == true).Colour);
+            Assert.Equal(expected, rows.Single(r => r.Label == "Adjust").Colour);
+        }
+
+        private string Refused(string action)
+        {
+            switch (action)
+            {
+                case "wheel": WheelInput(1); break;
+                case "shift": GroundClick(new ToolButtons { Shift = true, Left = true, NewLeft = true }); break;
+                case "click": GroundClick(Left); break;
+                default: Enter(" copy"); return _lines.Last();
+            }
+            return _ground.ErrorCaption;
+        }
+
+        [Theory]
+        [InlineData("wheel", 1)]
+        [InlineData("shift", 1)]
+        [InlineData("click", 2)]
+        [InlineData("chat", 2)]
+        public void GuestIsToldThatASelectedGridIsOutOfRange(string action, long first)
+        {
+            TwoGrids();
+            GroundShows(null, false);
+            int sent = _sent.Count;
+            _guest.Away.Add(first);
+            Tick();
+            Assert.True(Draft.NeedsRefresh);
+            GroundShows(Away, true);
+            Assert.Contains(AwayError, Refused(action));
+
+            // Some of the grids are back, but not all.
+            _guest.Away.Add(3 - first);
+            _guest.Away.Remove(first);
+            Tick();
+            GroundShows(Away, true);
+            Assert.Contains(AwayError, Refused(action));
+            Assert.Equal(sent, _sent.Count);
+            Assert.Empty(_copies);
+            Assert.False(Draft.Pending);
+            Assert.Equal(-1.5f, Draft.View.Offset);
+
+            _guest.Away.Clear();
+            Tick();
+            GroundShows(Moved, false);
+            GroundClick(Left);
+            Assert.Equal(sent + 1, _sent.Count);
+            Assert.Equal(GroundAction.Refresh, GroundWire.Read(_sent.Last(), Connection).Request.Action);
+            DeliverGround();
+            Assert.False(Draft.NeedsRefresh);
+            GroundShows(null, false);
+            Assert.Equal(-1.5f, Draft.View.Offset);
+            Assert.Empty(_copies);
+        }
+
+        [Theory]
+        [InlineData("moved")]
+        [InlineData("physics")]
+        [InlineData("host")]
+        public void OtherInterruptionsKeepTheOldWording(string cause)
+        {
+            TwoGrids(cause == "host");
+            if (cause == "moved") _world.Parent.Grids[0].Linear = Vector3D.Right;
+            else if (cause == "physics") _world.MissingBody = true;
+            else _guest.Away.Add(2);
+            _ground.Update();
+            Assert.True(Draft.NeedsRefresh);
+            GroundShows(Moved, false);
+            Assert.Equal(MovedError, Refused("wheel"));
+            Assert.Contains(MovedError, Refused("chat"));
+            Assert.Empty(_copies);
+        }
+
+        [Fact]
+        public void ARemovedWheelIsNotOutOfRange()
+        {
+            _world.Target = GroundWireTests.PacketGroup(2, 1, tyres: 1);
+            Link();
+            Enter();
+            DeliverGround();
+            Assert.True(Draft.Visible, string.Join(" / ", _lines));
+            _world.Parent.Grids[1].Wheels.Clear();
+            _ground.Update();
+            Assert.True(Draft.NeedsRefresh);
+            GroundShows(Moved, false);
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void TypedCopySaysWhyItWasInterrupted(bool away)
+        {
+            TwoGrids();
+            Enter(" copy");
+            Assert.True(Draft.Pending);
+            if (away) _guest.Away.Add(2);
+            else _world.Parent.Grids[0].Linear = Vector3D.Right;
+            _ground.Update();
+            Assert.False(Draft.Pending);
+            Assert.Contains(away ? "Grid out of range or gone. If it is still there, return and use /sy ground copy." :
+                "Grid moved. Wait for it to stop, then use /sy ground copy to refresh.", _lines.Last());
+            int lines = _lines.Count;
+
+            // If the grid was deleted, the server's notice ends the trial without a second message.
+            var view = Draft.View;
+            _ground.Receive(GroundWire.Lost(Connection, view.Trial, view.Revision, SelectionLoss.Closed), true);
+            Assert.Null(Draft.View);
+            Assert.Equal(lines, _lines.Count);
+            Assert.Empty(_copies);
+        }
     }
 }

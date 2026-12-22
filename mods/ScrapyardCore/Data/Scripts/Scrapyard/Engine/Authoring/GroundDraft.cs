@@ -141,6 +141,18 @@ namespace Scrapyard.Engine.Authoring
         public bool Local => _fit != null && !NeedsRefresh;
         public bool NeedsRefresh { get; private set; }
         public bool Pending => _sent.HasValue || _trailing.HasValue;
+
+        // Read on demand, as grids come and go with the player's distance.
+        internal bool GridMissing
+        {
+            get
+            {
+                if (!NeedsRefresh || _identity == null) return false;
+                for (int i = 0; i < _identity.Count; i++)
+                    if (!_reader.Exists(_identity.Member(i))) return true;
+                return false;
+            }
+        }
         public float? Requested => _trailing ?? _sent?.Offset;
         public bool Current(GroundPrediction shown) => shown != null && View == shown && !NeedsRefresh && !Pending;
 

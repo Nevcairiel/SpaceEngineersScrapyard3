@@ -9,6 +9,8 @@ namespace Scrapyard.Engine.Authoring
     public interface IGroundReader
     {
         IParentWatch Bind(LivePiece identity);
+        // False on a client whose player is out of range, or if the grid is gone.
+        bool Exists(long id);
         bool Read(long id, Vector3I? wheel, out GroundBody body);
         bool Support(SurfaceHit hit, out GroundBody body);
     }

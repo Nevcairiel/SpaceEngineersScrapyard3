@@ -31,6 +31,10 @@ namespace Scrapyard.Engine.Authoring
         internal bool Waiting => TypedPending || Controls != null && Controls.Waiting;
         internal bool Active => Controls == null || Controls.Active == AuthorTool.Ground;
         internal long Operation => _action;
+        // Only a guest can be out of range. A host has every grid, so there a missing one is gone.
+        internal bool OutOfRange => _local == null && Draft.NeedsRefresh && Draft.GridMissing;
+        private string Unavailable => OutOfRange ? "Grid out of range. Return to it or clear the trial." :
+            "Wait for the grid to stop or select it again.";
         public string ErrorCaption => _tick < _until ? _error : null;
         private GroundPrediction _copiedView;
         public bool Sent => _tick < _until && _error == null && Draft.Visible && Draft.Current(_copiedView);
@@ -226,7 +230,7 @@ namespace Scrapyard.Engine.Authoring
             }
             if (request.HasValue) Dispatch(request.Value);
             else if (Draft.View == null) Tell("Select a grid with /sy ground first.");
-            else if (!Draft.Visible || Draft.NeedsRefresh) Tell("Wait for the grid to stop or select it again.");
+            else if (!Draft.Visible || Draft.NeedsRefresh) Tell(Unavailable);
             else Present();
         }
 
@@ -262,7 +266,7 @@ namespace Scrapyard.Engine.Authoring
 
         private void AdjustmentFailed()
         {
-            Error(Draft.NeedsRefresh ? "Wait for the grid to stop or select it again." : "Cannot adjust this offset.");
+            Error(Draft.NeedsRefresh ? Unavailable : "Cannot adjust this offset.");
         }
 
         internal bool SampleWheel(int steps, bool fine, ToolFocus focus)
@@ -319,8 +323,9 @@ namespace Scrapyard.Engine.Authoring
         {
             if (_pending == null || Draft.Pending) return;
             _pending = null;
-            if (!_tool) Tell(cause == SelectionLoss.Moved
-                ? "Grid moved. Wait for it to stop, then use /sy ground copy to refresh."
+            if (!_tool) Tell(OutOfRange
+                ? "Grid out of range or gone. If it is still there, return and use /sy ground copy."
+                : cause == SelectionLoss.Moved ? "Grid moved. Wait for it to stop, then use /sy ground copy to refresh."
                 : "Ground selection lost. Select again with /sy ground.");
         }
 

@@ -14,7 +14,7 @@ namespace Scrapyard.Engine.Authoring
         private GroundPrediction _view;
         private int _markers;
         private string _error;
-        private bool _refresh, _sent, _review, _local, _copying;
+        private bool _refresh, _away, _stripAway, _sent, _review, _local, _copying;
         private float? _requested;
         private float _width;
         private Vector2 _sample;
@@ -34,9 +34,10 @@ namespace Scrapyard.Engine.Authoring
             var sample = _measure("Mg012", .68f);
             string status = ToolStrip.Status(tool);
             bool copying = draft.CopyPending && !client.TypedPending && status == null;
+            bool away = client.OutOfRange;
             bool blocked = buttons.WheelBlocked || buttons.UnitsPerNotch <= 0;
             if (_stripWidth != width || _sample != sample || _status != status || _hint != buttons.ReloadHint ||
-                _adjust != (draft.View != null) || _stripRefresh != draft.NeedsRefresh ||
+                _adjust != (draft.View != null) || _stripRefresh != draft.NeedsRefresh || _stripAway != away ||
                 _pending != draft.Pending || _wheelPending != draft.WheelPending || _stripCopy != copying ||
                 _shift != buttons.Shift || _blocked != blocked || _busy != (tool?.Busy == true) ||
                 _switching != (tool?.Switching == true) || _rebind != buttons.Rebind)
@@ -44,11 +45,12 @@ namespace Scrapyard.Engine.Authoring
                 _stripWidth = 0;
                 Strip.Clear();
                 if (ToolStrip.Header(Strip, AuthorTool.Ground, tool, buttons, _measure, width, copying))
-                    Actions(draft, buttons, copying);
+                    Actions(draft, buttons, copying, away);
                 _status = status;
                 _hint = buttons.ReloadHint;
                 _adjust = draft.View != null;
                 _stripRefresh = draft.NeedsRefresh;
+                _stripAway = away;
                 _pending = draft.Pending;
                 _wheelPending = draft.WheelPending;
                 _stripCopy = copying;
@@ -67,13 +69,14 @@ namespace Scrapyard.Engine.Authoring
             // Copy rechecks Draft. Showing its offset again would shift all
             // the readings below it until the reply arrives.
             float? requested = draft.CopyPending ? null : draft.Requested;
-            if (_view != draft.View || _markers != draft.VisibleMarkers || _error != error || _refresh != draft.NeedsRefresh ||
+            if (_view != draft.View || _markers != draft.VisibleMarkers || _error != error ||
+                _refresh != draft.NeedsRefresh || _away != away ||
                 _review != draft.Review || _local != draft.Local || _sent != sent ||
                 _copying != progress || _requested != requested || width != _width || _sample != sample)
             {
                 _width = 0;
                 Details.Clear();
-                if (draft.View != null) Describe(draft, width, requested);
+                if (draft.View != null) Describe(draft, width, requested, away);
                 if (error != null) Wrap(error, MeterColours.Error, width, 3);
                 else if (progress) Details.Add(null, MeterColours.Control, "Copying…", MeterColours.Control, .68f);
                 else if (sent) Details.Message("Sent to clipboard", MeterColours.Copy);
@@ -81,6 +84,7 @@ namespace Scrapyard.Engine.Authoring
                 _markers = draft.VisibleMarkers;
                 _error = error;
                 _refresh = draft.NeedsRefresh;
+                _away = away;
                 _review = draft.Review;
                 _local = draft.Local;
                 _sent = sent;
@@ -93,12 +97,14 @@ namespace Scrapyard.Engine.Authoring
             if (Details.Count > 0 && !ShowDetails) ShowStrip = false;
         }
 
-        private void Actions(GroundDraft draft, ToolButtons b, bool copying)
+        private void Actions(GroundDraft draft, ToolButtons b, bool copying, bool away)
         {
+            var ready = away ? MeterColours.Disabled : MeterColours.Control;
             bool adjust = draft.View != null;
             string state = adjust ? "Adjust" : "Select";
             string primary = null;
             string action;
+            var colour = MeterColours.Control;
             if (draft.Pending)
             {
                 if (copying) primary = "[LMB] Copy";
@@ -106,7 +112,11 @@ namespace Scrapyard.Engine.Authoring
                 action = b.Shift ? "Release Shift for [RMB] Cancel" : "[RMB] Cancel";
             }
             else if (!adjust) action = b.Shift ? "Release Shift to inspect" : "[LMB] Inspect aimed grid";
-            else if (b.Shift) action = "[LMB] Raise 0.25 m     [RMB] Lower 0.25 m";
+            else if (b.Shift)
+            {
+                action = "[LMB] Raise 0.25 m     [RMB] Lower 0.25 m";
+                colour = ready;
+            }
             else
             {
                 primary = draft.NeedsRefresh ? "[LMB] Refresh" : "[LMB] Copy";
@@ -116,11 +126,11 @@ namespace Scrapyard.Engine.Authoring
             {
                 string step = b.WheelBlocked || b.UnitsPerNotch <= 0 ? "Shift-click ±0.25 m" :
                     b.Shift && !copying ? "Wheel ±0.01 m" : "Wheel ±0.25 m   Shift ±0.01 m";
-                Strip.Add(state, MeterColours.Text, step, copying ? MeterColours.Disabled : MeterColours.Control,
+                Strip.Add(state, MeterColours.Text, step, copying ? MeterColours.Disabled : ready,
                     ToolStrip.ModeScale, right: true);
             }
             else Strip.Add(null, MeterColours.Text, state, MeterColours.Text, ToolStrip.ModeScale);
-            Strip.Add(primary, copying ? MeterColours.Disabled : MeterColours.Control, action, MeterColours.Control, .68f);
+            Strip.Add(primary, copying ? MeterColours.Disabled : ready, action, colour, .68f);
         }
 
         private static string M(double n) => n.ToString("0.##", CultureInfo.InvariantCulture);
@@ -187,7 +197,7 @@ namespace Scrapyard.Engine.Authoring
             Details.Add(null, MeterColours.Parent, label + "  " + value, MeterColours.Text, .68f, optional: true);
         }
 
-        private void Describe(GroundDraft draft, float width, float? requested)
+        private void Describe(GroundDraft draft, float width, float? requested, bool away)
         {
             var reply = draft.Snapshot;
             var view = draft.View;
@@ -203,7 +213,7 @@ namespace Scrapyard.Engine.Authoring
             if (!draft.SurveyAvailable) Details.Message("Support survey unavailable", MeterColours.Warning);
             if (draft.NeedsRefresh)
             {
-                Details.Message("Moved or stale · refresh", MeterColours.Warning);
+                Details.Message(away ? "Out of range · return to refresh" : "Moved or stale · refresh", MeterColours.Warning);
                 return;
             }
             if (!draft.Local) Details.Add(null, MeterColours.Control, "Server adjustments", MeterColours.Control, .68f);

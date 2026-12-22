@@ -61,6 +61,7 @@ namespace Scrapyard.UnitTests.Authoring
             public Func<Vector3D, long> Underside;
             public readonly List<Watch> Bindings = new();
             public readonly Dictionary<long, GroundBody> Floors = new();
+            public bool Exists(long id) => Parent?.Contains(id) == true;
             public IParentWatch Bind(LivePiece identity)
             {
                 if (Parent == null || Parent.Grids.Count != identity.Count ||
@@ -344,6 +345,23 @@ namespace Scrapyard.UnitTests.Authoring
                 group.Grids.Add(member);
             }
             return group;
+        }
+
+        // A client that does not have every grid of the world.
+        protected sealed class Guest : IGroundReader
+        {
+            private readonly World _world;
+            public readonly HashSet<long> Away = new();
+            public Guest(World world) { _world = world; }
+            public bool Exists(long id) => !Away.Contains(id) && _world.Exists(id);
+            public IParentWatch Bind(LivePiece identity) =>
+                Enumerable.Range(0, identity.Count).Any(i => Away.Contains(identity.Member(i))) ? null : _world.Bind(identity);
+            public bool Read(long id, Vector3I? wheel, out GroundBody body)
+            {
+                body = default;
+                return !Away.Contains(id) && _world.Read(id, wheel, out body);
+            }
+            public bool Support(SurfaceHit hit, out GroundBody body) => _world.Support(hit, out body);
         }
 
         // --- the measure view and panel ----------------------------------------------------------

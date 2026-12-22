@@ -16,6 +16,8 @@ namespace Scrapyard.Game.Authoring
                 !e.MarkedForClose ? e : null;
         }
 
+        public bool Exists(long id) => Present(id) is IMyCubeGrid;
+
         public IParentWatch Bind(LivePiece identity)
         {
             var reference = Present(identity.Reference) as IMyCubeGrid;

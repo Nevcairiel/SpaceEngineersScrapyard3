@@ -18,6 +18,7 @@ namespace Scrapyard.UnitTests.Authoring
         private GroundService _serviceGround;
         private GroundServer _host;
         private GroundClient _ground;
+        private Guest _guest;
         private GroundDraft Draft => _ground.Draft;
         private readonly List<byte[]> _text = new();
         private CommandChat _input;
@@ -45,7 +46,8 @@ namespace Scrapyard.UnitTests.Authoring
                     return !_replyFails;
                 }, ex => throw ex);
             _focus = new ToolFocus { Body = new object(), Item = new object(), Visible = true };
-            _ground = new GroundClient(_world, direct ? _host.Local : null,
+            _guest = new Guest(_world);
+            _ground = new GroundClient(_guest, direct ? _host.Local : null,
                 () => direct ? throw new Exception("Host consulted peer") : Connection,
                 () => direct ? _world.Player : _world.Visitor, () => { _onAccess?.Invoke(); return !_world.Denied; },
                 () => { _pictures++; return _missing ? null : _ray; },
