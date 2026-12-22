@@ -307,12 +307,15 @@ namespace Scrapyard.UnitTests.Settings
             finally { CultureInfo.CurrentCulture = previous; }
         }
 
-        // These services have optional parameters with the default values. A setting left
-        // out of the call would compile, and the owner's value would do nothing.
+        // Most of these parameters are optional, and defaults or null would compile too.
+        // The owner's value would then do nothing. This reads the names in each call, not
+        // their order, as the session cannot run here.
         [Theory]
         [InlineData("ContentLoader.Load(", "World.StaticBurial")]
         [InlineData("new ClusterTracker(", "World.EndedClusterMemoryTicks", "World.OwnSplitFrames")]
         [InlineData("new LootQueue(", "World.Loot", "World.OwnSplitFrames")]
+        [InlineData("new SpawnRunner(", "World")]
+        [InlineData("new CommandServer(", "SettingsService")]
         public void TheSessionPassesTheSettingsOn(string call, params string[] settings)
         {
             var file = Path.Combine(RepositoryPaths.EngineSource, "..", "Game", "ScrapyardSession.cs");
