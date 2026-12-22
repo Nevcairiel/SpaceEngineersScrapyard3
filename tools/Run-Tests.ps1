@@ -44,8 +44,9 @@
     that world with the cases under [damaged]. The game log must have exactly one error
     line about the table there, and in place of the director's start line the one that says
     it was not started. After the graceful stop the saved world must have the damaged text
-    under Scrapyard.Table.Unread. Use it at the end of a phase and after a change to the
-    tracking.
+    under Scrapyard.Table.Unread. The result of the first two sessions is kept beside the
+    third's, in ScrapyardTestResults.Sessions.txt. Use it at the end of a phase and after a
+    change to the tracking.
 
     The script ends only the server process it started. Outside the dev server's instance
     folder it changes only files in the repository that git ignores: the build output (bin
