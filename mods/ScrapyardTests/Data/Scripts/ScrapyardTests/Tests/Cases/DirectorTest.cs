@@ -857,12 +857,28 @@ namespace Scrapyard.Tests.Cases
             // The place SpawnPlanet is given is not the planet's centre but, by this, where
             // the centre lands from it.
             offset = moon.PositionComp.GetPosition() - farAt;
+            var moonTerrain = new PlanetTerrain((MyPlanet)moon);
+            Vector3D moonCentre = moon.PositionComp.GetPosition();
+            Vector3D overMoon = moonCentre + moonWay * 10000;
+            Vector3D moonSurface = moonTerrain.SurfaceAt(overMoon);
             moon.Close();
             if (world.Planet(moonId) != null)
                 yield return "the world gives the moon in the tick it was closed";
+            Vector3D inTick = moonTerrain.SurfaceAt(overMoon);
             yield return null;
             if (world.Planet(moonId) != null)
                 yield return "the world gives the moon after it was closed";
+
+            // A plan or a job that still runs asks the ground of a planet that is gone: the
+            // game answers without an exception, first as before, then with the world's origin.
+            Vector3D deleted = moonTerrain.SurfaceAt(overMoon);
+            MyLog.Default.WriteLineAndConsole(LogPrefix + "the closed moon's ground: " + Metres(Vector3D.Distance(moonSurface, moonCentre)) + " from its centre before, "
+                + Metres(Vector3D.Distance(inTick, moonCentre)) + " in the tick of the close, and " + deleted + " a tick later");
+            if (moonSurface != inTick)
+                yield return "in the tick it was closed the moon's ground is " + inTick + ", before " + moonSurface;
+            if (deleted != Vector3D.Zero)
+                yield return "a tick after the moon was closed its ground is " + deleted + ", expected the world's origin as read";
+            NotePlanOnDeleted(moonTerrain, moonSurface);
             MyLog.Default.WriteLineAndConsole(LogPrefix + "a moon was added and closed: the world followed it; its centre lands " + Metres(offset.Length()) + " from the place given");
 
             // A moon inside the test planet's gravity, and a point 1.5 km over it on the side
@@ -1535,6 +1551,28 @@ namespace Scrapyard.Tests.Cases
             foreach (string line in log)
                 MyLog.Default.WriteLineAndConsole(LogPrefix + "the case's director wrote: " + line);
             log.Clear();
+        }
+
+        // What the planner makes of the ground of a planet that is gone: noted, not asserted.
+        private static void NotePlanOnDeleted(PlanetTerrain terrain, Vector3D site)
+        {
+            StructureDef truck = null;
+            foreach (StructureDef structure in ScrapyardSession.Content.Structures.Values)
+            {
+                if (structure.Prefab == "(NPC-SY) KCLang Truck #03")
+                    truck = structure;
+            }
+
+            if (truck == null)
+                return;
+            var plan = new PlanJob(ClusterRoll.RollStructure(ScrapyardSession.Content, truck, terrain.Info, 1), terrain, site);
+            int steps = 0;
+            while (plan.Step(int.MaxValue) == PlanState.Running && ++steps < 1000)
+            {
+            }
+
+            MyLog.Default.WriteLineAndConsole(LogPrefix + "a truck planned on the closed moon: " + plan.State
+                + (plan.State == PlanState.Planned ? " at " + plan.Plan.Pieces[0].World.Translation : ", " + plan.Rejection));
         }
 
         private static string Metres(double value)

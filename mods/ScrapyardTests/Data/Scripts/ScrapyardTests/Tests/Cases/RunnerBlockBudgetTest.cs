@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Sandbox.ModAPI;
 using Scrapyard.Engine;
+using Scrapyard.Engine.Content;
 using Scrapyard.Engine.Content.Definitions;
 using Scrapyard.Engine.Planning;
 using Scrapyard.Engine.Prefabs;
@@ -205,6 +206,10 @@ namespace Scrapyard.Tests.Cases
 
             MyLog.Default.WriteLineAndConsole(LogPrefix + "blocks started per tick: " + Ticks());
 
+            wrong = ADirectorThatThrows();
+            if (wrong != null)
+                yield return wrong;
+
             // A smaller world budget must change the actual starts across jobs.
             _runner.Unload();
             _runner = new SpawnRunner(new PieceFactory(ScrapyardSession.Prefabs, new PlaceholderPool(), _tracker),
@@ -232,6 +237,70 @@ namespace Scrapyard.Tests.Cases
             if (stalled.State != SpawnState.Failed || stalled.Failures.Count != 1 ||
                 !stalled.Failures[0].Contains("not created in time"))
                 yield return "the runner did not time out its piece on the fourth working tick";
+        }
+
+        // The director shares the tick's terrain samples with the plans. How many it took
+        // before it threw is not known, so the plans get none in that tick, and all of them
+        // in the next. A director's own update lets nothing out that its world throws.
+        private string ADirectorThatThrows()
+        {
+            _part = "a director that throws";
+            var level = new Level();
+            var runner = new SpawnRunner(new PieceFactory(ScrapyardSession.Prefabs, new PlaceholderPool(), _tracker), _starts, _tracker, _log.Add);
+            try
+            {
+                ContentRegistry content = ScrapyardSession.Content;
+                runner.PlanAndSpawn(ClusterRoll.Roll(content, content.Themes["ScrapyardExample/Farm"], new PlanetInfo { Generator = "EarthLike", HasAtmosphere = true }, 110),
+                    level, new Vector3D(0, 300, 0), 0, null);
+
+                int thrown = 0;
+                var others = new List<Exception>();
+                Func<int, int> director = budget =>
+                {
+                    if (++thrown == 1)
+                        throw new InvalidOperationException("the case's director throws");
+                    return 0;
+                };
+                var caught = new List<Exception>();
+                Action update = () => ScrapyardSession.UpdateEngine(null, director, runner, others.Add, caught.Add, others.Add);
+
+                update();
+                if (caught.Count != 1 || others.Count != 0)
+                    return "a director that throws gave " + caught.Count + " errors of its own and " + others.Count + " of others";
+                if (level.Samples != 0 || runner.PlanningCount != 1)
+                    return "in the tick the director threw the plan took " + level.Samples + " samples";
+
+                update();
+                if (caught.Count != 1 || others.Count != 0 || level.Samples == 0)
+                    return "in the tick after, the plan took " + level.Samples + " samples, with " + (caught.Count - 1 + others.Count) + " errors";
+                return null;
+            }
+            finally
+            {
+                runner.Unload();
+            }
+        }
+
+        // Level ground that counts how often it is asked.
+        private sealed class Level : ITerrain
+        {
+            public int Samples;
+
+            public double SampleStep
+            {
+                get { return 5; }
+            }
+
+            public Vector3D UpAt(Vector3D point)
+            {
+                return Vector3D.Up;
+            }
+
+            public Vector3D SurfaceAt(Vector3D point)
+            {
+                Samples++;
+                return new Vector3D(point.X, 300, point.Z);
+            }
         }
 
         // The starts from the tick given on, tick by tick, are these block counts, in this order.
