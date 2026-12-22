@@ -19,7 +19,7 @@ in `ef393a3`. Test in this order:
 | 2 | [Cockpit and camera picks](#2-cockpit-and-camera-picks) | **SY11 Pin Precision Local** | Passed on 22 December 2026 |
 | 3 | [Display, input, Ground and Loot](#3-display-input-ground-and-loot) | **SY11 Project Review Local** | Passed on 22 December 2026 |
 | 4 | [Pick timings and terminal reads](#4-pick-timings-and-terminal-reads) | **SY11 Pick Timing Local**, **SY11 Pick Check Local**, **SY11 Project Review Local** | Passed on 22 December 2026 |
-| 5 | [Dedicated run, final suite](#5-what-opus-prepares-next) | Separate | Opus prepares them, this is next |
+| 5 | [Dedicated run, final suite](#5-what-opus-prepares-next) | Separate | Dedicated run ready, final suite after it |
 
 ### 1. Copied hangar
 
@@ -137,8 +137,21 @@ Every pick on a station with 1,152 terminal blocks lengthened a frame, by
   package is in `..\SY-Phase11-Work\Task16\Dedicated`. The example and the
   probe are unchanged. The example equals the repository, apart from the
   editor schema and an empty placeholder.
-- **Next:** set up `SY-Torch-Player` for the [dedicated walkthrough](2026-12-21-phase-11-task-16-acceptance.md#dedicated-walkthrough-with-one-account).
-  First check that server and client download exactly these files.
+- **Server prepared on 22 December 2026.** `SY-Torch-Player` downloaded
+  269 of 269 core and 21 of 21 example files, none extra. A protected start
+  verified `127.0.0.1:27017` before the password was removed. The original
+  configuration is restored after every run.
+- **Next:** the [dedicated walkthrough](2026-12-21-phase-11-task-16-acceptance.md#dedicated-walkthrough-with-one-account)
+  in eight short runs. Hendrik's steps are in `Player-checks.md` in
+  `..\SY-Phase11-Work\Task16\Dedicated`, the server helper is `Server.ps1`
+  there. Check the client's files after the first join.
+- **Live demotion has a control.** Torch's window has Promote and Demote
+  buttons. They refuse an Owner, and the game makes an Owner of every admin
+  in the server configuration. **SY11 Walk Role** therefore keeps the admin
+  role in the save only.
+- **Clipboard order** against an arriving `/sy content` is not in the sheet.
+  Loopback is probably too fast to overlap by hand. The controlled
+  comparison in an offline diagnostic copy is still to be prepared.
 - The [final suite and phase review](2026-12-21-phase-11-task-16-acceptance.md#final-suite-and-phase-decision).
 
 Keep the [two-player checks](2026-12-21-phase-11-task-16-acceptance.md#two-player-checks)
