@@ -18,8 +18,8 @@ in `ef393a3`. No new Workshop upload. Test in this order:
 | --- | --- | --- | --- |
 | 1 | [Copied hangar](#1-copied-hangar) | **SY11 Project Review Local** | Passed on 22 December 2026 |
 | 2 | [Cockpit and camera picks](#2-cockpit-and-camera-picks) | **SY11 Pin Precision Local** | Passed on 22 December 2026 |
-| 3 | [Display, input, Ground and Loot](#3-display-input-ground-and-loot) | **SY11 Project Review Local** | After the [terminal reads](2026-12-22-phase-11-terminal-reads.md) |
-| 4 | [Pick timings](#4-pick-timings) | **SY11 Pick Timing Local**, **SY11 Pick Check Local** | Run on 22 December 2026, repeat after the terminal reads |
+| 3 | [Display, input, Ground and Loot](#3-display-input-ground-and-loot) | **SY11 Project Review Local** | Yes, on core `38263c9` |
+| 4 | [Pick timings and terminal reads](#4-pick-timings-and-terminal-reads) | **SY11 Pick Timing Local**, **SY11 Pick Check Local**, **SY11 Project Review Local** | Yes, do this next |
 | 5 | [Dedicated run, final suite](#5-what-opus-prepares-next) | Separate | Opus prepares them |
 
 ### 1. Copied hangar
@@ -67,7 +67,7 @@ Use **SY11 Project Review Local** with the new core and
 - **Ground and Loot.** Follow [the plan](2026-12-21-phase-11-task-16-acceptance.md#ground-and-loot).
   The loot rule set `LootTrial/Overlap` is installed.
 
-### 4. Pick timings
+### 4. Pick timings and terminal reads
 
 Hendrik ran both worlds on 22 December 2026. The run is complete, with 30
 picks per scene and action and no refusal. See the [results](../Scrapyard-Implementation-Notes.md#pick-timings-on-a-station-of-terminal-blocks).
@@ -82,6 +82,20 @@ Every pick on a station with 1,152 terminal blocks lengthened a frame, by
   starts a new candidate. The timing run on it stands in for the second
   series the [plan](2026-12-21-phase-11-task-16-acceptance.md#pick-and-display-timings)
   asks for.
+- **Done in `38263c9`.** See the [notes](../Scrapyard-Implementation-Notes.md#which-terminal-blocks-a-pick-copies).
+  5,174 unit tests passed. `TR-suite` on that commit ended with
+  `NEXT passed=41 failed=0` (run `2026-12-22T07:09:15.0512833Z`) and
+  `DONE passed=47 failed=0` (run `2026-12-22T07:12:53.6984788Z`), without a
+  Scrapyard error in the Keen log. Evidence is in
+  `..\SY-Phase11-Work\ProjectReviewFixes\evidence`. Opus and Fable reviewed
+  the plan. A fresh Opus reviewer read the code and found it ready.
+- **Installed on 22 December 2026.** `SY11ReviewCore` and
+  `SY11PickPlainCore` are `38263c9`, `SY11PickCore` is its timing copy. The
+  cores before are in `Before`, in `..\SY-Phase11-Work\Task16\TerminalReads`.
+- **Player checks open.** Follow `Player-checks.md` in the same folder: the
+  timing run again, the same picks with the normal core, and a build with a
+  block named `DeleteThisBlock`. In the timing rows `terminals` now counts
+  the builders read, so 0 is expected where the first series had 1,152.
 - **For the Loot checks.** Inspect a container in a dense wall, for example
   on the terminal tower of **SY11 Pick Check Local**. Loot can refuse most
   of such a face with "Ambiguous or missing block".
@@ -235,7 +249,8 @@ the reply can be observed in flight. Offline picks complete synchronously.
 
 ## Open player checks
 
-- **Task 16 pick timings.** [Run](#4-pick-timings) on the offline host.
+- **Task 16 pick timings.** [Run](#4-pick-timings-and-terminal-reads) on
+  the offline host, to repeat on `38263c9`.
   Network time and guests remain with the multiplayer checks.
 - **Review fixes.** Measure pastes passed offline. Check the separate
   Ground tool’s attribute paste and private `/sy ground copy` message.
@@ -254,9 +269,8 @@ the reply can be observed in flight. Offline picks complete synchronously.
 - **Next client session.** Check alert visibility after loading, during
   spawn and measurement, and on an observable clipboard failure. Measure
   real rendering cost. At 200 m the old outline nearly vanished.
-- **Picking and access.** Pick from a cockpit and a camera block. Record
-  view, grid, optional cell, reference, reason and paste. Restore the prior
-  debug setting after tracing. Test live demotion and promotion. Only a
+- **Picking and access.** [Cockpit and camera picks](#2-cockpit-and-camera-picks)
+  passed offline. Test live demotion and promotion. Only a
   non-admin rejoin after restart has been verified for loss of access.
 - **When two players are available.** Check privacy, independent online
   host and guest selections, discovery and respawn. Live EOS and

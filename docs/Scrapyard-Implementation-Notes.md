@@ -7224,8 +7224,9 @@ help and clipboard permissions are unchanged from Task 10b.
 
 For a live `as` in either role, determine orientation on the original
 group. Pass the structure's removal rules through `BlockRemoval.For`
-before calculating the pivot and bounds. Read the stored terminal name
-from its builder with `copy = false`. In the installed game,
+before calculating the pivot and bounds. Read the stored name of a block
+that a rule asks for from its builder with `copy = false`, see [which
+blocks](#which-terminal-blocks-a-pick-copies). In the installed game,
 `MyTerminalBlock` provides the saved custom name on either path.
 `MyProjectorBase` clones and remaps loaded projections during a copy.
 The ordinary read avoids that work. Keep the physical support survey
@@ -7884,10 +7885,9 @@ themselves took 0.04 ms (Measure) and 0.21 ms (Ground) per Draw call.
   inventories, whose share was not measured. The whole snapshots took
   4.67, 4.60, 13.07 and 8.46 ms in the median for Parent, Child, Inspect
   and Copy on the terminal station, and 0.40, 0.42, 1.10 and 0.68 on
-  armour. `GridSnapshot.ReadBlock` reads the builders for the custom name
-  and a Remote Control's main flag. Only the builder tells an unset name
-  from a default one. The name matters only for blocks that a removal rule
-  names and for the label of the facing block, so most reads could go.
+  armour. `GridSnapshot.ReadBlock` read them for the custom name and a
+  Remote Control's main flag. [Since `38263c9`](#which-terminal-blocks-a-pick-copies)
+  it reads only a few.
 - **A builder read runs a script's `Save()`.** Read in the decompiled game:
   `MyProgrammableBlock.GetObjectBuilderCubeBlock` calls `UpdateStorage`,
   which runs `Save()` of a loaded script that has one and replaces the
@@ -7919,6 +7919,39 @@ themselves took 0.04 ms (Measure) and 0.21 ms (Ground) per Draw call.
 Evidence is in `..\SY-Phase11-Work\Task16\Timing`: `Instrumentation.diff`,
 `src`, `fixture`, `Run.txt`, `Score.py` and the logs, screenshots and
 `Stats.txt` in `Player`.
+
+### Which terminal blocks a pick copies
+
+Until `cd8a9e5` a Measure or Ground pick asked the game for the builder of
+every terminal block. Since `38263c9`, `GridSnapshot.ReadSaved` asks only
+for:
+
+- **Remote Controls**, for the main flag. No interface for mods has it. The
+  terminal property `MainRemoteControl` does, but another mod can remove
+  the control or replace its getter. The builder runs no script and holds
+  no inventory.
+- **Blocks that a named removal rule matches** by shown name, type and
+  subtype. `BlockRemoval.Named` collects the `RemoveBlocks` rules with a
+  `Name` from all loaded content, as the definition that applies is known
+  only after the read.
+
+`IMyTerminalBlock.CustomName` returns the saved name if there is one, else
+a generated one: the definition's display name, with the block's number in
+the grid from 2 on. Only the builder tells them apart, where an unset name
+is null. A rule must not match a generated name, because spawning reads the
+prefab and sees none. Setting `CustomName` to the name a block already
+shows does nothing, so it stays unset.
+
+`BlockData.Name` of any other live block is null. Nothing else reads it:
+`PieceMeasurer` puts it into `SourceBlock`, which only the warnings about
+prefabs show. Prefab analysis, spawning and Loot read no builders of live
+blocks. A programmable block that a named rule matches still runs its
+`Save()`.
+
+On the dev server a pick of 144 terminal blocks took 0.13 ms in the median
+without a builder and 0.20 ms with all of them. `SelectionWorld.Builders`
+counts the reads for the in-game case `live-selection`. The timing run on
+the client has not been repeated yet.
 
 ## Testing and tooling (design §13a)
 
