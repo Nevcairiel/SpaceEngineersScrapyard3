@@ -154,9 +154,11 @@ Every pick on a station with 1,152 terminal blocks lengthened a frame, by
   were as saved. The change after an edit by hand was refused, and both
   settings files stayed byte for byte the same, without a pending file.
   See `walk2-results.md` there.
-- **Open for the new core `979c636`:** the steps in `Offline-check.md`, for
-  which it is installed in **SY11 Project Review Local**, Hendrik's approval
-  for one more upload, and run 6, which also repeats the check out of range.
+- **Offline check of `979c636` passed** on 22 December 2026 in **SY11 Project
+  Review Local**. The panel showed "Moving snapshot" for a moving parent and
+  the outline notice for a build that was cut. See `Offline-check.md`.
+- **Open for the new core `979c636`:** Hendrik's approval for one more upload,
+  and run 6, which also repeats the check out of range.
 - **Next:** runs 3 to 5, 7 and 8 on core `63e4d7d`, which do not depend on the
   fix. They belong to the [dedicated walkthrough](2026-12-21-phase-11-task-16-acceptance.md#dedicated-walkthrough-with-one-account)
   of eight short runs. Hendrik's steps are in `Player-checks.md` in
