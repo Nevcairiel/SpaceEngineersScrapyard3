@@ -152,6 +152,39 @@ try { Read-ExpectedCases "$listFile.missing" | Out-Null } catch { $threw = $true
 if (!$threw) { throw 'Read-ExpectedCases read a file that does not exist' }
 $ran++
 
+# --- Move-World: the shift of the test world ---
+function New-Entity([string] $id, [string] $position, [string] $inside = '') {
+    return "    <MyObjectBuilder_EntityBase>`r`n      <EntityId>$id</EntityId>`r`n      <PositionAndOrientation>`r`n        $position`r`n        <Forward x=`"0`" y=`"0`" z=`"-1`" />`r`n      </PositionAndOrientation>`r`n$inside    </MyObjectBuilder_EntityBase>`r`n"
+}
+function New-World([string] $entities) { return "<?xml version=`"1.0`"?>`r`n<MyObjectBuilder_Sector>`r`n  <SectorObjects>`r`n$entities  </SectorObjects>`r`n</MyObjectBuilder_Sector>" }
+$corner = '<Position x="-131072" y="-131072" z="-131072" />'
+$grid = '<Position x="36512.640039920974" y="-44662.158134101766" z="20668.3906314544" />'
+$pilot = '<Position x="36513.5" y="-44661.25" z="20667.75" />'
+$local = '<Position x="2.7453861236572266" y="-2.0216634273529053" z="-1.6178793907165527" />'
+$by = 10000123.5, -10000217.75, 10000089.25
+$small = New-World ((New-Entity '1' $corner) + (New-Entity '2' $grid "      <Pilot>$pilot$local</Pilot>`r`n"))
+$shift = Move-World $small $by
+if (@($shift.Problems).Count) { throw "Move-World refused a clean world: $(@($shift.Problems)[0])" }
+if ($shift.Moved -ne 3) { throw "Move-World moved $($shift.Moved) positions, expected 3" }
+$ran++
+foreach ($place in '<Position x="9869051.5" y="-10131289.75" z="9869017.25" />', '<Position x="10036637" y="-10044879" z="10020757" />', $local) {
+    if (-not $shift.Text.Contains($place)) { throw "Move-World left out $place" }
+    $ran++
+}
+# Moved back it is the same text but for the last digits of a double.
+$back = Move-World $shift.Text @(-$by[0], -$by[1], -$by[2])
+if (-not $back.Text.Contains($corner) -or -not $back.Text.Contains($pilot) -or $back.Text.Length -lt $small.Length - 20) { throw 'Move-World changed more than the positions' }
+$ran++
+$badWorlds = @{
+    noEntity = New-World ''
+    entityWithoutAPosition = New-World "    <MyObjectBuilder_EntityBase><EntityId>3</EntityId></MyObjectBuilder_EntityBase>"
+    entityNearTheOrigin = New-World (New-Entity '4' $local)
+}
+foreach ($name in $badWorlds.Keys) {
+    if (!@((Move-World $badWorlds[$name] $by).Problems).Count) { throw "Move-World accepted $name" }
+    $ran++
+}
+
 # --- Get-StopProblems: what a graceful stop left ---
 $clean = "14:00:00 [INFO] ScrapyardTestHost.Plugin: ScrapyardTestHost: stopped: clean`r`n"
 $table = '<Key>Scrapyard.Table</Key>'
@@ -170,4 +203,4 @@ foreach ($name in $badStops.Keys) {
     $ran++
 }
 
-Write-Output "Passed $ran checks of RunChecks.ps1: clean and bad director logs, results, reports, lists of cases and stops"
+Write-Output "Passed $ran checks of RunChecks.ps1: clean and bad director logs, results, reports, lists of cases, moved worlds and stops"

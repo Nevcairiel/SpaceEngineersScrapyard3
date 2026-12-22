@@ -2,7 +2,8 @@
 .SYNOPSIS
     The checks Run-Tests.ps1 makes of what a run of the in-game tests left: the result
     lines of each session against tools\InGameCases.txt, the lines of each session's own
-    director in the game log, and what a graceful stop left.
+    director in the game log, and what a graceful stop left. Besides, the shift of the
+    test world for a run far from the origin.
 
 .DESCRIPTION
     Dot-sourced by Run-Tests.ps1. Only functions, no game and no server, so that the checks
@@ -205,6 +206,41 @@ function Get-DirectorProblems([string[]] $logLines, [int] $sessions) {
         }
     }
     return $problems
+}
+
+# Moves the test world: adds $by (x, y, z in metres) to every world position in the text
+# of a world's SANDBOX_0_0_0_.sbs. A position with a coordinate over 1 km is one of the
+# world; the others are places inside a grid. Nothing else of the text changes.
+# Returns @{ Text = the moved text; Moved = how many positions; Problems = why the result
+# is no moved world, one line each }: every entity of the world, each a child of
+# SectorObjects, must have had its own position moved.
+function Move-World([string] $text, [double[]] $by) {
+    $invariant = [System.Globalization.CultureInfo]::InvariantCulture
+    $script:moveCount = 0
+    $moved = [regex]::Replace($text, '<Position x="([^"]*)" y="([^"]*)" z="([^"]*)" />', {
+        param($m)
+        $at = @(1..3 | ForEach-Object { [double]::Parse($m.Groups[$_].Value, $invariant) })
+        if (@($at | Where-Object { [Math]::Abs($_) -gt 1000 }).Count -eq 0) { return $m.Value }
+        $script:moveCount++
+        $to = @(0..2 | ForEach-Object { ($at[$_] + $by[$_]).ToString('R', $invariant) })
+        return "<Position x=`"$($to[0])`" y=`"$($to[1])`" z=`"$($to[2])`" />"
+    })
+    $problems = @()
+    $before = @(([xml] $text).SelectNodes('/*/SectorObjects/*'))
+    $after = @(([xml] $moved).SelectNodes('/*/SectorObjects/*'))
+    if ($before.Count -eq 0) { $problems += 'the world has no entity to move' }
+    for ($i = 0; $i -lt $before.Count; $i++) {
+        $old = $before[$i].SelectSingleNode('PositionAndOrientation/Position')
+        $new = $after[$i].SelectSingleNode('PositionAndOrientation/Position')
+        $id = $before[$i].SelectSingleNode('EntityId').InnerText
+        if ($null -eq $old) { $problems += "the entity $id has no position"; continue }
+        foreach ($axis in 0..2) {
+            $name = 'x', 'y', 'z' | Select-Object -Index $axis
+            $step = [double]::Parse($new.GetAttribute($name), $invariant) - [double]::Parse($old.GetAttribute($name), $invariant)
+            if ([Math]::Abs($step - $by[$axis]) -gt 0.001) { $problems += "the entity $id was moved by $step m along $name, not by $($by[$axis]) m" }
+        }
+    }
+    return @{ Text = $moved; Moved = $script:moveCount; Problems = $problems }
 }
 
 # Problems of a graceful stop. $torchLog: this run's part of Torch's own log. The test

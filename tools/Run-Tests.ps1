@@ -35,6 +35,10 @@
        without a stop, once the plugin has written the logs out: a stop would save once
        more, over a save that a case made in the middle of a spawn.
 
+    With -FarPlanet the copy of the test world is moved about 10,000 km from the world's
+    origin on each axis, where a float has steps of 1 m. A float still holds whole metres
+    there, so the offsets are uneven.
+
     The script ends only the server process it started. Outside the dev server's instance
     folder it changes only files in the repository that git ignores: the build output (bin
     and obj, where the unit tests also write their Actual files), the game's prefab caches
@@ -66,6 +70,9 @@
 .PARAMETER SkipServer
     Don't run the in-game tests.
 
+.PARAMETER FarPlanet
+    Run the in-game tests in the test world moved far from the origin.
+
 .PARAMETER ShowServer
     Show the server's console window. By default it is hidden, so that it doesn't take the
     input focus when it comes up.
@@ -76,6 +83,7 @@ param(
     [int] $TimeoutSeconds = 590,
     [switch] $SkipUnitTests,
     [switch] $SkipServer,
+    [switch] $FarPlanet,
     [switch] $ShowServer
 )
 
@@ -95,6 +103,10 @@ $measuresFileName = 'PrefabMeasures.Actual.txt'
 $plansFileName = 'ClusterPlans.Actual.txt'
 # Written by the case example-clusters-stand in every run: what each piece of the spawned clusters did.
 $standsFileName = 'ClusterStands.Actual.txt'
+# Written by the case positions-precise when a position is not the recorded one.
+$positionsFileName = 'Positions.Actual.txt'
+# How far -FarPlanet moves the test world, in metres along x, y and z.
+$farOffset = 10000123.37, -10000217.61, 10000089.83
 # The test host stops the server when this file is in the instance folder.
 $stopFileName = 'ScrapyardStop.request'
 $stopSeconds = 60
@@ -227,6 +239,16 @@ foreach ($file in 'Sandbox_config.sbc', 'Sandbox.sbc') {
     $text = $text.Replace('<SessionName>SY Test</SessionName>', "<SessionName>$worldName</SessionName>")
     [System.IO.File]::WriteAllText($path, $text)
 }
+if ($FarPlanet) {
+    $path = Join-Path $world 'SANDBOX_0_0_0_.sbs'
+    $shift = Move-World ([System.IO.File]::ReadAllText($path)) $farOffset
+    if (@($shift.Problems).Count -gt 0) { Exit-RunFailed "the test world could not be moved: $(@($shift.Problems)[0])" }
+    [System.IO.File]::WriteAllText($path, $shift.Text)
+    # The binary copy of the entities, if there is one, would be read instead of the text.
+    if (Test-Path -LiteralPath "${path}B5") { Remove-Item -LiteralPath "${path}B5" -Force }
+    $where = "moved by ($($farOffset -join ', ')) m, $($shift.Moved) positions"
+} else { $where = 'at the origin' }
+Write-Host "the test world is $where"
 $settingsPath = Join-Path $world "Storage\$storageFolder\ScrapyardSettings.xml"
 $fixture = Join-Path $repoRoot 'tests\settings\SecondStart.xml'
 
@@ -265,6 +287,8 @@ $plansFile = Join-Path (Split-Path -Parent $resultFile) $plansFileName
 if (Test-Path -LiteralPath $plansFile) { Remove-Item -LiteralPath $plansFile -Force }
 $standsFile = Join-Path (Split-Path -Parent $resultFile) $standsFileName
 if (Test-Path -LiteralPath $standsFile) { Remove-Item -LiteralPath $standsFile -Force }
+$positionsFile = Join-Path (Split-Path -Parent $resultFile) $positionsFileName
+if (Test-Path -LiteralPath $positionsFile) { Remove-Item -LiteralPath $positionsFile -Force }
 # A request left by an earlier run would stop the first session.
 $stopFile = Join-Path $instance $stopFileName
 if (Test-Path -LiteralPath $stopFile) { Remove-Item -LiteralPath $stopFile -Force }
@@ -491,6 +515,11 @@ if (Test-Path -LiteralPath $plansFile) {
     Write-Host "the cluster plans are not as in mods\ScrapyardTests\Expected\ClusterPlans.txt, or a job failed (the case's message above says which); what was planned is in $plansFile"
 }
 
+if (Test-Path -LiteralPath $positionsFile) {
+    Write-Host ''
+    Write-Host "the positions are not as in mods\ScrapyardTests\Expected\Positions.txt; this run's are in $positionsFile"
+}
+
 if (Test-Path -LiteralPath $standsFile) {
     Write-Host ''
     Write-Host "what the pieces of the spawned clusters did is in $standsFile"
@@ -580,6 +609,7 @@ if ($caseProblems.Count -gt 0) { Exit-RunFailed "the cases that reported are not
 if ($check.Passed + $check.Failed -eq 0) { Exit-RunFailed 'the result counts no in-game case: none ran' }
 
 Write-Host ''
+Write-Host "the test world was $where"
 if ($unitTestsFailed -or $inGameFailed -or $engineErrors.Count -gt 0 -or $directorWrong -or $stopProblems.Count -gt 0) {
     Write-Host 'RESULT: failed' -ForegroundColor Red
     exit 1
