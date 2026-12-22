@@ -1,8 +1,7 @@
 # Scrapyard handoff — Phase 11
 
-**22 December 2026 · Task 16 continues with the player checks. The project
-review's fixes, the Shift + LMB tool and the facing fix are done and
-checked in the game.**
+**22 December 2026 · Task 16 continues with the dedicated run. All offline
+player checks have passed.**
 
 Finished tasks and their evidence are in the
 [archive](2026-12-21-phase-11-handoff-archive.md).
@@ -18,9 +17,9 @@ in `ef393a3`. No new Workshop upload. Test in this order:
 | --- | --- | --- | --- |
 | 1 | [Copied hangar](#1-copied-hangar) | **SY11 Project Review Local** | Passed on 22 December 2026 |
 | 2 | [Cockpit and camera picks](#2-cockpit-and-camera-picks) | **SY11 Pin Precision Local** | Passed on 22 December 2026 |
-| 3 | [Display, input, Ground and Loot](#3-display-input-ground-and-loot) | **SY11 Project Review Local** | Yes, on core `38263c9`, do this next |
+| 3 | [Display, input, Ground and Loot](#3-display-input-ground-and-loot) | **SY11 Project Review Local** | Passed on 22 December 2026 |
 | 4 | [Pick timings and terminal reads](#4-pick-timings-and-terminal-reads) | **SY11 Pick Timing Local**, **SY11 Pick Check Local**, **SY11 Project Review Local** | Passed on 22 December 2026 |
-| 5 | [Dedicated run, final suite](#5-what-opus-prepares-next) | Separate | Opus prepares them |
+| 5 | [Dedicated run, final suite](#5-what-opus-prepares-next) | Separate | Opus prepares them, this is next |
 
 ### 1. Copied hangar
 
@@ -53,10 +52,9 @@ confirmed that selection works as expected.
 
 ### 3. Display, input, Ground and Loot
 
-Use **SY11 Project Review Local** with core `38263c9` and
-`/sy director off`. All steps are on one sheet, `Player-checks.md` in
-`..\SY-Phase11-Work\Task16\DisplayGroundLoot`. It also holds the Loot
-Inspect on the container tower in **SY11 Pick Check Local**.
+Passed. Parts 1 to 4 ran on core `38263c9`, part 5 on `63e4d7d`. The sheet
+`Player-checks.md` and the evidence are in
+`..\SY-Phase11-Work\Task16\DisplayGroundLoot`.
 
 - **Display and input passed** on 22 December 2026. Hendrik confirmed all of
   part 2 of the sheet: HUD modes, both resolutions, third person, distance,
@@ -87,8 +85,9 @@ Inspect on the container tower in **SY11 Pick Check Local**.
   by the cell rule of the game's welder. The
   [plan](2026-12-22-phase-11-block-picking.md) was carried out, all 47 cases
   of the full suite passed and Opus reviewed the result.
-- **Next: repeat part 5** on core `63e4d7d`, installed in **SY11 Project
-  Review Local** and **SY11 Pick Check Local**. The steps are on the sheet.
+- **Part 5 passed** on 22 December 2026 on core `63e4d7d`. Hendrik could not
+  reproduce a wrong or refused click and approved the lookup. The core is
+  installed in **SY11 Project Review Local** and **SY11 Pick Check Local**.
 
 ### 4. Pick timings and terminal reads
 
@@ -126,9 +125,8 @@ Every pick on a station with 1,152 terminal blocks lengthened a frame, by
 - **Removal rules passed.** In **SY11 Project Review Local** Hendrik's small
   build gave the expected line with a block named `DeleteThisBlock` and the
   other one after the renaming.
-- **State.** Debug is still on in **SY11 Pick Check Local**. Run
-  `/sy settings reset Logging.Debug` there at the next visit. The steps are
-  in `Player-checks.md`, the evidence in `Player`, both in `TerminalReads`.
+- **Files.** The steps are in `Player-checks.md`, the evidence in `Player`,
+  both in `TerminalReads`.
 
 ### 5. What Opus prepares next
 
