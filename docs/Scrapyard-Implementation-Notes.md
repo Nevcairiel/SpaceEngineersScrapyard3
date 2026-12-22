@@ -5112,8 +5112,8 @@ is still at the design stage.
     session broke in 9 of 9 runs, whatever its lift, and whether it was the session's
     first truck or came after six at the good sites; every later one there, with the
     collision gone again by the ray at its pivot, lost nothing (18 of 18), at any lift.
-    What the later ones have that the first had not is the first one's crater (below; since
-    phase 11a: the tree was gone).
+    What the later ones have that the first had not is the first one's crater (below;
+    by phase 11a more likely that the tree was gone).
   - At the good sites the lift only makes the landing faster (the truck 0.33 m/s let go
     at 0 m, 0.49 at 0.05 m, 0.69 at 0.1 m) and changes nothing of where it rests. The
     dumpster rests 0.03 to 0.04 m off at every lift.
@@ -5202,8 +5202,8 @@ is still at the design stage.
     the profile's limit, before it is dug.
   - **Nothing a mod can call before or during the spawn avoided it:** not making the
     collision first, not a piece set down there first, not a longer hold, not a lift, not
-    lowering it slowly. Clearing the tree does (phase 11a), and the ways named here then are not
-    needed for it: the content's (a `MaxSlope` for the wheelless
+    lowering it slowly. Clearing the tree does (phase 11a). The other ways named then are no
+    longer needed for this: the content's (a `MaxSlope` for the wheelless
     truck under 14.3°; the good sites were 12.0°) or a planner's rule for loose pieces with
     a flat underside on steep ground; and the world's `EnableVoxelDestruction`, which is
     the player's.
@@ -8598,7 +8598,7 @@ server's list of the sectors the client has, read at the clearing:
   under it, but it did not have the sector when the tree was cleared, 5 updates after the
   truck came.
 - Near the player only the look was wrong, until the rejoin. Whether going away and coming back
-  is enough was not tried. The two far sites were not looked at again after the rejoin.
+  is enough was not tried. After the rejoin only near2 was reported.
 
 **The runs.** Six, of which the last three are complete. The first two ended `failed` for want
 of a wooded Farm for the saved world. The third hung and timed out, after the plugin was given
@@ -8645,7 +8645,9 @@ at most.
   thrown there was not looked into. In session 5 the count ends when damage comes on again, so
   what broke after that is not known.
 - **The tree throws the truck, and the ground breaks it.** That is likely from session 2: a
-  grid can't break on the ground there, and all five were thrown whole.
+  grid can't break on the ground there, and all five were thrown whole. By reading, the game
+  never breaks blocks off against the sector that holds the trees
+  (`MyGridPhysics.BreakLogicHandler`).
 - **Clearing works once the sector has its collision:** five of five trucks, twice (7 and 9).
 - **Clearing as soon as the sector has data does not** (6 and 8). The likely reason is that the
   collision is made one update later, with the tree in it. The trace of session 8 shows that
@@ -8655,9 +8657,11 @@ at most.
   session 1 the tree at the 14.3° site was gone afterwards, so a later truck there finds none.
   At three of the other four sites it still stood.
 - The plan's limit from speed and turn rate was not used, as a lost block or a throw told the
-  sessions apart. Trucks on a tree tilted by up to 175°. In session 1 the ground was dug 0.7 to
-  2.2 m deep at four of the five sites. Sessions 2, 3, 5, 7 and 9 dug nothing. The distance was
-  read some 100 updates later than planned. Each session ran once.
+  sessions apart. Trucks on a tree tilted by up to 175°. The distance was read some 100 updates
+  later than planned. Each session ran once.
+- The ground was measured only under the planned place. There it was dug 0.7 to 2.2 m deep at
+  four of the five sites in session 1, and not at all in sessions 2, 3, 5, 7 and 9. Where the
+  thrown trucks came down was not measured.
 
 So spawn protection is not needed for this. Clearing the trees is the answer, as proposed
 under *Trees and boulders in a site*. The example's `Loose` profile went from 15° to 12°
@@ -8688,8 +8692,8 @@ already, as the scattered ones are, and is meant for this use (design, *Pinned t
 piece needs `OnGround="true"`.
 
 **A part split off a held piece is not held.** The part came 1 update after its piece, in ten
-tries. It moved 0.06 to 2.6 m in 120 updates and turned by up to 26°. The held rest moved 0.15
-m at most, and whole controls 0.13 m. **Proposed:** leave it for now. No example prefab falls
+tries. It moved 0.06 to 2.6 m in 120 updates and turned by up to 26°. The held rest moved
+0.15 m at most, and whole controls 0.13 m. **Proposed:** leave it for now. No example prefab falls
 apart when its blocks are removed. Of the old content at least 32 grids do (*Removing blocks
 from a builder is not what the old mod did*), and how many of those are loose is not counted.
 Look again when they are converted.
@@ -8701,8 +8705,9 @@ Look again when they are converted.
 | Wheelbarrow, 30 blocks | update 14 | 5 updates | update 11, wait 5 |
 | Dumpster #01, 87 blocks | update 23 | 6 updates | update 22, wait 9 |
 
-No piece failed. The timeout of 600 is far off, against the estimate of phase 6. Each job was
-121 copies of one prefab; one of many different prefabs was not tried. Fine as it is.
+No piece failed. The timeout of 600 is far off. Phase 6 had estimated that such a job comes
+near it. Each job was 121 copies of one prefab; one of many different prefabs was not tried.
+Fine as it is.
 
 **The runs.** 14 runs, two of them to find the tree. The script calls every one failed, for
 the cut-down case list: in the first two and session 1 no case saved the world, in the others
