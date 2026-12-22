@@ -107,15 +107,15 @@ namespace Scrapyard.Tests.Cases
         }
 
         // The most the case can wait for: every command that spawns waits up to MostTicks
-        // and one more tick for its answer (three Farms, the truck, its repeat at a place and
+        // and one more tick for its answer (four Farms, the truck, its repeat at a place and
         // its repeat at a GPS entry at up to MostSites sites each, the repeat at the truck's
         // own site, and the truck that can't stand); every one that is refused waits
-        // QuietTicks (eleven refusals, four who are no admin, five repeats; the answers too
-        // long for the wire come at once); each sweep 5 ticks (four), and the setup and the
+        // QuietTicks (fourteen refusals, four who are no admin, five repeats; the answers too
+        // long for the wire come at once); each sweep 5 ticks (five), and the setup and the
         // steps in between a few ticks more.
         public int TimeoutTicks
         {
-            get { return (3 + 3 * MostSites + 2) * (MostTicks + 1) + 20 * QuietTicks + 4 * 5 + 100; }
+            get { return (4 + 3 * MostSites + 2) * (MostTicks + 1) + 23 * QuietTicks + 5 * 5 + 100; }
         }
 
         public GameTestStatus Update(GameTestContext context)
@@ -433,7 +433,7 @@ namespace Scrapyard.Tests.Cases
                 yield break;
             }
 
-            // --- a theme, and the same again ---
+            // --- a theme, the same again, and a repeat of its record ---
             var terrain = new PlanetTerrain(_planet);
             ContentRegistry content = ScrapyardSession.Content;
             var planning = new PlanJob(ClusterRoll.Roll(content, content.Themes["ScrapyardExample/Farm"], terrain.Info, 110), terrain, farm);
@@ -455,9 +455,11 @@ namespace Scrapyard.Tests.Cases
             };
 
             var firstPlaces = new List<MatrixD>();
-            for (int round = 0; round < 2; round++)
+            for (int round = 0; round < 3; round++)
             {
-                string line = "/sy theme Farm seed 110" + at;
+                // The record that is repeated has no grids, so nothing stands in the way.
+                ClusterRecord repeated = round == 2 ? _table.Open(_table.TakeId(), plan) : null;
+                string line = repeated != null ? "/sy repeat " + repeated.Id : "/sy theme Farm seed 110" + at;
                 HashSet<long> before = LiveIds();
                 foreach (string step in Command(server, line))
                     yield return step;
@@ -467,6 +469,14 @@ namespace Scrapyard.Tests.Cases
                 if (made == null)
                 {
                     yield return "'" + line + "', round " + round + ": the case's table has " + _table.Live.Count + " live records, and not one new one; the answer was " + Replies();
+                    yield break;
+                }
+
+                if (repeated != null)
+                    _table.Discard(repeated.Id);
+                if (made.Theme != "ScrapyardExample/Farm" || made.Seed != 110 || made.Site != farm)
+                {
+                    yield return "'" + line + "', round " + round + ": the record names " + made.Theme + ", seed " + made.Seed + ", at " + Text(made.Site);
                     yield break;
                 }
 
@@ -518,11 +528,11 @@ namespace Scrapyard.Tests.Cases
 
                 if (round == 0)
                     firstPlaces = places;
-                for (int i = 0; i < places.Count && round == 1; i++)
+                for (int i = 0; i < places.Count && round > 0; i++)
                 {
                     if (places[i] != firstPlaces[i])
                     {
-                        yield return "the same command put static piece " + i + " " + Vector3D.Distance(places[i].Translation, firstPlaces[i].Translation).ToString("G17", Invariant) + " m from where it was the first time, or turned it";
+                        yield return "'" + line + "', round " + round + ", put static piece " + i + " " + Vector3D.Distance(places[i].Translation, firstPlaces[i].Translation).ToString("G17", Invariant) + " m from where it was the first time, or turned it";
                         yield break;
                     }
                 }
@@ -620,6 +630,14 @@ namespace Scrapyard.Tests.Cases
             noWorks.Themes["ScrapyardExample/Works"].Owner = "NOPE";
             OwnerCheck.Apply(noWorks, new GameFactions());
 
+            // A mod that states no Owner, a faction that went after the check, and a theme for another planet.
+            ContentRegistry noOwner = ContentLoader.Load(new GameContentFiles(), new GameData(ScrapyardSession.Prefabs));
+            noOwner.Known["ScrapyardExample"].Defaults.Owner = null;
+            ContentRegistry changed = ContentLoader.Load(new GameContentFiles(), new GameData(ScrapyardSession.Prefabs));
+            OwnerCheck.Apply(changed, new GameFactions());
+            changed.Themes["ScrapyardExample/Works"].Owner = "NOPE";
+            changed.Themes["ScrapyardExample/Farm"].Conditions = new ConditionSet { AllowedPlanets = { "Moon" } };
+
             Func<ContentRegistry, CommandServer> with = registry => new CommandServer(registry, new GameFactions(), _runner, _tracker, id => true);
             Vector3D far = centre + Vector3D.Normalize(farm - centre) * (_planet.AverageRadius + 100000);
             var refused = new[]
@@ -630,6 +648,9 @@ namespace Scrapyard.Tests.Cases
                 new Refusal(with(twoFarms), "/sy theme Farm" + at, "2 mods have a theme 'Farm': write ScrapyardExample/Farm or ScrapyardExampleAddOn/Farm"),
                 new Refusal(server, "/sy theme Farm seed 110 at " + Text(far), "on no planet"),
                 new Refusal(with(noWorks), "/sy theme Works" + at, "the theme 'Works' of mod 'ScrapyardExample' is written but not used: its Owner faction 'NOPE' does not exist"),
+                new Refusal(with(noOwner), "/sy structure \"" + Truck + "\" seed 5" + at, "mod 'ScrapyardExample' states no Owner in its Defaults"),
+                new Refusal(with(changed), "/sy theme Works" + at, "the faction 'NOPE' that would own it does not exist in this world"),
+                new Refusal(with(changed), "/sy theme Farm" + at, "the theme 'ScrapyardExample/Farm' is not for this planet (EarthLike)"),
                 new Refusal(server, "/sy theme Farm", NoPlace),
                 new Refusal(server, "/sy theme Farm here", NoPlace),
                 new Refusal(server, "/sy structure \"" + Truck + "\" seed 5 here", NoPlace),
