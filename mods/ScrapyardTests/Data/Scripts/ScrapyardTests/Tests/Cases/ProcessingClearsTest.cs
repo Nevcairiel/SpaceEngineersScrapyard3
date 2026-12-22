@@ -30,7 +30,8 @@ namespace Scrapyard.Tests.Cases
     /// example's hangar spawned three times at the loot cases' first site by a runner and
     /// tracker of the case's own, with a rule for every block, with one for Freight2 alone,
     /// and with none; each spawn closed and gone before the next. The prefab the game holds
-    /// keeps its items throughout. Then a grid of the case's own, written by the case, made
+    /// keeps its items throughout. Then the example's harvester with a rule that empties one
+    /// of its grids: that one is left out, the others come. Then a grid of the case's own, written by the case, made
     /// once as written and once cleared by the builder's routine: a block with its items in
     /// an aggregate inside an aggregate, an assembler with items in its input and output, a
     /// block with them only in its own field and one with them in both. No loot queue takes
@@ -38,6 +39,7 @@ namespace Scrapyard.Tests.Cases
     /// </summary>
     public sealed class ProcessingClearsTest : IGameTest, IAbandonableGameTest
     {
+        private const string Harvester = "(NPC-SY) Combine Harvester 01";
         private const int MostTicksToClose = 60;
         private const int MostTicksToLeave = 300;
 
@@ -86,10 +88,10 @@ namespace Scrapyard.Tests.Cases
             get { return "processing-clears"; }
         }
 
-        // Three spawns, each closed, the case's grids, and the end.
+        // Four spawns, each closed, the case's grids, and the end.
         public int TimeoutTicks
         {
-            get { return 3 * (LootCase.MostTicksToSpawn + MostTicksToClose + 20) + MostTicksToClose + MostTicksToLeave + 100; }
+            get { return 4 * (LootCase.MostTicksToSpawn + MostTicksToClose + 20) + MostTicksToClose + MostTicksToLeave + 100; }
         }
 
         public GameTestStatus Update(GameTestContext context)
@@ -177,6 +179,9 @@ namespace Scrapyard.Tests.Cases
                 foreach (string step in SpawnAndClose(spawn))
                     yield return step;
             }
+
+            foreach (string step in EmptiedGrid())
+                yield return step;
 
             wrong = OwnGrid();
             if (wrong != null)
@@ -315,6 +320,85 @@ namespace Scrapyard.Tests.Cases
                 if (_tick - start > MostTicksToClose)
                 {
                     yield return spawn.Label + ": " + Open() + " of the hangar's grids are not closed " + MostTicksToClose + " ticks after they were told to close";
+                    yield break;
+                }
+
+                yield return null;
+            }
+        }
+
+        // A prefab of six grids with a rule that removes the only block of one of them, its
+        // wheel: the piece comes with the other five, each in the record under its own index.
+        private IEnumerable<string> EmptiedGrid()
+        {
+            var wheels = new ProcessingRuleSet();
+            wheels.RemoveBlocks.Add(new RemoveBlocksRule { Type = "Wheel" });
+            string wrong;
+            StructureDef structure = LootCase.Structure("EmptiedGrid", Harvester, wheels, out wrong);
+            if (structure == null)
+            {
+                yield return wrong;
+                yield break;
+            }
+
+            List<GridMeasure> measures = structure.Piece.Grids;
+            List<GridMeasure> empty = measures.FindAll(grid => grid.Blocks == 0);
+            if (measures.Count != 6 || empty.Count != 1 || empty[0].BlocksInFile != 1 || empty[0].Removed.Count != 1)
+            {
+                yield return "without its wheel the harvester's measure has " + measures.Count + " grids and " + empty.Count + " without a block, expected 6 and one that had one block";
+                yield break;
+            }
+
+            int emptied = measures.IndexOf(empty[0]);
+            PlannedPiece piece;
+            wrong = LootCase.Site(_planet, _terrain, TestSites.LootFirst, structure, out _frame, out piece);
+            if (wrong != null)
+            {
+                yield return wrong;
+                yield break;
+            }
+
+            ClusterRecord record = null;
+            foreach (string step in LootCase.SpawnHangar(_runner, _table, _frame, piece, _founder, () => _tick, _jobs, spawned => record = spawned))
+                yield return step;
+
+            var seen = new List<int>();
+            foreach (TrackedGrid tracked in record.Grids)
+            {
+                var grid = MyAPIGateway.Entities.GetEntityById(tracked.EntityId) as IMyCubeGrid;
+                if (grid == null || grid.MarkedForClose)
+                {
+                    yield return "grid " + tracked.Grid + " of the harvester without a wheel is not in the world";
+                    yield break;
+                }
+
+                var blocks = new List<IMySlimBlock>();
+                grid.GetBlocks(blocks);
+                if (blocks.Count != measures[tracked.Grid].Blocks)
+                    yield return "grid " + tracked.Grid + " of the harvester without a wheel has " + blocks.Count + " blocks, its measure " + measures[tracked.Grid].Blocks;
+                seen.Add(tracked.Grid);
+            }
+
+            seen.Sort();
+            var expected = new List<int>();
+            for (int g = 0; g < measures.Count; g++)
+            {
+                if (g != emptied)
+                    expected.Add(g);
+            }
+
+            int mine = LootCase.Mine(_before).Count;
+            LootCase.Note(Name, "the harvester without its wheel, grid " + emptied + ": the grids " + string.Join(", ", seen) + " came, " + mine + " are in the world");
+            if (string.Join(",", seen) != string.Join(",", expected) || mine != expected.Count)
+                yield return "of the harvester without its wheel the grids " + string.Join(", ", seen) + " are tracked and " + mine + " in the world, expected " + string.Join(", ", expected);
+
+            CloseMine();
+            int start = _tick;
+            while (Open() > 0)
+            {
+                if (_tick - start > MostTicksToClose)
+                {
+                    yield return Open() + " of the harvester's grids are not closed " + MostTicksToClose + " ticks after they were told to close";
                     yield break;
                 }
 

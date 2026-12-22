@@ -97,14 +97,20 @@ namespace Scrapyard.Tests.Cases
         /// </summary>
         public static StructureDef HangarStructure(ProcessingRuleSet processing, out string wrong)
         {
-            var structure = new StructureDef { Id = "LootHangar", Mod = "ScrapyardTests", Prefab = Hangar, MaxSlope = MaxSlope, MaxHeightVariation = MaxHeightVariation };
+            return Structure("LootHangar", Hangar, processing, out wrong);
+        }
+
+        /// <summary>As <see cref="HangarStructure(ProcessingRuleSet, out string)"/>, for any prefab.</summary>
+        public static StructureDef Structure(string id, string name, ProcessingRuleSet processing, out string wrong)
+        {
+            var structure = new StructureDef { Id = id, Mod = "ScrapyardTests", Prefab = name, MaxSlope = MaxSlope, MaxHeightVariation = MaxHeightVariation };
             var game = new GameData(ScrapyardSession.Prefabs);
             try
             {
-                PrefabData prefab = game.ReadPrefab(Hangar);
+                PrefabData prefab = game.ReadPrefab(name);
                 if (prefab == null)
                 {
-                    wrong = "the game has no prefab '" + Hangar + "'";
+                    wrong = "the game has no prefab '" + name + "'";
                     return null;
                 }
 
@@ -112,13 +118,13 @@ namespace Scrapyard.Tests.Cases
                 structure.Piece = PieceMeasurer.Measure(prefab, structure, BlockRemoval.For(prefab, processing.RemoveBlocks), BlockRemoval.For(prefab, processing.ClearInventories), problems);
                 if (structure.Piece == null)
                 {
-                    wrong = "the prefab '" + Hangar + "' could not be measured: " + string.Join("; ", problems.ConvertAll(problem => problem.Text));
+                    wrong = "the prefab '" + name + "' could not be measured: " + string.Join("; ", problems.ConvertAll(problem => problem.Text));
                     return null;
                 }
             }
             finally
             {
-                game.FreePrefab(Hangar);
+                game.FreePrefab(name);
             }
 
             wrong = null;

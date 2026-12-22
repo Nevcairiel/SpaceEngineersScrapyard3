@@ -24,8 +24,8 @@ namespace Scrapyard.Tests.Cases
     /// <summary>
     /// Spawns single structures of the example mod on the test planet through the session's
     /// spawn runner and looks at the grids in the world: where they are, whose they are,
-    /// what is left of them, and what becomes of a piece that fails or of a job that is
-    /// unloaded. Every grid it made is removed again.
+    /// what is left of them, and what becomes of a piece that fails, of one whose prefab
+    /// can't be read or of a job that is unloaded. Every grid it made is removed again.
     /// </summary>
     public sealed class PiecesStandTest : IGameTest, IAbandonableGameTest
     {
@@ -85,6 +85,8 @@ namespace Scrapyard.Tests.Cases
         // A block of the truck's prefab that carries a builder while the truck is held.
         private MyObjectBuilder_CubeBlock _marked;
         private long _markedBuilder;
+        // Whether the case has a use of the truck's prefab that it still has to end.
+        private bool _truckHeld;
         private IEnumerator<string> _run;
         private PlanetTerrain _terrain;
         private MapFrame _frame;
@@ -99,7 +101,7 @@ namespace Scrapyard.Tests.Cases
 
         public int TimeoutTicks
         {
-            get { return 8000; }
+            get { return 8000 + 2 * MostTicksPerSpawn; }
         }
 
         public GameTestStatus Update(GameTestContext context)
@@ -143,7 +145,7 @@ namespace Scrapyard.Tests.Cases
                 yield break;
             }
 
-            var parts = new Func<IEnumerable<string>>[] { FencePart, TruckPart, HarvesterPart, BridgePart, HangarPart, TwicePart, ManyPart, FailurePart, FewerPart, UnloadPart };
+            var parts = new Func<IEnumerable<string>>[] { FencePart, TruckPart, HarvesterPart, BridgePart, HangarPart, TwicePart, ManyPart, FailurePart, UnreadablePart, FewerPart, UnloadPart };
             foreach (Func<IEnumerable<string>> part in parts)
             {
                 foreach (string step in part())
@@ -495,6 +497,67 @@ namespace Scrapyard.Tests.Cases
             yield return PlaceholdersFree();
         }
 
+        // A prefab that can't be read: its file is in use, and someone else has unloaded
+        // it. The runner writes into a log of the part, as the error is one it asks for. Once the
+        // use has ended, the prefab can be read again.
+        private IEnumerable<string> UnreadablePart()
+        {
+            StructureDef truck = Structure(Truck);
+            if (ScrapyardSession.Prefabs.Acquire(Truck) == null)
+            {
+                yield return "the truck's prefab has no grids";
+                yield break;
+            }
+
+            _truckHeld = true;
+            MyPrefabDefinition definition = MyDefinitionManager.Static.GetPrefabDefinition(Truck);
+            definition.Unload();
+            if (definition.Initialized)
+                yield return "the truck's prefab is loaded after its unload";
+
+            var log = new List<string>();
+            var tracker = new ClusterTracker(new ClusterTable(), id => false);
+            var factory = new PieceFactory(ScrapyardSession.Prefabs, new PlaceholderPool(), tracker);
+            var runner = new SpawnRunner(factory, factory, tracker, log.Add);
+            _trackers.Add(tracker);
+            _runners.Add(runner);
+            Shot shot = Spawn(runner, truck, NextSpot(truck));
+            while (!shot.Done)
+            {
+                tracker.Update();
+                runner.Update();
+                yield return Waited(shot);
+            }
+
+            string expected = truck.Key + ": the prefab could not be read. Check the server log.";
+            if (shot.Job.State != SpawnState.Failed || shot.Job.Failures.Count != 1 || shot.Job.Failures[0] != expected)
+                yield return "the job of an unreadable prefab is " + shot.Job.State + " and says '" + string.Join("; ", shot.Job.Failures) + "', expected '" + expected + "'";
+
+            List<string> errors = log.FindAll(line => line.StartsWith("Scrapyard: error: ", StringComparison.Ordinal));
+            string head = "Scrapyard: error: making the grids of the prefab '" + Truck + "' failed: ";
+            if (errors.Count != 1 || !errors[0].StartsWith(head, StringComparison.Ordinal) || !errors[0].Contains("someone else unloaded it"))
+                yield return "for an unreadable prefab the log has the errors '" + string.Join(" / ", errors) + "', expected one that starts '" + head + "' and says that someone else unloaded it";
+
+            for (int i = 0; i < 30; i++)
+            {
+                tracker.Update();
+                runner.Update();
+                yield return null;
+            }
+
+            if (Around(shot).Count != 0)
+                yield return "a piece of an unreadable prefab left " + Around(shot).Count + " grids in the world";
+            yield return PlaceholdersFree();
+            tracker.Unload();
+            runner.Unload();
+
+            LetTruckGo();
+            Shot again = Spawn(ScrapyardSession.Spawns, truck, NextSpot(truck));
+            while (!again.Done)
+                yield return Waited(again);
+            yield return Stands(again) ?? IsTheTruck(again);
+        }
+
         // The game creates fewer grids than the piece has. A grid whose blocks
         // are all removed though its measure says one is left stays in the builders, and the
         // game hands back one grid less.
@@ -796,6 +859,15 @@ namespace Scrapyard.Tests.Cases
             ScrapyardSession.Prefabs.Release(Truck);
         }
 
+        private void LetTruckGo()
+        {
+            if (!_truckHeld)
+                return;
+
+            _truckHeld = false;
+            ScrapyardSession.Prefabs.Release(Truck);
+        }
+
         private void ReturnHeld()
         {
             foreach (string name in _heldNames)
@@ -812,6 +884,7 @@ namespace Scrapyard.Tests.Cases
         {
             // First, so that no failure below can leave the mark in the game's prefab.
             Unmark();
+            LetTruckGo();
             foreach (Shot shot in _shots)
                 shot.Job.Cancel();
             foreach (ClusterTracker tracker in _trackers)

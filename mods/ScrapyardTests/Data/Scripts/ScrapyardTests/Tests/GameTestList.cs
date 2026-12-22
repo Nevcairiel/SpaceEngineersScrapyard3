@@ -38,6 +38,7 @@ namespace Scrapyard.Tests
                 new FarmSupportTest(),
                 new ClustersStandTest(),
                 new LoosePiecesRestTest(),
+                new HoldLetsGoTest(),
                 new HeldParentTest(),
                 new CommandsTest(),
                 new SignalExchangeTest(),
