@@ -8735,9 +8735,9 @@ All the others failed for the ground:
 | A required slot | 1 candidate |
 
 - So nearly every site is lost before a second piece is looked at.
-- A higher `MaxHeightVariation` would help little. It is tested first, so ground that breaks both
-  limits counts there, and by an estimate from eight points around the anchor about nine in ten
-  of those were too steep as well.
+- The variation is tested first, so ground that breaks both limits counts there. By an estimate
+  from eight points around the anchor, 93 % of those were too steep as well. Nearly all the rest
+  are the Hangar's.
 - One anchor stands out. The Hangar reaches 27 m from its pivot and allows 2 m of variation, as
   every `Building` does. It is the anchor in 458 of the 1100 jobs and found no site in 47 % of
   them. The other anchors reach 3 to 9 m and found none in 12 %.
@@ -8747,7 +8747,8 @@ All the others failed for the ground:
   makes level. A planned one costs about 330.
 
 **The variants.** Work is in terrain samples, and a tick has a budget of 500. The times are game
-thread, for the 1000 places, without a tick budget (two runs where two are given):
+thread, for the 1000 places, one for each run. They vary, so small differences mean nothing. Only
+48 and 240 were run with the tick budget:
 
 | Search | Found, of 100 | Found, of 1000 | Samples a job (1000) | Most | ms a job |
 |---|---|---|---|---|---|
@@ -8781,8 +8782,19 @@ thread, for the 1000 places, without a tick budget (two runs where two are given
   the 100, another theme finds one with 24 new candidates. At nearly the same points that had
   failed, another theme fits at 172 and 17. It is mostly Works that steps in. With 96 candidates
   it fills 96 of the 97 places that would stay empty.
+- **A higher limit for the Hangar.** The engine's own job with another `MaxHeightVariation` for
+  that one structure, sites found of the 1000 (of the 100):
+
+  | Limit | 24 candidates | 96 candidates |
+  |---|---|---|
+  | 2 m, as shipped | 737 (71) | 903 (90) |
+  | 3 m | 790 (75) | 943 (94) |
+  | 4 m | 818 (80) | 965 (97) |
+
+  A static piece is set below its lowest ground, so with 4 m the ground can stand up to 4 m over
+  the Hangar's bottom. How that looks was not checked.
 - Every variant but 48 and 240 without a look was run twice on each place, and gave the same
-  site, theme and samples.
+  site, theme and samples. The Hangar's limits ran once.
 
 **What the reference mods do** (read). MES walks 8 directions from 3 to 6 km in steps of 150 m,
 up to 168 places in one attempt, and takes the first where the ground stays within 2.5 m of the
@@ -8794,18 +8806,21 @@ place that failed. MES simply tries more places than we do.
 
 1. `MaxCandidatesPerJob` 96.
    - **Cost:** at most 11 ticks as measured, and about 24 where the site checks refuse every
-     candidate, 4 a tick. Both end before the next run of the director at 60. Meanwhile the
-     plans of admin commands get little of the budget.
+     candidate, 4 a tick. Both end before the next run of the director at 60. While the job
+     plans candidates, the plans of admin commands get little or nothing of the budget. Refused
+     candidates cost almost none of it.
    - **Why not 240:** with every candidate refused it would take 60 ticks, a whole run.
    - **Theme mix:** it comes closer to the weights. The Paddock has 25 % of the sites today and
      29 % then, and was drawn in 34 % of the jobs.
-   - **What changes:** the default, the unit tests that expect 24 and the figures in the design.
+   - **What changes:** the default, the unit tests that expect it and the figures in the design.
 2. The cheap look only when samples become scarce, with larger content or more jobs at once. It
    needs its own rule for an anchor without a static grid, which lies on the slope. None was
    tried here.
 3. Another theme after the last candidate, if a place without a site bothers players. Works then
    has 37 % of the sites, against 35 % with 96 alone and 39 % today. That is a decision about
    play, not about work.
+4. A higher `MaxHeightVariation` for wide buildings is a choice of their content, to look at in
+   Phase 12 with the converted buildings.
 
 A job that fails costs the player 75 s with the shipped settings: `RetryDelayTicks` is a minute,
 and the next evaluation after it comes 15 s later. So all of this is a matter of polish. Not
@@ -8814,6 +8829,6 @@ grids or clusters in the way. Phase 12 measures the rate again with the converte
 patch with the cases is kept outside the repository, in
 `SY-Phase11a-Work\Task7\site-search.patch`, and applies to `00d4f63`.
 
-**The runs.** Three. For the variants they share, the last two gave the same figures in all but
-time. The script calls them failed for the cut-down case list, as in the other spikes. Every
+**The runs.** Four. For the variants they share, the second and third gave the same figures in all
+but time. The script calls them failed for the cut-down case list, as in the other spikes. Every
 case ran to its end.
