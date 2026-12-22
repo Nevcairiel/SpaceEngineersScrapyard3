@@ -53,8 +53,10 @@ confirmed that selection works as expected.
 
 ### 3. Display, input, Ground and Loot
 
-Use **SY11 Project Review Local** with the new core and
-`/sy director off`.
+Use **SY11 Project Review Local** with core `38263c9` and
+`/sy director off`. All steps are on one sheet, `Player-checks.md` in
+`..\SY-Phase11-Work\Task16\DisplayGroundLoot`. It also holds the Loot
+Inspect on the container tower in **SY11 Pick Check Local**.
 
 - **Display and input.** Do the last point of the [support, reference and
   display checks](2026-12-21-phase-11-task-16-acceptance.md#support-reference-and-display-checks):
