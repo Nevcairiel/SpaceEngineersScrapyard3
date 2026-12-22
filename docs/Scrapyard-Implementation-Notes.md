@@ -7899,8 +7899,8 @@ themselves took 0.04 ms (Measure) and 0.21 ms (Ground) per Draw call.
   the click. The [host trials](#host-timing-to-usable-ground-display)
   needed 4 updates and 893 terrain calls, this site needs 51. All 60
   adjustments used the local fit (C) in the same update, B did not occur.
-- **Scope.** One series ran. The plan asks for a second if a frame gap
-  coincides with a pick, which is open. These are intervals between Draw
+- **Scope.** This is the first of two series, the
+  [second](#which-terminal-blocks-a-pick-copies) ran on `38263c9`. These are intervals between Draw
   calls, not GPU frames, and no network latency. Client time and the spread
   of the drawing cost are in `Stats.txt`. The counted copy adds its own stopwatch calls. The Child
   rows use a parent of nine blocks. A large parent is read again on every
@@ -7950,8 +7950,39 @@ blocks. A programmable block that a named rule matches still runs its
 
 On the dev server a pick of 144 terminal blocks took 0.13 ms in the median
 without a builder and 0.20 ms with all of them. `SelectionWorld.Builders`
-counts the reads for the in-game case `live-selection`. The timing run on
-the client has not been repeated yet.
+counts the reads for the in-game case `live-selection`.
+
+Hendrik repeated the [timing run](#pick-timings-on-a-station-of-terminal-blocks)
+on the client with the timing copy of `38263c9` on 22 December 2026, in the
+same world and with the same steps. Again each row covers 30 picks, none
+was refused or timed out, and the simulation speed stayed at 1.0. No pick
+read a builder, where a snapshot of the terminal station had read 1,152.
+Entries are median, 95th percentile and worst in milliseconds.
+
+| Action | Station | Server work before | Server work now | Draw interval before | Draw interval now |
+| --- | --- | --- | --- | --- | --- |
+| Measure Parent | terminal | 5.87/7.21/8.34 | 2.21/3.67/3.73 | 22.67/24.16/25.05 | 18.93/20.63/20.73 |
+| Measure Parent | armour | 1.39/2.82/3.03 | 1.46/1.62/2.76 | 18.14/19.55/19.77 | 18.23/18.47/19.71 |
+| Measure Child | terminal | 5.66/6.54/6.61 | 2.20/3.92/4.08 | 22.50/23.25/23.36 | 19.02/20.89/20.99 |
+| Measure Child | armour | 1.40/2.73/2.95 | 1.44/3.00/5.32 | 18.25/19.70/19.82 | 18.28/20.29/22.39 |
+| Ground Inspect | terminal | 16.22/18.93/32.97 | 6.38/8.04/8.04 | 22.81/24.72/24.98 | 18.92/20.63/20.73 |
+| Ground Inspect | armour | 3.97/5.49/5.51 | 4.09/5.74/6.15 | 18.14/18.53/21.64 | 18.14/20.12/20.60 |
+| Ground Copy | terminal | 10.54/12.14/12.30 | 4.20/5.91/5.92 | 22.68/23.05/23.12 | 18.75/19.01/19.36 |
+| Ground Copy | armour | 2.61/4.22/4.28 | 2.66/4.18/4.26 | 17.94/19.39/19.52 | 17.95/19.81/20.07 |
+
+- **A pick on the terminal station now lengthens a frame** by 1.0 to
+  4.3 ms, 2.3 in the median, against 4.3 to 8.4 and 6.1 before. On armour
+  the median is 1.5 ms in both series.
+- **The remaining 0.8 ms between the stations** is mostly the snapshot,
+  1.18 ms for a Parent pick on the terminal station and 0.45 on armour.
+  Which part of reading a terminal block takes it was not measured.
+- **The longest interval was on armour**, 22.39 ms in Child round 18. Its
+  server work took 5.32 ms, its snapshots only 0.53. The cause is unknown.
+- **Scope.** The director was on in this run and off in the first. The log
+  shows no spawn. Network time and in-game scripts are still untested.
+
+Evidence is in `..\SY-Phase11-Work\Task16\TerminalReads`: `Run.txt` and the
+log, screenshots and `Stats.txt` in `Player`.
 
 ## Testing and tooling (design §13a)
 

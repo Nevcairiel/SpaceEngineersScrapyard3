@@ -18,8 +18,8 @@ in `ef393a3`. No new Workshop upload. Test in this order:
 | --- | --- | --- | --- |
 | 1 | [Copied hangar](#1-copied-hangar) | **SY11 Project Review Local** | Passed on 22 December 2026 |
 | 2 | [Cockpit and camera picks](#2-cockpit-and-camera-picks) | **SY11 Pin Precision Local** | Passed on 22 December 2026 |
-| 3 | [Display, input, Ground and Loot](#3-display-input-ground-and-loot) | **SY11 Project Review Local** | Yes, on core `38263c9` |
-| 4 | [Pick timings and terminal reads](#4-pick-timings-and-terminal-reads) | **SY11 Pick Timing Local**, **SY11 Pick Check Local**, **SY11 Project Review Local** | Yes, do this next |
+| 3 | [Display, input, Ground and Loot](#3-display-input-ground-and-loot) | **SY11 Project Review Local** | Yes, on core `38263c9`, do this next |
+| 4 | [Pick timings and terminal reads](#4-pick-timings-and-terminal-reads) | **SY11 Pick Timing Local**, **SY11 Pick Check Local**, **SY11 Project Review Local** | Passed on 22 December 2026 |
 | 5 | [Dedicated run, final suite](#5-what-opus-prepares-next) | Separate | Opus prepares them |
 
 ### 1. Copied hangar
@@ -69,8 +69,8 @@ Use **SY11 Project Review Local** with the new core and
 
 ### 4. Pick timings and terminal reads
 
-Hendrik ran both worlds on 22 December 2026. The run is complete, with 30
-picks per scene and action and no refusal. See the [results](../Scrapyard-Implementation-Notes.md#pick-timings-on-a-station-of-terminal-blocks).
+Passed. The first run on 22 December 2026 was complete, with 30 picks per
+scene and action and no refusal. See the [results](../Scrapyard-Implementation-Notes.md#pick-timings-on-a-station-of-terminal-blocks).
 Every pick on a station with 1,152 terminal blocks lengthened a frame, by
 4.3 to 8.4 ms, median about 6. On an armour twin the median was about 1.5.
 
@@ -92,10 +92,20 @@ Every pick on a station with 1,152 terminal blocks lengthened a frame, by
 - **Installed on 22 December 2026.** `SY11ReviewCore` and
   `SY11PickPlainCore` are `38263c9`, `SY11PickCore` is its timing copy. The
   cores before are in `Before`, in `..\SY-Phase11-Work\Task16\TerminalReads`.
-- **Player checks open.** Follow `Player-checks.md` in the same folder: the
-  timing run again, the same picks with the normal core, and a build with a
-  block named `DeleteThisBlock`. In the timing rows `terminals` now counts
-  the builders read, so 0 is expected where the first series had 1,152.
+- **Timing run passed.** All 30 picks per scene and action are there, none
+  refused and none with a builder read. A pick on the terminal station now
+  lengthens a frame by 1.0 to 4.3 ms, 2.3 in the median. On armour the
+  median is still 1.5. See the [comparison](../Scrapyard-Implementation-Notes.md#which-terminal-blocks-a-pick-copies).
+- **Same picks passed.** Both Ground panels equal the first run in every
+  row. The log of **SY11 Pick Check Local** holds no Measure pick this time.
+  The three manual picks of the timing run, on the instrumented copy, hit
+  the same grids with the same references as before.
+- **Removal rules passed.** In **SY11 Project Review Local** Hendrik's small
+  build gave the expected line with a block named `DeleteThisBlock` and the
+  other one after the renaming.
+- **State.** Debug is still on in **SY11 Pick Check Local**. Run
+  `/sy settings reset Logging.Debug` there at the next visit. The steps are
+  in `Player-checks.md`, the evidence in `Player`, both in `TerminalReads`.
 - **For the Loot checks.** Inspect a container in a dense wall, for example
   on the terminal tower of **SY11 Pick Check Local**. Loot can refuse most
   of such a face with "Ambiguous or missing block".
@@ -249,8 +259,8 @@ the reply can be observed in flight. Offline picks complete synchronously.
 
 ## Open player checks
 
-- **Task 16 pick timings.** [Run](#4-pick-timings-and-terminal-reads) on
-  the offline host, to repeat on `38263c9`.
+- **Task 16 pick timings.** [Passed](#4-pick-timings-and-terminal-reads) on
+  the offline host, both series.
   Network time and guests remain with the multiplayer checks.
 - **Review fixes.** Measure pastes passed offline. Check the separate
   Ground tool’s attribute paste and private `/sy ground copy` message.
