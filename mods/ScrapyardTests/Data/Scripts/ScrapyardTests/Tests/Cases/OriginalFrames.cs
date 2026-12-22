@@ -142,16 +142,19 @@ namespace Scrapyard.Tests.Cases
                     throw new InvalidOperationException(name + " original, saved mismatch " + named.Check.Summary());
                 if (shortName == "Fence #01" && Math.Abs(Vector3D.Dot(before.Forward, Vector3D.Forward)) > .00001)
                     throw new InvalidOperationException("Expected unkeyed fence quarter turn");
-                if (shortName == "Water Tower #01" || shortName == "Feed Trough")
+                // A copy of the spawned piece, without the helpers. Only the fence has a facing of its own.
+                if (shortName != "Rail Bridge 1A")
                 {
                     grid.Data.Blocks.Clear();
                     for (int i = 0; i < main.Blocks.Count; i++)
                         if (!saved.Removed.Contains(i)) grid.Data.Blocks.Add(main.Blocks[i]);
                     LivePiece clean;
                     error = LivePiece.Resolve(group, def.Key, content, table, out clean);
-                    if (error != null || clean.Check.Excluded != 0 ||
-                        (!clean.Check.Different && (saved.ToPiece * clean.World).Translation.Length() > .001))
-                        throw new InvalidOperationException("Stripped build silently shifted: " + name);
+                    if (error != null) throw new InvalidOperationException(name + " stripped " + error);
+                    var copy = saved.ToPiece * clean.World;
+                    if (clean.Check.Excluded != 0 || clean.Check.Different || copy.Translation.Length() > .001 ||
+                        (copy.Forward - Vector3D.Forward).Length() > .00001 || (copy.Up - Vector3D.Up).Length() > .00001)
+                        throw new InvalidOperationException(name + " stripped, saved mismatch " + clean.Check.Summary());
                 }
                 MyLog.Default.WriteLineAndConsole("ScrapyardTests: live-selection original " + name +
                     " excluded=" + named.Check.Excluded + " shift=" + shift + " remaining=" + after.Translation.Length());

@@ -64,6 +64,12 @@ namespace Scrapyard.Engine.Prefabs
         /// doesn't know among them. Empty when the grid is not spawned.
         /// </summary>
         public List<int> Cleared = new List<int>();
+
+        // As far as a measure can tell, both are the same grid.
+        internal bool Matches(GridMeasure other)
+        {
+            return Blocks != 0 && Blocks == other.Blocks && Large == other.Large && LocalBox == other.LocalBox;
+        }
     }
 
     /// <summary>
@@ -79,6 +85,9 @@ namespace Scrapyard.Engine.Prefabs
 
         /// <summary>The block the orientation is taken from, such as "RemoteControl/LargeBlockRemoteControl 'Remote Control'"; else null.</summary>
         public string SourceBlock;
+
+        // Processing removes that block, so a copy of the spawned piece does not have it.
+        internal bool FacingRemoved;
 
         /// <summary>The footprint: the structure's Footprint if it has one, else <see cref="MeasuredBox"/>.</summary>
         public BoundingBox Box;

@@ -25,15 +25,16 @@ namespace Scrapyard.Engine.Prefabs
         }
 
         // A live group is already in the world. Keep its actual static flags (including
-        // small static decks). Only the placement bounds exclude helpers.
+        // small static decks). Only the placement bounds exclude helpers. A rotation that an
+        // earlier measure of the group found is used as it is.
         public static PieceMeasure Live(PrefabData group, StructureDef frame, List<PieceProblem> problems,
-            IList<ICollection<int>> removed = null)
+            IList<ICollection<int>> removed = null, MatrixD? rotation = null)
         {
-            return MeasureCore(group, frame, removed, null, problems, true);
+            return MeasureCore(group, frame, removed, null, problems, true, rotation);
         }
 
         private static PieceMeasure MeasureCore(PrefabData prefab, StructureDef structure, IList<ICollection<int>> removed,
-            IList<ICollection<int>> cleared, List<PieceProblem> problems, bool live)
+            IList<ICollection<int>> cleared, List<PieceProblem> problems, bool live, MatrixD? found = null)
         {
             if (prefab.Grids.Count == 0)
                 return Error(problems, "the prefab has no grid");
@@ -139,7 +140,7 @@ namespace Scrapyard.Engine.Prefabs
                     piece.FileGroups = surviving.Count;
                 }
             }
-            MatrixD rotation = Rotation(prefab, structure, piece, problems, live);
+            MatrixD rotation = found ?? Rotation(prefab, structure, piece, problems, live);
             SetBoxesAndFrame(prefab, structure, removed, piece, rotation, problems);
             return piece;
         }
@@ -212,6 +213,18 @@ namespace Scrapyard.Engine.Prefabs
             {
                 BlockData block = prefab.Grids[pick.Grid].Blocks[pick.Block];
                 piece.SourceBlock = block.Type + "/" + block.Subtype + (block.Name == null ? "" : " '" + block.Name + "'");
+                piece.FacingRemoved = piece.Grids[pick.Grid].Removed.Contains(pick.Block);
+            }
+
+            // A copy of a spawned piece has lost the block that sets the facing. If the grid is
+            // the same otherwise, its definition's prefab still knows it.
+            PieceMeasure saved = live ? structure.Piece : null;
+            if (saved != null && saved.FacingRemoved && !piece.FacingRemoved)
+            {
+                int main = OrientationPick.MainGrid(prefab);
+                GridMeasure basis = saved.Grids[saved.FileMain];
+                if (piece.Grids[main].Matches(basis))
+                    return MatrixD.Transpose(basis.ToPiece.GetOrientation()) * OrientationPick.RotationOf(prefab.Grids[main]);
             }
 
             if (pick.Ambiguous)

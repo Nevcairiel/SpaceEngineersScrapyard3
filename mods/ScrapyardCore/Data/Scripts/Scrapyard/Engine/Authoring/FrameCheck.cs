@@ -91,7 +91,7 @@ namespace Scrapyard.Engine.Authoring
             if (file == null || basis < 0 || basis >= file.Grids.Count) { Unknown = true; return; }
             var a = current.Grids[main];
             var b = file.Grids[basis];
-            if (a.Blocks == 0 || a.Blocks != b.Blocks || a.Large != b.Large || a.LocalBox != b.LocalBox)
+            if (!a.Matches(b))
             {
                 Unknown = true;
                 return;

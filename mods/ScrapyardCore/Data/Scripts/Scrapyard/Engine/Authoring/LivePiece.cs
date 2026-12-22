@@ -166,7 +166,9 @@ namespace Scrapyard.Engine.Authoring
             {
                 var original = new PrefabData();
                 foreach (var grid in group.Grids) original.Grids.Add(grid.Data);
-                measure = PieceMeasurer.Live(original, content.Structures[Key], new List<PieceProblem>());
+                // With the helpers counted, a copy may look like another build. Keep the facing found.
+                measure = PieceMeasurer.Live(original, content.Structures[Key], new List<PieceProblem>(),
+                    rotation: World.GetOrientation());
                 point = Vector3D.Zero;
                 if (measure == null) return MeasureDetail.OriginalSupport;
                 string error = PiecePose.Recover(measure.Grids[Pose.Reference].ToPiece, Pose.GridWorld, "Live support", out world);
