@@ -27,15 +27,24 @@ for the remaining working and testing rules.
 Use Conventional Commits for all new commits. Older commits in the
 history do not follow this format; do not copy their style.
 
-    fix(core): keep the facing of a copied piece
+    fix(authoring): keep the facing of a copied piece
 
     Processing removes the Remote Control that sets the facing, so a copy
     took the axes of its grid. Use the facing saved with the definition.
 
 - Types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`,
   `build`, `ci`, `chore`, `revert`. Plans and handoffs are `docs`.
-- Scope is optional. Use the project the change is in: `core`, `engine`,
-  `schema`, `probe`. Leave it out when a change spans several.
+- Scope is optional. Name the area the change is for, not the project:
+  - `authoring`: authoring tool and HUD
+  - `commands`: chat commands and reports
+  - `content`: content XML, definitions, schema and example mods
+  - `directing`: director and cluster tracking
+  - `loot`, `settings`, `signals`: the folders of the same name
+  - `spawning`: planning, prefab processing and spawning
+  - `tools`: scripts, test runner, test host and probes
+
+  Tests use the scope of what they test. Leave the scope out when no
+  single area fits, and do not invent new ones.
 - Write the description in the imperative, starting in lower case, with
   no full stop. Keep the whole subject line within 72 characters.
 - Explain why in the body, wrapped at 72 characters. Leave the body out
