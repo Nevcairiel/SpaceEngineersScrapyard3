@@ -1,7 +1,7 @@
 # Scrapyard handoff — Phase 11
 
 **22 December 2026 · The dedicated run with one account has passed. Task 16
-continues with the phase review and the final suite.**
+waits for Hendrik's phase decision.**
 
 Finished tasks and their evidence are in the
 [archive](2026-12-21-phase-11-handoff-archive.md).
@@ -19,7 +19,7 @@ in `ef393a3`. Test in this order:
 | 2 | [Cockpit and camera picks](#2-cockpit-and-camera-picks) | **SY11 Pin Precision Local** | Passed on 22 December 2026 |
 | 3 | [Display, input, Ground and Loot](#3-display-input-ground-and-loot) | **SY11 Project Review Local** | Passed on 22 December 2026 |
 | 4 | [Pick timings and terminal reads](#4-pick-timings-and-terminal-reads) | **SY11 Pick Timing Local**, **SY11 Pick Check Local**, **SY11 Project Review Local** | Passed on 22 December 2026 |
-| 5 | [Dedicated run, final suite](#5-what-opus-prepares-next) | Separate | All 8 runs passed on 22 December 2026, final suite and phase review open |
+| 5 | [Dedicated run, final suite](#5-what-opus-prepares-next) | Separate | All 8 runs passed on 22 December 2026, final suite and phase review done |
 
 ### 1. Copied hangar
 
@@ -197,11 +197,24 @@ Every pick on a station with 1,152 terminal blocks lengthened a frame, by
   spawned clusters are the same. Only the harvester's recorded measures moved,
   by up to 0.002 m, from the wheel placement. All 38 cases remain. See
   `RESULT.md` in `..\SY-Phase11-Work\Task16\Phase10Compare`.
-- **Phase review under way.** A fresh Opus reviewer and, at Hendrik's request,
-  Fable read the whole phase on the same brief, apart from each other. They
-  are in `PhaseReview` and `PhaseReview-Fable` under
-  `..\SY-Phase11-Work\Task16`.
-- The [final suite and phase review](2026-12-21-phase-11-task-16-acceptance.md#final-suite-and-phase-decision).
+- **Phase reviewed on 22 December 2026.** A fresh Opus reviewer and, at
+  Hendrik's request, Fable read the whole phase apart from each other. Both
+  call it ready for the phase decision and found no fault that must or should
+  be fixed in the mods. The reports are `REPORT.md` in `PhaseReview` and
+  `PhaseReview-Fable` under `..\SY-Phase11-Work\Task16`.
+  - They found two gaps in the tests, closed by new unit tests: a settings
+    file that is seen and then lost, and the settings the session passes on
+    to its services. All eight breaks tried now fail a test. 5,210 unit tests
+    passed.
+  - Left as it is: when the engine failed to start, a tool click times out
+    with "No reply. Check your connection." and a report says "Retry once
+    connected". The cause is in the server log.
+- **What ran on which core.** Dedicated runs 1 to 5, 7 and 8 used `63e4d7d`,
+  run 6 and the offline check `979c636`. Between them only the notices for
+  grids out of range changed. The mods, tools and plugins are unchanged since
+  `979c636`, so `RN-suite` is the final suite.
+- **Next:** Hendrik's phase decision. The [two-player checks](2026-12-21-phase-11-task-16-acceptance.md#two-player-checks)
+  and the [welder subtype](#before-public-release) stay open.
 
 Keep the [two-player checks](2026-12-21-phase-11-task-16-acceptance.md#two-player-checks)
 separate from the one-account run.
