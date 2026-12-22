@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Sandbox.ModAPI;
+using Scrapyard.Engine;
 using Scrapyard.Engine.Commands;
 using Scrapyard.Engine.Authoring;
 using Scrapyard.Engine.Content;

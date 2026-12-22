@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using Sandbox.ModAPI;
+using Scrapyard.Engine;
 using Scrapyard.Engine.Commands;
 using Scrapyard.Engine.Authoring;
 using Scrapyard.Engine.Content;
@@ -33,39 +34,6 @@ namespace Scrapyard.Game
     public sealed partial class ScrapyardSession : MySessionComponentBase
     {
         private const string LogPrefix = "Scrapyard: ";
-
-        // An exception caught in every update is logged again after this many updates.
-        private const long RelogUpdates = 3600;
-
-        // What an update's guard has logged: an exception that comes in every update is
-        // logged when it changes, or once in RelogUpdates, with how often it came meanwhile.
-        private sealed class Guard
-        {
-            private readonly string _what;
-            private string _last;
-            private long _loggedAt;
-            private int _caught;
-
-            public Guard(string what)
-            {
-                _what = what;
-            }
-
-            public Action<string> Write;
-
-            public void Caught(Exception e, long update)
-            {
-                _caught++;
-                string text = e.GetType().Name + ": " + e.Message;
-                if (text == _last && update - _loggedAt < RelogUpdates)
-                    return;
-
-                Write(LogPrefix + "error: " + _what + " failed" + (_caught > 1 ? " " + _caught + " times since: " : ": ") + e);
-                _last = text;
-                _loggedAt = update;
-                _caught = 0;
-            }
-        }
 
         /// <summary>The content of all loaded mods. Null on a client and outside a session.</summary>
         public static ContentRegistry Content { get; private set; }
