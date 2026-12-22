@@ -43,8 +43,8 @@ documentation landed in `e346230`.
    **After each trace**, even on refusal, run
    `/sy settings reset Logging.Debug` and compare the restored XML
    with the baseline. See `Camera-save-check.txt` for the saved grid IDs.
-4. Change to **SY11 Project Review Local** (`7ac72e6`). Its
-   `Player-checks.md` is done. Continue with the display and input checks, then [Ground and Loot](2026-12-21-phase-11-task-16-acceptance.md#ground-and-loot).
+4. Change to **SY11 Project Review Local** (core `99a493d`). Do the
+   [open player check](#suggested-definitions-from-the-tool) first. Continue with the display and input checks, then [Ground and Loot](2026-12-21-phase-11-task-16-acceptance.md#ground-and-loot).
    Keep [two-player checks](2026-12-21-phase-11-task-16-acceptance.md#two-player-checks)
    separate from the one-account run.
 
@@ -108,9 +108,10 @@ chat. See the [notes](../Scrapyard-Implementation-Notes.md#suggested-definitions
   `..\SY-Phase11-Work\ProjectReviewFixes\evidence`.
 - **Reviewed.** Two Opus reviewers and Fable read the plan. A fresh Opus
   reviewer read the code and found it ready.
-- **Open.** The player check in `..\SY-Phase11-Work\Task16\SuggestedFrame`,
-  after its `Update.py` has put the new core into **SY11 Project Review
-  Local**.
+- **Open.** `Player-checks.md` in
+  `..\SY-Phase11-Work\Task16\SuggestedFrame`. **SY11 Project Review
+  Local** has the core of `99a493d` since 22 December 2026. The core
+  before it is kept in that folder.
 
 ## Task 16 offline Measure checkpoint
 
