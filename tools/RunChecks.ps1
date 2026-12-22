@@ -213,7 +213,8 @@ function Get-DirectorProblems([string[]] $logLines, [int] $sessions) {
 # world; the others are places inside a grid. Nothing else of the text changes.
 # Returns @{ Text = the moved text; Moved = how many positions; Problems = why the result
 # is no moved world, one line each }: every entity of the world, each a child of
-# SectorObjects, must have had its own position moved.
+# SectorObjects, must have had its own position moved, and so must every character, which
+# is inside a grid when it sits in a cockpit, once there and once as a child of the grid.
 function Move-World([string] $text, [double[]] $by) {
     $invariant = [System.Globalization.CultureInfo]::InvariantCulture
     $script:moveCount = 0
@@ -226,8 +227,9 @@ function Move-World([string] $text, [double[]] $by) {
         return "<Position x=`"$($to[0])`" y=`"$($to[1])`" z=`"$($to[2])`" />"
     })
     $problems = @()
-    $before = @(([xml] $text).SelectNodes('/*/SectorObjects/*'))
-    $after = @(([xml] $moved).SelectNodes('/*/SectorObjects/*'))
+    $entities = "/*/SectorObjects/* | //Pilot[*] | //*[@*[local-name()='type']='MyObjectBuilder_Character']"
+    $before = @(([xml] $text).SelectNodes($entities))
+    $after = @(([xml] $moved).SelectNodes($entities))
     if ($before.Count -eq 0) { $problems += 'the world has no entity to move' }
     for ($i = 0; $i -lt $before.Count; $i++) {
         $old = $before[$i].SelectSingleNode('PositionAndOrientation/Position')
@@ -248,13 +250,41 @@ function Move-World([string] $text, [double[]] $by) {
 # that the server stopped even when it gave up waiting for the game.
 # $saved: the text of the world's Sandbox.sbc after the stop, $null when the stop wrote
 # none: the server saves at a stop, after the last case, and so the table with it.
-function Get-StopProblems([string] $torchLog, [string] $saved) {
+# $before: the same file as the session loaded it. The game keeps the table it loaded until
+# the mod sets a new one, so only a later clock shows that the stop saved this session's.
+function Get-StopProblems([string] $torchLog, [string] $saved, [string] $before) {
     $problems = @()
     $lines = @([regex]::Matches($torchLog, 'ScrapyardTestHost: stopped: ([^\r\n]*)') | ForEach-Object { $_.Groups[1].Value.Trim() })
     if ($lines.Count -ne 1) { $problems += "the test host wrote $($lines.Count) lines about the stop, expected one" }
     foreach ($line in $lines) { if ($line -cne 'clean') { $problems += "after the unload: $line" } }
     if ($torchLog -match 'Failed to wait for the game to be stopped') { $problems += 'Torch gave up waiting for the game to stop' }
     if (-not $saved) { $problems += 'the server did not save the world at the stop' }
-    elseif (-not $saved.Contains('Scrapyard.Table')) { $problems += 'the world saved at the stop has no Scrapyard.Table' }
+    else {
+        $clock = Get-TableClock $saved
+        $loaded = Get-TableClock $before
+        if ($null -eq $clock) { $problems += 'the world saved at the stop has no Scrapyard.Table' }
+        elseif ($null -eq $loaded) { $problems += 'the world the session loaded had no Scrapyard.Table' }
+        elseif ($clock -le $loaded) { $problems += "the stop saved an old Scrapyard.Table: its clock is $clock, that of the loaded one $loaded" }
+    }
     return $problems
+}
+
+# The clock of the cluster table in the text of a world's Sandbox.sbc, $null without one.
+function Get-TableClock([string] $saved) {
+    $found = [regex]::Match($saved, '<Key>Scrapyard\.Table</Key>\s*<Value[^>]*>scrapyard-table\|\d+\s+now\|(\d+)\|')
+    if ($found.Success) { return [long] $found.Groups[1].Value }
+    return $null
+}
+
+# Why the game did not have the test world's planet where the script put it: $by from the
+# world's origin, zeros when it was not moved. positions-precise logs the planet's centre,
+# which is half a metre from the origin in the world as committed.
+function Get-PlaceProblems([string] $log, [double[]] $by) {
+    $invariant = [System.Globalization.CultureInfo]::InvariantCulture
+    $found = [regex]::Match($log, 'positions-precise: planet at (\S+) (\S+) ([^\s;]+);')
+    if (-not $found.Success) { return 'the log does not say where the planet was' }
+    foreach ($axis in 0..2) {
+        $at = [double]::Parse($found.Groups[$axis + 1].Value, $invariant)
+        if (-not ([Math]::Abs($at - $by[$axis]) -lt 1)) { return "the planet was at $($found.Groups[1..3].Value -join ', '), not near $($by -join ', ')" }
+    }
 }

@@ -56,8 +56,9 @@ namespace ScrapyardTestHost
             if (!File.Exists(_request))
                 return;
 
-            _stopping = true;
+            // First: the script may still have the file open, and then the next look tries again.
             File.Delete(_request);
+            _stopping = true;
             Log.Info("ScrapyardTestHost: stop requested");
 
             // Stop waits for the game thread to end, so it can't be called on it.

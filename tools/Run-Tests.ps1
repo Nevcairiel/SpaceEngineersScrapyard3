@@ -239,14 +239,15 @@ foreach ($file in 'Sandbox_config.sbc', 'Sandbox.sbc') {
     $text = $text.Replace('<SessionName>SY Test</SessionName>', "<SessionName>$worldName</SessionName>")
     [System.IO.File]::WriteAllText($path, $text)
 }
+$by = if ($FarPlanet) { $farOffset } else { 0, 0, 0 }
 if ($FarPlanet) {
     $path = Join-Path $world 'SANDBOX_0_0_0_.sbs'
-    $shift = Move-World ([System.IO.File]::ReadAllText($path)) $farOffset
+    $shift = Move-World ([System.IO.File]::ReadAllText($path)) $by
     if (@($shift.Problems).Count -gt 0) { Exit-RunFailed "the test world could not be moved: $(@($shift.Problems)[0])" }
     [System.IO.File]::WriteAllText($path, $shift.Text)
     # The binary copy of the entities, if there is one, would be read instead of the text.
     if (Test-Path -LiteralPath "${path}B5") { Remove-Item -LiteralPath "${path}B5" -Force }
-    $where = "moved by ($($farOffset -join ', ')) m, $($shift.Moved) positions"
+    $where = "moved by ($($by -join ', ')) m, $($shift.Moved) positions"
 } else { $where = 'at the origin' }
 Write-Host "the test world is $where"
 $settingsPath = Join-Path $world "Storage\$storageFolder\ScrapyardSettings.xml"
@@ -422,6 +423,8 @@ $worldFiles = @((Join-Path $world 'Sandbox.sbc'), (Join-Path $world 'SANDBOX_0_0
 $notSaved = $false
 $stopProblems = @()
 $logsLost = $false
+# The world's settings and variables as the second session loads them.
+$loadedWorld = ''
 # The result file as the first session left it.
 $firstText = ''
 Start-Server
@@ -464,6 +467,7 @@ if ($outcome -eq 'NEXT') {
             $hashes[$fixturePath] = (Get-FileHash -LiteralPath $fixture).Hash
         }
         $firstRun = Get-RunLine $firstText
+        $loadedWorld = [System.IO.File]::ReadAllText($worldFiles[0])
         # The same world folder again, as the first session left it. The result file still
         # ends with NEXT until the second session rewrites it, so only DONE ends the wait.
         Start-Server
@@ -474,11 +478,13 @@ if ($outcome -eq 'NEXT') {
             Stop-Server
             Write-Host ("the stop took {0:n0} s" -f ($stopwatch.Elapsed.TotalSeconds - $beforeStop))
             $saved = $null
-            if ((Get-Item -LiteralPath $worldFiles[0]).LastWriteTimeUtc -gt $stopRequested -and
-                (Get-Item -LiteralPath $worldFiles[1]).LastWriteTimeUtc -gt $stopRequested) {
+            $written = @($worldFiles | Where-Object {
+                (Test-Path -LiteralPath $_) -and (Get-Item -LiteralPath $_).LastWriteTimeUtc -gt $stopRequested
+            })
+            if ($written.Count -eq $worldFiles.Count) {
                 $saved = [System.IO.File]::ReadAllText($worldFiles[0])
             }
-            $stopProblems = @(Get-StopProblems (Get-RunLog 'Torch') $saved)
+            $stopProblems = @(Get-StopProblems (Get-RunLog 'Torch') $saved $loadedWorld)
         }
         if ($outcome -eq 'DONE' -and $settingsVerified) {
             foreach ($file in $hashes.Keys) {
@@ -607,6 +613,9 @@ if ($logsLost) { Exit-RunFailed "the test host did not write out the logs of a s
 if ($caseProblems.Count -gt 0) { Exit-RunFailed "the cases that reported are not those of $casesFile; see the lines above" }
 # A run that ran no case proves nothing, though nothing in it failed.
 if ($check.Passed + $check.Failed -eq 0) { Exit-RunFailed 'the result counts no in-game case: none ran' }
+# With a failed case the run fails anyway, and the case that logs the place may be that one.
+$placeProblem = Get-PlaceProblems ($logLines -join "`n") $by
+if ($placeProblem -and -not $inGameFailed) { Exit-RunFailed "the test world was not where it was put: $placeProblem" }
 
 Write-Host ''
 Write-Host "the test world was $where"
