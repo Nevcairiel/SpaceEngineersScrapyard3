@@ -8717,7 +8717,7 @@ the line of `positions-precise` is missing. Every case of the spike ran to its e
 
 A spike on the dev server on 22 December 2026 with throw-away cases. **Result:** the search is
 fine, it only stops too early. **Recommended:** raise `Director.MaxCandidatesPerJob` from 24 to
-96. That finds a site at 90 % of the places instead of 71 to 74 %, and needs no new code.
+96. That finds a site at 90 % of the places instead of 71 to 74 %. Only a default changes.
 
 Two sets of places on the test world's EarthLike, each with its own seeds: the 100 of
 `director-measured`, and 1000 others so that small differences show. The player stands still.
@@ -8735,29 +8735,34 @@ All the others failed for the ground:
 | A required slot | 1 candidate |
 
 - So nearly every site is lost before a second piece is looked at.
+- A higher `MaxHeightVariation` would help little. It is tested first, so ground that breaks both
+  limits counts there, and by an estimate from eight points around the anchor about nine in ten
+  of those were too steep as well.
 - One anchor stands out. The Hangar reaches 27 m from its pivot and allows 2 m of variation, as
   every `Building` does. It is the anchor in 458 of the 1100 jobs and found no site in 47 % of
   them. The other anchors reach 3 to 9 m and found none in 12 %.
-- By theme, none was found in 52 % of the Paddock's jobs, 22 % of the Farm's and 10 % of the
-  Works'.
+- By theme, none was found in 47 % of the Paddock's jobs, which all have the Hangar, 22 % of
+  the Farm's and 10 % of the Works'.
 - A failed candidate costs 49 samples, mostly for eight headings on ground that no heading
   makes level. A planned one costs about 330.
 
-**The variants.** Work is in terrain samples, and a tick has a budget of 500:
+**The variants.** Work is in terrain samples, and a tick has a budget of 500. The times are game
+thread, for the 1000 places, without a tick budget (two runs where two are given):
 
-| Search | Found, of 100 | Found, of 1000 | Samples a job (1000) | Most |
-|---|---|---|---|---|
-| As shipped, 24 candidates | 71 | 737 | 782 | 2936 |
-| 48 candidates | 81 | 845 | 1051 | 3353 |
-| **96 candidates** | 90 | 903 | 1352 | 5466 |
-| 240 candidates | 95 | 953 | 1839 | 12738 |
-| Cheap look first, 24 | 71 | 737 | 353 | 1999 |
-| Cheap look first, 96 | 90 | 903 | 462 | 2148 |
-| Cheap look first, 240 | 95 | 953 | 525 | 2930 |
-| Half of them near the best, 24 | 71 to 77 | 724 to 755 | 368 to 388 | 1967 |
-| Half of them near the best, 96 | 92 to 94 | 916 to 918 | 489 to 523 | 3898 |
-| Another theme when one finds nothing, 24 each | 93 | 955 | 1123 | 4982 |
-| Cheap look, 96, then another theme | 100 | 999 | 529 | 3506 |
+| Search | Found, of 100 | Found, of 1000 | Samples a job (1000) | Most | ms a job |
+|---|---|---|---|---|---|
+| As shipped, 24 candidates | 71 | 737 | 782 | 2936 | 0.42, 0.46 |
+| 48 candidates | 81 | 845 | 1051 | 3353 | 0.58 |
+| **96 candidates** | 90 | 903 | 1352 | 5466 | 0.68, 0.70 |
+| 240 candidates | 95 | 953 | 1839 | 12738 | 0.90 |
+| Cheap look first, 24 | 71 | 737 | 353 | 1999 | 0.21, 0.22 |
+| Cheap look first, 96 | 90 | 903 | 462 | 2148 | 0.27, 0.26 |
+| Cheap look first, 240 | 95 | 953 | 525 | 2930 | 0.33, 0.29 |
+| Cheap look at all 24, then plan from the most level on | 71 | 737 | 339 | 1955 | 0.19, 0.19 |
+| Cheap look, half of them near the best, 24 | 71 to 77 | 724 to 755 | 368 to 388 | 1967 | 0.22 to 0.23 |
+| Cheap look, half of them near the best, 96 | 92 to 94 | 916 to 918 | 489 to 523 | 3898 | 0.28 to 0.30 |
+| Another theme when one finds nothing, 24 each | 93 | 955 | 1123 | 4982 | 0.60, 0.59 |
+| Cheap look, 96, then another theme | 100 | 999 | 529 | 3506 | 0.30, 0.47 |
 
 - **More candidates.** This is the engine's own job with another setting, 500 samples a tick.
   With 96 a job takes 3.2 ticks on average and 11 at most, against 2.1 and 6, and 0.7 ms of
@@ -8769,33 +8774,46 @@ All the others failed for the ground:
   Nine samples were no better. A look over the whole cluster's circle is no use: at the same
   limit it skips 77 % of the good ones. It saves work and finds nothing more by itself.
 - **Near the best.** Every second candidate was drawn within 100, 250, 500 or 1000 m of the most
-  level one so far (up to 500 m with 96). The gain is 1 to 2 % at best, and with 24 candidates
-  within chance. It isn't worth the code.
-- **Theme by ground.** At 172 of the 263 places without a site in the 1000, and 17 of the 29 in
-  the 100, another theme fits within 24 candidates of its own. It is mostly Works that steps in.
-  With 96 candidates it only fills places that would stay empty, 97 of 1000.
-- Every variant was run twice on each place, and gave the same site, theme and samples.
+  level one so far (up to 500 m with 96). A point outside the ring was replaced by an ordinary
+  one. With 96 it finds 13 to 15 more of the 1000 and 2 to 4 more of the 100. With 24 the
+  difference is within chance. It isn't worth the code.
+- **Theme by ground.** At 218 of the 263 places without a site in the 1000, and 22 of the 29 in
+  the 100, another theme finds one with 24 new candidates. At nearly the same points that had
+  failed, another theme fits at 172 and 17. It is mostly Works that steps in. With 96 candidates
+  it fills 96 of the 97 places that would stay empty.
+- Every variant but 48 and 240 without a look was run twice on each place, and gave the same
+  site, theme and samples.
 
 **What the reference mods do** (read). MES walks 8 directions from 3 to 6 km in steps of 150 m,
 up to 168 places in one attempt, and takes the first where the ground stays within 2.5 m of the
-middle, checked every 10 m in 8 directions out to 40 m for a small installation. LiteNPCSpawner
+middle, checked every 10 m in 8 directions out to 30 m for a small installation. LiteNPCSpawner
 tries one random distance in each of 6 directions, with the same 2.5 m. Neither learns from a
 place that failed. MES simply tries more places than we do.
 
 **Recommended:**
 
-1. `MaxCandidatesPerJob` 96. What it costs is 11 ticks at worst, of a run interval of 60.
+1. `MaxCandidatesPerJob` 96.
+   - **Cost:** at most 11 ticks as measured, and about 24 where the site checks refuse every
+     candidate, 4 a tick. Both end before the next run of the director at 60. Meanwhile the
+     plans of admin commands get little of the budget.
+   - **Why not 240:** with every candidate refused it would take 60 ticks, a whole run.
+   - **Theme mix:** it comes closer to the weights. The Paddock has 25 % of the sites today and
+     29 % then, and was drawn in 34 % of the jobs.
+   - **What changes:** the default, the unit tests that expect 24 and the figures in the design.
 2. The cheap look only when samples become scarce, with larger content or more jobs at once. It
    needs its own rule for an anchor without a static grid, which lies on the slope. None was
    tried here.
-3. Another theme after the last candidate, if a place without a site bothers players. It lets
-   the ground shift the mix of themes: Works rises from 313 to 373 of 1000. That is a decision
-   about play, not about work.
+3. Another theme after the last candidate, if a place without a site bothers players. Works then
+   has 37 % of the sites, against 35 % with 96 alone and 39 % today. That is a decision about
+   play, not about work.
 
-A job that fails costs the player one minute (`RetryDelayTicks`), so all of this is a matter of
-polish. Not covered: other planets, a player who moves, and grids or clusters in the way.
-Phase 12 measures the rate again with the converted content. The patch with the cases is kept
-outside the repository, in `SY-Phase11a-Work\Task7\site-search.patch`, and applies to `00d4f63`.
+A job that fails costs the player 75 s with the shipped settings: `RetryDelayTicks` is a minute,
+and the next evaluation after it comes 15 s later. So all of this is a matter of polish. Not
+covered: other planets, a player who moves, content whose required slots fail often, and players,
+grids or clusters in the way. Phase 12 measures the rate again with the converted content. The
+patch with the cases is kept outside the repository, in
+`SY-Phase11a-Work\Task7\site-search.patch`, and applies to `00d4f63`.
 
-**The runs.** Three, of which the last two gave the same figures for every variant. The script
-calls them failed for the cut-down case list, as in the other spikes; every case ran to its end.
+**The runs.** Three. For the variants they share, the last two gave the same figures in all but
+time. The script calls them failed for the cut-down case list, as in the other spikes. Every
+case ran to its end.
