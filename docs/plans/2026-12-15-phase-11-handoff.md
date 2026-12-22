@@ -12,8 +12,9 @@ Finished tasks and their evidence are in the
 Run `git status -sb` and `git log -6 --oneline` on `master`.
 
 - **Next phase.** The [roadmap](2026-12-09-roadmap.md#phases) puts 11a, open
-  tests and spikes, before the conversion of today's content in 12. It has no
-  plan yet. Ask Hendrik before starting one.
+  tests and spikes, before the conversion of today's content in 12. Hendrik
+  approved [its plan](2026-12-22-phase-11a-open-tests-and-spikes.md) on
+  22 December 2026.
 - **Verified build.** Core `979c636`, on the Unlisted test item too. Later
   commits changed only unit tests and documents. See the
   [closing notes](../Scrapyard-Implementation-Notes.md#phase-11-closing).
