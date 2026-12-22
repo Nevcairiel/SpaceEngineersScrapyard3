@@ -1,7 +1,8 @@
 # Scrapyard handoff — Phase 11
 
 **22 December 2026 · Task 16 paused before the cockpit and camera picks.
-The project review's fixes are done and passed their player checks.**
+The project review's fixes, the Shift + LMB tool and the facing fix are
+done. The facing fix still needs its player check.**
 
 Finished tasks and their evidence are in the
 [archive](2026-12-21-phase-11-handoff-archive.md).
@@ -11,20 +12,36 @@ Finished tasks and their evidence are in the
 Run `git status -sb` and `git log -6 --oneline` on `master`. Follow
 the [acceptance plan](2026-12-21-phase-11-task-16-acceptance.md)
 in `4947574` and the [precision amendment](2026-12-21-phase-11-task-16-pin-precision.md)
-in `ef393a3`. Use `a7580c2` with **SY11 Pin Precision Local** for the
-cockpit and camera picks (steps 1 to 3) and the
-[new build](#project-review-fixes) for everything after them. The [precision
-results](../Scrapyard-Implementation-Notes.md#precision-replay-and-verification)
-cover the offline Fixed and Ground pin pastes, the rounded truck replay,
-5,038 unit tests and 46 isolated game cases. No new Workshop upload.
+in `ef393a3`. No new Workshop upload. Test in this order:
 
-Resume the cockpit and camera picks of the
-[support, reference and display checks](2026-12-21-phase-11-task-16-acceptance.md#support-reference-and-display-checks)
-in **SY11 Pin Precision Local**. The 18:50 offline Creative save has
-both hangars and both trucks. The disposable example retains the moved
-truck pin. All 305 installed mod files matched `Hangar-B.sha256` at
-the pause. Keep this save for the view checks. The replay and precision
-documentation landed in `e346230`.
+| | Check | World | Ready |
+| --- | --- | --- | --- |
+| 1 | [Copied hangar](#1-copied-hangar) | **SY11 Project Review Local** | Install the prepared core first |
+| 2 | [Cockpit and camera picks](#2-cockpit-and-camera-picks) | **SY11 Pin Precision Local** | Yes |
+| 3 | [Display, input, Ground and Loot](#3-display-input-ground-and-loot) | **SY11 Project Review Local** | After 1 |
+| 4 | [Pick timings, dedicated run, final suite](#4-what-opus-prepares-next) | Separate | Opus prepares them |
+
+### 1. Copied hangar
+
+With the game closed and Hendrik's go-ahead, Opus runs
+`Update.py install` in `..\SY-Phase11-Work\Task16\CopiedFacing`. It
+replaces the core `99a493d` with `cd8a9e5` and keeps the old one in that
+folder. Then Hendrik does `Player-checks.md` there.
+
+This also repeats the "Pasted hangar" check of 21 December, see the
+[checkpoint](#task-16-offline-measure-checkpoint). If it fails, keep both
+pastes and a screenshot of the panel. The checks under 2 do not depend on
+it and can go on.
+
+### 2. Cockpit and camera picks
+
+Use `a7580c2` with **SY11 Pin Precision Local** for these [support,
+reference and display checks](2026-12-21-phase-11-task-16-acceptance.md#support-reference-and-display-checks).
+Do not update its mods. The 18:50 offline Creative save has both hangars
+and both trucks. All 305 installed mod files matched `Hangar-B.sha256` at
+the pause. Keep this save for the view checks. The [precision
+results](../Scrapyard-Implementation-Notes.md#precision-replay-and-verification)
+cover the pin pastes and the truck replay.
 
 1. On reload, check that the previous selection is gone before picking
    a new Parent. Run `/sy director off`. Both trucks have passenger
@@ -40,14 +57,37 @@ documentation landed in `e346230`.
    Include an obstructed pick. Record the first hit, grid, cell when
    available, reference, reason and actual paste. Keep the clipboard
    marker on refusal and require a positive hit from each view.
-   **After each trace**, even on refusal, run
+   This core does not have the facing fix. Measure the pasted hangar
+   without `as` and compare the two views with each other only.
+4. **After each trace**, even on refusal, run
    `/sy settings reset Logging.Debug` and compare the restored XML
    with the baseline. See `Camera-save-check.txt` for the saved grid IDs.
-4. Change to **SY11 Project Review Local** (core `99a493d`).
-   [Check a pasted hangar](#suggested-definitions-from-the-tool) once the
-   facing fix is installed. Continue with the display and input checks, then [Ground and Loot](2026-12-21-phase-11-task-16-acceptance.md#ground-and-loot).
-   Keep [two-player checks](2026-12-21-phase-11-task-16-acceptance.md#two-player-checks)
-   separate from the one-account run.
+
+### 3. Display, input, Ground and Loot
+
+Use **SY11 Project Review Local** with the new core and
+`/sy director off`.
+
+- **Display and input.** Do the last point of the [support, reference and
+  display checks](2026-12-21-phase-11-task-16-acceptance.md#support-reference-and-display-checks):
+  HUD modes, both resolutions, holstering, held inputs, Alt-Tab and
+  alerts. Include the child's result and the red line of Shift + LMB on
+  another grid.
+- **Refusals.** Put a marker in the clipboard. It must survive a refused
+  Fixed on a static build and an unclear support. The parent must stay
+  selected after the unclear one.
+- **Ground and Loot.** Follow [the plan](2026-12-21-phase-11-task-16-acceptance.md#ground-and-loot).
+  The loot rule set `LootTrial/Overlap` is installed.
+
+### 4. What Opus prepares next
+
+- The instrumented host for the [pick timings](2026-12-21-phase-11-task-16-acceptance.md#pick-and-display-timings).
+- The package for the [dedicated walkthrough](2026-12-21-phase-11-task-16-acceptance.md#dedicated-walkthrough-with-one-account).
+  Hendrik approves the exact package before any upload.
+- The [final suite and phase review](2026-12-21-phase-11-task-16-acceptance.md#final-suite-and-phase-decision).
+
+Keep the [two-player checks](2026-12-21-phase-11-task-16-acceptance.md#two-player-checks)
+separate from the one-account run.
 
 Hendrik moved Task 15, the [optional prefab processing preview](2026-12-09-roadmap.md#optional-prefab-processing-preview),
 to the post-release backlog. Continue with
@@ -91,7 +131,8 @@ Ground names the limits it uses. Datapad titles follow the brace rule.
   in `..\SY-Phase11-Work\Task16\ProjectReview`. `Local.sha256` lists the
   installed files. The world also has the loot rule set `LootTrial/Overlap`
   for the Loot checks. The Unlisted core stays at build 16.
-- **Earlier Measure results.** Those from `a7580c2` stand. The fixes left
+- **Earlier Measure results.** Those from `a7580c2` stand, except for the
+  [pasted hangar](#task-16-offline-measure-checkpoint). These fixes left
   pins and offsets as they were. Only the advice about a child is new, and
   the player checks covered it.
 
@@ -122,9 +163,8 @@ chat. See the [notes](../Scrapyard-Implementation-Notes.md#suggested-definitions
   (run `2026-12-22T00:32:18.1422765Z`) and `DONE passed=47 failed=0` (run
   `2026-12-22T00:35:44.4965235Z`), without a Scrapyard error. Fresh Opus
   reviewers read the plan and the code and found the code ready.
-- **Open.** Install the core of `cd8a9e5` with `Update.py install` in
-  `..\SY-Phase11-Work\Task16\CopiedFacing` once the game is closed and
-  Hendrik agrees, then do `Player-checks.md` there.
+- **Open.** The [player check](#1-copied-hangar). The core of `cd8a9e5` is
+  prepared but not installed.
 
 ## Task 16 offline Measure checkpoint
 
@@ -138,7 +178,7 @@ are in `..\SY-Phase11-Work\Task16\PrecisionFinal\Local`.
 | Rail Bridge and Hopper Wagon | Both directions showed Measure only, the owner and duplicate-slot guidance. The wheel hit identified Small Grid 3660 with Hopper Wagon as reference and matched the body offsets. Hendrik confirmed clipboard preservation. |
 | Separate truck in Hangar B | Auto found four grid contacts and zero terrain contacts in 24 samples. It could not rule out terrain beneath the half blocks. Forced Fixed exported. The chat paste and repeat tool paste matched exactly. The first tool paste differed by 1 mm on X. Actual movement is unknown. |
 | Tool and selection | Duplicate grant refusal, chat parent selection, one-shot Fixed with Auto retained, preview expiry with Parent retained, clear and replacement of Parent during a preview passed. |
-| Pasted hangar | The name suggested the explicit definition and warned about the saved frame. Applying `/sy measure parent as "ScrapyardExample/(NPC-SY) Hangar #01"` changed only Z from 4.251 to 5.501 m. |
+| Pasted hangar | The name suggested the explicit definition and warned about the saved frame. Applying `/sy measure parent as "ScrapyardExample/(NPC-SY) Hangar #01"` changed only Z from 4.251 to 5.501 m. **Repeat.** The facing should have turned by 90 degrees too. The saved-frame warning pointed at the fault that `cd8a9e5` fixes. |
 | Virtual helper removal | Applying Water Tower #01 to the two-block test grid preserved both axes and changed only Z from 39.962 to 38.712 m. The saved-frame warning was expected for this different build. Hendrik confirmed the Remote Control stayed intact. |
 
 **Mixed support remains inconclusive on the stock client.** At the
@@ -252,9 +292,8 @@ Since 21 December 2026 commits need no separate approval. Commit small,
 complete steps on `master` as they pass their tests, code apart from
 documents, without attribution lines. Fix review findings in commits of
 their own. Report each finished task to Hendrik.
-Keep unrelated changes separate. Aim for a 50-character subject, at
-most 72, without a trailing full stop. Leave a blank line and wrap
-the body at 72 characters. Push only on request.
+Keep unrelated changes separate. Write commit messages as
+[CLAUDE.md](../../CLAUDE.md#git-commits) describes. Push only on request.
 
 Keep pure C# 6 logic in `Engine`, game calls in `Game` and line endings LF.
 Verify APIs against installed assemblies. Distinguish source readings,
