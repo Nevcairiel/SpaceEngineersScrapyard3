@@ -1,6 +1,7 @@
 # Phase 11a: open tests and spikes
 
-**22 December 2026 · Approved by Hendrik.** Based on `01ff8a7`. Follow the
+**22 December 2026 · Approved by Hendrik, amended after a review by Fable and
+approved again the same day.** Based on `01ff8a7`. Follow the
 [working agreement](2026-12-15-phase-11-handoff.md#working-agreement).
 
 **Goal.** Answer every point the
@@ -135,13 +136,24 @@ still shows it. The case runs at the origin too. A second case,
   world file is not newer than the request or lacks `Scrapyard.Table`. This
   covers the save at shutdown and a save in the second session. The runner
   sets `AutoRestartSave`, on which that save depends.
-- The first session still ends with a forced stop.
+- The first session still ends with a forced stop. Before it the runner asks
+  the plugin to flush the logs and waits for its answer, as the last lines of
+  the session, an error line among them, can be lost otherwise.
+
+**Whole numbers in cases.** The zones of `director-spawns` stand at whole
+metres, which a `float` still holds far out. Move them to quarter metres,
+which only a `double` holds there. `signal-exchange` uses places near the
+origin. It tests the exchange, not positions, and stays as it is.
 
 **Result:** a normal run and a run with `-FarPlanet` both pass. Then, in a
-clone, cast the centre in `PlanetTerrain` and the position in `PieceHandle` to
-`Vector3`, one at a time. Each must fail the far run. The first shows only in
-the up directions, as it tilts them by about 1e-5. Record the far figures for
+clone, cast the centre in `PlanetTerrain`, the position in `PieceHandle` and
+one position on the server side of the authoring tools to `Vector3`, one at a
+time. Each must fail the far run. The first shows only in the up directions,
+as it tilts them by about 1e-5. Record the far figures for
 terrain, pieces, tracking and reload next to those at the origin.
+
+Record `Positions.txt` again only from a run at the origin, and follow it with
+a far run. Loose pieces are not in it, as they move after they arrive.
 
 ## Task 2: Unit tests far from the origin
 
@@ -165,7 +177,7 @@ passes `SampleStep` on. Each test then runs three times:
 For a yes-or-no answer the data lies 0.1 m inside and 0.1 m outside the limit.
 `ClusterList` prints whole metres and is tested at its limit.
 A marker is drawn about 20 m from the camera, so that a slip moves it by
-whole pixels.
+whole pixels. Choose places where the cast moves an input by at least 0.2 m.
 
 ### The offset
 
@@ -186,7 +198,7 @@ they are already 25 to 500 times the tolerances.
 | Tracking | `ClusterTable.CountNear`, `TableText` written and read back |
 | Signals | `SignalScan`, `SignalView`, `SignalWire` packed and unpacked |
 | Commands | `SpawnPlace.Ahead`, a place typed or pasted as GPS, `ClusterList` |
-| Authoring | `Support`, the ray of a Measure request and Ground results packed and unpacked, `MeasureView` and `GroundView` with a near camera |
+| Authoring | `Support`, the rays of a Measure and a Loot request and Ground results packed and unpacked, `MeasureView`, `GroundView` and `LootView` with a near camera |
 
 A Measure reply holds no world position and is left out. The server side of
 the authoring tools runs far out in `live-selection`, `ground-preview` and
@@ -223,14 +235,15 @@ Small seams are allowed where named here. They must not change behaviour.
 | A merge of a cluster's grid with a foreign one | `clusters-tracked`, with `MergeGrid_MergeBlock`, once with the cluster's grid surviving and once with it merged into a larger or static one |
 | A split within the own-split window that lost no blocks | `split-custom-window` |
 | What the game answers for the ground of a deleted planet | `director-spawns`, after its moon was closed |
-| A tick in which the director throws gives the plans no work, the next one does | `runner-block-budget`, through `ScrapyardSession.UpdateEngine` |
+| A tick in which the director throws gives the plans no work, the next one does | `runner-block-budget`, through `ScrapyardSession.UpdateEngine`, with a director whose world throws once |
 
 **Damaged table.** New switch `-DamagedTable`. After a normal run it cuts the
 saved `Scrapyard.Table` in the middle of a line and starts a third session with
 its own case list. The session must start without clusters and without the
 director, answer commands, report the fault, and keep the damaged text in
 `Scrapyard.Table.Unread` through a save. The runner expects exactly the one
-error line of the table there, and no start line of the director. Run it at
+error line of the table there, and no start line of the director. It ends the
+session with the graceful stop. Run it at
 the end of a phase and after changes to tracking. `Read-ExpectedCases` and
 `Get-DirectorProblems` in `RunChecks.ps1` learn the third session.
 
@@ -252,6 +265,8 @@ the end of a phase and after changes to tracking. `Read-ExpectedCases` and
 | The director's other seven kinds of error line | Only a fault in the engine itself reaches them. What its collaborators can provoke is tested |
 | Two pieces that count one prefab's uses | Each holds the prefab only while it is built, so an overlap is chance. `prefab-loader-counts` covers the counting |
 | `SpawnRunner` passes on an owner of 0 | A rule for callers. The commands and the director refuse such a faction |
+| Every path through a client | The dev server has none. Task 8 covers those one account can show, the rest waits for the check with two players |
+| `EnableSelectivePhysicsUpdates` on | An empty server then simulates nothing, so the suite can't answer it. By reading, a loose piece far from every player stays where it was set until one comes near. The setting is off by default and the engine warns about it |
 | Held ends released when the tracker unloads | The session is over by then, so nothing depends on it |
 | `TakeOut`, `ThemeDraw`, other grids after a split, closed armour part | No difference can be seen from outside, or the case can't choose which part closes |
 
@@ -261,10 +276,13 @@ the end of a phase and after changes to tracking. `Read-ExpectedCases` and
 - Start the current build on a copy of it with the second session's cases.
 - Take the first session's notes and results along, as the second session's
   cases read them.
-- **Expect** the same clusters, sites and discovered signals as saved, no
-  table error, and a settings file created with the defaults.
-  `settings-second` and cases that need notes of a newer first session will
-  differ. List each with its reason.
+- **Expect** no table error and a settings file created with the defaults.
+  After a save, `Scrapyard.Table` must equal the Phase 10 one apart from the
+  clock and what the cases themselves changed.
+- `settings-second`, `positions-reloaded` and other cases that need notes of a
+  newer first session will differ. Write the list before the run. Any other
+  failure is a finding.
+- The plugin on the dev server is the current one in both halves.
 
 This runs once. Keep the world as evidence outside the repository.
 
@@ -275,6 +293,11 @@ By reading, a mod can disable the trees in a box through
 with the sector to a client that gets the sector later. A client that already
 has the sector hears nothing.
 
+The server has trees only within about half a 64 m sector of a dynamic
+entity. So a throw-away plugin makes the sectors under a site exist first and
+then reads their items. It counts those inside a piece's box, and those within
+5 m of one.
+
 Answer by runs on the dev server, on wooded ground:
 
 1. How many trees and boulders stand inside the example clusters on ten
@@ -283,7 +306,8 @@ Answer by runs on the dev server, on wooded ground:
    and reload and after the sector was removed and made again?
 3. What happens to a boulder that already exists in the box?
 4. What does a dynamic piece do when trees appear inside it? Record movement
-   and lost blocks over 600 ticks.
+   and lost blocks over 600 ticks. As a control, set the same piece on the same
+   site with the box cleared before.
 
 The part with a client is in [Task 8](#task-8-player-session).
 
@@ -296,18 +320,26 @@ test needs an upload and belongs to the plan for that feature, if you want it.
 **The struck truck.** Repeat the trace of the [first
 investigation](../Scrapyard-Implementation-Notes.md), "Why only the first
 truck there breaks". Each site takes one truck per session, as the first
-truck damages the ground.
+truck damages the ground. The sites are the 14.3° one, two others of 13 to 15°
+and two under 3°.
 
-| Runs | Sites | Settings |
-| --- | --- | --- |
-| 3 sessions | The 14.3° site, two others of 13 to 15°, two under 3° | As shipped |
-| 3 sessions | The same | `EnableVoxelDestruction` off |
-| 3 sessions | The same | `DestructibleBlocks` off |
+| Session | Setting |
+| --- | --- |
+| 1 | As shipped |
+| 2 | The world's `EnableVoxelDestruction` off |
+| 3 | The world's `DestructibleBlocks` off |
+| 4 | The grid's own `DestructibleBlocks` off, on again after 60 ticks |
+| 5 | The same, on again after 300 ticks |
 
-Record speed and turn rate in the tick the collision appears, and lost blocks.
-This shows whether slope, site or the new collision itself strikes the truck,
-and what the spawn protection of Phase 12 would have to do. Stop after these
-nine sessions, even without a cause.
+A truck counts as struck when it loses a block, or when its speed or turn rate
+in the tick the collision appears is over twice the highest on the flat sites
+in session 1. Record both, the lost blocks, and after 300 ticks how far it lies
+from its planned place, its tilt and whether the ground was dug.
+
+Repeat a session, up to twice, only where its result decides something and is
+close to the limit. Stop then, even without a cause. In that case Phase 12
+decides on the protection from sessions 4 and 5 alone: they show whether it
+helps, whatever the cause is.
 
 **The other questions**, one throw-away case each:
 
@@ -316,8 +348,6 @@ nine sessions, even without a cause.
   held piece move within 120 ticks?
 - How many ticks does one job of 120 small pieces need with its block types
   unused before? The timeout is 600.
-- Which cases change with `EnableSelectivePhysicsUpdates` on? One full suite
-  run. The engine already warns about this setting.
 
 **Result:** for each, fine as it is or a proposed fix. A small and clear fix
 may follow in this phase with its own review. Anything larger goes to Hendrik.
@@ -341,15 +371,19 @@ than the seed, against design §5.2.
 Also read how MES and LiteNPCSpawner find ground.
 
 Compare sites found, samples used and time per job. Every variant must give
-the same site for the same seed. **Result:** a recommendation with figures,
-or to keep the present search.
+its own site again for the same place and seed. The site may differ from that
+of another variant.
+
+**Result:** a recommendation with figures, or to keep the present search. It
+settles the method only. The rate depends on the content, so Phase 12 measures
+it again with the converted one. Keep the patch for that.
 
 ## Task 8: Player session
 
 One account on `SY-Torch-Player` over loopback, with the core `979c636` that is
 already on the Workshop. No upload. The results hold for that core. If a step
 leads to a fix in client code, that needs a new upload with your approval.
-You get one sheet with the steps.
+You get one sheet with the steps and what to expect at each.
 
 1. **Trees.** The world comes from Task 5 with a cleared site, saved. Join and
    walk to the site. Are the trees gone for the client, and can you walk
@@ -360,16 +394,26 @@ You get one sheet with the steps.
    `/sy clusters` next to a cluster. Both answers must arrive whole or
    visibly shortened.
 4. **Client log.** It must show no director and no content load.
-5. **Far planet.** Join a copy of the world moved by the
-   [offset](#the-offset). A signal's marker and distance, the Measure box,
-   the Ground preview and the Loot outlines must sit still and in place while
-   you walk.
+5. **Far planet.** Two fresh copies of one world with the core and the example
+   mod, one of them moved by the [offset](#the-offset). A played world can't be
+   moved, as its cluster table holds the old places. The script refuses one.
+   Join each, go to the same place with the spectator camera, spawn the same
+   cluster with the same seed and take the same screenshots. In both:
+   - the Measure box and the Ground preview lie on the block edges, within
+     about 5 cm at 5 m distance,
+   - the Loot outlines sit on their containers,
+   - a signal's marker stands still while you walk around it at 20 m,
+   - its distance agrees with `/sy clusters`.
+
+   What looks the same at the origin is no far-out error.
 
 Remote control from afar and the edge of gravity are quick extra steps in the
 same session: `/sy director` must show a sensible place for you in both.
 
 ## Task 9: Close
 
+- Write into the working agreement when the far planet and the damaged table
+  are run.
 - Run the unit tests, the full suite, the far planet and the damaged table on
   the final commit.
 - Write each answer into the notes and strike the roadmap's points. Move
