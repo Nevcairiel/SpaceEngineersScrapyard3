@@ -154,12 +154,15 @@ Every pick on a station with 1,152 terminal blocks lengthened a frame, by
   were as saved. The change after an edit by hand was refused, and both
   settings files stayed byte for byte the same, without a pending file.
   See `walk2-results.md` there.
+- **Run 3 passed** on 22 December 2026. The notice for the invalid setting
+  came once after each join. `/sy errors` names the setting, the file, the
+  value and the default used instead. See `walk3-results.md` there.
 - **Offline check of `979c636` passed** on 22 December 2026 in **SY11 Project
   Review Local**. The panel showed "Moving snapshot" for a moving parent and
   the outline notice for a build that was cut. See `Offline-check.md`.
 - **Open for the new core `979c636`:** Hendrik's approval for one more upload,
   and run 6, which also repeats the check out of range.
-- **Next:** runs 3 to 5, 7 and 8 on core `63e4d7d`, which do not depend on the
+- **Next:** runs 4, 5, 7 and 8 on core `63e4d7d`, which do not depend on the
   fix. They belong to the [dedicated walkthrough](2026-12-21-phase-11-task-16-acceptance.md#dedicated-walkthrough-with-one-account)
   of eight short runs. Hendrik's steps are in `Player-checks.md` in
   `..\SY-Phase11-Work\Task16\Dedicated`, the server helper is `Server.ps1`
