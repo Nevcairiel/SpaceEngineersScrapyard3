@@ -7835,6 +7835,8 @@ cases the build decides as before.
   were 90 degrees off and the Feed Trough 180 (`facing-old.log`). Fence
   #01 has a `Yaw` and was right. `OriginalFrames` now requires the saved
   pose from all four, `CopiedFacingTests` covers the conditions.
+- Hendrik confirmed the turned pins for a pasted Hangar #01, as parent and
+  as child, in the stock offline client on 22 December 2026.
 
 ## Testing and tooling (design §13a)
 

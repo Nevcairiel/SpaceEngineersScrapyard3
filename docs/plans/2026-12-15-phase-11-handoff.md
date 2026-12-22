@@ -1,8 +1,8 @@
 # Scrapyard handoff — Phase 11
 
-**22 December 2026 · Task 16 paused before the cockpit and camera picks.
-The project review's fixes, the Shift + LMB tool and the facing fix are
-done. The facing fix still needs its player check.**
+**22 December 2026 · Task 16 continues with the player checks. The project
+review's fixes, the Shift + LMB tool and the facing fix are done and
+checked in the game.**
 
 Finished tasks and their evidence are in the
 [archive](2026-12-21-phase-11-handoff-archive.md).
@@ -16,22 +16,20 @@ in `ef393a3`. No new Workshop upload. Test in this order:
 
 | | Check | World | Ready |
 | --- | --- | --- | --- |
-| 1 | [Copied hangar](#1-copied-hangar) | **SY11 Project Review Local** | Install the prepared core first |
+| 1 | [Copied hangar](#1-copied-hangar) | **SY11 Project Review Local** | Passed on 22 December 2026 |
 | 2 | [Cockpit and camera picks](#2-cockpit-and-camera-picks) | **SY11 Pin Precision Local** | Yes |
-| 3 | [Display, input, Ground and Loot](#3-display-input-ground-and-loot) | **SY11 Project Review Local** | After 1 |
+| 3 | [Display, input, Ground and Loot](#3-display-input-ground-and-loot) | **SY11 Project Review Local** | Yes |
 | 4 | [Pick timings, dedicated run, final suite](#4-what-opus-prepares-next) | Separate | Opus prepares them |
 
 ### 1. Copied hangar
 
-With the game closed and Hendrik's go-ahead, Opus runs
-`Update.py install` in `..\SY-Phase11-Work\Task16\CopiedFacing`. It
-replaces the core `99a493d` with `cd8a9e5` and keeps the old one in that
-folder. Then Hendrik does `Player-checks.md` there.
-
-This also repeats the "Pasted hangar" check of 21 December, see the
-[checkpoint](#task-16-offline-measure-checkpoint). If it fails, keep both
-pastes and a screenshot of the panel. The checks under 2 do not depend on
-it and can go on.
+Passed. On 22 December 2026 the core `cd8a9e5` replaced `99a493d` in
+**SY11 Project Review Local**, and Hendrik confirmed that the results
+match `Player-checks.md` in `..\SY-Phase11-Work\Task16\CopiedFacing`.
+`Player-session.log` there shows the core, the spawned hangar and no
+Scrapyard error. The pasted pins were not kept. The core before is in the
+same folder. This also settles the "Pasted hangar" check of 21 December,
+see the [checkpoint](#task-16-offline-measure-checkpoint).
 
 ### 2. Cockpit and camera picks
 
@@ -163,8 +161,7 @@ chat. See the [notes](../Scrapyard-Implementation-Notes.md#suggested-definitions
   (run `2026-12-22T00:32:18.1422765Z`) and `DONE passed=47 failed=0` (run
   `2026-12-22T00:35:44.4965235Z`), without a Scrapyard error. Fresh Opus
   reviewers read the plan and the code and found the code ready.
-- **Open.** The [player check](#1-copied-hangar). The core of `cd8a9e5` is
-  prepared but not installed.
+- **Player check.** [Passed](#1-copied-hangar) on 22 December 2026.
 
 ## Task 16 offline Measure checkpoint
 
@@ -178,7 +175,7 @@ are in `..\SY-Phase11-Work\Task16\PrecisionFinal\Local`.
 | Rail Bridge and Hopper Wagon | Both directions showed Measure only, the owner and duplicate-slot guidance. The wheel hit identified Small Grid 3660 with Hopper Wagon as reference and matched the body offsets. Hendrik confirmed clipboard preservation. |
 | Separate truck in Hangar B | Auto found four grid contacts and zero terrain contacts in 24 samples. It could not rule out terrain beneath the half blocks. Forced Fixed exported. The chat paste and repeat tool paste matched exactly. The first tool paste differed by 1 mm on X. Actual movement is unknown. |
 | Tool and selection | Duplicate grant refusal, chat parent selection, one-shot Fixed with Auto retained, preview expiry with Parent retained, clear and replacement of Parent during a preview passed. |
-| Pasted hangar | The name suggested the explicit definition and warned about the saved frame. Applying `/sy measure parent as "ScrapyardExample/(NPC-SY) Hangar #01"` changed only Z from 4.251 to 5.501 m. **Repeat.** The facing should have turned by 90 degrees too. The saved-frame warning pointed at the fault that `cd8a9e5` fixes. |
+| Pasted hangar | The name suggested the explicit definition and warned about the saved frame. Applying `/sy measure parent as "ScrapyardExample/(NPC-SY) Hangar #01"` changed only Z from 4.251 to 5.501 m. The facing should have turned by 90 degrees too. The saved-frame warning pointed at the fault that `cd8a9e5` fixes. The [repeat](#1-copied-hangar) with that core passed. |
 | Virtual helper removal | Applying Water Tower #01 to the two-block test grid preserved both axes and changed only Z from 39.962 to 38.712 m. The saved-frame warning was expected for this different build. Hendrik confirmed the Remote Control stayed intact. |
 
 **Mixed support remains inconclusive on the stock client.** At the
