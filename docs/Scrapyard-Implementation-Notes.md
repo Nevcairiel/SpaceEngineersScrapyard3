@@ -8316,12 +8316,12 @@ Each result with its evidence folder is in the
 - **The first session is still killed.** A stop would save again, over the save made in the
   middle of a spawn. The script has the plugin write out the logs first and waits for it.
   Otherwise the last lines, an error among them, could be lost.
-- Run: the stop took 2 to 3 seconds and was clean each time.
+- Run: the stop took 2 to 3 seconds and was clean in every run of the finished check.
 
 ### Far from the origin (phase 11a)
 
 A `float` holds a position at 10,000 km only to the metre. Near the origin a slip to
-`float` costs at most 2 mm, which hardly any test sees.
+`float` costs at most 2 mm per axis, which hardly any test sees.
 
 - **In the game.** `tools/Run-Tests.ps1 -FarPlanet` moves the fresh copy of the world by
   (10,000,123.37, −10,000,217.61, 10,000,089.83) m and runs the same cases. The committed
@@ -8331,8 +8331,8 @@ A `float` holds a position at 10,000 km only to the metre. Near the origin a sli
 - **`positions-precise`** compares the up direction and the ground at 24 places, the pieces
   of a cluster and its entry in the table with `Expected\Positions.txt`. Those figures are
   taken from the planet's centre, so they hold at both places. The pieces are measured while
-  they stand, not as they arrive. `pieces-stand` covers the arrival. **`positions-reloaded`** checks
-  in the second session that the save changed none of them.
+  they stand, not as they arrive. `pieces-stand` covers the arrival.
+  **`positions-reloaded`** checks in the second session that the save changed none of them.
 - **Recording again.** When a case differs it writes `Positions.Actual.txt` beside the
   result file. Copy it over the recorded one only from a run at the origin, and only when
   the change was meant. Then run with `-FarPlanet`, which must pass on it.
@@ -8341,7 +8341,7 @@ A `float` holds a position at 10,000 km only to the metre. Near the origin a sli
   repeated with one input at a time rounded to `float`, which must change the result.
   Otherwise the test could not have seen a slip, and fails.
 
-Results of 22 December 2026 on `f01ea84`, planet at 0.5 m and at 10,000 km. Both runs
+Results of 22 December 2026 on `25ae23b`, planet at 0.5 m and at 10,000 km. Both runs
 passed all 49 cases:
 
 | | At the origin | Far out |
@@ -8367,9 +8367,14 @@ failed the far run:
 | Start of the ray in `SelectionWorld` | 4 cases, among them `live-selection` |
 
 In the unit tests 37 such casts failed a test. One more, in the reference point of
-`SupportColumns`, changes nothing, as the point cancels out. No test would see a cast of a
-reserved site in the director's area count, in the overlap of two pieces that lie on a
-slope, in the delivery range of a signal or in the distance travelled in the director's status.
+`SupportColumns`, changes nothing, as the point cancels out. Known places where no test
+would see a cast:
+
+- a reserved site in the director's area count
+- the travel point after a chance that said no, and the place kept for the landing
+- the overlap of two pieces that lie on a slope
+- the delivery range of a signal
+- the distance travelled in the director's status, and the order of the cluster list
 
 **How far a `double` goes.** Largest error of a position in the unit tests by distance on
 each axis:
