@@ -135,6 +135,34 @@ namespace Scrapyard.UnitTests.Planning
         }
     }
 
+    /// <summary>Another terrain moved in the world. It is asked, and answers, where it is now.</summary>
+    public sealed class MovedTerrain : FakeTerrain
+    {
+        private readonly FakeTerrain _inner;
+        private readonly Vector3D _by;
+
+        /// <summary>Makes the point that is given of the inner terrain's. Null: it is moved, no more.</summary>
+        public Func<Vector3D, Vector3D> Given;
+
+        public MovedTerrain(FakeTerrain inner, Vector3D by)
+        {
+            _inner = inner;
+            _by = by;
+            SampleStep = inner.SampleStep;
+        }
+
+        public override Vector3D UpAt(Vector3D point)
+        {
+            return _inner.UpAt(point - _by);
+        }
+
+        protected override Vector3D Surface(Vector3D point)
+        {
+            Vector3D near = _inner.SurfaceAt(point - _by);
+            return Given == null ? near + _by : Given(near);
+        }
+    }
+
     /// <summary>
     /// Another terrain left as it is around a point and furrowed everywhere else: beyond
     /// the clear radius the ground rises and drops like a saw's teeth, going outwards, so

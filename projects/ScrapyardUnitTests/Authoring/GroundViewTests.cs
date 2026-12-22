@@ -31,7 +31,8 @@ namespace Scrapyard.UnitTests.Authoring
 
     public sealed partial class GroundDeliveryTests
     {
-        private void SixWheels(bool gaps = false)
+        // place: where a test puts the vehicle's grids and the deck, given where they are here.
+        private void SixWheels(bool gaps = false, Func<MatrixD, MatrixD> place = null)
         {
             SelectedWheel(false);
             _tool = new ToolControls(_client, () => _focus);
@@ -55,6 +56,17 @@ namespace Scrapyard.UnitTests.Authoring
             }
             _world.Floors[998] = new GroundBody { World = MatrixD.Identity };
             _world.DeckEdge = 0;
+            if (place != null)
+            {
+                foreach (var grid in _world.Parent.Grids) grid.World = place(grid.World);
+                foreach (long id in _world.Floors.Keys.ToList())
+                {
+                    var body = _world.Floors[id];
+                    body.World = place(body.World);
+                    _world.Floors[id] = body;
+                }
+                _world.DeckEdge = place(MatrixD.Identity).Translation.X;
+            }
             _world.Underside = p => _world.Parent.Grids.Skip(1).OrderBy(g =>
                 Vector3D.DistanceSquared(p, GroundBody.From(g).Hub)).First().Id;
             Enter(" 0.25");
