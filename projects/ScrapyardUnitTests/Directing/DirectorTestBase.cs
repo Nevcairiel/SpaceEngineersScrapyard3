@@ -87,9 +87,9 @@ namespace Scrapyard.UnitTests.Directing
         protected readonly PlanContent _content = new PlanContent();
 
         /// <summary>
-        /// Every value of the director, stated here as the tests count in it, equal to the shipped
-        /// defaults. The defaults are first values, to be tuned in the game: a tuning fails only
-        /// the tests that mean the shipped value, not the many that only count in it.
+        /// Every value of the director, stated here as the tests count in it. They were the
+        /// shipped defaults once. Those get tuned: a tuning fails only the tests that mean the
+        /// shipped value, not the many that only count in it.
         /// </summary>
         protected readonly DirectorSettings _settings = new DirectorSettings
         {

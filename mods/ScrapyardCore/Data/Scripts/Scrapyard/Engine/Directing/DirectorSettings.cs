@@ -59,7 +59,7 @@ namespace Scrapyard.Engine.Directing
         public double MinGridClearance = 300;
 
         /// <summary>Candidate sites one placement job tries before it fails.</summary>
-        public int MaxCandidatesPerJob = 24;
+        public int MaxCandidatesPerJob = 96;
 
         /// <summary>Candidate sites a placement job may see refused by the checks in one tick, without planning them.</summary>
         public int CandidatesPerTick = 4;

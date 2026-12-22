@@ -530,7 +530,7 @@ namespace Scrapyard.Engine.Directing
             }
         }
 
-        // "no site in 24 candidates: players 2, grids 5, the ground 16"
+        // "no site in 96 candidates: players 2, grids 5, the ground 89"
         private string NoSite()
         {
             return "no site in " + Candidates.ToString(CultureInfo.InvariantCulture) + " candidates: " + Rejections();

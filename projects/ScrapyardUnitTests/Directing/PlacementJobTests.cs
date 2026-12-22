@@ -61,7 +61,8 @@ namespace Scrapyard.UnitTests.Directing
         }
 
         private readonly PlanContent _content = new PlanContent();
-        private readonly DirectorSettings _settings = new DirectorSettings();
+        // The tests count in 24 candidates, whatever the shipped default is.
+        private readonly DirectorSettings _settings = new DirectorSettings { MaxCandidatesPerJob = 24 };
         private readonly Reservations _reservations = new Reservations();
         private readonly List<ISiteCheck> _checks = new List<ISiteCheck>();
         private readonly List<string> _log = new List<string>();

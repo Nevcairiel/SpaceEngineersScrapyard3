@@ -23,7 +23,7 @@ namespace Scrapyard.UnitTests.Directing
             Assert.Equal(10000, settings.MaxSpawnDistance);
             Assert.Equal(2500, settings.MinPlayerDistance);
             Assert.Equal(300, settings.MinGridClearance);
-            Assert.Equal(24, settings.MaxCandidatesPerJob);
+            Assert.Equal(96, settings.MaxCandidatesPerJob);
             Assert.Equal(4, settings.CandidatesPerTick);
             Assert.Equal(50, settings.TravelSeen);
             Assert.Equal(7200, settings.HeadingLifeTicks);

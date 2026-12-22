@@ -93,7 +93,7 @@ namespace Scrapyard.Engine.Directing
             return lines;
         }
 
-        // "job 3 for Sam, Farm (ScrapyardExample), seed 123, 7 of 24 candidates tried"
+        // "job 3 for Sam, Farm (ScrapyardExample), seed 123, 7 of 96 candidates tried"
         private static string JobLine(PlacementJob job, Dictionary<long, PlayerState> connected, DirectorSettings settings)
         {
             var text = new StringBuilder("job ").Append(Wording.Whole(job.Id)).Append(" for ").Append(Who(job.Player, connected)).Append(", ");
