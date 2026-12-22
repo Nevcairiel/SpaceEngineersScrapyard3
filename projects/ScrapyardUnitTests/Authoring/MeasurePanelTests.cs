@@ -163,7 +163,8 @@ namespace Scrapyard.UnitTests.Authoring
             }
             if (restricted) _client.Last.Outcome = SelectionOutcome.MeasuredOnly;
             var rows = FitMeasurement(1920, 1080, outlines: BothHidden).Rows.Where(r => r.Visible).ToList();
-            Assert.Equal(restricted ? 13 : 12, rows.Count);
+            foreach (var size in new[] { new Point(1280, 720), new Point(1920, 1080), new Point(3440, 1440) })
+                Assert.Equal(restricted ? 13 : 12, FitMeasurement(size.X, size.Y, outlines: BothHidden).Rows.Count(r => r.Visible));
             Assert.Equal(2, rows.Count(r => r.Fitted == Hidden));
             Assert.Contains(rows, r => r.Label == "Parent");
             Assert.Contains(rows, r => r.Label == "Measured");
