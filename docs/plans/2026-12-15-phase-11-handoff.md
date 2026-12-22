@@ -150,10 +150,14 @@ Every pick on a station with 1,152 terminal blocks lengthened a frame, by
   `DONE passed=47 failed=0` (run `2026-12-22T10:33:31.2938367Z`), without a
   Scrapyard error in the Keen log. Opus and Fable reviewed the plan. A fresh
   Opus reviewer read the code and approved it.
+- **Run 2 passed** on 22 December 2026. After the restart both settings
+  were as saved. The change after an edit by hand was refused, and both
+  settings files stayed byte for byte the same, without a pending file.
+  See `walk2-results.md` there.
 - **Open for the new core `979c636`:** the steps in `Offline-check.md`, for
   which it is installed in **SY11 Project Review Local**, Hendrik's approval
   for one more upload, and run 6, which also repeats the check out of range.
-- **Next:** runs 2 to 5, 7 and 8 on core `63e4d7d`, which do not depend on the
+- **Next:** runs 3 to 5, 7 and 8 on core `63e4d7d`, which do not depend on the
   fix. They belong to the [dedicated walkthrough](2026-12-21-phase-11-task-16-acceptance.md#dedicated-walkthrough-with-one-account)
   of eight short runs. Hendrik's steps are in `Player-checks.md` in
   `..\SY-Phase11-Work\Task16\Dedicated`, the server helper is `Server.ps1`
