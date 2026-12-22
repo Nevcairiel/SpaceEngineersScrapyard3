@@ -7809,6 +7809,33 @@ the branch of `MeasureClient.Complete` for a pin that cannot be exported,
 which is older than this change. A definition that cannot measure the
 build at all is still suggested, and applying it fails.
 
+### The facing of a copied piece
+
+The [fix](plans/2026-12-22-phase-11-stripped-build-facing.md) landed in
+`cd8a9e5`. Hendrik found that applying the hangar's definition to a pasted
+hangar left "Axes 90 deg off". The spawned hangar has lost its Remote
+Control, so the copy took the axes of its grid and its pin was wrong.
+
+`PieceMeasurer.Rotation` now takes the facing from the stored measure of
+the definition if processing removes the block that sets it
+(`FacingRemoved`), the build's own pick is not such a block, and
+`GridMeasure.Matches` finds the same count, size and bounds. In all other
+cases the build decides as before.
+
+- **The gravity point keeps the first facing.** `LivePiece.SupportPoint`
+  measures again with the helpers counted. That second measure could
+  match when the first did not, or the other way round. The point was up
+  to 8.5 m off in the tests without the passed rotation.
+- **What a match cannot tell.** If an armour block was replaced by a
+  cockpit that faces another way, the pin fits the saved prefab and there
+  is no warning. Two linked grids of equal count, size and bounds can be
+  taken for each other. None of the 369 prefabs in `mods` and
+  `Reference Addons` has such a pair.
+- With the fix disabled, stripped copies of Hangar #01 and Water Tower #01
+  were 90 degrees off and the Feed Trough 180 (`facing-old.log`). Fence
+  #01 has a `Yaw` and was right. `OriginalFrames` now requires the saved
+  pose from all four, `CopiedFacingTests` covers the conditions.
+
 ## Testing and tooling (design §13a)
 
 - The game's editor link: `VRage.Game.SessionComponents.MySessionComponentExtDebug` listens on

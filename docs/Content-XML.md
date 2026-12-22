@@ -312,8 +312,11 @@ facing, Measure warns and names the command to repeat, such as
 `/sy measure as "…"`. In the tool, **Shift + LMB** does the same. The pin already copied ignores that definition
 and can spawn the piece shifted or turned, so repeat the measurement.
 
-With `as`, the original controls can determine orientation. The box
-and pivot exclude blocks that processing removes. Nothing is deleted
+With `as`, the original controls can determine orientation. A copy of a
+spawned piece may have lost them to the processing rules. It then takes
+the facing of the saved prefab, if the grid still matches it. After
+changing a cockpit or Remote Control, save the prefab before measuring
+with `as`. The box and pivot exclude blocks that processing removes. Nothing is deleted
 from your build. A helper can still hold up the live grid. Check a
 tracked copy if the saved frame differs or a helper supports the build.
 Other groups in the prefab return at their saved positions. Avoid

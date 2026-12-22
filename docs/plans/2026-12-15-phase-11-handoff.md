@@ -111,11 +111,20 @@ chat. See the [notes](../Scrapyard-Implementation-Notes.md#suggested-definitions
   reviewer read the code and found it ready.
 - **Player check.** On 22 December 2026 Hendrik marked the tool as good
   in **SY11 Project Review Local** with the core of `99a493d`. The check
-  showed an older fault: a definition cannot correct the facing of a copy
-  of a spawned hangar, because processing removed its Remote Control. The
-  typed `as` has it too. Check a pasted hangar again after the
-  [fix](2026-12-22-phase-11-stripped-build-facing.md). The fence is not
-  affected, its definition has a `Yaw`.
+  showed an older fault: a definition could not correct the facing of a
+  copy of a spawned hangar, because processing removed its Remote Control.
+  The typed `as` had it too. The fence was not affected, its definition
+  has a `Yaw`.
+- **[Fix](2026-12-22-phase-11-stripped-build-facing.md) in `cd8a9e5`.** See the
+  [notes](../Scrapyard-Implementation-Notes.md#the-facing-of-a-copied-piece).
+  5,171 unit tests passed. `CF-suite` ran on the same code as `76e9847`,
+  before its message was reworded. It ended with `NEXT passed=41 failed=0`
+  (run `2026-12-22T00:32:18.1422765Z`) and `DONE passed=47 failed=0` (run
+  `2026-12-22T00:35:44.4965235Z`), without a Scrapyard error. Fresh Opus
+  reviewers read the plan and the code and found the code ready.
+- **Open.** Install the core of `cd8a9e5` with `Update.py install` in
+  `..\SY-Phase11-Work\Task16\CopiedFacing` once the game is closed and
+  Hendrik agrees, then do `Player-checks.md` there.
 
 ## Task 16 offline Measure checkpoint
 
@@ -290,7 +299,8 @@ review the whole phase and refresh the design, notes, roadmap and handoff.
   give `MeasuredOnly` and owner advice. Only `Exportable` can yield XML.
 - **Live frames.** A name can suggest `as`. Only an explicit key or
   Shift + left-click applies the definition. Read orientation before virtual removal, measure bounds
-  after it and survey the original blocks. See the [author guide](../Content-XML.md#measure-an-original-build).
+  after it and survey the original blocks. A copy that lost its facing block
+  takes the [saved facing](../Scrapyard-Implementation-Notes.md#the-facing-of-a-copied-piece). See the [author guide](../Content-XML.md#measure-an-original-build).
   Preserve the selected parent and clipboard on inconclusive support. Static children
   require Ground. Fixed preserves pose. Ground keeps horizontal offset
   and yaw and recomputes pitch and roll.
