@@ -23,7 +23,8 @@ namespace Scrapyard.Tests.Cases
     /// block named DeleteThisBlock, and looks at what the table makes of the parts: the
     /// part that came loose by the engine's own processing belongs to the piece, a later
     /// split ends the tracking of the grid that split, and a split of a grid no longer
-    /// tracked changes nothing. Every grid it made is removed again.
+    /// tracked changes nothing. With the long window it is also spawned whole and split inside
+    /// the window: that ends its tracking. Every grid it made is removed again.
     /// </summary>
     public sealed class SplitTest : IGameTest, IAbandonableGameTest
     {
@@ -64,7 +65,7 @@ namespace Scrapyard.Tests.Cases
 
         public int TimeoutTicks
         {
-            get { return MostTicksToSpawn + 500; }
+            get { return (_longWindow ? 2 : 1) * MostTicksToSpawn + 500; }
         }
 
         public GameTestStatus Update(GameTestContext context)
@@ -255,6 +256,9 @@ namespace Scrapyard.Tests.Cases
                     yield return "the configured split window did not keep all three grids in the record";
                 Sweep();
                 yield return null;
+                yield return null;
+                foreach (string step in WholePart(terrain, frame))
+                    yield return step;
                 yield break;
             }
             if (_table.Find(original.EntityId, out found) != null)
@@ -280,6 +284,76 @@ namespace Scrapyard.Tests.Cases
             yield return null;
         }
 
+        // The same prefab with nothing removed, and the same cut well inside the window: a
+        // grid that spawned whole has no parts of the engine's making, so the split ends its
+        // tracking, and with it the cluster.
+        private IEnumerable<string> WholePart(PlanetTerrain terrain, MapFrame frame)
+        {
+            string wrong;
+            StructureDef structure = Measured(new RemoveBlocksRule[0], out wrong);
+            if (structure == null)
+            {
+                yield return wrong;
+                yield break;
+            }
+
+            if (structure.Piece.Grids.Count != 1 || structure.Piece.Grids[0].Blocks != structure.Piece.Grids[0].BlocksInFile)
+            {
+                yield return "without a rule the prefab '" + Prefab + "' is not one grid with all its blocks";
+                yield break;
+            }
+
+            Standing standing = PieceStand.At(terrain, frame, structure, Vector2D.Zero, 0, false);
+            var plan = new ClusterPlan { Site = frame.Origin, Centre = frame.Origin, Up = frame.Up, Radius = 10 };
+            plan.Pieces.Add(new PlannedPiece { Structure = structure, Kind = PieceKind.Anchor, World = standing.World, Footprint = standing.Footprint, Bottom = standing.Bottom });
+            int endedBefore = _table.Ended.Count;
+            bool done = false;
+            _job = _runner.Spawn(plan, _founder, ended => done = true);
+            int start = _tick, arrived = -1;
+            while (!done)
+            {
+                if (_tick - start > MostTicksToSpawn)
+                {
+                    yield return "the whole structure's job did not end in " + MostTicksToSpawn + " ticks: " + _job.State;
+                    yield break;
+                }
+
+                yield return null;
+                if (arrived < 0 && _table.Cluster(_job.Cluster) != null)
+                    arrived = _tick;
+            }
+
+            ClusterRecord record = _table.Cluster(_job.Cluster);
+            if (_job.State != SpawnState.Done || record == null || record.Grids.Count != 1)
+            {
+                yield return "the whole structure's job is " + _job.State + " (" + string.Join("; ", _job.Failures) + ") and its record " + (record == null ? "is not there" : "has " + record.Grids.Count + " grids");
+                yield break;
+            }
+
+            var original = (IMyCubeGrid)MyAPIGateway.Entities.GetEntityById(record.Grids[0].EntityId);
+            int before = Mine().Count;
+            original.RazeBlock(Joint);
+            int age = _tick - arrived;
+            yield return null;
+            yield return null;
+
+            if (age >= 50)
+                yield return "the whole grid was cut " + age + " ticks after it came, not well inside the window of 60";
+            if (before != 1 || Mine().Count != 2)
+                yield return "razing the joint of the whole grid gave " + Mine().Count + " grids from " + before + ", expected 2 from 1";
+            TrackedGrid found;
+            foreach (IMyCubeGrid grid in Mine())
+            {
+                if (_table.Find(grid.EntityId, out found) != null)
+                    yield return "after a grid that lost no blocks was split inside the window, " + (grid == original ? "it" : "its part") + " is tracked";
+            }
+
+            if (_table.Cluster(record.Id) != null || _table.Ended.Count != endedBefore + 1)
+                yield return "the cluster of the split whole grid is " + (_table.Cluster(record.Id) != null ? "still live" : "gone with " + (_table.Ended.Count - endedBefore) + " ended entries, expected 1");
+            Sweep();
+            yield return null;
+        }
+
         private string OwnSplitFrames(ClusterRecord record)
         {
             var grids = new List<string>();
@@ -291,6 +365,11 @@ namespace Scrapyard.Tests.Cases
 
         // The structure built by hand: no content file names the prefab. loot-interrupted spawns it too.
         internal static StructureDef Measured(out string wrong)
+        {
+            return Measured(new[] { new RemoveBlocksRule { Name = "DeleteThisBlock" } }, out wrong);
+        }
+
+        private static StructureDef Measured(RemoveBlocksRule[] rules, out string wrong)
         {
             var structure = new StructureDef { Id = "SplitTest", Mod = "ScrapyardTests", Prefab = Prefab, MaxSlope = 90, MaxHeightVariation = 100 };
             var game = new GameData(ScrapyardSession.Prefabs);
@@ -304,7 +383,7 @@ namespace Scrapyard.Tests.Cases
                 }
 
                 var problems = new List<PieceProblem>();
-                structure.Piece = PieceMeasurer.Measure(prefab, structure, BlockRemoval.For(prefab, new[] { new RemoveBlocksRule { Name = "DeleteThisBlock" } }), null, problems);
+                structure.Piece = PieceMeasurer.Measure(prefab, structure, BlockRemoval.For(prefab, rules), null, problems);
                 if (structure.Piece == null)
                 {
                     wrong = "the prefab '" + Prefab + "' could not be measured: " + string.Join("; ", problems.ConvertAll(problem => problem.Text));

@@ -92,7 +92,7 @@ namespace Scrapyard.Tests.Cases
 
         public int TimeoutTicks
         {
-            get { return MostTicksForFarm + 11 * MostTicksPerSpawn + 1200; }
+            get { return MostTicksForFarm + 14 * MostTicksPerSpawn + 1200; }
         }
 
         public GameTestStatus Update(GameTestContext context)
@@ -149,7 +149,7 @@ namespace Scrapyard.Tests.Cases
             // the runner last.
             var parts = new Func<IEnumerable<string>>[]
             {
-                FarmPart, BridgePart, CancelledWhileSpawningPart, CancelledOnArrivalPart, ThrowingDonePart, ThrowingTerrainPart, ThrowingPlanEndPart, ThrowingStartPart, ThrowingHandlePart,
+                FarmPart, BridgePart, PastedCopyPart, MergedIntoPart, MergedAwayPart, CancelledWhileSpawningPart, CancelledOnArrivalPart, ThrowingDonePart, ThrowingTerrainPart, ThrowingPlanEndPart, ThrowingStartPart, ThrowingHandlePart,
                 ThrowingArrivalPart, UnloadedPart, ThrowingDiscardAtUnloadPart,
             };
             foreach (Func<IEnumerable<string>> part in parts)
