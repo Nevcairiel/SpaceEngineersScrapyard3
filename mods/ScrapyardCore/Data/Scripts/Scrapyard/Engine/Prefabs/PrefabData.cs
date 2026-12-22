@@ -23,7 +23,10 @@ namespace Scrapyard.Engine.Prefabs
         /// <summary>Empty when the block has none.</summary>
         public string Subtype = "";
 
-        /// <summary>The name an author gave the block, or null.</summary>
+        /// <summary>
+        /// The name an author gave the block, or null. A block of a live grid has it only
+        /// if it is a Remote Control or a removal rule asks for that name.
+        /// </summary>
         public string Name;
 
         /// <summary>

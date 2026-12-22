@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using Scrapyard.Engine.Content;
 using Scrapyard.Engine.Content.Definitions;
 using Scrapyard.Engine.Prefabs;
 using VRageMath;
@@ -128,6 +129,43 @@ namespace Scrapyard.UnitTests.Prefabs
         public void ABlockTheGameDoesNotKnowCanBeRemovedToo()
         {
             Assert.Equal("1", Removed(new PrefabBuilder("P").Grid().Armor(0, 0, 0).Block("Modded", "Thing", 1, 0, 0, b => b.Known = false), Rule(type: "Modded")));
+        }
+
+        // ---- Which rules need a live block's exact name ----
+
+        [Fact]
+        public void NamedHoldsTheNamedRemovalRulesOfEverySet()
+        {
+            RemoveBlocksRule first = Rule(name: "Loot"), last = Rule(name: "Spare", type: "CargoContainer");
+            var content = new ContentRegistry(new ContentLog());
+            content.ProcessingRuleSets.Add("A/One", new ProcessingRuleSet
+            {
+                RemoveBlocks = { first, Rule(type: "RemoteControl") },
+                ClearInventories = { Clear(name: "Kept") }
+            });
+            content.ProcessingRuleSets.Add("B/Two", new ProcessingRuleSet { RemoveBlocks = { Rule(subtype: "Any"), last } });
+
+            Assert.Equal(new BlockSelector[] { first, last }, BlockRemoval.Named(content));
+        }
+
+        [Fact]
+        public void NamedIsEmptyWithoutContent()
+        {
+            Assert.Empty(BlockRemoval.Named(null));
+            Assert.Empty(BlockRemoval.Named(new ContentRegistry(new ContentLog())));
+        }
+
+        [Fact]
+        public void AnyRuleOfSeveralCanMatchABlock()
+        {
+            var block = new BlockData { Name = "Loot", Type = "CargoContainer", Subtype = "Small" };
+
+            Assert.False(BlockRemoval.MatchesAny(new RemoveBlocksRule[0], block));
+            Assert.False(BlockRemoval.MatchesAny(new[] { Rule(name: "Spare"), Rule(name: "loot") }, block));
+            Assert.True(BlockRemoval.MatchesAny(new[] { Rule(name: "Spare"), Rule("Loot", "CargoContainer", "Small") }, block));
+            Assert.False(BlockRemoval.MatchesAny(new[] { Rule("Spare", "CargoContainer", "Small") }, block));
+            Assert.False(BlockRemoval.MatchesAny(new[] { Rule("Loot", "RemoteControl", "Small") }, block));
+            Assert.False(BlockRemoval.MatchesAny(new[] { Rule("Loot", "CargoContainer", "Large") }, block));
         }
 
         // ---- Which blocks a clearing rule matches: as a removing rule does ----

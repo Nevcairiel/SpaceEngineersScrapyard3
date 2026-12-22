@@ -17,6 +17,25 @@ namespace Scrapyard.Engine.Prefabs
             return rules;
         }
 
+        /// <summary>The removal rules of all loaded content that ask for a block's name.</summary>
+        public static List<BlockSelector> Named(ContentRegistry registry)
+        {
+            var named = new List<BlockSelector>();
+            if (registry == null)
+                return named;
+
+            foreach (ProcessingRuleSet set in registry.ProcessingRuleSets.Values)
+            {
+                foreach (BlockSelector rule in set.RemoveBlocks)
+                {
+                    if (rule.Name != null)
+                        named.Add(rule);
+                }
+            }
+
+            return named;
+        }
+
         private const string BuilderPrefix = "MyObjectBuilder_";
 
         /// <summary>
@@ -31,20 +50,25 @@ namespace Scrapyard.Engine.Prefabs
                 var gone = new HashSet<int>();
                 for (int b = 0; b < grid.Blocks.Count; b++)
                 {
-                    foreach (BlockSelector rule in rules)
-                    {
-                        if (Matches(rule, grid.Blocks[b]))
-                        {
-                            gone.Add(b);
-                            break;
-                        }
-                    }
+                    if (MatchesAny(rules, grid.Blocks[b]))
+                        gone.Add(b);
                 }
 
                 removed.Add(gone);
             }
 
             return removed;
+        }
+
+        public static bool MatchesAny(IEnumerable<BlockSelector> rules, BlockData block)
+        {
+            foreach (BlockSelector rule in rules)
+            {
+                if (Matches(rule, block))
+                    return true;
+            }
+
+            return false;
         }
 
         /// <summary>Every part of the rule that is set must be the block's, letter for letter. A rule with none set matches every block.</summary>

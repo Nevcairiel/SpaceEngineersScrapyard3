@@ -124,7 +124,7 @@ namespace Scrapyard.Tests.Cases
             var access = new SelectionAccess(() => 1, () => false, id => player, id => true, id => null);
             var owner = access.Local();
             var planets = new GameDirectorWorld(null);
-            var world = new SelectionWorld(access, planets);
+            var world = new SelectionWorld(access, planets, ScrapyardSession.Content);
             var table = tracked ? new ClusterTable(0, 2, new[] { _record }, new EndedCluster[0]) : new ClusterTable();
             var service = new SelectionService(world, ScrapyardSession.Content, table);
             try

@@ -3,7 +3,10 @@ using System.Collections.Generic;
 using Sandbox.Game.Entities;
 using Sandbox.ModAPI;
 using Scrapyard.Engine.Authoring;
+using Scrapyard.Engine.Content;
+using Scrapyard.Engine.Content.Definitions;
 using Scrapyard.Engine.Directing;
+using Scrapyard.Engine.Prefabs;
 using Scrapyard.Game.Directing;
 using VRage.Game.ModAPI;
 using VRage.ModAPI;
@@ -16,9 +19,15 @@ namespace Scrapyard.Game.Authoring
         private readonly GameDirectorWorld _planets;
         private readonly SelectionAccess _access;
         private readonly List<IHitInfo> _physics = new List<IHitInfo>();
+        private readonly List<BlockSelector> _named;
 
-        internal SelectionWorld(SelectionAccess access, GameDirectorWorld planets)
+        // How many builders the snapshots have read, for the tests.
+        internal int Builders { get; private set; }
+
+        // The content whose removal rules a pick may have to apply. Without it no rule matches by name.
+        internal SelectionWorld(SelectionAccess access, GameDirectorWorld planets, ContentRegistry content)
         {
+            _named = BlockRemoval.Named(content);
             _access = access;
             _planets = planets;
         }

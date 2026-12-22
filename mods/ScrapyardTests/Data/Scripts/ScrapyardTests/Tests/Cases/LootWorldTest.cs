@@ -317,7 +317,7 @@ namespace Scrapyard.Tests.Cases
         {
             var player = new object();
             var access = new SelectionAccess(() => 1, () => false, id => player, id => id == 1, id => null);
-            var world = new SelectionWorld(access, null);
+            var world = new SelectionWorld(access, null, ScrapyardSession.Content);
             var service = new SelectionService(world, ScrapyardSession.Content, _table);
             var up = _placed.WorldMatrix.Up;
             string before = LootCase.Contents(LootCase.Inventory(_low));
@@ -481,7 +481,7 @@ namespace Scrapyard.Tests.Cases
             var table = new ClusterTable(0, 2, new[] { record }, new EndedCluster[0]);
             var player = new object();
             var access = new SelectionAccess(() => 1, () => false, id => player, id => true, id => null);
-            var world = new SelectionWorld(access, null);
+            var world = new SelectionWorld(access, null, content);
             var service = new SelectionService(world, content, table);
             var up = _placed.WorldMatrix.Up;
             var ray = new SelectionRay(_placed.GridIntegerToWorld(LowAt) + up * 4, -up);

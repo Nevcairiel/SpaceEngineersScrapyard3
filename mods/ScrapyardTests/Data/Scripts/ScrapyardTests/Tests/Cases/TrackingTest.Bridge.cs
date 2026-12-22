@@ -118,7 +118,7 @@ namespace Scrapyard.Tests.Cases
             var host = access.Local();
             var guest = access.Guest(2, peer.Key);
             _bridgeWorld = new GameDirectorWorld(null);
-            var world = new SelectionWorld(access, _bridgeWorld);
+            var world = new SelectionWorld(access, _bridgeWorld, ScrapyardSession.Content);
             _selection = new SelectionService(world, ScrapyardSession.Content, _table);
             if (loose != null)
             {

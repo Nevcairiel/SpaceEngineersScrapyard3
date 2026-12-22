@@ -55,7 +55,7 @@ namespace Scrapyard.Game
         private void StartSelection()
         {
             StartSelectionAccess();
-            var world = new SelectionWorld(_selectionAccess, _world);
+            var world = new SelectionWorld(_selectionAccess, _world, Content);
             _selection = new SelectionService(world, Content, Tracking.Table);
             _ground = new GroundService(_selection, world.GroundAt, World, _selectionAccess.Connected)
             {
@@ -128,7 +128,7 @@ namespace Scrapyard.Game
             _paste = new PasteObserver(_controls);
             try { _paste.Start(); }
             catch (Exception e) { _controls.TrackingFault(); _toolGuard.Caught(e, _updates); }
-            _groundClient = new GroundClient(new SelectionWorld(null, null),
+            _groundClient = new GroundClient(new SelectionWorld(null, null, null),
                 _server ? (Func<GroundTicket, bool>)(ticket => !_unloaded && _groundServer != null && _groundServer.Local(ticket)) : null,
                 () => _reportsListening ? _link?.Client?.Connection ?? Guid.Empty : Guid.Empty,
                 () => MyAPIGateway.Session.LocalHumanPlayer,

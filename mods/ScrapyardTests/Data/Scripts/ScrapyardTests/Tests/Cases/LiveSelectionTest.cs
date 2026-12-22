@@ -4,7 +4,10 @@ using Sandbox.Common.ObjectBuilders;
 using Sandbox.Definitions;
 using Sandbox.Game.Entities;
 using Sandbox.ModAPI;
+using Sandbox.ModAPI.Interfaces;
 using Scrapyard.Engine.Authoring;
+using Scrapyard.Engine.Content;
+using Scrapyard.Engine.Content.Definitions;
 using Scrapyard.Engine.Tracking;
 using Scrapyard.Engine.Prefabs;
 using Scrapyard.Engine.Planning;
@@ -395,7 +398,7 @@ namespace Scrapyard.Tests.Cases
                 var peer = new Scrapyard.Engine.Reports.ReportPeer(Guid.NewGuid());
                 var access = new SelectionAccess(() => 1, () => true, id => player,
                     id => id == 1 || id == 2, id => peer);
-                var world = new SelectionWorld(access, _planets);
+                var world = new SelectionWorld(access, _planets, ScrapyardSession.Content);
                 var selection = new SelectionService(world, ScrapyardSession.Content, new ClusterTable());
                 var service = new GroundService(selection, world.GroundAt,
                     new Scrapyard.Engine.Settings.WorldSettings { SamplesPerTick = 3 });
@@ -409,7 +412,7 @@ namespace Scrapyard.Tests.Cases
                         _delivery.Receive(bytes, true);
                         return true;
                     }, ex => { throw ex; });
-                _delivery = new GroundClient(new SelectionWorld(null, null),
+                _delivery = new GroundClient(new SelectionWorld(null, null, null),
                     guest ? null : (Func<GroundTicket, bool>)_transport.Local, () => peer.Key,
                     () => player, () => true, () => Wheel("cart"),
                     bytes => { _transport.Receive(2, false, 1, bytes); return true; },
@@ -449,7 +452,7 @@ namespace Scrapyard.Tests.Cases
 
         private void CheckWheels(string name, SurfaceKind kind)
         {
-            var world = new SelectionWorld(null, _planets);
+            var world = new SelectionWorld(null, _planets, null);
             var ray = Wheel(name);
             LiveGroup group;
             Require(world.Pick(_owner, ray.Origin, ray.Origin + ray.Direction * 4, out group) == null, "Missing " + name);
@@ -511,7 +514,7 @@ namespace Scrapyard.Tests.Cases
 
         private void CheckSupportShapes()
         {
-            var world = new SelectionWorld(null, _planets);
+            var world = new SelectionWorld(null, _planets, null);
             LiveGroup group;
             var ray = Aim(_grids["bed"], new Vector3I(2, 0, 2));
             Require(world.Pick(_owner, ray.Origin, ray.Origin + ray.Direction * 4, out group) == null &&
@@ -530,26 +533,76 @@ namespace Scrapyard.Tests.Cases
             Require(tyres == 6, "Expected six round wheel models");
         }
 
+        private static ContentRegistry Removing(string name, string type = null, string subtype = null)
+        {
+            var content = new ContentRegistry(new ContentLog());
+            content.ProcessingRuleSets.Add("Test/Names", new ProcessingRuleSet {
+                RemoveBlocks = { new RemoveBlocksRule { Name = name, Type = type, Subtype = subtype } } });
+            return content;
+        }
+
+        // The blocks of one grid as a pick reads them, with the builders it asked the game for.
+        private List<BlockData> ReadTerminals(string grid, ContentRegistry content, int builders, List<double> times = null)
+        {
+            var world = new SelectionWorld(null, _planets, content);
+            var ray = Aim(_grids[grid], Vector3I.Zero);
+            LiveGroup group;
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            string error = world.Pick(_owner, ray.Origin, ray.Origin + ray.Direction * 4, out group)?.Detail;
+            clock.Stop();
+            Require(error == null && group.Grids.Count == 1 && group.Hit == _grids[grid].EntityId, "Missing " + grid + ": " + error);
+            Require(world.Builders == builders, grid + " read " + world.Builders + " builders, expected " + builders);
+            times?.Add(clock.Elapsed.TotalMilliseconds);
+            return group.Grids[0].Data.Blocks;
+        }
+
         private void CheckTerminalReads()
         {
-            var world = new SelectionWorld(null, _planets);
-            var ray = Aim(_grids["terminals"], Vector3I.Zero);
-            var times = new List<double>();
-            for (int i = 0; i < 10; i++)
+            const string name = "Read me";
+            foreach (var content in new[] { null, Removing(null, "LandingGear"), Removing("read me"),
+                Removing(name, "CargoContainer"), Removing(name, "LandingGear", "Other") })
+                Require(ReadTerminals("terminals", content, 0).TrueForAll(b => b.Name == null), "Named a block no rule asks for");
+            foreach (var content in new[] { Removing(name), Removing(name, "MyObjectBuilder_LandingGear", "SmallBlockSmallMagneticPlate") })
+                Require(ReadTerminals("terminals", content, 144).FindAll(b => b.Name == name).Count == 144, "Lost saved terminal names");
+            foreach (int builders in new[] { 0, 144 })
             {
-                LiveGroup group;
-                var clock = System.Diagnostics.Stopwatch.StartNew();
-                string error = world.Pick(_owner, ray.Origin, ray.Origin + ray.Direction * 4, out group)?.Detail;
-                clock.Stop();
-                Require(error == null && group.Grids.Count == 1 &&
-                    group.Grids[0].Data.Blocks.FindAll(b => b.Name == "Read me").Count == 144,
-                    "Lost saved terminal names: " + error);
-                times.Add(clock.Elapsed.TotalMilliseconds);
+                var content = Removing(builders == 0 ? "Other" : name);
+                var times = new List<double>();
+                for (int i = 0; i < 10; i++) ReadTerminals("terminals", content, builders, times);
+                times.Sort();
+                MyLog.Default.WriteLineAndConsole("ScrapyardTests: live-selection 144 terminals, " + builders + " builders, 10 picks ms median=" +
+                    ((times[4] + times[5]) * 0.5) + " max=" + times[9]);
             }
-            times.Sort();
-            MyLog.Default.WriteLineAndConsole("ScrapyardTests: live-selection 144 terminals, 10 picks ms median=" +
-                ((times[4] + times[5]) * 0.5) + " max=" + times[9]);
+            CheckSavedNames();
         }
+
+        // Two containers show the same name, but only the second one has it saved.
+        // Remote Controls are always read, for the main flag.
+        private void CheckSavedNames()
+        {
+            var grid = _grids["names"];
+            var first = (IMyTerminalBlock)grid.GetCubeBlock(new Vector3I(1, 1, 0)).FatBlock;
+            var second = (IMyTerminalBlock)grid.GetCubeBlock(new Vector3I(2, 1, 0)).FatBlock;
+            string shown = first.CustomName;
+            // Setting the name a block already shows would leave it unset.
+            Require(!string.IsNullOrEmpty(shown) && second.CustomName != shown, "Expected two generated names, not " + shown);
+            second.CustomName = shown;
+            Require(first.CustomName == shown && second.CustomName == shown, "Container kept its name");
+            var blocks = ReadTerminals("names", Removing(shown), 4);
+            Require(At(blocks, 1).Name == null && At(blocks, 2).Name == shown,
+                "Saved names " + At(blocks, 1).Name + "/" + At(blocks, 2).Name + ", expected only the second");
+            blocks = ReadTerminals("names", Removing("Other"), 2);
+            Require(At(blocks, 1).Name == null && At(blocks, 2).Name == null, "Named a container no rule asks for");
+            Require(At(blocks, 3).Role == BlockRole.RemoteControl && At(blocks, 3).Main && !At(blocks, 4).Main, "Expected the first control as main");
+            // The game does not clear the old flag.
+            ((IMyTerminalBlock)grid.GetCubeBlock(new Vector3I(3, 1, 0)).FatBlock).SetValueBool("MainRemoteControl", false);
+            ((IMyTerminalBlock)grid.GetCubeBlock(new Vector3I(4, 1, 0)).FatBlock).SetValueBool("MainRemoteControl", true);
+            blocks = ReadTerminals("names", null, 2);
+            Require(!At(blocks, 3).Main && At(blocks, 4).Main, "Main flag did not follow");
+            MyLog.Default.WriteLineAndConsole("ScrapyardTests: live-selection saved name told from the shown \"" + shown + "\", main flag followed");
+        }
+
+        private static BlockData At(List<BlockData> blocks, int x) => blocks.Find(b => b.Min == new Vector3I(x, 1, 0));
 
         private static void CheckDeckFallback(IMyCubeGrid deck)
         {
@@ -745,7 +798,7 @@ namespace Scrapyard.Tests.Cases
         {
             var player = new object();
             var access = new SelectionAccess(() => 1, () => false, id => player, id => true, id => null);
-            var world = new SelectionWorld(access, null);
+            var world = new SelectionWorld(access, null, ScrapyardSession.Content);
             var service = new SelectionService(world, ScrapyardSession.Content, table);
             var owner = access.Local();
             try
@@ -828,7 +881,7 @@ namespace Scrapyard.Tests.Cases
             var access = new SelectionAccess(() => 1, () => true, id => player, id => id == 1 || id == 2, id => guest);
             _second = access.Guest(2, guest.Key);
             _owner = access.Local();
-            var world = new SelectionWorld(access, _planets);
+            var world = new SelectionWorld(access, _planets, ScrapyardSession.Content);
             _service = new SelectionService(world, ScrapyardSession.Content, new ClusterTable());
             _draft = new GroundDraft(world, () => world.Allowed(_owner), xml => _groundCopy += xml);
             _ground = new GroundService(_service, world.GroundAt,
@@ -842,6 +895,7 @@ namespace Scrapyard.Tests.Cases
             Plate("ground-base", Site(1), 35, 2, true);
             Plate("air", site, 225, 1, false);
             Plate("terminals", Site(4), 35, 6, true);
+            Names(Site(5));
             Plate("bed", site, 10, 4, true);
             Plate("gear", site, 10.55, 0, false);
             _gear = (IMyLandingGear)_grids["gear"].GetCubeBlock(Vector3I.Zero).FatBlock;
@@ -921,6 +975,33 @@ namespace Scrapyard.Tests.Cases
             }
             MyAPIGateway.Entities.RemapObjectBuilder(grid);
             return (IMyCubeGrid)MyAPIGateway.Entities.CreateFromObjectBuilderAndAdd(grid);
+        }
+
+        // Unnamed blocks on an armour strip whose first cell stays free for the ray.
+        private void Names(MatrixD pose)
+        {
+            var grid = new MyObjectBuilder_CubeGrid {
+                GridSizeEnum = MyCubeSize.Large,
+                DisplayName = "names",
+                IsStatic = true,
+                CreatePhysics = true,
+                PersistentFlags = MyPersistentEntityFlags2.InScene | MyPersistentEntityFlags2.CastShadows,
+                PositionAndOrientation = new MyPositionAndOrientation(pose.Translation + pose.Up * 35, pose.Forward, pose.Up)
+            };
+            for (int x = 0; x < 5; x++)
+            {
+                var floor = Armour(x, 0, 0);
+                floor.SubtypeName = "LargeBlockArmorBlock";
+                grid.CubeBlocks.Add(floor);
+                if (x == 0) continue;
+                var block = x < 3 ? (MyObjectBuilder_TerminalBlock)new MyObjectBuilder_CargoContainer { SubtypeName = "LargeBlockSmallContainer" }
+                    : new MyObjectBuilder_RemoteControl { SubtypeName = "LargeBlockRemoteControl", IsMainRemoteControl = x == 3 };
+                block.Min = new Vector3I(x, 1, 0);
+                block.BlockOrientation = new SerializableBlockOrientation(Base6Directions.Direction.Forward, Base6Directions.Direction.Up);
+                grid.CubeBlocks.Add(block);
+            }
+            MyAPIGateway.Entities.RemapObjectBuilder(grid);
+            Keep("names", (IMyCubeGrid)MyAPIGateway.Entities.CreateFromObjectBuilderAndAdd(grid));
         }
 
         private static MyObjectBuilder_CubeBlock Armour(int x, int y, int z)

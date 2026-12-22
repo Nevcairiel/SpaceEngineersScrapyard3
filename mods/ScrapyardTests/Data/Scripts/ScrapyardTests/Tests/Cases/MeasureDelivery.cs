@@ -63,7 +63,7 @@ namespace Scrapyard.Tests.Cases
         public MeasureDelivery(ClusterTable table, GameDirectorWorld planets, bool guest)
         {
             var access = new SelectionAccess(() => 1, () => guest, id => _player, id => true, id => _peer);
-            _selection = new SelectionService(new SelectionWorld(access, planets), ScrapyardSession.Content, table);
+            _selection = new SelectionService(new SelectionWorld(access, planets, ScrapyardSession.Content), ScrapyardSession.Content, table);
             _server = new MeasureServer(_selection, id => _peer, id => true, id => false, access.Guest,
                 (id, bytes) =>
                 {

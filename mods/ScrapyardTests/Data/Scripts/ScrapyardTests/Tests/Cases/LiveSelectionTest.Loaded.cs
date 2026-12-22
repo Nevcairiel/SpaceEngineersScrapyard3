@@ -23,7 +23,7 @@ namespace Scrapyard.Tests.Cases
         // horizontally and drive one tyre between actual simulation steps.
         private void LoadedWheel(int tick)
         {
-            var world = new SelectionWorld(null, _planets);
+            var world = new SelectionWorld(null, _planets, null);
             var ray = Wheel("loaded");
             LiveGroup group;
             Require(world.Pick(_owner, ray.Origin, ray.Origin + ray.Direction * 4, out group) == null,

@@ -22,7 +22,7 @@ namespace Scrapyard.Game.Authoring
             }
         }
 
-        private static MeasureError Snapshot(IMyCubeGrid picked, IHitInfo hit, Vector3D start, Vector3D end, out LiveGroup result)
+        private MeasureError Snapshot(IMyCubeGrid picked, IHitInfo hit, Vector3D start, Vector3D end, out LiveGroup result)
         {
             result = null;
             if (picked == null || picked.MarkedForClose || picked.Closed) return MeasureError.GridGone;
@@ -136,7 +136,26 @@ namespace Scrapyard.Game.Authoring
             return candidate;
         }
 
-        private static BlockData ReadBlock(IMySlimBlock block)
+        // A builder is a full copy of the block's state, and that of a programmable block
+        // runs its script's Save(). The shown name can be generated and only the builder
+        // tells, so read it where a removal rule asks for that name. A Remote Control's
+        // main flag is there too.
+        private MyObjectBuilder_TerminalBlock ReadSaved(IMySlimBlock block, BlockData data)
+        {
+            var terminal = block.FatBlock as IMyTerminalBlock;
+            if (terminal == null) return null;
+            if (!(terminal is IMyRemoteControl))
+            {
+                if (_named.Count == 0) return null;
+                data.Name = terminal.CustomName; // The shown name, for the match only.
+                if (!BlockRemoval.MatchesAny(_named, data)) return null;
+            }
+            Builders++;
+            // Copying a loaded projector would also clone and remap its projected grids.
+            return block.GetObjectBuilder(false) as MyObjectBuilder_TerminalBlock;
+        }
+
+        private BlockData ReadBlock(IMySlimBlock block)
         {
             var definition = block.BlockDefinition as MyCubeBlockDefinition;
             if (definition == null) return null;
@@ -148,13 +167,11 @@ namespace Scrapyard.Game.Authoring
             };
             if (GridBoxes.CellsAsTurned(data) != block.Max - block.Min + Vector3I.One) return null;
             var fat = block.FatBlock;
-            // The displayed name can be generated. Match the exact name a blueprint saves.
-            // Copying a loaded projector would also clone and remap its projected grids.
-            var terminal = fat is IMyTerminalBlock ? block.GetObjectBuilder(false) as MyObjectBuilder_TerminalBlock : null;
-            if (terminal != null && !string.IsNullOrEmpty(terminal.CustomName)) data.Name = terminal.CustomName;
+            var saved = ReadSaved(block, data);
+            data.Name = string.IsNullOrEmpty(saved?.CustomName) ? null : saved.CustomName;
             if (fat is IMyRemoteControl)
             {
-                var remote = terminal as MyObjectBuilder_RemoteControl;
+                var remote = saved as MyObjectBuilder_RemoteControl;
                 if (remote == null) return null;
                 data.Role = BlockRole.RemoteControl;
                 data.Main = remote.IsMainRemoteControl;

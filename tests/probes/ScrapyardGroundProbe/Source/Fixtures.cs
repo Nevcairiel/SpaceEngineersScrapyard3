@@ -241,7 +241,7 @@ namespace GroundProbe
         private readonly Survey[] _first = new Survey[4];
         internal string Loss => _binding?.Loss;
         private readonly MatrixD[] _start = new MatrixD[4];
-        internal LiveTarget(GameDirectorWorld world) { _world = new SelectionWorld(null,world); }
+        internal LiveTarget(GameDirectorWorld world) { _world = new SelectionWorld(null,world,null); }
         internal bool Current() => _binding == null || _binding.Current();
         internal void Clear()
         {
