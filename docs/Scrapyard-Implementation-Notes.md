@@ -7838,6 +7838,88 @@ cases the build decides as before.
 - Hendrik confirmed the turned pins for a pasted Hangar #01, as parent and
   as child, in the stock offline client on 22 December 2026.
 
+### Pick timings on a station of terminal blocks
+
+Hendrik ran the timing copy of `cd8a9e5` on the stock offline client on
+22 December 2026. Three manual picks gave the rays. A driver then replayed
+them through the tool's normal input, with a simulated clipboard. The
+station has 1,440 blocks in 12 x 10 x 12 cells, 1,152 of them terminal: 936 containers with 24
+stacks each, 96 programmable blocks with 3 million characters of program,
+48 batteries, 48 lights and 24 LCD panels. The twin has the same shape in
+armour. After three warm-up rounds each row covers 30 picks, alternating
+between the two. No pick was refused and none timed out. Simulation speed
+stayed at 1.0. At most one request waited.
+
+Entries are median, 95th percentile and worst in milliseconds. "Slowest
+update" is the server work of the slowest update of a pick. "Builders" is
+the time in `GetObjectBuilder` for terminal blocks, over all snapshots of
+the action and part of the server work. "Draw interval" is the longest one
+between two Draw calls during the pick.
+
+| Action | Station | Snapshots | Updates | Server work | Slowest update | Builders | Draw interval |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Measure Parent | terminal | 1 | 0 | 5.87/7.21/8.34 | 5.87/7.21/8.34 | 3.70/4.86/6.28 | 22.67/24.16/25.05 |
+| Measure Parent | armour | 1 | 0 | 1.39/2.82/3.03 | 1.39/2.82/3.03 | 0 | 18.14/19.55/19.77 |
+| Measure Child | terminal | 2 | 0 | 5.66/6.54/6.61 | 5.66/6.54/6.61 | 3.65/4.44/4.44 | 22.50/23.25/23.36 |
+| Measure Child | armour | 2 | 0 | 1.40/2.73/2.95 | 1.40/2.73/2.95 | 0 | 18.25/19.70/19.82 |
+| Ground Inspect | terminal | 3 | 2 | 16.22/18.93/32.97 | 6.22/8.62/14.33 | 10.25/12.76/21.33 | 22.81/24.72/24.98 |
+| Ground Inspect | armour | 3 | 2 | 3.97/5.49/5.51 | 1.40/2.83/2.85 | 0 | 18.14/18.53/21.64 |
+| Ground Copy | terminal | 2 | 2 | 10.54/12.14/12.30 | 6.11/6.33/6.53 | 6.62/8.08/8.29 | 22.68/23.05/23.12 |
+| Ground Copy | armour | 2 | 2 | 2.61/4.22/4.28 | 1.33/2.90/3.01 | 0 | 17.94/19.39/19.52 |
+| Ground Adjust | terminal | 0 | 0 | 0.01/0.01/0.01 | 0.01/0.01/0.01 | 0 | 16.70/16.86/16.93 |
+| Ground Adjust | armour | 0 | 0 | 0.01/0.01/0.01 | 0.01/0.01/0.01 | 0 | 16.73/16.95/17.26 |
+
+Idle draw intervals were 16.68, 16.81 and 18.35 ms with the Measure view
+and 16.66, 16.84 and 16.92 ms with the Ground view, each over 300 frames.
+Hiding the views changed neither median by more than 0.01 ms. The views
+themselves took 0.04 ms (Measure) and 0.21 ms (Ground) per Draw call.
+
+- **Every pick on the terminal station lengthened a frame**, by 4.3 to
+  8.4 ms, about 6 ms in the median. On armour the median was about 1.5 ms.
+  The medians match the server work of the slowest update. Single Ground
+  picks differ by up to 7 ms. In Inspect round 25 on the terminal station
+  the slowest update took 14.33 ms and the draw interval 23.79 ms. Inspect
+  round 9 on armour reached 21.64 ms with 1.39 ms of work, unexplained.
+- **Most of the extra cost is the terminal builders.** They also copy the
+  inventories, whose share was not measured. The whole snapshots took
+  4.67, 4.60, 13.07 and 8.46 ms in the median for Parent, Child, Inspect
+  and Copy on the terminal station, and 0.40, 0.42, 1.10 and 0.68 on
+  armour. `GridSnapshot.ReadBlock` reads the builders for the custom name
+  and a Remote Control's main flag. Only the builder tells an unset name
+  from a default one. The name matters only for blocks that a removal rule
+  names and for the label of the facing block, so most reads could go.
+- **A builder read runs a script's `Save()`.** Read in the decompiled game:
+  `MyProgrammableBlock.GetObjectBuilderCubeBlock` calls `UpdateStorage`,
+  which runs `Save()` of a loaded script that has one and replaces the
+  block's detailed info. Every snapshot of a pick does that for every such
+  block. In-game scripts were off in this world and in the other test
+  worlds, so neither the effect nor its cost has been observed.
+- **To the usable display** Inspect took 40.47/42.13/49.32 ms on the
+  terminal station and 36.13/37.70/37.72 on armour, both 2 updates after
+  the click. The [host trials](#host-timing-to-usable-ground-display)
+  needed 4 updates and 893 terrain calls, this site needs 51. All 60
+  adjustments used the local fit (C) in the same update, B did not occur.
+- **Scope.** One series ran. The plan asks for a second if a frame gap
+  coincides with a pick, which is open. These are intervals between Draw
+  calls, not GPU frames, and no network latency. Client time and the spread
+  of the drawing cost are in `Stats.txt`. The counted copy adds its own stopwatch calls. The Child
+  rows use a parent of nine blocks. A large parent is read again on every
+  Child pick, so it adds its own snapshot.
+- **The normal core** hit the same three grids with the same references in
+  a second copy of the world. Hendrik's Ground panels showed the slopes the
+  dev server had computed, 0.44° and 0.39°.
+- **Cells in a dense wall.** The replayed ray on armour gave cell (0, 2, 0).
+  The one on the terminal station gave no cell, Hendrik's pick with the normal core did. `BlockAt` compares the
+  hit with the world bounds of the neighbours, which grow when the grid is
+  tilted against the world axes. For a full wall of terminal blocks on this
+  station a calculation leaves about a fifth of each face. Measure and
+  Ground do not need the cell. Loot does and answers "Ambiguous or missing
+  block", which has not been tried on such a wall.
+
+Evidence is in `..\SY-Phase11-Work\Task16\Timing`: `Instrumentation.diff`,
+`src`, `fixture`, `Run.txt`, `Score.py` and the logs, screenshots and
+`Stats.txt` in `Player`.
+
 ## Testing and tooling (design §13a)
 
 - The game's editor link: `VRage.Game.SessionComponents.MySessionComponentExtDebug` listens on

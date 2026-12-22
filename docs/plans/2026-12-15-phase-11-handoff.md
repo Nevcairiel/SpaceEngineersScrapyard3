@@ -19,7 +19,7 @@ in `ef393a3`. No new Workshop upload. Test in this order:
 | 1 | [Copied hangar](#1-copied-hangar) | **SY11 Project Review Local** | Passed on 22 December 2026 |
 | 2 | [Cockpit and camera picks](#2-cockpit-and-camera-picks) | **SY11 Pin Precision Local** | Yes |
 | 3 | [Display, input, Ground and Loot](#3-display-input-ground-and-loot) | **SY11 Project Review Local** | Yes |
-| 4 | [Pick timings](#4-pick-timings) | **SY11 Pick Timing Local**, **SY11 Pick Check Local** | Yes, installed on 22 December 2026 |
+| 4 | [Pick timings](#4-pick-timings) | **SY11 Pick Timing Local**, **SY11 Pick Check Local** | Run on 22 December 2026, one decision open |
 | 5 | [Dedicated run, final suite](#5-what-opus-prepares-next) | Separate | Opus prepares them |
 
 ### 1. Copied hangar
@@ -80,22 +80,21 @@ Use **SY11 Project Review Local** with the new core and
 
 ### 4. Pick timings
 
-Hendrik follows `Player-timing.md` in `..\SY-Phase11-Work\Task16\Timing`,
-about five minutes for both worlds. Three manual picks give the rays, then
-a driver replays them 30 times per scene and action. `Score.py` there reads
-the client log. The [plan](2026-12-21-phase-11-task-16-acceptance.md#pick-and-display-timings)
-says what to report.
+Hendrik ran both worlds on 22 December 2026. The run is complete, with 30
+picks per scene and action and no refusal. See the [results](../Scrapyard-Implementation-Notes.md#pick-timings-on-a-station-of-terminal-blocks).
+Every pick on a station with 1,152 terminal blocks lengthened a frame, by
+4.3 to 8.4 ms, median about 6. On an armour twin the median was about 1.5.
 
-- **Scenes.** Two towers of 1,440 blocks and the same shape. One has 1,152
-  terminal blocks, with 936 containers of 24 stacks each and 96 programmable
-  blocks with 3 million characters of program. The other is all armour.
-- **Known so far.** On the dev server one snapshot of the terminal tower took
-  4.48 ms (median), 7.52 ms (p95) and 8.19 ms (worst) in 30 samples, 3.49 ms
-  of the median in the terminal builders. The armour tower took 0.33, 0.96
-  and 1.13 ms. This is no client result.
-- **Unverified.** The driver has not run on a client yet. Two Opus reviewers
-  read it. The fault the second one found is fixed as it proposed, but that
-  last change was not reviewed again.
+- **Decision for Hendrik.** Each pick reads the full builder of every
+  terminal block, which costs most of that time and runs `Save()` of every
+  loaded in-game script on the build. Opus recommends a small fix that
+  reads builders only where the exact name or the main flag matters. It
+  needs a reviewed plan and starts a new candidate. A timing run on it
+  would also be the second series the [plan](2026-12-21-phase-11-task-16-acceptance.md#pick-and-display-timings)
+  asks for.
+- **For the Loot checks.** Inspect a container in a dense wall, for example
+  on the terminal tower of **SY11 Pick Check Local**. Loot can refuse most
+  of such a face with "Ambiguous or missing block".
 
 ### 5. What Opus prepares next
 
@@ -246,11 +245,8 @@ the reply can be observed in flight. Offline picks complete synchronously.
 
 ## Open player checks
 
-- **Task 16 pick timings.** Time Measure and Ground picks on a station
-  with at least 1,000 terminal blocks, including filled cargo containers
-  and programmable blocks. Compare with a similar armour build. Record
-  server cost separately from rendering and network time. Loot uses
-  `LootRead` and skips the terminal builder reads in `GridSnapshot.ReadBlock`.
+- **Task 16 pick timings.** [Run](#4-pick-timings) on the offline host.
+  Network time and guests remain with the multiplayer checks.
 - **Review fixes.** Measure pastes passed offline. Check the separate
   Ground tool’s attribute paste and private `/sy ground copy` message.
   With a delayed report,
