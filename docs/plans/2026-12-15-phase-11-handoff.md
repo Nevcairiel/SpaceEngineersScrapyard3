@@ -185,9 +185,13 @@ Every pick on a station with 1,152 terminal blocks lengthened a frame, by
   buttons. They refuse an Owner, and the game makes an Owner of every admin
   in the server configuration. **SY11 Walk Role** therefore keeps the admin
   role in the save only.
-- **Clipboard order** against an arriving `/sy content` is not in the sheet.
-  Loopback is probably too fast to overlap by hand. The controlled
-  comparison in an offline diagnostic copy is still to be prepared.
+- **Clipboard order, prepared on 22 December 2026.** Loopback is probably too
+  fast to overlap a copy with an arriving `/sy content` by hand. The offline
+  world **SY11 Order Local** therefore has a diagnostic core that holds the
+  last report packet for 120 updates and logs each step. It is `979c636` with
+  the changes in `Instrumentation.diff`, and it stays out of the Workshop and
+  the suite. Hendrik's steps are in `Player-checks.md`, both in
+  `..\SY-Phase11-Work\Task16\ClipboardOrder`.
 - The [final suite and phase review](2026-12-21-phase-11-task-16-acceptance.md#final-suite-and-phase-decision).
 
 Keep the [two-player checks](2026-12-21-phase-11-task-16-acceptance.md#two-player-checks)
