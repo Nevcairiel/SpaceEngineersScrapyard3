@@ -1,6 +1,11 @@
 # Phase 11 Task 16 — Stock-client acceptance and closeout
 
-**21 December 2026 · Proposed for review.** Start from `6d4ddd2` on
+**Carried out. Hendrik closed Phase 11 on 22 December 2026.** The results
+are in the [handoff](2026-12-15-phase-11-handoff.md#task-16-results) and the
+[closing notes](../Scrapyard-Implementation-Notes.md#phase-11-closing). The
+[two-player checks](#two-player-checks) below stay open.
+
+**The plan of 21 December 2026.** Start from `6d4ddd2` on
 `master`, with the [review fixes](2026-12-21-phase-11-review-fixes.md)
 in `3921e89`. Follow [Task 16](2026-12-14-phase-11-authoring-and-settings.md#task-16--stock-client-acceptance-and-closeout)
 and the [working agreement](2026-12-15-phase-11-handoff.md#working-agreement).
@@ -323,6 +328,12 @@ meter and shortcut test.
    configuration and confirm shutdown. Keep live role changes separate.
 
 ## Two-player checks
+
+**Open after Phase 11.** Hendrik kept this list separate when closing the
+phase on 22 December 2026. Nothing on it has been observed with two players.
+Dedicated run 6 demoted and promoted the only connected player with each tool
+in hand. Demoting during a pending pick was an optional step there. Nothing
+records whether it was tried, so pending work stays unverified.
 
 Carry these forward by name with status **unverified** until observed.
 Arrange a separately approved setup and package for a second player.

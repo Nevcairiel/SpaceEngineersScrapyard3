@@ -1,8 +1,11 @@
 # Phase 11 — Authoring tools and world settings
 
+**Closed by Hendrik, 2026-12-22**, with core `979c636`. See the
+[closing notes](../Scrapyard-Implementation-Notes.md#phase-11-closing) for the
+evidence and the [handoff](2026-12-15-phase-11-handoff.md) for what stays open.
+
 **Approved by Hendrik, 2026-12-14.** Phase 10 closed with
-code `984da0a` and results `8bedc7c`. See the
-[current handoff](2026-12-15-phase-11-handoff.md) for progress.
+code `984da0a` and results `8bedc7c`.
 Fable 5.2 reviewed the first draft on 2026-12-14 and found
 no blocker. Hendrik approved the revised plan, including documented
 XML elements and portable settings, and asked to start Task 1.
@@ -1483,6 +1486,13 @@ Task 16 follows Task 14 directly. Existing spawn processing and
 Task 11’s virtual helper removal remain unchanged.
 
 ### Task 16 — Stock-client acceptance and closeout
+
+**Completed on 2026-12-22** with one account, by the
+[acceptance plan](2026-12-21-phase-11-task-16-acceptance.md). See the
+[results](2026-12-15-phase-11-handoff.md#task-16-results). Mixed support on a
+stock client stayed inconclusive, and the
+[two-player checks](2026-12-21-phase-11-task-16-acceptance.md#two-player-checks)
+are open.
 
 1. Use a disposable creative world and a clean copy of example content.
    Spawn the hangar and vehicle. Record the original XML and a known

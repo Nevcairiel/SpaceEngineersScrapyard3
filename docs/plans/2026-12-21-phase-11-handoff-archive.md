@@ -956,7 +956,7 @@ floating labels aligned again. The client configuration showed
 
 ## Next steps
 
-These are deferred Task 12 checks. See [Start here](2026-12-15-phase-11-handoff.md#start-here--task-16)
+These are deferred Task 12 checks. See [Start here](2026-12-15-phase-11-handoff.md#start-here)
 for current work.
 
 - Retry cancellation when a pick stays pending long enough to observe.

@@ -3238,7 +3238,8 @@ The installed `MyConfigDedicatedData` serializes each administrator as
 `unsignedLong`. After restart the stock client connected at 11:53:56
 and the server accepted `/sy director` at 11:54:20. This checks a
 visitor refusal and admin access after restart. Promotion within
-the same running session remains unobserved.
+the same running session was not observed here. It [passed](#phase-11-closing)
+in Task 16.
 
 Hendrik confirmed successful stock-client pastes of all 32 settings,
 the diagnostics and the complete Farm theme on the dedicated server.
@@ -3266,8 +3267,13 @@ remain unconfirmed in the [player checklist](plans/2026-12-15-phase-11-task-6-di
   failure and explicit retry, plus normal and minimal HUD.
 - Check notice behaviour with signals on and off, through renewals and
   switches and on a fresh connection. Compare a live placement to its trace.
-- Check repeat refusal across reconnect, promotion during play and
-  simultaneous admins.
+- Check simultaneous admins. Repeat refusal across reconnect and
+  promotion during play [passed](#phase-11-closing) in Task 16.
+
+Task 16 also covered the pastes of the issue text, `/sy content`, a
+structure and a pool, and the notice on fresh connections with signals on
+and off. Clipboard failure and the comparison of a placement with its
+trace are still open.
 
 ### Phase 11 Task 5b valid content
 
@@ -3779,8 +3785,8 @@ These stock runs used one player. Two simultaneous
 players, a remote client on a player-hosted world, live EOS and
 multi-user load remain open. The dedicated client reconnected after
 the graphics error described above. Single player covered the full
-off/on/off/visit/on sequence without reconnecting. Task 16 still
-needs a real non-admin denial.
+off/on/off/visit/on sequence without reconnecting. The real non-admin
+denial [passed](#phase-11-closing) in run 8 of Task 16.
 
 ### Phase 11 Task 4 chat settings
 
@@ -3886,7 +3892,8 @@ The first-scan entries were at 22:24:40 and 22:27:23. All 159 core
 runtime files matched the pre-run manifest after the run. Torch stopped.
 
 No Workshop update or stock-client run. Task 5 covers connected
-signal switching. Task 16 still needs a real non-admin connection.
+signal switching. The real non-admin connection [passed](#phase-11-closing)
+in Task 16.
 
 ### Phase 11 Task 3b command metadata
 
@@ -4039,7 +4046,8 @@ skips invalid syntax, so the timing comes from Hendrik's report.
 
 **Remaining play checks.** Hendrik joined as an admin. A real
 non-admin receiving the first refusal, trying again after rejoining
-the same server and gaining admin rights during play remain unverified.
+the same server and gaining admin rights during play were left to Task 16,
+where they [passed](#phase-11-closing).
 The dedicated sender-zero case and simulated permission changes cover
 the server rules. Unit tests cover the pending request flag and
 `Could not send command.` after a failed send. No send failure was
@@ -6832,8 +6840,8 @@ After disconnect and save completion, Torch stopped and the active
 configuration matched the original backup. The disposable world’s
 settings matched the first clean file. The test backup was archived
 outside world storage. Simultaneous observer privacy, independent host
-and guest selections, live permission changes and client rendering
-cost remain unverified.
+and guest selections and client rendering cost remain unverified. Live
+permission changes [passed](#phase-11-closing) with one player in Task 16.
 
 ### Task 10 milestone review
 
@@ -6996,7 +7004,8 @@ after shutdown. No Torch process or UDP listener on 27017 remained.
 Astra passed the checkpoint recheck. The client startup log records
 3440 x 1440. The earlier preview checkpoint covered a second resolution,
 but a second in-game resolution for the new alerts remains unconfirmed.
-Privacy between two players and live rank changes also remain untested.
+Live rank changes [passed](#phase-11-closing) in Task 16. Privacy between
+two players remains untested.
 
 **Fable review.** Fable passed the checkpoint and reproduced one
 ambiguity in the related setting shown below a single-key query.
@@ -7661,7 +7670,8 @@ their targeted tests. All 1,617 focused tests passed after restoration.
 Hendrik reported an overall pass on **SY11 Loot Feedback Local**.
 There is no separate result for each checklist item or resolution.
 Independent guest privacy, replication, access changes, reconnect
-and rapid scrolling on a slow server remain for [phase closeout](plans/2026-12-15-phase-11-handoff.md#open-player-checks).
+and rapid scrolling on a slow server remain [open](plans/2026-12-15-phase-11-handoff.md#open-player-checks).
+Access changes of a single player [passed](#phase-11-closing) in Task 16.
 
 ## Phase 11 review fixes
 
@@ -7706,8 +7716,9 @@ The handheld confirmation remains on the HUD.
 Command refusal and report access checks share `AuthoringRevocation`.
 It attempts cleanup for Loot, Ground and Measure in order for the
 affected player, even if a service or its error handler throws.
-Tests injected failures and repeated cleanup. Live multiplayer
-role changes remain a [player check](plans/2026-12-15-phase-11-handoff.md#open-player-checks).
+Tests injected failures and repeated cleanup. Live role changes of a
+single player [passed](#phase-11-closing) in Task 16. Those with a second
+player remain a [player check](plans/2026-12-15-phase-11-handoff.md#open-player-checks).
 
 ### Review fix evidence
 
@@ -8049,6 +8060,49 @@ that shows a status text. None of them had to change.
 The changes are in `d2f6b51` and `8611a7f`. 5,204 unit tests and all 47 cases
 of the full suite passed on `979c636`. The suite draws nothing, so only unit
 tests and players can check the texts.
+
+## Phase 11 closing
+
+Hendrik closed Phase 11 on 22 December 2026. The mods, tools and plugins are
+those of `979c636`. The unit tests are those of `d0de1b9`.
+
+- **Versions.** Game `01_211_019`, Torch `v1.3.1.407-master`. Core `979c636`
+  is on the Unlisted test item, 269 files. The example is unchanged.
+- **Automated.** 5,210 unit tests passed on `d0de1b9`. `RN-suite` on `979c636`
+  ended with `NEXT passed=41 failed=0` (run `2026-12-22T10:29:52.2182166Z`)
+  and `DONE passed=47 failed=0` (run `2026-12-22T10:33:31.2938367Z`). The
+  forced stop leaves a graceful unload untested.
+- **Players.** One account passed the offline checks and eight dedicated runs,
+  among them a real non-admin join (run 8) and live demotion and promotion
+  (run 6). Runs 1 to 5, 7 and 8 used `63e4d7d`. Only the notices for grids out
+  of range changed after it.
+- **Against Phase 10.** Same defaults, recorded plans and spawned clusters as
+  `8bedc7c`. Only the harvester's recorded measures moved, by up to 0.002 m.
+  These changes are intended and can be noticed:
+  - Routine service lines go to the world log, and only with `Logging.Debug`.
+  - `<Settings>` in a manifest and a single brace in a datapad title are errors.
+  - Unexpected failures say "Check the server log." in chat.
+  - A fixed pin may have a `Yaw`.
+  - Spawned blocks have no builder.
+- **Reviews.** A fresh Opus reviewer and, at Hendrik's request, Fable read the
+  whole phase. Neither found a fault in the mods that must or should be fixed.
+  Two gaps in the tests are closed. Three rules are held only by the in-game
+  suite, among them the admin check of the commands, and no real Phase 10 save
+  was loaded. Both are with the missing tests of
+  [phase 11a](plans/2026-12-09-roadmap.md#open-points-that-belong-to-a-phase).
+- **Left as it is.** By source reading, not reproduced: after a failed engine
+  start a Measure click can say "No reply. Check your connection." and a report
+  "Retry once connected". The cause is in the server log.
+- **Skipped.** Hendrik dropped the in-game check of a copy against an arriving
+  report. Unit tests cover the order.
+- **Open.** The [two-player checks](plans/2026-12-21-phase-11-task-16-acceptance.md#two-player-checks),
+  the other [player checks](plans/2026-12-15-phase-11-handoff.md#open-player-checks)
+  and the [welder subtype](plans/2026-12-15-phase-11-handoff.md#before-public-release)
+  before a public release. The [backlog](plans/2026-12-09-roadmap.md#post-release-backlog)
+  holds the processing preview (Task 15) and parked rovers in Ground.
+
+Each result with its evidence folder is in the
+[handoff](plans/2026-12-15-phase-11-handoff.md#task-16-results).
 
 ## Testing and tooling (design §13a)
 

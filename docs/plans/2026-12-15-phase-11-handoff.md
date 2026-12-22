@@ -1,25 +1,40 @@
 # Scrapyard handoff — Phase 11
 
-**22 December 2026 · The dedicated run with one account has passed. Task 16
-waits for Hendrik's phase decision.**
+**22 December 2026 · Hendrik closed Phase 11.** The one-account checks,
+the final suite and the phase reviews are done. The two-player checks stay
+open on a [list of their own](2026-12-21-phase-11-task-16-acceptance.md#two-player-checks).
 
 Finished tasks and their evidence are in the
 [archive](2026-12-21-phase-11-handoff-archive.md).
 
-## Start here — Task 16
+## Start here
 
-Run `git status -sb` and `git log -6 --oneline` on `master`. Follow
-the [acceptance plan](2026-12-21-phase-11-task-16-acceptance.md)
+Run `git status -sb` and `git log -6 --oneline` on `master`.
+
+- **Next phase.** The [roadmap](2026-12-09-roadmap.md#phases) puts 11a, open
+  tests and spikes, before the conversion of today's content in 12. It has no
+  plan yet. Ask Hendrik before starting one.
+- **Verified build.** Core `979c636`, on the Unlisted test item too. Later
+  commits changed only unit tests and documents. See the
+  [closing notes](../Scrapyard-Implementation-Notes.md#phase-11-closing).
+- **Still open.** The [open player checks](#open-player-checks), most of which
+  need a second player, and the [welder subtype](#before-public-release)
+  before a public release.
+- **Rules.** Follow the [working agreement](#working-agreement).
+
+## Task 16 results
+
+The checks followed the [acceptance plan](2026-12-21-phase-11-task-16-acceptance.md)
 in `4947574` and the [precision amendment](2026-12-21-phase-11-task-16-pin-precision.md)
-in `ef393a3`. Test in this order:
+in `ef393a3`.
 
-| | Check | World | Ready |
+| | Check | World | Result |
 | --- | --- | --- | --- |
 | 1 | [Copied hangar](#1-copied-hangar) | **SY11 Project Review Local** | Passed on 22 December 2026 |
 | 2 | [Cockpit and camera picks](#2-cockpit-and-camera-picks) | **SY11 Pin Precision Local** | Passed on 22 December 2026 |
 | 3 | [Display, input, Ground and Loot](#3-display-input-ground-and-loot) | **SY11 Project Review Local** | Passed on 22 December 2026 |
 | 4 | [Pick timings and terminal reads](#4-pick-timings-and-terminal-reads) | **SY11 Pick Timing Local**, **SY11 Pick Check Local**, **SY11 Project Review Local** | Passed on 22 December 2026 |
-| 5 | [Dedicated run, final suite](#5-what-opus-prepares-next) | Separate | All 8 runs passed on 22 December 2026, final suite and phase review done |
+| 5 | [Dedicated run, final suite](#5-dedicated-run-and-final-suite) | Separate | All 8 runs passed on 22 December 2026, final suite and phase review done |
 
 ### 1. Copied hangar
 
@@ -128,7 +143,7 @@ Every pick on a station with 1,152 terminal blocks lengthened a frame, by
 - **Files.** The steps are in `Player-checks.md`, the evidence in `Player`,
   both in `TerminalReads`.
 
-### 5. What Opus prepares next
+### 5. Dedicated run and final suite
 
 - **Uploaded on 22 December 2026.** Hendrik approved core `63e4d7d` for the
   Unlisted item `3856055120`, 269 files. It replaced `Meter-16`. Steam
@@ -204,31 +219,28 @@ Every pick on a station with 1,152 terminal blocks lengthened a frame, by
   `PhaseReview-Fable` under `..\SY-Phase11-Work\Task16`.
   - They found two gaps in the tests, closed by new unit tests: a settings
     file that is seen and then lost, and the settings the session passes on
-    to its services. All eight breaks tried now fail a test. 5,210 unit tests
-    passed.
-  - Left as it is: when the engine failed to start, a tool click times out
-    with "No reply. Check your connection." and a report says "Retry once
-    connected". The cause is in the server log.
+    to its services. The eight breaks tried on these two now fail a test.
+    5,210 unit tests passed.
+  - Three rules are held only by the in-game suite, and no real Phase 10 save
+    was loaded. Both are on the [roadmap](2026-12-09-roadmap.md#open-points-that-belong-to-a-phase)
+    for phase 11a.
+  - Left as it is, by source reading: when the engine failed to start, a
+    Measure click can say "No reply. Check your connection." and a report
+    "Retry once connected". The cause is in the server log.
 - **What ran on which core.** Dedicated runs 1 to 5, 7 and 8 used `63e4d7d`,
   run 6 and the offline check `979c636`. Between them only the notices for
   grids out of range changed. The mods, tools and plugins are unchanged since
   `979c636`, so `RN-suite` is the final suite.
-- **Next:** Hendrik's phase decision. The [two-player checks](2026-12-21-phase-11-task-16-acceptance.md#two-player-checks)
-  and the [welder subtype](#before-public-release) stay open.
-
-Keep the [two-player checks](2026-12-21-phase-11-task-16-acceptance.md#two-player-checks)
-separate from the one-account run.
+- **Phase closed** by Hendrik on 22 December 2026, with the
+  [two-player checks](2026-12-21-phase-11-task-16-acceptance.md#two-player-checks)
+  kept as a separate open list.
 
 Hendrik moved Task 15, the [optional prefab processing preview](2026-12-09-roadmap.md#optional-prefab-processing-preview),
-to the post-release backlog. Continue with
-[Task 16 — stock-client acceptance and closeout](2026-12-14-phase-11-authoring-and-settings.md#task-16--stock-client-acceptance-and-closeout).
-Use the [open player checks](#open-player-checks) and follow the
-[working agreement](#working-agreement).
+to the post-release backlog.
 
 Hendrik accepted the [parked rover limitation](2026-12-09-roadmap.md#parked-rover-selection-in-ground)
 for release and deferred further investigation. Step 4f results landed
-in `0c73a5d`. Keep the independent Ground guest checks and the other
-[open player checks](#open-player-checks) for phase closeout.
+in `0c73a5d`.
 
 ## Project review fixes
 
@@ -360,6 +372,10 @@ the reply can be observed in flight. Offline picks complete synchronously.
 
 ## Open player checks
 
+The closing of Phase 11 leaves these open. The
+[two-player checks](2026-12-21-phase-11-task-16-acceptance.md#two-player-checks)
+list what a second player is needed for.
+
 - **Task 16 pick timings.** [Passed](#4-pick-timings-and-terminal-reads) on
   the offline host, both series.
   Network time and guests remain with the multiplayer checks.
@@ -367,15 +383,16 @@ the reply can be observed in flight. Offline picks complete synchronously.
   `/sy ground copy` [passed](#3-display-input-ground-and-loot) offline.
   All three tools passed the live demotion in run 6. The check with a
   delayed report is skipped.
-- **Task 14 multiplayer at phase closeout.** Check independent guest
+- **Task 14 with a second player.** Check independent guest
   delivery, clipboard and HUD privacy, marker replication, access loss
   and reconnect. Try rapid wheel input on a slow server. Fable’s
   simulation found that a second throttled request can wait 180
   client updates for timeout. Test below about 0.67 server sim speed
   before deciding on a change. Throttling stayed unchanged in Step 4.
 - **Measure.** See the [offline checkpoint](#task-16-offline-measure-checkpoint)
-  for the finished Task 11 checks and remaining refusal and cancellation
-  cases. Leave the retired batch checklist closed.
+  for the finished Task 11 checks. Mixed support on a stock client and
+  cancelling a pending pick on a dedicated client are open. Leave the
+  retired batch checklist closed.
 - **Next client session.** Alerts and the view from 200 m
   [passed](#3-display-input-ground-and-loot). Check the alert on an
   observable clipboard failure and measure real rendering cost.
@@ -386,9 +403,8 @@ the reply can be observed in flight. Offline picks complete synchronously.
   host and guest selections, discovery and respawn. Live EOS and
   multi-user load remain open. See [signals](../Scrapyard-Implementation-Notes.md#phase-11-task-5-live-signals)
   for light HUD and third-person gaps and [diagnostics](../Scrapyard-Implementation-Notes.md#phase-11-task-6-diagnostics-and-logging)
-  for issue wording and placement traces. Review remaining checks at
-  [closeout](2026-12-14-phase-11-authoring-and-settings.md#task-16--stock-client-acceptance-and-closeout).
-- **Task 13 multiplayer at phase closeout.** Use a separately approved
+  for issue wording and placement traces.
+- **Task 13 with a second player.** Use a separately approved
   player package with a guest whose grids replicate independently.
   Verify C and B, hidden motion, reconnect, private results, timings
   to usable display and a real clipboard paste. Loopback and the
@@ -400,8 +416,8 @@ On 22 December 2026 the copies of the repository and the build output of
 finished tasks were deleted from `..\SY-Phase11-Work`, 17 GB in 455,000
 files. Whatever no commit holds is in `CleanedCopies.zip` there, under its old
 path. `README.txt` next to it explains the archive. `Task16`,
-`ProjectReviewFixes` and all evidence outside the copies stay until the phase
-is closed.
+`ProjectReviewFixes` and all evidence outside the copies were to stay until
+the phase is closed. They are still there. Ask Hendrik before deleting any.
 
 ## Before public release
 
