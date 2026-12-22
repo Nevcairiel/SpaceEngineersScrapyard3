@@ -63,9 +63,12 @@ Inspect on the container tower in **SY11 Pick Check Local**.
   HUD modes, both resolutions, holstering, held inputs, Alt-Tab and
   alerts. Include the child's result and the red line of Shift + LMB on
   another grid.
-- **Refusals.** Put a marker in the clipboard. It must survive a refused
-  Fixed on a static build and an unclear support. The parent must stay
-  selected after the unclear one.
+- **Refusals passed** on 22 December 2026. Hendrik confirmed part 1 of the
+  sheet: clipboard and parent survive a refused Fixed on a static build and
+  an unclear support, and Shift + LMB on another grid changes nothing. With
+  the same parent, Fixed and Ground then exported the dumpster with equal X
+  and Z, and the headings agree within rounding. Both pins fit the schema.
+  They are in `Player` next to the sheet.
 - **Ground and Loot.** Follow [the plan](2026-12-21-phase-11-task-16-acceptance.md#ground-and-loot).
   The loot rule set `LootTrial/Overlap` is installed.
 
@@ -219,7 +222,8 @@ produce both counts. Keep this separate from the automated
 `live-selection` result of two grid and three terrain contacts with
 Auto refusal in `Suite-20261221-151223`. See `Mixed-support-followup.txt`.
 Clipboard retention on the static and unclear refusals and parent
-retention on the unclear refusal still need explicit confirmation.
+retention on the unclear refusal [passed](#3-display-input-ground-and-loot)
+on 22 December 2026.
 Try cancelling a pending Measure pick on a dedicated client where
 the reply can be observed in flight. Offline picks complete synchronously.
 
