@@ -8516,7 +8516,7 @@ the bushes in the box too.
 - The tree and its collision are gone at once: a ray through the trunk hit the sector before
   and nothing right after.
 - It stays gone when the sector was removed and made again, and after a save and reload.
-- It took 0.03 to 0.33 ms for the boxes of a whole cluster, without a margin around them.
+- It took 0.03 to 0.14 ms for the boxes of a whole cluster, without a margin around them.
 - `EnableItem` on the sector, for a single item, lasts as well. That was tried on two trees,
   and the ray missed both, so their collision was not looked at.
 - It needs the sector, and the server has one only near something dynamic. A loose piece
@@ -8545,9 +8545,10 @@ were used in more than one run:
 - Of the 16 cleared, 10 were cleared in the update their sector came, after the piece, and 6
   before the piece was set. The 6 stood on the very places where 6 of the 14 met a tree.
 - Pieces set on cleared ground *after* another had hit the tree there lost no block either
-  (80 tries), but some moved more, up to 7.4 m, and about as far when set there
-  again. Where no tree had been hit, three pieces in turn moved alike and no more than on
-  fresh ground. So the crash probably changed the ground. That was not looked into.
+  (80 tries), but some moved more, up to 7.4 m. In the run that set them there twice they
+  moved about as far again, up to 3.2 m. Where no tree had been hit, three pieces in turn
+  moved alike and no more than on fresh ground. So the crash probably changed the ground.
+  That was not looked into.
 
 **Choices:**
 
@@ -8561,9 +8562,11 @@ were used in more than one run:
 By reading, a client that already has the sector is not told of the clearing. It would keep
 the tree and the server would not, unless the mod clears on the client as well.
 
-Recommended is the first, and to leave boulders alone. All 11 clusters with a tree in a
-static piece had a loose piece as well, though not always in the same sector. What a client
-sees of a cleared place is not tested yet; the player session of this phase does that.
+Recommended is the first, and to leave boulders alone. What to do about `/sy … here` belongs
+to the plan of the feature. Of the clusters with a tree in a static piece, all 11 at random
+places had a loose piece as well, and two of the three on wooded sites. Whether it brings the
+tree's sector was not looked at. What a client sees of a cleared place is not tested yet; the
+player session of this phase does that.
 
 **The runs.** Six, of which the last three are complete. The first two ended `failed` for want
 of a wooded Farm for the saved world. The third hung and timed out, after the plugin was given
