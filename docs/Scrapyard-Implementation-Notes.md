@@ -1990,8 +1990,8 @@ read.
     left, which can be 0 or below; the runner looks at its jobs all the same. When the
     director's update throws, the runner's plans get nothing in that tick.
   - **Between the last check and the grids:** the first grid usually came 2 to 7 ticks
-    after the plan was handed to the runner, up to 19 at first use. The checks hold at the hand-over (Hendrik, 2026-12-12:
-    accepted, no second check).
+    after the plan was handed to the runner, up to 19 at first use. The checks hold at the
+    hand-over (Hendrik, 2026-12-12: accepted, no second check).
   - **Players** (read: `MyPlayerCollection.GetPlayers`, `MyPlayer`, `MyCockpit.AttachPilot`,
     `MyRemoteControl`): `GetPlayers` walks a dictionary and allocates one enumerator a
     call; `Character` is the identity's character, the same seated and on foot; a seated

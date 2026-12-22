@@ -1,6 +1,10 @@
-# Scrapyard handoff — Phase 11
+# Scrapyard handoff — Phases 11 and 11a
 
-**22 December 2026 · Hendrik closed Phase 11.** The one-account checks,
+**22 December 2026 · Phase 11a is open.** Tasks 1 to 7 are done. Task 8 waits
+for three [player runs](#next-the-three-player-runs), then Task 9 closes the
+phase.
+
+**Hendrik closed Phase 11** the same day. The one-account checks,
 the final suite and the phase reviews are done. The two-player checks stay
 open on a [list of their own](2026-12-21-phase-11-task-16-acceptance.md#two-player-checks).
 
@@ -11,17 +15,101 @@ Finished tasks and their evidence are in the
 
 Run `git status -sb` and `git log -6 --oneline` on `master`.
 
-- **Next phase.** The [roadmap](2026-12-09-roadmap.md#phases) puts 11a, open
-  tests and spikes, before the conversion of today's content in 12. Hendrik
-  approved [its plan](2026-12-22-phase-11a-open-tests-and-spikes.md) on
-  22 December 2026.
-- **Verified build.** Core `979c636`, on the Unlisted test item too. Later
-  commits changed only unit tests and documents. See the
-  [closing notes](../Scrapyard-Implementation-Notes.md#phase-11-closing).
+- **Go on with** the [three player runs](#next-the-three-player-runs).
+  No server is running.
+- **Plan.** [Phase 11a](2026-12-22-phase-11a-open-tests-and-spikes.md),
+  approved by Hendrik. Phase 12, the conversion of today's content, comes next
+  on the [roadmap](2026-12-09-roadmap.md#phases).
+- **Builds.** The Unlisted test item has core `979c636`, the
+  [closing build](../Scrapyard-Implementation-Notes.md#phase-11-closing) of
+  Phase 11. The newest code is `522c681`, not uploaded. Since `979c636` the
+  only change a player can notice is the new default of 96 candidates.
+- **Not pushed.** `origin/master` ends at `f91497a`. Push only when Hendrik asks.
 - **Still open.** The [open player checks](#open-player-checks), most of which
   need a second player, and the [welder subtype](#before-public-release)
   before a public release.
 - **Rules.** Follow the [working agreement](#working-agreement).
+
+## Phase 11a
+
+| Task | State | Result |
+| --- | --- | --- |
+| 1, 2 Far planet, graceful stop | Done | [Far from the origin](../Scrapyard-Implementation-Notes.md#far-from-the-origin-phase-11a), [stop](../Scrapyard-Implementation-Notes.md#stop-at-the-end-phase-11a) |
+| 3 Missing tests, damaged table | Done | [Tests](../Scrapyard-Implementation-Notes.md#missing-tests-phase-11a), [table](../Scrapyard-Implementation-Notes.md#a-damaged-cluster-table-phase-11a) |
+| 4 World saved by Phase 10 | Done | [Loads as it was](../Scrapyard-Implementation-Notes.md#a-world-saved-by-phase-10-phase-11a) |
+| 5 Trees and boulders | Done | [Trees can be cleared for good](../Scrapyard-Implementation-Notes.md#trees-and-boulders-in-a-site-phase-11a) |
+| 6 Pieces that meet the ground | Done | [A tree broke the truck](../Scrapyard-Implementation-Notes.md#pieces-that-meet-the-ground-phase-11a) |
+| 7 Finding a site | Done | [96 candidates](../Scrapyard-Implementation-Notes.md#finding-a-site-phase-11a), built in `522c681` |
+| 8 Player session | Trees done | Three runs to play, see below |
+| 9 Close | Open | [Steps](#then-task-9) |
+
+`522c681` passed 414 + 1069 + 3790 unit tests and all 50 in-game cases
+(runs `2026-12-22T19:06:33.2161427Z` and `2026-12-22T19:10:14.3642299Z`). The
+log is `limit96-suite.log` in `..\SY-Phase11a-Work`. A fresh Opus reviewer
+found the code sound. Its corrections to the documents are in `35e18fc` and
+`0e71290`. The last of them had no further review.
+
+### Next: the three player runs
+
+Hendrik plays them, one account on `SY-Torch-Player`. The steps are in
+`Player-checks.md` in `..\SY-Phase11a-Work\Task8\Rest`.
+
+| Run | World | Checks | State |
+| --- | --- | --- | --- |
+| 1 | SY11a Rest | Travel record over a rejoin, remote control, edge of gravity, long answers | Started once, nobody joined |
+| 2 | SY11a Near | Marker, Measure, Ground and Loot at the origin | World ready |
+| 3 | SY11a Far | The same 10,000 km out | World ready, started once with a password |
+
+- **State.** The server was stopped on 22 December 2026, its original
+  configuration is restored and its plugins folder is empty. A start with a
+  password showed the loopback bind. The mod files of server and client match
+  the Workshop builds.
+- **Start.** `start.ps1 'SY11a Rest' run1` in that folder, then `run2` and
+  `run3` with their worlds. It shows the bind, mod load and admin to confirm.
+  It is `run1.ps1` with the world as a parameter and has not been run yet.
+- **Give Hendrik** the address `127.0.0.1:27017`, no password.
+- **After each run**
+  1. Read the server log for errors.
+  2. Read the client log in `%AppData%\SpaceEngineers`. It must show no
+     director and no content load.
+  3. `. .\Server.ps1; Stop-Server`. It restores the configuration and checks it.
+- **From Hendrik:** the distances of steps 2 and 4 in run 1, the screenshots of
+  runs 2 and 3, and whatever differs from the sheet.
+- **Afterwards** write the results into the notes, get a fresh Opus review and
+  report.
+
+These runs use `979c636`, which still has 24 candidates. That does not matter
+for these checks.
+
+### Then: Task 9
+
+1. Write into the [working agreement](#working-agreement) when `-FarPlanet` and
+   `-DamagedTable` are run: at the end of a phase, the far planet also before a
+   release and after a change to code that handles world positions, the damaged
+   table also after a change to the tracking.
+2. Run the unit tests, the full suite, `-FarPlanet` and `-DamagedTable` on the
+   final commit.
+3. Strike the answered Phase 11a points in the
+   [roadmap](2026-12-09-roadmap.md#open-points-that-belong-to-a-phase). Move
+   planning on a thread of its own to Phase 12.
+4. Have a fresh Opus reviewer read the whole phase.
+5. Ask Hendrik for the decisions below, one by one, and refresh this handoff.
+
+### Decisions for Hendrik at the close
+
+- **Clear trees in the mod.** Recommended, with a plan of its own. Boulders are
+  left alone. A client near the site keeps seeing the tree until a rejoin
+  unless the mod clears it there too.
+- **The example's `Loose` slope limit** went from 15° to 12° because of the
+  struck truck. That reason is gone. It is example content, so it needs
+  Hendrik's approval.
+- **Another theme when a place finds no site.** A question of play. With 96
+  candidates it would fill 96 of the 97 places of 1000 that stay empty.
+- **A higher `MaxHeightVariation` for the Hangar.** For Phase 12, with the
+  converted buildings. `Task7\site-search.patch` in the work folder is kept for
+  measuring again.
+- **Refuse plans on a deleted planet's ground.** An open offer. The game then
+  answers with the world's origin.
 
 ## Task 16 results
 
@@ -419,6 +507,9 @@ files. Whatever no commit holds is in `CleanedCopies.zip` there, under its old
 path. `README.txt` next to it explains the archive. `Task16`,
 `ProjectReviewFixes` and all evidence outside the copies were to stay until
 the phase is closed. They are still there. Ask Hendrik before deleting any.
+
+`..\SY-Phase11a-Work` holds the clones, patches and logs of Phase 11a. The same
+rule applies.
 
 ## Before public release
 
