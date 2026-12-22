@@ -2545,12 +2545,12 @@ Known issues in today's content to decide on during that conversion:
     water mod's API is reached by mod message 50271; MES has a copy of its client
     (`API/WaterApi.cs`), with `HasWater`, `IsUnderwater`, `GetDepth`,
     `GetClosestSurfacePoint` and `SphereIntersectsWater`.
-- Clearing trees under a spawned piece, as the game's own planetary spawner does. Without it
-  a structure may spawn with a tree through it, and a loose piece set on a tree is thrown
-  and loses blocks. A mod can clear them on the server once something dynamic is there, which
-  a loose piece is itself (tried in phase 11a, see the implementation notes). A site check
-  can't see them, since trees and boulders don't exist 2.5 km from every player. Boulders
-  can't be cleared for good.
+- Clearing trees and bushes under a spawned piece, as the game's own planetary spawner does.
+  Without it a structure may spawn with a tree through it, and a loose piece set on a tree is
+  thrown and loses blocks. A mod can clear them on the server once something dynamic is
+  there, which a loose piece is itself (tried in phase 11a, see the implementation notes). A
+  site check can't see them, since trees and boulders don't exist 2.5 km from every player.
+  Disabling or closing a boulder does not last.
 - Site checks for ground that players dug (§5.2). The game can be asked for the material
   and the filled share of a box of ground; no check uses it.
 - Admin command syntax, for the commands not built yet. The commands built so far set the

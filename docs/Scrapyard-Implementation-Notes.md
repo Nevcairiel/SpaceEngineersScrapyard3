@@ -8491,40 +8491,47 @@ of that version needs it again.
 
 A spike on the dev server on 22 December 2026, with throw-away cases and a plugin that makes
 the environment sectors under a site exist. Nothing of it is in the repository. **Result:** a
-mod can clear trees on the server, cheaply and for good. Only loose pieces need it, and few
-clusters have a tree in a box at all. Boulders can't be cleared for good, but none was met
-in a box.
+mod can clear trees on the server, cheaply and for good. A loose piece set on a tree is
+damaged. In a static one the tree just stands, by reading. Few clusters have a tree in a box
+at all. Neither way tried on boulders lasts, but none was met in a box.
 
 **How often.** Of 3000 random places on the test world's planet, tried with the example's
-three themes in turn, 372 took a cluster, with 2125 pieces:
+three themes in turn, 372 took a cluster, with 2125 pieces, 960 of them loose. The planet is
+an EarthLike; others were not counted.
 
 | | Clusters |
 |---|---|
 | A tree in the cluster's circle | 144, at most 19 trees |
 | A tree in a piece's box, seen from above | 13, with one piece each: 11 static, 2 loose |
-| A tree within 5 m of a box, but not in it | 26 |
+| A tree beside a box, within 5 m of it | 26, 3 of them among the 13 |
 | A boulder in a box, within 5 m of one | 0, 1 |
 
-On ten wooded sites, the densest of 2000 places looked at, 14 clusters could be planned.
-Three had one tree in a box, each in a static piece, five one within 5 m, and none a boulder.
+On ten wooded sites, the densest of 2000 places looked at, 14 clusters could be planned
+within 200 m or so. Three had one tree in a box, each in a static piece, five one within 5 m,
+and none a boulder.
 
-**Clearing trees.** `MyEnvironmentSector.DisableItemsInBox` and
-`MyLogicalEnvironmentSectorBase.EnableItem` both work from a mod.
+**Clearing trees.** `DisableItemsInBox` on a `MyEnvironmentSector` works from a mod. It takes
+the bushes in the box too.
 
 - The tree and its collision are gone at once: a ray through the trunk hit the sector before
   and nothing right after.
 - It stays gone when the sector was removed and made again, and after a save and reload.
-- It took 0.03 to 0.33 ms for the boxes of a whole cluster.
+- It took 0.03 to 0.33 ms for the boxes of a whole cluster, without a margin around them.
+- `EnableItem` on the sector, for a single item, lasts as well. That was tried on two trees,
+  and the ray missed both, so their collision was not looked at.
 - It needs the sector, and the server has one only near something dynamic. A loose piece
   brings its own, 1 to 13 updates after it arrives. Before that there is nothing to clear or
   to look at, so the planner can't avoid trees.
 
 **Boulders.** Disabling one leaves it standing. Closing its voxel map removes it, but it is
 back when the sector is made again, also when it was disabled too, and after a reload. A
-static grid that is there first keeps the boulder from being made.
+static grid that is there first keeps the boulder from being made (one try, a fence). By
+reading, a boulder whose voxels were changed is saved and its item disabled, so carving one
+out might last. That was not tried.
 
-**Loose pieces set on a tree,** watched for 600 updates. The boxes were cleared with 5 m
-around them:
+**Loose pieces set on a tree,** which stood at the piece's origin, watched for 600 updates.
+The boxes were cleared with 5 m around them. The numbers are tries; some places on a tree
+were used in more than one run:
 
 | Piece | On a tree: lost blocks | Moved at most | Cleared, on fresh ground: lost blocks | Moved at most |
 |---|---|---|---|---|
@@ -8533,27 +8540,34 @@ around them:
 | Wheelbarrow | 1 of 14 | 615 m | 0 of 16 | 0.09 m |
 | Dumpster #01 | 9 of 14 | 40 m | 0 of 16 | 1.9 m, on a slope of 25° |
 
-- The first block went 13 updates or more after the piece arrived.
+- The first block went 13 updates or more after the piece arrived, and as few as 4 after its
+  sector did.
 - Of the 16 cleared, 10 were cleared in the update their sector came, after the piece, and 6
   before the piece was set. The 6 stood on the very places where 6 of the 14 met a tree.
 - Pieces set on cleared ground *after* another had hit the tree there lost no block either
-  (56 tries), but some moved more, up to 7.4 m. In the run that set them there twice, each
-  moved as far the second time. The first piece has probably changed the ground. That was
-  not looked into.
+  (80 tries), but some moved more, up to 7.4 m, and about as far when set there
+  again. Where no tree had been hit, three pieces in turn moved alike and no more than on
+  fresh ground. So the crash probably changed the ground. That was not looked into.
 
 **Choices:**
 
 | | For | Against |
 |---|---|---|
-| Clear under loose pieces when their sector comes | Ends the damage. The sector comes with the piece, so before a player is near | A look for new sectors while a loose piece is arriving |
-| Clear under static pieces too | No tree through a building | Their sector comes only with a player or something else dynamic. By reading, a client that already has it is not told, so it needs mod code on the client |
+| Clear the boxes of a cluster's pieces in the sectors its loose pieces bring | Ends the damage, and takes some trees out of static pieces too. A director's site is 2.5 km from every player then | A look for new sectors in every update while a loose piece is arriving. With `/sy … here` an admin stands close by, see below |
+| Clear under all static pieces too | No tree through a building | Without a loose piece near, their sector comes only with a player or something else dynamic, so nearly always too late for the client |
 | Avoid such ground | Nothing to clear | Not possible before the sector exists |
-| Leave it | No code | About 1 loose piece in 500 is damaged at its spawn, by the count above |
+| Leave it | No code | About 1 loose piece in 500 is set on a tree, by the count above (2 of 960) |
 
-Recommended is the first, and to leave static pieces and boulders alone. What a client sees
-of a cleared place is not tested yet; the player session of this phase does that.
+By reading, a client that already has the sector is not told of the clearing. It would keep
+the tree and the server would not, unless the mod clears on the client as well.
 
-The `run failed` and `failed` of the spike's runs come from its cut-down case list: the
-script wants a line of `positions-precise`, and that case wants a Farm of
-`table-saved-first`. One run hung after the plugin was given a box at the planet's centre.
-Without that box it did not happen again in three runs.
+Recommended is the first, and to leave boulders alone. All 11 clusters with a tree in a
+static piece had a loose piece as well, though not always in the same sector. What a client
+sees of a cleared place is not tested yet; the player session of this phase does that.
+
+**The runs.** Six, of which the last three are complete. The first two ended `failed` for want
+of a wooded Farm for the saved world. The third hung and timed out, after the plugin was given
+a box at the planet's centre; only its count of places is used. Without that box it did not
+happen again. The last three passed every case of the spike. The script still calls them
+failed because of the cut-down case list: it wants a line of `positions-precise`, and that
+case wants a Farm of `table-saved-first`.
