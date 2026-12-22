@@ -109,7 +109,7 @@ namespace Scrapyard.Game.Authoring
             IHitInfo hit;
             IMyCubeGrid grid;
             var error = FirstHit(owner, start, end, out grid, out hit);
-            return error ?? Snapshot(grid, hit, start, end, out group);
+            return error ?? Snapshot(grid, hit, out group);
         }
 
         internal MeasureError FirstHit(SelectionOwner owner, Vector3D start, Vector3D end,
@@ -137,7 +137,7 @@ namespace Scrapyard.Game.Authoring
             group = null;
             IMyEntity entity;
             if (!((ParentWatch)watch).Verify() || !MyAPIGateway.Entities.TryGetEntityById(hit, out entity)) return MeasureError.GridGone;
-            return Snapshot(entity as IMyCubeGrid, null, Vector3D.Zero, Vector3D.Zero, out group);
+            return Snapshot(entity as IMyCubeGrid, null, out group);
         }
 
         public IParentWatch Watch(LiveGroup group)

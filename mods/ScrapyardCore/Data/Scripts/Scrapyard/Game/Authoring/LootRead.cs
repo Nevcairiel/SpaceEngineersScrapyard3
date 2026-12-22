@@ -45,7 +45,7 @@ namespace Scrapyard.Game.Authoring
             if (error != null) return error;
             _pickedBlocks = new List<IMySlimBlock>();
             ListBlocks(grid, _pickedBlocks);
-            _selected = SelectionWorld.BlockAt(grid, _pickedBlocks, contact, start, end);
+            _selected = SelectionWorld.BlockAt(grid, _pickedBlocks, contact);
             if (_selected == null || _selected.CubeGrid != grid || !_pickedBlocks.Contains(_selected))
                 return "Ambiguous or missing block. Aim at a clear face.";
             _hit = DescribeHit(out _inventory);

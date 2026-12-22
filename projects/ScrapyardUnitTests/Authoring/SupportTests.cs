@@ -415,14 +415,6 @@ namespace Scrapyard.UnitTests.Authoring
         }
 
         [Fact]
-        public void ProtrudingWheelCanOwnAnOccupiedNeighboursHitDespiteMatchingCellChecks()
-        {
-            var bounds = new BoundingBoxD(new Vector3D(-0.75), new Vector3D(0.75));
-            Assert.True(SelectionRay.Competes(bounds, new Vector3D(0.88, 0, 0), 0.5));
-            Assert.False(SelectionRay.Competes(bounds, new Vector3D(10, 0, 0), 0.5));
-        }
-
-        [Fact]
         public void FirstObstructionWinsExceptTheCallerCharacter()
         {
             var start = Vector3D.Zero;

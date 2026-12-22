@@ -135,7 +135,7 @@ namespace Scrapyard.Tests.Cases
             bool valid = !broadcast && _errors.Count == 0 && _last != null && _notifications == _copies;
             if (expected == SelectionOutcome.Exportable)
                 valid &= _copies == before + 1 && _client.Last?.Outcome == expected &&
-                    (xml != null ? MatchesPin(xml) : _client.From.Cell == null && _clipboard.StartsWith("<Pinned>"));
+                    (xml != null ? MatchesPin(xml) : _clipboard.StartsWith("<Pinned>"));
             else
             {
                 valid &= _copies == before && marker == _clipboard;

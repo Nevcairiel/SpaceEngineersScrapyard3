@@ -70,6 +70,8 @@ namespace Scrapyard.Tests.Cases
                     OriginalFrames.Check();
                     CheckSupportShapes();
                     CheckTerminalReads();
+                    CheckFaces();
+                    CheckLeaf();
                 }
                 if (context.Tick == 298) CheckWheels("dirt", SurfaceKind.Terrain);
                 if (context.Tick == 299) CheckWheels("cart", SurfaceKind.Grid);
@@ -723,8 +725,8 @@ namespace Scrapyard.Tests.Cases
                 var wheel = _grids["station-wheel5"];
                 var side = wheel.WorldMatrix.Up;
                 var point = wheel.GridIntegerToWorld(new Vector3I(1, 0, 1));
-                var gridOnly = new SelectionRay(point + side * 2, -side);
-                probe.Check(" parent", gridOnly, SelectionOutcome.Selected);
+                var besideWheel = new SelectionRay(point + side * 2, -side);
+                probe.Check(" parent", besideWheel, SelectionOutcome.Selected);
                 probe.Check(" fixed", fixedRay, SelectionOutcome.Exportable);
                 probe.Check(" clear", default(SelectionRay), SelectionOutcome.Cleared);
                 probe.Handheld(parent, fixedRay, groundRay, fixedPin, groundPin);
@@ -740,30 +742,25 @@ namespace Scrapyard.Tests.Cases
             var wheel = _grids["station-wheel5"];
             var side = wheel.WorldMatrix.Up;
             var centre = wheel.GridIntegerToWorld(new Vector3I(1, 0, 1));
-            foreach (double x in new[] { 0.0, 0.45 })
+            // The outer face of the armour, then the tyre above an empty cell nearest to the wheel.
+            foreach (double x in new[] { 0.0, 0.55 })
             {
                 var ray = new SelectionRay(centre + side * 2 + wheel.WorldMatrix.Right * x, -side);
                 IHitInfo hit;
-                Require(MyAPIGateway.Physics.CastRay(ray.Origin, centre + wheel.WorldMatrix.Right * x, out hit), "No side hit");
+                Require(MyAPIGateway.Physics.CastRay(ray.Origin, centre + wheel.WorldMatrix.Right * x - side, out hit), "No side hit");
                 var pin = _service.Measure(_owner, ray);
                 var cell = wheel.WorldToGridInteger(hit.Position);
                 bool occupied = wheel.GetCubeBlock(cell) != null;
                 Require(hit.HitEntity == wheel && cell.Y == 1 && occupied == (x == 0), "Wheel fixture missed its neighbour");
-                Require(pin.Pin != null && pin.Child.Hit == wheel.EntityId && !pin.Child.Cell.HasValue &&
-                    pin.Child.Block == null && pin.Child.Reference == _grids["station"].EntityId,
-                    "Expected the wheel grid without attributing a block: " + pin.Failure);
-                foreach (bool inspect in new[] { true, false })
-                {
-                    LootSnapshot scan;
-                    string failure = LootSnapshot.Capture(_service, _owner,
-                        new LootRead((SelectionWorld)_service.World, LootCase.IsPlayer), ray,
-                        inspect, inspect ? null : "BasicLoot", out scan);
-                    scan?.Stop();
-                    Require(failure != null && failure.Contains("Ambiguous or missing block") && scan == null,
-                        "Loot accepted an ambiguous wheel hit or refused for the wrong reason: " + failure);
-                }
+                var expected = x == 0 ? cell : Vector3I.Zero;
+                Require(pin.Pin != null && pin.Child.Hit == wheel.EntityId && pin.Child.Cell == expected &&
+                    pin.Child.Block == wheel.GetCubeBlock(expected).BlockDefinition.Id.ToString() &&
+                    pin.Child.Reference == _grids["station"].EntityId,
+                    "Expected the block at " + expected + " beside the wheel, not " + pin.Child?.Cell + " " + pin.Child?.Block + " " + pin.Failure);
+                string preview = PickLoot(ray, false, expected), inspect = PickLoot(ray, true, expected);
+                Require(preview == null && inspect == "Aim at an inventory block.", "Loot beside the wheel: " + preview + " / " + inspect);
                 MyLog.Default.WriteLineAndConsole("ScrapyardTests: live-selection wheel neighbour " + cell +
-                    " occupied=" + occupied + " grid only, no block claimed");
+                    " occupied=" + occupied + " gave " + pin.Child.Block);
             }
         }
 
@@ -896,6 +893,8 @@ namespace Scrapyard.Tests.Cases
             Plate("air", site, 225, 1, false);
             Plate("terminals", Site(4), 35, 6, true);
             Names(Site(5));
+            Faces(Site(6));
+            Doorway(Site(7));
             Plate("bed", site, 10, 4, true);
             Plate("gear", site, 10.55, 0, false);
             _gear = (IMyLandingGear)_grids["gear"].GetCubeBlock(Vector3I.Zero).FatBlock;

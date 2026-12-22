@@ -43,13 +43,6 @@ namespace Scrapyard.Engine.Authoring
                 (hit.Point - (start + (end - start) * hit.Fraction)).LengthSquared() <= 0.0004;
         }
 
-        // A wheel may reach beyond its occupied cells. Include a further cell of
-        // clearance around the model rather than rejecting unrelated hits on this grid.
-        public static bool Competes(BoundingBoxD bounds, Vector3D point, double extra)
-        {
-            return !(bounds.Distance(point) > extra + 0.02);
-        }
-
         // A non-grid in front blocks the view. Never skip past it looking for a grid.
         public static MeasureError First(List<SurfaceHit> hits, Vector3D start, Vector3D end, out int index)
         {

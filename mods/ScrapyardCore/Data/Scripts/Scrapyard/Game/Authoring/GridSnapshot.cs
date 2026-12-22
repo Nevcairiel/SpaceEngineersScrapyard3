@@ -22,7 +22,7 @@ namespace Scrapyard.Game.Authoring
             }
         }
 
-        private MeasureError Snapshot(IMyCubeGrid picked, IHitInfo hit, Vector3D start, Vector3D end, out LiveGroup result)
+        private MeasureError Snapshot(IMyCubeGrid picked, IHitInfo hit, out LiveGroup result)
         {
             result = null;
             if (picked == null || picked.MarkedForClose || picked.Closed) return MeasureError.GridGone;
@@ -49,11 +49,11 @@ namespace Scrapyard.Game.Authoring
                 if (blocks.Count == 0 || blocks.Count > remaining)
                     return MeasureError.BlockCount(blocks.Count == 0);
                 remaining -= blocks.Count;
-                // The first physics hit has already identified this grid. The exact block
-                // is optional evidence for measurement, never a guess at block ownership.
+                // The first physics hit has already identified this grid. The block is
+                // only named in the report, a measurement goes on without it.
                 if (grid == picked && hit != null)
                 {
-                    var selected = BlockAt(grid, blocks, hit, start, end);
+                    var selected = BlockAt(grid, blocks, hit);
                     if (selected != null && selected.CubeGrid == grid)
                     {
                         group.Cell = selected.Min;
@@ -112,28 +112,23 @@ namespace Scrapyard.Game.Authoring
             for (int i = 0; i < 8; i++) bounds.Include(Vector3D.Transform(local.GetCorner(i), transform));
         }
 
-        internal static IMySlimBlock BlockAt(IMyCubeGrid grid, List<IMySlimBlock> blocks, IHitInfo hit, Vector3D start, Vector3D end)
+        // The block that the game's welder would find: the cell 5 mm behind the surface
+        // or, if it is empty, the nearest occupied one around it. Main thread only, as
+        // FixTargetCube sorts in static lists.
+        internal static IMySlimBlock BlockAt(IMyCubeGrid grid, List<IMySlimBlock> blocks, IHitInfo hit)
         {
-            var direct = hit.HitEntity as IMyCubeBlock;
-            if (direct != null) return direct.CubeGrid == grid ? direct.SlimBlock : null;
-            if (blocks.Count == 1) return blocks[0];
-            var candidate = grid.GetCubeBlock(grid.WorldToGridInteger(hit.Position - hit.Normal * 0.01f));
-            if (candidate == null) return null;
-            var line = new LineD(start, end);
-            IMySlimBlock exact;
-            double distance;
-            if (!grid.GetLineIntersectionExactAll(ref line, out distance, out exact).HasValue || exact != candidate
-                || !(Math.Abs(distance - (hit.Position - start).Length()) <= 0.02)) return null;
-
-            // Both lookups can use the same nudged cell. A nearby model, especially
-            // a wheel projecting into a neighbouring block, makes that insufficient.
-            foreach (var block in blocks)
+            // Moving parts such as door leaves have a body of their own and can reach
+            // into the cells of another block.
+            for (var part = hit.HitEntity; part != null; part = part.Parent)
             {
-                if (block == candidate || block.FatBlock == null) continue;
-                if (SelectionRay.Competes(block.FatBlock.WorldAABB, hit.Position,
-                    block.FatBlock is IMyWheel ? grid.GridSize : 0)) return null;
+                var owner = part as IMyCubeBlock;
+                if (owner != null) return owner.CubeGrid == grid ? owner.SlimBlock : null;
             }
-            return candidate;
+            if (blocks.Count == 1) return blocks[0];
+            var local = Vector3D.Transform(hit.Position - hit.Normal * 0.005f, grid.PositionComp.WorldMatrixNormalizedInv);
+            Vector3I cell;
+            grid.FixTargetCube(out cell, (Vector3)(local / grid.GridSize));
+            return grid.GetCubeBlock(cell);
         }
 
         // A builder is a full copy of the block's state, and that of a programmable block
