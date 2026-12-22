@@ -8184,8 +8184,9 @@ Each result with its evidence folder is in the
 - **Result file on the server:**
   `<instance>\Storage\ScrapyardTests_ScrapyardTests\ScrapyardTestResults.txt`.
 - **Stopping:** Torch doesn't exit when the session stops. The run ends the process it
-  started (`Stop-Process`); it exited within seconds each time. When loading the world fails,
-  the process exits by itself after a while with code -1073741510.
+  started (`Stop-Process`); it exited within seconds each time. Since phase 11a the
+  second session is stopped first, see [below](#stop-at-the-end-phase-11a). When loading
+  the world fails, the process exits by itself after a while with code -1073741510.
 - **The server loads the world it ran last, not `LoadWorld`,** unless
   `<IgnoreLastSession>true</IgnoreLastSession>` is set in `SpaceEngineers-Dedicated.cfg` (the
   last world is recorded in `Instance\Saves\LastSession.sbl`). `Run-Tests.ps1` sets it, and
@@ -8200,7 +8201,7 @@ Each result with its evidence folder is in the
 - From the repository root, `powershell -File tools/Run-Tests.ps1 -TimeoutSeconds 590`
   builds the solution, runs the unit tests and starts both Torch sessions
   in sequence. The final Phase 10 server run took 209 seconds including
-  both starts. The script defaults to 300 seconds. Check `-ServerPath`
+  both starts. The script defaults to 590 seconds. Check `-ServerPath`
   or `SCRAPYARD_TORCH` before running. The fallback is
   `D:\Modding\SpaceEngineers\SY-Torch-DevServer`. The script replaces
   `SYTest`. Never point it at the player server. `-SkipUnitTests` and
@@ -8298,3 +8299,83 @@ Each result with its evidence folder is in the
   wolves and spiders are off. It holds five grids near the start position (the respawn
   vehicle), which count as player grids for clearance checks; tests that need clear ground
   pick a spot away from the start. `.gitattributes` keeps git from touching its line endings.
+
+### Stop at the end (phase 11a)
+
+- **The second session is stopped, not killed.** After `DONE` the script writes a request
+  file into the instance folder. `ScrapyardTestHost` sees it in `Update()`, deletes it and
+  calls `Torch.Stop()` from another thread, as `Stop()` waits for the game thread. It then
+  logs `ScrapyardTestHost: stopped: clean`, or what was left. The script ends the process.
+- **What is checked:** the session's statics are null, both world variables are gone, no
+  `Scrapyard: error:` line came, and the save at the stop is newer than the request and
+  holds `Scrapyard.Table`. That save needs `AutoRestartSave`, which the script sets.
+- **The end of the unload is taken from `MySession.OnUnloaded`.** The game leaves
+  `MySession.Static` set when Torch stops it, so that says nothing.
+- **The first session is still killed.** A stop would save again, over the save made in the
+  middle of a spawn. The script has the plugin write out the logs first and waits for it.
+  Otherwise the last lines, an error among them, could be lost.
+- Run: the stop took 2 to 3 seconds and was clean each time.
+
+### Far from the origin (phase 11a)
+
+A `float` holds a position at 10,000 km only to the metre. Near the origin a slip to
+`float` costs less than a millimetre and no test sees it.
+
+- **In the game.** `tools/Run-Tests.ps1 -FarPlanet` moves the fresh copy of the world by
+  (10,000,123.37, −10,000,217.61, 10,000,089.83) m and runs the same cases. The committed
+  world is not changed. The offset is uneven because a `float` still holds whole metres
+  there, so a round one would hide a slip.
+- **`positions-precise`** compares the up direction and the ground at 24 places, the pieces
+  of a cluster and its entry in the table with `Expected\Positions.txt`. Those figures are
+  taken from the planet's centre, so they hold at both places. **`positions-reloaded`** checks
+  in the second session that the save changed none of them.
+- **Recording again.** When a case differs it writes `Positions.Actual.txt` beside the
+  result file. Copy it over the recorded one only from a run at the origin, and only when
+  the change was meant. Then run with `-FarPlanet`, which must pass on it.
+- **In the unit tests.** `FarRun` makes a calculation near the origin and far from it. Both
+  must agree within 1 mm, directions within 1e-8, and every decision exactly. It is then
+  repeated with one input at a time rounded to `float`, which must change the result.
+  Otherwise the test could not have seen a slip, and fails.
+
+Results of 22 December 2026 on `f01ea84`, planet at 0.5 m and at 10,000 km. Both runs
+passed all 49 cases:
+
+| | At the origin | Far out |
+| --- | --- | --- |
+| Up direction, off the recorded | 0 | 1.6e-14 |
+| Ground, off the recorded | 0 m | 0 m |
+| Static pieces planned and measured, off the recorded | 0 m | 1.9e-9 m |
+| Site in the table, off the recorded | 0 m | 1.1e-9 m |
+| Centre in the table, off the recorded | 0 m | 0 m |
+| Site, centre and 11 static grids after the reload | equal | equal |
+| Pieces on arrival, off their places (`pieces-stand`) | 0.0000 m | 0.0000 m |
+| Dumpsters after 180 ticks (`loose-pieces-rest`) | moved 0.04 to 0.05 m | the same |
+| Truck in `held-parent`, held, then after 300 ticks | 0.004 m, 0.067 m | the same |
+| Pin export, off the planet offset | 0.0006 m | the same |
+
+**A slip is seen.** Three casts to `Vector3` were put in one at a time in a copy, and each
+failed the far run:
+
+| Cast | Failed |
+| --- | --- |
+| Planet centre in `PlanetTerrain` | `positions-precise`, by the up direction |
+| Position in `PieceHandle` | 7 cases, the pieces up to 0.70 m off |
+| Start of the ray in `SelectionWorld` | 4 cases, among them `live-selection` |
+
+In the unit tests 26 such casts failed a test. One more, in the reference point of
+`SupportColumns`, changes nothing, as the point cancels out.
+
+**How far a `double` goes.** Largest error of a position in the unit tests by distance on
+each axis:
+
+| Distance | Error |
+| --- | --- |
+| 10,000 km | 2.7e-9 m |
+| 1 million km | 1.7e-7 m |
+| 100 million km | 2.2e-5 m |
+| 1 billion km | 2.9e-4 m |
+| 4 billion km | 1.0e-3 m |
+
+No decision changed at any of them. Directions pass the tests' limit of 1e-8 somewhere
+between 90,000 km and 1 million km. The authoring tools refuse a ray beyond 100,000 km. That
+is a fixed limit, not one of precision. The game itself was run only at 10,000 km here.
