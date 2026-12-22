@@ -164,16 +164,22 @@ Every pick on a station with 1,152 terminal blocks lengthened a frame, by
 - **Run 7 passed** on 22 December 2026. The save holds the tool in a cargo
   container and its shortcut on the toolbar, as run 8 needs them. See
   `walk7-results.md` there.
+- **Run 8 passed** on 22 December 2026. Without admin rights the first
+  command is refused once and everything after it stays unanswered, also
+  after a second join. See `walk8-results.md` there.
 - **Offline check of `979c636` passed** on 22 December 2026 in **SY11 Project
   Review Local**. The panel showed "Moving snapshot" for a moving parent and
   the outline notice for a build that was cut. See `Offline-check.md`.
-- **Open for the new core `979c636`:** Hendrik's approval for one more upload,
-  and run 6, which also repeats the check out of range.
-- **Next:** run 8 on core `63e4d7d`, which does not depend on the
-  fix. It belongs to the [dedicated walkthrough](2026-12-21-phase-11-task-16-acceptance.md#dedicated-walkthrough-with-one-account)
-  of eight short runs. Hendrik's steps are in `Player-checks.md` in
-  `..\SY-Phase11-Work\Task16\Dedicated`, the server helper is `Server.ps1`
-  there.
+- **Core `979c636` uploaded** on 22 December 2026 with Hendrik's approval, to
+  the same Unlisted item, 269 files. The manifest's SHA-256 is
+  `D505A91ABCDCF817FF7ED533875EC9648FAF8EC8D0059BFCFBB47DD0936FFCA8`. Steam
+  confirmed the update and the visibility. The server downloaded 269 of 269
+  files. The example is unchanged.
+- **Next:** run 6 on core `979c636`, the last one of the
+  [dedicated walkthrough](2026-12-21-phase-11-task-16-acceptance.md#dedicated-walkthrough-with-one-account).
+  It also repeats the check out of range. Hendrik's steps are in
+  `Player-checks.md` in `..\SY-Phase11-Work\Task16\Dedicated`, the server
+  helper is `Server.ps1` there.
 - **Live demotion has a control.** Torch's window has Promote and Demote
   buttons. They refuse an Owner, and the game makes an Owner of every admin
   in the server configuration. **SY11 Walk Role** therefore keeps the admin
