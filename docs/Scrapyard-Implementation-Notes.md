@@ -8406,7 +8406,7 @@ in-game run unless noted.
 | The director throws | `runner-block-budget`, through `ScrapyardSession.UpdateEngine` | The plan gets no sample in that tick and goes on in the next |
 | Ground of a deleted planet | `director-spawns` | The world's origin from the tick after the close |
 | A prefab that can't be read | `pieces-stand` | The job fails, one error line, no grid left; the next truck stands |
-| A loose piece with no ground under it | `hold-lets-go`, a dumpster 300 m up | Held 60 ticks without moving, one warning, then 5.15 m lower after 60 more |
+| A loose piece with no ground under it | `hold-lets-go`, a dumpster 300 m up | Held 60 ticks, at most 3 mm off between two updates, one warning, then 5.15 m lower after 60 more |
 | A grid emptied by processing | `processing-clears`, the harvester without its wheel | Five of six grids come, each tracked under its own index |
 | A pasted copy | `clusters-tracked` | Never tracked. Claiming or closing it leaves the cluster as it is |
 | A grid merged into the cluster's | `clusters-tracked` | Without an owner nothing changes. With a player's block the cluster ends |
@@ -8424,8 +8424,12 @@ error of the session's updates once and then holds it back, and `SavedTable.Text
   definition, as another mod could. `PrefabLoader` then refuses to load it.
 - **Counter-test.** The core was broken in nine places at once, and eight of the breaks
   failed the new check meant for them. The ninth, the check for missing placeholders, was
-  hidden by another break in the same case and failed its check in a second run. No break was tried for the pasted
-  copy: the tracker takes grids only from a piece's arrival, so there is no line to take out.
+  hidden by another break in the same case and failed its check in a second run. A third run
+  did the same for the speed of a held piece and for a tracker that misses the close of a
+  grid merged away. Not broken: the repeat of a theme, the three refusals, the ground of a
+  deleted planet, which is the game's own answer, and the pasted copy. The tracker takes
+  grids only from a piece's arrival, a split of its own or the loaded table, so for a copy
+  there is no line to take out.
 
 ### A damaged cluster table (phase 11a)
 
@@ -8445,4 +8449,9 @@ world. The testing mod then runs `GameTestList.Damaged()`, listed under `[damage
 - The saved table had only ended clusters by then, 65 of them in the first run. So the case
   shows that none is taken over, not what becomes of a live cluster's grids: they would stay
   in the world untracked, by reading.
-- The run with it took 272 s on the server, one without it 249 s.
+- The third session's result takes the usual file. That of the first two is then in
+  `ScrapyardTestResults.Sessions.txt` beside it.
+- A stop of the second session that saved no table to damage fails the run, with the whole
+  report. A third session that does not finish ends the run as `run failed`, and the output
+  says that the first two did finish. The latter was tried with a case that never ends.
+- The four passing runs with it took 272 to 289 s on the server.
