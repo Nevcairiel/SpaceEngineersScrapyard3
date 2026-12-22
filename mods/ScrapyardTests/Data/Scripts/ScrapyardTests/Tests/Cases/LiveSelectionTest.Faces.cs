@@ -112,7 +112,7 @@ namespace Scrapyard.Tests.Cases
             return scan.Hit.Min == cell ? null : "gave " + scan.Hit.Min;
         }
 
-        // The open leaf reaches 23 cm into the cell of a thin panel.
+        // The open leaf reaches into the cell of a thin panel. The aim is 12.5 cm in.
         private void CheckLeaf()
         {
             var grid = _grids["door"];

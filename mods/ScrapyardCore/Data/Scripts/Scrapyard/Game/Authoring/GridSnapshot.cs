@@ -112,9 +112,9 @@ namespace Scrapyard.Game.Authoring
             for (int i = 0; i < 8; i++) bounds.Include(Vector3D.Transform(local.GetCorner(i), transform));
         }
 
-        // The block that the game's welder would find: the cell 5 mm behind the surface
-        // or, if it is empty, the nearest occupied one around it. Main thread only, as
-        // FixTargetCube sorts in static lists.
+        // The cell rule of the game's welder: the cell 5 mm behind the surface or, if it
+        // is empty, the nearest occupied one around it. Main thread only, as FixTargetCube
+        // sorts in static lists.
         internal static IMySlimBlock BlockAt(IMyCubeGrid grid, List<IMySlimBlock> blocks, IHitInfo hit)
         {
             // Moving parts such as door leaves have a body of their own and can reach
