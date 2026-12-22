@@ -72,9 +72,16 @@ Inspect on the container tower in **SY11 Pick Check Local**.
   sheet. The copied `GroundOffset="-3.45"` equals the draft on show. A rover
   on terrain has four Terrain ticks. On a deck it has four Grid ticks, with
   the amber rectangle on the terrain below. The screenshots are in `Player`.
-- **Loot is next**, parts 4 and 5 of the sheet, see [the
-  plan](2026-12-21-phase-11-task-16-acceptance.md#ground-and-loot). The loot
-  rule set `LootTrial/Overlap` is installed.
+- **Loot passed** on 22 December 2026. Hendrik confirmed part 4 of the
+  sheet: Inspect, Preview, Overlaps, the rules of a spawned piece and when a
+  result ends. On the pasted crane `LootTrial/Overlap` gave one overlap from
+  rules 1 and 4. The spawned crane kept `ScrapyardExample/BasicLoot`. The
+  screenshots are in `Player`.
+- **Not explained on the HUD.** On a spawned piece the wheel offers other
+  sets, and the click then uses the piece's own without a word. Hendrik took
+  that for a fault at first. A line in the result is proposed, not decided.
+- **Part 5 is next**, Loot Inspect on the container tower in **SY11 Pick
+  Check Local**.
 
 ### 4. Pick timings and terminal reads
 
