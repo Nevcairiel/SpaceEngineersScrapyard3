@@ -90,22 +90,29 @@ namespace Scrapyard.UnitTests.Authoring
 
             var full = Measure(local, original, named, world);
             Assert.False(full.Check.Different);
+            if (parent) MeasureNext(local);
             var plain = Measure(local, copy, role, world);
             Assert.True(plain.Check.Suggestion);
             Assert.True(plain.Check.Turn > 1);
             Assert.Contains("axes differ by", _lines.Last());
+            if (parent) MeasureNext(local);
 
             var result = Measure(local, copy, named, world);
             Assert.False(result.Check.Warn);
             Assert.DoesNotContain("differ", _lines.Last());
             Same(def.Piece.Grids[0].ToPiece, result.Drawing.ToPiece);
             Same(full.Drawing.ToPiece, result.Drawing.ToPiece);
-            if (!parent)
-            {
-                Assert.Equal(3, _copies.Count);
-                Assert.NotEqual(_copies[0], _copies[1]);
-                Assert.Equal(_copies[0], _copies[2]);
-            }
+            if (parent) MeasureNext(local);
+            Assert.Equal(3, _copies.Count);
+            Assert.NotEqual(_copies[0], _copies[1]);
+            Assert.Equal(_copies[0], _copies[2]);
+        }
+
+        // Another build, to get a pin from the parent just measured.
+        private void MeasureNext(bool local)
+        {
+            _world.Target = SupportTests.Grid(30, 9);
+            if (local) Type("measure fixed"); else Deliver("measure fixed");
         }
 
         [Fact]
