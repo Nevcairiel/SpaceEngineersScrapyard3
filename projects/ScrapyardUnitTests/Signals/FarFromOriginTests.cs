@@ -45,9 +45,12 @@ namespace Scrapyard.UnitTests.Signals
             });
         }
 
-        [Fact]
-        public void AMarkerNearTheCameraIsDrawnAtItsPlace()
+        [Theory]
+        [InlineData(-20)]
+        [InlineData(20)]
+        public void AMarkerNearTheCameraIsDrawnAtItsPlace(double z)
         {
+            // Before the camera, then behind it, where an arrow at the edge points to it.
             FarRun.Check(run =>
             {
                 Vector3D eye = Place + run.By;
@@ -55,7 +58,7 @@ namespace Scrapyard.UnitTests.Signals
                 {
                     Body = eye, Camera = run.At("camera", Place), Forward = Vector3D.Forward, Right = Vector3D.Right, Up = Vector3D.Up, Size = new Vector2(3440, 1440)
                 };
-                var markers = new[] { new SignalMarker { Id = 1, Label = "Salvage", Colour = 0xffc341, Centre = run.At("centre", Place + new Vector3D(3, 1, -20)) } };
+                var markers = new[] { new SignalMarker { Id = 1, Label = "Salvage", Colour = 0xffc341, Centre = run.At("centre", Place + new Vector3D(3, 1, z)) } };
                 int drawn = 0;
                 new SignalView().Draw(0, 1, frame, new SignalDisplay(new SignalSettings()), markers, point => FarCamera.Project(eye, point), glyph =>
                 {

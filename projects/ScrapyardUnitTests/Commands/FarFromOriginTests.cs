@@ -35,20 +35,42 @@ namespace Scrapyard.UnitTests.Commands
             });
         }
 
-        [Fact]
-        public void TheClustersListedWithinADistance()
+        private static ClusterTable Table(Vector3D centre)
+        {
+            var table = new ClusterTable();
+            var plan = new ClusterPlan { Theme = new ThemeDef { Mod = "A", Id = "Farm" }, Site = centre, Centre = centre, Radius = 60 };
+            plan.Pieces.Add(new PlannedPiece { Structure = new StructureDef { Mod = "A", Id = "Barn" } });
+            table.Open(table.TakeId(), plan);
+            return table;
+        }
+
+        [Theory]
+        [InlineData(false, "1 live, 0 ended")]
+        [InlineData(true, "0 live, 1 ended")]
+        public void TheClustersListedWithinADistance(bool ended, string counted)
         {
             // The cluster is 2500 m away.
             FarRun.Check(run => run.AtTheLimit("listed", (side, more) =>
             {
-                var table = new ClusterTable();
-                Vector3D centre = run.At("centre", Place + new Vector3D(1500, 2000, 0) * side);
-                var plan = new ClusterPlan { Theme = new ThemeDef { Mod = "A", Id = "Farm" }, Site = centre, Centre = centre, Radius = 60 };
-                plan.Pieces.Add(new PlannedPiece { Structure = new StructureDef { Mod = "A", Id = "Barn" } });
-                table.Open(table.TakeId(), plan);
+                ClusterTable table = Table(run.At("centre", Place + new Vector3D(1500, 2000, 0) * side));
+                if (ended)
+                    table.Placed(table.Live[0].Id);
                 List<string> lines = ClusterList.Lines(table, run.At("admin", Place), new Vector3D(0, 0, 1), 2500 + more);
-                Assert.InRange(lines.Count, 1, 2);
-                return lines.Count == 2;
+                Assert.Equal(!ended && lines[0].StartsWith(counted) ? 2 : 1, lines.Count);
+                return lines[0].StartsWith(counted);
+            }));
+        }
+
+        [Fact]
+        public void TheDistanceToldOfACluster()
+        {
+            // Whole metres are told, so the cluster is 0.1 m on either side of 2500.5 m.
+            FarRun.Check(run => run.AtTheLimit("told", (side, more) =>
+            {
+                ClusterTable table = Table(run.At("centre", Place + new Vector3D(0.6, 0.8, 0) * (2500.5 + more) * side));
+                string line = ClusterList.Lines(table, run.At("admin", Place), new Vector3D(0, 0, 1), 3000)[1];
+                Assert.True(line.Contains("2500 m") || line.Contains("2501 m"), line);
+                return line.Contains("2501 m");
             }));
         }
     }

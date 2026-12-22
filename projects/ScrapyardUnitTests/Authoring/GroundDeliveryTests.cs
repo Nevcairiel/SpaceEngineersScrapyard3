@@ -26,6 +26,7 @@ namespace Scrapyard.UnitTests.Authoring
         private int _refs;
         private Action _onAccess, _duringFocus;
         private FakeTerrain _terrain = new FlatTerrain(10);
+        private Vector3D _planetCentre = new Vector3D(0, -60000, 0);
 
         private void Start(bool direct = false, SelectionService service = null)
         {
@@ -33,7 +34,7 @@ namespace Scrapyard.UnitTests.Authoring
             _direct = direct;
             _world.Parent = _world.Target;
             _world.Parent.Grids[0].Data.Static = _world.Parent.Grids[0].Data.Large = true;
-            var planet = new PlanetGround { Id = 91, Centre = new Vector3D(0, -60000, 0), Terrain = _terrain };
+            var planet = new PlanetGround { Id = 91, Centre = _planetCentre, Terrain = _terrain };
             _serviceGround = new GroundService(service ?? _service, _ => planet, new WorldSettings(), _world.Access.Connected)
             {
                 Fault = ex => throw ex

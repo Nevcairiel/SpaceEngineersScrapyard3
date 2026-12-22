@@ -107,9 +107,7 @@ namespace Scrapyard.UnitTests.Directing
                 }
                 else
                 {
-                    var plan = new ClusterPlan { Theme = new ThemeDef { Mod = "A", Id = "Farm" }, Site = centre, Centre = centre, Radius = radius };
-                    plan.Pieces.Add(new PlannedPiece { Structure = new StructureDef { Mod = "A", Id = "Barn" } });
-                    ClusterRecord record = table.Open(table.TakeId(), plan);
+                    ClusterRecord record = Open(table, centre, radius);
                     if (kind == "ended")
                         table.Placed(record.Id);
                     Assert.Equal(kind == "ended" ? 1 : 0, table.Ended.Count);
@@ -117,6 +115,13 @@ namespace Scrapyard.UnitTests.Directing
 
                 return new ClustersCheck(table, reservations, 0).Refuse(Candidate(run)) != null;
             }));
+        }
+
+        private static ClusterRecord Open(ClusterTable table, Vector3D centre, double radius)
+        {
+            var plan = new ClusterPlan { Theme = new ThemeDef { Mod = "A", Id = "Farm" }, Site = centre, Centre = centre, Radius = radius };
+            plan.Pieces.Add(new PlannedPiece { Structure = new StructureDef { Mod = "A", Id = "Barn" } });
+            return table.Open(table.TakeId(), plan);
         }
 
         private static SiteCandidate Candidate(FarRun run)
@@ -127,7 +132,16 @@ namespace Scrapyard.UnitTests.Directing
         [Fact]
         public void FromTheFirstEvaluationToTheLanding()
         {
-            FarRun.Check(run => new Flight(run).Fly());
+            FarRun.Check(run => new Flight(run, run.At("planet", Flight.Planet)).Fly());
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void WhetherTheAreaIsFull(bool byAJob)
+        {
+            // Where the planet's centre is changes nothing here, so it is no input.
+            FarRun.Check(run => run.AtTheLimit("full", (side, more) => new Flight(run, Flight.Planet + run.By).AreaIsFull(byAJob, side, more)));
         }
 
         // A director over planet A alone, moved with the run.
@@ -135,7 +149,9 @@ namespace Scrapyard.UnitTests.Directing
         {
             private readonly FarRun _run;
 
-            public Flight(FarRun run)
+            public static Vector3D Planet => CentreA;
+
+            public Flight(FarRun run, Vector3D centre)
             {
                 _run = run;
                 _camp.Slots.Add(PlanContent.Slot("Hut", PlanContent.Scatter(20, 30)));
@@ -143,7 +159,7 @@ namespace Scrapyard.UnitTests.Directing
                 _world.Planets[1] = new PlanetGround
                 {
                     Id = 1,
-                    Centre = run.At("planet", CentreA),
+                    Centre = centre,
                     Radius = RadiusA,
                     Info = PlanContent.EarthLike,
                     Terrain = new MovedTerrain(_terrainA, run.By) { Given = point => run.At("ground", point) }
@@ -171,6 +187,28 @@ namespace Scrapyard.UnitTests.Directing
                 _run.Exact("outcome", record.Outcome);
                 _run.Exact("first used", record.FirstUsed);
                 _run.Place("travel point", record.Point);
+            }
+
+            // The other cluster, or the job of the other player, is 0.1 m within the area's
+            // radius of the ground under the player or 0.1 m outside.
+            public bool AreaIsFull(bool byAJob, int side, double more)
+            {
+                _settings.MaxClustersPerArea = 1;
+                _settings.MaxSpawnsInFlight = 5;
+                Vector3D here = Ground(0), there = Ground(3000 * side);
+                _settings.AreaRadius = Vector3D.Distance(here, there) + more;
+                if (byAJob)
+                    Put(Player(1, _run.At("other player", there)));
+                else
+                    Open(_table, _run.At("cluster", there), 60);
+                Put(Player(2, _run.At("player", here)));
+                TickUntil(() => Rec(2) != null && (Rec(2).Outcome != null || JobOf(2) != null));
+                return Rec(2).Outcome == "the area is full (1 of 1)";
+            }
+
+            private static Vector3D Ground(double metres)
+            {
+                return CentreA + Vector3D.Normalize(OnA(metres) - CentreA) * RadiusA;
             }
         }
     }

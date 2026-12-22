@@ -38,11 +38,8 @@ namespace Scrapyard.UnitTests.Planning
                 var terrain = new MovedTerrain(Ground(ground), run.By) { Given = point => run.At("ground", point) };
                 PlanJob job = PlanRun.ToEnd(rolled, terrain, run.At("site", new Vector3D(0, 300, 0)));
 
-                run.Exact("state", job.State);
+                Assert.Equal(PlanState.Planned, job.State);
                 run.Exact("samples", job.Samples);
-                if (job.State != PlanState.Planned)
-                    return;
-
                 run.Place("site", job.Plan.Site);
                 run.Place("centre", job.Plan.Centre);
                 run.Direction("up", job.Plan.Up);

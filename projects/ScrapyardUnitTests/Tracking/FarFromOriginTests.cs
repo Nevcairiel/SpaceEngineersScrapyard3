@@ -21,8 +21,10 @@ namespace Scrapyard.UnitTests.Tracking
             return record;
         }
 
-        [Fact]
-        public void TheClustersWithinADistanceAreCounted()
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void TheClustersWithinADistanceAreCounted(bool ended)
         {
             FarRun.Check(run =>
             {
@@ -30,12 +32,18 @@ namespace Scrapyard.UnitTests.Tracking
                 // and a rounded centre is on one side of its limit or the other.
                 var table = new ClusterTable();
                 Vector3D away = new Vector3D(1500, 2000, 0);
-                Open(table, run.At("site", Point), run.At("centre there", Point + away));
-                Open(table, run.At("site", Point), run.At("centre here", Point - away));
+                ClusterRecord there = Open(table, Point, run.At("centre there", Point + away));
+                ClusterRecord here = Open(table, Point, run.At("centre here", Point - away));
+                if (ended)
+                {
+                    table.Remove(there.Id);
+                    table.Remove(here.Id);
+                }
+
+                Assert.Equal(ended ? 2 : 0, table.Ended.Count);
                 Vector3D point = run.At("point", Point);
                 run.Exact("within 0.1 m less", table.CountNear(point, 2499.9));
                 run.Exact("within 0.1 m more", table.CountNear(point, 2500.1));
-                run.Place("site", table.Live[0].Site);
             });
         }
 

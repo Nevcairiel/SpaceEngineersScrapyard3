@@ -22,6 +22,8 @@ namespace Scrapyard.UnitTests.Authoring
         private void InspectAndDraw(FarRun run)
         {
             _terrain = new MovedTerrain(new FlatTerrain(FarPlace.Y), run.By) { Given = point => run.At("ground", point) };
+            // Only a place next to it is refused, so a rounding does not show and it is no input.
+            _planetCentre += FarPlace + run.By;
             SixWheels(place: world => run.At("grids", world * MatrixD.CreateTranslation(FarPlace)));
 
             GroundReply reply = Draft.Snapshot;
@@ -41,21 +43,37 @@ namespace Scrapyard.UnitTests.Authoring
             }
 
             Vector3D near = FarPlace + new Vector3D(1, 1, 20), eye = near + run.By;
-            var canvas = new SurfaceCanvas { Projection = point => FarCamera.Project(eye, point) };
+            SurfaceCanvas whole = Draw(run, 0.05, near);
+            Assert.NotEmpty(whole.Edges);
+            Assert.NotEmpty(whole.Labels);
+            // Each point is 0.1 m behind the near plane, then before it, where it is not drawn.
+            for (int i = 0; i < reply.Trace.Count; i++)
+            {
+                double depth = eye.Z - reply.Trace.Points[i].Z;
+                Draw(run, depth - 0.1, near);
+                Draw(run, depth + 0.1, near);
+            }
+        }
+
+        private SurfaceCanvas Draw(FarRun run, double plane, Vector3D near)
+        {
+            Vector3D eye = near + run.By;
+            var canvas = new SurfaceCanvas { Near = plane, Projection = point => FarCamera.Project(eye, point) };
             new GroundView().Draw(canvas, Draft, new Vector2(1920, 1080), Vector2.Zero, run.At("camera", near), Vector3D.Forward, default, default, default);
-            Assert.NotEmpty(canvas.Edges);
-            Assert.NotEmpty(canvas.Labels);
+            run.Exact("strokes", canvas.Lines.Count);
             foreach (GroundEdge edge in canvas.Edges)
             {
                 run.Exact("edge", edge.Kind);
                 run.Place("edge start", edge.Start);
                 run.Place("edge end", edge.End);
-                run.Distance("depth", edge.StartDepth);
+                run.Distance("start depth", edge.StartDepth);
+                run.Distance("end depth", edge.EndDepth);
                 run.Exact("pixels", Math.Round(edge.A.X) + " " + Math.Round(edge.A.Y) + " " + Math.Round(edge.B.X) + " " + Math.Round(edge.B.Y));
             }
 
             foreach (var label in canvas.Labels)
                 run.Exact("label", label.Text + " " + Math.Round(label.At.X) + " " + Math.Round(label.At.Y));
+            return canvas;
         }
     }
 }

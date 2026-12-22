@@ -51,14 +51,24 @@ namespace Scrapyard.UnitTests.Authoring
 
         // --- support ----------------------------------------------------------------------------
 
-        [Fact]
-        public void TheSupportUnderAGrid()
+        // Here a rounding lifts the underside by almost half a metre, more than the low corners
+        // of a tilted block differ.
+        private static readonly Vector3D Resting = Place + new Vector3D(0, 0.4, 0);
+
+        // Tilted, each place on the grid has a depth of its own. Under a single block every
+        // place is probed, not only the lowest ones.
+        [Theory]
+        [InlineData(4, 0, 0)]
+        [InlineData(4, 0.1, 0.07)]
+        [InlineData(1, 0.1, 0.07)]
+        public void TheSupportUnderAGrid(int width, double roll, double pitch)
         {
+            MatrixD tilt = MatrixD.CreateRotationZ(roll) * MatrixD.CreateRotationX(pitch);
             FarRun.Check(run =>
             {
-                LiveGroup group = SupportTests.Grid(5);
-                group.Grids[0].World = run.At("grid", MatrixD.CreateTranslation(Place));
-                var deck = new Deck(run, group.Hit);
+                LiveGroup group = SupportTests.Grid(5, width);
+                group.Grids[0].World = run.At("grid", tilt * MatrixD.CreateTranslation(Resting));
+                var deck = new Deck(run, group.Hit, tilt.Up);
                 Support support = Support.Read(group, Vector3D.Down, deck);
                 Assert.Equal(SupportKind.Floor, support.Kind);
                 run.Exact("counts", support.Samples + " " + support.Casts + " " + support.Floor + " " + support.Misses);
@@ -69,31 +79,33 @@ namespace Scrapyard.UnitTests.Authoring
             });
         }
 
-        // The grid's underside and the deck it rests on, level at one height, wherever the
-        // engine casts. Notes where each cast starts: on a level deck nothing else shows it.
+        // The grid's underside and the deck it rests on, in one plane, wherever the engine
+        // casts. Notes where each cast starts: on a level deck nothing else shows it.
         private sealed class Deck : ISupportRays
         {
             private readonly FarRun _run;
             private readonly long _grid;
+            private readonly Vector3D _up;
             public BoundingBoxD Bounds;
 
-            public Deck(FarRun run, long grid)
+            public Deck(FarRun run, long grid, Vector3D up)
             {
                 _run = run;
                 _grid = grid;
+                _up = up;
             }
 
             public void Cast(Vector3D start, Vector3D end, List<SurfaceHit> hits)
             {
                 bool up = start.Y < end.Y;
-                double level = Place.Y - 0.25 + _run.By.Y;
+                Vector3D underside = Resting + _run.By - _up * 0.25;
                 _run.Place("cast", start);
-                double fraction = (level - start.Y) / (end.Y - start.Y);
+                double fraction = Vector3D.Dot(underside - start, _up) / Vector3D.Dot(end - start, _up);
                 if (fraction < 0 || fraction > 1)
                     return;
                 hits.Add(new SurfaceHit
                 {
-                    Kind = SurfaceKind.Grid, Id = up ? _grid : 9, Fraction = fraction, Normal = up ? Vector3D.Down : Vector3D.Up,
+                    Kind = SurfaceKind.Grid, Id = up ? _grid : 9, Fraction = fraction, Normal = up ? -_up : _up,
                     Point = start + (end - start) * fraction
                 });
             }
