@@ -38,7 +38,9 @@ namespace Scrapyard.Tests.Cases
         // dumpster could reach while it is watched.
         private const double Height = 300;
 
-        private const double MostHeldOff = 0.001;
+        // One tick's fall from rest is 3 mm. Without the hold taking its speed it would fall
+        // farther with every tick between two updates.
+        private const double MostHeldOff = 0.01;
         private const double LeastFallen = 1;
 
         private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
@@ -168,12 +170,13 @@ namespace Scrapyard.Tests.Cases
 
             IMyCubeGrid grid = Mine()[0];
 
-            // Each update of the runner puts the grid back once and counts one tick.
+            // Each update of the runner puts the grid back once and counts one tick. Measured
+            // before it, with what the grid moved since the last.
             double farthest = 0;
             for (int held = 1; held <= HoldTicks; held++)
             {
-                Step();
                 farthest = Math.Max(farthest, Vector3D.Distance(grid.WorldMatrix.Translation, place));
+                Step();
                 if (Warnings().Count > 0)
                 {
                     yield return "the hold let go in its tick " + held + " of " + HoldTicks + ": " + Warnings()[0];

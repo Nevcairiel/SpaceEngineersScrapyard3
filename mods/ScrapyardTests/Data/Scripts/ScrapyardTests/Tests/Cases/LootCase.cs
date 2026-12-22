@@ -184,7 +184,7 @@ namespace Scrapyard.Tests.Cases
             {
                 if (tick() - start > MostTicksToSpawn)
                 {
-                    yield return "the hangar's job has not ended after " + MostTicksToSpawn + " ticks: " + job.State + " (" + string.Join("; ", job.Failures) + ")";
+                    yield return "the job of '" + piece.Structure.Prefab + "' has not ended after " + MostTicksToSpawn + " ticks: " + job.State + " (" + string.Join("; ", job.Failures) + ")";
                     yield break;
                 }
 
@@ -196,7 +196,7 @@ namespace Scrapyard.Tests.Cases
             ClusterRecord record = table.Cluster(job.Cluster);
             if (job.State != SpawnState.Done || record == null)
             {
-                yield return "the hangar's job is " + job.State + " (" + string.Join("; ", job.Failures) + "), its record " + (record == null ? "is not there" : "is");
+                yield return "the job of '" + piece.Structure.Prefab + "' is " + job.State + " (" + string.Join("; ", job.Failures) + "), its record " + (record == null ? "is not there" : "is");
                 yield break;
             }
 
