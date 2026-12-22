@@ -8023,6 +8023,33 @@ The probe is in `..\SY-Phase11-Work\Task16\BlockPicking`, its results in
 `evidence`: `probe3.txt` before, `rule-final.txt` now and `rule1.txt` with
 the refusal near wheels.
 
+### Grids out of range of the player
+
+A dedicated client only has the grids within the sync distance, 3 km in the
+test world. The first dedicated run on 22 December 2026 showed two faults on
+core `63e4d7d`. Ground called a grid out of range "Moved or stale", and
+Measure wrote "preview unavailable" near the middle of the screen. The
+[plan](plans/2026-12-22-phase-11-range-notices.md) lists every other place
+that shows a status text. None of them had to change.
+
+- **Ground.** `GroundClient.OutOfRange` asks the reader for each member of
+  the trial when the panel is drawn, so nothing has to be kept in step. It
+  applies to guests only. A host has every grid, so there a missing one is
+  gone. Disabled physics or a removed wheel still read "Moved or stale".
+- **Measure.** `MeasureView.Outlines` prepares the outlines as `Draw` does,
+  and the panel shows the result right before they are drawn. The server
+  watches only the parent, so a deleted child looks the same as one out of
+  range. The line says "out of range or gone" for that reason.
+- **Text column.** `PreviewLayout` still has its own text for the case that
+  the panel does not fit the window. With a panel it writes only the tags,
+  and these may now use the room beside and below the panel.
+- **Panel rows.** The Measure panel holds 13 rows instead of 8. A crowded one
+  now also shows references and the offset it had to leave out before.
+
+The changes are in `d2f6b51` and `8611a7f`. 5,204 unit tests and all 47 cases
+of the full suite passed on `979c636`. The suite draws nothing, so only unit
+tests and players can check the texts.
+
 ## Testing and tooling (design §13a)
 
 - The game's editor link: `VRage.Game.SessionComponents.MySessionComponentExtDebug` listens on

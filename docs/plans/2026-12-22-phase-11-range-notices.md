@@ -66,9 +66,10 @@ crowded panel leaves out today.
 `MeasureView` returns the state of each role: shown, hidden or no data. No
 data comes from the role itself, as the view is not active then. For the rest
 it prepares the outline as `Draw` does. A role with data whose view is not
-active yet, between a reply and the next update, gives no line. `ToolHud` passes the states to `MeasureLayout`, which adds them to
-the values that rebuild the panel. `ToolHud.Draw` runs right before the
-outlines are drawn, so both agree in one frame.
+active yet, between a reply and the next update, gives no line. `ToolHud`
+passes the states to `MeasureLayout`, which adds them to the values that
+rebuild the panel. `ToolHud.Draw` runs right before the outlines are drawn,
+so both agree in one frame.
 
 With the panel open, `DrawDetails` draws nothing. The projected tags no longer
 keep room for these lines, neither in the old column nor below the panel, so a

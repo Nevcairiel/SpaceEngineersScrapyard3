@@ -19,7 +19,7 @@ in `ef393a3`. Test in this order:
 | 2 | [Cockpit and camera picks](#2-cockpit-and-camera-picks) | **SY11 Pin Precision Local** | Passed on 22 December 2026 |
 | 3 | [Display, input, Ground and Loot](#3-display-input-ground-and-loot) | **SY11 Project Review Local** | Passed on 22 December 2026 |
 | 4 | [Pick timings and terminal reads](#4-pick-timings-and-terminal-reads) | **SY11 Pick Timing Local**, **SY11 Pick Check Local**, **SY11 Project Review Local** | Passed on 22 December 2026 |
-| 5 | [Dedicated run, final suite](#5-what-opus-prepares-next) | Separate | Dedicated run ready, final suite after it |
+| 5 | [Dedicated run, final suite](#5-what-opus-prepares-next) | Separate | Run 1 of 8 passed, final suite after the last one |
 
 ### 1. Copied hangar
 
@@ -141,10 +141,23 @@ Every pick on a station with 1,152 terminal blocks lengthened a frame, by
   269 of 269 core and 21 of 21 example files, none extra. A protected start
   verified `127.0.0.1:27017` before the password was removed. The original
   configuration is restored after every run.
-- **Next:** the [dedicated walkthrough](2026-12-21-phase-11-task-16-acceptance.md#dedicated-walkthrough-with-one-account)
-  in eight short runs. Hendrik's steps are in `Player-checks.md` in
+- **Run 1 passed** on 22 December 2026, with two display faults for grids
+  out of range. Its evidence is in `walk1-evidence` in the same folder.
+- **Both faults are fixed** by the [range notices](2026-12-22-phase-11-range-notices.md),
+  see the [notes](../Scrapyard-Implementation-Notes.md#grids-out-of-range-of-the-player).
+  5,204 unit tests passed. `RN-suite` on `979c636` ended with
+  `NEXT passed=41 failed=0` (run `2026-12-22T10:29:52.2182166Z`) and
+  `DONE passed=47 failed=0` (run `2026-12-22T10:33:31.2938367Z`), without a
+  Scrapyard error in the Keen log. Opus and Fable reviewed the plan. A fresh
+  Opus reviewer read the code and approved it.
+- **Open for the new core `979c636`:** the steps in `Offline-check.md`, for
+  which it is installed in **SY11 Project Review Local**, Hendrik's approval
+  for one more upload, and run 6, which also repeats the check out of range.
+- **Next:** runs 2 to 5, 7 and 8 on core `63e4d7d`, which do not depend on the
+  fix. They belong to the [dedicated walkthrough](2026-12-21-phase-11-task-16-acceptance.md#dedicated-walkthrough-with-one-account)
+  of eight short runs. Hendrik's steps are in `Player-checks.md` in
   `..\SY-Phase11-Work\Task16\Dedicated`, the server helper is `Server.ps1`
-  there. Check the client's files after the first join.
+  there.
 - **Live demotion has a control.** Torch's window has Promote and Demote
   buttons. They refuse an Owner, and the game makes an Owner of every admin
   in the server configuration. **SY11 Walk Role** therefore keeps the admin

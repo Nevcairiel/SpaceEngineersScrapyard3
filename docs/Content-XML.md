@@ -156,6 +156,11 @@ Put the meter away to hide its controls. The upper-right details panel
 stays in place with the same names, warnings and remaining preview time.
 You can also use chat alone to show the panel.
 
+An amber line below a name tells you about its outline. On a server,
+**Outline hidden · out of range or gone** appears when you are too far
+away from the grid. The outline returns when you do. **Moving snapshot**
+means the grid was moving when you picked it.
+
 With a parent selected in Measure, **Shift + RMB** cycles the next
 placement. Read **AUTO**, **FIXED** or **GROUND** at the right of
 the heading. The details panel still shows the last result.
@@ -273,6 +278,10 @@ movements can invalidate the preview with the handbrake on. Let the
 rover settle, then left-click to refresh. Check the new preview before
 copying. If the warning returns, Ground may be unable to keep that
 rover selected long enough to copy an offset.
+
+**Out of range** appears on a server when you are too far away from the
+grid. The trial and its draft stay. Return and left-click to refresh, or
+right-click to clear the trial.
 
 A wheel can turn at a fixed hub, but the square cells of a pasted
 wheel can change the measured bounds. A moving deck can hide
