@@ -626,7 +626,7 @@ namespace Scrapyard.UnitTests.Authoring
             MeasurePanel.Strip(strip, _tool.Child, false, _tool.Placement, _client.Pending);
             Assert.Equal("No parent", strip.Rows[1].Label);
             Assert.Equal("[RMB] Parent", strip.Rows[1].Text);
-            MeasurePanel.Populate(strip, null, null, needsParent: true);
+            MeasurePanel.Populate(strip, null, null, child: true);
             Assert.Equal("Select a parent first.", strip.Rows[0].Text);
             Press(Right);
             Assert.False(_tool.Child);

@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Scrapyard.Engine.Authoring;
 using Scrapyard.Engine.Content.Definitions;
+using Scrapyard.Engine.Hud;
 using Scrapyard.Engine.Prefabs;
 using Scrapyard.UnitTests.Prefabs;
 using VRageMath;
@@ -353,6 +355,106 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Equal(Fence, _client.Last.Measured.Key);
             Assert.Equal(PinMode.Fixed, _client.Last.Values.Mode);
             Assert.Equal(MeasureReason.Explicit, _client.Last.Reason);
+        }
+
+        // --- the panel ---------------------------------------------------------------------------
+
+        private static string[] Shown(PanelLayout panel) =>
+            panel.Rows.Where(r => r.Visible).Select(r => r.Fitted).ToArray();
+
+        // A parent and a child that both carry a suggestion.
+        private void BothSuggest()
+        {
+            Begin(true, parent: true);
+            Suggest();
+            Assert.Equal(Fence, _client.Last.From.Check.Hint);
+        }
+
+        [Fact]
+        public void AdviceNamesTheControlOfTheModeTheToolIsIn()
+        {
+            BothSuggest();
+            var layout = new MeasureLayout((s, f) => new Vector2(s.Length * 13, 37) * f);
+            string[] Lines(bool equipped)
+            {
+                layout.Prepare(new Vector2(1920, 1080), default, _client, _tool, equipped);
+                Assert.True(layout.ShowDetails);
+                return Shown(layout.Details).Where(l => l.StartsWith("Axes")).ToArray();
+            }
+            Assert.Equal(new[] { "Axes 90 deg. [RMB] Correct the parent", "Axes 90 deg. [Shift + LMB] Use Fence 01" }, Lines(true));
+            Press(Right);
+            Assert.Equal(new[] { "Axes 90 deg. [Shift + LMB] Use Fence 01", "Axes 90 deg. [RMB] Correct the child" }, Lines(true));
+            Assert.Equal(new[] { "Axes 90 deg. Try /sy measure parent as", "Axes 90 deg. Try /sy measure as" }, Lines(false));
+            Press(Right);
+            Click(ShiftLeft);
+            Assert.Equal(new[] { "Axes 90 deg. [RMB] Correct the parent" }, Lines(true));
+        }
+
+        [Theory]
+        [InlineData(1.0, 0, "Pivot 1 m. ", "Pivot 1 m. ")]
+        [InlineData(0, 0.5, "Lift 0.5 m. ", "Lift 0.5 m. ")]
+        [InlineData(0, 0, "Check the child. ", "")]
+        public void EveryDifferenceTakesTheSameEndings(double metres, double lift, string own, string other)
+        {
+            BothSuggest();
+            var check = _client.Last.Measured.Check;
+            check.Turn = 0;
+            check.Metres = metres;
+            check.Lift = lift;
+            check.Unknown = metres == 0 && lift == 0;
+            Assert.Contains(own + "[Shift + LMB] Use Fence 01", Shown(FitMeasurement(1920, 1080, child: true)));
+            Assert.Contains(other + "[RMB] Correct the child", Shown(FitMeasurement(1920, 1080, child: false)));
+        }
+
+        [Theory]
+        [InlineData(1920, 1080, true)]
+        [InlineData(1920, 1080, false)]
+        [InlineData(3440, 1440, true)]
+        [InlineData(3440, 1440, false)]
+        public void AdviceWithEveryWarningFitsInBothModes(int width, int height, bool child)
+        {
+            BothSuggest();
+            foreach (var role in new[] { _client.From, _client.Last.Measured })
+            {
+                role.Problem = FrameProblem.Controls;
+                role.Check.Groups = 2;
+            }
+            var lines = Shown(FitMeasurement(width, height, child));
+            Assert.Contains("Groups respawn. Axes 90 deg. [Shift + LMB] Use Fence 01", lines);
+            Assert.Contains("Groups respawn. Axes 90 deg. [RMB] Correct the " + (child ? "parent" : "child"), lines);
+        }
+
+        [Theory]
+        [InlineData(1920, 1080)]
+        [InlineData(3440, 1440)]
+        public void ARefusalIsReadableBelowTheKeptResult(int width, int height)
+        {
+            BothSuggest();
+            _world.Target = Paste(12);
+            Click(ShiftLeft);
+            float scale = height / 1080f;
+            var layout = new MeasureLayout((s, f) => new Vector2(s.Length * 13, 37) * (f * scale));
+            layout.Prepare(new Vector2(width, height), default, _client, _tool, true);
+            Assert.True(layout.ShowStrip && layout.ShowDetails && layout.ShowFeedback);
+            Assert.Equal("Different grid. Aim at the same one or release Shift.", string.Join(" ", Shown(layout.Feedback)));
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void ALongNameIsShortenedInsideTheAdvice(bool groups)
+        {
+            BothSuggest();
+            var check = _client.Last.Measured.Check;
+            check.Hint = "A/" + new string('x', 120) + "Fence 01";
+            if (groups)
+            {
+                _client.Last.Measured.Problem = FrameProblem.Controls;
+                check.Groups = 2;
+            }
+            var line = Assert.Single(Shown(FitMeasurement(1920, 1080, child: true)), l => l.Contains("[Shift + LMB]"));
+            Assert.Contains("[Shift + LMB] Use x", line);
+            Assert.EndsWith("\u2026ce 01", line);
         }
 
         [Fact]

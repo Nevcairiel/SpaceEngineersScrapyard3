@@ -63,7 +63,7 @@ namespace Scrapyard.UnitTests.Authoring
             MeasurePanel.Strip(strip, true, false, MeasureAction.Auto, ToolPending.None);
             Assert.Equal(Warning, strip.Rows[1].Accent);
             Assert.Null(strip.Rows[1].Bar);
-            MeasurePanel.Populate(strip, null, null, needsParent: true);
+            MeasurePanel.Populate(strip, null, null, child: true);
             Assert.Equal(Text, strip.Rows[0].Colour);
             MeasurePanel.Populate(strip, null, null, uncertain: true);
             Assert.Equal(Warning, strip.Rows[0].Colour);

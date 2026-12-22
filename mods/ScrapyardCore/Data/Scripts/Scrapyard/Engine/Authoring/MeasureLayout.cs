@@ -50,7 +50,7 @@ namespace Scrapyard.Engine.Authoring
                 _busy = tool.Busy;
                 _switching = tool.Switching;
                 _stripWidth = width;
-                MeasurePanel.Populate(Details, from, last, equipped && client.Uncertain, equipped && tool.Child);
+                MeasurePanel.Populate(Details, from, last, equipped && client.Uncertain, equipped ? tool.Child : (bool?)null);
                 _from = from;
                 _last = last;
                 _child = tool.Child;

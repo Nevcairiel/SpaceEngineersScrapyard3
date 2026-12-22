@@ -44,10 +44,12 @@ namespace Scrapyard.Engine.Authoring
         }
 
         private static void Role(PanelLayout rows, string label, Color colour, MeasureRole role, string name, string reference,
-            MeasureResult pair = null)
+            bool? child, MeasureResult pair = null)
         {
             bool groups = role.Notice == FrameNotice.OtherGroupsRespawn || role.Check?.Groups > 1;
-            var advice = role.Check?.Advice(pair);
+            var advice = role.Check?.Advice(pair, child);
+            // Only the name of a definition may be shortened.
+            int tail = role.Check?.Suggestion == true && child == (pair != null) ? 5 : -1;
             bool named = role.Source == FrameSource.LiveOverride;
             // Keep the frame key beside the name when both warning lines are needed.
             bool compact = named && (groups && (advice != null || role.FrameIssue) || role.FrameIssue && advice != null);
@@ -68,11 +70,11 @@ namespace Scrapyard.Engine.Authoring
                 rows.Add("Owner", MeterColours.Warning, role.Owner, MeterColours.Text, .7f,
                     suffix: Math.Min(8, role.Owner.Length - 1), bar: MeterColours.Warning);
             if (groups && role.FrameIssue && advice != null)
-                rows.Message("Groups respawn. " + advice, MeterColours.Warning, .52f);
+                rows.Message("Groups respawn. " + advice, MeterColours.Warning, .52f, suffix: tail);
             else
             {
                 if (groups) rows.Message("Other groups respawn. Avoid duplicate slots.", MeterColours.Warning);
-                if (advice != null) rows.Message(advice, MeterColours.Warning);
+                if (advice != null) rows.Message(advice, MeterColours.Warning, suffix: tail);
             }
             if (role.FrameIssue) rows.Message(role.FrameAdvice, MeterColours.Warning);
             if (named && !compact)
@@ -82,20 +84,21 @@ namespace Scrapyard.Engine.Authoring
         private static string Metres(double n) =>
             (Math.Abs(n) < .005 ? 0 : n).ToString("+0.00;-0.00;0.00", CultureInfo.InvariantCulture);
 
+        // child is the mode of the tool in hand, or null without it.
         public static void Populate(PanelLayout rows, MeasureRole from, MeasureResult last,
-            bool uncertain = false, bool needsParent = false)
+            bool uncertain = false, bool? child = null)
         {
             rows.Clear();
             if (from == null)
             {
                 if (uncertain) rows.Message("Select a parent or use /sy measure clear", MeterColours.Warning);
-                else if (needsParent) rows.Add(null, MeterColours.Text, "Select a parent first.", MeterColours.Text, .72f);
+                else if (child == true) rows.Add(null, MeterColours.Text, "Select a parent first.", MeterColours.Text, .72f);
             }
             else
             {
                 var names = MeasureText.Names(from, last?.Measured);
-                Role(rows, "Parent", MeterColours.Parent, from, names[0], names[1]);
-                if (last != null) Role(rows, "Measured", MeterColours.Measured, last.Measured, names[2], names[3], last);
+                Role(rows, "Parent", MeterColours.Parent, from, names[0], names[1], child);
+                if (last != null) Role(rows, "Measured", MeterColours.Measured, last.Measured, names[2], names[3], child, last);
                 if (from.Part || last?.Measured.Part == true)
                     rows.Message("Measure only. Split the prefab and remeasure.", MeterColours.Warning);
                 if (last != null)

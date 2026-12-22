@@ -52,7 +52,8 @@ namespace Scrapyard.Engine.Authoring
         // Compact HUD advice. The full command, including a quoted ID when
         // possible, still goes through MeasureText for a typed request.
         // The pair is given for its child, which can be measured again right away.
-        internal string Advice(MeasureResult pair = null)
+        // With the tool in hand, child is its mode and the advice names the control to use.
+        internal string Advice(MeasureResult pair = null, bool? child = null)
         {
             string difference = null;
             if (Turn > Direction)
@@ -60,7 +61,13 @@ namespace Scrapyard.Engine.Authoring
             else if (Metres > Distance) difference = "Pivot " + Metres.ToString("G4", CultureInfo.InvariantCulture) + " m";
             else if (Lift > Distance) difference = "Lift " + Lift.ToString("G4", CultureInfo.InvariantCulture) + " m";
             if (Suggestion)
-                return (difference ?? (pair == null ? "Check the parent" : "Check the child")) + ". Try " + MeasureText.Retry(pair);
+            {
+                string role = pair == null ? "parent" : "child";
+                if (child.HasValue && child != (pair != null))
+                    return (difference == null ? "" : difference + ". ") + "[RMB] Correct the " + role;
+                return (difference ?? "Check the " + role) + ". " + (child.HasValue ?
+                    "[Shift + LMB] Use " + LivePiece.Label(ContentIds.IdOf(Hint)) : "Try " + MeasureText.Retry(pair));
+            }
             if (difference != null) return difference + " off. Check a tracked copy.";
             if (Unknown) return "Frame unknown. Check a tracked copy.";
             return Groups > 1 ? null : Summary();
