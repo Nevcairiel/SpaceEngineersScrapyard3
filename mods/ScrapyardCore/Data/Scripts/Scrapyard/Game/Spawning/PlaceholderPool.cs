@@ -15,15 +15,23 @@ namespace Scrapyard.Game.Spawning
         /// <summary>How many placeholders the core mod ships, and so how many pieces can be in creation at once.</summary>
         public const int Count = 30;
 
+        private readonly string[] _names = new string[Count];
         private readonly MyPrefabDefinition[] _placeholders = new MyPrefabDefinition[Count];
         private readonly bool[] _taken = new bool[Count];
 
         /// <summary>Finds the placeholder prefabs among the game's definitions.</summary>
         public PlaceholderPool()
+            : this(NameOf)
+        {
+        }
+
+        /// <summary>With placeholders of other names, by index. For the in-game tests.</summary>
+        internal PlaceholderPool(Func<int, string> nameOf)
         {
             for (int i = 0; i < Count; i++)
             {
-                _placeholders[i] = MyDefinitionManager.Static.GetPrefabDefinition(NameOf(i));
+                _names[i] = nameOf(i);
+                _placeholders[i] = MyDefinitionManager.Static.GetPrefabDefinition(_names[i]);
                 if (_placeholders[i] == null)
                     Missing++;
             }
@@ -71,7 +79,7 @@ namespace Scrapyard.Game.Spawning
                 // The definition keeps this very array; the game copies each grid when it spawns.
                 _placeholders[i].InitLazy(new MyObjectBuilder_PrefabDefinition { CubeGrids = grids });
                 _taken[i] = true;
-                return NameOf(i);
+                return _names[i];
             }
 
             return null;
@@ -88,7 +96,7 @@ namespace Scrapyard.Game.Spawning
         {
             for (int i = 0; i < Count; i++)
             {
-                if (!_taken[i] || NameOf(i) != name)
+                if (!_taken[i] || _names[i] != name)
                     continue;
 
                 // Free first: should the unload throw, a placeholder the game still holds as

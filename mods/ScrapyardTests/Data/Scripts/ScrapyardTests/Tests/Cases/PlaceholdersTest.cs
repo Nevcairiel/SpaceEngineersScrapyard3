@@ -2,10 +2,14 @@ using System.Collections.Generic;
 using Sandbox.Common.ObjectBuilders;
 using Sandbox.Definitions;
 using Scrapyard.Engine.Content.Definitions;
+using Scrapyard.Engine.Planning;
 using Scrapyard.Engine.Prefabs;
+using Scrapyard.Engine.Spawning;
+using Scrapyard.Engine.Tracking;
 using Scrapyard.Game;
 using Scrapyard.Game.Prefabs;
 using Scrapyard.Game.Spawning;
+using Scrapyard.Game.Tracking;
 using VRage.Game;
 
 namespace Scrapyard.Tests.Cases
@@ -72,7 +76,7 @@ namespace Scrapyard.Tests.Cases
                 }
             }
 
-            return CheckPool(last.Grids);
+            return CheckPool(last.Grids) ?? CheckNoPool(last.Grids);
         }
 
         private static StructureDef Structure(string prefab)
@@ -284,6 +288,31 @@ namespace Scrapyard.Tests.Cases
                 return "the changed build has " + built.Grids.Length + " grids, expected " + next + (emptied >= 0 ? " without the emptied one" : "");
             if (built.Reference != reference)
                 return "the changed build's reference grid is " + built.Reference + ", expected " + reference;
+            return null;
+        }
+
+        // Without a single placeholder a piece fails at once and says why; it would wait for ever.
+        private static string CheckNoPool(MyObjectBuilder_CubeGrid[] grids)
+        {
+            var pool = new PlaceholderPool(i => "Scrapyard no such placeholder " + i);
+            if (pool.Missing != PlaceholderPool.Count || pool.Free != 0)
+                return "a pool without prefabs misses " + pool.Missing + " and has " + pool.Free + " free";
+            if (pool.Take(grids) != null)
+                return "a pool without prefabs gave a placeholder";
+
+            var tracker = new ClusterTracker(new ClusterTable(), id => false);
+            try
+            {
+                var factory = new PieceFactory(ScrapyardSession.Prefabs, pool, tracker);
+                IPieceHandle piece = factory.Start(new PlannedPiece { Structure = Structure(Prefabs[0]), World = VRageMath.MatrixD.Identity }, 0, new PieceTag());
+                if (piece.Progress != PieceProgress.Failed || piece.Failure != "the engine's placeholder prefabs are missing, so nothing can be spawned")
+                    return "a piece without placeholders is " + piece.Progress + ": " + piece.Failure;
+            }
+            finally
+            {
+                tracker.Unload();
+            }
+
             return null;
         }
 
