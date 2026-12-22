@@ -68,8 +68,13 @@ Inspect on the container tower in **SY11 Pick Check Local**.
   the same parent, Fixed and Ground then exported the dumpster with equal X
   and Z, and the headings agree within rounding. Both pins fit the schema.
   They are in `Player` next to the sheet.
-- **Ground and Loot.** Follow [the plan](2026-12-21-phase-11-task-16-acceptance.md#ground-and-loot).
-  The loot rule set `LootTrial/Overlap` is installed.
+- **Ground passed** on 22 December 2026. Hendrik confirmed part 3 of the
+  sheet. The copied `GroundOffset="-3.45"` equals the draft on show. A rover
+  on terrain has four Terrain ticks. On a deck it has four Grid ticks, with
+  the amber rectangle on the terrain below. The screenshots are in `Player`.
+- **Loot is next**, parts 4 and 5 of the sheet, see [the
+  plan](2026-12-21-phase-11-task-16-acceptance.md#ground-and-loot). The loot
+  rule set `LootTrial/Overlap` is installed.
 
 ### 4. Pick timings and terminal reads
 
@@ -267,8 +272,8 @@ the reply can be observed in flight. Offline picks complete synchronously.
 - **Task 16 pick timings.** [Passed](#4-pick-timings-and-terminal-reads) on
   the offline host, both series.
   Network time and guests remain with the multiplayer checks.
-- **Review fixes.** Measure pastes passed offline. Check the separate
-  Ground tool’s attribute paste and private `/sy ground copy` message.
+- **Review fixes.** Measure pastes, the Ground tool’s attribute paste and
+  `/sy ground copy` [passed](#3-display-input-ground-and-loot) offline.
   With a delayed report,
   verify an accepted copy takes priority and Ground Refresh leaves
   the report alone. Check all three tools on live demotion.
