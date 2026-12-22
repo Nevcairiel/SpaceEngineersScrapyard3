@@ -77,11 +77,13 @@ Inspect on the container tower in **SY11 Pick Check Local**.
   result ends. On the pasted crane `LootTrial/Overlap` gave one overlap from
   rules 1 and 4. The spawned crane kept `ScrapyardExample/BasicLoot`. The
   screenshots are in `Player`.
-- **Not explained on the HUD.** On a spawned piece the wheel offers other
-  sets, and the click then uses the piece's own without a word. Hendrik took
-  that for a fault at first. A line in the result is proposed, not decided.
-- **Part 5 is next**, Loot Inspect on the container tower in **SY11 Pick
-  Check Local**.
+- **Rules of a spawned piece.** The wheel offers other sets there, and the
+  click then uses the piece's own without a word. Hendrik decided against a
+  line that says so.
+- **Part 5 found a fault.** Loot often refuses with "Ambiguous or missing
+  block", on the ports of cargo containers and on the half-built stand of
+  the crane too. The block lookup rejects clear hits. A plan for a better
+  one is in preparation. Repeat part 5 on the core that has it.
 
 ### 4. Pick timings and terminal reads
 
