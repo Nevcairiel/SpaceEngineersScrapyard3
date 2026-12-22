@@ -161,13 +161,16 @@ Every pick on a station with 1,152 terminal blocks lengthened a frame, by
   not appear for the same setting. See `walk4-results.md` there.
 - **Run 5 passed** on 22 December 2026. With signals on, the notice also
   came once after each join. See `walk5-results.md` there.
+- **Run 7 passed** on 22 December 2026. The save holds the tool in a cargo
+  container and its shortcut on the toolbar, as run 8 needs them. See
+  `walk7-results.md` there.
 - **Offline check of `979c636` passed** on 22 December 2026 in **SY11 Project
   Review Local**. The panel showed "Moving snapshot" for a moving parent and
   the outline notice for a build that was cut. See `Offline-check.md`.
 - **Open for the new core `979c636`:** Hendrik's approval for one more upload,
   and run 6, which also repeats the check out of range.
-- **Next:** runs 7 and 8 on core `63e4d7d`, which do not depend on the
-  fix. They belong to the [dedicated walkthrough](2026-12-21-phase-11-task-16-acceptance.md#dedicated-walkthrough-with-one-account)
+- **Next:** run 8 on core `63e4d7d`, which does not depend on the
+  fix. It belongs to the [dedicated walkthrough](2026-12-21-phase-11-task-16-acceptance.md#dedicated-walkthrough-with-one-account)
   of eight short runs. Hendrik's steps are in `Player-checks.md` in
   `..\SY-Phase11-Work\Task16\Dedicated`, the server helper is `Server.ps1`
   there.
