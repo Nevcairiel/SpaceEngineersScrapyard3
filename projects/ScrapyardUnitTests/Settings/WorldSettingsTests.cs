@@ -1,6 +1,8 @@
 using System;
 using System.Globalization;
+using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Scrapyard.Engine.Content;
 using Scrapyard.Engine.Directing;
@@ -303,6 +305,19 @@ namespace Scrapyard.UnitTests.Settings
                 Assert.Contains("0.6", SettingsTemplate.Render());
             }
             finally { CultureInfo.CurrentCulture = previous; }
+        }
+
+        // These services have optional parameters with the default values. A setting left
+        // out of the call would compile, and the owner's value would do nothing.
+        [Theory]
+        [InlineData("ContentLoader.Load(", "World.StaticBurial")]
+        [InlineData("new ClusterTracker(", "World.EndedClusterMemoryTicks", "World.OwnSplitFrames")]
+        [InlineData("new LootQueue(", "World.Loot", "World.OwnSplitFrames")]
+        public void TheSessionPassesTheSettingsOn(string call, params string[] settings)
+        {
+            var file = Path.Combine(RepositoryPaths.EngineSource, "..", "Game", "ScrapyardSession.cs");
+            var made = Assert.Single(Regex.Matches(File.ReadAllText(file), Regex.Escape(call) + "[^;]*;").Cast<Match>());
+            Assert.All(settings, setting => Assert.Matches(@"[ (]" + Regex.Escape(setting) + @"[,)]", made.Value));
         }
     }
 }

@@ -25,6 +25,8 @@ namespace Scrapyard.UnitTests.Settings
             if (_fault == "exists" + _checks) throw new IOException("private path");
             if (_checks == 2 && _fault == "recheck-open") return true;
             if (_checks == 2 && _fault == "appeared") _stored = Encoding.UTF8.GetBytes(Valid);
+            // Seen, then neither opened nor found again: still never a reason to write defaults.
+            if (_fault == "lost") return _checks == 1;
             return _fault == "hidden" ? false : _fault == "vanished" || _stored != null;
         }
 
@@ -119,6 +121,7 @@ namespace Scrapyard.UnitTests.Settings
 
         [Theory]
         [InlineData("vanished", 0)]
+        [InlineData("lost", 0)]
         [InlineData("exists1", 0)]
         [InlineData("exists2", 0)]
         [InlineData("recheck-open", 0)]
