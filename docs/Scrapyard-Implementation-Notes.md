@@ -8307,8 +8307,10 @@ Each result with its evidence folder is in the
   calls `Torch.Stop()` from another thread, as `Stop()` waits for the game thread. It then
   logs `ScrapyardTestHost: stopped: clean`, or what was left. The script ends the process.
 - **What is checked:** the session's statics are null, both world variables are gone, no
-  `Scrapyard: error:` line came, and the save at the stop is newer than the request and
-  holds `Scrapyard.Table`. That save needs `AutoRestartSave`, which the script sets.
+  `Scrapyard: error:` line came, and the save at the stop is newer than the request. Its
+  `Scrapyard.Table` must have a later clock than the one the session loaded, as the game
+  keeps the loaded one until the mod sets another. The save needs `AutoRestartSave`, which
+  the script sets.
 - **The end of the unload is taken from `MySession.OnUnloaded`.** The game leaves
   `MySession.Static` set when Torch stops it, so that says nothing.
 - **The first session is still killed.** A stop would save again, over the save made in the
@@ -8319,15 +8321,17 @@ Each result with its evidence folder is in the
 ### Far from the origin (phase 11a)
 
 A `float` holds a position at 10,000 km only to the metre. Near the origin a slip to
-`float` costs less than a millimetre and no test sees it.
+`float` costs at most 2 mm, which hardly any test sees.
 
 - **In the game.** `tools/Run-Tests.ps1 -FarPlanet` moves the fresh copy of the world by
   (10,000,123.37, −10,000,217.61, 10,000,089.83) m and runs the same cases. The committed
   world is not changed. The offset is uneven because a `float` still holds whole metres
-  there, so a round one would hide a slip.
+  there, so a round one would hide a slip. The run fails if an entity or a pilot was left
+  behind, or if the game had the planet elsewhere.
 - **`positions-precise`** compares the up direction and the ground at 24 places, the pieces
   of a cluster and its entry in the table with `Expected\Positions.txt`. Those figures are
-  taken from the planet's centre, so they hold at both places. **`positions-reloaded`** checks
+  taken from the planet's centre, so they hold at both places. The pieces are measured while
+  they stand, not as they arrive. `pieces-stand` covers the arrival. **`positions-reloaded`** checks
   in the second session that the save changed none of them.
 - **Recording again.** When a case differs it writes `Positions.Actual.txt` beside the
   result file. Copy it over the recorded one only from a run at the origin, and only when
@@ -8362,8 +8366,10 @@ failed the far run:
 | Position in `PieceHandle` | 7 cases, the pieces up to 0.70 m off |
 | Start of the ray in `SelectionWorld` | 4 cases, among them `live-selection` |
 
-In the unit tests 26 such casts failed a test. One more, in the reference point of
-`SupportColumns`, changes nothing, as the point cancels out.
+In the unit tests 37 such casts failed a test. One more, in the reference point of
+`SupportColumns`, changes nothing, as the point cancels out. No test would see a cast of a
+reserved site in the director's area count, in the overlap of two pieces that lie on a
+slope, in the delivery range of a signal or in the distance travelled in the director's status.
 
 **How far a `double` goes.** Largest error of a position in the unit tests by distance on
 each axis:
@@ -8377,5 +8383,6 @@ each axis:
 | 4 billion km | 1.0e-3 m |
 
 No decision changed at any of them. Directions pass the tests' limit of 1e-8 somewhere
-between 90,000 km and 1 million km. The authoring tools refuse a ray beyond 100,000 km. That
-is a fixed limit, not one of precision. The game itself was run only at 10,000 km here.
+between 90,000 km and 1 million km. The authoring tools refuse a ray beyond 100,000 km, a
+fixed limit and not one of precision, so their tests with a ray count only in the first row.
+The game itself was run only at 10,000 km here.
