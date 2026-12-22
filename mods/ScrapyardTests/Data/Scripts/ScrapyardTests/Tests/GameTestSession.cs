@@ -13,13 +13,17 @@ namespace Scrapyard.Tests
     /// <para>
     /// Which of the run's two sessions this is, the result file says: one that a first
     /// session finished ends with a NEXT line. <c>Run-Tests.ps1</c> deletes the file before
-    /// a run, so a first session finds none.
+    /// a run, so a first session finds none. For the session on a damaged table the script
+    /// writes a file of its own.
     /// </para>
     /// </summary>
     [MySessionComponentDescriptor(MyUpdateOrder.BeforeSimulation)]
     public class GameTestSession : MySessionComponentBase
     {
         public const string ResultFileName = "ScrapyardTestResults.txt";
+
+        // Written by Run-Tests.ps1 before a session that is neither the first nor the second.
+        private const string DamagedFileName = "ScrapyardTestDamaged.txt";
 
         private GameTestRunner _runner;
         private string _runId;
@@ -72,6 +76,9 @@ namespace Scrapyard.Tests
 
         private static GameTestRunner CreateRunner()
         {
+            if (MyAPIGateway.Utilities.FileExistsInLocalStorage(DamagedFileName, typeof(GameTestSession)))
+                return new GameTestRunner(GameTestList.Damaged());
+
             string earlier = GameTestRunner.Earlier(ReadReport());
             if (earlier != null)
                 return new GameTestRunner(GameTestList.Second(), earlier, true);

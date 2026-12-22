@@ -58,3 +58,7 @@ table-saved-second
 loot-not-after-load-second
 settings-second
 second-session-spawns
+
+# The session Run-Tests.ps1 -DamagedTable starts after the other two.
+[damaged]
+damaged-table

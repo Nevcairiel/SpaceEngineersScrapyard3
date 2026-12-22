@@ -3,7 +3,8 @@
     The checks Run-Tests.ps1 makes of what a run of the in-game tests left: the result
     lines of each session against tools\InGameCases.txt, the lines of each session's own
     director in the game log, and what a graceful stop left. Besides, the shift of the
-    test world for a run far from the origin.
+    test world for a run far from the origin, and the damage to its saved cluster table
+    for the session of -DamagedTable.
 
 .DESCRIPTION
     Dot-sourced by Run-Tests.ps1. Only functions, no game and no server, so that the checks
@@ -17,9 +18,10 @@
     everything is as expected. Test-RunResult returns them with the final counts.
 #>
 
-# The expected case names of each session, from the file: @{ first = @(...); second = @(...) }.
+# The expected case names of each session, from the file:
+# @{ first = @(...); second = @(...); damaged = @(...) }.
 # Throws when the file can't be read, has a name outside a section, a section other than
-# [first] and [second], a name twice in a section, or a section missing or empty.
+# those three, a name twice in a section, or a section missing or empty.
 function Read-ExpectedCases([string] $path) {
     $sections = @{}
     $current = $null
@@ -30,7 +32,7 @@ function Read-ExpectedCases([string] $path) {
         if ($line.Length -eq 0 -or $line.StartsWith('#')) { continue }
         if ($line -match '^\[(\w+)\]$') {
             $current = $Matches[1]
-            if ($current -cne 'first' -and $current -cne 'second') { throw "${path}: line ${number}: the section [$current] is neither [first] nor [second]" }
+            if ('first', 'second', 'damaged' -cnotcontains $current) { throw "${path}: line ${number}: the section [$current] is not [first], [second] or [damaged]" }
             if ($sections.ContainsKey($current)) { throw "${path}: line ${number}: the section [$current] comes twice" }
             $sections[$current] = New-Object System.Collections.Generic.List[string]
             continue
@@ -39,10 +41,10 @@ function Read-ExpectedCases([string] $path) {
         if ($sections[$current].Contains($line)) { throw "${path}: line ${number}: the name '$line' comes twice in [$current]" }
         $sections[$current].Add($line)
     }
-    foreach ($name in 'first', 'second') {
+    foreach ($name in 'first', 'second', 'damaged') {
         if (-not $sections.ContainsKey($name) -or $sections[$name].Count -eq 0) { throw "${path}: the section [$name] is missing or empty" }
     }
-    return @{ first = $sections['first'].ToArray(); second = $sections['second'].ToArray() }
+    return @{ first = $sections['first'].ToArray(); second = $sections['second'].ToArray(); damaged = $sections['damaged'].ToArray() }
 }
 
 # The lines of a result text, without their line ends: LF or CRLF. The one line end at
@@ -171,14 +173,41 @@ function Test-RunResult([string] $firstText, [string] $finalText, $expected) {
     return $outcome
 }
 
+# Problems of the report of the session on a damaged table, which stands for itself.
+function Get-DamagedResultProblems([string] $text, $expected) {
+    $lines = @(Get-ReportLines $text)
+    $problems = @(Get-ReportProblems 'damaged' $lines 'DONE')
+    $problems += @(Get-SessionCaseProblems 'damaged' @($lines | Where-Object { $_.StartsWith('PASS ') -or $_.StartsWith('FAIL ') }) $expected.damaged)
+    return $problems
+}
+
+# The engine's error lines and the settings' diagnostics in the game log that a run must
+# not have. $damaged: the number of the session on a damaged table, 0 without one. That
+# one must report the table in exactly one error line, which is not among the lines returned.
+function Get-EngineErrors([string[]] $logLines, [int] $damaged = 0) {
+    $session = 0
+    $reported = 0
+    foreach ($line in $logLines) {
+        if ($line -match 'Loading session: ') { $session++ }
+        if ($line -notmatch 'Scrapyard: (error:|settings: (ERROR |WARNING |failed ))') { continue }
+        if ($damaged -gt 0 -and $session -eq $damaged -and $line -match "Keen:\s+Scrapyard: error: the saved cluster table can't be read \(") {
+            $reported++
+            if ($reported -eq 1) { continue }
+        }
+        $line
+    }
+    if ($damaged -gt 0 -and $reported -ne 1) { "session ${damaged}: $reported error lines about the damaged table, expected one" }
+}
+
 # Problems of the session's own director in the game log: each session's part of the log
 # has its start line once and nothing else of it. A session's part runs from its "Loading
 # session:" line to the next one. Each start of the server writes "Log Started", then
 # "Loading session:", and only then loads the mods, so nothing of a session's director
 # can come before its marker: a director's line before the first marker is no session's
 # and is a problem of its own, not counted for the first session. $sessions: how often
-# the server was started.
-function Get-DirectorProblems([string[]] $logLines, [int] $sessions) {
+# the server was started. $damaged: the number of the session on a damaged table, 0
+# without one: it has no director, and says so in one line instead of the start line.
+function Get-DirectorProblems([string[]] $logLines, [int] $sessions, [int] $damaged = 0) {
     $problems = @()
     $ownPattern = 'Keen:\s+Scrapyard: (warning: )?director: '
     $sessionStarts = @(for ($i = 0; $i -lt $logLines.Count; $i++) { if ($logLines[$i] -match 'Loading session: ') { $i } })
@@ -195,13 +224,15 @@ function Get-DirectorProblems([string[]] $logLines, [int] $sessions) {
         $from = $sessionStarts[$s]
         $last = if ($s + 1 -lt $sessionStarts.Count) { $sessionStarts[$s + 1] - 1 } else { $logLines.Count - 1 }
         $activity = @($logLines[$from..$last] | Where-Object { $_ -match 'Keen:\s+Scrapyard tests: session jobs started=' })
-        if ($activity.Count -ne 1 -or $activity[0] -notmatch 'session jobs started=0\s*$') {
-            $problems += "session $($s + 1): expected one zero job count, got $($activity.Count) lines: $activity"
+        $count = if ($s + 1 -eq $damaged) { 'missing' } else { '0' }
+        if ($activity.Count -ne 1 -or $activity[0] -notmatch "session jobs started=$count\s*$") {
+            $problems += "session $($s + 1): expected one job count of $count, got $($activity.Count) lines: $activity"
         }
         $own = @($logLines[$from..$last] | Where-Object { $_ -match $ownPattern })
-        $starts = @($own | Where-Object { $_ -match 'Keen:\s+Scrapyard: director: started, on, [1-9]\d* planets\s*$' })
+        $line = if ($s + 1 -eq $damaged) { 'not started, as the saved cluster table could not be read' } else { 'started, on, [1-9]\d* planets' }
+        $starts = @($own | Where-Object { $_ -match "Keen:\s+Scrapyard: director: $line\s*$" })
         if ($starts.Count -ne 1 -or $own.Count -ne 1) {
-            $problems += "session $($s + 1): $($own.Count) lines of the session's director, $($starts.Count) of them its start line:"
+            $problems += "session $($s + 1): $($own.Count) lines of the session's director, $($starts.Count) of them '$line':"
             $problems += @($own | ForEach-Object { '  ' + $_.TrimEnd() })
         }
     }
@@ -253,11 +284,7 @@ function Move-World([string] $text, [double[]] $by) {
 # $before: the same file as the session loaded it. The game keeps the table it loaded until
 # the mod sets a new one, so only a later clock shows that the stop saved this session's.
 function Get-StopProblems([string] $torchLog, [string] $saved, [string] $before) {
-    $problems = @()
-    $lines = @([regex]::Matches($torchLog, 'ScrapyardTestHost: stopped: ([^\r\n]*)') | ForEach-Object { $_.Groups[1].Value.Trim() })
-    if ($lines.Count -ne 1) { $problems += "the test host wrote $($lines.Count) lines about the stop, expected one" }
-    foreach ($line in $lines) { if ($line -cne 'clean') { $problems += "after the unload: $line" } }
-    if ($torchLog -match 'Failed to wait for the game to be stopped') { $problems += 'Torch gave up waiting for the game to stop' }
+    $problems = @(Get-StopLineProblems $torchLog)
     if (-not $saved) { $problems += 'the server did not save the world at the stop' }
     else {
         $clock = Get-TableClock $saved
@@ -267,6 +294,55 @@ function Get-StopProblems([string] $torchLog, [string] $saved, [string] $before)
         elseif ($clock -le $loaded) { $problems += "the stop saved an old Scrapyard.Table: its clock is $clock, that of the loaded one $loaded" }
     }
     return $problems
+}
+
+# The part of it that Torch's log tells, for one stop.
+function Get-StopLineProblems([string] $torchLog) {
+    $lines = @([regex]::Matches($torchLog, 'ScrapyardTestHost: stopped: ([^\r\n]*)') | ForEach-Object { $_.Groups[1].Value.Trim() })
+    if ($lines.Count -ne 1) { "the test host wrote $($lines.Count) lines about the stop, expected one" }
+    foreach ($line in $lines) { if ($line -cne 'clean') { "after the unload: $line" } }
+    if ($torchLog -match 'Failed to wait for the game to be stopped') { 'Torch gave up waiting for the game to stop' }
+}
+
+# As Get-StopProblems, for the session on a damaged table: the world saved at its stop has
+# the damaged text, $cut, unchanged under Scrapyard.Table.Unread, and a table without a
+# cluster under Scrapyard.Table.
+function Get-DamagedStopProblems([string] $torchLog, [string] $saved, [string] $cut) {
+    $problems = @(Get-StopLineProblems $torchLog)
+    if (-not $saved) { return $problems + 'the server did not save the world at the stop' }
+    $unread = Get-SavedValue $saved 'Scrapyard.Table.Unread'
+    if ($null -eq $unread) { $problems += 'the saved world has no Scrapyard.Table.Unread' }
+    elseif ($unread -cne $cut) { $problems += "the saved Scrapyard.Table.Unread is not the damaged text: $($unread.Length) characters, the damaged text has $($cut.Length)" }
+    $table = Get-SavedValue $saved 'Scrapyard.Table'
+    if ($null -eq $table) { $problems += 'the saved world has no Scrapyard.Table' }
+    elseif ($table -notmatch '^scrapyard-table\|\d+\s+now\|\d+\|\d+\s*$') { $problems += 'the saved Scrapyard.Table is not a table without a cluster' }
+    return $problems
+}
+
+# The text of a world variable in the text of a world's Sandbox.sbc, as the file has it but
+# for its line ends, $null without the variable.
+function Get-SavedValue([string] $saved, [string] $name) {
+    $found = [regex]::Match($saved, "<Key>$([regex]::Escape($name))</Key>\s*<Value[^>]*>([^<]*)</Value>")
+    if ($found.Success) { return $found.Groups[1].Value.Replace("`r`n", "`n") }
+    return $null
+}
+
+# Damages the cluster table in the text of a world's Sandbox.sbc as a file cut short would
+# be: it ends in the middle of the line in the middle of its rows.
+# Returns @{ Text = the text with the cut table; Table = the cut table; Problem = why it
+# could not be cut, $null when it was }.
+function Edit-DamageTable([string] $saved) {
+    $table = Get-SavedValue $saved 'Scrapyard.Table'
+    if ($null -eq $table) { return @{ Text = $null; Table = $null; Problem = 'the world has no Scrapyard.Table' } }
+    $rows = @($table.TrimEnd("`n").Split([char]10))
+    # The first two lines are the header and the clock.
+    if ($rows.Count -lt 4) { return @{ Text = $null; Table = $null; Problem = "the table has only $($rows.Count) lines, too few to lose some" } }
+    $at = 2 + [int][Math]::Floor(($rows.Count - 2) / 2)
+    $half = $rows[$at].Substring(0, [int][Math]::Floor($rows[$at].Length / 2)) -replace '&[^;]*$', ''
+    if ($half.Split('|').Count -ge $rows[$at].Split('|').Count) { return @{ Text = $null; Table = $null; Problem = "half of the line '$($rows[$at])' has all its fields" } }
+    $cut = (@($rows[0..($at - 1)]) + $half) -join "`n"
+    $value = [regex]'(<Key>Scrapyard\.Table</Key>\s*<Value[^>]*>)[^<]*(</Value>)'
+    return @{ Text = $value.Replace($saved, { param($m) $m.Groups[1].Value + $cut + $m.Groups[2].Value }, 1); Table = $cut; Problem = $null }
 }
 
 # The clock of the cluster table in the text of a world's Sandbox.sbc, $null without one.

@@ -26,6 +26,43 @@ foreach ($name in $bad.Keys) {
     $ran += 2
 }
 
+# A third session on a damaged table: no director, and its one line says so.
+$none = @('Keen: Loading session: SYTest', 'Keen: Scrapyard: director: not started, as the saved cluster table could not be read', 'Keen: Scrapyard tests: session jobs started=missing')
+if (@(Get-DirectorProblems ($good + $good + $none) 3 3).Count) { throw 'Rejected a clean run with a damaged table' }
+$ran++
+foreach ($lines in @($good, ($none + $none[1]), @($none[0], $none[2]), @($none[0], $none[1]), @($none[0], $start[1], $none[2]))) {
+    if (!@(Get-DirectorProblems ($good + $good + $lines) 3 3).Count) { throw "Accepted a session on a damaged table with: $lines" }
+    $ran++
+}
+if (!@(Get-DirectorProblems ($good + $none) 2).Count) { throw 'Accepted a session without a director' }
+$ran++
+
+# --- Get-EngineErrors: the error lines of a run ---
+$tableError = "Keen: Scrapyard: error: the saved cluster table can't be read (line 36: x); 1801 characters, starting 'scrapyard-table|2'"
+$otherError = 'Keen: Scrapyard: error: tracking the close of a grid failed: x'
+$session = 'Keen: Loading session: SYTest'
+$noErrors = @(
+    @{ Lines = @($session, 'Keen: Scrapyard: warning: x', $session); Damaged = 0 }
+    @{ Lines = @($session, $session, $session, $tableError); Damaged = 3 }
+)
+foreach ($case in $noErrors) {
+    if (@(Get-EngineErrors $case.Lines $case.Damaged).Count) { throw "Get-EngineErrors refused: $($case.Lines)" }
+    $ran++
+}
+$someErrors = @{
+    error = @(@($session, $otherError), 0)
+    settings = @(@($session, 'Keen: Scrapyard: settings: WARNING x'), 0)
+    tableInANormalRun = @(@($session, $tableError), 0)
+    tableInAnotherSession = @(@($session, $tableError, $session, $session), 3)
+    tableTwice = @(@($session, $session, $session, $tableError, $tableError), 3)
+    tableNotReported = @(@($session, $session, $session), 3)
+    otherBesides = @(@($session, $session, $session, $tableError, $otherError), 3)
+}
+foreach ($name in $someErrors.Keys) {
+    if (!@(Get-EngineErrors $someErrors[$name][0] $someErrors[$name][1]).Count) { throw "Get-EngineErrors accepted $name" }
+    $ran++
+}
+
 # --- Test-RunResult: whole two-session results against the real list of cases ---
 $expected = Read-ExpectedCases "$PSScriptRoot/InGameCases.txt"
 $ran++
@@ -98,6 +135,15 @@ foreach ($case in $refused) {
     $ran++
 }
 
+# --- Get-DamagedResultProblems: the report of the session on a damaged table ---
+$third = "RUN c`nPASS $($expected.damaged -join "`nPASS ")`nDONE passed=$($expected.damaged.Count) failed=0`n"
+if (@(Get-DamagedResultProblems $third $expected).Count) { throw 'Get-DamagedResultProblems refused a clean report' }
+$ran++
+foreach ($text in '', $third.Replace('DONE', 'NEXT'), $third.Replace("PASS $($expected.damaged[0])", 'PASS other'), $g.final) {
+    if (!@(Get-DamagedResultProblems $text $expected).Count) { throw "Get-DamagedResultProblems accepted '$text'" }
+    $ran++
+}
+
 # --- Get-ReportProblems: one session's report as a whole ---
 $report = @('RUN x', 'PASS one', 'FAIL two: why', 'NEXT passed=1 failed=1')
 if (@(Get-ReportProblems 'first' $report 'NEXT').Count) { throw 'Get-ReportProblems refused a clean report' }
@@ -123,19 +169,20 @@ foreach ($name in $badReports.Keys) {
 # --- Read-ExpectedCases: the list of cases ---
 $listFile = [System.IO.Path]::GetTempFileName()
 try {
-    [System.IO.File]::WriteAllText($listFile, "# a comment`n`n[first]`none`n  two  `n[second]`nthree`n")
+    [System.IO.File]::WriteAllText($listFile, "# a comment`n`n[first]`none`n  two  `n[second]`nthree`n[damaged]`nfour`n")
     $list = Read-ExpectedCases $listFile
-    if (($list.first -join ',') -cne 'one,two' -or ($list.second -join ',') -cne 'three') { throw 'Read-ExpectedCases read a clean list wrong' }
+    if (($list.first -join ',') -cne 'one,two' -or ($list.second -join ',') -cne 'three' -or ($list.damaged -join ',') -cne 'four') { throw 'Read-ExpectedCases read a clean list wrong' }
     $ran++
     $badLists = @{
-        nameOutsideSection = "one`n[first]`ntwo`n[second]`nthree`n"
-        otherSection = "[first]`none`n[third]`ntwo`n[second]`nthree`n"
-        sectionTwice = "[first]`none`n[first]`ntwo`n[second]`nthree`n"
-        nameTwice = "[first]`none`none`n[second]`nthree`n"
-        nameTwiceInSecond = "[first]`none`n[second]`nthree`nthree`n"
-        sectionMissing = "[first]`none`n"
-        sectionEmpty = "[first]`none`n[second]`n"
-        sectionInOtherCase = "[First]`none`n[second]`nthree`n"
+        nameOutsideSection = "one`n[first]`ntwo`n[second]`nthree`n[damaged]`nfour`n"
+        otherSection = "[first]`none`n[third]`ntwo`n[second]`nthree`n[damaged]`nfour`n"
+        sectionTwice = "[first]`none`n[first]`ntwo`n[second]`nthree`n[damaged]`nfour`n"
+        nameTwice = "[first]`none`none`n[second]`nthree`n[damaged]`nfour`n"
+        nameTwiceInSecond = "[first]`none`n[second]`nthree`nthree`n[damaged]`nfour`n"
+        sectionMissing = "[first]`none`n[damaged]`nfour`n"
+        damagedMissing = "[first]`none`n[second]`nthree`n"
+        sectionEmpty = "[first]`none`n[second]`n[damaged]`nfour`n"
+        sectionInOtherCase = "[First]`none`n[second]`nthree`n[damaged]`nfour`n"
     }
     foreach ($name in $badLists.Keys) {
         [System.IO.File]::WriteAllText($listFile, $badLists[$name])
@@ -219,6 +266,40 @@ foreach ($name in $badStops.Keys) {
 if (!@(Get-StopProblems $clean $table '<Key>Other</Key>').Count) { throw 'Get-StopProblems accepted a first save without a table' }
 $ran++
 
+# --- Edit-DamageTable and Get-DamagedStopProblems: the session on a damaged table ---
+function New-World2([string] $table, [string] $more = '') {
+    return "<item>`r`n  <Key>Other</Key>`r`n  <Value>a</Value>`r`n</item>`r`n<item>`r`n  <Key>Scrapyard.Table</Key>`r`n  <Value xsi:type=`"xsd:string`">$table</Value>`r`n</item>$more"
+}
+$rows = "scrapyard-table|2`nnow|11810|69`nended|-57939.078125|18877.08984375|-2773.203125|0|1103`nended|6251.4414384490265|60078.347213225585|12735.499469395128|120|11602`nended|1|2|3|0|5`n"
+$damage = Edit-DamageTable (New-World2 $rows)
+$cut = "scrapyard-table|2`nnow|11810|69`nended|-57939.078125|18877.08984375|-2773.203125|0|1103`nended|6251.4414384490265|60078.347213225"
+if ($damage.Problem) { throw "Edit-DamageTable refused a table: $($damage.Problem)" }
+if (-not $cut.StartsWith($damage.Table) -or $damage.Table.Split("`n").Count -ne 4 -or $damage.Table.Split("`n")[3].Split('|').Count -ge 6) { throw "Edit-DamageTable cut the table to '$($damage.Table)'" }
+if ($damage.Text -cne (New-World2 $damage.Table)) { throw 'Edit-DamageTable changed more than the table' }
+$ran += 3
+foreach ($text in '<Key>Other</Key>', (New-World2 "scrapyard-table|2`nnow|1|1`n"), (New-World2 "scrapyard-table|2`nnow|1|1`nended|1|2|3|0|5`n")) {
+    if (!(Edit-DamageTable $text).Problem) { throw "Edit-DamageTable cut '$text'" }
+    $ran++
+}
+$empty = "scrapyard-table|2`nnow|40|1`n"
+function New-Unread([string] $text) { return "<item>`r`n  <Key>Scrapyard.Table.Unread</Key>`r`n  <Value xsi:type=`"xsd:string`">$text</Value>`r`n</item>" }
+$kept = New-World2 $empty (New-Unread $damage.Table)
+if (@(Get-DamagedStopProblems $clean $kept $damage.Table).Count) { throw 'Get-DamagedStopProblems refused a clean stop' }
+$ran++
+$badKept = @{
+    noLine = @('', $kept)
+    notSaved = @($clean, $null)
+    noUnread = @($clean, (New-World2 $empty))
+    otherUnread = @($clean, (New-World2 $empty (New-Unread $rows)))
+    noTable = @($clean, (New-Unread $damage.Table))
+    tableWithClusters = @($clean, (New-World2 $rows (New-Unread $damage.Table)))
+    tableStillDamaged = @($clean, (New-World2 $damage.Table (New-Unread $damage.Table)))
+}
+foreach ($name in $badKept.Keys) {
+    if (!@(Get-DamagedStopProblems $badKept[$name][0] $badKept[$name][1] $damage.Table).Count) { throw "Get-DamagedStopProblems accepted $name" }
+    $ran++
+}
+
 # --- Get-PlaceProblems: where the game had the test world ---
 $near = "14:00:00 [INFO]   Keen: ScrapyardTests: positions-precise: planet at 0.5 0.5 0.5; largest distance`r`n"
 $far = $near.Replace('0.5 0.5 0.5', '10000124 -10000217.25 10000089.749999999')
@@ -236,4 +317,4 @@ foreach ($name in $badPlaces.Keys) {
     $ran++
 }
 
-Write-Output "Passed $ran checks of RunChecks.ps1: clean and bad director logs, results, reports, lists of cases, moved worlds, stops and places"
+Write-Output "Passed $ran checks of RunChecks.ps1: clean and bad director logs, results, reports, lists of cases, moved worlds, damaged tables, stops and places"

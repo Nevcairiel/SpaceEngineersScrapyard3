@@ -5,7 +5,8 @@ namespace Scrapyard.Tests
 {
     /// <summary>
     /// The in-game tests, in the order they run. A run is two sessions of the server: the
-    /// first saves the world, the second is started on what was saved.
+    /// first saves the world, the second is started on what was saved. A third is started
+    /// only on demand.
     /// </summary>
     public static class GameTestList
     {
@@ -81,6 +82,18 @@ namespace Scrapyard.Tests
                 new LootNotAfterLoadSecondTest(),
                 new SettingsTest(true),
                 new SecondSessionSpawnTest(),
+            };
+        }
+
+        /// <summary>
+        /// The cases of the session that <c>Run-Tests.ps1 -DamagedTable</c> starts after a
+        /// whole run, on a world whose saved cluster table it has cut.
+        /// </summary>
+        public static IList<IGameTest> Damaged()
+        {
+            return new List<IGameTest>
+            {
+                new DamagedTableTest(),
             };
         }
     }

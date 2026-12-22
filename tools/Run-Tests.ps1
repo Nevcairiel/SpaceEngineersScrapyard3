@@ -39,6 +39,14 @@
     origin on each axis, where a float has steps of 1 m. A float still holds whole metres
     there, so the offsets are uneven.
 
+    With -DamagedTable a third session follows a run that got through. The script cuts the
+    saved cluster table (Scrapyard.Table) in the middle of a line and starts the server on
+    that world with the cases under [damaged]. The game log must have exactly one error
+    line about the table there, and in place of the director's start line the one that says
+    it was not started. After the graceful stop the saved world must have the damaged text
+    under Scrapyard.Table.Unread. Use it at the end of a phase and after a change to the
+    tracking.
+
     The script ends only the server process it started. Outside the dev server's instance
     folder it changes only files in the repository that git ignores: the build output (bin
     and obj, where the unit tests also write their Actual files), the game's prefab caches
@@ -61,7 +69,7 @@
     D:\Modding\SpaceEngineers\SY-Torch-DevServer.
 
 .PARAMETER TimeoutSeconds
-    How long to wait for the in-game tests to finish, both sessions together. Default 590,
+    How long to wait for the in-game tests to finish, all sessions together. Default 590,
     the time the project's working rules give every run.
 
 .PARAMETER SkipUnitTests
@@ -72,6 +80,9 @@
 
 .PARAMETER FarPlanet
     Run the in-game tests in the test world moved far from the origin.
+
+.PARAMETER DamagedTable
+    After the two sessions start a third on the saved world with its cluster table damaged.
 
 .PARAMETER ShowServer
     Show the server's console window. By default it is hidden, so that it doesn't take the
@@ -84,6 +95,7 @@ param(
     [switch] $SkipUnitTests,
     [switch] $SkipServer,
     [switch] $FarPlanet,
+    [switch] $DamagedTable,
     [switch] $ShowServer
 )
 
@@ -97,6 +109,8 @@ $worldName = 'SYTest'
 $resultFileName = 'ScrapyardTestResults.txt'
 # What cases of the first session note for cases of the second.
 $notesFileName = 'ScrapyardTestNotes.txt'
+# Tells the testing mod to run the cases for a damaged table.
+$damagedFileName = 'ScrapyardTestDamaged.txt'
 # Written by the case example-prefabs-measured when the measures are not the recorded ones.
 $measuresFileName = 'PrefabMeasures.Actual.txt'
 # Written by the case example-clusters-planned when the plans are not the recorded ones.
@@ -282,6 +296,8 @@ if (Test-Path -LiteralPath $resultFile) { Remove-Item -LiteralPath $resultFile -
 # Nor an old note as one of this run's first session.
 $notesFile = Join-Path (Split-Path -Parent $resultFile) $notesFileName
 if (Test-Path -LiteralPath $notesFile) { Remove-Item -LiteralPath $notesFile -Force }
+$damagedFile = Join-Path (Split-Path -Parent $resultFile) $damagedFileName
+if (Test-Path -LiteralPath $damagedFile) { Remove-Item -LiteralPath $damagedFile -Force }
 $measuresFile = Join-Path (Split-Path -Parent $resultFile) $measuresFileName
 if (Test-Path -LiteralPath $measuresFile) { Remove-Item -LiteralPath $measuresFile -Force }
 $plansFile = Join-Path (Split-Path -Parent $resultFile) $plansFileName
@@ -331,6 +347,7 @@ $windowStyle = if ($ShowServer) { 'Normal' } else { 'Hidden' }
 $stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
 $script:server = $null
 $script:sessions = 0
+$script:stops = 0
 
 function Start-Server {
     $script:server = Start-Process -FilePath $serverExe -ArgumentList $arguments -WorkingDirectory $ServerPath -PassThru -WindowStyle $windowStyle
@@ -369,12 +386,13 @@ function Write-Logs {
 # Has the test host stop the server, waits for its line about what the stop left and ends
 # the process. Get-StopProblems judges the line, a missing one too.
 function Stop-Server {
+    $script:stops++
     try {
         $until = $stopwatch.Elapsed.TotalSeconds + $stopSeconds
         [System.IO.File]::WriteAllText($stopFile, '')
         while (-not $script:server.HasExited -and $stopwatch.Elapsed.TotalSeconds -lt $until) {
             Start-Sleep -Milliseconds 500
-            if ((Get-RunLog 'Torch') -match 'ScrapyardTestHost: stopped: [^\r\n]*\r?\n') { break }
+            if ([regex]::Matches((Get-RunLog 'Torch'), 'ScrapyardTestHost: stopped: [^\r\n]*\r?\n').Count -ge $script:stops) { break }
         }
         # The two logs are written by turns; let the game's catch up.
         Start-Sleep -Seconds 1
@@ -413,6 +431,20 @@ function Wait-Server([string[]] $words, [string] $notOf = '', [string] $leaveAt 
     } finally {
         if (-not $leave) { End-Server }
     }
+}
+
+# Stops the server and returns the text of the world's Sandbox.sbc, $null when the stop
+# did not save the world.
+function Save-ByStop {
+    $stopRequested = [DateTime]::UtcNow
+    $beforeStop = $stopwatch.Elapsed.TotalSeconds
+    Stop-Server
+    Write-Host ("the stop took {0:n0} s" -f ($stopwatch.Elapsed.TotalSeconds - $beforeStop))
+    $written = @($worldFiles | Where-Object {
+        (Test-Path -LiteralPath $_) -and (Get-Item -LiteralPath $_).LastWriteTimeUtc -gt $stopRequested
+    })
+    if ($written.Count -eq $worldFiles.Count) { return [System.IO.File]::ReadAllText($worldFiles[0]) }
+    return $null
 }
 
 # The first session ends with NEXT when a second is to follow, with DONE when not; the
@@ -473,17 +505,7 @@ if ($outcome -eq 'NEXT') {
         Start-Server
         $outcome = Wait-Server 'DONE' $firstRun 'DONE'
         if ($outcome -eq 'DONE') {
-            $stopRequested = [DateTime]::UtcNow
-            $beforeStop = $stopwatch.Elapsed.TotalSeconds
-            Stop-Server
-            Write-Host ("the stop took {0:n0} s" -f ($stopwatch.Elapsed.TotalSeconds - $beforeStop))
-            $saved = $null
-            $written = @($worldFiles | Where-Object {
-                (Test-Path -LiteralPath $_) -and (Get-Item -LiteralPath $_).LastWriteTimeUtc -gt $stopRequested
-            })
-            if ($written.Count -eq $worldFiles.Count) {
-                $saved = [System.IO.File]::ReadAllText($worldFiles[0])
-            }
+            $saved = Save-ByStop
             $stopProblems = @(Get-StopProblems (Get-RunLog 'Torch') $saved $loadedWorld)
         }
         if ($outcome -eq 'DONE' -and $settingsVerified) {
@@ -499,16 +521,44 @@ if ($outcome -eq 'NEXT') {
         }
     }
 }
+$result = ''
+if (Test-Path -LiteralPath $resultFile) { $result = Read-FileFrom $resultFile 0 }
+
+# The third session, on the world the second one's stop saved. Its result stands for itself.
+$damagedText = ''
+$damagedSession = 0
+if ($DamagedTable -and $outcome -eq 'DONE' -and $script:stops -eq 1) {
+    if (-not $saved) { Exit-RunFailed 'the second session saved no world at its stop to damage the table of' }
+    $damage = Edit-DamageTable $saved
+    if ($damage.Problem) { Exit-RunFailed "the saved cluster table could not be damaged: $($damage.Problem)" }
+    [System.IO.File]::WriteAllText($worldFiles[0], $damage.Text)
+    Write-Host "cut the saved cluster table to $($damage.Table.Length) characters, ending '$($damage.Table.Split([char]10)[-1])'"
+    Remove-Item -LiteralPath $resultFile -Force
+    [System.IO.File]::WriteAllText($damagedFile, '')
+    $torchBefore = (Get-RunLog 'Torch').Length
+    try {
+        Start-Server
+        $damagedSession = $script:sessions
+        $outcome = Wait-Server 'DONE' '' 'DONE'
+        if ($outcome -eq 'DONE') {
+            $saved = Save-ByStop
+            $stopProblems += @(Get-DamagedStopProblems (Get-RunLog 'Torch').Substring($torchBefore) $saved $damage.Table | ForEach-Object { "the session on a damaged table: $_" })
+        }
+    } finally {
+        Remove-Item -LiteralPath $damagedFile -Force
+    }
+    if (Test-Path -LiteralPath $resultFile) { $damagedText = Read-FileFrom $resultFile 0 }
+}
 $done = $outcome -eq 'DONE'
 $exitedEarly = $outcome -eq 'exited'
 $modFailed = $outcome -eq 'mod failed'
 Write-Host ("the server ran for {0:n0} s" -f $stopwatch.Elapsed.TotalSeconds)
 
-$result = ''
-if (Test-Path -LiteralPath $resultFile) {
-    $result = Read-FileFrom $resultFile 0
-    Write-Host ''
-    Write-Host $result.TrimEnd()
+foreach ($text in $result, $damagedText) {
+    if ($text) {
+        Write-Host ''
+        Write-Host $text.TrimEnd()
+    }
 }
 
 if (Test-Path -LiteralPath $measuresFile) {
@@ -570,6 +620,10 @@ if (-not $done) {
 $check = Test-RunResult $firstText $result $expectedCases
 $caseProblems = @($check.Problems)
 $inGameFailed = $check.Failed -gt 0
+if ($damagedSession -gt 0) {
+    $caseProblems += @(Get-DamagedResultProblems $damagedText $expectedCases)
+    if ($damagedText -cmatch '(?m)^FAIL ') { $inGameFailed = $true }
+}
 if ($caseProblems.Count -gt 0) {
     Write-Host ''
     Write-Host "the cases that reported are not those of ${casesFile}:"
@@ -578,8 +632,8 @@ if ($caseProblems.Count -gt 0) {
 
 # The engine catches what the game calls into it and logs it as an error instead of
 # throwing; no case can read the log, so an error there fails the run even when every
-# case passed. Both sessions' lines are in this run's part of the log.
-$engineErrors = @($logLines | Where-Object { $_ -match 'Scrapyard: (error:|settings: (ERROR |WARNING |failed ))' })
+# case passed. All sessions' lines are in this run's part of the log.
+$engineErrors = @(Get-EngineErrors $logLines $damagedSession)
 if ($engineErrors.Count -gt 0) {
     Write-Host ''
     Write-Host "the game log has $($engineErrors.Count) engine errors or settings diagnostics:"
@@ -595,7 +649,7 @@ if ($engineErrors.Count -gt 0) {
 # it, not even a warning of its settings (the shipped ones give none); a director's line
 # before the first such line is a problem of its own. The cases' directors write their lines through the case,
 # after its own prefix, so a line of the session's has the game's "Keen:" right before it.
-$directorProblems = @(Get-DirectorProblems $logLines $script:sessions)
+$directorProblems = @(Get-DirectorProblems $logLines $script:sessions $damagedSession)
 $directorWrong = $directorProblems.Count -gt 0
 if ($directorWrong) {
     Write-Host ''
