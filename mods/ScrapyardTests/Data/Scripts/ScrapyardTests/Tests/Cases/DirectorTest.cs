@@ -682,10 +682,11 @@ namespace Scrapyard.Tests.Cases
             if (check.Name != "safezones")
                 yield return "the safe zones check is named '" + check.Name + "'";
 
-            // Zones 3 km apart in the air over a place of their own, at whole metres so that
-            // the contact below is exact.
+            // Zones 3 km apart in the air over a place of their own, at quarter metres: a
+            // double holds them, so that the contact below is exact, and far from the origin
+            // a float doesn't.
             Vector3D unit = Vector3D.Normalize(new Vector3D(-0.201, 0.873, -0.444));
-            Vector3D b = Round(_ground.Centre + unit * (_ground.Radius + 9000));
+            Vector3D b = Round(_ground.Centre + unit * (_ground.Radius + 9000)) + 0.25;
             Vector3D sphereAt = b;
             Vector3D sphereOffAt = b + new Vector3D(0, 3000, 0);
             Vector3D boxAt = b + new Vector3D(0, 6000, 0);
