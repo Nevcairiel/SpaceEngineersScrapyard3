@@ -5684,13 +5684,9 @@ world scan. Startup requires successfully loaded tracking.
 
 **Picking and frames.** A supplied unit ray reaches 150 m from the
 camera. The nearest obstruction wins, apart from the requesting
-character. Ambiguous hits require aiming at a clearer face. A sole block
-can own a hit beyond its cells. With multiple blocks the game can give
-two matching cell answers for the wrong block. The adapter checks the
-intersection distance and possible competing model bounds, allowing
-an extra cell around a wheel. In the real two-block wheel test it
-refused both the occupied neighbour and the empty one. From inside the
-bed the game returned an obstruction. The service never looks through it.
+character. The block follows from the hit as for the game's welder, see
+[which block a hit belongs to](#which-block-a-hit-belongs-to). From inside
+the bed the game returned an obstruction. The service never looks through it.
 
 Mechanical links define the piece. A locked gear on a separate bed
 remained independent. A tracked piece must account for every surviving
@@ -5979,9 +5975,9 @@ could not exclude the enlarged world bounds of a neighbouring block.
 The message did not indicate actual damage or missing blocks.
 
 Hendrik approved grid selection without requiring an exact block for
-measurement. Keep both identity fields absent when the two block
-lookups disagree or another model may own the point. Cell zero remains
-a valid known location. The parent receipt remembers the original pick.
+measurement. Keep both identity fields absent when the lookup finds no
+block. Cell zero remains a valid known location. The parent receipt
+remembers the original pick.
 Refresh the full mechanical group and frame without requiring the
 original block to remain. Do not infer a block from that receipt for
 loot or processing tools. A tie between distinct surfaces still
@@ -7909,12 +7905,9 @@ themselves took 0.04 ms (Measure) and 0.21 ms (Ground) per Draw call.
   a second copy of the world. Hendrik's Ground panels showed the slopes the
   dev server had computed, 0.44° and 0.39°.
 - **Cells in a dense wall.** The replayed ray on armour gave cell (0, 2, 0).
-  The one on the terminal station gave no cell, Hendrik's pick with the normal core did. `BlockAt` compares the
-  hit with the world bounds of the neighbours, which grow when the grid is
-  tilted against the world axes. For a full wall of terminal blocks on this
-  station a calculation leaves about a fifth of each face. Measure and
-  Ground do not need the cell. Loot does and answers "Ambiguous or missing
-  block", which has not been tried on such a wall.
+  The one on the terminal station gave no cell, Hendrik's pick with the
+  normal core did. That was a fault of the
+  [lookup at the time](#which-block-a-hit-belongs-to).
 
 Evidence is in `..\SY-Phase11-Work\Task16\Timing`: `Instrumentation.diff`,
 `src`, `fixture`, `Run.txt`, `Score.py` and the logs, screenshots and
@@ -7983,6 +7976,52 @@ Entries are median, 95th percentile and worst in milliseconds.
 
 Evidence is in `..\SY-Phase11-Work\Task16\TerminalReads`: `Run.txt` and the
 log, screenshots and `Stats.txt` in `Player`.
+
+### Which block a hit belongs to
+
+Until `38263c9` Loot often refused clear hits with "Ambiguous or missing
+block", for example on the ports of cargo containers. `BlockAt` rejected a
+hit within 2 cm of a neighbour's world-aligned box, which grows on a tilted
+grid, and one where the game's exact intersection gave another block or
+distance. Since `63e4d7d` it works like this:
+
+- **The rule** is that of the game's welder for blocks with collision. Take
+  the cell 5 mm behind the surface. If it is empty, `FixTargetCube` gives
+  the nearest occupied one around it. The first is read in
+  `MyDrillSensorRayCast`, the second in `MyCasterComponent`. There is no test
+  for close neighbours any more, so the nearest block counts.
+- **Moving parts** are our addition. A door leaf has a physics body of its
+  own, so go up its parents to the block. By its model bounds the leaf of an
+  open large door reaches 23 cm into the next cell. The suite hits it 12.5 cm
+  in.
+
+Measured on the dev server with random rays at tilted grids, against the
+cells of the physics shape that was hit:
+
+| Scene | Hits | Right before | Right now |
+| --- | ---: | ---: | ---: |
+| Four walls, 192 blocks each | 31,718 | 14,297 | 31,718 |
+| Nine example prefabs | 61,672 | 24,182 | 61,484 |
+
+Before, nearly all others were refused. Now none is. The game merges box
+shapes of neighbours, and there "right" only means a block within the merged
+shape. All 1,335 hits on inventory blocks with a shape of their own gave that
+block. The limits:
+
+- **Wrong blocks** on 188 hits of the prefabs, 16 before, mostly on armour slopes, panels and railings.
+  On the Wheelbarrow it was 342 of 5,758, as its neon tubes lie on the surface
+  of other blocks.
+- **Tyres.** Where a tyre reaches into a cell beside its block, the block
+  there can be named. That concerns only wheels that share a grid with other
+  blocks. A refusal near them cost 201 right picks to avoid one wrong one.
+- **Blocks without collision,** such as cameras, sensors, control panels and
+  many interior lights, let the ray through. The block behind is named. The
+  welder does find these.
+
+`LiveSelectionTest.CheckFaces`, `CheckLeaf` and `CheckNeighbour` hold this.
+The probe is in `..\SY-Phase11-Work\Task16\BlockPicking`, its results in
+`evidence`: `probe3.txt` before, `rule-final.txt` now and `rule1.txt` with
+the refusal near wheels.
 
 ## Testing and tooling (design §13a)
 

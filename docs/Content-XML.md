@@ -383,7 +383,9 @@ the definition and warning stay on the HUD when you return from your
 editor. They clear on the next Loot action, mode change or exit from
 Loot. Typed Inspect sends the outcome and warning to private chat.
 
-Armour, an ambiguous hit or a missing block leaves the clipboard alone.
+Armour and other blocks without an inventory leave the clipboard alone.
+A block without collision, such as a camera, a sensor or a control
+panel, does not stop the aim. Inspect then uses the block behind it.
 If the grid changes during Inspect, aim again and retry. Even an edit
 elsewhere on the same grid can interrupt the copy.
 

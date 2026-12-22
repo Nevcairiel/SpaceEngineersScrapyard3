@@ -2275,9 +2275,9 @@ loot rule authoring and Ground inspection.
     Select the hangar as the parent, then measure the car. The parent
     stays selected for subsequent children.
   - *From a grid to a piece.* The nearest unambiguous grid hit is
-    enough for measurement. If the exact block is uncertain, omit its
-    identity. Never look past a closer obstruction. Block-specific tools
-    still need a confirmed block. A grid selection is extended to
+    enough for measurement. Name the block at the hit, also for
+    block-specific tools. Blocks without collision do not stop the ray.
+    Never look past a closer obstruction. A grid selection is extended to
     every grid mechanically joined to it (rotors, pistons, hinges, wheels). Connectors and
     locked landing gear don't join pieces, so a car parked with its gear locked to the floor
     is its own piece.

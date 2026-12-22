@@ -80,10 +80,15 @@ Inspect on the container tower in **SY11 Pick Check Local**.
 - **Rules of a spawned piece.** The wheel offers other sets there, and the
   click then uses the piece's own without a word. Hendrik decided against a
   line that says so.
-- **Part 5 found a fault.** Loot often refuses with "Ambiguous or missing
-  block", on the ports of cargo containers and on the half-built stand of
-  the crane too. The block lookup rejects clear hits. A plan for a better
-  one is in preparation. Repeat part 5 on the core that has it.
+- **Part 5 found a fault, fixed in `63e4d7d`.** Loot often refused clear
+  hits with "Ambiguous or missing block", on the ports of cargo containers
+  and on the half-built stand of the crane too. The tool now finds the
+  [block at the hit](../Scrapyard-Implementation-Notes.md#which-block-a-hit-belongs-to)
+  by the cell rule of the game's welder. The
+  [plan](2026-12-22-phase-11-block-picking.md) was carried out, all 47 cases
+  of the full suite passed and Opus reviewed the result.
+- **Next: repeat part 5** on core `63e4d7d`, installed in **SY11 Project
+  Review Local** and **SY11 Pick Check Local**. The steps are on the sheet.
 
 ### 4. Pick timings and terminal reads
 
@@ -124,9 +129,6 @@ Every pick on a station with 1,152 terminal blocks lengthened a frame, by
 - **State.** Debug is still on in **SY11 Pick Check Local**. Run
   `/sy settings reset Logging.Debug` there at the next visit. The steps are
   in `Player-checks.md`, the evidence in `Player`, both in `TerminalReads`.
-- **For the Loot checks.** Inspect a container in a dense wall, for example
-  on the terminal tower of **SY11 Pick Check Local**. Loot can refuse most
-  of such a face with "Ambiguous or missing block".
 
 ### 5. What Opus prepares next
 
