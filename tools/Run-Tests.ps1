@@ -27,6 +27,14 @@
        each once and no other. Anything else is a failed run. Whether an in-game case
        failed is taken from the lines checked so. The checks are in tools\RunChecks.ps1.
 
+    4. After the second session's last case stops that server gracefully: the test host
+       plugin finds a request file in the instance folder, stops the game and writes to
+       Torch's log what the mod's unload left. Anything left, an error line of the unload,
+       or a world not saved at the stop with the cluster table in it fails the run. Torch
+       stays up without a session, so its process is ended then. The first session is ended
+       without a stop, once the plugin has written the logs out: a stop would save once
+       more, over a save that a case made in the middle of a spawn.
+
     The script ends only the server process it started. Outside the dev server's instance
     folder it changes only files in the repository that git ignores: the build output (bin
     and obj, where the unit tests also write their Actual files), the game's prefab caches
@@ -37,7 +45,7 @@
     Exit code 0: everything passed.
               1: at least one unit test or in-game test failed, or the game log has a
                  "Scrapyard: error:" line, or the session's director's lines are not as
-                 expected.
+                 expected, or the stop at the end was not clean.
               2: the run itself failed (the run checks failed their own tests, build
                  error, server already running, the mod did not compile, no result,
                  timeout, the cases that reported are not those of tools\InGameCases.txt).
@@ -87,6 +95,12 @@ $measuresFileName = 'PrefabMeasures.Actual.txt'
 $plansFileName = 'ClusterPlans.Actual.txt'
 # Written by the case example-clusters-stand in every run: what each piece of the spawned clusters did.
 $standsFileName = 'ClusterStands.Actual.txt'
+# The test host stops the server when this file is in the instance folder.
+$stopFileName = 'ScrapyardStop.request'
+$stopSeconds = 60
+# It writes the logs out when this one is there, and deletes it then.
+$flushFileName = 'ScrapyardFlush.request'
+$flushSeconds = 20
 # The game names a mod's storage folder after its script assembly: <mod>_<script folder>.
 $storageFolder = 'ScrapyardTests_ScrapyardTests'
 $modName = 'ScrapyardTests'
@@ -225,6 +239,12 @@ if ($config -match '<LoadWorld>[^<]*</LoadWorld>|<LoadWorld\s*/>') {
 } else {
     $config = $config -replace '</MyConfigDedicated>', "  $loadWorld`r`n</MyConfigDedicated>"
 }
+if ($config -match '<AutoRestartSave>[^<]*</AutoRestartSave>') {
+    # The server saves at a stop only with this on.
+    $config = $config -replace '<AutoRestartSave>[^<]*</AutoRestartSave>', '<AutoRestartSave>true</AutoRestartSave>'
+} else {
+    $config = $config -replace '</MyConfigDedicated>', "  <AutoRestartSave>true</AutoRestartSave>`r`n</MyConfigDedicated>"
+}
 # Without this the server loads the world it ran last, whatever LoadWorld says.
 if ($config -match '<IgnoreLastSession>[^<]*</IgnoreLastSession>') {
     $config = $config -replace '<IgnoreLastSession>[^<]*</IgnoreLastSession>', '<IgnoreLastSession>true</IgnoreLastSession>'
@@ -245,18 +265,25 @@ $plansFile = Join-Path (Split-Path -Parent $resultFile) $plansFileName
 if (Test-Path -LiteralPath $plansFile) { Remove-Item -LiteralPath $plansFile -Force }
 $standsFile = Join-Path (Split-Path -Parent $resultFile) $standsFileName
 if (Test-Path -LiteralPath $standsFile) { Remove-Item -LiteralPath $standsFile -Force }
+# A request left by an earlier run would stop the first session.
+$stopFile = Join-Path $instance $stopFileName
+if (Test-Path -LiteralPath $stopFile) { Remove-Item -LiteralPath $stopFile -Force }
+$flushFile = Join-Path $instance $flushFileName
+if (Test-Path -LiteralPath $flushFile) { Remove-Item -LiteralPath $flushFile -Force }
 
-# The game log is appended to across runs; remember where this run starts.
+# The logs are appended to across runs; remember where this run starts.
 $logLengths = @{}
 if (Test-Path -LiteralPath $logFolder) {
-    Get-ChildItem -LiteralPath $logFolder -Filter 'Keen-*.log' | ForEach-Object { $logLengths[$_.FullName] = $_.Length }
+    foreach ($filter in 'Keen-*.log', 'Torch-*.log') {
+        Get-ChildItem -LiteralPath $logFolder -Filter $filter | ForEach-Object { $logLengths[$_.FullName] = $_.Length }
+    }
 }
 
-# This run's part of the game log.
-function Get-RunLog {
+# This run's part of the game log, or of Torch's own log for 'Torch'.
+function Get-RunLog([string] $of = 'Keen') {
     $text = ''
     if (Test-Path -LiteralPath $logFolder) {
-        Get-ChildItem -LiteralPath $logFolder -Filter 'Keen-*.log' | ForEach-Object {
+        Get-ChildItem -LiteralPath $logFolder -Filter "$of-*.log" | ForEach-Object {
             $from = 0
             if ($logLengths.ContainsKey($_.FullName)) { $from = $logLengths[$_.FullName] }
             $text += Read-FileFrom $_.FullName $from
@@ -291,11 +318,54 @@ function Get-RunLine([string] $text) {
     return [regex]::Match($text, '^RUN [^\r\n]*').Value
 }
 
+# Ends the process this script started, and only that one.
+function End-Server {
+    if (-not $script:server.HasExited) {
+        Stop-Process -Id $script:server.Id -Force
+        $script:server.WaitForExit(30000) | Out-Null
+    }
+}
+
+# Has the test host write out what the logs still hold back, and waits until it did: it
+# deletes the request then. Without it the last lines of a session whose process is ended,
+# an error line among them, could be lost.
+function Write-Logs {
+    [System.IO.File]::WriteAllText($flushFile, '')
+    $until = $stopwatch.Elapsed.TotalSeconds + $flushSeconds
+    while ((Test-Path -LiteralPath $flushFile) -and -not $script:server.HasExited -and $stopwatch.Elapsed.TotalSeconds -lt $until) {
+        Start-Sleep -Milliseconds 100
+    }
+    if (Test-Path -LiteralPath $flushFile) {
+        $script:logsLost = $true
+        Remove-Item -LiteralPath $flushFile -Force
+    }
+}
+
+# Has the test host stop the server, waits for its line about what the stop left and ends
+# the process. Get-StopProblems judges the line, a missing one too.
+function Stop-Server {
+    try {
+        $until = $stopwatch.Elapsed.TotalSeconds + $stopSeconds
+        [System.IO.File]::WriteAllText($stopFile, '')
+        while (-not $script:server.HasExited -and $stopwatch.Elapsed.TotalSeconds -lt $until) {
+            Start-Sleep -Milliseconds 500
+            if ((Get-RunLog 'Torch') -match 'ScrapyardTestHost: stopped: [^\r\n]*\r?\n') { break }
+        }
+        # The two logs are written by turns; let the game's catch up.
+        Start-Sleep -Seconds 1
+    } finally {
+        End-Server
+        if (Test-Path -LiteralPath $stopFile) { Remove-Item -LiteralPath $stopFile -Force }
+    }
+}
+
 # Waits until the result file has a line that starts with one of the given words, and ends
-# the server. Returns that word, or why there is none: 'exited', 'mod failed', 'timeout',
-# or 'first again' when a session other than $notOf wrote a NEXT line that was not waited for.
-function Wait-Server([string[]] $words, [string] $notOf = '') {
+# the server, unless that word is $leaveAt. Returns that word, or why there is none:
+# 'exited', 'mod failed', 'timeout', or 'first again' when a session other than $notOf
+# wrote a NEXT line that was not waited for.
+function Wait-Server([string[]] $words, [string] $notOf = '', [string] $leaveAt = '') {
     $pattern = '(?m)^(' + ($words -join '|') + ') '
+    $leave = $false
     try {
         while ($stopwatch.Elapsed.TotalSeconds -lt $TimeoutSeconds) {
             Start-Sleep -Seconds 1
@@ -303,15 +373,9 @@ function Wait-Server([string[]] $words, [string] $notOf = '') {
                 $text = Read-FileFrom $resultFile 0
                 $found = [regex]::Match($text, $pattern)
                 if ($found.Success) {
-                    # The game writes the result before Torch flushes its last log lines.
-                    # Give that session's summary time to reach disk before the forced stop.
-                    # The normal log checks still reject missing or nonzero job counts.
-                    $until = [Math]::Min([double]$TimeoutSeconds, $stopwatch.Elapsed.TotalSeconds + 5.0)
-                    while (!$script:server.HasExited -and $stopwatch.Elapsed.TotalSeconds -lt $until) {
-                        $summaries = [regex]::Matches((Get-RunLog), 'Keen:\s+Scrapyard tests: passed=\d+ failed=\d+')
-                        if ($summaries.Count -ge $script:sessions) { break }
-                        Start-Sleep -Milliseconds 100
-                    }
+                    # The game writes the result before Torch writes its last log lines.
+                    Write-Logs
+                    $leave = $leaveAt -ceq $found.Groups[1].Value
                     return $found.Groups[1].Value
                 }
                 if ($notOf -and ($text -match '(?m)^NEXT ') -and ((Get-RunLine $text) -ne $notOf)) { return 'first again' }
@@ -322,11 +386,7 @@ function Wait-Server([string[]] $words, [string] $notOf = '') {
         }
         return 'timeout'
     } finally {
-        # End the process this script started, and only that one.
-        if (-not $script:server.HasExited) {
-            Stop-Process -Id $script:server.Id -Force
-            $script:server.WaitForExit(30000) | Out-Null
-        }
+        if (-not $leave) { End-Server }
     }
 }
 
@@ -336,6 +396,8 @@ $runStart = [DateTime]::UtcNow
 # What a save writes: the world's settings and variables, and its entities.
 $worldFiles = @((Join-Path $world 'Sandbox.sbc'), (Join-Path $world 'SANDBOX_0_0_0_.sbs'))
 $notSaved = $false
+$stopProblems = @()
+$logsLost = $false
 # The result file as the first session left it.
 $firstText = ''
 Start-Server
@@ -381,7 +443,19 @@ if ($outcome -eq 'NEXT') {
         # The same world folder again, as the first session left it. The result file still
         # ends with NEXT until the second session rewrites it, so only DONE ends the wait.
         Start-Server
-        $outcome = Wait-Server 'DONE' $firstRun
+        $outcome = Wait-Server 'DONE' $firstRun 'DONE'
+        if ($outcome -eq 'DONE') {
+            $stopRequested = [DateTime]::UtcNow
+            $beforeStop = $stopwatch.Elapsed.TotalSeconds
+            Stop-Server
+            Write-Host ("the stop took {0:n0} s" -f ($stopwatch.Elapsed.TotalSeconds - $beforeStop))
+            $saved = $null
+            if ((Get-Item -LiteralPath $worldFiles[0]).LastWriteTimeUtc -gt $stopRequested -and
+                (Get-Item -LiteralPath $worldFiles[1]).LastWriteTimeUtc -gt $stopRequested) {
+                $saved = [System.IO.File]::ReadAllText($worldFiles[0])
+            }
+            $stopProblems = @(Get-StopProblems (Get-RunLog 'Torch') $saved)
+        }
         if ($outcome -eq 'DONE' -and $settingsVerified) {
             foreach ($file in $hashes.Keys) {
                 if (-not (Test-Path -LiteralPath $file -PathType Leaf) -or
@@ -494,12 +568,19 @@ if ($directorWrong) {
     foreach ($line in $directorProblems) { Write-Host $line }
 }
 
+if ($stopProblems.Count -gt 0) {
+    Write-Host ''
+    Write-Host 'the stop at the end was not clean:'
+    foreach ($line in $stopProblems) { Write-Host "  $line" }
+}
+
+if ($logsLost) { Exit-RunFailed "the test host did not write out the logs of a session within $flushSeconds s, so error lines can be missing" }
 if ($caseProblems.Count -gt 0) { Exit-RunFailed "the cases that reported are not those of $casesFile; see the lines above" }
 # A run that ran no case proves nothing, though nothing in it failed.
 if ($check.Passed + $check.Failed -eq 0) { Exit-RunFailed 'the result counts no in-game case: none ran' }
 
 Write-Host ''
-if ($unitTestsFailed -or $inGameFailed -or $engineErrors.Count -gt 0 -or $directorWrong) {
+if ($unitTestsFailed -or $inGameFailed -or $engineErrors.Count -gt 0 -or $directorWrong -or $stopProblems.Count -gt 0) {
     Write-Host 'RESULT: failed' -ForegroundColor Red
     exit 1
 }

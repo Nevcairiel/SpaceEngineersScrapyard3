@@ -1,8 +1,8 @@
 <#
 .SYNOPSIS
     The checks Run-Tests.ps1 makes of what a run of the in-game tests left: the result
-    lines of each session against tools\InGameCases.txt, and the lines of each session's
-    own director in the game log.
+    lines of each session against tools\InGameCases.txt, the lines of each session's own
+    director in the game log, and what a graceful stop left.
 
 .DESCRIPTION
     Dot-sourced by Run-Tests.ps1. Only functions, no game and no server, so that the checks
@@ -204,5 +204,21 @@ function Get-DirectorProblems([string[]] $logLines, [int] $sessions) {
             $problems += @($own | ForEach-Object { '  ' + $_.TrimEnd() })
         }
     }
+    return $problems
+}
+
+# Problems of a graceful stop. $torchLog: this run's part of Torch's own log. The test
+# host writes one line that says what the unload left, "clean" for nothing. Torch says
+# that the server stopped even when it gave up waiting for the game.
+# $saved: the text of the world's Sandbox.sbc after the stop, $null when the stop wrote
+# none: the server saves at a stop, after the last case, and so the table with it.
+function Get-StopProblems([string] $torchLog, [string] $saved) {
+    $problems = @()
+    $lines = @([regex]::Matches($torchLog, 'ScrapyardTestHost: stopped: ([^\r\n]*)') | ForEach-Object { $_.Groups[1].Value.Trim() })
+    if ($lines.Count -ne 1) { $problems += "the test host wrote $($lines.Count) lines about the stop, expected one" }
+    foreach ($line in $lines) { if ($line -cne 'clean') { $problems += "after the unload: $line" } }
+    if ($torchLog -match 'Failed to wait for the game to be stopped') { $problems += 'Torch gave up waiting for the game to stop' }
+    if (-not $saved) { $problems += 'the server did not save the world at the stop' }
+    elseif (-not $saved.Contains('Scrapyard.Table')) { $problems += 'the world saved at the stop has no Scrapyard.Table' }
     return $problems
 }

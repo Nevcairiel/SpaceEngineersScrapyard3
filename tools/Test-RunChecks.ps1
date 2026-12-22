@@ -152,4 +152,22 @@ try { Read-ExpectedCases "$listFile.missing" | Out-Null } catch { $threw = $true
 if (!$threw) { throw 'Read-ExpectedCases read a file that does not exist' }
 $ran++
 
-Write-Output "Passed $ran checks of RunChecks.ps1: clean and bad director logs, results, reports and lists of cases"
+# --- Get-StopProblems: what a graceful stop left ---
+$clean = "14:00:00 [INFO] ScrapyardTestHost.Plugin: ScrapyardTestHost: stopped: clean`r`n"
+$table = '<Key>Scrapyard.Table</Key>'
+if (@(Get-StopProblems $clean $table).Count) { throw 'Get-StopProblems refused a clean stop' }
+$ran++
+$badStops = @{
+    noLine = @('', $table)
+    twoLines = @(($clean + $clean), $table)
+    left = @($clean.Replace('clean', 'Director is still set'), $table)
+    gaveUp = @(("Torch: Failed to wait for the game to be stopped`r`n" + $clean), $table)
+    notSaved = @($clean, $null)
+    noTable = @($clean, '<Key>Other</Key>')
+}
+foreach ($name in $badStops.Keys) {
+    if (!@(Get-StopProblems $badStops[$name][0] $badStops[$name][1]).Count) { throw "Get-StopProblems accepted $name" }
+    $ran++
+}
+
+Write-Output "Passed $ran checks of RunChecks.ps1: clean and bad director logs, results, reports, lists of cases and stops"
