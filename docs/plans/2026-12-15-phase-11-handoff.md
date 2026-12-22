@@ -43,8 +43,9 @@ documentation landed in `e346230`.
    **After each trace**, even on refusal, run
    `/sy settings reset Logging.Debug` and compare the restored XML
    with the baseline. See `Camera-save-check.txt` for the saved grid IDs.
-4. Change to **SY11 Project Review Local** (core `99a493d`). Do the
-   [open player check](#suggested-definitions-from-the-tool) first. Continue with the display and input checks, then [Ground and Loot](2026-12-21-phase-11-task-16-acceptance.md#ground-and-loot).
+4. Change to **SY11 Project Review Local** (core `99a493d`).
+   [Check a pasted hangar](#suggested-definitions-from-the-tool) once the
+   facing fix is installed. Continue with the display and input checks, then [Ground and Loot](2026-12-21-phase-11-task-16-acceptance.md#ground-and-loot).
    Keep [two-player checks](2026-12-21-phase-11-task-16-acceptance.md#two-player-checks)
    separate from the one-account run.
 
@@ -108,10 +109,13 @@ chat. See the [notes](../Scrapyard-Implementation-Notes.md#suggested-definitions
   `..\SY-Phase11-Work\ProjectReviewFixes\evidence`.
 - **Reviewed.** Two Opus reviewers and Fable read the plan. A fresh Opus
   reviewer read the code and found it ready.
-- **Open.** `Player-checks.md` in
-  `..\SY-Phase11-Work\Task16\SuggestedFrame`. **SY11 Project Review
-  Local** has the core of `99a493d` since 22 December 2026. The core
-  before it is kept in that folder.
+- **Player check.** On 22 December 2026 Hendrik marked the tool as good
+  in **SY11 Project Review Local** with the core of `99a493d`. The check
+  showed an older fault: a definition cannot correct the facing of a copy
+  of a spawned hangar, because processing removed its Remote Control. The
+  typed `as` has it too. Check a pasted hangar again after the
+  [fix](2026-12-22-phase-11-stripped-build-facing.md). The fence is not
+  affected, its definition has a `Yaw`.
 
 ## Task 16 offline Measure checkpoint
 
