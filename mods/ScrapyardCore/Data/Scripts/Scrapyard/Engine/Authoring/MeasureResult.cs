@@ -17,7 +17,7 @@ namespace Scrapyard.Engine.Authoring
         public MeasureAction Action;
         public SelectionRay Ray;
         public string Use;
-        // The grid that Use was suggested for, or 0. Any other target is refused.
+        // The grid that Use is meant for, or 0. Any other target is refused.
         public long Expect;
         public bool Child => Action == MeasureAction.Auto || Action == MeasureAction.Ground || Action == MeasureAction.Fixed;
 

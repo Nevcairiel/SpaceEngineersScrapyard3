@@ -153,7 +153,7 @@ namespace Scrapyard.Engine.Authoring
         public bool Switching => Loot != null || _allowGround && _ground != null;
         public bool Child => _child;
         // The build on show that a click in this mode replaces.
-        private MeasureRole Shown => Child ? _client.Last?.Measured : _client.From;
+        private MeasureRole OnShow => Child ? _client.Last?.Measured : _client.From;
         public MeasureAction Placement { get; private set; } = MeasureAction.Auto;
         private const int ErrorTicks = 300, CopyTicks = 180;
         private long _until;
@@ -481,7 +481,7 @@ namespace Scrapyard.Engine.Authoring
                 if (Child && (revision != _client.Revision || _client.Tick + 1 < _nextPick)) return;
                 _action = Child ? Placement : MeasureAction.From;
                 if (Child) _retireCopies?.Invoke();
-                _applied = buttons.Shift && Shown?.Definition != null ? Shown : null;
+                _applied = buttons.Shift && OnShow?.Definition != null ? OnShow : null;
                 _press = _applied == null ? Press.Pick : Press.Apply;
             }
         }
@@ -538,7 +538,7 @@ namespace Scrapyard.Engine.Authoring
                 case Press.Apply:
                     // A build withdrawn since the press takes its definition with it. Its
                     // live measurement is not what the author asked for.
-                    if (_client.Tick < _nextPick || press == Press.Apply && _applied != Shown) return;
+                    if (_client.Tick < _nextPick || press == Press.Apply && _applied != OnShow) return;
                     _nextPick = _client.Tick + PickSpacing;
                     if (press == Press.Apply) _client.Apply(_action, _applied);
                     else _client.Pick(_action);

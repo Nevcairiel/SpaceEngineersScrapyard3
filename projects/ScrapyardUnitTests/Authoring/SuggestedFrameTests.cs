@@ -323,6 +323,20 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Single(_copies);
         }
 
+        [Fact]
+        public void AReplyThatCannotBeCopiedLeavesNoResult()
+        {
+            // The pin would be on show without ever reaching the clipboard.
+            Begin(false);
+            Suggest();
+            Press(ShiftLeft);
+            var late = Answer();
+            _tool.Stop();
+            _client.Receive(late, true);
+            Assert.Single(_copies);
+            Assert.Null(_client.Last);
+        }
+
         [Theory]
         [InlineData(true)]
         [InlineData(false)]
