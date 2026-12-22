@@ -2041,7 +2041,8 @@ read.
       free: 7 to 21 ticks when it spawned, 3 when it found no site.
     - 100 places spread over the planet, placing only: 71 found a site, 29 none, every
       one of the 29 for the ground at all 24 candidates. A job that found a site needed 1
-      to 24 candidates, the median 6, the mean 7.7.
+      to 24 candidates, the median 6, the mean 7.7. The limit is 96 since phase 11a, with
+      other figures here and for the queue (*Finding a site*).
     - A queue of 8 made-up players on one slot, run twice in the session: a job starts
       only at a run, every 60 ticks, and held the slot 3 to 28 ticks, 17 to 20% of the run
       interval in the mean.
@@ -8718,6 +8719,20 @@ the line of `positions-precise` is missing. Every case of the spike ran to its e
 A spike on the dev server on 22 December 2026 with throw-away cases. **Result:** the search is
 fine, it only stops too early. **Recommended:** raise `Director.MaxCandidatesPerJob` from 24 to
 96. That finds a site at 90 % of the places instead of 71 to 74 %. Only a default changes.
+
+**Decided** by Hendrik on 22 December 2026: 96. Built in `522c681`. The suite's
+`director-measured` on that commit (run `2026-12-22T19:06:33.2161427Z`):
+
+- 90 of its 100 places found a site, after 1 to 90 candidates, the median 9. The other 10
+  failed for the ground at all 96. No job took more than 11 ticks to place.
+- In the queue of 8 made-up players a job held the slot for 6 to 24 ticks, 23 and 24 % of the
+  time in the two passes. The one that found no site took 10.
+- An update that stepped a job took 0.5 to 0.6 ms typically. The first of the session took
+  59 ms, the first use of the code, as before. After that one took 6.0 ms and one 14.7 ms, all
+  others 1.5 ms or less. The terrain and the checks had under 0.2 ms of each of the two. What
+  took the rest is not known.
+
+What follows was written before the decision, with 24 as shipped.
 
 Two sets of places on the test world's EarthLike, each with its own seeds: the 100 of
 `director-measured`, and 1000 others so that small differences show. The player stands still.

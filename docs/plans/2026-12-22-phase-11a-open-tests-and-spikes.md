@@ -378,6 +378,9 @@ of another variant.
 settles the method only. The rate depends on the content, so Phase 12 measures
 it again with the converted one. Keep the patch for that.
 
+**Decided** by Hendrik on 22 December 2026: `MaxCandidatesPerJob` is 96. Built in
+`522c681`, before the close, as it changes only a default.
+
 ## Task 8: Player session
 
 One account on `SY-Torch-Player` over loopback, with the core `979c636` that is

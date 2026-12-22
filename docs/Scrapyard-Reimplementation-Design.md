@@ -1064,7 +1064,7 @@ world overrides on load (§9). A tick is 1/60 s at full simulation speed.
 | `MaxSpawnDistance` | 10000 m | From the player to a cluster's centre, at most (§5.2). |
 | `MinPlayerDistance` | 2500 m | From any player to a cluster's circle, at least. |
 | `MinGridClearance` | 300 m | From any grid to a cluster's circle, at least. |
-| `MaxCandidatesPerJob` | 24 | Candidate sites one job tries before it fails. |
+| `MaxCandidatesPerJob` | 96 | Candidate sites one job tries before it fails. |
 | `CandidatesPerTick` | 4 | Candidates a job may see refused in one tick without planning them. |
 | `TravelSeen` | 50 m | How far a player moves level for the way they went to become their direction of travel. |
 | `HeadingLifeTicks` | 7200 (2 min) | How long a direction of travel is kept after it was last set. 0 or below: only in the evaluation that set it. |
@@ -1358,9 +1358,9 @@ work is spread over ticks.
      the ground a grid meets there was within 2.3 cm of what the checks saw. The built-in
      `MaxSlope` of 25° keeps pieces off such ground on most planets.
 5. The first candidate that is planned becomes the site. If none is within
-   `MaxCandidatesPerJob` (24), the job ends with no spawn, and its line says how many
+   `MaxCandidatesPerJob` (96), the job ends with no spawn, and its line says how many
    candidates each check refused and how many the ground did. That's normal: on EarthLike
-   29 of 100 jobs found no site, each time for the ground (§10). The player's travel
+   10 of 100 jobs found no site, each time for the ground (§10). The player's travel
    point doesn't move, and they are tried again after the retry delay (§5.1). In one tick
    a job goes on to a further candidate only while fewer than `CandidatesPerTick` (4) were
    refused in it and the tick's budget is not spent.
@@ -1368,7 +1368,7 @@ work is spread over ticks.
    the plan's own centre and reach (the farthest corner of any piece, at least the plan's
    radius), and every check is asked once more with them. A refusal fails the attempt
    (§5.1). Otherwise the plan is handed to the spawn runner (§6). The first grid comes
-   some ticks later, 2 to 5 as measured, and nothing is checked again in between.
+   some ticks later, 2 to 7 as measured, and nothing is checked again in between.
 
 **How distances to a cluster are measured.** A cluster is a circle: its centre and radius.
 `MinSpawnDistance`, `MinPlayerDistance`, `MinGridClearance` and the signal discovery range are
@@ -2457,18 +2457,20 @@ the example content on EarthLike, an empty server with made-up players (the note
   so a tick can go over the budget by one spot and by those samples; what the director did is taken from what the
   spawn runner's plans get in that tick. A job in flight is looked at in every tick,
   whatever is left of the budget.
-- **A job** lasted 7 to 21 ticks from its start to the slot being free when it spawned, and
-  3 when it found no site. A spawn alone, from the hand-over to its end: 5 to 15 ticks,
+- **A job** lasted 6 to 24 ticks from its start to the slot being free when it spawned, and
+  10 when it found no site. A spawn alone, from the hand-over to its end: 4 to 16 ticks,
   more at the first use of a theme. With a run every 60 ticks a job held the one slot for
-  17 to 20% of the time, which is why `MaxSpawnsInFlight` stays 1.
-- **Finding a site.** Of 100 places spread over the planet 71 found one, after 1 to 24
-  candidates (6 in the median); 29 found none, each time for the ground at all 24.
-- **Game thread.** An update of the director that stepped a job took 0.5 ms typically and
-  0.9 ms at most; one that only evaluated players 0.015 ms. The first of a session took 15
-  ms and 46 to 81 ms once, the first use of the code. Of the job steps' time about a third
-  was the terrain; 115 grid queries took 0.18 ms and 115 safe-zone lookups 0.12 ms. What
-  reading real players costs is not in these figures.
-- **The first grid** came 2 to 5 ticks after the plan was handed to the spawn runner.
+  23 to 24% of the time, which is why `MaxSpawnsInFlight` stays 1.
+- **Finding a site.** Of 100 places spread over the planet 90 found one, after 1 to 90
+  candidates (9 in the median); 10 found none, each time for the ground at all 96. With the
+  24 candidates of the first version it was 71 (the notes, *Finding a site*).
+- **Game thread,** measured with 24 candidates. An update of the director that stepped a job
+  took 0.5 ms typically and 0.9 ms at most; one that only evaluated players 0.015 ms. The
+  first of a session took 15 ms and 46 to 81 ms once, the first use of the code. Of the job
+  steps' time about a third was the terrain; 115 grid queries took 0.18 ms and 115 safe-zone
+  lookups 0.12 ms. What reading real players costs is not in these figures. With 96 the
+  typical update stayed the same (the notes, *Finding a site*).
+- **The first grid** came 2 to 7 ticks after the plan was handed to the spawn runner.
 
 **Sync distance.** A high world sync distance is wanted, so players can spot clusters from far
 away. A cluster spawning inside sync range appears over a few ticks, but at 2.5 km or more that
