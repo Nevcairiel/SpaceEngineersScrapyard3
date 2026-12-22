@@ -19,7 +19,8 @@ in `ef393a3`. No new Workshop upload. Test in this order:
 | 1 | [Copied hangar](#1-copied-hangar) | **SY11 Project Review Local** | Passed on 22 December 2026 |
 | 2 | [Cockpit and camera picks](#2-cockpit-and-camera-picks) | **SY11 Pin Precision Local** | Yes |
 | 3 | [Display, input, Ground and Loot](#3-display-input-ground-and-loot) | **SY11 Project Review Local** | Yes |
-| 4 | [Pick timings, dedicated run, final suite](#4-what-opus-prepares-next) | Separate | Opus prepares them |
+| 4 | [Pick timings](#4-pick-timings) | **SY11 Pick Timing Local**, **SY11 Pick Check Local** | Yes, installed on 22 December 2026 |
+| 5 | [Dedicated run, final suite](#5-what-opus-prepares-next) | Separate | Opus prepares them |
 
 ### 1. Copied hangar
 
@@ -77,9 +78,27 @@ Use **SY11 Project Review Local** with the new core and
 - **Ground and Loot.** Follow [the plan](2026-12-21-phase-11-task-16-acceptance.md#ground-and-loot).
   The loot rule set `LootTrial/Overlap` is installed.
 
-### 4. What Opus prepares next
+### 4. Pick timings
 
-- The instrumented host for the [pick timings](2026-12-21-phase-11-task-16-acceptance.md#pick-and-display-timings).
+Hendrik follows `Player-timing.md` in `..\SY-Phase11-Work\Task16\Timing`,
+about five minutes for both worlds. Three manual picks give the rays, then
+a driver replays them 30 times per scene and action. `Score.py` there reads
+the client log. The [plan](2026-12-21-phase-11-task-16-acceptance.md#pick-and-display-timings)
+says what to report.
+
+- **Scenes.** Two towers of 1,440 blocks and the same shape. One has 1,152
+  terminal blocks, with 936 containers of 24 stacks each and 96 programmable
+  blocks with 3 million characters of program. The other is all armour.
+- **Known so far.** On the dev server one snapshot of the terminal tower took
+  4.48 ms (median), 7.52 ms (p95) and 8.19 ms (worst) in 30 samples, 3.49 ms
+  of the median in the terminal builders. The armour tower took 0.33, 0.96
+  and 1.13 ms. This is no client result.
+- **Unverified.** The driver has not run on a client yet. Two Opus reviewers
+  read it. The fault the second one found is fixed as it proposed, but that
+  last change was not reviewed again.
+
+### 5. What Opus prepares next
+
 - The package for the [dedicated walkthrough](2026-12-21-phase-11-task-16-acceptance.md#dedicated-walkthrough-with-one-account).
   Hendrik approves the exact package before any upload.
 - The [final suite and phase review](2026-12-21-phase-11-task-16-acceptance.md#final-suite-and-phase-decision).
