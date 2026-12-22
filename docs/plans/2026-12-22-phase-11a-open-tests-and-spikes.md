@@ -385,9 +385,12 @@ already on the Workshop. No upload. The results hold for that core. If a step
 leads to a fix in client code, that needs a new upload with your approval.
 You get one sheet with the steps and what to expect at each.
 
-1. **Trees.** The world comes from Task 5 with a cleared site, saved. Join and
-   walk to the site. Are the trees gone for the client, and can you walk
-   through the place where one stood? Rejoin and look again.
+1. **Trees.** Changed by Hendrik on 22 December 2026: at a sync distance of
+   5000 m, with one site 3 to 4 km away and one beyond 5 km. A throw-away
+   plugin on the player server clears the trees while you are connected, since
+   the uploaded core can't. It replaces the saved world of Task 5. Are the trees
+   gone for the client, and can you walk through the place where one stood?
+   Then the same next to you, and look again after a rejoin.
 2. **Travel record.** Note the distance in `/sy director`, leave, rejoin. The
    distance must be kept and no attempt may be given away.
 3. **Answers.** Send the longest line the chat takes with an unknown id, and
@@ -425,4 +428,4 @@ same session: `/sy director` must show a sensible place for you in both.
 ## Order
 
 Tasks 1 to 4 come first, in this order. The spikes 5 to 7 don't depend on
-each other. Task 8 needs the world from Task 5.
+each other. Task 8 no longer needs the world from Task 5.

@@ -1952,8 +1952,9 @@ read.
       its box) it lost nothing, though it fell 0.04 to 0.15 m and rocked up to 0.9 m. At
       the good site (slope 12.0°, the same height variation, 0.009 m clear of the mesh) the
       truck sank 0.011 m and stood still both times.
-    - **So: the ground, not something in the way, and not a piece planned into the
-      ground.** A flat armour underside resting on two diagonal corners of a slope at the
+    - **Wrong, see *Pieces that meet the ground (phase 11a)*: a tree stands in the truck's
+      box there, and it breaks the truck.** What was concluded then: the ground, not
+      something in the way, and not a piece planned into the ground. A flat armour underside resting on two diagonal corners of a slope at the
       truck's limit rocks and slides when the collision comes, and the contact impulses
       break its lowest blocks. The same pose broke the first time and not the second, in
       every run, because the first truck cuts the ground and the second lies in the cut,
@@ -5057,7 +5058,8 @@ is still at the design stage.
   tested. A pinned piece does not wait for ground: it lies on its parent's grid, which has
   collision.
   Not covered: a loose piece pinned beside its parent instead of on it, and parts that the
-  game splits off a held piece a frame after it came.
+  game splits off a held piece a frame after it came (measured in *Pieces that meet the
+  ground (phase 11a)*).
 - **Held for a child (phase 8 task 2, as built).** Every piece without a static grid, a
   plain pinned one too, keeps the matrices its grids came with. `Hold()` puts them back
   while its ground is still looked for (as above, only pieces that are not pinned, at most
@@ -5112,7 +5114,9 @@ is still at the design stage.
   - At the good sites the lift only makes the landing faster (the truck 0.33 m/s let go
     at 0 m, 0.49 at 0.05 m, 0.69 at 0.1 m) and changes nothing of where it rests. The
     dumpster rests 0.03 to 0.04 m off at every lift.
-- **Why only the first truck there breaks** (phase 8 task 2, an investigation after step
+- **Why only the first truck there breaks.** The cause was found in phase 11a: a tree in the
+  truck's box (*Pieces that meet the ground*). What follows is the older investigation, which
+  did not look at trees (phase 8 task 2, after step
   5: read in the decompiled game, then run with a throw-away case, 25 server sessions, the
   suite cut to that case; the truck at the 14.3° site as the first spawn there in each
   session, then a second one there once the planet had removed its sectors).
@@ -5185,7 +5189,8 @@ is still at the design stage.
     same shape the planet makes for a grid. It compiles in a mod and runs: 18 lines gave
     true, the sector was there and the rays met ground in the same tick. A sector made so
     and left without a dynamic entity is removed by the next 100-frame check.
-  - **Not established: why the truck is struck as the collision comes.** No part of the
+  - **Not established then: why the truck is struck as the collision comes** (it is the
+    tree, whose sector comes within some updates of it). No part of the
     shape is inside its box; the mesh is within the 0.05 m convex radius of the bottom at
     35 of 189 points on the undamaged ground and at 13 on the dug one, but a truck held
     0.1 m higher was struck all the same, and one set down onto collision that was
@@ -8522,6 +8527,9 @@ the bushes in the box too.
 - It needs the sector, and the server has one only near something dynamic. A loose piece
   brings its own, 1 to 13 updates after it arrives. Before that there is nothing to clear or
   to look at, so the planner can't avoid trees.
+- **Clear in the update the sector gets its collision** (`DataView` set and `HasPhysics`
+  true), not before. A sector often has its data one update earlier. Cleared then, the tree
+  is gone from the data but still throws the piece (see *Pieces that meet the ground*).
 
 **Boulders.** Disabling one leaves it standing. Closing its voxel map removes it, but it is
 back when the sector is made again, also when it was disabled too, and after a reload. A
@@ -8559,14 +8567,33 @@ were used in more than one run:
 | Avoid such ground | Nothing to clear | Not possible before the sector exists |
 | Leave it | No code | About 1 loose piece in 500 is set on a tree, by the count above (2 of 960) |
 
-By reading, a client that already has the sector is not told of the clearing. It would keep
-the tree and the server would not, unless the mod clears on the client as well.
+A client that already has the sector is not told of the clearing. It keeps the tree until it
+joins again (see *With a client* below), unless the mod clears on the client as well.
 
 Recommended is the first, and to leave boulders alone. What to do about `/sy … here` belongs
 to the plan of the feature. Of the clusters with a tree in a static piece, all 11 at random
 places had a loose piece as well, and two of the three on wooded sites. Whether it brings the
-tree's sector was not looked at. What a client sees of a cleared place is not tested yet; the
-player session of this phase does that.
+tree's sector was not looked at.
+
+**With a client** (player session, 22 December 2026, one account over loopback). The uploaded
+core `979c636` has no clearing, so a throw-away plugin did it on the player server, in the
+update the sector got its collision. World and server had a sync distance of 5000 m. At each
+site `/sy structure` set a KCLang Truck #03 with its wheelbarrow over a tree. "Knew" is the
+server's list of the sectors the client has, read at the clearing:
+
+| Site | Player at the clearing | Client knew the sector | Seen by Hendrik |
+|---|---|---|---|
+| near1 | 3.52 km away | no | no tree, nothing blocks, truck whole |
+| beyond1 | 6.07 km away | no | no tree, nothing blocks, truck whole |
+| near2 | about 50 m away | yes | tree still there, nothing blocks, truck whole. After a rejoin the tree is gone |
+
+- All three trucks kept their 509 blocks and moved 0.04 m in 1800 updates. The wheelbarrows
+  moved 0.25 m at near1 and beyond1. The one at near2 Hendrik knocked off the truck.
+- So a site inside the sync distance was as good as one beyond it. That was one site each.
+  The client has a dynamic grid within the sync distance and by reading may load the ground
+  under it, but it did not have the sector when the tree was cleared, 5 updates after the
+  truck came.
+- Near the player only the look is wrong, and only until the next join.
 
 **The runs.** Six, of which the last three are complete. The first two ended `failed` for want
 of a wooded Farm for the saved world. The third hung and timed out, after the plugin was given
@@ -8574,3 +8601,89 @@ a box at the planet's centre; only its count of places is used. Without that box
 happen again. The last three passed every case of the spike. The script still calls them
 failed because of the cut-down case list: it wants a line of `positions-precise`, and that
 case wants a Farm of `table-saved-first`.
+
+### Pieces that meet the ground (phase 11a)
+
+A spike on the dev server on 22 December 2026 with throw-away cases, not in the repository.
+**Result:** the struck truck of phase 8 stood on a tree. Clearing the tree ends it, and
+switching off damage does not. The other questions give one proposal, for loose pieces
+pinned beside their parent.
+
+**The struck truck.** At the 14.3° site a tree stands inside the truck's box, 1.5 m left of
+its pivot. The two sites where the truck always stood have none. The truck lost its first
+blocks 2 updates after the tree's sector had its collision (24 in all). With the tree cleared
+it lost none and moved 0.01 m.
+
+Then nine places in one world, one truck each, the same nine in every session. Four have no
+tree in the box or within 6 m of it: two flat (2.2° and 2.6°) and two steep (14.8°). Five have
+one: the 14.3° site, two flat (0.6° and 1.8°) and two steep (13.0° and 14.4°). Each cell has
+the blocks lost in the 300 updates after the truck came, and how far it lay from its place some
+100 updates later:
+
+| Session | 14.3° site | Flat 1 | Flat 2 | Steep 1 | Steep 2 |
+|---|---|---|---|---|---|
+| 1: as shipped | 59, 10.5 m | 24, 5.2 m | 18, 2.0 m | 41, 185 m | 34, 4.6 m |
+| 2: world's `EnableVoxelDestruction` off | 0, 4.6 m | 0, 15.7 m | 0, 3.7 m | 0, 12.0 m | 0, 113 m |
+| 3: world's `DestructibleBlocks` off | 0, 2.2 m | 0, 31.4 m | 0, 64.4 m | 0, 131 m | 0, 1.7 m |
+| 4: the grid's own off for 60 updates | 11, 1.8 m | 0, 26.3 m | 0, 0.05 m | 7, 0.9 m | 2, 6.1 m |
+| 5: the same for 300 updates | 0, 14.2 m | 0, 30.8 m | 0, 60.9 m | 0, 8.6 m | 0, 110 m |
+| 6: tree cleared from the sector's first update on | 33, 3.7 m | 33, 28.1 m | 28, 2.6 m | 32, 116 m | 104, 32.2 m |
+| 7: tree cleared once the sector had its collision | 0, 0.01 m | 0, 0.05 m | 0, 0.05 m | 0, 0.02 m | 0, 0.01 m |
+| 8: as 6, with 5 m around the boxes | 47, 3.5 m | 24, 1.2 m | 64, 3.4 m | 7, 57.2 m | 0, 0.01 m |
+| 9: as 7, with 5 m, by the plugin of the player session | 0, 0.01 m | 0, 0.05 m | 0, 0.05 m | 0, 0.02 m | 0, 0.01 m |
+
+The trucks without a tree lost nothing in any session. They moved 0.04 m at most, at 0.34 m/s
+at most.
+
+- **The slope is not the cause.** Trucks stand on 14.8° and break on 0.6°.
+- **Protection from damage only hides it.** The truck keeps its blocks and is thrown all the
+  same, up to 131 m. In session 4 it also broke once damage was on again. The one that was not
+  thrown there was not looked into.
+- **Clearing works, at the right moment.** In sessions 6 and 8 the tree was cleared as soon as
+  the sector had data. In 8 the trace shows four of the five sectors with data one update
+  before their collision, and those four trucks broke. The fifth had both at once, and its
+  truck stood.
+- It fits what phase 8 saw. A truck held 0.1 m higher or held longer is still in the tree. The
+  first truck breaks the tree, so a later one finds none.
+- Each session ran once. The plan allows a repeat where a result is close; none was.
+
+So spawn protection is not needed for this. Clearing the trees is the answer, as proposed
+under *Trees and boulders in a site*.
+
+**A buried static piece stays static after a split.** `Scrapyard Test Split` was set 0.5, 0.3,
+0.1 and 0.02 m into the ground, on ground uneven by up to 0.11 m. All parts stayed static and
+in place, after the engine's own split and 400 updates after a block was removed. They did so
+even 0.05 to 1 m *above* the ground. From 1.5 m up they became dynamic and fell. Fine as it is.
+
+**A loose piece pinned beside its parent is not held for its ground.** Dumpsters, 120 updates
+after they came, against ones scattered at the same kind of place:
+
+| Parent | Way | Tries | Moved at most | Tipped over |
+|---|---|---|---|---|
+| Silo (static) | pinned beside it | 10 | 0.04 to 0.41 m, one 2.7 m (it sank 2.2 m) | 2 |
+| | scattered | 10 | 0.04 to 0.05 m | 0 |
+| Truck (loose) | pinned beside it | 10 | 0.04 to 0.41 m | 1 |
+| | scattered | 10 | 0.04 to 0.05 m | 0 |
+
+None lost a block. **Proposed:** hold such a piece for its ground as well. It is not a small
+change: a piece on its parent must not wait 60 updates for ground it never meets, and a loose
+parent must not be let go before the child it stands beside. So it goes to Hendrik.
+
+**A part split off a held piece is not held.** The part came 1 update after its piece, in ten
+tries. It moved 0.06 to 2.6 m in 120 updates and turned by up to 26°. The held rest moved
+0.15 m at most, and whole controls 0.13 m. **Proposed:** leave it. No example prefab falls
+apart when its blocks are removed.
+
+**Many small pieces in one job.** 121 pieces with block types the session had not used:
+
+| Piece | Last piece in the world | Longest wait of one piece | Second job, the same pieces |
+|---|---|---|---|
+| Wheelbarrow, 30 blocks | update 14 | 5 updates | update 11, wait 5 |
+| Dumpster #01, 87 blocks | update 23 | 6 updates | update 22, wait 9 |
+
+No piece failed. The timeout of 600 is far off. The estimate of phase 6 that such a job comes
+near it was wrong. Fine as it is.
+
+**The runs.** 14 runs, two of them to find the tree. The script calls every one failed, for
+the cut-down case list: in the first two and session 1 no case saved the world, in the others
+the line of `positions-precise` is missing. Every case of the spike ran to its end.

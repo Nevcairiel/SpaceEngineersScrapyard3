@@ -2548,7 +2548,9 @@ Known issues in today's content to decide on during that conversion:
 - Clearing trees and bushes under a spawned piece, as the game's own planetary spawner does.
   Without it a structure may spawn with a tree through it, and a loose piece set on a tree is
   thrown and loses blocks. A mod can clear them on the server once something dynamic is
-  there, which a loose piece is itself (tried in phase 11a, see the implementation notes). A
+  there, which a loose piece is itself (tried in phase 11a, see the implementation notes). It
+  must wait for the collision of the ground's sector. A client that has the ground already
+  keeps seeing the tree until it joins again. A
   site check can't see them, since trees and boulders don't exist 2.5 km from every player.
   Disabling or closing a boulder does not last.
 - Site checks for ground that players dug (§5.2). The game can be asked for the material
