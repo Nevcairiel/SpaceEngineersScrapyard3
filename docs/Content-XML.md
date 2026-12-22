@@ -180,11 +180,22 @@ Amber text flags warnings and ownership restrictions.
 On a crowded screen the error can briefly replace the controls. Wait
 for them to return before clicking again. For **Support unclear**, use **Shift + RMB**
 to choose a placement and retry. Type `/sy measure` for contact counts.
-If the child's lines end with **Try /sy measure as** (or **fixed as**,
-**ground as**), its name matches a definition with another pivot or
-facing. Aim at it and type `/sy measure` with the same placement, such as
-`/sy measure fixed`, to get the whole command in chat, then
-[repeat the measurement with it](#mix-chat-and-tool-measurements).
+If a line ends with **[Shift + LMB] Use** and a name, the build's name
+matches that definition, which has another pivot or facing. Check that it
+is the right one, aim at the same build and press **Shift + LMB**. The
+measurement repeats with the definition and copies the corrected pin.
+
+- **[RMB] Correct the parent** (or **the child**) means that the advice is
+  about the other mode. Right-click first, then use Shift + LMB there.
+  Correct the parent before measuring its children.
+- Shift + LMB keeps using the definition shown beside **As**, for example
+  after you moved the child. A plain click measures the live build again.
+- **Different grid** means that you aimed at another build. Nothing was
+  copied or changed. Release Shift to measure that build instead.
+- A child's advice ends with its result after about 20 seconds. Click the
+  child again to get it back. Each Shift + LMB starts the time again.
+- With the meter put away, the line names the
+  [chat command](#mix-chat-and-tool-measurements) instead.
 
 **Measure only** means the pair cannot produce XML. Check the owner,
 split the embedded group into a separate prefab and remeasure before
@@ -277,14 +288,15 @@ For an exact starting value, aim and type `/sy ground -1.75`. Use
 The meter and chat share the selected parent. Aim at it and run
 `/sy measure parent`, then click children in Measure or use `/sy measure`.
 A typed `fixed` or `ground` applies to that command alone. Use chat
-for rotation details and named overrides. While typing you can
+for rotation details and for a definition that the tool does not
+suggest. While typing you can
 still see the panels. Mouse clicks resume after closing chat.
 
 If a loaded definition supplies a pivot, orientation, footprint or
 helper removal rules, name it with `as`. Quote IDs with spaces or
 names that match command keywords, such as `as "parent"`.
-If an ID contains both spaces and a double quote, measure a tracked
-copy instead.
+If an ID contains both spaces and a double quote, use the tool's
+suggestion or measure a tracked copy instead.
 
 - `/sy measure parent as "ScrapyardExample/(NPC-SY) Hangar #01"`
   includes the hangar's 1.25 m pivot adjustment.
@@ -297,7 +309,7 @@ correction. If you change the parent after copying a pin, measure the
 child again. A plain child measurement uses the live build unless the
 mod tracks it. If its name matches a definition with another pivot or
 facing, Measure warns and names the command to repeat, such as
-`/sy measure as "…"`. The pin already copied ignores that definition
+`/sy measure as "…"`. In the tool, **Shift + LMB** does the same. The pin already copied ignores that definition
 and can spawn the piece shifted or turned, so repeat the measurement.
 
 With `as`, the original controls can determine orientation. The box

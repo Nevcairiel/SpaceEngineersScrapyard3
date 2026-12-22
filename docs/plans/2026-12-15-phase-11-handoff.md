@@ -94,6 +94,24 @@ Ground names the limits it uses. Datapad titles follow the brace rule.
   pins and offsets as they were. Only the advice about a child is new, and
   the player checks covered it.
 
+## Suggested definitions from the tool
+
+The [plan](2026-12-22-phase-11-apply-suggested-frame.md) landed in
+`5e8db0e` to `99a493d`, on Hendrik's request from the player checks.
+Shift + left-click in Measure applies a suggested definition without
+chat. See the [notes](../Scrapyard-Implementation-Notes.md#suggested-definitions-from-the-tool).
+
+- **Checked.** 5,153 unit tests passed. `AF2-suite` on `99a493d` ended with
+  `NEXT passed=41 failed=0` (run `2026-12-22T00:07:09.0814369Z`) and
+  `DONE passed=47 failed=0` (run `2026-12-22T00:10:35.8782196Z`), without a
+  Scrapyard error in the Keen log. Evidence is in
+  `..\SY-Phase11-Work\ProjectReviewFixes\evidence`.
+- **Reviewed.** Two Opus reviewers and Fable read the plan. A fresh Opus
+  reviewer read the code and found it ready.
+- **Open.** The player check in `..\SY-Phase11-Work\Task16\SuggestedFrame`,
+  after its `Update.py` has put the new core into **SY11 Project Review
+  Local**.
+
 ## Task 16 offline Measure checkpoint
 
 Both hangar replays passed. The following stock-client observations
@@ -129,7 +147,10 @@ the reply can be observed in flight. Offline picks complete synchronously.
 - Reload cycles Measure → Loot → Ground. In Measure, left-click
   acts and right-click switches Parent and Measure. With a parent set,
   Shift + right-click cycles Auto, Fixed and Ground. A new parent resets
-  placement to Auto. Ground has [its own controls](2026-12-21-phase-11-handoff-archive.md#step-4c--controls-and-hud).
+  placement to Auto. Shift + left-click repeats the pick with the
+  definition on show, on the same build only. Without one it is a plain
+  click. This [replaces](2026-12-22-phase-11-apply-suggested-frame.md#design)
+  the Task 12 rule that Shift never changes a left-click. Ground has [its own controls](2026-12-21-phase-11-handoff-archive.md#step-4c--controls-and-hud).
 - Both Measure interfaces require an explicit parent. Never infer the parent
   from support. A client checks equip state before handheld picks
   and clipboard writes. The server independently checks session,
@@ -262,8 +283,8 @@ review the whole phase and refresh the design, notes, roadmap and handoff.
   require the cell. Chat requires an explicit parent. [Tracked pieces](../Scrapyard-Implementation-Notes.md#phase-11-task-8a-static-measurement-references)
   prefer a static measurement reference. Embedded groups in either role
   give `MeasuredOnly` and owner advice. Only `Exportable` can yield XML.
-- **Live frames.** A name can suggest `as`. Only an explicit key applies
-  the definition. Read orientation before virtual removal, measure bounds
+- **Live frames.** A name can suggest `as`. Only an explicit key or
+  Shift + left-click applies the definition. Read orientation before virtual removal, measure bounds
   after it and survey the original blocks. See the [author guide](../Content-XML.md#measure-an-original-build).
   Preserve the selected parent and clipboard on inconclusive support. Static children
   require Ground. Fixed preserves pose. Ground keeps horizontal offset

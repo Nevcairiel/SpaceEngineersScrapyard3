@@ -7781,6 +7781,34 @@ no errors. Torch recorded the two known Workshop metadata HTTP 400s.
 Tests caught all 11 deliberate regressions. All 215 focused checks
 passed after restoration. Astra approved the final results.
 
+### Suggested definitions from the tool
+
+The [plan](plans/2026-12-22-phase-11-apply-suggested-frame.md) landed in
+`5e8db0e` to `99a493d`. In Measure, Shift + LMB repeats the pick of the
+current mode with `MeasureRole.Definition`: the suggested definition, or
+the one the role on show already uses.
+
+- **The server checks the grid.** Only it knows what a ray hits, and a
+  wrong parent pick would already have replaced the selection when the
+  client noticed. The request carries the main grid's entity id
+  (`MeasureRequest.Expect`), and `SelectionService.Pick` refuses a group
+  without it before the build is resolved. A tracked build would
+  otherwise answer with an error of its own. This made `SYME` version 7.
+- **The child's result stays for another try.** An applied child pick does
+  not clear `MeasureClient.Last` and starts its 1,200 ticks again. That is
+  longer than a reply (600) and its error (300) take, so a retry never
+  turns into a live pick while the error is still shown. Do not set the
+  result aside and restore it. The view would drop its binding and miss a
+  split of the grid.
+- **It repeats a definition in use.** Otherwise the second Shift + LMB
+  would copy the uncorrected live pin.
+- A press is dropped when its role was withdrawn before the update.
+
+`SuggestedFrameTests` covers the control and the panel. No test reaches
+the branch of `MeasureClient.Complete` for a pin that cannot be exported,
+which is older than this change. A definition that cannot measure the
+build at all is still suggested, and applying it fails.
+
 ## Testing and tooling (design §13a)
 
 - The game's editor link: `VRage.Game.SessionComponents.MySessionComponentExtDebug` listens on
