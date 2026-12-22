@@ -117,6 +117,10 @@ Use the pair for pitch or roll. For a dumpster on the terrain
 </Pinned>
 ```
 
+A loose piece on the terrain needs the ground pin for another reason
+too. The engine holds it until the terrain under it is solid. With a
+plain pin it is not held there and can sink in or tip over.
+
 Replace the placement element inside the existing slot. Keep its
 reference, chance and other slot attributes. Use plain decimals
 with a dot, such as `0.0000001`. The reader rejects exponent notation.
