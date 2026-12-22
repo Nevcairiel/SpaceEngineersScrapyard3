@@ -20,6 +20,24 @@ namespace Scrapyard.Engine.Tracking
         private const int ShownCharacters = 200;
 
         /// <summary>
+        /// The text of the world variable, for <see cref="Load"/>. A variable that is no text
+        /// gives null and an error through <paramref name="log"/>, and is not
+        /// <paramref name="read"/>. Null, for a world without the variable, gives null and is.
+        /// </summary>
+        public static string TextOf(object saved, Action<string> log, out bool read)
+        {
+            var text = saved as string;
+            read = saved == null || text != null;
+            if (!read)
+            {
+                Calls.Log(log, LogPrefix + "error: the saved cluster table " + Variable + " is no text but a " + saved.GetType().Name
+                    + ". The engine starts with no clusters");
+            }
+
+            return text;
+        }
+
+        /// <summary>
         /// The table of a saved text, matched to the world that was loaded: the grids that
         /// are not in it are dropped, the claims are set, and the clusters left without what
         /// holds them have ended. Nothing hears of those ends: the table has no handler yet.

@@ -309,13 +309,7 @@ namespace Scrapyard.Game
                 object saved;
                 if (!MyAPIGateway.Utilities.GetVariable(SavedTable.Variable, out saved))
                     saved = null;
-                string text = saved as string;
-                tableRead = saved == null || text != null;
-                if (!tableRead)
-                {
-                    Important(LogPrefix + "error: the saved cluster table " + SavedTable.Variable + " is no text but a " + saved.GetType().Name
-                        + ". The engine starts with no clusters");
-                }
+                string text = SavedTable.TextOf(saved, line => Important(line), out tableRead);
 
                 Func<long, bool> isPlayer = id => MyAPIGateway.Players.TryGetSteamId(id) != 0;
 

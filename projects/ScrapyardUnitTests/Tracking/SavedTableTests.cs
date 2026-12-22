@@ -43,6 +43,32 @@ namespace Scrapyard.UnitTests.Tracking
         }
 
         [Fact]
+        public void AVariableThatIsNoTextIsReportedAndGivesNoClusters()
+        {
+            bool read;
+            string text = SavedTable.TextOf(42L, _log.Add, out read);
+
+            Assert.False(read);
+            Assert.Equal("Scrapyard: error: the saved cluster table Scrapyard.Table is no text but a Int64. The engine starts with no clusters", Assert.Single(_log));
+            string unread;
+            AssertEmpty(Load(text, out unread));
+            Assert.Null(unread);
+            Assert.Single(_log);
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData(Text)]
+        public void AVariableThatIsATextOrMissingIsPassedOn(string saved)
+        {
+            bool read;
+            Assert.Equal(saved, SavedTable.TextOf(saved, _log.Add, out read));
+            Assert.True(read);
+            Assert.Empty(_log);
+        }
+
+        [Fact]
         public void ACutTextGivesAnEmptyTableOneErrorWithItsLengthAndTheTextAsUnread()
         {
             // A cut at the end of a line would leave a whole text.
