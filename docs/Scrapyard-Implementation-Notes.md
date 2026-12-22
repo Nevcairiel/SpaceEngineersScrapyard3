@@ -2011,12 +2011,11 @@ read.
     method). A planet added later was kept; one that was closed was gone in the call and
     in the next tick; an unloaded world keeps what it had. A job that is
     running when its planet goes is not stopped (Hendrik, 2026-12-12; a job lasts 3 to
-    21 ticks, and planets go at an admin's setup, not in play); what the game answers on
-    a deleted planet's ground was not tried (read: `MyPlanet.BeforeDelete` clears the
-    provider, and the surface query then gives the centre; read in the phase 8 review:
-    once the deletion is through, `MyEntity.Delete` has cleared the components and the
-    planet has a null position component at the identity matrix, so the query gives the
-    world's origin, while `PlanetTerrain` still has the centre it kept).
+    21 ticks, and planets go at an admin's setup, not in play); run in
+    phase 11a: in the tick of the close the ground is as before, a tick later every
+    query gives the world's origin, without an exception, as the reading of
+    `MyPlanet.BeforeDelete` and `MyEntity.Delete` had it. `PlanetTerrain` still has the
+    centre it kept, so a truck planned on it was accepted, at the origin).
   - **Grids near a candidate:** in the tick a grid is closed the query still gives it,
     marked for close; the check leaves it out from that tick on. The check takes the
     nearest point of a grid's `WorldAABB` (read: `BoundingBoxD.Distance` is 0 inside), not
@@ -8284,6 +8283,8 @@ Each result with its evidence folder is in the
 - Starting the dev server by hand on a result file that ends with `NEXT` (a run that stopped
   between its sessions) runs the second session's cases only. Delete the result file to get
   the first session's.
+- **A third session on demand** (since phase 11a): `-DamagedTable`, see
+  [below](#a-damaged-cluster-table-phase-11a).
 - What it changes on the dev server, all inside `Instance`: links in `Mods`, the world
   `Saves\SYTest` (replaced by a fresh copy of `tests\worlds\SYTest` on every run, with autosave
   set to 0), the `LoadWorld` entry in `SpaceEngineers-Dedicated.cfg`, and the old result file
@@ -8391,3 +8392,57 @@ No decision changed at any of them. Directions pass the tests' limit of 1e-8 som
 between 90,000 km and 1 million km. The authoring tools refuse a ray beyond 100,000 km, a
 fixed limit and not one of precision, so their tests with a ray count only in the first row.
 The game itself was run only at 10,000 km here.
+
+### Missing tests (phase 11a)
+
+What a phase review had named as untested and a test can reach. The cases run in every
+in-game run unless noted.
+
+| Point | Case | Seen |
+| --- | --- | --- |
+| The session checks the owners of its themes | `owner-faction-found` | `ContentRegistry.OwnersChecked`, set by `OwnerCheck.Apply` |
+| No placeholder prefab in the world | `placeholders-hold`, with a pool of other names (`internal` constructor) | The piece fails at once, with the reason |
+| Repeat of a theme; no `Owner` in the Defaults, faction gone, theme not for the planet | `commands-spawn` | The Farm repeated from a record, three refusals |
+| The director throws | `runner-block-budget`, through `ScrapyardSession.UpdateEngine` | The plan gets no sample in that tick and goes on in the next |
+| Ground of a deleted planet | `director-spawns` | The world's origin from the tick after the close |
+| A prefab that can't be read | `pieces-stand` | The job fails, one error line, no grid left; the next truck stands |
+| A loose piece with no ground under it | `hold-lets-go`, a dumpster 300 m up | Held 60 ticks without moving, one warning, then 5.15 m lower after 60 more |
+| A grid emptied by processing | `processing-clears`, the harvester without its wheel | Five of six grids come, each tracked under its own index |
+| A pasted copy | `clusters-tracked` | Never tracked. Claiming or closing it leaves the cluster as it is |
+| A grid merged into the cluster's | `clusters-tracked` | Without an owner nothing changes. With a player's block the cluster ends |
+| The cluster's grid merged into a static one | `clusters-tracked` | The cluster ends, the surviving grid is not tracked |
+| A split in the own-split window of a grid that lost no block | `split-custom-window` | Its tracking ends, as for any other split |
+
+Two rules moved to `Engine` for unit tests, without a change: `Guard`, which writes an
+error of the session's updates once and then holds it back, and `SavedTable.TextOf`, for a
+`Scrapyard.Table` that is no text.
+
+- **The throwing director is a function, not a world that throws,** other than the plan
+  says: `Director.Update` catches what its world throws itself, so the session's catch is
+  reached only by the call.
+- **An unreadable prefab** is made by holding a use of its file and unloading the
+  definition, as another mod could. `PrefabLoader` then refuses to load it.
+- **Counter-test.** The core was broken in nine places at once, and eight of the breaks
+  failed the new check meant for them. The ninth, the check for missing placeholders, was
+  hidden by another break in the same case and failed its check in a second run. No break was tried for the pasted
+  copy: the tracker takes grids only from a piece's arrival, so there is no line to take out.
+
+### A damaged cluster table (phase 11a)
+
+`tools/Run-Tests.ps1 -DamagedTable` adds a third session. After the second one's graceful
+stop the script cuts the saved `Scrapyard.Table` in half of the line in the middle of its
+rows, writes `ScrapyardTestDamaged.txt` next to the result file and starts the server on that
+world. The testing mod then runs `GameTestList.Damaged()`, listed under `[damaged]` in
+`tools\InGameCases.txt`. Use it at the end of a phase and after a change to the tracking.
+
+- `damaged-table` checks that the session has no live or ended cluster and no director, that
+  `/sy clusters`, `/sy director` and `/sy help` answer, that the error report names the
+  table, and that a save keeps the damaged text under `Scrapyard.Table.Unread` beside a new,
+  empty table.
+- The script expects exactly one error line about the table in that session and none
+  elsewhere, `director: not started, …` in place of the start line, a clean stop, and both
+  variables in the world saved by it.
+- The saved table had only ended clusters by then, 65 of them in the first run. So the case
+  shows that none is taken over, not what becomes of a live cluster's grids: they would stay
+  in the world untracked, by reading.
+- The run with it took 272 s on the server, one without it 249 s.
