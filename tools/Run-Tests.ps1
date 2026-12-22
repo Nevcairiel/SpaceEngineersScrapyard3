@@ -111,6 +111,8 @@ $resultFileName = 'ScrapyardTestResults.txt'
 $notesFileName = 'ScrapyardTestNotes.txt'
 # Tells the testing mod to run the cases for a damaged table.
 $damagedFileName = 'ScrapyardTestDamaged.txt'
+# The result of the first two sessions, once a third writes its own.
+$sessionsFileName = 'ScrapyardTestResults.Sessions.txt'
 # Written by the case example-prefabs-measured when the measures are not the recorded ones.
 $measuresFileName = 'PrefabMeasures.Actual.txt'
 # Written by the case example-clusters-planned when the plans are not the recorded ones.
@@ -296,6 +298,8 @@ if (Test-Path -LiteralPath $resultFile) { Remove-Item -LiteralPath $resultFile -
 # Nor an old note as one of this run's first session.
 $notesFile = Join-Path (Split-Path -Parent $resultFile) $notesFileName
 if (Test-Path -LiteralPath $notesFile) { Remove-Item -LiteralPath $notesFile -Force }
+$sessionsFile = Join-Path (Split-Path -Parent $resultFile) $sessionsFileName
+if (Test-Path -LiteralPath $sessionsFile) { Remove-Item -LiteralPath $sessionsFile -Force }
 $damagedFile = Join-Path (Split-Path -Parent $resultFile) $damagedFileName
 if (Test-Path -LiteralPath $damagedFile) { Remove-Item -LiteralPath $damagedFile -Force }
 $measuresFile = Join-Path (Split-Path -Parent $resultFile) $measuresFileName
@@ -527,14 +531,21 @@ if (Test-Path -LiteralPath $resultFile) { $result = Read-FileFrom $resultFile 0 
 # The third session, on the world the second one's stop saved. Its result stands for itself.
 $damagedText = ''
 $damagedSession = 0
+$damage = $null
 if ($DamagedTable -and $outcome -eq 'DONE' -and $script:stops -eq 1) {
-    if (-not $saved) { Exit-RunFailed 'the second session saved no world at its stop to damage the table of' }
-    $damage = Edit-DamageTable $saved
-    if ($damage.Problem) { Exit-RunFailed "the saved cluster table could not be damaged: $($damage.Problem)" }
+    # Without a table to damage the run fails, but with all it has to say of the other two.
+    $damage = if ($saved) { Edit-DamageTable $saved } else { @{ Problem = 'the stop saved no world' } }
+    if ($damage.Problem) { $stopProblems += "no session on a damaged table: $($damage.Problem)" }
+}
+if ($damage -and -not $damage.Problem) {
     [System.IO.File]::WriteAllText($worldFiles[0], $damage.Text)
     Write-Host "cut the saved cluster table to $($damage.Table.Length) characters, ending '$($damage.Table.Split([char]10)[-1])'"
-    Remove-Item -LiteralPath $resultFile -Force
+    # The third session writes its result under the same name.
+    Move-Item -LiteralPath $resultFile -Destination $sessionsFile -Force
+    Write-Host "the result of the first two sessions is in $sessionsFile"
     [System.IO.File]::WriteAllText($damagedFile, '')
+    # Its stop is waited for by itself, also when the one before left no line.
+    $script:stops = [regex]::Matches((Get-RunLog 'Torch'), 'ScrapyardTestHost: stopped: [^\r\n]*\r?\n').Count
     $torchBefore = (Get-RunLog 'Torch').Length
     try {
         Start-Server
@@ -610,6 +621,10 @@ if ($notSaved) { Exit-RunFailed "the first session did not save the world: missi
 if ($outcome -eq 'first again') { Exit-RunFailed 'the second session ran the cases of the first: it did not find the first session''s result' }
 
 if (-not $done) {
+    if ($damagedSession -gt 0) {
+        Write-Host ''
+        Write-Host 'the first two sessions finished, with the result above; what follows is about the one on a damaged table, and nothing else of the run was judged'
+    }
     if ($exitedEarly) { Exit-RunFailed "the server exited before the tests finished (exit code $($script:server.ExitCode)); see $logFolder" }
     Exit-RunFailed "timed out after $TimeoutSeconds s without a finished result"
 }
