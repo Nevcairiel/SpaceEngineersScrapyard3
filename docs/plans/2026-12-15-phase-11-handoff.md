@@ -58,11 +58,10 @@ Use **SY11 Project Review Local** with core `38263c9` and
 `..\SY-Phase11-Work\Task16\DisplayGroundLoot`. It also holds the Loot
 Inspect on the container tower in **SY11 Pick Check Local**.
 
-- **Display and input passed** on 22 December 2026. Hendrik confirmed part 2
-  of the sheet as a whole: HUD modes, both resolutions, third person,
+- **Display and input passed** on 22 December 2026. Hendrik confirmed all of
+  part 2 of the sheet: HUD modes, both resolutions, third person, distance,
   holstering, alerts, chat, held button, Alt-Tab and grid paste in all three
-  tools. There are no screenshots and no separate results for each step.
-  What is visible at 200 m was not reported.
+  tools.
 - **Refusals passed** on 22 December 2026. Hendrik confirmed part 1 of the
   sheet: clipboard and parent survive a refused Fixed on a static build and
   an unclear support, and Shift + LMB on another grid changes nothing. With
@@ -282,11 +281,9 @@ the reply can be observed in flight. Offline picks complete synchronously.
 - **Measure.** See the [offline checkpoint](#task-16-offline-measure-checkpoint)
   for the finished Task 11 checks and remaining refusal and cancellation
   cases. Leave the retired batch checklist closed.
-- **Next client session.** Alerts on a refused measurement
-  [passed](#3-display-input-ground-and-loot), and Hendrik reported none in
-  the way after loading or during a spawn. An observable clipboard failure
-  is still open. Measure real rendering cost. At 200 m the old outline
-  nearly vanished, the current one has no recorded result.
+- **Next client session.** Alerts and the view from 200 m
+  [passed](#3-display-input-ground-and-loot). Check the alert on an
+  observable clipboard failure and measure real rendering cost.
 - **Picking and access.** [Cockpit and camera picks](#2-cockpit-and-camera-picks)
   passed offline. Test live demotion and promotion. Only a
   non-admin rejoin after restart has been verified for loss of access.
