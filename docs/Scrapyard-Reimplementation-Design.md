@@ -1368,7 +1368,7 @@ work is spread over ticks.
    the plan's own centre and reach (the farthest corner of any piece, at least the plan's
    radius), and every check is asked once more with them. A refusal fails the attempt
    (§5.1). Otherwise the plan is handed to the spawn runner (§6). The first grid comes
-   some ticks later, 2 to 7 as measured, and nothing is checked again in between.
+   some ticks later, usually 2 to 7 as measured, and nothing is checked again in between.
 
 **How distances to a cluster are measured.** A cluster is a circle: its centre and radius.
 `MinSpawnDistance`, `MinPlayerDistance`, `MinGridClearance` and the signal discovery range are
@@ -2468,13 +2468,16 @@ the example content on EarthLike, an empty server with made-up players (the note
 - **Finding a site.** Of 100 places spread over the planet 90 found one, after 1 to 90
   candidates (9 in the median); 10 found none, each time for the ground at all 96. With the
   24 candidates of the first version it was 71 (the notes, *Finding a site*).
-- **Game thread,** measured with 24 candidates. An update of the director that stepped a job
-  took 0.5 ms typically; later runs had single ones of 5 to 22 ms, not explained; one that only evaluated players 0.015 ms. The
-  first of a session took 15 ms and 46 to 81 ms once, the first use of the code. Of the job
-  steps' time about a third was the terrain; 115 grid queries took 0.18 ms and 115 safe-zone
-  lookups 0.12 ms. What reading real players costs is not in these figures. With 96
-  a typical one took 0.5 to 0.6 ms, and there are more of them (the notes, *Finding a site*).
-- **The first grid** came 2 to 7 ticks after the plan was handed to the spawn runner.
+- **Game thread,** measured on 22 December 2026. An update of the director that stepped a job
+  typically took 0.33 ms in 30 runs with 24 candidates, and 0.45 and 0.59 ms in the two
+  passes of one run with 96. Some runs with 24 were as slow, so it is open whether 96 costs
+  more for each update. A job takes more of them (the notes, *Finding a site*). Single updates
+  took 5 to 22 ms with either limit, not explained. An update that only evaluated players took
+  0.01 to 0.05 ms. The first job step of a session took 50 to 121 ms, the first use of the code. Of
+  the job steps' time about a third was the terrain. What reading real players costs is not in
+  these figures.
+- **The first grid** came usually 2 to 7 ticks after the plan was handed to the spawn runner,
+  up to 19 at the first use of a theme.
 
 **Sync distance.** A high world sync distance is wanted, so players can spot clusters from far
 away. A cluster spawning inside sync range appears over a few ticks, but at 2.5 km or more that

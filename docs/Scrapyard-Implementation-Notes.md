@@ -1989,8 +1989,8 @@ read.
     (`SpawnSettings.SamplesPerTick`): the director is given all of it, the runner what is
     left, which can be 0 or below; the runner looks at its jobs all the same. When the
     director's update throws, the runner's plans get nothing in that tick.
-  - **Between the last check and the grids:** the first grid came 2 to 7 ticks after the
-    plan was handed to the runner. The checks hold at the hand-over (Hendrik, 2026-12-12:
+  - **Between the last check and the grids:** the first grid usually came 2 to 7 ticks
+    after the plan was handed to the runner, up to 19 at first use. The checks hold at the hand-over (Hendrik, 2026-12-12:
     accepted, no second check).
   - **Players** (read: `MyPlayerCollection.GetPlayers`, `MyPlayer`, `MyCockpit.AttachPilot`,
     `MyRemoteControl`): `GetPlayers` walks a dictionary and allocates one enumerator a
