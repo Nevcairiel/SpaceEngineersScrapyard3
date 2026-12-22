@@ -1,7 +1,7 @@
 # Scrapyard handoff — Phase 11
 
 **22 December 2026 · The dedicated run with one account has passed. Task 16
-continues with the Phase 10 comparison, the final suite and the phase review.**
+continues with the phase review and the final suite.**
 
 Finished tasks and their evidence are in the
 [archive](2026-12-21-phase-11-handoff-archive.md).
@@ -190,6 +190,17 @@ Every pick on a station with 1,152 terminal blocks lengthened a frame, by
   irrelevant. It was not played and is no longer open. The order is covered by
   unit tests in `LootClipboardTests`, `MeasureDeliveryTests` and
   `ReportTransferTests`.
+- **Compared with Phase 10 on 22 December 2026.** Both suites ran on the same
+  dev server with the same world, seeds, sites and content. `8bedc7c` ended
+  with `DONE passed=38 failed=0` (run `2026-12-22T12:28:44.1803144Z`), the
+  candidate is `RN-suite` above. The defaults, the recorded plans and the
+  spawned clusters are the same. Only the harvester's recorded measures moved,
+  by up to 0.002 m, from the wheel placement. All 38 cases remain. See
+  `RESULT.md` in `..\SY-Phase11-Work\Task16\Phase10Compare`.
+- **Phase review under way.** A fresh Opus reviewer and, at Hendrik's request,
+  Fable read the whole phase on the same brief, apart from each other. They
+  are in `PhaseReview` and `PhaseReview-Fable` under
+  `..\SY-Phase11-Work\Task16`.
 - The [final suite and phase review](2026-12-21-phase-11-task-16-acceptance.md#final-suite-and-phase-decision).
 
 Keep the [two-player checks](2026-12-21-phase-11-task-16-acceptance.md#two-player-checks)
