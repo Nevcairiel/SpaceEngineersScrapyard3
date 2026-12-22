@@ -45,12 +45,14 @@ loot-filled
 loot-interrupted
 loot-not-after-load-first
 table-saved-first
+positions-precise
 session-handover-save
 half-cluster-saved-first
 
 [second]
 session-handover-load
 half-cluster-saved-second
+positions-reloaded
 table-saved-second
 loot-not-after-load-second
 settings-second

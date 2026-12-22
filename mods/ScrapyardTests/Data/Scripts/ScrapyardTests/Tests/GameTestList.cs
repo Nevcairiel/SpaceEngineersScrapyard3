@@ -56,6 +56,7 @@ namespace Scrapyard.Tests
                 new LootInterruptedTest(),
                 new LootNotAfterLoadFirstTest(),
                 new TableSavedFirstTest(),
+                new PositionsPreciseTest(),
                 new SessionHandoverSaveTest(),
                 new HalfClusterSavedFirstTest(),
             };
@@ -74,6 +75,7 @@ namespace Scrapyard.Tests
             {
                 new SessionHandoverLoadTest(),
                 new HalfClusterSavedSecondTest(),
+                new PositionsReloadedTest(),
                 new TableSavedSecondTest(),
                 new LootNotAfterLoadSecondTest(),
                 new SettingsTest(true),
