@@ -17,9 +17,9 @@ in `ef393a3`. No new Workshop upload. Test in this order:
 | | Check | World | Ready |
 | --- | --- | --- | --- |
 | 1 | [Copied hangar](#1-copied-hangar) | **SY11 Project Review Local** | Passed on 22 December 2026 |
-| 2 | [Cockpit and camera picks](#2-cockpit-and-camera-picks) | **SY11 Pin Precision Local** | Yes |
-| 3 | [Display, input, Ground and Loot](#3-display-input-ground-and-loot) | **SY11 Project Review Local** | Yes |
-| 4 | [Pick timings](#4-pick-timings) | **SY11 Pick Timing Local**, **SY11 Pick Check Local** | Run on 22 December 2026, one decision open |
+| 2 | [Cockpit and camera picks](#2-cockpit-and-camera-picks) | **SY11 Pin Precision Local** | Passed on 22 December 2026 |
+| 3 | [Display, input, Ground and Loot](#3-display-input-ground-and-loot) | **SY11 Project Review Local** | After the [terminal reads](2026-12-22-phase-11-terminal-reads.md) |
+| 4 | [Pick timings](#4-pick-timings) | **SY11 Pick Timing Local**, **SY11 Pick Check Local** | Run on 22 December 2026, repeat after the terminal reads |
 | 5 | [Dedicated run, final suite](#5-what-opus-prepares-next) | Separate | Opus prepares them |
 
 ### 1. Copied hangar
@@ -34,33 +34,22 @@ see the [checkpoint](#task-16-offline-measure-checkpoint).
 
 ### 2. Cockpit and camera picks
 
-Use `a7580c2` with **SY11 Pin Precision Local** for these [support,
-reference and display checks](2026-12-21-phase-11-task-16-acceptance.md#support-reference-and-display-checks).
-Do not update its mods. The 18:50 offline Creative save has both hangars
-and both trucks. All 305 installed mod files matched `Hangar-B.sha256` at
-the pause. Keep this save for the view checks. The [precision
-results](../Scrapyard-Implementation-Notes.md#precision-replay-and-verification)
-cover the pin pastes and the truck replay.
+Passed. On 22 December 2026 Hendrik picked from a cockpit and through a
+camera block in **SY11 Pin Precision Local** with core `a7580c2` and
+confirmed that selection works as expected.
 
-1. On reload, check that the previous selection is gone before picking
-   a new Parent. Run `/sy director off`. Both trucks have passenger
-   benches only. Use a separate powered cockpit and camera block with
-   clear sightlines to the hangars within 150 m.
-2. Follow `Camera-checks.md` in `..\SY-Phase11-Work\Task16\PrecisionFinal\Local`.
-   Debug was still inherited off at the pause. The settings file matched
-   `Camera-before-ScrapyardSettings.xml`. For the cockpit trace run
-   `/sy debug on`, select a truck body on foot with `/sy measure parent`
-   and use `/sy measure` on the spawned Hangar B wall. Repeat from the
-   cockpit in first person. Compare the Ground pastes and logged hits.
-3. Use the pasted hangar for a distinct on-foot and camera-block pair.
-   Include an obstructed pick. Record the first hit, grid, cell when
-   available, reference, reason and actual paste. Keep the clipboard
-   marker on refusal and require a positive hit from each view.
-   This core does not have the facing fix. Measure the pasted hangar
-   without `as` and compare the two views with each other only.
-4. **After each trace**, even on refusal, run
-   `/sy settings reset Logging.Debug` and compare the restored XML
-   with the baseline. See `Camera-save-check.txt` for the saved grid IDs.
+- **Traced.** With debug on, a parent pick hit the truck in the spawned
+  hangar (`141257735737233514`). Two Auto picks then hit that hangar
+  (`103185666143633448`), 374 ticks apart, with the hit grid as reference.
+  All three named the grid without a cell, which Measure allows.
+- **Not in the trace.** The log does not say which view a pick came from,
+  and refused picks leave no line. One more chat command after the two
+  picks left none, which fits the refused pick on terrain. The pastes were
+  not kept and the pasted hangar was not traced.
+- **State.** The save is unchanged. The settings file now holds
+  `<Debug>false</Debug>`, the default, because the last trace ended with
+  `/sy debug off`. `Camera-session.log` is in
+  `..\SY-Phase11-Work\Task16\PrecisionFinal\Local`.
 
 ### 3. Display, input, Ground and Loot
 
@@ -85,12 +74,13 @@ picks per scene and action and no refusal. See the [results](../Scrapyard-Implem
 Every pick on a station with 1,152 terminal blocks lengthened a frame, by
 4.3 to 8.4 ms, median about 6. On an armour twin the median was about 1.5.
 
-- **Decision for Hendrik.** Each pick reads the full builder of every
-  terminal block, which costs most of that time and runs `Save()` of every
-  loaded in-game script on the build. Opus recommends a small fix that
-  reads builders only where the exact name or the main flag matters. It
-  needs a reviewed plan and starts a new candidate. A timing run on it
-  would also be the second series the [plan](2026-12-21-phase-11-task-16-acceptance.md#pick-and-display-timings)
+- **Decided.** Each pick reads the full builder of every terminal block,
+  which costs most of that time and runs `Save()` of every loaded in-game
+  script on the build. Hendrik approved the
+  [plan](2026-12-22-phase-11-terminal-reads.md) to read builders only for
+  Remote Controls and for blocks that a named removal rule matches. It
+  starts a new candidate. The timing run on it stands in for the second
+  series the [plan](2026-12-21-phase-11-task-16-acceptance.md#pick-and-display-timings)
   asks for.
 - **For the Loot checks.** Inspect a container in a dense wall, for example
   on the terminal tower of **SY11 Pick Check Local**. Loot can refuse most
