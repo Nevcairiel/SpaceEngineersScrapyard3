@@ -2046,6 +2046,10 @@ assembly folder is `ScrapyardCore_Scrapyard`.
   use built-in defaults. Saves sharing a storage root, session-name folder
   and script assembly use the same file. Use distinct session names
   for independent settings and back up the XML separately.
+- The examples and "Default" texts are written once, when the file is
+  created. After an update that changes a default, an old file still
+  shows the old one, but a commented setting uses the new. A chat edit
+  of that setting then adds a second block with the new default.
 - Chat writes preserve unrelated XML, comments and the BOM. Errors
   anywhere in the file, including an invalid pair, block all edits.
   Correct the file while stopped and reload. Tuning warnings allow edits.
@@ -2465,11 +2469,11 @@ the example content on EarthLike, an empty server with made-up players (the note
   candidates (9 in the median); 10 found none, each time for the ground at all 96. With the
   24 candidates of the first version it was 71 (the notes, *Finding a site*).
 - **Game thread,** measured with 24 candidates. An update of the director that stepped a job
-  took 0.5 ms typically and 0.9 ms at most; one that only evaluated players 0.015 ms. The
+  took 0.5 ms typically; later runs had single ones of 5 to 22 ms, not explained; one that only evaluated players 0.015 ms. The
   first of a session took 15 ms and 46 to 81 ms once, the first use of the code. Of the job
   steps' time about a third was the terrain; 115 grid queries took 0.18 ms and 115 safe-zone
-  lookups 0.12 ms. What reading real players costs is not in these figures. With 96 the
-  typical update stayed the same (the notes, *Finding a site*).
+  lookups 0.12 ms. What reading real players costs is not in these figures. With 96
+  a typical one took 0.5 to 0.6 ms, and there are more of them (the notes, *Finding a site*).
 - **The first grid** came 2 to 7 ticks after the plan was handed to the spawn runner.
 
 **Sync distance.** A high world sync distance is wanted, so players can spot clusters from far

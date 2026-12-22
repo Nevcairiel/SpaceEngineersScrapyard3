@@ -1989,7 +1989,7 @@ read.
     (`SpawnSettings.SamplesPerTick`): the director is given all of it, the runner what is
     left, which can be 0 or below; the runner looks at its jobs all the same. When the
     director's update throws, the runner's plans get nothing in that tick.
-  - **Between the last check and the grids:** the first grid came 2 to 5 ticks after the
+  - **Between the last check and the grids:** the first grid came 2 to 7 ticks after the
     plan was handed to the runner. The checks hold at the hand-over (Hendrik, 2026-12-12:
     accepted, no second check).
   - **Players** (read: `MyPlayerCollection.GetPlayers`, `MyPlayer`, `MyCockpit.AttachPilot`,
@@ -8725,12 +8725,22 @@ fine, it only stops too early. **Recommended:** raise `Director.MaxCandidatesPer
 
 - 90 of its 100 places found a site, after 1 to 90 candidates, the median 9. The other 10
   failed for the ground at all 96. No job took more than 11 ticks to place.
-- In the queue of 8 made-up players a job held the slot for 6 to 24 ticks, 23 and 24 % of the
-  time in the two passes. The one that found no site took 10.
-- An update that stepped a job took 0.5 to 0.6 ms typically. The first of the session took
-  59 ms, the first use of the code, as before. After that one took 6.0 ms and one 14.7 ms, all
-  others 1.5 ms or less. The terrain and the checks had under 0.2 ms of each of the two. What
-  took the rest is not known.
+- In the queue of 8 made-up players a job held the slot for 6 to 24 ticks. The one that found
+  no site took 10.
+- Compared with the 30 runs with 24 candidates of the same day, two passes each:
+
+  | | 24 candidates, 60 passes | 96, 2 passes |
+  |---|---|---|
+  | Slot held, share of the time | 12 to 28 %, median 15 | 23 and 24 % |
+  | Updates that stepped a job, a pass | 18 after the first | 31 after the first |
+  | Such an update, typically | 0.28 to 1.45 ms, median 0.33 | 0.45 and 0.59 ms |
+
+  Some runs with 24 were as slow, so whether an update itself takes longer with 96 is open.
+- Single slow updates came with both. The first of the session took 59 ms, the first use of the
+  code. The one at tick 122, where the first Paddock is planned, took 6.0 ms, and 4.9 to 10.1 ms
+  in each run with 24. One in the second pass took 14.7 ms. With 24 there were six of 8.8 to
+  22.2 ms in 30 second passes. The terrain and the checks had under 0.2 ms of the 6.0 and of
+  the 14.7. What took the rest is not known.
 
 What follows was written before the decision, with 24 as shipped.
 
@@ -8821,7 +8831,10 @@ place that failed. MES simply tries more places than we do.
 
 1. `MaxCandidatesPerJob` 96.
    - **Cost:** at most 11 ticks as measured, and about 24 where the site checks refuse every
-     candidate, 4 a tick. Both end before the next run of the director at 60. While the job
+     candidate, 4 a tick. Both end before the next run of the director at 60. Content with
+     required slots inside each other can take far longer. One made-up plan took 94,681 samples,
+     190 ticks. If such plans fail late, a job can now repeat that 96 times instead of 24 and
+     holds the only slot meanwhile. While the job
      plans candidates, the plans of admin commands get little or nothing of the budget. Refused
      candidates cost almost none of it.
    - **Why not 240:** with every candidate refused it would take 60 ticks, a whole run.
