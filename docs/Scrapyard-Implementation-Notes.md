@@ -8360,8 +8360,9 @@ player. It never needs the core mod, as the testing mod has the engine's scripts
 
 - **A world to look at.** `-Steps rows` stands every structure once and saves the world into the
   folder `Rows` of the output folder, with `ScrapyardCore` and the mod under its manifest id in the
-  list. Each file starts a row, in the order it is written, and a row is 400 m long at most. All
-  pieces look at who stands before the rows, 15 m apart and 30 m from row to row. The slots of the
+  list. First come the structures that stand by themselves in any file, then those in pools, both
+  in the order they are written. Each file starts a row, so one with both kinds has rows in two
+  places. A row is 400 m long at most. All pieces look at who stands before the rows, 15 m apart and 30 m from row to row. The slots of the
   buildings take their pools' structures by turns. The layout is tried at each of the 200 places
   until one takes them all, else the one that takes most is used. `Rows.txt` has what stands where.
   To play it, the player's character has to be put into the world, as a save of the server has none.
