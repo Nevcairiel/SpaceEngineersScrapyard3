@@ -5,8 +5,8 @@ Structure Workshop/Station
 Placement
   ForceStatic  false [direct]
   Yaw  45 deg [direct]
-  Forward (0.7071068, 0, -0.7071068)  Up (0, 1, 0)  Pivot automatic
-  Frame  Override, grid 0
+  Forward automatic  Up automatic  Pivot automatic
+  Frame  MainGrid, grid 0
   Effective footprint (m)  (-2.65165043, 0, -2.65165043) to (2.65165043, 2.5, 2.65165043)
   GroundOffset  0.5 m  [Direct Workshop/Station]  replaces 0.1 m  Adjusts height from the highest ground below the footprint.
   MaxSlope  20 deg  [Direct Workshop/Station]  replaces 10 deg  Steepest fitted ground plane allowed.

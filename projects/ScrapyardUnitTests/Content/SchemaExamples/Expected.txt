@@ -10,6 +10,7 @@ Structure Workshop/Bay
   Footprint: (null)
   Up: (null)
   Forward: (null)
+  Yaw: (null)
   Pivot: (null)
   GroundOffset: 0.1
   GroundOffsetIsOwn: True
@@ -58,8 +59,9 @@ Structure Workshop/Bench
   Prefab: "Bench"
   ForceStatic: False
   Footprint: (null)
-  Up: (0, 1, 0)
-  Forward: (0.258819, 0, -0.9659259)
+  Up: (null)
+  Forward: (null)
+  Yaw: 15
   Pivot: (null)
   GroundOffset: 0
   GroundOffsetIsOwn: False
@@ -71,7 +73,7 @@ Structure Workshop/Bench
   Loot: (null)
   DefaultLoot: (null)
   Piece: PieceMeasure
-    Source: Override
+    Source: MainGrid
     SourceGrid: 0
     SourceBlock: (null)
     Box: (-2.738, 0, -1.854) to (2.738, 2.5, 1.854)
@@ -105,8 +107,9 @@ Structure Workshop/Cabin
   Prefab: "Cabin"
   ForceStatic: False
   Footprint: (null)
-  Up: (0, 1, 0)
-  Forward: (1, 0, 0)
+  Up: (null)
+  Forward: (null)
+  Yaw: 90
   Pivot: (null)
   GroundOffset: 0
   GroundOffsetIsOwn: False
@@ -118,7 +121,7 @@ Structure Workshop/Cabin
   Loot: (null)
   DefaultLoot: (null)
   Piece: PieceMeasure
-    Source: Override
+    Source: MainGrid
     SourceGrid: 0
     SourceBlock: (null)
     Box: (-1.25, 0, -2.5) to (1.25, 2.5, 2.5)
@@ -154,6 +157,7 @@ Structure Workshop/Hut
   Footprint: (null)
   Up: (null)
   Forward: (null)
+  Yaw: (null)
   Pivot: (null)
   GroundOffset: 0.2
   GroundOffsetIsOwn: True
@@ -202,8 +206,9 @@ Structure Workshop/Station
   Prefab: "Office"
   ForceStatic: False
   Footprint: (null)
-  Up: (0, 1, 0)
-  Forward: (0.7071068, 0, -0.7071068)
+  Up: (null)
+  Forward: (null)
+  Yaw: 45
   Pivot: (null)
   GroundOffset: 0.5
   GroundOffsetIsOwn: True
@@ -216,7 +221,7 @@ Structure Workshop/Station
   Loot: "Workshop/Tools"
   DefaultLoot: (null)
   Piece: PieceMeasure
-    Source: Override
+    Source: MainGrid
     SourceGrid: 0
     SourceBlock: (null)
     Box: (-2.652, 0, -2.652) to (2.652, 2.5, 2.652)

@@ -83,6 +83,17 @@ namespace Scrapyard.Engine.Prefabs
         }
 
         /// <summary>
+        /// Forward turned clockwise about up by an angle in degrees, in the axes it is turned
+        /// in. Quarter turns are exact and have a plain zero instead of a signed one.
+        /// </summary>
+        public static Vector3 YawForward(float yaw)
+        {
+            double radians = yaw * Math.PI / 180;
+            return Vector3.Normalize(new Vector3((float)Math.Round(Math.Sin(radians), 6) + 0f, 0,
+                (float)-Math.Round(Math.Cos(radians), 6) + 0f));
+        }
+
+        /// <summary>
         /// The rotation a grid was saved with. A saved matrix that is no orientation (a broken
         /// file) is taken as upright.
         /// </summary>

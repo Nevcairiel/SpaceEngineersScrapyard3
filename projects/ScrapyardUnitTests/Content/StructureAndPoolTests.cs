@@ -97,37 +97,18 @@ namespace Scrapyard.UnitTests.Content
         }
 
         [Theory]
-        [InlineData("0", 0, -1)]
-        [InlineData("90", 1, 0)]
-        [InlineData("180", 0, 1)]
-        [InlineData("-90", -1, 0)]
-        [InlineData("270", -1, 0)]
-        [InlineData("360", 0, -1)]
-        public void YawIsAQuarterTurnInWholeNumbers(string yaw, float x, float z)
+        [InlineData("0", 0)]
+        [InlineData("90", 90)]
+        [InlineData("-90", -90)]
+        public void YawIsKeptAsAnAngle(string yaw, float expected)
         {
-            // Clockwise seen from above: a quarter turn looks along the grid's right.
+            // What it counts from is only known with the prefab.
             var content = Build("<Structure Prefab=\"A\" Yaw=\"" + yaw + "\" />");
 
             Assert.Empty(_log.Messages);
-            Assert.Equal(new Vector3(0, 1, 0), content.Structures[0].Def.Up);
-            Assert.Equal(new Vector3(x, 0, z), content.Structures[0].Def.Forward);
-
-            // No zero with a minus sign, which would be printed as -0 in places.
-            Vector3 forward = content.Structures[0].Def.Forward.Value;
-            Assert.False(1 / forward.X < 0 && forward.X == 0);
-            Assert.False(1 / forward.Z < 0 && forward.Z == 0);
-        }
-
-        [Fact]
-        public void YawOfAnyAngleGivesAForwardOfLengthOne()
-        {
-            var content = Build("<Structure Prefab=\"A\" Yaw=\"30\" />");
-
-            Vector3 forward = content.Structures[0].Def.Forward.Value;
-            Assert.Equal(0.5, forward.X, 6);
-            Assert.Equal(0, forward.Y, 6);
-            Assert.Equal(-Math.Sqrt(3) / 2, forward.Z, 6);
-            Assert.InRange(forward.Length(), 1 - 2e-7, 1 + 2e-7);
+            Assert.Equal(expected, content.Structures[0].Def.Yaw);
+            Assert.Null(content.Structures[0].Def.Up);
+            Assert.Null(content.Structures[0].Def.Forward);
         }
 
         [Theory]
@@ -138,7 +119,8 @@ namespace Scrapyard.UnitTests.Content
         {
             var content = Build("<Structure Prefab=\"A\" Yaw=\"90\">" + inner + "</Structure>");
 
-            Assert.Contains("has both Yaw and <Up> / <Forward>", TestContent.OnlyError(_log).Text);
+            Assert.Contains("has both Yaw and <Up> / <Forward>. Yaw turns the piece from the facing its prefab gives, "
+                + "the two state the facing outright; write one or the other", TestContent.OnlyError(_log).Text);
             Assert.Empty(content.Structures);
         }
 
@@ -160,7 +142,7 @@ namespace Scrapyard.UnitTests.Content
             var content = Build("<Pool Id=\"P\"><Entry Prefab=\"A\" Yaw=\"90\" /></Pool>");
 
             Assert.Empty(_log.Messages);
-            Assert.Equal(new Vector3(1, 0, 0), content.Structures[0].Def.Forward);
+            Assert.Equal(90f, content.Structures[0].Def.Yaw);
         }
 
         [Fact]

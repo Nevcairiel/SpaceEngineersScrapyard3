@@ -32,7 +32,7 @@ namespace Scrapyard.UnitTests.Authoring
 
         private static PrefabBuilder Helper(PrefabBuilder cart) => cart.Block("Light", "Helper", 0, -3, 0, b => b.Name = "Remove");
 
-        private StructureDef Define(PrefabData data, Vector3? pivot = null, bool keep = false)
+        private StructureDef Define(PrefabData data, Vector3? pivot = null, bool keep = false, float? yaw = null)
         {
             var def = Register("Trailer", "Cart", data: data);
             var rules = new ProcessingRuleSet { Mod = "A", Id = "Trim" };
@@ -41,6 +41,7 @@ namespace Scrapyard.UnitTests.Authoring
             _content.ProcessingRuleSets.Add(rules.Key, rules);
             def.Processing.Add(rules.Key);
             def.Pivot = pivot;
+            def.Yaw = yaw;
             def.Piece = PieceMeasurer.Measure(data, def, BlockRemoval.For(data, rules.RemoveBlocks), null, new List<PieceProblem>());
             return def;
         }
@@ -106,6 +107,37 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Equal(3, _copies.Count);
             Assert.NotEqual(_copies[0], _copies[1]);
             Assert.Equal(_copies[0], _copies[2]);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ACopyIsTurnedOnceByTheYaw(bool control)
+        {
+            // The control lies on its side, so neither the grid's own axes nor a second turn look the same.
+            Func<bool, PrefabData> build = with => (with ? Control(Cart(), Facing.Down, Facing.Left) : Cart()).Build();
+            var data = build(true);
+            var def = Define(data, yaw: 90);
+            var plain = PieceMeasurer.Measure(data, new StructureDef(), null, null, new List<PieceProblem>()).Grids[0].ToPiece;
+            Begin();
+            var result = Measure(false, build(control), "fixed as Trailer");
+            Assert.False(result.Check.Different);
+            Same(def.Piece.Grids[0].ToPiece, result.Drawing.ToPiece);
+
+            // What looked ahead looks to the left once the piece is turned to the right.
+            var ahead = plain.Forward;
+            Assert.Equal(0, Vector3D.Distance(new Vector3D(ahead.Z, ahead.Y, -ahead.X), result.Drawing.ToPiece.Forward), 9);
+        }
+
+        [Fact]
+        public void AChangedCopyIsTurnedFromItsGrid()
+        {
+            Define(Control(Cart(), Facing.Down, Facing.Left).Build(), yaw: 90);
+            Begin();
+            var result = Measure(false, Cart().Armor(1, 0, 0).Build(), "fixed as Trailer");
+            Assert.True(result.Check.Different);
+            Assert.Equal(0, Vector3D.Distance(Vector3D.Left, result.Drawing.ToPiece.Forward), 9);
+            Assert.Equal(0, Vector3D.Distance(Vector3D.Up, result.Drawing.ToPiece.Up), 9);
         }
 
         // Another build, to get a pin from the parent just measured.

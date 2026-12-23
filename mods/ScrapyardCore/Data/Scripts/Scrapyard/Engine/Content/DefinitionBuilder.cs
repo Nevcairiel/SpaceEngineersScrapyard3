@@ -77,15 +77,6 @@ namespace Scrapyard.Engine.Content
             return content;
         }
 
-        // A clockwise turn from -Z about local Up. Keep the prefab convention for
-        // exact quarter turns, including plain zero instead of a signed zero.
-        private static Vector3 YawForward(float yaw)
-        {
-            double radians = yaw * Math.PI / 180;
-            return Vector3.Normalize(new Vector3((float)Math.Round(Math.Sin(radians), 6) + 0f, 0,
-                (float)-Math.Round(Math.Cos(radians), 6) + 0f));
-        }
-
         // Returns the structure's id, also when the structure was rejected; null when it has none.
         // path: where the element is in its file, for names the schema doesn't have.
         private static string AddStructure(ModContent content, StructureXml xml, string file, string poolProfile, string inlineIn, string path, ContentLog log)
@@ -139,26 +130,20 @@ namespace Scrapyard.Engine.Content
             if (HasUnknownName(content, file, path + "/Footprint[0]"))
                 xml.Footprint = null;
 
-            // Yaw is the short form of the two for a turn about the main grid's up: they are
-            // worked out here, and nothing else knows of it.
+            // Yaw turns the piece from the facing its prefab gives, which is only known when the
+            // prefab is measured. Up and Forward state the facing outright.
             if (xml.Yaw != null && (xml.Up != null || xml.Forward != null))
             {
-                log.Error(at, "has both Yaw and <Up> / <Forward>; Yaw is the short form of the two, so write one or the other");
+                log.Error(at, "has both Yaw and <Up> / <Forward>. Yaw turns the piece from the facing its prefab gives, the two state the facing outright; write one or the other");
                 ok = false;
             }
             else if (xml.Yaw != null)
             {
                 float yaw;
                 if (Fields.Yaw.TryRead(xml.Yaw, at, log, out yaw))
-                {
-                    def.AuthoredYaw = yaw;
-                    def.Up = Vector3.Up;
-                    def.Forward = YawForward(yaw);
-                }
+                    def.Yaw = yaw;
                 else
-                {
                     ok = false;
-                }
             }
             else
                 ok &= ValueParser.Directions(xml.Up, xml.Forward, at, log, out def.Up, out def.Forward);

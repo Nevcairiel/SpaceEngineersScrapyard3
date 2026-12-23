@@ -330,5 +330,35 @@ namespace Scrapyard.UnitTests.Prefabs
             IsBlock(pick, 1, 0);
             Assert.Equal(ambiguous, pick.Ambiguous);
         }
+
+        // ---- The turn of a Yaw ----
+
+        [Theory]
+        [InlineData(0, 0, -1)]
+        [InlineData(90, 1, 0)]
+        [InlineData(180, 0, 1)]
+        [InlineData(-90, -1, 0)]
+        [InlineData(270, -1, 0)]
+        [InlineData(360, 0, -1)]
+        public void YawIsAQuarterTurnInWholeNumbers(float yaw, float x, float z)
+        {
+            // Clockwise seen from above: a quarter turn looks to the right.
+            Vector3 forward = OrientationPick.YawForward(yaw);
+            Assert.Equal(new Vector3(x, 0, z), forward);
+
+            // No zero with a minus sign, which would be printed as -0 in places.
+            Assert.False(1 / forward.X < 0 && forward.X == 0);
+            Assert.False(1 / forward.Z < 0 && forward.Z == 0);
+        }
+
+        [Fact]
+        public void YawOfAnyAngleGivesAForwardOfLengthOne()
+        {
+            Vector3 forward = OrientationPick.YawForward(30);
+            Assert.Equal(0.5, forward.X, 6);
+            Assert.Equal(0, forward.Y, 6);
+            Assert.Equal(-Math.Sqrt(3) / 2, forward.Z, 6);
+            Assert.InRange(forward.Length(), 1 - 2e-7, 1 + 2e-7);
+        }
     }
 }

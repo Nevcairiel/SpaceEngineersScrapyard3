@@ -223,6 +223,7 @@ namespace Scrapyard.Engine.Prefabs
             {
                 int main = OrientationPick.MainGrid(prefab);
                 GridMeasure basis = saved.Grids[saved.FileMain];
+                // A Yaw is in the saved facing already.
                 if (piece.Grids[main].Matches(basis))
                     return MatrixD.Transpose(basis.ToPiece.GetOrientation()) * OrientationPick.RotationOf(prefab.Grids[main]);
             }
@@ -235,7 +236,9 @@ namespace Scrapyard.Engine.Prefabs
                     + piece.SourceBlock + "). Set Up and Forward on the structure to choose", FrameProblem.Controls);
             }
 
-            return pick.Rotation;
+            // Up stays that of the block or grid the facing comes from.
+            return structure.Yaw == null ? pick.Rotation
+                : MatrixD.CreateWorld(Vector3D.Zero, (Vector3D)OrientationPick.YawForward(structure.Yaw.Value), Vector3D.Up) * pick.Rotation;
         }
 
         private static void SetBoxesAndFrame(PrefabData prefab, StructureDef structure, IList<ICollection<int>> removed, PieceMeasure piece, MatrixD rotation,

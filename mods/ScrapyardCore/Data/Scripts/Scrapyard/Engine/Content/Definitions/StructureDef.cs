@@ -13,7 +13,6 @@ namespace Scrapyard.Engine.Content.Definitions
         }
         internal Profile<StructureValues> Profile;
         internal bool PoolProfile, ExplicitStatic;
-        internal float? AuthoredYaw;
         internal string InlineIn, EntryParent;
 
         public string Prefab;
@@ -26,9 +25,18 @@ namespace Scrapyard.Engine.Content.Definitions
         /// <summary>The footprint box written on the structure. Null: measured from the prefab.</summary>
         public BoxOverride Footprint;
 
-        /// <summary>Unit vectors in the block axes of the prefab's main grid. Null: taken from the prefab.</summary>
+        /// <summary>
+        /// Unit vectors in the block axes of the prefab's main grid, in place of the facing the
+        /// prefab gives. Null: taken from the prefab.
+        /// </summary>
         public Vector3? Up;
         public Vector3? Forward;
+
+        /// <summary>
+        /// Turns the piece clockwise about its up from the facing the prefab gives, in degrees.
+        /// Null: not turned. Never set together with Up and Forward.
+        /// </summary>
+        public float? Yaw;
 
         /// <summary>An offset from the computed pivot. Null: the computed pivot.</summary>
         public Vector3? Pivot;

@@ -38,14 +38,14 @@ Structure ScrapyardExample/(NPC-SY) Excavator #01
   grid 4: small, dynamic, parent 3, blocks 29 of 29, not ownable, lowest 0.308
     forward (-0.076, -0.991, -0.107), up (-0.815, 0.000, 0.580), at (-1.632, 1.150, -2.728)
 Structure ScrapyardExample/(NPC-SY) Fence #01
-  oriented by: Override on grid 0
+  oriented by: Block on grid 0, RemoteControl/LargeBlockRemoteControl 'Remote Control'
   box: (-3.750, 0.000, -2.500) to (3.750, 2.500, 2.500)
   measured: (-3.750, 0.000, -2.500) to (3.750, 2.500, 2.500)
   blocks: 4, static: yes
   grid 0: large, static, parent none, blocks 4 of 6, not ownable, lowest 0.000
     forward (-1.000, 0.000, 0.000), up (0.000, 1.000, 0.000), at (0.000, -1.250, -1.250)
 Structure ScrapyardExample/(NPC-SY) Fence #02
-  oriented by: Override on grid 0
+  oriented by: Block on grid 0, RemoteControl/LargeBlockRemoteControl 'Remote Control'
   box: (-5.000, 0.000, -2.500) to (5.000, 2.500, 2.500)
   measured: (-5.000, 0.000, -2.500) to (5.000, 2.500, 2.500)
   blocks: 5, static: yes

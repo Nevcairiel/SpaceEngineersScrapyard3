@@ -136,7 +136,7 @@ namespace Scrapyard.Engine.Reports
             var o = d.Origins;
             _text.Line("Placement");
             _text.Line("  ForceStatic  " + Flag(d.ForceStatic) + Written(d.ExplicitStatic));
-            if (d.AuthoredYaw.HasValue) _text.Line("  Yaw  " + N(d.AuthoredYaw.Value) + " deg [direct]");
+            if (d.Yaw.HasValue) _text.Line("  Yaw  " + N(d.Yaw.Value) + " deg [direct]");
             _text.Line("  Forward " + Vector(d.Forward) + "  Up " + Vector(d.Up) + "  Pivot " + Vector(d.Pivot));
             if (d.Footprint != null) _text.Line("  Footprint  " + Vector(d.Footprint.Min) + " to " + Vector(d.Footprint.Max));
             if (d.Piece != null)

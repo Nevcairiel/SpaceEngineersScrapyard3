@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Scrapyard.Engine.Content.Definitions;
 using Scrapyard.Engine.Content.Schema;
 using Scrapyard.Engine.Content.Xml;
+using Scrapyard.Engine.Prefabs;
 using VRageMath;
 
 namespace Scrapyard.Engine.Content
@@ -148,7 +149,7 @@ namespace Scrapyard.Engine.Content
                 if (!Fields.Yaw.TryRead(xml.Yaw, at, log, out pinned.Yaw, which))
                     return null;
                 pinned.Up = Vector3.Up;
-                pinned.Forward = YawForward(pinned.Yaw);
+                pinned.Forward = OrientationPick.YawForward(pinned.Yaw);
             }
             else
             {

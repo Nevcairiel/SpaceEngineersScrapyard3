@@ -131,9 +131,9 @@ namespace Scrapyard.Engine.Content.Schema
                 e.Parent == "Pool" ? "Try the enclosing pool's profile." : "No structure profile.");
             PieceField(e, Fields.ForceStatic, "Makes the base grid static.", "Keep the prefab's static flags.",
                 "Requires one unambiguous large base grid after processing.");
-            PieceField(e, Fields.Yaw, "Turns the main grid's forward clockwise about its up axis.",
-                "Use Up and Forward together or the prefab's orientation.",
-                "Excludes Up and Forward.", units: "degrees", use: Presence.Conditional);
+            PieceField(e, Fields.Yaw, "Turns the piece clockwise about its up axis, from the facing it has without Yaw.",
+                "Keep the facing of the prefab, or give Up and Forward.",
+                "Excludes Up and Forward. The prefab's cockpit or Remote Control gives the facing, else its main grid.", units: "degrees", use: Presence.Conditional);
             Surface(e, false);
         }
 

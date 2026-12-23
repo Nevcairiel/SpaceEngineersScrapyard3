@@ -8,8 +8,9 @@ Structure Complete/Barrow
   Prefab: "Barrow"
   ForceStatic: False
   Footprint: (null)
-  Up: (0, 1, 0)
-  Forward: (0, 0, 1)
+  Up: (null)
+  Forward: (null)
+  Yaw: 180
   Pivot: (null)
   GroundOffset: -0.25
   GroundOffsetIsOwn: False
@@ -23,7 +24,7 @@ Structure Complete/Barrow
   Loot: (null)
   DefaultLoot: "Complete/DefaultLoot"
   Piece: PieceMeasure
-    Source: Override
+    Source: MainGrid
     SourceGrid: 0
     SourceBlock: (null)
     Box: (-8.75, 0, -1.25) to (8.75, 2.5, 1.25)
@@ -63,8 +64,9 @@ Structure Complete/Crate Prefab
   Prefab: "Crate Prefab"
   ForceStatic: False
   Footprint: (null)
-  Up: (0, 1, 0)
-  Forward: (1, 0, 0)
+  Up: (null)
+  Forward: (null)
+  Yaw: 90
   Pivot: (null)
   GroundOffset: -0.25
   GroundOffsetIsOwn: False
@@ -78,7 +80,7 @@ Structure Complete/Crate Prefab
   Loot: (null)
   DefaultLoot: "Complete/DefaultLoot"
   Piece: PieceMeasure
-    Source: Override
+    Source: MainGrid
     SourceGrid: 0
     SourceBlock: (null)
     Box: (-1.25, 0, -8.75) to (1.25, 2.5, 8.75)
@@ -120,6 +122,7 @@ Structure Complete/Dumpster Prefab
   Footprint: (null)
   Up: (null)
   Forward: (null)
+  Yaw: (null)
   Pivot: (null)
   GroundOffset: -0.25
   GroundOffsetIsOwn: False
@@ -175,6 +178,7 @@ Structure Complete/Fence
   Footprint: (null)
   Up: (null)
   Forward: (null)
+  Yaw: (null)
   Pivot: (null)
   GroundOffset: -0.25
   GroundOffsetIsOwn: False
@@ -229,6 +233,7 @@ Structure Complete/Hangar
     Max: (11, 8, 21)
   Up: (0, 0, 1)
   Forward: (1, 0, 0)
+  Yaw: (null)
   Pivot: (1, 2, 3)
   GroundOffset: -1.5
   GroundOffsetIsOwn: True
@@ -333,6 +338,7 @@ Structure Complete/Silo
     Max: (3, 4, 5)
   Up: (0, 1, 0)
   Forward: (0, 0, 1)
+  Yaw: (null)
   Pivot: (0.5, 0.5, 1.5)
   GroundOffset: -2.5
   GroundOffsetIsOwn: True
@@ -419,6 +425,7 @@ Structure Complete/Tank
   Footprint: (null)
   Up: (null)
   Forward: (null)
+  Yaw: (null)
   Pivot: (null)
   GroundOffset: -0.75
   GroundOffsetIsOwn: False
@@ -480,6 +487,7 @@ Structure CompleteAddOn/Tower
   Footprint: (null)
   Up: (null)
   Forward: (null)
+  Yaw: (null)
   Pivot: (null)
   GroundOffset: -0.75
   GroundOffsetIsOwn: False

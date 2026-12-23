@@ -586,5 +586,88 @@ namespace Scrapyard.UnitTests.Prefabs
 
             Assert.Empty(_problems);
         }
+
+        // ---- Yaw: a turn from the facing the prefab gives ----
+
+        private static void SamePose(PieceMeasure expected, PieceMeasure actual)
+        {
+            Assert.Equal(expected.Grids.Count, actual.Grids.Count);
+            for (int g = 0; g < expected.Grids.Count; g++)
+            {
+                Same(expected.Grids[g].ToPiece.Forward, actual.Grids[g].ToPiece.Forward);
+                Same(expected.Grids[g].ToPiece.Up, actual.Grids[g].ToPiece.Up);
+                Same(expected.Grids[g].ToPiece.Translation, actual.Grids[g].ToPiece.Translation);
+            }
+
+            Same(expected.Box.Min, actual.Box.Min);
+            Same(expected.Box.Max, actual.Box.Max);
+        }
+
+        private static StructureDef Yaw(float yaw) => new StructureDef { Yaw = yaw };
+
+        [Fact]
+        public void AYawTurnsFromTheControl()
+        {
+            PieceMeasure piece = Measure(Slab().Remote(0, 1, 0, b => b.Forward = Dir.Right), Yaw(90));
+
+            Assert.Empty(_problems);
+            Assert.Equal(OrientationSource.Block, piece.Source);
+            Assert.Equal("RemoteControl/LargeBlockRemoteControl", piece.SourceBlock);
+            SamePose(Measure(Slab().Remote(0, 1, 0, b => b.Forward = Dir.Backward)), piece);
+        }
+
+        [Fact]
+        public void AYawOfZeroIsTheSameAsNone()
+        {
+            PrefabBuilder prefab = Slab().Remote(0, 1, 0, b => b.Forward = Dir.Right);
+
+            SamePose(Measure(prefab), Measure(prefab, Yaw(0)));
+        }
+
+        [Fact]
+        public void AYawTurnsAboutTheControlsUp()
+        {
+            PieceMeasure piece = Measure(Slab(MatrixD.CreateFromYawPitchRoll(.7, -1.1, .4))
+                .Remote(0, 1, 0, b => { b.Forward = Dir.Down; b.Up = Dir.Left; }), Yaw(90));
+
+            // The piece's axes as the grid has them: the control's right is the new forward.
+            MatrixD onGrid = MatrixD.Transpose(piece.Grids[0].ToPiece.GetOrientation());
+            Same(Vector3D.Left, onGrid.Up);
+            Same(Vector3D.Cross(Vector3D.Down, Vector3D.Left), onGrid.Forward);
+        }
+
+        [Fact]
+        public void AYawTurnsFromAControlOnASubgrid()
+        {
+            PrefabBuilder prefab = Slab().Grid(saved: MatrixD.CreateRotationY(.5) * MatrixD.CreateTranslation(0, 5, 0)).Remote(0, 0, 0);
+            PieceMeasure plain = Measure(prefab), piece = Measure(prefab, Yaw(90));
+
+            Assert.Equal(1, piece.SourceGrid);
+            for (int g = 0; g < 2; g++)
+            {
+                // What looked ahead now looks to the left of the piece.
+                Vector3D ahead = plain.Grids[g].ToPiece.Forward;
+                Same(new Vector3D(ahead.Z, ahead.Y, -ahead.X), piece.Grids[g].ToPiece.Forward);
+                Same(plain.Grids[g].ToPiece.Up, piece.Grids[g].ToPiece.Up);
+            }
+        }
+
+        [Fact]
+        public void AYawWithoutAControlTurnsFromTheMainGrid()
+        {
+            PrefabBuilder prefab = Slab(MatrixD.CreateRotationZ(1.2));
+            PieceMeasure piece = Measure(prefab, Yaw(90));
+
+            Assert.Equal(OrientationSource.MainGrid, piece.Source);
+            SamePose(Measure(prefab, new StructureDef { Up = new Vector3(0, 1, 0), Forward = new Vector3(1, 0, 0) }), piece);
+        }
+
+        [Fact]
+        public void AYawDoesNotSettleControlsThatDisagree()
+        {
+            Measure(Slab().Remote(0, 1, 0, b => b.Name = "Front").Remote(1, 1, 0, b => b.Forward = Dir.Left), Yaw(0));
+
+            Assert.StartsWith("the prefab has several blocks that are equally good to take its orientation from", Warning);
+        }
     }
 }
