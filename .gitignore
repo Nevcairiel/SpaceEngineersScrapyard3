@@ -12,6 +12,9 @@ __pycache__/
 # the game's cache of a prefab file, written next to it
 *.sbcB5
 
+# what tools/Check-Content.ps1 writes for a mod under mods
+/mods/check/
+
 # Local Workshop publishing metadata
 /mods/**/modinfo.sbmi
 
