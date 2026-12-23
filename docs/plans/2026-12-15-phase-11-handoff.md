@@ -1,7 +1,7 @@
 # Scrapyard handoff — Phases 11 and 11a
 
-**23 December 2026 · Hendrik closed Phase 11a**, and
-[clearing trees](#clear-trees-at-a-site) is built. Phase 12 comes next.
+**23 December 2026 · Hendrik closed Phase 11a** and
+[clearing trees](#clear-trees-at-a-site). Phase 12 comes next.
 
 **Hendrik closed Phase 11** on 22 December 2026. The one-account checks,
 the final suite and the phase reviews are done. The two-player checks stay
@@ -22,8 +22,8 @@ Run `git status -sb` and `git log -6 --oneline` on `master`.
   Phase 11. The newest code is `6ca53a4`, not uploaded. Since `979c636` a player
   can notice two changes: the new default of 96 candidates, and that trees are
   cleared.
-- **Pushed** up to `7f0f3df` on 23 December 2026. The commits after it are
-  local. Push only when Hendrik asks.
+- **Pushed** on 23 December 2026, with everything up to the close of the tree
+  clearing. Push only when Hendrik asks.
 - **Still open.** The [open player checks](#open-player-checks), most of which
   need a second player, and the [welder subtype](#before-public-release)
   before a public release.
@@ -31,8 +31,8 @@ Run `git status -sb` and `git log -6 --oneline` on `master`.
 
 ## Clear trees at a site
 
-Hendrik approved the [plan](2026-12-23-clear-trees.md) on 23 December 2026, and
-it was built the same day. The [notes](../Scrapyard-Implementation-Notes.md#trees-cleared-at-a-site)
+Hendrik approved the [plan](2026-12-23-clear-trees.md) on 23 December 2026. It was
+built and closed the same day. The [notes](../Scrapyard-Implementation-Notes.md#trees-cleared-at-a-site)
 have the measurements and runs.
 
 - **Goal, reached by every truck tried.** No loose piece is thrown or damaged by a

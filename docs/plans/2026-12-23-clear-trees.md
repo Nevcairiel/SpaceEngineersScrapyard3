@@ -1,6 +1,6 @@
 # Clear trees at a site
 
-**23 December 2026 · Built.** Hendrik approved the plan after two reviews by Opus
+**23 December 2026 · Closed by Hendrik.** They approved the plan after two reviews by Opus
 and two by Fable. Based on `f4adccf`. The results are in the
 [notes](../Scrapyard-Implementation-Notes.md#trees-cleared-at-a-site), what came out
 differently at the [end](#built-differently).
