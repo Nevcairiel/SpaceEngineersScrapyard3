@@ -93,6 +93,37 @@ namespace Scrapyard.UnitTests.Spawning
             Assert.Equal(2, _log.Count);
         }
 
+        // --- the clearing of trees ------------------------------------------------------------
+
+        // A plan of one piece with a box, so that the runner clears its place. Outside the
+        // game that fails: there is no planet to ask.
+        private static ClusterPlan PlanWithABox()
+        {
+            ClusterPlan plan = Plan("Boxed", 1);
+            plan.Pieces[0].Structure.Piece = PlanBuilder.Box(10, 4, 10).Build().Piece;
+            plan.Pieces[0].World = MatrixD.CreateTranslation(Site);
+            return plan;
+        }
+
+        [Fact]
+        public void ClearingThatThrowsCostsTheClusterNothingElse()
+        {
+            SpawnRunner runner = Jobs();
+            var done = new List<string>();
+            runner.Spawn(PlanWithABox(), 5, job => done.Add(job.Cluster + " " + job.State));
+            runner.Spawn(Plan("P", 1), 5, job => done.Add(job.Cluster + " " + job.State));
+
+            for (int step = 1; step <= 3; step++)
+            {
+                _starts.Step = step;
+                runner.Update();
+            }
+
+            Assert.Equal(new[] { "1 Done", "2 Done" }, done);
+            // One line, and none for the cluster without a box.
+            Assert.StartsWith("Scrapyard: error: clearing trees for cluster 1 failed and is given up: ", Assert.Single(_log));
+        }
+
         // --- the spawn jobs -----------------------------------------------------------------
 
         [Fact]
