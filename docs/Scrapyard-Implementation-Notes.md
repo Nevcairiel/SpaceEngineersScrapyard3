@@ -8338,14 +8338,16 @@ player. It never needs the core mod, as the testing mod has the engine's scripts
   Chances, counts and conditions are not asked. One without a static grid is spawned once more, at
   the steepest place that takes it and is free. The first place tried comes from the structure's own
   name, so it stays the same whatever else is checked, unless another spawn of the same group has it
-  already.
+  already. So a piece can stand elsewhere with `-Only` than in a whole run and do something else
+  there: Rail Bridge 1A lost a block at place 193 and none at place 1. Set the bound of an accepted
+  line from a whole run.
 - **Up to 16 spawns stand at once,** each at a place of its own. A spawn that finds none because the
   others have the places that would take it waits for a later group. So `no place` and `dropped` mean
   that all 200 were asked.
 - **The limits.** A piece may move 1 m, or 2 m with several grids, and lean 15°. One pinned to a
   loose piece is measured from its place on that and may lean any way. Its other grids and parts may
-  move 2.5 m. `moved` and `turned` follow the largest grid. No block and no grid may be lost, and
-  grids on wheels and rotors must stay linked.
+  move 2.5 m. `moved` and `turned` follow the largest grid, which must be slower than 0.1 m/s at the
+  end. No block and no grid may be lost, and grids on wheels and rotors must stay linked.
 - **Static grids** must stay static and may move 0.01 m and turn 0.1°. Every one is measured, as the
   largest grid can be a loose one: on Rail Bridge 1A it is a train car.
 - **Accepted findings.** Whatever passes a limit, and every warning of the load, fails the check
