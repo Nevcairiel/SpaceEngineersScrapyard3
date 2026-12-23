@@ -1964,7 +1964,8 @@ read.
       there breaks; phase 8 task 2). The planner's checks (slope 14.3° under 15°,
       variation 0.095 m under 3 m) let it pass because they hold. Found here, not followed
       up: a `MaxSlope` for the wheelless truck lower than the profile's 15° is a matter
-      for the content (Hendrik), and phase 8 does not change it.
+      for the content (Hendrik), and phase 8 does not change it. It went to 12° later in
+      phase 8, for this wrong reason, and stays there by choice (phase 11a).
 - **The held parent with its child** (run, four runs of three sites each). The truck with
   the wheelbarrow pinned on it, through a factory that started the wheelbarrow 90 ticks
   late while the case held the truck, until the tick the wheelbarrow was in the world
@@ -8666,7 +8667,9 @@ at most.
 
 So spawn protection is not needed for this. Clearing the trees is the answer, as proposed
 under *Trees and boulders in a site*. The example's `Loose` profile went from 15° to 12°
-because of this truck (phase 8), and that reason is gone. Whether it goes back is for Hendrik.
+because of this truck (phase 8), and that reason was wrong: without a tree a truck stands on
+14.8°. Hendrik decided on 23 December 2026 to keep 12°. It is example content, more slope would
+find hardly more sites, and Phase 12 sets the limits of the real content.
 
 **A buried static piece stays static after a split.** `Scrapyard Test Split` was set 0.5, 0.3,
 0.1 and 0.02 m into the ground, on ground uneven by up to 0.11 m. All parts stayed static and
