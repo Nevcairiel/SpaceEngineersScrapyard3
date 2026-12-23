@@ -219,21 +219,15 @@ namespace Scrapyard.Tests.Content
         }
 
         // Plans the job at one place after the other until one takes all of it. Sets _waits when
-        // none does and a place was not asked, as another job of the group has it.
+        // only places that other jobs of the group have would do, or do better than none.
         private IEnumerable<string> Place(CheckJob job)
         {
             Placed found = null, partly = null;
             string rejection = null;
-            bool all = true;
+            bool takenDoes = false, takenDoesPartly = false;
             for (int i = 0; i < CheckPlaces.Count; i++)
             {
                 int place = (job.FirstPlace + i) % CheckPlaces.Count;
-                if (_taken.Contains(place))
-                {
-                    all = false;
-                    continue;
-                }
-
                 var planning = new PlanJob(job.Rolled, _world.Terrain, _world.Site(CheckPlaces.At(place, CheckPlaces.Count)));
                 while (planning.Step(SamplesAtOnce) == PlanState.Running)
                 {
@@ -246,6 +240,13 @@ namespace Scrapyard.Tests.Content
                 if (planning.State != PlanState.Planned)
                 {
                     rejection = planning.Rejection;
+                    continue;
+                }
+
+                if (_taken.Contains(place))
+                {
+                    takenDoes |= planning.Plan.Dropped.Count == 0;
+                    takenDoesPartly = true;
                     continue;
                 }
 
@@ -263,7 +264,7 @@ namespace Scrapyard.Tests.Content
                     break;
             }
 
-            if (found == null && !all)
+            if (found == null && (takenDoes || (partly == null && takenDoesPartly)))
             {
                 _waits = true;
                 yield break;
@@ -275,9 +276,8 @@ namespace Scrapyard.Tests.Content
                 _placed.Add(found);
                 _taken.Add(found.Place);
             }
-            else if (!job.Steepest)
+            else
             {
-                // The one for steep ground is the same spawn again, and has nothing to add.
                 Line(CheckLines.NoPlace(_request.Mod, job.Structure, job.Candidate, rejection));
             }
         }
