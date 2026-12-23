@@ -43,7 +43,10 @@ namespace Scrapyard.Game.Spawning
         private readonly ClusterTracker _tracker;
         private readonly Action<string> _log;
         private readonly LootQueue _loot;
+
+        /// <summary>Null when the settings turn it off.</summary>
         private readonly SiteClearing _clearing;
+
         private readonly List<Planning> _plans = new List<Planning>();
         private readonly List<Run> _runs = new List<Run>();
         private readonly List<Run> _ended = new List<Run>();
@@ -87,7 +90,8 @@ namespace Scrapyard.Game.Spawning
                 log = line => MyLog.Default.WriteLineAndConsole(line);
             _log = log;
             _loot = loot;
-            _clearing = new SiteClearing(Log);
+            if (settings == null || settings.ClearTrees)
+                _clearing = new SiteClearing(Log);
         }
 
         /// <summary>
@@ -104,7 +108,7 @@ namespace Scrapyard.Game.Spawning
             var job = new SpawnJob(plan, owner, _starts, cluster, _pieceTimeout);
             _tracker.Expect(cluster, plan);
             _runs.Add(new Run { Job = job, Plan = plan, Done = done });
-            _clearing.Watch(plan, job);
+            _clearing?.Watch(plan, job);
             return job;
         }
 
@@ -295,7 +299,7 @@ namespace Scrapyard.Game.Spawning
 
             // Before the physics step of this update, so that no piece meets a tree of ground
             // that was loaded since the last one.
-            _clearing.Update();
+            _clearing?.Update();
 
             // Afterwards, so that a callback may give the runner another plan.
             if (_ended.Count == 0)
@@ -389,7 +393,7 @@ namespace Scrapyard.Game.Spawning
 
             _runs.Clear();
             _ended.Clear();
-            _clearing.Clear();
+            _clearing?.Clear();
         }
     }
 }

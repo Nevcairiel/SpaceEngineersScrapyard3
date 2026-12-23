@@ -63,7 +63,7 @@ namespace Scrapyard.UnitTests.Settings
                 .Concat(typeof(SpawnSettings).GetFields().Select(f => "Spawn." + f.Name))
                 .Concat(typeof(TrackingSettings).GetFields().Select(f => "Tracking." + f.Name));
             var keys = SettingsCatalogue.All.Select(f => f.Key).ToArray();
-            Assert.Equal(32, keys.Length);
+            Assert.Equal(33, keys.Length);
             Assert.Equal(keys.Length, keys.Distinct().Count());
             // The rest are plain fields under other names: EveryPlainFieldIsChangedByOneSetting.
             Assert.Empty(names.Except(keys));
@@ -73,7 +73,7 @@ namespace Scrapyard.UnitTests.Settings
             foreach (var f in SettingsCatalogue.All)
             {
                 if (f.RelatedKey != null) Assert.Equal(f.Key, SettingsCatalogue.Find(f.RelatedKey).RelatedKey);
-                var timing = f.Type == SettingType.Boolean ? SettingTiming.Immediate :
+                var timing = f.Type == SettingType.Boolean && f.Key != "Spawn.ClearTrees" ? SettingTiming.Immediate :
                     f.Group == "Signals" ? SettingTiming.NextScan : SettingTiming.WorldLoad;
                 Assert.Equal(timing, f.Timing);
             }
@@ -97,6 +97,7 @@ namespace Scrapyard.UnitTests.Settings
             var before = new WorldSettings();
             Assert.True(before.DirectorEnabled);
             Assert.False(before.Debug);
+            Assert.True(before.ClearTrees);
             Assert.Equal(ContentValidator.StaticBurial, before.StaticBurial);
             foreach (var t in new[] { typeof(SpawnSettings), typeof(TrackingSettings) })
                 foreach (var constant in t.GetFields())
@@ -217,6 +218,7 @@ namespace Scrapyard.UnitTests.Settings
         [InlineData("Spawn.StaticBurial", "0")]
         [InlineData("Spawn.StaticBurial", "1e-50")]
         [InlineData("Spawn.StaticBurial", "1e30")]
+        [InlineData("Spawn.ClearTrees", "yes")]
         [InlineData("Tracking.EndedClusterMemoryTicks", "9223372036854775808")]
         [InlineData("Tracking.OwnSplitFrames", "0")]
         [InlineData("Tracking.OwnSplitFrames", "61")]

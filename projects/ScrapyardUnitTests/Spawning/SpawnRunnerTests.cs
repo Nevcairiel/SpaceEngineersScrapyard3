@@ -124,6 +124,18 @@ namespace Scrapyard.UnitTests.Spawning
             Assert.StartsWith("Scrapyard: error: clearing trees for cluster 1 failed and is given up: ", Assert.Single(_log));
         }
 
+        [Fact]
+        public void NoTreeIsClearedWhenTheSettingIsOff()
+        {
+            var factory = new PieceFactory(null, null, _tracker);
+            var runner = new SpawnRunner(factory, _starts, _tracker, _log.Add, settings: new WorldSettings { ClearTrees = false });
+            runner.Spawn(PlanWithABox(), 5, null);
+            runner.Update();
+
+            // Had the runner tried, the line of the test above would be here.
+            Assert.Empty(_log);
+        }
+
         // --- the spawn jobs -----------------------------------------------------------------
 
         [Fact]

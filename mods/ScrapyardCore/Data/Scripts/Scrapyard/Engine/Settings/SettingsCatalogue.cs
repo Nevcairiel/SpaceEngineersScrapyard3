@@ -103,6 +103,9 @@ namespace Scrapyard.Engine.Settings
             fields.Add(Field<float>(defaults, "Spawn.StaticBurial", "metres", SettingType.Single,
                 "Minimum burial for static pieces. Values above one large block (2.5 m) can hide structures.",
                 s => s.StaticBurial, (s, v) => s.StaticBurial = v, 0, MaxDistanceMetres, positive: true));
+            fields.Add(Field<bool>(defaults, "Spawn.ClearTrees", "", SettingType.Boolean,
+                "Clear trees where pieces spawn, if the ground is loaded.",
+                s => s.ClearTrees, (s, v) => s.ClearTrees = v, 0, 1));
             fields.Add(Field<long>(defaults, "Tracking.EndedClusterMemoryTicks", "ticks", SettingType.Long,
                 "Time to remember a former cluster site after the cluster ends.",
                 s => s.EndedClusterMemoryTicks, (s, v) => s.EndedClusterMemoryTicks = v, 0, long.MaxValue));

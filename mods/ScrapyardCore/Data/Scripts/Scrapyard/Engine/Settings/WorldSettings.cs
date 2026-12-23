@@ -18,6 +18,7 @@ namespace Scrapyard.Engine.Settings
         public int BlocksPerTick = SpawnSettings.BlocksPerTick;
         public int SamplesPerTick = SpawnSettings.SamplesPerTick;
         public int PieceTimeoutTicks = SpawnSettings.PieceTimeoutTicks;
+        public bool ClearTrees = true;
         public float StaticBurial = ContentValidator.StaticBurial;
         public long EndedClusterMemoryTicks = TrackingSettings.EndedClusterMemoryTicks;
         public int OwnSplitFrames = TrackingSettings.OwnSplitFrames;
