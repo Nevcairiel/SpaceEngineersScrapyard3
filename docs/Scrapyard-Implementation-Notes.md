@@ -8336,8 +8336,9 @@ player. It never needs the core mod, as the testing mod has the engine's scripts
 - **What is spawned.** A structure with pinned slots is spawned once for every structure each of
   those slots can give, through nested pools too. The other slots get their first structure.
   Chances, counts and conditions are not asked. One without a static grid is spawned once more, at
-  the steepest place that takes it. The first place tried comes from the structure's own name, so it
-  stays the same whatever else is checked, unless another spawn of the same group has it already.
+  the steepest place that takes it and is free. The first place tried comes from the structure's own
+  name, so it stays the same whatever else is checked, unless another spawn of the same group has it
+  already.
 - **Up to 16 spawns stand at once,** each at a place of its own. A spawn that finds none because the
   others have the places that would take it waits for a later group. So `no place` and `dropped` mean
   that all 200 were asked.
