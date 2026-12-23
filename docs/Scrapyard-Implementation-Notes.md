@@ -8861,8 +8861,8 @@ place that failed. MES simply tries more places than we do.
    needs its own rule for an anchor without a static grid, which lies on the slope. None was
    tried here.
 3. Another theme after the last candidate, if a place without a site bothers players. Works then
-   has 37 % of the sites, against 35 % with 96 alone and 39 % today. That is a decision about
-   play, not about work.
+   has 37 % of the sites, against 35 % with 96 alone and 39 % today. Hendrik decided on 23 December
+   2026 to leave it: the next attempt draws a new theme anyway.
 4. A higher `MaxHeightVariation` for wide buildings is a choice of their content, to look at in
    Phase 12 with the converted buildings.
 

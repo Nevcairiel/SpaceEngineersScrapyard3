@@ -87,8 +87,9 @@ Hendrik played them on 23 December 2026 with `979c636`. See the
 - **The example's `Loose` slope limit: stays at 12°.** Hendrik decided on
   23 December 2026. The struck truck was the wrong reason for it, and the notes
   now say so.
-- **Another theme when a place finds no site.** A question of play. With 96
-  candidates it would fill 96 of the 97 places of 1000 that stay empty.
+- **Another theme when a place finds no site: no.** Hendrik decided on
+  23 December 2026. The next attempt draws a new theme anyway, about 75 seconds
+  later. Phase 12 measures the rate again.
 - **A higher `MaxHeightVariation` for the Hangar.** For Phase 12, with the
   converted buildings. `Task7\site-search.patch` in the work folder is kept for
   measuring again.
