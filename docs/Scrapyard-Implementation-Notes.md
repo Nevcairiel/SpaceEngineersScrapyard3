@@ -8332,6 +8332,7 @@ player. It never needs the core mod, as the testing mod has the engine's scripts
 | `measure` | `Measures.txt` | The measures, in the form of `PrefabMeasures.txt` |
 | `places` | `Places.txt` | Asks at 200 places all around the planet whether each structure can stand there |
 | `pieces` | `Pieces.txt` | Spawns every structure, watches it for 900 ticks and measures each piece |
+| `rows` | `Rows.txt` | No check, and only run when asked for. See below |
 
 - **What is spawned.** A structure with pinned slots is spawned once for every structure each of
   those slots can give, through nested pools too. The other slots get their first structure.
@@ -8356,6 +8357,14 @@ player. It never needs the core mod, as the testing mod has the engine's scripts
 - **Exit code** 0, 1 and 2 and the `RESULT:` line are those of `Run-Tests.ps1`.
 - **A broken `.sbc` makes Torch start itself again** as a new process, which the script had not
   started. `End-Server` ends that one too, for both scripts.
+
+- **A world to look at.** `-Steps rows` stands every structure once and saves the world into the
+  folder `Rows` of the output folder, with `ScrapyardCore` and the mod under its manifest id in the
+  list. Each file starts a row, in the order it is written, and a row is 400 m long at most. All
+  pieces look at who stands before the rows, 15 m apart and 30 m from row to row. The slots of the
+  buildings take their pools' structures by turns. The layout is tried at each of the 200 places
+  until one takes them all, else the one that takes most is used. `Rows.txt` has what stands where.
+  To play it, the player's character has to be put into the world, as a save of the server has none.
 
 Run on 23 December 2026 on the example mod: 14 structures, 21 spawns in 2 groups of 15 s, the whole
 check 50 s. Dumpsters moved 0.03 to 0.05 m, trucks 0.03 to 0.50 m and harvesters 0.73 to 0.83 m, as
