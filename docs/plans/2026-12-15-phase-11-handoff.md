@@ -1,7 +1,7 @@
 # Scrapyard handoff — Phases 11 and 11a
 
 **23 December 2026 · Hendrik closed Phase 11a** and
-[clearing trees](#clear-trees-at-a-site). Phase 12 comes next.
+[clearing trees](#clear-trees-at-a-site). Phase 12 has started.
 
 **Hendrik closed Phase 11** on 22 December 2026. The one-account checks,
 the final suite and the phase reviews are done. The two-player checks stay
@@ -14,9 +14,14 @@ Finished tasks and their evidence are in the
 
 Run `git status -sb` and `git log -6 --oneline` on `master`.
 
-- **Go on with** Phase 12, the conversion of today's content, on the
-  [roadmap](2026-12-09-roadmap.md#phases). It has no plan yet. What Phase 11a
-  leaves to it is under *Found in phase 11a* there. No server is running.
+- **Go on with** Phase 12, the conversion of today's content. It has a
+  repository of its own, `..\SY-Content`, with the
+  [design](https://github.com/Nevcairiel/SpaceEngineersScrapyard3Conversion/blob/master/docs/2026-12-23-conversion-design.md)
+  and the approved
+  [plan of part 1](https://github.com/Nevcairiel/SpaceEngineersScrapyard3Conversion/blob/master/docs/plans/2026-12-23-part-1-pieces.md).
+  Task 1 comes first. What Phase 11a leaves to the phase is on the
+  [roadmap](2026-12-09-roadmap.md#phases) under *Found in phase 11a*.
+  No server is running.
 - **Builds.** The Unlisted test item has core `979c636`, the
   [closing build](../Scrapyard-Implementation-Notes.md#phase-11-closing) of
   Phase 11. The newest code is `6ca53a4`, not uploaded. Since `979c636` a player
