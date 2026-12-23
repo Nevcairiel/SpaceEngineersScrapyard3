@@ -217,6 +217,7 @@ function End-Server {
         foreach ($process in $next) {
             Write-Host "Torch had started itself again (process $($process.ProcessId)): ended too"
             Stop-Process -Id $process.ProcessId -Force -ErrorAction SilentlyContinue
+            Wait-Process -Id $process.ProcessId -Timeout 30 -ErrorAction SilentlyContinue
             $ended += $process.ProcessId
         }
     } while ($next.Count -gt 0)

@@ -102,7 +102,7 @@ namespace Scrapyard.Tests
             catch (Exception e)
             {
                 MyLog.Default.WriteLineAndConsole("Scrapyard tests: could not read " + ContentRequest.FileName + ": " + e);
-                return new IGameTest[] { null };
+                return new IGameTest[] { new ContentRequestUnread(e.Message) };
             }
         }
 

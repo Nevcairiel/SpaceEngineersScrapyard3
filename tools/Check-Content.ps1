@@ -73,12 +73,17 @@ $ErrorActionPreference = 'Stop'
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $modsRoot = Join-Path $repoRoot 'mods'
-# The case that runs each step, and all files the steps can write.
-$cases = @{ load = 'content-loads'; measure = 'content-measured' }
-$fileNames = 'Messages.txt', 'Measures.txt'
+# The case that runs each step and the file it writes.
+$allSteps = @{
+    load = @{ Case = 'content-loads'; File = 'Messages.txt' }
+    measure = @{ Case = 'content-measured'; File = 'Measures.txt' }
+}
 
 . (Join-Path $PSScriptRoot 'RunChecks.ps1')
 . (Join-Path $PSScriptRoot 'DevServer.ps1')
+
+# Whatever throws ends the run with a RESULT line too.
+trap { Exit-RunFailed $_.Exception.Message }
 
 function Exit-Failed {
     Write-Host ''
@@ -98,11 +103,10 @@ if (-not $Output) { $Output = Join-Path (Split-Path -Parent $Mod) 'check' }
 $Output = Get-FullPath $Output
 Write-Host "content mod: $Mod"
 
-$stepNames = @($Steps.Split(',') | ForEach-Object { $_.Trim() })
+$stepNames = @('load') + @($Steps.Split(',') | ForEach-Object { $_.Trim().ToLowerInvariant() } | Where-Object { $_ -ne 'load' } | Select-Object -Unique)
 foreach ($step in $stepNames) {
-    if (-not $cases.ContainsKey($step)) { Exit-RunFailed "there is no step '$step'; the steps are $(($cases.Keys | Sort-Object) -join ', ')" }
+    if (-not $allSteps.ContainsKey($step)) { Exit-RunFailed "there is no step '$step'; the steps are $(($allSteps.Keys | Sort-Object) -join ', ')" }
 }
-$expected = @('content-loads') + @($stepNames | Where-Object { $_ -ne 'load' } | ForEach-Object { $cases[$_] })
 $onlyIds = @($Only.Split(',') | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 
 $acceptedLines = @()
@@ -133,8 +137,8 @@ Initialize-Server $ServerPath 'MOD_(CRITICAL_)?ERROR: '
 if (-not (Test-Path -LiteralPath $Output -PathType Container)) { New-Item -ItemType Directory -Path $Output | Out-Null }
 # What an earlier check wrote must not be read as this one's.
 foreach ($folder in $storage, $Output) {
-    foreach ($name in $fileNames) {
-        $path = Join-Path $folder $name
+    foreach ($step in $allSteps.Values) {
+        $path = Join-Path $folder $step.File
         if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Force }
     }
 }
@@ -178,12 +182,14 @@ try {
 # --- 4. Judge ---------------------------------------------------------------------------
 
 $found = @()
-foreach ($name in $fileNames) {
+$missing = @()
+foreach ($step in $stepNames) {
+    $name = $allSteps[$step].File
     $path = Join-Path $storage $name
-    if (-not (Test-Path -LiteralPath $path)) { continue }
+    if (-not (Test-Path -LiteralPath $path)) { $missing += $name; continue }
     Copy-Item -LiteralPath $path -Destination $Output -Force
     Write-Host "wrote $(Join-Path $Output $name)"
-    if ($name -ne 'Measures.txt') { $found += [System.IO.File]::ReadAllLines($path) }
+    if ($step -ne 'measure') { $found += [System.IO.File]::ReadAllLines($path) }
 }
 $result = ''
 if (Test-Path -LiteralPath $resultFile) { $result = Read-FileFrom $resultFile 0 }
@@ -208,7 +214,7 @@ if ($loaded.Count -ne 1 -or $loaded[0] -ne $world) { Exit-RunFailed "the server 
 
 $resultLines = @(Get-ReportLines $result)
 $reports = @($resultLines | Where-Object { $_.StartsWith('PASS ') -or $_.StartsWith('FAIL ') })
-$problems = @(Get-ReportProblems 'content' $resultLines 'DONE') + @(Get-SessionCaseProblems 'content' $reports $expected)
+$problems = @(Get-ReportProblems 'content' $resultLines 'DONE') + @(Get-SessionCaseProblems 'content' $reports @($stepNames | ForEach-Object { $allSteps[$_].Case }))
 if ($problems.Count -gt 0) {
     Write-Host ''
     foreach ($problem in $problems) { Write-Host $problem }
@@ -216,6 +222,8 @@ if ($problems.Count -gt 0) {
 }
 
 $failed = @($reports | Where-Object { $_.StartsWith('FAIL ') }).Count -gt 0
+# A step that failed may have none. Without one of a step that passed nothing it found is known.
+if ($missing.Count -gt 0 -and -not $failed) { Exit-RunFailed "the steps passed but left no $($missing -join ', ') in $storage" }
 
 $contentErrors = @($found | Where-Object { $_.StartsWith('ERROR ') })
 if ($contentErrors.Count -gt 0) {

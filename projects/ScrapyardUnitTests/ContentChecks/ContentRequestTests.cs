@@ -28,6 +28,16 @@ namespace Scrapyard.UnitTests.ContentChecks
         }
 
         [Fact]
+        public void AnEmptyOnlyIsEveryStructure()
+        {
+            // What the script writes when it is given no structures.
+            ContentRequest request = ContentRequest.Parse("Mod=Scrapyard\nOnly=\nSteps=load\n");
+
+            Assert.Empty(request.Only);
+            Assert.True(request.Wants("Truck"));
+        }
+
+        [Fact]
         public void OnlyTheNamedStructuresAreWanted()
         {
             ContentRequest request = ContentRequest.Parse("Mod=Scrapyard\nOnly=Truck");
