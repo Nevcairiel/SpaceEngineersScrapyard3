@@ -1,8 +1,7 @@
 # Scrapyard handoff — Phases 11 and 11a
 
-**23 December 2026 · Phase 11a is open.** Tasks 1 to 8 and the
-final runs of Task 9 are done. The [close](#task-9-close) waits for Hendrik's
-decisions.
+**23 December 2026 · Hendrik closed Phase 11a.** Next is a plan for
+[clearing trees](#next-clear-trees-at-a-site), then Phase 12.
 
 **Hendrik closed Phase 11** on 22 December 2026. The one-account checks,
 the final suite and the phase reviews are done. The two-player checks stay
@@ -15,10 +14,11 @@ Finished tasks and their evidence are in the
 
 Run `git status -sb` and `git log -6 --oneline` on `master`.
 
-- **Go on with** the [close](#task-9-close). No server is running.
-- **Plan.** [Phase 11a](2026-12-22-phase-11a-open-tests-and-spikes.md),
-  approved by Hendrik. Phase 12, the conversion of today's content, comes next
-  on the [roadmap](2026-12-09-roadmap.md#phases).
+- **Go on with** the plan for [clearing trees](#next-clear-trees-at-a-site). No
+  server is running.
+- **After that** comes Phase 12, the conversion of today's content, on the
+  [roadmap](2026-12-09-roadmap.md#phases). It has no plan yet. What Phase 11a
+  leaves to it is under *Found in phase 11a* there.
 - **Builds.** The Unlisted test item has core `979c636`, the
   [closing build](../Scrapyard-Implementation-Notes.md#phase-11-closing) of
   Phase 11. The newest code is `522c681`, not uploaded. Since `979c636` the
@@ -29,7 +29,25 @@ Run `git status -sb` and `git log -6 --oneline` on `master`.
   before a public release.
 - **Rules.** Follow the [working agreement](#working-agreement).
 
+## Next: clear trees at a site
+
+Hendrik decided on 23 December 2026 to build it. Write the plan, have a fresh Opus
+reviewer read it, get Hendrik's approval and commit it before any code.
+
+- **Goal.** No loose piece is thrown or damaged by a tree at its place.
+- **Known.** The [spike](../Scrapyard-Implementation-Notes.md#trees-and-boulders-in-a-site-phase-11a)
+  has the call, its cost and the moment to clear: in the update a sector gets
+  its collision, not before.
+- **To settle in the plan.** Whether the client clears too, as one near the site
+  keeps seeing the tree until a rejoin, most of all with `/sy … here`. Whether
+  static pieces are cleared as well.
+- **Not in it.** Boulders.
+- A test with a client needs an upload, which Hendrik approves separately.
+
 ## Phase 11a
+
+Closed by Hendrik on 23 December 2026. The
+[plan](2026-12-22-phase-11a-open-tests-and-spikes.md) has the tasks.
 
 | Task | State | Result |
 | --- | --- | --- |
@@ -40,7 +58,7 @@ Run `git status -sb` and `git log -6 --oneline` on `master`.
 | 6 Pieces that meet the ground | Done | [A tree broke the truck](../Scrapyard-Implementation-Notes.md#pieces-that-meet-the-ground-phase-11a) |
 | 7 Finding a site | Done | [96 candidates](../Scrapyard-Implementation-Notes.md#finding-a-site-phase-11a), built in `522c681` |
 | 8 Player session | Done | [Trees](../Scrapyard-Implementation-Notes.md#trees-and-boulders-in-a-site-phase-11a), [player runs](../Scrapyard-Implementation-Notes.md#player-runs-at-the-origin-and-far-out-phase-11a) |
-| 9 Close | Runs passed | [Results](../Scrapyard-Implementation-Notes.md#phase-11a-closing), [what is left](#task-9-close) |
+| 9 Close | Done | [Results](../Scrapyard-Implementation-Notes.md#phase-11a-closing), [decisions](#decisions-at-the-close) |
 
 `522c681` passed 414 + 1069 + 3790 unit tests and all 50 in-game cases
 (runs `2026-12-22T19:06:33.2161427Z` and `2026-12-22T19:10:14.3642299Z`). The
@@ -76,9 +94,9 @@ Hendrik played them on 23 December 2026 with `979c636`. See the
 - **Reviewed.** A fresh Opus reviewer read the whole phase, built it and tried 25
   breaks of their own. It is ready to close and nothing must be fixed. The
   corrections to the documents are made.
-- **Left.** The decisions below, asked one by one.
+- **Closed** by Hendrik the same day, after the decisions below.
 
-### Decisions for Hendrik at the close
+### Decisions at the close
 
 - **Clear trees in the mod: yes.** Hendrik decided on 23 December 2026. It gets a
   plan of its own, for Hendrik's approval. Boulders are left alone. A client near
@@ -94,8 +112,9 @@ Hendrik played them on 23 December 2026 with `979c636`. See the
   decided on 23 December 2026. The content needs an update then, and buildings
   may get bigger foundations. `Task7\site-search.patch` in the work folder is
   kept for measuring again.
-- **Refuse plans on a deleted planet's ground.** An open offer. The game then
-  answers with the world's origin.
+- **Refuse plans on a deleted planet's ground: no.** Hendrik decided on
+  23 December 2026 to leave it. A cluster being placed when an admin deletes its
+  planet can end up at the world's origin.
 
 ## Task 16 results
 

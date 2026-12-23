@@ -2019,7 +2019,8 @@ read.
     phase 11a: in the tick of the close the ground is as before, a tick later every
     query gives the world's origin, without an exception, as the reading of
     `MyPlanet.BeforeDelete` and `MyEntity.Delete` had it. `PlanetTerrain` still has the
-    centre it kept, so a truck planned on it was accepted, at the origin).
+    centre it kept, so a truck planned on it was accepted, at the origin. Hendrik decided
+    again to leave it, 2026-12-23).
   - **Grids near a candidate:** in the tick a grid is closed the query still gives it,
     marked for close; the check leaves it out from that tick on. The check takes the
     nearest point of a grid's `WorldAABB` (read: `BoundingBoxD.Distance` is 0 inside), not
@@ -8943,3 +8944,7 @@ tests are those of `522c681`. Only documents changed since.
 
 Every graceful stop was clean. The only `Scrapyard: error:` line is the one the damaged table is
 meant to cause. The logs and reports are in `SY-Phase11a-Work\Task9\evidence`.
+
+A fresh Opus reviewer read the whole phase, built it and tried 25 breaks. 20 failed a test, and
+none of the other five matters. Nothing had to be fixed in the code. Hendrik closed the phase on
+23 December 2026.
