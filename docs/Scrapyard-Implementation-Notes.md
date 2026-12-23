@@ -8580,7 +8580,8 @@ rejoin (see *With a client* below). To avoid that the mod must clear on the clie
 Recommended is the first, and to leave boulders alone. Built on 23 December 2026, for all pieces
 where the ground is loaded: see [Trees cleared at a site](#trees-cleared-at-a-site). Of the
 clusters with a tree in a static piece, all 11 at random places had a loose piece as well, and two
-of the three on wooded sites. It brought the tree's sector in all 28 such clusters measured there.
+of the three on wooded sites. Of the clusters measured there, all 28 with a loose piece lost their
+trees.
 
 **With a client** (player session, 22 December 2026, one account over loopback). The uploaded
 core `979c636` has no clearing, so a throw-away plugin did it on the player server, in the
