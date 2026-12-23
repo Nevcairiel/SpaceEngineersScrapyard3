@@ -23,7 +23,7 @@ using VRageMath;
 namespace Scrapyard.Tests.Cases
 {
     /// <summary>
-    /// Spawns pieces over trees, at a wooded place where three of the planet's sectors meet.
+    /// Spawns pieces over trees, at a wooded place where four of the planet's sectors meet.
     /// A dumpster loads the ground there first, and the case notes the trees and picks one for
     /// each piece. Then:
     /// <para>1. three trucks, one after another, each on ground that is not loaded, so that the
