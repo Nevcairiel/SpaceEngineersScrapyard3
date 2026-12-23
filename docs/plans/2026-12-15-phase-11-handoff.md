@@ -19,7 +19,10 @@ Run `git status -sb` and `git log -6 --oneline` on `master`.
   [design](https://github.com/Nevcairiel/SpaceEngineersScrapyard3Conversion/blob/master/docs/2026-12-23-conversion-design.md)
   and the approved
   [plan of part 1](https://github.com/Nevcairiel/SpaceEngineersScrapyard3Conversion/blob/master/docs/plans/2026-12-23-part-1-pieces.md).
-  Task 1 comes first. What Phase 11a leaves to the phase is on the
+  Its tasks 1 to 7 are done. Of task 8, Hendrik's look at the pieces is open
+  (world `SY12 Pieces` in their local saves, sheet in `..\SY-Content\check\early-look.md`),
+  then the corrections from it and the closing reviews by Opus and Fable. Part 2, the
+  themes, needs a plan next. What Phase 11a leaves to the phase is on the
   [roadmap](2026-12-09-roadmap.md#phases) under *Found in phase 11a*.
   No server is running.
 - **Builds.** The Unlisted test item has core `979c636`, the
@@ -28,7 +31,8 @@ Run `git status -sb` and `git log -6 --oneline` on `master`.
   can notice two changes: the new default of 96 candidates, and that trees are
   cleared.
 - **Pushed** on 23 December 2026, with everything up to the close of the tree
-  clearing. Push only when Hendrik asks.
+  clearing. The work on Phase 12 is not pushed, in either repository. Push only
+  when Hendrik asks.
 - **Still open.** The [open player checks](#open-player-checks), most of which
   need a second player, and the [welder subtype](#before-public-release)
   before a public release.
