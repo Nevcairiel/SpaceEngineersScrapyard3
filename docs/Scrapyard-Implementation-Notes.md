@@ -8466,7 +8466,7 @@ world. The testing mod then runs `GameTestList.Damaged()`, listed under `[damage
 - A stop of the second session that saved no table to damage fails the run, with the whole
   report. A third session that does not finish ends the run as `run failed`, and the output
   says that the first two did finish. The latter was tried with a case that never ends.
-- The four passing runs with it took 272 to 289 s on the server.
+- The five passing runs with it took 272 to 293 s on the server.
 
 ### A world saved by Phase 10 (phase 11a)
 
@@ -8735,7 +8735,20 @@ fine, it only stops too early. **Recommended:** raise `Director.MaxCandidatesPer
   | Updates that stepped a job, a pass | 18 after the first | 31 after the first |
   | Such an update, typically | 0.28 to 1.45 ms, median 0.33 | 0.45 and 0.59 ms |
 
-  Some runs with 24 were as slow, so whether an update itself takes longer with 96 is open.
+  Some runs with 24 were as slow, so this run left open whether an update itself takes longer
+  with 96.
+- **The three closing runs of 23 December 2026,** six more passes with 96. The director was the
+  same, only documents had changed:
+
+  | Run | Slot held, share of the time | Longest job | An update that stepped a job, typically |
+  |---|---|---|---|
+  | Full suite | 38 and 19 % | 51 ticks | 0.32 and 0.32 ms |
+  | Far planet | 22 and 22 % | 26 ticks | 0.34 and 0.32 ms |
+  | Damaged table | 28 and 25 % | 30 ticks | 0.61 and 0.46 ms |
+
+  So an update shows no sign of taking longer with 96. The slot can be held longer than the
+  first run showed. The jobs of 30 ticks and more were all the first of their theme, and all
+  stayed under the 60 ticks between two runs of the director.
 - Single slow updates came with both. The first of the session took 59 ms, the first use of the
   code. The one at tick 122, where the first Paddock is planned, took 6.0 ms, and 4.9 to 10.1 ms
   in each run with 24. One in the second pass took 14.7 ms. With 24 there were six of 8.8 to

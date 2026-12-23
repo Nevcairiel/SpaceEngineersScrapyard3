@@ -2461,17 +2461,18 @@ the example content on EarthLike, an empty server with made-up players (the note
   so a tick can go over the budget by one spot and by those samples; what the director did is taken from what the
   spawn runner's plans get in that tick. A job in flight is looked at in every tick,
   whatever is left of the budget.
-- **A job** lasted 6 to 24 ticks from its start to the slot being free when it spawned, and
-  10 when it found no site. A spawn alone, from the hand-over to its end: 4 to 16 ticks,
-  more at the first use of a theme. With a run every 60 ticks a job held the one slot for
-  23 to 24% of the time, which is why `MaxSpawnsInFlight` stays 1.
+- **A job** lasted 6 to 29 ticks from its start to the slot being free when it spawned, and
+  10 when it found no site. At the first use of a theme it took up to 51. A spawn alone, from
+  the hand-over to its end: 4 to 23 ticks, up to 48 at a first use. With a run every 60 ticks a
+  job held the one slot for 19 to 38% of the time, which is why `MaxSpawnsInFlight` stays 1.
+  These are eight passes in four runs with 96 candidates.
 - **Finding a site.** Of 100 places spread over the planet 90 found one, after 1 to 90
   candidates (9 in the median); 10 found none, each time for the ground at all 96. With the
   24 candidates of the first version it was 71 (the notes, *Finding a site*).
-- **Game thread,** measured on 22 December 2026. An update of the director that stepped a job
-  typically took 0.33 ms in 30 runs with 24 candidates, and 0.45 and 0.59 ms in the two
-  passes of one run with 96. Some runs with 24 were as slow, so it is open whether 96 costs
-  more for each update. A job takes more of them (the notes, *Finding a site*). Single updates
+- **Game thread,** measured on 22 and 23 December 2026. An update of the director that stepped a
+  job typically took 0.28 to 1.45 ms in 30 runs with 24 candidates, 0.33 in the median, and 0.32
+  to 0.61 ms in four runs with 96. So there is no sign that 96 costs more for each update. A job
+  takes more of them (the notes, *Finding a site*). Single updates
   took 5 to 22 ms with either limit, not explained. An update that only evaluated players took
   0.01 to 0.05 ms. The first job step of a session took 50 to 121 ms, the first use of the code. Of
   the job steps' time about a third was the terrain. What reading real players costs is not in

@@ -46,7 +46,7 @@ Run `git status -sb` and `git log -6 --oneline` on `master`.
 (runs `2026-12-22T19:06:33.2161427Z` and `2026-12-22T19:10:14.3642299Z`). The
 log is `limit96-suite.log` in `..\SY-Phase11a-Work`. A fresh Opus reviewer
 found the code sound. Its corrections to the documents are in `35e18fc` and
-`0e71290`. The last of them had no further review.
+`0e71290`, which the phase review checked.
 
 ### The three player runs
 
@@ -58,7 +58,8 @@ Hendrik played them on 23 December 2026 with `979c636`. See the
 - **An answer cut to fit** was seen by no player. Hendrik counts it as covered
   by the automated tests.
 - **Runs 2 and 3, SY11a Near and Far.** The marker, Measure, Ground and Loot
-  showed no difference between the origin and 10,000 km out.
+  showed no difference between the origin and 10,000 km out. The marker's
+  distance was compared with `/sy clusters` at the origin only.
 - **State.** The server is stopped, its original configuration is restored and
   its plugins folder is empty. The evidence is in
   `..\SY-Phase11a-Work\Task8\Rest`.
@@ -72,8 +73,10 @@ Hendrik played them on 23 December 2026 with `979c636`. See the
   answered points are struck in the
   [roadmap](2026-12-09-roadmap.md#open-points-that-belong-to-a-phase), and
   planning on a thread of its own moved to Phase 12.
-- **Left.** A fresh Opus review of the whole phase, then the decisions below,
-  asked one by one.
+- **Reviewed.** A fresh Opus reviewer read the whole phase, built it and tried 25
+  breaks of their own. It is ready to close and nothing must be fixed. The
+  corrections to the documents are made.
+- **Left.** The decisions below, asked one by one.
 
 ### Decisions for Hendrik at the close
 
