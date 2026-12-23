@@ -164,8 +164,8 @@ namespace Scrapyard.Game.Spawning
 
                         PlannedPiece piece = PieceAt(logical.WorldPos + item.Position);
 
-                        // Bushes stay: they have no collision, and the game would make the
-                        // collision of the whole sector again.
+                        // Only trees. Bushes have no collision, and for clearing one the game would
+                        // make the collision of the whole sector again. Wild crops are rare.
                         if (piece == null || sector.GetEnvironmentalItemDefinitionId(first + i) != "Tree")
                             return;
 
