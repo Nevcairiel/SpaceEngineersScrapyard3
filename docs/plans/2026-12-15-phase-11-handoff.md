@@ -35,8 +35,8 @@ Hendrik approved the [plan](2026-12-23-clear-trees.md) on 23 December 2026, and
 it was built the same day. The [notes](../Scrapyard-Implementation-Notes.md#trees-cleared-at-a-site)
 have the measurements and runs.
 
-- **Goal, reached in every run.** No loose piece is thrown or damaged by a tree
-  at its place.
+- **Goal, reached by every truck tried.** No loose piece is thrown or damaged by a
+  tree at its place.
 - **Decided.** Trees are cleared where the ground is loaded, under buildings too.
   A client near the site keeps seeing the tree until a rejoin. `Spawn.ClearTrees`
   turns it off.

@@ -1738,8 +1738,8 @@ Once a piece's grids are in the scene:
      something it breaks on later.
 
    A truck that broke in phase 8 stood on a tree (phase 11a). Trees are cleared now (§6.1).
-   Whether it comes back is decided with the old mod's full content, in the conversion
-   (roadmap). A split while settling ends that grid's tracking like any other split (§8).
+   Whether spawn protection comes back is decided with the old mod's full content, in the
+   conversion (roadmap). A split while settling ends that grid's tracking like any other split (§8).
 
 ## 8. Cluster records
 

@@ -8578,9 +8578,9 @@ A client that already has the sector is not told of the clearing. It kept the tr
 rejoin (see *With a client* below). To avoid that the mod must clear on the client as well.
 
 Recommended is the first, and to leave boulders alone. Built on 23 December 2026, for all pieces
-where the ground is loaded: see [Trees cleared at a site](#trees-cleared-at-a-site). Of the clusters with a tree in a static piece, all 11 at random
-places had a loose piece as well, and two of the three on wooded sites. Whether it brings the
-tree's sector was not looked at.
+where the ground is loaded: see [Trees cleared at a site](#trees-cleared-at-a-site). Of the
+clusters with a tree in a static piece, all 11 at random places had a loose piece as well, and two
+of the three on wooded sites. It brought the tree's sector in all 28 such clusters measured there.
 
 **With a client** (player session, 22 December 2026, one account over loopback). The uploaded
 core `979c636` has no clearing, so a throw-away plugin did it on the player server, in the
@@ -9001,14 +9001,14 @@ trees counted before and after:
 | In the box or margin of a loose piece | 6 | 0 |
 
 The one left is in an Outpost that spawned alone, so nothing loaded its ground. The other 28
-clusters had loose pieces, which loaded every sector within the cluster's radius and 10 m.
+clusters had loose pieces. Every sector they brought had its collision, and no tree was left.
 
 **Cost** of `Update()` on the dev server:
 
 | | Mean per update | Highest |
 | --- | --- | --- |
 | One cluster (6 tried) | 0.004 to 0.007 ms | 0.06 ms |
-| Three clusters at once (11 tries) | 0.006 to 0.013 ms | 0.14 ms |
+| Three clusters at once (12 tries) | 0.006 to 0.013 ms | 0.14 ms |
 | First search and first clearing after a server start | | 0.5 ms and 1.9 ms |
 
 The last row came once in each of two runs, with other clusters first in the second. So it goes
@@ -9039,6 +9039,6 @@ with the first use, probably the compiling of the code, and not with a cluster.
 | `-FarPlanet` | 5315 passed | 51 passed | `2026-12-23T15:11:53.9029639Z`, `2026-12-23T15:16:46.3406201Z` |
 
 The logs have no `Scrapyard: error:` line. The case found the same seven spots 10,000 km out. The
-first session takes 295 s of the 590 s allowed, some 95 s of it for the case.
+first session takes 295 s of the 590 s allowed, some 80 s of it for the case.
 
 The evidence is in `SY-ClearTrees-Work`.
