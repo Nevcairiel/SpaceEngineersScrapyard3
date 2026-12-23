@@ -1,10 +1,9 @@
 # Scrapyard handoff — Phases 11 and 11a
 
-**22 December 2026 · Phase 11a is open.** Tasks 1 to 7 are done. Task 8 waits
-for three [player runs](#next-the-three-player-runs), then Task 9 closes the
-phase.
+**23 December 2026 · Phase 11a is open.** Tasks 1 to 8 are done.
+[Task 9](#next-task-9) closes the phase.
 
-**Hendrik closed Phase 11** the same day. The one-account checks,
+**Hendrik closed Phase 11** on 22 December 2026. The one-account checks,
 the final suite and the phase reviews are done. The two-player checks stay
 open on a [list of their own](2026-12-21-phase-11-task-16-acceptance.md#two-player-checks).
 
@@ -15,8 +14,7 @@ Finished tasks and their evidence are in the
 
 Run `git status -sb` and `git log -6 --oneline` on `master`.
 
-- **Go on with** the [three player runs](#next-the-three-player-runs).
-  No server is running.
+- **Go on with** [Task 9](#next-task-9). No server is running.
 - **Plan.** [Phase 11a](2026-12-22-phase-11a-open-tests-and-spikes.md),
   approved by Hendrik. Phase 12, the conversion of today's content, comes next
   on the [roadmap](2026-12-09-roadmap.md#phases).
@@ -40,8 +38,8 @@ Run `git status -sb` and `git log -6 --oneline` on `master`.
 | 5 Trees and boulders | Done | [Trees can be cleared for good](../Scrapyard-Implementation-Notes.md#trees-and-boulders-in-a-site-phase-11a) |
 | 6 Pieces that meet the ground | Done | [A tree broke the truck](../Scrapyard-Implementation-Notes.md#pieces-that-meet-the-ground-phase-11a) |
 | 7 Finding a site | Done | [96 candidates](../Scrapyard-Implementation-Notes.md#finding-a-site-phase-11a), built in `522c681` |
-| 8 Player session | Trees done | Three runs to play, see below |
-| 9 Close | Open | [Steps](#then-task-9) |
+| 8 Player session | Done | [Trees](../Scrapyard-Implementation-Notes.md#trees-and-boulders-in-a-site-phase-11a), [player runs](../Scrapyard-Implementation-Notes.md#player-runs-at-the-origin-and-far-out-phase-11a) |
+| 9 Close | Open | [Steps](#next-task-9) |
 
 `522c681` passed 414 + 1069 + 3790 unit tests and all 50 in-game cases
 (runs `2026-12-22T19:06:33.2161427Z` and `2026-12-22T19:10:14.3642299Z`). The
@@ -49,39 +47,20 @@ log is `limit96-suite.log` in `..\SY-Phase11a-Work`. A fresh Opus reviewer
 found the code sound. Its corrections to the documents are in `35e18fc` and
 `0e71290`. The last of them had no further review.
 
-### Next: the three player runs
+### The three player runs
 
-Hendrik plays them, one account on `SY-Torch-Player`. The steps are in
-`Player-checks.md` in `..\SY-Phase11a-Work\Task8\Rest`.
+Hendrik played them on 23 December 2026 with `979c636`. See the
+[notes](../Scrapyard-Implementation-Notes.md#player-runs-at-the-origin-and-far-out-phase-11a).
 
-| Run | World | Checks | State |
-| --- | --- | --- | --- |
-| 1 | SY11a Rest | Travel record over a rejoin, remote control, edge of gravity, long answers | Started once, nobody joined |
-| 2 | SY11a Near | Marker, Measure, Ground and Loot at the origin | World ready |
-| 3 | SY11a Far | The same 10,000 km out | World ready, started once with a password |
+- **Run 1, SY11a Rest.** The travel record survived a rejoin, 3147 m both times.
+  A chat line over 1983 bytes gets no answer. Hendrik decided to leave that.
+- **Runs 2 and 3, SY11a Near and Far.** The marker, Measure, Ground and Loot
+  showed no difference between the origin and 10,000 km out.
+- **State.** The server is stopped, its original configuration is restored and
+  its plugins folder is empty. The evidence is in
+  `..\SY-Phase11a-Work\Task8\Rest`.
 
-- **State.** The server was stopped on 22 December 2026, its original
-  configuration is restored and its plugins folder is empty. A start with a
-  password showed the loopback bind. The mod files of server and client match
-  the Workshop builds.
-- **Start.** `start.ps1 'SY11a Rest' run1` in that folder, then `run2` and
-  `run3` with their worlds. It shows the bind, mod load and admin to confirm.
-  It is `run1.ps1` with the world as a parameter and has not been run yet.
-- **Give Hendrik** the address `127.0.0.1:27017`, no password.
-- **After each run**
-  1. Read the server log for errors.
-  2. Read the client log in `%AppData%\SpaceEngineers`. It must show no
-     director and no content load.
-  3. `. .\Server.ps1; Stop-Server`. It restores the configuration and checks it.
-- **From Hendrik:** the distances of steps 2 and 4 in run 1, the screenshots of
-  runs 2 and 3, and whatever differs from the sheet.
-- **Afterwards** write the results into the notes, get a fresh Opus review and
-  report.
-
-These runs use `979c636`, which still has 24 candidates. That does not matter
-for these checks.
-
-### Then: Task 9
+### Next: Task 9
 
 1. Write into the [working agreement](#working-agreement) when `-FarPlanet` and
    `-DamagedTable` are run: at the end of a phase, the far planet also before a

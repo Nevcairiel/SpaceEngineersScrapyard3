@@ -8860,3 +8860,50 @@ patch with the cases is kept outside the repository, in
 **The runs.** Four. For the variants they share, the second and third gave the same figures in all
 but time. The script calls them failed for the cut-down case list, as in the other spikes. Every
 case ran to its end.
+
+### Player runs at the origin and far out (phase 11a)
+
+Three runs on 23 December 2026, one account over loopback on `SY-Torch-Player`, with the
+uploaded core `979c636`. What was seen on the client is Hendrik's report or a screenshot. The
+commands and their times are from the server log. Server and client logged no Scrapyard error,
+and the client started no director and loaded no content.
+
+**Commands and the travel record** (run 1, director on):
+
+| Check | Result |
+| --- | --- |
+| Distance in `/sy director` before leaving and after the rejoin | 3147 m both times |
+| Remote control of a ship 1 to 2 km away, the body stays | Nothing reported that differs from the sheet: the body counts |
+| Just inside and just outside the planet's gravity | Nothing reported that differs from the sheet: a distance inside, "not on a planet" outside |
+| `/sy theme` with an unknown id of 80, 320 and 720 characters | The server took the commands, nothing reported about the answers |
+| `/sy theme` with an unknown id of 2800 characters | **No answer.** The message had 2827 bytes, over the limit of 2000, and the server dropped it |
+
+- **A line over 1983 bytes gets no answer.** The server only writes it to its log. This was
+  known from reading and has now happened with a real client. Hendrik decided to leave it, as
+  such a line is an error in any case.
+- **Not seen by a player:** an answer that was cut to fit. None of the three ids that got
+  through is long enough for one. `CommandWire.Fit` has its unit tests, and the case in the
+  game reached the full 2000 bytes.
+
+**The same farm at the origin and 10,000 km out** (runs 2 and 3, seed 438662874, director
+off). The far world is the near one, moved by the offset of `-FarPlanet`:
+
+| | At the origin | Far out |
+| --- | --- | --- |
+| Signal marker and a GPS on the same place, from close by | both 12.7 m, on one point | both 20.2 m, on one point |
+| Measure, dumpster from the water tower | X -6.73, Z -15.00 m | X -6.74, Z -15.00 m |
+| Ground, water tower | slope 4.24°, low -0.47, high 0.53, bottom -0.97 m | the same |
+| Loot, symbol off the centre of the container | 1.4 cm | 0.7 cm |
+
+- **No far-out error was found.** Hendrik reported no jumping or shaking of the marker or the
+  boxes.
+- **The dumpster is loose** and settles by itself, so 1 cm in X is no sign of one.
+- **The Measure box stands about 25 cm off the dumpster's sides, in both runs.** They are half
+  blocks, and the box goes around whole block cells. The sheet had asked for 5 cm.
+- **How the Loot figures were made.** The two screenshots are from different angles. The camera
+  was worked out from 13 and 14 corners of the dumpster in them, which it meets within 3.4
+  pixels. One pixel is about 1 cm there, so both figures mean "no difference found".
+- **Not compared far out:** the marker's distance with `/sy clusters`. The command was sent
+  only at the origin.
+
+The sheet, logs and screenshots are in `SY-Phase11a-Work\Task8\Rest`.
