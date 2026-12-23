@@ -75,8 +75,8 @@ namespace Scrapyard.UnitTests.ContentChecks
         [Fact]
         public void EachFileStartsARow()
         {
-            Add("A.xml", "Wide", 20, 10);
             Add("A.xml", "Deep", 10, 30);
+            Add("A.xml", "Wide", 20, 10);
             Add("B.xml", "Small", 4, 4);
 
             RowLayout layout = Laid();

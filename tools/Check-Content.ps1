@@ -22,6 +22,7 @@
        judges the warnings and what is over a limit against the accepted lines.
     5. After the step rows, puts the saved world into the folder Rows in the output folder. It
        lists ScrapyardCore and, under its manifest id, this mod in place of the testing mod.
+       A world that an earlier run left there is deleted at the start, whatever the steps are.
 
     The mod's folder is only read, but for the game's prefab caches (*.sbcB5) in it, which are
     deleted. The link is removed at the end, whatever happened; one that a killed run left is

@@ -106,7 +106,7 @@ namespace Scrapyard.Tests.Content
                 yield break;
             }
 
-            // As they are written: the registry keeps the order in which the files were read.
+            // The order of the registry: first the structures that stand by themselves in any file, then those in pools.
             _structures = new List<StructureDef>();
             foreach (StructureDef structure in ScrapyardSession.Content.Structures.Values)
             {
