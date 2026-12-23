@@ -52,6 +52,7 @@ namespace Scrapyard.Tests.Content
         private CheckWorld _world;
         private long _founder;
         private int _tick;
+        private bool _waits;
 
         public ContentPiecesCheck(ContentRequest request)
         {
@@ -132,12 +133,10 @@ namespace Scrapyard.Tests.Content
             foreach (StructureDef structure in _world.Structures)
                 jobs.AddRange(CheckJobs.For(ScrapyardSession.Content, structure, _world.Terrain.Info));
 
-            int groups = (jobs.Count + AtOnce - 1) / AtOnce;
-            Log(jobs.Count + " spawns of " + _world.Structures.Count + " structures in " + groups + " groups");
-            for (int group = 0; group < groups; group++)
+            Log(jobs.Count + " spawns of " + _world.Structures.Count + " structures");
+            for (int group = 1; jobs.Count > 0; group++)
             {
-                int first = group * AtOnce;
-                foreach (string step in Group("group " + (group + 1) + " of " + groups, jobs.GetRange(first, Math.Min(AtOnce, jobs.Count - first))))
+                foreach (string step in Group("group " + group, jobs))
                     yield return step;
 
                 // What is measured so far is there even if the server is ended.
@@ -148,16 +147,24 @@ namespace Scrapyard.Tests.Content
             }
         }
 
+        // Spawns as many of the jobs at once as there may be, takes them off the list and measures
+        // them. A job that finds no place because others of the group have those that would take it
+        // stays on the list. The first has every place to itself, so each group takes one at least.
         private IEnumerable<string> Group(string name, List<CheckJob> jobs)
         {
             var whole = Stopwatch.StartNew();
             int start = _tick;
             _placed.Clear();
             _taken.Clear();
-            foreach (CheckJob job in jobs)
+            for (int i = 0; i < jobs.Count && _placed.Count < AtOnce;)
             {
-                foreach (string step in Place(job))
+                _waits = false;
+                foreach (string step in Place(jobs[i]))
                     yield return step;
+                if (_waits)
+                    i++;
+                else
+                    jobs.RemoveAt(i);
             }
 
             if (_placed.Count == 0)
@@ -206,21 +213,26 @@ namespace Scrapyard.Tests.Content
             }
 
             Log(name + ": " + plans.Count + " spawns, planned in " + (planned - start) + " ticks, spawned in " + (spawned - planned)
-                + ", took " + (int)whole.Elapsed.TotalSeconds + " s");
+                + ", took " + (int)whole.Elapsed.TotalSeconds + " s, " + jobs.Count + " left");
             if (watch.Strangers > 0)
                 yield return name + ": " + watch.Strangers + " grids came into the world that are no piece's";
         }
 
-        // Plans the job at one place after the other until one takes all of it.
+        // Plans the job at one place after the other until one takes all of it. Sets _waits when
+        // none does and a place was not asked, as another job of the group has it.
         private IEnumerable<string> Place(CheckJob job)
         {
             Placed found = null, partly = null;
-            string rejection = "every place is taken";
+            string rejection = null;
+            bool all = true;
             for (int i = 0; i < CheckPlaces.Count; i++)
             {
                 int place = (job.FirstPlace + i) % CheckPlaces.Count;
                 if (_taken.Contains(place))
+                {
+                    all = false;
                     continue;
+                }
 
                 var planning = new PlanJob(job.Rolled, _world.Terrain, _world.Site(CheckPlaces.At(place, CheckPlaces.Count)));
                 while (planning.Step(SamplesAtOnce) == PlanState.Running)
@@ -249,6 +261,12 @@ namespace Scrapyard.Tests.Content
                     found = placed;
                 if (!job.Steepest)
                     break;
+            }
+
+            if (found == null && !all)
+            {
+                _waits = true;
+                yield break;
             }
 
             found = found ?? partly;
