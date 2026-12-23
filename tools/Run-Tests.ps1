@@ -123,21 +123,6 @@ $casesFile = Join-Path $PSScriptRoot 'InGameCases.txt'
 . (Join-Path $PSScriptRoot 'RunChecks.ps1')
 . (Join-Path $PSScriptRoot 'DevServer.ps1')
 
-# The source the run is on, for whoever reads its output: the commit and the count of
-# paths git reports as changed or new. Only printed; "unknown" when git can't tell.
-function Write-Source {
-    $ErrorActionPreference = 'Continue'
-    $commit = 'unknown'
-    $changed = 'unknown'
-    try {
-        $head = & git -C $repoRoot rev-parse HEAD 2>$null
-        if ($LASTEXITCODE -eq 0 -and $head) { $commit = "$head".Trim() }
-        $status = @(& git -C $repoRoot status --porcelain 2>$null)
-        if ($LASTEXITCODE -eq 0) { $changed = $status.Count }
-    } catch { }
-    Write-Host "source: commit $commit, $changed paths changed or new (git status --porcelain)"
-}
-
 # --- 1. Build and unit tests ------------------------------------------------------------
 
 Write-Source
@@ -374,15 +359,10 @@ if (Test-Path -LiteralPath $standsFile) {
 }
 
 $logLines = @((Get-RunLog) -split "`n")
-$firstError = -1
-for ($i = 0; $i -lt $logLines.Count; $i++) {
-    if ($logLines[$i] -match $modErrorPattern) { $firstError = $i; break }
-}
-if ($modFailed -or $firstError -ge 0) {
+$modErrorLines = @(Get-ModErrorLines $logLines)
+if ($modFailed -or $modErrorLines.Count -gt 0) {
     Write-Host ''
-    if ($firstError -ge 0) {
-        $logLines[$firstError..([Math]::Min($firstError + 8, $logLines.Count - 1))] | ForEach-Object { Write-Host $_.TrimEnd() }
-    }
+    foreach ($line in $modErrorLines) { Write-Host $line }
     Exit-RunFailed 'a Scrapyard mod did not compile or load; see the game log lines above'
 }
 
@@ -431,13 +411,7 @@ if ($caseProblems.Count -gt 0) {
 # case passed. All sessions' lines are in this run's part of the log.
 $engineErrors = @(Get-EngineErrors $logLines $damagedSession)
 if ($engineErrors.Count -gt 0) {
-    Write-Host ''
-    Write-Host "the game log has $($engineErrors.Count) engine errors or settings diagnostics:"
-    foreach ($line in $engineErrors) {
-        $text = $line.TrimEnd()
-        if ($text.Length -gt 300) { $text = $text.Substring(0, 300) + ' ...' }
-        Write-Host $text
-    }
+    Write-EngineErrors $engineErrors
 }
 
 # The session's own director runs in the test world with no player: each session's part of

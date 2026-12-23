@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using Sandbox.ModAPI;
+using Scrapyard.Tests.Content;
 using VRage.Game.Components;
 using VRage.Utils;
 
@@ -14,7 +16,8 @@ namespace Scrapyard.Tests
     /// Which of the run's two sessions this is, the result file says: one that a first
     /// session finished ends with a NEXT line. <c>Run-Tests.ps1</c> deletes the file before
     /// a run, so a first session finds none. For the session on a damaged table the script
-    /// writes a file of its own.
+    /// writes a file of its own, and so does <c>Check-Content.ps1</c>, which has a content
+    /// mod checked in place of the tests.
     /// </para>
     /// </summary>
     [MySessionComponentDescriptor(MyUpdateOrder.BeforeSimulation)]
@@ -76,6 +79,9 @@ namespace Scrapyard.Tests
 
         private static GameTestRunner CreateRunner()
         {
+            if (MyAPIGateway.Utilities.FileExistsInLocalStorage(ContentRequest.FileName, typeof(GameTestSession)))
+                return new GameTestRunner(ContentCases());
+
             if (MyAPIGateway.Utilities.FileExistsInLocalStorage(DamagedFileName, typeof(GameTestSession)))
                 return new GameTestRunner(GameTestList.Damaged());
 
@@ -83,6 +89,21 @@ namespace Scrapyard.Tests
             if (earlier != null)
                 return new GameTestRunner(GameTestList.Second(), earlier, true);
             return new GameTestRunner(GameTestList.First(), null, GameTestList.Second().Count == 0);
+        }
+
+        // A request that can't be read gives a case that fails.
+        private static IList<IGameTest> ContentCases()
+        {
+            try
+            {
+                using (TextReader reader = MyAPIGateway.Utilities.ReadFileInLocalStorage(ContentRequest.FileName, typeof(GameTestSession)))
+                    return GameTestList.Content(ContentRequest.Parse(reader.ReadToEnd()));
+            }
+            catch (Exception e)
+            {
+                MyLog.Default.WriteLineAndConsole("Scrapyard tests: could not read " + ContentRequest.FileName + ": " + e);
+                return new IGameTest[] { null };
+            }
         }
 
         // The report an earlier session left; null when there is none or it can't be read.

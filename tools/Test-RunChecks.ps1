@@ -342,4 +342,83 @@ foreach ($text in @(($modsBefore + $modsAfter), ($modsBefore + $modLists.none + 
     $ran++
 }
 
-Write-Output "Passed $ran checks of RunChecks.ps1: clean and bad director logs, results, reports, lists of cases, moved worlds, damaged tables, stops, places and mod lists"
+# --- Get-Unaccepted: what a content check found against the accepted lines ---
+$deg = [string][char]0xB0
+$warning = "WARNING A: Scrapyard/Themes.xml(12): Pool 'Cars': nothing uses it, 3 entries"
+$hangar = "(NPC-SY) Hangar #01, place 17, slope 3.1$deg, piece 0 (NPC-SY) Hangar #01: moved 1.32 m, turned 0.4$deg, blocks 87 then 87, parts 1"
+$truck = "(NPC-SY) Hangar #01, place 17, slope 3.1$deg, piece 1 Truck: moved 1.32 m, turned 16.0$deg, blocks 87 then 84, parts 1"
+$cases = @(
+    @{ Name = 'the same warning'; Line = $warning; Accepted = "$warning | no themes yet"; New = 0; Unused = 0 }
+    @{ Name = 'a warning with another number'; Line = $warning.Replace('3 entries', '4 entries'); Accepted = "$warning | no themes yet"; New = 1; Unused = 1 }
+    @{ Name = 'a warning with another case'; Line = $warning.Replace('Cars', 'cars'); Accepted = "$warning | no themes yet"; New = 1; Unused = 1 }
+    @{ Name = 'a warning with a bar in it'; Line = 'WARNING A: x | y'; Accepted = 'WARNING A: x | y | why'; New = 0; Unused = 0 }
+    @{ Name = 'a figure under its bound'; Line = "$hangar OVER: moved 1.32 m"; Accepted = '(NPC-SY) Hangar #01: moved up to 1.5 | wheels'; New = 0; Unused = 0 }
+    @{ Name = 'a figure at its bound'; Line = "$hangar OVER: moved 1.5 m"; Accepted = '(NPC-SY) Hangar #01: moved up to 1.5 | wheels'; New = 0; Unused = 0 }
+    @{ Name = 'a figure over its bound'; Line = "$hangar OVER: moved 1.62 m"; Accepted = '(NPC-SY) Hangar #01: moved up to 1.5 | wheels'; New = 1; Unused = 0 }
+    @{ Name = 'others moved is not moved'; Line = "$hangar OVER: others moved 1.32 m"; Accepted = '(NPC-SY) Hangar #01: moved up to 1.5 | wheels'; New = 1; Unused = 1 }
+    @{ Name = 'degrees'; Line = "$truck OVER: turned 16.0$deg"; Accepted = '(NPC-SY) Hangar #01 > Truck: turned up to 20 | leans'; New = 0; Unused = 0 }
+    @{ Name = 'blocks'; Line = "$truck OVER: blocks lost 3"; Accepted = '(NPC-SY) Hangar #01 > Truck: blocks lost up to 3 | mirrors'; New = 0; Unused = 0 }
+    @{ Name = 'a line of the hangar for its truck'; Line = "$truck OVER: moved 1.32 m"; Accepted = '(NPC-SY) Hangar #01: moved up to 1.5 | wheels'; New = 1; Unused = 1 }
+    @{ Name = 'a line of the truck for the hangar'; Line = "$hangar OVER: moved 1.32 m"; Accepted = '(NPC-SY) Hangar #01 > Truck: moved up to 1.5 | wheels'; New = 1; Unused = 1 }
+    @{ Name = 'a dropped piece'; Line = '(NPC-SY) Hangar #01, piece Truck: dropped, no room, 3 tries OVER: dropped'; Accepted = '(NPC-SY) Hangar #01 > Truck: dropped | too long'; New = 0; Unused = 0 }
+    @{ Name = 'nowhere'; Line = 'Silo: stands at 0 of 200; Slope 31 OVER: nowhere'; Accepted = 'Silo: nowhere | too wide'; New = 0; Unused = 0 }
+    @{ Name = 'a line without a limit'; Line = $hangar; Accepted = 'Silo: nowhere | too wide'; New = 0; Unused = 1 }
+    @{ Name = 'a blank line and a comment'; Line = $hangar; Accepted = @('', '# Buildings'); New = 0; Unused = 0 }
+    @{ Name = 'nothing accepted'; Line = $warning; Accepted = @(); New = 1; Unused = 0 }
+)
+foreach ($case in $cases) {
+    $got = Get-Unaccepted @($case.Line) $case.Accepted
+    if (@($got.New).Count -ne $case.New -or @($got.Unused).Count -ne $case.Unused) { throw "Get-Unaccepted, $($case.Name): new '$($got.New)', unused '$($got.Unused)'" }
+    $ran++
+}
+# Of two limits only the one that is not accepted is told, and none hides behind another.
+$got = Get-Unaccepted @("$truck OVER: moved 1.32 m; turned 16.0$deg") @('(NPC-SY) Hangar #01 > Truck: moved up to 1.5 | wheels')
+if (@($got.New).Count -ne 1 -or -not $got.New[0].EndsWith(" OVER: turned 16.0$deg")) { throw "Get-Unaccepted told: $($got.New)" }
+$ran++
+foreach ($line in @('Silo: nowhere', 'Silo: nowhere | ', 'Silo: moved | wheels', 'Silo: nowhere up to 3 | wide', 'Silo: jumped up to 3 | wide', 'Silo | wide', $warning)) {
+    $threw = $false
+    try { Get-Unaccepted @() @($line) | Out-Null } catch { if (-not $_.Exception.Message.Contains($line)) { throw }; $threw = $true }
+    if (-not $threw) { throw "Get-Unaccepted took the accepted line '$line'" }
+    $ran++
+}
+
+# --- Get-ContentFileProblems: a content mod's files before a server is started ---
+$modFolder = Join-Path ([System.IO.Path]::GetTempPath()) "ScrapyardRunChecks-$PID"
+$schema = Join-Path $PSScriptRoot '..\mods\ScrapyardCore\Scrapyard\Scrapyard.xsd'
+$manifest = '<ScrapyardManifest SchemaVersion="1" Id="A"><File>Scrapyard/B.xml</File></ScrapyardManifest>'
+$contents = '<ScrapyardContent><Structure Prefab="(NPC-SY) Truck #1" /><Pool Id="P"><Entry Prefab="Car" Id="Red car" /></Pool></ScrapyardContent>'
+$modFiles = @{
+    good = @($manifest, $contents, '')
+    noFile = @($manifest, $null, 'Scrapyard/B.xml')
+    noManifest = @($null, $contents, 'Manifest.xml')
+    notXml = @($manifest, '<ScrapyardContent>', 'Scrapyard/B.xml')
+    unknownAttribute = @($manifest, $contents.Replace('<Pool Id', '<Pool Odds="1" Id'), 'Odds')
+    wrongManifest = @($manifest.Replace(' Id="A"', ''), $contents, 'Manifest.xml')
+    otherRoot = @($manifest, '<Content />', 'Scrapyard/B.xml')
+}
+foreach ($char in ',', ':', '=', '|', '&gt;') {
+    $modFiles["prefab$char"] = @($manifest, $contents.Replace('Truck #1', "Truck${char}1"), 'Truck')
+    $modFiles["id$char"] = @($manifest, $contents.Replace('Red car', "Red${char}car"), 'Red')
+}
+# With an id of its own the prefab's name is no id.
+$modFiles['prefabWithAnId'] = @($manifest, $contents.Replace('"Car"', '"Car, red"'), '')
+try {
+    New-Item -ItemType Directory -Path (Join-Path $modFolder 'Scrapyard') -Force | Out-Null
+    foreach ($name in $modFiles.Keys) {
+        $texts = @{ 'Manifest.xml' = $modFiles[$name][0]; 'B.xml' = $modFiles[$name][1] }
+        foreach ($file in $texts.Keys) {
+            $path = Join-Path $modFolder "Scrapyard\$file"
+            if ($null -eq $texts[$file]) { if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path } }
+            else { [System.IO.File]::WriteAllText($path, $texts[$file]) }
+        }
+        $got = @(Get-ContentFileProblems $modFolder $schema)
+        $want = $modFiles[$name][2]
+        if (-not $want -and $got.Count) { throw "Get-ContentFileProblems refused ${name}: $got" }
+        if ($want -and ($got.Count -ne 1 -or -not $got[0].Contains($want))) { throw "Get-ContentFileProblems on ${name}: '$got'" }
+        $ran++
+    }
+} finally {
+    Remove-Item -LiteralPath $modFolder -Recurse -Force
+}
+
+Write-Output "Passed $ran checks of RunChecks.ps1: clean and bad director logs, results, reports, lists of cases, moved worlds, damaged tables, stops, places, mod lists, accepted lines and content files"

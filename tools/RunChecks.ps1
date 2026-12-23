@@ -379,3 +379,103 @@ function Set-WorldMods([string] $text, [string[]] $mods) {
     $list = "<Mods>`n" + (-join $items) + '  </Mods>'
     return $element.Replace($text, { param($m) $list })
 }
+
+# Holds what a content check found against the lines someone accepted with a reason.
+# $lines: the messages of the content load, of which the warnings count, and the lines of
+# Places.txt and Pieces.txt, of which those with " OVER: " count.
+# $accepted, one of these forms each, besides blank lines and comments that start with #:
+#   <whole text of a warning> | <reason>
+#   <structure>[ > <piece>]: <limit>[ up to <bound>] | <reason>
+# Without a piece the second is about the structure's own piece alone. A limit with a figure
+# needs a bound, as the figure differs from run to run; the others can't have one.
+# Returns @{ New = the lines that are not accepted, a line over limits with only those that
+# are not; Unused = the accepted lines that nothing found }.
+# Throws for an accepted line of another form, one without a reason among them.
+function Get-Unaccepted([string[]] $lines, [string[]] $accepted) {
+    $invariant = [System.Globalization.CultureInfo]::InvariantCulture
+    $figures = 'moved', 'turned', 'others moved', 'blocks lost', 'grids missing'
+    $plain = 'dropped', 'no place', 'nowhere'
+    $entries = @()
+    foreach ($line in $accepted) {
+        if (-not $line -or $line.Trim().Length -eq 0 -or $line.StartsWith('#')) { continue }
+        $bar = $line.LastIndexOf(' | ')
+        if ($bar -lt 0 -or $line.Substring($bar + 3).Trim().Length -eq 0) { throw "an accepted line has no reason: $line" }
+        $what = $line.Substring(0, $bar)
+        if ($what.StartsWith('WARNING ')) {
+            $entries += @{ Line = $line; Key = $what; Bound = $null; Used = $false }
+            continue
+        }
+        $form = [regex]::Match($what, '^([^>:]+?)(?: > ([^>:]+?))?: (.+?)(?: up to (\d+(?:\.\d+)?))?$')
+        if (-not $form.Success) { throw "an accepted line is neither a warning nor a limit: $line" }
+        $limit = $form.Groups[3].Value
+        $bound = $null
+        if ($form.Groups[4].Success) { $bound = [double]::Parse($form.Groups[4].Value, $invariant) }
+        if ($figures -ccontains $limit) { if ($null -eq $bound) { throw "an accepted limit needs a bound, as in '$limit up to 1.5': $line" } }
+        elseif ($plain -ccontains $limit) { if ($null -ne $bound) { throw "an accepted limit has a bound where there is no figure: $line" } }
+        else { throw "an accepted line has a limit that is not known, '$limit': $line" }
+        $entries += @{ Line = $line; Key = "$($form.Groups[1].Value) > $($form.Groups[2].Value): $limit"; Bound = $bound; Used = $false }
+    }
+
+    $new = @()
+    foreach ($line in $lines) {
+        if ($line.StartsWith('WARNING ')) {
+            $same = @($entries | Where-Object { $_.Key -ceq $line })
+            foreach ($entry in $same) { $entry.Used = $true }
+            if ($same.Count -eq 0) { $new += $line }
+            continue
+        }
+        $at = $line.LastIndexOf(' OVER: ')
+        if ($at -lt 0) { continue }
+        $head = $line.Substring(0, $at)
+        $structure = [regex]::Match($head, '^[^,:]+').Value
+        # "piece 0 <id>" is the structure's own; a piece that was dropped has no number.
+        $piece = [regex]::Match($head, '^[^:]*?, piece (?:(\d+) )?([^:]+):')
+        $of = if ($piece.Success -and $piece.Groups[1].Value -ne '0') { $piece.Groups[2].Value } else { '' }
+        $left = @()
+        foreach ($over in $line.Substring($at + 7) -split '; ') {
+            $figure = [regex]::Match($over, "^(.+?) (\d+(?:\.\d+)?)(?: m|$([char]0xB0))?$")
+            $limit = if ($figure.Success) { $figure.Groups[1].Value } else { $over }
+            $covered = $false
+            foreach ($entry in $entries) {
+                if ($entry.Key -cne "$structure > ${of}: $limit") { continue }
+                $entry.Used = $true
+                if (-not $figure.Success -or [double]::Parse($figure.Groups[2].Value, $invariant) -le $entry.Bound) { $covered = $true }
+            }
+            if (-not $covered) { $left += $over }
+        }
+        if ($left.Count -gt 0) { $new += "$head OVER: $($left -join '; ')" }
+    }
+    return @{ New = $new; Unused = @($entries | Where-Object { -not $_.Used } | ForEach-Object { $_.Line }) }
+}
+
+# Problems of a content mod's files, before a server is started for them. $mod: its folder.
+# $schema: the path of Scrapyard.xsd. The manifest and every file it lists must be there and
+# hold to the schema, and no structure may have an id that the lines of a content check or
+# its request can't hold: those with a comma, a colon, '=', '|' or '>'.
+function Get-ContentFileProblems([string] $mod, [string] $schema) {
+    $schemas = New-Object System.Xml.Schema.XmlSchemaSet
+    $schemas.XmlResolver = $null
+    $schemas.Add($null, (Resolve-Path -LiteralPath $schema).ProviderPath) | Out-Null
+    $files = @('Scrapyard/Manifest.xml')
+    for ($i = 0; $i -lt $files.Count; $i++) {
+        $path = Join-Path $mod $files[$i]
+        if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { "$($files[$i]): the file is not there"; continue }
+        $settings = New-Object System.Xml.XmlReaderSettings
+        $settings.ValidationType = 'Schema'
+        $settings.Schemas = $schemas
+        # Without this an element the schema does not know passes unseen.
+        $settings.ValidationFlags = $settings.ValidationFlags -bor [System.Xml.Schema.XmlSchemaValidationFlags]::ReportValidationWarnings
+        $found = New-Object System.Collections.Generic.List[string]
+        $file = $files[$i]
+        $settings.add_ValidationEventHandler({ param($from, $e) $found.Add("${file}($($e.Exception.LineNumber)): $($e.Message)") }.GetNewClosure())
+        $document = New-Object System.Xml.XmlDocument
+        $reader = [System.Xml.XmlReader]::Create($path, $settings)
+        try { $document.Load($reader) } catch { "${file}: $($_.Exception.GetBaseException().Message)"; continue } finally { $reader.Dispose() }
+        $found
+        if ($i -eq 0) { $files += @($document.SelectNodes('/ScrapyardManifest/File') | ForEach-Object { $_.InnerText.Trim() }) }
+        foreach ($node in $document.SelectNodes('//Structure | //Entry')) {
+            $id = if ($node.HasAttribute('Id')) { $node.GetAttribute('Id') } else { $node.GetAttribute('Prefab') }
+            if ($id -match '[,:=|>]') { "${file}: the structure id '$id' has a '$($Matches[0])', which the check can't handle" }
+        }
+    }
+}

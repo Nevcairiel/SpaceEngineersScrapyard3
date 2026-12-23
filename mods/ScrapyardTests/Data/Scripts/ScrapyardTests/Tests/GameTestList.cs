@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Scrapyard.Tests.Cases;
+using Scrapyard.Tests.Content;
 
 namespace Scrapyard.Tests
 {
@@ -96,6 +97,19 @@ namespace Scrapyard.Tests
             {
                 new DamagedTableTest(),
             };
+        }
+
+        /// <summary>
+        /// The cases that check a content mod in place of the tests, for
+        /// <c>Check-Content.ps1</c>. They pass when they ran through: what they found over a
+        /// limit is in their files, and the script judges it.
+        /// </summary>
+        public static IList<IGameTest> Content(ContentRequest request)
+        {
+            var cases = new List<IGameTest> { new ContentLoadsCheck(request) };
+            if (request.Steps.Contains(ContentRequest.Measure))
+                cases.Add(new ContentMeasuresCheck(request));
+            return cases;
         }
     }
 }

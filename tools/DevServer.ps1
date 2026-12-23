@@ -32,6 +32,22 @@ function Exit-RunFailed([string] $why) {
     exit 2
 }
 
+# The source the run is on, for whoever reads its output: the commit and the count of
+# paths git reports as changed or new. Only printed; "unknown" when git can't tell.
+function Write-Source {
+    $repo = Split-Path -Parent $PSScriptRoot
+    $ErrorActionPreference = 'Continue'
+    $commit = 'unknown'
+    $changed = 'unknown'
+    try {
+        $head = & git -C $repo rev-parse HEAD 2>$null
+        if ($LASTEXITCODE -eq 0 -and $head) { $commit = "$head".Trim() }
+        $status = @(& git -C $repo status --porcelain 2>$null)
+        if ($LASTEXITCODE -eq 0) { $changed = $status.Count }
+    } catch { }
+    Write-Host "source: commit $commit, $changed paths changed or new (git status --porcelain)"
+}
+
 # Reads what was appended to a file after a given length, also while another process
 # still has it open for writing.
 function Read-FileFrom([string] $path, [long] $offset) {
@@ -268,6 +284,26 @@ function Wait-Server([string[]] $words, [string] $notOf = '', [string] $leaveAt 
         return 'timeout'
     } finally {
         if (-not $leave) { End-Server }
+    }
+}
+
+# The first of the log's lines about a mod that failed, with the details after it.
+function Get-ModErrorLines([string[]] $logLines) {
+    for ($i = 0; $i -lt $logLines.Count; $i++) {
+        if ($logLines[$i] -match $modErrorPattern) {
+            return $logLines[$i..([Math]::Min($i + 8, $logLines.Count - 1))] | ForEach-Object { $_.TrimEnd() }
+        }
+    }
+}
+
+# Prints what Get-EngineErrors found, long lines cut.
+function Write-EngineErrors([string[]] $lines) {
+    Write-Host ''
+    Write-Host "the game log has $($lines.Count) engine errors or settings diagnostics:"
+    foreach ($line in $lines) {
+        $text = $line.TrimEnd()
+        if ($text.Length -gt 300) { $text = $text.Substring(0, 300) + ' ...' }
+        Write-Host $text
     }
 }
 
