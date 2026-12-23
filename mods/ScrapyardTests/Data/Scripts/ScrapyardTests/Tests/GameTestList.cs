@@ -109,6 +109,10 @@ namespace Scrapyard.Tests
             var cases = new List<IGameTest> { new ContentLoadsCheck(request) };
             if (request.Steps.Contains(ContentRequest.Measure))
                 cases.Add(new ContentMeasuresCheck(request));
+            if (request.Steps.Contains(ContentRequest.Places))
+                cases.Add(new ContentPlacesCheck(request));
+            if (request.Steps.Contains(ContentRequest.Pieces))
+                cases.Add(new ContentPiecesCheck(request));
             return cases;
         }
     }

@@ -40,6 +40,9 @@ namespace Scrapyard.Tests
         /// <summary>How far its pivot is from its planned place, and its up from the planned one in degrees.</summary>
         public double Moved, Turned;
 
+        /// <summary>The furthest any of its grids that was to be static is from its planned place, and the most one is turned, in degrees. 0 without one.</summary>
+        public double StaticMoved, StaticTurned;
+
         /// <summary>The speed of its main grid.</summary>
         public double Speed;
 
@@ -295,6 +298,14 @@ namespace Scrapyard.Tests
 
                 standing.GridsNow++;
                 standing.BlocksNow += Blocks(grid.Grid);
+                GridMeasure measure = stand.Piece.Structure.Piece.Grids[g];
+                if (measure.Static)
+                {
+                    MatrixD at = grid.Grid.WorldMatrix, planned = measure.ToPiece * stand.Piece.World;
+                    standing.StaticMoved = Math.Max(standing.StaticMoved, Vector3D.Distance(at.Translation, planned.Translation));
+                    standing.StaticTurned = Math.Max(standing.StaticTurned, Math.Max(Angle(at.Up, planned.Up), Angle(at.Forward, planned.Forward)));
+                }
+
                 if (g != stand.Main)
                     standing.OthersMoved = Math.Max(standing.OthersMoved, MovedOf(grid));
             }

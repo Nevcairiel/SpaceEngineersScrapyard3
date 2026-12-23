@@ -363,6 +363,8 @@ $cases = @(
     @{ Name = 'a dropped piece'; Line = '(NPC-SY) Hangar #01, piece Truck: dropped, no room, 3 tries OVER: dropped'; Accepted = '(NPC-SY) Hangar #01 > Truck: dropped | too long'; New = 0; Unused = 0 }
     @{ Name = 'a dropped piece with a number in its id'; Line = 'Silo, piece 8 Wheeler: dropped, no room OVER: dropped'; Accepted = 'Silo > 8 Wheeler: dropped | too long'; New = 0; Unused = 0 }
     @{ Name = 'a dropped piece whose id starts with 0'; Line = 'Silo, piece 0 Wheeler: dropped, no room OVER: dropped'; Accepted = 'Silo: dropped | too long'; New = 1; Unused = 1 }
+    @{ Name = 'a static grid'; Line = "$hangar OVER: static moved 0.02 m; static turned 0.2$([char]0xB0)"; Accepted = '(NPC-SY) Hangar #01: moved up to 1 | loose'; New = 1; Unused = 1 }
+    @{ Name = 'an accepted static grid'; Line = "$hangar OVER: static moved 0.02 m"; Accepted = '(NPC-SY) Hangar #01: static moved up to 0.05 | on a rotor'; New = 0; Unused = 0 }
     @{ Name = 'a piece without a place'; Line = 'Silo, piece 8 Wheeler: no place, slope 9 OVER: no place'; Accepted = 'Silo > 8 Wheeler: no place | too long'; New = 0; Unused = 0 }
     @{ Name = 'its own piece without a place'; Line = 'Silo: no place, slope 9: too steep OVER: no place'; Accepted = 'Silo: no place | too wide'; New = 0; Unused = 0 }
     @{ Name = 'grids'; Line = "$hangar OVER: grids missing 1"; Accepted = '(NPC-SY) Hangar #01: grids missing up to 1 | why'; New = 0; Unused = 0 }

@@ -10,9 +10,14 @@
     3. Has the testing mod run the steps asked for, waits for its result and ends the server:
          load     the content loads without an error. Always run, as the others rest on it.
          measure  writes how the engine measured every structure.
+         places   looks at 200 places all around the planet whether each structure can stand
+                  there.
+         pieces   spawns every structure with everything its pinned slots can give, leaves it
+                  alone for 900 ticks and writes what each piece did. A structure without a
+                  static grid is spawned on steep ground too.
     4. Copies the files the steps wrote to the output folder: Messages.txt with everything the
-       content load had to say, and Measures.txt. Then judges the warnings against the accepted
-       ones.
+       content load had to say, Measures.txt, Places.txt and Pieces.txt. Then judges the
+       warnings and what is over a limit against the accepted lines.
 
     The mod's folder is only read, but for the game's prefab caches (*.sbcB5) in it, which are
     deleted. The link is removed at the end, whatever happened; one that a killed run left is
@@ -20,7 +25,7 @@
 
     Exit code 0: everything passed.
               1: the files don't hold to the schema, a step failed, the game log has a
-                 "Scrapyard: error:" line, or there is a warning that is not accepted.
+                 "Scrapyard: error:" line, or a warning or a limit passed is not accepted.
               2: the run itself failed: the dev server can't be used, a mod did not compile or
                  load, no result, timeout.
     The last line of output is "RESULT: passed", "RESULT: failed" or
@@ -33,6 +38,11 @@
     A file with the findings that are explained, one a line. Blank lines and lines that start
     with # are skipped.
         <whole text of a warning> | <reason>
+        <structure>: <limit> | <reason>
+        <structure> > <piece in one of its slots>: <limit> | <reason>
+    A limit is one of dropped, no place and nowhere, or a figure with the most it may be, as
+    in "Truck: moved up to 1.5 | it sinks into its wheels": moved, turned, static moved,
+    static turned, others moved, blocks lost, grids missing.
 
 .PARAMETER Only
     The ids of the structures to check, separated by commas. Default: all. The load and the
@@ -62,7 +72,7 @@ param(
     [Parameter(Mandatory)] [string] $Mod,
     [string] $Accepted,
     [string] $Only = '',
-    [string] $Steps = 'load,measure',
+    [string] $Steps = 'load,measure,places,pieces',
     [string] $Output,
     [string] $ServerPath = $(if ($env:SCRAPYARD_TORCH) { $env:SCRAPYARD_TORCH } else { 'D:\Modding\SpaceEngineers\SY-Torch-DevServer' }),
     [int] $TimeoutSeconds = 1800,
@@ -77,6 +87,8 @@ $modsRoot = Join-Path $repoRoot 'mods'
 $allSteps = @{
     load = @{ Case = 'content-loads'; File = 'Messages.txt' }
     measure = @{ Case = 'content-measured'; File = 'Measures.txt' }
+    places = @{ Case = 'content-places'; File = 'Places.txt' }
+    pieces = @{ Case = 'content-pieces'; File = 'Pieces.txt' }
 }
 
 . (Join-Path $PSScriptRoot 'RunChecks.ps1')
