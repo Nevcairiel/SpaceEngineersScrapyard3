@@ -29,6 +29,7 @@ example-clusters-stand
 loose-pieces-rest
 hold-lets-go
 held-parent
+trees-cleared
 commands-spawn
 signal-exchange
 clusters-tracked

@@ -41,6 +41,7 @@ namespace Scrapyard.Tests
                 new LoosePiecesRestTest(),
                 new HoldLetsGoTest(),
                 new HeldParentTest(),
+                new TreesClearedTest(),
                 new CommandsTest(),
                 new SignalExchangeTest(),
                 new TrackingTest(),
