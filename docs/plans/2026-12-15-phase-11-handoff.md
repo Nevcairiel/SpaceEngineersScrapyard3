@@ -54,6 +54,9 @@ Hendrik played them on 23 December 2026 with `979c636`. See the
 
 - **Run 1, SY11a Rest.** The travel record survived a rejoin, 3147 m both times.
   A chat line over 1983 bytes gets no answer. Hendrik decided to leave that.
+- **Still open from run 1.** No player has seen an answer that was cut to fit.
+  That half of the roadmap's point "on a real server" is not answered. Do not
+  strike it in Task 9 unless Hendrik drops it.
 - **Runs 2 and 3, SY11a Near and Far.** The marker, Measure, Ground and Loot
   showed no difference between the origin and 10,000 km out.
 - **State.** The server is stopped, its original configuration is restored and

@@ -8865,18 +8865,20 @@ case ran to its end.
 
 Three runs on 23 December 2026, one account over loopback on `SY-Torch-Player`, with the
 uploaded core `979c636`. What was seen on the client is Hendrik's report or a screenshot. The
-commands and their times are from the server log. Server and client logged no Scrapyard error,
-and the client started no director and loaded no content.
+commands are from the server log. Hendrik was asked to report only what differs from the
+sheet. Server and client logged no Scrapyard error, and the client started no director and
+loaded no content.
 
 **Commands and the travel record** (run 1, director on):
 
 | Check | Result |
 | --- | --- |
-| Distance in `/sy director` before leaving and after the rejoin | 3147 m both times |
-| Remote control of a ship 1 to 2 km away, the body stays | Nothing reported that differs from the sheet: the body counts |
-| Just inside and just outside the planet's gravity | Nothing reported that differs from the sheet: a distance inside, "not on a planet" outside |
+| Distance in `/sy director` before leaving and after the rejoin | 3147 m both times. Nothing reported of "first attempt free" or "new to the director", which would mean an attempt given away |
+| Remote control of a ship 1 to 2 km away, the body stays | Nothing reported. The sheet expects that the body counts |
+| Just inside and just outside the planet's gravity | Nothing reported. The sheet expects a distance inside and "not on a planet" outside |
 | `/sy theme` with an unknown id of 80, 320 and 720 characters | The server took the commands, nothing reported about the answers |
 | `/sy theme` with an unknown id of 2800 characters | **No answer.** The message had 2827 bytes, over the limit of 2000, and the server dropped it |
+| `/sy clusters` next to a silo just spawned | The server took the command, nothing reported about the answer |
 
 - **A line over 1983 bytes gets no answer.** The server only writes it to its log. This was
   known from reading and has now happened with a real client. Hendrik decided to leave it, as
@@ -8895,15 +8897,19 @@ off). The far world is the near one, moved by the offset of `-FarPlanet`:
 | Ground, water tower | slope 4.24°, low -0.47, high 0.53, bottom -0.97 m | the same |
 | Loot, symbol off the centre of the container | 1.4 cm | 0.7 cm |
 
-- **No far-out error was found.** Hendrik reported no jumping or shaking of the marker or the
-  boxes.
+- **No far-out error was found.** Hendrik did not report any jumping or shaking of the marker or
+  the boxes, which the sheet asked for.
 - **The dumpster is loose** and settles by itself, so 1 cm in X is no sign of one.
 - **The Measure box stands about 25 cm off the dumpster's sides, in both runs.** They are half
-  blocks, and the box goes around whole block cells. The sheet had asked for 5 cm.
-- **How the Loot figures were made.** The two screenshots are from different angles. The camera
-  was worked out from 13 and 14 corners of the dumpster in them, which it meets within 3.4
-  pixels. One pixel is about 1 cm there, so both figures mean "no difference found".
+  blocks, and the box goes around whole block cells. The sheet had asked for 5 cm. Hendrik
+  accepted it.
+- **The Ground preview was not measured against the blocks.** It goes around whole block cells
+  too, so it stands clear of the visible tower, in both runs. Nothing was reported about it.
+- **Loot.** Hendrik confirmed that the symbol matches the container. The figures come from
+  the two screenshots, which are from different angles. The camera was worked out from 14 and
+  13 corners of the dumpster in them, which it meets within 3.4 pixels. One pixel is about 1
+  cm there, so both figures mean "no difference found".
 - **Not compared far out:** the marker's distance with `/sy clusters`. The command was sent
-  only at the origin.
+  only at the origin, where nothing was reported that differs.
 
 The sheet, logs and screenshots are in `SY-Phase11a-Work\Task8\Rest`.
