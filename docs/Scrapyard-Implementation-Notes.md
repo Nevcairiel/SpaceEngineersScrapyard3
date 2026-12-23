@@ -8988,7 +8988,8 @@ definition are refused as well.
 
 **The margin of 2.5 m.** 40 trucks (KCLang Truck #03) on slopes up to 12°, each with a tree 2.51 to
 3.96 m beside its box, watched for 900 updates. All kept their 509 blocks and moved 0.22 m at most.
-All 40 trees still stood. The sector had its collision 2 to 11 updates after the truck came.
+All 40 trees still stood. The sector had its collision 2 to 11 updates after the truck came. No
+other loose piece and no other planet was tried.
 
 **Trees left in buildings.** The spike's 372 clusters at random places and those at its ten wooded
 sites were planned again. The 29 with a tree in a box or within the margin were spawned, and the
@@ -9003,6 +9004,8 @@ trees counted before and after:
 
 The one left is in an Outpost that spawned alone, so nothing loaded its ground. The other 28
 clusters had loose pieces. Every sector they brought had its collision, and no tree was left.
+The good result goes with the example content: 384 of its 386 planned clusters have a loose piece.
+A theme with buildings only would keep its trees, so count again with the converted content.
 
 **Cost** of `Update()` on the dev server:
 
@@ -9023,14 +9026,18 @@ with the first use, probably the compiling of the code, and not with a cluster.
   before a truck can have felled them.
 - Of the four trucks two have their tree at a corner. Such a tree often does nothing: without
   clearing, both stood in it unhurt.
-- It was broken in 14 ways, and 13 failed the step they should: nothing cleared, no wait after
+- It was broken in 14 ways. Twelve failed every step they should: nothing cleared, no wait after
   the job, the turn left out or the wrong way, the box along the world's axes, a margin of 30 m,
   only buildings or only loose pieces cleared, the setting ignored, only the first sector cleared,
-  an error in one cluster, and loaded ground cleared only after the job or 5 ticks after that.
+  an error in one cluster, and loaded ground cleared only 5 ticks after the job.
+- Loaded ground cleared only after the job failed step 3, but not step 2. The job of a single piece
+  ends in the update in which the piece comes, so nothing is late there.
 - **Not shown by the case as it is:** that clearing must wait for the collision. It needs a sector
   whose trees have their data a tick before their collision. In 11 runs of that break, four of
   them with a busy CPU, both came in the same tick, and the case passed. An earlier state of the
-  case met it once, and the trunk of the cleared tree still blocked.
+  case met it once, and the trunk of the cleared tree still blocked. It does happen: 12 of the 40
+  trucks of the margin run, set ten at a time, had the data first. So keep `HasPhysics` in
+  `SiteClearing`, no test will miss it.
 
 **The closing runs** passed on `838bdbd`, with a clean working tree:
 

@@ -41,8 +41,15 @@ have the measurements and runs.
   A client near the site keeps seeing the tree until a rejoin. `Spawn.ClearTrees`
   turns it off.
 - **What stays.** A building that spawns without a loose piece near can keep a
-  tree. Of 15 trees that stood in the box of a building, one was left.
+  tree. Of 15 trees that stood in the box of a building, one was left. That goes
+  with the example content, where 384 of 386 clusters have a loose piece. Phase 12
+  counts again with the converted content.
+- **Not covered by a test.** Clearing must wait for the collision of the ground
+  (`HasPhysics` in `SiteClearing`). The suite passes without that wait.
 - **Not in it.** Boulders, bushes and wild crops, clearing on the client, an upload.
+- **Reviews.** Opus read the code and the results, then Fable the whole phase at
+  `80a771c`, at Hendrik's request. Neither found anything that must be fixed in the
+  core code.
 
 ## Phase 11a
 

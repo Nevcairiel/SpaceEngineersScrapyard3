@@ -336,7 +336,8 @@ Hendrik can change any of them:
 - **Task 5** spawned 29 clusters instead of 16: all that had a tree in a box or within
   the margin.
 - **Four more breaks**: only the first sector cleared, loaded ground cleared only after
-  the job or 5 ticks after that, and an error in one cluster's clearing.
+  the job (step 2 does not fail then) or 5 ticks after that, and an error in one
+  cluster's clearing.
 - **The break "clearing as soon as the sector has data"** counted only once, on an
   earlier state of the case. On the final one no truck's sector had its data first in
   11 runs of it.
