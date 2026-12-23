@@ -371,6 +371,9 @@ $cases = @(
     @{ Name = 'its own piece without a place'; Line = 'Silo: no place, slope 9: too steep OVER: no place'; Accepted = 'Silo: no place | too wide'; New = 0; Unused = 0 }
     @{ Name = 'grids'; Line = "$hangar OVER: grids missing 1"; Accepted = '(NPC-SY) Hangar #01: grids missing up to 1 | why'; New = 0; Unused = 0 }
     @{ Name = 'other grids'; Line = "$hangar OVER: others moved 2.7 m"; Accepted = '(NPC-SY) Hangar #01: others moved up to 3 | why'; New = 0; Unused = 0 }
+    @{ Name = 'a piece that does not come to rest'; Line = "$truck OVER: still moving 0.32 m/s"; Accepted = '(NPC-SY) Hangar #01 > Truck: still moving up to 0.5 | rolls'; New = 0; Unused = 0 }
+    @{ Name = 'an id in other letters'; Line = "$truck OVER: moved 1.32 m"; Accepted = '(NPC-SY) Hangar #01 > truck: moved up to 1.5 | wheels'; New = 1; Unused = 1 }
+    @{ Name = 'a reason with the mark of a limit'; Line = 'Silo: no place, OVER: that OVER: no place'; Accepted = 'Silo: no place | too wide'; New = 0; Unused = 0 }
     @{ Name = 'nowhere'; Line = 'Silo: stands at 0 of 200; Slope 31 OVER: nowhere'; Accepted = 'Silo: nowhere | too wide'; New = 0; Unused = 0 }
     @{ Name = 'a line without a limit'; Line = $hangar; Accepted = 'Silo: nowhere | too wide'; New = 0; Unused = 1 }
     @{ Name = 'a blank line and a comment'; Line = $hangar; Accepted = @('', '# Buildings'); New = 0; Unused = 0 }
@@ -384,6 +387,9 @@ foreach ($case in $cases) {
 # Of two limits only the one that is not accepted is told, and none hides behind another.
 $got = Get-Unaccepted @("$truck OVER: moved 1.32 m; turned 16.0$deg") @('(NPC-SY) Hangar #01 > Truck: moved up to 1.5 | wheels')
 if (@($got.New).Count -ne 1 -or -not $got.New[0].EndsWith(" OVER: turned 16.0$deg")) { throw "Get-Unaccepted told: $($got.New)" }
+$ran++
+$got = Get-Unaccepted @("$truck OVER: moved 1.32 m; turned 16.0$deg; blocks lost 3") @('(NPC-SY) Hangar #01 > Truck: moved up to 1.5 | wheels')
+if (@($got.New).Count -ne 1 -or -not $got.New[0].EndsWith(" OVER: turned 16.0$deg; blocks lost 3")) { throw "Get-Unaccepted told of two limits: $($got.New)" }
 $ran++
 # Every line is looked at, whatever came before it, and all that is new is told, in order.
 $got = Get-Unaccepted @($warning, "$warning, new", "$warning, newer", $hangar, "$truck OVER: moved 1.32 m", 'ERROR A: x', 'Silo: stands at 0 of 200 OVER: nowhere') @("$warning | why", '(NPC-SY) Hangar #01 > Truck: moved up to 1.5 | wheels')

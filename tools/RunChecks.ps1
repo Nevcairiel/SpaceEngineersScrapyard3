@@ -394,7 +394,7 @@ function Set-WorldMods([string] $text, [string[]] $mods) {
 # Throws for an accepted line of another form, one without a reason among them.
 function Get-Unaccepted([string[]] $lines, [string[]] $accepted) {
     $invariant = [System.Globalization.CultureInfo]::InvariantCulture
-    $figures = 'moved', 'turned', 'static moved', 'static turned', 'others moved', 'blocks lost', 'grids missing', 'grids unlinked', 'static lost'
+    $figures = 'moved', 'turned', 'static moved', 'static turned', 'others moved', 'still moving', 'blocks lost', 'grids missing', 'grids unlinked', 'static lost'
     $plain = 'dropped', 'no place', 'nowhere'
     $entries = @()
     foreach ($line in $accepted) {
@@ -435,7 +435,7 @@ function Get-Unaccepted([string[]] $lines, [string[]] $accepted) {
         elseif ($head -cmatch '^[^:]*?, piece (\d+) ([^:]+):' -and $Matches[1] -ne '0') { $of = $Matches[2] }
         $left = @()
         foreach ($over in $line.Substring($at + 7) -split '; ') {
-            $figure = [regex]::Match($over, "^(.+?) (\d+(?:\.\d+)?)(?: m|$([char]0xB0))?$")
+            $figure = [regex]::Match($over, "^(.+?) (\d+(?:\.\d+)?)(?: m/s| m|$([char]0xB0))?$")
             $limit = if ($figure.Success) { $figure.Groups[1].Value } else { $over }
             $covered = $false
             foreach ($entry in $entries) {

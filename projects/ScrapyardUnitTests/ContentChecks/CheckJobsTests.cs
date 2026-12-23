@@ -154,6 +154,7 @@ namespace Scrapyard.UnitTests.ContentChecks
                 places.Add(For(_content.Structure("Piece " + i)).Single().FirstPlace);
 
             Assert.All(places, place => Assert.InRange(place, 0, CheckPlaces.Count - 1));
+            Assert.Contains(places, place => place >= CheckPlaces.Count * 3 / 4);
             Assert.True(places.Count > 30, places.Count + " different places for 40 structures");
         }
 

@@ -78,7 +78,7 @@ namespace Scrapyard.UnitTests.ContentChecks
         public void APieceOfSeveralGridsMayMoveFurther(double moved, double others, string over)
         {
             PieceStanding stand = Quiet();
-            stand.Expected = stand.Found = stand.GridsNow = 3;
+            stand.Expected = stand.Found = stand.GridsNow = 2;
             stand.Moved = moved;
             stand.OthersMoved = others;
 
@@ -110,6 +110,19 @@ namespace Scrapyard.UnitTests.ContentChecks
 
             stand.OffParent = 1.2;
             Assert.Equal("moved 1.20 m", Over(Stood(stand)));
+        }
+
+        [Theory]
+        [InlineData(0.1, "")]
+        [InlineData(0.32, "still moving 0.32 m/s")]
+        [InlineData(double.NaN, "")]
+        public void APieceComesToRest(double speed, string over)
+        {
+            // One that creeps down a slope has not gone a metre yet.
+            PieceStanding stand = Quiet();
+            stand.Speed = speed;
+
+            Assert.Equal(over, Over(Stood(stand)));
         }
 
         [Fact]
@@ -148,10 +161,10 @@ namespace Scrapyard.UnitTests.ContentChecks
             // Wheels that lie beside their truck, and a building that no longer holds itself up.
             PieceStanding stand = Quiet();
             stand.Expected = stand.Found = stand.GridsNow = 5;
-            stand.Unlinked = 2;
+            stand.Unlinked = 1;
             stand.StaticLost = 1;
 
-            Assert.Equal("grids unlinked 2; static lost 1", Over(Stood(stand)));
+            Assert.Equal("grids unlinked 1; static lost 1", Over(Stood(stand)));
         }
 
         [Fact]
@@ -166,6 +179,10 @@ namespace Scrapyard.UnitTests.ContentChecks
             string line = Stood(stand);
             Assert.Contains("moved ? m, turned ?°", line);
             Assert.Equal("grids missing 2", Over(line));
+
+            // One that never came is missing too.
+            stand.GridsNow = 2;
+            Assert.Equal("grids missing 1", Over(Stood(stand)));
         }
 
         [Fact]

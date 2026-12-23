@@ -23,6 +23,9 @@ namespace Scrapyard.Tests.Content
         // move against each other: a harvester's by up to 2.2 m.
         private const double MostMoved = 1, MostMovedWithParts = 2, MostTurned = 15, MostOthersMoved = 2.5;
 
+        // By the end a piece lies still. One that creeps down a slope may not have come a metre far.
+        private const double MostSpeed = 0.1;
+
         /// <summary>At how many of the places a structure stands, and what was wrong at the others.</summary>
         /// <param name="failures">How often each <see cref="StandingFailure"/> was the answer, by its number.</param>
         public static string Places(string mod, StructureDef structure, int[] failures)
@@ -68,6 +71,9 @@ namespace Scrapyard.Tests.Content
                 over.Add("static turned " + Number(stand.StaticTurned, "0.0") + "°");
             if (stand.OthersMoved > MostOthersMoved)
                 over.Add("others moved " + Number(stand.OthersMoved, "0.0") + " m");
+
+            if (stand.Speed > MostSpeed)
+                over.Add("still moving " + Number(stand.Speed, "0.00") + " m/s");
 
             // Against the prefab too: a block can be gone before its grid was first seen.
             int lost = Math.Max(stand.BlocksAtAdd, stand.Piece.Structure.Piece.Blocks) - stand.BlocksNow;
