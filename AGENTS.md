@@ -1,11 +1,8 @@
-# Scrapyard reviews
+# Scrapyard
 
-Opus 5.6 develops this project and is its first-line reviewer. Fable
-reviews each plan once before implementation, and the whole phase or plan
-once at its end. Re-checks go to Opus, and to Fable only where it found
-critical or major issues. Astra reviews only when Hendrik asks for it; do
-not start Astra on your own. This standing instruction applies until
-Hendrik changes it.
+Read and follow [CLAUDE.md](CLAUDE.md). It says who develops, who reviews
+and when, and [how reviews work](CLAUDE.md#reviews). The rest is in the
+[working agreement](docs/plans/2026-12-15-phase-11-handoff.md#working-agreement).
 
-Follow [CLAUDE.md](CLAUDE.md) and the [working agreement](docs/plans/2026-12-15-phase-11-handoff.md#working-agreement).
-Hendrik approves plans. Commits need no separate approval.
+If you were asked for a review, also follow the
+[reviewer's instructions](.claude/agents/reviewer.md).
