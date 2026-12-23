@@ -23,7 +23,8 @@ Run `git status -sb` and `git log -6 --oneline` on `master`.
   [closing build](../Scrapyard-Implementation-Notes.md#phase-11-closing) of
   Phase 11. The newest code is `522c681`, not uploaded. Since `979c636` the
   only change a player can notice is the new default of 96 candidates.
-- **Not pushed.** `origin/master` ends at `f91497a`. Push only when Hendrik asks.
+- **Pushed** up to `7f0f3df` on 23 December 2026. The commits after it are
+  local. Push only when Hendrik asks.
 - **Still open.** The [open player checks](#open-player-checks), most of which
   need a second player, and the [welder subtype](#before-public-release)
   before a public release.
