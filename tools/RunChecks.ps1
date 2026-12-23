@@ -1,13 +1,14 @@
 <#
 .SYNOPSIS
-    The checks Run-Tests.ps1 makes of what a run of the in-game tests left: the result
+    The checks Run-Tests.ps1 and Check-Content.ps1 make. Of what a run left: the result
     lines of each session against tools\InGameCases.txt, the lines of each session's own
     director in the game log, and what a graceful stop left. Besides, the shift of the
     test world for a run far from the origin, and the damage to its saved cluster table
-    for the session of -DamagedTable.
+    for the session of -DamagedTable. For a check of a content mod: its files against the
+    schema, the mods its world lists, and what was found against the accepted lines.
 
 .DESCRIPTION
-    Dot-sourced by Run-Tests.ps1. Only functions, no game and no server, so that the checks
+    Dot-sourced by both scripts. Only functions, no game and no server, so that the checks
     can be fed made-up results and logs:
 
         . .\tools\RunChecks.ps1
@@ -428,9 +429,10 @@ function Get-Unaccepted([string[]] $lines, [string[]] $accepted) {
         if ($at -lt 0) { continue }
         $head = $line.Substring(0, $at)
         $structure = [regex]::Match($head, '^[^,:]+').Value
-        # "piece 0 <id>" is the structure's own; a piece that was dropped has no number.
-        $piece = [regex]::Match($head, '^[^:]*?, piece (?:(\d+) )?([^:]+):')
-        $of = if ($piece.Success -and $piece.Groups[1].Value -ne '0') { $piece.Groups[2].Value } else { '' }
+        # "piece 0 <id>:" is the structure's own. One without a place has no number.
+        $of = ''
+        if ($head -cmatch '^[^:]*?, piece ([^:]+): (dropped|no place)\b') { $of = $Matches[1] }
+        elseif ($head -cmatch '^[^:]*?, piece (\d+) ([^:]+):' -and $Matches[1] -ne '0') { $of = $Matches[2] }
         $left = @()
         foreach ($over in $line.Substring($at + 7) -split '; ') {
             $figure = [regex]::Match($over, "^(.+?) (\d+(?:\.\d+)?)(?: m|$([char]0xB0))?$")
@@ -463,7 +465,7 @@ function Get-ContentFileProblems([string] $mod, [string] $schema) {
         $settings = New-Object System.Xml.XmlReaderSettings
         $settings.ValidationType = 'Schema'
         $settings.Schemas = $schemas
-        # Without this an element the schema does not know passes unseen.
+        # Without this a file whose root is in a namespace the schema does not know passes unseen.
         $settings.ValidationFlags = $settings.ValidationFlags -bor [System.Xml.Schema.XmlSchemaValidationFlags]::ReportValidationWarnings
         $found = New-Object System.Collections.Generic.List[string]
         $file = $files[$i]

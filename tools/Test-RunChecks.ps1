@@ -361,6 +361,12 @@ $cases = @(
     @{ Name = 'a line of the hangar for its truck'; Line = "$truck OVER: moved 1.32 m"; Accepted = '(NPC-SY) Hangar #01: moved up to 1.5 | wheels'; New = 1; Unused = 1 }
     @{ Name = 'a line of the truck for the hangar'; Line = "$hangar OVER: moved 1.32 m"; Accepted = '(NPC-SY) Hangar #01 > Truck: moved up to 1.5 | wheels'; New = 1; Unused = 1 }
     @{ Name = 'a dropped piece'; Line = '(NPC-SY) Hangar #01, piece Truck: dropped, no room, 3 tries OVER: dropped'; Accepted = '(NPC-SY) Hangar #01 > Truck: dropped | too long'; New = 0; Unused = 0 }
+    @{ Name = 'a dropped piece with a number in its id'; Line = 'Silo, piece 8 Wheeler: dropped, no room OVER: dropped'; Accepted = 'Silo > 8 Wheeler: dropped | too long'; New = 0; Unused = 0 }
+    @{ Name = 'a dropped piece whose id starts with 0'; Line = 'Silo, piece 0 Wheeler: dropped, no room OVER: dropped'; Accepted = 'Silo: dropped | too long'; New = 1; Unused = 1 }
+    @{ Name = 'a piece without a place'; Line = 'Silo, piece 8 Wheeler: no place, slope 9 OVER: no place'; Accepted = 'Silo > 8 Wheeler: no place | too long'; New = 0; Unused = 0 }
+    @{ Name = 'its own piece without a place'; Line = 'Silo: no place, slope 9: too steep OVER: no place'; Accepted = 'Silo: no place | too wide'; New = 0; Unused = 0 }
+    @{ Name = 'grids'; Line = "$hangar OVER: grids missing 1"; Accepted = '(NPC-SY) Hangar #01: grids missing up to 1 | why'; New = 0; Unused = 0 }
+    @{ Name = 'other grids'; Line = "$hangar OVER: others moved 2.7 m"; Accepted = '(NPC-SY) Hangar #01: others moved up to 3 | why'; New = 0; Unused = 0 }
     @{ Name = 'nowhere'; Line = 'Silo: stands at 0 of 200; Slope 31 OVER: nowhere'; Accepted = 'Silo: nowhere | too wide'; New = 0; Unused = 0 }
     @{ Name = 'a line without a limit'; Line = $hangar; Accepted = 'Silo: nowhere | too wide'; New = 0; Unused = 1 }
     @{ Name = 'a blank line and a comment'; Line = $hangar; Accepted = @('', '# Buildings'); New = 0; Unused = 0 }
@@ -374,6 +380,10 @@ foreach ($case in $cases) {
 # Of two limits only the one that is not accepted is told, and none hides behind another.
 $got = Get-Unaccepted @("$truck OVER: moved 1.32 m; turned 16.0$deg") @('(NPC-SY) Hangar #01 > Truck: moved up to 1.5 | wheels')
 if (@($got.New).Count -ne 1 -or -not $got.New[0].EndsWith(" OVER: turned 16.0$deg")) { throw "Get-Unaccepted told: $($got.New)" }
+$ran++
+# Every line is looked at, whatever came before it, and all that is new is told, in order.
+$got = Get-Unaccepted @($warning, "$warning, new", "$warning, newer", $hangar, "$truck OVER: moved 1.32 m", 'ERROR A: x', 'Silo: stands at 0 of 200 OVER: nowhere') @("$warning | why", '(NPC-SY) Hangar #01 > Truck: moved up to 1.5 | wheels')
+if (($got.New -join "`n") -cne "$warning, new`n$warning, newer`nSilo: stands at 0 of 200 OVER: nowhere" -or @($got.Unused).Count) { throw "Get-Unaccepted told of several lines: $($got.New -join "`n")" }
 $ran++
 foreach ($line in @('Silo: nowhere', 'Silo: nowhere | ', 'Silo: moved | wheels', 'Silo: nowhere up to 3 | wide', 'Silo: jumped up to 3 | wide', 'Silo | wide', $warning)) {
     $threw = $false
@@ -395,6 +405,10 @@ $modFiles = @{
     unknownAttribute = @($manifest, $contents.Replace('<Pool Id', '<Pool Odds="1" Id'), 'Odds')
     wrongManifest = @($manifest.Replace(' Id="A"', ''), $contents, 'Manifest.xml')
     otherRoot = @($manifest, '<Content />', 'Scrapyard/B.xml')
+    otherNamespace = @($manifest, '<ScrapyardContent xmlns="urn:x" />', 'Scrapyard/B.xml')
+    secondFile = @($manifest.Replace('</File>', '</File><File>Scrapyard/C.xml</File>'), $contents, 'Scrapyard/C.xml')
+    idInTheManifest = @($manifest.Replace('</File>', '</File><Pool Id="P"><Entry Prefab="Red, car" /></Pool>'), $contents, 'Red')
+    idInASlot = @($manifest, $contents.Replace('"(NPC-SY) Truck #1" />', '"Truck"><Slot><Entry Prefab="Red, car" /><Pinned><Offset x="0" y="1" z="0" /></Pinned></Slot></Structure>'), 'Red')
 }
 foreach ($char in ',', ':', '=', '|', '&gt;') {
     $modFiles["prefab$char"] = @($manifest, $contents.Replace('Truck #1', "Truck${char}1"), 'Truck')
