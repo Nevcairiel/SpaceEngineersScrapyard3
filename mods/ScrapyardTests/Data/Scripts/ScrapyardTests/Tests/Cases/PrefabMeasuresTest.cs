@@ -1,14 +1,9 @@
-using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
-using System.Text;
 using Sandbox.ModAPI;
 using Scrapyard.Engine.Content;
-using Scrapyard.Engine.Content.Definitions;
-using Scrapyard.Engine.Prefabs;
 using Scrapyard.Game;
 using VRage.Game;
-using VRageMath;
 
 namespace Scrapyard.Tests.Cases
 {
@@ -26,7 +21,6 @@ namespace Scrapyard.Tests.Cases
         // A line past the end of either text: what it compares as, and what the message shows.
         private const string End = "(the end)";
 
-        private static readonly string[] Mods = { "ScrapyardExample/", "ScrapyardExampleAddOn/" };
         private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
 
         public string Name
@@ -57,7 +51,7 @@ namespace Scrapyard.Tests.Cases
                 return "the testing mod has no file " + ExpectedFile;
 
             // Whether the file ends in a line break says nothing about the measures.
-            string actual = Describe(registry);
+            string actual = PrefabMeasuresText.Describe(registry, "ScrapyardExample", "ScrapyardExampleAddOn");
             string[] want = expected.Replace("\r\n", "\n").TrimEnd('\n').Split('\n');
             string[] have = actual.TrimEnd('\n').Split('\n');
             int line = RecordedText.FirstDifference(want, have, End);
@@ -92,66 +86,6 @@ namespace Scrapyard.Tests.Cases
             }
 
             return null;
-        }
-
-        private static string Describe(ContentRegistry registry)
-        {
-            var keys = new List<string>();
-            foreach (string key in registry.Structures.Keys)
-            {
-                foreach (string mod in Mods)
-                {
-                    if (key.StartsWith(mod, System.StringComparison.Ordinal))
-                        keys.Add(key);
-                }
-            }
-
-            keys.Sort(string.CompareOrdinal);
-
-            var text = new StringBuilder();
-            foreach (string key in keys)
-            {
-                PieceMeasure piece = registry.Structures[key].Piece;
-                text.Append("Structure ").Append(key).Append('\n');
-                text.Append("  oriented by: ").Append(piece.Source).Append(" on grid ").Append(Whole(piece.SourceGrid))
-                    .Append(piece.SourceBlock == null ? "" : ", " + piece.SourceBlock).Append('\n');
-                text.Append("  box: ").Append(Box(piece.Box)).Append('\n');
-                text.Append("  measured: ").Append(Box(piece.MeasuredBox)).Append('\n');
-                text.Append("  blocks: ").Append(Whole(piece.Blocks)).Append(", static: ").Append(piece.HasStatic ? "yes" : "no").Append('\n');
-                for (int g = 0; g < piece.Grids.Count; g++)
-                {
-                    GridMeasure grid = piece.Grids[g];
-                    text.Append("  grid ").Append(Whole(g)).Append(": ").Append(grid.Large ? "large" : "small").Append(grid.Static ? ", static" : ", dynamic")
-                        .Append(", parent ").Append(grid.Parent < 0 ? "none" : Whole(grid.Parent))
-                        .Append(", blocks ").Append(Whole(grid.Blocks)).Append(" of ").Append(Whole(grid.BlocksInFile))
-                        .Append(grid.Ownable ? ", ownable" : ", not ownable").Append(", lowest ").Append(Number(grid.Lowest)).Append('\n');
-                    text.Append("    forward ").Append(Vector(grid.ToPiece.Forward)).Append(", up ").Append(Vector(grid.ToPiece.Up))
-                        .Append(", at ").Append(Vector(grid.ToPiece.Translation)).Append('\n');
-                }
-            }
-
-            return text.ToString();
-        }
-
-        private static string Box(BoundingBox box)
-        {
-            return Vector(box.Min) + " to " + Vector(box.Max);
-        }
-
-        private static string Vector(Vector3D v)
-        {
-            return "(" + Number(v.X) + ", " + Number(v.Y) + ", " + Number(v.Z) + ")";
-        }
-
-        private static string Whole(int value)
-        {
-            return value.ToString(Invariant);
-        }
-
-        private static string Number(double value)
-        {
-            string text = value.ToString("0.000", Invariant);
-            return text == "-0.000" ? "0.000" : text;
         }
     }
 }
