@@ -78,11 +78,16 @@ XSD 1.0 allows some combinations the loader rejects.
 - A slot can inherit a placement. A pinned offset needs a height
   unless placed on the ground. The effective count and placement
   must work together.
-- On a prefab structure or inline entry, `Yaw` is shorthand for
-  `Up` and `Forward`. A fixed `Pinned` slot also accepts `Yaw` in the
-  parent's frame. Give either the angle or both axes. Omit rotation
-  to follow the parent. Use degrees from −360 to 360, clockwise from
-  above. A positive quarter turn points right even on a tilted parent.
+- On a prefab structure or inline entry, `Yaw` turns the piece from the
+  facing it has without it: that of its cockpit or Remote Control, else
+  that of its main grid. `Yaw="180"` turns round a vehicle that faces
+  backwards. `Up` and `Forward` instead state the facing in the main
+  grid's block axes. Use them where the prefab lies on its side or its
+  controls disagree.
+- A fixed `Pinned` slot also accepts `Yaw`, in the parent's frame. Omit
+  rotation to follow the parent.
+- In both places give either the angle or both axes. Use degrees from
+  −360 to 360, clockwise from above. A positive quarter turn points right even on a tilted parent.
 - With `OnGround="true"`, use `Yaw` for a turn from the parent's level
   heading. You can omit `y` from `Offset` because ground placement
   ignores it. Terrain sets height and tilt. Ground pins reject

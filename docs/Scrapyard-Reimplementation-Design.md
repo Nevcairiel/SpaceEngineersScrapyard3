@@ -311,14 +311,16 @@ ground.
   free-space check.
 - `Up` and `Forward`: optional override of the piece's orientation (below), for odd cases. They
   are written in the block axes of the prefab's main grid (below).
-- `Yaw`: the short form of the two for a prefab that stands upright but faces the wrong way,
-  such as a fence panel built with its wall along its forward. It is an angle in degrees,
-  clockwise seen from above, from the main grid's forward: `Yaw="90"` makes the grid's right
-  the piece's forward. It is the same as writing `Up` as the grid's up (y = 1) and `Forward`
-  as the grid's forward turned by that angle, and it is turned into the two when the content
-  loads. Like them it replaces the orientation a cockpit or Remote Control would give; it is
-  not a turn added to that. `Yaw` together with `Up` or `Forward` is an error. It is not a
-  slot's `Yaw` (below), which turns the finished piece on the map.
+- `Yaw`: turns a prefab that faces the wrong way, such as a fence panel built with its wall
+  along its forward, or a vehicle whose Remote Control looks backwards. It is an angle in
+  degrees, clockwise seen from above, from the orientation the piece has without it (below):
+  that of its cockpit or Remote Control, else that of its main grid. The turn is about that
+  orientation's up. `Yaw="0"` changes nothing, and `Yaw="180"` turns the piece round however
+  its grid was built. `Up` and `Forward` instead replace that orientation, so `Yaw` together
+  with either is an error. It is not a slot's `Yaw` (below), which turns the finished piece on
+  the map. (Until 24 December 2026 it counted from the main grid's forward and dropped the
+  facing of a cockpit or Remote Control. The angle an author needed then depended on how the
+  grid had been built.)
 - `Pivot`: optional override of the piece's pivot point (below), for lopsided prefabs.
 - **Static grids come from the prefab.** Which grid is static is set in the prefab itself, as
   today: a building's base grid is static, and everything joined to it (rotor tops, wheels, small
@@ -388,13 +390,15 @@ forward direction and a pivot point. Ground height, the footprint, pinned offset
   parked on it. Of the 208 existing prefabs 197 stand as they do now; the 11 others have a
   working cockpit on a subgrid and are listed for the conversion (§11). A prefab gets a warning
   at load when a second candidate is equally good and would face a different way; the first in
-  the file is used, and `Up` / `Forward` on the structure settle it. The engine reads the block
+  the file is used, and `Up` / `Forward` on the structure settle it. A `Yaw` doesn't, as it
+  turns from the first. The engine reads the block
   before processing (§6.2) removes it.
 - **Otherwise the vanilla convention applies,** the one the game uses for its own planetary
   encounters and trading stations: the main grid's own block axes give up and forward. The
   author builds the structure upright. No extra block is needed.
-- **`Up` / `Forward` on the structure, or its `Yaw`,** override both. A building with a
+- **`Up` / `Forward` on the structure** override both. A building with a
   decorative seat in it would otherwise be oriented by that seat.
+- **A `Yaw` on the structure** turns the piece from what the first two rules give.
 
 *The default pivot* is the bottom centre of the bounds computed from
 all surviving blocks in piece axes. Live and saved builds use the same rule.
