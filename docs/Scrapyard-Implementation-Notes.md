@@ -8315,6 +8315,46 @@ Each result with its evidence folder is in the
   vehicle), which count as player grids for clearance checks; tests that need clear ground
   pick a spot away from the start. `.gitattributes` keeps git from touching its line endings.
 
+### Checking a content mod (phase 12)
+
+`tools/Check-Content.ps1 -Mod <folder>` checks any content mod on the dev server, without a
+player. It never needs the core mod, as the testing mod has the engine's scripts in it.
+
+    powershell -File tools/Check-Content.ps1 -Mod mods\ScrapyardExample -Output C:\Temp\check
+
+- **Before the server starts** the manifest and its files are held to `Scrapyard.xsd`. The world
+  then has only the testing mod and this one, linked as `ContentCheck-<manifest id>`.
+- **The steps**, each a case of the testing mod in `Tests\Content`, picked with `-Steps`:
+
+| Step | Writes | What it does |
+| --- | --- | --- |
+| `load` | `Messages.txt` | The content must load without an error. Always run |
+| `measure` | `Measures.txt` | The measures, in the form of `PrefabMeasures.txt` |
+| `places` | `Places.txt` | Asks at 200 places all around the planet whether each structure can stand there |
+| `pieces` | `Pieces.txt` | Spawns every structure, watches it for 900 ticks and measures each piece |
+
+- **What is spawned.** A structure with pinned slots is spawned once for every structure each of
+  those slots can give, through nested pools too. The other slots get their first structure.
+  Chances, counts and conditions are not asked. One without a static grid is spawned once more, at
+  the steepest place that takes it. The first place tried comes from the structure's own name, so it
+  stays the same whatever else is checked, unless another spawn of the same 16 has it already.
+- **The limits.** A piece may move 1 m, or 2 m with several grids, and lean 15°. One pinned to a
+  loose piece is measured from its place on that and may lean any way. Its other grids and parts may
+  move 2.5 m. A static grid may move 0.01 m and turn 0.1°. That is measured on every static grid, as
+  the largest grid can be a loose one: on Rail Bridge 1A it is a train car. No block and no grid may
+  be lost. The largest grid is the one `moved` and `turned` are taken from.
+- **Accepted findings.** Whatever passes a limit, and every warning of the load, fails the check
+  unless `-Accepted <file>` has a line for it with a reason. The forms are in the script's help. An
+  accepted line that fits nothing is told, but fails nothing.
+- **Exit code** 0, 1 and 2 and the `RESULT:` line are those of `Run-Tests.ps1`.
+- **A broken `.sbc` makes Torch start itself again** as a new process, which the script had not
+  started. `End-Server` ends that one too, for both scripts.
+
+Run on 23 December 2026 on the example mod: 14 structures, 21 spawns in 2 groups of 15 s, the whole
+check 50 s. Dumpsters moved 0.03 to 0.05 m, trucks 0.03 to 0.50 m and harvesters 0.73 to 0.78 m, as
+in `example-clusters-stand`. One finding: a part splits off Rail Bridge 1A and ends 8.7 m
+from where it came loose.
+
 ### Stop at the end (phase 11a)
 
 - **The second session is stopped, not killed.** After `DONE` the script writes a request
