@@ -82,8 +82,11 @@ $allSteps = @{
 . (Join-Path $PSScriptRoot 'RunChecks.ps1')
 . (Join-Path $PSScriptRoot 'DevServer.ps1')
 
-# Whatever throws ends the run with a RESULT line too.
-trap { Exit-RunFailed $_.Exception.Message }
+# Whatever throws ends the run with a RESULT line too, after where it was thrown.
+trap {
+    Write-Host $_.InvocationInfo.PositionMessage
+    Exit-RunFailed $_.Exception.Message
+}
 
 function Exit-Failed {
     Write-Host ''
