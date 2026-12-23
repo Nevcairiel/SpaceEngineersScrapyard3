@@ -8,8 +8,11 @@
   checks, each re-check and the phase as a whole. The developer supplies
   the run output, result file with its run id and matching log excerpts.
   The reviewer checks them without running the in-game suite.
-- **Fable or Astra review only when Hendrik asks for it.** Do not start
-  either on your own.
+- **Fable reviews next, every time.** Once the first Opus review is done
+  and its findings are worked in, have Fable review the same plan or
+  result, with the same evidence. This holds until Hendrik changes it.
+- **Astra reviews only when Hendrik asks for it.** Do not start Astra on
+  your own.
 - **Hendrik approves plans.** Commit the reviewed and approved plan before
   implementation.
 - **Opus commits as it sees fit.** Prefer small, frequent commits on
