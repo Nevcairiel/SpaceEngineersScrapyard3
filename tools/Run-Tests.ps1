@@ -48,7 +48,8 @@
     third's, in ScrapyardTestResults.Sessions.txt. Use it at the end of a phase and after a
     change to the tracking.
 
-    The script ends only the server process it started. Outside the dev server's instance
+    The script ends only the server process it started, and one that Torch started in its
+    place. Outside the dev server's instance
     folder it changes only files in the repository that git ignores: the build output (bin
     and obj, where the unit tests also write their Actual files), the game's prefab caches
     (*.sbcB5) it deletes under mods, and the links tools\Link-Mods.ps1 makes or replaces

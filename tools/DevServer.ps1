@@ -18,7 +18,7 @@
         Start-Server
         $outcome = Wait-Server 'DONE'
 
-    The scripts end only the server process they started.
+    The scripts end only the server process they started, and one it started in its place.
 #>
 
 function Write-Step([string] $text) {
@@ -185,12 +185,25 @@ function Get-RunLine([string] $text) {
     return [regex]::Match($text, '^RUN [^\r\n]*').Value
 }
 
-# Ends the process this script started, and only that one.
+# Ends the process this script started, and no other but one that Torch started in its place:
+# when a world does not load, as with a definition file that is no XML, Torch starts itself
+# again as a new process and exits. That one would run on unseen and refuse the next run.
 function End-Server {
     if (-not $script:server.HasExited) {
         Stop-Process -Id $script:server.Id -Force
         $script:server.WaitForExit(30000) | Out-Null
     }
+    $ended = @($script:server.Id)
+    do {
+        $next = @(Get-CimInstance Win32_Process -Filter "Name='Torch.Server.exe'" | Where-Object {
+            $_.ExecutablePath -eq $serverExe -and $ended -contains $_.ParentProcessId -and $ended -notcontains $_.ProcessId
+        })
+        foreach ($process in $next) {
+            Write-Host "Torch had started itself again (process $($process.ProcessId)): ended too"
+            Stop-Process -Id $process.ProcessId -Force -ErrorAction SilentlyContinue
+            $ended += $process.ProcessId
+        }
+    } while ($next.Count -gt 0)
 }
 
 # Has the test host write out what the logs still hold back, and waits until it did: it
