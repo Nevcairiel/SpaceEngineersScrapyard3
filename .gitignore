@@ -6,6 +6,9 @@ bin/
 obj/
 .vs/
 
+# Python's cache of a script it ran
+__pycache__/
+
 # the game's cache of a prefab file, written next to it
 *.sbcB5
 
