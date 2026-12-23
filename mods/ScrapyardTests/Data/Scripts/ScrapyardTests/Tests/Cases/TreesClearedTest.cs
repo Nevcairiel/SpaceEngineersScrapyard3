@@ -33,7 +33,8 @@ namespace Scrapyard.Tests.Cases
     /// <para>3. there too, a cluster of two buildings, each over a tree of another sector;</para>
     /// <para>4. after each of them every other noted tree must still stand;</para>
     /// <para>5. a building by a runner whose settings turn the clearing off. Its tree must stay.</para>
-    /// No truck may lose a block or move, which a tree in it makes it do.
+    /// No truck may lose a block, come apart or move, which a tree in it can make it do. As a
+    /// tree that the truck itself fells is gone too, the trees are looked at before it can.
     /// </summary>
     public sealed class TreesClearedTest : IGameTest, IAbandonableGameTest
     {
@@ -45,8 +46,9 @@ namespace Scrapyard.Tests.Cases
         private const int WatchedTicks = 300;
         private const int MostTicksToSpawn = 900;
 
-        // Until the ground is loaded, or gone after the last dynamic grid: some 180 ticks when tried.
-        private const int MostTicksForGround = 900;
+        // Until the ground is loaded, or gone after the last dynamic grid: some 180 ticks when
+        // tried. A tree that a truck felled lies there for 1200 before that.
+        private const int MostTicksForGround = 1600;
 
         // Longer than a cluster is watched after its job.
         private const int TicksWithoutClearing = 700;
@@ -395,6 +397,10 @@ namespace Scrapyard.Tests.Cases
                     if (collision < 0 && Ready(sector))
                         collision = _tick;
                 }
+
+                // One tick later, as the case may be updated before the session's runner.
+                if (collision >= 0 && _tick == collision + 1)
+                    AlreadyCleared(name, "a tick after its ground came", spot);
             }
 
             Log(name + ": ticks after its arrival: job ended " + (ended - arrived) + ", trees' data " + (data - arrived) + ", trees' collision " + (collision - arrived));
@@ -449,6 +455,7 @@ namespace Scrapyard.Tests.Cases
                 yield return step;
 
             Loaded(name, "at the arrival", spots);
+            AlreadyCleared(name, "when the first piece came", spots);
             IMyCubeGrid grid = Mine()[0];
             Vector3D start = grid.WorldMatrix.Translation;
             int blocks = Blocks();
@@ -494,13 +501,25 @@ namespace Scrapyard.Tests.Cases
 
         private void Unhurt(string name, IMyCubeGrid grid, Vector3D start, int blocks)
         {
-            int now = Blocks();
+            int now = Blocks(), grids = Mine().Count;
             double moved = grid.Closed ? double.NaN : Vector3D.Distance(grid.WorldMatrix.Translation, start);
-            Log(name + ": moved " + moved.ToString("0.00", Invariant) + " m in " + WatchedTicks + " ticks, blocks " + blocks + " then " + now);
+            Log(name + ": moved " + moved.ToString("0.00", Invariant) + " m in " + WatchedTicks + " ticks, blocks " + blocks + " then " + now + " in " + grids + (grids == 1 ? " grid" : " grids"));
+            if (grids != 1)
+                Wrong(name + ": the truck came apart, there are " + grids + " grids");
             if (now != blocks)
                 Wrong(name + ": the truck had " + blocks + " blocks and has " + now);
             if (!(moved < MostMoved))
                 Wrong(name + ": the truck moved " + moved.ToString("0.00", Invariant) + " m");
+        }
+
+        // Before a truck had the time to fell its tree, which would look the same afterwards.
+        private void AlreadyCleared(string name, string when, params Spot[] spots)
+        {
+            foreach (Spot spot in spots)
+            {
+                if ((Stands(spot.Over) != false || Blocked(spot.Over.Foot)) && _said.Add(spot.Over))
+                    Wrong(name + ": the tree in the " + spot.Name + " was not cleared " + when);
+            }
         }
 
         // What these pieces clear must be gone, from the ground's items and from its collision.
@@ -542,7 +561,7 @@ namespace Scrapyard.Tests.Cases
                     : tree.Blocks && Blocked(tree.Foot) != expected ? (expected ? " stands, but nothing hits it" : " is gone, but its trunk still blocks")
                     : null;
                 if (what != null && _said.Add(tree))
-                    Wrong(name + (expected ? " (step 4)" : "") + ": the tree " + Where(tree, spots) + what);
+                    Wrong(name + (expected && spots.Length > 0 ? " (step 4)" : "") + ": the tree " + Where(tree, spots) + what);
             }
 
             foreach (Spot spot in spots)
@@ -715,8 +734,7 @@ namespace Scrapyard.Tests.Cases
                     yield break;
                 if (_tick - start > MostTicksForGround)
                 {
-                    // Something of a broken truck can keep it loaded. The steps on loaded ground
-                    // still tell what else is wrong then.
+                    // The steps on loaded ground still tell what else is wrong then.
                     if (there)
                         yield return "the ground was not loaded after " + MostTicksForGround + " ticks";
                     else
