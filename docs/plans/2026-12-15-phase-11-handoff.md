@@ -80,9 +80,10 @@ Hendrik played them on 23 December 2026 with `979c636`. See the
 
 ### Decisions for Hendrik at the close
 
-- **Clear trees in the mod.** Recommended, with a plan of its own. Boulders are
-  left alone. A client near the site keeps seeing the tree until a rejoin
-  unless the mod clears it there too.
+- **Clear trees in the mod: yes.** Hendrik decided on 23 December 2026. It gets a
+  plan of its own, for Hendrik's approval. Boulders are left alone. A client near
+  the site keeps seeing the tree until a rejoin unless the mod clears it there
+  too, so the plan must settle that, also for `/sy … here`.
 - **The example's `Loose` slope limit** went from 15° to 12° because of the
   struck truck. That reason is gone. It is example content, so it needs
   Hendrik's approval.
