@@ -40,6 +40,8 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $modsRoot = Join-Path $repoRoot 'mods'
 
+. (Join-Path $PSScriptRoot 'DevServer.ps1')
+
 # PowerShell and .NET resolve a relative path against different folders after a cd. Make the
 # path absolute once, PowerShell's way, so every later call means the same folder.
 $GameModsPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($GameModsPath)
@@ -65,25 +67,6 @@ $links = @(
     @{ Link = Join-Path $modsRoot 'ScrapyardTests\Data\Prefabs\Core'
        Target = Join-Path $modsRoot 'ScrapyardCore\Data\Prefabs' }
 )
-
-function Get-NormalPath([string] $path) {
-    return [System.IO.Path]::GetFullPath($path).TrimEnd('\')
-}
-
-# Returns the item at the path, or $null. Test-Path can't be used: it follows links and
-# reports a link with a missing target as absent.
-function Get-ItemOrNull([string] $path) {
-    return Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
-}
-
-function Test-IsLink($item) {
-    return [bool]($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint)
-}
-
-# Deletes the link itself. The non-recursive delete can't reach into the target.
-function Remove-Link([string] $path) {
-    [System.IO.Directory]::Delete($path, $false)
-}
 
 $failed = $false
 

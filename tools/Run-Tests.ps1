@@ -104,14 +104,6 @@ $ErrorActionPreference = 'Stop'
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $solution = Join-Path $repoRoot 'Scrapyard.sln'
-$pluginFolder = Join-Path $repoRoot 'plugins\ScrapyardTestHost\bin\x64\Debug\net48'
-$worldSource = Join-Path $repoRoot 'tests\worlds\SYTest'
-$worldName = 'SYTest'
-$resultFileName = 'ScrapyardTestResults.txt'
-# What cases of the first session note for cases of the second.
-$notesFileName = 'ScrapyardTestNotes.txt'
-# Tells the testing mod to run the cases for a damaged table.
-$damagedFileName = 'ScrapyardTestDamaged.txt'
 # The result of the first two sessions, once a third writes its own.
 $sessionsFileName = 'ScrapyardTestResults.Sessions.txt'
 # Written by the case example-prefabs-measured when the measures are not the recorded ones.
@@ -124,44 +116,11 @@ $standsFileName = 'ClusterStands.Actual.txt'
 $positionsFileName = 'Positions.Actual.txt'
 # How far -FarPlanet moves the test world, in metres along x, y and z.
 $farOffset = 10000123.37, -10000217.61, 10000089.83
-# The test host stops the server when this file is in the instance folder.
-$stopFileName = 'ScrapyardStop.request'
-$stopSeconds = 60
-# It writes the logs out when this one is there, and deletes it then.
-$flushFileName = 'ScrapyardFlush.request'
-$flushSeconds = 20
-# The game names a mod's storage folder after its script assembly: <mod>_<script folder>.
-$storageFolder = 'ScrapyardTests_ScrapyardTests'
-$modName = 'ScrapyardTests'
 # The cases each session must report, kept apart from GameTestList on purpose.
 $casesFile = Join-Path $PSScriptRoot 'InGameCases.txt'
 
 . (Join-Path $PSScriptRoot 'RunChecks.ps1')
-
-function Write-Step([string] $text) {
-    Write-Host ''
-    Write-Host "== $text" -ForegroundColor Cyan
-}
-
-function Exit-RunFailed([string] $why) {
-    Write-Host ''
-    Write-Host "RESULT: run failed: $why" -ForegroundColor Red
-    exit 2
-}
-
-# Reads what was appended to a file after a given length, also while another process
-# still has it open for writing.
-function Read-FileFrom([string] $path, [long] $offset) {
-    $stream = [System.IO.File]::Open($path, 'Open', 'Read', 'ReadWrite')
-    try {
-        if ($offset -gt $stream.Length) { $offset = 0 }
-        $stream.Seek($offset, 'Begin') | Out-Null
-        $reader = New-Object System.IO.StreamReader($stream)
-        return $reader.ReadToEnd()
-    } finally {
-        $stream.Dispose()
-    }
-}
+. (Join-Path $PSScriptRoot 'DevServer.ps1')
 
 # The source the run is on, for whoever reads its output: the commit and the count of
 # paths git reports as changed or new. Only printed; "unknown" when git can't tell.
@@ -209,22 +168,10 @@ if ($SkipServer) {
 
 Write-Step 'Prepare the dev server'
 
-$ServerPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ServerPath)
-$serverExe = Join-Path $ServerPath 'Torch.Server.exe'
-$instance = Join-Path $ServerPath 'Instance'
-$dedicatedConfig = Join-Path $instance 'SpaceEngineers-Dedicated.cfg'
-$logFolder = Join-Path $ServerPath 'Logs'
-
-if (-not (Test-Path -LiteralPath $serverExe -PathType Leaf)) { Exit-RunFailed "no Torch server at $ServerPath" }
-if (-not (Test-Path -LiteralPath $dedicatedConfig -PathType Leaf)) { Exit-RunFailed "no server settings at $dedicatedConfig" }
-if (-not (Test-Path -LiteralPath (Join-Path $pluginFolder 'ScrapyardTestHost.dll') -PathType Leaf)) { Exit-RunFailed "the test host plugin is not built at $pluginFolder" }
+# A mod that fails to compile or load runs no code, so only the game log can tell. Any of
+# this repository's mods counts: the testing mod and the content mods it loads.
+Initialize-Server $ServerPath 'MOD_(CRITICAL_)?ERROR: Scrapyard'
 try { $expectedCases = Read-ExpectedCases $casesFile } catch { Exit-RunFailed "the list of cases can't be read: $($_.Exception.Message)" }
-
-# Any Torch server running from this folder is someone else's: leave it alone.
-$running = @(Get-Process -Name 'Torch.Server' -ErrorAction SilentlyContinue | Where-Object {
-    try { $_.Path -and ([System.IO.Path]::GetFullPath($_.Path) -eq [System.IO.Path]::GetFullPath($serverExe)) } catch { $true }
-})
-if ($running.Count -gt 0) { Exit-RunFailed "a server is already running from $ServerPath (process $($running[0].Id))" }
 
 # Mods: the three mods into the server's mod folder, the core's scripts into the testing mod.
 $serverMods = Join-Path $instance 'Mods'
@@ -238,24 +185,7 @@ Get-ChildItem -LiteralPath (Join-Path $repoRoot 'mods') -Recurse -File -Filter '
     Remove-Item -Force
 
 # World: always a fresh copy, so every run starts from the same state.
-$saves = Join-Path $instance 'Saves'
-$world = Join-Path $saves $worldName
-if (-not (Test-Path -LiteralPath $saves -PathType Container)) { New-Item -ItemType Directory -Path $saves | Out-Null }
-if (Test-Path -LiteralPath $world) { Remove-Item -LiteralPath $world -Recurse -Force }
-Copy-Item -LiteralPath $worldSource -Destination $world -Recurse
-
-# No autosave during a run: nothing may write into the world while tests check it.
-foreach ($file in 'Sandbox_config.sbc', 'Sandbox.sbc') {
-    $path = Join-Path $world $file
-    $text = [System.IO.File]::ReadAllText($path)
-    $text = $text -replace '<AutoSaveInMinutes>\d+</AutoSaveInMinutes>', '<AutoSaveInMinutes>0</AutoSaveInMinutes>'
-    # World storage follows the session name. Keep it inside this run's fresh copy.
-    if ([regex]::Matches($text, '<SessionName>SY Test</SessionName>').Count -ne 1) {
-        Exit-RunFailed "unexpected template session name in $file"
-    }
-    $text = $text.Replace('<SessionName>SY Test</SessionName>', "<SessionName>$worldName</SessionName>")
-    [System.IO.File]::WriteAllText($path, $text)
-}
+Copy-TestWorld
 $by = if ($FarPlanet) { $farOffset } else { 0, 0, 0 }
 if ($FarPlanet) {
     $path = Join-Path $world 'SANDBOX_0_0_0_.sbs'
@@ -270,173 +200,23 @@ Write-Host "the test world is $where"
 $settingsPath = Join-Path $world "Storage\$storageFolder\ScrapyardSettings.xml"
 $fixture = Join-Path $repoRoot 'tests\settings\SecondStart.xml'
 
+Set-ServerWorld $world
 
-# Tell the server which world to load.
-$config = [System.IO.File]::ReadAllText($dedicatedConfig)
-$loadWorld = "<LoadWorld>$([System.Security.SecurityElement]::Escape($world))</LoadWorld>"
-if ($config -match '<LoadWorld>[^<]*</LoadWorld>|<LoadWorld\s*/>') {
-    $config = [regex]::Replace($config, '<LoadWorld>[^<]*</LoadWorld>|<LoadWorld\s*/>', { param($m) $loadWorld })
-} else {
-    $config = $config -replace '</MyConfigDedicated>', "  $loadWorld`r`n</MyConfigDedicated>"
-}
-if ($config -match '<AutoRestartSave>[^<]*</AutoRestartSave>') {
-    # The server saves at a stop only with this on.
-    $config = $config -replace '<AutoRestartSave>[^<]*</AutoRestartSave>', '<AutoRestartSave>true</AutoRestartSave>'
-} else {
-    $config = $config -replace '</MyConfigDedicated>', "  <AutoRestartSave>true</AutoRestartSave>`r`n</MyConfigDedicated>"
-}
-# Without this the server loads the world it ran last, whatever LoadWorld says.
-if ($config -match '<IgnoreLastSession>[^<]*</IgnoreLastSession>') {
-    $config = $config -replace '<IgnoreLastSession>[^<]*</IgnoreLastSession>', '<IgnoreLastSession>true</IgnoreLastSession>'
-} else {
-    $config = $config -replace '</MyConfigDedicated>', "  <IgnoreLastSession>true</IgnoreLastSession>`r`n</MyConfigDedicated>"
-}
-[System.IO.File]::WriteAllText($dedicatedConfig, $config)
-
-# An old result must never be read as this run's.
-$resultFile = Join-Path $instance (Join-Path 'Storage' (Join-Path $storageFolder $resultFileName))
-if (Test-Path -LiteralPath $resultFile) { Remove-Item -LiteralPath $resultFile -Force }
-# Nor an old note as one of this run's first session.
-$notesFile = Join-Path (Split-Path -Parent $resultFile) $notesFileName
-if (Test-Path -LiteralPath $notesFile) { Remove-Item -LiteralPath $notesFile -Force }
-$sessionsFile = Join-Path (Split-Path -Parent $resultFile) $sessionsFileName
+# Nor may what an earlier run wrote beside its result be read as this run's.
+$sessionsFile = Join-Path $storage $sessionsFileName
 if (Test-Path -LiteralPath $sessionsFile) { Remove-Item -LiteralPath $sessionsFile -Force }
-$damagedFile = Join-Path (Split-Path -Parent $resultFile) $damagedFileName
-if (Test-Path -LiteralPath $damagedFile) { Remove-Item -LiteralPath $damagedFile -Force }
-$measuresFile = Join-Path (Split-Path -Parent $resultFile) $measuresFileName
+$measuresFile = Join-Path $storage $measuresFileName
 if (Test-Path -LiteralPath $measuresFile) { Remove-Item -LiteralPath $measuresFile -Force }
-$plansFile = Join-Path (Split-Path -Parent $resultFile) $plansFileName
+$plansFile = Join-Path $storage $plansFileName
 if (Test-Path -LiteralPath $plansFile) { Remove-Item -LiteralPath $plansFile -Force }
-$standsFile = Join-Path (Split-Path -Parent $resultFile) $standsFileName
+$standsFile = Join-Path $storage $standsFileName
 if (Test-Path -LiteralPath $standsFile) { Remove-Item -LiteralPath $standsFile -Force }
-$positionsFile = Join-Path (Split-Path -Parent $resultFile) $positionsFileName
+$positionsFile = Join-Path $storage $positionsFileName
 if (Test-Path -LiteralPath $positionsFile) { Remove-Item -LiteralPath $positionsFile -Force }
-# A request left by an earlier run would stop the first session.
-$stopFile = Join-Path $instance $stopFileName
-if (Test-Path -LiteralPath $stopFile) { Remove-Item -LiteralPath $stopFile -Force }
-$flushFile = Join-Path $instance $flushFileName
-if (Test-Path -LiteralPath $flushFile) { Remove-Item -LiteralPath $flushFile -Force }
-
-# The logs are appended to across runs; remember where this run starts.
-$logLengths = @{}
-if (Test-Path -LiteralPath $logFolder) {
-    foreach ($filter in 'Keen-*.log', 'Torch-*.log') {
-        Get-ChildItem -LiteralPath $logFolder -Filter $filter | ForEach-Object { $logLengths[$_.FullName] = $_.Length }
-    }
-}
-
-# This run's part of the game log, or of Torch's own log for 'Torch'.
-function Get-RunLog([string] $of = 'Keen') {
-    $text = ''
-    if (Test-Path -LiteralPath $logFolder) {
-        Get-ChildItem -LiteralPath $logFolder -Filter "$of-*.log" | ForEach-Object {
-            $from = 0
-            if ($logLengths.ContainsKey($_.FullName)) { $from = $logLengths[$_.FullName] }
-            $text += Read-FileFrom $_.FullName $from
-        }
-    }
-    return $text
-}
-
-# A mod that fails to compile or load runs no code, so only the game log can tell. The
-# game writes "MOD_ERROR: <mod>" or "MOD_CRITICAL_ERROR: <mod>" followed by the details.
-# Any of this repository's mods counts: the testing mod and the content mods it loads.
-$modErrorPattern = "MOD_(CRITICAL_)?ERROR: Scrapyard"
 
 # --- 3. Run -----------------------------------------------------------------------------
 
 Write-Step 'In-game tests'
-
-$arguments = "-autostart -nogui -noupdate -testplugin `"$pluginFolder`""
-$windowStyle = if ($ShowServer) { 'Normal' } else { 'Hidden' }
-$stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
-$script:server = $null
-$script:sessions = 0
-$script:stops = 0
-
-function Start-Server {
-    $script:server = Start-Process -FilePath $serverExe -ArgumentList $arguments -WorkingDirectory $ServerPath -PassThru -WindowStyle $windowStyle
-    $script:sessions++
-    Write-Host ("started the server (process {0}), waiting up to {1:n0} s" -f $script:server.Id, ($TimeoutSeconds - $stopwatch.Elapsed.TotalSeconds))
-}
-
-# The result file's first line, which names the session that wrote it.
-function Get-RunLine([string] $text) {
-    return [regex]::Match($text, '^RUN [^\r\n]*').Value
-}
-
-# Ends the process this script started, and only that one.
-function End-Server {
-    if (-not $script:server.HasExited) {
-        Stop-Process -Id $script:server.Id -Force
-        $script:server.WaitForExit(30000) | Out-Null
-    }
-}
-
-# Has the test host write out what the logs still hold back, and waits until it did: it
-# deletes the request then. Without it the last lines of a session whose process is ended,
-# an error line among them, could be lost.
-function Write-Logs {
-    [System.IO.File]::WriteAllText($flushFile, '')
-    $until = $stopwatch.Elapsed.TotalSeconds + $flushSeconds
-    while ((Test-Path -LiteralPath $flushFile) -and -not $script:server.HasExited -and $stopwatch.Elapsed.TotalSeconds -lt $until) {
-        Start-Sleep -Milliseconds 100
-    }
-    if (Test-Path -LiteralPath $flushFile) {
-        $script:logsLost = $true
-        Remove-Item -LiteralPath $flushFile -Force
-    }
-}
-
-# Has the test host stop the server, waits for its line about what the stop left and ends
-# the process. Get-StopProblems judges the line, a missing one too.
-function Stop-Server {
-    $script:stops++
-    try {
-        $until = $stopwatch.Elapsed.TotalSeconds + $stopSeconds
-        [System.IO.File]::WriteAllText($stopFile, '')
-        while (-not $script:server.HasExited -and $stopwatch.Elapsed.TotalSeconds -lt $until) {
-            Start-Sleep -Milliseconds 500
-            if ([regex]::Matches((Get-RunLog 'Torch'), 'ScrapyardTestHost: stopped: [^\r\n]*\r?\n').Count -ge $script:stops) { break }
-        }
-        # The two logs are written by turns; let the game's catch up.
-        Start-Sleep -Seconds 1
-    } finally {
-        End-Server
-        if (Test-Path -LiteralPath $stopFile) { Remove-Item -LiteralPath $stopFile -Force }
-    }
-}
-
-# Waits until the result file has a line that starts with one of the given words, and ends
-# the server, unless that word is $leaveAt. Returns that word, or why there is none:
-# 'exited', 'mod failed', 'timeout', or 'first again' when a session other than $notOf
-# wrote a NEXT line that was not waited for.
-function Wait-Server([string[]] $words, [string] $notOf = '', [string] $leaveAt = '') {
-    $pattern = '(?m)^(' + ($words -join '|') + ') '
-    $leave = $false
-    try {
-        while ($stopwatch.Elapsed.TotalSeconds -lt $TimeoutSeconds) {
-            Start-Sleep -Seconds 1
-            if (Test-Path -LiteralPath $resultFile) {
-                $text = Read-FileFrom $resultFile 0
-                $found = [regex]::Match($text, $pattern)
-                if ($found.Success) {
-                    # The game writes the result before Torch writes its last log lines.
-                    Write-Logs
-                    $leave = $leaveAt -ceq $found.Groups[1].Value
-                    return $found.Groups[1].Value
-                }
-                if ($notOf -and ($text -match '(?m)^NEXT ') -and ((Get-RunLine $text) -ne $notOf)) { return 'first again' }
-            }
-            if ($script:server.HasExited) { return 'exited' }
-            # No point in waiting for tests of a mod that didn't compile.
-            if ((Get-RunLog) -match $modErrorPattern) { return 'mod failed' }
-        }
-        return 'timeout'
-    } finally {
-        if (-not $leave) { End-Server }
-    }
-}
 
 # Stops the server and returns the text of the world's Sandbox.sbc, $null when the stop
 # did not save the world.
@@ -459,7 +239,6 @@ $runStart = [DateTime]::UtcNow
 $worldFiles = @((Join-Path $world 'Sandbox.sbc'), (Join-Path $world 'SANDBOX_0_0_0_.sbs'))
 $notSaved = $false
 $stopProblems = @()
-$logsLost = $false
 # The world's settings and variables as the second session loads them.
 $loadedWorld = ''
 # The result file as the first session left it.

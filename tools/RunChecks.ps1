@@ -364,3 +364,18 @@ function Get-PlaceProblems([string] $log, [double[]] $by) {
         if (-not ([Math]::Abs($at - $by[$axis]) -lt 1)) { return "the planet was at $($found.Groups[1..3].Value -join ', '), not near $($by -join ', ')" }
     }
 }
+
+# The text of a world's Sandbox.sbc or Sandbox_config.sbc with exactly these mods, by the
+# names of their folders, in its one Mods element. Nothing else of the text changes.
+# Throws when the text does not have exactly one such element.
+function Set-WorldMods([string] $text, [string[]] $mods) {
+    $element = [regex] '(?s)<Mods\s*/>|<Mods>.*?</Mods>'
+    $count = $element.Matches($text).Count
+    if ($count -ne 1) { throw "the world has $count Mods elements, expected one" }
+    $items = foreach ($mod in $mods) {
+        $name = [System.Security.SecurityElement]::Escape($mod)
+        "    <ModItem FriendlyName=`"$name`">`n      <Name>$name</Name>`n      <PublishedServiceName>Steam</PublishedServiceName>`n    </ModItem>`n"
+    }
+    $list = "<Mods>`n" + (-join $items) + '  </Mods>'
+    return $element.Replace($text, { param($m) $list })
+}

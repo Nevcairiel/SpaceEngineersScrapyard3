@@ -317,4 +317,29 @@ foreach ($name in $badPlaces.Keys) {
     $ran++
 }
 
-Write-Output "Passed $ran checks of RunChecks.ps1: clean and bad director logs, results, reports, lists of cases, moved worlds, damaged tables, stops and places"
+# --- Set-WorldMods: the mods a world lists ---
+function New-ModItem([string] $name) { return "    <ModItem FriendlyName=`"$name`">`n      <Name>$name</Name>`n      <PublishedServiceName>Steam</PublishedServiceName>`n    </ModItem>`n" }
+$modsBefore = "<World>`n  <Name>A `$1 world</Name>`n  "
+$modsAfter = "`n  <ModsAllowed>true</ModsAllowed>`n</World>`n"
+$wanted = $modsBefore + "<Mods>`n" + (New-ModItem 'ScrapyardTests') + (New-ModItem 'Scrapyard') + '  </Mods>' + $modsAfter
+$modLists = @{
+    three = "<Mods>`n" + (New-ModItem 'A') + (New-ModItem 'B') + (New-ModItem 'C') + '  </Mods>'
+    none = '<Mods />'
+    noneInTwoTags = '<Mods></Mods>'
+}
+foreach ($name in $modLists.Keys) {
+    $got = Set-WorldMods ($modsBefore + $modLists[$name] + $modsAfter) @('ScrapyardTests', 'Scrapyard')
+    if ($got -cne $wanted) { throw "Set-WorldMods made of ${name}: $got" }
+    $ran++
+}
+$got = Set-WorldMods ($modsBefore + $modLists.three + $modsAfter) @('A & $1')
+if (([xml] $got).World.Mods.ModItem.Name -cne 'A & $1') { throw "Set-WorldMods wrote a name wrong: $got" }
+$ran++
+foreach ($text in @(($modsBefore + $modsAfter), ($modsBefore + $modLists.none + $modLists.three + $modsAfter))) {
+    $threw = $false
+    try { Set-WorldMods $text @('Scrapyard') | Out-Null } catch { if ($_.Exception.Message -notmatch 'Mods elements') { throw }; $threw = $true }
+    if (-not $threw) { throw "Set-WorldMods accepted: $text" }
+    $ran++
+}
+
+Write-Output "Passed $ran checks of RunChecks.ps1: clean and bad director logs, results, reports, lists of cases, moved worlds, damaged tables, stops, places and mod lists"
