@@ -90,9 +90,10 @@ Hendrik played them on 23 December 2026 with `979c636`. See the
 - **Another theme when a place finds no site: no.** Hendrik decided on
   23 December 2026. The next attempt draws a new theme anyway, about 75 seconds
   later. Phase 12 measures the rate again.
-- **A higher `MaxHeightVariation` for the Hangar.** For Phase 12, with the
-  converted buildings. `Task7\site-search.patch` in the work folder is kept for
-  measuring again.
+- **A higher `MaxHeightVariation` for the Hangar: left for Phase 12.** Hendrik
+  decided on 23 December 2026. The content needs an update then, and buildings
+  may get bigger foundations. `Task7\site-search.patch` in the work folder is
+  kept for measuring again.
 - **Refuse plans on a deleted planet's ground.** An open offer. The game then
   answers with the world's origin.
 
