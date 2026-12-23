@@ -121,6 +121,11 @@ A loose piece on the terrain needs the ground pin for another reason
 too. The engine holds it until the terrain under it is solid. With a
 plain pin it is not held there and can sink in or tip over.
 
+Trees up to 2.5 m beside a piece are cleared when it spawns. Under a
+building that happens only where the ground is loaded. A loose piece in
+the cluster usually loads it. A structure that spawns alone can keep a
+tree. Bushes stay. An admin can turn this off with `Spawn.ClearTrees`.
+
 Replace the placement element inside the existing slot. Keep its
 reference, chance and other slot attributes. Use plain decimals
 with a dot, such as `0.0000001`. The reader rejects exponent notation.

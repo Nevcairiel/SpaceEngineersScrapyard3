@@ -1348,7 +1348,8 @@ work is spread over ticks.
      class added to that list (§13).
    - **Not built:** site conditions (§4.3, second stage), of which the first version has
      none; water (§12); ground that players dug; trees and boulders. Each would be a check
-     of its own.
+     of its own. Trees are cleared at the spawn instead (§6.1), as none exist on the
+     server before something is there.
    - **What the terrain checks see** is the planet's height map only. Player-dug pits and
      tunnels are not seen. That's accepted: dug areas are usually near player grids, which
      the clearance check already avoids. Nor is the surface detail most planets add on
@@ -1611,6 +1612,22 @@ beyond reading the code. Instead a loose piece on the terrain is held in its pla
 from the tick it comes until the ground under it is there (2 to 13 ticks; see the notes,
 *Planet physics and dynamic grids*), which needs no such request.
 
+**Trees.** A loose piece set on a tree is thrown and loses blocks, so the engine clears the
+trees where the pieces of a cluster stand, also under buildings:
+
+- **Which.** Trees with their foot in the box of one of a piece's grids, seen from above in the
+  piece's own frame, or within 2.5 m of it. The foot may be up to 10 m below or above the box.
+- **When.** From the start of the cluster's job until 600 updates after its end, in each sector
+  of the planet's surface that is loaded with its collision, once. A loose piece loads its own
+  ground some updates after it comes. That mostly covers the buildings of its cluster too.
+- **Only where the ground is loaded.** The engine loads none for it. A building that spawns
+  without a loose piece near can keep a tree.
+- **What stays.** Bushes have no collision and stay, also inside a building. So do wild crops,
+  which are rare, and boulders, for which no way tried lasts.
+- **For good.** Cleared trees stay gone after a save. A player who already had the ground on
+  their client keeps seeing the tree until they rejoin, but nothing blocks there.
+- `Spawn.ClearTrees` turns it off (§9). Trees cleared before stay gone.
+
 ### 6.2 Prefab processing
 
 Processing rules are defined in content and applied to the cloned builders before creation:
@@ -1720,6 +1737,7 @@ Once a piece's grids are in the scene:
      blocks. Protection would hide that from an author and leave the piece standing in
      something it breaks on later.
 
+   A truck that broke in phase 8 stood on a tree (phase 11a). Trees are cleared now (§6.1).
    Whether it comes back is decided with the old mod's full content, in the conversion
    (roadmap). A split while settling ends that grid's tracking like any other split (§8).
 
@@ -2068,7 +2086,9 @@ assembly folder is `ScrapyardCore_Scrapyard`.
   the engine's built-in default. Removing the value restores that
   default independently of the content mod list and load order.
 - Contains world settings such as the director switch, distances,
-  radii, per-area limit, per-tick budgets, chances and timing. Theme
+  radii, per-area limit, per-tick budgets, chances, timing and the
+  switch for clearing trees (`Spawn.ClearTrees`, on by default, read at
+  world load). Theme
   and structure values remain in content XML. Admins can inspect them.
 - Only the admin controls global settings, including the world signal
   switch, both ranges and both timers (§8a). Content authors control
@@ -2094,7 +2114,7 @@ one. Hiding the HUD leaves the chat explanation available and the timer
 running. A normal success leaves the timer alone. A successful copy
 still gets the white paste reminder, even if the report lists errors.
 
-- **`/sy settings [group]`** copies all 32 world settings or just the
+- **`/sy settings [group]`** copies all 33 world settings or just the
   named group. For example, `/sy settings Director` includes the trigger,
   its units and when a change takes effect. Page numbers are invalid.
   Group names and full keys ignore case in chat. XML spelling remains exact.
@@ -2555,14 +2575,9 @@ Known issues in today's content to decide on during that conversion:
     water mod's API is reached by mod message 50271; MES has a copy of its client
     (`API/WaterApi.cs`), with `HasWater`, `IsUnderwater`, `GetDepth`,
     `GetClosestSurfacePoint` and `SphereIntersectsWater`.
-- Clearing trees and bushes under a spawned piece, as the game's own planetary spawner
-  does. Without it a structure may spawn with a tree through it, and a loose piece set
-  on a tree is thrown and loses blocks. A mod can clear them on the server once
-  something dynamic is there, which a loose piece is itself (tried in phase 11a, see the
-  implementation notes). It must wait for the collision of the ground's sector. In the
-  one try, a client that already had the ground kept seeing the tree until it rejoined.
-  A site check can't see them, since trees and boulders don't exist 2.5 km from every
-  player. Disabling or closing a boulder does not last.
+- ~~Clearing trees under a spawned piece.~~ Built (§6.1). Bushes stay on purpose. Not built:
+  loading the ground under a building that spawns alone, and clearing on a client that
+  already has the ground.
 - Site checks for ground that players dug (§5.2). The game can be asked for the material
   and the filled share of a box of ground; no check uses it.
 - Admin command syntax, for the commands not built yet. The commands built so far set the

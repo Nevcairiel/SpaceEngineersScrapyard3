@@ -1,7 +1,7 @@
 # Scrapyard handoff — Phases 11 and 11a
 
-**23 December 2026 · Hendrik closed Phase 11a.** Next is
-[clearing trees](#next-clear-trees-at-a-site), then Phase 12.
+**23 December 2026 · Hendrik closed Phase 11a**, and
+[clearing trees](#clear-trees-at-a-site) is built. Phase 12 comes next.
 
 **Hendrik closed Phase 11** on 22 December 2026. The one-account checks,
 the final suite and the phase reviews are done. The two-player checks stay
@@ -14,15 +14,14 @@ Finished tasks and their evidence are in the
 
 Run `git status -sb` and `git log -6 --oneline` on `master`.
 
-- **Go on with** [clearing trees](#next-clear-trees-at-a-site), whose plan is
-  approved. No server is running.
-- **After that** comes Phase 12, the conversion of today's content, on the
+- **Go on with** Phase 12, the conversion of today's content, on the
   [roadmap](2026-12-09-roadmap.md#phases). It has no plan yet. What Phase 11a
-  leaves to it is under *Found in phase 11a* there.
+  leaves to it is under *Found in phase 11a* there. No server is running.
 - **Builds.** The Unlisted test item has core `979c636`, the
   [closing build](../Scrapyard-Implementation-Notes.md#phase-11-closing) of
-  Phase 11. The newest code is `522c681`, not uploaded. Since `979c636` the
-  only change a player can notice is the new default of 96 candidates.
+  Phase 11. The newest code is `6ca53a4`, not uploaded. Since `979c636` a player
+  can notice two changes: the new default of 96 candidates, and that trees are
+  cleared.
 - **Pushed** up to `7f0f3df` on 23 December 2026. The commits after it are
   local. Push only when Hendrik asks.
 - **Still open.** The [open player checks](#open-player-checks), most of which
@@ -30,15 +29,19 @@ Run `git status -sb` and `git log -6 --oneline` on `master`.
   before a public release.
 - **Rules.** Follow the [working agreement](#working-agreement).
 
-## Next: clear trees at a site
+## Clear trees at a site
 
-Hendrik decided on 23 December 2026 to build it and approved the
-[plan](2026-12-23-clear-trees.md) the same day.
+Hendrik approved the [plan](2026-12-23-clear-trees.md) on 23 December 2026, and
+it was built the same day. The [notes](../Scrapyard-Implementation-Notes.md#trees-cleared-at-a-site)
+have the measurements and runs.
 
-- **Goal.** No loose piece is thrown or damaged by a tree at its place.
+- **Goal, reached in every run.** No loose piece is thrown or damaged by a tree
+  at its place.
 - **Decided.** Trees are cleared where the ground is loaded, under buildings too.
   A client near the site keeps seeing the tree until a rejoin. `Spawn.ClearTrees`
   turns it off.
+- **What stays.** A building that spawns without a loose piece near can keep a
+  tree. Of 15 trees that stood in the box of a building, one was left.
 - **Not in it.** Boulders, bushes and wild crops, clearing on the client, an upload.
 
 ## Phase 11a

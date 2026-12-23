@@ -1,8 +1,9 @@
 # Clear trees at a site
 
-**23 December 2026 · Approved by Hendrik** after two reviews by Opus and two by
-Fable. Based on `f4adccf`. Follow the
-[working agreement](2026-12-15-phase-11-handoff.md#working-agreement).
+**23 December 2026 · Built.** Hendrik approved the plan after two reviews by Opus
+and two by Fable. Based on `f4adccf`. The results are in the
+[notes](../Scrapyard-Implementation-Notes.md#trees-cleared-at-a-site), what came out
+differently at the [end](#built-differently).
 
 **Goal.** No loose piece is thrown or damaged by a tree at its place.
 
@@ -321,3 +322,20 @@ Hendrik can change any of them:
 - the setting is called `Spawn.ClearTrees` and takes effect after a restart,
 - clearing for buildings whose ground is not loaded is not built here, whatever Task 5
   counts.
+
+## Built differently
+
+- **Task 3** set 40 trucks instead of ten. The margin stayed at 2.5 m.
+- **Task 4, step 1** has two turned trucks. One would lose its tree with the turn left
+  out, the other with the turn applied the wrong way. No spot was found that shows both.
+- **Task 4, step 3** is a cluster of two buildings on two sectors. With a wrong key for
+  "once for each sector" only the first sector was cleared, and one building did not
+  show that.
+- **Task 4, all steps** look at a tree before a truck can have felled it, as a felled
+  tree is switched off like a cleared one. A truck must also still be one grid.
+- **Task 5** spawned 29 clusters instead of 16: all that had a tree in a box or within
+  the margin.
+- **Four more breaks**: only the first sector cleared, loaded ground cleared only after
+  the job or 5 ticks after that, and an error in one cluster's clearing.
+- **The break "clearing as soon as the sector has data"** counted only once, on an
+  earlier state of the case. On the final one no truck's sector had its data first.

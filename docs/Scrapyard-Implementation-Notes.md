@@ -3817,7 +3817,7 @@ file. Reads need no I/O. Candidate XML goes through the same reader as
 startup. Any error or invalid pair blocks even unrelated writes and
 resets. A warning alone allows edits.
 
-Of 32 keys, 25 apply at the next world load. The four signal ranges
+Of 33 keys, 26 apply at the next world load. The four signal ranges
 and durations update together after verification and are read on the
 next scheduled scan. Increasing discovery range can mark sites
 permanently visited even with both switches off. A saved write or reset
@@ -4208,7 +4208,7 @@ Workshop changes, player sessions or personal saves were involved.
 ### Phase 11 Task 2 settings and value sources
 
 The [Task 2 plan](plans/2026-12-14-phase-11-task-2-settings.md) is in
-`215ca4f`. All 32 world settings belong to admins. The pure
+`215ca4f`. All world settings, 33 today, belong to admins. The pure
 [settings code](../mods/ScrapyardCore/Data/Scripts/Scrapyard/Engine/Settings)
 works on supplied text. Task 3 will read and create the world file and
 pass the resolved settings to consumers. Task 4 adds verified chat edits.
@@ -8577,8 +8577,8 @@ were used in more than one run:
 A client that already has the sector is not told of the clearing. It kept the tree until a
 rejoin (see *With a client* below). To avoid that the mod must clear on the client as well.
 
-Recommended is the first, and to leave boulders alone. What to do about `/sy … here` belongs
-to the plan of the feature. Of the clusters with a tree in a static piece, all 11 at random
+Recommended is the first, and to leave boulders alone. Built on 23 December 2026, for all pieces
+where the ground is loaded: see [Trees cleared at a site](#trees-cleared-at-a-site). Of the clusters with a tree in a static piece, all 11 at random
 places had a loose piece as well, and two of the three on wooded sites. Whether it brings the
 tree's sector was not looked at.
 
@@ -8948,3 +8948,97 @@ meant to cause. The logs and reports are in `SY-Phase11a-Work\Task9\evidence`.
 A fresh Opus reviewer read the whole phase, built it and tried 25 breaks. 20 failed a test, and
 none of the other five matters. Nothing had to be fixed in the code. Hendrik closed the phase on
 23 December 2026.
+
+### Trees cleared at a site
+
+Built on 23 December 2026 after the [plan](plans/2026-12-23-clear-trees.md), in `5721033`,
+`c6f371c` and `c955572`. What is cleared, and when, is in the
+[design](Scrapyard-Reimplementation-Design.md#61-creating-grids).
+
+**In the code.** `ClearedGround` in `Engine` says whether a tree is in a piece's way.
+`SiteClearing` in `Game` watches the clusters and calls the game. `SpawnRunner` owns it and
+updates it after the jobs and before their callbacks.
+
+- **The planet's sectors** come from `planet.Hierarchy.QueryAABB`. A sector is ready when it has
+  `DataView` and `HasPhysics`.
+- **A tree** is an item whose `GetEnvironmentalItemDefinitionId` is `Tree`, with a `ModelIndex` of
+  0 or more. `EnableItem(index, false)` on the sector takes it away with its collision. The
+  index is `SectorOffsets[k] + i`.
+- **"Once per sector" goes by `SectorId`.** The game never sets the `EntityId` of a sector. It is
+  0 for all, so with it only the first sector of a cluster would be cleared.
+- **An error** ends the watch of that cluster with one `Scrapyard: error:` line. The job, its
+  callback and the other clusters go on.
+- **The log** gets one line per sector in which something was cleared, in the session's log only
+  with debug on.
+
+**Closed to mods** (tried with test builds): `ClearEnvironmentItemsBlocking`, with which the game's
+own spawner does this, `MyPlanetEnvironmentComponent`, `BreakAt` on the module for breakable trees
+and `MyPlanetSurfacePlacement`. `DataView.Items.Count` and the name of an item's type through its
+definition are refused as well.
+
+**By reading**, not tried:
+
+- All 24 tree models of the game have a collision, and no bush model has. Clearing an item without
+  one makes the game build the collision of the whole sector again.
+- Trees that a planet mod gives another type than `Tree` are not cleared.
+- A tree cleared while the game rebuilds a sector's collision for another reason could get its
+  collision back.
+- On a host or in single player a cleared tree may show from afar until the player comes near.
+
+**The margin of 2.5 m.** 40 trucks (KCLang Truck #03) on slopes up to 12°, each with a tree 2.51 to
+3.96 m beside its box, watched for 900 updates. All kept their 509 blocks and moved 0.22 m at most.
+All 40 trees still stood. The sector had its collision 2 to 11 updates after the truck came.
+
+**Trees left in buildings.** The spike's 372 clusters at random places and those at its ten wooded
+sites were planned again. The 29 with a tree in a box or within the margin were spawned, and the
+trees counted before and after:
+
+| Trees | Before | After |
+| --- | --- | --- |
+| In the box of a building | 15 | 1 |
+| In the box of a loose piece | 2 | 0 |
+| In the box or margin of a building | 26 | 1 |
+| In the box or margin of a loose piece | 6 | 0 |
+
+The one left is in an Outpost that spawned alone, so nothing loaded its ground. The other 28
+clusters had loose pieces, which loaded every sector within the cluster's radius and 10 m.
+
+**Cost** of `Update()` on the dev server:
+
+| | Mean per update | Highest |
+| --- | --- | --- |
+| One cluster (6 tried) | 0.004 to 0.007 ms | 0.06 ms |
+| Three clusters at once (11 tries) | 0.006 to 0.013 ms | 0.14 ms |
+| First search and first clearing after a server start | | 0.5 ms and 1.9 ms |
+
+The last row came once in each of two runs, with other clusters first in the second. So it goes
+with the first use, probably the compiling of the code, and not with a cluster.
+
+**The case `trees-cleared`** sets four trucks and three buildings over trees at one wooded place.
+
+- It takes the trees and spots by a search, so another test world needs another place. It says
+  then which piece found none.
+- A tree that a truck fells is switched off like a cleared one. So the case looks at the trees
+  before a truck can have felled them.
+- Of the four trucks two have their tree at a corner. Such a tree often does nothing: without
+  clearing, both stood in it unhurt.
+- It was broken in 14 ways, and 13 failed the step they should: nothing cleared, no wait after
+  the job, the turn left out or the wrong way, the box along the world's axes, a margin of 30 m,
+  only buildings or only loose pieces cleared, the setting ignored, only the first sector cleared,
+  an error in one cluster, and loaded ground cleared only after the job or 5 ticks after that.
+- **Not shown by the case as it is:** that clearing must wait for the collision. It needs a sector
+  whose trees have their data a tick before their collision. In 11 runs of that break, four of
+  them with a busy CPU, both came in the same tick, and the case passed. An earlier state of the
+  case met it once, and the trunk of the cleared tree still blocked.
+
+**The closing runs** passed on `838bdbd`, with a clean working tree:
+
+| Run | Unit tests | In-game cases | Run ids |
+| --- | --- | --- | --- |
+| Full suite | 5315 passed | 51 passed | `2026-12-23T15:06:19.6435163Z`, `2026-12-23T15:11:11.4605031Z` |
+| `-FarPlanet` | 5315 passed | 51 passed | `2026-12-23T15:11:53.9029639Z`, `2026-12-23T15:16:46.3406201Z` |
+
+The logs have no `Scrapyard: error:` line. The case found the same seven spots 10,000 km out. The
+first session takes 295 s of the 590 s allowed, some 95 s of it for the case.
+
+The evidence is in `SY-ClearTrees-Work`.
