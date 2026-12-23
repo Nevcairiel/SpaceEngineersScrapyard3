@@ -158,7 +158,6 @@ namespace Scrapyard.Tests.Content
             _taken.Clear();
             for (int i = 0; i < jobs.Count && _placed.Count < AtOnce;)
             {
-                _waits = false;
                 foreach (string step in Place(jobs[i]))
                     yield return step;
                 if (_waits)
@@ -218,14 +217,12 @@ namespace Scrapyard.Tests.Content
                 yield return name + ": " + watch.Strangers + " grids came into the world that are no piece's";
         }
 
-        // Plans the job at one place after the other until one takes all of it. Sets _waits when
-        // only places that other jobs of the group have would do, or do better than none.
+        // Plans the job at one place after the other until its place is known. Sets _waits when
+        // it is one that another job of the group has.
         private IEnumerable<string> Place(CheckJob job)
         {
-            Placed found = null, partly = null;
-            string rejection = null;
-            bool takenDoes = false, takenDoesPartly = false;
-            for (int i = 0; i < CheckPlaces.Count; i++)
+            var choice = new PlaceChoice(job.Steepest);
+            for (int i = 0; i < CheckPlaces.Count && !choice.IsMade; i++)
             {
                 int place = (job.FirstPlace + i) % CheckPlaces.Count;
                 var planning = new PlanJob(job.Rolled, _world.Terrain, _world.Site(CheckPlaces.At(place, CheckPlaces.Count)));
@@ -237,49 +234,23 @@ namespace Scrapyard.Tests.Content
 
                 if (_clock.Elapsed.TotalMilliseconds > MostWork)
                     yield return null;
-                if (planning.State != PlanState.Planned)
-                {
-                    rejection = planning.Rejection;
-                    continue;
-                }
-
-                if (_taken.Contains(place))
-                {
-                    takenDoes |= planning.Plan.Dropped.Count == 0;
-                    takenDoesPartly = true;
-                    continue;
-                }
-
-                var placed = new Placed { Job = job, Place = place, Plan = planning.Plan, Slope = SlopeOf(planning.Plan) };
-                if (placed.Plan.Dropped.Count > 0)
-                {
-                    if (partly == null)
-                        partly = placed;
-                    continue;
-                }
-
-                if (found == null || placed.Slope > found.Slope)
-                    found = placed;
-                if (!job.Steepest)
-                    break;
+                if (planning.State == PlanState.Planned)
+                    choice.Planned(place, planning.Plan, SlopeOf(planning.Plan), _taken.Contains(place));
+                else
+                    choice.Rejected(planning.Rejection);
             }
 
-            if (found == null && (takenDoes || (partly == null && takenDoesPartly)))
+            _waits = choice.Waits;
+            if (_waits)
+                yield break;
+            if (choice.Plan == null)
             {
-                _waits = true;
+                Line(CheckLines.NoPlace(_request.Mod, job.Structure, job.Candidate, choice.Rejection));
                 yield break;
             }
 
-            found = found ?? partly;
-            if (found != null)
-            {
-                _placed.Add(found);
-                _taken.Add(found.Place);
-            }
-            else
-            {
-                Line(CheckLines.NoPlace(_request.Mod, job.Structure, job.Candidate, rejection));
-            }
+            _placed.Add(new Placed { Job = job, Place = choice.Place, Plan = choice.Plan, Slope = choice.Slope });
+            _taken.Add(choice.Place);
         }
 
         // Of the ground under the structure itself.
