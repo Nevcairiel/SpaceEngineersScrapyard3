@@ -5,9 +5,10 @@
   keeps the documents up to date.
 - **Opus 5.6 is also the first-line reviewer.** Use a fresh Opus reviewer
   for each plan before implementation, each result after the developer's
-  checks, each re-check and the phase as a whole. The developer supplies
-  the run output, result file with its run id and matching log excerpts.
-  The reviewer checks them without running the in-game suite.
+  checks, the re-checks and the phase as a whole. What needs a review or
+  a re-check of its own is under [Reviews](#reviews). The developer
+  supplies the run output, result file with its run id and matching log
+  excerpts. The reviewer checks them without running the in-game suite.
 - **Fable reviews twice per plan.** Once before implementation, when the
   Opus review of the plan is worked in, and once at the end of a complete
   phase or plan, over the whole of it. Not after single tasks. Opus alone
@@ -26,6 +27,23 @@ Keep code and documents in separate commits. Report each finished task
 to Hendrik with its commits and test results. Opus owns the documents
 under `docs/`. See the [current handoff](docs/plans/2026-12-15-phase-11-handoff.md#working-agreement)
 for the remaining working and testing rules.
+
+## Reviews
+
+- Report only faults in correctness, gaps against the plan and tests
+  that cannot fail. Skip style. No findings is a valid result.
+- **Critical:** breaks saves, content or the game, or loses data.
+  **Major:** wrong behaviour in real use, or a plan requirement that is
+  missing or untested. **Minor:** everything else.
+- Fix critical and major findings, then have them re-checked. Fix minor
+  ones only if cheap, without a re-check. List the rest in the report.
+- A re-check covers only the fixes and what they touch. If critical or
+  major findings remain after two re-checks, bring them to Hendrik.
+- Documents and pure moves are reviewed with the next task.
+- Give the reviewer the plan, diff and evidence, not the developer's
+  opinion of them.
+- Start Opus and Fable reviewers as the `reviewer` agent in
+  `.claude/agents`. It uses Opus; pass `fable` as the model for Fable.
 
 ## Git commits
 
