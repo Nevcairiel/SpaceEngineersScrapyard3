@@ -19,9 +19,8 @@ Run `git status -sb` and `git log -6 --oneline` on `master`.
   [design](https://github.com/Nevcairiel/SpaceEngineersScrapyard3Conversion/blob/master/docs/2026-12-23-conversion-design.md)
   and the approved
   [plan of part 1](https://github.com/Nevcairiel/SpaceEngineersScrapyard3Conversion/blob/master/docs/plans/2026-12-23-part-1-pieces.md).
-  All its tasks are done. Hendrik flew past the pieces, and what they noted is
-  corrected. Fable's review of the whole of part 1 closes it. Part 2, the themes, needs a
-  plan next. What Phase 11a leaves to the phase is on the
+  Part 1 is done: Hendrik flew past the pieces, what they noted is corrected, and Fable
+  found nothing major in the whole of it. Part 2, the themes, needs a plan next. What Phase 11a leaves to the phase is on the
   [roadmap](2026-12-09-roadmap.md#phases) under *Found in phase 11a*.
   No server is running.
 - **Builds.** The Unlisted test item has core `979c636`, the
