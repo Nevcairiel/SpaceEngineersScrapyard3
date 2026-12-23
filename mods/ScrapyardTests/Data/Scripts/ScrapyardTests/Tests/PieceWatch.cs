@@ -31,8 +31,8 @@ namespace Scrapyard.Tests
         /// <summary>The grids that hang together mechanically with its main one, itself included.</summary>
         public int InGroup;
 
-        /// <summary>How many that were to be.</summary>
-        public int Linked;
+        /// <summary>Its grids that are there, as is the grid that was to hold them by a rotor, piston or wheel, and do not hang together with that.</summary>
+        public int Unlinked;
 
         /// <summary>Its grids that were to be static, are there and are not.</summary>
         public int StaticLost;
@@ -305,6 +305,8 @@ namespace Scrapyard.Tests
                 standing.GridsNow++;
                 standing.BlocksNow += Blocks(grid.Grid);
                 GridMeasure measure = stand.Piece.Structure.Piece.Grids[g];
+                if (IsUnlinked(stand, g))
+                    standing.Unlinked++;
                 if (measure.Static)
                 {
                     if (!grid.Grid.IsStatic)
@@ -339,7 +341,6 @@ namespace Scrapyard.Tests
             var group = new List<IMyCubeGrid>();
             MyAPIGateway.GridGroups.GetGroup(main, GridLinkTypeEnum.Mechanical, group);
             standing.InGroup = group.Count;
-            standing.Linked = LinkedOf(stand.Piece.Structure.Piece, stand.Main);
 
             if (stand.Piece.Kind == PieceKind.Pinned && stand.Parent != null && !stand.Parent.Piece.Structure.Piece.HasStatic)
             {
@@ -352,24 +353,17 @@ namespace Scrapyard.Tests
             return standing;
         }
 
-        // How many grids of the measure hang together with this one, itself included.
-        private static int LinkedOf(PieceMeasure measure, int main)
+        // Whether a grid that is there is not joined to the one that was to hold it, though that is there too.
+        private static bool IsUnlinked(Stand stand, int g)
         {
-            int linked = 0, root = RootOf(measure, main);
-            for (int g = 0; g < measure.Grids.Count; g++)
-            {
-                if (measure.Grids[g].Blocks > 0 && RootOf(measure, g) == root)
-                    linked++;
-            }
+            int parent = stand.Piece.Structure.Piece.Grids[g].Parent;
+            Part holder = parent < 0 ? null : stand.Grids[parent];
+            if (holder == null || holder.Grid.Closed)
+                return false;
 
-            return linked;
-        }
-
-        private static int RootOf(PieceMeasure measure, int grid)
-        {
-            while (measure.Grids[grid].Parent >= 0)
-                grid = measure.Grids[grid].Parent;
-            return grid;
+            var group = new List<IMyCubeGrid>();
+            MyAPIGateway.GridGroups.GetGroup(holder.Grid, GridLinkTypeEnum.Mechanical, group);
+            return !group.Contains(stand.Grids[g].Grid);
         }
 
         // Where the piece's frame is now, by its main grid. Null: that grid is not there.

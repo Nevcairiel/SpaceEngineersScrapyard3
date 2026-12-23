@@ -75,8 +75,8 @@ namespace Scrapyard.Tests.Content
                 over.Add("blocks lost " + lost);
             if (stand.GridsNow < stand.Expected)
                 over.Add("grids missing " + (stand.Expected - stand.GridsNow));
-            else if (stand.InGroup < stand.Linked)
-                over.Add("grids unlinked " + (stand.Linked - stand.InGroup));
+            if (stand.Unlinked > 0)
+                over.Add("grids unlinked " + stand.Unlinked);
             if (stand.StaticLost > 0)
                 over.Add("static lost " + stand.StaticLost);
             if (over.Count > 0)
