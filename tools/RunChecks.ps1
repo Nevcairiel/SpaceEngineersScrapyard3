@@ -394,7 +394,7 @@ function Set-WorldMods([string] $text, [string[]] $mods) {
 # Throws for an accepted line of another form, one without a reason among them.
 function Get-Unaccepted([string[]] $lines, [string[]] $accepted) {
     $invariant = [System.Globalization.CultureInfo]::InvariantCulture
-    $figures = 'moved', 'turned', 'static moved', 'static turned', 'others moved', 'blocks lost', 'grids missing'
+    $figures = 'moved', 'turned', 'static moved', 'static turned', 'others moved', 'blocks lost', 'grids missing', 'grids unlinked', 'static lost'
     $plain = 'dropped', 'no place', 'nowhere'
     $entries = @()
     foreach ($line in $accepted) {

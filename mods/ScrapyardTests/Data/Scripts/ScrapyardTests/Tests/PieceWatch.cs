@@ -31,6 +31,12 @@ namespace Scrapyard.Tests
         /// <summary>The grids that hang together mechanically with its main one, itself included.</summary>
         public int InGroup;
 
+        /// <summary>How many that were to be.</summary>
+        public int Linked;
+
+        /// <summary>Its grids that were to be static, are there and are not.</summary>
+        public int StaticLost;
+
         /// <summary>The tick its first grid was seen in, -1 before.</summary>
         public int AddTick;
 
@@ -301,6 +307,8 @@ namespace Scrapyard.Tests
                 GridMeasure measure = stand.Piece.Structure.Piece.Grids[g];
                 if (measure.Static)
                 {
+                    if (!grid.Grid.IsStatic)
+                        standing.StaticLost++;
                     MatrixD at = grid.Grid.WorldMatrix, planned = measure.ToPiece * stand.Piece.World;
                     standing.StaticMoved = Math.Max(standing.StaticMoved, Vector3D.Distance(at.Translation, planned.Translation));
                     standing.StaticTurned = Math.Max(standing.StaticTurned, Math.Max(Angle(at.Up, planned.Up), Angle(at.Forward, planned.Forward)));
@@ -331,6 +339,7 @@ namespace Scrapyard.Tests
             var group = new List<IMyCubeGrid>();
             MyAPIGateway.GridGroups.GetGroup(main, GridLinkTypeEnum.Mechanical, group);
             standing.InGroup = group.Count;
+            standing.Linked = LinkedOf(stand.Piece.Structure.Piece, stand.Main);
 
             if (stand.Piece.Kind == PieceKind.Pinned && stand.Parent != null && !stand.Parent.Piece.Structure.Piece.HasStatic)
             {
@@ -341,6 +350,26 @@ namespace Scrapyard.Tests
             }
 
             return standing;
+        }
+
+        // How many grids of the measure hang together with this one, itself included.
+        private static int LinkedOf(PieceMeasure measure, int main)
+        {
+            int linked = 0, root = RootOf(measure, main);
+            for (int g = 0; g < measure.Grids.Count; g++)
+            {
+                if (measure.Grids[g].Blocks > 0 && RootOf(measure, g) == root)
+                    linked++;
+            }
+
+            return linked;
+        }
+
+        private static int RootOf(PieceMeasure measure, int grid)
+        {
+            while (measure.Grids[grid].Parent >= 0)
+                grid = measure.Grids[grid].Parent;
+            return grid;
         }
 
         // Where the piece's frame is now, by its main grid. Null: that grid is not there.

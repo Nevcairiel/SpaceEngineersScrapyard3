@@ -42,7 +42,7 @@
         <structure> > <piece in one of its slots>: <limit> | <reason>
     A limit is one of dropped, no place and nowhere, or a figure with the most it may be, as
     in "Truck: moved up to 1.5 | it sinks into its wheels": moved, turned, static moved,
-    static turned, others moved, blocks lost, grids missing.
+    static turned, others moved, blocks lost, grids missing, grids unlinked, static lost.
 
 .PARAMETER Only
     The ids of the structures to check, separated by commas. Default: all. The load and the

@@ -143,12 +143,36 @@ namespace Scrapyard.UnitTests.ContentChecks
         }
 
         [Fact]
+        public void TellsOfGridsThatAreNoLongerWhatTheyWere()
+        {
+            // Wheels that lie beside their truck, and a building that no longer holds itself up.
+            PieceStanding stand = Quiet();
+            stand.Expected = stand.Found = stand.GridsNow = 5;
+            stand.Linked = 5;
+            stand.InGroup = 3;
+            stand.StaticLost = 1;
+
+            Assert.Equal("grids unlinked 2; static lost 1", Over(Stood(stand)));
+        }
+
+        [Fact]
+        public void AGroupMayGrow()
+        {
+            PieceStanding stand = Quiet();
+            stand.Linked = 1;
+            stand.InGroup = 2;
+
+            Assert.Equal("", Over(Stood(stand)));
+        }
+
+        [Fact]
         public void TellsOfGridsThatAreGone()
         {
             PieceStanding stand = Quiet();
             stand.Expected = 3;
             stand.Found = 2;
             stand.GridsNow = 1;
+            stand.Linked = 3;
             stand.Moved = stand.Turned = double.NaN;
 
             string line = Stood(stand);
