@@ -28,6 +28,13 @@ namespace Scrapyard.UnitTests.ContentChecks
         }
 
         [Fact]
+        public void RowsAreMadeOnlyWhenAskedFor()
+        {
+            Assert.DoesNotContain("rows", ContentRequest.Parse("Mod=Scrapyard").Steps);
+            Assert.Contains("rows", ContentRequest.Parse("Mod=Scrapyard\nSteps=load,rows").Steps);
+        }
+
+        [Fact]
         public void AnEmptyOnlyIsEveryStructure()
         {
             // What the script writes when it is given no structures.

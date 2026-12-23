@@ -15,9 +15,13 @@
          pieces   spawns every structure with everything its pinned slots can give, leaves it
                   alone for 900 ticks and writes what each piece did. A structure without a
                   static grid is spawned on steep ground too.
+         rows     no check, and only run when asked for: stands every structure once, in rows
+                  by the files they are defined in, and saves the world for someone to look at.
     4. Copies the files the steps wrote to the output folder: Messages.txt with everything the
-       content load had to say, Measures.txt, Places.txt and Pieces.txt. Then judges the
-       warnings and what is over a limit against the accepted lines.
+       content load had to say, Measures.txt, Places.txt, Pieces.txt and Rows.txt. Then
+       judges the warnings and what is over a limit against the accepted lines.
+    5. After the step rows, puts the saved world into the folder Rows in the output folder. It
+       lists ScrapyardCore and, under its manifest id, this mod in place of the testing mod.
 
     The mod's folder is only read, but for the game's prefab caches (*.sbcB5) in it, which are
     deleted. The link is removed at the end, whatever happened; one that a killed run left is
@@ -50,7 +54,7 @@
     measures are always those of the whole mod.
 
 .PARAMETER Steps
-    The steps to run, separated by commas. Default: all.
+    The steps to run, separated by commas. Default: all but rows.
 
 .PARAMETER Output
     Where the files go. Default: the folder "check" beside the mod's folder.
@@ -90,6 +94,7 @@ $allSteps = @{
     measure = @{ Case = 'content-measured'; File = 'Measures.txt' }
     places = @{ Case = 'content-places'; File = 'Places.txt' }
     pieces = @{ Case = 'content-pieces'; File = 'Pieces.txt' }
+    rows = @{ Case = 'content-rows'; File = 'Rows.txt' }
 }
 
 . (Join-Path $PSScriptRoot 'RunChecks.ps1')
@@ -158,6 +163,11 @@ foreach ($folder in $storage, $Output) {
         if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Force }
     }
 }
+$rowsWorld = Join-Path $Output 'Rows'
+if (Test-Path -LiteralPath $rowsWorld) {
+    if (-not (Test-Path -LiteralPath (Join-Path $rowsWorld 'Sandbox.sbc'))) { Exit-RunFailed "something that is no world is in the way of the one with the rows: $rowsWorld" }
+    Remove-Item -LiteralPath $rowsWorld -Recurse -Force
+}
 
 $serverMods = Join-Path $instance 'Mods'
 if (-not (Test-Path -LiteralPath $serverMods -PathType Container)) { New-Item -ItemType Directory -Path $serverMods | Out-Null }
@@ -205,7 +215,7 @@ foreach ($step in $stepNames) {
     if (-not (Test-Path -LiteralPath $path)) { $missing += $name; continue }
     Copy-Item -LiteralPath $path -Destination $Output -Force
     Write-Host "wrote $(Join-Path $Output $name)"
-    if ($step -ne 'measure') { $found += [System.IO.File]::ReadAllLines($path) }
+    if ('measure', 'rows' -notcontains $step) { $found += [System.IO.File]::ReadAllLines($path) }
 }
 $result = ''
 if (Test-Path -LiteralPath $resultFile) { $result = Read-FileFrom $resultFile 0 }
@@ -266,6 +276,16 @@ if (@($judged.Unused).Count -gt 0) {
     Write-Host ''
     Write-Host "accepted lines that fit nothing this check found, $(@($judged.Unused).Count):"
     foreach ($line in $judged.Unused) { Write-Host "  $line" }
+}
+
+if ($stepNames -contains 'rows' -and $reports -ccontains 'PASS content-rows') {
+    Copy-Item -LiteralPath $world -Destination $rowsWorld -Recurse
+    foreach ($file in 'Sandbox_config.sbc', 'Sandbox.sbc') {
+        $path = Join-Path $rowsWorld $file
+        [System.IO.File]::WriteAllText($path, (Set-WorldMods ([System.IO.File]::ReadAllText($path)) 'ScrapyardCore', $modId))
+    }
+    Write-Host ''
+    Write-Host "wrote the world with the rows: $rowsWorld"
 }
 
 if ($failed) { Exit-Failed }

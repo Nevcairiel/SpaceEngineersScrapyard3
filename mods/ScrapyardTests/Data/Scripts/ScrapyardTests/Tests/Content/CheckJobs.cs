@@ -60,6 +60,31 @@ namespace Scrapyard.Tests.Content
             return jobs;
         }
 
+        /// <summary>
+        /// One job for each structure. The slots take their candidates by turns, so that the
+        /// buildings that share a pool show different vehicles.
+        /// </summary>
+        public static List<CheckJob> ForRows(ContentRegistry registry, IEnumerable<StructureDef> structures, PlanetInfo planet)
+        {
+            var jobs = new List<CheckJob>();
+            int turn = 0;
+            foreach (StructureDef structure in structures)
+            {
+                CheckJob job = Job(registry, structure, planet, -1, null, false);
+                foreach (RolledSlot slot in job.Rolled.Anchor.Pieces[0].Slots)
+                {
+                    List<StructureDef> all = Candidates(registry, slot.Slot.Ref);
+                    StructureDef piece = all[turn++ % all.Count];
+                    slot.Pieces[0] = new RolledPiece { Structure = piece, Slots = Slots(registry, piece, -1, null) };
+                }
+
+                job.Rolled.RadiusBound = RadiusBound.Of(job.Rolled);
+                jobs.Add(job);
+            }
+
+            return jobs;
+        }
+
         /// <summary>Every structure a slot or an entry with this reference can give, through nested pools too, each once.</summary>
         public static List<StructureDef> Candidates(ContentRegistry registry, string key)
         {

@@ -13,6 +13,9 @@ namespace Scrapyard.Tests.Content
 
         public const string Load = "load", Measure = "measure", Places = "places", Pieces = "pieces";
 
+        /// <summary>No check, so only a request that names it gets it.</summary>
+        public const string Rows = "rows";
+
         private ContentRequest()
         {
             Only = new HashSet<string>();
@@ -62,10 +65,10 @@ namespace Scrapyard.Tests.Content
             if (values.TryGetValue("Only", out value) && value.Length > 0)
                 request.Only.UnionWith(value.Split(','));
 
-            var known = new[] { Load, Measure, Places, Pieces };
-            foreach (string step in values.TryGetValue("Steps", out value) ? value.Split(',') : known)
+            var checks = new[] { Load, Measure, Places, Pieces };
+            foreach (string step in values.TryGetValue("Steps", out value) ? value.Split(',') : checks)
             {
-                if (Array.IndexOf(known, step) < 0)
+                if (step != Rows && Array.IndexOf(checks, step) < 0)
                     throw new ArgumentException("the content request has a step that is not known: '" + step + "'");
                 request.Steps.Add(step);
             }
