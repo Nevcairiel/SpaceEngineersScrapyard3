@@ -544,8 +544,9 @@ from Step 4. No rename is planned yet.
 Follow [CLAUDE.md](../../CLAUDE.md). Since 21 December 2026 Opus 5.6
 implements and is the first-line reviewer. Use a fresh Opus reviewer for
 each plan, result, recheck and phase review. Since 23 December 2026 Fable
-reviews every time the first Opus review is worked in. Astra reviews only
-when Hendrik asks for it.
+also reviews each plan once before implementation and the whole phase or
+plan once at its end, and re-checks only its own critical or major findings.
+Astra reviews only when Hendrik asks for it.
 Reviewers work in scratch copies without running the game
 or publishing. Ask Hendrik one decision at a time with a recommendation.
 Obtain approval for the reviewed plan and commit it before implementation.
