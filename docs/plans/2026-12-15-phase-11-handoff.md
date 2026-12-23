@@ -1,6 +1,6 @@
 # Scrapyard handoff — Phases 11 and 11a
 
-**23 December 2026 · Hendrik closed Phase 11a.** Next is a plan for
+**23 December 2026 · Hendrik closed Phase 11a.** Next is
 [clearing trees](#next-clear-trees-at-a-site), then Phase 12.
 
 **Hendrik closed Phase 11** on 22 December 2026. The one-account checks,
@@ -14,8 +14,8 @@ Finished tasks and their evidence are in the
 
 Run `git status -sb` and `git log -6 --oneline` on `master`.
 
-- **Go on with** the plan for [clearing trees](#next-clear-trees-at-a-site). No
-  server is running.
+- **Go on with** [clearing trees](#next-clear-trees-at-a-site), whose plan is
+  approved. No server is running.
 - **After that** comes Phase 12, the conversion of today's content, on the
   [roadmap](2026-12-09-roadmap.md#phases). It has no plan yet. What Phase 11a
   leaves to it is under *Found in phase 11a* there.
@@ -32,18 +32,14 @@ Run `git status -sb` and `git log -6 --oneline` on `master`.
 
 ## Next: clear trees at a site
 
-Hendrik decided on 23 December 2026 to build it. Write the plan, have a fresh Opus
-reviewer read it, get Hendrik's approval and commit it before any code.
+Hendrik decided on 23 December 2026 to build it and approved the
+[plan](2026-12-23-clear-trees.md) the same day.
 
 - **Goal.** No loose piece is thrown or damaged by a tree at its place.
-- **Known.** The [spike](../Scrapyard-Implementation-Notes.md#trees-and-boulders-in-a-site-phase-11a)
-  has the call, its cost and the moment to clear: in the update a sector gets
-  its collision, not before.
-- **To settle in the plan.** Whether the client clears too, as one near the site
-  keeps seeing the tree until a rejoin, most of all with `/sy … here`. Whether
-  static pieces are cleared as well.
-- **Not in it.** Boulders.
-- A test with a client needs an upload, which Hendrik approves separately.
+- **Decided.** Trees are cleared where the ground is loaded, under buildings too.
+  A client near the site keeps seeing the tree until a rejoin. `Spawn.ClearTrees`
+  turns it off.
+- **Not in it.** Boulders, bushes and wild crops, clearing on the client, an upload.
 
 ## Phase 11a
 
