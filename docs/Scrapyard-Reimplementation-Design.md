@@ -2661,24 +2661,20 @@ core needs no test interface. Two rules follow:
    drawing without a client plugin. The game's own editor link on local
    port 13000 carries messages for Keen's editors and is unused.
 
-**Later: a planet far from the origin.** Roadmap phase 11a. All tests so far use planets
-near the world's origin, where a `float` still holds a world position to a few millimetres.
-Far out it does not: at 1,000 km a `float` coordinate has steps of 6 cm, at 10,000 km of
-1 m. Any place where the engine or a game call it uses turns a world position into a
-`float`, or subtracts two large positions after such a conversion, works near the origin and
-goes wrong only there. The tests to add:
-- *Unit tests:* the planner, the travel rule, the clearances and the cluster counting run
-  on fake terrain whose planet centre is moved far from the origin, for example by
-  (10,000 km, 10,000 km, 10,000 km). Every result is compared with the same run at the
-  origin, moved by the same vector: the plans, distances and decisions must be the same
-  within a millimetre.
-- *In-game tests:* a test world with a planet far from the origin, in its own run of the
-  server. On it: terrain sampling and its precision against the notes' near-origin figures,
-  spawning a structure and a theme, the measured positions of the spawned pieces against
-  their plan, tracking, and a save and reload that brings the sites back in full precision.
-- The distance is to be chosen against the game's own limits when the tests are written:
-  far enough that a `float` slip shows clearly, within what the game itself still
-  simulates and draws properly.
+**A planet far from the origin.** Near the origin a `float` holds a world position to a few
+millimetres. At 1,000 km it has steps of 6 cm, at 10,000 km of 1 m. A place where the engine or a
+game call it uses turns a world position into a `float` works near the origin and goes wrong only
+far out. Two sets of tests look for that since phase 11a:
+- *Unit tests:* the planner, the director, the tracking, the signals, the commands and the
+  authoring tools run near the origin and moved by about 10,000 km on each axis. Results must agree
+  within a millimetre and decisions exactly. Each test also rounds one input to `float` and must
+  then see a difference.
+- *In-game tests:* `Run-Tests.ps1 -FarPlanet` moves the test world by the same offset and runs
+  every case. Two cases compare terrain, pieces and sites with figures recorded at the origin,
+  also after a save and reload.
+
+See the [notes](Scrapyard-Implementation-Notes.md#far-from-the-origin-phase-11a) for the results
+and for the places no test would see.
 
 ## 14. Planned feature: datapad leads and deferred sites
 

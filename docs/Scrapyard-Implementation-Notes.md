@@ -8913,3 +8913,17 @@ off). The far world is the near one, moved by the offset of `-FarPlanet`:
   only at the origin, where nothing was reported that differs.
 
 The sheet, logs and screenshots are in `SY-Phase11a-Work\Task8\Rest`.
+
+### Phase 11a closing
+
+On 23 December 2026 all runs passed on `04349f4`, with a clean working tree. Its mods, tools and
+tests are those of `522c681`. Only documents changed since.
+
+| Run | Unit tests | In-game cases | Run ids |
+| --- | --- | --- | --- |
+| Full suite | 5273 passed | 50 passed | `2026-12-23T11:20:33.5206422Z`, `2026-12-23T11:24:09.0913241Z` |
+| `-FarPlanet` | not repeated | 50 passed | `2026-12-23T11:24:38.9307181Z`, `2026-12-23T11:28:27.2706641Z` |
+| `-DamagedTable` | not repeated | 50 passed, then `damaged-table` | `2026-12-23T11:29:08.1902393Z`, `2026-12-23T11:32:56.6562793Z`, `2026-12-23T11:33:30.6697616Z` |
+
+Every graceful stop was clean. The only `Scrapyard: error:` line is the one the damaged table is
+meant to cause. The logs and reports are in `SY-Phase11a-Work\Task9\evidence`.

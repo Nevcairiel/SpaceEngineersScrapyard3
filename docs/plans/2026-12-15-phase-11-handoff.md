@@ -1,7 +1,8 @@
 # Scrapyard handoff — Phases 11 and 11a
 
-**23 December 2026 · Phase 11a is open.** Tasks 1 to 8 are done.
-[Task 9](#next-task-9) closes the phase.
+**23 December 2026 · Phase 11a is open.** Tasks 1 to 8 and the
+final runs of Task 9 are done. The [close](#task-9-close) waits for Hendrik's
+decisions.
 
 **Hendrik closed Phase 11** on 22 December 2026. The one-account checks,
 the final suite and the phase reviews are done. The two-player checks stay
@@ -14,7 +15,7 @@ Finished tasks and their evidence are in the
 
 Run `git status -sb` and `git log -6 --oneline` on `master`.
 
-- **Go on with** [Task 9](#next-task-9). No server is running.
+- **Go on with** the [close](#task-9-close). No server is running.
 - **Plan.** [Phase 11a](2026-12-22-phase-11a-open-tests-and-spikes.md),
   approved by Hendrik. Phase 12, the conversion of today's content, comes next
   on the [roadmap](2026-12-09-roadmap.md#phases).
@@ -39,7 +40,7 @@ Run `git status -sb` and `git log -6 --oneline` on `master`.
 | 6 Pieces that meet the ground | Done | [A tree broke the truck](../Scrapyard-Implementation-Notes.md#pieces-that-meet-the-ground-phase-11a) |
 | 7 Finding a site | Done | [96 candidates](../Scrapyard-Implementation-Notes.md#finding-a-site-phase-11a), built in `522c681` |
 | 8 Player session | Done | [Trees](../Scrapyard-Implementation-Notes.md#trees-and-boulders-in-a-site-phase-11a), [player runs](../Scrapyard-Implementation-Notes.md#player-runs-at-the-origin-and-far-out-phase-11a) |
-| 9 Close | Open | [Steps](#next-task-9) |
+| 9 Close | Runs passed | [Results](../Scrapyard-Implementation-Notes.md#phase-11a-closing), [what is left](#task-9-close) |
 
 `522c681` passed 414 + 1069 + 3790 unit tests and all 50 in-game cases
 (runs `2026-12-22T19:06:33.2161427Z` and `2026-12-22T19:10:14.3642299Z`). The
@@ -54,28 +55,25 @@ Hendrik played them on 23 December 2026 with `979c636`. See the
 
 - **Run 1, SY11a Rest.** The travel record survived a rejoin, 3147 m both times.
   A chat line over 1983 bytes gets no answer. Hendrik decided to leave that.
-- **Still open from run 1.** No player has seen an answer that was cut to fit.
-  That half of the roadmap's point "on a real server" is not answered. Do not
-  strike it in Task 9 unless Hendrik drops it.
+- **An answer cut to fit** was seen by no player. Hendrik counts it as covered
+  by the automated tests.
 - **Runs 2 and 3, SY11a Near and Far.** The marker, Measure, Ground and Loot
   showed no difference between the origin and 10,000 km out.
 - **State.** The server is stopped, its original configuration is restored and
   its plugins folder is empty. The evidence is in
   `..\SY-Phase11a-Work\Task8\Rest`.
 
-### Next: Task 9
+### Task 9: close
 
-1. Write into the [working agreement](#working-agreement) when `-FarPlanet` and
-   `-DamagedTable` are run: at the end of a phase, the far planet also before a
-   release and after a change to code that handles world positions, the damaged
-   table also after a change to the tracking.
-2. Run the unit tests, the full suite, `-FarPlanet` and `-DamagedTable` on the
-   final commit.
-3. Strike the answered Phase 11a points in the
-   [roadmap](2026-12-09-roadmap.md#open-points-that-belong-to-a-phase). Move
-   planning on a thread of its own to Phase 12.
-4. Have a fresh Opus reviewer read the whole phase.
-5. Ask Hendrik for the decisions below, one by one, and refresh this handoff.
+- **Done.** The unit tests, the full suite, `-FarPlanet` and `-DamagedTable`
+  passed on 23 December 2026, see the
+  [results](../Scrapyard-Implementation-Notes.md#phase-11a-closing). The
+  [working agreement](#working-agreement) says when the last two are run. The
+  answered points are struck in the
+  [roadmap](2026-12-09-roadmap.md#open-points-that-belong-to-a-phase), and
+  planning on a thread of its own moved to Phase 12.
+- **Left.** A fresh Opus review of the whole phase, then the decisions below,
+  asked one by one.
 
 ### Decisions for Hendrik at the close
 
@@ -517,6 +515,9 @@ Since 21 December 2026 commits need no separate approval. Commit small,
 complete steps on `master` as they pass their tests, code apart from
 documents, without attribution lines. Fix review findings in commits of
 their own. Report each finished task to Hendrik.
+Run the suite with `-FarPlanet` and with `-DamagedTable` at the end of each
+phase. Also run `-FarPlanet` before a release and after a change to code that
+handles world positions, and `-DamagedTable` after a change to the tracking.
 Keep unrelated changes separate. Write commit messages as
 [CLAUDE.md](../../CLAUDE.md#git-commits) describes. Push only on request.
 
@@ -540,8 +541,8 @@ review the whole phase and refresh the design, notes, roadmap and handoff.
 - **Evidence.** Keep `RESULT: passed`, both `ScrapyardTestResults.txt`
   reports with run IDs and matching timestamped Keen excerpts. Check
   both logs. Expect `NEXT` after the first save and `DONE` after reload.
-  The forced stop leaves graceful unload untested. Use a private log
-  sink for expected failures and assert by cluster ID. See the [runner notes](../Scrapyard-Implementation-Notes.md#running-the-tests).
+  The first session is killed. Only later ones are stopped gracefully and
+  have their unload checked. Use a private log sink for expected failures and assert by cluster ID. See the [runner notes](../Scrapyard-Implementation-Notes.md#running-the-tests).
 - **Player server.** Run `SY-Torch-Player` separately, without `-testplugin`.
   Never run both servers together. Verify the loopback bind before
   removing the temporary password. Confirm `127.0.0.1:27017`, mod load
