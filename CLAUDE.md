@@ -1,6 +1,9 @@
 # Scrapyard: how we work
 
-These rules also apply to the content repository, `../SY-Content`.
+These rules also apply to the content repository, called SY-Content here.
+Where it and the other folders outside this repository are is in
+`CLAUDE.local.md`, which git ignores. Give their names in committed files,
+not their paths.
 
 - **Opus leads and implements.** It writes the plan, defines the
   architecture, develops each task, runs the checks, fixes findings and
@@ -34,10 +37,9 @@ Opus owns the documents under `docs/`. While work is under way, the
 - Ask Hendrik one decision at a time, with a recommendation.
 - **Hendrik's approval is needed** for each upload to the Workshop (the
   exact package and target), for changes to example content and before
-  deleting anything in the work folders `../SY-*-Work`.
+  deleting anything in the work folders, `SY-*-Work`.
 - Leave `Reference Addons` and personal saves alone.
-- Push this repository and `../SY-Content` together, as they need each
-  other.
+- Push this repository and SY-Content together, as they need each other.
 - **Read [Testing.md](docs/Testing.md) before** running the in-game suite
   or a player server, or uploading. The suite replaces the test world, so
   run it only on `SY-Torch-DevServer`, and never run both servers at once.

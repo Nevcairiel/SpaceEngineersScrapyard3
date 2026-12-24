@@ -9,7 +9,7 @@ Phases 11 and 11a are closed, see their [handoff](plans/2026-12-15-phase-11-hand
 
 **State at the end of 24 December 2026.** Phase 12 is under way. Its part 1 is done and
 [part 2](#phase-12-part-2) comes next. Run `git status -sb` and `git log -6 --oneline` on
-`master`, here and in `..\SY-Content`.
+`master`, here and in SY-Content.
 
 - **Done.** Part 1 of Phase 12, the conversion: all 206 prefabs of the old mod stand as
   structures, and Hendrik has flown past them. After it, a `Yaw` on a structure was changed to
@@ -38,7 +38,7 @@ before a public release.
 
 ## Phase 12, part 2
 
-Write the plan in `..\SY-Content\docs\plans`. Opus reviews it, then Fable once, then
+Write the plan in `docs/plans` of SY-Content. Opus reviews it, then Fable once, then
 Hendrik approves it.
 
 - **Read first,** in the conversion's repository: the
@@ -52,7 +52,7 @@ Hendrik approves it.
   compose a site, with little for them to adjust by hand. The chances follow what the old mod
   meant, not what it did. No prefab is edited. The XML explains its choices in comments, as
   a complete example for later work.
-- **It touches both repositories.** The themes go into `..\SY-Content`. The content check here gets
+- **It touches both repositories.** The themes go into SY-Content. The content check here gets
   the two steps for themes that the design lists under *How it is checked*, as numbers 3 and 4.
   `tools/Check-Content.ps1` has only those for structures so far.
 - **The first task** tries in the game how pieces of track join on steps. The engine stays as it is
@@ -73,12 +73,12 @@ ids without the mod's prefix it takes one for a few pieces. The content is loose
 wrecks, so a run can show a new one that rolls or tips. Find the cause before accepting it. If
 only `accepted.txt` has changed, judge the results of the last run again instead of repeating it.
 
-- The last results are in `..\SY-Content\check\2026-12-24-pool-weight`, which git ignores: the
+- The last results are in `check/2026-12-24-pool-weight` of SY-Content, which git ignores: the
   content check and the suite, both passed. Compare the first run of part 2 with them.
 - `tools/compare_measures.py` compares the script's measures with those of the engine.
 
 **In Hendrik's game folder** are the saves `SY12 Pieces` and `SY12 Pieces turned`, which can
-go, and the junction `Mods\Scrapyard` to `..\SY-Content\Content`.
+go, and the junction `Mods\Scrapyard` to `Content` in SY-Content.
 
 ## Open player checks
 
@@ -113,8 +113,8 @@ are the main list. Besides them:
 
 ## Work folders
 
-The folders `..\SY-*-Work` hold evidence, clones, patches and logs that no commit has. **Ask Hendrik
-before deleting any.** In `..\SY-Phase11-Work` the copies of the repository were removed on
+The folders `SY-*-Work` hold evidence, clones, patches and logs that no commit has. **Ask Hendrik
+before deleting any.** In `SY-Phase11-Work` the copies of the repository were removed on
 22 December 2026. What no commit holds of them is in `CleanedCopies.zip` there, and `README.txt`
 explains it.
 
