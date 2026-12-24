@@ -75,7 +75,7 @@ Place = x y z or pasted GPS.
 
 ### Transient feedback
 
-The [MES chat handler](../../Reference%20Addons/MES/Data/Scripts/ModularEncountersSystems/Sync/ChatManager.cs#L215)
+The MES chat handler (`ChatManager.cs`, line 215)
 uses `MyVisualScriptLogicProvider.ShowNotification` with the player's
 identity, 5000 ms and white text. The installed game's default
 notification position is (0.5, 0.66), horizontally centered below the

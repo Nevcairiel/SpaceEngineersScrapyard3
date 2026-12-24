@@ -7853,7 +7853,7 @@ cases the build decides as before.
   cockpit that faces another way, the pin fits the saved prefab and there
   is no warning. Two linked grids of equal count, size and bounds can be
   taken for each other. None of the 369 prefabs in `mods` and
-  `Reference Addons` has such a pair.
+  the reference mods has such a pair.
 - With the fix disabled, stripped copies of Hangar #01 and Water Tower #01
   were 90 degrees off and the Feed Trough 180 (`facing-old.log`). Fence
   #01 has a `Yaw` and was right. `OriginalFrames` now requires the saved

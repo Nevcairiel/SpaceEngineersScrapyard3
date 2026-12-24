@@ -1,6 +1,3 @@
-# Reference mods (old Scrapyard core), kept locally for lookup only
-/Reference Addons/
-
 # build output
 bin/
 obj/
