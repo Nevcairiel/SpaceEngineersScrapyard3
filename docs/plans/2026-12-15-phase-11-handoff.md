@@ -1,7 +1,8 @@
 # Scrapyard handoff — Phases 11 to 12
 
-**24 December 2026 · Phase 12 is under way.** Its part 1 is done, and
-[part 2](#phase-12-part-2) comes next. Hendrik closed Phase 11a and
+**24 December 2026 · Phase 12 is under way.** Its part 1 is done. Next is
+the approved plan for [the weight of a pool in a pool](2026-12-24-pool-weight.md),
+then [part 2](#phase-12-part-2). Hendrik closed Phase 11a and
 [clearing trees](#clear-trees-at-a-site) on 23 December 2026.
 
 **Hendrik closed Phase 11** on 22 December 2026. The one-account checks,
@@ -33,10 +34,11 @@ Finished tasks and their evidence are in the
 
 **What comes next, in this order:**
 
-1. **The weight of a pool in a pool.** Hendrik has it planned in a session of its own, *Referenced
-   Pool default Weight*. Its plan is `docs/plans/2026-12-24-pool-weight.md`, not committed when this was
-   written. Look in the log and ask Hendrik how far it is. It comes before part 2, as the
-   themes build on the pools.
+1. **The weight of a pool in a pool.** A pool entry that names a pool and has no `Weight` is to
+   weigh what that pool's entries weigh together, not 1. The [plan](2026-12-24-pool-weight.md) is
+   approved: Opus and Fable reviewed it, then Hendrik approved it on 24 December 2026. Nothing of it is
+   built. Start with its task 1; it needs no further approval. It changes the engine and
+   the conversion. It comes before part 2, as the themes build on the pools.
 2. **The plan of part 2, the themes.** [Below](#phase-12-part-2) is what it starts from.
 3. Part 3, the engine questions, after part 2. The conversion's design lists them.
 
