@@ -1,7 +1,8 @@
-# Scrapyard handoff — Phases 11 and 11a
+# Scrapyard handoff — Phases 11 to 12
 
-**23 December 2026 · Hendrik closed Phase 11a** and
-[clearing trees](#clear-trees-at-a-site). Phase 12 has started.
+**24 December 2026 · Phase 12 is under way.** Its part 1 is done, and
+[part 2](#phase-12-part-2) comes next. Hendrik closed Phase 11a and
+[clearing trees](#clear-trees-at-a-site) on 23 December 2026.
 
 **Hendrik closed Phase 11** on 22 December 2026. The one-account checks,
 the final suite and the phase reviews are done. The two-player checks stay
@@ -12,32 +13,76 @@ Finished tasks and their evidence are in the
 
 ## Start here
 
-Run `git status -sb` and `git log -6 --oneline` on `master`.
+**State of 24 December 2026, before the holiday.** Run `git status -sb` and
+`git log -6 --oneline` on `master`, here and in `..\SY-Content`.
 
-- **Go on with** Phase 12, the conversion of today's content. It has a
-  repository of its own, `..\SY-Content`, with the
-  [design](https://github.com/Nevcairiel/SpaceEngineersScrapyard3Conversion/blob/master/docs/2026-12-23-conversion-design.md)
-  and the approved
-  [plan of part 1](https://github.com/Nevcairiel/SpaceEngineersScrapyard3Conversion/blob/master/docs/plans/2026-12-23-part-1-pieces.md).
-  Part 1 is done: Hendrik flew past the pieces, what they noted is corrected, and Fable
-  found nothing major in the whole of it. A `Yaw` on a structure now turns the piece
-  from the facing it has without it
+- **Done.** Part 1 of Phase 12, the conversion: all 206 prefabs of the old mod stand as
+  structures, and Hendrik has flown past them. After it, a `Yaw` on a structure was changed to
+  turn the piece from the facing it has without it
   ([plan](2026-12-24-structure-yaw.md), [result](../Scrapyard-Implementation-Notes.md#a-structures-yaw-24-december-2026)).
-  Next is part 2, the themes, which needs a plan. What Phase 11a leaves to the phase is on the
-  [roadmap](2026-12-09-roadmap.md#phases) under *Found in phase 11a*.
-  No server is running.
+  Fable reviewed both and found nothing major.
+- **Pushed** on 24 December 2026, both repositories, with everything up to the change of
+  `Yaw`. Push only when Hendrik asks. The content and the engine need each
+  other since then, so push them together.
+- **No server is running,** and nothing of this work is left half done.
 - **Builds.** The Unlisted test item has core `979c636`, the
   [closing build](../Scrapyard-Implementation-Notes.md#phase-11-closing) of
-  Phase 11. The newest code is `0de50c9`, not uploaded. Since `979c636` a player
+  Phase 11. Later code is not uploaded. Since `979c636` a player
   can notice two changes: the new default of 96 candidates, and that trees are
   cleared. For an author, `Yaw` on a structure has changed.
-- **Pushed** on 24 December 2026, both repositories, with everything up to the end
-  of part 1. The change of `Yaw` is not pushed. It goes to both together, as the
-  content and the engine need each other. Push only when Hendrik asks.
-- **Still open.** The [open player checks](#open-player-checks), most of which
-  need a second player, and the [welder subtype](#before-public-release)
-  before a public release.
-- **Rules.** Follow the [working agreement](#working-agreement).
+
+**What comes next, in this order:**
+
+1. **The weight of a pool in a pool.** Hendrik has it planned in a session of its own, *Referenced
+   Pool default Weight*. Its plan is `docs/plans/2026-12-24-pool-weight.md`, not committed when this was
+   written. Look in the log and ask Hendrik how far it is. It comes before part 2, as the
+   themes build on the pools.
+2. **The plan of part 2, the themes.** [Below](#phase-12-part-2) is what it starts from.
+3. Part 3, the engine questions, after part 2. The conversion's design lists them.
+
+**Still open besides:** the [open player checks](#open-player-checks), most of which
+need a second player, and the [welder subtype](#before-public-release)
+before a public release. Follow the [working agreement](#working-agreement).
+
+## Phase 12, part 2
+
+Write the plan in `..\SY-Content\docs\plans`. Opus reviews it, then Fable once, then
+Hendrik approves it.
+
+- **Read first,** in the conversion's repository: the
+  [design](https://github.com/Nevcairiel/SpaceEngineersScrapyard3Conversion/blob/master/docs/2026-12-23-conversion-design.md)
+  (*Part 2: the themes*, *How it is checked*), then
+  [what the check found](https://github.com/Nevcairiel/SpaceEngineersScrapyard3Conversion/blob/master/docs/pieces.md)
+  (*For part 2*). The
+  [plan of part 1](https://github.com/Nevcairiel/SpaceEngineersScrapyard3Conversion/blob/master/docs/plans/2026-12-23-part-1-pieces.md)
+  shows the form.
+- **What Hendrik wants of the themes.** A balance between a faithful conversion and the new ways to
+  compose a site, with little for them to adjust by hand. The chances follow what the old mod
+  meant, not what it did. No prefab is edited. The XML explains its choices in comments, as
+  a complete example for later work.
+- **The first task** tries in the game how pieces of track join on steps. The engine stays as it is
+  there: Hendrik chose steps and gaps over an extension of lines.
+- **The XML is the source now.** Edit `Content` by hand. `tools/convert.py` is kept for
+  reference and would overwrite that. One of its tests holds the files to what it writes, so
+  the plan must say what becomes of it.
+- **Set a `Yaw` before the slots.** Slots, `Pivot` and `Footprint` are read in the piece's frame after
+  its `Yaw`. Changing the `Yaw` later moves them against the blocks.
+- **Rail Bridge 1A and 1B** need a `Pivot`, and the 24 lines "no themes yet" come out of
+  `tools/accepted.txt`.
+- **At its end** Hendrik makes a tour of every theme.
+
+**Checks.** `tools/Check-Content.ps1` takes about 9 minutes for the whole mod. With `-Only` and
+ids without the mod's prefix it takes one for a few pieces. The content is loose
+wrecks, so a run can show a new one that rolls or tips. Find the cause before accepting it. If
+only `accepted.txt` has changed, judge the results of the last run again instead of repeating it.
+
+- The last results are in `..\SY-Content\check\2026-12-24`, which git ignores: the content check
+  before and after the change of `Yaw`, and the suite. The one after it reads `failed`
+  for the workbench of Shed Small #03, which was accepted afterwards.
+- `tools/compare_measures.py` compares the script's measures with those of the engine.
+
+**In Hendrik's game folder** are the saves `SY12 Pieces` and `SY12 Pieces turned`, which can
+go, and the junction `Mods\Scrapyard` to `..\SY-Content\Content`.
 
 ## Clear trees at a site
 
@@ -543,6 +588,10 @@ movement and first-person visibility without a conflicting vanilla
 animation controller override. Cover saved inventory and toolbar
 migration, admin visibility and both mod load orders. This is separate
 from Step 4. No rename is planned yet.
+
+Whether `Scrapyard.xsd` is hosted on the web, so that content mods need no copy, is decided in
+the later pass on publishing and documentation. Hendrik wants nothing done about it
+until then.
 
 ## Working agreement
 
