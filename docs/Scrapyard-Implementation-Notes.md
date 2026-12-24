@@ -9135,3 +9135,25 @@ The finding was the workbench of Shed Small #03, which tipped over. Only marker 
 shed has no `Yaw` and its measure is the same as before. Alone, it tipped in one of four runs. It was
 then accepted in the conversion (`023ed1e`), and the results of the check were judged again with that
 list: nothing is left. The check was not run again, as neither engine nor content had changed.
+
+### The weight of a pool in a pool (24 December 2026)
+
+An entry that names a pool and has no `Weight` weighs what that pool's entries weigh together, plus its
+`NothingWeight` unless a piece must be given (`a84835f`, [plan](plans/2026-12-24-pool-weight.md)).
+Until then it weighed 1, and the conversion had three sums worked out by hand.
+
+- **Worked out at the draw,** by `PoolPick.WeightOf`, as it depends on the planet and on whether a piece
+  must be given. `PoolEntry.Weight` stays 1 where none is written, so the content checks that ask for
+  a weight above 0 are as before.
+- **`/sy show pool`** has no planet, so its sum counts every entry and the `NothingWeight`.
+- **No odds change.** The example add-on's `Clutter` and the conversion's `Trains` write the 1 they
+  relied on. The conversion's vehicle pools share one scale (`3d60f8f`). The engine gives its three
+  pools in pools 16.5, 18.5 and 23.
+- **No recorded plan and no in-game expected file changed.** Messages, measures and places of the
+  content check are the same as on `cce433f`, byte for byte.
+
+| Run on `1425e52` | Result | Run ids |
+| --- | --- | --- |
+| Unit tests | 5423 passed, and 70 of the conversion | |
+| Full suite | 51 passed | `2026-12-24T08:41:01.7639424Z`, `2026-12-24T08:46:08.7538263Z` |
+| Content check of the conversion (`d9f5052`) | Passed | `2026-12-24T08:47:14.8720330Z` |
