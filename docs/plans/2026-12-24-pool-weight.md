@@ -1,7 +1,9 @@
 # A pool in a pool weighs what is in it: Implementation Plan
 
 **24 December 2026 · Requested and approved by Hendrik, with the new
-default. Not started.** To be done before part 2 of the
+default. Done the same day,** see the
+[result](../Scrapyard-Implementation-Notes.md#the-weight-of-a-pool-in-a-pool-24-december-2026).
+It came before part 2 of the
 [conversion](https://github.com/Nevcairiel/SpaceEngineersScrapyard3Conversion/blob/master/docs/2026-12-23-conversion-design.md).
 Opus implements it task by task (superpowers:executing-plans); reviews
 follow [CLAUDE.md](../../CLAUDE.md#reviews).
@@ -100,7 +102,7 @@ Task 1 has a test for each.
   entry without a written weight. `PlanContent.Entry` sets
   `ExplicitWeight = true`, so the tests that use it keep their meaning.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 `PoolPickTests`, with a structure `D` added. `U` is `Unweighted`, `A 2` an
 `Entry` with that weight, `n` the `NothingWeight`; planets are `EarthLike` unless named:
@@ -137,7 +139,7 @@ Moon only; `Outer` with `<Entry Ref="Inner" />` shows
 `EditorSchemaTests`, beside the other help texts: that of `Pool_Entry`,
 `Weight` contains "For a pool, the sum of its entries' weights and its NothingWeight."
 
-- [ ] **Step 2: Run them and see them fail**
+- [x] **Step 2: Run them and see them fail**
 
 First make `ExplicitWeight` public, add `Unweighted`, and add `WeightOf`
 returning `entry.Weight`, so that it compiles.
@@ -147,7 +149,7 @@ Expected: the new tests fail. Those that hold already and only guard the
 result are `AWrittenWeightIsThatOfTheWholePool`, `PoolWithReferences`,
 `ASummedWeightTakesNoDrawOfItsOwn` and the assertion on the example add-on.
 
-- [ ] **Step 3: Implement it**
+- [x] **Step 3: Implement it**
 
 - `WeightOf` takes the place of `MayBeDrawn`: 0 if the weight is 0, a
   condition fails or the target can't give; the written weight, or 1 for a
@@ -170,7 +172,7 @@ result are `AWrittenWeightIsThatOfTheWholePool`, `PoolWithReferences`,
   comment: a pool without a `Weight` weighs what its entries weigh together,
   here 3; with 1 it comes as often as the dumpster.
 
-- [ ] **Step 4: Regenerate and look at every difference**
+- [x] **Step 4: Regenerate and look at every difference**
 
 Run: `dotnet run --project projects/ContentSchema -- --write`, then the
 tests, and copy the `*.Actual.txt` of the two expected files over them.
@@ -178,13 +180,13 @@ Expected: both only gain `ExplicitWeight` lines under each `PoolEntry`. The
 schemas differ in the text on `Weight` of an entry only. `Planning/Recorded`
 and `Reports/Expected` don't change.
 
-- [ ] **Step 5: Run everything**
+- [x] **Step 5: Run everything**
 
 Run: `dotnet test Scrapyard.sln` and
 `dotnet run --project projects/ContentSchema -- --check`
 Expected: all pass, both schemas verified.
 
-- [ ] **Step 6: Commit the code, then the documents**
+- [x] **Step 6: Commit the code, then the documents**
 
 `feat(spawning)!: weigh a pool in a pool by its entries`, with the footer
 `BREAKING CHANGE: A pool entry that names a pool and has no Weight weighs
@@ -223,7 +225,7 @@ what the script writes, so the script changes with them.
 | `Trains` | The seven sets of track | 1, not written | 1, written |
 | | `RailBenches` | 4 | 4 |
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 - `shares` in `test_convert.py` follows the new rule: an entry without a
   `Weight` that names a pool weighs that pool's entries plus its `NothingWeight`.
@@ -240,7 +242,7 @@ Expected: three tests fail. The changed one; the one on what the script
 writes, as the example mod's schema changed in task 1; and `test_odds`, for
 `Trains` only, whose sets have no `Weight` yet. All others pass.
 
-- [ ] **Step 2: Change the script**
+- [x] **Step 2: Change the script**
 
 - What weighs 1 in a pool with pieces of its own is what weighs 1 in the
   pool it holds, down to the innermost. The entry for a held pool gets no `Weight`.
@@ -260,25 +262,25 @@ writes, as the example mod's schema changed in task 1; and `test_odds`, for
   - The manifest, after "the most common value in a pool is 1": "A pool
     in a pool shares its scale with the one that holds it."
 
-- [ ] **Step 3: Write the content and look at every difference**
+- [x] **Step 3: Write the content and look at every difference**
 
 Run the script as the README says. `git diff Content` shows only the
 weights of the table, the comments and the schema. The tests pass.
 
-- [ ] **Step 4: Commit the script with the content, then the document**
+- [x] **Step 4: Commit the script with the content, then the document**
 
 `feat(content): let a pool in a pool weigh what is in it`; `docs(content)`.
 
 ### Task 3: In the game
 
-- [ ] The engine's own numbers: a throwaway program in the scratchpad loads
+- [x] The engine's own numbers: a throwaway program in the scratchpad loads
   the conversion with the engine and prints `WeightOf`, planet null, for the
   three entries. Expected: 16.5, 18.5 and 23.
-- [ ] The full suite: `powershell -File tools/Run-Tests.ps1 -TimeoutSeconds 590`.
+- [x] The full suite: `powershell -File tools/Run-Tests.ps1 -TimeoutSeconds 590`.
   Expected: `RESULT: passed`, with no expected file changed.
-- [ ] The full content check of the conversion with `tools/Check-Content.ps1`
+- [x] The full content check of the conversion with `tools/Check-Content.ps1`
   and the committed `accepted.txt`. Expected: `RESULT: passed`, no new warning.
-- [ ] Note the result and the run ids in the implementation notes and the
+- [x] Note the result and the run ids in the implementation notes and the
   handoff, whose *Start here* then goes on to the plan of part 2.
 
 Then one Opus review over the three tasks and the closing Fable review of

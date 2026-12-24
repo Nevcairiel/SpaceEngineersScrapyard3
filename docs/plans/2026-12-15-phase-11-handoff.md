@@ -1,8 +1,7 @@
 # Scrapyard handoff — Phases 11 to 12
 
-**24 December 2026 · Phase 12 is under way.** Its part 1 is done. Next is
-the approved plan for [the weight of a pool in a pool](2026-12-24-pool-weight.md),
-then [part 2](#phase-12-part-2). Hendrik closed Phase 11a and
+**24 December 2026 · Phase 12 is under way.** Its part 1 is done, and
+[part 2](#phase-12-part-2) comes next. Hendrik closed Phase 11a and
 [clearing trees](#clear-trees-at-a-site) on 23 December 2026.
 
 **Hendrik closed Phase 11** on 22 December 2026. The one-account checks,
@@ -22,25 +21,25 @@ Finished tasks and their evidence are in the
   turn the piece from the facing it has without it
   ([plan](2026-12-24-structure-yaw.md), [result](../Scrapyard-Implementation-Notes.md#a-structures-yaw-24-december-2026)).
   Fable reviewed both and found nothing major.
+- **Done since:** a pool entry that names a pool and has no `Weight` weighs what that pool's
+  entries weigh together, no longer 1
+  ([plan](2026-12-24-pool-weight.md), [result](../Scrapyard-Implementation-Notes.md#the-weight-of-a-pool-in-a-pool-24-december-2026)).
+  Opus and Fable reviewed it without a finding. No odds changed. The evidence is in
+  `..\SY-Content\check\2026-12-24-pool-weight`.
 - **Pushed** on 24 December 2026, both repositories, with everything up to the change of
-  `Yaw`. Push only when Hendrik asks. The content and the engine need each
-  other since then, so push them together.
+  `Yaw`. The weight of a pool in a pool is not pushed in either. Push only when Hendrik asks.
+  The content and the engine need each other, so push them together.
 - **No server is running,** and nothing of this work is left half done.
 - **Builds.** The Unlisted test item has core `979c636`, the
   [closing build](../Scrapyard-Implementation-Notes.md#phase-11-closing) of
   Phase 11. Later code is not uploaded. Since `979c636` a player
   can notice two changes: the new default of 96 candidates, and that trees are
-  cleared. For an author, `Yaw` on a structure has changed.
+  cleared. For an author, `Yaw` on a structure and the weight of a pool in a pool have changed.
 
 **What comes next, in this order:**
 
-1. **The weight of a pool in a pool.** A pool entry that names a pool and has no `Weight` is to
-   weigh what that pool's entries weigh together, not 1. The [plan](2026-12-24-pool-weight.md) is
-   approved: Opus and Fable reviewed it, then Hendrik approved it on 24 December 2026. Nothing of it is
-   built. Start with its task 1; it needs no further approval. It changes the engine and
-   the conversion. It comes before part 2, as the themes build on the pools.
-2. **The plan of part 2, the themes.** [Below](#phase-12-part-2) is what it starts from.
-3. Part 3, the engine questions, after part 2. The conversion's design lists them.
+1. **The plan of part 2, the themes.** [Below](#phase-12-part-2) is what it starts from.
+2. Part 3, the engine questions, after part 2. The conversion's design lists them.
 
 **Still open besides:** the [open player checks](#open-player-checks), most of which
 need a second player, and the [welder subtype](#before-public-release)
@@ -67,6 +66,8 @@ Hendrik approves it.
 - **The XML is the source now.** Edit `Content` by hand. `tools/convert.py` is kept for
   reference and would overwrite that. One of its tests holds the files to what it writes, so
   the plan must say what becomes of it.
+- **A pool in a pool** weighs what is in it, unless it has a `Weight`. Pools that are to be equally
+  common need `Weight="1"` each.
 - **Set a `Yaw` before the slots.** Slots, `Pivot` and `Footprint` are read in the piece's frame after
   its `Yaw`. Changing the `Yaw` later moves them against the blocks.
 - **Rail Bridge 1A and 1B** need a `Pivot`, and the 24 lines "no themes yet" come out of
