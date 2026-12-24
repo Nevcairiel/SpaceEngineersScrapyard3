@@ -77,8 +77,8 @@ only `accepted.txt` has changed, judge the results of the last run again instead
   content check and the suite, both passed. Compare the first run of part 2 with them.
 - `tools/compare_measures.py` compares the script's measures with those of the engine.
 
-**In Hendrik's game folder** are the saves `SY12 Pieces` and `SY12 Pieces turned`, which can
-go, and the junction `Mods\Scrapyard` to `Content` in SY-Content.
+**In Hendrik's game folder** is the junction `Mods\Scrapyard` to `Content` in SY-Content. Of the
+test saves only **SY11 Project Review Local** is left.
 
 ## Open player checks
 
