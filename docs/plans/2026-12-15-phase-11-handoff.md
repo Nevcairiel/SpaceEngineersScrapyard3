@@ -13,7 +13,7 @@ Finished tasks and their evidence are in the
 
 ## Start here
 
-**State of 24 December 2026, before the holiday.** Run `git status -sb` and
+**State at the end of 24 December 2026.** Run `git status -sb` and
 `git log -6 --oneline` on `master`, here and in `..\SY-Content`.
 
 - **Done.** Part 1 of Phase 12, the conversion: all 206 prefabs of the old mod stand as
@@ -26,9 +26,8 @@ Finished tasks and their evidence are in the
   ([plan](2026-12-24-pool-weight.md), [result](../Scrapyard-Implementation-Notes.md#the-weight-of-a-pool-in-a-pool-24-december-2026)).
   Opus and Fable reviewed it without a finding. No odds changed. The evidence is in
   `..\SY-Content\check\2026-12-24-pool-weight`.
-- **Pushed** on 24 December 2026, both repositories, with everything up to the change of
-  `Yaw`. The weight of a pool in a pool is not pushed in either. Push only when Hendrik asks.
-  The content and the engine need each other, so push them together.
+- **Pushed** on 24 December 2026, both repositories, with everything up to this state. Push
+  only when Hendrik asks. The content and the engine need each other, so push them together.
 - **No server is running,** and nothing of this work is left half done.
 - **Builds.** The Unlisted test item has core `979c636`, the
   [closing build](../Scrapyard-Implementation-Notes.md#phase-11-closing) of
@@ -38,7 +37,8 @@ Finished tasks and their evidence are in the
 
 **What comes next, in this order:**
 
-1. **The plan of part 2, the themes.** [Below](#phase-12-part-2) is what it starts from.
+1. **The plan of part 2, the themes.** Nothing of it is written yet. [Below](#phase-12-part-2) is
+   what it starts from.
 2. Part 3, the engine questions, after part 2. The conversion's design lists them.
 
 **Still open besides:** the [open player checks](#open-player-checks), most of which
@@ -61,6 +61,9 @@ Hendrik approves it.
   compose a site, with little for them to adjust by hand. The chances follow what the old mod
   meant, not what it did. No prefab is edited. The XML explains its choices in comments, as
   a complete example for later work.
+- **It touches both repositories.** The themes go into `..\SY-Content`. The content check here gets
+  the two steps for themes that the design lists under *How it is checked*, as numbers 3 and 4.
+  `tools/Check-Content.ps1` has only those for structures so far.
 - **The first task** tries in the game how pieces of track join on steps. The engine stays as it is
   there: Hendrik chose steps and gaps over an extension of lines.
 - **The XML is the source now.** Edit `Content` by hand. `tools/convert.py` is kept for
@@ -79,9 +82,8 @@ ids without the mod's prefix it takes one for a few pieces. The content is loose
 wrecks, so a run can show a new one that rolls or tips. Find the cause before accepting it. If
 only `accepted.txt` has changed, judge the results of the last run again instead of repeating it.
 
-- The last results are in `..\SY-Content\check\2026-12-24`, which git ignores: the content check
-  before and after the change of `Yaw`, and the suite. The one after it reads `failed`
-  for the workbench of Shed Small #03, which was accepted afterwards.
+- The last results are in `..\SY-Content\check\2026-12-24-pool-weight`, which git ignores: the
+  content check and the suite, both passed. Compare the first run of part 2 with them.
 - `tools/compare_measures.py` compares the script's measures with those of the engine.
 
 **In Hendrik's game folder** are the saves `SY12 Pieces` and `SY12 Pieces turned`, which can
