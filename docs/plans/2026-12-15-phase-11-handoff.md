@@ -31,9 +31,9 @@ Run `git status -sb` and `git log -6 --oneline` on `master`.
   Phase 11. The newest code is `0de50c9`, not uploaded. Since `979c636` a player
   can notice two changes: the new default of 96 candidates, and that trees are
   cleared. For an author, `Yaw` on a structure has changed.
-- **Pushed** on 23 December 2026, with everything up to the close of the tree
-  clearing. The work on Phase 12 is not pushed, in either repository. Push only
-  when Hendrik asks.
+- **Pushed** on 24 December 2026, both repositories, with everything up to the end
+  of part 1. The change of `Yaw` is not pushed. It goes to both together, as the
+  content and the engine need each other. Push only when Hendrik asks.
 - **Still open.** The [open player checks](#open-player-checks), most of which
   need a second player, and the [welder subtype](#before-public-release)
   before a public release.
