@@ -17,15 +17,15 @@
 - **Astra reviews only when Hendrik asks for it.** Do not start Astra on
   your own.
 - **Hendrik approves plans.** Commit the reviewed and approved plan before
-  implementation.
+  implementation, in one commit with the handoff's change of what is next.
 - **Opus commits as it sees fit.** Prefer small, frequent commits on
   `master`, each one complete and with its unit tests passing. They need
   no separate approval. Use no attribution lines. Push only when Hendrik
   asks.
 
-Keep code and documents in separate commits. Report each finished task
-to Hendrik with its commits and test results. Opus owns the documents
-under `docs/`. See the [current handoff](docs/plans/2026-12-15-phase-11-handoff.md#working-agreement)
+Report each finished task to Hendrik with its commits and test results.
+Opus owns the documents under `docs/`. See the
+[current handoff](docs/plans/2026-12-15-phase-11-handoff.md#working-agreement)
 for the remaining working and testing rules.
 
 ## Reviews
@@ -44,6 +44,17 @@ for the remaining working and testing rules.
   opinion of them.
 - Start Opus and Fable reviewers as the `reviewer` agent in
   `.claude/agents`. It uses Opus; pass `fable` as the model for Fable.
+
+## Documents
+
+- **What describes a change goes into the commit of that change:** the
+  design, the author guide and the notes on how it works.
+- **One closing `docs` commit per plan,** after its last review. It has
+  the results with their run ids, the outcome of the reviews, the plan's
+  status and the handoff. Don't commit them one by one before that,
+  unless the work stops halfway and the next session needs them.
+- **The handoff leaves out what git shows,** such as what is pushed or
+  how many commits wait. Change it when the next step changes.
 
 ## Git commits
 
@@ -72,8 +83,9 @@ history do not follow this format; do not copy their style.
   no full stop. Keep the whole subject line within 72 characters.
 - Explain why in the body, wrapped at 72 characters. Leave the body out
   only when the subject says everything.
-- Make one logical change per commit and split unrelated changes. Check
-  `git status` and `git diff` first, and stage only what belongs.
+- Make one logical change per commit and split unrelated changes. The
+  documents that describe a change are part of it and take its type.
+  Check `git status` and `git diff` first, and stage only what belongs.
 - Mark a breaking change with `!` and explain it in a `BREAKING CHANGE:`
   footer. Breaking means existing saves, configs or content definitions
   stop working.

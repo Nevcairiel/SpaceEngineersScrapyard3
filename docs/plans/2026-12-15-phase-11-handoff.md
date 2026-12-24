@@ -26,8 +26,8 @@ Finished tasks and their evidence are in the
   ([plan](2026-12-24-pool-weight.md), [result](../Scrapyard-Implementation-Notes.md#the-weight-of-a-pool-in-a-pool-24-december-2026)).
   Opus and Fable reviewed it without a finding. No odds changed. The evidence is in
   `..\SY-Content\check\2026-12-24-pool-weight`.
-- **Pushed** on 24 December 2026, both repositories, with everything up to this state. Push
-  only when Hendrik asks. The content and the engine need each other, so push them together.
+- **Push** only when Hendrik asks, and both repositories together, as the content and the engine
+  need each other.
 - **No server is running,** and nothing of this work is left half done.
 - **Builds.** The Unlisted test item has core `979c636`, the
   [closing build](../Scrapyard-Implementation-Notes.md#phase-11-closing) of
@@ -605,9 +605,10 @@ reviews, and [how reviews work](../../CLAUDE.md#reviews).
 Ask Hendrik one decision at a time with a recommendation.
 Obtain approval for the reviewed plan and commit it before implementation.
 Since 21 December 2026 commits need no separate approval. Commit small,
-complete steps on `master` as they pass their tests, code apart from
-documents, without attribution lines. Fix review findings in commits of
-their own. Report each finished task to Hendrik.
+complete steps on `master` as they pass their tests, each with the
+[documents](../../CLAUDE.md#documents) that describe it, without attribution
+lines. Fix review findings in commits of their own. Report each finished
+task to Hendrik.
 Run the suite with `-FarPlanet` and with `-DamagedTable` at the end of each
 phase. Also run `-FarPlanet` before a release and after a change to code that
 handles world positions, and `-DamagedTable` after a change to the tracking.
