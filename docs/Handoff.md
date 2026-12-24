@@ -113,10 +113,13 @@ are the main list. Besides them:
 
 ## Work folders
 
-The folders `SY-*-Work` hold evidence, clones, patches and logs that no commit has. **Ask Hendrik
-before deleting any.** In `SY-Phase11-Work` the copies of the repository were removed on
-22 December 2026. What no commit holds of them is in `CleanedCopies.zip` there, and `README.txt`
-explains it.
+The folders `SY-*-Work` hold evidence, patches and logs that no commit has. **Ask Hendrik before
+deleting any.** The copies of the repository in them were removed. What no commit holds of
+them is in the `CleanedCopies` archives there, and each `README.txt` explains it.
+
+The evidence can go with the clean-up of the documents after Phase 12. Two things in it are still
+needed: `Task7\site-search.patch` in `SY-Phase11a-Work`, and `Publisher` in `SY-Phase10-Work`,
+the tool for uploads to the Workshop.
 
 ## Before public release
 
