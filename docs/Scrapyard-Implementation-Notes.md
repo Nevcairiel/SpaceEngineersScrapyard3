@@ -749,7 +749,9 @@ the old mod's content is open (roadmap).
   - A pool pick draws one `NextDouble` per pool it passes through, also when only one entry
     is left, and none for a pool with nothing to draw from. The entries count in list order
     with "nothing" last, weights summed as doubles; a draw that falls past the end through
-    rounding gives the last entry.
+    rounding gives the last entry. An entry without a `Weight` that names a pool counts with
+    the sum over that pool (`PoolPick.WeightOf`), its `NothingWeight` last. Working it out
+    draws nothing.
   - *Plan* (`PlanJob`, a generator from the plan seed): the anchor's heading per try;
     Scatter per try the start on the parent's middle line, the direction, the gap, then
     the heading if it is random; a line's first piece by `Offset` its heading if it is

@@ -68,6 +68,13 @@ XSD 1.0 allows some combinations the loader rejects.
 - An `Entry` with `Ref` cannot carry prefab settings. Put them on
   the structure itself. Even `Loot=""` drops a reference entry.
   On an inline prefab, empty `Loot` or `Processing` clears inheritance.
+- An `Entry` that names a pool and has no `Weight` weighs what that
+  pool's entries weigh together, plus its `NothingWeight`. Each piece
+  then comes as often as if it stood in the outer pool. A written
+  `Weight` counts for the pool as a whole. Write `Weight="1"` on each
+  of several sets that should be equally common, whatever their size.
+  An extension that adds a large pool to another mod's pool without a
+  `Weight` brings all of its weight along and can crowd out the rest.
 - A non-line anchor must never reach a pool with positive `NothingWeight`
   through entries with positive weight. The theme is rejected, or the
   offending entry is removed if a foreign pool extension introduced
@@ -513,6 +520,10 @@ Use `/sy show slot theme Farm anchor` for just its anchor. Numbered
 slots start at one and follow the surviving slots in the loaded world.
 Discarded slots can therefore change the numbers. A structure report
 also includes its child slots. Pool reports list weights and conditions.
+A weight marked `[sum of the pool]` belongs to a pool without a `Weight`.
+It counts every entry and the `NothingWeight`. Conditions that fail on a
+planet lower it there, and so does an anchor, which leaves out the
+`NothingWeight`.
 Quote IDs containing spaces and qualify ambiguous IDs with `Mod/Id`.
 
 The [Station example](../projects/ScrapyardUnitTests/Reports/Expected/Station.txt)

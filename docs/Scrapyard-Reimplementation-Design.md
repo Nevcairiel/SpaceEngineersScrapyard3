@@ -492,7 +492,8 @@ footprint. A piece can't stand where there is more than that.
   the terrain under its own footprint, by the ground height rule there.
 - Today's `Position.Y` values don't carry over; the one-time conversion (§11) recomputes them.
 
-**Pool.** A weighted list of entries, each with a `Weight` (default 1). An entry is one of:
+**Pool.** A weighted list of entries, each with a `Weight` (default 1 for a structure, for a
+pool see below). An entry is one of:
 - **A reference** (`Ref`) to a structure or another pool.
 - **An inline structure** (`Prefab` plus any structure setting, including its own slots). It
   defines the structure on the spot, so a prefab used in one pool is written once, not as a
@@ -509,6 +510,13 @@ That replaces dummy grids. The odds are exactly the weights, and repeating an en
 validation warning. An entry can carry its own `Conditions` (§4.3), so one pool can offer
 different pieces on different planets. Entries whose conditions don't hold are taken out before
 the pick. If that leaves an anchor's pool with no entry, the theme isn't eligible there.
+
+An entry that names a pool and has no `Weight` weighs what that pool's entries weigh together,
+at every level, plus its `NothingWeight`. Its pieces then come as often as if they stood in
+the outer pool: beside a shed of weight 1, a pool of three cars of weight 1 weighs 3, so each
+of the four comes one time in four. With `Weight="1"` the cars together come as often as the
+shed. Only entries that can be drawn on the planet count, and no `NothingWeight` where a piece
+must be given. What another mod adds to the inner pool raises its weight.
 
 **Slot.** Something to place relative to a parent: the cluster anchor, or the structure that
 owns the slot.
