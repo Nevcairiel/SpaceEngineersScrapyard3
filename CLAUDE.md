@@ -37,7 +37,11 @@ Opus owns the documents under `docs/`. While work is under way, the
 - Ask Hendrik one decision at a time, with a recommendation.
 - **Hendrik's approval is needed** for each upload to the Workshop (the
   exact package and target), for changes to example content and before
-  deleting anything in the work folders, `SY-*-Work`.
+  deleting anything in the work folders.
+- **Work folders go into `Work`,** which is next to this repository. Make
+  a new one there for evidence, logs, patches and copies that no commit
+  holds, named after its phase or task. Older documents name these folders
+  as if they were directly next to the repository.
 - Leave personal saves alone.
 - Push this repository and SY-Content together, as they need each other.
 - **Read [Testing.md](docs/Testing.md) before** running the in-game suite

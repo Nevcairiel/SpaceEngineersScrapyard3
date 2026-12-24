@@ -8213,7 +8213,7 @@ Preserve player deposits and account for inventory event re-entry.
   only when a rule or the order of draws was meant to change. The in-game case does the
   same with `mods\ScrapyardTests\Expected\ClusterPlans.txt`.
 - The Mod SDK with VRageEditor is at `F:\Games\Steam\steamapps\common\SpaceEngineersModSDK`.
-- The unattended suite uses `D:\Modding\SpaceEngineers\SY-Torch-DevServer`.
+- The unattended suite uses `D:\Modding\SpaceEngineers\Scrapyard3\SY-Torch-DevServer`.
   The separate `SY-Torch-Player` instance is reserved for hands-on tests.
   See [Testing.md](Testing.md) before running either.
 - Confirmed in the game (2026-12-09): the script loader follows a directory junction inside a
@@ -8290,7 +8290,7 @@ Preserve player deposits and account for inventory event re-entry.
   in sequence. The final Phase 10 server run took 209 seconds including
   both starts. The script defaults to 590 seconds. Check `-ServerPath`
   or `SCRAPYARD_TORCH` before running. The fallback is
-  `D:\Modding\SpaceEngineers\SY-Torch-DevServer`. The script replaces
+  `D:\Modding\SpaceEngineers\Scrapyard3\SY-Torch-DevServer`. The script replaces
   `SYTest`. Never point it at the player server. `-SkipUnitTests` and
   `-SkipServer` are available for partial runs.
 - Exit code 0: all passed. 1: a unit test or in-game test failed. 2: the run itself failed.

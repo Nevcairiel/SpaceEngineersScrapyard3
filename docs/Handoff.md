@@ -113,7 +113,7 @@ are the main list. Besides them:
 
 ## Work folders
 
-The folders `SY-*-Work` hold evidence, patches and logs that no commit has. **Ask Hendrik before
+The folders in `Work` hold evidence, patches and logs that no commit has. **Ask Hendrik before
 deleting any.** The copies of the repository in them were removed. What no commit holds of
 them is in the `CleanedCopies` archives there, and each `README.txt` explains it.
 
