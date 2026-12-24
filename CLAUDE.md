@@ -38,7 +38,7 @@ Opus owns the documents under `docs/`. While work is under way, the
 - **Hendrik's approval is needed** for each upload to the Workshop (the
   exact package and target), for changes to example content and before
   deleting anything in the work folders, `SY-*-Work`.
-- Leave `Reference Addons` and personal saves alone.
+- Leave personal saves alone.
 - Push this repository and SY-Content together, as they need each other.
 - **Read [Testing.md](docs/Testing.md) before** running the in-game suite
   or a player server, or uploading. The suite replaces the test world, so
