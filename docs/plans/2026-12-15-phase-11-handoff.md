@@ -20,17 +20,17 @@ Run `git status -sb` and `git log -6 --oneline` on `master`.
   and the approved
   [plan of part 1](https://github.com/Nevcairiel/SpaceEngineersScrapyard3Conversion/blob/master/docs/plans/2026-12-23-part-1-pieces.md).
   Part 1 is done: Hendrik flew past the pieces, what they noted is corrected, and Fable
-  found nothing major in the whole of it. Next is a change of `Yaw` on a structure, which
-  Hendrik asked for on 24 December 2026: it is to turn the piece from the facing it would have
-  without it, not from the main grid's forward. It needs a short plan. Then part 2, the themes,
-  needs one. What Phase 11a leaves to the phase is on the
+  found nothing major in the whole of it. A `Yaw` on a structure now turns the piece
+  from the facing it has without it
+  ([plan](2026-12-24-structure-yaw.md), [result](../Scrapyard-Implementation-Notes.md#a-structures-yaw-24-december-2026)).
+  Next is part 2, the themes, which needs a plan. What Phase 11a leaves to the phase is on the
   [roadmap](2026-12-09-roadmap.md#phases) under *Found in phase 11a*.
   No server is running.
 - **Builds.** The Unlisted test item has core `979c636`, the
   [closing build](../Scrapyard-Implementation-Notes.md#phase-11-closing) of
-  Phase 11. The newest code is `6ca53a4`, not uploaded. Since `979c636` a player
+  Phase 11. The newest code is `0de50c9`, not uploaded. Since `979c636` a player
   can notice two changes: the new default of 96 candidates, and that trees are
-  cleared.
+  cleared. For an author, `Yaw` on a structure has changed.
 - **Pushed** on 23 December 2026, with everything up to the close of the tree
   clearing. The work on Phase 12 is not pushed, in either repository. Push only
   when Hendrik asks.

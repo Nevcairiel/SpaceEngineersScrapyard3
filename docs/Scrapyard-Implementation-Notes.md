@@ -9107,3 +9107,29 @@ The logs have no `Scrapyard: error:` line. The case found the same seven spots 1
 first session takes 295 s of the 590 s allowed, some 80 s of it for the case.
 
 The evidence is in `SY-ClearTrees-Work`.
+
+### A structure's Yaw (24 December 2026)
+
+A `Yaw` on a structure turns the piece from the facing it has without it (`0de50c9`,
+[plan](plans/2026-12-24-structure-yaw.md)). Until then it counted from the main grid's forward and
+dropped the facing of a cockpit or Remote Control.
+
+- **The definition keeps the angle,** and `PieceMeasurer` turns the facing it has found, about that
+  facing's up. `Up` and `Forward` stay null then. `Override` as a source means the two only.
+- **A copy that has lost its control** takes the saved facing, which has the turn in it, so it isn't
+  turned again. One that has changed otherwise too takes its grid's axes, turned by the `Yaw`,
+  and the difference is reported.
+- **Controls that disagree** still give their warning with a `Yaw`, as it counts from the first.
+- **No piece stands differently.** The engine's measures of all 206 converted pieces before and after
+  differ in the line `oriented by:` of the 42 with a `Yaw`, and in nothing else.
+
+| Run on `cce433f` | Result | Run ids |
+| --- | --- | --- |
+| Unit tests | 5410 passed | |
+| Full suite | 51 passed | `2026-12-24T00:01:01.3552817Z`, `2026-12-24T00:05:58.1842010Z` |
+| Content check of the conversion (`756b783`) | One finding not accepted | `2026-12-24T00:06:57.2218783Z` |
+
+The finding was the workbench of Shed Small #03, which tipped over. Only marker blocks held it. The
+shed has no `Yaw` and its measure is the same as before. Alone, it tipped in one of four runs. It was
+then accepted in the conversion (`023ed1e`), and the results of the check were judged again with that
+list: nothing is left. The check was not run again, as neither engine nor content had changed.
