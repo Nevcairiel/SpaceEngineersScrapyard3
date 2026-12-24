@@ -1,0 +1,40 @@
+# Testing Scrapyard
+
+Read this before running the in-game suite or a player server, and before an upload to the
+Workshop. How the runner works and what it checks is in the
+[notes](Scrapyard-Implementation-Notes.md#running-the-tests).
+
+## In-game suite
+
+- Use `powershell -File tools/Run-Tests.ps1 -TimeoutSeconds 590` only on `SY-Torch-DevServer`.
+  It replaces the world `SYTest`. Isolate storage and logs.
+- Register cases in `GameTestList` and [InGameCases.txt](../tools/InGameCases.txt).
+- Freeze sources during the run. Use the freshly built x64 test DLL. Project-level
+  `--no-build` can select a stale assembly.
+- Run the suite with `-FarPlanet` and with `-DamagedTable` at the end of each phase. Also run
+  `-FarPlanet` before a release and after a change to code that handles world positions, and
+  `-DamagedTable` after a change to the tracking.
+
+## Evidence
+
+- Keep `RESULT: passed`, both `ScrapyardTestResults.txt` reports with run IDs and matching
+  timestamped Keen excerpts. Check both logs.
+- Expect `NEXT` after the first save and `DONE` after reload. The first session is killed. Only
+  later ones are stopped gracefully and have their unload checked.
+- Use a private log sink for expected failures and assert by cluster ID.
+
+## Player server
+
+- Run `SY-Torch-Player` separately, without `-testplugin`. Never run both servers together.
+- Verify the loopback bind before removing the temporary password. Confirm `127.0.0.1:27017`,
+  mod load and effective admin after each start. Autosaves can lose promotion.
+- Give Hendrik the address and password requirement together. Prefer no password on loopback.
+  Keep Steam IDs private.
+- After disconnect and save completion, stop the server and verify the restored configuration.
+
+## Workshop
+
+- Follow the [upload procedure](plans/2026-12-13-phase-10-signals.md#workshop-access) and the
+  [test item registry](../tools/WorkshopTestItems.json).
+- Verify staged files and obtain approval for each exact package and target.
+- Check downloaded hashes on both sides. Test items may retain tested builds.

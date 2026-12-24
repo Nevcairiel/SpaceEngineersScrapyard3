@@ -2,7 +2,7 @@
 
 These notes distinguish findings from the installed game code, automated
 test results and player observations. For the tested baseline
-and next step, see the [current handoff](plans/2026-12-15-phase-11-handoff.md).
+and next step, see the [handoff](Handoff.md).
 The [design](Scrapyard-Reimplementation-Design.md)
 also includes proposals for later phases.
 
@@ -7367,7 +7367,7 @@ picks, support casts, packets or copies. It excluded game adapters,
 the server sweep and rendering. From the two- and eight-row limits,
 `HudPanel.Draw` submits at most 20 text calls and 20 rectangles across
 both panels per frame, including the ruler, accents and expiry line.
-This bound excludes world previews and alerts. See the [handoff](plans/2026-12-15-phase-11-handoff.md)
+This bound excludes world previews and alerts. See the [Phase 11 handoff](plans/2026-12-15-phase-11-handoff.md#task-16-results)
 for the subsequent offline and dedicated player results. Actual rendering
 cost remains open.
 
@@ -7685,7 +7685,7 @@ their targeted tests. All 1,617 focused tests passed after restoration.
 Hendrik reported an overall pass on **SY11 Loot Feedback Local**.
 There is no separate result for each checklist item or resolution.
 Independent guest privacy, replication, access changes, reconnect
-and rapid scrolling on a slow server remain [open](plans/2026-12-15-phase-11-handoff.md#open-player-checks).
+and rapid scrolling on a slow server remain [open](Handoff.md#open-player-checks).
 Access changes of a single player [passed](#phase-11-closing) in Task 16.
 
 ## Phase 11 review fixes
@@ -7733,7 +7733,7 @@ It attempts cleanup for Loot, Ground and Measure in order for the
 affected player, even if a service or its error handler throws.
 Tests injected failures and repeated cleanup. Live role changes of a
 single player [passed](#phase-11-closing) in Task 16. Those with a second
-player remain a [player check](plans/2026-12-15-phase-11-handoff.md#open-player-checks).
+player remain a [player check](Handoff.md#open-player-checks).
 
 ### Review fix evidence
 
@@ -8111,13 +8111,86 @@ those of `979c636`. The unit tests are those of `d0de1b9`.
 - **Skipped.** Hendrik dropped the in-game check of a copy against an arriving
   report. Unit tests cover the order.
 - **Open.** The [two-player checks](plans/2026-12-21-phase-11-task-16-acceptance.md#two-player-checks),
-  the other [player checks](plans/2026-12-15-phase-11-handoff.md#open-player-checks)
-  and the [welder subtype](plans/2026-12-15-phase-11-handoff.md#before-public-release)
+  the other [player checks](Handoff.md#open-player-checks)
+  and the [welder subtype](Handoff.md#before-public-release)
   before a public release. The [backlog](plans/2026-12-09-roadmap.md#post-release-backlog)
   holds the processing preview (Task 15) and parked rovers in Ground.
 
 Each result with its evidence folder is in the
-[handoff](plans/2026-12-15-phase-11-handoff.md#task-16-results).
+[Phase 11 handoff](plans/2026-12-15-phase-11-handoff.md#task-16-results).
+
+## Authoring tool decisions
+
+- Use one reusable native `HudPanel` for a compact tool strip and a
+  separate details panel at the upper right of the camera viewport.
+  Keep Text HUD API out of the dependencies. The parent persists while valid.
+  The sand-colored line tracks the existing 1,200-tick Measured lifetime.
+- Reload cycles Measure → Loot → Ground. In Measure, left-click
+  acts and right-click switches Parent and Measure. With a parent set,
+  Shift + right-click cycles Auto, Fixed and Ground. A new parent resets
+  placement to Auto. Shift + left-click repeats the pick with the
+  definition on show, on the same build only. Without one it is a plain
+  click. This [replaces](plans/2026-12-22-phase-11-apply-suggested-frame.md#design)
+  the Task 12 rule that Shift never changes a left-click. Ground has [its own controls](plans/2026-12-21-phase-11-handoff-archive.md#step-4c--controls-and-hud).
+- Both Measure interfaces require an explicit parent. Never infer the parent
+  from support. A client checks equip state before handheld picks
+  and clipboard writes. The server independently checks session,
+  ownership and access. A parent request can finish silently after unequip.
+- Share measurement, previews and clipboard permission with chat.
+  Handheld results stay on the panels, including frame and Ground warnings.
+  Show handheld failures in the upper-right footer for 300 ticks. Typed commands
+  still reply privately. Say `Sent to clipboard`. Only a paste proves delivery.
+- In Loot, right-click cycles Inspect → Preview → Overlaps and left-click acts
+  on the aim. Inspect copies one `<Block ... />` selector. An empty subtype copies
+  the type alone and keeps **Matches every subtype of this type** visible until
+  the next Loot action, mode change or exit.
+- The wheel selects **Loot rules** for an untracked build. The first notch
+  reselects the last paste scan's key, even after that scan is gone. `/sy loot clear`
+  or a lost connection forgets it. An explicit choice wins on the same paste. A click
+  alone reuses a key only on the same live group. Tracked pieces always use their
+  effective rules. Typed previews of pastes need a named set. Only a click after the
+  final choice is drawn can scan it.
+- Preview shows eligibility and never rolls loot or changes inventories. Overlaps
+  filters the same scan. A visible result stays live and is cleared after 3,600
+  updates hidden. Edits and lost access invalidate it. See the
+  [Task 14 decisions](plans/2026-12-21-phase-11-handoff-archive.md#task-14-decisions-and-commits).
+
+## Code and game constraints
+
+- **Selection.** Hosts call directly online and offline. Guests send a
+  camera ray. A definite grid hit suffices for measurement. Block tools
+  require the cell. Chat requires an explicit parent. [Tracked pieces](#phase-11-task-8a-static-measurement-references)
+  prefer a static measurement reference. Embedded groups in either role
+  give `MeasuredOnly` and owner advice. Only `Exportable` can yield XML.
+- **Live frames.** A name can suggest `as`. Only an explicit key or
+  Shift + left-click applies the definition. Read orientation before virtual removal, measure bounds
+  after it and survey the original blocks. A copy that lost its facing block
+  takes the [saved facing](#the-facing-of-a-copied-piece). See the [author guide](Content-XML.md#measure-an-original-build).
+  Preserve the selected parent and clipboard on inconclusive support. Static children
+  require Ground. Fixed preserves pose. Ground keeps horizontal offset
+  and yaw and recomputes pitch and roll.
+- **Task 13.** Separate [observed support](#phase-11-task-9a-irregular-support),
+  planned placement and physical clearance after settling. Any physical
+  floor can supply a hit. Only a continuous intact full-cube layer can
+  serve as a barrier. Keep the 100 mm clearance margin in view because
+  tread can extend 28.4 mm past the cylinder. [Wheel pivots](#task-10b-wheel-roll-and-placement)
+  ignore spin while the full box retains wheel corners. Different saved
+  and live rolls can shift ground pins on slopes. Physical slope replay
+  remains open. Fixed trials showed up to 507 mm of rebound.
+- **Shared systems.** See [session and placement](#creating-grids-design-61),
+  [tracking](#grid-ownership-and-tracking-design-51-8),
+  [persistence](#persistence-design-54-8),
+  [settings storage](#phase-11-task-3-world-storage),
+  [commands](#admin-commands-design-9)
+  and [signals](plans/2026-12-14-phase-11-task-5-live-signals.md).
+  Update generated help and parser tests together. XML changes require
+  examples, origins and both regenerated schemas.
+
+### Loot and processing
+
+Keep [prefab processing](plans/2026-12-13-phase-9-loot-and-datapads.md)
+separate from [live loot](#loot-design-7).
+Preserve player deposits and account for inventory event re-entry.
 
 ## Testing and tooling (design §13a)
 
@@ -8142,8 +8215,7 @@ Each result with its evidence folder is in the
 - The Mod SDK with VRageEditor is at `F:\Games\Steam\steamapps\common\SpaceEngineersModSDK`.
 - The unattended suite uses `D:\Modding\SpaceEngineers\SY-Torch-DevServer`.
   The separate `SY-Torch-Player` instance is reserved for hands-on tests.
-  See the [handoff](plans/2026-12-15-phase-11-handoff.md#evidence-and-player-testing)
-  before running either.
+  See [Testing.md](Testing.md) before running either.
 - Confirmed in the game (2026-12-09): the script loader follows a directory junction inside a
   mod's `Data\Scripts` folder. The testing mod links the core's source this way, and the game
   compiled both into one assembly, `ScrapyardTests_ScrapyardTests` (`<mod>_<script folder>`).

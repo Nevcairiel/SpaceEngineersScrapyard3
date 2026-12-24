@@ -1,7 +1,7 @@
 # Scrapyard rebuild without MES: design
 
 This design includes intended features for later phases. Phases 1 to 11 are
-done. The [current handoff](plans/2026-12-15-phase-11-handoff.md) records the
+done. The [handoff](Handoff.md) records the
 tested baseline and the [roadmap](plans/2026-12-09-roadmap.md#phases) lists
 the phases to come.
 

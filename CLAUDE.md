@@ -1,9 +1,11 @@
-# Scrapyard: how the work is divided
+# Scrapyard: how we work
 
-- **Opus 5.6 leads and implements.** It writes the plan, defines the
+These rules also apply to the content repository, `../SY-Content`.
+
+- **Opus leads and implements.** It writes the plan, defines the
   architecture, develops each task, runs the checks, fixes findings and
   keeps the documents up to date.
-- **Opus 5.6 is also the first-line reviewer.** Use a fresh Opus reviewer
+- **Opus is also the first-line reviewer.** Use a fresh Opus reviewer
   for each plan before implementation, each result after the developer's
   checks, the re-checks and the phase as a whole. What needs a review or
   a re-check of its own is under [Reviews](#reviews). The developer
@@ -24,9 +26,27 @@
   asks.
 
 Report each finished task to Hendrik with its commits and test results.
-Opus owns the documents under `docs/`. See the
-[current handoff](docs/plans/2026-12-15-phase-11-handoff.md#working-agreement)
-for the remaining working and testing rules.
+Opus owns the documents under `docs/`. While work is under way, the
+[handoff](docs/Handoff.md) has its state and the next step.
+
+## Working rules
+
+- Ask Hendrik one decision at a time, with a recommendation.
+- **Hendrik's approval is needed** for each upload to the Workshop (the
+  exact package and target), for changes to example content and before
+  deleting anything in the work folders `../SY-*-Work`.
+- Leave `Reference Addons` and personal saves alone.
+- Push this repository and `../SY-Content` together, as they need each
+  other.
+- **Read [Testing.md](docs/Testing.md) before** running the in-game suite
+  or a player server, or uploading. The suite replaces the test world, so
+  run it only on `SY-Torch-DevServer`, and never run both servers at once.
+- Keep pure C# 6 logic in `Engine` and game calls in `Game`. `Engine`
+  imports only `System`, `VRageMath` and `Scrapyard.Engine` namespaces.
+  Mod scripts use no reflection.
+- Verify APIs against the installed assemblies. In documents, tell apart
+  what was read in the source, tested automatically or seen by a player.
+- Line endings are LF.
 
 ## Reviews
 
@@ -37,6 +57,7 @@ for the remaining working and testing rules.
   missing or untested. **Minor:** everything else.
 - Fix critical and major findings, then have them re-checked. Fix minor
   ones only if cheap, without a re-check. List the rest in the report.
+  Fixes get commits of their own.
 - A re-check covers only the fixes and what they touch. If critical or
   major findings remain after two re-checks, bring them to Hendrik.
 - Documents and pure moves are reviewed with the next task.
@@ -53,8 +74,11 @@ for the remaining working and testing rules.
   the results with their run ids, the outcome of the reviews, the plan's
   status and the handoff. Don't commit them one by one before that,
   unless the work stops halfway and the next session needs them.
-- **The handoff leaves out what git shows,** such as what is pushed or
-  how many commits wait. Change it when the next step changes.
+- **The handoff holds only what is current:** the state, the next step and
+  open checks. It has no rules, no results of finished work and nothing
+  git shows, such as what is pushed. Change it when the next step changes.
+- **When a phase closes,** after its last review, refresh the design, notes
+  and roadmap, and take the phase out of the handoff.
 
 ## Git commits
 

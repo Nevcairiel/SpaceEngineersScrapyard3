@@ -1,93 +1,17 @@
-# Scrapyard handoff — Phases 11 to 12
+# Scrapyard handoff — Phases 11 and 11a
 
-**24 December 2026 · Phase 12 is under way.** Its part 1 is done, and
-[part 2](#phase-12-part-2) comes next. Hendrik closed Phase 11a and
-[clearing trees](#clear-trees-at-a-site) on 23 December 2026.
-
-**Hendrik closed Phase 11** on 22 December 2026. The one-account checks,
-the final suite and the phase reviews are done. The two-player checks stay
-open on a [list of their own](2026-12-21-phase-11-task-16-acceptance.md#two-player-checks).
-
-Finished tasks and their evidence are in the
-[archive](2026-12-21-phase-11-handoff-archive.md).
+**Closed.** The [handoff](../Handoff.md) has the current state and next step. This file keeps
+the results and decisions of Phase 11, closed by Hendrik on 22 December 2026, of Phase 11a and
+of clearing trees, both closed on 23 December 2026. Older sections are in the
+[archive](2026-12-21-phase-11-handoff-archive.md). Sections that moved say where to.
 
 ## Start here
 
-**State at the end of 24 December 2026.** Run `git status -sb` and
-`git log -6 --oneline` on `master`, here and in `..\SY-Content`.
-
-- **Done.** Part 1 of Phase 12, the conversion: all 206 prefabs of the old mod stand as
-  structures, and Hendrik has flown past them. After it, a `Yaw` on a structure was changed to
-  turn the piece from the facing it has without it
-  ([plan](2026-12-24-structure-yaw.md), [result](../Scrapyard-Implementation-Notes.md#a-structures-yaw-24-december-2026)).
-  Fable reviewed both and found nothing major.
-- **Done since:** a pool entry that names a pool and has no `Weight` weighs what that pool's
-  entries weigh together, no longer 1
-  ([plan](2026-12-24-pool-weight.md), [result](../Scrapyard-Implementation-Notes.md#the-weight-of-a-pool-in-a-pool-24-december-2026)).
-  Opus and Fable reviewed it without a finding. No odds changed. The evidence is in
-  `..\SY-Content\check\2026-12-24-pool-weight`.
-- **Push** only when Hendrik asks, and both repositories together, as the content and the engine
-  need each other.
-- **No server is running,** and nothing of this work is left half done.
-- **Builds.** The Unlisted test item has core `979c636`, the
-  [closing build](../Scrapyard-Implementation-Notes.md#phase-11-closing) of
-  Phase 11. Later code is not uploaded. Since `979c636` a player
-  can notice two changes: the new default of 96 candidates, and that trees are
-  cleared. For an author, `Yaw` on a structure and the weight of a pool in a pool have changed.
-
-**What comes next, in this order:**
-
-1. **The plan of part 2, the themes.** Nothing of it is written yet. [Below](#phase-12-part-2) is
-   what it starts from.
-2. Part 3, the engine questions, after part 2. The conversion's design lists them.
-
-**Still open besides:** the [open player checks](#open-player-checks), most of which
-need a second player, and the [welder subtype](#before-public-release)
-before a public release. Follow the [working agreement](#working-agreement).
+The current state and next step are in the [handoff](../Handoff.md#start-here).
 
 ## Phase 12, part 2
 
-Write the plan in `..\SY-Content\docs\plans`. Opus reviews it, then Fable once, then
-Hendrik approves it.
-
-- **Read first,** in the conversion's repository: the
-  [design](https://github.com/Nevcairiel/SpaceEngineersScrapyard3Conversion/blob/master/docs/2026-12-23-conversion-design.md)
-  (*Part 2: the themes*, *How it is checked*), then
-  [what the check found](https://github.com/Nevcairiel/SpaceEngineersScrapyard3Conversion/blob/master/docs/pieces.md)
-  (*For part 2*). The
-  [plan of part 1](https://github.com/Nevcairiel/SpaceEngineersScrapyard3Conversion/blob/master/docs/plans/2026-12-23-part-1-pieces.md)
-  shows the form.
-- **What Hendrik wants of the themes.** A balance between a faithful conversion and the new ways to
-  compose a site, with little for them to adjust by hand. The chances follow what the old mod
-  meant, not what it did. No prefab is edited. The XML explains its choices in comments, as
-  a complete example for later work.
-- **It touches both repositories.** The themes go into `..\SY-Content`. The content check here gets
-  the two steps for themes that the design lists under *How it is checked*, as numbers 3 and 4.
-  `tools/Check-Content.ps1` has only those for structures so far.
-- **The first task** tries in the game how pieces of track join on steps. The engine stays as it is
-  there: Hendrik chose steps and gaps over an extension of lines.
-- **The XML is the source now.** Edit `Content` by hand. `tools/convert.py` is kept for
-  reference and would overwrite that. One of its tests holds the files to what it writes, so
-  the plan must say what becomes of it.
-- **A pool in a pool** weighs what is in it, unless it has a `Weight`. Pools that are to be equally
-  common need `Weight="1"` each.
-- **Set a `Yaw` before the slots.** Slots, `Pivot` and `Footprint` are read in the piece's frame after
-  its `Yaw`. Changing the `Yaw` later moves them against the blocks.
-- **Rail Bridge 1A and 1B** need a `Pivot`, and the 24 lines "no themes yet" come out of
-  `tools/accepted.txt`.
-- **At its end** Hendrik makes a tour of every theme.
-
-**Checks.** `tools/Check-Content.ps1` takes about 9 minutes for the whole mod. With `-Only` and
-ids without the mod's prefix it takes one for a few pieces. The content is loose
-wrecks, so a run can show a new one that rolls or tips. Find the cause before accepting it. If
-only `accepted.txt` has changed, judge the results of the last run again instead of repeating it.
-
-- The last results are in `..\SY-Content\check\2026-12-24-pool-weight`, which git ignores: the
-  content check and the suite, both passed. Compare the first run of part 2 with them.
-- `tools/compare_measures.py` compares the script's measures with those of the engine.
-
-**In Hendrik's game folder** are the saves `SY12 Pieces` and `SY12 Pieces turned`, which can
-go, and the junction `Mods\Scrapyard` to `..\SY-Content\Content`.
+Moved to the [handoff](../Handoff.md#phase-12-part-2).
 
 ## Clear trees at a site
 
@@ -497,191 +421,33 @@ the reply can be observed in flight. Offline picks complete synchronously.
 
 ## Tool decisions to preserve
 
-- Use one reusable native `HudPanel` for a compact tool strip and a
-  separate details panel at the upper right of the camera viewport.
-  Keep Text HUD API out of the dependencies. The parent persists while valid.
-  The sand-colored line tracks the existing 1,200-tick Measured lifetime.
-- Reload cycles Measure → Loot → Ground. In Measure, left-click
-  acts and right-click switches Parent and Measure. With a parent set,
-  Shift + right-click cycles Auto, Fixed and Ground. A new parent resets
-  placement to Auto. Shift + left-click repeats the pick with the
-  definition on show, on the same build only. Without one it is a plain
-  click. This [replaces](2026-12-22-phase-11-apply-suggested-frame.md#design)
-  the Task 12 rule that Shift never changes a left-click. Ground has [its own controls](2026-12-21-phase-11-handoff-archive.md#step-4c--controls-and-hud).
-- Both Measure interfaces require an explicit parent. Never infer the parent
-  from support. A client checks equip state before handheld picks
-  and clipboard writes. The server independently checks session,
-  ownership and access. A parent request can finish silently after unequip.
-- Share measurement, previews and clipboard permission with chat.
-  Handheld results stay on the panels, including frame and Ground warnings.
-  Show handheld failures in the upper-right footer for 300 ticks. Typed commands
-  still reply privately. Say `Sent to clipboard`. Only a paste proves delivery.
-- In Loot, right-click cycles Inspect → Preview → Overlaps and left-click acts
-  on the aim. Inspect copies one `<Block ... />` selector. An empty subtype copies
-  the type alone and keeps **Matches every subtype of this type** visible until
-  the next Loot action, mode change or exit.
-- The wheel selects **Loot rules** for an untracked build. The first notch
-  reselects the last paste scan's key, even after that scan is gone. `/sy loot clear`
-  or a lost connection forgets it. An explicit choice wins on the same paste. A click
-  alone reuses a key only on the same live group. Tracked pieces always use their
-  effective rules. Typed previews of pastes need a named set. Only a click after the
-  final choice is drawn can scan it.
-- Preview shows eligibility and never rolls loot or changes inventories. Overlaps
-  filters the same scan. A visible result stays live and is cleared after 3,600
-  updates hidden. Edits and lost access invalidate it. See the
-  [Task 14 decisions](2026-12-21-phase-11-handoff-archive.md#task-14-decisions-and-commits).
+Moved to the [notes](../Scrapyard-Implementation-Notes.md#authoring-tool-decisions).
 
 ## Open player checks
 
-The closing of Phase 11 leaves these open. The
-[two-player checks](2026-12-21-phase-11-task-16-acceptance.md#two-player-checks)
-list what a second player is needed for.
-
-- **Task 16 pick timings.** [Passed](#4-pick-timings-and-terminal-reads) on
-  the offline host, both series.
-  Network time and guests remain with the multiplayer checks.
-- **Review fixes.** Measure pastes, the Ground tool’s attribute paste and
-  `/sy ground copy` [passed](#3-display-input-ground-and-loot) offline.
-  All three tools passed the live demotion in run 6. The check with a
-  delayed report is skipped.
-- **Task 14 with a second player.** Check independent guest
-  delivery, clipboard and HUD privacy, marker replication, access loss
-  and reconnect. Try rapid wheel input on a slow server. Fable’s
-  simulation found that a second throttled request can wait 180
-  client updates for timeout. Test below about 0.67 server sim speed
-  before deciding on a change. Throttling stayed unchanged in Step 4.
-- **Measure.** See the [offline checkpoint](#task-16-offline-measure-checkpoint)
-  for the finished Task 11 checks. Mixed support on a stock client and
-  cancelling a pending pick on a dedicated client are open. Leave the
-  retired batch checklist closed.
-- **Next client session.** Alerts and the view from 200 m
-  [passed](#3-display-input-ground-and-loot). Check the alert on an
-  observable clipboard failure and measure real rendering cost.
-- **Picking and access.** [Cockpit and camera picks](#2-cockpit-and-camera-picks)
-  passed offline. Live demotion and promotion passed in run 6, a restart
-  without admin rights in run 8.
-- **When two players are available.** Check privacy, independent online
-  host and guest selections, discovery and respawn. Live EOS and
-  multi-user load remain open. See [signals](../Scrapyard-Implementation-Notes.md#phase-11-task-5-live-signals)
-  for light HUD and third-person gaps and [diagnostics](../Scrapyard-Implementation-Notes.md#phase-11-task-6-diagnostics-and-logging)
-  for issue wording and placement traces.
-- **Task 13 with a second player.** Use a separately approved
-  player package with a guest whose grids replicate independently.
-  Verify C and B, hidden motion, reconnect, private results, timings
-  to usable display and a real clipboard paste. Loopback and the
-  diagnostic probe cannot establish these results.
+What is still open is in the [handoff](../Handoff.md#open-player-checks).
 
 ## Work folder
 
-On 22 December 2026 the copies of the repository and the build output of
-finished tasks were deleted from `..\SY-Phase11-Work`, 17 GB in 455,000
-files. Whatever no commit holds is in `CleanedCopies.zip` there, under its old
-path. `README.txt` next to it explains the archive. `Task16`,
-`ProjectReviewFixes` and all evidence outside the copies were to stay until
-the phase is closed. They are still there. Ask Hendrik before deleting any.
-
-`..\SY-Phase11a-Work` holds the clones, patches and logs of Phase 11a. The same
-rule applies.
+Moved to the [handoff](../Handoff.md#work-folders).
 
 ## Before public release
 
-Investigate the authoring tool's shared `myobjectbuilder_welder`
-subtype on `PhysicalGunObject` and `HandToolBase`. Check for definition
-collisions and accidental recognition or hiding of another mod's tool.
-Evaluate a unique SY subtype that preserves the one-handed grip,
-movement and first-person visibility without a conflicting vanilla
-animation controller override. Cover saved inventory and toolbar
-migration, admin visibility and both mod load orders. This is separate
-from Step 4. No rename is planned yet.
-
-Whether `Scrapyard.xsd` is hosted on the web, so that content mods need no copy, is decided in
-the later pass on publishing and documentation. Hendrik wants nothing done about it
-until then.
+Moved to the [handoff](../Handoff.md#before-public-release).
 
 ## Working agreement
 
-Follow [CLAUDE.md](../../CLAUDE.md). It says who implements and who
-reviews, and [how reviews work](../../CLAUDE.md#reviews).
-Ask Hendrik one decision at a time with a recommendation.
-Obtain approval for the reviewed plan and commit it before implementation.
-Since 21 December 2026 commits need no separate approval. Commit small,
-complete steps on `master` as they pass their tests, each with the
-[documents](../../CLAUDE.md#documents) that describe it, without attribution
-lines. Fix review findings in commits of their own. Report each finished
-task to Hendrik.
-Run the suite with `-FarPlanet` and with `-DamagedTable` at the end of each
-phase. Also run `-FarPlanet` before a release and after a change to code that
-handles world positions, and `-DamagedTable` after a change to the tracking.
-Keep unrelated changes separate. Write commit messages as
-[CLAUDE.md](../../CLAUDE.md#git-commits) describes. Push only on request.
-
-Keep pure C# 6 logic in `Engine`, game calls in `Game` and line endings LF.
-Verify APIs against installed assemblies. Distinguish source readings,
-automated results and player observations. Keep reflection out of mod
-scripts. Engine imports are limited to `System`, `VRageMath` and
-`Scrapyard.Engine` namespaces. Leave `Reference Addons` and personal
-saves alone. Get approval for changes to example content.
-At phase closeout, after the review of the whole phase, refresh the
-design, notes, roadmap and handoff.
+Moved to [CLAUDE.md](../../CLAUDE.md).
 
 ## Evidence and player testing
 
-- **Automated suite.** Use `powershell -File tools/Run-Tests.ps1 -TimeoutSeconds 590`
-  only on `SY-Torch-DevServer`. It replaces `SYTest`. Isolate storage
-  and logs. Register cases in `GameTestList` and [InGameCases.txt](../../tools/InGameCases.txt).
-  Freeze sources during the run. Use the freshly built x64 test DLL.
-  Project-level `--no-build` can select a stale assembly.
-- **Evidence.** Keep `RESULT: passed`, both `ScrapyardTestResults.txt`
-  reports with run IDs and matching timestamped Keen excerpts. Check
-  both logs. Expect `NEXT` after the first save and `DONE` after reload.
-  The first session is killed. Only later ones are stopped gracefully and
-  have their unload checked. Use a private log sink for expected failures and assert by cluster ID. See the [runner notes](../Scrapyard-Implementation-Notes.md#running-the-tests).
-- **Player server.** Run `SY-Torch-Player` separately, without `-testplugin`.
-  Never run both servers together. Verify the loopback bind before
-  removing the temporary password. Confirm `127.0.0.1:27017`, mod load
-  and effective admin after each start. Autosaves can lose promotion.
-  Give Hendrik the address and password requirement together. Prefer
-  no password on loopback. Keep Steam IDs private. After disconnect and
-  save completion, stop the server and verify the restored configuration.
-- **Workshop.** Follow the [upload procedure](2026-12-13-phase-10-signals.md#workshop-access)
-  and [test item registry](../../tools/WorkshopTestItems.json). Verify
-  staged files and obtain approval for each exact package and target.
-  Check downloaded hashes on both sides. Test items may retain tested builds.
+Moved to [Testing.md](../Testing.md).
 
 ## Code and game constraints
 
-- **Selection.** Hosts call directly online and offline. Guests send a
-  camera ray. A definite grid hit suffices for measurement. Block tools
-  require the cell. Chat requires an explicit parent. [Tracked pieces](../Scrapyard-Implementation-Notes.md#phase-11-task-8a-static-measurement-references)
-  prefer a static measurement reference. Embedded groups in either role
-  give `MeasuredOnly` and owner advice. Only `Exportable` can yield XML.
-- **Live frames.** A name can suggest `as`. Only an explicit key or
-  Shift + left-click applies the definition. Read orientation before virtual removal, measure bounds
-  after it and survey the original blocks. A copy that lost its facing block
-  takes the [saved facing](../Scrapyard-Implementation-Notes.md#the-facing-of-a-copied-piece). See the [author guide](../Content-XML.md#measure-an-original-build).
-  Preserve the selected parent and clipboard on inconclusive support. Static children
-  require Ground. Fixed preserves pose. Ground keeps horizontal offset
-  and yaw and recomputes pitch and roll.
-- **Task 13.** Separate [observed support](../Scrapyard-Implementation-Notes.md#phase-11-task-9a-irregular-support),
-  planned placement and physical clearance after settling. Any physical
-  floor can supply a hit. Only a continuous intact full-cube layer can
-  serve as a barrier. Keep the 100 mm clearance margin in view because
-  tread can extend 28.4 mm past the cylinder. [Wheel pivots](../Scrapyard-Implementation-Notes.md#task-10b-wheel-roll-and-placement)
-  ignore spin while the full box retains wheel corners. Different saved
-  and live rolls can shift ground pins on slopes. Physical slope replay
-  remains open. Fixed trials showed up to 507 mm of rebound.
-- **Shared systems.** See [session and placement](../Scrapyard-Implementation-Notes.md#creating-grids-design-61),
-  [tracking](../Scrapyard-Implementation-Notes.md#grid-ownership-and-tracking-design-51-8),
-  [persistence](../Scrapyard-Implementation-Notes.md#persistence-design-54-8),
-  [settings storage](../Scrapyard-Implementation-Notes.md#phase-11-task-3-world-storage),
-  [commands](../Scrapyard-Implementation-Notes.md#admin-commands-design-9)
-  and [signals](2026-12-14-phase-11-task-5-live-signals.md).
-  Update generated help and parser tests together. XML changes require
-  examples, origins and both regenerated schemas.
+Moved to the [notes](../Scrapyard-Implementation-Notes.md#code-and-game-constraints).
 
 ### Loot and processing
 
-Keep [prefab processing](2026-12-13-phase-9-loot-and-datapads.md)
-separate from [live loot](../Scrapyard-Implementation-Notes.md#loot-design-7).
-Preserve player deposits and account for inventory event re-entry.
-Datapad replication at the size limit still needs a player check.
+Moved to the [notes](../Scrapyard-Implementation-Notes.md#loot-and-processing). The datapad check
+is with the [open player checks](../Handoff.md#open-player-checks).
