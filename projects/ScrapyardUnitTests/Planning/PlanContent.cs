@@ -52,7 +52,13 @@ namespace Scrapyard.UnitTests.Planning
         /// <summary>An entry naming a structure or pool of this content.</summary>
         public static PoolEntry Entry(string id, float weight = 1, ConditionSet conditions = null)
         {
-            return new PoolEntry { Ref = Key(id), Mod = Mod, Weight = weight, Conditions = conditions };
+            return new PoolEntry { Ref = Key(id), Mod = Mod, ExplicitWeight = true, Weight = weight, Conditions = conditions };
+        }
+
+        /// <summary>An entry without a written weight.</summary>
+        public static PoolEntry Unweighted(string id, ConditionSet conditions = null)
+        {
+            return new PoolEntry { Ref = Key(id), Mod = Mod, Conditions = conditions };
         }
 
         /// <summary>A slot naming a structure or pool of this content. Without a placement it is an anchor's.</summary>

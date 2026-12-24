@@ -148,7 +148,9 @@ namespace Scrapyard.Engine.Content.Schema
                 Structure(e);
                 e.Field(Fields.Ref, "Selects a pool or structure.", "Supply Prefab instead.",
                     Presence.Conditional, "Cycles are invalid.");
-                e.Field(Fields.Weight, "Relative selection weight in this pool.", NumberText(Fields.Weight.Fallback) + ".", constraints: WeightRule);
+                e.Field(Fields.Weight, "Relative selection weight in this pool.",
+                    NumberText(Fields.Weight.Fallback) + " for a structure. For a pool, the sum of its entries' weights and its NothingWeight. "
+                    + "The NothingWeight is left out where a piece must be given.", constraints: WeightRule);
             }
 
             var builtin = new SignalDef();

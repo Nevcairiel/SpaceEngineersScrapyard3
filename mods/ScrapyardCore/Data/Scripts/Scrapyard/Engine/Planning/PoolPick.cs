@@ -11,6 +11,10 @@ namespace Scrapyard.Engine.Planning
     /// is left, and none for a pool with nothing to draw from. The entries count in the
     /// order of the list, with "nothing" last. A recorded seed keeps its meaning only as
     /// long as that stays as it is.
+    ///
+    /// The weight of an entry may be a sum over the pool it names. It is worked out at the
+    /// draw, as it depends on the planet and on whether a piece must be given. Nothing is
+    /// kept of it: pools are only a few levels deep, and cycles are gone by now.
     /// </remarks>
     public static class PoolPick
     {
@@ -28,13 +32,16 @@ namespace Scrapyard.Engine.Planning
                 return null;
 
             var entries = new List<PoolEntry>();
+            var weights = new List<double>();
             double total = 0;
             foreach (PoolEntry entry in pool.Entries)
             {
-                if (MayBeDrawn(registry, entry, planet))
+                double weight = WeightOf(registry, entry, planet, mustGive);
+                if (weight > 0)
                 {
                     entries.Add(entry);
-                    total += entry.Weight;
+                    weights.Add(weight);
+                    total += weight;
                 }
             }
 
@@ -44,11 +51,11 @@ namespace Scrapyard.Engine.Planning
             double nothing = mustGive || !(pool.NothingWeight > 0) ? 0 : pool.NothingWeight;
             double drawn = random.NextDouble() * (total + nothing);
             double passed = 0;
-            foreach (PoolEntry entry in entries)
+            for (int i = 0; i < entries.Count; i++)
             {
-                passed += entry.Weight;
+                passed += weights[i];
                 if (drawn < passed)
-                    return From(registry, entry.Ref, planet, random, mustGive);
+                    return From(registry, entries[i].Ref, planet, random, mustGive);
             }
 
             // Past the entries lies "nothing". Without it a draw under 1 never comes here;
@@ -68,18 +75,36 @@ namespace Scrapyard.Engine.Planning
 
             foreach (PoolEntry entry in pool.Entries)
             {
-                if (MayBeDrawn(registry, entry, planet))
+                if (WeightOf(registry, entry, planet, true) > 0)
                     return true;
             }
 
             return false;
         }
 
-        // An entry that names a pool with nothing to give is passed over like one whose
-        // conditions fail: a pool of "nothing" only is no way to add to the share of nothing.
-        private static bool MayBeDrawn(ContentRegistry registry, PoolEntry entry, PlanetInfo planet)
+        /// <summary>
+        /// What the entry weighs in a draw from its pool; 0 when it can't be drawn. An entry
+        /// without a Weight that names a pool weighs what is in that pool, so that its pieces
+        /// come as often as if they stood in the outer list.
+        /// </summary>
+        /// <param name="planet">Null: every condition counts as held.</param>
+        /// <param name="mustGive">Whether a structure must come of the draw. The "nothing" of the inner pools then doesn't count.</param>
+        public static double WeightOf(ContentRegistry registry, PoolEntry entry, PlanetInfo planet, bool mustGive)
         {
-            return entry.Weight > 0 && Conditions.Hold(entry.Conditions, planet) && CanGive(registry, entry.Ref, planet);
+            if (!(entry.Weight > 0) || (planet != null && !Conditions.Hold(entry.Conditions, planet)))
+                return 0;
+
+            // An entry that names a pool with nothing to give is passed over like one whose
+            // conditions fail: a pool of "nothing" only is no way to add to the share of nothing.
+            PoolDef pool;
+            if (entry.ExplicitWeight || !registry.Pools.TryGetValue(entry.Ref, out pool))
+                return CanGive(registry, entry.Ref, planet) ? entry.Weight : 0;
+
+            double sum = 0;
+            foreach (PoolEntry inner in pool.Entries)
+                sum += WeightOf(registry, inner, planet, mustGive);
+
+            return sum > 0 && !mustGive && pool.NothingWeight > 0 ? sum + pool.NothingWeight : sum;
         }
     }
 }

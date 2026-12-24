@@ -29,7 +29,11 @@
 
   <!-- Ids are local to their mod: this "Clutter" and the example's are two pools -->
   <Pool Id="Clutter">
-    <Entry Ref="Troughs" />
+    <!--
+      A pool without a Weight weighs what its entries weigh together, here 3. With 1 it comes
+      as often as the dumpster.
+    -->
+    <Entry Ref="Troughs" Weight="1" />
     <Entry Prefab="(NPC-SY) Dumpster #02" Loot="DumpsterLoot" />
     <Entry Ref="ScrapyardExample/Clutter" Weight="3" />
   </Pool>

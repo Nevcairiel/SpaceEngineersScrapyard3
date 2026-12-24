@@ -548,6 +548,7 @@ Pool Complete/Anchors
         Mod: "Complete"
         File: "Scrapyard/More.xml"
         Extension: False
+        ExplicitWeight: True
         Inline: True
         Weight: 4
         Conditions: ConditionSet
@@ -560,6 +561,7 @@ Pool Complete/Anchors
         Mod: "Complete"
         File: "Scrapyard/More.xml"
         Extension: False
+        ExplicitWeight: False
         Inline: True
         Weight: 1
         Conditions: (null)
@@ -568,6 +570,7 @@ Pool Complete/Anchors
         Mod: "Complete"
         File: "Scrapyard/More.xml"
         Extension: False
+        ExplicitWeight: False
         Inline: False
         Weight: 1
         Conditions: (null)
@@ -576,6 +579,7 @@ Pool Complete/Anchors
         Mod: "CompleteAddOn"
         File: "Scrapyard/Manifest.xml"
         Extension: True
+        ExplicitWeight: False
         Inline: True
         Weight: 1
         Conditions: (null)
@@ -596,6 +600,7 @@ Pool Complete/Clutter
         Mod: "Complete"
         File: "Scrapyard/Manifest.xml"
         Extension: False
+        ExplicitWeight: True
         Inline: False
         Weight: 2
         Conditions: (null)
@@ -604,6 +609,7 @@ Pool Complete/Clutter
         Mod: "Complete"
         File: "Scrapyard/Manifest.xml"
         Extension: False
+        ExplicitWeight: False
         Inline: True
         Weight: 1
         Conditions: ConditionSet
@@ -615,6 +621,7 @@ Pool Complete/Clutter
         Mod: "Complete"
         File: "Scrapyard/More.xml"
         Extension: False
+        ExplicitWeight: True
         Inline: False
         Weight: 0.5
         Conditions: (null)
@@ -635,6 +642,7 @@ Pool Complete/Hangar/#slot3
         Mod: "Complete"
         File: "Scrapyard/Manifest.xml"
         Extension: False
+        ExplicitWeight: True
         Inline: False
         Weight: 3
         Conditions: (null)
@@ -643,6 +651,7 @@ Pool Complete/Hangar/#slot3
         Mod: "Complete"
         File: "Scrapyard/Manifest.xml"
         Extension: False
+        ExplicitWeight: False
         Inline: True
         Weight: 1
         Conditions: (null)
@@ -663,6 +672,7 @@ Pool Complete/Row/#theme-anchor
         Mod: "Complete"
         File: "Scrapyard/More.xml"
         Extension: False
+        ExplicitWeight: False
         Inline: False
         Weight: 1
         Conditions: (null)

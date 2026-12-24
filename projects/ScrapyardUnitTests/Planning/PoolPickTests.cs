@@ -14,6 +14,7 @@ namespace Scrapyard.UnitTests.Planning
             _content.Structure("A");
             _content.Structure("B");
             _content.Structure("C");
+            _content.Structure("D");
         }
 
         private sealed class CountingRandom : Random
@@ -64,6 +65,11 @@ namespace Scrapyard.UnitTests.Planning
             }
 
             return hits / 40.0;
+        }
+
+        private double WeightOf(PoolEntry entry, bool mustGive = false, PlanetInfo planet = null)
+        {
+            return PoolPick.WeightOf(_content.Registry, entry, planet ?? PlanContent.EarthLike, mustGive);
         }
 
         private bool CanGive(string id, PlanetInfo planet = null)
@@ -237,6 +243,118 @@ namespace Scrapyard.UnitTests.Planning
             Assert.Null(Pick("P", random, mustGive: true));
             Assert.Equal(0, random.Draws);
             Assert.False(CanGive("P"));
+        }
+
+        [Fact]
+        public void APoolWithoutAWeightWeighsWhatItsEntriesWeigh()
+        {
+            _content.Pool("Inner", 0, PlanContent.Entry("B", 1), PlanContent.Entry("C", 3));
+            PoolEntry inner = PlanContent.Unweighted("Inner");
+            _content.Pool("P", 0, PlanContent.Entry("A", 2), inner);
+
+            Assert.Equal(4, WeightOf(inner));
+            Assert.InRange(Share("P", "A"), 30, 37);
+            Assert.InRange(Share("P", "B"), 13, 20);
+            Assert.InRange(Share("P", "C"), 47, 53);
+        }
+
+        [Fact]
+        public void AWrittenWeightIsThatOfTheWholePool()
+        {
+            _content.Pool("Inner", 0, PlanContent.Entry("B", 1), PlanContent.Entry("C", 3));
+
+            Assert.Equal(1, WeightOf(PlanContent.Entry("Inner", 1)));
+            Assert.Equal(0, WeightOf(PlanContent.Entry("Inner", 0)));
+        }
+
+        [Fact]
+        public void TheSumGoesThroughEveryLevel()
+        {
+            _content.Pool("Core", 2, PlanContent.Entry("A", 1), PlanContent.Entry("B", 2));
+            PoolDef middle = _content.Pool("Mid", 0, PlanContent.Entry("C", 1), PlanContent.Unweighted("Core"));
+            PoolEntry mid = PlanContent.Unweighted("Mid");
+            _content.Pool("P", 0, PlanContent.Entry("D", 2), mid);
+
+            Assert.Equal(6, WeightOf(mid));
+            Assert.Equal(4, WeightOf(mid, mustGive: true));
+
+            middle.Entries[1] = PlanContent.Entry("Core", 7);
+            Assert.Equal(8, WeightOf(mid));
+            Assert.Equal(8, WeightOf(mid, mustGive: true));
+        }
+
+        [Fact]
+        public void OnlyWhatCanBeDrawnOnThePlanetCounts()
+        {
+            _content.Pool("Inner", 0, PlanContent.Entry("A", 3, PlanContent.Only("Moon")), PlanContent.Entry("B", 1));
+            PoolEntry inner = PlanContent.Unweighted("Inner");
+            _content.Pool("P", 0, PlanContent.Entry("C", 1), inner);
+
+            Assert.Equal(1, WeightOf(inner));
+            Assert.Equal(4, WeightOf(inner, planet: PlanContent.Moon));
+            Assert.Equal(4, PoolPick.WeightOf(_content.Registry, inner, null, false));
+        }
+
+        [Fact]
+        public void TheInnerNothingCountsUnlessAPieceMustCome()
+        {
+            _content.Pool("Inner", 2, PlanContent.Entry("B", 1), PlanContent.Entry("C", 1));
+            PoolEntry inner = PlanContent.Unweighted("Inner");
+            _content.Pool("P", 0, PlanContent.Entry("A", 4), inner);
+
+            Assert.Equal(4, WeightOf(inner));
+            Assert.Equal(2, WeightOf(inner, mustGive: true));
+            Assert.InRange(Share("P", ""), 22, 28);
+            Assert.InRange(Share("P", "A"), 47, 53);
+            Assert.InRange(Share("P", "A", mustGive: true), 63, 70);
+        }
+
+        [Fact]
+        public void APoolWithNothingToGiveWeighsNothing()
+        {
+            _content.Pool("Inner", 5, PlanContent.Entry("A", 1, PlanContent.Only("Moon")));
+            PoolEntry inner = PlanContent.Unweighted("Inner");
+            _content.Pool("Mid", 5, inner);
+            PoolEntry mid = PlanContent.Unweighted("Mid");
+            _content.Pool("P", 0, PlanContent.Entry("B", 1), mid);
+
+            Assert.Equal(0, WeightOf(inner));
+            Assert.Equal(0, WeightOf(mid));
+            Assert.Equal(100, Share("P", "B"));
+        }
+
+        [Theory]
+        [InlineData(0.2499, "A")]
+        [InlineData(0.25, "B")]
+        [InlineData(0.74, "C")]
+        [InlineData(0.75, null)]
+        public void ASummedWeightKeepsThePlacesInTheList(double drawn, string expected)
+        {
+            _content.Pool("Inner", 0, PlanContent.Entry("B", 1), PlanContent.Entry("C", 1));
+            _content.Pool("P", 1, PlanContent.Entry("A", 1), PlanContent.Unweighted("Inner"));
+
+            Assert.Equal(expected, Pick("P", new FixedRandom(drawn)));
+        }
+
+        [Fact]
+        public void ASummedWeightTakesNoDrawOfItsOwn()
+        {
+            _content.Pool("Inner", 0, PlanContent.Entry("B", 1), PlanContent.Entry("C", 1));
+            _content.Pool("P", 1, PlanContent.Entry("A", 1), PlanContent.Unweighted("Inner"));
+
+            // The first seed whose pick passes both pools; those before it end at A or at nothing.
+            for (int seed = 0; seed < 100; seed++)
+            {
+                var random = new CountingRandom(seed);
+                string id = Pick("P", random);
+                if (id != "B" && id != "C")
+                    continue;
+
+                Assert.Equal(2, random.Draws);
+                return;
+            }
+
+            Assert.Fail("No pick passed both pools.");
         }
     }
 }

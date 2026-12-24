@@ -366,6 +366,7 @@ namespace Scrapyard.UnitTests.Content
             Assert.Contains("another mod's extension", Help("Theme_Slot", "Required"));
             Assert.Contains("omitted Required counts as true", Help("Entry_Slot", "Profile"));
             Assert.Contains("collision removes both", Help("Pool_Entry", "Id"));
+            Assert.Contains("For a pool, the sum of its entries' weights and its NothingWeight.", Help("Pool_Entry", "Weight"));
             Assert.Contains("collision removes both", Help("ScrapyardManifest_Pool", "Id"));
             string profile = Help("ScrapyardContent_Pool", "Profile");
             Assert.Contains("malformed reference rejects the pool", profile);

@@ -327,6 +327,24 @@ namespace Scrapyard.UnitTests.Reports
         }
 
         [Fact]
+        public void APoolWithoutAWeightShowsItsSum()
+        {
+            string Outer(string weight)
+            {
+                var files = new FakeContentFiles();
+                files.AddFile(files.AddMod("A"), ContentFileReader.ManifestPath, @"<ScrapyardManifest Id=""A"" SchemaVersion=""1"">
+                    <Pool Id=""Inner"" NothingWeight=""1""><Entry Prefab=""S"" Weight=""0.1""/>
+                    <Entry Prefab=""M""><Conditions><Planets Allowed=""Moon""/></Conditions></Entry></Pool>
+                    <Pool Id=""Outer""><Entry Ref=""Inner""" + weight + @"/></Pool></ScrapyardManifest>");
+                var registry = ContentLoader.Load(files, new FakeGameData { AnyPrefab = true });
+                return Inspection.Show(registry, CommandField.Pool, "A/Outer", null).Text;
+            }
+
+            Assert.Contains("A/Inner  Weight 2.1 [sum of the pool]", Outer(""));
+            Assert.Contains("A/Inner  Weight 1 [direct]", Outer(@" Weight=""1"""));
+        }
+
+        [Fact]
         public void RejectedPoolEntryAndRemovedLootRuleDoNotCount()
         {
             var files = new FakeContentFiles();

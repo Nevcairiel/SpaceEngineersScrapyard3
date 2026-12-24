@@ -5,6 +5,7 @@ using Scrapyard.Engine.Commands;
 using Scrapyard.Engine.Content;
 using Scrapyard.Engine.Content.Definitions;
 using Scrapyard.Engine.Content.Schema;
+using Scrapyard.Engine.Planning;
 using VRageMath;
 
 namespace Scrapyard.Engine.Reports
@@ -49,17 +50,17 @@ namespace Scrapyard.Engine.Reports
                 int n = slot.Value;
                 if (slots == null || n < 0 || n > slots.Count || (n == 0 && theme == null))
                     return ReportResult.Problem("Invalid slot. This definition has " + (slots?.Count ?? 0) + " numbered slots.");
-                view.Slot(n == 0 ? theme.Anchor : slots[n - 1], n);
+                view.Slot(registry, n == 0 ? theme.Anchor : slots[n - 1], n);
             }
             else
             {
                 if (theme != null) view.Theme(theme);
                 if (structure != null) view.Structure(structure);
-                if (item is PoolDef) view.Pool((PoolDef)item);
+                if (item is PoolDef) view.Pool(registry, (PoolDef)item);
                 if (slots != null)
                 {
-                    if (theme != null) view.Slot(theme.Anchor, 0);
-                    for (int i = 0; i < slots.Count && !view._text.Full; i++) view.Slot(slots[i], i + 1);
+                    if (theme != null) view.Slot(registry, theme.Anchor, 0);
+                    for (int i = 0; i < slots.Count && !view._text.Full; i++) view.Slot(registry, slots[i], i + 1);
                 }
             }
             view._text.Line();
@@ -168,20 +169,22 @@ namespace Scrapyard.Engine.Reports
             Value(d.Origins, "Signal.Colour", "#" + d.Signal.Colour.ToString("X6", Culture), field: schema.Attribute("Colour"));
         }
 
-        private void Pool(PoolDef pool)
+        private void Pool(ContentRegistry registry, PoolDef pool)
         {
             _text.Line("  NothingWeight  " + N(pool.NothingWeight) + Written(pool.ExplicitNothing));
             if (pool.Profile != null) _text.Line("  Inline profile  " + pool.Profile);
             foreach (var entry in pool.Entries)
             {
                 if (_text.Full) return;
-                _text.FileLine("    " + entry.Ref + (entry.Inline ? " (inline)" : "") + "  Weight " + N(entry.Weight)
-                    + Written(entry.ExplicitWeight) + "  Conditions " + Conditions(entry.Conditions) + "  " + entry.Mod + " ", entry.File);
+                bool sum = !entry.ExplicitWeight && registry.Pools.ContainsKey(entry.Ref);
+                _text.FileLine("    " + entry.Ref + (entry.Inline ? " (inline)" : "") + "  Weight "
+                    + (sum ? N((float)PoolPick.WeightOf(registry, entry, null, false)) + " [sum of the pool]" : N(entry.Weight) + Written(entry.ExplicitWeight))
+                    + "  Conditions " + Conditions(entry.Conditions) + "  " + entry.Mod + " ", entry.File);
             }
             if (pool.LostEntries) _text.Line("  Some entries were rejected. See /sy errors.");
         }
 
-        private void Slot(SlotDef slot, int n)
+        private void Slot(ContentRegistry registry, SlotDef slot, int n)
         {
             _text.Line();
             _text.Line((n == 0 ? "Anchor" : "Slot " + n) + "  " + slot.Ref);
@@ -195,7 +198,7 @@ namespace Scrapyard.Engine.Reports
             Value(o, "Spacing", N(slot.Spacing) + " m", p?.Spacing == null ? null : N(p.Spacing.Value) + " m");
             Value(o, "Placement", PlacementText(slot.Placement), p?.Placement == null ? null : PlacementText(p.Placement));
             _text.Line("  Conditions  " + Conditions(slot.Conditions));
-            if (slot.OwnPool != null) Pool(slot.OwnPool);
+            if (slot.OwnPool != null) Pool(registry, slot.OwnPool);
         }
 
         private static string Heading(float? yaw, bool face, Placement placement)

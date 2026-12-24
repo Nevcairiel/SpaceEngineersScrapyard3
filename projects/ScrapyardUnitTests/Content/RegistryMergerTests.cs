@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Scrapyard.Engine.Content;
 using Scrapyard.Engine.Content.Definitions;
+using Scrapyard.Engine.Planning;
 using Xunit;
 
 namespace Scrapyard.UnitTests.Content
@@ -103,6 +104,16 @@ namespace Scrapyard.UnitTests.Content
             Assert.Equal(3f, pool.Entries[1].Weight);
             Assert.Equal("B", registry.Structures["B/Shed2"].Mod);
             Assert.Single(registry.Pools);
+        }
+
+        [Fact]
+        public void AnExtensionRaisesTheWeightOfThePool()
+        {
+            ContentRegistry registry = Merge("<Pool Id=\"Inner\"><Entry Prefab=\"Shed1\" /></Pool><Pool Id=\"Outer\"><Entry Ref=\"Inner\" /></Pool>",
+                "<Pool Id=\"A/Inner\" Mode=\"Extend\"><Entry Prefab=\"Shed2\" Weight=\"3\" /></Pool>");
+
+            Assert.Empty(_log.Messages);
+            Assert.Equal(4, PoolPick.WeightOf(registry, registry.Pools["A/Outer"].Entries.Single(), null, false));
         }
 
         [Fact]

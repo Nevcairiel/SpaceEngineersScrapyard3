@@ -271,6 +271,7 @@ namespace Scrapyard.UnitTests.Content
             Assert.Equal(10f, pool.Def.NothingWeight);
             Assert.Equal(new[] { "Scrap/A", "Scrap/Other" }, pool.Def.Entries.Select(e => e.Ref));
             Assert.Equal(new[] { 2f, 1f }, pool.Def.Entries.Select(e => e.Weight));
+            Assert.Equal(new[] { true, false }, pool.Def.Entries.Select(e => e.ExplicitWeight));
             Assert.Equal("Scrap", pool.Def.Entries[0].Mod);
             Assert.Empty(content.Structures);
         }

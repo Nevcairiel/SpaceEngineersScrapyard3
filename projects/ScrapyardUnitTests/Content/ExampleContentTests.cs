@@ -6,6 +6,7 @@ using Scrapyard.Engine.Content;
 using Scrapyard.Engine.Content.Definitions;
 using Scrapyard.Engine.Content.Xml;
 using Scrapyard.Engine.Loot;
+using Scrapyard.Engine.Planning;
 using VRageMath;
 using Xunit;
 
@@ -86,6 +87,10 @@ namespace Scrapyard.UnitTests.Content
             // Two pools of one id, one in each mod.
             Assert.Equal(new[] { AddOn + "Troughs", AddOn + "(NPC-SY) Dumpster #02", Example + "Clutter" }, registry.Pools[AddOn + "Clutter"].Entries.Select(e => e.Ref));
             Assert.Equal(2, registry.Pools[Example + "Clutter"].Entries.Count);
+
+            // What they weigh in a draw: a pool without a Weight would bring the sum of its entries.
+            Assert.Equal(new[] { 1.0, 1.0, 3.0 }, registry.Pools[AddOn + "Clutter"].Entries.Select(e => PoolPick.WeightOf(registry, e, null, false)));
+            Assert.Equal(1, PoolPick.WeightOf(registry, registry.Pools[Example + "Clutter"].Entries.Single(e => e.Ref == Example + "Dumpsters"), null, false));
 
             ThemeDef paddock = registry.Themes[AddOn + "Paddock"];
             Assert.Equal(Example + "(NPC-SY) Hangar #01", paddock.Anchor.Ref);

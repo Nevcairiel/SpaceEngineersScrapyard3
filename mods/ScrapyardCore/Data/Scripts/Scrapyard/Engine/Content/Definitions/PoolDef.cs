@@ -49,11 +49,13 @@ namespace Scrapyard.Engine.Content.Definitions
         /// </summary>
         public bool Extension;
 
-        internal bool ExplicitWeight;
+        /// <summary>Whether a Weight is written. Without one, an entry that names a pool weighs what is in that pool.</summary>
+        public bool ExplicitWeight;
 
         /// <summary>Whether the entry is a structure written in place (Prefab), not a reference (Ref).</summary>
         public bool Inline;
 
+        /// <summary>The written weight, or 1. What the entry weighs in a draw is for <see cref="Planning.PoolPick.WeightOf"/> to say.</summary>
         public float Weight = ContentDefaults.Weight;
 
         /// <summary>Null: the entry may always be picked.</summary>

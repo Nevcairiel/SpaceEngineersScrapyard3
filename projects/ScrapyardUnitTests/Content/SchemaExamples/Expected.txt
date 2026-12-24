@@ -280,6 +280,7 @@ Pool Workshop/Sheds
         Mod: "Workshop"
         File: "Scrapyard/More.xml"
         Extension: False
+        ExplicitWeight: False
         Inline: True
         Weight: 1
         Conditions: (null)
@@ -288,6 +289,7 @@ Pool Workshop/Sheds
         Mod: "Workshop"
         File: "Scrapyard/More.xml"
         Extension: False
+        ExplicitWeight: False
         Inline: False
         Weight: 1
         Conditions: (null)
@@ -308,6 +310,7 @@ Pool Workshop/Yard/#theme-anchor
         Mod: "Workshop"
         File: "Scrapyard/Manifest.xml"
         Extension: False
+        ExplicitWeight: True
         Inline: True
         Weight: 2
         Conditions: (null)
@@ -316,6 +319,7 @@ Pool Workshop/Yard/#theme-anchor
         Mod: "Workshop"
         File: "Scrapyard/Manifest.xml"
         Extension: False
+        ExplicitWeight: False
         Inline: False
         Weight: 1
         Conditions: (null)
@@ -336,6 +340,7 @@ Pool Workshop/Yard/#theme-slot2
         Mod: "Workshop"
         File: "Scrapyard/Manifest.xml"
         Extension: False
+        ExplicitWeight: False
         Inline: True
         Weight: 1
         Conditions: (null)
