@@ -208,9 +208,9 @@ rules:
 </ProcessingRules>
 ```
 
-A structure uses one set of rules. One with `Processing` of its own
-does not get the rules of its profile or of the mod's `Defaults`, so
-repeat those it still needs.
+A structure with `Processing` of its own does not get the rules of its
+profile or of the mod's `Defaults`. `Processing` can name several sets
+with a comma between them, so list those it still needs as well.
 
 ## Choose the pin for a slot
 
