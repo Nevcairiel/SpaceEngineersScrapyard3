@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrapyardContent>
-  <StructureProfile Id="Loose" MaxSlope="15" />
+  <StructureProfile Id="Loose" MaxSlope="15">
+    <Pose Weight="6" />
+    <Pose Roll="90" />
+    <Pose Roll="-90" Pitch="5" Yaw="180" />
+  </StructureProfile>
   <SlotProfile Id="Fixed">
     <Pinned OnGround="true" Yaw="90">
       <Offset x="14" z="-3" />
@@ -35,6 +39,11 @@
   <!-- A structure that states nothing: everything from the Defaults -->
   <Structure Prefab="Barrow" Yaw="180" />
   <Structure Prefab="Fence" Profile="Loose" Processing="" Loot="" />
+  <!-- Its own poses, in place of the profile's -->
+  <Structure Prefab="Wreck" Profile="Loose">
+    <Pose Roll="10" Pitch="20" Yaw="30" Weight="0.25" />
+    <Pose Weight="0.75" />
+  </Structure>
 
   <!-- An entry with everything an inline structure can state -->
   <Pool Id="Anchors" Profile="Building">
@@ -47,6 +56,8 @@
       <Up x="0" y="1" z="0" />
       <Forward x="0" y="0" z="1" />
       <Pivot x="0.5" y="0.5" z="1.5" />
+      <!-- As built, whatever the profile says: the footprint fits one pose only -->
+      <Pose />
       <Slot Ref="Barrow">
         <Line FaceParent="true" Direction="90" Gap="3">
           <Offset x="6" z="2" />
@@ -64,6 +75,7 @@
   <!-- What a mod adds to its own pool and theme -->
   <Pool Id="Clutter" Mode="Extend">
     <Entry Ref="Fence" Weight="0.5" />
+    <Entry Ref="Wreck" />
   </Pool>
   <Theme Id="Farm" Mode="Extend">
     <Slot Ref="Barrow" Chance="0.4">

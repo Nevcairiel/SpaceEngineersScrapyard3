@@ -150,11 +150,36 @@ namespace Scrapyard.Engine.Reports
             Value(o, "GroundOffset", N(d.GroundOffset) + " m", p?.GroundOffset == null ? null : N(p.GroundOffset.Value) + " m", schema?.Attribute("GroundOffset"));
             Value(o, "MaxSlope", N(d.MaxSlope) + " deg", p?.MaxSlope == null ? null : N(p.MaxSlope.Value) + " deg", schema?.Attribute("MaxSlope"));
             Value(o, "MaxHeightVariation", N(d.MaxHeightVariation) + " m", p?.MaxHeightVariation == null ? null : N(p.MaxHeightVariation.Value) + " m", schema?.Attribute("MaxHeightVariation"));
+            if (d.Poses.Count > 0) Poses(d);
             _text.Line("Processing and loot");
             Value(o, "Processing", d.Processing.Count == 0 && o["Processing"].Kind == OriginKind.BuiltIn ? "none" : Rules(d.Processing, d.Mod),
                 Rules(p?.Processing, d.Profile?.Mod));
             Value(o, "Loot", Ref(d.Loot), p?.Loot == null ? null : Ref(p.Loot.Length == 0 ? "" : ContentIds.Qualify(p.Loot, d.Profile.Mod)));
             Value(o, "DefaultLoot", Ref(d.DefaultLoot));
+        }
+
+        private void Poses(StructureDef d)
+        {
+            Value(d.Origins, "Poses", d.Poses.Count.ToString(Culture));
+            double total = 0;
+            foreach (PoseDef pose in d.Poses) total += pose.Weight;
+            foreach (PoseDef pose in d.Poses)
+            {
+                string row = "    " + pose.Number.ToString(Culture) + "  " + Angles(pose) + "  " + (pose.Weight / total * 100).ToString("0.##", Culture) + "%";
+                if (pose.Turned && pose.Structure != null)
+                    row += "  footprint (m)  " + Vector(pose.Structure.Piece.Box.Min) + " to " + Vector(pose.Structure.Piece.Box.Max);
+                _text.Line(row);
+            }
+        }
+
+        private static string Angles(PoseDef pose)
+        {
+            if (!pose.Turned) return "as built";
+            var angles = new List<string>();
+            if (pose.Roll != 0) angles.Add("Roll " + N(pose.Roll));
+            if (pose.Pitch != 0) angles.Add("Pitch " + N(pose.Pitch));
+            if (pose.Yaw != 0) angles.Add("Yaw " + N(pose.Yaw));
+            return string.Join(", ", angles) + " deg";
         }
 
         private void Theme(ThemeDef d)

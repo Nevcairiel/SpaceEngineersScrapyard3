@@ -1,4 +1,4 @@
-Scrapyard content: 1 mod, 5 structures, 1 pool, 2 themes, 1 loot rule set, 0 datapad sets, 1 processing rule set; 0 errors, 0 warnings, 0 disabled
+Scrapyard content: 1 mod, 8 structures, 2 pools, 3 themes, 1 loot rule set, 0 datapad sets, 1 processing rule set; 0 errors, 0 warnings, 0 disabled
 
 Structure Workshop/Bay
   Id: "Bay"
@@ -50,6 +50,8 @@ Structure Workshop/Bay
       - "CargoContainer/"
       - "CubeBlock/LargeBlockArmorBlock"
   Slots: (none)
+  Poses: (none)
+  Pose: (null)
 
 Structure Workshop/Bench
   Id: "Bench"
@@ -98,6 +100,8 @@ Structure Workshop/Bench
       - "CargoContainer/"
       - "CubeBlock/LargeBlockArmorBlock"
   Slots: (none)
+  Poses: (none)
+  Pose: (null)
 
 Structure Workshop/Cabin
   Id: "Cabin"
@@ -146,6 +150,8 @@ Structure Workshop/Cabin
       - "CargoContainer/"
       - "CubeBlock/LargeBlockArmorBlock"
   Slots: (none)
+  Poses: (none)
+  Pose: (null)
 
 Structure Workshop/Hut
   Id: "Hut"
@@ -197,6 +203,175 @@ Structure Workshop/Hut
       - "CargoContainer/"
       - "CubeBlock/LargeBlockArmorBlock"
   Slots: (none)
+  Poses: (none)
+  Pose: (null)
+
+Structure Workshop/Lorry
+  Id: "Lorry"
+  Mod: "Workshop"
+  File: "Scrapyard/More.xml"
+  ExtendedFrom: (none)
+  Prefab: "Lorry"
+  ForceStatic: False
+  Footprint: (null)
+  Up: (null)
+  Forward: (null)
+  Yaw: (null)
+  Pivot: (null)
+  GroundOffset: 0
+  GroundOffsetIsOwn: False
+  MaxSlope: 25
+  MaxHeightVariation: 3
+  Processing: (none)
+  ProcessingFrom: at Workshop: Scrapyard/Manifest.xml: Defaults ''
+  LootFrom: at Workshop: Scrapyard/More.xml: StructureProfile 'Tipped'
+  Loot: (null)
+  DefaultLoot: (null)
+  Piece: PieceMeasure
+    Source: MainGrid
+    SourceGrid: 0
+    SourceBlock: (null)
+    Box: (-2.5, 0, -1.25) to (2.5, 2.5, 1.25)
+    MeasuredBox: (-2.5, 0, -1.25) to (2.5, 2.5, 1.25)
+    Grids:
+      - GridMeasure
+          Large: True
+          Static: False
+          Parent: -1
+          ToPiece: forward (0, 0, -1) up (0, 1, 0) at (-1.25, 1.25, 0)
+          LocalBox: (-1.25, -1.25, -1.25) to (3.75, 1.25, 1.25)
+          Box: (-2.5, 0, -1.25) to (2.5, 2.5, 1.25)
+          Blocks: 2
+          BlocksInFile: 2
+          Ownable: False
+          Removed: (none)
+          Cleared: (none)
+    Blocks: 2
+    HasStatic: False
+    Components: (null)
+    BlockTypes:
+      - "CargoContainer/"
+      - "CubeBlock/LargeBlockArmorBlock"
+  Slots: (none)
+  Poses:
+    - PoseDef
+        Number: 1
+        Roll: 0
+        Pitch: 0
+        Yaw: 0
+        Weight: 6
+        Structure: -> Workshop/Lorry
+    - PoseDef
+        Number: 2
+        Roll: 90
+        Pitch: 0
+        Yaw: 0
+        Weight: 1
+        Structure: StructureDef
+          Id: "Lorry"
+          Mod: "Workshop"
+          File: "Scrapyard/More.xml"
+          ExtendedFrom: (none)
+          Prefab: "Lorry"
+          ForceStatic: False
+          Footprint: (null)
+          Up: (null)
+          Forward: (null)
+          Yaw: (null)
+          Pivot: (null)
+          GroundOffset: 0
+          GroundOffsetIsOwn: False
+          MaxSlope: 25
+          MaxHeightVariation: 3
+          Processing: (none)
+          ProcessingFrom: at Workshop: Scrapyard/Manifest.xml: Defaults ''
+          LootFrom: at Workshop: Scrapyard/More.xml: StructureProfile 'Tipped'
+          Loot: (null)
+          DefaultLoot: (null)
+          Piece: PieceMeasure
+            Source: MainGrid
+            SourceGrid: 0
+            SourceBlock: (null)
+            Box: (-1.25, 0, -1.25) to (1.25, 5, 1.25)
+            MeasuredBox: (-1.25, 0, -1.25) to (1.25, 5, 1.25)
+            Grids:
+              - GridMeasure
+                  Large: True
+                  Static: False
+                  Parent: -1
+                  ToPiece: forward (0, 0, -1) up (1, 0, 0) at (0, 3.75, 0)
+                  LocalBox: (-1.25, -1.25, -1.25) to (3.75, 1.25, 1.25)
+                  Box: (-1.25, 0, -1.25) to (1.25, 5, 1.25)
+                  Blocks: 2
+                  BlocksInFile: 2
+                  Ownable: False
+                  Removed: (none)
+                  Cleared: (none)
+            Blocks: 2
+            HasStatic: False
+            Components: (null)
+            BlockTypes:
+              - "CargoContainer/"
+              - "CubeBlock/LargeBlockArmorBlock"
+          Slots: (none)
+          Poses: (none)
+          Pose: -> 2
+    - PoseDef
+        Number: 3
+        Roll: -90
+        Pitch: 0
+        Yaw: 0
+        Weight: 1
+        Structure: StructureDef
+          Id: "Lorry"
+          Mod: "Workshop"
+          File: "Scrapyard/More.xml"
+          ExtendedFrom: (none)
+          Prefab: "Lorry"
+          ForceStatic: False
+          Footprint: (null)
+          Up: (null)
+          Forward: (null)
+          Yaw: (null)
+          Pivot: (null)
+          GroundOffset: 0
+          GroundOffsetIsOwn: False
+          MaxSlope: 25
+          MaxHeightVariation: 3
+          Processing: (none)
+          ProcessingFrom: at Workshop: Scrapyard/Manifest.xml: Defaults ''
+          LootFrom: at Workshop: Scrapyard/More.xml: StructureProfile 'Tipped'
+          Loot: (null)
+          DefaultLoot: (null)
+          Piece: PieceMeasure
+            Source: MainGrid
+            SourceGrid: 0
+            SourceBlock: (null)
+            Box: (-1.25, 0, -1.25) to (1.25, 5, 1.25)
+            MeasuredBox: (-1.25, 0, -1.25) to (1.25, 5, 1.25)
+            Grids:
+              - GridMeasure
+                  Large: True
+                  Static: False
+                  Parent: -1
+                  ToPiece: forward (0, 0, -1) up (-1, 0, 0) at (0, 1.25, 0)
+                  LocalBox: (-1.25, -1.25, -1.25) to (3.75, 1.25, 1.25)
+                  Box: (-1.25, 0, -1.25) to (1.25, 5, 1.25)
+                  Blocks: 2
+                  BlocksInFile: 2
+                  Ownable: False
+                  Removed: (none)
+                  Cleared: (none)
+            Blocks: 2
+            HasStatic: False
+            Components: (null)
+            BlockTypes:
+              - "CargoContainer/"
+              - "CubeBlock/LargeBlockArmorBlock"
+          Slots: (none)
+          Poses: (none)
+          Pose: -> 3
+  Pose: (null)
 
 Structure Workshop/Station
   Id: "Station"
@@ -263,6 +438,319 @@ Structure Workshop/Station
           Distance: 6 to 6
           Yaw: 45
           FaceParent: False
+  Poses: (none)
+  Pose: (null)
+
+Structure Workshop/Tower
+  Id: "Tower"
+  Mod: "Workshop"
+  File: "Scrapyard/More.xml"
+  ExtendedFrom: (none)
+  Prefab: "Tower"
+  ForceStatic: False
+  Footprint: (null)
+  Up: (null)
+  Forward: (null)
+  Yaw: (null)
+  Pivot: (null)
+  GroundOffset: 0
+  GroundOffsetIsOwn: False
+  MaxSlope: 25
+  MaxHeightVariation: 3
+  Processing: (none)
+  ProcessingFrom: at Workshop: Scrapyard/Manifest.xml: Defaults ''
+  LootFrom: (null)
+  Loot: (null)
+  DefaultLoot: (null)
+  Piece: PieceMeasure
+    Source: MainGrid
+    SourceGrid: 0
+    SourceBlock: (null)
+    Box: (-2.5, 0, -1.25) to (2.5, 2.5, 1.25)
+    MeasuredBox: (-2.5, 0, -1.25) to (2.5, 2.5, 1.25)
+    Grids:
+      - GridMeasure
+          Large: True
+          Static: False
+          Parent: -1
+          ToPiece: forward (0, 0, -1) up (0, 1, 0) at (-1.25, 1.25, 0)
+          LocalBox: (-1.25, -1.25, -1.25) to (3.75, 1.25, 1.25)
+          Box: (-2.5, 0, -1.25) to (2.5, 2.5, 1.25)
+          Blocks: 2
+          BlocksInFile: 2
+          Ownable: False
+          Removed: (none)
+          Cleared: (none)
+    Blocks: 2
+    HasStatic: False
+    Components: (null)
+    BlockTypes:
+      - "CargoContainer/"
+      - "CubeBlock/LargeBlockArmorBlock"
+  Slots: (none)
+  Poses:
+    - PoseDef
+        Number: 1
+        Roll: 0
+        Pitch: 0
+        Yaw: 0
+        Weight: 1
+        Structure: -> Workshop/Tower
+    - PoseDef
+        Number: 2
+        Roll: 0
+        Pitch: 90
+        Yaw: 45
+        Weight: 0.5
+        Structure: StructureDef
+          Id: "Tower"
+          Mod: "Workshop"
+          File: "Scrapyard/More.xml"
+          ExtendedFrom: (none)
+          Prefab: "Tower"
+          ForceStatic: False
+          Footprint: (null)
+          Up: (null)
+          Forward: (null)
+          Yaw: (null)
+          Pivot: (null)
+          GroundOffset: 0
+          GroundOffsetIsOwn: False
+          MaxSlope: 25
+          MaxHeightVariation: 3
+          Processing: (none)
+          ProcessingFrom: at Workshop: Scrapyard/Manifest.xml: Defaults ''
+          LootFrom: (null)
+          Loot: (null)
+          DefaultLoot: (null)
+          Piece: PieceMeasure
+            Source: MainGrid
+            SourceGrid: 0
+            SourceBlock: (null)
+            Box: (-2.652, 0, -2.652) to (2.652, 2.5, 2.652)
+            MeasuredBox: (-2.652, 0, -2.652) to (2.652, 2.5, 2.652)
+            Grids:
+              - GridMeasure
+                  Large: True
+                  Static: False
+                  Parent: -1
+                  ToPiece: forward (0, 1, 0) up (-0.707, 0, 0.707) at (-0.884, 1.25, -0.884)
+                  LocalBox: (-1.25, -1.25, -1.25) to (3.75, 1.25, 1.25)
+                  Box: (-2.652, 0, -2.652) to (2.652, 2.5, 2.652)
+                  Blocks: 2
+                  BlocksInFile: 2
+                  Ownable: False
+                  Removed: (none)
+                  Cleared: (none)
+            Blocks: 2
+            HasStatic: False
+            Components: (null)
+            BlockTypes:
+              - "CargoContainer/"
+              - "CubeBlock/LargeBlockArmorBlock"
+          Slots: (none)
+          Poses: (none)
+          Pose: -> 2
+  Pose: (null)
+
+Structure Workshop/Van
+  Id: "Van"
+  Mod: "Workshop"
+  File: "Scrapyard/More.xml"
+  ExtendedFrom: (none)
+  Prefab: "Van"
+  ForceStatic: False
+  Footprint: (null)
+  Up: (null)
+  Forward: (null)
+  Yaw: (null)
+  Pivot: (null)
+  GroundOffset: 0
+  GroundOffsetIsOwn: False
+  MaxSlope: 25
+  MaxHeightVariation: 3
+  Processing: (none)
+  ProcessingFrom: at Workshop: Scrapyard/Manifest.xml: Defaults ''
+  LootFrom: at Workshop: Scrapyard/More.xml: StructureProfile 'Tipped'
+  Loot: (null)
+  DefaultLoot: (null)
+  Piece: PieceMeasure
+    Source: MainGrid
+    SourceGrid: 0
+    SourceBlock: (null)
+    Box: (-2.5, 0, -1.25) to (2.5, 2.5, 1.25)
+    MeasuredBox: (-2.5, 0, -1.25) to (2.5, 2.5, 1.25)
+    Grids:
+      - GridMeasure
+          Large: True
+          Static: False
+          Parent: -1
+          ToPiece: forward (0, 0, -1) up (0, 1, 0) at (-1.25, 1.25, 0)
+          LocalBox: (-1.25, -1.25, -1.25) to (3.75, 1.25, 1.25)
+          Box: (-2.5, 0, -1.25) to (2.5, 2.5, 1.25)
+          Blocks: 2
+          BlocksInFile: 2
+          Ownable: False
+          Removed: (none)
+          Cleared: (none)
+    Blocks: 2
+    HasStatic: False
+    Components: (null)
+    BlockTypes:
+      - "CargoContainer/"
+      - "CubeBlock/LargeBlockArmorBlock"
+  Slots: (none)
+  Poses:
+    - PoseDef
+        Number: 1
+        Roll: 180
+        Pitch: 0
+        Yaw: 0
+        Weight: 3
+        Structure: StructureDef
+          Id: "Van"
+          Mod: "Workshop"
+          File: "Scrapyard/More.xml"
+          ExtendedFrom: (none)
+          Prefab: "Van"
+          ForceStatic: False
+          Footprint: (null)
+          Up: (null)
+          Forward: (null)
+          Yaw: (null)
+          Pivot: (null)
+          GroundOffset: 0
+          GroundOffsetIsOwn: False
+          MaxSlope: 25
+          MaxHeightVariation: 3
+          Processing: (none)
+          ProcessingFrom: at Workshop: Scrapyard/Manifest.xml: Defaults ''
+          LootFrom: at Workshop: Scrapyard/More.xml: StructureProfile 'Tipped'
+          Loot: (null)
+          DefaultLoot: (null)
+          Piece: PieceMeasure
+            Source: MainGrid
+            SourceGrid: 0
+            SourceBlock: (null)
+            Box: (-2.5, 0, -1.25) to (2.5, 2.5, 1.25)
+            MeasuredBox: (-2.5, 0, -1.25) to (2.5, 2.5, 1.25)
+            Grids:
+              - GridMeasure
+                  Large: True
+                  Static: False
+                  Parent: -1
+                  ToPiece: forward (0, 0, -1) up (0, -1, 0) at (1.25, 1.25, 0)
+                  LocalBox: (-1.25, -1.25, -1.25) to (3.75, 1.25, 1.25)
+                  Box: (-2.5, 0, -1.25) to (2.5, 2.5, 1.25)
+                  Blocks: 2
+                  BlocksInFile: 2
+                  Ownable: False
+                  Removed: (none)
+                  Cleared: (none)
+            Blocks: 2
+            HasStatic: False
+            Components: (null)
+            BlockTypes:
+              - "CargoContainer/"
+              - "CubeBlock/LargeBlockArmorBlock"
+          Slots: (none)
+          Poses: (none)
+          Pose: -> 1
+    - PoseDef
+        Number: 2
+        Roll: 0
+        Pitch: -90
+        Yaw: 90
+        Weight: 1
+        Structure: StructureDef
+          Id: "Van"
+          Mod: "Workshop"
+          File: "Scrapyard/More.xml"
+          ExtendedFrom: (none)
+          Prefab: "Van"
+          ForceStatic: False
+          Footprint: (null)
+          Up: (null)
+          Forward: (null)
+          Yaw: (null)
+          Pivot: (null)
+          GroundOffset: 0
+          GroundOffsetIsOwn: False
+          MaxSlope: 25
+          MaxHeightVariation: 3
+          Processing: (none)
+          ProcessingFrom: at Workshop: Scrapyard/Manifest.xml: Defaults ''
+          LootFrom: at Workshop: Scrapyard/More.xml: StructureProfile 'Tipped'
+          Loot: (null)
+          DefaultLoot: (null)
+          Piece: PieceMeasure
+            Source: MainGrid
+            SourceGrid: 0
+            SourceBlock: (null)
+            Box: (-1.25, 0, -2.5) to (1.25, 2.5, 2.5)
+            MeasuredBox: (-1.25, 0, -2.5) to (1.25, 2.5, 2.5)
+            Grids:
+              - GridMeasure
+                  Large: True
+                  Static: False
+                  Parent: -1
+                  ToPiece: forward (0, -1, 0) up (1, 0, 0) at (0, 1.25, -1.25)
+                  LocalBox: (-1.25, -1.25, -1.25) to (3.75, 1.25, 1.25)
+                  Box: (-1.25, 0, -2.5) to (1.25, 2.5, 2.5)
+                  Blocks: 2
+                  BlocksInFile: 2
+                  Ownable: False
+                  Removed: (none)
+                  Cleared: (none)
+            Blocks: 2
+            HasStatic: False
+            Components: (null)
+            BlockTypes:
+              - "CargoContainer/"
+              - "CubeBlock/LargeBlockArmorBlock"
+          Slots: (none)
+          Poses: (none)
+          Pose: -> 2
+  Pose: (null)
+
+Pool Workshop/Lorries
+  Id: "Lorries"
+  Mod: "Workshop"
+  File: "Scrapyard/More.xml"
+  ExtendedFrom: (none)
+  NothingWeight: 0
+  SlotLabel: (null)
+  OwnerKind: (null)
+  OwnerId: (null)
+  LostEntries: False
+  Entries:
+    - PoolEntry
+        Ref: "Workshop/Van"
+        Mod: "Workshop"
+        File: "Scrapyard/More.xml"
+        Extension: False
+        ExplicitWeight: False
+        Inline: True
+        Weight: 1
+        Conditions: (null)
+    - PoolEntry
+        Ref: "Workshop/Lorry"
+        Mod: "Workshop"
+        File: "Scrapyard/More.xml"
+        Extension: False
+        ExplicitWeight: False
+        Inline: False
+        Weight: 1
+        Conditions: (null)
+    - PoolEntry
+        Ref: "Workshop/Tower"
+        Mod: "Workshop"
+        File: "Scrapyard/More.xml"
+        Extension: False
+        ExplicitWeight: False
+        Inline: False
+        Weight: 1
+        Conditions: (null)
 
 Pool Workshop/Sheds
   Id: "Sheds"
@@ -386,6 +874,34 @@ Theme Workshop/Depot
   Owner: "SCRAP"
   Loot: "Workshop/Tools"
   LootFrom: (null)
+  Signal: SignalDef
+    Enabled: True
+    Label: "Salvage"
+    Colour: 16761665
+
+Theme Workshop/Wrecks
+  Id: "Wrecks"
+  Mod: "Workshop"
+  File: "Scrapyard/More.xml"
+  ExtendedFrom: (none)
+  Weight: 1
+  Anchor: SlotDef
+    Mod: "Workshop"
+    File: "Scrapyard/More.xml"
+    Ref: "Workshop/Lorries"
+    Extension: (null)
+    OwnPool: (null)
+    Count: 1 to 1
+    Chance: 1
+    Required: False
+    Spacing: 0
+    Conditions: (null)
+    Placement: (null)
+  Slots: (none)
+  Conditions: (null)
+  Owner: "SCRAP"
+  Loot: (null)
+  LootFrom: at Workshop: Scrapyard/Manifest.xml: Defaults ''
   Signal: SignalDef
     Enabled: True
     Label: "Salvage"

@@ -18,6 +18,8 @@ namespace Scrapyard.Engine.Content.Schema
             + "An anchor line skips the nothing option on its first draw only. Later draws can leave gaps.";
         private const string WeightRule = "Zero disables selection and produces a warning.";
 
+        private const string PoseOrder = "Applied in the order Roll, Pitch, Yaw about the level axes of the piece's frame.";
+
         private static string BooleanText(bool value) => value.ToString().ToLowerInvariant();
         private static string NumberText(float value) => value.ToString(CultureInfo.InvariantCulture);
 
@@ -131,14 +133,37 @@ namespace Scrapyard.Engine.Content.Schema
                 e.Parent == "Pool" ? "Try the enclosing pool's profile." : "No structure profile.");
             PieceField(e, Fields.ForceStatic, "Makes the base grid static.", "Keep the prefab's static flags.",
                 "Requires one unambiguous large base grid after processing.");
-            PieceField(e, Fields.Yaw, "Turns the piece clockwise about its up axis, from the facing it has without Yaw.",
+            PieceField(e, Fields.Yaw, "Turns the front of the piece clockwise about its up axis, from the facing it has without Yaw.",
                 "Keep the facing of the prefab, or give Up and Forward.",
                 "Excludes Up and Forward. The prefab's cockpit or Remote Control gives the facing, else its main grid.", units: "degrees", use: Presence.Conditional);
             Surface(e, false);
         }
 
+        // The ways a piece can lie. One that turns it has points of its own on the piece, which
+        // is why it can't go with settings that name such a point.
+        private static void Pose(string parent)
+        {
+            bool profile = parent == "StructureProfile";
+            var pose = Element(parent, "Pose", "One way the piece can lie, such as on its side. Each piece draws one of them.",
+                profile ? "Structures stand as built, or have their own poses." : "Use the poses of the selected profile, else stand as built.",
+                profile ? ProfileLost : PieceLost, parent == "Entry" ? Presence.Conditional : Presence.Optional,
+                "Angles count from how the piece stands without a pose. A piece's own poses replace all of its profile's. "
+                + "A single Pose without attributes is the piece as built. Poses that turn the piece exclude Footprint, Pivot, pinned slots and lines with an Offset on it.",
+                repeatable: true);
+            pose.Field(Fields.Roll, "Rolls the piece to its right. 90 lays it on its right side, 180 on its roof.",
+                NumberText(Fields.Roll.Fallback) + ".", constraints: PoseOrder, units: "degrees");
+            pose.Field(Fields.Pitch, "Lifts the front. 90 stands the piece on its tail.",
+                NumberText(Fields.Pitch.Fallback) + ".", constraints: PoseOrder, units: "degrees");
+            pose.Field(Fields.PoseYaw, "Turns the piece clockwise on the map, like the Yaw of a slot.",
+                NumberText(Fields.PoseYaw.Fallback) + ".", constraints: PoseOrder + " The Yaw of a structure instead says which side is its front.", units: "degrees");
+            pose.Field(Fields.Weight, "How likely this pose is among the poses of the piece.",
+                NumberText(Fields.Weight.Fallback) + ".", constraints: "Doesn't change how often the piece itself comes. " + WeightRule + " One pose needs a weight above zero.");
+        }
+
         private static void Pieces()
         {
+            foreach (string parent in new[] { "StructureProfile", "Structure", "Entry" })
+                Pose(parent);
             foreach (string parent in new[] { "Pool", "Slot", "Anchor" })
             {
                 var e = Element(parent, "Entry", "Offers a reference or defines an inline structure.",

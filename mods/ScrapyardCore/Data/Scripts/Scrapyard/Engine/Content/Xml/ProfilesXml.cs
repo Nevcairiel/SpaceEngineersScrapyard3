@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Xml.Serialization;
 
 namespace Scrapyard.Engine.Content.Xml
@@ -15,6 +16,8 @@ namespace Scrapyard.Engine.Content.Xml
     public class StructureProfileXml : StructureValuesXml
     {
         [XmlAttribute] public string Id;
+
+        [XmlElement("Pose")] public List<PoseXml> Poses = new List<PoseXml>();
     }
 
     public class SlotProfileXml : SlotValuesXml

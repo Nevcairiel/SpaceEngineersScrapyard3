@@ -82,6 +82,17 @@ namespace Scrapyard.UnitTests.Content
             Assert.Null(ValueResolver.LootFor(barn, s, null));
         }
 
+        [Fact]
+        public void PosesSayWhichDeclarationTheyComeFrom()
+        {
+            var registry = Resolve(Build("Base", "<StructureProfile Id='P'><Pose /><Pose Roll='90'/></StructureProfile>" +
+                "<Structure Prefab='Truck' Profile='P'/><Structure Prefab='Van' Profile='P'><Pose /></Structure>" +
+                "<Pool Id='Cars' Profile='P'><Entry Prefab='Cart'/></Pool>"));
+            Origin(registry.Structures["Base/Truck"].Origins, "Poses", OriginKind.Profile, "Base", ContentFileReader.ManifestPath, "P");
+            Origin(registry.Structures["Base/Van"].Origins, "Poses", OriginKind.Direct, "Base", ContentFileReader.ManifestPath, "Van");
+            Origin(registry.Structures["Base/Cart"].Origins, "Poses", OriginKind.PoolProfile, "Base", ContentFileReader.ManifestPath, "P");
+        }
+
         [Theory]
         [InlineData(true)]
         [InlineData(false)]

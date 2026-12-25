@@ -178,7 +178,7 @@ namespace Scrapyard.UnitTests.Content
             foreach (var pair in registry.Structures.OrderBy(p => p.Key, StringComparer.Ordinal))
             {
                 string path = "Structure " + pair.Key;
-                Write(path, pair.Value.Origins, "GroundOffset", "MaxSlope", "MaxHeightVariation", "Processing", "Loot", "DefaultLoot");
+                Write(path, pair.Value.Origins, "GroundOffset", "MaxSlope", "MaxHeightVariation", "Processing", "Loot", "DefaultLoot", "Poses");
                 WriteSlots(path, pair.Value.Slots);
             }
             foreach (var pair in registry.Themes.OrderBy(p => p.Key, StringComparer.Ordinal))
@@ -289,6 +289,16 @@ namespace Scrapyard.UnitTests.Content
                 {
                     // It is in the registry, and written out there.
                     _text.Append(" -> ").Append(((PoolDef)value).Key).Append('\n');
+                }
+                else if (value is PoseDef && name == "Pose")
+                {
+                    // It is in the list of the structure this definition belongs to, and written out there.
+                    _text.Append(" -> ").Append(((PoseDef)value).Number).Append('\n');
+                }
+                else if (value is StructureDef && ((StructureDef)value).Pose == null)
+                {
+                    // A pose that turns nothing has the structure it is written on.
+                    _text.Append(" -> ").Append(((StructureDef)value).Key).Append('\n');
                 }
                 else if (value is IList)
                 {

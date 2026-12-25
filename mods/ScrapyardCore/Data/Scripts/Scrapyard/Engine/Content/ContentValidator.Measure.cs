@@ -64,8 +64,7 @@ namespace Scrapyard.Engine.Content
                             else if (prefab == null)
                                 problems.Add(new PieceProblem { IsError = true, Text = "Prefab=\"" + name + "\": the game has no prefab with this name" });
                             else
-                                structure.Piece = PieceMeasurer.Measure(prefab, structure, BlockRemoval.For(prefab, BlockRemoval.RulesOf(_registry, structure, set => set.RemoveBlocks)),
-                                    BlockRemoval.For(prefab, BlockRemoval.RulesOf(_registry, structure, set => set.ClearInventories)), problems);
+                                MeasureWithPoses(prefab, structure, staticBurial, problems);
                         }
                         catch (Exception e)
                         {
@@ -89,7 +88,6 @@ namespace Scrapyard.Engine.Content
 
                         if (structure.Piece != null)
                         {
-                            structure.MinimumBurial = staticBurial;
                             WarnAboutTheGround(structure);
                             continue;
                         }
@@ -113,6 +111,43 @@ namespace Scrapyard.Engine.Content
                 }
             }
 
+            // The structure as built, and after it in each pose that turns it, from the same
+            // prefab. Piece stays null after an error, also after one in a pose.
+            private void MeasureWithPoses(PrefabData prefab, StructureDef structure, float staticBurial, List<PieceProblem> problems)
+            {
+                IList<ICollection<int>> removed = BlockRemoval.For(prefab, BlockRemoval.RulesOf(_registry, structure, set => set.RemoveBlocks));
+                IList<ICollection<int>> cleared = BlockRemoval.For(prefab, BlockRemoval.RulesOf(_registry, structure, set => set.ClearInventories));
+
+                // Before the poses, which take it over.
+                structure.MinimumBurial = staticBurial;
+                structure.Piece = PieceMeasurer.Measure(prefab, structure, removed, cleared, problems);
+                if (structure.Piece == null)
+                    return;
+
+                foreach (PoseDef pose in structure.Poses)
+                {
+                    pose.Structure = structure;
+                    if (!pose.Turned)
+                        continue;
+
+                    var found = new List<PieceProblem>();
+                    pose.Structure = structure.Posed(pose);
+                    pose.Structure.Piece = PieceMeasurer.Measure(prefab, pose.Structure, removed, cleared, found);
+                    if (pose.Structure.Piece != null)
+                        continue;
+
+                    // Its warnings are about the prefab, and have been given for the structure.
+                    foreach (PieceProblem problem in found)
+                    {
+                        if (problem.IsError)
+                            problems.Add(new PieceProblem { IsError = true, Text = "pose " + pose.Number + ": " + problem.Text });
+                    }
+
+                    structure.Piece = null;
+                    return;
+                }
+            }
+
             // A static piece is sunk into the ground and can't be lifted off it; a piece
             // without a static grid stands on the ground and can't be sunk.
             private void WarnAboutTheGround(StructureDef structure)
@@ -130,10 +165,22 @@ namespace Scrapyard.Engine.Content
                 if (structure.GroundOffsetIsOwn && structure.GroundOffset > 0)
                     Hold(structure, offset + "the structure has a static grid, so it can't be lifted off the ground; this has no effect");
 
+                WarnAboutSmallGrids(structure, structure, "");
+                foreach (PoseDef pose in structure.Poses)
+                {
+                    if (pose.Turned)
+                        WarnAboutSmallGrids(structure, pose.Structure, "pose " + pose.Number + ": ");
+                }
+            }
+
+            private void WarnAboutSmallGrids(StructureDef structure, StructureDef posed, string which)
+            {
+                PieceMeasure piece = posed.Piece;
+
                 // On flat ground the terrain lies as far above the footprint's bottom as the
                 // piece is sunk: by its offset, and by what every static piece is buried at least.
                 // In doubles, as the planner counts.
-                double sunk = Math.Max(-(double)structure.GroundOffset, structure.MinimumBurial);
+                double sunk = Math.Max(-(double)posed.GroundOffset, posed.MinimumBurial);
                 double ground = piece.Box.Min.Y + sunk;
                 double deepest = 0;
                 foreach (GridMeasure grid in piece.Grids)
@@ -146,7 +193,7 @@ namespace Scrapyard.Engine.Content
                 // With a little room for what the sums lose: a grid right at the limit is fine.
                 if (deepest > SmallGridInGround + 0.0001)
                 {
-                    Hold(structure, "a small grid of this static structure reaches " + deepest.ToString("0.00", CultureInfo.InvariantCulture)
+                    Hold(structure, which + "a small grid of this static structure reaches " + deepest.ToString("0.00", CultureInfo.InvariantCulture)
                         + " m below the ground on flat terrain, where the structure is sunk by " + sunk.ToString("0.##", CultureInfo.InvariantCulture) + " m");
                 }
             }

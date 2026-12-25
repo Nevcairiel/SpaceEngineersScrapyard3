@@ -395,5 +395,128 @@ namespace Scrapyard.UnitTests.Content
 
             Assert.Equal(new[] { "W: a small grid of this static structure reaches 0.40 m below the ground on flat terrain, where the structure is sunk by 2.4 m" }, About("Shed"));
         }
+
+        // ---- Poses ----
+
+        private const string OnItsSide = "<Pose /><Pose Roll=\"90\" />";
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void EveryTurnedPoseIsMeasured(bool oneAsBuilt)
+        {
+            Game.With(Building("Shed").Armor(1, 0, 0).Build());
+            Game.With(Loose("Cart").Build());
+            var files = new FakeContentFiles();
+            files.AddFile(files.AddMod("A"), ContentFileReader.ManifestPath,
+                "<ScrapyardManifest SchemaVersion='1' Id='A'><Defaults Loot='Tools' Processing='Clean'/><Structure Prefab='Cart'/>"
+                + "<ProcessingRules Id='Clean'><RemoveBlocks Name='DeleteMe'/></ProcessingRules>"
+                + "<LootRules Id='Tools'><Rule Container='Box' Count='1'><Block Type='CubeBlock'/></Rule></LootRules>"
+                + "<Structure Prefab='Shed' GroundOffset='-0.5' MaxSlope='12' MaxHeightVariation='4' Loot='Tools'>"
+                + "<Pose Pitch='90' Weight='2'/><Pose Roll='90'/>" + (oneAsBuilt ? "<Pose/>" : "")
+                + "<Slot Ref='Cart'><Scatter Distance='5'/></Slot></Structure>" + Theme + "</ScrapyardManifest>");
+
+            // Not the default burial: a pose left without it would not show.
+            ContentRegistry registry = ContentLoader.Load(files, Game, 1.25f);
+
+            Assert.Empty(registry.Log.Messages.Where(m => m.Severity == ContentSeverity.Error).Select(m => m.Text));
+            StructureDef shed = registry.Structures["A/Shed"];
+            Assert.Null(shed.Pose);
+            Assert.Equal(new Vector3(-2.5f, 0, -1.25f), shed.Piece.Box.Min);
+            Assert.Equal(new Vector3(2.5f, 2.5f, 1.25f), shed.Piece.Box.Max);
+            Assert.Equal(oneAsBuilt ? 3 : 2, shed.Poses.Count);
+            if (oneAsBuilt)
+                Assert.Same(shed, shed.Poses[2].Structure);
+
+            // On its tail it is as wide as before; on its side it is as high as it was wide.
+            Assert.Equal(new Vector3(2.5f, 2.5f, 1.25f), shed.Poses[0].Structure.Piece.Box.Max);
+            Assert.Equal(new Vector3(1.25f, 5, 1.25f), shed.Poses[1].Structure.Piece.Box.Max);
+            var terrain = new FlatTerrain();
+            var frame = new MapFrame(terrain, new Vector3D(0, 300, 0));
+            foreach (PoseDef pose in shed.Poses.Take(2))
+            {
+                StructureDef posed = pose.Structure;
+                Assert.NotSame(shed, posed);
+                Assert.Same(pose, posed.Pose);
+                Assert.Equal(", pose " + pose.Number, posed.PoseText);
+                Assert.Empty(posed.Poses);
+                Assert.Equal("A/Shed", posed.Key);
+                Assert.Same(shed.Slots, posed.Slots);
+                Assert.Same(shed.Processing, posed.Processing);
+                Assert.Same(shed.Origins, posed.Origins);
+                Assert.Equal("A/Tools", posed.Loot);
+                Assert.Equal("A/Tools", posed.DefaultLoot);
+                Assert.Equal(12, posed.MaxSlope);
+                Assert.Equal(4, posed.MaxHeightVariation);
+                Assert.Equal(-0.5f, posed.GroundOffset);
+                Assert.Equal(-1.25, PieceStand.At(terrain, frame, posed, Vector2D.Zero, 0, true).Bottom);
+            }
+
+            Assert.Equal(2, registry.Structures.Count);
+        }
+
+        [Fact]
+        public void ThePrefabIsReadOnceForAllPoses()
+        {
+            Game.With(Building("Shed").Build());
+
+            ContentRegistry registry = Load("<Structure Prefab=\"Shed\">" + OnItsSide + "<Pose Roll=\"-90\" /></Structure>" + Theme);
+
+            Assert.Empty(Log.Messages);
+            Assert.Equal(new[] { "Shed" }, Game.Read);
+            Assert.Equal(1, registry.PrefabsRead);
+        }
+
+        [Fact]
+        public void APrefabThatCantBeReadIsOneError()
+        {
+            Game.WithUnreadable("Shed");
+
+            ContentRegistry registry = Load("<Structure Prefab=\"Shed\">" + OnItsSide + "<Pose Roll=\"-90\" /></Structure>" + Theme);
+
+            Assert.Single(About("Shed"));
+            Assert.Empty(registry.Structures);
+        }
+
+        [Fact]
+        public void AWarningAboutThePrefabIsSaidOnce()
+        {
+            Game.With(Building("Shed").Block("Modded", "Thing", 1, 0, 0, b => b.Known = false).Build());
+
+            Load("<Structure Prefab=\"Shed\"><Pose Pitch=\"90\" /><Pose Roll=\"90\" /><Pose Roll=\"-90\" /></Structure>" + Theme);
+
+            Assert.StartsWith("W: ", Assert.Single(About("Shed")));
+        }
+
+        [Fact]
+        public void ASmallGridInTheGroundIsReportedForItsPose()
+        {
+            // The small grid sits at the right side of the block. As built it is 1 m above the
+            // bottom. Laid on the right side it is the lowest thing, and all that is sunk is
+            // its own 0.5 m, of which 0.05 m stay clear. On the left side it is on top.
+            Game.With(Building("Shed").Grid(large: false, saved: MatrixD.CreateTranslation(1.5, 0, 0)).Armor(0, 0, 0).Build());
+
+            Load("<Structure Prefab=\"Shed\" GroundOffset=\"-0.75\">" + OnItsSide + "<Pose Roll=\"-90\" /></Structure>" + Theme);
+
+            Assert.Equal(new[] { "W: pose 2: a small grid of this static structure reaches 0.75 m below the ground on flat terrain, where the structure is sunk by 0.75 m" }, About("Shed"));
+        }
+
+        [Theory]
+        [InlineData(10, 0, false)]
+        [InlineData(0, 12, false)]
+        [InlineData(20, 0, true)]
+        public void AThemesPinFarOutsideIsReportedOnlyIfItIsForEveryPose(double x, double y, bool warns)
+        {
+            // A mast of three blocks, 7.5 m high and 2.5 m wide, grown by 7.5 m. As built, 8.75 m
+            // to the side and 15 m up are near enough; on its side, 11.25 m and 10 m.
+            Game.With(Building("Shed").Armor(0, 1, 0).Armor(0, 2, 0).Build());
+            Game.With(Loose("Cart").Build());
+
+            Load("<Structure Prefab=\"Cart\" /><Structure Prefab=\"Shed\">" + OnItsSide + "</Structure>"
+                + "<Theme Id=\"T\" Owner=\"SPRT\"><Anchor Ref=\"Shed\" /><Slot Ref=\"Cart\"><Pinned><Offset x=\"" + x + "\" y=\"" + y + "\" z=\"0\" /></Pinned></Slot></Theme>");
+
+            Assert.Equal(warns ? 1 : 0, Log.Messages.Count(m => m.Text.Contains("far outside the anchor's structure")));
+            Assert.Equal(warns ? 1 : 0, Log.Messages.Count);
+        }
     }
 }

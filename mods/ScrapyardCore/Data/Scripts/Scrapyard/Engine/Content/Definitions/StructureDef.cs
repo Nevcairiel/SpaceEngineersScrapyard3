@@ -33,7 +33,7 @@ namespace Scrapyard.Engine.Content.Definitions
         public Vector3? Forward;
 
         /// <summary>
-        /// Turns the piece clockwise about its up from the facing the prefab gives, in degrees.
+        /// Turns the front of the piece clockwise about its up from the facing the prefab gives, in degrees.
         /// Null: not turned. Never set together with Up and Forward.
         /// </summary>
         public float? Yaw;
@@ -88,6 +88,41 @@ namespace Scrapyard.Engine.Content.Definitions
 
         /// <summary>The slots that always go with this structure.</summary>
         public List<SlotDef> Slots = new List<SlotDef>();
+
+        /// <summary>
+        /// The ways it can lie, one of which a piece draws. Empty: as built. This definition
+        /// itself is the structure as built, also when none of its poses is.
+        /// </summary>
+        public List<PoseDef> Poses = new List<PoseDef>();
+
+        /// <summary>
+        /// The pose that this definition is the structure in. Null for the structure as built,
+        /// which is the one in the registry.
+        /// </summary>
+        public PoseDef Pose;
+
+        /// <summary>What a message or report says after its id: ", pose 2", or nothing for the structure as built.</summary>
+        public string PoseText
+        {
+            get { return Pose == null ? "" : ", pose " + Pose.Number; }
+        }
+
+        /// <summary>Whether a piece of it can stand otherwise than as built.</summary>
+        public bool HasTurnedPose
+        {
+            get { return Poses.Exists(pose => pose.Turned); }
+        }
+
+        // The structure in a pose, not measured yet. All the rest is the same, and the lists are
+        // shared: what the validator takes out of them later goes for every pose.
+        internal StructureDef Posed(PoseDef pose)
+        {
+            var posed = (StructureDef)MemberwiseClone();
+            posed.Pose = pose;
+            posed.Poses = new List<PoseDef>();
+            posed.Piece = null;
+            return posed;
+        }
     }
 
     /// <summary>A box in a piece's orientation, by two corners relative to the default pivot.</summary>

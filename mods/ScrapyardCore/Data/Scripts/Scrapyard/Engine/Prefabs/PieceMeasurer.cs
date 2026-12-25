@@ -141,6 +141,9 @@ namespace Scrapyard.Engine.Prefabs
                 }
             }
             MatrixD rotation = found ?? Rotation(prefab, structure, piece, problems, live);
+            // The frame turns against the blocks: they turn in it, and it stays level.
+            if (structure.Pose != null)
+                rotation = MatrixD.Transpose(PoseTurn(structure.Pose)) * rotation;
             SetBoxesAndFrame(prefab, structure, removed, piece, rotation, problems);
             return piece;
         }
@@ -189,6 +192,43 @@ namespace Scrapyard.Engine.Prefabs
             }
 
             return true;
+        }
+
+        /// <summary>
+        /// How a pose turns the blocks in the level frame of their piece, with right +X, up +Y
+        /// and forward -Z: from where they are as built to where they lie.
+        /// </summary>
+        public static MatrixD PoseTurn(PoseDef pose)
+        {
+            double sin, cos;
+            SinCos(pose.Roll, out sin, out cos);
+            // To the right side: up goes to the right.
+            var roll = new MatrixD(cos, -sin, 0, sin, cos, 0, 0, 0, 1);
+            SinCos(pose.Pitch, out sin, out cos);
+            // Nose up: forward goes up, and up goes to the back.
+            var pitch = new MatrixD(1, 0, 0, 0, cos, sin, 0, -sin, cos);
+            SinCos(pose.Yaw, out sin, out cos);
+            // Clockwise from above: forward goes to the right.
+            var yaw = new MatrixD(cos, 0, sin, 0, 1, 0, -sin, 0, cos);
+            // Added to nothing, a signed zero becomes a plain one.
+            return roll * pitch * yaw + new MatrixD();
+        }
+
+        // A quarter turn is exact, so that the box of a piece laid on its side has no rounding in it.
+        private static void SinCos(float degrees, out double sin, out double cos)
+        {
+            double quarters = degrees / 90.0;
+            if (quarters == Math.Floor(quarters))
+            {
+                int quarter = (((int)quarters % 4) + 4) % 4;
+                sin = quarter == 1 ? 1 : quarter == 3 ? -1 : 0;
+                cos = quarter == 0 ? 1 : quarter == 2 ? -1 : 0;
+                return;
+            }
+
+            double radians = degrees * Math.PI / 180;
+            sin = Math.Sin(radians);
+            cos = Math.Cos(radians);
         }
 
         // The piece's orientation in the prefab file's coordinates.

@@ -1,4 +1,4 @@
-Scrapyard content: 2 mods, 8 structures, 2 pools, 3 themes, 4 loot rule sets, 2 datapad sets, 2 processing rule sets; 0 errors, 0 warnings, 0 disabled
+Scrapyard content: 2 mods, 9 structures, 2 pools, 3 themes, 4 loot rule sets, 2 datapad sets, 2 processing rule sets; 0 errors, 0 warnings, 0 disabled
 
 Structure Complete/Barrow
   Id: "Barrow"
@@ -55,6 +55,8 @@ Structure Complete/Barrow
       - "OxygenGenerator/"
       - "Reactor/"
   Slots: (none)
+  Poses: (none)
+  Pose: (null)
 
 Structure Complete/Crate Prefab
   Id: "Crate Prefab"
@@ -111,6 +113,8 @@ Structure Complete/Crate Prefab
       - "OxygenGenerator/"
       - "Reactor/"
   Slots: (none)
+  Poses: (none)
+  Pose: (null)
 
 Structure Complete/Dumpster Prefab
   Id: "Dumpster Prefab"
@@ -167,6 +171,8 @@ Structure Complete/Dumpster Prefab
       - "OxygenGenerator/"
       - "Reactor/"
   Slots: (none)
+  Poses: (none)
+  Pose: (null)
 
 Structure Complete/Fence
   Id: "Fence"
@@ -220,6 +226,135 @@ Structure Complete/Fence
       - "OxygenGenerator/"
       - "Reactor/"
   Slots: (none)
+  Poses:
+    - PoseDef
+        Number: 1
+        Roll: 0
+        Pitch: 0
+        Yaw: 0
+        Weight: 6
+        Structure: -> Complete/Fence
+    - PoseDef
+        Number: 2
+        Roll: 90
+        Pitch: 0
+        Yaw: 0
+        Weight: 1
+        Structure: StructureDef
+          Id: "Fence"
+          Mod: "Complete"
+          File: "Scrapyard/More.xml"
+          ExtendedFrom: (none)
+          Prefab: "Fence"
+          ForceStatic: False
+          Footprint: (null)
+          Up: (null)
+          Forward: (null)
+          Yaw: (null)
+          Pivot: (null)
+          GroundOffset: -0.25
+          GroundOffsetIsOwn: False
+          MaxSlope: 15
+          MaxHeightVariation: 3.5
+          Processing: (none)
+          ProcessingFrom: (null)
+          LootFrom: (null)
+          Loot: ""
+          DefaultLoot: "Complete/DefaultLoot"
+          Piece: PieceMeasure
+            Source: MainGrid
+            SourceGrid: 0
+            SourceBlock: (null)
+            Box: (-1.25, 0, -1.25) to (1.25, 17.5, 1.25)
+            MeasuredBox: (-1.25, 0, -1.25) to (1.25, 17.5, 1.25)
+            Grids:
+              - GridMeasure
+                  Large: True
+                  Static: False
+                  Parent: -1
+                  ToPiece: forward (0, 0, -1) up (1, 0, 0) at (0, 16.25, 0)
+                  LocalBox: (-1.25, -1.25, -1.25) to (16.25, 1.25, 1.25)
+                  Box: (-1.25, 0, -1.25) to (1.25, 17.5, 1.25)
+                  Blocks: 7
+                  BlocksInFile: 7
+                  Ownable: False
+                  Removed: (none)
+                  Cleared: (none)
+            Blocks: 7
+            HasStatic: False
+            Components: (null)
+            BlockTypes:
+              - "Assembler/"
+              - "CargoContainer/Small"
+              - "Cockpit/"
+              - "CubeBlock/LargeBlockArmorBlock"
+              - "Locker/"
+              - "OxygenGenerator/"
+              - "Reactor/"
+          Slots: (none)
+          Poses: (none)
+          Pose: -> 2
+    - PoseDef
+        Number: 3
+        Roll: -90
+        Pitch: 5
+        Yaw: 180
+        Weight: 1
+        Structure: StructureDef
+          Id: "Fence"
+          Mod: "Complete"
+          File: "Scrapyard/More.xml"
+          ExtendedFrom: (none)
+          Prefab: "Fence"
+          ForceStatic: False
+          Footprint: (null)
+          Up: (null)
+          Forward: (null)
+          Yaw: (null)
+          Pivot: (null)
+          GroundOffset: -0.25
+          GroundOffsetIsOwn: False
+          MaxSlope: 15
+          MaxHeightVariation: 3.5
+          Processing: (none)
+          ProcessingFrom: (null)
+          LootFrom: (null)
+          Loot: ""
+          DefaultLoot: "Complete/DefaultLoot"
+          Piece: PieceMeasure
+            Source: MainGrid
+            SourceGrid: 0
+            SourceBlock: (null)
+            Box: (-1.25, 0, -2.008) to (1.25, 17.651, 2.008)
+            MeasuredBox: (-1.25, 0, -2.008) to (1.25, 17.651, 2.008)
+            Grids:
+              - GridMeasure
+                  Large: True
+                  Static: False
+                  Parent: -1
+                  ToPiece: forward (0, 0.087, 0.996) up (1, 0, 0) at (0, 1.354, 0.654)
+                  LocalBox: (-1.25, -1.25, -1.25) to (16.25, 1.25, 1.25)
+                  Box: (-1.25, 0, -2.008) to (1.25, 17.651, 2.008)
+                  Blocks: 7
+                  BlocksInFile: 7
+                  Ownable: False
+                  Removed: (none)
+                  Cleared: (none)
+            Blocks: 7
+            HasStatic: False
+            Components: (null)
+            BlockTypes:
+              - "Assembler/"
+              - "CargoContainer/Small"
+              - "Cockpit/"
+              - "CubeBlock/LargeBlockArmorBlock"
+              - "Locker/"
+              - "OxygenGenerator/"
+              - "Reactor/"
+          Slots: (none)
+          Poses: (none)
+          Pose: -> 3
+  Pose: (null)
 
 Structure Complete/Hangar
   Id: "Hangar"
@@ -325,6 +460,8 @@ Structure Complete/Hangar
           Distance: 15 to 30
           Yaw: (null)
           FaceParent: True
+  Poses: (none)
+  Pose: (null)
 
 Structure Complete/Silo
   Id: "Silo"
@@ -414,6 +551,15 @@ Structure Complete/Silo
           FaceParent: True
           Direction: 90
           Gap: 3 to 3
+  Poses:
+    - PoseDef
+        Number: 1
+        Roll: 0
+        Pitch: 0
+        Yaw: 0
+        Weight: 1
+        Structure: -> Complete/Silo
+  Pose: (null)
 
 Structure Complete/Tank
   Id: "Tank"
@@ -476,6 +622,136 @@ Structure Complete/Tank
       - "CubeBlock/LargeBlockArmorBlock"
       - "CubeBlock/SmallBlockArmorBlock"
   Slots: (none)
+  Poses: (none)
+  Pose: (null)
+
+Structure Complete/Wreck
+  Id: "Wreck"
+  Mod: "Complete"
+  File: "Scrapyard/More.xml"
+  ExtendedFrom: (none)
+  Prefab: "Wreck"
+  ForceStatic: False
+  Footprint: (null)
+  Up: (null)
+  Forward: (null)
+  Yaw: (null)
+  Pivot: (null)
+  GroundOffset: -0.25
+  GroundOffsetIsOwn: False
+  MaxSlope: 15
+  MaxHeightVariation: 3.5
+  Processing:
+    - "Complete/StripA"
+    - "Complete/StripB"
+  ProcessingFrom: at Complete: Scrapyard/Manifest.xml: Defaults ''
+  LootFrom: at Complete: Scrapyard/More.xml: StructureProfile 'Loose'
+  Loot: (null)
+  DefaultLoot: "Complete/DefaultLoot"
+  Piece: PieceMeasure
+    Source: MainGrid
+    SourceGrid: 0
+    SourceBlock: (null)
+    Box: (-8.75, 0, -1.25) to (8.75, 2.5, 1.25)
+    MeasuredBox: (-8.75, 0, -1.25) to (8.75, 2.5, 1.25)
+    Grids:
+      - GridMeasure
+          Large: True
+          Static: False
+          Parent: -1
+          ToPiece: forward (0, 0, -1) up (0, 1, 0) at (-7.5, 1.25, 0)
+          LocalBox: (-1.25, -1.25, -1.25) to (16.25, 1.25, 1.25)
+          Box: (-8.75, 0, -1.25) to (8.75, 2.5, 1.25)
+          Blocks: 7
+          BlocksInFile: 7
+          Ownable: False
+          Removed: (none)
+          Cleared:
+            - 5
+    Blocks: 7
+    HasStatic: False
+    Components: (null)
+    BlockTypes:
+      - "Assembler/"
+      - "CargoContainer/Small"
+      - "Cockpit/"
+      - "CubeBlock/LargeBlockArmorBlock"
+      - "Locker/"
+      - "OxygenGenerator/"
+      - "Reactor/"
+  Slots: (none)
+  Poses:
+    - PoseDef
+        Number: 1
+        Roll: 10
+        Pitch: 20
+        Yaw: 30
+        Weight: 0.25
+        Structure: StructureDef
+          Id: "Wreck"
+          Mod: "Complete"
+          File: "Scrapyard/More.xml"
+          ExtendedFrom: (none)
+          Prefab: "Wreck"
+          ForceStatic: False
+          Footprint: (null)
+          Up: (null)
+          Forward: (null)
+          Yaw: (null)
+          Pivot: (null)
+          GroundOffset: -0.25
+          GroundOffsetIsOwn: False
+          MaxSlope: 15
+          MaxHeightVariation: 3.5
+          Processing:
+            - "Complete/StripA"
+            - "Complete/StripB"
+          ProcessingFrom: at Complete: Scrapyard/Manifest.xml: Defaults ''
+          LootFrom: at Complete: Scrapyard/More.xml: StructureProfile 'Loose'
+          Loot: (null)
+          DefaultLoot: "Complete/DefaultLoot"
+          Piece: PieceMeasure
+            Source: MainGrid
+            SourceGrid: 0
+            SourceBlock: (null)
+            Box: (-8.332, 0, -5.349) to (8.332, 6.024, 5.349)
+            MeasuredBox: (-8.332, 0, -5.349) to (8.332, 6.024, 5.349)
+            Grids:
+              - GridMeasure
+                  Large: True
+                  Static: False
+                  Parent: -1
+                  ToPiece: forward (0.47, 0.342, -0.814) up (-0.018, 0.925, 0.379) at (-6.619, 4.236, -3.307)
+                  LocalBox: (-1.25, -1.25, -1.25) to (16.25, 1.25, 1.25)
+                  Box: (-8.332, 0, -5.349) to (8.332, 6.024, 5.349)
+                  Blocks: 7
+                  BlocksInFile: 7
+                  Ownable: False
+                  Removed: (none)
+                  Cleared:
+                    - 5
+            Blocks: 7
+            HasStatic: False
+            Components: (null)
+            BlockTypes:
+              - "Assembler/"
+              - "CargoContainer/Small"
+              - "Cockpit/"
+              - "CubeBlock/LargeBlockArmorBlock"
+              - "Locker/"
+              - "OxygenGenerator/"
+              - "Reactor/"
+          Slots: (none)
+          Poses: (none)
+          Pose: -> 1
+    - PoseDef
+        Number: 2
+        Roll: 0
+        Pitch: 0
+        Yaw: 0
+        Weight: 0.75
+        Structure: -> Complete/Wreck
+  Pose: (null)
 
 Structure CompleteAddOn/Tower
   Id: "Tower"
@@ -530,6 +806,8 @@ Structure CompleteAddOn/Tower
       - "OxygenGenerator/"
       - "Reactor/"
   Slots: (none)
+  Poses: (none)
+  Pose: (null)
 
 Pool Complete/Anchors
   Id: "Anchors"
@@ -624,6 +902,15 @@ Pool Complete/Clutter
         ExplicitWeight: True
         Inline: False
         Weight: 0.5
+        Conditions: (null)
+    - PoolEntry
+        Ref: "Complete/Wreck"
+        Mod: "Complete"
+        File: "Scrapyard/More.xml"
+        Extension: False
+        ExplicitWeight: False
+        Inline: False
+        Weight: 1
         Conditions: (null)
 
 Pool Complete/Hangar/#slot3

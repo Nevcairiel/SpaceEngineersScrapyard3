@@ -86,7 +86,7 @@ XSD 1.0 allows some combinations the loader rejects.
 - A slot can inherit a placement. A pinned offset needs a height
   unless placed on the ground. The effective count and placement
   must work together.
-- On a prefab structure or inline entry, `Yaw` turns the piece from the
+- On a prefab structure or inline entry, `Yaw` turns the front of the piece from the
   facing it has without it: that of its cockpit or Remote Control, else
   that of its main grid. `Yaw="180"` turns round a vehicle that faces
   backwards. `Up` and `Forward` instead state the facing in the main
@@ -108,6 +108,45 @@ XSD 1.0 allows some combinations the loader rejects.
 
 Conversely, an editor error can identify a value that the game
 warns about and ignores, such as a malformed marker colour.
+
+## Let a piece lie in several ways
+
+A wrecked car can come up on its wheels at one time and on its side at
+another. List the ways as `Pose` elements in a `Structure`, an `Entry` with
+a `Prefab` or a `StructureProfile`. A profile serves a whole pool.
+
+```xml
+<StructureProfile Id="MayTip" MaxSlope="12">
+  <Pose Weight="3" />    <!-- as built -->
+  <Pose Roll="90" />     <!-- on its right side -->
+  <Pose Roll="-90" />    <!-- on its left side -->
+</StructureProfile>
+<Pool Id="Wrecks" Profile="MayTip">
+  <Entry Prefab="Car" />
+  <Entry Prefab="Bus"><Pose /></Entry>  <!-- always as built -->
+</Pool>
+```
+
+- The angles are in degrees and count from how the piece stands without a
+  pose, with the `Yaw` or the `Up` and `Forward` of the structure.
+  - `Roll="90"` lays it on its right side, `Roll="180"` on its roof.
+  - `Pitch="90"` stands it on its tail, nose up.
+  - `Yaw="90"` turns it a quarter to the right, seen from above.
+  - They apply in this order, so `Yaw` always turns the piece on the map.
+- **The `Yaw` of a pose goes the other way than that of a structure.** A
+  pose turns the piece. The structure's `Yaw` says where its front is, and
+  the piece is then turned so that this front looks ahead. So `Yaw="90"` on
+  a pose gives what `Yaw="-90"` on the structure gives.
+- `Weight` says how likely a pose is among the poses, not how often the
+  piece itself comes. One with 0 is left out with a warning.
+- The poses of a structure replace all of its profile's. A single `<Pose />`
+  is the piece as built.
+- Every pose is measured when the content loads, with a footprint of its
+  own. A tipped car stands on its side, not half in the ground.
+- Poses that turn the piece can't go together with a `Footprint`, a
+  `Pivot`, a pinned slot or a `Line` with an `Offset` on the same structure.
+  These name a point on the piece that fits one pose only, so the structure
+  is rejected. Scattered slots and a `Line` with a `Distance` are fine.
 
 ## Choose the pin for a slot
 

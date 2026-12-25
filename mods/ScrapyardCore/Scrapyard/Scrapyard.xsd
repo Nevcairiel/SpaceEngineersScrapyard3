@@ -120,7 +120,7 @@
     <xs:choice minOccurs="0" maxOccurs="unbounded">
       <xs:element name="StructureProfile" type="ScrapyardContent_StructureProfileType">
         <xs:annotation>
-          <xs:documentation>Reusable terrain, processing and loot settings. May repeat. Omission — Structures can use their own values and mod defaults. Invalid input — An invalid profile cannot supply values to its users. Example &lt;StructureProfile Id="Loose" MaxSlope="15" /&gt;</xs:documentation>
+          <xs:documentation>Reusable terrain, processing and loot settings. May repeat. Omission — Structures can use their own values and mod defaults. Invalid input — An invalid profile cannot supply values to its users. Example &lt;StructureProfile Id="Tipped"&gt;&lt;Pose Weight="6" /&gt;&lt;Pose Roll="90" /&gt;&lt;Pose Roll="-90" /&gt;&lt;/StructureProfile&gt;</xs:documentation>
         </xs:annotation>
       </xs:element>
       <xs:element name="SlotProfile" type="ScrapyardContent_SlotProfileType">
@@ -135,12 +135,12 @@
       </xs:element>
       <xs:element name="Pool" type="ScrapyardContent_PoolType">
         <xs:annotation>
-          <xs:documentation>Groups weighted alternatives for a slot, anchor or entry. May repeat. Omission — Reference a structure directly or write entries in the slot. Invalid input — An invalid pool or extension is discarded. Example &lt;Pool Id="Clutter" Mode="Extend"&gt;&lt;Entry Ref="Fence" Weight="0.5" /&gt;&lt;/Pool&gt;</xs:documentation>
+          <xs:documentation>Groups weighted alternatives for a slot, anchor or entry. May repeat. Omission — Reference a structure directly or write entries in the slot. Invalid input — An invalid pool or extension is discarded. Example &lt;Pool Id="Sheds" NothingWeight="1"&gt;&lt;Entry Prefab="Cabin" Yaw="90" /&gt;&lt;Entry Ref="Bay" /&gt;&lt;/Pool&gt;</xs:documentation>
         </xs:annotation>
       </xs:element>
       <xs:element name="Theme" type="ScrapyardContent_ThemeType">
         <xs:annotation>
-          <xs:documentation>Groups an anchor and its surrounding slots into a cluster. May repeat. Omission — No such cluster is available to the director. Invalid input — An invalid theme or extension is rejected. Example &lt;Theme Id="Farm" Mode="Extend"&gt;&lt;Slot Ref="Barrow" Chance="0.4"&gt;&lt;Scatter Distance="12" /&gt;&lt;/Slot&gt;&lt;/Theme&gt;</xs:documentation>
+          <xs:documentation>Groups an anchor and its surrounding slots into a cluster. May repeat. Omission — No such cluster is available to the director. Invalid input — An invalid theme or extension is rejected. Example &lt;Theme Id="Wrecks" Owner="SCRAP"&gt;&lt;Anchor Ref="Lorries" /&gt;&lt;/Theme&gt;</xs:documentation>
         </xs:annotation>
       </xs:element>
       <xs:element name="LootRules" type="ScrapyardContent_LootRulesType">
@@ -246,6 +246,13 @@
     </xs:attribute>
   </xs:complexType>
   <xs:complexType name="ScrapyardManifest_StructureProfileType">
+    <xs:sequence>
+      <xs:element name="Pose" type="StructureProfile_PoseType" minOccurs="0" maxOccurs="unbounded">
+        <xs:annotation>
+          <xs:documentation>One way the piece can lie, such as on its side. Each piece draws one of them. Angles count from how the piece stands without a pose. A piece's own poses replace all of its profile's. A single Pose without attributes is the piece as built. Poses that turn the piece exclude Footprint, Pivot, pinned slots and lines with an Offset on it. May repeat. Omission — Structures stand as built, or have their own poses. Invalid input — An invalid profile cannot supply values to its users. Example &lt;Pose Roll="90" /&gt;</xs:documentation>
+        </xs:annotation>
+      </xs:element>
+    </xs:sequence>
     <xs:attribute name="Id" use="required">
       <xs:annotation>
         <xs:documentation>Names this definition. Input — an id without '/' or ',' and without spaces around it. Duplicate definitions of the same kind lose all copies. Omission — Required. Invalid input — An invalid profile cannot supply values to its users. Example Id="Building".</xs:documentation>
@@ -375,6 +382,11 @@
   </xs:complexType>
   <xs:complexType name="ScrapyardManifest_StructureType">
     <xs:choice minOccurs="0" maxOccurs="unbounded">
+      <xs:element name="Pose" type="Structure_PoseType">
+        <xs:annotation>
+          <xs:documentation>One way the piece can lie, such as on its side. Each piece draws one of them. Angles count from how the piece stands without a pose. A piece's own poses replace all of its profile's. A single Pose without attributes is the piece as built. Poses that turn the piece exclude Footprint, Pivot, pinned slots and lines with an Offset on it. May repeat. Omission — Use the poses of the selected profile, else stand as built. Invalid input — An invalid structure is rejected along with entries that need it. Example &lt;Pose /&gt;</xs:documentation>
+        </xs:annotation>
+      </xs:element>
       <xs:element name="Slot" type="Structure_SlotType">
         <xs:annotation>
           <xs:documentation>Adds children relative to this structure. Supply Ref or inline entries and one placement directly or through a profile. May repeat. Omission — No additional pieces. Invalid input — An invalid optional slot is dropped. A failed required slot removes its owner, including a theme extended by its own mod. In another mod's extension it removes that extension's slots together. Example &lt;Slot Ref="Clutter" Profile="Near" /&gt;</xs:documentation>
@@ -444,7 +456,7 @@
     </xs:attribute>
     <xs:attribute name="Yaw">
       <xs:annotation>
-        <xs:documentation>Turns the piece clockwise about its up axis, from the facing it has without Yaw. Input — a number from -360 to 360. Excludes Up and Forward. The prefab's cockpit or Remote Control gives the facing, else its main grid. Unit degrees. Omission — Keep the facing of the prefab, or give Up and Forward. Invalid input — An invalid structure is rejected along with entries that need it. Example Yaw="15".</xs:documentation>
+        <xs:documentation>Turns the front of the piece clockwise about its up axis, from the facing it has without Yaw. Input — a number from -360 to 360. Excludes Up and Forward. The prefab's cockpit or Remote Control gives the facing, else its main grid. Unit degrees. Omission — Keep the facing of the prefab, or give Up and Forward. Invalid input — An invalid structure is rejected along with entries that need it. Example Yaw="15".</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
         <xs:restriction base="xs:string">
@@ -683,6 +695,13 @@
     </xs:attribute>
   </xs:complexType>
   <xs:complexType name="ScrapyardContent_StructureProfileType">
+    <xs:sequence>
+      <xs:element name="Pose" type="StructureProfile_PoseType" minOccurs="0" maxOccurs="unbounded">
+        <xs:annotation>
+          <xs:documentation>One way the piece can lie, such as on its side. Each piece draws one of them. Angles count from how the piece stands without a pose. A piece's own poses replace all of its profile's. A single Pose without attributes is the piece as built. Poses that turn the piece exclude Footprint, Pivot, pinned slots and lines with an Offset on it. May repeat. Omission — Structures stand as built, or have their own poses. Invalid input — An invalid profile cannot supply values to its users. Example &lt;Pose Roll="90" /&gt;</xs:documentation>
+        </xs:annotation>
+      </xs:element>
+    </xs:sequence>
     <xs:attribute name="Id" use="required">
       <xs:annotation>
         <xs:documentation>Names this definition. Input — an id without '/' or ',' and without spaces around it. Duplicate definitions of the same kind lose all copies. Omission — Required. Invalid input — An invalid profile cannot supply values to its users. Example Id="Loose".</xs:documentation>
@@ -812,6 +831,11 @@
   </xs:complexType>
   <xs:complexType name="ScrapyardContent_StructureType">
     <xs:choice minOccurs="0" maxOccurs="unbounded">
+      <xs:element name="Pose" type="Structure_PoseType">
+        <xs:annotation>
+          <xs:documentation>One way the piece can lie, such as on its side. Each piece draws one of them. Angles count from how the piece stands without a pose. A piece's own poses replace all of its profile's. A single Pose without attributes is the piece as built. Poses that turn the piece exclude Footprint, Pivot, pinned slots and lines with an Offset on it. May repeat. Omission — Use the poses of the selected profile, else stand as built. Invalid input — An invalid structure is rejected along with entries that need it. Example &lt;Pose /&gt;</xs:documentation>
+        </xs:annotation>
+      </xs:element>
       <xs:element name="Slot" type="Structure_SlotType">
         <xs:annotation>
           <xs:documentation>Adds children relative to this structure. Supply Ref or inline entries and one placement directly or through a profile. May repeat. Omission — No additional pieces. Invalid input — An invalid optional slot is dropped. A failed required slot removes its owner, including a theme extended by its own mod. In another mod's extension it removes that extension's slots together. Example &lt;Slot Ref="Clutter" Profile="Near" /&gt;</xs:documentation>
@@ -881,7 +905,7 @@
     </xs:attribute>
     <xs:attribute name="Yaw">
       <xs:annotation>
-        <xs:documentation>Turns the piece clockwise about its up axis, from the facing it has without Yaw. Input — a number from -360 to 360. Excludes Up and Forward. The prefab's cockpit or Remote Control gives the facing, else its main grid. Unit degrees. Omission — Keep the facing of the prefab, or give Up and Forward. Invalid input — An invalid structure is rejected along with entries that need it. Example Yaw="180".</xs:documentation>
+        <xs:documentation>Turns the front of the piece clockwise about its up axis, from the facing it has without Yaw. Input — a number from -360 to 360. Excludes Up and Forward. The prefab's cockpit or Remote Control gives the facing, else its main grid. Unit degrees. Omission — Keep the facing of the prefab, or give Up and Forward. Invalid input — An invalid structure is rejected along with entries that need it. Example Yaw="180".</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
         <xs:restriction base="xs:string">
@@ -1119,8 +1143,139 @@
       </xs:simpleType>
     </xs:attribute>
   </xs:complexType>
+  <xs:complexType name="StructureProfile_PoseType">
+    <xs:attribute name="Roll">
+      <xs:annotation>
+        <xs:documentation>Rolls the piece to its right. 90 lays it on its right side, 180 on its roof. Input — a number from -360 to 360. Applied in the order Roll, Pitch, Yaw about the level axes of the piece's frame. Unit degrees. Omission — 0. Invalid input — An invalid profile cannot supply values to its users. Example Roll="90".</xs:documentation>
+      </xs:annotation>
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:pattern value="[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)" />
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="Pitch">
+      <xs:annotation>
+        <xs:documentation>Lifts the front. 90 stands the piece on its tail. Input — a number from -360 to 360. Applied in the order Roll, Pitch, Yaw about the level axes of the piece's frame. Unit degrees. Omission — 0. Invalid input — An invalid profile cannot supply values to its users. Example Pitch="5".</xs:documentation>
+      </xs:annotation>
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:pattern value="[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)" />
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="Yaw">
+      <xs:annotation>
+        <xs:documentation>Turns the piece clockwise on the map, like the Yaw of a slot. Input — a number from -360 to 360. Applied in the order Roll, Pitch, Yaw about the level axes of the piece's frame. The Yaw of a structure instead says which side is its front. Unit degrees. Omission — 0. Invalid input — An invalid profile cannot supply values to its users. Example Yaw="180".</xs:documentation>
+      </xs:annotation>
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:pattern value="[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)" />
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="Weight">
+      <xs:annotation>
+        <xs:documentation>How likely this pose is among the poses of the piece. Input — a number of 0 or more. Doesn't change how often the piece itself comes. Zero disables selection and produces a warning. One pose needs a weight above zero. Omission — 1. Invalid input — An invalid profile cannot supply values to its users. Example Weight="6".</xs:documentation>
+      </xs:annotation>
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:pattern value="[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)" />
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+  </xs:complexType>
+  <xs:complexType name="Structure_PoseType">
+    <xs:attribute name="Roll">
+      <xs:annotation>
+        <xs:documentation>Rolls the piece to its right. 90 lays it on its right side, 180 on its roof. Input — a number from -360 to 360. Applied in the order Roll, Pitch, Yaw about the level axes of the piece's frame. Unit degrees. Omission — 0. Invalid input — An invalid structure is rejected along with entries that need it. Example Roll="10".</xs:documentation>
+      </xs:annotation>
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:pattern value="[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)" />
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="Pitch">
+      <xs:annotation>
+        <xs:documentation>Lifts the front. 90 stands the piece on its tail. Input — a number from -360 to 360. Applied in the order Roll, Pitch, Yaw about the level axes of the piece's frame. Unit degrees. Omission — 0. Invalid input — An invalid structure is rejected along with entries that need it. Example Pitch="20".</xs:documentation>
+      </xs:annotation>
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:pattern value="[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)" />
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="Yaw">
+      <xs:annotation>
+        <xs:documentation>Turns the piece clockwise on the map, like the Yaw of a slot. Input — a number from -360 to 360. Applied in the order Roll, Pitch, Yaw about the level axes of the piece's frame. The Yaw of a structure instead says which side is its front. Unit degrees. Omission — 0. Invalid input — An invalid structure is rejected along with entries that need it. Example Yaw="30".</xs:documentation>
+      </xs:annotation>
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:pattern value="[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)" />
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="Weight">
+      <xs:annotation>
+        <xs:documentation>How likely this pose is among the poses of the piece. Input — a number of 0 or more. Doesn't change how often the piece itself comes. Zero disables selection and produces a warning. One pose needs a weight above zero. Omission — 1. Invalid input — An invalid structure is rejected along with entries that need it. Example Weight="0.25".</xs:documentation>
+      </xs:annotation>
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:pattern value="[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)" />
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+  </xs:complexType>
+  <xs:complexType name="Entry_PoseType">
+    <xs:attribute name="Roll">
+      <xs:annotation>
+        <xs:documentation>Rolls the piece to its right. 90 lays it on its right side, 180 on its roof. Input — a number from -360 to 360. Applied in the order Roll, Pitch, Yaw about the level axes of the piece's frame. Unit degrees. Omission — 0. Invalid input — An invalid structure is rejected along with entries that need it. Example Roll="180".</xs:documentation>
+      </xs:annotation>
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:pattern value="[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)" />
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="Pitch">
+      <xs:annotation>
+        <xs:documentation>Lifts the front. 90 stands the piece on its tail. Input — a number from -360 to 360. Applied in the order Roll, Pitch, Yaw about the level axes of the piece's frame. Unit degrees. Omission — 0. Invalid input — An invalid structure is rejected along with entries that need it. Example Pitch="-90".</xs:documentation>
+      </xs:annotation>
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:pattern value="[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)" />
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="Yaw">
+      <xs:annotation>
+        <xs:documentation>Turns the piece clockwise on the map, like the Yaw of a slot. Input — a number from -360 to 360. Applied in the order Roll, Pitch, Yaw about the level axes of the piece's frame. The Yaw of a structure instead says which side is its front. Unit degrees. Omission — 0. Invalid input — An invalid structure is rejected along with entries that need it. Example Yaw="90".</xs:documentation>
+      </xs:annotation>
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:pattern value="[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)" />
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="Weight">
+      <xs:annotation>
+        <xs:documentation>How likely this pose is among the poses of the piece. Input — a number of 0 or more. Doesn't change how often the piece itself comes. Zero disables selection and produces a warning. One pose needs a weight above zero. Omission — 1. Invalid input — An invalid structure is rejected along with entries that need it. Example Weight="3".</xs:documentation>
+      </xs:annotation>
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:pattern value="[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)" />
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+  </xs:complexType>
   <xs:complexType name="Pool_EntryType">
     <xs:choice minOccurs="0" maxOccurs="unbounded">
+      <xs:element name="Pose" type="Entry_PoseType">
+        <xs:annotation>
+          <xs:documentation>One way the piece can lie, such as on its side. Each piece draws one of them. Angles count from how the piece stands without a pose. A piece's own poses replace all of its profile's. A single Pose without attributes is the piece as built. Poses that turn the piece exclude Footprint, Pivot, pinned slots and lines with an Offset on it. May repeat. Omission — Use the poses of the selected profile, else stand as built. Invalid input — An invalid structure is rejected along with entries that need it. Example &lt;Pose /&gt;</xs:documentation>
+        </xs:annotation>
+      </xs:element>
       <xs:element name="Slot" type="Entry_SlotType">
         <xs:annotation>
           <xs:documentation>Adds children to an inline prefab. Forbidden on Ref entries. Supply Ref or inline entries and one placement directly or through a profile. May repeat. Omission — No additional pieces. Invalid input — An invalid optional slot is dropped. A failed required slot removes its owner, including a theme extended by its own mod. In another mod's extension it removes that extension's slots together. Example &lt;Slot Ref="Barrow"&gt;&lt;Line FaceParent="true" Direction="90" Gap="3"&gt;&lt;Offset x="6" z="2" /&gt;&lt;/Line&gt;&lt;/Slot&gt;</xs:documentation>
@@ -1195,7 +1350,7 @@
     </xs:attribute>
     <xs:attribute name="Yaw">
       <xs:annotation>
-        <xs:documentation>Turns the piece clockwise about its up axis, from the facing it has without Yaw. Input — a number from -360 to 360. Only with Prefab. Using this on a Ref entry drops the entry. Excludes Up and Forward. The prefab's cockpit or Remote Control gives the facing, else its main grid. Unit degrees. Omission — Keep the facing of the prefab, or give Up and Forward. Invalid input — A bad entry is skipped. Invalid inline structure settings can also cost the structure. Example Yaw="90".</xs:documentation>
+        <xs:documentation>Turns the front of the piece clockwise about its up axis, from the facing it has without Yaw. Input — a number from -360 to 360. Only with Prefab. Using this on a Ref entry drops the entry. Excludes Up and Forward. The prefab's cockpit or Remote Control gives the facing, else its main grid. Unit degrees. Omission — Keep the facing of the prefab, or give Up and Forward. Invalid input — A bad entry is skipped. Invalid inline structure settings can also cost the structure. Example Yaw="90".</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
         <xs:restriction base="xs:string">
@@ -1272,6 +1427,11 @@
   </xs:complexType>
   <xs:complexType name="Slot_EntryType">
     <xs:choice minOccurs="0" maxOccurs="unbounded">
+      <xs:element name="Pose" type="Entry_PoseType">
+        <xs:annotation>
+          <xs:documentation>One way the piece can lie, such as on its side. Each piece draws one of them. Angles count from how the piece stands without a pose. A piece's own poses replace all of its profile's. A single Pose without attributes is the piece as built. Poses that turn the piece exclude Footprint, Pivot, pinned slots and lines with an Offset on it. May repeat. Omission — Use the poses of the selected profile, else stand as built. Invalid input — An invalid structure is rejected along with entries that need it. Example &lt;Pose /&gt;</xs:documentation>
+        </xs:annotation>
+      </xs:element>
       <xs:element name="Slot" type="Entry_SlotType">
         <xs:annotation>
           <xs:documentation>Adds children to an inline prefab. Forbidden on Ref entries. Supply Ref or inline entries and one placement directly or through a profile. May repeat. Omission — No additional pieces. Invalid input — An invalid optional slot is dropped. A failed required slot removes its owner, including a theme extended by its own mod. In another mod's extension it removes that extension's slots together. Example &lt;Slot Ref="Barrow"&gt;&lt;Line FaceParent="true" Direction="90" Gap="3"&gt;&lt;Offset x="6" z="2" /&gt;&lt;/Line&gt;&lt;/Slot&gt;</xs:documentation>
@@ -1346,7 +1506,7 @@
     </xs:attribute>
     <xs:attribute name="Yaw">
       <xs:annotation>
-        <xs:documentation>Turns the piece clockwise about its up axis, from the facing it has without Yaw. Input — a number from -360 to 360. Only with Prefab. Using this on a Ref entry drops the entry. Excludes Up and Forward. The prefab's cockpit or Remote Control gives the facing, else its main grid. Unit degrees. Omission — Keep the facing of the prefab, or give Up and Forward. Invalid input — A bad entry is skipped. Invalid inline structure settings can also cost the structure. Example Yaw="90".</xs:documentation>
+        <xs:documentation>Turns the front of the piece clockwise about its up axis, from the facing it has without Yaw. Input — a number from -360 to 360. Only with Prefab. Using this on a Ref entry drops the entry. Excludes Up and Forward. The prefab's cockpit or Remote Control gives the facing, else its main grid. Unit degrees. Omission — Keep the facing of the prefab, or give Up and Forward. Invalid input — A bad entry is skipped. Invalid inline structure settings can also cost the structure. Example Yaw="90".</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
         <xs:restriction base="xs:string">
@@ -1423,6 +1583,11 @@
   </xs:complexType>
   <xs:complexType name="Anchor_EntryType">
     <xs:choice minOccurs="0" maxOccurs="unbounded">
+      <xs:element name="Pose" type="Entry_PoseType">
+        <xs:annotation>
+          <xs:documentation>One way the piece can lie, such as on its side. Each piece draws one of them. Angles count from how the piece stands without a pose. A piece's own poses replace all of its profile's. A single Pose without attributes is the piece as built. Poses that turn the piece exclude Footprint, Pivot, pinned slots and lines with an Offset on it. May repeat. Omission — Use the poses of the selected profile, else stand as built. Invalid input — An invalid structure is rejected along with entries that need it. Example &lt;Pose /&gt;</xs:documentation>
+        </xs:annotation>
+      </xs:element>
       <xs:element name="Slot" type="Entry_SlotType">
         <xs:annotation>
           <xs:documentation>Adds children to an inline prefab. Forbidden on Ref entries. Supply Ref or inline entries and one placement directly or through a profile. May repeat. Omission — No additional pieces. Invalid input — An invalid optional slot is dropped. A failed required slot removes its owner, including a theme extended by its own mod. In another mod's extension it removes that extension's slots together. Example &lt;Slot Ref="Barrow"&gt;&lt;Line FaceParent="true" Direction="90" Gap="3"&gt;&lt;Offset x="6" z="2" /&gt;&lt;/Line&gt;&lt;/Slot&gt;</xs:documentation>
@@ -1497,7 +1662,7 @@
     </xs:attribute>
     <xs:attribute name="Yaw">
       <xs:annotation>
-        <xs:documentation>Turns the piece clockwise about its up axis, from the facing it has without Yaw. Input — a number from -360 to 360. Only with Prefab. Using this on a Ref entry drops the entry. Excludes Up and Forward. The prefab's cockpit or Remote Control gives the facing, else its main grid. Unit degrees. Omission — Keep the facing of the prefab, or give Up and Forward. Invalid input — A bad entry is skipped. Invalid inline structure settings can also cost the structure. Example Yaw="45".</xs:documentation>
+        <xs:documentation>Turns the front of the piece clockwise about its up axis, from the facing it has without Yaw. Input — a number from -360 to 360. Only with Prefab. Using this on a Ref entry drops the entry. Excludes Up and Forward. The prefab's cockpit or Remote Control gives the facing, else its main grid. Unit degrees. Omission — Keep the facing of the prefab, or give Up and Forward. Invalid input — A bad entry is skipped. Invalid inline structure settings can also cost the structure. Example Yaw="45".</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
         <xs:restriction base="xs:string">

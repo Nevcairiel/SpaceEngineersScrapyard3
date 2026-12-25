@@ -165,6 +165,7 @@ namespace Scrapyard.Engine.Content
 
             StructureValues values;
             ok &= StructureValues(xml, at, log, out values);
+            ok &= Poses(xml.Poses, at, log, out values.Poses);
             string profile = Fields.Profile.Read(xml.Profile, at, log, ref ok);
 
             // The pool's error has said that these structures go with its Profile.
@@ -385,6 +386,7 @@ namespace Scrapyard.Engine.Content
             if (xml.Up != null) return "<Up>";
             if (xml.Forward != null) return "<Forward>";
             if (xml.Pivot != null) return "<Pivot>";
+            if (xml.Poses.Count > 0) return "<Pose>";
             if (xml.Slots.Count > 0) return "<Slot>";
             return null;
         }

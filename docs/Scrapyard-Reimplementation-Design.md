@@ -322,6 +322,18 @@ ground.
   facing of a cockpit or Remote Control. The angle an author needed then depended on how the
   grid had been built.)
 - `Pivot`: optional override of the piece's pivot point (below), for lopsided prefabs.
+- `Pose`: any number of ways the piece can lie, such as on its side, each with `Roll`, `Pitch`,
+  `Yaw` and a `Weight` among the poses (1 when left out). Poses of the structure's own replace
+  all of its profile's, and a single `<Pose />` is the piece as built.
+  - The angles turn the blocks from how they stand without a pose, in the order `Roll`, `Pitch`,
+    `Yaw`, each about the level axes of the piece frame (below). `Roll` 90 lays the piece on its
+    right side, `Pitch` 90 stands it on its tail, `Yaw` 90 turns it to the right on the map. That
+    is the opposite sense to the structure's `Yaw`, which turns the front and not the blocks.
+  - Every pose that turns the piece is measured at load, as a piece of its own: box, pivot,
+    wheels and height fit the pose. Everything else is the structure's and the same for all.
+  - `Footprint`, `Pivot`, a pinned slot and a line with an `Offset` name points on the piece that
+    fit one pose only. Together with a pose that turns the piece they are a validation error.
+  - A pose with a `Weight` of 0 is left out with a warning; none left is an error.
 - **Static grids come from the prefab.** Which grid is static is set in the prefab itself, as
   today: a building's base grid is static, and everything joined to it (rotor tops, wheels, small
   parts) stays dynamic, even when it's large grid, such as a tower crane's rotating top. Vehicles
@@ -399,6 +411,8 @@ forward direction and a pivot point. Ground height, the footprint, pinned offset
 - **`Up` / `Forward` on the structure** override both. A building with a
   decorative seat in it would otherwise be oriented by that seat.
 - **A `Yaw` on the structure** turns the piece from what the first two rules give.
+- **A `Pose`** turns the blocks in the frame that the rules above give. The frame itself stays
+  level: its up is still away from the ground and its forward is still where the slot points it.
 
 *The default pivot* is the bottom centre of the bounds computed from
 all surviving blocks in piece axes. Live and saved builds use the same rule.

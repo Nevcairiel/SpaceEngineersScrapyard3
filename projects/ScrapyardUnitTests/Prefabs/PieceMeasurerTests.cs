@@ -587,6 +587,121 @@ namespace Scrapyard.UnitTests.Prefabs
             Assert.Empty(_problems);
         }
 
+        // ---- Poses: the blocks turn in the frame, which stays level ----
+
+        private static readonly Vector3D Right = new Vector3D(1, 0, 0), Up = new Vector3D(0, 1, 0), Front = new Vector3D(0, 0, -1);
+
+        // Exactly equal, and without a minus zero, which would be written out as "-0".
+        private static void Exactly(Vector3D expected, Vector3D actual)
+        {
+            Assert.Equal(expected, actual);
+            foreach (double value in new[] { actual.X, actual.Y, actual.Z })
+                Assert.False(value == 0 && double.IsNegativeInfinity(1 / value), "a minus zero in " + actual);
+        }
+
+        // Where the right side, the top and the front of the piece as built end up, as x, y, z.
+        [Theory]
+        [InlineData(90, 0, 0, "0 -1 0", "1 0 0", "0 0 -1")]
+        [InlineData(-90, 0, 0, "0 1 0", "-1 0 0", "0 0 -1")]
+        [InlineData(270, 0, 0, "0 1 0", "-1 0 0", "0 0 -1")]
+        [InlineData(180, 0, 0, "-1 0 0", "0 -1 0", "0 0 -1")]
+        [InlineData(0, 90, 0, "1 0 0", "0 0 1", "0 1 0")]
+        [InlineData(0, -90, 0, "1 0 0", "0 0 -1", "0 -1 0")]
+        [InlineData(0, 0, 90, "0 0 1", "0 1 0", "1 0 0")]
+        [InlineData(0, 0, -90, "0 0 -1", "0 1 0", "-1 0 0")]
+        [InlineData(0, 0, 360, "1 0 0", "0 1 0", "0 0 -1")]
+        // Roll: right side down, top right. Pitch, about the axis to the right: the front goes
+        // up, the right side, which is down, to the front, and the top stays right. Yaw: what is
+        // in front goes right, what is right goes back, and the front stays up.
+        [InlineData(90, 90, 90, "1 0 0", "0 0 1", "0 1 0")]
+        public void APoseTurnsTheBlocks(float roll, float pitch, float yaw, string right, string top, string front)
+        {
+            MatrixD turn = PieceMeasurer.PoseTurn(new PoseDef { Roll = roll, Pitch = pitch, Yaw = yaw });
+
+            Exactly(Direction(right), Vector3D.TransformNormal(Right, turn));
+            Exactly(Direction(top), Vector3D.TransformNormal(Up, turn));
+            Assert.Equal(Direction(front), Vector3D.TransformNormal(Front, turn));
+            Exactly(-Direction(front) + Vector3D.Zero, turn.Backward);
+        }
+
+        private static Vector3D Direction(string text)
+        {
+            double[] parts = text.Split(' ').Select(double.Parse).ToArray();
+            return new Vector3D(parts[0], parts[1], parts[2]);
+        }
+
+        [Fact]
+        public void AnglesApplyRollThenPitchThenYaw()
+        {
+            MatrixD turn = PieceMeasurer.PoseTurn(new PoseDef { Roll = 30, Pitch = 20, Yaw = 10 });
+            MatrixD oneByOne = PieceMeasurer.PoseTurn(new PoseDef { Roll = 30 }) * PieceMeasurer.PoseTurn(new PoseDef { Pitch = 20 })
+                * PieceMeasurer.PoseTurn(new PoseDef { Yaw = 10 });
+
+            Same(oneByOne.Right, turn.Right, 1e-12);
+            Same(oneByOne.Up, turn.Up, 1e-12);
+            Same(oneByOne.Forward, turn.Forward, 1e-12);
+            // The front is where the pitch and then the yaw take it: 20° up, 10° to the right.
+            double pitch = 20 * Math.PI / 180, yaw = 10 * Math.PI / 180;
+            Same(new Vector3D(Math.Cos(pitch) * Math.Sin(yaw), Math.Sin(pitch), -Math.Cos(pitch) * Math.Cos(yaw)), Vector3D.TransformNormal(Front, turn), 1e-12);
+        }
+
+        private static StructureDef Posed(StructureDef structure, float roll = 0, float pitch = 0, float yaw = 0)
+        {
+            structure.Pose = new PoseDef { Roll = roll, Pitch = pitch, Yaw = yaw };
+            return structure;
+        }
+
+        [Fact]
+        public void APoseKeepsTheFrameLevel()
+        {
+            // 5 m wide, 2.5 m high and 7.5 m deep: on its side, the height is the width.
+            PieceMeasure piece = Measure(Slab(), Posed(new StructureDef(), roll: 90));
+
+            Assert.Empty(_problems);
+            Box(piece.Box, -1.25, 0, -3.75, 1.25, 5, 3.75);
+            // The grid's top points right in the frame, and its right side down.
+            Same(Right, piece.Grids[0].ToPiece.Up);
+            Same(-Up, piece.Grids[0].ToPiece.Right);
+
+            // On its tail the depth is the height, and what was the bottom looks forward.
+            piece = Measure(Slab(), Posed(new StructureDef(), pitch: 90));
+            Box(piece.Box, -2.5, 0, -1.25, 2.5, 7.5, 1.25);
+            Same(Up, piece.Grids[0].ToPiece.Forward);
+            Same(-Front, piece.Grids[0].ToPiece.Up);
+        }
+
+        private void CountsFrom(PrefabBuilder prefab, Func<StructureDef> structure)
+        {
+            PieceMeasure asBuilt = Measure(prefab, structure());
+            StructureDef posed = Posed(structure(), 90, 20, 10);
+            PieceMeasure piece = Measure(prefab, posed);
+
+            Assert.Empty(_problems);
+            MatrixD expected = asBuilt.Grids[0].ToPiece * PieceMeasurer.PoseTurn(posed.Pose);
+            Same(expected.Right, piece.Grids[0].ToPiece.Right);
+            Same(expected.Up, piece.Grids[0].ToPiece.Up);
+            Same(expected.Forward, piece.Grids[0].ToPiece.Forward);
+            Assert.Equal(0, piece.Box.Min.Y, 4);
+        }
+
+        [Fact]
+        public void APoseCountsFromTheYawOfTheStructure()
+        {
+            CountsFrom(Slab().Remote(0, 1, 0, b => b.Forward = Dir.Right), () => Yaw(35));
+        }
+
+        [Fact]
+        public void APoseCountsFromUpAndForward()
+        {
+            CountsFrom(Slab(), () => new StructureDef { Up = new Vector3(0, 0, 1), Forward = new Vector3(1, 0, 0) });
+        }
+
+        [Fact]
+        public void APosesYawIsOppositeToTheStructuresYaw()
+        {
+            SamePose(Measure(Slab(), Yaw(-90)), Measure(Slab(), Posed(new StructureDef(), yaw: 90)));
+        }
+
         // ---- Yaw: a turn from the facing the prefab gives ----
 
         private static void SamePose(PieceMeasure expected, PieceMeasure actual)

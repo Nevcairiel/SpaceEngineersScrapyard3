@@ -1,0 +1,23 @@
+Structure Workshop/Van
+  Prefab  Van
+  Inline in pool 'Lorries'
+  Profile  Workshop/Tipped
+Placement
+  ForceStatic  false [default]
+  Forward automatic  Up automatic  Pivot automatic
+  Frame  MainGrid, grid 0
+  Effective footprint (m)  (-2.5, 0, -1.25) to (2.5, 2.5, 1.25)
+  GroundOffset  0 m  [built-in]  Adjusts height from the highest ground below the footprint.
+  MaxSlope  25 deg  [built-in]  Steepest fitted ground plane allowed.
+  MaxHeightVariation  3 m  [built-in]  Largest allowed difference in ground height.
+  Poses  2  [Direct Workshop/Van]
+    1  Roll 180 deg  75%  footprint (m)  (-2.5, 0, -1.25) to (2.5, 2.5, 1.25)
+    2  Pitch -90, Yaw 90 deg  25%  footprint (m)  (-1.25, 0, -2.5) to (1.25, 2.5, 2.5)
+Processing and loot
+  Processing  none  [built-in]
+  Loot  none  [built-in]
+  DefaultLoot  none  [built-in]
+
+Sources
+  Workshop/Van  Scrapyard/More.xml
+  Workshop/Tipped  Scrapyard/More.xml

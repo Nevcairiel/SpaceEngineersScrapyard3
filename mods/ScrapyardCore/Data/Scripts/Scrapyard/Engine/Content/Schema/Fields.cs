@@ -87,6 +87,9 @@ namespace Scrapyard.Engine.Content.Schema
         public static readonly Field<float> Chance = Number("Chance", ContentRules.Probability, ContentDefaults.Chance);
         public static readonly Field<float?> Fraction = Candidate(Number("Fraction", ContentRules.Probability));
         public static readonly Field<float> Yaw = Number("Yaw", ContentRules.Angle);
+        public static readonly Field<float> Roll = Number("Roll", ContentRules.Angle);
+        public static readonly Field<float> Pitch = Number("Pitch", ContentRules.Angle);
+        public static readonly Field<float> PoseYaw = Number("Yaw", ContentRules.Angle);
         public static readonly Field<float> Direction = Number("Direction", ContentRules.Angle);
         public static readonly Field<bool?> Required = Candidate(Choice("Required", ContentRules.Boolean));
         public static readonly Field<bool> ForceStatic = Choice("ForceStatic", ContentRules.Boolean);

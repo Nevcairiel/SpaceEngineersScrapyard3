@@ -218,7 +218,7 @@ namespace Scrapyard.Engine.Content
                     List<StructureDef> parents = theme == null ? new List<StructureDef> { (StructureDef)pinned.Key } : StructuresFrom(theme.Anchor.Ref, true);
 
                     // For a theme: only when it is so whatever the anchor turns out to be.
-                    if (parents.Count == 0 || !parents.TrueForAll(parent => FarOutside(parent.Piece, offset)))
+                    if (parents.Count == 0 || !parents.TrueForAll(parent => FarOutside(parent, offset)))
                         continue;
 
                     _log.Warning(new Where(slot.Mod, slot.File, pinned.Key.Kind, ContentIds.Shown(pinned.Key.Key, slot.Mod)),
@@ -226,6 +226,12 @@ namespace Scrapyard.Engine.Content
                         + (theme == null ? "this structure" : parents.Count == 1 ? "the anchor's structure" : "every structure the anchor can be")
                         + ". Check its signs and its axes: y is up and -z is forward");
                 }
+            }
+
+            // Whether it is so however the parent lies.
+            private static bool FarOutside(StructureDef parent, Vector3 offset)
+            {
+                return FarOutside(parent.Piece, offset) && parent.Poses.TrueForAll(pose => FarOutside(pose.Structure.Piece, offset));
             }
 
             // Outside the parent's box, measured and written together, grown on every side by its longest side.

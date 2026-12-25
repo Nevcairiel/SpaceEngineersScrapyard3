@@ -18,6 +18,9 @@ namespace Scrapyard.Engine.Content
 
         /// <summary>A loot rule set id. An empty text states "none".</summary>
         public string Loot;
+
+        /// <summary>The ways to lie, never empty. The mod defaults can't state any.</summary>
+        public List<PoseDef> Poses;
     }
 
     /// <summary>The slot settings a slot or a slot profile can state.</summary>

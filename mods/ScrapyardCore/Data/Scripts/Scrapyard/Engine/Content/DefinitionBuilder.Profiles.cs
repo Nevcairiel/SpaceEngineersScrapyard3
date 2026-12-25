@@ -41,7 +41,7 @@ namespace Scrapyard.Engine.Content
             content.Wrote(Kinds.StructureProfile, xml.Id, file);
 
             StructureValues values;
-            if (!StructureValues(xml, at, log, out values) | HasUnknownName(content, file, path))
+            if (!StructureValues(xml, at, log, out values) | !Poses(xml.Poses, at, log, out values.Poses) | HasUnknownName(content, file, path))
             {
                 content.Reject(Kinds.StructureProfile, xml.Id);
                 return;

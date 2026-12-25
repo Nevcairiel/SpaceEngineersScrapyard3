@@ -272,7 +272,41 @@ namespace Scrapyard.Engine.Content
                 string defaultLoot = origins.Pick("DefaultLoot", null, defaults: defaults.Loot);
                 def.DefaultLoot = string.IsNullOrEmpty(defaultLoot) ? null : ContentIds.Qualify(defaultLoot, _mod.Id);
 
-                return Slots(structure.Slots, at, def.Slots, "structure");
+                bool ok = Slots(structure.Slots, at, def.Slots, "structure");
+
+                // Poses that come from a profile are measured for each structure that takes them.
+                def.Poses = new List<PoseDef>();
+                foreach (PoseDef pose in origins.Pick("Poses", own.Poses, profile?.Poses) ?? def.Poses)
+                    def.Poses.Add(pose.ForAnother());
+
+                string fitsOnePose = def.HasTurnedPose ? PointOnThePiece(structure) : null;
+                if (fitsOnePose == null)
+                    return ok;
+
+                Error(at, "its poses turn it, so it can't have " + fitsOnePose
+                    + ", which fits one pose only. Take that out, or write a single <Pose /> to have the piece as built");
+                return false;
+            }
+
+            // What the structure states that names a point on the piece as built, or null.
+            private static string PointOnThePiece(RawStructure structure)
+            {
+                StructureDef def = structure.Def;
+                if (def.Footprint != null)
+                    return "a <Footprint>";
+                if (def.Pivot != null)
+                    return "a <Pivot>";
+                foreach (RawSlot slot in structure.Slots)
+                {
+                    // One that can't be used has its own error and is gone.
+                    if (!def.Slots.Contains(slot.Def))
+                        continue;
+                    var line = slot.Def.Placement as LinePlacement;
+                    if (slot.Def.Placement is PinnedPlacement || line != null && line.Offset != null)
+                        return (line == null ? "a pinned slot" : "a line with an <Offset>") + " (" + slot.Label + ")";
+                }
+
+                return null;
             }
 
             private bool Theme(RawTheme theme)

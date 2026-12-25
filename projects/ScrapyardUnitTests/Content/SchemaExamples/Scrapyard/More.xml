@@ -1,6 +1,11 @@
 <ScrapyardContent xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
                   xsi:noNamespaceSchemaLocation="Scrapyard.xsd">
   <StructureProfile Id="Low" MaxSlope="10" MaxHeightVariation="2" GroundOffset="0.1" Processing="Clean" Loot="Tools" />
+  <StructureProfile Id="Tipped">
+    <Pose Weight="6" />
+    <Pose Roll="90" />
+    <Pose Roll="-90" />
+  </StructureProfile>
   <SlotProfile Id="Nearby" Count="1-2" Chance="0.5" Required="false" Spacing="1">
     <Scatter Distance="5" FaceParent="true" />
   </SlotProfile>
@@ -13,6 +18,19 @@
   </LootRules>
   <Structure Prefab="Garage" Id="Bay" ForceStatic="false" GroundOffset="0.1" MaxSlope="10"
              MaxHeightVariation="3" Profile="Low" />
+  <Structure Prefab="Lorry" Profile="Tipped" />
+  <Structure Prefab="Tower">
+    <Pose />
+    <Pose Pitch="90" Yaw="45" Weight="0.5" />
+  </Structure>
+  <Pool Id="Lorries">
+    <Entry Prefab="Van" Profile="Tipped">
+      <Pose Roll="180" Weight="3" />
+      <Pose Pitch="-90" Yaw="90" />
+    </Entry>
+    <Entry Ref="Lorry" />
+    <Entry Ref="Tower" />
+  </Pool>
   <Pool Id="Sheds" NothingWeight="1">
     <Entry Prefab="Cabin" Yaw="90" />
     <Entry Ref="Bay" />
@@ -20,5 +38,8 @@
   <Theme Id="Depot" Owner="SCRAP" Weight="2" Loot="Tools">
     <Slot Ref="Sheds" Profile="Row" />
     <Anchor Ref="Bay" />
+  </Theme>
+  <Theme Id="Wrecks" Owner="SCRAP">
+    <Anchor Ref="Lorries" />
   </Theme>
 </ScrapyardContent>
