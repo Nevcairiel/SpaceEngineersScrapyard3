@@ -394,8 +394,11 @@ namespace Scrapyard.UnitTests.Content
         {
             Game.With(Building("Shed").Armor(0, 1, 0)
                 .Grid(saved: MatrixD.CreateTranslation(5, 1.5, 0)).Armor(0, 0, 0)
-                .Grid(large: false, saved: MatrixD.CreateTranslation(-5, 0.25, 0)).Armor(0, 0, 0)
-                .Grid(saved: MatrixD.CreateTranslation(0, 1, 5)).Armor(0, 0, 0).Build());
+                .Grid(large: false, saved: MatrixD.CreateTranslation(-5, 0.5, 0)).Armor(0, 0, 0)
+                .Grid(saved: MatrixD.CreateTranslation(0, 1, 5)).Armor(0, 0, 0)
+                .Grid(large: false, saved: MatrixD.CreateTranslation(-5, 0.25, 5)).Armor(0, 0, 0)
+                .Grid(saved: MatrixD.CreateTranslation(0, 1.5, -5)).Armor(0, 0, 0)
+                .Grid(large: false, saved: MatrixD.CreateTranslation(-5, 0.5, -5)).Armor(0, 0, 0).Build());
 
             Load("<Structure Prefab=\"Shed\" GroundOffset=\"-2\" />" + Theme);
 
