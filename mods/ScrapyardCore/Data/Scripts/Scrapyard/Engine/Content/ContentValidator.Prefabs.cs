@@ -218,7 +218,8 @@ namespace Scrapyard.Engine.Content
                     List<StructureDef> parents = theme == null ? new List<StructureDef> { (StructureDef)pinned.Key } : StructuresFrom(theme.Anchor.Ref, true);
 
                     // For a theme: only when it is so whatever the anchor turns out to be.
-                    if (parents.Count == 0 || !parents.TrueForAll(parent => FarOutside(parent, offset)))
+                    bool poses = theme == null || theme.Anchor.Poses;
+                    if (parents.Count == 0 || !parents.TrueForAll(parent => FarOutside(parent, poses, offset)))
                         continue;
 
                     _log.Warning(new Where(slot.Mod, slot.File, pinned.Key.Kind, ContentIds.Shown(pinned.Key.Key, slot.Mod)),
@@ -228,10 +229,10 @@ namespace Scrapyard.Engine.Content
                 }
             }
 
-            // Whether it is so however the parent lies.
-            private static bool FarOutside(StructureDef parent, Vector3 offset)
+            // Whether it is so however the parent lies, or as built where it takes no pose.
+            private static bool FarOutside(StructureDef parent, bool poses, Vector3 offset)
             {
-                return FarOutside(parent.Piece, offset) && parent.Poses.TrueForAll(pose => FarOutside(pose.Structure.Piece, offset));
+                return FarOutside(parent.Piece, offset) && (!poses || parent.Poses.TrueForAll(pose => FarOutside(pose.Structure.Piece, offset)));
             }
 
             // Outside the parent's box, measured and written together, grown on every side by its longest side.

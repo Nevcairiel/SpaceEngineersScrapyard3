@@ -54,13 +54,13 @@ namespace Scrapyard.Engine.Planning
                     continue;
 
                 if (Overlaps(structure, footprint, world, placed))
-                    return "it overlaps " + placed.Structure.Key;
+                    return "it overlaps " + placed.Structure.PieceName;
                 if (room.PutBeside >= 0 || i == room.OverlapOnly || room.Line >= 0 && placed.Line == room.Line)
                     continue;
 
                 double gap = Math.Max(room.Spacing, placed.Slot.Spacing);
                 if (!(MapRect.Gap(footprint, placed.Footprint) >= gap - MapRect.Tolerance))
-                    return "it is " + Text(MapRect.Gap(footprint, placed.Footprint)) + " m from " + placed.Structure.Key + ", closer than the spacing of " + Text(gap) + " m";
+                    return "it is " + Text(MapRect.Gap(footprint, placed.Footprint)) + " m from " + placed.Structure.PieceName + ", closer than the spacing of " + Text(gap) + " m";
             }
 
             return null;
@@ -116,7 +116,7 @@ namespace Scrapyard.Engine.Planning
                 }
 
                 if (overlap)
-                    return "it overlaps " + placed.Structure.Key;
+                    return "it overlaps " + placed.Structure.PieceName;
             }
 
             return null;

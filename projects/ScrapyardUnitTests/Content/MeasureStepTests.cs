@@ -502,10 +502,12 @@ namespace Scrapyard.UnitTests.Content
         }
 
         [Theory]
-        [InlineData(10, 0, false)]
-        [InlineData(0, 12, false)]
-        [InlineData(20, 0, true)]
-        public void AThemesPinFarOutsideIsReportedOnlyIfItIsForEveryPose(double x, double y, bool warns)
+        [InlineData(10, 0, "", false)]
+        [InlineData(0, 12, "", false)]
+        [InlineData(20, 0, "", true)]
+        [InlineData(8, 0, "Poses=\"false\"", false)]
+        [InlineData(10, 0, "Poses=\"false\"", true)]
+        public void AThemesPinFarOutsideIsReportedOnlyIfItIsForEveryPose(double x, double y, string anchor, bool warns)
         {
             // A mast of three blocks, 7.5 m high and 2.5 m wide, grown by 7.5 m. As built, 8.75 m
             // to the side and 15 m up are near enough; on its side, 11.25 m and 10 m.
@@ -513,7 +515,7 @@ namespace Scrapyard.UnitTests.Content
             Game.With(Loose("Cart").Build());
 
             Load("<Structure Prefab=\"Cart\" /><Structure Prefab=\"Shed\">" + OnItsSide + "</Structure>"
-                + "<Theme Id=\"T\" Owner=\"SPRT\"><Anchor Ref=\"Shed\" /><Slot Ref=\"Cart\"><Pinned><Offset x=\"" + x + "\" y=\"" + y + "\" z=\"0\" /></Pinned></Slot></Theme>");
+                + "<Theme Id=\"T\" Owner=\"SPRT\"><Anchor Ref=\"Shed\" " + anchor + " /><Slot Ref=\"Cart\"><Pinned><Offset x=\"" + x + "\" y=\"" + y + "\" z=\"0\" /></Pinned></Slot></Theme>");
 
             Assert.Equal(warns ? 1 : 0, Log.Messages.Count(m => m.Text.Contains("far outside the anchor's structure")));
             Assert.Equal(warns ? 1 : 0, Log.Messages.Count);

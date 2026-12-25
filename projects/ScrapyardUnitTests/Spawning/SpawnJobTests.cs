@@ -197,6 +197,19 @@ namespace Scrapyard.UnitTests.Spawning
         }
 
         [Fact]
+        public void AFailureNamesThePoseOfItsPiece()
+        {
+            _factory.Fails("Shed", "no");
+            Piece("Hangar");
+            Piece("Shed");
+            _plan.Pieces[1].Structure.Pose = new PoseDef { Number = 3, Roll = 90 };
+
+            StepsUntilEnded();
+
+            Assert.Equal(new[] { "A/Shed, pose 3: no" }, _job.Failures);
+        }
+
+        [Fact]
         public void AFailedPieceIsLeftOutAndTheJobGoesOn()
         {
             _factory.Fails("Shed", "the game created 1 of its 2 grids");

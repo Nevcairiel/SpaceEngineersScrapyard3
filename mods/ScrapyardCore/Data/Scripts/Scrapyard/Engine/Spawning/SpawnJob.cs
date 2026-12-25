@@ -263,7 +263,7 @@ namespace Scrapyard.Engine.Spawning
             for (int i = 0; i < _why.Length; i++)
             {
                 if (_outcomes[i] == PieceOutcome.Failed)
-                    _failures.Add(_plan.Pieces[i].Structure.Key + ": " + _why[i]);
+                    _failures.Add(_plan.Pieces[i].Structure.PieceName + ": " + _why[i]);
             }
 
             // A parent is always earlier in the plan than what hangs on it, so one pass

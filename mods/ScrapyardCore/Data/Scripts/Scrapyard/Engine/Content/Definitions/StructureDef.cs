@@ -107,6 +107,12 @@ namespace Scrapyard.Engine.Content.Definitions
             get { return Pose == null ? "" : ", pose " + Pose.Number; }
         }
 
+        /// <summary>Its key and <see cref="PoseText"/>: how a message about one of its pieces names it.</summary>
+        public string PieceName
+        {
+            get { return Key + PoseText; }
+        }
+
         /// <summary>Whether a piece of it can stand otherwise than as built.</summary>
         public bool HasTurnedPose
         {

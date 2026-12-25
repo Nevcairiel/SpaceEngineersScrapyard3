@@ -142,7 +142,7 @@ namespace Scrapyard.Engine.Planning
 
             if (!stands)
             {
-                Reject("the anchor " + anchor.Structure.Key + " can't stand here: " + _reason);
+                Reject("the anchor " + anchor.Structure.PieceName + " can't stand here: " + _reason);
                 yield break;
             }
 

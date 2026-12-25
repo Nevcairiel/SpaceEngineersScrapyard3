@@ -112,6 +112,27 @@ namespace Scrapyard.UnitTests.Planning
         }
 
         [Fact]
+        public void AReasonNamesThePoseOfThePieceItIsAbout()
+        {
+            // 10 m wide and 30 m long as it lies.
+            StructureDef truck = _content.Posed("Truck", new PoseDef { Roll = 90, Weight = 1 });
+            SlotDef first = PlanContent.Slot("Truck", PlanContent.Pinned(30, 0, 0, true), spacing: 500);
+            ThemeDef theme = _content.Theme("Road", PlanContent.Slot("House"), first,
+                PlanContent.Slot("Crate", PlanContent.Pinned(30, 0, 10, true)), PlanContent.Slot("Crate", PlanContent.Scatter(1, 2)));
+
+            PlanJob job = PlanRun.ToEnd(Roll(theme, 1), new FlatTerrain(), Site);
+
+            Assert.Equal(2, job.Plan.Dropped.Count);
+            Assert.Equal("it overlaps T/Truck, pose 1", job.Plan.Dropped[0].Reason);
+            Assert.Contains(" m from T/Truck, pose 1, closer than the spacing of 500 m", job.Plan.Dropped[1].Reason);
+
+            truck.Poses[0].Structure.MaxSlope = 10;
+            job = PlanRun.ToEnd(Roll(_content.Theme("Tipped", PlanContent.Slot("Truck")), 1), new SlopeTerrain(20, new Vector3D(1, 0, 2)), Site);
+
+            Assert.Equal("the anchor T/Truck, pose 1 can't stand here: slope 20.0° over MaxSlope 10°", job.Rejection);
+        }
+
+        [Fact]
         public void TheAnchorTakesTheFirstHeadingAtWhichItStands()
         {
             // 40 × 10 m on a 5° slope, with 2 m of height variation allowed: it fits only
