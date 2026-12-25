@@ -4,7 +4,7 @@ using Sandbox.Game.Entities;
 using Sandbox.ModAPI;
 using Scrapyard.Engine.Content;
 using Scrapyard.Engine.Content.Definitions;
-using Scrapyard.Engine.Planning;
+using Scrapyard.Engine.Directing;
 using Scrapyard.Game;
 using Scrapyard.Game.Planning;
 using VRage.ModAPI;
@@ -12,22 +12,37 @@ using VRageMath;
 
 namespace Scrapyard.Tests.Content
 {
-    /// <summary>What the steps that place and spawn structures start from: the structures to check and the planet.</summary>
+    /// <summary>What the steps that place and spawn structures start from: the structures and themes to check, and the planet.</summary>
     public sealed class CheckWorld
     {
         private readonly MyPlanet _planet;
 
-        private CheckWorld(MyPlanet planet, List<StructureDef> structures)
+        private CheckWorld(MyPlanet planet, CheckChoice choice)
         {
             _planet = planet;
             Terrain = new PlanetTerrain(planet);
-            Structures = structures;
+            Ground = new PlanetGround
+            {
+                Id = planet.EntityId,
+                Centre = planet.PositionComp.GetPosition(),
+                Radius = planet.AverageRadius,
+                Info = Terrain.Info,
+                Terrain = Terrain,
+            };
+            Structures = choice.Structures;
+            Themes = choice.Themes;
         }
 
         public PlanetTerrain Terrain { get; private set; }
 
-        /// <summary>Those the request asks for, in the order of their ids.</summary>
+        /// <summary>The planet as a placement job is given it.</summary>
+        public PlanetGround Ground { get; private set; }
+
+        /// <summary>Those the request asks for, in the order of their ids. Can be empty.</summary>
         public List<StructureDef> Structures { get; private set; }
+
+        /// <summary>Those the request asks for, in the order of the registry. Can be empty.</summary>
+        public List<ThemeDef> Themes { get; private set; }
 
         /// <summary>Null when there is nothing to check, with the reason.</summary>
         public static CheckWorld Open(ContentRequest request, out string problem)
@@ -46,20 +61,9 @@ namespace Scrapyard.Tests.Content
                 return null;
             }
 
-            var structures = new List<StructureDef>();
-            foreach (StructureDef structure in registry.Structures.Values)
-            {
-                if (structure.Mod == request.Mod && request.Wants(structure.Id))
-                    structures.Add(structure);
-            }
-
-            if (structures.Count == 0)
-            {
-                problem = "the mod '" + request.Mod + "' has no structure to check";
+            CheckChoice choice = CheckChoice.Of(registry, request, out problem);
+            if (choice == null)
                 return null;
-            }
-
-            structures.Sort((a, b) => string.CompareOrdinal(a.Id, b.Id));
 
             MyPlanet planet = null;
             var entities = new HashSet<IMyEntity>();
@@ -73,7 +77,7 @@ namespace Scrapyard.Tests.Content
             }
 
             problem = null;
-            return new CheckWorld(planet, structures);
+            return new CheckWorld(planet, choice);
         }
 
         /// <summary>A point above or under the ground of a place.</summary>

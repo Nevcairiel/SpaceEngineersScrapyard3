@@ -159,8 +159,8 @@ namespace Scrapyard.Tests.Content
             return slots;
         }
 
-        // FNV-1a. String.GetHashCode is not promised to stay the same.
-        private static uint Hash(string text)
+        /// <summary>FNV-1a. String.GetHashCode is not promised to stay the same.</summary>
+        public static uint Hash(string text)
         {
             uint hash = 2166136261;
             foreach (char c in text)

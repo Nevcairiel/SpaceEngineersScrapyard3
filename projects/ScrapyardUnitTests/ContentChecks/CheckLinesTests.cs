@@ -226,9 +226,68 @@ namespace Scrapyard.UnitTests.ContentChecks
         [Fact]
         public void TellsOfADroppedPiece()
         {
-            var dropped = new DroppedPiece { Structure = _content.Structure("Truck"), Reason = "no room" };
+            var dropped = new DroppedPiece { Structure = _content.Structure("Truck"), Slot = PlanContent.Slot("Truck", PlanContent.Pinned(0, 0, 1)), Reason = "no room" };
 
             Assert.Equal("Hangar, piece Truck: dropped, no room OVER: dropped", CheckLines.Dropped(PlanContent.Mod, _hangar, dropped));
+        }
+
+        [Fact]
+        public void ADroppedPieceInNoPinnedSlotIsNoLimit()
+        {
+            var dropped = new DroppedPiece { Structure = _content.Structure("Track"), Slot = PlanContent.Slot("Track", PlanContent.Line(1, 2)), Reason = "no room" };
+
+            Assert.Equal("Hangar, piece Track: dropped, no room", CheckLines.Dropped(PlanContent.Mod, _hangar, dropped));
+            dropped.Slot.Placement = PlanContent.Scatter(1, 2);
+            Assert.Equal("Hangar, piece Track: dropped, no room", CheckLines.Dropped(PlanContent.Mod, _hangar, dropped));
+        }
+
+        private static ThemeTally Tally(ThemeDef theme, int sites, int missed)
+        {
+            var tally = new ThemeTally(theme) { Candidates = sites * 11 + 1 };
+            for (int i = 0; i < sites; i++)
+                tally.Planned(new ClusterPlan());
+            for (int i = 0; i < missed; i++)
+                tally.NoSite();
+            return tally;
+        }
+
+        [Fact]
+        public void TellsWhatOfAThemeHadRoom()
+        {
+            ThemeDef theme = _content.Theme("Silo", PlanContent.Slot("Silo"), PlanContent.Slot("Sheds", PlanContent.Scatter(1, 2)), PlanContent.Slot("Cars", PlanContent.Scatter(1, 2)));
+            ThemeTally tally = Tally(theme, 100, 25);
+            RolledCluster rolled = new RolledCluster { Theme = theme, Anchor = new RolledSlot { Slot = theme.Anchor } };
+            tally.Rolled(rolled);
+            rolled.Slots.Add(new RolledSlot { Slot = theme.Slots[0], Pieces = { new RolledPiece { Structure = _hangar } } });
+            tally.Rolled(rolled);
+            tally.Rolled(rolled);
+
+            // At the limit it is no finding, and 5 pieces say nothing.
+            tally.Slots[0].Stood = 16;
+            tally.Slots[0].Dropped = 4;
+            tally.Slots[1].Stood = 2;
+            tally.Slots[1].Dropped = 3;
+            Assert.Equal(new[]
+            {
+                "Theme Silo: sites at 100 of 125, 11 candidates on average",
+                "Theme Silo, piece slot 1 Sheds: rolled 0.667 a cluster, 20 at the sites, 16 stood",
+                "Theme Silo, piece slot 2 Cars: rolled 0.000 a cluster, 5 at the sites, 2 stood",
+            }, CheckLines.Theme(PlanContent.Mod, tally));
+
+            tally.Slots[0].Stood = 15;
+            tally.Slots[0].Dropped = 5;
+            Assert.EndsWith(", 15 stood OVER: no room 25 %", CheckLines.Theme(PlanContent.Mod, tally)[1]);
+        }
+
+        [Fact]
+        public void TellsWhereAThemeFindsTooFewSites()
+        {
+            ThemeDef theme = _content.Theme("Silo", PlanContent.Slot("Silo"));
+
+            // 20.05 % is told as more than the 20 it may be.
+            Assert.Equal("Theme Silo: sites at 1599 of 2000, 11 candidates on average OVER: sites missed 21 %", CheckLines.Theme(PlanContent.Mod, Tally(theme, 1599, 401))[0]);
+            Assert.Equal("Theme Silo: sites at 0 of 1000 OVER: sites missed 100 %", CheckLines.Theme(PlanContent.Mod, Tally(theme, 0, 1000))[0]);
+            Assert.Equal("Theme Silo: not on this planet", CheckLines.NoTheme(PlanContent.Mod, theme, "not on this planet"));
         }
 
         [Fact]

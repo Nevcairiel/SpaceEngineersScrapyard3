@@ -113,6 +113,8 @@ namespace Scrapyard.Tests
                 cases.Add(new ContentPlacesCheck(request));
             if (request.Steps.Contains(ContentRequest.Pieces))
                 cases.Add(new ContentPiecesCheck(request));
+            if (request.Steps.Contains(ContentRequest.Themes))
+                cases.Add(new ContentThemesCheck(request));
             // The last: it saves the world, and the pieces of the others are gone by then.
             if (request.Steps.Contains(ContentRequest.Rows))
                 cases.Add(new ContentRowsCase(request));

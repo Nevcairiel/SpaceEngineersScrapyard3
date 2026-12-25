@@ -15,11 +15,14 @@
          pieces   spawns every structure with everything its pinned slots can give, leaves it
                   alone for 900 ticks and writes what each piece did. A structure without a
                   static grid is spawned on steep ground too.
+         themes   looks for a site for every theme, five times at each of the places, as the
+                  director does for a player there. Tells how often there was one, how many
+                  pieces each slot rolls and how many of them found room.
          rows     no check, and only run when asked for: stands every structure once, in rows
                   by the files they are defined in, and saves the world for someone to look at.
     4. Copies the files the steps wrote to the output folder: Messages.txt with everything the
-       content load had to say, Measures.txt, Places.txt, Pieces.txt and Rows.txt. Then
-       judges the warnings and what is over a limit against the accepted lines.
+       content load had to say, Measures.txt, Places.txt, Pieces.txt, Themes.txt and Rows.txt.
+       Then judges the warnings and what is over a limit against the accepted lines.
     5. After the step rows, puts the saved world into the folder Rows in the output folder. It
        lists ScrapyardCore and, under its manifest id, this mod in place of the testing mod.
        A world that an earlier run left there is deleted at the start, whatever the steps are.
@@ -45,14 +48,17 @@
         <whole text of a warning> | <reason>
         <structure>: <limit> | <reason>
         <structure> > <piece in one of its slots>: <limit> | <reason>
+        Theme <theme>: <limit> | <reason>
+        Theme <theme> > <slot, as in Themes.txt>: <limit> | <reason>
     A limit is one of dropped, no place and nowhere, or a figure with the most it may be, as
     in "Truck: moved up to 1.5 | it sinks into its wheels": moved, turned, static moved,
     static turned, others moved, still moving, blocks lost, grids missing, grids unlinked,
-    static lost.
+    static lost, and in percent sites missed and no room, as in
+    "Theme Hangar > slot 1 Aircraft: no room up to 35 | the hangars stand on slopes".
 
 .PARAMETER Only
-    The ids of the structures to check, separated by commas. Default: all. The load and the
-    measures are always those of the whole mod.
+    The ids of the structures and themes to check, separated by commas. Default: all. The load
+    and the measures are always those of the whole mod.
 
 .PARAMETER Steps
     The steps to run, separated by commas. Default: all but rows.
@@ -78,10 +84,10 @@ param(
     [Parameter(Mandatory)] [string] $Mod,
     [string] $Accepted,
     [string] $Only = '',
-    [string] $Steps = 'load,measure,places,pieces',
+    [string] $Steps = 'load,measure,places,pieces,themes',
     [string] $Output,
     [string] $ServerPath = $env:SCRAPYARD_TORCH,
-    [int] $TimeoutSeconds = 1800,
+    [int] $TimeoutSeconds = 3600,
     [switch] $ShowServer
 )
 
@@ -95,6 +101,7 @@ $allSteps = @{
     measure = @{ Case = 'content-measured'; File = 'Measures.txt' }
     places = @{ Case = 'content-places'; File = 'Places.txt' }
     pieces = @{ Case = 'content-pieces'; File = 'Pieces.txt' }
+    themes = @{ Case = 'content-themes'; File = 'Themes.txt' }
     rows = @{ Case = 'content-rows'; File = 'Rows.txt' }
 }
 

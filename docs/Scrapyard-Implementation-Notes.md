@@ -8406,6 +8406,7 @@ player. It never needs the core mod, as the testing mod has the engine's scripts
 | `measure` | `Measures.txt` | The measures, in the form of `PrefabMeasures.txt` |
 | `places` | `Places.txt` | Asks at 200 places all around the planet whether each structure can stand there |
 | `pieces` | `Pieces.txt` | Spawns every structure, watches it for 900 ticks and measures each piece |
+| `themes` | `Themes.txt` | Looks for a site for every theme, 1000 times, and counts what found room |
 | `rows` | `Rows.txt` | No check, and only run when asked for. See below |
 
 - **What is spawned.** A structure with pinned slots is spawned once for every structure each of
@@ -8416,9 +8417,24 @@ player. It never needs the core mod, as the testing mod has the engine's scripts
   already. So a piece can stand elsewhere with `-Only` than in a whole run and do something else
   there: Rail Bridge 1A lost a block at place 193 and none at place 1. Set the bound of an accepted
   line from a whole run.
+- **How the themes are looked at.** A placement job for each theme, five times at each of the 200
+  places, with the director's site checks and settings and a player who stands still there. It ends
+  where it would spawn. Each job's seed comes from the theme's id, so a theme does the same whatever
+  else is checked. In `Themes.txt`:
+
+      Theme Works: sites at 986 of 1000, 11 candidates on average
+      Theme Works, piece slot 1 (NPC-SY) Tower Crane #04: rolled 0.499 a cluster, 496 at the sites, 178 stood OVER: no room 65 %
+
+  - `rolled` is from 100,000 clusters that were only rolled, so it shows the odds of the XML.
+  - The slots of the theme's structures are told under the theme. Those with the same number and pool
+    are one. An anchor that is a line has an entry too, `anchor`, without its first piece.
+  - More than 20 % of the jobs without a site, or of a slot's pieces without room, is over the limit.
+    A slot with fewer than 20 pieces is not judged.
+  - A theme for other planets has the line `Theme X: not on this planet`.
 - **Up to 16 spawns stand at once,** each at a place of its own. A spawn that finds none because the
   others have the places that would take it waits for a later group. So `no place` and `dropped` mean
-  that all 200 were asked.
+  that all 200 were asked. Only a piece in a pinned slot is over a limit when it is dropped. For the
+  others the step `themes` says how often they find room.
 - **The limits.** A piece may move 1 m, or 2 m with several grids, and lean 15°. One pinned to a
   loose piece is measured from its place on that and may lean any way. Its other grids and parts may
   move 2.5 m. `moved` and `turned` follow the largest grid, which must be slower than 0.1 m/s at the

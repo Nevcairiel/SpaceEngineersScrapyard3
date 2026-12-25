@@ -394,7 +394,7 @@ function Set-WorldMods([string] $text, [string[]] $mods) {
 # Throws for an accepted line of another form, one without a reason among them.
 function Get-Unaccepted([string[]] $lines, [string[]] $accepted) {
     $invariant = [System.Globalization.CultureInfo]::InvariantCulture
-    $figures = 'moved', 'turned', 'static moved', 'static turned', 'others moved', 'still moving', 'blocks lost', 'grids missing', 'grids unlinked', 'static lost'
+    $figures = 'moved', 'turned', 'static moved', 'static turned', 'others moved', 'still moving', 'blocks lost', 'grids missing', 'grids unlinked', 'static lost', 'sites missed', 'no room'
     $plain = 'dropped', 'no place', 'nowhere'
     $entries = @()
     foreach ($line in $accepted) {
@@ -433,9 +433,11 @@ function Get-Unaccepted([string[]] $lines, [string[]] $accepted) {
         $of = ''
         if ($head -cmatch '^[^:]*?, piece ([^:]+): (dropped|no place)\b') { $of = $Matches[1] }
         elseif ($head -cmatch '^[^:]*?, piece (\d+) ([^:]+):' -and $Matches[1] -ne '0') { $of = $Matches[2] }
+        # A slot of a theme goes by its number too: "Theme Hangar, piece slot 1 Aircraft:".
+        elseif ($structure.StartsWith('Theme ') -and $head -cmatch '^[^:]*?, piece ((?:slot \d+|anchor) [^:]+):') { $of = $Matches[1] }
         $left = @()
         foreach ($over in $line.Substring($at + 7) -split '; ') {
-            $figure = [regex]::Match($over, "^(.+?) (\d+(?:\.\d+)?)(?: m/s| m|$([char]0xB0))?$")
+            $figure = [regex]::Match($over, "^(.+?) (\d+(?:\.\d+)?)(?: m/s| m| %|$([char]0xB0))?$")
             $limit = if ($figure.Success) { $figure.Groups[1].Value } else { $over }
             $covered = $false
             foreach ($entry in $entries) {
@@ -452,7 +454,7 @@ function Get-Unaccepted([string[]] $lines, [string[]] $accepted) {
 
 # Problems of a content mod's files, before a server is started for them. $mod: its folder.
 # $schema: the path of Scrapyard.xsd. The manifest and every file it lists must be there and
-# hold to the schema, and no structure may have an id that the lines of a content check or
+# hold to the schema, and no structure, pool or theme may have an id that the lines of a content check or
 # its request can't hold: those with a comma, a colon, '=', '|' or '>'.
 function Get-ContentFileProblems([string] $mod, [string] $schema) {
     $schemas = New-Object System.Xml.Schema.XmlSchemaSet
@@ -475,9 +477,9 @@ function Get-ContentFileProblems([string] $mod, [string] $schema) {
         try { $document.Load($reader) } catch { "${file}: $($_.Exception.GetBaseException().Message)"; continue } finally { $reader.Dispose() }
         $found
         if ($i -eq 0) { $files += @($document.SelectNodes('/ScrapyardManifest/File') | ForEach-Object { $_.InnerText.Trim() }) }
-        foreach ($node in $document.SelectNodes('//Structure | //Entry')) {
+        foreach ($node in $document.SelectNodes('//Structure | //Entry | //Pool | //Theme')) {
             $id = if ($node.HasAttribute('Id')) { $node.GetAttribute('Id') } else { $node.GetAttribute('Prefab') }
-            if ($id -match '[,:=|>]') { "${file}: the structure id '$id' has a '$($Matches[0])', which the check can't handle" }
+            if ($id -match '[,:=|>]') { "${file}: the id '$id' has a '$($Matches[0])', which the check can't handle" }
         }
     }
 }

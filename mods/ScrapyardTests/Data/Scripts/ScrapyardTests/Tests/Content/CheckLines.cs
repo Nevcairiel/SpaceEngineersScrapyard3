@@ -9,7 +9,7 @@ using Scrapyard.Engine.Planning;
 namespace Scrapyard.Tests.Content
 {
     /// <summary>
-    /// The lines of Places.txt and Pieces.txt, and the limits what they tell is held to. A
+    /// The lines of Places.txt, Pieces.txt and Themes.txt, and the limits what they tell is held to. A
     /// line with something over a limit ends with " OVER: " and what it is, parted by "; ".
     /// <c>tools\Check-Content.ps1</c> reads that end and judges it against the accepted lines.
     /// </summary>
@@ -25,6 +25,10 @@ namespace Scrapyard.Tests.Content
 
         // By the end a piece lies still. One that creeps down a slope may not have come a metre far.
         private const double MostSpeed = 0.1;
+
+        // Of a theme's jobs without a site and of a slot's pieces without room, in percent. A
+        // slot that was hardly ever rolled says nothing: one of three would be 33 %.
+        private const int MostWithout = 20, LeastPieces = 20;
 
         /// <summary>At how many of the places a structure stands, and what was wrong at the others.</summary>
         /// <param name="failures">How often each <see cref="StandingFailure"/> was the answer, by its number.</param>
@@ -115,10 +119,15 @@ namespace Scrapyard.Tests.Content
             text.Append(" m");
         }
 
-        /// <summary>A piece that found no room beside or on the structure at any of the places.</summary>
+        /// <summary>
+        /// A piece that found no room beside or on the structure at any of the places. It is a
+        /// limit for one in a pinned slot. How often a scattered piece or one in a line finds
+        /// room is judged over many clusters, by <see cref="Theme"/>.
+        /// </summary>
         public static string Dropped(string mod, StructureDef structure, DroppedPiece dropped)
         {
-            return ContentIds.Shown(structure.Key, mod) + ", piece " + ContentIds.Shown(dropped.Structure.Key, mod) + ": dropped, " + dropped.Reason + " OVER: dropped";
+            return ContentIds.Shown(structure.Key, mod) + ", piece " + ContentIds.Shown(dropped.Structure.Key, mod) + ": dropped, " + dropped.Reason
+                + (dropped.Slot.Placement is PinnedPlacement ? " OVER: dropped" : "");
         }
 
         /// <summary>A structure that no place takes, with the reason of the last one tried.</summary>
@@ -126,6 +135,39 @@ namespace Scrapyard.Tests.Content
         public static string NoPlace(string mod, StructureDef structure, StructureDef candidate, string rejection)
         {
             return ContentIds.Shown(structure.Key, mod) + (candidate == null ? "" : ", piece " + ContentIds.Shown(candidate.Key, mod)) + ": no place, " + rejection + " OVER: no place";
+        }
+
+        /// <summary>How often a theme found a site, and for each slot how many pieces it rolls and how many had room.</summary>
+        public static List<string> Theme(string mod, ThemeTally tally)
+        {
+            string head = "Theme " + ContentIds.Shown(tally.Theme.Key, mod);
+            int jobs = tally.Sites + tally.Missed;
+            var lines = new List<string>
+            {
+                head + ": sites at " + tally.Sites + " of " + jobs
+                    + (tally.Sites > 0 ? ", " + Number((double)tally.Candidates / tally.Sites, "0") + " candidates on average" : "")
+                    + Without("sites missed", tally.Missed, jobs),
+            };
+            foreach (SlotTally slot in tally.Slots)
+            {
+                int pieces = slot.Stood + slot.Dropped;
+                lines.Add(head + ", piece " + slot.Name + ": rolled " + Number(tally.Rolls == 0 ? 0 : (double)slot.Rolled / tally.Rolls, "0.000") + " a cluster, "
+                    + pieces + " at the sites, " + slot.Stood + " stood" + (pieces < LeastPieces ? "" : Without("no room", slot.Dropped, pieces)));
+            }
+
+            return lines;
+        }
+
+        /// <summary>A theme that was not looked at.</summary>
+        public static string NoTheme(string mod, ThemeDef theme, string why)
+        {
+            return "Theme " + ContentIds.Shown(theme.Key, mod) + ": " + why;
+        }
+
+        // Rounded up, so that a share over the limit is told as one over it.
+        private static string Without(string limit, int without, int of)
+        {
+            return without * 100 <= of * MostWithout ? "" : " OVER: " + limit + " " + (without * 100 + of - 1) / of + " %";
         }
 
         private static string Number(double value, string format)

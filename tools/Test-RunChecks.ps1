@@ -347,6 +347,7 @@ $deg = [string][char]0xB0
 $warning = "WARNING A: Scrapyard/Themes.xml(12): Pool 'Cars': nothing uses it, 3 entries"
 $hangar = "(NPC-SY) Hangar #01, place 17, slope 3.1$deg, piece 0 (NPC-SY) Hangar #01: moved 1.32 m, turned 0.4$deg, blocks 87 then 87, parts 1"
 $truck = "(NPC-SY) Hangar #01, place 17, slope 3.1$deg, piece 1 Truck: moved 1.32 m, turned 16.0$deg, blocks 87 then 84, parts 1"
+$aircraft = 'Theme Hangar, piece slot 1 Aircraft: rolled 0.434 a cluster, 222 at the sites, 160 stood'
 $cases = @(
     @{ Name = 'the same warning'; Line = $warning; Accepted = "$warning | no themes yet"; New = 0; Unused = 0 }
     @{ Name = 'a warning with another number'; Line = $warning.Replace('3 entries', '4 entries'); Accepted = "$warning | no themes yet"; New = 1; Unused = 1 }
@@ -377,6 +378,14 @@ $cases = @(
     @{ Name = 'nowhere'; Line = 'Silo: stands at 0 of 200; Slope 31 OVER: nowhere'; Accepted = 'Silo: nowhere | too wide'; New = 0; Unused = 0 }
     @{ Name = 'a line without a limit'; Line = $hangar; Accepted = 'Silo: nowhere | too wide'; New = 0; Unused = 1 }
     @{ Name = 'a blank line and a comment'; Line = $hangar; Accepted = @('', '# Buildings'); New = 0; Unused = 0 }
+    @{ Name = 'a slot without room'; Line = "$aircraft OVER: no room 28 %"; Accepted = 'Theme Hangar > slot 1 Aircraft: no room up to 35 | slopes'; New = 0; Unused = 0 }
+    @{ Name = 'a slot without room over its bound'; Line = "$aircraft OVER: no room 28 %"; Accepted = 'Theme Hangar > slot 1 Aircraft: no room up to 25 | slopes'; New = 1; Unused = 0 }
+    @{ Name = 'a slot of the same pool'; Line = "$aircraft OVER: no room 28 %"; Accepted = 'Theme Hangar > slot 2 Aircraft: no room up to 35 | slopes'; New = 1; Unused = 1 }
+    @{ Name = 'a slot of another theme'; Line = "$aircraft OVER: no room 28 %"; Accepted = 'Theme Silo > slot 1 Aircraft: no room up to 35 | slopes'; New = 1; Unused = 1 }
+    @{ Name = 'a slot for its theme'; Line = "$aircraft OVER: no room 28 %"; Accepted = 'Theme Hangar: no room up to 35 | slopes'; New = 1; Unused = 1 }
+    @{ Name = 'the line of an anchor'; Line = 'Theme PowerLine, piece anchor Pylons: rolled 3.000 a cluster, 2700 at the sites, 1800 stood OVER: no room 34 %'; Accepted = 'Theme PowerLine > anchor Pylons: no room up to 35 | hills'; New = 0; Unused = 0 }
+    @{ Name = 'a theme without a site'; Line = 'Theme Hangar: sites at 512 of 1000, 41 candidates on average OVER: sites missed 49 %'; Accepted = 'Theme Hangar: sites missed up to 55 | wide'; New = 0; Unused = 0 }
+    @{ Name = 'a theme for the structure of its name'; Line = 'Theme Hangar: sites at 512 of 1000, 41 candidates on average OVER: sites missed 49 %'; Accepted = 'Hangar: sites missed up to 55 | wide'; New = 1; Unused = 1 }
     @{ Name = 'nothing accepted'; Line = $warning; Accepted = @(); New = 1; Unused = 0 }
 )
 foreach ($case in $cases) {
@@ -423,6 +432,8 @@ $modFiles = @{
 foreach ($char in ',', ':', '=', '|', '&gt;') {
     $modFiles["prefab$char"] = @($manifest, $contents.Replace('Truck #1', "Truck${char}1"), 'Truck')
     $modFiles["id$char"] = @($manifest, $contents.Replace('Red car', "Red${char}car"), 'Red')
+    $modFiles["pool$char"] = @($manifest, $contents.Replace('Id="P"', "Id=`"Cars${char}`""), 'Cars')
+    $modFiles["theme$char"] = @($manifest, $contents.Replace('<Pool', "<Theme Id=`"Farm${char}`"><Anchor Ref=`"Red car`" /></Theme><Pool"), 'Farm')
 }
 # With an id of its own the prefab's name is no id.
 $modFiles['prefabWithAnId'] = @($manifest, $contents.Replace('"Car"', '"Car, red"'), '')

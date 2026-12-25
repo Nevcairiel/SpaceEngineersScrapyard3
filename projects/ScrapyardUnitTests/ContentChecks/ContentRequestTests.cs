@@ -23,7 +23,7 @@ namespace Scrapyard.UnitTests.ContentChecks
             ContentRequest request = ContentRequest.Parse("Mod=Scrapyard");
 
             Assert.Empty(request.Only);
-            Assert.Equal(new[] { "load", "measure", "pieces", "places" }, request.Steps.OrderBy(step => step, StringComparer.Ordinal));
+            Assert.Equal(new[] { "load", "measure", "pieces", "places", "themes" }, request.Steps.OrderBy(step => step, StringComparer.Ordinal));
             Assert.True(request.Wants("Anything"));
         }
 

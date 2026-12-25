@@ -69,13 +69,11 @@ namespace Scrapyard.Tests.Content
             if (!HasOf(registry.Structures.Keys, prefix) && !HasOf(registry.Pools.Keys, prefix) && !HasOf(registry.Themes.Keys, prefix))
                 return "the mod '" + _request.Mod + "' has no structure, pool or theme. " + registry.Summary;
 
-            foreach (string id in _request.Only)
-            {
-                if (!registry.Structures.ContainsKey(prefix + id))
-                    return "the mod '" + _request.Mod + "' has no structure '" + id + "' to check";
-            }
-
-            return null;
+            // A load can be all that is asked for, so a wrong id has to show here.
+            string problem = null;
+            if (_request.Only.Count > 0)
+                CheckChoice.Of(registry, _request, out problem);
+            return problem;
         }
 
         private static bool HasOf(IEnumerable<string> keys, string prefix)

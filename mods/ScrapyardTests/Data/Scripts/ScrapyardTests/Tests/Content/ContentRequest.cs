@@ -11,7 +11,7 @@ namespace Scrapyard.Tests.Content
     {
         public const string FileName = "ScrapyardTestContent.txt";
 
-        public const string Load = "load", Measure = "measure", Places = "places", Pieces = "pieces";
+        public const string Load = "load", Measure = "measure", Places = "places", Pieces = "pieces", Themes = "themes";
 
         /// <summary>No check, so only a request that names it gets it.</summary>
         public const string Rows = "rows";
@@ -25,13 +25,13 @@ namespace Scrapyard.Tests.Content
         /// <summary>The manifest id of the content mod to check.</summary>
         public string Mod { get; private set; }
 
-        /// <summary>The ids of the structures to place and spawn. Empty: all of the mod's.</summary>
+        /// <summary>The ids of the structures and themes to place and spawn. Empty: all of the mod's.</summary>
         public HashSet<string> Only { get; private set; }
 
         /// <summary>The steps to run. The content load is always checked: the others rest on it.</summary>
         public HashSet<string> Steps { get; private set; }
 
-        /// <summary>Whether the structure with this id is to be placed and spawned.</summary>
+        /// <summary>Whether the structure or theme with this id is to be placed and spawned.</summary>
         public bool Wants(string id)
         {
             return Only.Count == 0 || Only.Contains(id);
@@ -65,7 +65,7 @@ namespace Scrapyard.Tests.Content
             if (values.TryGetValue("Only", out value) && value.Length > 0)
                 request.Only.UnionWith(value.Split(','));
 
-            var checks = new[] { Load, Measure, Places, Pieces };
+            var checks = new[] { Load, Measure, Places, Pieces, Themes };
             foreach (string step in values.TryGetValue("Steps", out value) ? value.Split(',') : checks)
             {
                 if (step != Rows && Array.IndexOf(checks, step) < 0)
