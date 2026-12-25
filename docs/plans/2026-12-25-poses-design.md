@@ -131,13 +131,14 @@ Hendrik chose the first of each on 25 December 2026.
 
 ## For the converted mod
 
-Hendrik decides about each of these when it is built.
+Hendrik decides about the rest of these when it is built.
 
 - **Flatliners.** A profile as above. #02 lies on its side as built, so a
   `Roll` counts from there. It keeps its author's look with a single
   `<Pose />` of its own.
-- **Hangars and highways.** `Yaw="0 180"` on their pinned vehicles, and
-  `Poses="false"` in the hangars and service stations.
+- **Hangars, highways and service stations.** `Yaw="0 180"` on their pinned
+  vehicles, which Hendrik wants. `Poses="false"` in the hangars and service
+  stations.
 
 ## Not in it
 
