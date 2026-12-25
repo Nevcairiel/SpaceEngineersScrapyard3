@@ -1,5 +1,6 @@
 using System.Linq;
 using Scrapyard.Engine.Authoring;
+using Scrapyard.Engine.Commands;
 using Scrapyard.Engine.Hud;
 using Scrapyard.UnitTests.Planning;
 using VRageMath;
@@ -103,6 +104,8 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Equal(turned, Draft.Snapshot.Identity.HasPoses);
             Assert.Equal(turned, _lines.Last().Contains(GroupsChat + "T/Shed" + PosesChat + " Offset"));
             Assert.Equal(turned, _lines.Last().Contains("poses"));
+            var severity = turned ? ReplySeverity.Warning : ReplySeverity.Normal;
+            Assert.Equal(severity, CommandWire.Severity(_lines.Last()));
             foreach (var size in new[] { new Vector2(1280, 720), new Vector2(1920, 1080), new Vector2(3440, 1440) })
             {
                 _layout4d.Prepare(size, default, _ground, _tool, Wheel(), true);
@@ -115,7 +118,8 @@ namespace Scrapyard.UnitTests.Authoring
             Enter(" copy");
             DeliverGround();
             Assert.Equal("GroundOffset=\"-1\"", Assert.Single(_copies));
-            Assert.Equal("GroundOffset=\"-1\". Sent to clipboard. Paste to verify." + (turned ? " T/Shed" + PosesChat : ""), _lines.Last());
+            Assert.Equal(CommandWire.FirstRow("GroundOffset=\"-1\". Sent to clipboard. Paste to verify." +
+                (turned ? " T/Shed" + PosesChat : ""), severity), _lines.Last());
             _layout4d.Prepare(new Vector2(1920, 1080), default, _ground, _tool, Wheel(), true);
             Assert.Equal(turned, TextOf(_layout4d.Details).Contains(PosesRow));
         }

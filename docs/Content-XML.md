@@ -310,7 +310,10 @@ the offset.
   `Poses="false"` on a slot without that room.
 - A **Fixed** pin measured on a tipped child has the tilt in it. It is right
   only for a slot with `Poses="false"`.
-- A tipped parent gives a wrong pin, and so does **Ground** for a tipped piece.
+- A **Ground** pin measured on a tipped child drops the tilt, and it is off
+  to the side by about half the height of the piece.
+- A tipped parent gives a wrong pin, and the **Ground** tool gives a wrong
+  offset for a tipped piece.
 - A pasted build isn't tracked and gives no warning.
 
 ### Precision of copied pins

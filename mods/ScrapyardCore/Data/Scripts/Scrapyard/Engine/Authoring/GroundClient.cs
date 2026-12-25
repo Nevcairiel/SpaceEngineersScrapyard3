@@ -396,8 +396,10 @@ namespace Scrapyard.Engine.Authoring
                     _copiedView = Draft.View;
                     _until = _tick + 180;
                 }
-                Tell(GroundOffset.Attribute(answer.Offset) + ". " + ReportClient.Sent +
-                    (answer.Identity.HasPoses ? " " + MeasureText.PosesOf(answer.Identity.Name) : ""), false);
+                string sent = GroundOffset.Attribute(answer.Offset) + ". " + ReportClient.Sent;
+                Tell(answer.Identity.HasPoses
+                    ? CommandWire.FirstRow(sent + " " + MeasureText.PosesOf(answer.Identity.Name), ReplySeverity.Warning)
+                    : sent, false);
             }
             else Present();
         }
@@ -420,7 +422,7 @@ namespace Scrapyard.Engine.Authoring
                 "Slope {5:0.##}°, {6} samples. Low/high {7:0.##}/{8:0.##} m. Bottom {9:0.##} m. {10}{11}",
                 state, result.Identity.Name, result.Identity.Source, GroundOffset.Number(shown.Effective),
                 GroundOffset.Number(shown.Offset), s.Slope, s.Samples, s.Low, s.High, s.Bottom, s.Failure, warning, scope);
-            Tell(detail, false);
+            Tell(result.Identity.HasPoses ? CommandWire.FirstRow(detail, ReplySeverity.Warning) : detail, false);
             if (!_tool) Draft.Presented(shown);
         }
 

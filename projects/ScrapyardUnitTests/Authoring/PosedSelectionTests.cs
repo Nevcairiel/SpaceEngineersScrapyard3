@@ -55,21 +55,21 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.Single(Shown(FitMeasurement(1920, 1080)), Short);
         }
 
-        [Fact]
-        public void BothPiecesOfOneStructureAreNamedOnce()
+        [Theory]
+        [InlineData(21, "T/Truck")]
+        [InlineData(10, "T/Truck", "T/Shed")]
+        public void EachStructureOfAPairIsNamedOnce(long child, params string[] named)
         {
             var service = Warehouse();
             _table.Add(_record.Id, new Scrapyard.Engine.Tracking.TrackedGrid { EntityId = 21, Piece = 2, Structure = "T/Truck", Ownable = true });
             Tips("Truck");
+            Tips("Shed");
             StartDelivery(false, service);
-            _world.Parent = _world.Target = Member(20);
-            Deliver("measure parent");
-            _world.Target = Member(21);
-            _lines.Clear();
-            Deliver("measure fixed");
+            Measure(20, child);
 
             Assert.True(_client.From.HasPoses && _client.Last.Measured.HasPoses);
-            Assert.Single(_lines, line => line.Contains(Long("T/Truck")));
+            // A message holds all the rows of a measure.
+            Assert.Equal(named.Select(Long), _lines.Last().Split('\n').Where(row => row.Contains("can lie in several poses")));
             Assert.Equal(2, Shown(FitMeasurement(1920, 1080)).Count(row => row == Short));
         }
 
