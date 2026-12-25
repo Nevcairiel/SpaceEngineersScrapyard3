@@ -191,6 +191,27 @@ line goes on behind it. No place is moved or added to make up for it.
 - `Required="true"` asks for one piece of the slot, whichever it is. The
   holes of a line never count against it.
 
+## Check what a prefab still does
+
+A piece spawns with its devices as they were saved. Scrapyard stops
+and disarms nothing. With power, an armed warhead, a sensor, a timer
+or a turret works as soon as the piece stands, and a hostile owner
+makes turrets shoot at players. So a prefab can hold a trap.
+
+Before you save a prefab, switch off or disarm what should be dead.
+To take such blocks out of a prefab without editing it, use processing
+rules:
+
+```xml
+<ProcessingRules Id="Harmless">
+  <RemoveBlocks Type="Warhead" />
+</ProcessingRules>
+```
+
+A structure uses one set of rules. One with `Processing` of its own
+does not get the rules of its profile or of the mod's `Defaults`, so
+repeat those it still needs.
+
 ## Choose the pin for a slot
 
 Inside a hangar, turn the wheelbarrow to the right while keeping it

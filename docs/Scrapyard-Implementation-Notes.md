@@ -5537,11 +5537,15 @@ cluster table, by entity id, so no "main grid" can be deleted from under the rec
 - Old content relies on inventories being cleared first (`ClearGridInventories`); prefabs carry
   whatever was in them when saved.
 
-**Things the old pipeline neutralised that a prefab can carry.** Programmable block scripts
-(erased), running timers, enabled sensors, armed or counting warheads, thrust overrides, saved
-ownership and `BuiltBy`. None are needed for static scrap, but a prefab saved from a live world
-can contain them. Decide which the processing step clears by default; at least scripts, timers
-and warheads.
+**Live devices a prefab can carry.** Programmable block scripts, running timers, enabled sensors,
+armed or counting warheads, guns, thrust overrides. The engine clears none of them, as Hendrik
+decided on 26 December 2026: it is left to the author, who can remove blocks with
+`<RemoveBlocks>`. The converted content has armed warheads, sensors and turrets that are meant as
+traps, and clearing them would take those away in silence. Its old spawn profiles cleared nothing
+either. On the dev server 60 of its pieces were spawned and asked for what has power and works (run
+`2026-12-25T22:58:06.3413215Z`, `Devices2` and `Devices.patch` in the work folder
+`SY-Phase12-Part3-Work`). No player was near, so no trap was seen to go off. The list is in the
+conversion's `pieces.md`.
 
 **Ownership.** MES resolves the faction to an identity at spawn time and logs an error when it
 gets identity 0. A faction with no founder identity silently produces unowned grids. LiteNPCSpawner
