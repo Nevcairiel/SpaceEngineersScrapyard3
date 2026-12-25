@@ -320,6 +320,14 @@ namespace Scrapyard.UnitTests.Authoring
             return new SelectionService(_world, _content, _table);
         }
 
+        // Lets a structure of the warehouse lie in another pose. That one has no measure here: pieces are read as built.
+        protected void Tips(string id, bool turned = true)
+        {
+            var def = _content.Structures["T/" + id];
+            def.Poses.Add(new PoseDef { Number = 1, Weight = 1, Structure = def });
+            if (turned) def.Poses.Add(new PoseDef { Number = 2, Weight = 1, Roll = 90 });
+        }
+
         protected LiveGroup Member(long id)
         {
             var group = SupportTests.Grid(id);

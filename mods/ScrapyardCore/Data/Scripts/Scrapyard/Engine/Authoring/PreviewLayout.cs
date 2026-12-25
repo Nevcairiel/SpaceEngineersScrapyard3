@@ -30,7 +30,8 @@ namespace Scrapyard.Engine.Authoring
                 _warning = "Measure only \u00b7 spawns with " + LivePiece.Label(role.Owner) + " \u00b7 no slot";
             else if (role.Notice == FrameNotice.OtherGroupsRespawn || role.Check?.Groups > 1)
                 _warning = "Other groups respawn. Avoid duplicate slots.";
-            _frame = role.FrameAdvice;
+            // Never both: a tracked piece has no problem with its frame.
+            _frame = role.HasPoses ? MeasureText.Poses : role.FrameAdvice;
             _advice = role.Check?.Advice(pair);
             if (pair != null)
             {

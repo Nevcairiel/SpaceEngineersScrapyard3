@@ -285,6 +285,59 @@ namespace Scrapyard.UnitTests.Authoring
             Assert.DoesNotContain("Copy", TextOf(_layout4d.Strip));
         }
 
+        [Theory]
+        [InlineData(1920, 1080)]
+        [InlineData(3440, 1440)]
+        public void TheFullestGroundPanelKeepsTheWarning(int width, int height)
+        {
+            // As above, with a tracked piece of a structure that has poses and another group.
+            var target = GroundWireTests.PacketGroup(64, 128, 9);
+            var tyre = target.Grids[1];
+            tyre.World = MatrixD.CreateRotationZ(Math.PI / 2) * tyre.World;
+            var service = Warehouse();
+            var data = new Scrapyard.Engine.Prefabs.PrefabData();
+            foreach (var grid in target.Grids)
+            {
+                grid.Data.Saved = grid.World;
+                data.Grids.Add(grid.Data);
+            }
+
+            var def = new Scrapyard.Engine.Content.Definitions.StructureDef { Mod = "T", Id = "Mill", MaxSlope = 25, MaxHeightVariation = 3 };
+            def.Piece = Scrapyard.Engine.Prefabs.PieceMeasurer.Measure(data, def, null, null, new System.Collections.Generic.List<Scrapyard.Engine.Prefabs.PieceProblem>());
+            def.Piece.Grids.Add(new Scrapyard.Engine.Prefabs.GridMeasure
+            {
+                Blocks = 1, BlocksInFile = 1, Box = new BoundingBox(new Vector3(0, 30, 0), new Vector3(2, 32, 2))
+            });
+            def.Piece.Components = Enumerable.Range(0, 65).Select(i => i < 64 ? 0 : 64).ToArray();
+            _content.Structures.Add(def.Key, def);
+            Tips("Mill");
+            var record = new Scrapyard.Engine.Tracking.ClusterRecord { Id = 2 };
+            for (int i = 0; i < 64; i++)
+                record.Grids.Add(new Scrapyard.Engine.Tracking.TrackedGrid { EntityId = target.Grids[i].Id, Grid = i, Structure = def.Key });
+            _table = new Scrapyard.Engine.Tracking.ClusterTable(0, 3, new[] { record }, new Scrapyard.Engine.Tracking.EndedCluster[0]);
+            service = new SelectionService(_world, _content, _table);
+
+            _world.Target = target;
+            _world.Underside = _ => tyre.Id;
+            _world.Gap = .02;
+            _world.Floors[999] = new GroundBody { World = MatrixD.Identity };
+            Link(service: service);
+            Enter(" .25");
+            DeliverGround();
+            Assert.True(Draft.Visible && !Draft.Local);
+            Assert.True(Draft.Snapshot.Identity.HasPoses);
+            WheelInput(1);
+            Input.Sample(new ToolButtons { WheelReset = true });
+            var alert = new RectangleF(width - 500, height * .70f, 450, 96);
+            _layout4d.Prepare(new Vector2(width, height), alert, _ground, _tool, Wheel(), true);
+            Assert.True(_layout4d.ShowStrip && _layout4d.ShowDetails);
+            string text = TextOf(_layout4d.Details);
+            foreach (var s in new[] { "Requested", "Server adjustments", "Wheel reset", "positive offset ignored",
+                "Wheels checked 8 of 9", "confirmed", "unresolved", "Frame Tracked \u00b7 other groups respawn", PosesRow })
+                Assert.Contains(s, text);
+            Assert.True(_layout4d.Details.Bounds.Bottom <= alert.Y);
+        }
+
         [Fact]
         public void LabelledDotsRespectPanelsAndCaptionsStayInsideTheViewport()
         {

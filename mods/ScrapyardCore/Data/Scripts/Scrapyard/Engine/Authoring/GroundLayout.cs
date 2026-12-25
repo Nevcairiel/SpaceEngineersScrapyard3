@@ -149,6 +149,8 @@ namespace Scrapyard.Engine.Authoring
             string limit = piece.Source == FrameSource.Live ? " \u00b7 default limits " + DefaultLimits :
                 piece.Notice == FrameNotice.OtherGroupsRespawn ? " \u00b7 other groups respawn" : null;
             Details.Add("Frame", MeterColours.Parent, piece.Source + limit, limit == null ? MeterColours.Text : MeterColours.Warning, .68f);
+            // But for this one: beside the groups it would be too wide for the panel.
+            if (piece.HasPoses) Details.Message(MeasureText.Poses, MeterColours.Warning);
         }
 
         private void Wrap(string text, Color colour, float width, int lines = 4)

@@ -77,6 +77,49 @@ namespace Scrapyard.UnitTests.Authoring
             FrameIs(LiveFrame, MeterColours.Warning);
         }
 
+        private const string PosesRow = " Several poses. Use one as built.";
+        private const string PosesChat = " can lie in several poses, and which one this is isn't recorded. " +
+            "The measure is for the piece as built: check that this one is.";
+
+        [Theory]
+        [InlineData(true, true)]
+        [InlineData(false, true)]
+        [InlineData(false, false)]
+        public void ItsGroundOffsetIsFoundWithAWarning(bool direct, bool turned)
+        {
+            // A shed has another group as well, so its panel has both warnings.
+            _world.Target = Member(10);
+            Link(direct, service: Warehouse());
+            Enter(" -1");
+            DeliverGround();
+            Assert.Equal("Tracked", Draft.Snapshot.Identity.Source.ToString());
+            double bottom = Draft.View.Standing.Bottom;
+            Assert.DoesNotContain("poses", _lines.Last());
+
+            Tips("Shed", turned);
+            Enter(" -1");
+            DeliverGround();
+            Assert.Equal(bottom, Draft.View.Standing.Bottom);
+            Assert.Equal(turned, Draft.Snapshot.Identity.HasPoses);
+            Assert.Equal(turned, _lines.Last().Contains(GroupsChat + "T/Shed" + PosesChat + " Offset"));
+            Assert.Equal(turned, _lines.Last().Contains("poses"));
+            foreach (var size in new[] { new Vector2(1280, 720), new Vector2(1920, 1080), new Vector2(3440, 1440) })
+            {
+                _layout4d.Prepare(size, default, _ground, _tool, Wheel(), true);
+                Assert.True(_layout4d.ShowStrip && _layout4d.ShowDetails);
+                string text = TextOf(_layout4d.Details);
+                Assert.Contains("Frame Tracked \u00b7 other groups respawn", text);
+                Assert.Equal(turned, text.Contains(PosesRow));
+            }
+
+            Enter(" copy");
+            DeliverGround();
+            Assert.Equal("GroundOffset=\"-1\"", Assert.Single(_copies));
+            Assert.Equal("GroundOffset=\"-1\". Sent to clipboard. Paste to verify." + (turned ? " T/Shed" + PosesChat : ""), _lines.Last());
+            _layout4d.Prepare(new Vector2(1920, 1080), default, _ground, _tool, Wheel(), true);
+            Assert.Equal(turned, TextOf(_layout4d.Details).Contains(PosesRow));
+        }
+
         [Fact]
         public void AFailedPredictionStillNamesItsLimits()
         {

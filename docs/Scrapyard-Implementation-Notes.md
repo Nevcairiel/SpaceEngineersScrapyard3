@@ -7843,6 +7843,17 @@ the branch of `MeasureClient.Complete` for a pin that cannot be exported,
 which is older than this change. A definition that cannot measure the
 build at all is still suggested, and applying it fails.
 
+### Tracked pieces with several poses
+
+A record has the structure's key and not its pose, so `LivePiece.Tracked` reads every
+piece in the frame of the piece as built. `HasPoses` says that this may be wrong:
+the piece is tracked and its structure `HasTurnedPose`. It is a flag of its own on
+both wires, as `FrameNotice` can already say that other groups respawn, which made
+`SYME` version 8 and the Ground messages version 2. A role that has it and isn't
+tracked is refused as malformed. A part is read from its live grids and has no flag.
+The `Frame` row of Ground has no room for the warning beside `other groups respawn`,
+so it has a row of its own.
+
 ### The facing of a copied piece
 
 The [fix](plans/2026-12-22-phase-11-stripped-build-facing.md) landed in

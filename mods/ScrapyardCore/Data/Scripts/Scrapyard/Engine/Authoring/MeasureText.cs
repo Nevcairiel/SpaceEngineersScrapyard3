@@ -12,6 +12,11 @@ namespace Scrapyard.Engine.Authoring
         private static string Number(double n) => n.ToString("0.######", CultureInfo.InvariantCulture);
         private static string Vector(Vector3D v) => Number(v.X) + ", " + Number(v.Y) + ", " + Number(v.Z);
 
+        // For a tracked piece that can lie in several poses: in a panel or label, and in the chat.
+        internal const string Poses = "Several poses. Use one as built.";
+        internal static string PosesOf(string id) => id +
+            " can lie in several poses, and which one this is isn't recorded. The measure is for the piece as built: check that this one is.";
+
         // Leave room for the chat timestamp and sender on the first row.
         private static void Detail(List<string> lines, string text, string detail)
         {
@@ -140,10 +145,13 @@ namespace Scrapyard.Engine.Authoring
             }
             if (result.From.Warning != null) lines.Add(ReportText.Safe(result.From.Warning));
             if (child?.Warning != null && child.Warning != result.From.Warning) lines.Add(ReportText.Safe(child.Warning));
+            if (result.From.HasPoses) lines.Add(PosesOf(LivePiece.Label(result.From.Owner)));
+            if (child?.HasPoses == true && !(result.From.HasPoses && child.Owner == result.From.Owner))
+                lines.Add(PosesOf(LivePiece.Label(child.Owner)));
             bool missing = result.From.Drawing == null;
             if (missing) lines.Add("Preview unavailable for this measurement.");
             bool warning = Advice(lines, result.From, null, child != null) | Advice(lines, child, result, true);
-            bool limited = result.From.FrameIssue || child?.FrameIssue == true || warning || missing || result.From.Part || result.Outcome == SelectionOutcome.MeasuredOnly;
+            bool limited = result.From.FrameIssue || child?.FrameIssue == true || result.From.HasPoses || child?.HasPoses == true || warning || missing || result.From.Part || result.Outcome == SelectionOutcome.MeasuredOnly;
             CommandWire.SendLines(lines, "Measurement", display,
                 severity: limited ? ReplySeverity.Warning : ReplySeverity.Normal);
         }

@@ -50,7 +50,7 @@ namespace Scrapyard.Engine.Authoring
         public string Owner, Key, HitName, ReferenceName, Block, Warning;
         public FrameSource Source;
         public FrameNotice Notice;
-        public bool Moving, RequiresGround;
+        public bool Moving, RequiresGround, HasPoses;
         public FrameProblem Problem;
         public bool FrameIssue => Problem != FrameProblem.None;
         public string FrameAdvice => Problem == FrameProblem.Controls ? "Controls disagree. Set Up and Forward." :
@@ -71,7 +71,7 @@ namespace Scrapyard.Engine.Authoring
                 Grids = piece.PrefabGrids, Groups = piece.PrefabGroups, Owner = piece.OwnerKey, Key = piece.Key,
                 HitName = Label(piece.HitName), ReferenceName = Label(piece.ReferenceName), Block = piece.Block,
                 Source = piece.Source, Notice = piece.Notice, Moving = piece.Moving,
-                RequiresGround = piece.Pose.RequiresGround, Warning = piece.Warning
+                RequiresGround = piece.Pose.RequiresGround, HasPoses = piece.HasPoses, Warning = piece.Warning
             };
         }
 
@@ -101,7 +101,8 @@ namespace Scrapyard.Engine.Authoring
 
         public bool Valid()
         {
-            if (Problem > FrameProblem.Other || FrameIssue && Source == FrameSource.Tracked) return false;
+            if (Problem > FrameProblem.Other || FrameIssue && Source == FrameSource.Tracked ||
+                HasPoses && Source != FrameSource.Tracked) return false;
             if (Check != null && (!Check.Valid() || Source != (Check.Suggestion ? FrameSource.Live : FrameSource.LiveOverride)))
                 return false;
             if (Hit == 0 || Reference == 0 || Count < 1 || Count > LivePiece.MaxGrids ||

@@ -80,6 +80,9 @@ namespace Scrapyard.Engine.Authoring
         public string HitName { get; private set; }
         public string ReferenceName { get; private set; }
         public FrameNotice Notice { get; private set; }
+        // Tracked, with a structure that has a turned pose. Which one this piece
+        // stands in isn't recorded, so it is read as the piece as built.
+        public bool HasPoses { get; private set; }
         public bool IsPart => Source == FrameSource.PrefabGroup;
         public string Warning { get; private set; }
         public bool Moving { get; private set; }
@@ -370,6 +373,7 @@ namespace Scrapyard.Engine.Authoring
             }
             if (Pose == null) return MeasureError.MissingReference(OwnerKey);
             Source = FrameSource.Tracked;
+            HasPoses = def.HasTurnedPose;
             Key = OwnerKey;
             Name = Label(Key);
             if (PrefabGroups > 1)
@@ -428,12 +432,12 @@ namespace Scrapyard.Engine.Authoring
         // Remote drafts compare member order within a server trial. Prefab
         // indices and provenance never travel back as selection authority.
         internal static LivePiece Received(long[] ids, long hit, long reference, FrameSource source,
-            FrameNotice notice, string name, string hitName, string referenceName)
+            FrameNotice notice, bool hasPoses, string name, string hitName, string referenceName)
         {
             return new LivePiece
             {
                 _ids = ids, _indices = new int[ids.Length], Hit = hit, Reference = reference,
-                Source = source, Notice = notice, Name = name, HitName = hitName, ReferenceName = referenceName
+                Source = source, Notice = notice, HasPoses = hasPoses, Name = name, HitName = hitName, ReferenceName = referenceName
             };
         }
 
@@ -442,7 +446,7 @@ namespace Scrapyard.Engine.Authoring
             return new LivePiece
             {
                 _ids = _ids, _indices = _indices, Hit = Hit, Cell = Cell, Block = Block,
-                Name = Name, HitName = HitName, ReferenceName = ReferenceName, Notice = Notice, PrefabGroups = PrefabGroups,
+                Name = Name, HitName = HitName, ReferenceName = ReferenceName, Notice = Notice, HasPoses = HasPoses, PrefabGroups = PrefabGroups,
                 Key = Key, OwnerKey = OwnerKey, Component = Component, Reference = Reference,
                 Cluster = Cluster, Piece = Piece, Source = Source
             };

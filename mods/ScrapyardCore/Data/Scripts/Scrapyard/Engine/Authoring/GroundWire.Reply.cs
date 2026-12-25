@@ -10,7 +10,7 @@ namespace Scrapyard.Engine.Authoring
     public static partial class GroundWire
     {
         private const int LabelBytes = 384, CheckBytes = 28;
-        private const int Local = 1, Reusable = 2, Reused = 4, Static = 8;
+        private const int Local = 1, Reusable = 2, Reused = 4, Static = 8, HasPoses = 16;
 
         // A size pass counts bytes beyond the buffer without writing them.
         // The trace reserves pivot, corners and extrema in its first seven slots.
@@ -95,7 +95,7 @@ namespace Scrapyard.Engine.Authoring
                 Float(reply.Offset); Float(reply.Effective);
                 Put((int)reply.Decision, 1);
                 Put((local ? Local : 0) | (reply.Reusable ? Reusable : 0) |
-                    (reply.Reused ? Reused : 0) | (a.Static ? Static : 0), 1);
+                    (reply.Reused ? Reused : 0) | (a.Static ? Static : 0) | (reply.Identity.HasPoses ? HasPoses : 0), 1);
                 var piece = reply.Identity;
                 Put((int)piece.Source, 1); Put((int)piece.Notice, 1);
                 Put(piece.Hit); Put(piece.Reference); Put(piece.Count, 1);
@@ -146,8 +146,8 @@ namespace Scrapyard.Engine.Authoring
                     Trial = Get(), Revision = Get(), Planet = Get(), Offset = Float(), Effective = Float(),
                     Decision = (GroundDecision)Count((int)GroundDecision.Verified)
                 };
-                int flags = Count(15);
-                bool local = (flags & Local) != 0, isStatic = (flags & Static) != 0;
+                int flags = Count(31);
+                bool local = (flags & Local) != 0, isStatic = (flags & Static) != 0, hasPoses = (flags & HasPoses) != 0;
                 reply.Reusable = (flags & Reusable) != 0;
                 reply.Reused = (flags & Reused) != 0;
                 bool pick = q.Action == GroundAction.Inspect, stale = status == GroundStatus.Stale;
@@ -159,6 +159,7 @@ namespace Scrapyard.Engine.Authoring
                 var notice = (FrameNotice)Count((int)FrameNotice.OtherGroupsRespawn);
                 Require(source == FrameSource.Live ? notice == FrameNotice.LiveHelpers :
                     notice == FrameNotice.None || notice == FrameNotice.OtherGroupsRespawn);
+                Require(!hasPoses || source == FrameSource.Tracked);
                 long hit = Get(), reference = Get();
                 var ids = new long[Count(LivePiece.MaxGrids)];
                 var wheels = new Vector3I?[ids.Length];
@@ -176,7 +177,7 @@ namespace Scrapyard.Engine.Authoring
                     }
                 }
                 Require(hasHit && hasReference);
-                reply.Identity = LivePiece.Received(ids, hit, reference, source, notice,
+                reply.Identity = LivePiece.Received(ids, hit, reference, source, notice, hasPoses,
                     Text(LabelBytes), Text(LabelBytes), Text(LabelBytes));
                 reply.MemberWheels = wheels;
                 var site = Vector();

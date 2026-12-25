@@ -290,6 +290,41 @@ namespace Scrapyard.UnitTests.Authoring
         }
 
         [Fact]
+        public void PosesAreCarriedForATrackedPieceOnly()
+        {
+            // The flags stand after the ticket and what the trial is: see Writer.Snapshot.
+            foreach (bool tracked in new[] { true, false })
+            {
+                var source = tracked ? TrackedFit() : Fit(9, 1);
+                var bytes = GroundWire.Reply(Inspect, source);
+                var read = GroundWire.ReadReply(bytes, Inspect);
+                Assert.Equal(tracked, read.Identity.HasPoses);
+                Assert.Equal(tracked, source.Identity.HasPoses);
+                if (tracked) continue;
+                int flags = Array.IndexOf(bytes, (byte)FrameSource.Live, 22);
+                while (!(bytes[flags + 1] == (byte)FrameNotice.LiveHelpers && BitConverter.ToInt64(bytes, flags + 2) == source.Identity.Hit)) flags++;
+                bytes[flags - 1] |= 16;
+                Assert.Null(GroundWire.ReadReply(bytes, Inspect));
+            }
+        }
+
+        private GroundReply TrackedFit()
+        {
+            var service = Warehouse();
+            Tips("Shed");
+            _world.Parent = _world.Target = Member(10);
+            var planet = new PlanetGround { Id = 91, Centre = new Vector3D(0, -60000, 0), Terrain = new FlatTerrain(5) };
+            GroundReply answer = null;
+            var ground = new GroundService(service, _ => planet, new WorldSettings())
+            {
+                Completed = (_, r) => answer = r, Fault = ex => throw ex
+            };
+            Assert.Equal(GroundStatus.Queued, ground.Submit(_local, Inspect.Request).Status);
+            for (int i = 0; i < 600 && answer == null; i++) ground.Update();
+            return answer;
+        }
+
+        [Fact]
         public void IncompletePassingCheckPrefixesAreRejectedWithoutThrowing()
         {
             var bytes = GroundWire.Reply(Inspect, Fit(9, 1));

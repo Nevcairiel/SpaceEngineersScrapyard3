@@ -2381,6 +2381,10 @@ loot rule authoring and Ground inspection.
     clipboard untouched. To export, split the prefab into structures,
     reload, spawn and measure again. A separately spawned vehicle parked
     inside the building remains exportable.
+  - *Poses.* A tracked piece is read as the piece as built, since its record
+    doesn't say which pose it drew. Where its structure has a turned pose,
+    warn in the chat, the panels and the labels to check that this one
+    stands as built, and still export the pin or the offset.
   - *Feedback.* Draw both boxes in distinct colours and mark their
     bottom faces. Label the grids **Parent** and **Measured** on
     screen. Show the grid hit and, when

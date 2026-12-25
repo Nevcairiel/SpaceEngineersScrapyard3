@@ -57,7 +57,7 @@ namespace Scrapyard.UnitTests.Authoring
         [Theory]
         [InlineData(false, 0x85, "No target within 150 m.", "No clear target. Aim at a grid.")]
         [InlineData(true, 0x08, "Detached grid. Aim at the original section of T/M\u00fchle.", "Detached grid. Aim at the original section.")]
-        public void MeasureWireVersionSevenCarriesCodeAndExactPrivateDetail(bool detached, int flags, string detail, string caption)
+        public void MeasureWireVersionEightCarriesCodeAndExactPrivateDetail(bool detached, int flags, string detail, string caption)
         {
             var service = detached ? Warehouse() : _service;
             _world.Target = detached ? Member(20) : null;
@@ -70,9 +70,9 @@ namespace Scrapyard.UnitTests.Authoring
             var result = MeasureResult.Capture(selection);
             var q = Ticket(MeasureAction.From);
             var bytes = Encoding.UTF8.GetBytes(detail);
-            // Version 7 uses a one-byte failure (bit 7 is empty From), then
+            // Version 8 uses a one-byte failure (bit 7 is empty From), then
             // the two-byte little-endian UTF-8 count and the private explanation.
-            var expected = Encoding.ASCII.GetBytes("SYME").Concat(new byte[] { 7, 2 })
+            var expected = Encoding.ASCII.GetBytes("SYME").Concat(new byte[] { 8, 2 })
                 .Concat(q.Connection.ToByteArray()).Concat(q.Id.ToByteArray())
                 .Concat(new byte[] { 1, 0, 0, 0, 0, 0, 0, 0, 1, 0 }) // ticket 1, From, failed
                 .Concat(new byte[8]) // no generation
@@ -320,7 +320,7 @@ namespace Scrapyard.UnitTests.Authoring
                     Source = FrameSource.Tracked, Notice = FrameNotice.OtherGroupsRespawn, Warning = text + 1,
                     Hit = 5, Reference = 6, Cluster = 99, Cell = new Vector3I(1, -2, 3), Block = text + 2,
                     Piece = 2, Component = 1, Count = 2, Grids = 4, Groups = 2, Owner = "T/Mill", Key = "T/Mill",
-                    HitName = text + 3, ReferenceName = text + 4, Moving = true, RequiresGround = true
+                    HitName = text + 3, ReferenceName = text + 4, Moving = true, RequiresGround = true, HasPoses = true
                 },
                 new MeasureRole
                 {

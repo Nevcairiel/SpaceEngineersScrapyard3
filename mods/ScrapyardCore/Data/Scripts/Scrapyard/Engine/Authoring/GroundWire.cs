@@ -38,7 +38,7 @@ namespace Scrapyard.Engine.Authoring
 
     public static partial class GroundWire
     {
-        private const byte Version = 1, Ask = 1, Answer = 2, Loss = 3;
+        private const byte Version = 2, Ask = 1, Answer = 2, Loss = 3;
         private const int Limit = ReportWire.MaxPacket;
         public static bool Family(byte[] b) => b != null && b.Length >= 4 &&
             b[0] == 'S' && b[1] == 'Y' && b[2] == 'G' && b[3] == 'R';

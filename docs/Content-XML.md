@@ -297,6 +297,22 @@ measurement repeats with the definition and copies the corrected pin.
 split the embedded group into a separate prefab and remeasure before
 adding a slot.
 
+### Measure a piece that can lie in several poses
+
+Nothing records which pose a spawned piece stands in, so Measure and Ground
+read it as the piece as built. For a structure with a turned
+[pose](#let-a-piece-lie-in-several-ways) they warn with **Several poses. Use
+one as built.** and the chat names the structure. They still copy the pin or
+the offset.
+
+- **Measure a piece that stands as built.** The pin then fits every pose,
+  as each stands on its own bottom centre, where there is room for it. Use
+  `Poses="false"` on a slot without that room.
+- A **Fixed** pin measured on a tipped child has the tilt in it. It is right
+  only for a slot with `Poses="false"`.
+- A tipped parent gives a wrong pin, and so does **Ground** for a tipped piece.
+- A pasted build isn't tracked and gives no warning.
+
 ### Precision of copied pins
 
 The tool and `/sy measure` copy the same `<Pinned>` format. Measure

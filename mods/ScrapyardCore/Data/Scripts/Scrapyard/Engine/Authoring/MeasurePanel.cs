@@ -83,6 +83,7 @@ namespace Scrapyard.Engine.Authoring
                 if (advice != null) rows.Message(advice, MeterColours.Warning, suffix: tail);
             }
             if (role.FrameIssue) rows.Message(role.FrameAdvice, MeterColours.Warning);
+            if (role.HasPoses) rows.Message(MeasureText.Poses, MeterColours.Warning);
             if (named && !compact)
                 rows.Add("As", colour, LivePiece.Label(role.Key), MeterColours.Text, .7f, suffix: 0);
         }

@@ -396,7 +396,8 @@ namespace Scrapyard.Engine.Authoring
                     _copiedView = Draft.View;
                     _until = _tick + 180;
                 }
-                Tell(GroundOffset.Attribute(answer.Offset) + ". " + ReportClient.Sent, false);
+                Tell(GroundOffset.Attribute(answer.Offset) + ". " + ReportClient.Sent +
+                    (answer.Identity.HasPoses ? " " + MeasureText.PosesOf(answer.Identity.Name) : ""), false);
             }
             else Present();
         }
@@ -413,6 +414,7 @@ namespace Scrapyard.Engine.Authoring
             string scope = result.Identity.Source == FrameSource.Live ?
                 "Default limits " + GroundLayout.DefaultLimits + ", this grid's static state and helper blocks. Check a spawned copy. " :
                 result.Identity.Notice == FrameNotice.OtherGroupsRespawn ? "Other groups respawn. Avoid duplicate slots. " : "";
+            if (result.Identity.HasPoses) scope += MeasureText.PosesOf(result.Identity.Name) + " ";
             string detail = string.Format(CultureInfo.InvariantCulture,
                 "{0}Ground {1} ({2}). Hypothetical terrain placement, ignores decks. {12}Offset {3} m, trial {4} m. " +
                 "Slope {5:0.##}°, {6} samples. Low/high {7:0.##}/{8:0.##} m. Bottom {9:0.##} m. {10}{11}",

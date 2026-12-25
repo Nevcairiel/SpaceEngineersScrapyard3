@@ -201,6 +201,15 @@ namespace Scrapyard.UnitTests.Authoring
         }
 
         [Fact]
+        public void LootReadsItAsBefore()
+        {
+            // A piece of a structure with poses: its loot does not depend on how it lies.
+            _piece.Poses.Add(new PoseDef { Number = 1, Weight = 1, Roll = 90 });
+            Assert.True(_piece.HasTurnedPose);
+            TrackedPieceIncludesOtherGroupsAndOwnSplitsInQueueOrder();
+        }
+
+        [Fact]
         public void PieceOverrideWinsAndConflictingRequestFails()
         {
             _piece.Loot = _basic.Key;
