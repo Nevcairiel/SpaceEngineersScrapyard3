@@ -387,8 +387,10 @@ function Set-WorldMods([string] $text, [string[]] $mods) {
 # $accepted, one of these forms each, besides blank lines and comments that start with #:
 #   <whole text of a warning> | <reason>
 #   <structure>[ > <piece>]: <limit>[ up to <bound>] | <reason>
-# Without a piece the second is about the structure's own piece alone. A limit with a figure
-# needs a bound, as the figure differs from run to run; the others can't have one.
+# Without a piece the second is about the structure's own piece alone. A structure or
+# a piece in a pose that turns it has ", pose <number>" after its id, and a line without that is
+# not about it. A limit with a figure needs a bound, as the figure differs from run to run; the
+# others can't have one.
 # Returns @{ New = the lines that are not accepted, a line over limits with only those that
 # are not; Unused = the accepted lines that nothing found }.
 # Throws for an accepted line of another form, one without a reason among them.
@@ -428,7 +430,7 @@ function Get-Unaccepted([string[]] $lines, [string[]] $accepted) {
         $at = $line.LastIndexOf(' OVER: ')
         if ($at -lt 0) { continue }
         $head = $line.Substring(0, $at)
-        $structure = [regex]::Match($head, '^[^,:]+').Value
+        $structure = [regex]::Match($head, '^[^,:]+(?:, pose \d+)?').Value
         # "piece 0 <id>:" is the structure's own. One without a place has no number.
         $of = ''
         if ($head -cmatch '^[^:]*?, piece ([^:]+): (dropped|no place)\b') { $of = $Matches[1] }

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Scrapyard.Engine.Content.Definitions;
@@ -26,7 +27,7 @@ namespace Scrapyard.UnitTests.ContentChecks
 
         private static string Print(RolledPiece piece)
         {
-            return piece.Structure.Id + (piece.Slots.Count == 0 ? "" : "[" + string.Join(" ", piece.Slots.Select(slot => Print(slot.Pieces.Single()))) + "]");
+            return piece.Structure.Id + piece.Structure.PoseText + (piece.Yaw == null ? "" : " at " + piece.Yaw) + (piece.Slots.Count == 0 ? "" : "[" + string.Join(" ", piece.Slots.Select(slot => Print(slot.Pieces.Single()))) + "]");
         }
 
         [Fact]
@@ -145,6 +146,111 @@ namespace Scrapyard.UnitTests.ContentChecks
         }
 
         private const int FirstPlaceOfCar = 32;
+
+        private static readonly PoseDef OnItsSide = new PoseDef { Roll = 90, Weight = 1 }, OnItsRoof = new PoseDef { Roll = 180, Weight = 1 };
+
+        [Fact]
+        public void EachPoseHasItsOwnJobs()
+        {
+            _content.Structure("Crate");
+            _content.Structure("Barrel");
+            _content.Pool("Loads", 0, PlanContent.Entry("Crate"), PlanContent.Entry("Barrel"));
+            StructureDef truck = _content.Posed("Truck", new PoseDef { Weight = 2 }, OnItsSide, OnItsRoof);
+            truck.Slots.Add(PlanContent.Slot("Loads", PlanContent.Pinned(0, 1, 0)));
+
+            List<StructureDef> forms = CheckJobs.Forms(truck, true);
+            Assert.Equal(new[] { "", ", pose 2", ", pose 3" }, forms.Select(form => form.PoseText));
+            Assert.Same(truck, forms[0]);
+            Assert.Same(truck, Assert.Single(CheckJobs.Forms(truck, false)));
+
+            Assert.Equal(new[] { "Truck[Crate]", "Truck[Barrel]" }, For(truck).Select(Print));
+            Assert.Equal(new[] { "Truck, pose 2[Crate]", "Truck, pose 2[Barrel]" }, For(forms[1]).Select(Print));
+            Assert.Equal(new[] { "Truck, pose 3[Crate]", "Truck, pose 3[Barrel]" }, For(forms[2]).Select(Print));
+            Assert.All(For(forms[2]), job => Assert.Same(forms[2], job.Structure));
+
+            // Each pose has its own ground.
+            List<CheckJob> jobs = forms.SelectMany(For).ToList();
+            Assert.Equal(6, jobs.Select(job => job.Rolled.PlanSeed).Distinct().Count());
+        }
+
+        [Fact]
+        public void APoseThatIsWrittenTwiceIsCheckedOnce()
+        {
+            StructureDef truck = _content.Posed("Truck", new PoseDef { Weight = 2 }, new PoseDef { Yaw = 360, Weight = 1 });
+
+            Assert.Same(truck, Assert.Single(CheckJobs.Forms(truck, true)));
+        }
+
+        [Fact]
+        public void ACandidateComesInEachOfItsPoses()
+        {
+            _content.Structure("Car");
+            _content.Posed("Truck", new PoseDef { Weight = 2 }, OnItsSide, OnItsRoof);
+            _content.Pool("Vehicles", 0, PlanContent.Entry("Truck"), PlanContent.Entry("Car"));
+            SlotDef slot = PlanContent.Slot("Vehicles", PlanContent.Pinned(0, 1, 0));
+            StructureDef hangar = _content.Structure("Hangar", null, slot);
+
+            Assert.Equal(new[] { "Hangar[Truck]", "Hangar[Truck, pose 2]", "Hangar[Truck, pose 3]", "Hangar[Car]" }, For(hangar).Select(Print));
+
+            slot.Poses = false;
+            Assert.Equal(new[] { "Hangar[Truck]", "Hangar[Car]" }, For(hangar).Select(Print));
+        }
+
+        [Fact]
+        public void ACandidateComesAtEachYawOfItsPin()
+        {
+            _content.Structure("Car");
+            _content.Structure("Van");
+            _content.Pool("Vehicles", 0, PlanContent.Entry("Car"), PlanContent.Entry("Van"));
+            PinnedPlacement deck = PlanContent.Pinned(0, 1, 0), ground = PlanContent.Pinned(9, 0, 0, true);
+            deck.Yaws = new List<float> { 0, 180 };
+            ground.Yaw = 45;
+            ground.Yaws = new List<float> { 45, 225 };
+            StructureDef hangar = _content.Structure("Hangar", null, PlanContent.Slot("Vehicles", deck), PlanContent.Slot("Car", ground));
+
+            List<CheckJob> jobs = For(hangar);
+
+            Assert.Equal(new[]
+            {
+                "Hangar[Car at 0 Car at 45]", "Hangar[Car at 180 Car at 45]", "Hangar[Van at 0 Car at 45]", "Hangar[Van at 180 Car at 45]",
+                "Hangar[Car at 0 Car at 45]", "Hangar[Car at 0 Car at 225]",
+            }, jobs.Select(Print));
+            Assert.Equal(new[] { 0, 0, 0, 0, 1, 1 }, jobs.Select(job => job.Slot));
+            Assert.Equal(6, jobs.Select(job => job.Rolled.PlanSeed).Distinct().Count());
+
+            // What is asked for is what stands there.
+            var planning = new PlanJob(jobs[1].Rolled, new FlatTerrain(), new Vector3D(10, 20, 30));
+            Assert.Equal(PlanState.Planned, planning.Step(int.MaxValue));
+            Assert.Equal(-1, Vector3D.Dot(planning.Plan.Pieces[0].World.Forward, planning.Plan.Pieces[1].World.Forward), 6);
+        }
+
+        [Fact]
+        public void WhatIsAsBuiltKeepsItsPlace()
+        {
+            _content.Structure("Car");
+            StructureDef truck = _content.Posed("Truck", new PoseDef { Weight = 2 }, OnItsSide);
+            _content.Pool("Vehicles", 0, PlanContent.Entry("Car"), PlanContent.Entry("Truck"));
+            PinnedPlacement deck = PlanContent.Pinned(0, 1, 0);
+            deck.Yaws = new List<float> { 0, 180 };
+            StructureDef hangar = _content.Structure("Hangar", null, PlanContent.Slot("Vehicles", deck));
+
+            // Accepted lines rest on the place, so the text a job's is worked out from doesn't change.
+            Action<CheckJob, string> isBy = (job, text) =>
+            {
+                uint hash = CheckJobs.Hash(text);
+                Assert.Equal((int)(hash % CheckPlaces.Count), job.FirstPlace);
+                Assert.Equal(ClusterRoll.RollStructure(_content.Registry, hangar, PlanContent.EarthLike, (int)(hash & int.MaxValue)).PlanSeed, job.Rolled.PlanSeed);
+            };
+            List<CheckJob> jobs = For(hangar);
+            isBy(jobs[0], "T/Hangar|0|T/Car");
+            isBy(jobs[1], "T/Hangar|0|T/Car|180");
+            isBy(jobs[2], "T/Hangar|0|T/Truck");
+            isBy(jobs[3], "T/Hangar|0|T/Truck|180");
+            isBy(jobs[4], "T/Hangar|0|T/Truck, pose 2");
+            isBy(jobs[5], "T/Hangar|0|T/Truck, pose 2|180");
+            isBy(For(truck)[0], "T/Truck|-1|");
+            isBy(For(truck.Poses[1].Structure)[0], "T/Truck, pose 2|-1|");
+        }
 
         [Fact]
         public void FirstPlacesDiffer()

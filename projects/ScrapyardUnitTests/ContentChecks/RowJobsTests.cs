@@ -35,6 +35,22 @@ namespace Scrapyard.UnitTests.ContentChecks
         }
 
         [Fact]
+        public void APoseIsARowPieceOfItsOwnAndTakesATurn()
+        {
+            StructureDef truck = _content.Posed("Truck", new PoseDef { Weight = 1 }, new PoseDef { Roll = 90, Weight = 1 });
+            PinnedPlacement pin = PlanContent.Pinned(0, 1, 0);
+            pin.Yaws = new List<float> { 0, 180 };
+            var structures = new List<StructureDef> { truck, truck.Poses[1].Structure };
+            foreach (string id in new[] { "Shed", "Barn" })
+                structures.Add(_content.Structure(id, null, PlanContent.Slot("Truck", pin)));
+
+            List<CheckJob> jobs = CheckJobs.ForRows(_content.Registry, structures, PlanContent.EarthLike);
+
+            Assert.Equal(structures, jobs.Select(job => job.Rolled.Anchor.Pieces.Single().Structure));
+            Assert.Equal(new[] { "", ", pose 2" }, jobs.Skip(2).Select(job => job.Rolled.Anchor.Pieces.Single().Slots.Single().Pieces.Single().Structure.PoseText));
+        }
+
+        [Fact]
         public void TheSeedTurnsTheAnchorToTheHeading()
         {
             StructureDef silo = _content.Structure("Silo");

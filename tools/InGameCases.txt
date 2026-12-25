@@ -20,6 +20,7 @@ prefab-loader-counts
 placeholders-hold
 director-measured
 pieces-stand
+poses-stand
 example-clusters-planned
 ground-preview
 pin-export

@@ -33,6 +33,7 @@ namespace Scrapyard.Tests
                 new PlaceholdersTest(),
                 new DirectorMeasuredTest(),
                 new PiecesStandTest(),
+                new PosesStandTest(),
                 new ClusterPlansTest(),
                 new GroundPreviewTest(),
                 new PinExportTest(),

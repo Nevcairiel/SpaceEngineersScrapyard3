@@ -25,7 +25,8 @@ namespace Scrapyard.UnitTests.ContentChecks
 
         private ClusterCover Cover(PlanetInfo planet)
         {
-            return new ClusterCover(Content.Registry, Content.Registry.Themes.Values.ToList(), Content.Registry.Structures.Values.ToList(), planet);
+            List<StructureDef> forms = Content.Registry.Structures.Values.SelectMany(structure => CheckJobs.Forms(structure, true)).ToList();
+            return new ClusterCover(Content.Registry, Content.Registry.Themes.Values.ToList(), forms, planet);
         }
 
         // Every cluster of the cover as "theme seed", each told to it as its roll came out, less the structures that find no room.
@@ -50,7 +51,7 @@ namespace Scrapyard.UnitTests.ContentChecks
 
         private static void Add(ClusterPlan plan, RolledSlot slot, string[] withoutRoom)
         {
-            foreach (RolledPiece piece in slot.Pieces.Where(piece => piece.Structure != null && !withoutRoom.Contains(piece.Structure.Id)))
+            foreach (RolledPiece piece in slot.Pieces.Where(piece => piece.Structure != null && !withoutRoom.Contains(piece.Structure.Id + piece.Structure.PoseText)))
             {
                 plan.Pieces.Add(new PlannedPiece { Structure = piece.Structure, Slot = slot.Slot });
                 foreach (RolledSlot own in piece.Slots)
@@ -60,7 +61,7 @@ namespace Scrapyard.UnitTests.ContentChecks
 
         private static string[] Ids(IEnumerable<StructureDef> structures)
         {
-            return structures.Select(structure => structure.Id).ToArray();
+            return structures.Select(structure => structure.Id + structure.PoseText).ToArray();
         }
 
         // The first seeds from 3 on whose roll has the structure among the theme's slots.
@@ -161,6 +162,30 @@ namespace Scrapyard.UnitTests.ContentChecks
             ClusterCover cover = Cover();
             All(cover);
             Assert.Equal(new[] { "Barn 2" }, Ids(cover.Never));
+        }
+
+        [Fact]
+        public void EachPoseHasToStand()
+        {
+            Content.Posed("Truck", new PoseDef { Weight = 1000 }, new PoseDef { Roll = 90, Weight = 1 }, new PoseDef { Roll = 270, Weight = 1 });
+            SlotDef slot = PlanContent.Slot("Truck", PlanContent.Scatter(20, 30));
+            ThemeDef theme = Content.Theme("Farm", PlanContent.Slot("Barn"), slot, PlanContent.Slot("Shed", PlanContent.Scatter(40, 50)));
+            Content.Theme("Tower", PlanContent.Slot("Silo"));
+            Assert.Equal(new[] { "Barn", "Truck", "Truck, pose 2", "Truck, pose 3", "Shed" }, Ids(ClusterCover.Given(Content.Registry, theme)));
+
+            ClusterCover cover = Cover();
+            List<string> all = All(cover);
+            Assert.Equal(8, all.Count);
+            Assert.Empty(cover.Never);
+
+            // One that finds no room is named by its pose, and so is one that no slot gives.
+            cover = Cover();
+            Assert.Equal(6 + 10 + 1, All(cover, "Truck, pose 2").Count);
+            Assert.Equal(new[] { "Truck, pose 2" }, Ids(cover.Never));
+            slot.Poses = false;
+            cover = Cover();
+            Assert.Equal(6, All(cover).Count);
+            Assert.Equal(new[] { "Truck, pose 2", "Truck, pose 3" }, Ids(cover.Never));
         }
 
         [Fact]

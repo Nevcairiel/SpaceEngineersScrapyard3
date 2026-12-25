@@ -13,7 +13,10 @@ namespace Scrapyard.Tests.Content
             Themes = new List<ThemeDef>();
         }
 
-        /// <summary>In the order of their ids.</summary>
+        /// <summary>
+        /// Each in every pose it can stand in, in the order of their ids and then of their poses:
+        /// see <see cref="CheckJobs.Forms"/>.
+        /// </summary>
         public List<StructureDef> Structures { get; private set; }
 
         /// <summary>In the order of the registry.</summary>
@@ -26,12 +29,13 @@ namespace Scrapyard.Tests.Content
         public static CheckChoice Of(ContentRegistry registry, ContentRequest request, out string problem)
         {
             var choice = new CheckChoice();
+            var structures = new List<StructureDef>();
             var unknown = new List<string>(request.Only);
             foreach (StructureDef structure in registry.Structures.Values)
             {
                 if (structure.Mod != request.Mod || !request.Wants(structure.Id))
                     continue;
-                choice.Structures.Add(structure);
+                structures.Add(structure);
                 unknown.Remove(structure.Id);
             }
 
@@ -49,7 +53,7 @@ namespace Scrapyard.Tests.Content
                 unknown.Sort(string.CompareOrdinal);
                 problem = "the mod '" + request.Mod + "' has no structure or theme '" + string.Join("', '", unknown) + "'";
             }
-            else if (choice.Structures.Count + choice.Themes.Count == 0)
+            else if (structures.Count + choice.Themes.Count == 0)
             {
                 problem = "the mod '" + request.Mod + "' has no structure or theme to check";
             }
@@ -57,7 +61,9 @@ namespace Scrapyard.Tests.Content
             if (problem != null)
                 return null;
 
-            choice.Structures.Sort((a, b) => string.CompareOrdinal(a.Id, b.Id));
+            structures.Sort((a, b) => string.CompareOrdinal(a.Id, b.Id));
+            foreach (StructureDef structure in structures)
+                choice.Structures.AddRange(CheckJobs.Forms(structure, true));
             return choice;
         }
     }

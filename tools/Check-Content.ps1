@@ -12,15 +12,18 @@
          measure  writes how the engine measured every structure.
          places   looks at 200 places all around the planet whether each structure can stand
                   there.
-         pieces   spawns every structure with everything its pinned slots can give, leaves it
-                  alone for 900 ticks and writes what each piece did. A structure without a
-                  static grid is spawned on steep ground too.
+         pieces   spawns every structure in each of its poses with everything its pinned slots
+                  can give, in each pose and at each yaw of the slot. Leaves it alone for 900
+                  ticks and writes what each piece did. A structure without a static grid is
+                  spawned on steep ground too.
          themes   looks for a site for every theme, five times at each of the places, as the
                   director does for a player there. Tells how often there was one, how many
                   pieces each slot rolls and how many of them found room.
          clusters spawns whole clusters: three of each theme, and more until every structure
-                  stood once. Leaves them alone and writes what each piece did, as in pieces.
-         rows     no check, and only run when asked for: stands every structure once, in rows
+                  stood once in each of its poses. Leaves them alone and writes what each piece
+                  did, as in pieces.
+         rows     no check, and only run when asked for: stands every structure once in each of
+                  its poses, in rows
                   by the files they are defined in, and saves the world for someone to look at.
          tour     no check, and only run when asked for: stands three clusters of every theme in
                   the savannah, far apart, and saves the world. The first is an
@@ -62,6 +65,8 @@
     static turned, others moved, still moving, blocks lost, grids missing, grids unlinked,
     static lost, and in percent sites missed and no room, as in
     "Theme Hangar > slot 1 Aircraft: no room up to 35 | the hangars stand on slopes".
+    A structure or piece in a pose that turns it is named with it, as in
+    "Truck, pose 2: turned up to 20 | it lies on its cab". A line without a pose is not about one.
 
 .PARAMETER Only
     The ids of the structures and themes to check, separated by commas. Default: all. The load

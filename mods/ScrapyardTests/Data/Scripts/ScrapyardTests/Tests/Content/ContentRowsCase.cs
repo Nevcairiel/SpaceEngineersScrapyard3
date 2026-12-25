@@ -5,7 +5,6 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using Sandbox.ModAPI;
-using Scrapyard.Engine.Content;
 using Scrapyard.Engine.Content.Definitions;
 using Scrapyard.Engine.Planning;
 using Scrapyard.Engine.Spawning;
@@ -113,8 +112,11 @@ namespace Scrapyard.Tests.Content
             _structures = new List<StructureDef>();
             foreach (StructureDef structure in ScrapyardSession.Content.Structures.Values)
             {
-                if (_world.Structures.Contains(structure))
-                    _structures.Add(structure);
+                foreach (StructureDef form in CheckJobs.Forms(structure, true))
+                {
+                    if (_world.Structures.Contains(form))
+                        _structures.Add(form);
+                }
             }
 
             if (_structures.Count == 0)
@@ -255,7 +257,7 @@ namespace Scrapyard.Tests.Content
 
         private string Shown(StructureDef structure)
         {
-            return ContentIds.Shown(structure.Key, _request.Mod);
+            return CheckLines.Name(structure, _request.Mod);
         }
 
         private static string Text(Vector3D point)

@@ -4,7 +4,6 @@ using System.Diagnostics;
 using System.IO;
 using System.Text;
 using Sandbox.ModAPI;
-using Scrapyard.Engine.Content;
 using Scrapyard.Engine.Content.Definitions;
 using Scrapyard.Engine.Planning;
 using Scrapyard.Game;
@@ -127,7 +126,7 @@ namespace Scrapyard.Tests.Content
             foreach (StructureDef structure in _world.Structures)
                 jobs.AddRange(CheckJobs.For(ScrapyardSession.Content, structure, _world.Terrain.Info));
 
-            Log(jobs.Count + " spawns of " + _world.Structures.Count + " structures");
+            Log(jobs.Count + " spawns of " + _world.Structures.Count + " structures and poses");
             for (int group = 1; jobs.Count > 0; group++)
             {
                 foreach (string step in Group("group " + group, jobs))
@@ -181,7 +180,7 @@ namespace Scrapyard.Tests.Content
                 }
 
                 foreach (LineJoins line in LineJoins.Of(placed.Plan))
-                    Line(CheckLines.Line(_request.Mod, ContentIds.Shown(placed.Job.Structure.Key, _request.Mod) + ", place " + placed.Place, line));
+                    Line(CheckLines.Line(_request.Mod, CheckLines.Name(placed.Job.Structure, _request.Mod) + ", place " + placed.Place, line));
                 foreach (DroppedPiece dropped in placed.Plan.Dropped)
                     Line(CheckLines.Dropped(_request.Mod, placed.Job.Structure, dropped));
             }

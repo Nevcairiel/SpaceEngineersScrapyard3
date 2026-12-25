@@ -61,6 +61,42 @@ namespace Scrapyard.UnitTests.ContentChecks
             Assert.Contains("T/Hangar, place 17, slope 3.1°, piece 1 T/Truck: ", CheckLines.Stood("Other", _hangar, 17, 3.14, Quiet()));
         }
 
+        [Fact]
+        public void NamesThePosesAndTheYawThatWasDrawn()
+        {
+            StructureDef carrier = _content.Posed("Flatliner #01", new PoseDef { Weight = 2 }, new PoseDef { Roll = 90, Weight = 1 }).Poses[1].Structure;
+            PieceStanding stand = Quiet();
+            stand.Piece.Structure = _content.Posed("Skuda #01", new PoseDef { Roll = 90, Weight = 1 }, new PoseDef { Weight = 1 }, new PoseDef { Roll = 180, Weight = 1 }).Poses[2].Structure;
+            stand.Piece.Structure.Piece.Blocks = 87;
+            stand.Piece.Yaw = 180;
+
+            Assert.Equal("Flatliner #01, pose 2, place 3, slope 1.0°, yaw 180, piece 1 Skuda #01, pose 3: moved 0.03 m, turned 0.4°, blocks 87 then 87, parts 1",
+                CheckLines.Stood(PlanContent.Mod, carrier, 3, 1, stand));
+            stand.Piece.Yaw = -22.5f;
+            Assert.Contains("°, yaw -22.5, piece 1 ", CheckLines.Stood(PlanContent.Mod, carrier, 3, 1, stand));
+            stand.Piece.Yaw = null;
+            Assert.StartsWith("T/Flatliner #01, pose 2, place 3, slope 1.0°, piece 1 T/Skuda #01, pose 3: moved ", CheckLines.Stood("Other", carrier, 3, 1, stand));
+        }
+
+        [Fact]
+        public void EveryLineAboutAStructureNamesItsPose()
+        {
+            StructureDef truck = _content.Posed("Truck", new PoseDef { Weight = 1 }, new PoseDef { Roll = 90, Weight = 1 }).Poses[1].Structure;
+            StructureDef car = _content.Posed("Car", new PoseDef { Roll = 90, Weight = 1 }).Poses[0].Structure;
+            var dropped = new DroppedPiece { Structure = car, Slot = PlanContent.Slot("Car", PlanContent.Pinned(0, 0, 1)), Reason = "no room" };
+
+            Assert.Equal("T/Truck, pose 2", CheckLines.Name(truck, "Other"));
+            Assert.Equal("Truck, pose 2: stands at 3 of 3", CheckLines.Places(PlanContent.Mod, truck, new[] { 3, 0 }));
+            Assert.Equal("Truck, pose 2, piece Car, pose 1: dropped, no room OVER: dropped", CheckLines.Dropped(PlanContent.Mod, truck, dropped));
+            Assert.Equal("Truck, pose 2, piece Car, pose 1: no place, slope 9° OVER: no place", CheckLines.NoPlace(PlanContent.Mod, truck, car, "slope 9°"));
+            Assert.Equal("Truck, pose 2: never stood OVER: never stood", CheckLines.NeverStood(PlanContent.Mod, truck));
+
+            var plan = new ClusterPlan { Theme = _content.Theme("Yard", PlanContent.Slot("Truck")), Seed = 2 };
+            plan.Pieces.Add(new PlannedPiece { Structure = truck });
+            Assert.Equal("Truck, pose 2, theme Yard seed 2, place 17", CheckLines.HeadOfCluster(PlanContent.Mod, plan, 0, 17));
+            Assert.Equal("Truck, pose 2, theme Yard seed 2, place 17, piece Car, pose 1: dropped, no room OVER: dropped", CheckLines.DroppedInCluster(PlanContent.Mod, plan, 17, dropped));
+        }
+
         [Theory]
         [InlineData(1.0, 15.0, "")]
         [InlineData(1.32, 16.04, "moved 1.32 m; turned 16.0°")]

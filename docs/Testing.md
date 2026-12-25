@@ -15,6 +15,15 @@ Workshop. How the runner works and what it checks is in the
   `-FarPlanet` before a release and after a change to code that handles world positions, and
   `-DamagedTable` after a change to the tracking.
 
+## Content check
+
+- Use `powershell -File tools/Check-Content.ps1 -Mod <folder>`, also only on `SY-Torch-DevServer`
+  and never beside another server. What it does is in the
+  [notes](Scrapyard-Implementation-Notes.md#checking-a-content-mod-phase-12).
+- Every structure is checked in each of its poses, and a pinned piece at each yaw of its slot.
+- An accepted line is about one pose: `X, pose 2: turned up to 9 | why` says nothing about `X` as
+  built or its other poses, and `X: …` nothing about a pose.
+
 ## Evidence
 
 - Keep `RESULT: passed`, both `ScrapyardTestResults.txt` reports with run IDs and matching

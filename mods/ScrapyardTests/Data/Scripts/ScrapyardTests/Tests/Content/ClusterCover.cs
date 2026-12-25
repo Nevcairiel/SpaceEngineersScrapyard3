@@ -5,7 +5,7 @@ using Scrapyard.Engine.Planning;
 
 namespace Scrapyard.Tests.Content
 {
-    /// <summary>Works out which clusters show every theme, and every structure at least once.</summary>
+    /// <summary>Works out which clusters show every theme, and every structure in each of its poses at least once.</summary>
     /// <remarks>
     /// First come three clusters of each theme. Then, for each structure that has not stood
     /// by then, the next seed that rolls it, in the first theme that has one. Each cluster
@@ -28,7 +28,7 @@ namespace Scrapyard.Tests.Content
         private readonly HashSet<string> _made = new HashSet<string>();
         private int _first, _structure, _theme, _seed = OfEachTheme, _tries;
 
-        /// <param name="structures">Those that are to stand.</param>
+        /// <param name="structures">Those that are to stand, each in the pose it is to stand in.</param>
         public ClusterCover(ContentRegistry registry, IList<ThemeDef> themes, IList<StructureDef> structures, PlanetInfo planet)
         {
             _registry = registry;
@@ -55,7 +55,7 @@ namespace Scrapyard.Tests.Content
             }
         }
 
-        /// <summary>Every structure a theme can give, with those in the slots of its structures. Chances and conditions are not asked.</summary>
+        /// <summary>Every structure a theme can give, with those in the slots of its structures, in each pose. Chances and conditions are not asked.</summary>
         public static HashSet<StructureDef> Given(ContentRegistry registry, ThemeDef theme)
         {
             var found = new HashSet<StructureDef>();
@@ -115,7 +115,7 @@ namespace Scrapyard.Tests.Content
 
         private static void Collect(ContentRegistry registry, SlotDef slot, HashSet<StructureDef> found)
         {
-            foreach (StructureDef structure in CheckJobs.Candidates(registry, slot.Ref))
+            foreach (StructureDef structure in CheckJobs.Candidates(registry, slot))
             {
                 if (!found.Add(structure))
                     continue;

@@ -1081,6 +1081,11 @@ of the three.
   - First use in a session is slower for either route: the callback came 3 ticks after the
     call for the fence, 20 for the hangar, 31 for the truck, 35 for the harvester and 38
     for the bridge; in the second wave it came after 0 to 2 ticks.
+- **A turned pose in the world (phase 12, in-game case `poses-stand`).** The example's content is
+  loaded again with `<Pose Roll="90" />` on the harvester, whose own definition is then rolled,
+  planned and spawned. Its 6 grids stood within 0.01 m of the plan in the tick the job ended, with
+  the right side of the harvester as built pointing down. The table has it under the structure's own
+  key. So the game's compiler takes `MemberwiseClone`, which makes the definition of a pose.
 - **Pieces through the spawn runner (phase 6, task 6, in-game case `pieces-stand`,
   dedicated server, several runs).** One structure as the anchor of a plan of its own, from
   `SpawnRunner.Spawn` to the job's end:
@@ -8425,7 +8430,7 @@ player. It never needs the core mod, as the testing mod has the engine's scripts
 | Step | Writes | What it does |
 | --- | --- | --- |
 | `load` | `Messages.txt` | The content must load without an error. Always run |
-| `measure` | `Measures.txt` | The measures, in the form of `PrefabMeasures.txt` |
+| `measure` | `Measures.txt` | The measures, in the form of `PrefabMeasures.txt`, a turned pose after its structure |
 | `places` | `Places.txt` | Asks at 200 places all around the planet whether each structure can stand there |
 | `pieces` | `Pieces.txt` | Spawns every structure, watches it for 900 ticks and measures each piece |
 | `themes` | `Themes.txt` | Looks for a site for every theme, 1000 times, and counts what found room |
@@ -8435,12 +8440,23 @@ player. It never needs the core mod, as the testing mod has the engine's scripts
 
 - **What is spawned.** A structure with pinned slots is spawned once for every structure each of
   those slots can give, through nested pools too. The other slots get their first structure.
-  Chances, counts and conditions are not asked. One without a static grid is spawned once more, at
-  the steepest place that takes it and is free. The first place tried comes from the structure's own
-  name, so it stays the same whatever else is checked, unless another spawn of the same group has it
-  already. So a piece can stand elsewhere with `-Only` than in a whole run and do something else
-  there: Rail Bridge 1A lost a block at place 193 and none at place 1. Set the bound of an accepted
-  line from a whole run.
+  Chances, counts and conditions are not asked. A structure with poses is spawned like that in each
+  of them, and what stands in a slot comes in each of its poses and at each yaw of the slot. One
+  without a static grid is spawned once more, at the steepest place that takes it and is free. The
+  first place tried comes from the structure's own name, so it stays the same whatever else is
+  checked, unless another spawn of the same group has it already. So a piece can stand elsewhere
+  with `-Only` than in a whole run and do something else there: Rail Bridge 1A lost a block at place
+  193 and none at place 1. Set the bound of an accepted line from a whole run.
+- **Poses and yaws in the lines.** `CheckJobs.Forms` gives the definitions a structure can stand as.
+  Every step but `load` and `themes` looks at each of them. A pose that turns the structure stands
+  after its id, and the yaw of a piece that has one drawn stands before the piece:
+
+      Flatliner #01, pose 2, place 3, slope 1.0°, yaw 180, piece 1 Skuda #01, pose 3: moved 0.03 m, …
+
+  An accepted line names the pose too, as in `Flatliner #01, pose 2: turned up to 9 | why`. One
+  without a pose is about the structure as built only. In a slot with `Poses="false"` nothing is
+  turned. The place and the headings of what is as built and at the first yaw are worked out from the
+  same text as before there were poses, so the bounds of accepted lines keep their meaning.
 - **How the themes are looked at.** A placement job for each theme, five times at each of the 200
   places, with the director's site checks and settings and a player who stands still there. It ends
   where it would spawn. Each job's seed comes from the theme's id, so a theme does the same whatever
@@ -8458,9 +8474,9 @@ player. It never needs the core mod, as the testing mod has the engine's scripts
   - A job whose finished plan is refused has no site either. A tall piece can reach nearer to the
     player than the level circle its site was asked for with.
 - **Which clusters are spawned.** Three of each theme, with the seeds 0, 1 and 2. Then, for each
-  structure that hasn't stood by then, the next seed that rolls it in the first theme that can give
-  it, ten times at most. What still found no room is `never stood`, as is a structure that no theme
-  gives. With `-Only` it is about the structures that the themes named can give.
+  structure and pose that hasn't stood by then, the next seed that rolls it in the first theme that
+  can give it, ten times at most. What still found no room is `never stood`, as is a structure that
+  no theme gives. With `-Only` it is about the structures that the themes named can give.
 - **Whose line it is.** `Clusters.txt` writes each piece for itself, as piece 0, but one in a pinned
   slot of a structure for that structure, with its number there. So the accepted lines of
   `Pieces.txt` hold for clusters too. A line of `Clusters.txt` names the theme and the seed:
@@ -8490,15 +8506,15 @@ player. It never needs the core mod, as the testing mod has the engine's scripts
 - **A broken `.sbc` makes Torch start itself again** as a new process, which the script had not
   started. `End-Server` ends that one too, for both scripts.
 
-- **A world to look at.** `-Steps rows` stands every structure once and saves the world into the
-  folder `Rows` of the output folder, with `ScrapyardCore` and the mod under its manifest id in the
-  list. First come the structures that stand by themselves in any file, then those in pools, both in
-  the order they are written. Each file starts a row, so one with both kinds has rows in two places.
-  A row is 400 m long at most. All pieces look at who stands before the rows, 15 m apart and 30 m
-  from row to row. The slots of the buildings take their pools' structures by turns. The layout is
-  tried in the savannah, then at each of the 200 places, until one takes them all, else the one that
-  takes most is used. `Rows.txt` has what stands where. To play it, the player's character has to be
-  put into the world, as a save of the server has none.
+- **A world to look at.** `-Steps rows` stands every structure once in each of its poses and saves
+  the world into the folder `Rows` of the output folder, with `ScrapyardCore` and the mod under its
+  manifest id in the list. First come the structures that stand by themselves in any file, then
+  those in pools, both in the order they are written. Each file starts a row, so one with both kinds
+  has rows in two places. A row is 400 m long at most. All pieces look at who stands before the
+  rows, 15 m apart and 30 m from row to row. The slots of the buildings take their pools' structures
+  by turns. The layout is tried in the savannah, then at each of the 200 places, until one takes
+  them all, else the one that takes most is used. `Rows.txt` has what stands where. To play it, the
+  player's character has to be put into the world, as a save of the server has none.
 - **A tour of the themes.** `-Steps tour` stands three clusters of every theme and saves the world
   into the folder `Tour` in the same way. Each theme has a row, 500 m from cluster to cluster and
   from row to row. A cluster looks up to 2 km around its place for the nearest spot where all that

@@ -32,7 +32,7 @@ namespace Scrapyard.UnitTests.ContentChecks
             string problem;
             CheckChoice choice = Choose(only, out problem);
             Assert.Null(problem);
-            return string.Join(" ", choice.Structures.Select(structure => structure.Id)) + "; " + string.Join(" ", choice.Themes.Select(theme => theme.Id));
+            return string.Join(" ", choice.Structures.Select(structure => structure.Id + structure.PoseText)) + "; " + string.Join(" ", choice.Themes.Select(theme => theme.Id));
         }
 
         [Fact]
@@ -47,6 +47,15 @@ namespace Scrapyard.UnitTests.ContentChecks
             Assert.Equal("Truck; ", Chosen("Truck"));
             Assert.Equal("; Farm", Chosen("Farm"));
             Assert.Equal("Barn; Yard", Chosen("Barn,Yard"));
+        }
+
+        [Fact]
+        public void AnIdStandsForAllItsPosesInTheirOrder()
+        {
+            _content.Posed("Car", new PoseDef { Roll = 90, Weight = 1 }, new PoseDef { Weight = 2 }, new PoseDef { Roll = 270, Weight = 1 });
+
+            Assert.Equal("Car, pose 1 Car Car, pose 3; ", Chosen("Car"));
+            Assert.Equal("Barn Car, pose 1 Car Car, pose 3 Truck; Yard Farm", Chosen(""));
         }
 
         [Theory]

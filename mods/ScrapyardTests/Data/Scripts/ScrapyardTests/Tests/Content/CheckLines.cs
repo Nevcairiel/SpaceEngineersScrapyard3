@@ -30,6 +30,12 @@ namespace Scrapyard.Tests.Content
         // slot that was hardly ever rolled says nothing: one of three would be 33 %.
         private const int MostWithout = 20, LeastPieces = 20;
 
+        /// <summary>What a structure is called in the files: its id as it is shown for the mod, and its pose.</summary>
+        public static string Name(StructureDef structure, string mod)
+        {
+            return ContentIds.Shown(structure.Key, mod) + structure.PoseText;
+        }
+
         /// <summary>At how many of the places a structure stands, and what was wrong at the others.</summary>
         /// <param name="failures">How often each <see cref="StandingFailure"/> was the answer, by its number.</param>
         public static string Places(string mod, StructureDef structure, int[] failures)
@@ -44,7 +50,7 @@ namespace Scrapyard.Tests.Content
             }
 
             int stands = failures[(int)StandingFailure.None];
-            return ContentIds.Shown(structure.Key, mod) + ": stands at " + stands + " of " + of
+            return Name(structure, mod) + ": stands at " + stands + " of " + of
                 + (others.Count > 0 ? "; " + string.Join(", ", others) : "") + (stands == 0 ? " OVER: nowhere" : "");
         }
 
@@ -53,7 +59,7 @@ namespace Scrapyard.Tests.Content
         /// <param name="slope">Of the ground under that one, in degrees.</param>
         public static string Stood(string mod, StructureDef structure, int place, double slope, PieceStanding stand)
         {
-            return Stood(mod, ContentIds.Shown(structure.Key, mod) + ", place " + place, stand.Index, slope, stand);
+            return Stood(mod, Name(structure, mod) + ", place " + place, stand.Index, slope, stand);
         }
 
         /// <summary>
@@ -84,7 +90,7 @@ namespace Scrapyard.Tests.Content
         /// <summary>What the lines of a cluster start with: one of its pieces, and which cluster it is.</summary>
         public static string HeadOfCluster(string mod, ClusterPlan plan, int index, int place)
         {
-            return ContentIds.Shown(plan.Pieces[index].Structure.Key, mod) + ", theme " + ContentIds.Shown(plan.Theme.Key, mod) + " seed " + plan.Seed + ", place " + place;
+            return Name(plan.Pieces[index].Structure, mod) + ", theme " + ContentIds.Shown(plan.Theme.Key, mod) + " seed " + plan.Seed + ", place " + place;
         }
 
         // A slot of the theme can be pinned too. What it gives is no part of the anchor, and the step themes tells how often it has room.
@@ -101,7 +107,8 @@ namespace Scrapyard.Tests.Content
 
             var text = new StringBuilder();
             text.Append(head).Append(", slope ").Append(Number(slope, "0.0"))
-                .Append("°, piece ").Append(number).Append(' ').Append(ContentIds.Shown(stand.Piece.Structure.Key, mod))
+                .Append("°").Append(stand.Piece.Yaw == null ? "" : ", yaw " + stand.Piece.Yaw.Value.ToString(CultureInfo.InvariantCulture))
+                .Append(", piece ").Append(number).Append(' ').Append(Name(stand.Piece.Structure, mod))
                 .Append(": moved ").Append(Number(moved, "0.00")).Append(" m, turned ").Append(Number(stand.Turned, "0.0"))
                 .Append("°, blocks ").Append(stand.BlocksAtAdd).Append(" then ").Append(stand.BlocksNow)
                 .Append(", parts ").Append(1 + stand.Parts);
@@ -168,7 +175,7 @@ namespace Scrapyard.Tests.Content
         /// </summary>
         public static string Dropped(string mod, StructureDef structure, DroppedPiece dropped)
         {
-            return Dropped(mod, ContentIds.Shown(structure.Key, mod), dropped, dropped.Slot.Placement is PinnedPlacement);
+            return Dropped(mod, Name(structure, mod), dropped, dropped.Slot.Placement is PinnedPlacement);
         }
 
         /// <summary>A piece of a whole cluster that found no room. It is a limit for one in a pinned slot of a structure.</summary>
@@ -179,14 +186,14 @@ namespace Scrapyard.Tests.Content
 
         private static string Dropped(string mod, string head, DroppedPiece dropped, bool over)
         {
-            return head + ", piece " + ContentIds.Shown(dropped.Structure.Key, mod) + ": dropped, " + dropped.Reason + (over ? " OVER: dropped" : "");
+            return head + ", piece " + Name(dropped.Structure, mod) + ": dropped, " + dropped.Reason + (over ? " OVER: dropped" : "");
         }
 
         /// <summary>A structure that no place takes, with the reason of the last one tried.</summary>
         /// <param name="candidate">What was in its slot, null for nothing.</param>
         public static string NoPlace(string mod, StructureDef structure, StructureDef candidate, string rejection)
         {
-            return ContentIds.Shown(structure.Key, mod) + (candidate == null ? "" : ", piece " + ContentIds.Shown(candidate.Key, mod)) + ": no place, " + rejection + " OVER: no place";
+            return Name(structure, mod) + (candidate == null ? "" : ", piece " + Name(candidate, mod)) + ": no place, " + rejection + " OVER: no place";
         }
 
         /// <summary>How often a theme found a site, and for each slot how many pieces it rolls and how many had room.</summary>
@@ -219,7 +226,7 @@ namespace Scrapyard.Tests.Content
         /// <summary>A structure that was in no cluster.</summary>
         public static string NeverStood(string mod, StructureDef structure)
         {
-            return ContentIds.Shown(structure.Key, mod) + ": never stood OVER: never stood";
+            return Name(structure, mod) + ": never stood OVER: never stood";
         }
 
         /// <summary>A theme that was not looked at.</summary>

@@ -156,17 +156,17 @@ namespace Scrapyard.Tests.Content
                 ClusterPlan plan = cluster.Plan;
                 text.Append("  ").Append(cluster.Number).Append(": seed ").Append(plan.Seed).Append(" at ").Append(Text(plan.Centre))
                     .Append(", radius ").Append(Number(PlanExtent.Of(plan))).Append(" m\n");
-                text.Append("    anchor: ").Append(Shown(plan.Pieces[0].Structure.Key)).Append('\n');
+                text.Append("    anchor: ").Append(CheckLines.Name(plan.Pieces[0].Structure, _request.Mod)).Append('\n');
                 for (int i = 1; i < plan.Pieces.Count; i++)
                 {
                     PlannedPiece piece = plan.Pieces[i];
-                    text.Append("    ").Append(ThemeTally.NameOf(theme, piece.Slot, plan.Pieces[piece.Parent].Structure)).Append(": ").Append(Shown(piece.Structure.Key)).Append('\n');
+                    text.Append("    ").Append(ThemeTally.NameOf(theme, piece.Slot, plan.Pieces[piece.Parent].Structure)).Append(": ").Append(CheckLines.Name(piece.Structure, _request.Mod)).Append('\n');
                 }
 
                 foreach (DroppedPiece dropped in plan.Dropped)
                 {
                     text.Append("    ").Append(ThemeTally.NameOf(theme, dropped.Slot, plan.Pieces[dropped.Parent].Structure)).Append(": no room for ")
-                        .Append(Shown(dropped.Structure.Key)).Append(", ").Append(dropped.Reason).Append('\n');
+                        .Append(CheckLines.Name(dropped.Structure, _request.Mod)).Append(", ").Append(dropped.Reason).Append('\n');
                 }
             }
 

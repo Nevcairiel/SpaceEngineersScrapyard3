@@ -347,6 +347,8 @@ $deg = [string][char]0xB0
 $warning = "WARNING A: Scrapyard/Themes.xml(12): Pool 'Cars': nothing uses it, 3 entries"
 $hangar = "(NPC-SY) Hangar #01, place 17, slope 3.1$deg, piece 0 (NPC-SY) Hangar #01: moved 1.32 m, turned 0.4$deg, blocks 87 then 87, parts 1"
 $truck = "(NPC-SY) Hangar #01, place 17, slope 3.1$deg, piece 1 Truck: moved 1.32 m, turned 16.0$deg, blocks 87 then 84, parts 1"
+$tipped = "Flatliner #01, pose 2, place 3, slope 1.0$deg, piece 0 Flatliner #01, pose 2: moved 0.10 m, turned 8.0$deg, blocks 87 then 87, parts 1"
+$load = "Flatliner #01, place 3, slope 1.0$deg, yaw 180, piece 1 Skuda #01, pose 3: moved 0.10 m, turned 8.0$deg, blocks 87 then 87, parts 1"
 $aircraft = 'Theme Hangar, piece slot 1 Aircraft: rolled 0.434 a cluster, 222 at the sites, 160 stood'
 $cases = @(
     @{ Name = 'the same warning'; Line = $warning; Accepted = "$warning | no themes yet"; New = 0; Unused = 0 }
@@ -390,6 +392,21 @@ $cases = @(
     @{ Name = 'a dropped piece of a cluster'; Line = '(NPC-SY) Hangar #01, theme Yard seed 2, place 17, piece Truck: dropped, no room OVER: dropped'; Accepted = '(NPC-SY) Hangar #01 > Truck: dropped | too long'; New = 0; Unused = 0 }
     @{ Name = 'a structure that never stood'; Line = '(NPC-SY) Hangar #01: never stood OVER: never stood'; Accepted = '(NPC-SY) Hangar #01: never stood | for a moon'; New = 0; Unused = 0 }
     @{ Name = 'a cluster without a site'; Line = 'Theme Yard, seed 2: no place, no site in 96 candidates: players 0, the ground 96 OVER: no place'; Accepted = 'Theme Yard: no place | wide'; New = 0; Unused = 0 }
+    @{ Name = 'a pose'; Line = "$tipped OVER: turned 8.0$deg"; Accepted = 'Flatliner #01, pose 2: turned up to 9 | rocks'; New = 0; Unused = 0 }
+    @{ Name = 'a pose over its bound'; Line = "$tipped OVER: turned 9.5$deg"; Accepted = 'Flatliner #01, pose 2: turned up to 9 | rocks'; New = 1; Unused = 0 }
+    @{ Name = 'a line of a pose for another pose'; Line = "$($tipped.Replace('pose 2', 'pose 3')) OVER: turned 8.0$deg"; Accepted = 'Flatliner #01, pose 2: turned up to 9 | rocks'; New = 1; Unused = 1 }
+    @{ Name = 'a line of a pose for the structure as built'; Line = "$($tipped.Replace(', pose 2', '')) OVER: turned 8.0$deg"; Accepted = 'Flatliner #01, pose 2: turned up to 9 | rocks'; New = 1; Unused = 1 }
+    @{ Name = 'a line of the structure as built for a pose'; Line = "$tipped OVER: turned 8.0$deg"; Accepted = 'Flatliner #01: turned up to 9 | rocks'; New = 1; Unused = 1 }
+    @{ Name = 'a piece in a pose'; Line = "$load OVER: turned 8.0$deg"; Accepted = 'Flatliner #01 > Skuda #01, pose 3: turned up to 9 | rocks'; New = 0; Unused = 0 }
+    @{ Name = 'a line of a piece as built for one in a pose'; Line = "$load OVER: turned 8.0$deg"; Accepted = 'Flatliner #01 > Skuda #01: turned up to 9 | rocks'; New = 1; Unused = 1 }
+    @{ Name = 'a piece on a structure in a pose'; Line = "$($load.Replace('#01, place', '#01, pose 2, place')) OVER: turned 8.0$deg"; Accepted = 'Flatliner #01, pose 2 > Skuda #01, pose 3: turned up to 9 | rocks'; New = 0; Unused = 0 }
+    @{ Name = 'a line of the structure as built for a piece on a pose'; Line = "$($load.Replace('#01, place', '#01, pose 2, place')) OVER: turned 8.0$deg"; Accepted = 'Flatliner #01 > Skuda #01, pose 3: turned up to 9 | rocks'; New = 1; Unused = 1 }
+    @{ Name = 'a pose in a cluster'; Line = "$($tipped.Replace(', place', ', theme Yard seed 2, place')) OVER: turned 8.0$deg"; Accepted = 'Flatliner #01, pose 2: turned up to 9 | rocks'; New = 0; Unused = 0 }
+    @{ Name = 'a pose without room'; Line = 'Hangar, piece Flatliner #01, pose 2: dropped, no room OVER: dropped'; Accepted = 'Hangar > Flatliner #01, pose 2: dropped | too high'; New = 0; Unused = 0 }
+    @{ Name = 'a pose that never stood'; Line = 'Flatliner #01, pose 2: never stood OVER: never stood'; Accepted = 'Flatliner #01, pose 2: never stood | no theme takes it'; New = 0; Unused = 0 }
+    @{ Name = 'a pose that never stood for the structure'; Line = 'Flatliner #01, pose 2: never stood OVER: never stood'; Accepted = 'Flatliner #01: never stood | no theme takes it'; New = 1; Unused = 1 }
+    @{ Name = 'a pose without a place'; Line = 'Flatliner #01, pose 2: no place, slope 9 OVER: no place'; Accepted = 'Flatliner #01, pose 2: no place | too wide'; New = 0; Unused = 0 }
+    @{ Name = 'a pose that no longer comes up'; Line = $tipped; Accepted = 'Flatliner #01, pose 2: turned up to 9 | rocks'; New = 0; Unused = 1 }
     @{ Name = 'nothing accepted'; Line = $warning; Accepted = @(); New = 1; Unused = 0 }
 )
 foreach ($case in $cases) {
