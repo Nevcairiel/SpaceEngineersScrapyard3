@@ -9,8 +9,6 @@ using Scrapyard.Engine.Content.Definitions;
 using Scrapyard.Engine.Planning;
 using Scrapyard.Game;
 using Scrapyard.Game.Spawning;
-using VRage.Game.ModAPI;
-using VRage.ModAPI;
 using VRage.Utils;
 using VRageMath;
 
@@ -27,10 +25,6 @@ namespace Scrapyard.Tests.Content
         private const string PiecesFile = "Pieces.txt";
         private const string LogPrefix = "ScrapyardTests: content-pieces: ";
 
-        private const int AtOnce = 16;
-        private const int SettleTicks = 900;
-        private const int MostTicksToSpawn = 6000;
-
         // The planning of one update: in milliseconds, and the samples before the clock is read again.
         private const double MostWork = 40;
         private const int SamplesAtOnce = 2000;
@@ -44,11 +38,11 @@ namespace Scrapyard.Tests.Content
         }
 
         private readonly ContentRequest _request;
-        private readonly HashSet<long> _before = new HashSet<long>();
         private readonly StringBuilder _text = new StringBuilder();
         private readonly Stopwatch _clock = new Stopwatch();
         private readonly List<Placed> _placed = new List<Placed>();
         private readonly HashSet<int> _taken = new HashSet<int>();
+        private HashSet<long> _before;
         private IEnumerator<string> _run;
         private CheckWorld _world;
         private long _founder;
@@ -91,22 +85,21 @@ namespace Scrapyard.Tests.Content
                 context.Message = e.ToString();
             }
 
-            Sweep();
-            Write();
+            Abandon();
             return context.Message == null ? GameTestStatus.Passed : GameTestStatus.Failed;
         }
 
         public void Abandon()
         {
-            Sweep();
+            if (_before != null)
+                SpawnGroup.Sweep(_before);
             Write();
         }
 
         // Gives null to be called again in the next tick, or what makes going on pointless.
         private IEnumerable<string> Run()
         {
-            foreach (IMyEntity grid in Grids())
-                _before.Add(grid.EntityId);
+            _before = SpawnGroup.GridsNow();
 
             string problem;
             _world = CheckWorld.Open(_request, out problem);
@@ -142,7 +135,7 @@ namespace Scrapyard.Tests.Content
 
                 // What is measured so far is there even if the server is ended.
                 Write();
-                Sweep();
+                SpawnGroup.Sweep(_before);
                 for (int i = 0; i < 5; i++)
                     yield return null;
             }
@@ -157,7 +150,7 @@ namespace Scrapyard.Tests.Content
             int start = _tick;
             _placed.Clear();
             _taken.Clear();
-            for (int i = 0; i < jobs.Count && _placed.Count < AtOnce;)
+            for (int i = 0; i < jobs.Count && _placed.Count < SpawnGroup.AtOnce;)
             {
                 foreach (string step in Place(jobs[i]))
                     yield return step;
@@ -174,35 +167,14 @@ namespace Scrapyard.Tests.Content
             var plans = new List<ClusterPlan>();
             foreach (Placed placed in _placed)
                 plans.Add(placed.Plan);
-            var watch = new PieceWatch(plans, _before);
-            int running = plans.Count;
-            foreach (ClusterPlan plan in plans)
-                ScrapyardSession.Spawns.Spawn(plan, _founder, job => running--);
+            var spawns = new SpawnGroup(plans, _founder, _before);
+            foreach (string step in spawns.Run())
+                yield return step == null ? null : name + ": " + step;
 
-            while (running > 0)
-            {
-                if (_tick - planned > MostTicksToSpawn)
-                {
-                    yield return name + ": " + running + " of its spawns have not ended after " + MostTicksToSpawn + " ticks";
-                    yield break;
-                }
-
-                yield return null;
-                watch.Look(_tick);
-            }
-
-            int spawned = _tick;
-            for (int i = 0; i < SettleTicks; i++)
-            {
-                yield return null;
-                watch.Look(_tick);
-            }
-
-            IList<PieceStanding> stands = watch.Now();
             for (int i = 0; i < _placed.Count; i++)
             {
                 Placed placed = _placed[i];
-                foreach (PieceStanding stand in stands)
+                foreach (PieceStanding stand in spawns.Stands)
                 {
                     if (stand.Plan == i)
                         Line(CheckLines.Stood(_request.Mod, placed.Job.Structure, placed.Place, placed.Slope, stand));
@@ -214,10 +186,10 @@ namespace Scrapyard.Tests.Content
                     Line(CheckLines.Dropped(_request.Mod, placed.Job.Structure, dropped));
             }
 
-            Log(name + ": " + plans.Count + " spawns, planned in " + (planned - start) + " ticks, spawned in " + (spawned - planned)
+            Log(name + ": " + plans.Count + " spawns, planned in " + (planned - start) + " ticks, spawned in " + spawns.SpawnTicks
                 + ", took " + (int)whole.Elapsed.TotalSeconds + " s, " + jobs.Count + " left");
-            if (watch.Strangers > 0)
-                yield return name + ": " + watch.Strangers + " grids came into the world that are no piece's";
+            if (spawns.Strangers > 0)
+                yield return name + ": " + spawns.Strangers + " grids came into the world that are no piece's";
         }
 
         // Plans the job at one place after the other until its place is known. Sets _waits when
@@ -261,23 +233,6 @@ namespace Scrapyard.Tests.Content
         {
             PlannedPiece anchor = plan.Pieces[0];
             return PieceStand.At(_world.Terrain, new MapFrame(_world.Terrain, plan.Site), anchor.Structure, anchor.Spot, anchor.Heading, false).Slope;
-        }
-
-        private static HashSet<IMyEntity> Grids()
-        {
-            var entities = new HashSet<IMyEntity>();
-            MyAPIGateway.Entities.GetEntities(entities, entity => entity is IMyCubeGrid);
-            return entities;
-        }
-
-        // Closes every grid that was not in the world when the case began.
-        private void Sweep()
-        {
-            foreach (IMyEntity entity in Grids())
-            {
-                if (!_before.Contains(entity.EntityId) && !entity.MarkedForClose)
-                    entity.Close();
-            }
         }
 
         private void Line(string line)
