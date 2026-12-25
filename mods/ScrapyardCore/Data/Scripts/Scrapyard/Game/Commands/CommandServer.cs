@@ -353,10 +353,8 @@ namespace Scrapyard.Game.Commands
                 site = SpawnPlace.Ahead(site, facing, up, rolled.Anchor.Pieces[0].Structure.Piece.Box);
             }
 
-            Definition what = theme ?? (Definition)structure;
-            // 17 digits: with fewer a number does not always come back as it was.
-            reply(CommandWire.FirstRow(what.Id + " (" + what.Mod + "), seed " + seed.ToString(Invariant) + ", at " + site.X.ToString("G17", Invariant) + " " + site.Y.ToString("G17", Invariant) + " "
-                + site.Z.ToString("G17", Invariant)));
+            string pose = theme != null ? "" : rolled.Anchor.Pieces[0].Structure.PoseText;
+            reply(CommandWire.FirstRow(SpawnReply.Start(theme ?? (Definition)structure, pose, seed, site)));
             try
             {
                 _spawns.PlanAndSpawn(rolled, planet, site, founder.Value, (plan, job, rejection) => Ended(plan, job, rejection, reply));

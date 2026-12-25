@@ -33,6 +33,33 @@ namespace Scrapyard.UnitTests.Planning
             return structure;
         }
 
+        /// <summary>
+        /// A structure of 10 × 4 × 10 that can lie in these poses. A turned one is a piece of
+        /// its own, higher by 10 m for each number, with the same slots.
+        /// </summary>
+        public StructureDef Posed(string id, params PoseDef[] poses)
+        {
+            StructureDef structure = Structure(id);
+            for (int i = 0; i < poses.Length; i++)
+            {
+                poses[i].Number = i + 1;
+                poses[i].Structure = structure;
+                if (poses[i].Turned)
+                {
+                    StructureDef posed = PlanBuilder.Box(10, 4 + 10 * (i + 1), 30).Static().Build();
+                    posed.Mod = Mod;
+                    posed.Id = id;
+                    posed.Slots = structure.Slots;
+                    posed.Pose = poses[i];
+                    poses[i].Structure = posed;
+                }
+
+                structure.Poses.Add(poses[i]);
+            }
+
+            return structure;
+        }
+
         public PoolDef Pool(string id, float nothingWeight, params PoolEntry[] entries)
         {
             var pool = new PoolDef { Mod = Mod, Id = id, NothingWeight = nothingWeight };

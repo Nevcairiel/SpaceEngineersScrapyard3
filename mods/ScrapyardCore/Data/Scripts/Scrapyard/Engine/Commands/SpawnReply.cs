@@ -1,8 +1,10 @@
 using System.Collections.Generic;
 using System.Globalization;
+using Scrapyard.Engine.Content.Definitions;
 using Scrapyard.Engine.Planning;
 using Scrapyard.Engine.Reports;
 using Scrapyard.Engine.Spawning;
+using VRageMath;
 
 namespace Scrapyard.Engine.Commands
 {
@@ -10,6 +12,18 @@ namespace Scrapyard.Engine.Commands
     public static class SpawnReply
     {
         private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
+
+        /// <summary>
+        /// The first row, given before anything is planned: what is to be spawned, with the
+        /// seed and the place that bring the same again.
+        /// </summary>
+        /// <param name="pose">The pose drawn for a structure asked for, as <see cref="StructureDef.PoseText"/>. For a theme "".</param>
+        public static string Start(Definition what, string pose, int seed, Vector3D site)
+        {
+            // 17 digits: with fewer a number does not always come back as it was.
+            return what.Id + pose + " (" + what.Mod + "), seed " + seed.ToString(Invariant) + ", at " + site.X.ToString("G17", Invariant) + " "
+                + site.Y.ToString("G17", Invariant) + " " + site.Z.ToString("G17", Invariant);
+        }
 
         /// <summary>
         /// "not placed: why" when there is no plan. Otherwise what was planned, and then what

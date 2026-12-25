@@ -29,6 +29,9 @@ namespace Scrapyard.Engine.Content.Schema
                 anchor ? "Explicit Required warns and has no effect on a valid anchor."
                     : e.Name == "SlotProfile" ? "Applies when the slot omits Required."
                     : "An unreadable Required counts as true. If Required is omitted and the named profile is malformed or missing, the slot also counts as required.");
+            e.Field(Fields.Poses, "Lets each piece draw one of its structure's poses.", profile + BooleanText(ContentDefaults.Poses) + ".",
+                constraints: "With false the pieces come as built. "
+                    + (anchor ? "Use it when a theme's slot is pinned to an anchor that has poses." : "Slots that the pieces have themselves aren't affected."));
         }
 
         private static void Placements()

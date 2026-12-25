@@ -742,9 +742,11 @@ the old mod's content is open (roadmap).
   - *Roll* (`ClusterRoll`, a generator from `Seeds.Mix(seed)`): the plan seed, the loot
     seed; then per slot: one whose conditions fail draws nothing; else one `NextDouble` for
     `Chance` (always, also at chance 1, also the anchor); if that fails nothing more; else
-    the count, then per piece its pool pick and straight after it that piece's own slots.
-  - A structure rolled alone (`ClusterRoll.RollStructure`, phase 6) draws the two seeds
-    and then the structure's own slots; nothing is drawn for the structure itself. The same
+    the count, then per piece its pool pick, its pose and straight after it that piece's own
+    slots. A pose is one `NextDouble` by weight, and only for a structure with two or more
+    poses in a slot whose `Poses` isn't false.
+  - A structure rolled alone (`ClusterRoll.RollStructure`, phase 6) draws the two seeds,
+    its pose by the same rule and then its own slots. The same
     seed therefore gives its slots other rolls than they get under a theme's anchor.
   - A pool pick draws one `NextDouble` per pool it passes through, also when only one entry
     is left, and none for a pool with nothing to draw from. The entries count in list order
@@ -756,6 +758,10 @@ the old mod's content is open (roadmap).
     Scatter per try the start on the parent's middle line, the direction, the gap, then
     the heading if it is random; a line's first piece by `Offset` its heading if it is
     random; a line per further piece the gap.
+- **A turned pose is a `StructureDef` of its own** under the same key, a copy made and measured
+  at load (`PoseDef.Structure`). The roll puts it into `RolledPiece.Structure`, so the plan, the
+  spawn and the loot need to know nothing about poses. The registry holds the structure as
+  built only, and so does every record of a cluster.
 - **The seed is stirred first** (`Seeds.Mix`, the last step of MurmurHash3). What
   `System.Random` gives depends on its seed in a straight line: through the plan seed the
   plan generator's second draw moved by 0.035 from one seed to the next and its third not

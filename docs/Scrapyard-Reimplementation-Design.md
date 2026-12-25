@@ -333,6 +333,9 @@ ground.
     wheels and height fit the pose. Everything else is the structure's and the same for all.
   - `Footprint`, `Pivot`, a pinned slot and a line with an `Offset` name points on the piece that
     fit one pose only. Together with a pose that turns the piece they are a validation error.
+  - Each piece draws its pose when the cluster is rolled, straight after its pool has given it
+    and before its own slots. With fewer than two poses nothing is drawn. A slot can take its
+    pieces as built (`Poses`, below).
   - A pose with a `Weight` of 0 is left out with a warning; none left is an error.
 - **Static grids come from the prefab.** Which grid is static is set in the prefab itself, as
   today: a building's base grid is static, and everything joined to it (rotor tops, wheels, small
@@ -691,6 +694,10 @@ owns the slot.
   - *Slots are placed in the order written,* so what is written first has the first choice
     of ground. An author who wants the other pieces to stay away from a fence writes the
     fence's slot first, with a `Spacing`.
+- `Poses`: whether each piece draws one of its structure's poses. Default true. With `false`
+  the slot takes every piece as built, such as a garage with no room for a car on its side.
+  It holds for the pieces of the slot, not for slots these pieces have themselves. On an
+  anchor it keeps the points on it where the theme's pinned slots expect them.
 - `Required`: if true and the slot can't be placed, the piece that owns the slot can't stand
   where it was put. Default false: the slot is quietly dropped.
   - *What happens then is the parent's matter.* The parent is taken back with everything
@@ -2188,7 +2195,8 @@ still gets the white paste reminder, even if the report lists errors.
     admin. One who has no place in the world (the server itself, a dead player, one who
     controls nothing) is told to give one.
   - The first reply names what was asked in full: `Farm (ScrapyardExample), seed 110, at
-    <x> <y> <z>`, the position with all its digits. The same id with that seed and that
+    <x> <y> <z>`, the position with all its digits. A structure in a turned pose is
+    `Truck, pose 2 (ScrapyardExample), …`. The same id with that seed and that
     position after `at` gives the same cluster again. A rejection gives
     `not placed: <why>`. A successful job gives one result such as
     `Cluster #7 spawned (16 pieces)`. Partial success reports the actual

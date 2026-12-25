@@ -23,6 +23,7 @@ Slot 1  Complete/Clutter
   Count  1  [built-in]
   Chance  100%  [built-in]
   Spacing  2.5 m  [ModDefaults Complete/Defaults]
+  Poses  false  [Profile Complete/Fixed]
   Placement  Pinned (14, 0, -3), OnGround true [direct], Yaw 90 deg [direct]  [Profile Complete/Fixed]
   Conditions  none
 
@@ -41,6 +42,7 @@ Slot 3  Complete/Barrow
   Count  1  [built-in]
   Chance  40%  [Extension Complete/Farm]
   Spacing  2.5 m  [ModDefaults Complete/Defaults]
+  Poses  false  [Extension Complete/Farm]
   Placement  Scatter 12 m, FaceParent false [default]  [Extension Complete/Farm]
   Conditions  none
 

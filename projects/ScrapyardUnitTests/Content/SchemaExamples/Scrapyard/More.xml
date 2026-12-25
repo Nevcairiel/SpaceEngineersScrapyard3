@@ -9,7 +9,7 @@
   <SlotProfile Id="Nearby" Count="1-2" Chance="0.5" Required="false" Spacing="1">
     <Scatter Distance="5" FaceParent="true" />
   </SlotProfile>
-  <SlotProfile Id="Row">
+  <SlotProfile Id="Row" Poses="false">
     <Line Distance="10" FaceParent="true" Yaw="45" Gap="4" />
   </SlotProfile>
   <ProcessingRules Id="Clean"><ClearInventories /></ProcessingRules>
@@ -40,6 +40,9 @@
     <Anchor Ref="Bay" />
   </Theme>
   <Theme Id="Wrecks" Owner="SCRAP">
-    <Anchor Ref="Lorries" />
+    <Anchor Ref="Lorries" Poses="false" />
+    <Slot Ref="Lorries" Poses="true">
+      <Scatter Distance="8" />
+    </Slot>
   </Theme>
 </ScrapyardContent>

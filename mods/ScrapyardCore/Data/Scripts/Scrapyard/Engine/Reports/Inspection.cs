@@ -221,6 +221,8 @@ namespace Scrapyard.Engine.Reports
             Value(o, "Count", Count(slot.Count), p?.Count == null ? null : Count(p.Count.Value));
             Value(o, "Chance", Chance(slot.Chance), p?.Chance == null ? null : Chance(p.Chance.Value));
             Value(o, "Spacing", N(slot.Spacing) + " m", p?.Spacing == null ? null : N(p.Spacing.Value) + " m");
+            if (o["Poses"].Kind != OriginKind.BuiltIn)
+                Value(o, "Poses", Flag(slot.Poses), p?.Poses == null ? null : Flag(p.Poses.Value));
             Value(o, "Placement", PlacementText(slot.Placement), p?.Placement == null ? null : PlacementText(p.Placement));
             _text.Line("  Conditions  " + Conditions(slot.Conditions));
             if (slot.OwnPool != null) Pool(registry, slot.OwnPool);

@@ -198,7 +198,7 @@ namespace Scrapyard.UnitTests.Content
 
             void WriteSlot(string path, SlotDef slot)
             {
-                Write(path, slot.Origins, "Required", "Count", "Chance", "Spacing", "Placement");
+                Write(path, slot.Origins, "Required", "Count", "Chance", "Spacing", "Poses", "Placement");
             }
 
             void Write(string path, ValueOrigins origins, params string[] fields)

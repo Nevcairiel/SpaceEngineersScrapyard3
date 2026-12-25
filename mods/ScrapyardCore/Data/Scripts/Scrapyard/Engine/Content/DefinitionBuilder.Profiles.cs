@@ -28,6 +28,7 @@ namespace Scrapyard.Engine.Content
             values.Chance = Fields.SlotChance.Read(xml.Chance, at, log, ref ok, which);
             values.Spacing = Fields.Spacing.Read(xml.Spacing, at, log, ref ok, which);
             values.Required = Fields.Required.Read(xml.Required, at, log, ref ok, which);
+            values.Poses = Fields.Poses.Read(xml.Poses, at, log, ref ok, which);
             ok &= Placement(xml, which, at, log, out values.Placement);
             return ok;
         }

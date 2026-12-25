@@ -30,6 +30,7 @@ namespace Scrapyard.Engine.Content
         public float? Chance;
         public float? Spacing;
         public bool? Required;
+        public bool? Poses;
         public Placement Placement;
     }
 

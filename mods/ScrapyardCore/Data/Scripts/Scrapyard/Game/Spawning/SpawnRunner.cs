@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using Sandbox.Game.Entities;
 using Scrapyard.Engine;
+using Scrapyard.Engine.Content.Definitions;
 using Scrapyard.Engine.Loot;
 using Scrapyard.Engine.Planning;
 using Scrapyard.Engine.Spawning;
@@ -128,7 +129,7 @@ namespace Scrapyard.Game.Spawning
         {
             // With these three the same cluster can be planned again.
             CultureInfo invariant = CultureInfo.InvariantCulture;
-            string what = (rolled.Theme != null ? "the theme '" + rolled.Theme.Key + "'" : "the structure '" + rolled.Anchor.Pieces[0].Structure.Key + "'")
+            string what = (rolled.Theme != null ? "the theme '" + rolled.Theme.Key + "'" : Name(rolled.Anchor.Pieces[0].Structure))
                 + " with seed " + rolled.Seed.ToString(invariant) + " at " + site.X.ToString("G17", invariant) + " " + site.Y.ToString("G17", invariant) + " " + site.Z.ToString("G17", invariant);
             Log("Scrapyard: planning " + what);
             _plans.Add(new Planning { Job = new PlanJob(rolled, terrain, site), What = what, Owner = owner, Done = done });
@@ -347,9 +348,14 @@ namespace Scrapyard.Game.Spawning
         {
             ClusterPlan plan = run.Plan;
             string what = plan.Theme != null ? "the theme '" + plan.Theme.Key + "'"
-                : plan.Pieces.Count > 0 ? "the structure '" + plan.Pieces[0].Structure.Key + "'"
+                : plan.Pieces.Count > 0 ? Name(plan.Pieces[0].Structure)
                 : "without pieces,";
             return "cluster " + run.Job.Cluster.ToString(CultureInfo.InvariantCulture) + ", " + what + " with seed " + plan.Seed.ToString(CultureInfo.InvariantCulture);
+        }
+
+        private static string Name(StructureDef structure)
+        {
+            return "the structure '" + structure.Key + "'" + structure.PoseText;
         }
 
         /// <summary>

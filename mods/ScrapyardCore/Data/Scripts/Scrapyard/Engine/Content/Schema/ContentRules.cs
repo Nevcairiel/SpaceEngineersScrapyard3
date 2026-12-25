@@ -154,7 +154,7 @@ namespace Scrapyard.Engine.Content.Schema
     {
         public const float MaxSlope = 25, MaxHeightVariation = 3;
         public const float GroundOffset = 0, Spacing = 0, Chance = 1, Weight = 1, NothingWeight = 0;
-        public const bool Required = false;
+        public const bool Required = false, Poses = true;
         public const int Count = 1;
         public static readonly IntRange SinglePiece = new IntRange(Count, Count);
     }

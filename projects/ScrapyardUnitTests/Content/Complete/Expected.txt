@@ -418,6 +418,7 @@ Structure Complete/Hangar
         Count: 1 to 1
         Chance: 1
         Required: False
+        Poses: True
         Spacing: 2.5
         Conditions: (null)
         Placement: PinnedPlacement
@@ -435,6 +436,7 @@ Structure Complete/Hangar
         Count: 2 to 3
         Chance: 0.6
         Required: True
+        Poses: True
         Spacing: 1.5
         Conditions: (null)
         Placement: ScatterPlacement
@@ -450,6 +452,7 @@ Structure Complete/Hangar
         Count: 1 to 2
         Chance: 0.7
         Required: True
+        Poses: False
         Spacing: 4
         Conditions: ConditionSet
           Atmosphere: Any
@@ -542,6 +545,7 @@ Structure Complete/Silo
         Count: 1 to 1
         Chance: 1
         Required: False
+        Poses: False
         Spacing: 2.5
         Conditions: (null)
         Placement: LinePlacement
@@ -980,6 +984,7 @@ Theme Complete/Farm
     Count: 1 to 1
     Chance: 1
     Required: False
+    Poses: True
     Spacing: 2.5
     Conditions: (null)
     Placement: (null)
@@ -993,6 +998,7 @@ Theme Complete/Farm
         Count: 1 to 1
         Chance: 1
         Required: False
+        Poses: False
         Spacing: 2.5
         Conditions: (null)
         Placement: PinnedPlacement
@@ -1010,6 +1016,7 @@ Theme Complete/Farm
         Count: 4 to 6
         Chance: 1
         Required: False
+        Poses: True
         Spacing: 2.5
         Conditions: (null)
         Placement: LinePlacement
@@ -1028,6 +1035,7 @@ Theme Complete/Farm
         Count: 1 to 1
         Chance: 0.4
         Required: False
+        Poses: False
         Spacing: 2.5
         Conditions: (null)
         Placement: ScatterPlacement
@@ -1043,6 +1051,7 @@ Theme Complete/Farm
         Count: 1 to 1
         Chance: 1
         Required: False
+        Poses: True
         Spacing: 7
         Conditions: (null)
         Placement: ScatterPlacement
@@ -1078,6 +1087,7 @@ Theme Complete/Line
     Count: 2 to 2
     Chance: 1
     Required: False
+    Poses: True
     Spacing: 2.5
     Conditions: (null)
     Placement: LinePlacement
@@ -1117,6 +1127,7 @@ Theme Complete/Row
     Count: 3 to 5
     Chance: 1
     Required: False
+    Poses: False
     Spacing: 6
     Conditions: ConditionSet
       Atmosphere: Any

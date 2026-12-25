@@ -38,6 +38,12 @@ namespace Scrapyard.Engine.Content.Definitions
         /// </summary>
         public bool Required = ContentDefaults.Required;
 
+        /// <summary>
+        /// Whether each of its pieces draws one of its structure's poses. False: they come as
+        /// built. The slots that these pieces have themselves say it for their own.
+        /// </summary>
+        public bool Poses = ContentDefaults.Poses;
+
         /// <summary>Minimum open ground to the cluster's other pieces, in metres.</summary>
         public float Spacing = ContentDefaults.Spacing;
 

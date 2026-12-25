@@ -47,6 +47,18 @@ namespace Scrapyard.UnitTests.Content
         }
 
         [Fact]
+        public void PosesIsInheritedFromTheSlotsProfile()
+        {
+            ModContent mod = Resolve("<SlotProfile Id=\"Garage\" Poses=\"false\">" + Scatter + "</SlotProfile>"
+                + "<Structure Prefab=\"S\"><Slot Ref=\"A\" Profile=\"Garage\" /><Slot Ref=\"B\" Profile=\"Garage\" Poses=\"true\" /><Slot Ref=\"C\">" + Scatter + "</Slot></Structure>"
+                + "<Theme Id=\"T\" Owner=\"SPRT\"><Anchor Ref=\"S\" Poses=\"false\" /></Theme><Theme Id=\"U\" Owner=\"SPRT\"><Anchor Ref=\"S\" /></Theme>");
+
+            Assert.Empty(_log.Messages);
+            Assert.Equal(new[] { false, true, true }, Structure(mod, "S").Slots.Select(s => s.Poses));
+            Assert.Equal(new[] { false, true }, mod.Themes.Select(t => t.Def.Anchor.Poses));
+        }
+
+        [Fact]
         public void BuiltInDefaultsApplyWhenNothingIsStated()
         {
             StructureDef def = Structure(Resolve("<Structure Prefab=\"A\" />"), "A");

@@ -437,6 +437,7 @@ namespace Scrapyard.Engine.Content
                 def.Chance = origins.Pick("Chance", own.Chance, profile?.Chance) ?? Fields.Chance.Fallback;
                 def.Spacing = origins.Pick("Spacing", own.Spacing, profile?.Spacing, _mod.Defaults.Spacing) ?? ContentDefaults.Spacing;
                 def.Required = required;
+                def.Poses = origins.Pick("Poses", own.Poses, profile?.Poses) ?? ContentDefaults.Poses;
 
                 // The slot's own placement replaces its profile's as a whole.
                 def.Placement = origins.Pick("Placement", own.Placement, profile?.Placement);

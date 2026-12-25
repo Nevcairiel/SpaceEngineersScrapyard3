@@ -6,7 +6,7 @@ namespace Scrapyard.Engine.Planning
     /// <summary>One piece a cluster is to have, with what goes with it.</summary>
     public sealed class RolledPiece
     {
-        /// <summary>Null: a gap in a line.</summary>
+        /// <summary>In the pose that was drawn for it, if that turns it: a definition of its own. Null: a gap in a line.</summary>
         public StructureDef Structure;
         /// <summary>The structure's own slots that are used, each with its pieces.</summary>
         public List<RolledSlot> Slots = new List<RolledSlot>();

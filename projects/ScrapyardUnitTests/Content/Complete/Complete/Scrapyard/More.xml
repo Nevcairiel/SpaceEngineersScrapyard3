@@ -5,7 +5,7 @@
     <Pose Roll="90" />
     <Pose Roll="-90" Pitch="5" Yaw="180" />
   </StructureProfile>
-  <SlotProfile Id="Fixed">
+  <SlotProfile Id="Fixed" Poses="false">
     <Pinned OnGround="true" Yaw="90">
       <Offset x="14" z="-3" />
     </Pinned>
@@ -58,7 +58,7 @@
       <Pivot x="0.5" y="0.5" z="1.5" />
       <!-- As built, whatever the profile says: the footprint fits one pose only -->
       <Pose />
-      <Slot Ref="Barrow">
+      <Slot Ref="Barrow" Poses="false">
         <Line FaceParent="true" Direction="90" Gap="3">
           <Offset x="6" z="2" />
         </Line>
@@ -78,14 +78,14 @@
     <Entry Ref="Wreck" />
   </Pool>
   <Theme Id="Farm" Mode="Extend">
-    <Slot Ref="Barrow" Chance="0.4">
+    <Slot Ref="Barrow" Chance="0.4" Poses="false">
       <Scatter Distance="12" />
     </Slot>
   </Theme>
 
   <!-- A theme that states nothing itself, with an anchor line that states everything an anchor can -->
   <Theme Id="Row">
-    <Anchor Profile="AnchorRow" Count="3-5" Chance="1" Spacing="6">
+    <Anchor Profile="AnchorRow" Count="3-5" Chance="1" Spacing="6" Poses="false">
       <Entry Ref="Fence" />
       <Conditions>
         <Planets Allowed="Mars" />

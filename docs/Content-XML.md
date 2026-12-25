@@ -148,6 +148,14 @@ a `Prefab` or a `StructureProfile`. A profile serves a whole pool.
   These name a point on the piece that fits one pose only, so the structure
   is rejected. Scattered slots and a `Line` with a `Distance` are fine.
 
+`Poses="false"` on a `Slot`, a `SlotProfile` or an `Anchor` takes its pieces
+as built. Use it where only the piece as built has room, such as a tight
+garage. Slots that these pieces have themselves aren't affected.
+
+A theme may pin a slot to an anchor that has poses. The pin then stays at
+its point in the level frame, and the blocks lie elsewhere in every pose. Put
+`Poses="false"` on the `Anchor` if the pin needs them where they were built.
+
 ## Choose the pin for a slot
 
 Inside a hangar, turn the wheelbarrow to the right while keeping it

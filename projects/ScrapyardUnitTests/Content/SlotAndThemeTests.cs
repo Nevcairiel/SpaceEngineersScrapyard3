@@ -52,6 +52,7 @@ namespace Scrapyard.UnitTests.Content
             Assert.Null(slot.Values.Chance);
             Assert.Null(slot.Values.Spacing);
             Assert.Null(slot.Values.Required);
+            Assert.Null(slot.Values.Poses);
         }
 
         [Fact]
@@ -118,9 +119,9 @@ namespace Scrapyard.UnitTests.Content
         // --- a slot's own values ------------------------------------------------------
 
         [Fact]
-        public void CountChanceSpacingRequiredAreRead()
+        public void CountChanceSpacingRequiredPosesAreRead()
         {
-            RawSlot slot = Slot("<Slot Ref=\"A\" Count=\"3-4\" Chance=\"0.5\" Spacing=\"2.5\" Required=\"true\"><Scatter Distance=\"5\" /></Slot>");
+            RawSlot slot = Slot("<Slot Ref=\"A\" Count=\"3-4\" Chance=\"0.5\" Spacing=\"2.5\" Required=\"true\" Poses=\"false\"><Scatter Distance=\"5\" /></Slot>");
 
             Assert.Empty(_log.Messages);
             Assert.Equal(3, slot.Values.Count.Value.Min);
@@ -128,6 +129,7 @@ namespace Scrapyard.UnitTests.Content
             Assert.Equal(0.5f, slot.Values.Chance);
             Assert.Equal(2.5f, slot.Values.Spacing);
             Assert.True(slot.Values.Required);
+            Assert.False(slot.Values.Poses);
         }
 
         [Theory]
@@ -137,6 +139,7 @@ namespace Scrapyard.UnitTests.Content
         [InlineData("Chance=\"-0.1\"", "Chance=\"-0.1\"")]
         [InlineData("Spacing=\"-1\"", "Spacing=\"-1\"")]
         [InlineData("Required=\"yes\"", "Required=\"yes\"")]
+        [InlineData("Poses=\"no\"", "Poses=\"no\"")]
         public void BadOwnValueIsAnError(string attribute, string expected)
         {
             BadSlot("<Slot Ref=\"A\" " + attribute + "><Scatter Distance=\"5\" /></Slot>", expected);

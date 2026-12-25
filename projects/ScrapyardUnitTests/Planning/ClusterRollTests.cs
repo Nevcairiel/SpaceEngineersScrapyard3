@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Scrapyard.Engine;
 using Scrapyard.Engine.Content;
 using Scrapyard.Engine.Content.Definitions;
 using Scrapyard.Engine.Planning;
@@ -340,6 +341,207 @@ slot T/Barn
 
             for (int seed = 1; seed <= 100; seed++)
                 Assert.Equal("Barn", Roll(theme, seed).Anchor.Pieces.Single().Structure.Id);
+        }
+
+        // --- poses ---------------------------------------------------------------------------
+
+        private static PoseDef Pose(float roll, float weight = 1)
+        {
+            return new PoseDef { Roll = roll, Weight = weight };
+        }
+
+        private static int Number(RolledPiece piece)
+        {
+            return piece.Structure.Pose == null ? 0 : piece.Structure.Pose.Number;
+        }
+
+        [Fact]
+        public void APoseIsDrawnAfterThePoolAndBeforeItsSlots()
+        {
+            _content.Posed("Truck", Pose(0, 3), Pose(90), Pose(-90)).Slots.Add(PlanContent.Slot("Junk", PlanContent.Scatter(1, 2), 1, 1, 0.5f));
+            _content.Pool("Cars", 0, PlanContent.Entry("Barn"), PlanContent.Entry("Truck", 3));
+            ThemeDef theme = _content.Theme("Road", PlanContent.Slot("Barn"), PlanContent.Slot("Cars", PlanContent.Scatter(1, 2), 2, 2));
+
+            int posed = 0, slots = 0;
+            for (int seed = 1; seed <= 100; seed++)
+            {
+                // By hand: the two seeds, the anchor's chance and count, and the slot's.
+                var random = new System.Random(Seeds.Mix(seed));
+                random.Next();
+                random.Next();
+                random.NextDouble();
+                PlanContent.Slot("Barn").Count.Roll(random);
+                random.NextDouble();
+                new IntRange(2, 2).Roll(random);
+                var expected = new List<string>();
+                for (int i = 0; i < 2; i++)
+                {
+                    if (random.NextDouble() * 4 < 1)
+                    {
+                        expected.Add("Barn 0");
+                        continue;
+                    }
+
+                    double pose = random.NextDouble() * 5;
+                    int number = pose < 3 ? 0 : pose < 4 ? 2 : 3;
+                    string own = "";
+                    if (random.NextDouble() < 0.5f)
+                    {
+                        new IntRange(1, 1).Roll(random);
+                        own = random.NextDouble() * 2 < 1 ? " Crate" : " Barrel";
+                        slots++;
+                    }
+
+                    if (number > 0)
+                        posed++;
+                    expected.Add("Truck " + number + own);
+                }
+
+                RolledCluster rolled = Roll(theme, seed);
+
+                Assert.Equal(expected, SlotOf(rolled, "Cars").Pieces.Select(p => p.Structure.Id + " " + Number(p)
+                    + string.Concat(p.Slots.Select(s => " " + s.Pieces.Single().Structure.Id))));
+            }
+
+            Assert.True(posed > 20 && slots > 20);
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData(0f)]
+        [InlineData(90f)]
+        public void OnePoseDrawsNothing(float? roll)
+        {
+            StructureDef truck = roll == null ? _content.Posed("Truck") : _content.Posed("Truck", Pose(roll.Value));
+            truck.Slots.Add(PlanContent.Slot("Clutter", PlanContent.Scatter(1, 2), 0, 3));
+            _content.Structure("Plain", null, truck.Slots[0]);
+            SlotDef clutter = PlanContent.Slot("Clutter", PlanContent.Scatter(15, 30), 0, 3);
+            ThemeDef with = _content.Theme("With", PlanContent.Slot("Truck"), clutter);
+            ThemeDef without = _content.Theme("Without", PlanContent.Slot("Plain"), clutter);
+
+            for (int seed = 1; seed <= 30; seed++)
+            {
+                RolledCluster rolled = Roll(with, seed);
+                Assert.Equal(PlanContent.Print(Roll(without, seed)).Replace("Plain", "Truck"), PlanContent.Print(rolled));
+                Assert.Same(roll == 90 ? truck.Poses[0].Structure : truck, rolled.Anchor.Pieces[0].Structure);
+            }
+        }
+
+        [Fact]
+        public void PosesComeByTheirWeights()
+        {
+            _content.Posed("Truck", Pose(0, 3), Pose(90), Pose(-90));
+            ThemeDef theme = _content.Theme("Road", PlanContent.Slot("Truck"));
+
+            var counts = new int[4];
+            for (int seed = 1; seed <= 20000; seed++)
+                counts[Number(Roll(theme, seed).Anchor.Pieces[0])]++;
+
+            Assert.InRange(counts[0], 11600, 12400);
+            Assert.Equal(0, counts[1]);
+            Assert.InRange(counts[2], 3600, 4400);
+            Assert.InRange(counts[3], 3600, 4400);
+        }
+
+        [Fact]
+        public void ASlotWithoutPosesTakesThePieceAsBuilt()
+        {
+            StructureDef truck = _content.Posed("Truck", Pose(-90), Pose(90));
+            _content.Structure("Plain");
+            StructureDef cargo = _content.Posed("Cargo", Pose(-90), Pose(90));
+            SlotDef own = PlanContent.Slot("Cargo", PlanContent.Scatter(1, 2));
+            truck.Slots.Add(own);
+            _content.Registry.Structures[PlanContent.Key("Plain")].Slots.Add(own);
+            SlotDef upright = PlanContent.Slot("Truck", PlanContent.Scatter(1, 2), 2, 2);
+            upright.Poses = false;
+            SlotDef plain = PlanContent.Slot("Plain", PlanContent.Scatter(1, 2), 2, 2);
+            ThemeDef with = _content.Theme("With", PlanContent.Slot("Barn"), upright);
+            ThemeDef without = _content.Theme("Without", PlanContent.Slot("Barn"), plain);
+
+            for (int seed = 1; seed <= 30; seed++)
+            {
+                List<RolledPiece> pieces = Roll(with, seed).Slots.Single().Pieces;
+                Assert.All(pieces, piece => Assert.Same(truck, piece.Structure));
+                // What it brings itself lies in a pose, the same one as with no draw before it.
+                Assert.All(pieces, piece => Assert.Contains(piece.Slots.Single().Pieces.Single().Structure, cargo.Poses.Select(p => p.Structure)));
+                Assert.Equal(Roll(without, seed).Slots.Single().Pieces.Select(p => Number(p.Slots[0].Pieces[0])), pieces.Select(p => Number(p.Slots[0].Pieces[0])));
+            }
+        }
+
+        [Fact]
+        public void AnAnchorWithoutPosesStandsAsBuilt()
+        {
+            StructureDef truck = _content.Posed("Truck", Pose(-90), Pose(90));
+            SlotDef anchor = PlanContent.Slot("Truck");
+            anchor.Poses = false;
+            ThemeDef theme = _content.Theme("Road", anchor);
+
+            for (int seed = 1; seed <= 10; seed++)
+                Assert.Same(truck, Roll(theme, seed).Anchor.Pieces[0].Structure);
+        }
+
+        [Fact]
+        public void AStructureAskedForByItselfDrawsItsPose()
+        {
+            StructureDef truck = _content.Posed("Truck", Pose(0), Pose(90), Pose(-90));
+            truck.Slots.Add(PlanContent.Slot("Junk", PlanContent.Scatter(1, 2)));
+            ThemeDef farm = Farm();
+
+            var seen = new HashSet<int>();
+            for (int seed = 1; seed <= 30; seed++)
+            {
+                RolledCluster rolled = ClusterRoll.RollStructure(_content.Registry, truck, PlanContent.EarthLike, seed);
+                RolledCluster again = ClusterRoll.RollStructure(_content.Registry, truck, PlanContent.EarthLike, seed);
+
+                Assert.Same(rolled.Anchor.Pieces[0].Structure, again.Anchor.Pieces[0].Structure);
+                Assert.Equal(PlanContent.Print(rolled), PlanContent.Print(again));
+                Assert.Equal(truck.Key, rolled.Anchor.Slot.Ref);
+                Assert.Equal(Roll(farm, seed).PlanSeed, rolled.PlanSeed);
+                Assert.Equal(Roll(farm, seed).LootSeed, rolled.LootSeed);
+
+                // The pose is the third draw, straight after the two seeds.
+                var random = new System.Random(Seeds.Mix(seed));
+                random.Next();
+                random.Next();
+                double pose = random.NextDouble() * 3;
+                Assert.Equal(pose < 1 ? 0 : pose < 2 ? 2 : 3, Number(rolled.Anchor.Pieces[0]));
+                seen.Add(Number(rolled.Anchor.Pieces[0]));
+            }
+
+            Assert.Equal(new[] { 0, 2, 3 }, seen.OrderBy(n => n));
+        }
+
+        [Fact]
+        public void EachPieceOfALineDrawsItsPose()
+        {
+            _content.Posed("Truck", Pose(0), Pose(90));
+            ThemeDef theme = _content.Theme("Queue", PlanContent.Slot("Barn"), PlanContent.Slot("Truck", PlanContent.Line(5, 10), 6, 6));
+
+            int mixed = 0;
+            for (int seed = 1; seed <= 20; seed++)
+                mixed += SlotOf(Roll(theme, seed), "Truck").Pieces.Select(Number).Distinct().Count() - 1;
+
+            // Six alike come once in 32.
+            Assert.InRange(mixed, 15, 20);
+        }
+
+        [Fact]
+        public void RadiusBoundCountsThePoseDrawn()
+        {
+            // As built 10 × 10 m, and 10 × 30 m in the other pose.
+            _content.Posed("Truck", Pose(0), Pose(90));
+            ThemeDef theme = _content.Theme("Road", PlanContent.Slot("Truck"));
+
+            var seen = new HashSet<int>();
+            for (int seed = 1; seed <= 20; seed++)
+            {
+                RolledCluster rolled = Roll(theme, seed);
+                int pose = Number(rolled.Anchor.Pieces[0]);
+                Assert.Equal(System.Math.Sqrt(25 + (pose == 0 ? 25 : 225)), rolled.RadiusBound, 9);
+                seen.Add(pose);
+            }
+
+            Assert.Equal(2, seen.Count);
         }
 
         // --- lines ---------------------------------------------------------------------------

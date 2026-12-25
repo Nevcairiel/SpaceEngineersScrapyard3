@@ -6,6 +6,7 @@ using Scrapyard.Engine.Planning;
 using Scrapyard.Engine.Prefabs;
 using Scrapyard.Engine.Spawning;
 using Scrapyard.UnitTests.Spawning;
+using VRageMath;
 using Xunit;
 
 namespace Scrapyard.UnitTests.Commands
@@ -60,6 +61,20 @@ namespace Scrapyard.UnitTests.Commands
             _factory.Fails("Hangar", "lost");
             SpawnReply.Lines(_plan, Run(), null, out severity);
             Assert.Equal(ReplySeverity.Error, severity);
+        }
+
+        [Fact]
+        public void TheFirstRowNamesThePose()
+        {
+            var car = new StructureDef { Mod = "Mod", Id = "Car" };
+            var tipped = new StructureDef { Mod = "Mod", Id = "Car", Pose = new PoseDef { Number = 2, Roll = 90 } };
+            var site = new Vector3D(1, 2, 3);
+
+            Assert.Equal("Car, pose 2 (Mod), seed 7, at 1 2 3", SpawnReply.Start(car, tipped.PoseText, 7, site));
+            Assert.Equal("Car (Mod), seed 7, at 1 2 3", SpawnReply.Start(car, car.PoseText, 7, site));
+            // Every digit, so that the same place can be given again.
+            Assert.Equal("Farm (Mod), seed -7, at 0.10000000000000001 -2.5 100000.00000000001",
+                SpawnReply.Start(new ThemeDef { Mod = "Mod", Id = "Farm" }, "", -7, new Vector3D(0.1, -2.5, 100000.00000000001)));
         }
 
         [Fact]

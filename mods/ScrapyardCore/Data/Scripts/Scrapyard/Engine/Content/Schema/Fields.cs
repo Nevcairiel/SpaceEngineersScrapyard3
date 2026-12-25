@@ -92,6 +92,7 @@ namespace Scrapyard.Engine.Content.Schema
         public static readonly Field<float> PoseYaw = Number("Yaw", ContentRules.Angle);
         public static readonly Field<float> Direction = Number("Direction", ContentRules.Angle);
         public static readonly Field<bool?> Required = Candidate(Choice("Required", ContentRules.Boolean));
+        public static readonly Field<bool?> Poses = Candidate(Choice("Poses", ContentRules.Boolean));
         public static readonly Field<bool> ForceStatic = Choice("ForceStatic", ContentRules.Boolean);
         public static readonly Field<bool> FaceParent = Choice("FaceParent", ContentRules.Boolean);
         public static readonly Field<bool> OnGround = Choice("OnGround", ContentRules.Boolean);

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Scrapyard.Engine.Content;
 using Scrapyard.Engine.Content.Definitions;
 
@@ -9,9 +10,10 @@ namespace Scrapyard.Engine.Planning
     /// The order of draws is fixed, since a recorded seed must keep its meaning: the plan
     /// seed, the loot seed, then slot by slot. A slot whose conditions fail draws nothing.
     /// Any other draws one number for its chance, also at a chance of 1; if it is used, its
-    /// count, and then piece by piece the pool pick and straight after it that piece's own
-    /// slots. A structure rolled alone draws the two seeds and then its own slots, one after
-    /// the other: nothing is drawn for the structure itself.
+    /// count, and then piece by piece the pool pick, the pose and straight after it that
+    /// piece's own slots. A pose is drawn only for a structure with two or more, in a slot that
+    /// allows them. A structure rolled alone draws the two seeds, its pose under the same rule,
+    /// and then its own slots, one after the other.
     /// </remarks>
     public static class ClusterRoll
     {
@@ -59,15 +61,16 @@ namespace Scrapyard.Engine.Planning
             // The slot a theme would name it in as its anchor: no placement, no conditions.
             var slot = new SlotDef { Mod = structure.Mod, File = structure.File, Ref = structure.Key };
             rolled.Anchor = new RolledSlot { Slot = slot };
-            rolled.Anchor.Pieces.Add(Piece(registry, structure, planet, random));
+            rolled.Anchor.Pieces.Add(Piece(registry, structure, true, planet, random));
             rolled.RadiusBound = Planning.RadiusBound.Of(rolled);
             return rolled;
         }
 
-        // A piece of the structure, with its own slots rolled one after the other.
-        private static RolledPiece Piece(ContentRegistry registry, StructureDef structure, PlanetInfo planet, Random random)
+        // A piece of the structure, in one of its poses unless they are not wanted, with its own
+        // slots rolled one after the other.
+        private static RolledPiece Piece(ContentRegistry registry, StructureDef structure, bool poses, PlanetInfo planet, Random random)
         {
-            var piece = new RolledPiece { Structure = structure };
+            var piece = new RolledPiece { Structure = poses ? Pose(structure, random) : structure };
             foreach (SlotDef own in structure.Slots)
             {
                 RolledSlot used = RollSlot(registry, own, planet, random, false);
@@ -76,6 +79,16 @@ namespace Scrapyard.Engine.Planning
             }
 
             return piece;
+        }
+
+        // The definition of the pose the piece lies in. With one pose there is nothing to draw.
+        private static StructureDef Pose(StructureDef structure, Random random)
+        {
+            List<PoseDef> poses = structure.Poses;
+            if (poses.Count == 0)
+                return structure;
+
+            return poses[poses.Count == 1 ? 0 : Weights.Draw(poses.ConvertAll(pose => (double)pose.Weight), random)].Structure;
         }
 
         // Null: the slot is not used.
@@ -103,7 +116,7 @@ namespace Scrapyard.Engine.Planning
                     continue;
                 }
 
-                rolled.Pieces.Add(Piece(registry, structure, planet, random));
+                rolled.Pieces.Add(Piece(registry, structure, slot.Poses, planet, random));
             }
 
             return rolled.Pieces.Count > 0 ? rolled : null;

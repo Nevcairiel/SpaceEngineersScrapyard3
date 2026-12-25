@@ -10,6 +10,7 @@ namespace Scrapyard.Engine.Content.Xml
         [XmlAttribute] public string Chance;
         [XmlAttribute] public string Spacing;
         [XmlAttribute] public string Required;
+        [XmlAttribute] public string Poses;
 
         [XmlElement("Scatter")] public ScatterXml Scatter;
         [XmlElement("Pinned")] public PinnedXml Pinned;

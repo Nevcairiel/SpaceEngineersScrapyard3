@@ -56,7 +56,7 @@
       </xs:element>
       <xs:element name="SlotProfile" type="ScrapyardManifest_SlotProfileType">
         <xs:annotation>
-          <xs:documentation>Reusable slot settings and at most one placement. May repeat. Omission — Slots supply their own values. Invalid input — An invalid profile cannot supply values to its users. Example &lt;SlotProfile Id="Near" Count="2-3" Chance="0.6" Spacing="1.5" Required="true"&gt;&lt;Scatter Distance="5-10" Yaw="45" /&gt;&lt;/SlotProfile&gt;</xs:documentation>
+          <xs:documentation>Reusable slot settings and at most one placement. May repeat. Omission — Slots supply their own values. Invalid input — An invalid profile cannot supply values to its users. Example &lt;SlotProfile Id="Near" Count="2-3" Chance="0.6" Spacing="1.5" Required="true" Poses="true"&gt;&lt;Scatter Distance="5-10" Yaw="45" /&gt;&lt;/SlotProfile&gt;</xs:documentation>
         </xs:annotation>
       </xs:element>
       <xs:element name="Structure" type="ScrapyardManifest_StructureType">
@@ -140,7 +140,7 @@
       </xs:element>
       <xs:element name="Theme" type="ScrapyardContent_ThemeType">
         <xs:annotation>
-          <xs:documentation>Groups an anchor and its surrounding slots into a cluster. May repeat. Omission — No such cluster is available to the director. Invalid input — An invalid theme or extension is rejected. Example &lt;Theme Id="Wrecks" Owner="SCRAP"&gt;&lt;Anchor Ref="Lorries" /&gt;&lt;/Theme&gt;</xs:documentation>
+          <xs:documentation>Groups an anchor and its surrounding slots into a cluster. May repeat. Omission — No such cluster is available to the director. Invalid input — An invalid theme or extension is rejected. Example &lt;Theme Id="Line"&gt;&lt;Signal Enabled="false" /&gt;&lt;Anchor Ref="Fence" Count="2"&gt;&lt;Line Gap="5" /&gt;&lt;/Anchor&gt;&lt;/Theme&gt;</xs:documentation>
         </xs:annotation>
       </xs:element>
       <xs:element name="LootRules" type="ScrapyardContent_LootRulesType">
@@ -371,6 +371,17 @@
     <xs:attribute name="Required">
       <xs:annotation>
         <xs:documentation>Makes successful placement necessary for the parent to stand. Input — true or false. Applies when the slot omits Required. Omission — false. Invalid input — An invalid profile cannot supply values to its users. Example Required="true".</xs:documentation>
+      </xs:annotation>
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:enumeration value="true" />
+          <xs:enumeration value="false" />
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="Poses">
+      <xs:annotation>
+        <xs:documentation>Lets each piece draw one of its structure's poses. Input — true or false. With false the pieces come as built. Slots that the pieces have themselves aren't affected. Omission — true. Invalid input — An invalid profile cannot supply values to its users. Example Poses="true".</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
         <xs:restriction base="xs:string">
@@ -820,6 +831,17 @@
     <xs:attribute name="Required">
       <xs:annotation>
         <xs:documentation>Makes successful placement necessary for the parent to stand. Input — true or false. Applies when the slot omits Required. Omission — false. Invalid input — An invalid profile cannot supply values to its users. Example Required="false".</xs:documentation>
+      </xs:annotation>
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:enumeration value="true" />
+          <xs:enumeration value="false" />
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="Poses">
+      <xs:annotation>
+        <xs:documentation>Lets each piece draw one of its structure's poses. Input — true or false. With false the pieces come as built. Slots that the pieces have themselves aren't affected. Omission — true. Invalid input — An invalid profile cannot supply values to its users. Example Poses="false".</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
         <xs:restriction base="xs:string">
@@ -1278,7 +1300,7 @@
       </xs:element>
       <xs:element name="Slot" type="Entry_SlotType">
         <xs:annotation>
-          <xs:documentation>Adds children to an inline prefab. Forbidden on Ref entries. Supply Ref or inline entries and one placement directly or through a profile. May repeat. Omission — No additional pieces. Invalid input — An invalid optional slot is dropped. A failed required slot removes its owner, including a theme extended by its own mod. In another mod's extension it removes that extension's slots together. Example &lt;Slot Ref="Barrow"&gt;&lt;Line FaceParent="true" Direction="90" Gap="3"&gt;&lt;Offset x="6" z="2" /&gt;&lt;/Line&gt;&lt;/Slot&gt;</xs:documentation>
+          <xs:documentation>Adds children to an inline prefab. Forbidden on Ref entries. Supply Ref or inline entries and one placement directly or through a profile. May repeat. Omission — No additional pieces. Invalid input — An invalid optional slot is dropped. A failed required slot removes its owner, including a theme extended by its own mod. In another mod's extension it removes that extension's slots together. Example &lt;Slot Ref="Barrow" Poses="false"&gt;&lt;Line FaceParent="true" Direction="90" Gap="3"&gt;&lt;Offset x="6" z="2" /&gt;&lt;/Line&gt;&lt;/Slot&gt;</xs:documentation>
         </xs:annotation>
       </xs:element>
       <xs:element name="Up" type="Entry_UpType">
@@ -1434,7 +1456,7 @@
       </xs:element>
       <xs:element name="Slot" type="Entry_SlotType">
         <xs:annotation>
-          <xs:documentation>Adds children to an inline prefab. Forbidden on Ref entries. Supply Ref or inline entries and one placement directly or through a profile. May repeat. Omission — No additional pieces. Invalid input — An invalid optional slot is dropped. A failed required slot removes its owner, including a theme extended by its own mod. In another mod's extension it removes that extension's slots together. Example &lt;Slot Ref="Barrow"&gt;&lt;Line FaceParent="true" Direction="90" Gap="3"&gt;&lt;Offset x="6" z="2" /&gt;&lt;/Line&gt;&lt;/Slot&gt;</xs:documentation>
+          <xs:documentation>Adds children to an inline prefab. Forbidden on Ref entries. Supply Ref or inline entries and one placement directly or through a profile. May repeat. Omission — No additional pieces. Invalid input — An invalid optional slot is dropped. A failed required slot removes its owner, including a theme extended by its own mod. In another mod's extension it removes that extension's slots together. Example &lt;Slot Ref="Barrow" Poses="false"&gt;&lt;Line FaceParent="true" Direction="90" Gap="3"&gt;&lt;Offset x="6" z="2" /&gt;&lt;/Line&gt;&lt;/Slot&gt;</xs:documentation>
         </xs:annotation>
       </xs:element>
       <xs:element name="Up" type="Entry_UpType">
@@ -1590,7 +1612,7 @@
       </xs:element>
       <xs:element name="Slot" type="Entry_SlotType">
         <xs:annotation>
-          <xs:documentation>Adds children to an inline prefab. Forbidden on Ref entries. Supply Ref or inline entries and one placement directly or through a profile. May repeat. Omission — No additional pieces. Invalid input — An invalid optional slot is dropped. A failed required slot removes its owner, including a theme extended by its own mod. In another mod's extension it removes that extension's slots together. Example &lt;Slot Ref="Barrow"&gt;&lt;Line FaceParent="true" Direction="90" Gap="3"&gt;&lt;Offset x="6" z="2" /&gt;&lt;/Line&gt;&lt;/Slot&gt;</xs:documentation>
+          <xs:documentation>Adds children to an inline prefab. Forbidden on Ref entries. Supply Ref or inline entries and one placement directly or through a profile. May repeat. Omission — No additional pieces. Invalid input — An invalid optional slot is dropped. A failed required slot removes its owner, including a theme extended by its own mod. In another mod's extension it removes that extension's slots together. Example &lt;Slot Ref="Barrow" Poses="false"&gt;&lt;Line FaceParent="true" Direction="90" Gap="3"&gt;&lt;Offset x="6" z="2" /&gt;&lt;/Line&gt;&lt;/Slot&gt;</xs:documentation>
         </xs:annotation>
       </xs:element>
       <xs:element name="Up" type="Entry_UpType">
@@ -1810,7 +1832,7 @@
       </xs:element>
       <xs:element name="Scatter" type="Slot_ScatterType">
         <xs:annotation>
-          <xs:documentation>Places a piece in a ring around its parent. Choose at most one placement. A local placement replaces the entire profile placement. Omission — Choose another placement or inherit the profile placement. Invalid input — An invalid optional slot is dropped. A failed required slot removes its owner, including a theme extended by its own mod. In another mod's extension it removes that extension's slots together. Example &lt;Scatter Distance="12" /&gt;</xs:documentation>
+          <xs:documentation>Places a piece in a ring around its parent. Choose at most one placement. A local placement replaces the entire profile placement. Omission — Choose another placement or inherit the profile placement. Invalid input — An invalid optional slot is dropped. A failed required slot removes its owner, including a theme extended by its own mod. In another mod's extension it removes that extension's slots together. Example &lt;Scatter Distance="8" /&gt;</xs:documentation>
         </xs:annotation>
       </xs:element>
       <xs:element name="Pinned" type="Slot_PinnedType">
@@ -1890,6 +1912,17 @@
         </xs:restriction>
       </xs:simpleType>
     </xs:attribute>
+    <xs:attribute name="Poses">
+      <xs:annotation>
+        <xs:documentation>Lets each piece draw one of its structure's poses. Input — true or false. With false the pieces come as built. Slots that the pieces have themselves aren't affected. Omission — Try the slot profile, then true. Invalid input — An invalid optional slot is dropped. A failed required slot removes its owner, including a theme extended by its own mod. In another mod's extension it removes that extension's slots together. Example Poses="false".</xs:documentation>
+      </xs:annotation>
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:enumeration value="true" />
+          <xs:enumeration value="false" />
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
   </xs:complexType>
   <xs:complexType name="Structure_SlotType">
     <xs:choice minOccurs="0" maxOccurs="unbounded">
@@ -1900,7 +1933,7 @@
       </xs:element>
       <xs:element name="Scatter" type="Slot_ScatterType">
         <xs:annotation>
-          <xs:documentation>Places a piece in a ring around its parent. Choose at most one placement. A local placement replaces the entire profile placement. Omission — Choose another placement or inherit the profile placement. Invalid input — An invalid optional slot is dropped. A failed required slot removes its owner, including a theme extended by its own mod. In another mod's extension it removes that extension's slots together. Example &lt;Scatter Distance="12" /&gt;</xs:documentation>
+          <xs:documentation>Places a piece in a ring around its parent. Choose at most one placement. A local placement replaces the entire profile placement. Omission — Choose another placement or inherit the profile placement. Invalid input — An invalid optional slot is dropped. A failed required slot removes its owner, including a theme extended by its own mod. In another mod's extension it removes that extension's slots together. Example &lt;Scatter Distance="8" /&gt;</xs:documentation>
         </xs:annotation>
       </xs:element>
       <xs:element name="Pinned" type="Slot_PinnedType">
@@ -1980,6 +2013,17 @@
         </xs:restriction>
       </xs:simpleType>
     </xs:attribute>
+    <xs:attribute name="Poses">
+      <xs:annotation>
+        <xs:documentation>Lets each piece draw one of its structure's poses. Input — true or false. With false the pieces come as built. Slots that the pieces have themselves aren't affected. Omission — Try the slot profile, then true. Invalid input — An invalid optional slot is dropped. A failed required slot removes its owner, including a theme extended by its own mod. In another mod's extension it removes that extension's slots together. Example Poses="false".</xs:documentation>
+      </xs:annotation>
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:enumeration value="true" />
+          <xs:enumeration value="false" />
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
   </xs:complexType>
   <xs:complexType name="Entry_SlotType">
     <xs:choice minOccurs="0" maxOccurs="unbounded">
@@ -1990,7 +2034,7 @@
       </xs:element>
       <xs:element name="Scatter" type="Slot_ScatterType">
         <xs:annotation>
-          <xs:documentation>Places a piece in a ring around its parent. Choose at most one placement. A local placement replaces the entire profile placement. Omission — Choose another placement or inherit the profile placement. Invalid input — An invalid optional slot is dropped. A failed required slot removes its owner, including a theme extended by its own mod. In another mod's extension it removes that extension's slots together. Example &lt;Scatter Distance="12" /&gt;</xs:documentation>
+          <xs:documentation>Places a piece in a ring around its parent. Choose at most one placement. A local placement replaces the entire profile placement. Omission — Choose another placement or inherit the profile placement. Invalid input — An invalid optional slot is dropped. A failed required slot removes its owner, including a theme extended by its own mod. In another mod's extension it removes that extension's slots together. Example &lt;Scatter Distance="8" /&gt;</xs:documentation>
         </xs:annotation>
       </xs:element>
       <xs:element name="Pinned" type="Slot_PinnedType">
@@ -2062,6 +2106,17 @@
     <xs:attribute name="Required">
       <xs:annotation>
         <xs:documentation>Makes successful placement necessary for the parent to stand. Input — true or false. An unreadable Required counts as true. If Required is omitted and the named profile is malformed or missing, the slot also counts as required. Omission — Try the slot profile, then false. Invalid input — An invalid optional slot is dropped. A failed required slot removes its owner, including a theme extended by its own mod. In another mod's extension it removes that extension's slots together. Example Required="true".</xs:documentation>
+      </xs:annotation>
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:enumeration value="true" />
+          <xs:enumeration value="false" />
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="Poses">
+      <xs:annotation>
+        <xs:documentation>Lets each piece draw one of its structure's poses. Input — true or false. With false the pieces come as built. Slots that the pieces have themselves aren't affected. Omission — Try the slot profile, then true. Invalid input — An invalid optional slot is dropped. A failed required slot removes its owner, including a theme extended by its own mod. In another mod's extension it removes that extension's slots together. Example Poses="false".</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
         <xs:restriction base="xs:string">
@@ -2142,6 +2197,17 @@
     <xs:attribute name="Required">
       <xs:annotation>
         <xs:documentation>Makes successful placement necessary for the parent to stand. Input — true or false. Explicit Required warns and has no effect on a valid anchor. Omission — Anchors are always necessary. Invalid input — An invalid anchor rejects the theme. Ignored example Required="false".</xs:documentation>
+      </xs:annotation>
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:enumeration value="true" />
+          <xs:enumeration value="false" />
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="Poses">
+      <xs:annotation>
+        <xs:documentation>Lets each piece draw one of its structure's poses. Input — true or false. With false the pieces come as built. Use it when a theme's slot is pinned to an anchor that has poses. Omission — Try the slot profile, then true. Invalid input — An invalid anchor rejects the theme. Example Poses="false".</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
         <xs:restriction base="xs:string">

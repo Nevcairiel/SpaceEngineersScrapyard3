@@ -432,6 +432,7 @@ Structure Workshop/Station
         Count: 1 to 1
         Chance: 0.7
         Required: True
+        Poses: True
         Spacing: 2
         Conditions: (null)
         Placement: ScatterPlacement
@@ -848,6 +849,7 @@ Theme Workshop/Depot
     Count: 1 to 1
     Chance: 1
     Required: False
+    Poses: True
     Spacing: 0
     Conditions: (null)
     Placement: (null)
@@ -861,6 +863,7 @@ Theme Workshop/Depot
         Count: 1 to 1
         Chance: 1
         Required: False
+        Poses: False
         Spacing: 0
         Conditions: (null)
         Placement: LinePlacement
@@ -894,10 +897,27 @@ Theme Workshop/Wrecks
     Count: 1 to 1
     Chance: 1
     Required: False
+    Poses: False
     Spacing: 0
     Conditions: (null)
     Placement: (null)
-  Slots: (none)
+  Slots:
+    - SlotDef
+        Mod: "Workshop"
+        File: "Scrapyard/More.xml"
+        Ref: "Workshop/Lorries"
+        Extension: (null)
+        OwnPool: (null)
+        Count: 1 to 1
+        Chance: 1
+        Required: False
+        Poses: True
+        Spacing: 0
+        Conditions: (null)
+        Placement: ScatterPlacement
+          Distance: 8 to 8
+          Yaw: (null)
+          FaceParent: False
   Conditions: (null)
   Owner: "SCRAP"
   Loot: (null)
@@ -922,6 +942,7 @@ Theme Workshop/Yard
     Count: 1 to 1
     Chance: 1
     Required: False
+    Poses: True
     Spacing: 0
     Conditions: (null)
     Placement: LinePlacement
@@ -941,6 +962,7 @@ Theme Workshop/Yard
         Count: 1 to 1
         Chance: 1
         Required: True
+        Poses: True
         Spacing: 0
         Conditions: (null)
         Placement: PinnedPlacement
@@ -958,6 +980,7 @@ Theme Workshop/Yard
         Count: 1 to 1
         Chance: 1
         Required: False
+        Poses: True
         Spacing: 0
         Conditions: (null)
         Placement: LinePlacement
