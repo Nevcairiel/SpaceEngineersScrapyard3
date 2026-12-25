@@ -9255,7 +9255,28 @@ trees counted before and after:
 The one left is in an Outpost that spawned alone, so nothing loaded its ground. The other 28
 clusters had loose pieces. Every sector they brought had its collision, and no tree was left.
 The good result goes with the example content: 384 of its 386 planned clusters have a loose piece.
-A theme with buildings only would keep its trees, so count again with the converted content.
+
+**With the converted content** (26 December 2026) far more clusters have no loose piece: 24 % by the
+weights of the themes. Up to 200 clusters for each of the 14 themes with buildings, 2800 in all,
+were planned, their ground was loaded by a plugin, and the trees counted. Nothing was spawned.
+
+| Clusters without a loose piece | Share of all clusters |
+| --- | --- |
+| All | 24 % |
+| With a tree in the box of a piece | 0.7 % |
+| With a tree in the box or the margin of a piece | 1.5 % |
+
+- They are of `Pipeline`, `Silo`, `WaterTower`, `WindTower` and `Watchtower`, and one of
+  `PowerLine`. It was one tree in one piece each time, most often a fence.
+- A building far from the loose pieces of its cluster can keep its tree too. 11 of the 498 pieces
+  that stood 100 m or more from the nearest loose one had a tree in their box. Whether their ground
+  gets loaded was not looked at.
+- **Hendrik decided to leave it.** Clearing once a player comes and the ground loads would by reading
+  leave the tree in sight of that player until a rejoin, with nothing to walk into. Loading the
+  ground at the spawn needs something loose set down there for it.
+- The run is `2026-12-25T23:11:27.6515454Z`, `Trees1` with its patch in the work folder
+  `SY-Phase12-Part3-Work`. `Loose1` has the share for all sites found.
+
 
 **Cost** of `Update()` on the dev server:
 
