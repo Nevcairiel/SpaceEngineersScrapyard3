@@ -213,8 +213,8 @@ The rebuild replaces MES with a purpose-built spawning engine. The reasons:
    - a plain pinned offset (without `OnGround`) that puts the child's pivot far outside its
      parent's footprint (warning: probably a wrong sign or a swapped axis). Far outside means
      further out than the parent's box, measured and overridden together, grown on every side
-     by its longest side. On a theme's slot it is reported only if that holds for every
-     structure the anchor can be.
+     by its longest side. It is reported only if that holds for every pose the parent can
+     lie in, and on a theme's slot for every structure the anchor can be.
 
    *Structures*
    - the prefab exists, its file can be read, it has at least one grid and at least one block

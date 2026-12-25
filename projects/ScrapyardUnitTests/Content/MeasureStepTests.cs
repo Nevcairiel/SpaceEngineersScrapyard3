@@ -520,5 +520,21 @@ namespace Scrapyard.UnitTests.Content
             Assert.Equal(warns ? 1 : 0, Log.Messages.Count(m => m.Text.Contains("far outside the anchor's structure")));
             Assert.Equal(warns ? 1 : 0, Log.Messages.Count);
         }
+
+        [Theory]
+        [InlineData("", 1)]
+        [InlineData("Poses=\"false\"", 0)]
+        public void AThemesPinIsNotHeldAgainstAnAnchorAsBuiltThatNeverStandsSo(string anchor, int warnings)
+        {
+            // The mast from above, always on its side: 12 m up is out of reach. As built it isn't.
+            Game.With(Building("Shed").Armor(0, 1, 0).Armor(0, 2, 0).Build());
+            Game.With(Loose("Cart").Build());
+
+            Load("<Structure Prefab=\"Cart\" /><Structure Prefab=\"Shed\"><Pose Roll=\"90\" /></Structure>"
+                + "<Theme Id=\"T\" Owner=\"SPRT\"><Anchor Ref=\"Shed\" " + anchor + " /><Slot Ref=\"Cart\"><Pinned><Offset x=\"0\" y=\"12\" z=\"0\" /></Pinned></Slot></Theme>");
+
+            Assert.Equal(warnings, Log.Messages.Count(m => m.Text.Contains("far outside the anchor's structure")));
+            Assert.Equal(warnings, Log.Messages.Count);
+        }
     }
 }
