@@ -78,7 +78,8 @@ XSD 1.0 allows some combinations the loader rejects.
 - A non-line anchor must never reach a pool with positive `NothingWeight`
   through entries with positive weight. The theme is rejected, or the
   offending entry is removed if a foreign pool extension introduced
-  that path. An anchor line forces a piece on its first draw only.
+  that path. A line forces a piece on its first draw only, as an anchor
+  and in a slot.
 - `ForceStatic="true"` requires an unambiguous large base grid after
   processing. An unknown block type or subtype warns and matches
   nothing. A missing or empty container definition removes its loot rule.
