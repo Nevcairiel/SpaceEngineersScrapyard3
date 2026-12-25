@@ -120,6 +120,8 @@ namespace Scrapyard.Tests
             // The last: it saves the world, and the pieces of the others are gone by then.
             if (request.Steps.Contains(ContentRequest.Rows))
                 cases.Add(new ContentRowsCase(request));
+            if (request.Steps.Contains(ContentRequest.Tour))
+                cases.Add(new ContentTourCase(request));
             return cases;
         }
     }

@@ -27,11 +27,13 @@ namespace Scrapyard.UnitTests.ContentChecks
             Assert.True(request.Wants("Anything"));
         }
 
-        [Fact]
-        public void RowsAreMadeOnlyWhenAskedFor()
+        [Theory]
+        [InlineData("rows")]
+        [InlineData("tour")]
+        public void AWorldToLookAtIsMadeOnlyWhenAskedFor(string step)
         {
-            Assert.DoesNotContain("rows", ContentRequest.Parse("Mod=Scrapyard").Steps);
-            Assert.Contains("rows", ContentRequest.Parse("Mod=Scrapyard\nSteps=load,rows").Steps);
+            Assert.DoesNotContain(step, ContentRequest.Parse("Mod=Scrapyard").Steps);
+            Assert.Contains(step, ContentRequest.Parse("Mod=Scrapyard\nSteps=load," + step).Steps);
         }
 
         [Fact]
@@ -64,6 +66,7 @@ namespace Scrapyard.UnitTests.ContentChecks
         [InlineData("Mod=A\nSteps=load,jump", "'jump'")]
         [InlineData("Mod=A\nSteps=", "''")]
         [InlineData("Mod=A\nOnly", "'Only'")]
+        [InlineData("Mod=A\nSteps=rows,tour", "both rows and tour")]
         public void RefusesWhatItCannotRead(string text, string why)
         {
             var refused = Assert.Throws<ArgumentException>(() => ContentRequest.Parse(text));

@@ -13,8 +13,8 @@ namespace Scrapyard.Tests.Content
 
         public const string Load = "load", Measure = "measure", Places = "places", Pieces = "pieces", Themes = "themes", Clusters = "clusters";
 
-        /// <summary>No check, so only a request that names it gets it.</summary>
-        public const string Rows = "rows";
+        /// <summary>No checks, so only a request that names one gets it. Each saves the world, so one request can't have both.</summary>
+        public const string Rows = "rows", Tour = "tour";
 
         private ContentRequest()
         {
@@ -68,10 +68,13 @@ namespace Scrapyard.Tests.Content
             var checks = new[] { Load, Measure, Places, Pieces, Themes, Clusters };
             foreach (string step in values.TryGetValue("Steps", out value) ? value.Split(',') : checks)
             {
-                if (step != Rows && Array.IndexOf(checks, step) < 0)
+                if (step != Rows && step != Tour && Array.IndexOf(checks, step) < 0)
                     throw new ArgumentException("the content request has a step that is not known: '" + step + "'");
                 request.Steps.Add(step);
             }
+
+            if (request.Steps.Contains(Rows) && request.Steps.Contains(Tour))
+                throw new ArgumentException("the content request has both rows and tour, and each needs a world of its own");
 
             return request;
         }

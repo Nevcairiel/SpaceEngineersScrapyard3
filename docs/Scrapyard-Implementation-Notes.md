@@ -8409,6 +8409,7 @@ player. It never needs the core mod, as the testing mod has the engine's scripts
 | `themes` | `Themes.txt` | Looks for a site for every theme, 1000 times, and counts what found room |
 | `clusters` | `Clusters.txt` | Spawns whole clusters of every theme, until each structure stood once |
 | `rows` | `Rows.txt` | No check, and only run when asked for. See below |
+| `tour` | `Tour.txt` | The same, with clusters of every theme. Not together with `rows` |
 
 - **What is spawned.** A structure with pinned slots is spawned once for every structure each of
   those slots can give, through nested pools too. The other slots get their first structure.
@@ -8475,6 +8476,16 @@ player. It never needs the core mod, as the testing mod has the engine's scripts
   buildings take their pools' structures by turns. The layout is tried at each of the 200 places
   until one takes them all, else the one that takes most is used. `Rows.txt` has what stands where.
   To play it, the player's character has to be put into the world, as a save of the server has none.
+- **A tour of the themes.** `-Steps tour` stands three clusters of every theme and saves the world into
+  the folder `Tour` in the same way. Each theme has a row, 500 m from cluster to cluster and from row to
+  row. A cluster looks up to 2 km around its place for the nearest spot where all that was rolled for it
+  has room and that is 20 m from the others, else it takes the one that drops least. So the tour shows the
+  themes at their best: how often something finds no room is what the step `themes` tells. The first
+  cluster of a theme has the seed 0. The other two take, of 500 seeds, the one that shows most slots
+  the theme has not shown yet, then one with another anchor. The place is the one of the 200 with the
+  least mean slope. `Tour.txt` has what stands where, and what found no room. A world's settings are
+  stored under its session name, so a copy needs a folder of that name for its `ScrapyardSettings.xml`
+  to be read.
 
 Run on 23 December 2026 on the example mod: 14 structures, 21 spawns in 2 groups of 15 s, the whole
 check 50 s. Dumpsters moved 0.03 to 0.05 m, trucks 0.03 to 0.50 m and harvesters 0.73 to 0.83 m, as

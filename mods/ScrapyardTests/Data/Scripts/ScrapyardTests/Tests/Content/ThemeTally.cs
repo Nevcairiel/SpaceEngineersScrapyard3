@@ -34,9 +34,9 @@ namespace Scrapyard.Tests.Content
             Theme = theme;
             Slots = new List<SlotTally>();
             if (theme.Anchor.Placement is LinePlacement)
-                _bySlot.Add(theme.Anchor, Tally("anchor " + Shown(theme.Anchor)));
-            for (int i = 0; i < theme.Slots.Count; i++)
-                _bySlot.Add(theme.Slots[i], Tally(Name(theme.Slots, i)));
+                _bySlot.Add(theme.Anchor, Tally(NameOf(theme, theme.Anchor, null)));
+            foreach (SlotDef slot in theme.Slots)
+                _bySlot.Add(slot, Tally(NameOf(theme, slot, null)));
         }
 
         public ThemeDef Theme { get; private set; }
@@ -53,6 +53,17 @@ namespace Scrapyard.Tests.Content
 
         /// <summary>The candidate sites that the jobs with a site looked at, all together.</summary>
         public long Candidates { get; set; }
+
+        /// <summary>What a slot is called in the files: see <see cref="SlotTally.Name"/>.</summary>
+        /// <param name="owner">The structure the slot belongs to. Not asked for the theme's own.</param>
+        public static string NameOf(ThemeDef theme, SlotDef slot, StructureDef owner)
+        {
+            string shown = ContentIds.IsGenerated(slot.Ref) ? "entries" : ContentIds.Shown(slot.Ref, theme.Mod);
+            if (slot == theme.Anchor)
+                return "anchor " + shown;
+            int index = theme.Slots.IndexOf(slot);
+            return "slot " + ((index < 0 ? owner.Slots.IndexOf(slot) : index) + 1) + " " + shown;
+        }
 
         /// <summary>A cluster that was rolled and not placed.</summary>
         public void Rolled(RolledCluster rolled)
@@ -114,7 +125,7 @@ namespace Scrapyard.Tests.Content
             if (_bySlot.TryGetValue(slot, out tally))
                 return tally;
 
-            string name = Name(owner.Slots, owner.Slots.IndexOf(slot));
+            string name = NameOf(Theme, slot, owner);
             tally = Slots.Find(other => other.Name == name) ?? Tally(name);
             _bySlot.Add(slot, tally);
             return tally;
@@ -125,16 +136,6 @@ namespace Scrapyard.Tests.Content
             var tally = new SlotTally { Name = name };
             Slots.Add(tally);
             return tally;
-        }
-
-        private string Name(List<SlotDef> slots, int index)
-        {
-            return "slot " + (index + 1) + " " + Shown(slots[index]);
-        }
-
-        private string Shown(SlotDef slot)
-        {
-            return ContentIds.IsGenerated(slot.Ref) ? "entries" : ContentIds.Shown(slot.Ref, Theme.Mod);
         }
     }
 }

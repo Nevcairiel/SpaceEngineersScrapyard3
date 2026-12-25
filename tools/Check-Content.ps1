@@ -22,12 +22,17 @@
                   stood once. Leaves them alone and writes what each piece did, as in pieces.
          rows     no check, and only run when asked for: stands every structure once, in rows
                   by the files they are defined in, and saves the world for someone to look at.
+         tour     no check, and only run when asked for: stands three clusters of every theme on
+                  the flattest of the places, far apart, and saves the world. The first is an
+                  ordinary one, and the others show the rare slots.
     4. Copies the files the steps wrote to the output folder: Messages.txt with everything the
        content load had to say, Measures.txt, Places.txt, Pieces.txt, Themes.txt,
-       Clusters.txt and Rows.txt. Then judges the warnings and what is over a limit against the accepted lines.
-    5. After the step rows, puts the saved world into the folder Rows in the output folder. It
-       lists ScrapyardCore and, under its manifest id, this mod in place of the testing mod.
-       A world that an earlier run left there is deleted at the start, whatever the steps are.
+       Clusters.txt, Rows.txt and Tour.txt. Then judges the warnings and what is over a limit
+       against the accepted lines.
+    5. After the step rows or tour, puts the saved world into the folder Rows or Tour in the
+       output folder. It lists ScrapyardCore and, under its manifest id, this mod in place of
+       the testing mod. A world that an earlier run left there is deleted at the start,
+       whatever the steps are.
 
     The mod's folder is only read, but for the game's prefab caches (*.sbcB5) in it, which are
     deleted. The link is removed at the end, whatever happened; one that a killed run left is
@@ -63,7 +68,8 @@
     and the measures are always those of the whole mod.
 
 .PARAMETER Steps
-    The steps to run, separated by commas. Default: all but rows.
+    The steps to run, separated by commas. Default: all but rows and tour, of which only one
+    can be run at a time.
 
 .PARAMETER Output
     Where the files go. Default: the folder "check" beside the mod's folder.
@@ -106,7 +112,10 @@ $allSteps = @{
     themes = @{ Case = 'content-themes'; File = 'Themes.txt' }
     clusters = @{ Case = 'content-clusters'; File = 'Clusters.txt' }
     rows = @{ Case = 'content-rows'; File = 'Rows.txt' }
+    tour = @{ Case = 'content-tour'; File = 'Tour.txt' }
 }
+# The steps that save the world for someone to look at, and the folder it goes into.
+$worldSteps = [ordered]@{ rows = 'Rows'; tour = 'Tour' }
 
 . (Join-Path $PSScriptRoot 'RunChecks.ps1')
 . (Join-Path $PSScriptRoot 'DevServer.ps1')
@@ -139,6 +148,7 @@ $stepNames = @('load') + @($Steps.Split(',') | ForEach-Object { $_.Trim().ToLowe
 foreach ($step in $stepNames) {
     if (-not $allSteps.ContainsKey($step)) { Exit-RunFailed "there is no step '$step'; the steps are $(($allSteps.Keys | Sort-Object) -join ', ')" }
 }
+if (@($worldSteps.Keys | Where-Object { $stepNames -contains $_ }).Count -gt 1) { Exit-RunFailed 'rows and tour each need a world of their own: run one of them at a time' }
 $onlyIds = @($Only.Split(',') | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 
 $acceptedLines = @()
@@ -174,10 +184,11 @@ foreach ($folder in $storage, $Output) {
         if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Force }
     }
 }
-$rowsWorld = Join-Path $Output 'Rows'
-if (Test-Path -LiteralPath $rowsWorld) {
-    if (-not (Test-Path -LiteralPath (Join-Path $rowsWorld 'Sandbox.sbc'))) { Exit-RunFailed "something that is no world is in the way of the one with the rows: $rowsWorld" }
-    Remove-Item -LiteralPath $rowsWorld -Recurse -Force
+foreach ($folder in $worldSteps.Values) {
+    $savedWorld = Join-Path $Output $folder
+    if (-not (Test-Path -LiteralPath $savedWorld)) { continue }
+    if (-not (Test-Path -LiteralPath (Join-Path $savedWorld 'Sandbox.sbc'))) { Exit-RunFailed "something that is no world is in the way of a saved one: $savedWorld" }
+    Remove-Item -LiteralPath $savedWorld -Recurse -Force
 }
 
 $serverMods = Join-Path $instance 'Mods'
@@ -226,7 +237,7 @@ foreach ($step in $stepNames) {
     if (-not (Test-Path -LiteralPath $path)) { $missing += $name; continue }
     Copy-Item -LiteralPath $path -Destination $Output -Force
     Write-Host "wrote $(Join-Path $Output $name)"
-    if ('measure', 'rows' -notcontains $step) { $found += [System.IO.File]::ReadAllLines($path) }
+    if ('measure', 'rows', 'tour' -notcontains $step) { $found += [System.IO.File]::ReadAllLines($path) }
 }
 $result = ''
 if (Test-Path -LiteralPath $resultFile) { $result = Read-FileFrom $resultFile 0 }
@@ -289,14 +300,16 @@ if (@($judged.Unused).Count -gt 0) {
     foreach ($line in $judged.Unused) { Write-Host "  $line" }
 }
 
-if ($stepNames -contains 'rows' -and $reports -ccontains 'PASS content-rows') {
-    Copy-Item -LiteralPath $world -Destination $rowsWorld -Recurse
+foreach ($step in $worldSteps.Keys) {
+    if ($stepNames -notcontains $step -or $reports -cnotcontains "PASS $($allSteps[$step].Case)") { continue }
+    $savedWorld = Join-Path $Output $worldSteps[$step]
+    Copy-Item -LiteralPath $world -Destination $savedWorld -Recurse
     foreach ($file in 'Sandbox_config.sbc', 'Sandbox.sbc') {
-        $path = Join-Path $rowsWorld $file
+        $path = Join-Path $savedWorld $file
         [System.IO.File]::WriteAllText($path, (Set-WorldMods ([System.IO.File]::ReadAllText($path)) 'ScrapyardCore', $modId))
     }
     Write-Host ''
-    Write-Host "wrote the world with the rows: $rowsWorld"
+    Write-Host "wrote the world of the step ${step}: $savedWorld"
 }
 
 if ($failed) { Exit-Failed }

@@ -33,6 +33,9 @@ namespace Scrapyard.Tests.Content
         /// <summary>What each piece did, once <see cref="Run"/> is through.</summary>
         public IList<PieceStanding> Stands { get; private set; }
 
+        /// <summary>The pieces that did not come into the world, each with why.</summary>
+        public List<string> Failures { get; } = new List<string>();
+
         /// <summary>The ticks until the last piece had come.</summary>
         public int SpawnTicks { get; private set; }
 
@@ -66,7 +69,13 @@ namespace Scrapyard.Tests.Content
         {
             int running = _plans.Count;
             foreach (ClusterPlan plan in _plans)
-                ScrapyardSession.Spawns.Spawn(plan, _founder, job => running--);
+                {
+                ScrapyardSession.Spawns.Spawn(plan, _founder, job =>
+                {
+                    running--;
+                    Failures.AddRange(job.Failures);
+                });
+            }
 
             while (running > 0)
             {
