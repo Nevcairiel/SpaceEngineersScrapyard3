@@ -7,18 +7,10 @@ Phases 11 and 11a are closed, see their [handoff](plans/2026-12-15-phase-11-hand
 
 ## Start here
 
-**State on 25 December 2026.** Phase 12 is under way. Its part 1 is done and
-[part 2](#phase-12-part-2) is built up to Hendrik's tour. Run `git status -sb` and `git log -6 --oneline` on
-`master`, here and in SY-Content.
+**State on 25 December 2026.** Phase 12 is under way. Its parts 1 and 2 are done: all 206 prefabs of
+the old mod stand as structures, and 17 themes put them together as places. Hendrik has flown past
+both. Run `git status -sb` and `git log -6 --oneline` on `master`, here and in SY-Content.
 
-- **Done.** Part 1 of Phase 12, the conversion: all 206 prefabs of the old mod stand as
-  structures, and Hendrik has flown past them. After it, a `Yaw` on a structure was changed to
-  turn the piece from the facing it has without it
-  ([plan](plans/2026-12-24-structure-yaw.md), [result](Scrapyard-Implementation-Notes.md#a-structures-yaw-24-december-2026)).
-- **Done since:** a pool entry that names a pool and has no `Weight` weighs what that pool's
-  entries weigh together, no longer 1
-  ([plan](plans/2026-12-24-pool-weight.md), [result](Scrapyard-Implementation-Notes.md#the-weight-of-a-pool-in-a-pool-24-december-2026)).
-  No odds changed.
 - **Builds.** The Unlisted test item has core `979c636`, the
   [closing build](Scrapyard-Implementation-Notes.md#phase-11-closing) of
   Phase 11. Later code is not uploaded. Since `979c636` a player
@@ -27,52 +19,51 @@ Phases 11 and 11a are closed, see their [handoff](plans/2026-12-15-phase-11-hand
 
 **What comes next, in this order:**
 
-1. **Part 2, the themes,** by its approved
-   [plan](https://github.com/Nevcairiel/SpaceEngineersScrapyard3Conversion/blob/master/docs/plans/2026-12-25-part-2-themes.md).
-   Tasks 1 to 8 are done and reviewed, and of task 9 its steps 1 to 4. **Next is Hendrik's tour:**
-   the world is `SY12 Themes` in their local saves, the sheet `Tour.md` in the work folder
-   `SY-Phase12-Part2-Work`. Then follow steps 5 to 8: the corrections, `docs/themes.md`, the reviews
-   of the whole part by Opus and Fable, and the closing documents.
-2. Part 3, the engine questions, after part 2. The conversion's design lists them.
+1. **[Part 3, the engine questions](#phase-12-part-3).** It has no plan yet. Write it, have it reviewed
+   and approved.
+2. The clean-up of doubled documentation, once Phase 12 closes.
 
 **Still open besides:** the [open player checks](#open-player-checks), most of which
 need a second player, and the [welder subtype](#before-public-release)
 before a public release.
 
-## Phase 12, part 2
+## Phase 12, part 3
 
-The plan has the tasks and everything decided for them. What follows holds for all of them.
+Each question ends in a decision by Hendrik with a recommendation, or in a small fix.
 
-- **Read first,** in the conversion's repository: the
+- **The questions** stand in the conversion's
   [design](https://github.com/Nevcairiel/SpaceEngineersScrapyard3Conversion/blob/master/docs/2026-12-23-conversion-design.md)
-  (*Part 2: the themes*, *How it is checked*), then
-  [what the check found](https://github.com/Nevcairiel/SpaceEngineersScrapyard3Conversion/blob/master/docs/pieces.md)
-  (*For part 2*).
-- **What Hendrik wants of the themes.** A balance between a faithful conversion and the new ways to
-  compose a site, with little for them to adjust by hand. The chances follow what the old mod
-  meant, not what it did. No prefab is edited. The XML explains its choices in comments, as
-  a complete example for later work.
-- **The XML is the source now.** Edit `Content` by hand. `tools/convert.py` is kept for
+  (*Part 3: the engine questions*), in what the check found about
+  [the themes](https://github.com/Nevcairiel/SpaceEngineersScrapyard3Conversion/blob/master/docs/themes.md) and
+  [the pieces](https://github.com/Nevcairiel/SpaceEngineersScrapyard3Conversion/blob/master/docs/pieces.md)
+  (*For part 3* in each), and in the [roadmap](plans/2026-12-09-roadmap.md) under *Phase 12*.
+- **Poses, and slots with several yaws:** Hendrik chose how they work, see the
+  [design](plans/2026-12-25-poses-design.md). They were proposed to Hendrik as the first thing to build,
+  as the other questions need measuring first.
+- **Put off to this part by Hendrik:** whether a line with an `Offset` goes on when its first piece
+  finds no room.
+
+What holds for all work on the content:
+
+- No prefab is edited. The chances follow what the old mod meant, and the XML explains its choices in
+  comments, as a complete example for later work.
+- **The XML is the source.** Edit `Content` by hand. `tools/convert.py` is kept for
   reference and would overwrite that.
-- **A pool in a pool** weighs what is in it, unless it has a `Weight`. Pools that are to be equally
-  common need `Weight="1"` each.
 - **Set a `Yaw` before the slots.** Slots, `Pivot` and `Footprint` are read in the piece's frame after
   its `Yaw`. Changing the `Yaw` later moves them against the blocks.
-- **For part 3,** collect figures on the way: steps between pieces of track, jobs without a site and
-  power lines that lose their pylons. They stand in `docs/themes.md` there. Hendrik decides with them whether the engine changes. Bring
-  a clearly bad result to them at once.
 
-**Checks.** `tools/Check-Content.ps1` takes about 9 minutes for the whole mod. With `-Only` and
+**Checks.** `tools/Check-Content.ps1` takes about 13 minutes for the whole mod. With `-Only` and
 ids without the mod's prefix it takes one for a few pieces. The content is loose
 wrecks, so a run can show a new one that rolls or tips. Find the cause before accepting it. If
 only `accepted.txt` has changed, judge the results of the last run again instead of repeating it.
 
-- The last results are in `check/2026-12-24-pool-weight` of SY-Content, which git ignores: the
-  content check and the suite, both passed. Compare the first run of part 2 with them.
-- `tools/compare_measures.py` compares the script's measures with those of the engine.
+- The last results are in the work folder `SY-Phase12-Part2-Work`: `Whole18` of the content check and
+  `Suite6` of the suite. Compare the first run of part 3 with them.
+- `tools/compare_measures.py` and `tools/compare_themes.py` hold a run against the scripts' own figures.
 
 **In Hendrik's game folder** is the junction `Mods\Scrapyard` to `Content` in SY-Content. Of the
-test saves only **SY11 Project Review Local** is left.
+test saves **SY11 Project Review Local** and **SY12 Themes** are left. The second is the first tour, with
+the vehicles as they were before it.
 
 ## Open player checks
 
