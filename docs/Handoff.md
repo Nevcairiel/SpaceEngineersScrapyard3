@@ -7,7 +7,7 @@ Phases 11 and 11a are closed, see their [handoff](plans/2026-12-15-phase-11-hand
 
 ## Start here
 
-**State at the end of 24 December 2026.** Phase 12 is under way. Its part 1 is done and
+**State on 25 December 2026.** Phase 12 is under way. Its part 1 is done and
 [part 2](#phase-12-part-2) comes next. Run `git status -sb` and `git log -6 --oneline` on
 `master`, here and in SY-Content.
 
@@ -28,8 +28,9 @@ Phases 11 and 11a are closed, see their [handoff](plans/2026-12-15-phase-11-hand
 
 **What comes next, in this order:**
 
-1. **The plan of part 2, the themes.** Nothing of it is written yet. [Below](#phase-12-part-2) is
-   what it starts from.
+1. **Part 2, the themes,** by its approved
+   [plan](https://github.com/Nevcairiel/SpaceEngineersScrapyard3Conversion/blob/master/docs/plans/2026-12-25-part-2-themes.md).
+   Its task 1 comes first: measure lines in the content check and try how track joins.
 2. Part 3, the engine questions, after part 2. The conversion's design lists them.
 
 **Still open besides:** the [open player checks](#open-player-checks), most of which
@@ -38,16 +39,13 @@ before a public release.
 
 ## Phase 12, part 2
 
-Write the plan in `docs/plans` of SY-Content. Opus reviews it, then Fable once, then
-Hendrik approves it.
+The plan has the tasks and everything decided for them. What follows holds for all of them.
 
 - **Read first,** in the conversion's repository: the
   [design](https://github.com/Nevcairiel/SpaceEngineersScrapyard3Conversion/blob/master/docs/2026-12-23-conversion-design.md)
   (*Part 2: the themes*, *How it is checked*), then
   [what the check found](https://github.com/Nevcairiel/SpaceEngineersScrapyard3Conversion/blob/master/docs/pieces.md)
-  (*For part 2*). The
-  [plan of part 1](https://github.com/Nevcairiel/SpaceEngineersScrapyard3Conversion/blob/master/docs/plans/2026-12-23-part-1-pieces.md)
-  shows the form.
+  (*For part 2*).
 - **What Hendrik wants of the themes.** A balance between a faithful conversion and the new ways to
   compose a site, with little for them to adjust by hand. The chances follow what the old mod
   meant, not what it did. No prefab is edited. The XML explains its choices in comments, as
@@ -58,8 +56,7 @@ Hendrik approves it.
 - **The first task** tries in the game how pieces of track join on steps. The engine stays as it is
   there: Hendrik chose steps and gaps over an extension of lines.
 - **The XML is the source now.** Edit `Content` by hand. `tools/convert.py` is kept for
-  reference and would overwrite that. One of its tests holds the files to what it writes, so
-  the plan must say what becomes of it.
+  reference and would overwrite that.
 - **A pool in a pool** weighs what is in it, unless it has a `Weight`. Pools that are to be equally
   common need `Weight="1"` each.
 - **Set a `Yaw` before the slots.** Slots, `Pivot` and `Footprint` are read in the piece's frame after
@@ -67,6 +64,9 @@ Hendrik approves it.
 - **Rail Bridge 1A and 1B** need a `Pivot`, and the 24 lines "no themes yet" come out of
   `tools/accepted.txt`.
 - **At its end** Hendrik makes a tour of every theme.
+- **For part 3,** collect figures on the way: steps between pieces of track, jobs without a site and
+  power lines that lose their pylons. Hendrik decides with them whether the engine changes. Bring
+  a clearly bad result to them at once.
 
 **Checks.** `tools/Check-Content.ps1` takes about 9 minutes for the whole mod. With `-Only` and
 ids without the mod's prefix it takes one for a few pieces. The content is loose
