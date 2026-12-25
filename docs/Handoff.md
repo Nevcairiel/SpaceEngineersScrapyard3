@@ -20,8 +20,8 @@ both. Run `git status -sb` and `git log -6 --oneline` on `master`, here and in S
 
 **What comes next, in this order:**
 
-1. **[The questions of part 3](#phase-12-part-3).** They have no plan yet. Most need measuring first:
-   how long planning takes and how often a job finds no site come next.
+1. **[The questions of part 3](#phase-12-part-3).** They have no plan yet. Most need measuring first.
+   Whether anything breaks without spawn protection comes next.
 2. The clean-up of doubled documentation, once Phase 12 closes.
 
 **Still open besides:** the [open player checks](#open-player-checks), most of which

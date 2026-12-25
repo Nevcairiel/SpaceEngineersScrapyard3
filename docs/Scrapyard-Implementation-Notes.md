@@ -938,10 +938,16 @@ of the three.
   - `CubeGrids` parses on the calling thread without a lock. A file that fails to load throws
     (`NullReferenceException`); a prefab without grids returns null from `CubeGrids`.
   - After `Unload()`, `Initialized` is false and `CubeGrids` reads the file again.
-  - **Not settled:** whether `Unload()` gives the memory back. A mod can't ask (`System.GC` is
-    not on the whitelist), and from outside the server's memory moved by 2 MB at the read and
-    not at all at the unload: 17 prefabs fit into what the process had already reserved.
-    It needs a run with the full prefab set.
+  - **`Unload()` gives the memory back** (25 December 2026, the 206 prefabs of the converted content
+    on the dev server, run `2026-12-25T22:42:30.2706010Z`, asked from the
+    test host, as a mod has no `System.GC`). With all of them
+    loaded the managed heap grew from 181.2 to 207.5 MB, and after `Unload()` it was back at
+    181.2 MB, four times in a row. Reading and dropping each ten more times left it there. So the
+    prefabs take 26 MB, about half their 50 MB of XML. The process itself moved between 728 and 775 MB.
+    Reading one from its binary copy took 0.26 ms at the median, 1.7 ms at the 95th percentile and
+    13.5 ms at most. The whole content load took 17.5 s, with the binary copies deleted before it.
+    No prefab was still loaded after it. The patch and the figures are `Memory1` in the work folder
+    `SY-Phase12-Part3-Work`.
   - Reading a prefab on a background thread: the game's own `SpawnPrefab` does it
     (`CreateGridsFromPrefab` runs inside `Parallel.Start`), and the engine has done it in
     every spawn since phase 6 without trouble (*Placeholder prefabs*, below).
@@ -5607,7 +5613,7 @@ additional checks.
   small crash. Outcome decides whether the design's rule for a fully dynamic piece (§4.2
   *Ground height*: its bottom clears the highest ground under it, with no clearance) stays
   automatic or becomes an authoring value.
-- Freeing prefabs after load actually releases memory (see *Creating grids*).
+- ~~Freeing prefabs after load actually releases memory.~~ It does (*Creating grids*).
 - Converted content: a converted prefab stands at the same height and orientation as the old MES
   spawn did (checks the conversion, not the engine).
 - ~~Spawn protection prevents settling damage and splits on slopes.~~ Not built; the case
@@ -9094,7 +9100,8 @@ place that failed. MES simply tries more places than we do.
    has 37 % of the sites, against 35 % with 96 alone and 39 % today. Hendrik decided on 23 December
    2026 to leave it: the next attempt draws a new theme anyway.
 4. A higher `MaxHeightVariation` for wide buildings is a choice of their content, to look at in
-   Phase 12 with the converted buildings.
+   Phase 12 with the converted buildings. It stays at 2 m
+   ([measured](#planning-time-and-sites-with-the-converted-content-25-december-2026)).
 
 A job that fails costs the player 75 s with the shipped settings: `RetryDelayTicks` is a minute,
 and the next evaluation after it comes 15 s later. So all of this is a matter of polish. Not
@@ -9328,3 +9335,49 @@ Until then it weighed 1, and the conversion had three sums worked out by hand.
 | Content check of the conversion (`d9f5052`) | Passed | `2026-12-24T08:47:14.8720330Z` |
 
 Opus and then Fable reviewed the whole plan. Neither had a finding.
+
+### Planning time and sites with the converted content (25 December 2026)
+
+Measured to decide whether planning needs a thread of its own or a cheap look at the ground first,
+and whether wide buildings may stand on rougher ground. Hendrik decided to change none of it.
+
+The step `themes` of the content check ran on the dev server with its jobs changed: 1000 for each of
+the 17 themes, five at each of 200 places, with the shipped 96 candidates and 500 samples a tick, and
+a clock around each step. The test world's EarthLike, a player who stands still, nothing else built.
+
+**Planning time,** on the game thread:
+
+| | Median | 99 % at most | Most |
+| --- | --- | --- | --- |
+| A job's longest step | 0.18 ms | 0.65 ms | 4.2 ms |
+
+- **A whole job** takes 0.38 ms on average, 2.0 ms at the 99th percentile and 4.3 ms at most, in
+  2.2 ticks on average and 13 at most. The heaviest themes average 0.87 ms (`Industrial`) and
+  0.83 ms (`Warehouse`).
+- **First use.** The first job after the start took 39 ms, the second 13 ms and the fourth 4 ms. The
+  others stayed at 1.8 ms or less. It is probably the game compiling the code at its first use. That
+  is once for each start of the server, whatever the content.
+- **So neither is built.** A thread would save well under a millisecond in most ticks. It would need
+  rules for cancelling, for exceptions and for checking the site again. The cheap look saves samples and
+  finds nothing more (*Finding a site*).
+
+**Sites.** Of the 17,000 jobs 626 found none, always for the ground. With the weights of the themes that
+is 3.3 % of the director's jobs. The next attempt comes after about 75 s and draws a new theme. This
+is how many of 1000 jobs found a site when every structure with a `MaxHeightVariation` of 2 m, 100 of
+them, was given another:
+
+| Theme | 2 m, as shipped | 2.5 m | 3 m | 4 m |
+| --- | --- | --- | --- | --- |
+| `Warehouse` | 814 | 847 | 882 | 922 |
+| `Hangar` | 815 | 848 | 888 | 930 |
+| `ServiceStation` | 916 | 945 | 966 | 990 |
+| All 17 themes, of 17,000 | 16,374 | 16,524 | 16,642 | 16,763 |
+
+- **2 m is what these buildings can take.** Their floor is 2.5 m over their bottom, and the bottom is
+  set at least 0.5 m under the lowest ground (`StaticBurial`). With more the ground can come through
+  the floor. 2.5 m would need them not to be sunk at all, for 3 to 4 more sites in 100.
+- **If they are too rare in play,** give their themes more weight. For rougher ground the prefabs need a
+  deeper foundation.
+
+The run is `2026-12-25T22:37:52.3429396Z` on `3a3407d` with SY-Content at `f107bfd`. The patch and
+the figures of every job are `Planning1` in the work folder `SY-Phase12-Part3-Work`.

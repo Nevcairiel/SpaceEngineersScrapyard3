@@ -1638,8 +1638,8 @@ always together. A cluster appears over a few ticks.
   who is using each prefab file. A file is freed only when nobody is using it, so two fences
   from the same prefab, or two jobs at once, can't free it under each other. The loader
   frees only what it made the game load.
-- **Builder test:** check whether freeing a prefab actually releases its memory. If it doesn't,
-  the freeing is wasted effort and is dropped.
+- **Freeing gives the memory back,** all 26 MB of the 206 prefabs of the converted content (notes,
+  *Creating grids*).
 
 **Dynamic pieces far from players.** Out at spawn distance the planet may not have built
 collision for the terrain yet, so a dynamic piece added at ground level could sink into it. The
