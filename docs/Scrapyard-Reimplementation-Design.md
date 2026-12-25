@@ -1779,8 +1779,8 @@ Once a piece's grids are in the scene:
      something it breaks on later.
 
    A truck that broke in phase 8 stood on a tree (phase 11a). Trees are cleared now (§6.1).
-   Whether spawn protection comes back is decided with the old mod's full content, in the
-   conversion (roadmap). A split while settling ends that grid's tracking like any other split (§8).
+   With the converted content 8 of 7735 pieces lost blocks that protection might have saved, all of
+   them wrecks, so Hendrik decided on 25 December 2026 to leave it out. A split while settling ends that grid's tracking like any other split (§8).
 
 ## 8. Cluster records
 

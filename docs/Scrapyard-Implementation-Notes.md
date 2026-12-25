@@ -563,8 +563,19 @@ trading stations in `MyStationCellGenerator` use the same option).
 **Not built.** Phase 6 spawns every grid with block damage on (`PieceBuilder.Reset` sets
 `DestructibleBlocks = true` and `Immune = false`, whatever the prefab's file says). The
 reasons are the measurements below and those of *Clusters through the spawn runner*: no
-piece of the example content lost a block while settling. Whether protection is needed for
-the old mod's content is open (roadmap).
+piece of the example content lost a block while settling.
+
+**The converted content does not need it either** (decided by Hendrik on 25 December 2026). In the
+last four whole content checks, `Whole1` to `Whole3` and `Line1` in the work folder
+`SY-Phase12-Part3-Work`, 7735 pieces were spawned and watched for 15 s, and 253 lost blocks:
+
+- 221 one panel that only a marker block held, and 24 (Warehouse #03a to #03c) one block, as their
+  loose shelves are built into the floor. Both every time, and protection would not help.
+- 8 lost blocks as they tipped over, fell or were pushed: Rusty Beeriev Plane 01 (3 of 12, 8 of 1863
+  blocks at most) and 03 (1 of 12), Excavator #02 (2 of 16), Tower Crane #01 (1 of 8) and Rail
+  Ballast 2C (1 of 11, 26 of 1746 blocks).
+
+How it could be built:
 
 - Builder field `MyObjectBuilder_CubeGrid.DestructibleBlocks = false` at creation; later set
   `((MyCubeGrid)grid).DestructibleBlocks = true`. The property is a synced value
