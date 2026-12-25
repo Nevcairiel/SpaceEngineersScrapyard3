@@ -14,16 +14,15 @@ both. Run `git status -sb` and `git log -6 --oneline` on `master`, here and in S
 - **Builds.** The Unlisted test item has core `979c636`, the
   [closing build](Scrapyard-Implementation-Notes.md#phase-11-closing) of
   Phase 11. Later code is not uploaded. Since `979c636` a player
-  can notice two changes: the new default of 96 candidates, and that trees are
-  cleared. For an author, `Yaw` on a structure and the weight of a pool in a pool have changed, and
+  can notice three changes: the new default of 96 candidates, that trees are
+  cleared, and that a line by `Offset` goes on without its first piece. For an author, `Yaw` on a structure and the weight of a pool in a pool have changed, and
   `<Pose>`, `Poses` and several numbers in `Yaw` are new.
 
 **What comes next, in this order:**
 
-1. **[A line goes on without its first piece](plans/2026-12-25-line-goes-on.md),** the second piece of
-   [part 3](#phase-12-part-3). The plan is approved.
-2. **[The other questions of part 3](#phase-12-part-3).** They have no plan yet.
-3. The clean-up of doubled documentation, once Phase 12 closes.
+1. **[The questions of part 3](#phase-12-part-3).** They have no plan yet. Most need measuring first:
+   how long planning takes and how often a job finds no site come next.
+2. The clean-up of doubled documentation, once Phase 12 closes.
 
 **Still open besides:** the [open player checks](#open-player-checks), most of which
 need a second player, and the [welder subtype](#before-public-release)
@@ -56,8 +55,8 @@ ids without the mod's prefix it takes one for a few pieces. The content is loose
 wrecks, so a run can show a new one that rolls or tips. Find the cause before accepting it. If
 only `accepted.txt` has changed, judge the results of the last run again instead of repeating it.
 
-- The last results are in the work folder `SY-Phase12-Part3-Work`: `Whole3` of the content check and the
-  three folders `Suite1` of the suite. Compare the next run with them.
+- The last results are in the work folder `SY-Phase12-Part3-Work`: `Line1` of the content check
+  (`Whole3` has the measures too) and `Suite2` of the suite. Compare the next run with them.
 - `tools/compare_measures.py` and `tools/compare_themes.py` hold a run against the scripts' own figures.
 
 **In Hendrik's game folder** is the junction `Mods\Scrapyard` to `Content` in SY-Content. Of the

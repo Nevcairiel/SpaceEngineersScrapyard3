@@ -1,8 +1,8 @@
 # A line goes on without its first piece: Implementation Plan
 
 **25 December 2026 · Direction chosen by Hendrik, second piece of Phase 12, part 3.
-Reviewed by Opus and Fable, approved by Hendrik on 25 December 2026.**
-Opus implements it (superpowers:executing-plans); reviews follow [CLAUDE.md](../../CLAUDE.md#reviews).
+Reviewed by Opus and Fable, approved by Hendrik and built on 25 December 2026.**
+See the [results](#results).
 
 **Goal:** A line that starts at an `Offset` is no longer dropped whole when its first piece finds no
 room. Its later pieces are tried at the places they would have had.
@@ -144,3 +144,22 @@ XML that say what a line does
 
 An Opus review of both tasks together, the closing Fable review, then one `docs` commit: results, status,
 roadmap and handoff.
+
+## Results
+
+**25 December 2026.** Both tasks are built: here `fad427a`, `7576098` and `38222c5`, and in SY-Content `afba50d`
+and `f107bfd`.
+
+- **Unit tests:** 5,661 pass, and 105 Python tests in SY-Content.
+- **In-game suite:** 52 of 52 at the origin (`2026-12-25T21:48:35`), on `fad427a`. After that only the
+  plan checker and unit tests changed.
+- **Content check** (`2026-12-25T21:49:16`): the run ended with `RESULT: failed`, with two findings that were not
+  accepted. A Flatliner leans by 15.3° where 15° is the limit, and a helicopter tipped over where it had stood
+  still in two earlier runs. Both are loose wrecks, and accepted with their reasons. Judged again, the same
+  results have no finding that isn't accepted.
+- **What came of it:** no track and no pipe is left out untried any more. In 1000 jobs of each theme 421 of 966
+  pieces of track stood instead of 384, and 1950 of 2996 pipes instead of 1872. That is a tenth and a
+  twenty-fifth more, less than the 23 untried pieces of 41 promised: where the ground is too uneven for the first
+  piece, it mostly is for the next ones too. Only Trains and Pipeline changed.
+- **Reviews:** Opus and Fable found nothing critical or major. Their small points were corrected, among them a gap
+  in the plan checker, which didn't notice a line that is split.
