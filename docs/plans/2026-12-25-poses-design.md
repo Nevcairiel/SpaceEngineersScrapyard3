@@ -149,7 +149,7 @@ Hendrik decides about the rest of these when it is built.
 ## Left to the plan
 
 - **How a pose is carried from the roll to the plan.** The planner and the
-  spawner take the measured shape from the structure in 77 places. Either
+  spawner take the measured shape from the structure in some 24 places. Either
   each pose is a structure definition of its own with the same id, which
   leaves those places alone but breaks tests that compare definitions, or
   the piece carries its pose.
