@@ -19,9 +19,10 @@ both. Run `git status -sb` and `git log -6 --oneline` on `master`, here and in S
 
 **What comes next, in this order:**
 
-1. **[Part 3, the engine questions](#phase-12-part-3).** It has no plan yet. Write it, have it reviewed
-   and approved.
-2. The clean-up of doubled documentation, once Phase 12 closes.
+1. **[Poses, and slots with several yaws](plans/2026-12-25-poses.md),** the first piece of
+   [part 3](#phase-12-part-3). The plan is approved. Build it task by task.
+2. **[The other questions of part 3](#phase-12-part-3).** They have no plan yet.
+3. The clean-up of doubled documentation, once Phase 12 closes.
 
 **Still open besides:** the [open player checks](#open-player-checks), most of which
 need a second player, and the [welder subtype](#before-public-release)
@@ -37,9 +38,10 @@ Each question ends in a decision by Hendrik with a recommendation, or in a small
   [the themes](https://github.com/Nevcairiel/SpaceEngineersScrapyard3Conversion/blob/master/docs/themes.md) and
   [the pieces](https://github.com/Nevcairiel/SpaceEngineersScrapyard3Conversion/blob/master/docs/pieces.md)
   (*For part 3* in each), and in the [roadmap](plans/2026-12-09-roadmap.md) under *Phase 12*.
-- **Poses, and slots with several yaws:** Hendrik chose how they work, see the
-  [design](plans/2026-12-25-poses-design.md). They were proposed to Hendrik as the first thing to build,
-  as the other questions need measuring first.
+- **Poses, and slots with several yaws** come first, as the other questions need measuring. Hendrik
+  chose how they work, see the [design](plans/2026-12-25-poses-design.md). Two decisions are left for
+  the plan's Task 6: how often a Flatliner tips, and whether hangars and service stations take vehicles
+  as built only.
 - **Put off to this part by Hendrik:** whether a line with an `Offset` goes on when its first piece
   finds no room.
 
