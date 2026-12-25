@@ -182,6 +182,25 @@ namespace Scrapyard.UnitTests.ContentChecks
         }
 
         [Fact]
+        public void AThemeThatNeverGivesItHereIsPassedOver()
+        {
+            // The first names the shed for another planet, the second by a chance of 0, and the third gives it.
+            SlotDef moon = PlanContent.Slot("Shed", PlanContent.Scatter(20, 30));
+            moon.Conditions = PlanContent.Only("Moon");
+            Content.Theme("Farm", PlanContent.Slot("Barn"), moon);
+            SlotDef never = PlanContent.Slot("Shed", PlanContent.Scatter(20, 30));
+            never.Chance = 0;
+            Content.Theme("Mill", PlanContent.Slot("Silo"), never);
+            SlotDef rare = PlanContent.Slot("Shed", PlanContent.Scatter(20, 30));
+            rare.Chance = 0.05f;
+            ThemeDef tower = Content.Theme("Tower", PlanContent.Slot("Silo"), rare);
+
+            ClusterCover cover = Cover();
+            Assert.Equal("Tower " + SeedsWith(tower, "Shed", 1)[0], All(cover).Last());
+            Assert.Empty(cover.Never);
+        }
+
+        [Fact]
         public void AThemeWithoutAWeightIsLeftOut()
         {
             Content.Theme("Farm", PlanContent.Slot("Barn")).Weight = 0;

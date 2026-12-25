@@ -8,7 +8,7 @@ namespace Scrapyard.Tests.Content
     /// <summary>Works out which clusters show every theme, and every structure at least once.</summary>
     /// <remarks>
     /// First come three clusters of each theme. Then, for each structure that has not stood
-    /// by then, the next seed that rolls it in the first theme that can give it. Each cluster
+    /// by then, the next seed that rolls it, in the first theme that has one. Each cluster
     /// is worked out from what stood before it, so <see cref="Stood"/> has to be told of one
     /// before the next is asked for.
     /// </remarks>
@@ -26,7 +26,7 @@ namespace Scrapyard.Tests.Content
         private readonly Dictionary<ThemeDef, HashSet<StructureDef>> _given = new Dictionary<ThemeDef, HashSet<StructureDef>>();
         private readonly HashSet<StructureDef> _stood = new HashSet<StructureDef>();
         private readonly HashSet<string> _made = new HashSet<string>();
-        private int _first, _structure, _seed = OfEachTheme, _tries;
+        private int _first, _structure, _theme, _seed = OfEachTheme, _tries;
 
         /// <param name="structures">Those that are to stand.</param>
         public ClusterCover(ContentRegistry registry, IList<ThemeDef> themes, IList<StructureDef> structures, PlanetInfo planet)
@@ -76,18 +76,28 @@ namespace Scrapyard.Tests.Content
                     return Made(theme, seed);
             }
 
-            for (; _structure < _structures.Count; _structure++, _seed = OfEachTheme, _tries = 0)
+            for (; _structure < _structures.Count; _structure++, _theme = 0, _seed = OfEachTheme, _tries = 0)
             {
                 StructureDef wanted = _structures[_structure];
-                theme = _stood.Contains(wanted) ? null : FirstThatGives(wanted);
-                while (theme != null && _tries < MostTries && _seed < OfEachTheme + MostSeeds)
+                if (_stood.Contains(wanted))
+                    continue;
+
+                // A theme can name it where it never comes, as in a slot for another planet: the next one is asked then.
+                for (; _theme < _themes.Count && _tries < MostTries; _theme++, _seed = OfEachTheme)
                 {
-                    seed = _seed++;
-                    if (_made.Contains(NameOf(theme, seed)) || !Has(Roll(theme, seed), wanted))
+                    theme = _themes[_theme];
+                    if (!_given[theme].Contains(wanted) || Roll(theme, 0) == null)
                         continue;
 
-                    _tries++;
-                    return Made(theme, seed);
+                    while (_tries < MostTries && _seed < OfEachTheme + MostSeeds)
+                    {
+                        seed = _seed++;
+                        if (_made.Contains(NameOf(theme, seed)) || !Has(Roll(theme, seed), wanted))
+                            continue;
+
+                        _tries++;
+                        return Made(theme, seed);
+                    }
                 }
             }
 
@@ -155,18 +165,6 @@ namespace Scrapyard.Tests.Content
         private RolledCluster Roll(ThemeDef theme, int seed)
         {
             return theme.Weight > 0 ? ClusterRoll.Roll(_registry, theme, _planet, seed) : null;
-        }
-
-        // Null: no theme gives it on this planet.
-        private ThemeDef FirstThatGives(StructureDef structure)
-        {
-            foreach (ThemeDef theme in _themes)
-            {
-                if (_given[theme].Contains(structure) && Roll(theme, 0) != null)
-                    return theme;
-            }
-
-            return null;
         }
     }
 }
