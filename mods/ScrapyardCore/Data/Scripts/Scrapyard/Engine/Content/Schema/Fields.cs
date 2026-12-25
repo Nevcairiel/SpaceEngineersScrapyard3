@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Globalization;
 using Scrapyard.Engine.Content.Definitions;
 
@@ -87,6 +88,13 @@ namespace Scrapyard.Engine.Content.Schema
         public static readonly Field<float> Chance = Number("Chance", ContentRules.Probability, ContentDefaults.Chance);
         public static readonly Field<float?> Fraction = Candidate(Number("Fraction", ContentRules.Probability));
         public static readonly Field<float> Yaw = Number("Yaw", ContentRules.Angle);
+        public static readonly Field<List<float>> Yaws = new Field<List<float>>("Yaw", ContentRules.Angles,
+            "one or more numbers from -360 to 360, with spaces between them",
+            (string raw, out List<float> value, out string reason) =>
+            {
+                reason = null;
+                return ValueParser.Floats(raw, ContentRules.Angles, out value);
+            });
         public static readonly Field<float> Roll = Number("Roll", ContentRules.Angle);
         public static readonly Field<float> Pitch = Number("Pitch", ContentRules.Angle);
         public static readonly Field<float> PoseYaw = Number("Yaw", ContentRules.Angle);

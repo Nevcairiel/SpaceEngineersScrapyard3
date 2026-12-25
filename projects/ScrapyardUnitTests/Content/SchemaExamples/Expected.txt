@@ -438,6 +438,7 @@ Structure Workshop/Station
         Placement: ScatterPlacement
           Distance: 6 to 6
           Yaw: 45
+          Yaws: (null)
           FaceParent: False
   Poses: (none)
   Pose: (null)
@@ -917,6 +918,7 @@ Theme Workshop/Wrecks
         Placement: ScatterPlacement
           Distance: 8 to 8
           Yaw: (null)
+          Yaws: (null)
           FaceParent: False
   Conditions: (null)
   Owner: "SCRAP"
@@ -971,6 +973,7 @@ Theme Workshop/Yard
           Up: (null)
           OnGround: True
           Yaw: 0
+          Yaws: (null)
     - SlotDef
         Mod: "Workshop"
         File: "Scrapyard/Manifest.xml"

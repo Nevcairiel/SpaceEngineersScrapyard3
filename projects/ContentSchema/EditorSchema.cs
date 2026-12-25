@@ -138,6 +138,7 @@ namespace Scrapyard.Authoring
                     // Avoid the finite decimal precision of some XSD processors.
                     pattern = "[+-]?" + number;
                     break;
+                case ValueKind.Numbers: pattern = "[+-]?" + number + "( +[+-]?" + number + ")*"; break;
                 case ValueKind.Atmosphere:
                     const string space = "[\\s\\p{Z}\u0085]*";
                     pattern = space + "(" + string.Join("|", v.Choices) + ")" + space;

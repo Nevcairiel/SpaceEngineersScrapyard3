@@ -427,6 +427,7 @@ Structure Complete/Hangar
           Up: (0, 1, 0)
           OnGround: False
           Yaw: 0
+          Yaws: (null)
     - SlotDef
         Mod: "Complete"
         File: "Scrapyard/Manifest.xml"
@@ -442,6 +443,9 @@ Structure Complete/Hangar
         Placement: ScatterPlacement
           Distance: 5 to 10
           Yaw: 45
+          Yaws:
+            - 45
+            - 225
           FaceParent: False
     - SlotDef
         Mod: "Complete"
@@ -462,6 +466,7 @@ Structure Complete/Hangar
         Placement: ScatterPlacement
           Distance: 15 to 30
           Yaw: (null)
+          Yaws: (null)
           FaceParent: True
   Poses: (none)
   Pose: (null)
@@ -1007,6 +1012,10 @@ Theme Complete/Farm
           Up: (null)
           OnGround: True
           Yaw: 90
+          Yaws:
+            - 90
+            - 180
+            - 270
     - SlotDef
         Mod: "Complete"
         File: "Scrapyard/Manifest.xml"
@@ -1041,6 +1050,7 @@ Theme Complete/Farm
         Placement: ScatterPlacement
           Distance: 12 to 12
           Yaw: (null)
+          Yaws: (null)
           FaceParent: False
     - SlotDef
         Mod: "CompleteAddOn"
@@ -1057,6 +1067,7 @@ Theme Complete/Farm
         Placement: ScatterPlacement
           Distance: 40 to 40
           Yaw: (null)
+          Yaws: (null)
           FaceParent: False
   Conditions: ConditionSet
     Atmosphere: Any

@@ -71,8 +71,10 @@ namespace Scrapyard.UnitTests.Content
             Assert.Same(Fields.Count, Binding("Rule", "Datapads", "Count"));
             Assert.Same(Fields.SlotChance, Binding("Entry", "Slot", "Chance"));
             Assert.Same(Fields.Chance, Binding("Rule", "Datapads", "Chance"));
-            Assert.Same(Fields.HeadingYaw, Binding("Slot", "Scatter", "Yaw"));
-            Assert.Same(Fields.Yaw, Binding("Slot", "Pinned", "Yaw"));
+            Assert.Same(Fields.Yaws, Binding("Slot", "Scatter", "Yaw"));
+            Assert.Same(Fields.Yaws, Binding("Slot", "Pinned", "Yaw"));
+            Assert.Same(Fields.HeadingYaw, Binding("Slot", "Line", "Yaw"));
+            Assert.Same(Fields.Yaw, Binding("ScrapyardContent", "Structure", "Yaw"));
             Assert.Same(Fields.Atmosphere, ContentSchema.Find("Conditions", "Atmosphere").Text.Binding);
             Assert.Same(Fields.File, ContentSchema.Find("ScrapyardManifest", "File").Text.Binding);
             var log = new ContentLog();
@@ -83,6 +85,7 @@ namespace Scrapyard.UnitTests.Content
             Assert.Equal(1, Fields.Chance.Read(null, At, log, ref ok));
             Assert.Null(Fields.HeadingYaw.Read(null, At, log, ref ok));
             Assert.Equal(0, Fields.Yaw.Read(null, At, log, ref ok));
+            Assert.Null(Fields.Yaws.Read(null, At, log, ref ok));
             Assert.True(ok);
             Assert.Empty(log.Messages);
         }

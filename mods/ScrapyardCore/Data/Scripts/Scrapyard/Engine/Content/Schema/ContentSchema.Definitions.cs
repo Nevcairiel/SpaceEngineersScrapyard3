@@ -18,6 +18,7 @@ namespace Scrapyard.Engine.Content.Schema
             + "An anchor line skips the nothing option on its first draw only. Later draws can leave gaps.";
         private const string WeightRule = "Zero disables selection and produces a warning.";
 
+        private const string OneOfThem = "With several numbers each piece takes one, all as likely; one written twice counts twice.";
         private const string PoseOrder = "Applied in the order Roll, Pitch, Yaw about the level axes of the piece's frame.";
 
         private static string BooleanText(bool value) => value.ToString().ToLowerInvariant();

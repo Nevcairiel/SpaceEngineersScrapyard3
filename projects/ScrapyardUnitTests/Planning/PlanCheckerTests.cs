@@ -379,6 +379,39 @@ namespace Scrapyard.UnitTests.Planning
             Wrong(plan, "piece 1 (Shed): Heading is not its parent's turned by its Yaw");
         }
 
+        [Theory]
+        [InlineData("Shed", "piece 1 (Shed): Heading is not its parent's turned by its Yaw")]
+        [InlineData("Box", "piece 7 (Box): it is not where its slot pins it in its parent's frame")]
+        [InlineData("Crate", "piece 8 (Crate): Heading is not its parent's turned by its Yaw")]
+        public void APieceTurnedByAnotherYawOfItsListIsFound(string id, string expected)
+        {
+            var yaws = new System.Collections.Generic.List<float> { 90, 180 };
+            var shed = (ScatterPlacement)_shed.Placement;
+            var box = (PinnedPlacement)_box.Placement;
+            var crate = (PinnedPlacement)_crate.Placement;
+            shed.Yaws = box.Yaws = crate.Yaws = yaws;
+            shed.Yaw = box.Yaw = crate.Yaw = 90;
+            box.Up = Vector3.Up;
+            box.Forward = Vector3.Right;
+
+            ClusterPlan plan = Good();
+            PlannedPiece piece = plan.Pieces.Find(p => p.Structure.Id == id);
+            float? drawn = piece.Yaw;
+            piece.Yaw = drawn == 90 ? 180 : 90;
+            Wrong(plan, expected);
+
+            foreach (float? other in new float?[] { null, 45 })
+            {
+                piece.Yaw = other;
+                Wrong(plan, "Yaw is not one its slot has to draw from");
+            }
+
+            piece.Yaw = drawn;
+            Assert.Null(Check(plan));
+            plan.Pieces.Find(p => p.Structure.Id == "Car").Yaw = 0;
+            Wrong(plan, "(Car): Yaw is not one its slot has to draw from");
+        }
+
         [Fact]
         public void ALinesFirstPieceInARingThatIsNotTurnedByItsYawIsFound()
         {

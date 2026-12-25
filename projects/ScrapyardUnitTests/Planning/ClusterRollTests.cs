@@ -511,6 +511,130 @@ slot T/Barn
             Assert.Equal(new[] { 0, 2, 3 }, seen.OrderBy(n => n));
         }
 
+        // --- several yaws --------------------------------------------------------------------
+
+        private static ScatterPlacement Facing(params float[] yaws)
+        {
+            return new ScatterPlacement { Distance = new FloatRange(1, 2), Yaw = yaws[0], Yaws = yaws.Length > 1 ? yaws.ToList() : null };
+        }
+
+        [Fact]
+        public void AYawIsDrawnAfterThePose()
+        {
+            _content.Posed("Truck", Pose(0), Pose(90)).Slots.Add(PlanContent.Slot("Junk", PlanContent.Scatter(1, 2)));
+            ThemeDef theme = _content.Theme("Road", PlanContent.Slot("Barn"), PlanContent.Slot("Truck", Facing(10, 20, 30), 2, 2));
+
+            var seen = new HashSet<string>();
+            for (int seed = 1; seed <= 100; seed++)
+            {
+                // By hand: the two seeds, the anchor's chance and count, and the slot's.
+                var random = new System.Random(Seeds.Mix(seed));
+                random.Next();
+                random.Next();
+                random.NextDouble();
+                new IntRange(1, 1).Roll(random);
+                random.NextDouble();
+                new IntRange(2, 2).Roll(random);
+                var expected = new List<string>();
+                for (int i = 0; i < 2; i++)
+                {
+                    int pose = random.NextDouble() * 2 < 1 ? 0 : 2;
+                    int yaw = new[] { 10, 20, 30 }[random.Next(3)];
+                    random.NextDouble();
+                    new IntRange(1, 1).Roll(random);
+                    expected.Add(pose + " " + yaw + " " + (random.NextDouble() * 2 < 1 ? "Crate" : "Barrel"));
+                }
+
+                var actual = SlotOf(Roll(theme, seed), "Truck").Pieces
+                    .Select(p => Number(p) + " " + p.Yaw + " " + p.Slots.Single().Pieces.Single().Structure.Id).ToList();
+
+                Assert.Equal(expected, actual);
+                seen.UnionWith(actual);
+            }
+
+            Assert.Equal(12, seen.Count);
+        }
+
+        [Fact]
+        public void OneYawDrawsNothing()
+        {
+            SlotDef clutter = PlanContent.Slot("Clutter", PlanContent.Scatter(15, 30), 0, 3);
+            ThemeDef with = _content.Theme("With", PlanContent.Slot("Barn"), PlanContent.Slot("House", Facing(90), 2, 2), clutter);
+            ThemeDef without = _content.Theme("Without", PlanContent.Slot("Barn"), PlanContent.Slot("House", PlanContent.Scatter(1, 2), 2, 2), clutter);
+
+            for (int seed = 1; seed <= 30; seed++)
+            {
+                RolledCluster rolled = Roll(with, seed);
+                Assert.Equal(PlanContent.Print(Roll(without, seed)), PlanContent.Print(rolled));
+                Assert.All(rolled.Slots.SelectMany(s => s.Pieces).Concat(rolled.Anchor.Pieces), piece => Assert.Null(piece.Yaw));
+            }
+        }
+
+        [Fact]
+        public void YawsAreEquallyLikely()
+        {
+            var pinned = PlanContent.Pinned(0, 4, 0);
+            pinned.Yaws = new List<float> { 0, 0, 180 };
+            ThemeDef theme = _content.Theme("Bay", PlanContent.Slot("Barn"),
+                PlanContent.Slot("Crate", Facing(0, 90, 180, -90)), PlanContent.Slot("Barrel", pinned));
+
+            var scattered = new Dictionary<float, int> { { 0, 0 }, { 90, 0 }, { 180, 0 }, { -90, 0 } };
+            int back = 0;
+            for (int seed = 1; seed <= 20000; seed++)
+            {
+                RolledCluster rolled = Roll(theme, seed);
+                scattered[SlotOf(rolled, "Crate").Pieces[0].Yaw.Value]++;
+                if (SlotOf(rolled, "Barrel").Pieces[0].Yaw == 180)
+                    back++;
+            }
+
+            Assert.Equal(4, scattered.Count);
+            Assert.All(scattered.Values, count => Assert.InRange(count, 4700, 5300));
+            // Written twice, 0 counts twice.
+            Assert.InRange(back, 6300, 7030);
+        }
+
+        [Fact]
+        public void EachScatteredPieceDrawsItsOwn()
+        {
+            ThemeDef theme = _content.Theme("Park", PlanContent.Slot("Barn"), PlanContent.Slot("Crate", Facing(0, 180), 6, 6));
+
+            int mixed = 0;
+            for (int seed = 1; seed <= 20; seed++)
+            {
+                if (SlotOf(Roll(theme, seed), "Crate").Pieces.Select(p => p.Yaw).Distinct().Count() == 2)
+                    mixed++;
+            }
+
+            Assert.True(mixed > 15);
+        }
+
+        [Fact]
+        public void ANothingDrawsNoYaw()
+        {
+            ThemeDef theme = _content.Theme("Less", PlanContent.Slot("Barn"), PlanContent.Slot("Fence", Facing(0, 180), 3, 3));
+
+            for (int seed = 1; seed <= 100; seed++)
+            {
+                var random = new System.Random(Seeds.Mix(seed));
+                random.Next();
+                random.Next();
+                random.NextDouble();
+                new IntRange(1, 1).Roll(random);
+                random.NextDouble();
+                new IntRange(3, 3).Roll(random);
+                var expected = new List<float?>();
+                for (int i = 0; i < 3; i++)
+                {
+                    if (random.NextDouble() * 3 < 2)
+                        expected.Add(random.Next(2) * 180);
+                }
+
+                RolledSlot fence = SlotOf(Roll(theme, seed), "Fence");
+                Assert.Equal(expected, fence == null ? new List<float?>() : fence.Pieces.Select(p => p.Yaw).ToList());
+            }
+        }
+
         [Fact]
         public void EachPieceOfALineDrawsItsPose()
         {

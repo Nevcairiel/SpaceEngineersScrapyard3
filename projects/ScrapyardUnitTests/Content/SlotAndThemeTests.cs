@@ -251,6 +251,112 @@ namespace Scrapyard.UnitTests.Content
             BadSlot("<Slot Ref=\"A\"><Scatter Distance=\"5\" Yaw=\"400\" /></Slot>", "Yaw=\"400\"");
         }
 
+        // --- several yaws --------------------------------------------------------------
+
+        // The yaw and the yaws of a slot with a scatter, a pin on the ground or a fixed one.
+        private static void Yaws(Placement placement, out float? yaw, out System.Collections.Generic.List<float> yaws)
+        {
+            var scatter = placement as ScatterPlacement;
+            yaw = scatter != null ? scatter.Yaw : ((PinnedPlacement)placement).Yaw;
+            yaws = scatter != null ? scatter.Yaws : ((PinnedPlacement)placement).Yaws;
+        }
+
+        private const string ScatterYaw = "<Slot Ref='A'><Scatter Distance='5' Yaw='{0}' /></Slot>";
+        private const string GroundYaw = "<Slot Ref='A'><Pinned OnGround='true' Yaw='{0}'><Offset x='1' z='2' /></Pinned></Slot>";
+        private const string FixedYaw = "<Slot Ref='A'><Pinned Yaw='{0}'><Offset x='1' y='3' z='2' /></Pinned></Slot>";
+
+        [Theory]
+        [InlineData(ScatterYaw)]
+        [InlineData(GroundYaw)]
+        [InlineData(FixedYaw)]
+        public void SeveralYawsAreRead(string slot)
+        {
+            foreach (var given in new[]
+            {
+                new { Text = "0 180", Yaws = new[] { 0f, 180 } },
+                new { Text = "90 -22.5", Yaws = new[] { 90, -22.5f } },
+                new { Text = "360 -360   +1", Yaws = new[] { 360f, -360, 1 } },
+                // A number written twice counts twice.
+                new { Text = "0 0 180", Yaws = new[] { 0f, 0, 180 } },
+            })
+            {
+                float? yaw;
+                System.Collections.Generic.List<float> yaws;
+                Yaws(Slot(string.Format(slot, given.Text)).Values.Placement, out yaw, out yaws);
+
+                Assert.Empty(_log.Messages);
+                Assert.Equal(given.Yaws, yaws);
+                Assert.Equal(given.Yaws[0], yaw);
+            }
+        }
+
+        [Theory]
+        [InlineData(ScatterYaw)]
+        [InlineData(GroundYaw)]
+        [InlineData(FixedYaw)]
+        public void OneYawIsNoChoice(string slot)
+        {
+            float? yaw;
+            System.Collections.Generic.List<float> yaws;
+            Yaws(Slot(string.Format(slot, "90")).Values.Placement, out yaw, out yaws);
+
+            Assert.Empty(_log.Messages);
+            Assert.Null(yaws);
+            Assert.Equal(90f, yaw);
+        }
+
+        [Fact]
+        public void AFixedPinWithSeveralYawsHasTheAxesOfTheFirst()
+        {
+            var pin = (PinnedPlacement)Slot(string.Format(FixedYaw, "90 0")).Values.Placement;
+
+            Assert.Equal(Vector3.Up, pin.Up);
+            Assert.Equal(Vector3.Right, pin.Forward);
+        }
+
+        [Theory]
+        [InlineData("0,180")]
+        [InlineData("0, 180")]
+        [InlineData("0 361")]
+        [InlineData("-361 0")]
+        [InlineData("0 left")]
+        [InlineData("0-180")]
+        [InlineData(" 90")]
+        [InlineData("90 ")]
+        [InlineData(" ")]
+        [InlineData("")]
+        public void AWrongListOfYawsIsAnError(string yaws)
+        {
+            foreach (string slot in new[] { ScatterYaw, GroundYaw, FixedYaw })
+            {
+                // Each with a log of its own.
+                new SlotAndThemeTests().BadSlot(string.Format(slot, yaws),
+                    "Yaw=\"" + yaws + "\": expected one or more numbers from -360 to 360, with spaces between them");
+            }
+        }
+
+        [Fact]
+        public void ALineTakesOneYaw()
+        {
+            BadSlot("<Slot Ref='A'><Line Distance='5' Yaw='0 180' /></Slot>", "<Line> Yaw=\"0 180\": expected a number from -360 to 360");
+        }
+
+        [Fact]
+        public void AStructureTakesOneYaw()
+        {
+            var content = Build("<Structure Prefab='S' Yaw='0 180' />");
+
+            Assert.Contains("Yaw=\"0 180\": expected a number from -360 to 360", TestContent.OnlyError(_log).Text);
+        }
+
+        [Theory]
+        [InlineData("<Up x='0' y='1' z='0'/>")]
+        [InlineData("<Forward x='1' y='0' z='0'/>")]
+        public void SeveralYawsDoNotGoWithAxesEither(string axes)
+        {
+            BadSlot("<Slot Ref='A'><Pinned Yaw='0 180'><Offset x='1' y='0' z='2'/>" + axes + "</Pinned></Slot>", "either Yaw");
+        }
+
         [Fact]
         public void PinnedIsRead()
         {

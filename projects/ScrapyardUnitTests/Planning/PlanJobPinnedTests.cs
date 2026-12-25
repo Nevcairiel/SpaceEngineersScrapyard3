@@ -190,6 +190,97 @@ namespace Scrapyard.UnitTests.Planning
             Assert.Equal(hangar.Heading + Math.PI, box.Heading, 12);
         }
 
+        // --- several yaws -----------------------------------------------------------------------
+
+        // As the loader reads it: the axes of a fixed pin are those of its first yaw.
+        private static PinnedPlacement Turned(PinnedPlacement placement, params float[] yaws)
+        {
+            placement.Yaw = yaws[0];
+            placement.Yaws = new List<float>(yaws);
+            if (!placement.OnGround)
+            {
+                placement.Up = Vector3.Up;
+                placement.Forward = Scrapyard.Engine.Prefabs.OrientationPick.YawForward(yaws[0]);
+            }
+
+            return placement;
+        }
+
+        private static double Radians(PlannedPiece piece)
+        {
+            return piece.Yaw.Value * Math.PI / 180;
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AFixedPinIsTurnedByTheYawDrawnAlsoOnATiltedParent(bool tilted)
+        {
+            // The lorry lies on the slope as it is, so its own up is not the terrain's.
+            if (tilted)
+                Terrain = new SlopeTerrain(5, new Vector3D(1, 0, 0.4));
+            Content.Structure("Lorry", PlanBuilder.Box(4, 2, 6).Limits(25, 3), Pin("Drum", Turned(At(1, 2, -2), 0, 90, 180)));
+            ThemeDef theme = Theme("Lorry");
+
+            var seen = new HashSet<float>();
+            for (int seed = 1; seed <= 30; seed++)
+            {
+                ClusterPlan plan = Plan(theme, seed);
+                PlannedPiece lorry = plan.Pieces[0], drum = plan.Pieces[1];
+
+                Assert.Equal(tilted, Vector3D.Dot(lorry.World.Up, plan.Up) < 0.9999);
+                Near(In(lorry, 1, 2, 2), drum.World.Translation);
+                Near(lorry.World.Up, drum.World.Up, 1e-6);
+                Near(lorry.World.Forward * Math.Cos(Radians(drum)) + lorry.World.Right * Math.Sin(Radians(drum)), drum.World.Forward, 1e-6);
+                seen.Add(drum.Yaw.Value);
+            }
+
+            Assert.Equal(new[] { 0f, 90, 180 }, seen.OrderBy(y => y));
+        }
+
+        [Fact]
+        public void APinOnTheGroundIsTurnedByTheYawDrawn()
+        {
+            Hangar(Pin("Crate", Turned(OnGround(20, 0), 0, 90, 180)));
+            ThemeDef theme = Theme("Hangar");
+
+            var seen = new HashSet<float>();
+            for (int seed = 1; seed <= 30; seed++)
+            {
+                ClusterPlan plan = Plan(theme, seed);
+                PlannedPiece crate = plan.Pieces[1];
+
+                Assert.Equal(0, Math.Sin((plan.Pieces[0].Heading + Radians(crate) - crate.Heading) / 2), 9);
+                seen.Add(crate.Yaw.Value);
+            }
+
+            Assert.Equal(new[] { 0f, 90, 180 }, seen.OrderBy(y => y));
+        }
+
+        [Fact]
+        public void APieceOnATurnedPieceTurnsWithIt()
+        {
+            Content.Structure("Loaded", PlanBuilder.Box(4, 2, 6), Pin("Box", At(1, 2, -2)));
+            Hangar(Pin("Loaded", Turned(At(0, 1, 0), 0, 180)));
+            ThemeDef theme = Theme("Hangar");
+
+            int turned = 0;
+            for (int seed = 1; seed <= 20; seed++)
+            {
+                ClusterPlan plan = Plan(theme, seed);
+                PlannedPiece hangar = plan.Pieces[0], loaded = plan.Pieces[1], box = plan.Pieces[2];
+
+                int side = loaded.Yaw == 180 ? -1 : 1;
+                Near(In(hangar, 1 * side, 3, 2 * side), box.World.Translation, 1e-6);
+                Near(hangar.World.Forward * side, box.World.Forward, 1e-6);
+                Assert.Null(box.Yaw);
+                if (side < 0)
+                    turned++;
+            }
+
+            Assert.InRange(turned, 4, 16);
+        }
+
         [Fact]
         public void WhereForwardAndUpAreNotQuiteSquareUpStays()
         {

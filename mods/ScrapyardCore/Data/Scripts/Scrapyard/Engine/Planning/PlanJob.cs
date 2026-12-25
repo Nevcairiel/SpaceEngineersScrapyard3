@@ -211,7 +211,7 @@ namespace Scrapyard.Engine.Planning
                         int before = _plan.Pieces.Count;
                         IEnumerator<int> tries = scatter == null
                             ? Pin(parent, slot.Slot, piece)
-                            : Scatter(parent, slot.Slot, piece, scatter.Distance, scatter.Yaw, scatter.FaceParent, false);
+                            : Scatter(parent, slot.Slot, piece, scatter.Distance, piece.Yaw ?? scatter.Yaw, scatter.FaceParent, false);
                         while (tries.MoveNext())
                             yield return tries.Current;
 

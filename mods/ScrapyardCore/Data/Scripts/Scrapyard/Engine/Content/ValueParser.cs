@@ -19,6 +19,28 @@ namespace Scrapyard.Engine.Content
             return true;
         }
 
+        // Numbers with one or more spaces between them, and none around them.
+        internal static bool Floats(string text, ValueRule rule, out List<float> values)
+        {
+            values = null;
+            if (text.Length == 0 || text[0] == ' ' || text[text.Length - 1] == ' ')
+                return false;
+
+            var read = new List<float>();
+            foreach (string part in text.Split(' '))
+            {
+                float value;
+                if (part.Length == 0)
+                    continue;
+                if (!Float(part, rule, out value))
+                    return false;
+                read.Add(value);
+            }
+
+            values = read;
+            return true;
+        }
+
         internal static bool Count(string text, out IntRange value, out string reason)
         {
             if (!HasSpace(text)) return IntRange.TryParse(text, out value, out reason);

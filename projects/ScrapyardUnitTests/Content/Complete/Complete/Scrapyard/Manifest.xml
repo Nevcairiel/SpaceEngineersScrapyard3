@@ -17,7 +17,7 @@
 
   <StructureProfile Id="Building" GroundOffset="-0.75" MaxSlope="7" MaxHeightVariation="1.5" Processing="StripB" Loot="ProfileLoot" />
   <SlotProfile Id="Near" Count="2-3" Chance="0.6" Spacing="1.5" Required="true" Poses="true">
-    <Scatter Distance="5-10" Yaw="45" />
+    <Scatter Distance="5-10" Yaw="45 225" />
   </SlotProfile>
 
   <ProcessingRules Id="StripA">

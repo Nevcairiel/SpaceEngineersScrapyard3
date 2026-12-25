@@ -134,6 +134,7 @@ namespace Scrapyard.Engine.Content.Schema
         public static readonly ValueRule Nonnegative = new ValueRule(ValueKind.Number, min: 0);
         public static readonly ValueRule Slope = new ValueRule(ValueKind.Number, min: 0, max: 90);
         public static readonly ValueRule Angle = new ValueRule(ValueKind.Number, min: -360, max: 360);
+        public static readonly ValueRule Angles = new ValueRule(ValueKind.Numbers, min: -360, max: 360);
         public static readonly ValueRule Probability = new ValueRule(ValueKind.Probability, min: 0, max: 1);
         public static readonly ValueRule Weight = new ValueRule(ValueKind.Weight, min: 0);
         public static readonly ValueRule Count = new ValueRule(ValueKind.Count, min: 0);

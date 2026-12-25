@@ -6,7 +6,7 @@
     <Pose Roll="-90" Pitch="5" Yaw="180" />
   </StructureProfile>
   <SlotProfile Id="Fixed" Poses="false">
-    <Pinned OnGround="true" Yaw="90">
+    <Pinned OnGround="true" Yaw="90 180 270">
       <Offset x="14" z="-3" />
     </Pinned>
   </SlotProfile>

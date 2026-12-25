@@ -81,6 +81,7 @@ namespace Scrapyard.Engine.Planning
                 {
                     int dropped = _plan.Dropped.Count;
                     int index = Add(structure, slot, startsLine ? PieceKind.LineFirst : PieceKind.Scatter, parentIndex, spot, heading, standing);
+                    _plan.Pieces[index].Yaw = rolled.Yaw;
                     if (startsLine)
                         _plan.Pieces[index].Line = index;
                     yield return Spent();

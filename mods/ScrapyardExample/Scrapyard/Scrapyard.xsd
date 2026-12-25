@@ -56,7 +56,7 @@
       </xs:element>
       <xs:element name="SlotProfile" type="ScrapyardManifest_SlotProfileType">
         <xs:annotation>
-          <xs:documentation>Reusable slot settings and at most one placement. May repeat. Omission — Slots supply their own values. Invalid input — An invalid profile cannot supply values to its users. Example &lt;SlotProfile Id="Near" Count="2-3" Chance="0.6" Spacing="1.5" Required="true" Poses="true"&gt;&lt;Scatter Distance="5-10" Yaw="45" /&gt;&lt;/SlotProfile&gt;</xs:documentation>
+          <xs:documentation>Reusable slot settings and at most one placement. May repeat. Omission — Slots supply their own values. Invalid input — An invalid profile cannot supply values to its users. Example &lt;SlotProfile Id="Near" Count="2-3" Chance="0.6" Spacing="1.5" Required="true" Poses="true"&gt;&lt;Scatter Distance="5-10" Yaw="45 225" /&gt;&lt;/SlotProfile&gt;</xs:documentation>
         </xs:annotation>
       </xs:element>
       <xs:element name="Structure" type="ScrapyardManifest_StructureType">
@@ -314,12 +314,12 @@
     <xs:choice minOccurs="0">
       <xs:element name="Scatter" type="SlotProfile_ScatterType">
         <xs:annotation>
-          <xs:documentation>Places a piece in a ring around its parent. Choose at most one placement. A local placement replaces the entire profile placement. Omission — No placement of this kind is supplied. Invalid input — An invalid profile cannot supply values to its users. Example &lt;Scatter Distance="5-10" Yaw="45" /&gt;</xs:documentation>
+          <xs:documentation>Places a piece in a ring around its parent. Choose at most one placement. A local placement replaces the entire profile placement. Omission — No placement of this kind is supplied. Invalid input — An invalid profile cannot supply values to its users. Example &lt;Scatter Distance="5-10" Yaw="45 225" /&gt;</xs:documentation>
         </xs:annotation>
       </xs:element>
       <xs:element name="Pinned" type="SlotProfile_PinnedType">
         <xs:annotation>
-          <xs:documentation>Places a single piece in the parent's frame. Choose at most one placement. A local placement replaces the entire profile placement. Unless OnGround is true, every selectable target must be fully dynamic, even through nested pools. A foreign pool extension that adds a static target loses the offending entry. Omission — No placement of this kind is supplied. Invalid input — An invalid profile cannot supply values to its users. Example &lt;Pinned OnGround="true" Yaw="90"&gt;&lt;Offset x="14" z="-3" /&gt;&lt;/Pinned&gt;</xs:documentation>
+          <xs:documentation>Places a single piece in the parent's frame. Choose at most one placement. A local placement replaces the entire profile placement. Unless OnGround is true, every selectable target must be fully dynamic, even through nested pools. A foreign pool extension that adds a static target loses the offending entry. Omission — No placement of this kind is supplied. Invalid input — An invalid profile cannot supply values to its users. Example &lt;Pinned OnGround="true" Yaw="90 180 270"&gt;&lt;Offset x="14" z="-3" /&gt;&lt;/Pinned&gt;</xs:documentation>
         </xs:annotation>
       </xs:element>
       <xs:element name="Line" type="SlotProfile_LineType">
@@ -774,12 +774,12 @@
     <xs:choice minOccurs="0">
       <xs:element name="Scatter" type="SlotProfile_ScatterType">
         <xs:annotation>
-          <xs:documentation>Places a piece in a ring around its parent. Choose at most one placement. A local placement replaces the entire profile placement. Omission — No placement of this kind is supplied. Invalid input — An invalid profile cannot supply values to its users. Example &lt;Scatter Distance="5-10" Yaw="45" /&gt;</xs:documentation>
+          <xs:documentation>Places a piece in a ring around its parent. Choose at most one placement. A local placement replaces the entire profile placement. Omission — No placement of this kind is supplied. Invalid input — An invalid profile cannot supply values to its users. Example &lt;Scatter Distance="5-10" Yaw="45 225" /&gt;</xs:documentation>
         </xs:annotation>
       </xs:element>
       <xs:element name="Pinned" type="SlotProfile_PinnedType">
         <xs:annotation>
-          <xs:documentation>Places a single piece in the parent's frame. Choose at most one placement. A local placement replaces the entire profile placement. Unless OnGround is true, every selectable target must be fully dynamic, even through nested pools. A foreign pool extension that adds a static target loses the offending entry. Omission — No placement of this kind is supplied. Invalid input — An invalid profile cannot supply values to its users. Example &lt;Pinned OnGround="true" Yaw="90"&gt;&lt;Offset x="14" z="-3" /&gt;&lt;/Pinned&gt;</xs:documentation>
+          <xs:documentation>Places a single piece in the parent's frame. Choose at most one placement. A local placement replaces the entire profile placement. Unless OnGround is true, every selectable target must be fully dynamic, even through nested pools. A foreign pool extension that adds a static target loses the offending entry. Omission — No placement of this kind is supplied. Invalid input — An invalid profile cannot supply values to its users. Example &lt;Pinned OnGround="true" Yaw="90 180 270"&gt;&lt;Offset x="14" z="-3" /&gt;&lt;/Pinned&gt;</xs:documentation>
         </xs:annotation>
       </xs:element>
       <xs:element name="Line" type="SlotProfile_LineType">
@@ -2230,11 +2230,11 @@
     </xs:attribute>
     <xs:attribute name="Yaw">
       <xs:annotation>
-        <xs:documentation>Turns the first piece from its parent's heading or from facing the parent. Input — a number from -360 to 360. Clockwise as seen from above. Unit degrees. Omission — Random unless facing the parent, then 0. Invalid input — An invalid optional slot is dropped. A failed required slot removes its owner, including a theme extended by its own mod. In another mod's extension it removes that extension's slots together. Example Yaw="45".</xs:documentation>
+        <xs:documentation>Turns the piece from its parent's heading or from facing the parent. Input — one or more numbers from -360 to 360, with spaces between them. Clockwise as seen from above. With several numbers each piece takes one, all as likely; one written twice counts twice. Unit degrees. Omission — Random unless facing the parent, then 0. Invalid input — An invalid optional slot is dropped. A failed required slot removes its owner, including a theme extended by its own mod. In another mod's extension it removes that extension's slots together. Example Yaw="45".</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
         <xs:restriction base="xs:string">
-          <xs:pattern value="[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)" />
+          <xs:pattern value="[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)( +[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+))*" />
         </xs:restriction>
       </xs:simpleType>
     </xs:attribute>
@@ -2281,11 +2281,11 @@
     </xs:attribute>
     <xs:attribute name="Yaw">
       <xs:annotation>
-        <xs:documentation>Turns clockwise around the parent's local Up for a fixed pin, or from the parent's level heading on ground. Input — a number from -360 to 360. Use Yaw or the pair Forward and Up. Ground placement allows only Yaw. A right turn is 90. Unit degrees. Omission — Follow the parent unless fixed axes are given. Invalid input — An invalid optional slot is dropped. A failed required slot removes its owner, including a theme extended by its own mod. In another mod's extension it removes that extension's slots together. Example Yaw="0".</xs:documentation>
+        <xs:documentation>Turns clockwise around the parent's local Up for a fixed pin, or from the parent's level heading on ground. Input — one or more numbers from -360 to 360, with spaces between them. Use Yaw or the pair Forward and Up. Ground placement allows only Yaw. A right turn is 90. With several numbers each piece takes one, all as likely; one written twice counts twice. Unit degrees. Omission — Follow the parent unless fixed axes are given. Invalid input — An invalid optional slot is dropped. A failed required slot removes its owner, including a theme extended by its own mod. In another mod's extension it removes that extension's slots together. Example Yaw="0".</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
         <xs:restriction base="xs:string">
-          <xs:pattern value="[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)" />
+          <xs:pattern value="[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)( +[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+))*" />
         </xs:restriction>
       </xs:simpleType>
     </xs:attribute>
@@ -2363,11 +2363,11 @@
     </xs:attribute>
     <xs:attribute name="Yaw">
       <xs:annotation>
-        <xs:documentation>Turns the first piece from its parent's heading or from facing the parent. Input — a number from -360 to 360. Clockwise as seen from above. Unit degrees. Omission — Random unless facing the parent, then 0. Invalid input — An invalid profile cannot supply values to its users. Example Yaw="45".</xs:documentation>
+        <xs:documentation>Turns the piece from its parent's heading or from facing the parent. Input — one or more numbers from -360 to 360, with spaces between them. Clockwise as seen from above. With several numbers each piece takes one, all as likely; one written twice counts twice. Unit degrees. Omission — Random unless facing the parent, then 0. Invalid input — An invalid profile cannot supply values to its users. Example Yaw="45 225".</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
         <xs:restriction base="xs:string">
-          <xs:pattern value="[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)" />
+          <xs:pattern value="[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)( +[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+))*" />
         </xs:restriction>
       </xs:simpleType>
     </xs:attribute>
@@ -2414,11 +2414,11 @@
     </xs:attribute>
     <xs:attribute name="Yaw">
       <xs:annotation>
-        <xs:documentation>Turns clockwise around the parent's local Up for a fixed pin, or from the parent's level heading on ground. Input — a number from -360 to 360. Use Yaw or the pair Forward and Up. Ground placement allows only Yaw. A right turn is 90. Unit degrees. Omission — Follow the parent unless fixed axes are given. Invalid input — An invalid profile cannot supply values to its users. Example Yaw="90".</xs:documentation>
+        <xs:documentation>Turns clockwise around the parent's local Up for a fixed pin, or from the parent's level heading on ground. Input — one or more numbers from -360 to 360, with spaces between them. Use Yaw or the pair Forward and Up. Ground placement allows only Yaw. A right turn is 90. With several numbers each piece takes one, all as likely; one written twice counts twice. Unit degrees. Omission — Follow the parent unless fixed axes are given. Invalid input — An invalid profile cannot supply values to its users. Example Yaw="90 180 270".</xs:documentation>
       </xs:annotation>
       <xs:simpleType>
         <xs:restriction base="xs:string">
-          <xs:pattern value="[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)" />
+          <xs:pattern value="[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)( +[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+))*" />
         </xs:restriction>
       </xs:simpleType>
     </xs:attribute>

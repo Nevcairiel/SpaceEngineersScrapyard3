@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using VRageMath;
 
 namespace Scrapyard.Engine.Content.Definitions
@@ -20,6 +21,9 @@ namespace Scrapyard.Engine.Content.Definitions
         /// </summary>
         public float? Yaw;
 
+        /// <summary>Each piece draws one of these, all as likely, in place of the Yaw, which is the first of them. Null: fewer than two are written.</summary>
+        public List<float> Yaws;
+
         /// <summary>Turns the piece so that its forward points at the parent, and then by its Yaw if it has one.</summary>
         public bool FaceParent;
     }
@@ -38,6 +42,9 @@ namespace Scrapyard.Engine.Content.Definitions
 
         /// <summary>Clockwise degrees from the parent's heading on ground. Fixed yaw is expanded into axes at load.</summary>
         public float Yaw;
+
+        /// <summary>The piece draws one of these, all as likely, in place of the Yaw, which is the first of them. Null: fewer than two are written.</summary>
+        public List<float> Yaws;
     }
 
     /// <summary>A row of pieces running in one direction from a first piece.</summary>

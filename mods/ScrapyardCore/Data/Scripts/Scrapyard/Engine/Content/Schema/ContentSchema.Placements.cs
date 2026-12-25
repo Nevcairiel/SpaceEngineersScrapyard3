@@ -61,16 +61,18 @@ namespace Scrapyard.Engine.Content.Schema
                     missing, loss, central ? Presence.Forbidden : Presence.Optional, OnePlacement);
                 scatter.Field(Fields.ScatterDistance, "Clearance between footprints.", "Required.",
                     constraints: Ring + " Above " + ContentRules.ScatterWarning + " m the loader warns but accepts the distance.", units: "m");
-                Heading(scatter, false);
+                scatter.Field(Fields.Yaws, "Turns the piece from its parent's heading or from facing the parent.",
+                    "Random unless facing the parent, then 0.", constraints: Rotation + " " + OneOfThem, units: "degrees");
+                FaceParent(scatter, false);
 
                 var pinned = Element(parent, "Pinned", "Places a single piece in the parent's frame.",
                     missing, loss, central ? Presence.Forbidden : Presence.Optional,
                     OnePlacement + " Unless OnGround is true, every selectable target must be fully dynamic, even through nested pools. A foreign pool extension that adds a static target loses the offending entry.");
                 pinned.Field(Fields.OnGround, "Places the piece on terrain at the given horizontal offset. Required for pieces with a static grid.",
                     BooleanText(Fields.OnGround.Fallback) + ". Use all three offset components and the parent's frame.");
-                pinned.Field(Fields.Yaw, "Turns clockwise around the parent's local Up for a fixed pin, or from the parent's level heading on ground.",
+                pinned.Field(Fields.Yaws, "Turns clockwise around the parent's local Up for a fixed pin, or from the parent's level heading on ground.",
                     "Follow the parent unless fixed axes are given.", Presence.Conditional,
-                    "Use Yaw or the pair Forward and Up. Ground placement allows only Yaw. A right turn is 90.", units: "degrees");
+                    "Use Yaw or the pair Forward and Up. Ground placement allows only Yaw. A right turn is 90. " + OneOfThem, units: "degrees");
 
                 var line = Element(parent, "Line", "Places a row from the first piece in its own frame.",
                     missing, loss, constraints: OnePlacement + (central
@@ -103,6 +105,11 @@ namespace Scrapyard.Engine.Content.Schema
             e.Field(Fields.HeadingYaw, "Turns the first piece from its parent's heading or from facing the parent.",
                 anchor ? "Random." : "Random unless facing the parent, then 0.",
                 anchor ? Presence.Forbidden : Presence.Optional, Rotation, units: "degrees");
+            FaceParent(e, anchor);
+        }
+
+        private static void FaceParent(SchemaElement e, bool anchor)
+        {
             e.Field(Fields.FaceParent, "Faces the parent before applying yaw.", BooleanText(Fields.FaceParent.Fallback) + ".",
                 constraints: anchor ? "Only false is valid on an anchor." : "An anchor has no parent and cannot use true.",
                 onlyChoice: anchor ? BooleanText(false) : null);

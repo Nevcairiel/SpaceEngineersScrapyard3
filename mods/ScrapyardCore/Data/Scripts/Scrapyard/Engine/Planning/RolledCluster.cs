@@ -8,6 +8,8 @@ namespace Scrapyard.Engine.Planning
     {
         /// <summary>In the pose that was drawn for it, if that turns it: a definition of its own. Null: a gap in a line.</summary>
         public StructureDef Structure;
+        /// <summary>The yaw drawn for it, in degrees, where its slot has several. It stands for the slot's Yaw. Null: that one.</summary>
+        public float? Yaw;
         /// <summary>The structure's own slots that are used, each with its pieces.</summary>
         public List<RolledSlot> Slots = new List<RolledSlot>();
     }

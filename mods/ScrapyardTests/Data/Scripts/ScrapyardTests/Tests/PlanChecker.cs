@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using Scrapyard.Engine;
 using Scrapyard.Engine.Content;
@@ -68,6 +69,10 @@ namespace Scrapyard.Tests
                 if (piece.Kind != KindOf(piece, i))
                     return name + ": Kind is " + piece.Kind + ", which is not how its slot places";
 
+                List<float> yaws = (piece.Slot.Placement as ScatterPlacement)?.Yaws ?? (piece.Slot.Placement as PinnedPlacement)?.Yaws;
+                if (yaws == null ? piece.Yaw != null : piece.Yaw == null || !yaws.Contains(piece.Yaw.Value))
+                    return name + ": Yaw is not one its slot has to draw from";
+
                 string wrong = piece.Kind == PieceKind.Pinned ? Hangs(plan, i) : Stands(piece, terrain, frame, tolerance);
                 if (wrong != null)
                     return name + ": " + wrong;
@@ -100,7 +105,7 @@ namespace Scrapyard.Tests
                         return name + ": " + wrong;
 
                     // Facing its parent it looks back along a ray the plan does not hold.
-                    float? yaw = line != null ? line.Yaw : scatter.Yaw;
+                    float? yaw = line != null ? line.Yaw : piece.Yaw ?? scatter.Yaw;
                     bool faces = line != null ? line.FaceParent : scatter.FaceParent;
                     if (yaw != null && !faces && Math.Abs(piece.Heading - (plan.Pieces[piece.Parent].Heading + Headings.FromDegrees(yaw.Value))) > 1e-9)
                         return name + ": Heading is not its parent's turned by its Yaw";
@@ -414,11 +419,16 @@ namespace Scrapyard.Tests
             return null;
         }
 
-        // A plain pinned slot's frame in its parent's: up as written, forward squared against it.
-        private static MatrixD FrameOf(PinnedPlacement pinned)
+        // A plain pinned piece's frame in its parent's: up as its slot says, forward squared
+        // against it. A yaw drawn from several gives the forward: 90 is to the right.
+        private static MatrixD FrameOf(PlannedPiece piece)
         {
+            var pinned = (PinnedPlacement)piece.Slot.Placement;
             Vector3D up = Vector3D.Normalize(pinned.Up ?? new Vector3(0, 1, 0));
-            Vector3D right = Vector3D.Normalize(Vector3D.Cross(pinned.Forward ?? new Vector3(0, 0, -1), up));
+            Vector3D forward = pinned.Forward ?? new Vector3(0, 0, -1);
+            if (piece.Yaw != null)
+                forward = new Vector3D(Math.Sin(piece.Yaw.Value * Math.PI / 180), 0, -Math.Cos(piece.Yaw.Value * Math.PI / 180));
+            Vector3D right = Vector3D.Normalize(Vector3D.Cross(forward, up));
             Vector3D back = Vector3D.Cross(right, up);
             Vector3 at = pinned.Offset;
             return new MatrixD(right.X, right.Y, right.Z, 0, up.X, up.Y, up.Z, 0, back.X, back.Y, back.Z, 0, at.X, at.Y, at.Z, 1);
@@ -435,7 +445,7 @@ namespace Scrapyard.Tests
                 return MatrixD.Identity;
             }
 
-            return FrameOf((PinnedPlacement)piece.Slot.Placement) * Local(plan, piece.Parent, out standing);
+            return FrameOf(piece) * Local(plan, piece.Parent, out standing);
         }
 
         // Whether a plain pinned piece is where its slot says, in its parent's frame, and
@@ -491,7 +501,7 @@ namespace Scrapyard.Tests
             var pinned = (PinnedPlacement)piece.Slot.Placement;
             if (Vector2D.Distance(piece.Spot, parent.Spot + Headings.Turn(new Vector2D(pinned.Offset.X, pinned.Offset.Z), parent.Heading)) > 1e-9)
                 return "Spot is not at its slot's offset from its parent";
-            if (Math.Abs(piece.Heading - (parent.Heading + Headings.FromDegrees(pinned.Yaw))) > 1e-9)
+            if (Math.Abs(piece.Heading - (parent.Heading + Headings.FromDegrees(piece.Yaw ?? pinned.Yaw))) > 1e-9)
                 return "Heading is not its parent's turned by its Yaw";
             return null;
         }

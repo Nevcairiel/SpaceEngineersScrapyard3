@@ -71,6 +71,42 @@ namespace Scrapyard.UnitTests.Planning
             }
         }
 
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void EveryTryUsesTheYawDrawn(bool faceParent)
+        {
+            // Beyond 16 m the ground is furrowed and refuses the car, so that many need more
+            // than one try, and with it more samples than on flat ground.
+            var furrowed = new RidgeTerrain(new FlatTerrain(), Vector3D.Zero, 16, 8, 6);
+            ThemeDef theme = Theme("House", PlanContent.Slot("Car", new ScatterPlacement
+            {
+                Distance = new FloatRange(5, 25), FaceParent = faceParent, Yaw = 0, Yaws = new List<float> { 0, 90, 200 },
+            }));
+
+            var seen = new HashSet<float>();
+            int later = 0;
+            for (int seed = 1; seed <= 200; seed++)
+            {
+                RolledCluster rolled = Roll(theme, seed);
+                PlanJob job = PlanRun.ToEnd(rolled, furrowed, Site);
+                if (job.Plan.Pieces.Count < 2)
+                    continue;
+
+                Assert.Null(PlanChecker.Check(job.Plan, furrowed, 0.001));
+                PlannedPiece house = job.Plan.Pieces[0], car = job.Plan.Pieces[1];
+                Assert.Equal(rolled.Slots[0].Pieces[0].Yaw, car.Yaw);
+                double from = faceParent ? Headings.Of(house.Spot - car.Spot) : house.Heading;
+                Assert.Equal(0, Math.Sin((from + car.Yaw.Value * Math.PI / 180 - car.Heading) / 2), 6);
+                seen.Add(car.Yaw.Value);
+                if (job.Samples > PlanRun.ToEnd(rolled, new FlatTerrain(), Site).Samples)
+                    later++;
+            }
+
+            Assert.Equal(new[] { 0f, 90, 200 }, seen.OrderBy(y => y));
+            Assert.True(later > 20, later + " after the first try");
+        }
+
         [Fact]
         public void APieceThatFacesItsParentLooksAtItFromItsOwnPivot()
         {

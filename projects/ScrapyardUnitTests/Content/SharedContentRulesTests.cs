@@ -178,7 +178,8 @@ namespace Scrapyard.UnitTests.Content
             foreach (string required in new[] { "true", "false" })
             {
                 var invalid = Load(Theme(outside, required));
-                Assert.Equal("slot 1: <" + kind + "> " + field + "=\"" + outside + "\": expected a number from -360 to 360",
+                Assert.Equal("slot 1: <" + kind + "> " + field + "=\"" + outside + "\": expected " +
+                    (kind == "Pinned" ? "one or more numbers from -360 to 360, with spaces between them" : "a number from -360 to 360"),
                     invalid.Log.Messages.First(m => m.Severity == ContentSeverity.Error).Text);
                 if (required == "true") Assert.Empty(invalid.Themes);
                 else Assert.Empty(invalid.Themes["M/T"].Slots);

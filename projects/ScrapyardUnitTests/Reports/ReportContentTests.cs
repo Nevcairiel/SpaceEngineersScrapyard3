@@ -42,6 +42,20 @@ namespace Scrapyard.UnitTests.Reports
         }
 
         [Theory]
+        [InlineData("0 180", "Yaw 0 or 180 deg [direct]")]
+        [InlineData("-22.5 0  90", "Yaw -22.5, 0 or 90 deg [direct]")]
+        [InlineData("90", "Yaw 90 deg [direct]")]
+        public void SeveralYawsAreAllReported(string yaws, string expected)
+        {
+            string Text(string before, string after) => Inspection.Show(Example(before, after), CommandField.Theme, "Yard", null).Text;
+
+            Assert.Contains("OnGround true [direct], " + expected, Text("OnGround=\"true\" Yaw=\"0\"", "OnGround=\"true\" Yaw=\"" + yaws + "\""));
+            Assert.Contains(expected, Text("OnGround=\"true\" Yaw=\"0\"><Offset x=\"2\"", "Yaw=\"" + yaws + "\"><Offset x=\"2\" y=\"3\""));
+            Assert.Contains("Scatter 6 m, " + expected.Replace(" [direct]", ""),
+                Inspection.Show(Example("Distance=\"6\" Yaw=\"45\"", "Distance=\"6\" Yaw=\"" + yaws + "\""), CommandField.Structure, "Station", null).Text);
+        }
+
+        [Theory]
         [InlineData(CommandField.Structure, "Station")]
         [InlineData(CommandField.Structure, "Hut")]
         [InlineData(CommandField.Structure, "Bay")]

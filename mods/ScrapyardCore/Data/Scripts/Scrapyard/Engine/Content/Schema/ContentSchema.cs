@@ -7,7 +7,7 @@ namespace Scrapyard.Engine.Content.Schema
     public enum ValueKind
     {
         Text, Path, Version, ModId, Id, Reference, References, List, Mode, Atmosphere,
-        Boolean, Number, Count, Distance, Probability, Weight, Label, Colour
+        Boolean, Number, Numbers, Count, Distance, Probability, Weight, Label, Colour
     }
 
     /// <summary>A scalar as written. The example key indexes the offline XML examples.</summary>

@@ -32,6 +32,8 @@ namespace Scrapyard.Engine.Planning
         /// <summary>Where its pivot is on the map.</summary>
         public Vector2D Spot;
         public double Heading;
+        /// <summary>See <see cref="RolledPiece.Yaw"/>.</summary>
+        public float? Yaw;
         public MapRect Footprint;
         /// <summary>See <see cref="Standing.Bottom"/>. No number for a plain pinned piece.</summary>
         public double Bottom;

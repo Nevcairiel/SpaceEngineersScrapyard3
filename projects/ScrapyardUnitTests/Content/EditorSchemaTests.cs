@@ -286,6 +286,31 @@ namespace Scrapyard.UnitTests.Content
             }
         }
 
+        [Theory]
+        [InlineData("0 180", true)]
+        [InlineData("0   -22.5 +.5 1.", true)]
+        [InlineData("90", true)]
+        [InlineData("0,180", false)]
+        [InlineData(" 90", false)]
+        [InlineData("90 ", false)]
+        [InlineData("90 x", false)]
+        [InlineData("0-180", false)]
+        [InlineData("", false)]
+        public void AListOfYawsIsReadAlikeByBothReaders(string yaws, bool valid)
+        {
+            foreach (string placement in new[] { "<Scatter Distance='1' Yaw='{0}'/>", "<Pinned Yaw='{0}'><Offset x='1' y='2' z='3'/></Pinned>" })
+            {
+                string xml = "<ScrapyardManifest Id='V' SchemaVersion='1'><SlotProfile Id='Test'>" + string.Format(placement, yaws) +
+                    "</SlotProfile></ScrapyardManifest>";
+                Assert.Equal(valid, Errors(XDocument.Parse(xml)).Count == 0);
+                Assert.Equal(valid, Load(xml).Log.ErrorCount == 0);
+            }
+
+            string line = "<ScrapyardManifest Id='V' SchemaVersion='1'><SlotProfile Id='Test'><Line Yaw='" + yaws + "'/></SlotProfile></ScrapyardManifest>";
+            Assert.Equal(yaws == "90", Errors(XDocument.Parse(line)).Count == 0);
+            Assert.Equal(yaws == "90", Load(line).Log.ErrorCount == 0);
+        }
+
         [Fact]
         public void OnlyOneProfilePlacementIsAllowedAndAnEmptyProfileIsLegal()
         {

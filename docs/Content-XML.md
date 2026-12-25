@@ -156,6 +156,28 @@ A theme may pin a slot to an anchor that has poses. The pin then stays at
 its point in the level frame, and the blocks lie elsewhere in every pose. Put
 `Poses="false"` on the `Anchor` if the pin needs them where they were built.
 
+## Let a slot face one of several ways
+
+`Yaw` on a `Scatter` or a `Pinned`, fixed or on the ground, takes several
+numbers with spaces between them. Each piece takes one of them, all as
+likely. So a car in a hangar can stand nose in or nose out:
+
+```xml
+<Slot Ref="Cars">
+  <Pinned Yaw="0 180">
+    <Offset x="0" y="1" z="5" />
+  </Pinned>
+</Slot>
+```
+
+- A number written twice counts twice: `Yaw="0 0 180"` turns every third
+  piece round.
+- With `FaceParent="true"` they all count from the direction to the parent.
+- What a piece carries in slots of its own turns with it.
+- A `Line` takes one number, since its pieces share the heading of the first.
+- Choose a yaw when the piece stands as built and only looks another way,
+  and a pose when it lies another way. The two work together.
+
 ## Choose the pin for a slot
 
 Inside a hangar, turn the wheelbarrow to the right while keeping it

@@ -228,23 +228,32 @@ namespace Scrapyard.Engine.Reports
             if (slot.OwnPool != null) Pool(registry, slot.OwnPool);
         }
 
-        private static string Heading(float? yaw, bool face, Placement placement)
+        // Several to draw from as "0, 90 or 180".
+        private static string Yaws(float yaw, List<float> several)
         {
-            return (yaw.HasValue ? ", Yaw " + N(yaw.Value) + " deg" : "") + ", FaceParent " + Flag(face) + Written(placement.HasFaceParent);
+            if (several == null) return N(yaw);
+            var numbers = several.ConvertAll(N);
+            int last = numbers.Count - 1;
+            return string.Join(", ", numbers.GetRange(0, last)) + " or " + numbers[last];
+        }
+
+        private static string Heading(float? yaw, List<float> several, bool face, Placement placement)
+        {
+            return (yaw.HasValue ? ", Yaw " + Yaws(yaw.Value, several) + " deg" : "") + ", FaceParent " + Flag(face) + Written(placement.HasFaceParent);
         }
 
         private static string PlacementText(Placement placement)
         {
             var scatter = placement as ScatterPlacement;
-            if (scatter != null) return "Scatter " + Range(scatter.Distance) + Heading(scatter.Yaw, scatter.FaceParent, scatter);
+            if (scatter != null) return "Scatter " + Range(scatter.Distance) + Heading(scatter.Yaw, scatter.Yaws, scatter.FaceParent, scatter);
             var line = placement as LinePlacement;
             if (line != null) return "Line " + (line.Distance.HasValue ? Range(line.Distance.Value) : line.Offset.HasValue ? "offset " + Vector(line.Offset) : "at site")
-                + Heading(line.Yaw, line.FaceParent, line) + ", Direction " + N(line.Direction) + " deg" + Written(line.HasDirection)
+                + Heading(line.Yaw, null, line.FaceParent, line) + ", Direction " + N(line.Direction) + " deg" + Written(line.HasDirection)
                 + ", Gap " + Range(line.Gap) + Written(line.HasGap);
             var pin = placement as PinnedPlacement;
             if (pin == null) return "central";
             return "Pinned " + Vector(pin.Offset) + ", OnGround " + Flag(pin.OnGround) + Written(pin.HasOnGround)
-                + (pin.OnGround || pin.HasYaw ? ", Yaw " + N(pin.Yaw) + " deg" + Written(pin.HasYaw) : ", Forward " + Vector(pin.Forward) + ", Up " + Vector(pin.Up));
+                + (pin.OnGround || pin.HasYaw ? ", Yaw " + Yaws(pin.Yaw, pin.Yaws) + " deg" + Written(pin.HasYaw) : ", Forward " + Vector(pin.Forward) + ", Up " + Vector(pin.Up));
         }
     }
 }

@@ -24,7 +24,7 @@ Slot 1  Complete/Clutter
   Chance  100%  [built-in]
   Spacing  2.5 m  [ModDefaults Complete/Defaults]
   Poses  false  [Profile Complete/Fixed]
-  Placement  Pinned (14, 0, -3), OnGround true [direct], Yaw 90 deg [direct]  [Profile Complete/Fixed]
+  Placement  Pinned (14, 0, -3), OnGround true [direct], Yaw 90, 180 or 270 deg [direct]  [Profile Complete/Fixed]
   Conditions  none
 
 Slot 2  Complete/Fence

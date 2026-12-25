@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Scrapyard.Engine.Content.Definitions;
+using Scrapyard.Engine.Prefabs;
 using VRageMath;
 
 namespace Scrapyard.Engine.Planning
@@ -25,11 +26,12 @@ namespace Scrapyard.Engine.Planning
         {
             var pinned = (PinnedPlacement)slot.Placement;
             int dropped = _plan.Dropped.Count;
-            int index = pinned.OnGround ? PinToGround(parentIndex, slot, pinned, rolled.Structure) : PinPlain(parentIndex, slot, pinned, rolled.Structure);
+            int index = pinned.OnGround ? PinToGround(parentIndex, slot, pinned, rolled) : PinPlain(parentIndex, slot, pinned, rolled);
             yield return Spent();
             if (index < 0)
                 yield break;
 
+            _plan.Pieces[index].Yaw = rolled.Yaw;
             IEnumerator<int> own = PlaceSlots(index, rolled.Slots, false);
             while (own.MoveNext())
                 yield return own.Current;
@@ -46,9 +48,10 @@ namespace Scrapyard.Engine.Planning
         // place on the map is worked out in the frame of the nearest piece above it that
         // stands on the terrain, not through the world: where the ground is higher than at
         // the site, the world would shift it against its parent on the map.
-        private int PinPlain(int parentIndex, SlotDef slot, PinnedPlacement pinned, StructureDef structure)
+        private int PinPlain(int parentIndex, SlotDef slot, PinnedPlacement pinned, RolledPiece rolled)
         {
-            MatrixD local = Local(pinned);
+            StructureDef structure = rolled.Structure;
+            MatrixD local = Local(pinned, rolled.Yaw);
             int standingIndex = _standing[parentIndex];
             if (standingIndex != parentIndex)
                 local = local * _local[parentIndex];
@@ -84,11 +87,12 @@ namespace Scrapyard.Engine.Planning
 
         // A piece at an offset on the map from its parent's pivot, standing on the terrain
         // of its own spot like any other.
-        private int PinToGround(int parentIndex, SlotDef slot, PinnedPlacement pinned, StructureDef structure)
+        private int PinToGround(int parentIndex, SlotDef slot, PinnedPlacement pinned, RolledPiece rolled)
         {
+            StructureDef structure = rolled.Structure;
             PlannedPiece parent = _plan.Pieces[parentIndex];
             Vector2D spot = Beside(parent, pinned.Offset);
-            double heading = parent.Heading + Headings.FromDegrees(pinned.Yaw);
+            double heading = parent.Heading + Headings.FromDegrees(rolled.Yaw ?? pinned.Yaw);
 
             Standing standing = StandClear(structure, spot, heading, PieceStand.FootprintAt(structure, spot, heading), Room.AtItsSpot(parentIndex));
             return _reason != null ? -1 : Add(structure, slot, PieceKind.PinnedToGround, parentIndex, spot, heading, standing);
@@ -105,11 +109,12 @@ namespace Scrapyard.Engine.Planning
         }
 
         // A pinned slot's frame in its parent's. Up stays as written and forward gives way
-        // where the two are not quite square; CreateWorld would keep forward and bend up.
-        internal static MatrixD Local(PinnedPlacement pinned)
+        // where the two are not quite square; CreateWorld would keep forward and bend up. A yaw
+        // drawn from several turns the piece level in that frame, as a single one does.
+        internal static MatrixD Local(PinnedPlacement pinned, float? yaw = null)
         {
             Vector3D up = Vector3D.Normalize(pinned.Up ?? Vector3.Up);
-            Vector3D forward = pinned.Forward ?? Vector3.Forward;
+            Vector3D forward = yaw != null ? OrientationPick.YawForward(yaw.Value) : pinned.Forward ?? Vector3.Forward;
             forward = Vector3D.Normalize(forward - up * Vector3D.Dot(forward, up));
             return MatrixD.CreateWorld(pinned.Offset, forward, up);
         }

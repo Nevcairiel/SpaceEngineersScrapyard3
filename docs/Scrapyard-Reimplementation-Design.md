@@ -635,6 +635,11 @@ owns the slot.
   the parent does, so sheds can stand parallel to a farm house and a fence can run along its
   wall. Where a placement says "random unless `Yaw` is set", leaving it out gives a random
   heading.
+- *Several yaws:* `Yaw` on Scatter and both forms of Pinned takes one or more numbers with
+  spaces between them, such as `Yaw="0 180"`. Each piece draws one when the cluster is rolled,
+  after its pose and before its own slots, all as likely; a number written twice counts twice.
+  It keeps the one it drew for all of its tries. With one number nothing is drawn. A line takes
+  one number, as its pieces share the first one's heading.
 - *`FaceParent`* (Scatter, and a line's first piece) turns the piece so that its forward points
   at the parent: in a ring at the point on the parent's middle line its spot was found
   from, at an `Offset` at the parent's pivot. *With a `Yaw` as well,* the piece is turned by

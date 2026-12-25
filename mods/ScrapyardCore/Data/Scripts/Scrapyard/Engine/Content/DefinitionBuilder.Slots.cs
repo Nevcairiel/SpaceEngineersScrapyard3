@@ -109,7 +109,11 @@ namespace Scrapyard.Engine.Content
         {
             var scatter = new ScatterPlacement { HasFaceParent = xml.FaceParent != null };
             bool ok = Fields.ScatterDistance.TryRead(xml.Distance, at, log, out scatter.Distance, which);
-            ok &= Heading(xml.Yaw, xml.FaceParent, which, at, log, out scatter.Yaw, out scatter.FaceParent);
+            List<float> yaws = Fields.Yaws.Read(xml.Yaw, at, log, ref ok, which);
+            if (yaws != null)
+                scatter.Yaw = yaws[0];
+            scatter.Yaws = Several(yaws);
+            scatter.FaceParent = Fields.FaceParent.Read(xml.FaceParent, at, log, ref ok, which);
             if (ok && scatter.Distance.Max > ContentRules.ScatterWarning)
                 log.Warning(at, which + "Distance=\"" + xml.Distance + "\" exceeds " + ContentRules.ScatterWarning
                     + " m between footprints. Check the units. The value is used as written.");
@@ -137,7 +141,10 @@ namespace Scrapyard.Engine.Content
                     ok = false;
                 }
 
-                pinned.Yaw = Fields.Yaw.Read(xml.Yaw, at, log, ref ok, which);
+                List<float> yaws = Fields.Yaws.Read(xml.Yaw, at, log, ref ok, which);
+                if (yaws != null)
+                    pinned.Yaw = yaws[0];
+                pinned.Yaws = Several(yaws);
             }
             else if (xml.Yaw != null)
             {
@@ -146,8 +153,11 @@ namespace Scrapyard.Engine.Content
                     log.Error(at, which + "use either Yaw or the pair <Forward> and <Up>. Remove one form of rotation");
                     return null;
                 }
-                if (!Fields.Yaw.TryRead(xml.Yaw, at, log, out pinned.Yaw, which))
+                List<float> yaws;
+                if (!Fields.Yaws.TryRead(xml.Yaw, at, log, out yaws, which))
                     return null;
+                pinned.Yaw = yaws[0];
+                pinned.Yaws = Several(yaws);
                 pinned.Up = Vector3.Up;
                 pinned.Forward = OrientationPick.YawForward(pinned.Yaw);
             }
@@ -183,20 +193,19 @@ namespace Scrapyard.Engine.Content
                     ok = false;
             }
 
-            ok &= Heading(xml.Yaw, xml.FaceParent, which, at, log, out line.Yaw, out line.FaceParent);
+            // One only, also for a piece that faces its parent: it sets the heading of the whole line.
+            line.Yaw = Fields.HeadingYaw.Read(xml.Yaw, at, log, ref ok, which);
+            line.FaceParent = Fields.FaceParent.Read(xml.FaceParent, at, log, ref ok, which);
 
             line.Direction = Fields.Direction.Read(xml.Direction, at, log, ref ok, which);
             line.Gap = Fields.Gap.Read(xml.Gap, at, log, ref ok, which);
             return ok ? line : null;
         }
 
-        // Yaw and FaceParent. With both the piece faces its parent and is turned by the yaw from there.
-        private static bool Heading(string yawText, string faceParentText, string which, Where at, ContentLog log, out float? yaw, out bool faceParent)
+        // What a piece has to draw from; one yaw is no choice.
+        private static List<float> Several(List<float> yaws)
         {
-            bool ok = true;
-            yaw = Fields.HeadingYaw.Read(yawText, at, log, ref ok, which);
-            faceParent = Fields.FaceParent.Read(faceParentText, at, log, ref ok, which);
-            return ok;
+            return yaws != null && yaws.Count > 1 ? yaws : null;
         }
 
         private static void AddTheme(ModContent content, ThemeXml xml, string file, string path, ContentLog log)
