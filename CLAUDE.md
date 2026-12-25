@@ -70,7 +70,8 @@ Opus owns the documents under `docs/`. While work is under way, the
 - Give the reviewer the plan, diff and evidence, not the developer's
   opinion of them.
 - Start Opus and Fable reviewers as the `reviewer` agent in
-  `.claude/agents`. It uses Opus; pass `fable` as the model for Fable.
+  `.claude/agents`. It uses Opus. For Fable pass `fable` as the model and
+  `high` as the effort.
 
 ## Documents
 
