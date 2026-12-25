@@ -8457,6 +8457,8 @@ player. It never needs the core mod, as the testing mod has the engine's scripts
   without a pose is about the structure as built only. In a slot with `Poses="false"` nothing is
   turned. The place and the headings of what is as built and at the first yaw are worked out from the
   same text as before there were poses, so the bounds of accepted lines keep their meaning.
+  One gap: a structure whose poses are all turned is not looked at as built, though a scattered or
+  line slot with `Poses="false"` stands it like that. In a pinned slot of a structure it is.
 - **How the themes are looked at.** A placement job for each theme, five times at each of the 200
   places, with the director's site checks and settings and a player who stands still there. It ends
   where it would spawn. Each job's seed comes from the theme's id, so a theme does the same whatever

@@ -209,6 +209,8 @@ namespace Scrapyard.Tests.Cases
             _job = ScrapyardSession.Spawns.Spawn(plan, founder.Value, job =>
             {
                 _done = true;
+                // Stays if the look throws: the runner catches that.
+                _wrong = "looking at the harvester's grids failed, see the log";
                 _wrong = Look(harvester, plan, job);
             });
             while (!_done)

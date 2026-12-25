@@ -174,6 +174,19 @@ namespace Scrapyard.UnitTests.ContentChecks
         }
 
         [Fact]
+        public void ALoosePoseIsAlsoWantedOnSteepGround()
+        {
+            StructureDef truck = _content.Posed("Truck", new PoseDef { Weight = 2 }, OnItsSide), tipped = truck.Poses[1].Structure;
+            tipped.Piece = PlanBuilder.Box(2, 2, 5).Build().Piece;
+
+            List<CheckJob> jobs = For(tipped);
+
+            Assert.Equal(new[] { "Truck, pose 2", "Truck, pose 2" }, jobs.Select(Print));
+            Assert.Equal(new[] { false, true }, jobs.Select(job => job.Steepest));
+            Assert.All(jobs, job => Assert.Same(tipped, job.Structure));
+        }
+
+        [Fact]
         public void APoseThatIsWrittenTwiceIsCheckedOnce()
         {
             StructureDef truck = _content.Posed("Truck", new PoseDef { Weight = 2 }, new PoseDef { Yaw = 360, Weight = 1 });
