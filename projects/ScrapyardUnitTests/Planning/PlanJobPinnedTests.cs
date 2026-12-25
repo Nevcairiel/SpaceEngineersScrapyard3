@@ -219,7 +219,7 @@ namespace Scrapyard.UnitTests.Planning
             // The lorry lies on the slope as it is, so its own up is not the terrain's.
             if (tilted)
                 Terrain = new SlopeTerrain(5, new Vector3D(1, 0, 0.4));
-            Content.Structure("Lorry", PlanBuilder.Box(4, 2, 6).Limits(25, 3), Pin("Drum", Turned(At(1, 2, -2), 0, 90, 180)));
+            Content.Structure("Lorry", PlanBuilder.Box(4, 2, 6).Limits(25, 3), Pin("Drum", Turned(At(1, 2, -2), 0, 90, 180, -22.5f)));
             ThemeDef theme = Theme("Lorry");
 
             var seen = new HashSet<float>();
@@ -235,7 +235,7 @@ namespace Scrapyard.UnitTests.Planning
                 seen.Add(drum.Yaw.Value);
             }
 
-            Assert.Equal(new[] { 0f, 90, 180 }, seen.OrderBy(y => y));
+            Assert.Equal(new[] { -22.5f, 0, 90, 180 }, seen.OrderBy(y => y));
         }
 
         [Fact]

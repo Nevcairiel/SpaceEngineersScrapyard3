@@ -420,14 +420,14 @@ namespace Scrapyard.Tests
         }
 
         // A plain pinned piece's frame in its parent's: up as its slot says, forward squared
-        // against it. A yaw drawn from several gives the forward: 90 is to the right.
+        // against it. A yaw drawn from several gives the forward, rounded as at load.
         private static MatrixD FrameOf(PlannedPiece piece)
         {
             var pinned = (PinnedPlacement)piece.Slot.Placement;
             Vector3D up = Vector3D.Normalize(pinned.Up ?? new Vector3(0, 1, 0));
             Vector3D forward = pinned.Forward ?? new Vector3(0, 0, -1);
             if (piece.Yaw != null)
-                forward = new Vector3D(Math.Sin(piece.Yaw.Value * Math.PI / 180), 0, -Math.Cos(piece.Yaw.Value * Math.PI / 180));
+                forward = OrientationPick.YawForward(piece.Yaw.Value);
             Vector3D right = Vector3D.Normalize(Vector3D.Cross(forward, up));
             Vector3D back = Vector3D.Cross(right, up);
             Vector3 at = pinned.Offset;
