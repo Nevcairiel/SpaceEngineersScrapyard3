@@ -20,9 +20,10 @@ both. Run `git status -sb` and `git log -6 --oneline` on `master`, here and in S
 
 **What comes next, in this order:**
 
-1. **[The questions of part 3](#phase-12-part-3),** beginning with the line whose first piece finds no
-   room. They have no plan yet.
-2. The clean-up of doubled documentation, once Phase 12 closes.
+1. **[A line goes on without its first piece](plans/2026-12-25-line-goes-on.md),** the second piece of
+   [part 3](#phase-12-part-3). The plan is approved.
+2. **[The other questions of part 3](#phase-12-part-3).** They have no plan yet.
+3. The clean-up of doubled documentation, once Phase 12 closes.
 
 **Still open besides:** the [open player checks](#open-player-checks), most of which
 need a second player, and the [welder subtype](#before-public-release)
@@ -38,8 +39,6 @@ Each question ends in a decision by Hendrik with a recommendation, or in a small
   [the themes](https://github.com/Nevcairiel/SpaceEngineersScrapyard3Conversion/blob/master/docs/themes.md) and
   [the pieces](https://github.com/Nevcairiel/SpaceEngineersScrapyard3Conversion/blob/master/docs/pieces.md)
   (*For part 3* in each), and in the [roadmap](plans/2026-12-09-roadmap.md) under *Phase 12*.
-- **Next, put off to this part by Hendrik:** whether a line with an `Offset` goes on when its first
-  piece finds no room.
 - **Hendrik looks later** at a world in the savannah with tipped Flatliners and parked vehicles facing
   both ways. It isn't built yet.
 
