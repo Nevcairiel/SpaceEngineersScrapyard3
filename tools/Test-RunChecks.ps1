@@ -386,6 +386,10 @@ $cases = @(
     @{ Name = 'the line of an anchor'; Line = 'Theme PowerLine, piece anchor Pylons: rolled 3.000 a cluster, 2700 at the sites, 1800 stood OVER: no room 34 %'; Accepted = 'Theme PowerLine > anchor Pylons: no room up to 35 | hills'; New = 0; Unused = 0 }
     @{ Name = 'a theme without a site'; Line = 'Theme Hangar: sites at 512 of 1000, 41 candidates on average OVER: sites missed 49 %'; Accepted = 'Theme Hangar: sites missed up to 55 | wide'; New = 0; Unused = 0 }
     @{ Name = 'a theme for the structure of its name'; Line = 'Theme Hangar: sites at 512 of 1000, 41 candidates on average OVER: sites missed 49 %'; Accepted = 'Hangar: sites missed up to 55 | wide'; New = 1; Unused = 1 }
+    @{ Name = 'a piece of a cluster'; Line = "$($truck.Replace(', place', ', theme Yard seed 2, place')) OVER: moved 1.32 m"; Accepted = '(NPC-SY) Hangar #01 > Truck: moved up to 1.5 | wheels'; New = 0; Unused = 0 }
+    @{ Name = 'a dropped piece of a cluster'; Line = '(NPC-SY) Hangar #01, theme Yard seed 2, place 17, piece Truck: dropped, no room OVER: dropped'; Accepted = '(NPC-SY) Hangar #01 > Truck: dropped | too long'; New = 0; Unused = 0 }
+    @{ Name = 'a structure that never stood'; Line = '(NPC-SY) Hangar #01: never stood OVER: never stood'; Accepted = '(NPC-SY) Hangar #01: never stood | for a moon'; New = 0; Unused = 0 }
+    @{ Name = 'a cluster without a site'; Line = 'Theme Yard, seed 2: no place, no site in 96 candidates: players 0, the ground 96 OVER: no place'; Accepted = 'Theme Yard: no place | wide'; New = 0; Unused = 0 }
     @{ Name = 'nothing accepted'; Line = $warning; Accepted = @(); New = 1; Unused = 0 }
 )
 foreach ($case in $cases) {

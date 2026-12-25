@@ -395,7 +395,7 @@ function Set-WorldMods([string] $text, [string[]] $mods) {
 function Get-Unaccepted([string[]] $lines, [string[]] $accepted) {
     $invariant = [System.Globalization.CultureInfo]::InvariantCulture
     $figures = 'moved', 'turned', 'static moved', 'static turned', 'others moved', 'still moving', 'blocks lost', 'grids missing', 'grids unlinked', 'static lost', 'sites missed', 'no room'
-    $plain = 'dropped', 'no place', 'nowhere'
+    $plain = 'dropped', 'no place', 'nowhere', 'never stood'
     $entries = @()
     foreach ($line in $accepted) {
         if (-not $line -or $line.Trim().Length -eq 0 -or $line.StartsWith('#')) { continue }

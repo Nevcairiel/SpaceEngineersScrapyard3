@@ -1,3 +1,4 @@
+using System;
 using Scrapyard.Engine.Content.Definitions;
 using Scrapyard.Engine.Planning;
 using Scrapyard.Tests;
@@ -239,6 +240,63 @@ namespace Scrapyard.UnitTests.ContentChecks
             Assert.Equal("Hangar, piece Track: dropped, no room", CheckLines.Dropped(PlanContent.Mod, _hangar, dropped));
             dropped.Slot.Placement = PlanContent.Scatter(1, 2);
             Assert.Equal("Hangar, piece Track: dropped, no room", CheckLines.Dropped(PlanContent.Mod, _hangar, dropped));
+        }
+
+        // A yard of a theme: a silo, a hangar beside it with two trucks pinned in it, and a car pinned beside the silo by the theme.
+        private ClusterPlan Yard()
+        {
+            SlotDef bay = PlanContent.Slot("Truck", PlanContent.Pinned(0, 0, 1)), second = PlanContent.Slot("Truck", PlanContent.Pinned(0, 0, 9, true));
+            SlotDef beside = PlanContent.Slot("Hangar", PlanContent.Scatter(1, 2)), front = PlanContent.Slot("Car", PlanContent.Pinned(0, 0, 40, true));
+            _hangar.Slots.AddRange(new[] { bay, second });
+            StructureDef silo = _content.Structure("Silo"), truck = _content.Structure("Truck"), car = _content.Structure("Car");
+            ThemeDef theme = _content.Theme("Yard", PlanContent.Slot("Silo"), beside, front);
+            var plan = new ClusterPlan { Theme = theme, Seed = 2 };
+            plan.Pieces.Add(new PlannedPiece { Structure = silo, Slot = theme.Anchor });
+            plan.Pieces.Add(new PlannedPiece { Structure = _hangar, Slot = beside, Parent = 0 });
+            plan.Pieces.Add(new PlannedPiece { Structure = truck, Slot = bay, Parent = 1 });
+            plan.Pieces.Add(new PlannedPiece { Structure = truck, Slot = second, Parent = 1 });
+            plan.Pieces.Add(new PlannedPiece { Structure = car, Slot = front, Parent = 0 });
+            foreach (PlannedPiece piece in plan.Pieces)
+                piece.Structure.Piece.Blocks = 87;
+            return plan;
+        }
+
+        [Theory]
+        [InlineData(0, "Silo, theme Yard seed 2, place 17, slope 3.1°, piece 0 Silo: moved ")]
+        [InlineData(1, "Hangar, theme Yard seed 2, place 17, slope 3.1°, piece 0 Hangar: moved ")]
+        [InlineData(2, "Hangar, theme Yard seed 2, place 17, slope 3.1°, piece 1 Truck: moved ")]
+        [InlineData(3, "Hangar, theme Yard seed 2, place 17, slope 3.1°, piece 2 Truck: moved ")]
+        [InlineData(4, "Car, theme Yard seed 2, place 17, slope 3.1°, piece 0 Car: moved ")]
+        public void TellsWhatAPieceOfAClusterDid(int index, string start)
+        {
+            ClusterPlan plan = Yard();
+            PieceStanding stand = Quiet("Spare");
+            stand.Index = index;
+            stand.Piece = plan.Pieces[index];
+            stand.Moved = 1.32;
+
+            string line = CheckLines.StoodInCluster(PlanContent.Mod, plan, 17, 3.14, stand);
+            Assert.StartsWith(start, line);
+            Assert.EndsWith("1.32 m, turned 0.4°, blocks 87 then 87, parts 1 OVER: moved 1.32 m", line);
+        }
+
+        [Fact]
+        public void TellsOfADroppedPieceOfACluster()
+        {
+            ClusterPlan plan = Yard();
+            Func<int, string> dropped = index => CheckLines.DroppedInCluster(PlanContent.Mod, plan, 17,
+                new DroppedPiece { Structure = plan.Pieces[index].Structure, Slot = plan.Pieces[index].Slot, Parent = plan.Pieces[index].Parent, Reason = "no room" });
+
+            Assert.Equal("Hangar, theme Yard seed 2, place 17, piece Truck: dropped, no room OVER: dropped", dropped(2));
+            Assert.Equal("Silo, theme Yard seed 2, place 17, piece Hangar: dropped, no room", dropped(1));
+            Assert.Equal("Silo, theme Yard seed 2, place 17, piece Car: dropped, no room", dropped(4));
+        }
+
+        [Fact]
+        public void TellsWhatNeverCame()
+        {
+            Assert.Equal("Hangar: never stood OVER: never stood", CheckLines.NeverStood(PlanContent.Mod, _hangar));
+            Assert.Equal("Theme Yard, seed 2: no place, no site in 96 candidates OVER: no place", CheckLines.NoSite(PlanContent.Mod, Yard().Theme, 2, "no site in 96 candidates"));
         }
 
         private static ThemeTally Tally(ThemeDef theme, int sites, int missed)

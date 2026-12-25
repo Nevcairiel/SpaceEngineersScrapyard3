@@ -11,7 +11,7 @@ namespace Scrapyard.Tests.Content
     {
         public const string FileName = "ScrapyardTestContent.txt";
 
-        public const string Load = "load", Measure = "measure", Places = "places", Pieces = "pieces", Themes = "themes";
+        public const string Load = "load", Measure = "measure", Places = "places", Pieces = "pieces", Themes = "themes", Clusters = "clusters";
 
         /// <summary>No check, so only a request that names it gets it.</summary>
         public const string Rows = "rows";
@@ -65,7 +65,7 @@ namespace Scrapyard.Tests.Content
             if (values.TryGetValue("Only", out value) && value.Length > 0)
                 request.Only.UnionWith(value.Split(','));
 
-            var checks = new[] { Load, Measure, Places, Pieces, Themes };
+            var checks = new[] { Load, Measure, Places, Pieces, Themes, Clusters };
             foreach (string step in values.TryGetValue("Steps", out value) ? value.Split(',') : checks)
             {
                 if (step != Rows && Array.IndexOf(checks, step) < 0)

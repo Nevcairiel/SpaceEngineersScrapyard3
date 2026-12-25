@@ -9,7 +9,7 @@ using Scrapyard.Engine.Planning;
 namespace Scrapyard.Tests.Content
 {
     /// <summary>
-    /// The lines of Places.txt, Pieces.txt and Themes.txt, and the limits what they tell is held to. A
+    /// The lines of Places.txt, Pieces.txt, Themes.txt and Clusters.txt, and the limits what they tell is held to. A
     /// line with something over a limit ends with " OVER: " and what it is, parted by "; ".
     /// <c>tools\Check-Content.ps1</c> reads that end and judges it against the accepted lines.
     /// </summary>
@@ -53,13 +53,55 @@ namespace Scrapyard.Tests.Content
         /// <param name="slope">Of the ground under that one, in degrees.</param>
         public static string Stood(string mod, StructureDef structure, int place, double slope, PieceStanding stand)
         {
+            return Stood(mod, ContentIds.Shown(structure.Key, mod) + ", place " + place, stand.Index, slope, stand);
+        }
+
+        /// <summary>
+        /// What a piece of a whole cluster did, in the words of <see cref="Stood"/>, so that an
+        /// accepted line holds wherever the piece stands. One in a pinned slot of a structure
+        /// is written for that structure, with its number there. Any other is written for
+        /// itself, as piece 0.
+        /// </summary>
+        /// <param name="slope">Of the ground under the piece it is written for.</param>
+        public static string StoodInCluster(string mod, ClusterPlan plan, int place, double slope, PieceStanding stand)
+        {
+            int owner = WrittenFor(plan, stand.Index), number = 0;
+            for (int i = owner + 1; owner != stand.Index && i <= stand.Index; i++)
+            {
+                if (plan.Pieces[i].Parent == owner && WrittenFor(plan, i) == owner)
+                    number++;
+            }
+
+            return Stood(mod, HeadOfCluster(mod, plan, owner, place), number, slope, stand);
+        }
+
+        /// <summary>The index of the piece that the line of this one is written for: its own, or its parent's for one in a pinned slot of that.</summary>
+        public static int WrittenFor(ClusterPlan plan, int index)
+        {
+            return IsPinnedByOwner(plan, plan.Pieces[index].Slot) ? plan.Pieces[index].Parent : index;
+        }
+
+        /// <summary>What the lines of a cluster start with: one of its pieces, and which cluster it is.</summary>
+        public static string HeadOfCluster(string mod, ClusterPlan plan, int index, int place)
+        {
+            return ContentIds.Shown(plan.Pieces[index].Structure.Key, mod) + ", theme " + ContentIds.Shown(plan.Theme.Key, mod) + " seed " + plan.Seed + ", place " + place;
+        }
+
+        // A slot of the theme can be pinned too. What it gives is no part of the anchor, and the step themes tells how often it has room.
+        private static bool IsPinnedByOwner(ClusterPlan plan, SlotDef slot)
+        {
+            return slot.Placement is PinnedPlacement && !plan.Theme.Slots.Contains(slot);
+        }
+
+        private static string Stood(string mod, string head, int number, double slope, PieceStanding stand)
+        {
             // One pinned to a loose piece goes along with it, and leans as that does.
             bool onLoose = !double.IsNaN(stand.OffParent);
             double moved = onLoose ? stand.OffParent : stand.Moved;
 
             var text = new StringBuilder();
-            text.Append(ContentIds.Shown(structure.Key, mod)).Append(", place ").Append(place).Append(", slope ").Append(Number(slope, "0.0"))
-                .Append("°, piece ").Append(stand.Index).Append(' ').Append(ContentIds.Shown(stand.Piece.Structure.Key, mod))
+            text.Append(head).Append(", slope ").Append(Number(slope, "0.0"))
+                .Append("°, piece ").Append(number).Append(' ').Append(ContentIds.Shown(stand.Piece.Structure.Key, mod))
                 .Append(": moved ").Append(Number(moved, "0.00")).Append(" m, turned ").Append(Number(stand.Turned, "0.0"))
                 .Append("°, blocks ").Append(stand.BlocksAtAdd).Append(" then ").Append(stand.BlocksNow)
                 .Append(", parts ").Append(1 + stand.Parts);
@@ -126,8 +168,18 @@ namespace Scrapyard.Tests.Content
         /// </summary>
         public static string Dropped(string mod, StructureDef structure, DroppedPiece dropped)
         {
-            return ContentIds.Shown(structure.Key, mod) + ", piece " + ContentIds.Shown(dropped.Structure.Key, mod) + ": dropped, " + dropped.Reason
-                + (dropped.Slot.Placement is PinnedPlacement ? " OVER: dropped" : "");
+            return Dropped(mod, ContentIds.Shown(structure.Key, mod), dropped, dropped.Slot.Placement is PinnedPlacement);
+        }
+
+        /// <summary>A piece of a whole cluster that found no room. It is a limit for one in a pinned slot of a structure.</summary>
+        public static string DroppedInCluster(string mod, ClusterPlan plan, int place, DroppedPiece dropped)
+        {
+            return Dropped(mod, HeadOfCluster(mod, plan, dropped.Parent, place), dropped, IsPinnedByOwner(plan, dropped.Slot));
+        }
+
+        private static string Dropped(string mod, string head, DroppedPiece dropped, bool over)
+        {
+            return head + ", piece " + ContentIds.Shown(dropped.Structure.Key, mod) + ": dropped, " + dropped.Reason + (over ? " OVER: dropped" : "");
         }
 
         /// <summary>A structure that no place takes, with the reason of the last one tried.</summary>
@@ -156,6 +208,18 @@ namespace Scrapyard.Tests.Content
             }
 
             return lines;
+        }
+
+        /// <summary>A cluster that found no site around any of the places, with the reason at the last.</summary>
+        public static string NoSite(string mod, ThemeDef theme, int seed, string failure)
+        {
+            return "Theme " + ContentIds.Shown(theme.Key, mod) + ", seed " + seed + ": no place, " + failure + " OVER: no place";
+        }
+
+        /// <summary>A structure that was in no cluster.</summary>
+        public static string NeverStood(string mod, StructureDef structure)
+        {
+            return ContentIds.Shown(structure.Key, mod) + ": never stood OVER: never stood";
         }
 
         /// <summary>A theme that was not looked at.</summary>

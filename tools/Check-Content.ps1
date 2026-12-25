@@ -18,11 +18,13 @@
          themes   looks for a site for every theme, five times at each of the places, as the
                   director does for a player there. Tells how often there was one, how many
                   pieces each slot rolls and how many of them found room.
+         clusters spawns whole clusters: three of each theme, and more until every structure
+                  stood once. Leaves them alone and writes what each piece did, as in pieces.
          rows     no check, and only run when asked for: stands every structure once, in rows
                   by the files they are defined in, and saves the world for someone to look at.
     4. Copies the files the steps wrote to the output folder: Messages.txt with everything the
-       content load had to say, Measures.txt, Places.txt, Pieces.txt, Themes.txt and Rows.txt.
-       Then judges the warnings and what is over a limit against the accepted lines.
+       content load had to say, Measures.txt, Places.txt, Pieces.txt, Themes.txt,
+       Clusters.txt and Rows.txt. Then judges the warnings and what is over a limit against the accepted lines.
     5. After the step rows, puts the saved world into the folder Rows in the output folder. It
        lists ScrapyardCore and, under its manifest id, this mod in place of the testing mod.
        A world that an earlier run left there is deleted at the start, whatever the steps are.
@@ -50,7 +52,7 @@
         <structure> > <piece in one of its slots>: <limit> | <reason>
         Theme <theme>: <limit> | <reason>
         Theme <theme> > <slot, as in Themes.txt>: <limit> | <reason>
-    A limit is one of dropped, no place and nowhere, or a figure with the most it may be, as
+    A limit is one of dropped, no place, nowhere and never stood, or a figure with the most it may be, as
     in "Truck: moved up to 1.5 | it sinks into its wheels": moved, turned, static moved,
     static turned, others moved, still moving, blocks lost, grids missing, grids unlinked,
     static lost, and in percent sites missed and no room, as in
@@ -84,7 +86,7 @@ param(
     [Parameter(Mandatory)] [string] $Mod,
     [string] $Accepted,
     [string] $Only = '',
-    [string] $Steps = 'load,measure,places,pieces,themes',
+    [string] $Steps = 'load,measure,places,pieces,themes,clusters',
     [string] $Output,
     [string] $ServerPath = $env:SCRAPYARD_TORCH,
     [int] $TimeoutSeconds = 3600,
@@ -102,6 +104,7 @@ $allSteps = @{
     places = @{ Case = 'content-places'; File = 'Places.txt' }
     pieces = @{ Case = 'content-pieces'; File = 'Pieces.txt' }
     themes = @{ Case = 'content-themes'; File = 'Themes.txt' }
+    clusters = @{ Case = 'content-clusters'; File = 'Clusters.txt' }
     rows = @{ Case = 'content-rows'; File = 'Rows.txt' }
 }
 

@@ -8407,6 +8407,7 @@ player. It never needs the core mod, as the testing mod has the engine's scripts
 | `places` | `Places.txt` | Asks at 200 places all around the planet whether each structure can stand there |
 | `pieces` | `Pieces.txt` | Spawns every structure, watches it for 900 ticks and measures each piece |
 | `themes` | `Themes.txt` | Looks for a site for every theme, 1000 times, and counts what found room |
+| `clusters` | `Clusters.txt` | Spawns whole clusters of every theme, until each structure stood once |
 | `rows` | `Rows.txt` | No check, and only run when asked for. See below |
 
 - **What is spawned.** A structure with pinned slots is spawned once for every structure each of
@@ -8431,10 +8432,23 @@ player. It never needs the core mod, as the testing mod has the engine's scripts
   - More than 20 % of the jobs without a site, or of a slot's pieces without room, is over the limit.
     A slot with fewer than 20 pieces is not judged.
   - A theme for other planets has the line `Theme X: not on this planet`.
+  - A job whose finished plan is refused has no site either. A tall piece can reach nearer to the
+    player than the level circle its site was asked for with.
+- **Which clusters are spawned.** Three of each theme, with the seeds 0, 1 and 2. Then, for each
+  structure that hasn't stood by then, the next seed that rolls it in the first theme that can give
+  it, ten times at most. What still found no room is `never stood`, as is a structure that no theme
+  gives. With `-Only` it is about the structures that the themes named can give.
+- **Whose line it is.** `Clusters.txt` writes each piece for itself, as piece 0, but one in a pinned
+  slot of a structure for that structure, with its number there. So the accepted lines of
+  `Pieces.txt` hold for clusters too. A line of `Clusters.txt` names the theme and the seed:
+
+      (NPC-SY) Hangar #01, theme Farm seed 6, place 59, slope 0.0°, piece 3 (NPC-SY) KCLang Truck #03: moved 0.50 m, …
+
+  A line for a row of pieces has their parent's number in the whole cluster.
 - **Up to 16 spawns stand at once,** each at a place of its own. A spawn that finds none because the
   others have the places that would take it waits for a later group. So `no place` and `dropped` mean
-  that all 200 were asked. Only a piece in a pinned slot is over a limit when it is dropped. For the
-  others the step `themes` says how often they find room.
+  that all 200 were asked. Only a piece in a pinned slot of a structure is over a limit when it is
+  dropped. For the others the step `themes` says how often they find room.
 - **The limits.** A piece may move 1 m, or 2 m with several grids, and lean 15°. One pinned to a
   loose piece is measured from its place on that and may lean any way. Its other grids and parts may
   move 2.5 m. `moved` and `turned` follow the largest grid, which must be slower than 0.1 m/s at the
