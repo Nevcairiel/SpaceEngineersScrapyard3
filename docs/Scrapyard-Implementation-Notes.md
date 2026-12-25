@@ -340,7 +340,8 @@ trading stations in `MyStationCellGenerator` use the same option).
   `MyObjectBuilder_TerminalBlock.CustomName`, null when unset. Reading one prefab loads its
   whole file, so a file holding several prefabs loads all of them.
 - The warnings' tolerances: two orientation candidates differ when forward or up are more than
-  0.5° apart; a small grid is below the ground when it reaches more than 0.05 m under it.
+  0.5° apart; a small or a large loose grid is below the ground when it reaches more than
+  0.05 m under it.
 - "Functional", as the game judges a builder:
   `new MyComponentStack(definition, IntegrityPercent, BuildPercent).IsFunctional`.
 - The recorded measures of the example prefabs are in

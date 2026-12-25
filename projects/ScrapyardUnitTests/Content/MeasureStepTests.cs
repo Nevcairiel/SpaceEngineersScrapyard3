@@ -363,14 +363,67 @@ namespace Scrapyard.UnitTests.Content
             Assert.Equal(expected == null ? new string[0] : new[] { expected }, all);
         }
 
-        [Fact]
-        public void ALargeGridThatIsNotStaticMayReachIntoTheGround()
+        [Theory]
+        [InlineData(0.5, "W: a large loose grid of this static structure reaches 1.50 m below the ground on flat terrain, where the structure is sunk by 2 m")]
+        [InlineData(1.93, "W: a large loose grid of this static structure reaches 0.07 m below the ground on flat terrain, where the structure is sunk by 2 m")]
+        [InlineData(1.95, null)]
+        [InlineData(3.0, null)]
+        public void ALargeLooseGridOfAStaticStructureInTheGroundIsAWarning(double height, string expected)
         {
-            Game.With(Building("Shed").Armor(0, 1, 0).Grid(saved: MatrixD.CreateTranslation(5, 0.5, 0)).Armor(0, 0, 0).Build());
+            // The bottom of the static grid is 1.25 m below its origin and sunk by 2 m: the
+            // ground is 0.75 m above that origin. The loose block, too, reaches 1.25 m below its own.
+            Game.With(Building("Shed").Armor(0, 1, 0).Grid(saved: MatrixD.CreateTranslation(5, height, 0)).Armor(0, 0, 0).Build());
+
+            Load("<Structure Prefab=\"Shed\" GroundOffset=\"-2\" />" + Theme);
+
+            Assert.Equal(expected == null ? new string[0] : new[] { expected }, About("Shed"));
+        }
+
+        [Fact]
+        public void ASecondStaticGridMayReachIntoTheGround()
+        {
+            Game.With(Building("Shed").Armor(0, 1, 0).Grid(isStatic: true, saved: MatrixD.CreateTranslation(5, 0.5, 0)).Armor(0, 0, 0).Build());
 
             Load("<Structure Prefab=\"Shed\" GroundOffset=\"-2\" />" + Theme);
 
             Assert.Empty(About("Shed"));
+        }
+
+        [Fact]
+        public void ASmallAndALargeGridInTheGroundAreBothReportedEachByItsDeepest()
+        {
+            Game.With(Building("Shed").Armor(0, 1, 0)
+                .Grid(saved: MatrixD.CreateTranslation(5, 1.5, 0)).Armor(0, 0, 0)
+                .Grid(large: false, saved: MatrixD.CreateTranslation(-5, 0.25, 0)).Armor(0, 0, 0)
+                .Grid(saved: MatrixD.CreateTranslation(0, 1, 5)).Armor(0, 0, 0).Build());
+
+            Load("<Structure Prefab=\"Shed\" GroundOffset=\"-2\" />" + Theme);
+
+            Assert.Equal(new[]
+            {
+                "W: a small grid of this static structure reaches 0.75 m below the ground on flat terrain, where the structure is sunk by 2 m",
+                "W: a large loose grid of this static structure reaches 1.00 m below the ground on flat terrain, where the structure is sunk by 2 m"
+            }, About("Shed"));
+        }
+
+        [Fact]
+        public void ALargeGridThatLosesEveryBlockIsNotReported()
+        {
+            Game.With(Building("Shed").Armor(0, 1, 0).Grid(saved: MatrixD.CreateTranslation(5, -1, 0)).Block("CargoContainer", "X", 0, 0, 0).Build());
+
+            Load("<ProcessingRules Id=\"Strip\"><RemoveBlocks Type=\"CargoContainer\" /></ProcessingRules><Structure Prefab=\"Shed\" GroundOffset=\"-2\" Processing=\"Strip\" />" + Theme);
+
+            Assert.Empty(About("Shed"));
+        }
+
+        [Fact]
+        public void ALargeGridOfAStructureWithoutAStaticGridIsNotReported()
+        {
+            Game.With(Loose("Shed").Grid(saved: MatrixD.CreateTranslation(5, 0, 0)).Armor(0, 0, 0).Build());
+
+            Load("<Structure Prefab=\"Shed\" GroundOffset=\"-2\" />" + Theme);
+
+            Assert.Contains("can't be sunk into the ground", Assert.Single(About("Shed")));
         }
 
         [Fact]
@@ -499,6 +552,18 @@ namespace Scrapyard.UnitTests.Content
             Load("<Structure Prefab=\"Shed\" GroundOffset=\"-0.75\">" + OnItsSide + "<Pose Roll=\"-90\" /></Structure>" + Theme);
 
             Assert.Equal(new[] { "W: pose 2: a small grid of this static structure reaches 0.75 m below the ground on flat terrain, where the structure is sunk by 0.75 m" }, About("Shed"));
+        }
+
+        [Fact]
+        public void ALargeLooseGridInTheGroundIsReportedForItsPose()
+        {
+            // As above, with a large block beside it that is 5 m up: on its right side it is
+            // the static block that lies 2.5 m higher, and the loose one is the lowest.
+            Game.With(Building("Shed").Grid(saved: MatrixD.CreateTranslation(2.5, 5, 0)).Armor(0, 0, 0).Build());
+
+            Load("<Structure Prefab=\"Shed\" GroundOffset=\"-0.75\">" + OnItsSide + "<Pose Roll=\"-90\" /></Structure>" + Theme);
+
+            Assert.Equal(new[] { "W: pose 2: a large loose grid of this static structure reaches 0.75 m below the ground on flat terrain, where the structure is sunk by 0.75 m" }, About("Shed"));
         }
 
         [Theory]

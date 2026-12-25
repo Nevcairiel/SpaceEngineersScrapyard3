@@ -266,6 +266,9 @@ The rebuild replaces MES with a purpose-built spawning engine. The reasons:
      whether it is joined to that grid or only stands on it. This is a sanity check with a
      warning only. The real check needs the terrain at the site and runs when a cluster is
      planned (§5.3).
+   - on flat ground, no large grid of such a structure that isn't static itself is below the
+     ground. Also only a warning, and the only check there is: the planner doesn't look at
+     these grids.
 
    Invalid definitions are disabled with a clear log line naming the mod, file and id, the
    setting that is wrong and what was expected. A reference to a disabled definition is
