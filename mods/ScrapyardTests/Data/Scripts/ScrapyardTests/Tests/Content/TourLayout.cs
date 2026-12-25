@@ -77,15 +77,6 @@ namespace Scrapyard.Tests.Content
         /// <summary>Those that found no spot, by their theme and their number in it.</summary>
         public List<KeyValuePair<ThemeDef, int>> Missing { get; private set; }
 
-        /// <summary>The spots that the clusters of so many themes try first, in their order.</summary>
-        public static List<Vector2D> FirstSpots(int themes)
-        {
-            var spots = new List<Vector2D>();
-            for (int i = 0; i < themes * OfEachTheme; i++)
-                spots.Add(FirstSpot(i));
-            return spots;
-        }
-
         /// <summary>Tries the next spot. False when nothing is left to try.</summary>
         public bool Step()
         {

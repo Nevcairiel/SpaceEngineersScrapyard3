@@ -8470,22 +8470,29 @@ player. It never needs the core mod, as the testing mod has the engine's scripts
 
 - **A world to look at.** `-Steps rows` stands every structure once and saves the world into the
   folder `Rows` of the output folder, with `ScrapyardCore` and the mod under its manifest id in the
-  list. First come the structures that stand by themselves in any file, then those in pools, both
-  in the order they are written. Each file starts a row, so one with both kinds has rows in two
-  places. A row is 400 m long at most. All pieces look at who stands before the rows, 15 m apart and 30 m from row to row. The slots of the
-  buildings take their pools' structures by turns. The layout is tried at each of the 200 places
-  until one takes them all, else the one that takes most is used. `Rows.txt` has what stands where.
-  To play it, the player's character has to be put into the world, as a save of the server has none.
-- **A tour of the themes.** `-Steps tour` stands three clusters of every theme and saves the world into
-  the folder `Tour` in the same way. Each theme has a row, 500 m from cluster to cluster and from row to
-  row. A cluster looks up to 2 km around its place for the nearest spot where all that was rolled for it
-  has room and that is 20 m from the others, else it takes the one that drops least. So the tour shows the
-  themes at their best: how often something finds no room is what the step `themes` tells. The first
-  cluster of a theme has the seed 0. The other two take, of 500 seeds, the one that shows most slots
-  the theme has not shown yet, then one with another anchor. The place is the one of the 200 with the
-  least mean slope. `Tour.txt` has what stands where, and what found no room. A world's settings are
-  stored under its session name, so a copy needs a folder of that name for its `ScrapyardSettings.xml`
-  to be read.
+  list. First come the structures that stand by themselves in any file, then those in pools, both in
+  the order they are written. Each file starts a row, so one with both kinds has rows in two places.
+  A row is 400 m long at most. All pieces look at who stands before the rows, 15 m apart and 30 m
+  from row to row. The slots of the buildings take their pools' structures by turns. The layout is
+  tried in the savannah, then at each of the 200 places, until one takes them all, else the one that
+  takes most is used. `Rows.txt` has what stands where. To play it, the player's character has to be
+  put into the world, as a save of the server has none.
+- **A tour of the themes.** `-Steps tour` stands three clusters of every theme and saves the world
+  into the folder `Tour` in the same way. Each theme has a row, 500 m from cluster to cluster and
+  from row to row. A cluster looks up to 2 km around its place for the nearest spot where all that
+  was rolled for it has room and that is 20 m from the others, else it takes the one that drops
+  least. So the tour shows the themes at their best: how often something finds no room is what the
+  step `themes` tells. The first cluster of a theme has the seed 0. The other two take, of 500
+  seeds, the one that shows most slots the theme has not shown yet, then one with another anchor.
+  The place is always the savannah. `Tour.txt` has what stands where, and what found no room. A
+  world's settings are stored under its session name, so a copy needs a folder of that name for its
+  `ScrapyardSettings.xml` to be read.
+- **The savannah** is the place for worlds to look at, `CheckPlaces.Savannah`, chosen on 25 December
+  2026 after the first tour had stood in a forest. It was searched in the game's height and biome
+  maps of the EarthLike, with the rules of `PlanetGeneratorDefinitions.sbc` for trees. Biome 85 of
+  the maps has none, and old grass within 20° of the equator has them only at the edges of woods, in
+  biome 113. So trees can stand on 12 % of the tour's area instead of 52 %, and there are about 1/40
+  of them. The mean slope is 4°, as at the place of the first tour.
 
 Run on 23 December 2026 on the example mod: 14 structures, 21 spawns in 2 groups of 15 s, the whole
 check 50 s. Dumpsters moved 0.03 to 0.05 m, trucks 0.03 to 0.50 m and harvesters 0.73 to 0.83 m, as

@@ -20,6 +20,13 @@ namespace Scrapyard.Tests.Content
     {
         public const int Count = 200;
 
+        /// <summary>
+        /// Where a world for someone to look at is built: savannah near the equator of an
+        /// EarthLike. For 8 km along the map's forward and 1 km to its right the ground is
+        /// even, 4° on average, and nearly without trees. Not one of the numbered places.
+        /// </summary>
+        public static readonly CheckPlace Savannah = new CheckPlace { Direction = Vector3D.Normalize(new Vector3D(0.04294, 0.00446, 0.99907)) };
+
         // The golden angle. Each place is that much further around the planet than the one
         // before it, and one equal step lower, so none comes to lie near another.
         private const double Turn = 137.50776;

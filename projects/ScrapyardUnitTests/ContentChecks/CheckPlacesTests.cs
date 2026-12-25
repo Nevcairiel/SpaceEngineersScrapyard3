@@ -19,6 +19,7 @@ namespace Scrapyard.UnitTests.ContentChecks
         {
             Assert.Equal(200, CheckPlaces.Count);
             Assert.All(All(), place => Assert.Equal(1, place.Direction.Length(), 12));
+            Assert.Equal(1, CheckPlaces.Savannah.Direction.Length(), 12);
         }
 
         [Fact]

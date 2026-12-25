@@ -18,8 +18,7 @@ namespace Scrapyard.Tests.Content
 {
     /// <summary>
     /// Stands three clusters of every theme of the mod in one world for someone to fly past,
-    /// and saves it. Tour.txt in the mod's storage has what stands where. The place is the
-    /// one with the least slope.
+    /// and saves it. Tour.txt in the mod's storage has what stands where.
     /// </summary>
     public sealed class ContentTourCase : IGameTest
     {
@@ -28,9 +27,6 @@ namespace Scrapyard.Tests.Content
 
         // The planning of one update, in milliseconds.
         private const double MostWork = 40;
-
-        // The slope at a spot is that of a square of 100 m around it.
-        private static readonly Vector2D Corner = new Vector2D(50, 50);
 
         private readonly ContentRequest _request;
         private readonly Stopwatch _clock = new Stopwatch();
@@ -107,28 +103,7 @@ namespace Scrapyard.Tests.Content
                 yield break;
             }
 
-            List<Vector2D> spots = TourLayout.FirstSpots(_world.Themes.Count);
-            MapFrame frame = null;
-            double least = double.MaxValue;
-            int place = -1;
-            for (int i = 0; i < CheckPlaces.Count; i++)
-            {
-                var tried = new MapFrame(_world.Terrain, _world.Site(CheckPlaces.At(i, CheckPlaces.Count)));
-                double slope = 0;
-                foreach (Vector2D spot in spots)
-                    slope += SlopeAt(tried.ToWorld(spot)) / spots.Count;
-                if (slope < least)
-                {
-                    frame = tried;
-                    least = slope;
-                    place = i;
-                }
-
-                if (TimeIsUp)
-                    yield return null;
-            }
-
-            Log("place " + place + " has a mean slope of " + Number(least) + " degrees");
+            var frame = new MapFrame(_world.Terrain, _world.Site(CheckPlaces.Savannah));
             var layout = new TourLayout(_world.Themes, Roll, (theme, seed, spot) =>
             {
                 var job = new PlanJob(Roll(theme, seed), _world.Terrain, frame.ToWorld(spot));
@@ -151,7 +126,7 @@ namespace Scrapyard.Tests.Content
 
             Log("spawned in " + spawns.SpawnTicks + " ticks");
             var text = new StringBuilder();
-            text.Append("Place ").Append(place).Append(", mean slope ").Append(Number(least)).Append("°: ").Append(layout.Placed.Count).Append(" clusters of ")
+            text.Append(layout.Placed.Count).Append(" clusters of ")
                 .Append(_world.Themes.Count).Append(" themes, ").Append(layout.Missing.Count).Append(" without a place, ").Append(SpawnGroup.GridsNow().Count).Append(" grids in the world\n");
             text.Append("Up ").Append(Text(frame.Up)).Append(", the clusters of a theme along ").Append(Text(frame.Right)).Append(", the themes along ").Append(Text(frame.Forward)).Append('\n');
             AddClusters(text, layout);
@@ -167,12 +142,6 @@ namespace Scrapyard.Tests.Content
         private RolledCluster Roll(ThemeDef theme, int seed)
         {
             return theme.Weight > 0 ? ClusterRoll.Roll(ScrapyardSession.Content, theme, _world.Terrain.Info, seed) : null;
-        }
-
-        private double SlopeAt(Vector3D site)
-        {
-            var frame = new MapFrame(_world.Terrain, site);
-            return GroundSamples.Under(_world.Terrain, frame.Origin, frame.Right, frame.Forward, frame.Up, -Corner, Corner, true).Slope;
         }
 
         private void AddClusters(StringBuilder text, TourLayout layout)

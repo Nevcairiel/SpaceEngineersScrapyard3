@@ -20,8 +20,8 @@ namespace Scrapyard.Tests.Content
 {
     /// <summary>
     /// Stands every structure of the mod once, in rows for someone to look at, and saves the
-    /// world. Rows.txt in the mod's storage has what stands where. The place is the one that
-    /// takes most of them.
+    /// world. Rows.txt in the mod's storage has what stands where. The place is the
+    /// savannah, unless another takes more of them.
     /// </summary>
     public sealed class ContentRowsCase : IGameTest
     {
@@ -33,6 +33,9 @@ namespace Scrapyard.Tests.Content
 
         // The planning of one update, in milliseconds.
         private const double MostWork = 40;
+
+        // It is tried before the numbered places.
+        private const int Savannah = -1;
 
         private readonly ContentRequest _request;
         private readonly Stopwatch _clock = new Stopwatch();
@@ -123,10 +126,10 @@ namespace Scrapyard.Tests.Content
             RowLayout best = null;
             MapFrame bestFrame = null;
             ClusterPlan[] bestPlans = null;
-            int bestPlace = -1;
-            for (int place = 0; place < CheckPlaces.Count && (best == null || best.Missing.Count > 0); place++)
+            int bestPlace = 0;
+            for (int place = Savannah; place < CheckPlaces.Count && (best == null || best.Missing.Count > 0); place++)
             {
-                _frame = new MapFrame(_world.Terrain, _world.Site(CheckPlaces.At(place, CheckPlaces.Count)));
+                _frame = new MapFrame(_world.Terrain, _world.Site(place == Savannah ? CheckPlaces.Savannah : CheckPlaces.At(place, CheckPlaces.Count)));
                 _plans = new ClusterPlan[_structures.Count];
                 List<CheckJob> jobs = CheckJobs.ForRows(ScrapyardSession.Content, _structures, _world.Terrain.Info);
                 var layout = new RowLayout(_structures, (index, spot) => Stand(jobs[index], index, spot));
@@ -144,7 +147,7 @@ namespace Scrapyard.Tests.Content
                 bestPlace = place;
             }
 
-            Log("place " + bestPlace + " takes " + best.Placed.Count + " of " + _structures.Count + " structures");
+            Log(NameOf(bestPlace) + " takes " + best.Placed.Count + " of " + _structures.Count + " structures");
             if (best.Placed.Count == 0)
             {
                 yield return "no structure stands at any place, the last for: " + best.Missing[best.Missing.Count - 1].Value;
@@ -218,7 +221,7 @@ namespace Scrapyard.Tests.Content
         private string Text(RowLayout layout, MapFrame frame, ClusterPlan[] plans, int place, int grids)
         {
             var text = new StringBuilder();
-            text.Append("Place ").Append(place).Append(": ").Append(layout.Placed.Count).Append(" of ").Append(_structures.Count)
+            text.Append(NameOf(place)).Append(": ").Append(layout.Placed.Count).Append(" of ").Append(_structures.Count)
                 .Append(" structures in ").Append(layout.Rows).Append(" rows, ").Append(grids).Append(" grids in the world\n");
             text.Append("Up ").Append(Text(frame.Up)).Append(", a row runs along ").Append(Text(frame.Right)).Append(", its pieces look along ").Append(Text(-frame.Forward)).Append('\n');
 
@@ -243,6 +246,11 @@ namespace Scrapyard.Tests.Content
             foreach (KeyValuePair<StructureDef, string> missing in layout.Missing)
                 text.Append("  ").Append(Shown(missing.Key)).Append(": ").Append(missing.Value).Append('\n');
             return text.ToString();
+        }
+
+        private static string NameOf(int place)
+        {
+            return place == Savannah ? "Savannah" : "Place " + place;
         }
 
         private string Shown(StructureDef structure)

@@ -22,8 +22,8 @@
                   stood once. Leaves them alone and writes what each piece did, as in pieces.
          rows     no check, and only run when asked for: stands every structure once, in rows
                   by the files they are defined in, and saves the world for someone to look at.
-         tour     no check, and only run when asked for: stands three clusters of every theme on
-                  the flattest of the places, far apart, and saves the world. The first is an
+         tour     no check, and only run when asked for: stands three clusters of every theme in
+                  the savannah, far apart, and saves the world. The first is an
                   ordinary one, and the others show the rare slots.
     4. Copies the files the steps wrote to the output folder: Messages.txt with everything the
        content load had to say, Measures.txt, Places.txt, Pieces.txt, Themes.txt,

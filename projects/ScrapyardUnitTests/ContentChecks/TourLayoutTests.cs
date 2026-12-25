@@ -39,6 +39,12 @@ namespace Scrapyard.UnitTests.ContentChecks
             return layout;
         }
 
+        // Three spots to a row, 500 m apart, and the next row 500 m further on.
+        private static Vector2D[] FirstSpots(int themes)
+        {
+            return Enumerable.Range(0, themes * 3).Select(i => new Vector2D(i % 3 * 500, i / 3 * -500)).ToArray();
+        }
+
         private static string[] Print(IEnumerable<TourCluster> clusters)
         {
             return clusters.Select(cluster => FormattableString.Invariant($"{cluster.Theme.Id}.{cluster.Number} {cluster.Spot.X} {cluster.Spot.Y}")).ToArray();
@@ -66,7 +72,7 @@ namespace Scrapyard.UnitTests.ContentChecks
             Assert.Equal(51, layout.Placed.Count);
             Assert.Equal(new[] { "T0.1 0 0", "T0.2 500 0", "T0.3 1000 0", "T1.1 0 -500" }, Print(layout.Placed.Take(4)));
             Assert.Equal("T16.3 1000 -8000", Print(layout.Placed).Last());
-            Assert.Equal(layout.Placed.Select(cluster => cluster.Spot), TourLayout.FirstSpots(17));
+            Assert.Equal(FirstSpots(17), layout.Placed.Select(cluster => cluster.Spot));
         }
 
         [Fact]
@@ -79,7 +85,7 @@ namespace Scrapyard.UnitTests.ContentChecks
             TourLayout layout = Laid();
 
             Assert.Equal(12, layout.Placed.Count);
-            Assert.NotEqual(TourLayout.FirstSpots(4), layout.Placed.Select(cluster => cluster.Spot));
+            Assert.NotEqual(FirstSpots(4), layout.Placed.Select(cluster => cluster.Spot));
             foreach (TourCluster one in layout.Placed)
             {
                 foreach (TourCluster other in layout.Placed.Where(cluster => cluster != one))
@@ -95,7 +101,7 @@ namespace Scrapyard.UnitTests.ContentChecks
 
             TourLayout layout = Laid((theme, seed, spot) => spot == new Vector2D(500, -500) ? null : PlanAt(theme, seed, spot));
 
-            Vector2D[] first = TourLayout.FirstSpots(3).ToArray();
+            Vector2D[] first = FirstSpots(3);
             Assert.Equal(new[] { 4 }, Enumerable.Range(0, 9).Where(i => layout.Placed[i].Spot != first[i]));
             Assert.Equal(100, Vector2D.Distance(layout.Placed[4].Spot, first[4]), 6);
         }
