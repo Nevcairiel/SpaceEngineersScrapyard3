@@ -8290,7 +8290,7 @@ Preserve player deposits and account for inventory event re-entry.
   in sequence. The final Phase 10 server run took 209 seconds including
   both starts. The script defaults to 590 seconds. Check `-ServerPath`
   or `SCRAPYARD_TORCH` before running. The fallback is
-  `SY-Torch-DevServer`. The script replaces
+  `SY-Torch-DevServer` next to the repository. The script replaces
   `SYTest`. Never point it at the player server. `-SkipUnitTests` and
   `-SkipServer` are available for partial runs.
 - Exit code 0: all passed. 1: a unit test or in-game test failed. 2: the run itself failed.

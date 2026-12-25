@@ -62,7 +62,7 @@
 
 .PARAMETER ServerPath
     The Torch dev server's folder. Default: the environment variable SCRAPYARD_TORCH, else
-    D:\Modding\SpaceEngineers\Scrapyard3\SY-Torch-DevServer.
+    the folder SY-Torch-DevServer next to this repository.
 
 .PARAMETER TimeoutSeconds
     How long to wait for the steps to finish.
@@ -80,7 +80,7 @@ param(
     [string] $Only = '',
     [string] $Steps = 'load,measure,places,pieces',
     [string] $Output,
-    [string] $ServerPath = $(if ($env:SCRAPYARD_TORCH) { $env:SCRAPYARD_TORCH } else { 'D:\Modding\SpaceEngineers\Scrapyard3\SY-Torch-DevServer' }),
+    [string] $ServerPath = $env:SCRAPYARD_TORCH,
     [int] $TimeoutSeconds = 1800,
     [switch] $ShowServer
 )

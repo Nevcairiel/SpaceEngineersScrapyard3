@@ -64,10 +64,12 @@ function Read-FileFrom([string] $path, [long] $offset) {
 
 # Sets what the functions below read, and leaves nothing of an earlier run that could be
 # read as this one's. Ends the script when the server can't be used or already runs.
+# $serverPath: empty for the folder SY-Torch-DevServer next to this repository.
 # $modErrors: the pattern of the game log's lines about mods that end a run. The game writes
 # "MOD_ERROR: <mod>" or "MOD_CRITICAL_ERROR: <mod>" followed by the details.
 function Initialize-Server([string] $serverPath, [string] $modErrors) {
     $repo = Split-Path -Parent $PSScriptRoot
+    if (-not $serverPath) { $serverPath = Join-Path (Split-Path -Parent $repo) 'SY-Torch-DevServer' }
     $script:ServerPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($serverPath)
     $script:serverExe = Join-Path $script:ServerPath 'Torch.Server.exe'
     $script:instance = Join-Path $script:ServerPath 'Instance'
