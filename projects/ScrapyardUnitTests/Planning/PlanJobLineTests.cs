@@ -538,6 +538,22 @@ namespace Scrapyard.UnitTests.Planning
         }
 
         [Fact]
+        public void TheCheckerSeesALineThatIsSplit()
+        {
+            ThemeDef theme = Theme("Post", Row("Panel", From(10, 0, 90, 90), 4));
+            ClusterPlan level, plan = Checked(WithBumpsUnder(theme, 1, out level, 1));
+
+            plan.Pieces[2].Line = 2;
+            plan.Pieces[3].Line = 2;
+            Assert.EndsWith("it begins a line of its own, though piece 1 stands in the same line before it", PlanChecker.Check(plan, Terrain, 0.001));
+
+            // Also beside a first piece that stands.
+            level.Dropped.Add(plan.Dropped[0]);
+            level.Pieces[2].Line = level.Pieces[3].Line = level.Pieces[4].Line = 2;
+            Assert.EndsWith("it begins a line of its own, though piece 1 stands in the same line before it", PlanChecker.Check(level, new FlatTerrain(), 0.001));
+        }
+
+        [Fact]
         public void TheCheckerSeesALineInARingWithoutItsFirstPiece()
         {
             ClusterPlan plan = Plan(Theme("Post", Row("Panel", Around(90), 2)), 1);

@@ -380,7 +380,7 @@ namespace Scrapyard.Tests
             if (piece.LineByOffset != (line.Offset != null))
                 return "LineByOffset is not what its slot says";
             if (piece.Line == index)
-                return piece.Kind == PieceKind.LineNext ? WithoutItsFirst(plan, piece, line) : null;
+                return piece.Kind == PieceKind.LineNext ? WithoutItsFirst(plan, index, line) : null;
 
             if (piece.Parent != (piece.Line == 0 ? 0 : first.Parent))
                 return "its parent is not its line's";
@@ -409,8 +409,15 @@ namespace Scrapyard.Tests
         // Whether a piece that is the first to stand of a line at an offset, but not the one
         // the line starts with, is where the line goes: straight ahead of the offset. How far
         // ahead the plan does not say, as the length of the missing first is not in it.
-        private static string WithoutItsFirst(ClusterPlan plan, PlannedPiece piece, LinePlacement line)
+        private static string WithoutItsFirst(ClusterPlan plan, int index, LinePlacement line)
         {
+            PlannedPiece piece = plan.Pieces[index];
+            for (int i = 0; i < index; i++)
+            {
+                if (plan.Pieces[i].Slot == piece.Slot && plan.Pieces[i].Parent == piece.Parent)
+                    return "it begins a line of its own, though piece " + i + " stands in the same line before it";
+            }
+
             if (!plan.Dropped.Exists(dropped => dropped.Slot == piece.Slot && dropped.Parent == piece.Parent))
                 return "it is the first of its line that stands, though no piece of the line was dropped";
 
