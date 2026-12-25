@@ -11,7 +11,7 @@ waits for the testing mod's result file, stops the server and reads the result a
 log. The plugin does nothing else; the script ends the server process itself.
 
 **Tech Stack:** Torch plugin on .NET Framework 4.8 with `Torch.Server.ReferenceAssemblies`
-(as `D:\Modding\SpaceEngineers\Plugins\GravityIncrease`); Torch's `PatchShim` patching; Windows
+(as the plugin `GravityIncrease`); Torch's `PatchShim` patching; Windows
 PowerShell 5.1.
 
 **Spec:** `docs/Scrapyard-Reimplementation-Design.md` §13a, layer 3 of the tests. Notes:
@@ -26,7 +26,7 @@ PowerShell 5.1.
   the empty result and the server exits. (Seen on the dev server, 2026-12-09.)
 - Torch starts unattended with `-autostart -nogui -noupdate`, and `-testplugin <folder>` loads a
   plugin from a folder without installing it. With `-testplugin`, only that plugin is loaded.
-- The dev server is at `D:\Modding\SpaceEngineers\SY-Torch-DevServer`, instance folder
+- The dev server is `SY-Torch-DevServer`, instance folder
   `Instance`. It may be started, stopped and changed freely.
 - On the client, the result file lands in `Storage\ScrapyardTests_ScrapyardTests\` under the
   game's data folder. On the server the data folder is the instance folder (to confirm in
@@ -100,7 +100,7 @@ loads and compiles a local mod.
 
 - [ ] **Step 1: Write the project**
 
-Follow `D:\Modding\SpaceEngineers\Plugins\GravityIncrease\GravityIncrease.csproj`: `net48`,
+Follow `GravityIncrease.csproj` of the plugin `GravityIncrease`: `net48`,
 `x64`, package `Torch.Server.ReferenceAssemblies` `1.3.*-master*` with `ExcludeAssets="runtime"`,
 restore source `https://ng.zznty.net/v3/index.json`, `manifest.xml` copied to the output. No
 WPF, no Fody, no lock file. `manifest.xml` has name `ScrapyardTestHost`, a new GUID and
@@ -114,7 +114,7 @@ NLog.
 - [ ] **Step 3: Write `LocalModsPatch.cs`**
 
 A `[PatchShim]` static class, as in
-`D:\Modding\SpaceEngineers\Plugins\RespawnLocation\RespawnLocation\MySpaceRespawnComponentPatch.cs`,
+`MySpaceRespawnComponentPatch.cs` of the plugin `RespawnLocation`,
 with two patches (changed during task 1; the reasons are in the notes file):
 
 - A prefix and a suffix on
@@ -185,7 +185,7 @@ does when ended from outside.
   phase 1 (`RUN`, `PASS`, `FAIL`, `DONE passed=<n> failed=<m>`).
 - Produces: `tools/Run-Tests.ps1 [-ServerPath <path>] [-TimeoutSeconds <n>] [-SkipUnitTests] [-SkipServer]`
   - `ServerPath` defaults to the environment variable `SCRAPYARD_TORCH`, else
-    `D:\Modding\SpaceEngineers\SY-Torch-DevServer`. `TimeoutSeconds` defaults to 300.
+    `SY-Torch-DevServer`. `TimeoutSeconds` defaults to 300.
   - Exit code 0: everything passed. 1: at least one unit test or in-game test failed.
     2: the run itself failed (build error, server already running, mod didn't compile, no
     result, no `DONE` line, timeout).

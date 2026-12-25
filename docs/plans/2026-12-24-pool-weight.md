@@ -202,7 +202,7 @@ conditions and an anchor can lower it. Commit as `docs(content)`.
 
 ### Task 2: The conversion
 
-In `D:\Modding\SpaceEngineers\SY-Content`. A test holds the files against
+In SY-Content. A test holds the files against
 what the script writes, so the script changes with them.
 
 **Files:**

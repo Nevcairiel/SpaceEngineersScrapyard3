@@ -183,7 +183,7 @@ pin's. Commit as `docs(content)`.
 
 ### Task 2: The conversion
 
-In `D:\Modding\SpaceEngineers\SY-Content`.
+In SY-Content.
 
 **Files:**
 - Modify: `tools/prefab_measure.py` (`measure`), `tools/convert.py`

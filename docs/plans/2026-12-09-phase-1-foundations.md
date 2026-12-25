@@ -95,7 +95,7 @@ tools/
 
 **Interfaces:**
 - Produces: MSBuild property `SpaceEngineersBin` (default
-  `E:\Games\Steam\steamapps\common\SpaceEngineers\Bin64`, overridable in an untracked
+  `Bin64` of the installed game, overridable in an untracked
   `Directory.Build.local.props`); assembly `ScrapyardCore`; class
   `Scrapyard.Game.ScrapyardSession : MySessionComponentBase`.
 
@@ -112,7 +112,7 @@ exists, and sets `Platforms` to `x64` and `Configurations` to `Debug;Release`.
 
 - [ ] **Step 3: Write `projects/ScrapyardCore/ScrapyardCore.csproj`**
 
-Follow `D:\Modding\SpaceEngineers\Mods\BlockPicker\BlockPicker.csproj` with these differences:
+Follow `BlockPicker.csproj` of the mod `BlockPicker` with these differences:
 no `Mal.Mdk2.ModPackager`; no `AdditionalFiles` for content; `RootNamespace` `Scrapyard`;
 `AssemblyName` `ScrapyardCore`; and the sources come from the mod folder:
 

@@ -125,7 +125,7 @@ on the unchanged intended tree. Specify the dev server explicitly so
 `SCRAPYARD_TORCH` cannot redirect the run.
 
 ```powershell
-powershell -File tools/Run-Tests.ps1 -TimeoutSeconds 590 -ServerPath D:\Modding\SpaceEngineers\SY-Torch-DevServer
+powershell -File tools/Run-Tests.ps1 -TimeoutSeconds 590 -ServerPath <SY-Torch-DevServer>
 ```
 
 Retain the build and unit results, both

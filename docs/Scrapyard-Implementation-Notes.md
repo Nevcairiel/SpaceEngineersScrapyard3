@@ -8212,8 +8212,8 @@ Preserve player deposits and account for inventory event re-entry.
   beside the test assembly (`FarmPlans.Actual.txt`); it is copied over the recorded text
   only when a rule or the order of draws was meant to change. The in-game case does the
   same with `mods\ScrapyardTests\Expected\ClusterPlans.txt`.
-- The Mod SDK with VRageEditor is at `F:\Games\Steam\steamapps\common\SpaceEngineersModSDK`.
-- The unattended suite uses `D:\Modding\SpaceEngineers\Scrapyard3\SY-Torch-DevServer`.
+- VRageEditor comes with the Mod SDK, `SpaceEngineersModSDK` in the Steam library.
+- The unattended suite uses `SY-Torch-DevServer`.
   The separate `SY-Torch-Player` instance is reserved for hands-on tests.
   See [Testing.md](Testing.md) before running either.
 - Confirmed in the game (2026-12-09): the script loader follows a directory junction inside a
@@ -8230,7 +8230,7 @@ Preserve player deposits and account for inventory event re-entry.
   `Data\Scripts` as its own assembly, and warns about `.cs` files placed directly in `Scripts`.
   All scripts of one mod must sit under a single such folder to share internals. The compiler
   is fixed to `LanguageVersion.CSharp6` (`MyScriptCompiler`).
-- Project setup follows the user's other mods (`D:\Modding\SpaceEngineers\Mods\BlockPicker`):
+- Project setup follows the user's other mods (`BlockPicker`):
   MDK2 packages `Mal.Mdk2.References` and `Mal.Mdk2.ModAnalyzers`, here without the packager.
 - The MDK2 whitelist analyzer covers source files linked into the project from another folder,
   and also generated files: it rejects `InternalsVisibleTo` and the SDK's generated assembly
@@ -8290,7 +8290,7 @@ Preserve player deposits and account for inventory event re-entry.
   in sequence. The final Phase 10 server run took 209 seconds including
   both starts. The script defaults to 590 seconds. Check `-ServerPath`
   or `SCRAPYARD_TORCH` before running. The fallback is
-  `D:\Modding\SpaceEngineers\Scrapyard3\SY-Torch-DevServer`. The script replaces
+  `SY-Torch-DevServer`. The script replaces
   `SYTest`. Never point it at the player server. `-SkipUnitTests` and
   `-SkipServer` are available for partial runs.
 - Exit code 0: all passed. 1: a unit test or in-game test failed. 2: the run itself failed.

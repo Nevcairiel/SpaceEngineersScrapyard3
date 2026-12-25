@@ -558,7 +558,7 @@ boundaries before calling the task complete.
    clean two-start logs. Deliberately break an origin,
    authorization, report limit and activity check in separate scratch
    copies. Run the [two-start suite](2026-12-15-phase-11-handoff.md#evidence-and-player-testing)
-   on the frozen intended tree only. Use `powershell -File tools/Run-Tests.ps1 -TimeoutSeconds 590 -ServerPath D:\Modding\SpaceEngineers\SY-Torch-DevServer`.
+   on the frozen intended tree only. Use `powershell -File tools/Run-Tests.ps1 -TimeoutSeconds 590 -ServerPath <SY-Torch-DevServer>`.
    Save output, first and final results, run IDs, matching Keen excerpts
    for both starts, log files and hashes under `..\SY-Phase11-Work\Task6`.
 5. **Player checks.** Follow the [player and Workshop procedure](2026-12-15-phase-11-handoff.md#evidence-and-player-testing)

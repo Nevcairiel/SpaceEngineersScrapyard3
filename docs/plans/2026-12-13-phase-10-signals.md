@@ -74,8 +74,8 @@ Read locally during planning, no join tried — `LocalModsPatch`,
   the checkout. Include a `modinfo.sbmi` ignore rule in the probe change
   and keep the publisher's metadata with the staged copy for updates. Confirm
   the staged file list and target item with Hendrik before upload.
-- Codex prepares a separate Torch install under
-  `D:\Modding\SpaceEngineers\SY-Torch-Player` with its own `Torch.cfg`,
+- Codex prepares a separate Torch install,
+  `SY-Torch-Player`, with its own `Torch.cfg`,
   `InstancePath` pointing to its own `Instance`, and separate `Logs`. Use a
   disposable creative world authored by Codex at
   `Instance\Saves\SYSignals` with a spawn point,
