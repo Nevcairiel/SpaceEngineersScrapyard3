@@ -8948,10 +8948,17 @@ piece needs `OnGround="true"`.
 
 **A part split off a held piece is not held.** The part came 1 update after its piece, in ten
 tries. It moved 0.06 to 2.6 m in 120 updates and turned by up to 26°. The held rest moved
-0.15 m at most, and whole controls 0.13 m. **Proposed:** leave it for now. No example prefab falls
-apart when its blocks are removed. Of the old content at least 32 grids do (*Removing blocks
-from a builder is not what the old mod did*), and how many of those are loose is not counted.
-Look again when they are converted.
+0.15 m at most, and whole controls 0.13 m.
+
+**Holding the parts too changes nothing for the converted content** (26 December 2026). Eight of its
+loose pieces come apart when their helper blocks go, and Rusty Beeriev Plane 01 can break as it
+tips over. A throw-away change put the parts back like the grids of the piece while that waited for
+its ground. Each of the nine stood at two places, four times with the change and four times without.
+The pieces moved and turned alike. Of the parts that went furthest, those of the plane came 9.8 to
+11.2 m without and 10.5 to 10.7 m with it, the wheel of KCLang Truck #02 5.2 and 5.3 m at most.
+How long each part was held was not looked at. So the parts roll and fall, they are not thrown, and
+Hendrik decided to leave it. The runs are `Free1` to `Free4` and `Held1` to `Held4` in the work
+folder `SY-Phase12-Part3-Work`, with `HoldParts.patch`.
 
 **Many small pieces in one job.** 121 pieces with block types the session had not used:
 
