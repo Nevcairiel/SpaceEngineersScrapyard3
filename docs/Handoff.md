@@ -40,8 +40,8 @@ Each question ends in a decision by Hendrik with a recommendation, or in a small
   (*For part 3* in each), and in the [roadmap](plans/2026-12-09-roadmap.md) under *Phase 12*.
 - **Next, put off to this part by Hendrik:** whether a line with an `Offset` goes on when its first
   piece finds no room.
-- **Offered to Hendrik:** a world in the savannah with tipped Flatliners and parked vehicles facing both
-  ways.
+- **Hendrik looks later** at a world in the savannah with tipped Flatliners and parked vehicles facing
+  both ways. It isn't built yet.
 
 What holds for all work on the content:
 
