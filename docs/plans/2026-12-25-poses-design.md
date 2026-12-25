@@ -2,8 +2,8 @@
 
 **25 December 2026 · Direction chosen by Hendrik, for part 3 of the
 [conversion](https://github.com/Nevcairiel/SpaceEngineersScrapyard3Conversion/blob/master/docs/2026-12-23-conversion-design.md).
-Nothing of it is built.** Its implementation plan is written when part 3
-starts, and gets the reviews and the approval of any plan.
+Built on the same day** by its [plan](2026-12-25-poses.md), which settles what is left open here and
+has the results.
 
 ## Why
 

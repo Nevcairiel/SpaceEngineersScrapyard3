@@ -15,14 +15,14 @@ both. Run `git status -sb` and `git log -6 --oneline` on `master`, here and in S
   [closing build](Scrapyard-Implementation-Notes.md#phase-11-closing) of
   Phase 11. Later code is not uploaded. Since `979c636` a player
   can notice two changes: the new default of 96 candidates, and that trees are
-  cleared. For an author, `Yaw` on a structure and the weight of a pool in a pool have changed.
+  cleared. For an author, `Yaw` on a structure and the weight of a pool in a pool have changed, and
+  `<Pose>`, `Poses` and several numbers in `Yaw` are new.
 
 **What comes next, in this order:**
 
-1. **[Poses, and slots with several yaws](plans/2026-12-25-poses.md),** the first piece of
-   [part 3](#phase-12-part-3). The plan is approved. Build it task by task.
-2. **[The other questions of part 3](#phase-12-part-3).** They have no plan yet.
-3. The clean-up of doubled documentation, once Phase 12 closes.
+1. **[The questions of part 3](#phase-12-part-3),** beginning with the line whose first piece finds no
+   room. They have no plan yet.
+2. The clean-up of doubled documentation, once Phase 12 closes.
 
 **Still open besides:** the [open player checks](#open-player-checks), most of which
 need a second player, and the [welder subtype](#before-public-release)
@@ -38,12 +38,10 @@ Each question ends in a decision by Hendrik with a recommendation, or in a small
   [the themes](https://github.com/Nevcairiel/SpaceEngineersScrapyard3Conversion/blob/master/docs/themes.md) and
   [the pieces](https://github.com/Nevcairiel/SpaceEngineersScrapyard3Conversion/blob/master/docs/pieces.md)
   (*For part 3* in each), and in the [roadmap](plans/2026-12-09-roadmap.md) under *Phase 12*.
-- **Poses, and slots with several yaws** come first, as the other questions need measuring. Hendrik
-  chose how they work, see the [design](plans/2026-12-25-poses-design.md). Two decisions are left for
-  the plan's Task 6: how often a Flatliner tips, and whether hangars and service stations take vehicles
-  as built only.
-- **Put off to this part by Hendrik:** whether a line with an `Offset` goes on when its first piece
-  finds no room.
+- **Next, put off to this part by Hendrik:** whether a line with an `Offset` goes on when its first
+  piece finds no room.
+- **Offered to Hendrik:** a world in the savannah with tipped Flatliners and parked vehicles facing both
+  ways.
 
 What holds for all work on the content:
 
@@ -54,13 +52,13 @@ What holds for all work on the content:
 - **Set a `Yaw` before the slots.** Slots, `Pivot` and `Footprint` are read in the piece's frame after
   its `Yaw`. Changing the `Yaw` later moves them against the blocks.
 
-**Checks.** `tools/Check-Content.ps1` takes about 13 minutes for the whole mod. With `-Only` and
+**Checks.** `tools/Check-Content.ps1` takes about 16 minutes for the whole mod. With `-Only` and
 ids without the mod's prefix it takes one for a few pieces. The content is loose
 wrecks, so a run can show a new one that rolls or tips. Find the cause before accepting it. If
 only `accepted.txt` has changed, judge the results of the last run again instead of repeating it.
 
-- The last results are in the work folder `SY-Phase12-Part2-Work`: `Whole18` of the content check and
-  `Suite6` of the suite. Compare the first run of part 3 with them.
+- The last results are in the work folder `SY-Phase12-Part3-Work`: `Whole3` of the content check and the
+  three folders `Suite1` of the suite. Compare the next run with them.
 - `tools/compare_measures.py` and `tools/compare_themes.py` hold a run against the scripts' own figures.
 
 **In Hendrik's game folder** is the junction `Mods\Scrapyard` to `Content` in SY-Content. Of the
