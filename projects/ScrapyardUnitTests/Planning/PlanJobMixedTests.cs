@@ -90,7 +90,10 @@ namespace Scrapyard.UnitTests.Planning
 
             var kinds = new Dictionary<PieceKind, int>();
             int dropped = 0, takenOut = 0, withoutFirst = 0;
-            for (int seed = 1; seed <= (ridged ? 400 : 200); seed++)
+
+            // Lines without their first piece are rare, and are looked for with the furrows only.
+            int times = ridged ? 2 : 1;
+            for (int seed = 1; seed <= 200 * times; seed++)
             {
                 ClusterPlan plan = Plan(theme, seed);
                 EveryBayHasItsStake(plan);
@@ -102,10 +105,10 @@ namespace Scrapyard.UnitTests.Planning
 
             string found = string.Join(", ", kinds.OrderBy(kind => kind.Key).Select(kind => kind.Key + " " + kind.Value)) + ", dropped " + dropped + ", taken out " + takenOut + ", without the first " + withoutFirst;
 
-            // Measured: 2141 later line pieces on level ground and 1292 with the furrows,
-            // and 259 and 226 bays taken out for their stake.
-            Assert.True(kinds[PieceKind.LineNext] > 1200 && kinds[PieceKind.LineFirst] > 700 && kinds[PieceKind.Pinned] > 250
-                && kinds[PieceKind.PinnedToGround] > 500 && takenOut > 200 && (!ridged || withoutFirst >= 50), found);
+            // Measured: 2141 later line pieces on level ground and 2672 with the furrows, 259 and
+            // 439 bays taken out for their stake, and with the furrows 82 lines without their first piece.
+            Assert.True(kinds[PieceKind.LineNext] > 1200 * times && kinds[PieceKind.LineFirst] > 700 * times && kinds[PieceKind.Pinned] > 250 * times
+                && kinds[PieceKind.PinnedToGround] > 500 * times && takenOut > 200 * times && (!ridged || withoutFirst >= 50), found);
         }
 
         [Theory]
