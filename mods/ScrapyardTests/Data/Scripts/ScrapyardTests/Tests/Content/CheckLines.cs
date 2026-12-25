@@ -90,6 +90,31 @@ namespace Scrapyard.Tests.Content
             return text.ToString();
         }
 
+        /// <summary>How the pieces of a line join. It has no limit.</summary>
+        /// <param name="head">What the line's cluster is told by.</param>
+        public static string Line(string mod, string head, LineJoins line)
+        {
+            var text = new StringBuilder(head);
+            text.Append(", line ").Append(ContentIds.IsGenerated(line.Ref) ? "entries" : ContentIds.Shown(line.Ref, mod));
+            if (line.Parent >= 0)
+                text.Append(" of piece ").Append(line.Parent);
+            text.Append(": ").Append(line.Pieces).Append(line.Pieces == 1 ? " piece" : " pieces");
+            Append(text, ", steps", line.Steps, "0.00");
+            Append(text, ", holes", line.Holes, "0.0");
+            return text.ToString();
+        }
+
+        private static void Append(StringBuilder text, string what, List<double> metres, string format)
+        {
+            if (metres.Count == 0)
+                return;
+
+            text.Append(what);
+            foreach (double value in metres)
+                text.Append(' ').Append(Number(value, format));
+            text.Append(" m");
+        }
+
         /// <summary>A piece that found no room beside or on the structure at any of the places.</summary>
         public static string Dropped(string mod, StructureDef structure, DroppedPiece dropped)
         {

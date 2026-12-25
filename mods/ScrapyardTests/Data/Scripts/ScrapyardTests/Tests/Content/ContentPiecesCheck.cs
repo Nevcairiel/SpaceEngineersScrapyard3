@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Text;
 using Sandbox.ModAPI;
+using Scrapyard.Engine.Content;
 using Scrapyard.Engine.Content.Definitions;
 using Scrapyard.Engine.Planning;
 using Scrapyard.Game;
@@ -207,6 +208,8 @@ namespace Scrapyard.Tests.Content
                         Line(CheckLines.Stood(_request.Mod, placed.Job.Structure, placed.Place, placed.Slope, stand));
                 }
 
+                foreach (LineJoins line in LineJoins.Of(placed.Plan))
+                    Line(CheckLines.Line(_request.Mod, ContentIds.Shown(placed.Job.Structure.Key, _request.Mod) + ", place " + placed.Place, line));
                 foreach (DroppedPiece dropped in placed.Plan.Dropped)
                     Line(CheckLines.Dropped(_request.Mod, placed.Job.Structure, dropped));
             }

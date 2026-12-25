@@ -186,6 +186,25 @@ namespace Scrapyard.UnitTests.ContentChecks
         }
 
         [Fact]
+        public void TellsHowTheLinesJoin()
+        {
+            var line = new LineJoins(PlanContent.Key("Track"), 0) { Pieces = 3 };
+            line.Steps.AddRange(new[] { 0.123, -0.314 });
+            line.Holes.AddRange(new[] { 0, 20.04 });
+
+            Assert.Equal("Hangar, place 17, line Track of piece 0: 3 pieces, steps 0.12 -0.31 m, holes 0.0 20.0 m",
+                CheckLines.Line(PlanContent.Mod, "Hangar, place 17", line));
+            Assert.Equal("Hangar, place 17, line T/Track of piece 0: 3 pieces, steps 0.12 -0.31 m, holes 0.0 20.0 m",
+                CheckLines.Line("Other", "Hangar, place 17", line));
+        }
+
+        [Fact]
+        public void TellsOfALineThatJoinsNothing()
+        {
+            Assert.Equal("Fence, line entries: 1 piece", CheckLines.Line(PlanContent.Mod, "Fence", new LineJoins("T/slot 1 of Fence/entries", -1) { Pieces = 1 }));
+        }
+
+        [Fact]
         public void TellsWhereAStructureStands()
         {
             var failures = new int[8];

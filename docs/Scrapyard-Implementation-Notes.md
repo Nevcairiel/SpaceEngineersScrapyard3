@@ -8425,6 +8425,11 @@ player. It never needs the core mod, as the testing mod has the engine's scripts
   end. No block and no grid may be lost, and grids on wheels and rotors must stay linked.
 - **Static grids** must stay static and may move 0.01 m and turn 0.1°. Every one is measured, as the
   largest grid can be a loose one: on Rail Bridge 1A it is a train car.
+- **How a line joins.** After the pieces of a spawn comes a row for each of its lines, such as
+  `Hangar 01, place 17, line Track of piece 0: 3 pieces, steps 0.12 -0.31 m, holes 0.0 20.0 m`. A
+  step is the height of a piece over the one before it, a hole the open ground between the two. A
+  line that starts at an `Offset` begins with the join to its parent. Both are those of the plan and
+  have no limit. A line of entries written into the slot is called `entries`.
 - **Accepted findings.** Whatever passes a limit, and every warning of the load, fails the check
   unless `-Accepted <file>` has a line for it with a reason. The forms are in the script's help. An
   accepted line that fits nothing is told, but fails nothing.
