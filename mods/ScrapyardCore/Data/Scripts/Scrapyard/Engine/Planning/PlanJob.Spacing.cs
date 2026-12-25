@@ -12,8 +12,8 @@ namespace Scrapyard.Engine.Planning
             // The spacing of its slot.
             public float Spacing;
 
-            // A later piece of a line: the index of the line's first piece. It only must
-            // not overlap the pieces of its own line. Else -1.
+            // A later piece of a line: the index of the line's first piece that stands.
+            // It only must not overlap the pieces of its own line. Else -1, as when none stands.
             public int Line;
 
             // One piece it only must not overlap: the parent of a line that the author

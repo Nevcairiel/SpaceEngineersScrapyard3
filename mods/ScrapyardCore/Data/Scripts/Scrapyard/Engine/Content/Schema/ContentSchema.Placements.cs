@@ -27,8 +27,8 @@ namespace Scrapyard.Engine.Content.Schema
                 anchor ? "Anchors are always necessary." : profile + BooleanText(ContentDefaults.Required) + ".",
                 anchor ? Presence.Ineffective : Presence.Optional,
                 anchor ? "Explicit Required warns and has no effect on a valid anchor."
-                    : e.Name == "SlotProfile" ? "Applies when the slot omits Required."
-                    : "An unreadable Required counts as true. If Required is omitted and the named profile is malformed or missing, the slot also counts as required.");
+                    : e.Name == "SlotProfile" ? "One placed piece of the slot is enough. Applies when the slot omits Required."
+                    : "One placed piece of the slot is enough. An unreadable Required counts as true. If Required is omitted and the named profile is malformed or missing, the slot also counts as required.");
             e.Field(Fields.Poses, "Lets each piece draw one of its structure's poses.", profile + BooleanText(ContentDefaults.Poses) + ".",
                 constraints: "With false the pieces come as built. "
                     + (anchor ? "Use it when a theme's slot is pinned to an anchor that has poses." : "Slots that the pieces have themselves aren't affected."));
@@ -142,7 +142,7 @@ namespace Scrapyard.Engine.Content.Schema
                 "The pinned placement is invalid.", ContentRules.PinnedOffset, "Use x, y and z for a fixed pin. On ground use level x and z. Height is ignored.");
             Vector("Line", "Offset", "Horizontal position of the first piece in the parent's frame.",
                 "Supply Distance unless this is an anchor.", "The line is invalid.",
-                ContentRules.LineOffset, "Excludes Distance. Forbidden on anchors. Height is ignored.");
+                ContentRules.LineOffset, "Excludes Distance. Forbidden on anchors. Height is ignored. When the first piece finds no room there, the later ones are still tried at their places.");
         }
 
         private static void Vector(string parent, string name, string purpose, string missing,

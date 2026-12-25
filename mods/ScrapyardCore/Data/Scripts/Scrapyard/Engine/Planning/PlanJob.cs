@@ -147,12 +147,11 @@ namespace Scrapyard.Engine.Planning
             }
 
             // An anchor that starts a line: the line's pieces, then the anchor's own slots, then theirs.
-            var lineIndexes = new List<int>();
-            var linePieces = new List<RolledPiece>();
+            var anchorLine = new StandingLine { First = 0 };
             if (anchorSlot.Slot.Placement is LinePlacement)
             {
                 _plan.Pieces[0].Line = 0;
-                IEnumerator<int> rest = LineRest(0, 0, anchorSlot, lineIndexes, linePieces);
+                IEnumerator<int> rest = LineRest(anchor.Structure, _plan.Pieces[0].Spot, _plan.Pieces[0].Heading, 0, anchorSlot, anchorLine);
                 while (rest.MoveNext())
                     yield return rest.Current;
             }
@@ -161,7 +160,7 @@ namespace Scrapyard.Engine.Planning
             while (slots.MoveNext())
                 yield return slots.Current;
 
-            slots = LineSlots(0, anchorSlot, lineIndexes, linePieces, false, 0);
+            slots = LineSlots(0, anchorSlot, anchorLine, false, 0);
             while (slots.MoveNext())
                 yield return slots.Current;
 
@@ -195,7 +194,7 @@ namespace Scrapyard.Engine.Planning
                 var scatter = slot.Slot.Placement as ScatterPlacement;
                 if (slot.Slot.Placement is LinePlacement)
                 {
-                    // A line stands or falls with its first piece, and so does the slot.
+                    // One piece of a line that stands is enough for the slot, as one of any other.
                     int before = _plan.Pieces.Count;
                     IEnumerator<int> line = Line(parent, slot);
                     while (line.MoveNext())

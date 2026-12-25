@@ -178,6 +178,19 @@ likely. So a car in a hangar can stand nose in or nose out:
 - Choose a yaw when the piece stands as built and only looks another way,
   and a pose when it lies another way. The two work together.
 
+## When a line finds no room
+
+Each piece of a `Line` has one place and one try there. One that finds
+no room, mostly because the ground is too uneven, leaves a hole and the
+line goes on behind it. No place is moved or added to make up for it.
+
+- With an `Offset` that is so for the first piece too. A bridge can then
+  have a hole beside it and its track further on.
+- With a `Distance` the first piece tries eight spots. Without it there is
+  no line, as nothing else says where the others belong.
+- `Required="true"` asks for one piece of the slot, whichever it is. The
+  holes of a line never count against it.
+
 ## Choose the pin for a slot
 
 Inside a hangar, turn the wheelbarrow to the right while keeping it

@@ -604,12 +604,14 @@ owns the slot.
     - *How many:* the slot's `Count`, which is the number of pieces in the line. A piece that
       is left out, by a failed check or by the pool rolling "nothing", still counts, so a
       line over bad ground doesn't stretch further to make up for it.
-    - *If the first piece can't be placed,* there is no line. With a ring it gets 8 tries,
-      as a scattered piece does; with an `Offset` there is one spot. A line's spot is judged
-      by its first piece only: a hole where a later piece meets something placed earlier
-      is accepted.
-    - *`Required`* on a line slot refers to the first piece only. Gaps further along never
-      block anything.
+    - *If the first piece can't be placed,* it depends on where the line starts. In a ring it
+      gets 8 tries, as a scattered piece does, and without a spot for it there is no line. At
+      an `Offset` there is one spot, and the line goes on without it: the later pieces are
+      tried at the places, and with the heading, that they would have with the first one there.
+      None is moved closer, searched for or added. A hole where a later piece meets
+      something placed earlier is accepted.
+    - *`Required`* on a line slot is met by one piece of the line that stands, whichever it is.
+      For a line in a ring that is always the first. Gaps never block anything.
     - Every piece is rolled from the slot's pool on its own, keeps the first piece's yaw, and
       gets its height from the terrain under it by the ground height rule (above). The line is
       straight on the map and follows the ground up and down.
@@ -627,8 +629,8 @@ owns the slot.
     - The line's pieces can have slots of their own, like any structure. They are placed
       once the whole line stands, piece by piece in the line's order, so that a panel's
       own pieces don't take the next panel's place. A later piece whose required slot
-      fails is taken out of the line again and leaves a hole; if it is the first piece's,
-      the whole line goes.
+      fails is taken out of the line again and leaves a hole, and so is the first piece of
+      a line at an `Offset`. If it is the first piece of one in a ring, the whole line goes.
 - *`Yaw` means the same in every placement:* an angle in degrees from the parent's heading
   (with `FaceParent` from the direction towards the parent, below),
   clockwise seen from above (the same sense as a line's `Direction`). `Yaw="0"` faces the way
@@ -728,7 +730,7 @@ owns the slot.
   - A line always runs one way from its first piece, on an anchor as on any slot. The cluster
     centre, the signal and the theme's other slots are therefore at the start of the line, and
     the cluster radius covers the whole line length from there. That's accepted.
-  - Only the first piece must exist, as in every line. The other pieces are rolled with the
+  - Only the first piece must exist. The other pieces are rolled with the
     pool's `NothingWeight`, so an anchor line can have gaps like any other.
 - `Slots`: the cluster's other slots, relative to the anchor.
 - `Conditions`: where the theme may appear (§4.3). Usually set once in the mod defaults.
@@ -1465,7 +1467,8 @@ the ground at the site (§4.2 *Limits*); each piece then stands on the terrain o
      piece's pivot by its footprint's extent in that direction, the gap
      and the next piece's extent back to its own pivot, stand the piece on the terrain there,
      and check it like a Scatter piece with one try. A piece that fails is left out
-     and the line continues from where it would have ended; a "nothing" roll skips the length of
+     and the line continues from where it would have ended, which for a line at an `Offset`
+     holds for the first piece too; a "nothing" roll skips the length of
      the last real piece rolled before it. Stop at the count.
 3. **Ground checks per piece**, using the terrain samples under its footprint (§4.2 *Ground
    height*). Plain pinned pieces are exempt; they don't stand on the terrain:

@@ -346,6 +346,206 @@ namespace Scrapyard.UnitTests.Planning
             Assert.Equal("the spacing of 3 m to its parent is over its largest Distance of 2 m", plan.Dropped[0].Reason);
         }
 
+        // --- a line at an offset without its first piece -----------------------------------------------
+
+        // The theme's plan on level ground, and on ground too uneven under these pieces of it. Neither is checked.
+        private PlanJob WithBumpsUnder(ThemeDef theme, int seed, out ClusterPlan level, params int[] pieces)
+        {
+            Terrain = new FlatTerrain();
+            level = Run(theme, seed).Plan;
+            var frame = new MapFrame(Terrain, Site);
+            foreach (int piece in pieces)
+                Terrain = new BumpTerrain(Terrain, frame.ToWorld(level.Pieces[piece].Footprint.Centre), 1, 3);
+            return Run(theme, seed);
+        }
+
+        private ClusterPlan Checked(PlanJob job)
+        {
+            Assert.Equal(PlanState.Planned, job.State);
+            Assert.Null(PlanChecker.Check(job.Plan, Terrain, 0.001));
+            return job.Plan;
+        }
+
+        [Theory]
+        [InlineData(90f, false, 0, 0)]
+        [InlineData(null, false, 1, 3)]
+        [InlineData(null, true, 1, 3)]
+        [InlineData(30f, true, 0, 2)]
+        public void WithoutGroundForItsFirstPieceALineAtAnOffsetGoesOn(float? yaw, bool facing, double gapMin, double gapMax)
+        {
+            LinePlacement line = From(10, 4, yaw, 90, gapMin, gapMax);
+            line.FaceParent = facing;
+            ThemeDef theme = Theme("Post", Row("Panel", line));
+
+            for (int seed = 1; seed <= 5; seed++)
+            {
+                ClusterPlan level, plan = Checked(WithBumpsUnder(theme, seed, out level, 1));
+
+                Assert.Equal(6, level.Pieces.Count);
+                Assert.Equal(5, plan.Pieces.Count);
+                Assert.StartsWith("height variation ", Assert.Single(plan.Dropped).Reason);
+                for (int i = 1; i <= 4; i++)
+                {
+                    PlannedPiece piece = plan.Pieces[i];
+                    Near(level.Pieces[i + 1].Spot, piece.Spot);
+                    Assert.Equal(level.Pieces[i + 1].Heading, piece.Heading);
+                    Assert.Equal(PieceKind.LineNext, piece.Kind);
+                    Assert.Equal(1, piece.Line);
+                    Assert.True(piece.LineByOffset);
+                }
+            }
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ALineAtAnOffsetOfWhichNothingStandsIsNotThere(bool required)
+        {
+            // The first panel has no ground, and the other two would stand in the hall.
+            ThemeDef theme = Theme("Hall", Row("Panel", From(16, 0, 0, 270), 3, required: required));
+
+            ClusterPlan level;
+            PlanJob job = WithBumpsUnder(theme, 1, out level, 1);
+
+            Assert.Equal(new[] { "Hall", "Panel" }, Ids(level));
+            if (required)
+            {
+                Assert.Equal(PlanState.Rejected, job.State);
+                Assert.StartsWith("the required slot T/Panel could not be placed: height variation ", job.Rejection);
+                return;
+            }
+
+            ClusterPlan plan = Checked(job);
+            Assert.Single(plan.Pieces);
+            Assert.Equal(3, plan.Dropped.Count);
+            Assert.StartsWith("height variation ", plan.Dropped[0].Reason);
+            Assert.Equal("it overlaps T/Hall", plan.Dropped[1].Reason);
+            Assert.Equal("it overlaps T/Hall", plan.Dropped[2].Reason);
+        }
+
+        [Fact]
+        public void ARequiredLineAtAnOffsetIsContentWithOneLaterPiece()
+        {
+            ThemeDef theme = Theme("Post", Row("Panel", From(10, 0, 90, 90), required: true));
+
+            ClusterPlan level, plan = Checked(WithBumpsUnder(theme, 1, out level, 1, 2, 3, 5));
+
+            Assert.Equal(new[] { "Post", "Panel" }, Ids(plan));
+            Near(level.Pieces[4].Spot, plan.Pieces[1].Spot);
+            Assert.Equal(4, plan.Dropped.Count);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void UnderAPieceARequiredLineWithoutAnyGroundTakesThatPieceBack(bool required)
+        {
+            // The yard stands on the furrows and its crates don't.
+            Content.Structure("Yard", PlanBuilder.Box(2, 2, 2).Static().Limits(90, 5), Row("Crate", From(6, 0, 0, 90), 3, required: required));
+            ThemeDef theme = Theme("Post", PlanContent.Slot("Yard", PlanContent.Scatter(20, 30)));
+            Terrain = new RidgeTerrain(new FlatTerrain(), Vector3D.Zero, 3, 3, 3.7);
+
+            ClusterPlan plan = Plan(theme, 1);
+
+            Assert.Equal(required ? new[] { "Post" } : new[] { "Post", "Yard" }, Ids(plan));
+            Assert.Equal(required ? 1 : 3, plan.Dropped.Count);
+            if (required)
+                Assert.StartsWith("the required slot T/Crate could not be placed: height variation ", plan.Dropped[0].Reason);
+        }
+
+        [Fact]
+        public void ALineAtAnOffsetWithoutItsFirstPieceStaysOutOfItsParent()
+        {
+            // As when the first panel stands: see PointedIntoItsParentItLosesThePanelsThatWouldOverlapIt.
+            ThemeDef theme = Content.Theme("Through", PlanContent.Slot("Hall", spacing: 3), Row("Panel", From(16, 0, 0, 270), 8, 3));
+
+            ClusterPlan level, plan = Checked(WithBumpsUnder(theme, 1, out level, 1));
+
+            Assert.Equal(new[] { "Hall", "Panel", "Panel" }, Ids(plan));
+            Near(level.Pieces[2].Spot, plan.Pieces[1].Spot);
+            Near(level.Pieces[3].Spot, plan.Pieces[2].Spot);
+            Assert.Equal(5, plan.Dropped.Count(dropped => dropped.Reason == "it overlaps T/Hall"));
+        }
+
+        [Fact]
+        public void LinesOnTheLaterPiecesStandTooWhenTheFirstPieceDoesNot()
+        {
+            Content.Structure("Fork", PlanBuilder.Box(5, 2, 0.5f).Static().Limits(90, 1), Row("Crate", From(0, 6, 0, 180), 2));
+            ThemeDef theme = Theme("Post", Row("Fork", From(10, 0, 0, 90), 3));
+
+            // The first fork has no ground, and neither has the first crate of the second.
+            ClusterPlan level, plan = Checked(WithBumpsUnder(theme, 1, out level, 1, 6));
+
+            Assert.Equal("Post Fork Fork Fork Crate Crate Crate Crate Crate Crate", string.Join(" ", Ids(level)));
+            Assert.Equal("Post Fork Fork Crate Crate Crate", string.Join(" ", Ids(plan)));
+            Assert.Equal("-1 0 0 1 2 2", string.Join(" ", plan.Pieces.Select(piece => piece.Parent)));
+            Assert.Equal("-1 1 1 3 4 4", string.Join(" ", plan.Pieces.Select(piece => piece.Line)));
+            Assert.Equal("Anchor LineNext LineNext LineNext LineFirst LineNext", string.Join(" ", plan.Pieces.Select(piece => piece.Kind)));
+            Near(level.Pieces[7].Spot, plan.Pieces[3].Spot);
+            Assert.Equal(new[] { 0, 1 }, plan.Dropped.Select(dropped => dropped.Parent));
+        }
+
+        [Fact]
+        public void ALineOfOnePieceWithoutGroundIsNotThere()
+        {
+            Content.Pool("Maybe", 1, PlanContent.Entry("Panel"));
+            ThemeDef single = Theme("Post", Row("Panel", From(10, 0, 90, 90), 1));
+            ThemeDef maybe = Theme("Post", Row("Maybe", From(10, 0, 90, 90), 3));
+
+            ClusterPlan level, plan = Checked(WithBumpsUnder(single, 1, out level, 1));
+            Assert.Single(plan.Pieces);
+            Assert.Single(plan.Dropped);
+
+            // The same where "nothing" was rolled for all the others.
+            int found = 0;
+            for (int seed = 1; seed <= 40; seed++)
+            {
+                if (Roll(maybe, seed).Slots[0].Pieces.Skip(1).Any(piece => piece.Structure != null))
+                    continue;
+
+                found++;
+                plan = Checked(WithBumpsUnder(maybe, seed, out level, 1));
+                Assert.Single(plan.Pieces);
+                Assert.Single(plan.Dropped);
+            }
+
+            Assert.True(found >= 4, found + " lines of one piece and gaps");
+        }
+
+        [Fact]
+        public void TheCheckerHoldsALineWithoutItsFirstPieceToItsOffset()
+        {
+            // The plan is made with one slot and held against what the slot says afterwards.
+            LinePlacement line = From(10, 0, 0, 90);
+            ThemeDef theme = Theme("Post", Row("Panel", line, 2));
+            ClusterPlan level, plan = Checked(WithBumpsUnder(theme, 1, out level, 1));
+
+            line.Offset = new Vector3(10, 0, 1);
+            Assert.EndsWith("its pivot is not on the line from its line's offset", PlanChecker.Check(plan, Terrain, 0.001));
+            line.Offset = new Vector3(16, 0, 0);
+            Assert.EndsWith("its pivot is not ahead of its line's offset", PlanChecker.Check(plan, Terrain, 0.001));
+            line.Offset = new Vector3(10, 0, 0);
+            line.Yaw = 10;
+            Assert.EndsWith("Heading is not its parent's turned by its Yaw", PlanChecker.Check(plan, Terrain, 0.001));
+            line.Yaw = null;
+            line.FaceParent = true;
+            Assert.EndsWith("it does not face its parent", PlanChecker.Check(plan, Terrain, 0.001));
+            line.FaceParent = false;
+            Assert.Null(PlanChecker.Check(plan, Terrain, 0.001));
+
+            plan.Dropped.Clear();
+            Assert.EndsWith("it is the first of its line that stands, though no piece of the line was dropped", PlanChecker.Check(plan, Terrain, 0.001));
+        }
+
+        [Fact]
+        public void TheCheckerSeesALineInARingWithoutItsFirstPiece()
+        {
+            ClusterPlan plan = Plan(Theme("Post", Row("Panel", Around(90), 2)), 1);
+            plan.Pieces[1].Kind = PieceKind.LineNext;
+
+            Assert.Contains("Kind is LineNext", PlanChecker.Check(plan, Terrain, 0.001));
+        }
+
         // --- a line and its parent -------------------------------------------------------------------
 
         [Fact]
@@ -707,17 +907,89 @@ namespace Scrapyard.UnitTests.Planning
         [Fact]
         public void ALineThatLosesItsFirstPieceLeavesOneEntryForEveryPieceRolled()
         {
-            // Through the hall, so that panels are dropped before the first one's stake, which would stand in the hall, fails.
-            string stake = "Stake" + Themes, bay = "Bay" + Themes;
-            Content.Structure(stake, PlanBuilder.Box(0.4f, 2, 0.4f).Static());
-            Content.Structure(bay, PlanBuilder.Box(5, 2, 0.5f).Static(), PlanContent.Slot(stake, PlanContent.Pinned(-6.5f, 0, 0, true), required: true));
-            ThemeDef theme = Theme("Hall", Row(bay, From(16, 0, 0, 270), 8));
+            // The first bay looks at the hall and its stake would stand in there. The line
+            // runs on through the hall, so that others are dropped before the stake fails.
+            Content.Structure("Stake", PlanBuilder.Box(0.4f, 2, 0.4f).Static());
+            Content.Structure("Bay", PlanBuilder.Box(5, 2, 0.5f).Static(), PlanContent.Slot("Stake", PlanContent.Pinned(0, 0, -12, true), required: true));
+            var line = new LinePlacement { Distance = new FloatRange(3, 4), FaceParent = true, Direction = 0, Gap = new FloatRange(4, 4) };
+            ThemeDef theme = Theme("Hall", Row("Bay", line, 8));
+
+            int before = 0;
+            for (int seed = 1; seed <= 10; seed++)
+            {
+                ClusterPlan plan = Plan(theme, seed);
+
+                Assert.Single(plan.Pieces);
+                Assert.Equal(8, plan.Dropped.Count);
+                Assert.StartsWith("the required slot T/Stake", plan.Dropped[0].Reason);
+                before += plan.Dropped.Skip(1).Count(dropped => dropped.Reason == PlanJob.LineNotStarted);
+            }
+
+            Assert.Equal(70, before);
+        }
+
+        [Fact]
+        public void AFirstPieceThatLosesItsRequiredSlotLeavesTheOthersOfALineAtAnOffset()
+        {
+            // Through the hall: the first bay's stake would stand in it, five bays would, and the
+            // stake of the seventh would stand in the eighth, which is all that is left.
+            Content.Structure("Stake", PlanBuilder.Box(0.4f, 2, 0.4f).Static());
+            Content.Structure("Bay", PlanBuilder.Box(5, 2, 0.5f).Static(), PlanContent.Slot("Stake", PlanContent.Pinned(-6.5f, 0, 0, true), required: true));
+            ThemeDef theme = Theme("Hall", Row("Bay", From(16, 0, 0, 270), 8, required: true));
 
             ClusterPlan plan = Plan(theme, 1);
 
-            Assert.Single(plan.Pieces);
-            Assert.Equal(8, plan.Dropped.Count);
-            Assert.StartsWith("the required slot T/Stake", plan.Dropped[0].Reason);
+            Assert.Equal(new[] { "Hall", "Bay", "Stake" }, Ids(plan));
+            Assert.Equal(1, plan.Pieces[1].Line);
+            Assert.Equal(1, plan.Pieces[2].Parent);
+            Near(plan.Pieces[0].Spot + Headings.Turn(new Vector2D(-19, 0), plan.Pieces[0].Heading), plan.Pieces[1].Spot);
+            Assert.Equal(5, plan.Dropped.Count(dropped => dropped.Reason == "it overlaps T/Hall"));
+            Assert.Equal(2, plan.Dropped.Count(dropped => dropped.Reason.StartsWith("the required slot T/Stake")));
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void WhenEveryPieceLosesItsRequiredSlotALineAtAnOffsetIsNotThere(bool required)
+        {
+            // Every bay's stake would stand in the post, or in the bay before it.
+            Content.Structure("Stake", PlanBuilder.Box(0.4f, 2, 0.4f).Static());
+            Content.Structure("Bay", PlanBuilder.Box(5, 2, 0.5f).Static(), PlanContent.Slot("Stake", PlanContent.Pinned(-5, 0, 0, true), required: true));
+            ThemeDef theme = Theme("Post", Row("Bay", From(5, 0, 0, 90), 1, required: required));
+
+            PlanJob job = Run(theme, 1);
+
+            if (required)
+            {
+                Assert.Equal(PlanState.Rejected, job.State);
+                Assert.Equal("the required slot T/Bay could not be placed: the required slot T/Stake could not be placed: it overlaps T/Post", job.Rejection);
+                return;
+            }
+
+            Assert.Single(Checked(job).Pieces);
+            Assert.Single(job.Plan.Dropped);
+        }
+
+        [Fact]
+        public void TheNextPieceTakesOverTheLineWhenItsFirstIsTakenOut()
+        {
+            // The bays run along the back of the hall and past it. Each needs a stake in front
+            // of it, which for the first two would stand in the hall, and has a line of its own behind.
+            Content.Structure("Stake", PlanBuilder.Box(0.4f, 2, 0.4f).Static());
+            Content.Structure("Peg", PlanBuilder.Box(1, 1, 1).Static());
+            Content.Structure("Bay", PlanBuilder.Box(5, 2, 0.5f).Static(),
+                PlanContent.Slot("Stake", PlanContent.Pinned(0, 0, -3, true), required: true),
+                Row("Peg", From(0, 3, 0, 180), 2));
+            ThemeDef theme = Theme("Hall", Row("Bay", From(3, 17, 0, 90)));
+
+            ClusterPlan plan = Plan(theme, 1);
+
+            Assert.Equal("Hall Bay Bay Bay Stake Peg Peg Stake Peg Peg Stake Peg Peg", string.Join(" ", Ids(plan)));
+            Assert.Equal("-1 0 0 0 1 1 1 2 2 2 3 3 3", string.Join(" ", plan.Pieces.Select(piece => piece.Parent)));
+            Assert.Equal("-1 1 1 1 -1 5 5 -1 8 8 -1 11 11", string.Join(" ", plan.Pieces.Select(piece => piece.Line)));
+            Near(plan.Pieces[0].Spot + Headings.Turn(new Vector2D(13, 17), plan.Pieces[0].Heading), plan.Pieces[1].Spot);
+            Assert.Equal(2, plan.Dropped.Count);
+            Assert.All(plan.Dropped, dropped => Assert.EndsWith("could not be placed: it overlaps T/Hall", dropped.Reason));
         }
 
         [Fact]

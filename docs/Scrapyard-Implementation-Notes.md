@@ -758,7 +758,9 @@ the old mod's content is open (roadmap).
   - *Plan* (`PlanJob`, a generator from the plan seed): the anchor's heading per try;
     Scatter per try the start on the parent's middle line, the direction, the gap, then
     the heading if it is random; a line's first piece by `Offset` its heading if it is
-    random; a line per further piece the gap.
+    random; a line per further piece the gap, also when its first piece at an `Offset` found no
+    room. Before 25 December 2026 such a line drew nothing more, so a seed noted down for a cluster
+    with one gives another plan since.
 - **A turned pose is a `StructureDef` of its own** under the same key, a copy made and measured
   at load (`PoseDef.Structure`). The roll puts it into `RolledPiece.Structure`, so the plan, the
   spawn and the loot need to know nothing about poses. The registry holds the structure as
@@ -776,7 +778,9 @@ the old mod's content is open (roadmap).
   placed or dropped under it since are removed. They are the end of both lists, so no
   index changes (`TakeBack`). A line is the exception: its pieces are all placed before
   their own slots, so a later piece whose required slot fails is taken out of the middle,
-  and the indexes after it are renumbered (`TakeOut`). The generator is not wound back: what a failed spot drew stays drawn.
+  and the indexes after it are renumbered (`TakeOut`). So is the first piece of a line at an
+  `Offset`; the next of the line then has its index, which every `Line` names already. The generator is not
+  wound back: what a failed spot drew stays drawn.
 - **"Nothing"** outside a line means one piece less. In a line it is a gap as long as the
   last real piece rolled before it, whether that one could be placed or not. The anchor and
   a line's first piece are picked among real entries only, at every pool level.

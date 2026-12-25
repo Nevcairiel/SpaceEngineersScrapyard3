@@ -342,8 +342,14 @@ namespace Scrapyard.Tests
             var pinned = piece.Slot.Placement as PinnedPlacement;
             if (pinned != null)
                 return pinned.OnGround ? PieceKind.PinnedToGround : PieceKind.Pinned;
-            if (piece.Slot.Placement is LinePlacement)
-                return piece.Line == index ? PieceKind.LineFirst : PieceKind.LineNext;
+            var line = piece.Slot.Placement as LinePlacement;
+            if (line != null)
+            {
+                // The first that stands of a line at an offset can be a later one: see WithoutItsFirst.
+                bool later = piece.Line != index || line.Offset != null && piece.Kind == PieceKind.LineNext;
+                return later ? PieceKind.LineNext : PieceKind.LineFirst;
+            }
+
             return PieceKind.Scatter;
         }
 
@@ -374,7 +380,7 @@ namespace Scrapyard.Tests
             if (piece.LineByOffset != (line.Offset != null))
                 return "LineByOffset is not what its slot says";
             if (piece.Line == index)
-                return null;
+                return piece.Kind == PieceKind.LineNext ? WithoutItsFirst(plan, piece, line) : null;
 
             if (piece.Parent != (piece.Line == 0 ? 0 : first.Parent))
                 return "its parent is not its line's";
@@ -400,19 +406,49 @@ namespace Scrapyard.Tests
             return null;
         }
 
+        // Whether a piece that is the first to stand of a line at an offset, but not the one
+        // the line starts with, is where the line goes: straight ahead of the offset. How far
+        // ahead the plan does not say, as the length of the missing first is not in it.
+        private static string WithoutItsFirst(ClusterPlan plan, PlannedPiece piece, LinePlacement line)
+        {
+            if (!plan.Dropped.Exists(dropped => dropped.Slot == piece.Slot && dropped.Parent == piece.Parent))
+                return "it is the first of its line that stands, though no piece of the line was dropped";
+
+            PlannedPiece parent = plan.Pieces[piece.Parent];
+            Vector2D start = AtOffset(parent, line);
+            Vector2D along = Headings.Direction(piece.Heading + Headings.FromDegrees(line.Direction));
+            Vector2D from = piece.Spot - start;
+            if (Math.Abs(from.X * along.Y - from.Y * along.X) > 1e-6)
+                return "its pivot is not on the line from its line's offset";
+            if (!(Vector2D.Dot(from, along) > 0))
+                return "its pivot is not ahead of its line's offset";
+            return LineFaces(piece, start, parent, line);
+        }
+
         // A line's first piece at an Offset has its pivot there, on the map, and looks as its slot says.
         private static string LineFirstAt(PlannedPiece piece, PlannedPiece parent, LinePlacement line)
         {
-            Vector3 offset = line.Offset.Value;
-            if (Vector2D.Distance(piece.Spot, parent.Spot + Headings.Turn(new Vector2D(offset.X, offset.Z), parent.Heading)) > 1e-9)
+            if (Vector2D.Distance(piece.Spot, AtOffset(parent, line)) > 1e-9)
                 return "Spot is not at its line's offset from its parent";
+            return LineFaces(piece, piece.Spot, parent, line);
+        }
+
+        private static Vector2D AtOffset(PlannedPiece parent, LinePlacement line)
+        {
+            Vector3 offset = line.Offset.Value;
+            return parent.Spot + Headings.Turn(new Vector2D(offset.X, offset.Z), parent.Heading);
+        }
+
+        // Whether a piece looks as its line's slot says of the first, which stands or would have stood at the start.
+        private static string LineFaces(PlannedPiece piece, Vector2D start, PlannedPiece parent, LinePlacement line)
+        {
             double yaw = line.Yaw != null ? Headings.FromDegrees(line.Yaw.Value) : 0;
             if (line.Yaw != null && !line.FaceParent && Math.Abs(piece.Heading - (parent.Heading + yaw)) > 1e-9)
                 return "Heading is not its parent's turned by its Yaw";
 
             // With a Yaw it faces its parent and is turned by the yaw from there. At its
             // parent's own pivot there is no way to face, and it looks as its parent does.
-            Vector2D towards = parent.Spot - piece.Spot;
+            Vector2D towards = parent.Spot - start;
             Vector2D facing = towards.Length() > 1e-9 ? towards / towards.Length() : Headings.Direction(parent.Heading);
             if (line.FaceParent && Vector2D.Distance(Headings.Direction(piece.Heading - yaw), facing) > 1e-9)
                 return "it does not face its parent" + (line.Yaw != null ? ", turned by its Yaw" : "");

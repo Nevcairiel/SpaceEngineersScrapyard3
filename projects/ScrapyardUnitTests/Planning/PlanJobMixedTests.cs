@@ -89,22 +89,23 @@ namespace Scrapyard.UnitTests.Planning
             ThemeDef theme = Mixed();
 
             var kinds = new Dictionary<PieceKind, int>();
-            int dropped = 0, takenOut = 0;
-            for (int seed = 1; seed <= 200; seed++)
+            int dropped = 0, takenOut = 0, withoutFirst = 0;
+            for (int seed = 1; seed <= (ridged ? 400 : 200); seed++)
             {
                 ClusterPlan plan = Plan(theme, seed);
                 EveryBayHasItsStake(plan);
+                withoutFirst += plan.Pieces.Where((piece, i) => piece.Line == i && piece.Kind == PieceKind.LineNext).Count();
                 Count(kinds, plan);
                 dropped += plan.Dropped.Count;
                 takenOut += plan.Dropped.Count(piece => piece.Reason.StartsWith("the required slot T/Stake"));
             }
 
-            string found = string.Join(", ", kinds.OrderBy(kind => kind.Key).Select(kind => kind.Key + " " + kind.Value)) + ", dropped " + dropped + ", taken out " + takenOut;
+            string found = string.Join(", ", kinds.OrderBy(kind => kind.Key).Select(kind => kind.Key + " " + kind.Value)) + ", dropped " + dropped + ", taken out " + takenOut + ", without the first " + withoutFirst;
 
             // Measured: 2141 later line pieces on level ground and 1292 with the furrows,
             // and 259 and 226 bays taken out for their stake.
             Assert.True(kinds[PieceKind.LineNext] > 1200 && kinds[PieceKind.LineFirst] > 700 && kinds[PieceKind.Pinned] > 250
-                && kinds[PieceKind.PinnedToGround] > 500 && takenOut > 200, found);
+                && kinds[PieceKind.PinnedToGround] > 500 && takenOut > 200 && (!ridged || withoutFirst >= 50), found);
         }
 
         [Theory]

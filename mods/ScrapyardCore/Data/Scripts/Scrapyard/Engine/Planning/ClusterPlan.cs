@@ -11,7 +11,9 @@ namespace Scrapyard.Engine.Planning
         Scatter,
         Pinned,
         PinnedToGround,
+        /// <summary>The piece a line starts with.</summary>
         LineFirst,
+        /// <summary>One at a later place of its line, also when the first is missing.</summary>
         LineNext,
     }
 
@@ -23,9 +25,9 @@ namespace Scrapyard.Engine.Planning
         public PieceKind Kind;
         /// <summary>Its parent's index in the plan's pieces, always lower than its own. -1: the anchor.</summary>
         public int Parent = -1;
-        /// <summary>For a line's pieces: the index of the line's first piece. -1: not in a line.</summary>
+        /// <summary>For a line's pieces: the index of the line's first piece that stands. -1: not in a line.</summary>
         public int Line = -1;
-        /// <summary>For a line's pieces: the line's first piece has an Offset.</summary>
+        /// <summary>For a line's pieces: the line starts at an Offset. Its first piece may be missing then.</summary>
         public bool LineByOffset;
         /// <summary>From the piece frame to the world.</summary>
         public MatrixD World;
