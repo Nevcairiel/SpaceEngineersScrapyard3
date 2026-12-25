@@ -129,11 +129,11 @@ namespace Scrapyard.Tests.Content
                             yield return null;
                     }
 
-                    if (ThemeJobs.Found(job))
+                    if (JobEnd.WithPlan(job))
                     {
                         tally.Candidates += job.Candidates;
                     }
-                    else if (ThemeJobs.FoundNone(job))
+                    else if (JobEnd.WithoutSite(job))
                     {
                         tally.NoSite();
                     }

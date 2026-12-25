@@ -14,14 +14,11 @@ namespace Scrapyard.Tests.Content
 {
     /// <summary>
     /// Starts placement jobs as the director does, for a theme that is given and a player who
-    /// stands still at one of the places. They hand over the plan and spawn nothing.
+    /// stands still at one of the places. They hand over the plan and spawn
+    /// nothing. <see cref="JobEnd"/> tells how one ended.
     /// </summary>
     public sealed class ThemeJobs
     {
-        /// <summary>What the failure of a job that has handed over its plan starts with.</summary>
-        private const string HandedOver = "the spawn was not started";
-        private const string NoSite = "no site in ";
-
         private const long Player = 1;
 
         // Over the ground, so that the player isn't in it.
@@ -89,18 +86,6 @@ namespace Scrapyard.Tests.Content
                 },
             };
             return new PlacementJob(++_jobs, Player, seed, player.Position, Vector3D.Zero, _world.Ground, parts);
-        }
-
-        /// <summary>Whether a job that has ended looked at all its candidates and found no site.</summary>
-        public static bool FoundNone(PlacementJob job)
-        {
-            return job.Failure != null && job.Failure.StartsWith(NoSite, StringComparison.Ordinal);
-        }
-
-        /// <summary>Whether a job that has ended handed over its plan.</summary>
-        public static bool Found(PlacementJob job)
-        {
-            return job.Failure != null && job.Failure.StartsWith(HandedOver, StringComparison.Ordinal);
         }
 
         // The session's content with this theme only, so that the job can pick no other.

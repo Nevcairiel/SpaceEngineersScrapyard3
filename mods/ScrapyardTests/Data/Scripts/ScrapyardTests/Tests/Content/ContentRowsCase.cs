@@ -114,6 +114,12 @@ namespace Scrapyard.Tests.Content
                     _structures.Add(structure);
             }
 
+            if (_structures.Count == 0)
+            {
+                Write("");
+                yield break;
+            }
+
             RowLayout best = null;
             MapFrame bestFrame = null;
             ClusterPlan[] bestPlans = null;
@@ -171,12 +177,17 @@ namespace Scrapyard.Tests.Content
             for (int i = 0; i < SettleTicks; i++)
                 yield return null;
 
-            using (TextWriter writer = MyAPIGateway.Utilities.WriteFileInLocalStorage(RowsFile, typeof(ContentRowsCase)))
-                writer.Write(Text(best, bestFrame, bestPlans, bestPlace, Grids()));
+            Write(Text(best, bestFrame, bestPlans, bestPlace, Grids()));
             if (failures.Count > 0)
                 yield return "pieces that did not come into the world: " + string.Join("; ", failures);
             else if (!MyAPIGateway.Session.Save())
                 yield return "Session.Save() returned false";
+        }
+
+        private static void Write(string text)
+        {
+            using (TextWriter writer = MyAPIGateway.Utilities.WriteFileInLocalStorage(RowsFile, typeof(ContentRowsCase)))
+                writer.Write(text);
         }
 
         // Why the structure can't stand at the spot and look as the rows do, else null. Keeps its plan.
