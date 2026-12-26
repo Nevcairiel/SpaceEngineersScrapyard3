@@ -1527,6 +1527,9 @@ The suite draws nothing. Only unit tests and players can check these texts.
 - **A split during an applied pick.** If the child's grid splits while a guest's Shift + LMB is on its way, the red line
   asks for another try, but the result it would repeat is gone. The next Shift + LMB is a normal click and shows the
   suggestion again.
+- **Three modes, each with its own part in the clean-up.** A fourth would touch about 13 files. Before one is built, give
+  the clipboard one owner instead of eight lists of what to cancel, and put the cancelling in `ToolControls` in one
+  place. For three modes it isn't worth it.
 - **Parked rovers in Ground** keep the current limits ([why](#what-counts-as-movement)).
 - **A real turn of the wheel back to exactly zero** is thrown away ([why](#the-mouse-wheel)).
 - **A gap in the paste guard.** If a whole preview came and went between two input samples and its events were missed

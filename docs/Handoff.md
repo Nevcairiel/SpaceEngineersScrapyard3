@@ -6,7 +6,6 @@ on purpose* of its topic. The rules are in [CLAUDE.md](../CLAUDE.md), how to run
 
 - [Start here](#start-here)
 - [The wiki](#the-wiki)
-- [Small open work](#small-open-work)
 - [Later features](#later-features)
 - [Before a public release](#before-a-public-release)
 - [Work folders](#work-folders)
@@ -52,25 +51,6 @@ the schema and every command has an entry, and when its examples load without er
   publishes them.
 - A unit test can hold the pages to the code: every name in `KnownNames` has an entry, and every XML example loads.
 - `tools/Check-Links.py` checks every link and heading in both repositories.
-
-## Small open work
-
-- **`processing-clears` can pass wrongly.** It asks a cleared block only for its number of items, which is 0 also for a
-  block that lost an inventory. It should also see that the block has the inventories of the uncleared one, with their
-  limits and constraints, and still takes an item.
-- **Single updates of up to 22 ms** of the runner and the director aren't explained, also with nothing to do
-  ([figures](Design.md#11-performance-budgets)). Time the same stretch around an empty body, to see whether the pauses
-  are the game's.
-- **Planning time** was not measured again since a job compares up to four sites. It takes 1031 terrain samples instead
-  of 667 on average. A tick is still held to 500, so nothing points at a problem. Look at it in the next run that times
-  planning.
-- **Ground pins on a slope,** with wheels turned differently in the saved and the measured build, were never replayed
-  with physics. The shift is known from the planner and the unit tests.
-- **The case `loot-filled` spawns structures alone.** No case sends the cluster of a theme or of the director through
-  the loot of the session.
-- **A fourth mode of the tool** would touch about 13 files. Before one is built, give the clipboard one owner instead of
-  eight lists of what to cancel, and put the cancelling in `ToolControls` in one place. For three modes it isn't worth
-  it.
 
 ## Later features
 
