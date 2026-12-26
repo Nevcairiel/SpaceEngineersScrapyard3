@@ -863,8 +863,8 @@ The steps `rows` and `tour` of the [content check](#worlds-to-look-at) save a wo
    read, the log has no error, the stop saved the world, and no grid is lost. It prints whether the director is on.
 5. The core and the content mod must be links in `%AppData%\SpaceEngineers\Mods`, under the names in the world's list.
    `tools/Link-Mods.ps1` makes the engine's links only. The one of the content mod is made by hand.
-6. Copy the world into Hendrik's local saves under a name that isn't there yet. Touch no other save. Nothing is uploaded
-   for this.
+6. Copy the world into Hendrik's local saves under its own name. If that is there already, make the world again with
+   another. Touch no other save. Nothing is uploaded for this.
 7. Write a sheet of one page: how to start, the rows with what belongs in each, what to look for, and what is known
    already and needs no note. Hendrik only flies past, for 10 to 15 minutes, and notes what looks wrong. Don't ask for
    anything to be placed or measured.

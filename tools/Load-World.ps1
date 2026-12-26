@@ -72,12 +72,21 @@ $Mod = (Resolve-Path -LiteralPath $Mod).ProviderPath.TrimEnd('\')
 $modId = ([xml][System.IO.File]::ReadAllText((Join-Path $Mod 'Scrapyard\Manifest.xml'))).DocumentElement.GetAttribute('Id')
 if (-not $modId) { Exit-RunFailed "the manifest in $Mod has no Id" }
 
-$session = ([xml][System.IO.File]::ReadAllText((Join-Path $World 'Sandbox.sbc'))).DocumentElement
-$listed = @($session.Mods.ModItem | ForEach-Object { $_.Name })
+# The game takes the mods and the session's name from the second file when it is there, the
+# name only if it has one (MyLocalCache.LoadCheckpoint).
+$checkpoint = ([xml][System.IO.File]::ReadAllText((Join-Path $World 'Sandbox.sbc'))).DocumentElement
+$mods = $checkpoint.SelectNodes('Mods/ModItem/Name')
+$sessionName = "$($checkpoint.SessionName)"
+$configFile = Join-Path $World 'Sandbox_config.sbc'
+if (Test-Path -LiteralPath $configFile) {
+    $config = ([xml][System.IO.File]::ReadAllText($configFile)).DocumentElement
+    $mods = $config.SelectNodes('Mods/ModItem/Name')
+    if ("$($config.SessionName)") { $sessionName = "$($config.SessionName)" }
+}
+$listed = @($mods | ForEach-Object { $_.InnerText })
 foreach ($name in 'ScrapyardCore', $modId) {
     if ($listed -cnotcontains $name) { Exit-RunFailed "the world's list of mods has no '$name': $($listed -join ', ')" }
 }
-$sessionName = "$($session.SessionName)"
 if (-not $sessionName -or $sessionName -ne $sessionName.Trim(' .') -or $sessionName.IndexOfAny([System.IO.Path]::GetInvalidFileNameChars()) -ge 0) {
     Exit-RunFailed "the session's name can't be a folder: '$sessionName'"
 }
@@ -99,7 +108,15 @@ if ($linked) {
 Get-ChildItem -LiteralPath (Join-Path (Split-Path -Parent $PSScriptRoot) 'mods'), $Mod -Recurse -File -Filter *.sbcB5 | Remove-Item -Force
 
 $copy = Join-Path $instance (Join-Path 'Saves' $sessionName)
-if ((Get-NormalPath $copy) -eq (Get-NormalPath $World)) { Exit-RunFailed 'the world is in the saves of the server already' }
+# Also a backup in the save of that name, which would go with it.
+$from = "$(Get-NormalPath $World)\"
+$to = "$(Get-NormalPath $copy)\"
+if ($from.StartsWith($to, 'OrdinalIgnoreCase') -or $to.StartsWith($from, 'OrdinalIgnoreCase')) {
+    Exit-RunFailed "the world is where its copy would go, copy it elsewhere first: $copy"
+}
+if ((Split-Path -Leaf $World) -ne $sessionName) {
+    Write-Host "NOTE: the world's folder is not named '$sessionName'. Played from there it takes its settings from the save of that name" -ForegroundColor Yellow
+}
 if (Test-Path -LiteralPath $copy) { Remove-Item -LiteralPath $copy -Recurse -Force }
 Copy-Item -LiteralPath $World -Destination $copy -Recurse
 $before = Get-GridCount $copy
