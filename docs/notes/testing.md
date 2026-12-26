@@ -929,7 +929,8 @@ with core and example. Look first that the places are free.
 - The wheelbarrow in the truck's bed: Fixed. A dynamic build on bare ground: Ground. A static hangar as the child: it
   needs Ground, and Fixed is refused.
 - A mobile build across the edge of a deck: the automatic choice is refused, the clipboard and the parent stay. Then try
-  Fixed and Ground by hand with the same parent. This check stayed inconclusive so far.
+  Fixed and Ground by hand with the same parent. On a stock
+  client a build never gave both counts, so this refusal was only seen in the suite.
 - A Hopper Wagon that belongs to Rail Bridge 1A against the bridge, and the other way round: `Measure only`, and the
   clipboard stays, also when a wheel was hit. A truck spawned by itself against the hangar still gives a pin.
 - An original hangar with `/sy measure parent as "ScrapyardExample/(NPC-SY) Hangar #01"`: the pivot moves by 1.25 m.
@@ -973,6 +974,7 @@ known in the clipboard:
    Character Tools and Character Items has the tool. The game's own tools are there.
 2. Hand a tool over. In Survival, with creative tools off, the count stays at one. With a controller, D-pad Down goes
    through the weapons and skips it, though it is owned. Look at the round block menu too.
+   Neither was tried, for want of a controller.
 3. Make the player an admin without a reconnect and open G again. The tool is there. Equip it, put it on the toolbar,
    and select a parent so that both panels show. Take the rights away with the tool in hand: both panels vanish.
 4. Try the old shortcut and reconnect. The item may still be there. It gives no HUD, no second item, no selection, and
