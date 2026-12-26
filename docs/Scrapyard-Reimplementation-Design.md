@@ -2132,7 +2132,7 @@ assembly folder is `ScrapyardCore_Scrapyard`.
   them. For ambiguous damage stop the world, keep copies of all three
   files, repair or restore the main XML, remove `.pending` and restart.
   To regenerate the template instead, remove both main and pending
-  while stopped. See [recovery details](Scrapyard-Implementation-Notes.md#phase-11-task-4-chat-settings).
+  while stopped. See [recovery details](notes/commands.md#world-settings).
 - An explicit admin value in the world file takes precedence over
   the engine's built-in default. Removing the value restores that
   default independently of the content mod list and load order.
@@ -2151,7 +2151,7 @@ takes a line out of ordinary chat. The command stays in input history
 without a local echo. Only its sender sees the answer. A non-admin gets
 one refusal per sender per server session, including across reconnects.
 Promotion takes effect on the next request. Bare `/sy` and `/sy help`
-give the same short reference. The [command catalogue](Scrapyard-Implementation-Notes.md#phase-11-task-3b-command-metadata)
+give the same short reference. The [command catalogue](notes/commands.md#the-command-catalogue)
 supplies command and option names to the parser and generates the
 synopses for chat. Add descriptions, defaults, effects and tested
 examples alongside any new form. Errors quote at most 40 UTF-16 units of

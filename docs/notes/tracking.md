@@ -372,7 +372,7 @@ file (01_211_019). For all else here it wasn't.
 
 ### The settings file
 
-What the settings mean, and how chat edits, saves and recovers the file, is in [the notes on commands](../Scrapyard-Implementation-Notes.md).
+What the settings mean, and how chat edits, saves and recovers the file, is in [the notes on commands](commands.md).
 This is about reading and creating `ScrapyardSettings.xml` (`SettingsStore`, `SettingsFile`). The game's side was read
 in 01_211_019.
 

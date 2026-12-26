@@ -146,7 +146,7 @@ not measured.
 ## Messages between server and client
 
 This holds for every message of a mod, not only for the signals. The commands build on it too, see
-[commands](../Scrapyard-Implementation-Notes.md).
+[commands](commands.md).
 
 `MyAPIGateway.Multiplayer.RegisterSecureMessageHandler` registers a handler on either side. The engine calls it on the
 update thread, in the first update and not in `LoadData`, as the game takes handlers only on that thread.
@@ -407,7 +407,7 @@ how the distance is taken is in the [design](../Scrapyard-Reimplementation-Desig
 
 ## Changing the settings while the world runs
 
-A command changes and checks the settings file first, see [commands](../Scrapyard-Implementation-Notes.md). Then:
+A command changes and checks the settings file first, see [commands](commands.md). Then:
 
 - **`Signals.Enabled` works at once.** A file that couldn't be written changes nothing. A file that was written and
   checked is applied, even if cleaning up afterwards failed.

@@ -105,7 +105,7 @@ were on the sheet. Hendrik reported no difference from the sheet, no more. The t
   the moon.
 - **The spawn commands go by another rule.** For a given place they take `GetClosestPlanet`, the nearest centre among
   the boxes that hold the place. For a moon in its planet's gravity the two can differ. How far, and why it stays, is in
-  the notes on [commands](../Scrapyard-Implementation-Notes.md).
+  the notes on [commands](commands.md).
 - **Planets that come and go.** A planet enters the world through `MyEntities.Add`. That raises `OnEntityAdd` after
   `OnAddedToScene`, so its gravity component is there. It is so for the planets of a world and for
   `MyWorldGenerator.AddPlanet`. `Close()` only marks it, and `MyEntities.Remove` raises `OnEntityRemove` at the end of

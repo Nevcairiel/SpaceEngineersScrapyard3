@@ -53,7 +53,7 @@ What has passed is in the [Phase 11 handoff](plans/2026-12-15-phase-11-handoff.m
 - **Next client session.** Check the alert on an observable clipboard failure and measure
   the real rendering cost.
 - **Signals and diagnostics.** See [signals](notes/signals.md#changing-the-settings-while-the-world-runs)
-  for light HUD and third-person gaps and [diagnostics](Scrapyard-Implementation-Notes.md#phase-11-task-6-diagnostics-and-logging)
+  for light HUD and third-person gaps and [diagnostics](notes/commands.md#reports)
   for issue wording and placement traces.
 - **Datapads.** Replication at the size limit.
 
@@ -94,6 +94,11 @@ are the main list. Besides them:
   reconnect new markers must come.
 - **Signals under load:** a client over EOS, many players, real latency, and the largest message (4096 bytes) between two
   machines. None was tried.
+- **A placement against its trace.** Turn debug on, let the director place a cluster, and compare what stands there with the
+  lines of the world log.
+- **A clipboard that fails.** The alert and the repeat were never seen by a player. It needs a changed build.
+- **Several admins at once.** That a command, its answer, a report and the notice on joining reach nobody else was
+  checked in unit tests and with one player.
 
 ## Work folders
 
