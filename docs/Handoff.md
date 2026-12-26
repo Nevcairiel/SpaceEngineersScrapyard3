@@ -6,7 +6,6 @@ on purpose* of its topic. The rules are in [CLAUDE.md](../CLAUDE.md), how to run
 
 - [Start here](#start-here)
 - [The wiki](#the-wiki)
-- [Open player checks](#open-player-checks)
 - [Small open work](#small-open-work)
 - [Later features](#later-features)
 - [Before a public release](#before-a-public-release)
@@ -53,59 +52,6 @@ the schema and every command has an entry, and when its examples load without er
   publishes them.
 - A unit test can hold the pages to the code: every name in `KnownNames` has an entry, and every XML example loads.
 - `tools/Check-Links.py` checks every link and heading in both repositories.
-
-## Open player checks
-
-How to prepare a session is in the notes on [testing](notes/testing.md#preparing-a-session-with-a-player), and so are
-the [checks](notes/testing.md#checks-with-a-player) that passed and may have to be repeated.
-
-**With one player:**
-
-- **A look at the converted content.** A world in the savannah with tipped Flatliners and parked vehicles facing both
-  ways, for Hendrik to fly past. It isn't made yet.
-- **Signals on the HUD:** the light HUD, first against third person, the name near the crosshair and the change from dot
-  to arrow at the edges, with real markers. Also the distance at a marker against `/sy clusters` far from the origin.
-- **Support of both kinds in Measure.** A build that touches a grid and the terrain never gave both counts on a stock
-  client, so the refusal of Auto was only seen in the suite.
-- **Cancelling a pick that is under way.** It needs a dedicated server where the reply takes long enough. Offline a pick
-  is done at once.
-- **The tool:** the chat alert at another resolution than 3440 × 1440, a grid paste with an empty clipboard and with a
-  gamepad, and the fullest panel of Ground, which was only measured on a made-up canvas.
-- **A clipboard that fails.** Nobody has seen the alert and the repeat. It needs a changed build.
-- **A placement against its trace.** Turn debug on, let the director place a cluster, and compare what stands there with
-  the lines of the world log.
-- **In-game scripts and picks.** Measure a build with a programmable block that a removal rule names, with in-game
-  scripts switched on. See whether the `Save()` of its script does harm and what it costs.
-- **The cost of drawing** the panels, outlines, marks and signals (GPU time).
-- **The schema in an editor.** `Scrapyard.xsd` was checked with two validators, never in the window of an XML editor.
-  Look whether suggestions, descriptions and examples show.
-- **A datapad at the size limit** of 900 bytes, in a container that a client sees on a dedicated server while other
-  things change in it too. It has to arrive, and the later changes as well. Only the arithmetic says that it fits.
-
-**With a second player.** None of this was ever seen with two players. It needs a set-up and a package that Hendrik
-approves for it, on a dedicated server and in a world hosted by a player. The server on loopback stays private.
-Simulated clients and loopback prove none of it.
-
-- **Privacy.** That a command, its answer, a report, a notice, the clipboard and the panels reach only the one they are
-  for, with one admin and one who isn't, and with two admins.
-- **Two authors at once** with different parents, drafts and loot rules: replies, markers, cancelling and reconnecting
-  don't mix. Hand the tool over from one to the other and see that the rights of the new holder count.
-- **Rights** given and taken while connected, with something under way in each mode of the tool: immediate clean-up, a
-  refusal, nothing written late, and new selections after the rights are back.
-- **Signals.** One visits a cluster with a marker, the other stays away. The marker must be gone for the other one by
-  the next pulse, also when signals were off during the visit. After a respawn without a reconnect new markers must
-  come. The host's own display is a check of its own.
-- **Ground on a guest** whose grids replicate independently: both modes (local and through the server), a build that
-  moves while the preview is hidden, reconnect, private results and a real paste. Measure Inspect, adjustment and Copy
-  up to the usable display, 30 times each, idle and with other work queued: the median, the 95th percentile and the
-  worst, in ticks and milliseconds, with calls, bytes and frame gaps.
-- **Loot on a guest:** delivery, privacy, markers, loss of rights and reconnect. Turn the wheel fast on a server below
-  about 0.67 simulation speed. In a simulation a second throttled request waited 180 client updates for its timeout.
-  Decide on a change after that.
-- **Load:** a client over EOS, many players, real latency, and the largest signal message (4096 bytes) between two
-  machines.
-
-**Hendrik lacks the hardware for** a controller in the tool (cycling and the round block menu).
 
 ## Small open work
 

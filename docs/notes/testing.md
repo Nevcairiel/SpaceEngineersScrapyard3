@@ -1237,6 +1237,21 @@ Hendrik approved this list.
 | That the ends the tracker holds are released when it unloads | The session is over by then, nothing depends on it |
 | `Director.TakeOut`, that a job uses `ThemeDraw`, the asking of a cluster's other grids after a split, which armour part `split-three-parts` closes | No difference shows from outside, or the case can't choose the part |
 
+### What no player has tried
+
+Hendrik decided not to check these by hand. What was tried in a similar form is under
+[checks with a player](#checks-with-a-player). Start here when somebody reports a fault in one of them.
+
+- **Two players at once,** in anything: who gets an answer, a report or a marker, one player discovering a cluster while
+  the other stays away, and two authors with the tool. The unit tests simulate two clients.
+- **A client over EOS, many players, real latency,** and a signal message of 4096 bytes between two machines.
+- **A datapad at the limit of 900 bytes** in a container that a client sees. That it fits is
+  [worked out](loot.md#the-limits-of-title-and-text).
+- **The tool:** cancelling a pick under way, a clipboard that fails, a controller, and the wheel in Loot on a server
+  below about 0.67 simulation speed.
+- **`Scrapyard.xsd` in the window of an XML editor.** Two validators checked it.
+- **In-game scripts:** the `Save()` of a programmable block's script while a build is measured.
+
 ### Lists of yaws and `Poses="false"`
 
 No case of the suite covers them. Unit tests do. In the game they ran only in the content checks of the converted mod,

@@ -459,7 +459,7 @@ What it takes is in the [design](../Design.md#42-definition-types). In the code:
 - **Neither has a client.** Only a player shows drawing, a visit and delivery over a network. How to check that by hand
   is in the [notes on testing](testing.md#signals). The mod for drawing and messages alone, the signal probe, is
   described there too.
-- What no player has tried yet, such as a second player, is open work.
+- Two players at once were only simulated, see [what no player has tried](testing.md#what-no-player-has-tried).
 
 ## Left on purpose
 

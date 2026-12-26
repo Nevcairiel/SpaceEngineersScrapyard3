@@ -1509,8 +1509,7 @@ The suite draws nothing. Only unit tests and players can check these texts.
   1. *A second refusal can stay without an answer.* Measure, Ground and Loot share one "busy" answer per guest in 15
      updates of the server (`AllowBusy`). A request that is refused within that time gets none, and the client waits for
      its own timeout: 300 updates in Loot, 600 in Ground. The client's picks are 18 of its updates apart. So with one
-     author it needs a server that is much slower than the client. Look at it together with the open check of the wheel
-     on a slow server.
+     author it needs a server that is much slower than the client.
   2. *A host can lose the parent on the screen only.* A parent pick that is refused as busy returns the generation 0
      (`MeasureServer.Failure` gives the real one only for a child). The client then clears the parent, though the server
      still has it. It takes a second pick within 15 updates (0.25 s) of one in Ground or Loot. The next pick puts it
