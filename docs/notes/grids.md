@@ -938,7 +938,7 @@ Read in the game's code unless it says otherwise:
   second, independent proof of what a ray has hit. The mod does not call it.
 - **Reading a live block's builder can have effects and be expensive:** that of a programmable block runs its script's
   `Save()`, and a copy of a projector's clones its projection. And `IMyTerminalBlock.CustomName` gives a generated name
-  when none is saved. More on it is in the notes on [authoring](../Scrapyard-Implementation-Notes.md).
+  when none is saved. More on it is in the notes on [authoring](authoring.md).
 - **`Teleport` moves every physically attached grid,** also a deck that a magnetic plate has locked to (measured). A
   wagon with locked plates took the whole rail bridge 25 m along. To move the wagon alone, switch AutoLock of its plates
   off, unlock them, and check first that the physical group holds only its own grids. The case `clusters-tracked` does

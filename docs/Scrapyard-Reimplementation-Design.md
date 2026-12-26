@@ -2328,11 +2328,11 @@ loot rule authoring and Ground inspection.
 - **Measure** one piece relative to another. Exportable pairs return
   a paste-ready `Pinned` element. Fixed placement uses `Offset`, `Forward` and `Up`.
   Ground placement uses `OnGround="true"`, horizontal `Offset` and `Yaw`.
-  The [geometry and XML export](Scrapyard-Implementation-Notes.md#phase-11-task-7-relative-placement)
-  and [live selection](Scrapyard-Implementation-Notes.md#phase-11-task-8-live-selection)
+  The [geometry and XML export](notes/authoring.md#measuring-one-piece-from-another)
+  and [live selection](notes/authoring.md#selecting-live-builds)
   are implemented. The local host can call the same world service
   directly in offline and online worlds. Guests need a current session
-  on the server. [Task 9](Scrapyard-Implementation-Notes.md#phase-11-task-9-measurement-delivery)
+  on the server. [Task 9](notes/authoring.md#delivering-a-result)
   uses the active camera for each chat pick. Use `/sy measure parent`,
   `/sy measure [ground | fixed]` and `/sy measure clear`. Both picked
   roles support `as <structure>`. Hand-built groups can supply one pin
@@ -2382,7 +2382,7 @@ loot rule authoring and Ground inspection.
     before excluding helpers from the bounds and pivot. Keep physical
     support and grid membership intact. Warn about differences from
     the processed prefab. A parent name match is advisory only.
-  - *Independent prefab groups.* [Task 8a](Scrapyard-Implementation-Notes.md#phase-11-task-8a-static-measurement-references)
+  - *Independent prefab groups.* [Task 8a](notes/authoring.md#prefabs-with-a-static-grid-and-several-groups)
     recovers a tracked building's authored frame from the surviving
     static grid with the most known blocks after processing. Ties
     keep prefab order. The planner still uses the original pivot
@@ -2458,7 +2458,7 @@ loot rule authoring and Ground inspection.
   - Keep results private. Show handheld messages on the HUD and typed
     messages in private chat. A visible result remains available while
     valid. Release it after 3,600 consecutive hidden updates. See
-    [work limits and private delivery](Scrapyard-Implementation-Notes.md#work-limits-and-private-delivery).
+    [work limits and private delivery](notes/authoring.md#limits-of-a-scan).
 - Reload content without restarting the session if supported (§12).
 
 The [prefab processing preview](plans/2026-12-09-roadmap.md#optional-prefab-processing-preview)
@@ -2689,7 +2689,7 @@ own project for whitelist checks and run in disposable worlds.
 
 Project files, the unit test project and tools sit outside the mod folders, so only what the
 game should see is linked in. The core provides `/sy structure` and the
-[authoring tool](Scrapyard-Implementation-Notes.md#install-the-sy-authoring-tool).
+[authoring tool](notes/authoring.md#the-tools-item).
 The test mod links its definitions, model and textures as well as scripts.
 
 **The testing mod is the core plus tests.** The game compiles every script file of a mod into

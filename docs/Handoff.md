@@ -12,7 +12,7 @@ raised are [answered](Scrapyard-Implementation-Notes.md#phase-12-closing). Run `
 `git log -6 --oneline` on `master`, here and in SY-Content.
 
 - **Builds.** The Unlisted test item has core `979c636`, the
-  [closing build](Scrapyard-Implementation-Notes.md#phase-11-closing) of
+  [closing build](notes/authoring.md#left-on-purpose) of
   Phase 11. Later code is not uploaded. Since `979c636` a player
   can notice four changes: the new default of 96 candidates, that trees are
   cleared, that a line by `Offset` goes on without its first piece, and that a
@@ -99,6 +99,13 @@ are the main list. Besides them:
 - **A clipboard that fails.** The alert and the repeat were never seen by a player. It needs a changed build.
 - **Several admins at once.** That a command, its answer, a report and the notice on joining reach nobody else was
   checked in unit tests and with one player.
+- **Ground pins on a slope,** with wheels turned differently in the saved and the measured build, were never replayed with
+  physics. The shift is known from the planner and the unit tests.
+- **In-game scripts and picks.** Measure a build with a programmable block that a removal rule names, with in-game scripts
+  switched on. See whether the `Save()` of its script does harm and what it costs.
+- **The tool on a client:** the alert at a second resolution than 3440 × 1440, a grid paste with an empty clipboard and
+  with a gamepad, and the fullest panel of Ground, which was only measured on a made-up canvas.
+- **The real cost of drawing** the panels, outlines, marks and signals on a client (GPU time).
 
 ## Work folders
 
