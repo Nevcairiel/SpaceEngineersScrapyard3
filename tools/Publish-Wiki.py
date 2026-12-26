@@ -16,7 +16,8 @@ import re
 import subprocess
 import sys
 
-CODE = re.compile(r"```.*?```|`[^`\n]*`", re.S)
+# Runs of backticks of the same length. Code in a line can wrap, but not past an empty line.
+CODE = re.compile(r"(?<!`)(`{3,})(?!`).*?(?<!`)\1(?!`)|(?<!`)(`{1,2})(?!`)(?:(?!\n\s*\n).)*?(?<!`)\2(?!`)", re.S)
 LINK = re.compile(r"\]\(([^)\n]*)\)?")
 # The sidebar has no title of its own.
 UNTITLED = "_"

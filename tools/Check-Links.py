@@ -24,6 +24,10 @@ REPOS = {"SY": ROOT, "SY-Content": os.path.join(os.path.dirname(ROOT), "SY-Conte
 HOSTED = {"SpaceEngineersScrapyard3": "SY", "SpaceEngineersScrapyard3Conversion": "SY-Content"}
 WIKI = "wiki/"
 SIDEBAR = WIKI + "_Sidebar.md"
+# The only links tools/Publish-Wiki.py takes.
+WIKI_LINK = r"https?://.*|#[\w-]+|[\w-]+\.md(#[\w-]+)?"
+# Runs of backticks of the same length. Code in a line can wrap, but not past an empty line.
+CODE = re.compile(r"(?<!`)(`{3,})(?!`).*?(?<!`)\1(?!`)|(?<!`)(`{1,2})(?!`)(?:(?!\n\s*\n).)*?(?<!`)\2(?!`)", re.S)
 
 
 def files(repo):
@@ -49,7 +53,7 @@ def read(path):
 
 def without_code(text):
     """Blanks out the examples, and keeps the lines."""
-    return re.sub(r"```.*?```|`[^`\n]*`", lambda m: re.sub(r"[^\n]", "x", m[0]), text, flags=re.S)
+    return CODE.sub(lambda m: re.sub(r"[^\n]", "x", m[0]), text)
 
 
 def anchor_of(heading):
@@ -102,6 +106,8 @@ def page_faults(pages):
 
 def fault(repo, path, target, known):
     """Why the link leads nowhere, "" if it doesn't, None if it isn't one to check."""
+    if repo == "SY" and path.startswith(WIKI) and not re.fullmatch(WIKI_LINK, target):
+        return "outside the wiki, or not written as page.md#heading"
     source, hosted = repo, re.match(r"https://github\.com/[^/]+/([^/]+)/blob/master/([^#]*)#?(.*)", target)
     if hosted and hosted[1] in HOSTED:
         repo, wanted, anchor = HOSTED[hosted[1]], hosted[2], hosted[3]
@@ -115,10 +121,8 @@ def fault(repo, path, target, known):
         return "outside the repository, link it on GitHub"
     if wanted not in known[repo]:
         return "no file"
-    from_wiki, to_wiki = path.startswith(WIKI) and source == "SY", wanted.startswith(WIKI) and repo == "SY"
-    if from_wiki and not to_wiki:
-        return "outside the wiki"
-    if from_wiki and hosted:
+    to_wiki = wanted.startswith(WIKI) and repo == "SY"
+    if source == "SY" and path.startswith(WIKI) and hosted:
         return "write the name of the page only"
     if to_wiki and anchor and anchor == anchor_of(title(wanted)):
         return "the title has no heading in the wiki, link the page"
